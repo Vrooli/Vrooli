@@ -18,6 +18,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { TTSBackend, TTSPlaybackCapabilities, TTSPlaybackState, TTSProvider, TTSVoiceInfo } from "./types";
+import { isLocalPresetVoice } from "./types";
 import { KokoroProvider } from "./KokoroProvider";
 import { BrowserTTSProvider } from "./BrowserTTSProvider";
 import { ttsPlaybackRegistry } from "./playbackRegistry";
@@ -96,6 +97,8 @@ export interface UseTextToSpeechCoreOptions {
    * the browser tier only when the complete server tier is unavailable.
    */
   serverTTSAvailable?: () => Promise<boolean>;
+  /** Resolve on playback demand unless the owner already has a retained provider. */
+  deferBackendProbe?: boolean;
   /**
    * Stable key identifying the playback owner (e.g. a session id). When set
    * together with `persistPlaybackAcrossUnmount`, the active provider is held in
@@ -155,7 +158,7 @@ function isAutoplayBlocked(err: unknown): boolean {
 export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: TTSCoreSpeakSettings) {
   const initialMuted = opts.startMuted;
   const [state, setState] = useState<TTSCoreState>({
-    supported: isBrowserSupported(),
+    supported: Boolean(opts.deferBackendProbe) || isBrowserSupported(),
     isSpeaking: false,
     isPaused: false,
     currentTime: 0,
@@ -168,7 +171,7 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
     providerId: undefined,
     voices: [],
     error: null,
-    backendReason: "Checking TTS backend availability…",
+    backendReason: opts.deferBackendProbe ? "Speech backend is selected when playback starts" : "Checking TTS backend availability…",
     browserAudioReady: false,
     lastSuccessfulBackend: "none",
     lastSuccessfulAt: null,
@@ -314,26 +317,37 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
     text: string,
     paragraphs?: string[],
     cacheOpts?: { eventId?: string; version?: "active" | "original" },
-	  ): Promise<TTSBackend> => {
-	    let provider = providerRef.current;
-	    const segments = paragraphs ?? [text];
-	    if (segments.length === 0) {
-	      throw new Error("No TTS backend is available");
-	    }
-	    if (!provider) {
-	      await backendReadyRef.current;
-	      provider = providerRef.current;
-	    }
-	    if (!provider) throw new Error("No TTS backend is available");
+    signal?: AbortSignal,
+  ): Promise<TTSBackend> => {
+    let provider = providerRef.current;
+    const segments = paragraphs ?? [text];
+    if (segments.length === 0) {
+      throw new Error("No TTS backend is available");
+    }
+    if (!provider) {
+      const resolve = resolveBackendRef.current;
+      await (opts.deferBackendProbe && resolve ? resolve() : backendReadyRef.current);
+      provider = providerRef.current;
+    }
+    signal?.throwIfAborted();
+    if (!provider) throw new Error("No TTS backend is available");
+    const localPreset = opts.backend !== "browser" && isLocalPresetVoice(settings.kokoroVoice);
+    if (localPreset && backendRef.current !== "kokoro") {
+      throw new Error("The selected local voice is unavailable");
+    }
 
-    // eventId/version are threaded only into the Kokoro synth path so each
-    // paragraph populates the server byte cache under its chunk index; the
-    // browser voice ignores them.
+    const eventId = cacheOpts?.eventId;
+    const version = cacheOpts?.version;
+    const fetchCachedTTS = opts.runtime?.fetchCachedTTS;
     const kokoroOpts = {
       voice: settings.kokoroVoice,
       rate: settings.kokoroSpeed,
-      eventId: cacheOpts?.eventId,
-      version: cacheOpts?.version,
+      eventId,
+      version,
+      loadCachedParagraph: eventId && fetchCachedTTS
+        ? (index: number, playbackSignal: AbortSignal) =>
+            fetchCachedTTS(eventId, settings.kokoroVoice, settings.kokoroSpeed, version ?? "active", playbackSignal, index)
+        : undefined,
     };
     const browserOpts = {
       voice: settings.voice,
@@ -352,13 +366,12 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
       // with provider creation.
       applyEffectiveVolume();
       const providerOpts = backendRef.current === "kokoro" ? kokoroOpts : browserOpts;
-      // Use speakSequence for unified playback when the provider supports it
-      // and there are multiple segments. This produces a single audio track
-      // with accurate total duration and full seek/scrub support.
+      // Keep multiple ordered paragraphs in the same playback turn.
       if (segments.length > 1 && provider.speakSequence) {
         await provider.speakSequence(segments, providerOpts);
       } else {
         for (const segment of segments) {
+          signal?.throwIfAborted();
           await provider.speak(segment, providerOpts);
         }
       }
@@ -368,10 +381,11 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
     try {
       return await speakWithProvider();
     } catch (err) {
+      signal?.throwIfAborted();
       if (isAbortLikeError(err)) {
         throw err;
       }
-      if (backendRef.current === "kokoro" && opts.backend === "auto" && isBrowserSupported()) {
+      if (!localPreset && backendRef.current === "kokoro" && opts.backend === "auto" && isBrowserSupported()) {
         const browserBackend = await runBrowserSpeak(paragraphs ? paragraphs.join("\n\n") : text, true);
         setState((s) => ({
           ...s,
@@ -385,6 +399,8 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
     applyEffectiveVolume,
     runBrowserSpeak,
     opts.backend,
+    opts.deferBackendProbe,
+    opts.runtime?.fetchCachedTTS,
     settings.kokoroSpeed,
     settings.kokoroVoice,
     settings.pitch,
@@ -506,7 +522,7 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
         providerRef.current = provider;
         activeProviderRef.current = provider;
         try {
-          const voices = await (opts.runtime?.getTTSVoices?.() ?? Promise.resolve([]));
+          const voices = opts.deferBackendProbe ? [] : await (opts.runtime?.getTTSVoices?.() ?? Promise.resolve([]));
           if (!cancelled) {
             setState((s) => ({
               ...s,
@@ -589,16 +605,25 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
       }
     }
 
-	    resolveBackendRef.current = () => checkBackend();
-	    void checkBackend().finally(() => {
-	      resolveBackendReadyRef.current?.();
-	      resolveBackendReadyRef.current = null;
-	    });
+    let pending: Promise<void> | undefined;
+    const resolve = () => {
+      pending ??= checkBackend().finally(() => {
+        pending = undefined;
+        resolveBackendReadyRef.current?.();
+        resolveBackendReadyRef.current = null;
+      });
+      return pending;
+    };
+    resolveBackendRef.current = resolve;
+    const owner = persistKeyRef.current;
+    if (!opts.deferBackendProbe || (owner && ttsPlaybackRegistry.backendOf(owner))) {
+      void resolve();
+    }
     return () => {
       cancelled = true;
       resolveBackendRef.current = null;
     };
-  }, [opts.backend]);
+  }, [opts.backend, opts.deferBackendProbe]);
 
   // Load browser voices asynchronously (some browsers load them lazily)
   useEffect(() => {
@@ -660,7 +685,7 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
       setState((s) => ({ ...s, isSpeaking: true, isPaused: false }));
       emitEvent("attempt", backendRef.current);
 
-      executeSpeak(text).then(
+      executeSpeak(text, undefined, undefined, controller.signal).then(
         (usedBackend) => {
           if (controller.signal.aborted) return;
           emitEvent("success", usedBackend);
@@ -707,11 +732,11 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
       paragraphs: string[],
       speakOpts?: { eventId?: string; version?: "active" | "original" },
     ): Promise<TTSBackend | undefined> => {
+      if (paragraphs.length === 0) return;
+
       speakChainRef.current?.abort();
       const controller = new AbortController();
       speakChainRef.current = controller;
-
-	      if (paragraphs.length === 0) return;
 
       // Single-owner audio (see speak()): drop any orphaned tail from another
       // owner before this session starts speaking.
@@ -721,72 +746,10 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
       emitEvent("attempt", backendRef.current);
 
       try {
-        // Cache-first path: if eventId is provided and backend is Kokoro, try
-        // fetching pre-cached audio (one blob per paragraph, keyed by chunk
-        // index) before synthesizing. A FULL hit replays without any synth; a
-        // partial/any miss falls through to synthesis, which repopulates every
-        // chunk. Empty paragraphs cache as 0-byte hits and are skipped on play.
-        const cacheEventId = speakOpts?.eventId;
-        if (cacheEventId && backendRef.current === "kokoro" && providerRef.current) {
-          const provider = providerRef.current as KokoroProvider;
-          const version = speakOpts?.version ?? "active";
-          const chunks = await Promise.all(
-            paragraphs.map((_, i) =>
-              opts.runtime?.fetchCachedTTS?.(
-                cacheEventId,
-                settings.kokoroVoice,
-                settings.kokoroSpeed,
-                version,
-                controller.signal,
-                i,
-              ) ?? Promise.resolve(null),
-            ),
-          );
-          const fullyCached = chunks.length > 0 && chunks.every((b) => b !== null);
-          if (fullyCached && !controller.signal.aborted) {
-            activeProviderRef.current = provider;
-            applyEffectiveVolume();
-            try {
-              await provider.speakFromBlobs(chunks as Blob[]);
-            } catch (err) {
-              if (controller.signal.aborted || isAbortLikeError(err)) throw err;
-              // Cache-first blob playback was rejected. If it was an autoplay
-              // block AND we can fall back to browser speech, do so with the
-              // joined paragraphs (same behavior as executeSpeak's fallback).
-              if (
-                isAutoplayBlocked(err)
-                && opts.backend === "auto"
-                && isBrowserSupported()
-              ) {
-                await runBrowserSpeak(paragraphs.join("\n\n"), true);
-                if (!controller.signal.aborted) {
-                  emitEvent("success", "browser");
-                  updateSuccess("browser");
-                  return "browser";
-                }
-                return;
-              }
-              throw err;
-            }
-            if (!controller.signal.aborted) {
-              emitEvent("success", "kokoro");
-              updateSuccess("kokoro");
-              return "kokoro";
-            }
-            if (speakChainRef.current === controller) {
-              setState((s) => ({ ...s, isSpeaking: false, isPaused: false }));
-            }
-            return;
-          }
-        }
-
-        // Fall through to standard synthesis path. Thread eventId/version so
-        // each synthesized paragraph populates the server byte cache under its
-        // chunk index — the next replay of this message serves fully from cache.
         const usedBackend = await executeSpeak(paragraphs.join("\n\n"), paragraphs, {
           eventId: speakOpts?.eventId,
           version: speakOpts?.version,
-        });
+        }, controller.signal);
         if (controller.signal.aborted) {
           if (speakChainRef.current === controller) {
             setState((s) => ({ ...s, isSpeaking: false, isPaused: false }));
@@ -824,7 +787,7 @@ export function useTextToSpeechCore(opts: UseTextToSpeechCoreOptions, settings: 
         }
       }
     },
-    [applyEffectiveVolume, emitEvent, executeSpeak, runBrowserSpeak, opts.backend, settings.kokoroSpeed, settings.kokoroVoice, updateSuccess],
+    [emitEvent, executeSpeak, updateSuccess],
   );
 
   const stop = useCallback(() => {

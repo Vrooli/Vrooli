@@ -12,8 +12,6 @@ const h = vi.hoisted(() => {
     capabilities: typeof caps;
     speak: ReturnType<typeof vi.fn>;
     speakSequence: ReturnType<typeof vi.fn>;
-    speakFromBlob: ReturnType<typeof vi.fn>;
-    speakFromBlobs: ReturnType<typeof vi.fn>;
     prewarm: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     pause: ReturnType<typeof vi.fn>;
@@ -34,8 +32,6 @@ const h = vi.hoisted(() => {
       capabilities: caps,
       speak: vi.fn(() => Promise.resolve()),
       speakSequence: vi.fn(() => Promise.resolve()),
-      speakFromBlob: vi.fn(() => Promise.resolve()),
-      speakFromBlobs: vi.fn(() => Promise.resolve()),
       prewarm: vi.fn(() => Promise.resolve()),
       stop: vi.fn(),
       pause: vi.fn(),
@@ -132,6 +128,23 @@ afterEach(() => {
 });
 
 describe("useTextToSpeechCore — backend selection", () => {
+  it("leaves a dormant playback owner idle and resolves exactly once on demand", async () => {
+    const probe = vi.fn(() => Promise.resolve(true));
+    const { result } = renderTTS({ deferBackendProbe: true, serverTTSAvailable: probe });
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.supported).toBe(true);
+    expect(probe).not.toHaveBeenCalled();
+    expect(runtime.getTTSVoices).not.toHaveBeenCalled();
+    expect(h.kokoroInstances).toHaveLength(0);
+
+    await act(async () => {
+      expect(await result.current.speakParagraphs(["First actual request"])).toBe("kokoro");
+    });
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(lastKokoro().speak).toHaveBeenCalledWith("First actual request", expect.anything());
+    expect(runtime.getTTSVoices).not.toHaveBeenCalled();
+  });
+
   it("selects Kokoro under auto and loads voices", async () => {
     const { result } = renderTTS();
     await waitFor(() => expect(result.current.backend).toBe("kokoro"));
@@ -288,19 +301,27 @@ describe("useTextToSpeechCore — speakParagraphs", () => {
     expect(lastKokoro().speak).not.toHaveBeenCalled();
   });
 
-  it("plays cached audio when an eventId is provided and the backend is Kokoro", async () => {
+  it("passes an ordered cache reader for the selected event, voice and version", async () => {
+    const abort = new AbortController();
     runtime.fetchCachedTTS
       .mockResolvedValueOnce(new Blob(["cached-a"]))
       .mockResolvedValueOnce(new Blob(["cached-b"]));
     const { result } = renderTTS();
     await waitFor(() => expect(result.current.backend).toBe("kokoro"));
+    lastKokoro().speakSequence.mockImplementationOnce(async (_, options) => {
+      await options.loadCachedParagraph(0, abort.signal);
+      await options.loadCachedParagraph(1, abort.signal);
+    });
 
     let used: string | undefined;
     await act(async () => {
-      used = await result.current.speakParagraphs(["a", "b"], { eventId: "evt-1" });
+      used = await result.current.speakParagraphs(["a", "b"], { eventId: "evt-1", version: "original" });
     });
     expect(used).toBe("kokoro");
-    expect(lastKokoro().speakFromBlobs).toHaveBeenCalled();
+    expect(runtime.fetchCachedTTS.mock.calls).toEqual([
+      ["evt-1", "af_heart", 1, "original", abort.signal, 0],
+      ["evt-1", "af_heart", 1, "original", abort.signal, 1],
+    ]);
   });
 
   it("uses speakSequence for multi-paragraph synthesis", async () => {

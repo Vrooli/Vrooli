@@ -24,14 +24,11 @@ tar -xjf "$archive" -C /tmp/sherpa-root --strip-components=1
 vrooli resource acquisition data sherpa-onnx --group streaming-zipformer-en-2023-06-26
 ```
 
-The 2023 Zipformer is the runtime default: ~310 MB, Apache-2.0 packaging for a
-CC-BY-4.0 LibriSpeech-trained model, and the only English streaming checkpoint
-in the release that the adapter serves end to end today. The Kroko 2025 model
-is declared on demand (68 MB, CC-BY-SA-4.0). Its generic encoder/decoder/joiner
-filenames must be configured explicitly, and the stream finalizer now feeds a
-bounded 1.2 s silent tail before flushing so final words are not dropped.
-Kroko remains experimental pending quality, latency, timestamp, and license
-qualification; this smoke fix is not a promotion receipt.
+The 2023 Zipformer is the runtime default. It uses ~310 MB and is packaged
+under Apache-2.0 with a CC-BY-4.0 LibriSpeech training corpus. Kroko 2025 is
+an on-demand local alternative (68 MB, CC-BY-SA-4.0). The adapter supports
+its generic encoder, decoder and joiner filenames. The streaming finalizer
+feeds a bounded 1.2 s silent tail to preserve the last decoded words.
 
 The 20M English Zipformer also matches the online recognizer contract. Acquire
 it as a separate on-demand group with
@@ -139,13 +136,13 @@ requires signed acquisition and supported device receipts for promotion.
   point `SHERPA_ONNX_STREAMING_MODEL_DIR` at the extracted directory. The
   adapter detects its generic `encoder.onnx`, `decoder.onnx`, and `joiner.onnx`
   files automatically; explicit `SHERPA_ONNX_STREAMING_*` file paths still
-  override discovery when needed. The native smoke test can check the JFK final
-  phrase with `SHERPA_ONNX_STREAMING_EXPECT_TEXT='your country'` and its
-  actual final words with
-  `SHERPA_ONNX_STREAMING_EXPECT_FINAL_SUFFIX='your country.'`. The final suffix
-  assertion catches streams that contain the phrase earlier but truncate at
-  end-of-input. Do not promote it until corpus quality, latency, timestamp, and
-  licensing evidence are complete.
+  override discovery when needed. An explicit local Audio Tools binding uses
+  `AUDIO_SHERPA_MODEL_ID=sherpa-zipformer-en-kroko-2025-08-06`. Its catalog
+  digest covers the encoder, decoder, joiner, tokens and shared punctuation
+  model. Audio Tools verifies the digest before forwarding PCM. The local
+  accuracy screen found fewer word errors and slower first partials than the
+  FP32 default. Commercial distribution remains subject to license review,
+  and the default model stays FP32.
 - **Kale TTS**: the adapter serves Kokoro-format ONNX models through
   `SHERPA_ONNX_MODEL_DIR`. When Kale publishes an export with the same front
   end, point this variable at the Kale model directory. Until then, Kale stays

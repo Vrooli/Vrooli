@@ -145,6 +145,15 @@ export function buildMelFilterbank(
 // DCT-II (type 2, orthogonal)
 // ---------------------------------------------------------------------------
 
+function dctCosine(coefficient: number, bin: number, inputSize: number): number {
+  return Math.cos((Math.PI * coefficient * (2 * bin + 1)) / (2 * inputSize));
+}
+
+// Every wake feature frame uses the same transform. Reuse its cosine weights
+// across enrollment, passive scoring and the joined-command prefix search.
+const wakeDctBasis = Array.from({ length: NUM_MFCC_COEFFICIENTS }, (_, coefficient) =>
+  Float64Array.from({ length: MEL_FILTER_COUNT }, (_, bin) => dctCosine(coefficient, bin, MEL_FILTER_COUNT)));
+
 /**
  * Compute the first `numCoeffs` DCT-II coefficients of `input`.
  */
@@ -154,8 +163,9 @@ export function dctII(input: Float64Array, numCoeffs: number): Float64Array {
   const scale = Math.sqrt(2 / n);
   for (let k = 0; k < numCoeffs; k++) {
     let sum = 0;
+    const basis = n === MEL_FILTER_COUNT ? wakeDctBasis[k] : undefined;
     for (let i = 0; i < n; i++) {
-      sum += (input[i] ?? 0) * Math.cos((Math.PI * k * (2 * i + 1)) / (2 * n));
+      sum += (input[i] ?? 0) * (basis?.[i] ?? dctCosine(k, i, n));
     }
     output[k] = sum * scale;
   }

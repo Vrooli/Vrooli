@@ -77,6 +77,11 @@ and preserves the active reservation and path evidence. This does not release
 or re-admit the job; the owner must reconcile its operation state before it
 continues or completes the same lease.
 
+An expired reservation cannot be reattached as active capacity. An owner that
+has verified its scratch ownership can use `ReattachDiskJobForCleanup` after
+the previous producer has exited; a lapsed receipt stays lapsed and the handle
+can only attest cleanup through completion. New writes require new admission.
+
 Terminal `actualDeltaBytes` reports the filesystem available-byte decrease
 since reservation and may include unrelated host activity. Receipts label this
 as `filesystem_available_bytes_decrease`; use the owner-supplied monotonic path

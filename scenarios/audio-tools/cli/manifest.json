@@ -404,7 +404,7 @@
           "flags": [
             {
               "name": "engine",
-              "description": "Active STT engine id (see `stt engines`); only the Local tier honors it"
+              "description": "Local STT engine id (see `stt engines`), or auto to restore ranked selection"
             },
             {
               "name": "streaming-mode",

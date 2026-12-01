@@ -47,7 +47,7 @@ export function openWebSocketVoiceStream<Request, Response>(
   const fail = (error: unknown) => {
     notifyClose(error);
     try {
-      socket?.close(1011, "stream transport failed");
+      socket?.close(4000, "stream transport failed");
     } catch {
       // The close callback is advisory after the shared provider was notified.
     }

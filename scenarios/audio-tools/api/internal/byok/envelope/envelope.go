@@ -23,7 +23,7 @@ const (
 	HeaderLPBSToken    = "X-Audio-LPBS-Token" // #nosec G101 -- this is a public wire-header name, not a credential value.
 	HeaderUserIdentity = "X-Audio-User-Identity"
 
-	// HeaderProcessingDestination is the explicit hosted audio destination.
+	// HeaderProcessingDestination selects an explicit audio processing destination.
 	HeaderProcessingDestination = "X-Audio-Processing-Destination"
 )
 

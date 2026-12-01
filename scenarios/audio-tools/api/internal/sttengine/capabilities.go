@@ -99,12 +99,13 @@ var knownStrategies = map[string]struct{}{
 }
 
 var knownSelectionSignals = map[string]struct{}{
-	"platform_supported":   {},
-	"resource_serviceable": {},
-	"workload_capable":     {},
-	"accelerated":          {},
-	"native_streaming":     {},
-	"low_footprint":        {},
+	"platform_supported":    {},
+	"resource_serviceable":  {},
+	"workload_capable":      {},
+	"accelerated":           {},
+	"native_streaming":      {},
+	"low_footprint":         {},
+	"dictation_performance": {},
 }
 
 // Validate enforces the manifest invariants the schema cannot express in pure

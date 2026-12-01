@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createCaptureProvider, ensurePcmStreamProvider } from "./providerOrchestration";
+import { createCaptureProvider } from "./providerOrchestration";
 
 describe("capture provider orchestration", () => {
   it("selects the streaming provider only when the capability allows it", () => {
@@ -20,12 +20,5 @@ describe("capture provider orchestration", () => {
     expect(createCaptureProvider("none", true, { pcmStream, whisper })).toBeNull();
     expect(pcmStream).not.toHaveBeenCalled();
     expect(whisper).not.toHaveBeenCalled();
-  });
-
-  it("retains the warmed provider via controller ensure", () => {
-    const provider = {} as never;
-    const ensure = vi.fn((factory: () => never) => factory());
-    expect(ensurePcmStreamProvider({ ensure }, () => provider)).toBe(provider);
-    expect(ensure).toHaveBeenCalledOnce();
   });
 });

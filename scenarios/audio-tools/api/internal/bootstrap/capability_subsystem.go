@@ -99,6 +99,8 @@ func healthBaseURL(env Env, field providercatalog.HealthBaseURLField) string {
 		return env.KyutaiURL
 	case providercatalog.HealthBaseURLSherpa:
 		return env.SherpaURL
+	case providercatalog.HealthBaseURLNemotron:
+		return env.NemotronURL
 	case providercatalog.HealthBaseURLOllama:
 		return env.OllamaURL
 	default:

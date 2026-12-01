@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetMicOwnershipForTesting, getActiveMicLeases } from "../micOwnership";
-import { PassiveListener, type PassiveListenerSeams } from "./passiveListener";
+import { PassiveListener, type PassiveListenerSeams, type WakeWordCaptureHandoff } from "./passiveListener";
 import type { WakeWordEngine, WakeWordTemplate } from "./types";
 
 vi.mock("../audioUtils", () => ({
@@ -114,6 +114,75 @@ describe("package-owned PassiveListener mic lifecycle", () => {
     await listener.start();
     expect(getActiveMicLeases()).toHaveLength(0);
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["paused", "joined"])("retains exact %s command samples while live capture starts on the same lease", async (mode) => {
+    const { AudioRingBuffer } = await vi.importActual<typeof import("../audioUtils")>("../audioUtils");
+    const { getUserMedia, stop } = installGetUserMedia();
+    let now = 1_000;
+    let frame: FrameRequestCallback | undefined;
+    let write: ((samples: Float32Array) => void) | undefined;
+    let handoff: WakeWordCaptureHandoff | undefined;
+    const compareBest = vi.fn(() => ({ score: 0.98, isMatch: true }));
+    const extractFeatures = vi.fn(() => ({ kind: "mfcc-v1" as const, data: [], sampleRate: 16_000, durationSec: 1 }));
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frame = callback; return 1; });
+    const listener = new PassiveListener({
+      engine: {
+        ...engine, compareBest, extractFeatures,
+        ...(mode === "joined" ? { matchPrefix: (pcm: Float32Array) => pcm.length >= 6 ? 4 : undefined } : {}),
+      },
+      template,
+      captureCommand: true,
+      onError: vi.fn(),
+      onWakeWordDetected: (_stream, next) => { handoff = next; },
+      audioContext: { ...fakeAudioContext(), sampleRate: 16_000 } as unknown as AudioContext,
+      seams: {
+        ...seams,
+        createRingBuffer: (seconds, rate) => new AudioRingBuffer(seconds, rate),
+        createCapturePipeline: (_ctx, _source, _ring, writeFrame) => {
+          write = writeFrame;
+          return { analyser: { fftSize: 128, getFloatTimeDomainData: () => {} } as AnalyserNode, nodes: [] };
+        },
+        vadTick: (vad, _rms, tick) => {
+          if (tick === 1_000) vad.state = "waitingForSpeech";
+          if (tick === 1_100) vad.state = "speechDetected";
+          if (mode === "paused" && tick === 1_500) {
+            vad.state = "watchingSilence";
+            vad.silenceStart = tick;
+          }
+          return null;
+        },
+      },
+    });
+    await listener.start();
+    const at = (tick: number, samples: number[]) => {
+      now = tick;
+      write?.(Float32Array.from(samples));
+      frame?.(tick);
+    };
+    at(1_100, [1, 2]);
+    at(1_500, [3, 4]);
+    at(1_630, mode === "paused" ? [0, 0] : [5, 6]);
+    if (mode === "paused") expect(extractFeatures).toHaveBeenCalledWith(Float32Array.from([1, 2, 3, 4]), 16_000);
+
+    const claimed = handoff?.claim();
+    expect(claimed).toBeDefined();
+    expect(handoff?.claim()).toBeNull();
+    expect(getActiveMicLeases().map(({ owner }) => owner)).toEqual(["voice-stream"]);
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+
+    // The first command samples arrive while the provider restores its journal.
+    write?.(Float32Array.from(mode === "paused" ? [5, 6, 7] : [7]));
+    const output: number[] = [];
+    const capture = await claimed!.captureFactory(claimed!.lease.stream, (samples) => output.push(...samples));
+    write?.(Float32Array.from([8, 9]));
+    expect(output).toEqual(mode === "paused" ? [0, 0, 5, 6, 7, 8, 9] : [5, 6, 7, 8, 9]);
+    capture.stop();
+    claimed!.lease.release("manual-stop");
+    expect(stop).toHaveBeenCalledOnce();
+    expect(getActiveMicLeases()).toHaveLength(0);
   });
 
   it("keeps one passive lease across an accelerated hour of idle listening", async () => {

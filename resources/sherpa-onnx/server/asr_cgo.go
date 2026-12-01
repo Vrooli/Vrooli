@@ -123,7 +123,7 @@ func newStreamingEngineFromEnv() (StreamingSTT, error) {
 		config.enable_endpoint = 1
 	}
 	config.rule1_min_trailing_silence = C.float(2.4)
-	config.rule2_min_trailing_silence = C.float(1.2)
+	config.rule2_min_trailing_silence = C.float(1.0)
 	config.rule3_min_utterance_length = C.float(20)
 
 	recognizer := C.SherpaOnnxCreateOnlineRecognizer(&config)
@@ -306,28 +306,44 @@ func (s *nativeSTTStream) Finish(ctx context.Context) ([]STTEvent, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	// Online decoders can drop the last words when the client ends directly
-	// after speech. Feed a bounded silent tail before InputFinished so the
-	// decoder can settle its final tokens. Synthetic samples do not advance
-	// totalSamples, so returned transcript timestamps remain in client time.
+	s.finishInputLocked()
+	s.finished = true
+	return s.collectLocked(ctx, true)
+}
+
+func (s *nativeSTTStream) finishInputLocked() {
+	// The online transducer needs right context to settle its last tokens.
+	// Synthetic samples never change the client PCM cursor or segment time.
 	finishOnlineInput(s.finishTailMS, streamingSampleRate, func(tail []float32) {
 		C.SherpaOnnxOnlineStreamAcceptWaveform(s.stream, C.int32_t(streamingSampleRate), (*C.float)(unsafe.Pointer(&tail[0])), C.int32_t(len(tail)))
 	}, func() {
 		C.SherpaOnnxOnlineStreamInputFinished(s.stream)
 	})
-	s.finished = true
-	return s.collectLocked(ctx, true)
 }
 
-func (s *nativeSTTStream) collectLocked(ctx context.Context, finished bool) ([]STTEvent, error) {
+func (s *nativeSTTStream) decodeLocked(ctx context.Context) error {
 	for C.SherpaOnnxIsOnlineStreamReady(s.engine.recognizer, s.stream) != 0 {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
 		C.SherpaOnnxDecodeOnlineStream(s.engine.recognizer, s.stream)
 	}
-	if err := ctx.Err(); err != nil {
+	return ctx.Err()
+}
+
+func (s *nativeSTTStream) collectLocked(ctx context.Context, finished bool) ([]STTEvent, error) {
+	if err := s.decodeLocked(ctx); err != nil {
 		return nil, err
+	}
+	endpoint := C.SherpaOnnxOnlineStreamIsEndpoint(s.engine.recognizer, s.stream) != 0
+	force := !finished && !endpoint && s.maxSegmentSamples > 0 && s.totalSamples-s.segmentStart >= s.maxSegmentSamples
+	if force {
+		// A duration cap can cut speech before the decoder has consumed its
+		// right context. Drain this segment before committing and rotating.
+		s.finishInputLocked()
+		if err := s.decodeLocked(ctx); err != nil {
+			return nil, err
+		}
 	}
 	result := C.SherpaOnnxGetOnlineStreamResult(s.engine.recognizer, s.stream)
 	if result == nil {
@@ -335,11 +351,9 @@ func (s *nativeSTTStream) collectLocked(ctx context.Context, finished bool) ([]S
 	}
 	text := C.GoString(result.text)
 	C.SherpaOnnxDestroyOnlineRecognizerResult(result)
-	endpoint := C.SherpaOnnxOnlineStreamIsEndpoint(s.engine.recognizer, s.stream) != 0
-	force := s.maxSegmentSamples > 0 && s.totalSamples-s.segmentStart >= s.maxSegmentSamples
 	if text == "" {
 		if finished || endpoint || force {
-			s.resetLocked()
+			return nil, s.resetLocked(force)
 		}
 		return nil, nil
 	}
@@ -355,15 +369,29 @@ func (s *nativeSTTStream) collectLocked(ctx context.Context, finished bool) ([]S
 	if err != nil {
 		return nil, err
 	}
-	event.Text = restoreCapitalization(normalizePunctuation(punctuated))
-	s.resetLocked()
+	event.Text = restoreCapitalization(restoreSentenceSpacing(text, normalizePunctuation(punctuated)))
+	if err := s.resetLocked(force); err != nil {
+		return nil, err
+	}
 	return []STTEvent{event}, nil
 }
 
-func (s *nativeSTTStream) resetLocked() {
-	C.SherpaOnnxOnlineStreamReset(s.engine.recognizer, s.stream)
+func (s *nativeSTTStream) resetLocked(inputFinished bool) error {
+	if inputFinished {
+		// InputFinished closes the feature stream. A recognizer reset only
+		// resets decoding state, so subsequent audio needs a new stream.
+		next := C.SherpaOnnxCreateOnlineStream(s.engine.recognizer)
+		if next == nil {
+			return fmt.Errorf("sherpa-onnx failed to reopen streaming session at segment boundary")
+		}
+		C.SherpaOnnxDestroyOnlineStream(s.stream)
+		s.stream = next
+	} else {
+		C.SherpaOnnxOnlineStreamReset(s.engine.recognizer, s.stream)
+	}
 	s.segmentStart = s.totalSamples
 	s.lastText = ""
+	return nil
 }
 
 func (s *nativeSTTStream) Close() {

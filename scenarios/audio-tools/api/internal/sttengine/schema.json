@@ -28,12 +28,20 @@
             "type": "boolean",
             "description": "The runtime is externally managed and serviceability is proven by the provider health probe; do not add it to service.json lifecycle dependencies. Valid only for kind=local_resource."
           },
+          "autoPlacementModes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Observed runtime placements qualified for automatic selection. Explicit engine requests do not use this gate."
+          },
           "provides": {
             "type": "object",
             "additionalProperties": false,
             "required": ["nativeStreaming", "builtinVad", "confidenceSignals", "wordTimestamps"],
             "properties": {
               "nativeStreaming": { "type": "boolean" },
+              "lowFootprint": { "type": "boolean" },
               "builtinVad": { "type": "boolean" },
               "confidenceSignals": {
                 "type": "array",
@@ -65,6 +73,13 @@
       "properties": {
         "hardFilters": { "type": "array", "items": { "type": "string" } },
         "rankedPreferences": { "type": "array", "items": { "type": "string" } },
+        "dictationPerformanceOrder": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Local native streaming engines in descending order of demonstrated dictation performance."
+        },
         "tiebreakRank": { "type": "array", "items": { "type": "string" } },
         "probeTtlSeconds": { "type": "integer", "minimum": 1 }
       }

@@ -60,7 +60,7 @@ func NewChain(opts Options) *Chain {
 }
 
 func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
-	if strings.HasPrefix(req.Voice, tts.LocalPresetPrefix) {
+	if req.LocalOnly || strings.HasPrefix(req.Voice, tts.LocalPresetPrefix) {
 		if req.HostedBatch {
 			return nil, ErrUnknownCanonicalVoice
 		}

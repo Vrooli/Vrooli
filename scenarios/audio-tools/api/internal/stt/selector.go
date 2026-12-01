@@ -77,8 +77,9 @@ type StreamConfig struct {
 	// EngineID is the active STT engine selection (sttengine manifest id,
 	// e.g. "whisper-local"). Empty resolves to the registry's default engine.
 	// Only the Local tier honors it; BYOK/Vrooli tiers stream natively.
-	EngineID     string
-	VADSilenceMs int
+	EngineID         string
+	VADSilenceMs     int
+	SegmentSilenceMs int
 	// SessionIdleTimeoutMs ends a streaming session after this many ms with no
 	// inbound audio (an inactivity deadline the WS handler resets on every
 	// audio frame), replacing the old absolute 5-minute wall-clock cap. 0 or
@@ -159,6 +160,9 @@ type StreamConfig struct {
 // desyncing the ring from the cut.
 const DefaultVADSilenceMs = 1200
 
+// DefaultSegmentSilenceMs settles a phrase while the microphone remains open.
+const DefaultSegmentSilenceMs = 800
+
 // DefaultSessionIdleTimeoutMs bounds a streaming session by INACTIVITY rather
 // than wall-clock. The WS handler resets the deadline on every inbound audio
 // frame, so a session that keeps sending audio never expires — this replaces
@@ -173,6 +177,7 @@ func Defaults() StreamConfig {
 		Mode:                 ModeAuto,
 		StrategyPreference:   PreferenceAuto,
 		VADSilenceMs:         DefaultVADSilenceMs,
+		SegmentSilenceMs:     DefaultSegmentSilenceMs,
 		SessionIdleTimeoutMs: DefaultSessionIdleTimeoutMs,
 		OverlapWindowMs:      2000,
 		OverlapCommitRuns:    2,

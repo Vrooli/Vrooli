@@ -142,35 +142,19 @@ func TestReportStreamActive_OnlyClaimsLocalResources(t *testing.T) {
 	require.Empty(t, h.reportStreamActive(context.Background(), "byok"))
 }
 
-func TestReportStreamActive_DoesNotWaitForColdEngineInventory(t *testing.T) {
-	probeStarted := make(chan struct{}, 2)
-	releaseProbes := make(chan struct{})
-	defer close(releaseProbes)
-	resolver := sttengine.NewLiveResolver(func(ctx context.Context, args ...string) ([]byte, error) {
-		probeStarted <- struct{}{}
-		select {
-		case <-releaseProbes:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		if len(args) > 1 && args[1] == "acceleration" {
-			return []byte(`{"selected":"cpu","placement":{"state":"ok"}}`), nil
-		}
-		return []byte(`{"installed":true,"running":true,"healthy":true,"status_code":"ok","resource":{"observed_mode":"cpu"}}`), nil
+func TestReportStreamActive_RequiresAnAdmittedEngine(t *testing.T) {
+	resolver := sttengine.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
+		t.Error("capacity reporting should not select an engine")
+		return nil, errors.New("unexpected inventory probe")
 	}, time.Minute)
 	registry := sttengine.New(sttengine.Manifest{Engines: []sttengine.Engine{{ID: "engine", Kind: sttengine.KindLocalResource, Resource: "resource"}}})
 	reporter := &recordingCapacityReporter{}
 	h := &connectHandler{deps: Deps{Registry: registry, EngineResolver: resolver, Capacity: reporter}}
 
-	started := time.Now()
 	require.Empty(t, h.reportStreamActive(context.Background(), ""))
-	require.Less(t, time.Since(started), 100*time.Millisecond, "capacity accounting must not block stream admission on cold inventory")
-	require.Empty(t, reporter.resource, "unknown inventory must not produce a capacity claim")
-	select {
-	case <-probeStarted:
-	case <-time.After(time.Second):
-		t.Fatal("background inventory refresh did not start")
-	}
+	require.Empty(t, reporter.resource)
+	require.Equal(t, "claim-1", h.reportStreamActive(context.Background(), "engine"))
+	require.Equal(t, "resource", reporter.resource)
 }
 
 func TestProtoForEvent_DecodeErrorKeepsClientMapping(t *testing.T) {

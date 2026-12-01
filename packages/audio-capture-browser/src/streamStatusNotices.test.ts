@@ -46,6 +46,17 @@ describe("stream status copy", () => {
     expect(target.onSegmentFinal).toHaveBeenCalledWith("committed", 2, undefined, 1_600);
   });
 
+  it("keeps the next segment ordinal across replayed identities", () => {
+    const target = handlers();
+    const delivered = new Set<string>();
+    for (const text of ["first", "first", "second"]) {
+      dispatchStreamMessage(JSON.stringify({ type: "segment-final", text, segmentId: text }), target, delivered);
+    }
+    expect(target.onSegmentFinal).toHaveBeenCalledTimes(2);
+    expect(target.onSegmentFinal).toHaveBeenNthCalledWith(1, "first", 0, undefined, undefined);
+    expect(target.onSegmentFinal).toHaveBeenNthCalledWith(2, "second", 1, undefined, undefined);
+  });
+
   it("forwards the provider tier observed on a completed segment", () => {
     const target = handlers();
     dispatchStreamMessage(

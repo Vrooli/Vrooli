@@ -59,7 +59,7 @@ func nativeStartMatches(route session.NativeRoute, start *sttv1.StreamStart) boo
 }
 
 func bindRetainedNativeRoute(route session.NativeRoute, start *sttv1.StreamStart, actor string) session.NativeRoute {
-	if actor == "" || route.EngineID != "sherpa-streaming" || start.GetInputFormat() != commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE || start.GetInputSampleRateHz() != 16000 {
+	if actor == "" || start.GetInputFormat() != commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE || start.GetInputSampleRateHz() != 16000 {
 		return route
 	}
 	model, ok := modelcatalog.Default().ByEngineModelID(route.EngineID, route.ModelID)

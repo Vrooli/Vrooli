@@ -3,7 +3,9 @@ export interface StreamMessage {
   type: string;
   code?: string;
   text?: string;
+  segmentLocal?: boolean;
   processedSequence?: number;
+  processedEndSample?: number;
   providerId?: string;
   modelId?: string;
   providerTier?: "local" | "byok" | "vrooli" | string;
@@ -46,13 +48,13 @@ export const STREAM_MESSAGE_TYPES = {
 export interface StreamMessageHandlers {
   onStatus(code: string, text: string, processedSequence?: bigint, providerIdentity?: { providerId?: string; modelId?: string; providerTier?: string }): void;
   onProviderIdentity?(identity: { providerId?: string; modelId?: string; providerTier?: string }): void;
-  onPartial(text: string): void;
+  onPartial(text: string, segmentLocal?: boolean): void;
 	onSegmentFinal(text: string, index: number, speakerPolicy?: string, endSample?: number): void;
   onSegmentAccepted(index: number, score: number, threshold: number): void;
   onSegmentRejected(index: number, score: number, threshold: number): void;
   onSpeakerStatus(enabled: boolean, profileConfigured: boolean): void;
   onVadState(state: { voiced: boolean; silenceElapsedMs: number; silenceTimeoutMs: number; tickSeq: number; silenceTimedOut: boolean }): void;
-  onFinal(text: string): void;
+  onFinal(text: string, coverage?: { endSample: number; sequence?: number }): void;
   onError(code: string, text: string): void;
 }
 
@@ -95,7 +97,9 @@ export function dispatchStreamEvent(message: StreamMessage, handlers: StreamMess
       }
       return;
     case "partial":
-      if (message.text) handlers.onPartial(message.text);
+      if (!message.text) return;
+      if (message.segmentLocal === true) handlers.onPartial(message.text, true);
+      else handlers.onPartial(message.text);
       return;
     case "segment-final":
       if (message.providerId || message.modelId || message.providerTier) {
@@ -104,7 +108,7 @@ export function dispatchStreamEvent(message: StreamMessage, handlers: StreamMess
       if (message.text === undefined) return;
       if (message.segmentId && deliveredSegmentIDs.has(message.segmentId)) return;
       if (message.segmentId) deliveredSegmentIDs.add(message.segmentId);
-      handlers.onSegmentFinal(message.text, message.segmentIndex ?? 0, message.speakerPolicy, message.endSample);
+      handlers.onSegmentFinal(message.text, message.segmentIndex ?? (message.segmentId ? deliveredSegmentIDs.size - 1 : 0), message.speakerPolicy, message.endSample);
       return;
     case "segment-accepted":
       handlers.onSegmentAccepted(message.segmentIndex ?? 0, message.score ?? 0, message.threshold ?? 0);
@@ -122,7 +126,14 @@ export function dispatchStreamEvent(message: StreamMessage, handlers: StreamMess
       if (message.providerId || message.modelId || message.providerTier) {
         handlers.onProviderIdentity?.({ providerId: message.providerId, modelId: message.modelId, providerTier: message.providerTier });
       }
-      handlers.onFinal(message.text?.trim() ?? "");
+      if (message.processedEndSample !== undefined) {
+        handlers.onFinal(message.text?.trim() ?? "", {
+          endSample: message.processedEndSample,
+          sequence: message.processedSequence,
+        });
+      } else {
+        handlers.onFinal(message.text?.trim() ?? "");
+      }
       return;
     case "error":
       handlers.onError(message.code ?? "stream_error", message.text ?? "Streaming transcription failed");

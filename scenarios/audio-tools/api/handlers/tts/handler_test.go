@@ -2,8 +2,11 @@ package tts_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +19,7 @@ import (
 	ttsmocks "audio-tools/internal/ai/ttschain/mocks"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
+	inttts "audio-tools/internal/tts"
 
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
@@ -192,4 +196,45 @@ func TestTTS_RecordPlaybackEvent_NoopWithoutPlaybackStore(t *testing.T) {
 	}))
 	require.NoError(t, err)
 	require.Equal(t, "noop", res.Msg.GetStatus())
+}
+
+func TestTTS_Synthesize_ExplicitLocalNeverResolvesOrFallsBackToPaid(t *testing.T) {
+	var defaultLookups, paidCalls atomic.Int64
+	testDefaultCredential := func(context.Context, string) (string, string, bool) {
+		defaultLookups.Add(1)
+		return "fixture", "fixture-default", true
+	}
+	byok := ttschain.NewBYOKProvider(map[string]ttschain.BYOKAdapter{
+		"fixture": &ttsmocks.FakeBYOK{IDStr: "fixture", Available: true, SynthesizeFn: func(context.Context, string, ttschain.Request) (*ttschain.Result, error) {
+			paidCalls.Add(1)
+			return &ttschain.Result{Audio: []byte("paid")}, nil
+		}},
+	})
+	testLocal := inttts.NewService(inttts.Deps{
+		Logger: logx.Std{}, KokoroCapability: func(context.Context) (string, string) { return "available", "" },
+		SynthesizeAudio: func(_ context.Context, in inttts.SynthesizeInput) (io.ReadCloser, string, error) {
+			if in.Input == "fail privately" {
+				return nil, "", inttts.ErrUnavailable
+			}
+			return io.NopCloser(strings.NewReader("local")), "audio/mpeg", nil
+		},
+	})
+	chain := ttschain.NewChain(ttschain.Options{
+		EnableBYOK: true, EnableLocal: true, Local: ttschain.NewLocalProvider(testLocal), BYOK: byok,
+	})
+	c := newServer(t, ttsH.Deps{Chain: chain, DefaultCredential: testDefaultCredential})
+	request := func(text string) *connect.Request[ttsv1.SynthesizeRequest] {
+		req := connect.NewRequest(&ttsv1.SynthesizeRequest{Text: text, Voice: "voice.feminine.warm"})
+		setBYOKFixture(req)
+		req.Header().Set(envelope.HeaderProcessingDestination, "local")
+		return req
+	}
+	res, err := c.Synthesize(t.Context(), request("local first paragraph"))
+	require.NoError(t, err)
+	require.Equal(t, "local", string(res.Msg.GetAudio()))
+	require.Equal(t, commonv1.ProviderTier_PROVIDER_TIER_LOCAL, res.Msg.GetProviderTier())
+	_, err = c.Synthesize(t.Context(), request("fail privately"))
+	require.Error(t, err)
+	require.Zero(t, defaultLookups.Load())
+	require.Zero(t, paidCalls.Load())
 }

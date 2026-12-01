@@ -69,22 +69,17 @@ type providerConfigReader interface {
 // This keeps engine identity in catalog.seed.json instead of repeating it in
 // the composition root when an engine is renamed or added to an existing
 // adapter family.
-func declaredLocalSTTEngineProviders(whisper, nativeStreaming, sherpa sttchain.Provider) map[string]sttchain.Provider {
-	byAdapter := map[string]sttchain.Provider{
-		"whisper-local": whisper,
-		"vrooli-stream": nativeStreaming,
-		"sherpa-stream": sherpa,
-	}
-	return declaredLocalSTTEngineProvidersFor(providercatalog.All(), byAdapter)
-}
-
 // declaredLocalSTTEngineProvidersFor lets a new provider reuse an implemented
 // engine family by declaring its STT adapter key and engine IDs in the catalog.
-func declaredLocalSTTEngineProvidersFor(declarations []providercatalog.Provider, byAdapter map[string]sttchain.Provider) map[string]sttchain.Provider {
+func declaredLocalSTTEngineProvidersFor(declarations []providercatalog.Provider, byAdapter map[string]localSTTAdapter) map[string]sttchain.Provider {
 	engines := make(map[string]sttchain.Provider)
 	for _, declaration := range declarations {
-		adapter, supported := byAdapter[declaration.STTEvalAdapterID]
-		if !supported || adapter == nil || declaration.Status != providercatalog.StatusActive || declaration.Tier != providercatalog.TierLocal {
+		factory := byAdapter[declaration.STTEvalAdapterID]
+		if factory == nil || declaration.Status != providercatalog.StatusActive || declaration.Tier != providercatalog.TierLocal {
+			continue
+		}
+		adapter := factory(declaration)
+		if adapter == nil {
 			continue
 		}
 		for _, engineID := range declaration.EngineIDs {
@@ -92,6 +87,34 @@ func declaredLocalSTTEngineProvidersFor(declarations []providercatalog.Provider,
 		}
 	}
 	return engines
+}
+
+type localSTTAdapter func(providercatalog.Provider) sttchain.Provider
+
+// Serving and evaluation share one protocol registry. The catalog supplies
+// model and engine identities, while each adapter owns its wire contract.
+func localSTTAdapters(env Env, whisper sttchain.Provider) map[string]localSTTAdapter {
+	return map[string]localSTTAdapter{
+		"whisper-local": func(providercatalog.Provider) sttchain.Provider { return whisper },
+		"vrooli-stream": func(providercatalog.Provider) sttchain.Provider { return sttchain.NewKyutaiProvider(env.KyutaiURL) },
+		"sherpa-stream": func(providercatalog.Provider) sttchain.Provider { return sttchain.NewSherpaProvider(env.SherpaURL) },
+		"nemo-speech-stream": func(provider providercatalog.Provider) sttchain.Provider {
+			var binding modelcatalog.Model
+			for _, model := range modelcatalog.Default().ByProvider(provider.ID) {
+				if model.RuntimeServedModelID == "" || model.RuntimeCompositionSHA256 == "" {
+					continue
+				}
+				if binding.ID != "" {
+					return nil
+				}
+				binding = model
+			}
+			if binding.ID == "" {
+				return nil
+			}
+			return sttchain.NewNemotronProvider(env.NemotronURL, binding.RuntimeModelID, binding.RuntimeServedModelID)
+		},
+	}
 }
 
 func applyStoredProviderRouting(ctx context.Context, reader providerConfigReader, coordinator *chains.Coordinator, env Env) error {
@@ -148,10 +171,8 @@ func BuildChains(
 	// whose resource is down fails its IsAvailable probe and is hidden in the
 	// picker.
 	whisperLocal := sttchain.NewLocalProvider(whisperSvc)
-	kyutaiLocal := sttchain.NewKyutaiProvider(env.KyutaiURL)
-	sherpaLocal := sttchain.NewSherpaProvider(env.SherpaURL)
 	virtualReplay := sttchain.NewVirtualReplayProvider()
-	localEngines := declaredLocalSTTEngineProviders(whisperLocal, kyutaiLocal, sherpaLocal)
+	localEngines := declaredLocalSTTEngineProvidersFor(providercatalog.All(), localSTTAdapters(env, whisperLocal))
 	// The replay-only engine is intentionally not part of the product catalog.
 	// Soak leases add it only to their isolated session.
 	localEngines["virtual-replay"] = virtualReplay

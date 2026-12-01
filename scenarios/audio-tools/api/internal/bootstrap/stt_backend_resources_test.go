@@ -27,9 +27,7 @@ func TestSTTBackendResourcesProjectDeclaredLocalEngines(t *testing.T) {
 
 func TestLocalSTTEngineAdaptersProjectCatalogEngineIDs(t *testing.T) {
 	whisper := sttchain.NewVirtualReplayProvider()
-	streaming := sttchain.NewVirtualReplayProvider()
-	sherpa := sttchain.NewVirtualReplayProvider()
-	got := declaredLocalSTTEngineProviders(whisper, streaming, sherpa)
+	got := declaredLocalSTTEngineProvidersFor(providercatalog.All(), localSTTAdapters(Env{}, whisper))
 	want := 0
 	for _, provider := range providercatalog.All() {
 		if provider.Status != providercatalog.StatusActive || provider.Tier != providercatalog.TierLocal {
@@ -55,7 +53,9 @@ func TestLocalSTTEngineAdapterCanBeAddedByDeclaration(t *testing.T) {
 		Tier: providercatalog.TierLocal, STTEvalAdapterID: "sherpa-stream",
 		EngineIDs: []string{"new-streaming-engine"},
 	}}
-	got := declaredLocalSTTEngineProvidersFor(declarations, map[string]sttchain.Provider{"sherpa-stream": adapter})
+	got := declaredLocalSTTEngineProvidersFor(declarations, map[string]localSTTAdapter{
+		"sherpa-stream": func(providercatalog.Provider) sttchain.Provider { return adapter },
+	})
 	if got["new-streaming-engine"] != adapter {
 		t.Fatalf("new declaration resolved to %v, want its registered adapter", got["new-streaming-engine"])
 	}

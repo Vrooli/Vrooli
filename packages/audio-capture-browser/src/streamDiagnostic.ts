@@ -57,6 +57,7 @@ export interface StreamTurnDiagnostic {
   firstPartialExcessLatencyMs?: number | null;
   sentSequence: number;
   processedSequence: number;
+  processedEndSample: number | null;
   /** Highest end-sample position covered by committed text, when provided. */
   committedSamples: number | null;
   retainedBytes: number;
@@ -214,6 +215,7 @@ export class StreamDiagnosticRecorder {
       firstPartialExcessLatencyMs: null,
       sentSequence: -1,
       processedSequence: -1,
+      processedEndSample: null,
       committedSamples: null,
       retainedBytes: 0,
       firstPartialLatencyMs: null,
@@ -277,7 +279,7 @@ export class StreamDiagnosticRecorder {
     this.snapshot.captureCallbackMaxCostRatio = Math.max(this.snapshot.captureCallbackMaxCostRatio ?? 0, ratio);
   }
 
-  signalObserved(samplesFromSignalToCallbackEnd = 0, signalSample?: bigint): void {
+  signalObserved(samplesFromSignalToCallbackEnd = 0, signalSample?: bigint, capturedAtMs = this.now()): void {
     this.snapshot.signalObserved = true;
     if (this.firstSignalAtMs === null) {
       // Capture callbacks deliver a block after its samples were recorded.
@@ -286,7 +288,7 @@ export class StreamDiagnosticRecorder {
       const sampleOffsetMs = Number.isFinite(samplesFromSignalToCallbackEnd)
         ? Math.max(0, samplesFromSignalToCallbackEnd)
         : 0;
-      this.firstSignalAtMs = this.now() - sampleOffsetMs;
+      this.firstSignalAtMs = capturedAtMs - sampleOffsetMs;
       this.snapshot.firstSignalAtMs = this.firstSignalAtMs;
       if (signalSample !== undefined && signalSample <= BigInt(Number.MAX_SAFE_INTEGER)) {
         this.snapshot.firstSignalSample = Number(signalSample);
@@ -350,6 +352,10 @@ export class StreamDiagnosticRecorder {
     this.snapshot.visibleRevisionCount += 1;
   }
 
+  finalCoverage(endSample: number): void {
+    this.snapshot.processedEndSample = endSample;
+  }
+
   committed(endSample?: number): void {
     if (endSample === undefined || !Number.isSafeInteger(endSample) || endSample <= 0) return;
     this.committedSample = Math.max(this.committedSample ?? 0, endSample);
@@ -370,9 +376,9 @@ export class StreamDiagnosticRecorder {
     this.event("state", "capture_started");
   }
 
-  stopRequested(): void {
+  stopRequested(atMs = this.now()): void {
     if (this.snapshot.stopRequestedAtMs != null) return;
-    this.snapshot.stopRequestedAtMs = this.now();
+    this.snapshot.stopRequestedAtMs = atMs;
     this.event("state", "stop_requested");
   }
 
@@ -385,8 +391,7 @@ export class StreamDiagnosticRecorder {
     this.event("state", "stream_final_tail");
   }
 
-  captureObserved(): void {
-    const now = this.now();
+  captureObserved(now = this.now()): void {
     if (this.firstCaptureAtMs === null) {
       this.firstCaptureAtMs = now;
       this.snapshot.firstCaptureAtMs = now;

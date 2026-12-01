@@ -40,6 +40,28 @@ func TestCompositionAliasCollisionRejectsDeclaration(t *testing.T) {
 	t.Fatal("ambiguous runtime alias hid the required composition")
 }
 
+func TestImplicitNativeEngineLanguageEligibility(t *testing.T) {
+	c := Default()
+	for _, tc := range []struct {
+		engine   string
+		language string
+		want     bool
+	}{
+		{"nemotron-streaming", "fr-CA", true},
+		{"nemotron-streaming", "es-ES", true},
+		{"nemotron-streaming", "th-TH", false},
+		{"sherpa-streaming", "en-US", true},
+		{"sherpa-streaming", "fr-CA", false},
+		{"sherpa-streaming", "auto", true},
+		{"kyutai", "fr-CA", true},
+		{"whisper-local", "th-TH", true},
+	} {
+		if got := c.EngineSupportsLanguage(tc.engine, tc.language); got != tc.want {
+			t.Errorf("EngineSupportsLanguage(%q, %q) = %v, want %v", tc.engine, tc.language, got, tc.want)
+		}
+	}
+}
+
 func TestEveryCapabilityHasModel(t *testing.T) {
 	c := Default()
 	for _, capability := range Capabilities {

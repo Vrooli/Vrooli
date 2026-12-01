@@ -4,29 +4,60 @@ import { createAudioWorkletPcmCapture, createCanonicalPcmCapture, preloadCanonic
 describe("canonical PCM capture", () => {
   afterEach(() => {
     Object.defineProperty(navigator, "webdriver", { configurable: true, value: undefined });
+    vi.unstubAllGlobals();
   });
 
-  it("uses the immediately scheduled graph for webdriver fake media", async () => {
-    Object.defineProperty(navigator, "webdriver", { configurable: true, value: true });
-    const disconnect = vi.fn();
-    const source = { connect: vi.fn(), disconnect };
-    const processor = { connect: vi.fn(), disconnect, onaudioprocess: null };
-    const gain = { gain: { value: 0 }, connect: vi.fn(), disconnect };
+  it.each([
+    { browser: "WebDriver with a worklet", webdriver: true, hasWorklet: true },
+    { browser: "a browser without a worklet", webdriver: false, hasWorklet: false },
+  ])("runs and releases the compatibility graph for $browser", async ({ webdriver, hasWorklet }) => {
+    Object.defineProperty(navigator, "webdriver", { configurable: true, value: webdriver });
+    if (hasWorklet) vi.stubGlobal("AudioWorkletNode", class {});
+    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    const processor = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null as ((event: AudioProcessingEvent) => void) | null };
+    const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
     const addModule = vi.fn(async () => {});
     const context = {
       sampleRate: 48_000,
-      audioWorklet: { addModule },
+      audioWorklet: hasWorklet ? { addModule } : undefined,
       createMediaStreamSource: vi.fn(() => source),
       createScriptProcessor: vi.fn(() => processor),
       createGain: vi.fn(() => gain),
       destination: {},
     } as unknown as AudioContext;
 
-    const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
+    const stream = {} as MediaStream;
+    const onFrame = vi.fn();
+    const capture = await createCanonicalPcmCapture(context, stream, onFrame);
 
-    expect(context.createScriptProcessor).toHaveBeenCalledOnce();
+    expect(context.createMediaStreamSource).toHaveBeenCalledWith(stream);
+    expect(context.createScriptProcessor).toHaveBeenCalledWith(1024, 1, 1);
     expect(addModule).not.toHaveBeenCalled();
+    expect(source.connect).toHaveBeenCalledWith(processor);
+    expect(processor.connect).toHaveBeenCalledWith(gain);
+    expect(gain.connect).toHaveBeenCalledWith(context.destination);
+    expect(gain.gain.value).toBe(0);
+    const process = processor.onaudioprocess;
+    expect(process).toBeTypeOf("function");
+    const input = Float32Array.of(0.25, -0.5, 0.125);
+    const event = { inputBuffer: { getChannelData: () => input } } as unknown as AudioProcessingEvent;
+    process?.(event);
+    input[0] = 0.5;
+    process?.(event);
+    expect(onFrame.mock.calls).toEqual([
+      [Float32Array.of(0.25, -0.5, 0.125), 48_000],
+      [Float32Array.of(0.5, -0.5, 0.125), 48_000],
+    ]);
+
+    source.disconnect.mockImplementation(() => { throw new Error("already disconnected"); });
     capture.stop();
+    capture.stop();
+    expect(processor.onaudioprocess).toBeNull();
+    expect(source.disconnect).toHaveBeenCalledOnce();
+    expect(processor.disconnect).toHaveBeenCalledOnce();
+    expect(gain.disconnect).toHaveBeenCalledOnce();
+    process?.(event);
+    expect(onFrame).toHaveBeenCalledTimes(2);
   });
 
   it("preloads the worklet module for a real voice gesture", async () => {
@@ -87,9 +118,14 @@ describe("canonical PCM capture", () => {
       const first = createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
       expect(navigator.webdriver).toBeUndefined();
       expect(addModule).toHaveBeenCalledOnce();
-      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(49);
+      expect(context.createScriptProcessor).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       const fallback = await first;
       expect(context.createScriptProcessor).toHaveBeenCalledOnce();
+      expect(processorNames).toEqual([]);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(950);
       expect(revokeObjectURL).toHaveBeenCalledOnce();
       fallback.stop();
 
@@ -107,6 +143,63 @@ describe("canonical PCM capture", () => {
       expect(registeredNames[1]).not.toBe(registeredNames[0]);
       expect(processorNames).toEqual([registeredNames[1]]);
       retry.stop();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps a working worklet and discards queued worklet frames before fallback capture", async () => {
+    vi.useFakeTimers();
+    const portMessage = (): MessageEvent<Float32Array> => ({ data: Float32Array.of(0.25) }) as MessageEvent<Float32Array>;
+    class FakeAudioWorkletNode {
+      port = { onmessage: null as ((event: MessageEvent<Float32Array>) => void) | null };
+      connect = vi.fn();
+      disconnect = vi.fn();
+      constructor() { worklets.push(this); }
+    }
+    const worklets: FakeAudioWorkletNode[] = [];
+    const fallback = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null as ((event: AudioProcessingEvent) => void) | null };
+    const context = {
+      sampleRate: 48_000,
+      audioWorklet: { addModule: vi.fn(async () => {}) },
+      createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
+      createScriptProcessor: vi.fn(() => fallback),
+      createGain: vi.fn(() => ({ gain: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })),
+      destination: {},
+    } as unknown as AudioContext;
+    vi.stubGlobal("AudioWorkletNode", FakeAudioWorkletNode);
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:test-vrooli-pcm-capture"),
+      revokeObjectURL: vi.fn(),
+    });
+    try {
+      const onFrame = vi.fn();
+      const working = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
+      worklets[0]?.port.onmessage?.(portMessage());
+      await vi.advanceTimersByTimeAsync(80);
+      expect(onFrame).toHaveBeenCalledOnce();
+      expect(context.createScriptProcessor).not.toHaveBeenCalled();
+      working.stop();
+
+      onFrame.mockClear();
+      const stalled = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
+      const queuedWorkletFrame = worklets[1]?.port.onmessage;
+      expect(queuedWorkletFrame).toBeTypeOf("function");
+      await vi.advanceTimersByTimeAsync(80);
+      expect(worklets[1]?.port.onmessage).toBeNull();
+      expect(worklets[1]?.disconnect).toHaveBeenCalledOnce();
+      expect(context.createScriptProcessor).toHaveBeenCalledOnce();
+      queuedWorkletFrame?.(portMessage());
+      expect(onFrame).not.toHaveBeenCalled();
+      const fallbackFrame = fallback.onaudioprocess;
+      const frame = Float32Array.of(0.5, -0.25);
+      const event = { inputBuffer: { getChannelData: () => frame } } as unknown as AudioProcessingEvent;
+      fallbackFrame?.(event);
+      expect(onFrame).toHaveBeenCalledWith(frame, 48_000);
+      stalled.stop();
+      fallbackFrame?.(event);
+      expect(onFrame).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
       vi.unstubAllGlobals();
@@ -134,6 +227,67 @@ describe("canonical PCM capture", () => {
       const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
       expect(addModule).toHaveBeenCalledOnce();
       expect(revokeObjectURL).toHaveBeenCalledOnce();
+      expect(context.createScriptProcessor).toHaveBeenCalledOnce();
+      capture.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("releases a partly connected worklet before starting the compatibility graph", async () => {
+    const stuckSource = { connect: vi.fn(), disconnect: vi.fn() };
+    const failedWorklet = { connect: vi.fn(), disconnect: vi.fn(), port: { onmessage: null } };
+    const stuckGain = {
+      gain: { value: 1 },
+      connect: vi.fn(() => { throw new Error("device disappeared during graph setup"); }),
+      disconnect: vi.fn(),
+    };
+    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    const fallback = { connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null };
+    const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+    const createMediaStreamSource = vi.fn().mockReturnValueOnce(stuckSource).mockReturnValue(source);
+    const createScriptProcessor = vi.fn(() => fallback);
+    const context = {
+      audioWorklet: { addModule: vi.fn(async () => {}) },
+      createMediaStreamSource,
+      createScriptProcessor,
+      createGain: vi.fn().mockReturnValueOnce(stuckGain).mockReturnValue(gain),
+      destination: {},
+    } as unknown as AudioContext;
+    vi.stubGlobal("AudioWorkletNode", class {
+      constructor() { return failedWorklet; }
+    });
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:test-vrooli-pcm-capture"),
+      revokeObjectURL: vi.fn(),
+    });
+
+    const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
+    expect(stuckSource.disconnect).toHaveBeenCalledBefore(createScriptProcessor);
+    expect(failedWorklet.disconnect).toHaveBeenCalledBefore(createScriptProcessor);
+    expect(stuckGain.disconnect).toHaveBeenCalledBefore(createScriptProcessor);
+    expect(failedWorklet.port.onmessage).toBeNull();
+    expect(source.connect).toHaveBeenCalledWith(fallback);
+    capture.stop();
+  });
+
+  it("starts the compatibility graph if a worklet module URL cannot be created", async () => {
+    const addModule = vi.fn();
+    const context = {
+      audioWorklet: { addModule },
+      createMediaStreamSource: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn() })),
+      createScriptProcessor: vi.fn(() => ({ connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null })),
+      createGain: vi.fn(() => ({ gain: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() })),
+      destination: {},
+    } as unknown as AudioContext;
+    vi.stubGlobal("AudioWorkletNode", class {});
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => { throw new Error("blob unavailable"); }),
+    });
+
+    try {
+      const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
+      expect(addModule).not.toHaveBeenCalled();
       expect(context.createScriptProcessor).toHaveBeenCalledOnce();
       capture.stop();
     } finally {
@@ -176,7 +330,13 @@ describe("canonical PCM capture", () => {
       expect(onFrame).toHaveBeenCalledOnce();
       expect(onFrame).toHaveBeenCalledWith(transferred, 48_000);
       expect(onFrame.mock.calls[0]?.[0]).toBe(transferred);
+      source.disconnect.mockImplementation(() => { throw new Error("already disconnected"); });
       capture.stop();
+      capture.stop();
+      expect(workletNode?.port.onmessage).toBeNull();
+      expect(source.disconnect).toHaveBeenCalledOnce();
+      expect(workletNode?.disconnect).toHaveBeenCalledOnce();
+      expect(gain.disconnect).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
     }

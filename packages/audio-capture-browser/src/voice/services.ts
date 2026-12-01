@@ -8,10 +8,13 @@ export interface VoiceCoreWakeWordConfig {
     samples: Array<{ audio: Uint8Array }>;
     label: string;
     updatedAt: string;
+    threshold?: number;
   } | null;
 }
 
 export interface VoiceCoreServices {
+  /** Host can hand an early local capture to either streaming or batch. */
+  prepareCaptureBeforeReadiness?: typeof import("./coldCapture").prepareColdVoiceCapture;
   PcmVoiceStreamProvider: new () => PcmVoiceStreamProvider;
   getVoiceStreamConfig: () => Promise<unknown>;
   getWakeWordConfig: () => Promise<VoiceCoreWakeWordConfig>;

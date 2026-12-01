@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DuplexAudio, VoicePcmEncoder, VoicePcmPlayback } from "./duplexAudio";
-import { getActiveMicLeases, _resetMicOwnershipForTesting } from "./voice/micOwnership";
+import { getActiveMicLeases, subscribeMicLeases, _resetMicOwnershipForTesting } from "./voice/micOwnership";
 import { selectStaleLeases } from "./voice/micLifecyclePolicy";
 
 const mocks = vi.hoisted(() => ({ capture: vi.fn(), context: vi.fn(), idle: vi.fn() }));
@@ -38,7 +38,11 @@ describe("native duplex media", () => {
   it("releases a microphone that arrives after cancellation", async () => {
     const mic = microphone(); let resolve!: (stream: MediaStream) => void;
     vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise<MediaStream>((r) => { resolve = r; }) } });
+    const observeLease = vi.fn();
+    const unsubscribe = subscribeMicLeases(observeLease);
     const media = new DuplexAudio(callbacks()); const pending = media.start("websocket"); media.stop(); resolve(mic.stream); await pending;
+    unsubscribe();
+    expect(observeLease).not.toHaveBeenCalled();
     expect(mic.track.stop).toHaveBeenCalledOnce(); expect(getActiveMicLeases()).toHaveLength(0); expect(mocks.capture).not.toHaveBeenCalled();
   });
   it("gates audio on connection and mute, then releases capture once", async () => {
@@ -63,6 +67,33 @@ describe("native duplex media", () => {
     const chunk = { data: btoa("\0".repeat(24_000)), sampleRate: 24_000, numChannels: 1, samplesPerChannel: 12_000, itemId: null };
     for (let i = 0; i < 5; i++) playback.append(chunk);
     expect(() => playback.append(chunk)).toThrow("fell behind"); playback.stop(); expect(sources.every((s) => s.stop.mock.calls.length === 1)).toBe(true);
+  });
+  it("counts only device-rendered samples across queued buffers and declines an unavailable clock", () => {
+    const stop = vi.fn();
+    const context = {
+      state: "running", currentTime: 0, destination: {},
+      getOutputTimestamp: vi.fn(() => ({ contextTime: 0.75, performanceTime: performance.now() })),
+      createBuffer: (_channels: number, length: number) => ({ length, duration: length / 24_000, getChannelData: () => new Float32Array(length) }),
+      createBufferSource: () => ({ buffer: null, connect: vi.fn(), start: vi.fn(), stop, disconnect: vi.fn(), onended: null }),
+    };
+    const playback = new VoicePcmPlayback(context as unknown as AudioContext);
+    const chunk = { data: btoa("\0".repeat(24_000)), sampleRate: 24_000, numChannels: 1, samplesPerChannel: 12_000, itemId: "item", responseId: "response" };
+    playback.append(chunk);
+    playback.append(chunk);
+    context.currentTime = 0.875;
+    expect(playback.stopWithPosition()).toEqual({ itemId: "item", responseId: "response", audioEndMs: 750 });
+    expect(stop).toHaveBeenCalledTimes(2);
+
+    playback.append(chunk);
+    context.getOutputTimestamp.mockReturnValue({ contextTime: 0, performanceTime: 0 });
+    expect(playback.stopWithPosition()).toBeNull();
+    expect(stop).toHaveBeenCalledTimes(3);
+
+    context.getOutputTimestamp.mockReturnValue({ contextTime: 0.75, performanceTime: performance.now() });
+    playback.append(chunk);
+    playback.append({ ...chunk, itemId: "different-item" });
+    expect(playback.stopWithPosition()).toBeNull();
+    expect(stop).toHaveBeenCalledTimes(5);
   });
 });
 

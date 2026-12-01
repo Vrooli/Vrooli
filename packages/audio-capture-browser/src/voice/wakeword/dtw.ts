@@ -11,9 +11,11 @@ import {
   SCORE_MIDPOINT_Z,
   SCORE_SLOPE,
   UNCALIBRATED_MIDPOINT_DISTANCE,
-  UNCALIBRATED_SLOPE,
   type EngineCalibration,
 } from "./types";
+
+/** Limit enrollment-dependent tightening so repeated takes tolerate channel and tempo shifts. */
+const MIN_CALIBRATED_MIDPOINT_DISTANCE = UNCALIBRATED_MIDPOINT_DISTANCE - 0.02;
 
 /**
  * Euclidean distance between two equal-length vectors, over coefficients
@@ -66,93 +68,73 @@ export function dtwDistance(
   const lengthDiff = Math.abs(n - m);
   const bandWidth = Math.max(10, lengthDiff, Math.ceil(Math.max(n, m) * bandRatio));
 
-  // Cost matrix — only allocate what the band requires.
-  // Using two rows (current + previous) for O(m) space.
-  const INF = Infinity;
-  let prev = new Float64Array(m).fill(INF);
-  let curr = new Float64Array(m).fill(INF);
-
   const seq1Zero = seq1[0];
   const seq2Zero = seq2[0];
   if (!seq1Zero || !seq2Zero) return Infinity;
 
+  // The band's right edge advances monotonically, so new columns still have
+  // their initial Infinity. Track the current left and previous diagonal
+  // costs in scalars as each previous-row value is overwritten.
+  const row = new Float64Array(m).fill(Infinity);
+
   // Initialize (0,0). The origin is reached by a diagonal step, so it carries
   // the diagonal weight of 2× under the symmetric pattern.
-  prev[0] = 2 * euclidean(seq1Zero, seq2Zero, startCoeff);
+  row[0] = 2 * euclidean(seq1Zero, seq2Zero, startCoeff);
 
   // Fill first row within band — only horizontal moves are available here, each
   // weighted 1×.
   for (let j = 1; j < m && j <= bandWidth; j++) {
     const seq2j = seq2[j];
     if (!seq2j) continue;
-    prev[j] = (prev[j - 1] ?? INF) + euclidean(seq1Zero, seq2j, startCoeff);
+    row[j] = row[j - 1] + euclidean(seq1Zero, seq2j, startCoeff);
   }
 
   // Fill remaining rows
   for (let i = 1; i < n; i++) {
-    curr.fill(INF);
-    const jMin = Math.max(0, i - bandWidth);
-    const jMax = Math.min(m - 1, i + bandWidth);
     const seq1i = seq1[i];
     if (!seq1i) continue;
+    const jMin = Math.max(0, i - bandWidth);
+    const jMax = Math.min(m - 1, i + bandWidth);
+    // A NaN band has no reachable cells beyond the origin.
+    if (!(jMin <= jMax)) return Infinity;
+
+    let left = Infinity;
+    let diagonal = jMin === 0 ? Infinity : row[jMin - 1];
 
     for (let j = jMin; j <= jMax; j++) {
+      const above = row[j];
       const seq2j = seq2[j];
-      if (!seq2j) continue;
-      const cost = euclidean(seq1i, seq2j, startCoeff);
-      // Symmetric step weights: vertical/horizontal add 1×cost, diagonal adds
-      // 2×cost (it advances both indices, so it "earns" a double cost but skips
-      // a cell). prev[j] is the vertical predecessor (i-1, j); curr[j-1] is the
-      // horizontal predecessor (i, j-1); prev[j-1] is the true diagonal (i-1, j-1).
-      let best = (prev[j] ?? INF) + cost; // vertical (i-1, j)
-      if (j > 0) {
-        best = Math.min(best, (curr[j - 1] ?? INF) + cost); // horizontal (i, j-1)
-        best = Math.min(best, (prev[j - 1] ?? INF) + 2 * cost); // diagonal (i-1, j-1)
+      if (seq2j) {
+        const cost = euclidean(seq1i, seq2j, startCoeff);
+        left = Math.min(above + cost, left + cost, diagonal + 2 * cost);
+      } else {
+        left = Infinity;
       }
-      curr[j] = best;
+      row[j] = left;
+      diagonal = above;
     }
-
-    [prev, curr] = [curr, prev];
   }
 
   // Normalize by total step weight (n + m), which the symmetric pattern above
   // makes exact regardless of how many diagonal vs. straight moves the path took.
-  const rawDistance = prev[m - 1] ?? INF;
-  return rawDistance / (n + m);
+  return row[m - 1] / (n + m);
 }
 
-/**
- * Map a normalized DTW distance to a calibrated 0–1 similarity score, relative
- * to how consistent the user's own enrollment samples are with each other.
- *
- *   z = (distance - μ) / σ
- *   score = 1 / (1 + exp(SCORE_SLOPE * (z - SCORE_MIDPOINT_Z)))
- *
- * distance == μ (as close as the user's takes are to each other) → ≈0.99;
- * distance == μ + SCORE_MIDPOINT_Z·σ → 0.5; further out → low. Monotonically
- * decreasing in distance.
- */
+/** Use enrollment consistency as a bounded adjustment to absolute acoustic similarity. */
 export function calibratedScore(distance: number, calibration: EngineCalibration): number {
-  if (!isFinite(distance)) return 0;
-  const z = (distance - calibration.mu) / calibration.sigma;
-  const score = 1 / (1 + Math.exp(SCORE_SLOPE * (z - SCORE_MIDPOINT_Z)));
-  return Math.max(0, Math.min(1, score));
+  const estimatedMidpoint = calibration.mu + SCORE_MIDPOINT_Z * calibration.sigma;
+  if (!Number.isFinite(estimatedMidpoint)) return uncalibratedScore(distance);
+  const midpoint = Math.max(MIN_CALIBRATED_MIDPOINT_DISTANCE, Math.min(UNCALIBRATED_MIDPOINT_DISTANCE, estimatedMidpoint));
+  return matchScore(distance, midpoint);
 }
 
-/**
- * Fallback score mapping when no enrollment calibration is available (<2 samples
- * or a pre-calibration comparison). Maps the raw normalized distance directly
- * through a logistic seeded by UNCALIBRATED_MIDPOINT_DISTANCE / UNCALIBRATED_SLOPE.
- */
+/** Compare a single take or a set without a usable consistency estimate. */
 export function uncalibratedScore(distance: number): number {
-  if (!isFinite(distance)) return 0;
-  if (distance === 0) return 1;
-  const score = 1 / (1 + Math.exp(UNCALIBRATED_SLOPE * (distance - UNCALIBRATED_MIDPOINT_DISTANCE)));
-  return Math.max(0, Math.min(1, score));
+  return matchScore(distance, UNCALIBRATED_MIDPOINT_DISTANCE);
 }
 
-/** Legacy score helper retained for existing enrollment-test callers. */
-export function distanceToScore(distance: number, scale: number = 1): number {
+function matchScore(distance: number, midpoint: number): number {
   if (!Number.isFinite(distance)) return 0;
-  return 1 / (1 + distance * scale);
+  if (distance === 0) return 1;
+  return 1 / (1 + Math.exp(SCORE_SLOPE * (distance - midpoint)));
 }

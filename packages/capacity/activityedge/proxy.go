@@ -12,11 +12,9 @@
 // `vrooli capacity activity` CLI, so the broker can protect whisper while it is
 // working and reclaim its VRAM when it is idle.
 //
-// It is FAIL-OPEN and transparent: it forwards every request/response unchanged
-// (headers, status, streaming, multipart) and swallows every capacity error —
-// transcription must never break because the broker is down. Capacity calls run
-// OFF the request path (a background reporter goroutine), so the proxy adds
-// negligible latency.
+// Capacity reporting is best effort and runs off the request path. For an
+// enrolled managed Whisper worker, the transport separately checks the native
+// generation before delivering inference output.
 //
 // The edge owns the canonical client port (8090). The native server listens on
 // the internal host port (18090), so "server healthy but 8090 down" means the
@@ -83,9 +81,13 @@ type resourceSpec struct {
 }
 
 var resourceSpecs = map[string]resourceSpec{
-	"whisper":              {listen: "127.0.0.1:8090", upstream: "127.0.0.1:18090", routes: map[string][]string{http.MethodPost: {"/asr"}}, native: true},
-	"kokoro":               {listen: "127.0.0.1:8880", upstream: "127.0.0.1:18880", routes: map[string][]string{http.MethodPost: {"/v1/audio/speech"}}},
-	"kyutai-stt":           {listen: "127.0.0.1:8094", upstream: "127.0.0.1:18094", routes: map[string][]string{http.MethodGet: {"/v1/stream"}}},
+	"whisper":    {listen: "127.0.0.1:8090", upstream: "127.0.0.1:18090", routes: map[string][]string{http.MethodPost: {"/asr", "/inference"}}, native: true},
+	"kokoro":     {listen: "127.0.0.1:8880", upstream: "127.0.0.1:18880", routes: map[string][]string{http.MethodPost: {"/v1/audio/speech"}}},
+	"kyutai-stt": {listen: "127.0.0.1:8094", upstream: "127.0.0.1:18094", routes: map[string][]string{http.MethodGet: {"/v1/stream"}}},
+	"nemotron-stt": {listen: "127.0.0.1:8096", upstream: "127.0.0.1:18096", routes: map[string][]string{
+		http.MethodGet:  {"/v1/audio/transcriptions/realtime"},
+		http.MethodPost: {"/v1/audio/transcriptions"},
+	}},
 	"ace-step":             {listen: "127.0.0.1:8895", upstream: "127.0.0.1:18895", routes: map[string][]string{http.MethodPost: {"/v1/compose", "/v1/capacity/degrade"}}},
 	"stable-audio-3":       {listen: "127.0.0.1:8896", upstream: "127.0.0.1:18896", routes: map[string][]string{http.MethodPost: {"/v1/compose"}}},
 	"songgen":              {listen: "127.0.0.1:8897", upstream: "127.0.0.1:18897", routes: map[string][]string{http.MethodPost: {"/v1/compose"}}},
@@ -275,6 +277,12 @@ func ForResource(resource string) (*Handlers, error) {
 	}
 	h := New(name, spec.listen, spec.upstream, spec.matcher())
 	h.Native = spec.native
+	if name == "whisper" {
+		// A native /load call changes the recognizer in place, outside the
+		// managed model selection, quota and restart contract.
+		h.Reject = MatchPaths([]string{http.MethodPost}, "/load")
+		h.RejectMessage = "Whisper model selection belongs to the managed resource lifecycle"
+	}
 	if name == "ollama" {
 		// Missing-model acquisition must use resource-ollama ensure, which
 		// preflights an immutable manifest and holds a shared disk-job lease.
@@ -378,7 +386,12 @@ func (h *Handlers) Run(args []string) error {
 		}
 		cancel()
 	}
-	controlServer, controlListener, err := serveControlSocket(*controlSocket, h)
+	var managedWhisperASR http.Handler
+	if h.resource() == "whisper" && *native && strings.HasPrefix(*upstream, "unix://") && h.env(WhisperInferenceOwnerEnv, "") != "" {
+		// Use the same admission, activity and inference fence on both listeners.
+		managedWhisperASR = srv.Handler
+	}
+	controlServer, controlListener, err := serveControlSocket(*controlSocket, h, managedWhisperASR)
 	if err != nil {
 		return fmt.Errorf("activity edge control socket: %w", err)
 	}
@@ -526,9 +539,17 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 			return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
 		}
 	}
+	var publicTransport http.RoundTripper = transport
+	if h.resource() == "whisper" && native {
+		ownerPath := ""
+		if unixUpstream {
+			ownerPath = h.env(WhisperInferenceOwnerEnv, "")
+		}
+		publicTransport = &whisperInferenceFence{path: ownerPath, base: transport}
+	}
 	if h.Wake != nil {
 		proxy.Transport = wakeRoundTripper{
-			Base: transport, Wake: h.Wake,
+			Base: publicTransport, Wake: h.Wake,
 			WakeContext: func(parent context.Context) (context.Context, func(), bool) {
 				h.trackerMu.Lock()
 				tr := h.tracker
@@ -540,13 +561,17 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 			},
 		}
 	} else {
-		proxy.Transport = transport
+		proxy.Transport = publicTransport
 	}
 	// FlushInterval -1 streams responses (and SSE/chunked) through immediately
 	// rather than buffering — transparency for any streaming transcription.
 	proxy.FlushInterval = -1
 	// A dead upstream must not crash the proxy: surface 502 and keep serving.
-	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
+	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, err error) {
+		if errors.Is(err, errWhisperWorkerChanged) {
+			http.Error(w, "managed Whisper worker changed", http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusBadGateway)
 	}
 

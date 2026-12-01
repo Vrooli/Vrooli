@@ -33,3 +33,23 @@ func TestNormalizePunctuation(t *testing.T) {
 		})
 	}
 }
+
+func TestRestoreSentenceSpacing(t *testing.T) {
+	tests := []struct {
+		recognized, punctuated, want string
+	}{
+		{"LEAVE THE CLEAR MESSAGE FINALLY CHECK", "LEAVE THE CLEAR MESSAGE.FINALLY, CHECK.", "LEAVE THE CLEAR MESSAGE. FINALLY, CHECK."},
+		{"TEST IT NOW IT WORKS", "Test it now.It works.", "Test it now. It works."},
+		{"YES NOW AGAIN", "Yes.Now.Again.", "Yes. Now. Again."},
+		{"GO TO EXAMPLE.COM IN THE U.S.", "Go to example.com in the U.S.", "Go to example.com in the U.S."},
+		{"VERSION 2.5 IS HERE", "Version 2.5 is here.", "Version 2.5 is here."},
+		{"HELLO THERE", "HELLO. THERE.", "HELLO. THERE."},
+		{"HELLO WORLD", "HELLO.THERE.", "HELLO.THERE."},
+		{"你好世界", "你好.世界", "你好.世界"},
+	}
+	for _, tt := range tests {
+		if got := restoreSentenceSpacing(tt.recognized, tt.punctuated); got != tt.want {
+			t.Errorf("restoreSentenceSpacing(%q, %q) = %q, want %q", tt.recognized, tt.punctuated, got, tt.want)
+		}
+	}
+}

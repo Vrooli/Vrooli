@@ -36,11 +36,6 @@ func (h *connectHandler) reportStreamActive(ctx context.Context, engineID string
 	if h.deps.Capacity == nil || h.deps.Registry == nil {
 		return ""
 	}
-	if engineID == "" {
-		if resolution, err := h.resolveEngine(ctx); err == nil {
-			engineID = resolution.Selected
-		}
-	}
 	engine, ok := h.deps.Registry.Engine(engineID)
 	if !ok || engine.Kind != sttengine.KindLocalResource || engine.Resource == "" {
 		return ""
@@ -136,7 +131,8 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 
 	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: currentSpeakerIsolation(h.deps), SpeakerExtraction: currentSpeakerExtraction(h.deps)})
 	admissionCtx, cancelAdmission := context.WithTimeout(ctx, streamAdmissionTimeout)
-	run, selectedRoute, err := seg.Prepare(admissionCtx, start, cfg)
+	prepared, err := seg.Prepare(admissionCtx, start, cfg)
+	selectedRoute := prepared.NativeRoute
 	admissionErr := admissionCtx.Err()
 	cancelAdmission()
 	var mismatch *sttchain.StreamCompositionError
@@ -178,7 +174,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		}
 	}
 	runTurn := func(ownerCtx context.Context, ownerStream transcribeStreamTransport, retained bool) error {
-		return h.runAdmittedStream(ownerCtx, ownerStream, registry, ledger, resumed, &start, cfg, run, accepted, retained)
+		return h.runAdmittedStream(ownerCtx, ownerStream, registry, ledger, resumed, &start, cfg, prepared, accepted, retained)
 	}
 	if selectedRoute.Actor != "" {
 		cfg.EngineID, cfg.RequestEngineID = selectedRoute.EngineID, selectedRoute.EngineID
@@ -195,7 +191,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 func (h *connectHandler) runAdmittedStream(
 	ctx context.Context, stream transcribeStreamTransport, registry *session.Registry, ledger *session.Ledger,
 	resumed bool, start *sttchain.StreamStart, cfg sttpkg.StreamConfig,
-	run func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error,
+	prepared segmenter.PreparedStream,
 	accepted *sttv1.TranscribeStreamEvent, retained bool,
 ) error {
 	// Confirm admission before the client starts sending PCM. Browser consumers
@@ -232,11 +228,7 @@ func (h *connectHandler) runAdmittedStream(
 	// idle when the session ends. Bracketing the session — not each segment —
 	// avoids active/idle thrash from the per-segment Transcribe calls. Idle uses
 	// a detached context because streamCtx is cancelled on session teardown.
-	activeEngine := cfg.EngineID
-	if cfg.RequestEngineID != "" {
-		activeEngine = cfg.RequestEngineID
-	}
-	if claimID := h.reportStreamActive(ctx, activeEngine); claimID != "" {
+	if claimID := h.reportStreamActive(ctx, prepared.LocalEngineID); claimID != "" {
 		defer h.deps.Capacity.Idle(context.WithoutCancel(ctx), claimID)
 	}
 
@@ -260,7 +252,7 @@ func (h *connectHandler) runAdmittedStream(
 				logStreamHandlerFailure(h.deps.Logger, "park_native_replay", releaseNativeRun())
 			}()
 		}
-		runErrCh <- run(streamCtx, *start, chunkCh, events)
+		runErrCh <- prepared.Run(streamCtx, *start, chunkCh, events)
 	}()
 
 	if retained {

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated": "2026-11-20",
+  "generated": "2026-12-01",
   "source": "audio-tools model-policy review (MATURATION-PROGRAM.md Phase 4) plus vendor model cards; uncertain values are stated as uncertain in notes; GPT-Live published model card and pricing (accessed 2026-11-20)",
   "notes": [
     "Model choice is data plus evidence. This seed declares static facts; the selector applies policy; the qualification harness promotes.",
@@ -23,8 +23,9 @@
     "engine_ids": "STT engine ids (sttengine manifest ids); empty for non-STT records and remote BYOK/gateway/browser providers",
     "engine_defaults": "engine ids for which this model is the explicit model default; each id must also occur in engine_ids, and a single model may be declared per capability/engine",
     "capability": "stt | tts | summarize | speaker | duplex",
-    "runtime": "execution backend (whisper.cpp | kyutai | sherpa-onnx | kokoro | onnxruntime | pytorch | vllm | byok | gateway | browser)",
-    "runtime_model_id": "model identifier passed to a resource protocol when it differs from the canonical registry id",
+    "runtime": "execution backend (whisper.cpp | kyutai | nemo-speech.cpp | sherpa-onnx | kokoro | onnxruntime | pytorch | vllm | byok | gateway | browser)",
+    "runtime_model_id": "runtime model identity when it differs from the canonical registry id; also the protocol name unless runtime_served_model_id is set",
+    "runtime_served_model_id": "vendor protocol model name when it differs from the runtime model identity reported by Audio Tools",
     "batch_adapter_id": "declared protocol adapter used for explicit local batch routes; models can share an implemented adapter",
     "artifact": "resource artifact identity for local weights: {resource, name}; resource.json owns URL, checksum, size, and install layout. Required for readiness=available local runtimes.",
     "languages": "language tags; mul=multiple, und=undetermined",
@@ -43,6 +44,7 @@
   "known_provider_ids": [
     "whisper-stt",
     "kyutai-stt",
+    "nemotron-asr",
     "sherpa-stt",
     "kokoro-tts",
     "ollama",
@@ -526,6 +528,49 @@
       "notes": "Candidate quality tier. The 16 GB VRAM figure is an estimate for the 2.6B checkpoint plus decoder overhead and is not measured on this host."
     },
     {
+      "id": "nemotron-3.5-asr-streaming-0.6b",
+      "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B (Q8_0)",
+      "provider_ids": ["nemotron-asr"],
+      "engine_ids": ["nemotron-streaming"],
+      "capability": "stt",
+      "runtime": "nemo-speech.cpp",
+      "runtime_model_id": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+      "runtime_served_model_id": "nemotron-3.5-asr-streaming-0.6b",
+      "runtime_composition_sha256": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae",
+      "artifact": {
+        "resource": "nemotron-stt",
+        "name": "nemotron-3.5-asr-streaming-0.6b-q8_0"
+      },
+      "languages": [
+        "en", "es", "fr", "it", "pt", "nl", "de", "tr", "ru", "ar", "hi", "ja", "ko", "vi", "uk",
+        "pl", "sv", "cs", "nb", "da", "bg", "fi", "hr", "sk", "zh", "hu", "ro", "et"
+      ],
+      "size_mb_approx": 742,
+      "params": "0.6B",
+      "license": "OpenMDW-1.1",
+      "commercial_use": "yes",
+      "license_notes": "NVIDIA publishes the model under NVIDIA Open Model License (OpenMDW 1.1) and states that commercial use is permitted under those terms.",
+      "source": {
+        "url": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+        "repo": "https://github.com/NVIDIA/NeMo-Speech.cpp"
+      },
+      "readiness": "available",
+      "roles": ["fast", "quality"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": ["linux/amd64"]
+      },
+      "benchmarks": {
+        "wer": 4.15,
+        "rtf": 14.6,
+        "notes": "AT1-STRONGER-DICTATION-MODEL, operator-directed 2026-11-30 run: on 112 English speech turns, 51 lexical edits in 1,229 words versus Sherpa's 68, and 104 exact last-two-word matches versus 99 (nemotron/score.json). 14.6x unpaced Vulkan throughput on RTX 4070 Ti Super (nemotron/corpus-bench.json). Separate four-core CPU canary ran at 1.94x on a 15.04 s clip (nemotron/known-15s-cpu-bench.json). Serial-configured Vulkan WebSocket at microphone pace gave first text at about 970 ms, preserved the exact short and long closing phrases, and returned empty text for silence (nemotron/serial-paced/paced-summary.json). Evidence is scoped to English read speech and one Linux host."
+      },
+      "notes": "June 4, 2026 multilingual streaming model with NVIDIA's 32 out-of-box locales. The pinned Q8_0 weights run in NeMo-Speech.cpp v0.3.0 with serial batching. Automatic stream selection uses live route admission and the STT engine performance order. The generic STT default and catalog promotion evidence remain separately governed."
+    },
+    {
       "id": "sherpa-zipformer-en-2023-06-26",
       "name": "sherpa-onnx Zipformer English (2023-06-26, streaming)",
       "provider_ids": [
@@ -667,6 +712,8 @@
       ],
       "capability": "stt",
       "runtime": "sherpa-onnx",
+      "runtime_model_id": "sherpa-onnx/streaming-zipformer-en-kroko-2025-08-06",
+      "runtime_composition_sha256": "ac813ed3d0b818b0f84ad28ac001d8ab0a7a325059da5c2eb13bd0aa08654784",
       "artifact": {
         "resource": "sherpa-onnx",
         "name": "streaming-zipformer-en-kroko-2025-08-06"
@@ -700,9 +747,9 @@
         ]
       },
       "benchmarks": {
-        "notes": "2026-11-20 one-host check: upstream file CLI transcribed the full clip; the WebSocket server path stopped after ~1.4 s on the 2.6 s clip. Treat as an adapter bug, not a model-quality verdict. 2026-11-24 follow-up: the native model and WebSocket smoke tests pass on an 11 s JFK fixture; at 100 ms packet cadence first text arrived after 1.5 s of captured audio, and the checked reference opening/final suffix matched. One clean utterance only: no percentile, held-out corpus, memory, platform, timestamp, or commercial-license qualification."
+        "notes": "2026-12-01 paired Linux CPU screen: 19 of 704 lexical word edits versus 38 with the default FP32 Zipformer on 58 natural-speech turns. Exact final two words on 55 of 58 versus 50. Three paced native controls emitted a first partial at 1.53–1.55 s versus 1.22–1.23 s. The full 360-source November VCTK comparison also favored Kroko on clean and noisy English. Physical-mic quality, device portability and commercial distribution remain open."
       },
-      "notes": "On-demand 68 MB Kroko community model. A bounded 1.2 s finalization tail fixes the reproduced JFK ending truncation in the native streaming adapter. Keep it experimental pending corpus quality, latency, timestamp, and license qualification; this smoke result does not justify changing the runtime default."
+      "notes": "On-demand 68 MB Kroko community model for explicit local attachment. Audio Tools verifies the exact encoder, decoder, joiner, tokens, and punctuation composition before forwarding PCM. The default streaming model remains the existing FP32 Zipformer."
     },
     {
       "id": "rumble-2-flash",

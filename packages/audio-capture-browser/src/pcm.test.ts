@@ -79,6 +79,26 @@ describe("StreamingPcm16Resampler", () => {
     expect(Array.from(switched)).toEqual([13107, 16384, 19660, 22937]);
   });
 
+  it.each([
+    [44_100, 441],
+    [44_100, 44_100],
+    [44_100, 442],
+    [48_000, 480],
+    [48_000, 481],
+  ])("finishes exactly the canonical grid from %i Hz and %i captured samples", (rate, inputSamples) => {
+    for (const frameSize of [1, 128, 1024]) {
+      const resampler = new StreamingPcm16Resampler();
+      let before = 0;
+      for (let offset = 0; offset < inputSamples; offset += frameSize) {
+        before += resampler.process(new Float32Array(Math.min(frameSize, inputSamples - offset)).fill(-0.5), rate).length;
+      }
+      const tail = resampler.finish();
+      expect(before + tail.length).toBe(Math.ceil(inputSamples * 16_000 / rate));
+      for (const sample of tail) expect(sample).toBe(-16_384);
+      expect(resampler.finish()).toHaveLength(0);
+    }
+  });
+
   it("keeps same-rate callback boundaries continuous without flushing", () => {
     const resampler = new StreamingPcm16Resampler();
     const first = resampler.process(Float32Array.of(0, 0.3, 0.6, 0.9), 48_000);

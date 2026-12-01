@@ -13,9 +13,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/vrooli/cli-core/cliutil"
 )
 
-func serveControlSocket(path string, h *Handlers) (*http.Server, net.Listener, error) {
+const whisperPrivateInferenceHeader = "X-Vrooli-Whisper-Private-Inference"
+
+func serveControlSocket(path string, h *Handlers, managedWhisperASR http.Handler) (*http.Server, net.Listener, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return nil, nil, nil
@@ -41,6 +45,9 @@ func serveControlSocket(path string, h *Handlers) (*http.Server, net.Listener, e
 		return nil, nil, err
 	}
 	mux := http.NewServeMux()
+	if managedWhisperASR != nil {
+		mux.Handle("POST /asr", managedWhisperASR)
+	}
 	mux.HandleFunc("/ready", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "GET required", http.StatusMethodNotAllowed)
@@ -52,6 +59,9 @@ func serveControlSocket(path string, h *Handlers) (*http.Server, net.Listener, e
 		if !ready {
 			http.Error(w, "tracker unavailable", http.StatusServiceUnavailable)
 			return
+		}
+		if managedWhisperASR != nil {
+			w.Header().Set(whisperPrivateInferenceHeader, "1")
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -218,29 +228,47 @@ func postControlSocket(ctx context.Context, path, action string, payload []byte,
 }
 
 func ControlSocketReady(ctx context.Context, path string) error {
+	_, err := controlSocketReadiness(ctx, path, nil)
+	return err
+}
+
+// ControlSocketSupportsWhisperInference checks the exact companion before the
+// resource owner enrolls it for managed ASR. Older retained edges can report
+// readiness without the private inference route.
+func ControlSocketSupportsWhisperInference(ctx context.Context, path string, peer cliutil.ProcessBinding) (bool, error) {
+	header, err := controlSocketReadiness(ctx, path, &peer)
+	return header.Get(whisperPrivateInferenceHeader) == "1", err
+}
+
+func controlSocketReadiness(ctx context.Context, path string, peer *cliutil.ProcessBinding) (http.Header, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer conn.Close()
+	if peer != nil {
+		if err := authorizeUnixPeer(conn, peer.PID, peer.UID); err != nil {
+			return nil, err
+		}
+	}
 	stopCancel := applyControlContext(ctx, conn)
 	defer stopCancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://activity-edge/ready", nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := request.Write(conn); err != nil {
-		return err
+		return nil, err
 	}
 	response, err := http.ReadResponse(bufio.NewReader(conn), request)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("activity-edge control readiness returned %s", response.Status)
+		return nil, fmt.Errorf("activity-edge control readiness returned %s", response.Status)
 	}
-	return nil
+	return response.Header, nil
 }
 
 func applyControlContext(ctx context.Context, conn net.Conn) func() bool {

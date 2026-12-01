@@ -283,6 +283,37 @@
       "readiness_aggregate": false
     },
     {
+      "id": "nemotron-asr",
+      "name": "Nemotron ASR",
+      "description": "Local Nemotron 3.5 streaming speech recognition",
+      "kind": "local_resource",
+      "tier": "local",
+      "status": "active",
+      "capabilities": ["stt"],
+      "features": ["voice-streaming"],
+      "engine_ids": ["nemotron-streaming"],
+      "stt_eval_adapter_id": "nemo-speech-stream",
+      "resource_slug": "nemotron-stt",
+      "dependency_kind": "resource",
+      "platform": {"support": "supported"},
+      "actions": ["start", "stop", "restart", "view_logs"],
+      "checker_kind": "http_json",
+      "health_profile": "http",
+      "health_probe": {
+        "base_url_field": "NemotronURL",
+        "readiness_path": "/ready",
+        "liveness_path": "/health"
+      },
+      "docs_url": "docs/domains/stt/streaming-pipeline.md",
+      "operator_command": "vrooli resource start nemotron-stt",
+      "criticality": "optional",
+      "def_action_kind": "operator_command",
+      "presentation": {
+        "label_key": "providers.nemotron-asr.label",
+        "description_key": "providers.nemotron-asr.description"
+      }
+    },
+    {
       "id": "ollama",
       "name": "Ollama Summarize",
       "description": "Local language-model summarization provider",

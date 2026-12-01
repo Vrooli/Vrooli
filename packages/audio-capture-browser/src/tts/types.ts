@@ -106,9 +106,16 @@ export interface TTSSpeakOptions {
   eventId?: string;
   /** Cache version selector for eventId caching ("active" | "original"). */
   version?: "active" | "original";
+  /** Load one cached paragraph. A null return lets the provider synthesize it. */
+  loadCachedParagraph?: (chunkIndex: number, signal: AbortSignal) => Promise<Blob | null>;
 }
 
 export interface TTSVoiceInfo {
   id: string;
   name: string;
+}
+
+// Audio Tools reserves this namespace for voice choices tied to a local runtime.
+export function isLocalPresetVoice(voice?: string): boolean {
+  return voice?.startsWith("local:") ?? false;
 }

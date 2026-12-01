@@ -90,9 +90,19 @@ The shipped implementation provides:
   buffer. See [`SEAMS.md`](../../internal/SEAMS.md#streaming-chain-seams-audio-tools-web-console-restoration-plan).
 - `StrategySelector` chooses a compatible strategy/provider cell from the
   manifest and operator preference.
-- `whisper-local` uses the native whisper.cpp managed service for batch
-  strategies; `kyutai` and `sherpa-streaming` use native passthrough
-  streaming providers.
+- `whisper-local` uses managed whisper.cpp for batch strategies.
+  Nemotron, Sherpa, and Kyutai use native passthrough.
+- Automatic dictation walks the serviceable order declared in the
+  [engine manifest](../../../api/internal/sttengine/manifest.json). The
+  [model catalog](../../reference/models.md) supplies model identity and
+  language support. The managed Nemotron resource selects Vulkan or CPU
+  through the control plane. Automatic dictation currently qualifies
+  Nemotron on observed Vulkan placement. Requests skip candidates that
+  cannot serve their language or strategy. Operators can choose Automatic
+  in Stream Configuration or run
+  `audio-tools stt stream-config-set --engine auto` to clear an explicit
+  pin. An explicit engine selection or a retained turn binds the engine
+  and model for that request.
 - The Connect stream preserves durable segments, acknowledgements, errors, and
   terminal events while allowing disposable partial/status snapshots to be
   coalesced.

@@ -3,7 +3,7 @@
 <!-- Generated from api/internal/modelcatalog/models.seed.json. Do not edit by hand.
      Regenerate from api/ with: go run ./internal/modelcatalog/cmd/render-models -->
 
-Generated 2026-11-20 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 40 records).
+Generated 2026-12-01 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 41 records).
 
 Model choice is data plus evidence. This is the audio-tools analogue of image-tools' `models/registry.seed.json`: one record per model or voice family, carrying stable provider ids, STT engine ids, licence and commercial eligibility, readiness, the hardware envelope, and benchmark evidence. Consumers ask `api/internal/modelcatalog` instead of hardcoding engine ids.
 
@@ -21,6 +21,8 @@ Ranking is deterministic:
 Only `available` records are default-eligible. A default candidate must also carry the `default` role; a merely available record is an alternative, not a default. A `candidate`, `experimental`, or `watch` record may carry the `default` role only with `allow_default: true`, and availability still ranks first among default candidates. `CommercialDefaultFor` fails closed: it returns only records whose `commercial_use` is explicitly `yes`.
 
 An STT record may additionally declare `engine_defaults` for an engine-specific model choice. `DefaultForEngine` and `model resolve --engine` honor that declaration without changing the generic capability default; these routes use the same evidence gate and commercial filter.
+
+Live dictation engine order is declared in `api/internal/sttengine/manifest.json`. Stream admission follows that order after checking serviceability and request eligibility.
 
 In the tables, `Default` is `yes` for an available promoted default, `opt-in` for a non-available record that carries the default role with `allow_default`, and `—` for a record that is a valid alternative but not a promoted default.
 
@@ -40,10 +42,11 @@ Entry points: `All`, `ByCapability`, `ByProvider`, `ByEngine`, `CandidatesFor`, 
 | `whisper-tiny` | whisper-stt | whisper-local | — | whisper.cpp |  |  | `whisper/tiny-model` | 39M | 78 MB | en, mul | MIT | yes | available | — | — | edge | not promoted |
 | `kyutai-stt-1b-en-fr` | kyutai-stt | kyutai | — | kyutai |  |  | `kyutai-stt/moshi-weights` | 1B | 2000 MB | en, fr | CC-BY-4.0 | yes | available | — | — | fast | not promoted |
 | `kyutai-stt-2.6b-en` | kyutai-stt | kyutai | — | kyutai |  |  | — | 2.6B | 5200 MB | en | CC-BY-4.0 | yes | candidate | — | — | quality | not promoted |
+| `nemotron-3.5-asr-streaming-0.6b` | nemotron-asr | nemotron-streaming | — | nemo-speech.cpp | nvidia/nemotron-3.5-asr-streaming-0.6b |  | `nemotron-stt/nemotron-3.5-asr-streaming-0.6b-q8_0` | 0.6B | 742 MB | en, es, fr, it, pt, nl, de, tr, ru, ar, hi, ja, ko, vi, uk, pl, sv, cs, nb, da, bg, fi, hr, sk, zh, hu, ro, et | OpenMDW-1.1 | yes | available | — | — | fast, quality | not promoted |
 | `sherpa-zipformer-en-2023-06-26` | sherpa-stt | sherpa-streaming | sherpa-streaming | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-2023-06-26 |  | `sherpa-onnx/streaming-zipformer-en-2023-06-26` | unknown | 310 MB | en | Apache-2.0 | yes | available | — | — | fast, edge | legacy exception |
 | `sherpa-zipformer-en-2023-06-26-int8` | sherpa-stt | sherpa-streaming | — | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition |  | `sherpa-onnx/streaming-zipformer-en-2023-06-26` | unknown | 71 MB | en | Apache-2.0 | yes | candidate | — | — | fast, edge | not promoted |
 | `sherpa-zipformer-en-20m-2023-02-17` | sherpa-stt | — | — | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-20M-2023-02-17 |  | — | 20M | 44 MB | en | Apache-2.0 | yes | candidate | — | — | fast, edge | not promoted |
-| `sherpa-zipformer-en-kroko-2025-08-06` | sherpa-stt | sherpa-streaming | — | sherpa-onnx |  |  | `sherpa-onnx/streaming-zipformer-en-kroko-2025-08-06` | unknown | 68 MB | en | CC-BY-SA-4.0 (community model) | unknown | available | — | — | edge | not promoted |
+| `sherpa-zipformer-en-kroko-2025-08-06` | sherpa-stt | sherpa-streaming | — | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-kroko-2025-08-06 |  | `sherpa-onnx/streaming-zipformer-en-kroko-2025-08-06` | unknown | 68 MB | en | CC-BY-SA-4.0 (community model) | unknown | available | — | — | edge | not promoted |
 | `rumble-2-flash` | rumble-stt | — | — | vllm | Reson8/Rumble-2-Flash | vllm-openai-chat-audio | — | 0.5B | 1390 MB | en, mul | Apache-2.0 | yes | candidate | — | — | quality | not promoted |
 | `gpt-transcribe` | openai-whisper | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | available | — | — | quality | not promoted |
 | `openai-whisper-1` | openai-whisper | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | watch | — | — | quality | not promoted |
@@ -125,7 +128,7 @@ Default selection is also a resource decision. Each capability's promoted defaul
 | speaker | `sherpa-onnx-speaker-embedding` | sherpa-onnx | 27 MB | 100 MB | `sherpa-onnx/speaker-eres2net-large-zh-cn-16k` |
 | duplex | _none_ | — | — | 0 MB | — |
 
-Promoted defaults (the weight disk a fresh install of the referenced resources needs): **2205 MB**. Every available local record declared in this registry totals **21279 MB**; that is a catalogue total, not what an install pulls: a resource installs its eager artifact and leaves on-demand tiers unpulled. Remote (`byok`/`gateway`) and `browser` records carry no local weight footprint.
+Promoted defaults (the weight disk a fresh install of the referenced resources needs): **2205 MB**. Every available local record declared in this registry totals **22021 MB**; that is a catalogue total, not what an install pulls: a resource installs its eager artifact and leaves on-demand tiers unpulled. Remote (`byok`/`gateway`) and `browser` records carry no local weight footprint.
 
 ## Cautions
 
@@ -157,6 +160,6 @@ Records that are not both available and commercially clear. A caution is not a s
 
 Provider ids are the stable health/lifecycle ids owned by `internal/providercatalog` (exposed through `internal/capabilities`). Engine ids are STT stream-selection ids owned by `internal/sttengine`; non-STT records, BYOK/gateway/browser providers, and batch adapters with no engine leave `engine_ids` empty. An engine id that no provider owns is drift: the cross-catalog conformance test rejects it.
 
-Provider ids: `whisper-stt`, `kyutai-stt`, `sherpa-stt`, `kokoro-tts`, `ollama`, `openai-whisper`, `deepgram`, `openai-tts`, `elevenlabs`, `openrouter`, `browser-stt`, `browser-tts`, `rumble-stt`, `kale-tts`, `qwen3-tts`, `sopro-tts`, `reverb-tts`, `verba-tts`, `speaker-verification`, `openai-gpt-live`.
+Provider ids: `whisper-stt`, `kyutai-stt`, `nemotron-asr`, `sherpa-stt`, `kokoro-tts`, `ollama`, `openai-whisper`, `deepgram`, `openai-tts`, `elevenlabs`, `openrouter`, `browser-stt`, `browser-tts`, `rumble-stt`, `kale-tts`, `qwen3-tts`, `sopro-tts`, `reverb-tts`, `verba-tts`, `speaker-verification`, `openai-gpt-live`.
 
-Engine ids: `whisper-local`, `kyutai`, `sherpa-streaming`.
+Engine ids: `whisper-local`, `kyutai`, `nemotron-streaming`, `sherpa-streaming`.

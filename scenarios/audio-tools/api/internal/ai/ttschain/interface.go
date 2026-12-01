@@ -30,6 +30,7 @@ type Request struct {
 	LPBSToken    string
 	UserIdentity string
 	HostedBatch  bool
+	LocalOnly    bool
 	OperationID  string
 
 	Model string

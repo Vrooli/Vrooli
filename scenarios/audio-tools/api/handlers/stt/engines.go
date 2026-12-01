@@ -2,7 +2,6 @@ package stt
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,16 +27,18 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	pin := streamConfig.EngineID
-	// Picker inventory is a latency-sensitive read. Resolve from current,
-	// read-only provider liveness instead of shelling out to the control plane
-	// for lifecycle and accelerator facts; active stream requests retain the
-	// richer resolver when they need host-policy evidence.
+	// Picker inventory combines current provider liveness with the same
+	// cached placement facts used by automatic admission. Listing never
+	// triggers a lifecycle or control-plane probe.
 	availability := make(map[string]bool, len(h.deps.Registry.Engines()))
 	resolution, _ := h.deps.Registry.Resolve(func(id string) bool {
 		available := h.engineAvailable(ctx, mustEngine(h.deps.Registry, id))
 		availability[id] = available
 		return available
 	})
+	if observed, ok := h.deps.EngineResolver.ResolveCached(h.deps.Registry, func(id string) bool { return availability[id] }); ok {
+		resolution = observed
+	}
 	active := pin
 	if pin == "" {
 		active = resolution.Selected
@@ -53,7 +54,7 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 			switch {
 			case e.ID == pin:
 				reason = "operator_pin: StreamConfig.EngineID; " + reason
-				if verdict != "rejected" {
+				if availability[e.ID] {
 					verdict = "selected"
 				}
 			case verdict == "selected":
@@ -72,22 +73,6 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 		})
 	}
 	return connect.NewResponse(resp), nil
-}
-
-func (h *connectHandler) resolveEngine(ctx context.Context) (sttengine.Resolution, error) {
-	if h.deps.EngineResolver != nil {
-		resolution, err := h.deps.EngineResolver.ResolveForAdmission(ctx, h.deps.Registry)
-		if err == nil {
-			return resolution, nil
-		}
-		if errors.Is(err, sttengine.ErrNoServiceableEngine) {
-			return resolution, err
-		}
-		// A missing or degraded control plane must not make a healthy speech
-		// service unusable. Preserve the existing provider-health signal while
-		// the cached host facts recover.
-	}
-	return h.deps.Registry.Resolve(func(id string) bool { return h.engineAvailable(ctx, mustEngine(h.deps.Registry, id)) })
 }
 
 func mustEngine(registry *sttengine.Registry, id string) sttengine.Engine {

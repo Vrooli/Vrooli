@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeVoiceTransport as Socket, stubCryptoWithoutSubtle } from "./fakeVoiceTransport";
-import { IndexedDBTurnJournalStore, TurnJournal, type JournalSnapshot, type TurnJournalStore } from "./turnJournal";
-import { MAX_RETAINED_TURN_AUDIO_BYTES, PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
-import { forgetUnfinishedSession, loadUnfinishedSession, rememberUnfinishedSession } from "./sessionIdentity";
+import { FakeVoiceTransport as Socket } from "../test/fakeVoiceTransport";
+import { createPcmProviderFixture, makeStream } from "../test/pcmProviderFixture";
+import { IndexedDBTurnJournalStore, MemoryTurnJournalStore, TurnJournal, type JournalSnapshot, type TurnJournalStore } from "./turnJournal";
+import { MAX_RETAINED_TURN_AUDIO_BYTES, type PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
+import { loadUnfinishedSession, rememberUnfinishedSession } from "./sessionIdentity";
+import { subscribeMicLeases } from "./voice/micOwnership";
 
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
@@ -14,22 +16,19 @@ const chunk = (sequence = 0n) => ({ sequence, startSample: sequence * 2n, endSam
 class DeferredStore implements TurnJournalStore {
   pending = deferred();
   save = vi.fn(async (_key: string, _value: JournalSnapshot) => this.pending.promise);
-  load = async () => undefined;
+  load = async (): Promise<JournalSnapshot | undefined> => undefined;
   remove = async () => {};
 }
 async function settle() { for (let i = 0; i < 128; i++) await Promise.resolve(); }
 
 describe("selected journal acceptance", () => {
   let provider: PcmVoiceStreamProvider | undefined;
-  let frame!: (samples: Float32Array, rate: number) => void;
-  beforeEach(() => { vi.useFakeTimers(); stubCryptoWithoutSubtle(); Socket.instances = []; Socket.autoOpen = false; });
-  afterEach(() => { provider?.dispose(); provider = undefined; forgetUnfinishedSession(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+  let fixture: ReturnType<typeof createPcmProviderFixture>;
+  beforeEach(() => { fixture = createPcmProviderFixture({ autoOpen: false }); });
+  afterEach(() => { fixture.dispose(); provider = undefined; });
   async function start(store: DeferredStore, durability: "persistent" | "memory" = "persistent") {
     const journal = new TurnJournal(store, "acceptance", 0n, MAX_RETAINED_TURN_AUDIO_BYTES, durability);
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia: async () => ({ getTracks: () => [{ readyState: "live", stop: vi.fn() }] }) as unknown as MediaStream,
-      transport: new Socket(),
-      captureFactory: (_stream, onFrame) => { frame = onFrame; return { stop: vi.fn() }; },
+    provider = fixture.createProvider({
       journalFactory: () => journal, wireBatchSamples: 2,
     });
     await provider.start();
@@ -50,7 +49,7 @@ describe("selected journal acceptance", () => {
     await settle(); store.pending.resolve(); await retry;
     expect(journal.read()).toMatchObject({ nextSequence: 1n, nextSample: 2n, retainedBytes: 4 });
   });
-  it("overlaps admission with journal restore but sends replay only after restore", async () => {
+  it("captures before journal restore and sends new PCM after the recovered interval", async () => {
     const restore = deferred<JournalSnapshot | undefined>();
     const store: TurnJournalStore = {
       load: vi.fn(() => restore.promise),
@@ -68,12 +67,9 @@ describe("selected journal acceptance", () => {
       nextSample: saved.endSample,
     };
     const journal = new TurnJournal(store, "restore-gate", 0n, 32, "persistent");
-    let captureCreated = false;
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia: async () => ({ getTracks: () => [{ readyState: "live", stop: vi.fn() }] }) as unknown as MediaStream,
-      transport: new Socket(),
-      captureFactory: () => { captureCreated = true; return { stop: vi.fn() }; },
+    provider = fixture.createProvider({
       journalFactory: () => journal,
+      wireBatchSamples: 2,
     });
     rememberUnfinishedSession({ sessionId: "restore-gate", resumeToken: "resume-gate" });
 
@@ -83,15 +79,21 @@ describe("selected journal acceptance", () => {
     const socket = Socket.instances[0]!;
     socket.open();
     await settle();
-    expect(captureCreated).toBe(false);
+    expect(fixture.onFrame).toBeTypeOf("function");
+    const capturedAtMs = performance.now();
+    fixture.onFrame!(new Float32Array([0.5, -0.5]), 16_000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(socket.sendAudio).not.toHaveBeenCalled();
 
     restore.resolve(snapshot);
     await starting;
     await settle();
-    expect(captureCreated).toBe(true);
-    expect(socket.sendAudio).toHaveBeenCalledOnce();
-    expect(socket.sendAudio).toHaveBeenCalledWith(expect.objectContaining({ sequence: 0n, startSample: 0n, endSample: 2n }));
+    expect(provider.getDiagnostic().firstCaptureAtMs).toBeCloseTo(capturedAtMs, 0);
+    expect(socket.sendAudio).toHaveBeenCalledTimes(2);
+    expect(socket.sendAudio).toHaveBeenNthCalledWith(1, expect.objectContaining({ sequence: 0n, startSample: 0n, endSample: 2n }));
+    expect(socket.sendAudio).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      sequence: 1n, startSample: 2n, endSample: 4n, audio: new Uint8Array([0, 64, 0, 192]),
+    }));
   });
   it.each(["restore rejection", "missing durable snapshot"])("fails closed for an unfinished identity when restore has %s", async (failure) => {
     const restore = deferred<JournalSnapshot | undefined>();
@@ -102,11 +104,11 @@ describe("selected journal acceptance", () => {
     };
     const identity = { sessionId: "unfinished-session", resumeToken: "unfinished-resume" };
     const trackStop = vi.fn();
-    const captureFactory = vi.fn(() => ({ stop: vi.fn() }));
+    const stopCapture = vi.fn();
+    const captureFactory = vi.fn(() => ({ stop: stopCapture }));
     const onError = vi.fn();
-    provider = new PcmVoiceStreamProvider({
+    provider = fixture.createProvider({
       getUserMedia: async () => ({ getTracks: () => [{ readyState: "live", stop: trackStop }] }) as unknown as MediaStream,
-      transport: new Socket(),
       captureFactory,
       journalFactory: () => new TurnJournal(store, identity.sessionId, 0n, 32, "persistent"),
     });
@@ -118,7 +120,7 @@ describe("selected journal acceptance", () => {
     const socket = Socket.instances[0]!;
     socket.open();
     await settle();
-    expect(captureFactory).not.toHaveBeenCalled();
+    expect(captureFactory).toHaveBeenCalledOnce();
     expect(socket.sendAudio).not.toHaveBeenCalled();
 
     if (failure === "restore rejection") restore.reject(new Error("IndexedDB unavailable"));
@@ -129,7 +131,7 @@ describe("selected journal acceptance", () => {
     expect(socket.send).not.toHaveBeenCalled();
     expect(socket.close).toHaveBeenCalledOnce();
     expect(trackStop).toHaveBeenCalledOnce();
-    expect(captureFactory).not.toHaveBeenCalled();
+    expect(stopCapture).toHaveBeenCalledOnce();
     expect(loadUnfinishedSession()).toEqual(identity);
     expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "journal_restore_failed" });
     expect(provider.getDiagnostic().errorCodes).toContain("journal_restore_failed");
@@ -138,7 +140,7 @@ describe("selected journal acceptance", () => {
   it("preConnect reuses an unfinished identity and keeps it when its socket expires", async () => {
     const identity = { sessionId: "unfinished-preconnect", resumeToken: "unfinished-preconnect-token" };
     rememberUnfinishedSession(identity);
-    provider = new PcmVoiceStreamProvider({ transport: new Socket() });
+    provider = fixture.createProvider({ captureFactory: undefined });
 
     provider.preConnect("en");
     expect(Socket.instances[0]!.start.sessionId).toBe(identity.sessionId);
@@ -146,6 +148,86 @@ describe("selected journal acceptance", () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
     expect(loadUnfinishedSession()).toEqual(identity);
+  });
+  it.each(["fresh", "recovering"])("closes a denied %s start without persisting an empty session", async (mode) => {
+    const unfinished = mode === "recovering" ? { sessionId: "recoverable", resumeToken: "resume" } : null;
+    if (unfinished) rememberUnfinishedSession(unfinished);
+    const microphone = vi.fn()
+      .mockRejectedValueOnce(new DOMException("Permission denied", "NotAllowedError"))
+      .mockResolvedValue({ getTracks: () => [{ readyState: "live", stop: vi.fn() }] });
+    const captureFactory = vi.fn(() => ({ stop: vi.fn() }));
+    provider = fixture.createProvider({
+      getUserMedia: microphone,
+      captureFactory,
+      journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "denial", 0n, 32, "memory"),
+    });
+
+    provider.preConnect("en");
+    const denied = Socket.instances[0]!;
+    await expect(provider.start()).rejects.toMatchObject({ name: "NotAllowedError" });
+    expect(denied.sendAudio).not.toHaveBeenCalled();
+    expect(denied.close).toHaveBeenCalledOnce();
+    expect(loadUnfinishedSession()).toEqual(unfinished);
+    expect(captureFactory).not.toHaveBeenCalled();
+    expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "capture_start_failed" });
+
+    if (!unfinished) {
+      provider.preConnect("en");
+      const retry = Socket.instances[1]!;
+      expect(retry.start.sessionId).not.toBe(denied.start.sessionId);
+      await provider.start();
+      expect(captureFactory).toHaveBeenCalledOnce();
+      expect(loadUnfinishedSession()?.sessionId).toBe(retry.start.sessionId);
+    }
+  });
+  it("stops an abandoned microphone result before publishing a lease", async () => {
+    const microphone = deferred<MediaStream>();
+    const captureFactory = vi.fn(() => ({ stop: vi.fn() }));
+    const { stream, track } = makeStream();
+    const changed = vi.fn();
+    provider = fixture.createProvider({ getUserMedia: () => microphone.promise, captureFactory });
+    provider.preConnect("en");
+    const socket = Socket.instances.at(-1);
+    const unsubscribe = subscribeMicLeases(changed);
+    try {
+      const starting = provider.start();
+      expect(loadUnfinishedSession()).toBeNull();
+      provider.dispose();
+      microphone.resolve(stream);
+      await starting;
+      expect(track.stop).toHaveBeenCalledOnce();
+      expect(changed).not.toHaveBeenCalled();
+      expect(captureFactory).not.toHaveBeenCalled();
+      expect(socket?.close).toHaveBeenCalledOnce();
+      expect(socket?.sendAudio).not.toHaveBeenCalled();
+      expect(loadUnfinishedSession()).toBeNull();
+    } finally {
+      unsubscribe();
+    }
+  });
+  it("leaves no fresh session to resume if it is disposed while journal restore is pending", async () => {
+    const restore = deferred<JournalSnapshot | undefined>();
+    const store: TurnJournalStore = {
+      load: () => restore.promise,
+      save: vi.fn(async () => {}),
+      remove: vi.fn(async () => {}),
+    };
+    const stopCapture = vi.fn();
+    const captureFactory = vi.fn(() => ({ stop: stopCapture }));
+    provider = fixture.createProvider({
+      captureFactory,
+      journalFactory: (sessionId) => new TurnJournal(store, sessionId, 0n, 32, "persistent"),
+    });
+
+    const starting = provider.start();
+    await settle();
+    expect(provider.getStream()).not.toBeNull();
+    provider.dispose();
+    restore.resolve(undefined);
+    await starting;
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(captureFactory).toHaveBeenCalledOnce();
+    expect(stopCapture).toHaveBeenCalledOnce();
   });
   it("fails closed when an expired preconnect cannot restore the unfinished journal", async () => {
     const identity = { sessionId: "unfinished-expired-preconnect", resumeToken: "unfinished-expired-preconnect-token" };
@@ -155,10 +237,10 @@ describe("selected journal acceptance", () => {
       save: vi.fn(async () => {}),
       remove: vi.fn(async () => {}),
     };
-    const captureFactory = vi.fn(() => ({ stop: vi.fn() }));
+    const stopCapture = vi.fn();
+    const captureFactory = vi.fn(() => ({ stop: stopCapture }));
     const trackStop = vi.fn();
-    provider = new PcmVoiceStreamProvider({
-      transport: new Socket(),
+    provider = fixture.createProvider({
       getUserMedia: async () => ({ getTracks: () => [{ readyState: "live", stop: trackStop }] }) as unknown as MediaStream,
       captureFactory,
       journalFactory: () => new TurnJournal(store, identity.sessionId, 0n, 32, "persistent"),
@@ -179,11 +261,12 @@ describe("selected journal acceptance", () => {
     expect(resumedSocket.send).not.toHaveBeenCalled();
     expect(resumedSocket.close).toHaveBeenCalled();
     expect(trackStop).toHaveBeenCalledOnce();
-    expect(captureFactory).not.toHaveBeenCalled();
+    expect(captureFactory).toHaveBeenCalledOnce();
+    expect(stopCapture).toHaveBeenCalledOnce();
     expect(loadUnfinishedSession()).toEqual(identity);
     expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "journal_restore_failed" });
   });
-  it("starts microphone acquisition while restore is pending and holds capture behind the restore gate", async () => {
+  it("starts both microphone acquisition and capture while restore is pending", async () => {
     const restore = deferred<JournalSnapshot | undefined>();
     const microphone = deferred<MediaStream>();
     const load = vi.fn(() => restore.promise);
@@ -195,9 +278,8 @@ describe("selected journal acceptance", () => {
     };
     const journal = new TurnJournal(store, "overlap", 0n, 32, "persistent");
     const captureFactory = vi.fn(() => ({ stop: vi.fn() }));
-    provider = new PcmVoiceStreamProvider({
+    provider = fixture.createProvider({
       getUserMedia,
-      transport: new Socket(),
       captureFactory,
       journalFactory: () => journal,
     });
@@ -208,18 +290,41 @@ describe("selected journal acceptance", () => {
     expect(getUserMedia).toHaveBeenCalledOnce();
     expect(captureFactory).not.toHaveBeenCalled();
 
-    microphone.resolve({ getTracks: () => [{ readyState: "live", stop: vi.fn() }] } as unknown as MediaStream);
+    microphone.resolve(makeStream().stream);
     await settle();
-    expect(captureFactory).not.toHaveBeenCalled();
+    expect(captureFactory).toHaveBeenCalledOnce();
     expect(provider.getDiagnostic().state).toBe("recording");
 
     restore.resolve(undefined);
     await starting;
     expect(captureFactory).toHaveBeenCalledOnce();
   });
+  it("ends an overlong opening buffer with a visible error and releases capture", async () => {
+    const restore = deferred<JournalSnapshot | undefined>();
+    const store: TurnJournalStore = {
+      load: () => restore.promise,
+      save: vi.fn(async () => {}),
+      remove: vi.fn(async () => {}),
+    };
+    const onError = vi.fn();
+    provider = fixture.createProvider({ journalFactory: (id) => new TurnJournal(store, id, 0n, MAX_RETAINED_TURN_AUDIO_BYTES, "persistent") });
+    provider.onError = onError;
+
+    const starting = provider.start();
+    const rejected = expect(starting).rejects.toThrow("This recording could not be saved");
+    await settle();
+    fixture.onFrame!(new Float32Array(160_001), 16_000);
+    await rejected;
+    expect(onError).toHaveBeenCalledOnce();
+    expect(provider.getStream()).toBeNull();
+    expect(provider.getDiagnostic().terminalReason).toBe("capture_startup_buffer_full");
+    expect(Socket.instances[0]!.send).not.toHaveBeenCalled();
+    expect(loadUnfinishedSession()).toBeNull();
+    restore.resolve(undefined);
+  });
   it("fresh socket open and stop cannot overtake an unresolved persistent append", async () => {
     const store = new DeferredStore(); const { socket } = await start(store);
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle();
     socket.open(); provider!.stop(); await settle();
     expect(socket.send).not.toHaveBeenCalled();
     store.pending.resolve(); await settle();
@@ -227,31 +332,134 @@ describe("selected journal acceptance", () => {
     expect(socket.send.mock.calls[0]![0]).toMatchObject({ sequence: 0n, startSample: 0n, endSample: 2n });
     expect(socket.send.mock.calls[1]![0]).toEqual({ type: "end" });
   });
+  it("drains the final durable batch when Stop races a reconnect becoming ready", async () => {
+    const store = new DeferredStore();
+    const { socket } = await start(store);
+    socket.open();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000);
+    store.pending.resolve();
+    await settle();
+    expect(socket.sendAudio).toHaveBeenCalledOnce();
+
+    socket.readyState = Socket.CLOSED;
+    socket.onclose?.();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const resumed = Socket.instances[1]!;
+    store.pending = deferred();
+    resumed.open();
+    fixture.onFrame!(new Float32Array([0.25]), 16_000);
+    provider!.stop();
+    await settle();
+
+    expect(resumed.sendAudio).toHaveBeenCalledOnce();
+    expect(resumed.end).not.toHaveBeenCalled();
+    store.pending.resolve();
+    await settle();
+    expect(resumed.sendAudio).toHaveBeenLastCalledWith(expect.objectContaining({ sequence: 1n, startSample: 2n, endSample: 3n }));
+    expect(resumed.end).toHaveBeenCalledOnce();
+    expect(resumed.end.mock.invocationCallOrder[0]).toBeGreaterThan(resumed.sendAudio.mock.invocationCallOrder.at(-1)!);
+  });
+
   it("explicit memory mode also waits for acceptance and sends exactly once", async () => {
     const store = new DeferredStore(); const { socket } = await start(store, "memory"); socket.open();
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle(); expect(socket.send).not.toHaveBeenCalled();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle(); expect(socket.send).not.toHaveBeenCalled();
     store.pending.resolve(); await settle(); expect(socket.send).toHaveBeenCalledOnce();
   });
   it("persistent failure receives bounded memory acceptance before one visibly reduced send", async () => {
     const store = new DeferredStore(); const { socket, journal } = await start(store); socket.open();
     const status = vi.fn(); provider!.onStatus = status;
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle(); expect(socket.send).not.toHaveBeenCalled();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle(); expect(socket.send).not.toHaveBeenCalled();
     store.pending.reject(new Error("transaction aborted")); await settle();
     expect(journal.read().chunks).toEqual([]);
     expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "durability_reduced" }));
     expect(provider!.getDiagnostic().retainedBytes).toBe(4);
     expect(socket.send).toHaveBeenCalledOnce();
   });
+  it("still retires the original durable key if storage failed on a later frame", async () => {
+    class RetentionStore extends DeferredStore {
+      markRetired = vi.fn(async (_key: string) => {});
+    }
+    const store = new RetentionStore();
+    const { socket, journal } = await start(store);
+    socket.open();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000);
+    await settle();
+    store.pending.resolve();
+    await settle();
+
+    store.pending = deferred();
+    fixture.onFrame!(new Float32Array([0.2, 0.2]), 16_000);
+    await settle();
+    store.pending.reject(new Error("transaction aborted"));
+    await settle();
+    expect(provider!.getDiagnostic().retainedBytes).toBe(8);
+    expect(store.markRetired).not.toHaveBeenCalled();
+
+    provider!.revokeMicrophonePermission();
+    await settle();
+    expect(store.markRetired).toHaveBeenCalledExactlyOnceWith(TurnJournal.key("acceptance", 0n));
+    expect(journal.read().chunks.map(({ sequence }) => sequence)).toEqual([0n]);
+  });
+  it("commits the short departure tail before retiring the original key and forgetting its resume pointer", async () => {
+    const commit = deferred();
+    class RetentionStore extends MemoryTurnJournalStore {
+      markRetired = vi.fn(async (_key: string) => {});
+      async appendRecord(key: string, record: Parameters<MemoryTurnJournalStore["appendRecord"]>[1]) {
+        await commit.promise;
+        await super.appendRecord(key, record);
+      }
+    }
+    const store = new RetentionStore();
+    provider = fixture.createProvider({
+      journalFactory: (sessionId) => new TurnJournal(store, sessionId, 0n, 128, "persistent"),
+      wireBatchSamples: 8,
+    });
+    await provider.start();
+    const identity = loadUnfinishedSession();
+    expect(identity).not.toBeNull();
+    const socket = Socket.instances.at(-1)!;
+    socket.open();
+    fixture.onFrame!(new Float32Array([0.25, -0.5]), 16_000);
+
+    const saving = provider.retainForDeparture();
+    await settle();
+    expect(store.markRetired).not.toHaveBeenCalled();
+    expect(loadUnfinishedSession()).toEqual(identity);
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(socket.sendAudio).not.toHaveBeenCalled();
+    expect(socket.end).not.toHaveBeenCalled();
+
+    commit.resolve();
+    expect(await saving).toBe(true);
+    const key = TurnJournal.key(identity!.sessionId, 0n);
+    expect(store.markRetired).toHaveBeenCalledExactlyOnceWith(key);
+    expect(await store.loadRecords(key)).toMatchObject([
+      { kind: "append", chunk: { sequence: 0n, startSample: 0n, endSample: 2n } },
+    ]);
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(provider.getDiagnostic().terminalReason).toBe("saved_for_departure");
+  });
+
+  it("leaves the unsaved recovery pointer when departure persistence is unavailable", async () => {
+    provider = fixture.createProvider();
+    await provider.start();
+    fixture.onFrame!(new Float32Array([0.25, -0.5]), 16_000);
+    const identity = loadUnfinishedSession();
+
+    expect(await provider.retainForDeparture()).toBe(false);
+    expect(loadUnfinishedSession()).toEqual(identity);
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(48);
+  });
   it("failed reduced writes never send frames or a successful done", async () => {
     const store = new DeferredStore(); const { socket } = await start(store, "memory"); socket.open();
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle();
     store.pending.reject(new Error("quota exhausted")); await settle(); provider!.stop(); await settle();
     expect(socket.send).not.toHaveBeenCalled(); expect(provider!.getDiagnostic().state).toBe("failed");
   });
   it("an early terminal response cannot complete or discard an unaccepted stopped frame", async () => {
     const store = new DeferredStore(); const { socket, journal } = await start(store); socket.open();
     const result = vi.fn(); provider!.onResult = result;
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle(); provider!.stop();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle(); provider!.stop();
     socket.onmessage!({ data: JSON.stringify({ type: "final", text: "committed words" }) }); await settle();
     expect(result).not.toHaveBeenCalled(); expect(socket.send).not.toHaveBeenCalled();
     expect(journal.read().nextSequence).toBe(0n);
@@ -261,7 +469,7 @@ describe("selected journal acceptance", () => {
   });
   it("dispose fences late accepted frames and done", async () => {
     const store = new DeferredStore(); const { socket } = await start(store); socket.open();
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle(); provider!.dispose();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle(); provider!.dispose();
     store.pending.resolve(); await settle(); expect(socket.send).not.toHaveBeenCalled();
   });
   it.each(["connecting", "open"])("reuses a %s permission-warmed socket while honoring acceptance and done", async (state) => {
@@ -273,7 +481,7 @@ describe("selected journal acceptance", () => {
     if (state === "open") socket.open();
     await provider!.start();
     expect(Socket.instances).toHaveLength(1);
-    frame(new Float32Array([0.5, 0.5]), 16_000); await settle();
+    fixture.onFrame!(new Float32Array([0.5, 0.5]), 16_000); await settle();
     provider!.stop(); if (state === "connecting") socket.open(); await settle();
     expect(socket.send).not.toHaveBeenCalled();
     store.pending.resolve(); await settle();
@@ -296,7 +504,7 @@ describe("selected journal acceptance", () => {
   });
   it("a stalled synchronous capture burst terminates at the unchanged 16 MiB budget", async () => {
     const store = new DeferredStore(); const { socket } = await start(store); socket.open();
-    frame(new Float32Array(MAX_RETAINED_TURN_AUDIO_BYTES / 2 + 1), 16_000); await settle();
+    fixture.onFrame!(new Float32Array(MAX_RETAINED_TURN_AUDIO_BYTES / 2 + 1), 16_000); await settle();
     expect(store.save).not.toHaveBeenCalled(); expect(socket.send).not.toHaveBeenCalled();
     expect(provider!.getDiagnostic().state).toBe("failed");
   });

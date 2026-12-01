@@ -8,7 +8,8 @@
 //            extract MFCC → compare DTW → fire onWakeWordDetected or discard.
 
 import { AudioRingBuffer, createPassiveCapturePipeline, downsample } from "../audioUtils";
-import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "../micOwnership";
+import { acquireMicStream, promoteWakeWordMicLease, releaseMicLease, type MicLease, type MicReleaseReason } from "../micOwnership";
+import type { AsyncPcmCaptureFactory } from "../../pcmCapture";
 import { createPassiveVadRefs, vadTick, type VadRefs } from "../vad";
 import { WAKE_WORD_AUDIO_CONSTRAINTS, type WakeWordEngine, type WakeWordTemplate } from "./types";
 
@@ -26,12 +27,21 @@ const PRE_ROLL_MS = 300;
 const MFCC_SAMPLE_RATE = 16000;
 /** Throttle RAF tick to ~15Hz. */
 const TICK_THROTTLE_MS = 66;
+/** Give the wake phrase a short pause before forwarding the following command. */
+const COMMAND_WAKE_PAUSE_MS = 100;
+
+export interface WakeWordCaptureHandoff {
+  claim(): { lease: MicLease; captureFactory: AsyncPcmCaptureFactory } | null;
+  cancel(): void;
+}
 
 export interface PassiveListenerOpts {
   engine: WakeWordEngine;
   template: WakeWordTemplate;
   /** Fired when the wake word is detected. Receives the mic MediaStream for handoff. */
-  onWakeWordDetected: (stream: MediaStream) => void;
+  onWakeWordDetected: (stream: MediaStream, handoff?: WakeWordCaptureHandoff) => void;
+  /** Preserve the active graph and forward PCM beginning after the wake phrase. */
+  captureCommand?: boolean;
   onError: (error: string) => void;
   /**
    * Fired when the mic lease is released for ANY reason — our own dispose, the
@@ -57,7 +67,8 @@ export interface PassiveListenerSeams {
 export class PassiveListener {
   private engine: WakeWordEngine;
   private template: WakeWordTemplate;
-  private onWakeWordDetected: (stream: MediaStream) => void;
+  private onWakeWordDetected: PassiveListenerOpts["onWakeWordDetected"];
+  private readonly captureCommand: boolean;
   private onError: (error: string) => void;
   private onMicReleased?: (reason: MicReleaseReason) => void;
   private readonly seams: PassiveListenerSeams;
@@ -72,16 +83,22 @@ export class PassiveListener {
   private nodes: AudioNode[] = [];
   private rafId = 0;
   private running = false;
+  private acquireAbort: AbortController | null = null;
   private lastTickTime = 0;
   private speechStartMark = 0;
   private speechStartTime = 0;
   private lastFailedMatchTime = 0;
-  private timeDomainData: Float32Array | null = null;
+  private timeDomainData = new Float32Array(0);
+  private pauseMark = 0;
+  private checkedSilenceStart = -1;
+  private checkedPrefix = false;
+  private commandSink: ((samples: Float32Array, sampleRate: number) => void) | null = null;
 
   constructor(opts: PassiveListenerOpts) {
     this.engine = opts.engine;
     this.template = opts.template;
     this.onWakeWordDetected = opts.onWakeWordDetected;
+    this.captureCommand = opts.captureCommand ?? false;
     this.onError = opts.onError;
     this.onMicReleased = opts.onMicReleased;
     this.seams = {
@@ -99,8 +116,10 @@ export class PassiveListener {
   }
 
   async start(): Promise<void> {
-    if (this.running) return;
+    if (this.running || this.lease) return;
     this.running = true;
+    const acquireAbort = new AbortController();
+    this.acquireAbort = acquireAbort;
 
     // Acquire mic through the ownership registry — identical constraints to
     // enrollment + the settings test so the acoustic channel matches at
@@ -110,6 +129,7 @@ export class PassiveListener {
     let lease: MicLease;
     try {
       lease = await acquireMicStream("passive-wake-word", { audio: WAKE_WORD_AUDIO_CONSTRAINTS }, {
+        signal: acquireAbort.signal,
         onRelease: (reason) => {
           if (this.lease === lease) {
             this.lease = null;
@@ -120,13 +140,16 @@ export class PassiveListener {
         },
       });
     } catch (err) {
+      if (acquireAbort.signal.aborted) return;
       this.running = false;
       this.onError(`Passive listener failed to start: ${err}`);
       return;
+    } finally {
+      if (this.acquireAbort === acquireAbort) this.acquireAbort = null;
     }
 
     // Disposed during the async acquire — do not leak the stream we just got.
-    if (!this.running) {
+    if (acquireAbort.signal.aborted || !this.running || lease.released) {
       releaseMicLease(lease, "owner-replaced");
       return;
     }
@@ -143,15 +166,21 @@ export class PassiveListener {
       if (this.audioCtx.state === "suspended") {
         await this.audioCtx.resume();
       }
+      if (!this.running || this.lease !== lease) return;
 
       const source = this.audioCtx.createMediaStreamSource(this.stream);
+      this.nodes = [source];
       this.ringBuffer = this.seams.createRingBuffer(RING_BUFFER_SECONDS, this.audioCtx.sampleRate);
 
-      const pipeline = await this.seams.createCapturePipeline(this.audioCtx, source, this.ringBuffer);
+      const ring = this.ringBuffer;
+      const pipeline = await this.seams.createCapturePipeline(this.audioCtx, source, ring, (samples) => {
+        if (this.ringBuffer !== ring || lease.released) return;
+        if (this.commandSink) this.commandSink(samples, ring.sampleRate);
+        else ring.write(samples);
+      });
       // Worklet module loading is asynchronous. A stop, lease revocation, or
       // dispose may happen while it is pending; never install a late graph.
       if (!this.running || this.lease !== lease) {
-        try { source.disconnect(); } catch { /* already disconnected */ }
         for (const node of pipeline.nodes) {
           try { node.disconnect(); } catch { /* already disconnected */ }
         }
@@ -175,23 +204,32 @@ export class PassiveListener {
       this.lastFailedMatchTime = 0;
       this.tick();
     } catch (err) {
+      if (!this.running || this.lease !== lease) return;
       // Setup failed AFTER getUserMedia succeeded. Release the acquired stream
       // so no mic track leaks (the historical passive-listener leak). The lease
       // onRelease nulls this.lease/this.stream and stops the loop.
       this.running = false;
-      releaseMicLease(this.lease, "setup-error");
       this.onError(`Passive listener failed to start: ${err}`);
+      this.dispose("setup-error");
     }
   }
 
   /** Stop the RAF loop and tear down audio nodes; leaves the stream/lease alone. */
   private stopLoop(): void {
     this.running = false;
+    this.acquireAbort?.abort();
+    this.commandSink = null;
+    this.ringBuffer = null;
+    this.stopDetector();
+    this.cleanupAudioNodes();
+  }
+
+  private stopDetector(): void {
+    this.running = false;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
     }
-    this.cleanupAudioNodes();
   }
 
   stop(): void {
@@ -239,14 +277,10 @@ export class PassiveListener {
     if (now - this.lastTickTime < TICK_THROTTLE_MS) return;
     this.lastTickTime = now;
 
-    if (!this.analyser || !this.vad || !this.timeDomainData || !this.ringBuffer) return;
+    if (!this.analyser || !this.vad || !this.ringBuffer) return;
 
     // Compute RMS
-    // lib.dom's analyser declaration still narrows the backing buffer to
-    // ArrayBuffer, while Float32Array is correctly generic over
-    // ArrayBufferLike in the capture pipeline. The browser API writes samples
-    // into the existing view and does not depend on the buffer brand.
-    this.analyser.getFloatTimeDomainData(this.timeDomainData as unknown as Float32Array);
+    this.analyser.getFloatTimeDomainData(this.timeDomainData);
     let sum = 0;
     for (let i = 0; i < this.timeDomainData.length; i++) {
       const v = this.timeDomainData[i] ?? 0;
@@ -257,6 +291,17 @@ export class PassiveListener {
     // Run VAD tick
     const prevState = this.vad.state;
     const action = this.seams.vadTick(this.vad, rms, now);
+    if (this.captureCommand && this.vad.state === "watchingSilence") {
+      if (prevState === "speechDetected") this.pauseMark = this.ringBuffer.mark();
+      if (now - this.vad.silenceStart >= COMMAND_WAKE_PAUSE_MS && this.checkedSilenceStart !== this.vad.silenceStart) {
+        this.checkedSilenceStart = this.vad.silenceStart;
+        if (this.speechStartTime > 0 && now - this.speechStartTime >= MIN_SPEECH_DURATION_MS && this.matches(this.pauseMark)) {
+          this.stopDetector();
+          if (this.stream) this.onWakeWordDetected(this.stream, this.commandHandoff(this.pauseMark));
+          return;
+        }
+      }
+    }
 
     // Track speech onset
     if (prevState === "waitingForSpeech" && this.vad.state === "speechDetected") {
@@ -269,7 +314,11 @@ export class PassiveListener {
       const preRollSamples = Math.round((PRE_ROLL_MS / 1000) * this.ringBuffer.sampleRate);
       this.speechStartMark = this.ringBuffer.mark() - preRollSamples;
       this.speechStartTime = now;
+      this.checkedPrefix = false;
     }
+
+    if (this.captureCommand && !this.checkedPrefix && this.speechStartTime > 0 &&
+        now - this.speechStartTime >= MIN_SPEECH_DURATION_MS && this.checkCommandPrefix()) return;
 
     // Handle VAD actions
     if (action === "segment-boundary" || action === "stop") {
@@ -299,32 +348,14 @@ export class PassiveListener {
     }
 
     // Extract captured audio from ring buffer
-    const captured = this.ringBuffer.extractSinceMark(Math.max(0, this.speechStartMark));
+    const match = !this.captureCommand && this.matches();
     this.speechStartMark = 0;
     this.speechStartTime = 0;
 
-    if (captured.length === 0) return;
-
-    // Downsample to MFCC target rate
-    const downsampled = this.seams.downsample(captured, this.ringBuffer.sampleRate, MFCC_SAMPLE_RATE);
-
-    // Extract MFCC features and compare
-    const candidate = this.engine.extractFeatures(downsampled, MFCC_SAMPLE_RATE);
-    const result = this.engine.compareBest(
-      candidate,
-      this.template.samples,
-      this.template.threshold,
-      this.template.calibration,
-    );
-
-    if (result.isMatch) {
+    if (match) {
       // Wake word detected! Stop the passive loop but keep the stream alive
       // for handoff to VoiceStreamProvider.
-      this.running = false;
-      if (this.rafId) {
-        cancelAnimationFrame(this.rafId);
-        this.rafId = 0;
-      }
+      this.stopDetector();
       this.cleanupAudioNodes();
       if (this.stream) {
         this.onWakeWordDetected(this.stream);
@@ -333,5 +364,63 @@ export class PassiveListener {
       // No match — record the time for debounce
       this.lastFailedMatchTime = performance.now();
     }
+  }
+
+  private checkCommandPrefix(): boolean {
+    const ring = this.ringBuffer;
+    if (!ring || !this.stream || !this.engine.matchPrefix) return false;
+    const start = Math.max(0, this.speechStartMark, ring.mark() - ring.capacity);
+    const captured = ring.extractSinceMark(start);
+    const audio = this.seams.downsample(captured, ring.sampleRate, MFCC_SAMPLE_RATE);
+    const end = this.engine.matchPrefix(audio, MFCC_SAMPLE_RATE, this.template);
+    if (end === undefined) return false;
+    this.checkedPrefix = true;
+    if (end === null || !Number.isSafeInteger(end) || end < 0 || end > audio.length) return false;
+    this.stopDetector();
+    const commandStart = start + Math.round(end * ring.sampleRate / MFCC_SAMPLE_RATE);
+    this.onWakeWordDetected(this.stream, this.commandHandoff(commandStart));
+    return true;
+  }
+
+  private matches(endMark?: number): boolean {
+    const ring = this.ringBuffer;
+    if (!ring) return false;
+    const startMark = Math.max(0, this.speechStartMark);
+    let captured = ring.extractSinceMark(startMark);
+    if (endMark !== undefined) {
+      const retainedStart = Math.max(startMark, ring.mark() - ring.capacity);
+      if (endMark <= retainedStart) return false;
+      captured = captured.subarray(0, endMark - retainedStart);
+    }
+    if (captured.length === 0) return false;
+    const downsampled = this.seams.downsample(captured, ring.sampleRate, MFCC_SAMPLE_RATE);
+    const candidate = this.engine.extractFeatures(downsampled, MFCC_SAMPLE_RATE);
+    return this.engine.compareBest(candidate, this.template.samples, this.template.threshold, this.template.calibration).isMatch;
+  }
+
+  private commandHandoff(startMark: number): WakeWordCaptureHandoff {
+    let claimed = false;
+    return {
+      cancel: () => { if (!claimed) this.dispose("owner-replaced"); },
+      claim: () => {
+        const lease = this.lease;
+        const ring = this.ringBuffer;
+        if (!lease || !ring || !promoteWakeWordMicLease(lease)) return null;
+        claimed = true;
+        return {
+          lease,
+          captureFactory: (_stream, onFrame) => {
+            if (lease.released || ring.mark() - startMark > ring.capacity) {
+              throw new Error("The first command audio could not be retained. Try the wake phrase again.");
+            }
+            const retained = ring.extractSinceMark(startMark);
+            this.commandSink = onFrame;
+            ring.reset();
+            if (retained.length > 0) onFrame(retained, ring.sampleRate);
+            return { stop: () => this.stopLoop() };
+          },
+        };
+      },
+    };
   }
 }

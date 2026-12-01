@@ -1,5 +1,5 @@
 import type { VoiceCoreServices } from "./services";
-import type { WakeWordEngine, WakeWordTemplate } from "./wakeword";
+import { DEFAULT_WAKE_WORD_THRESHOLD, MAX_ENROLLMENT_SAMPLES, type AudioFeatures, type WakeWordEngine, type WakeWordTemplate } from "./wakeword";
 
 export interface WakeWordTemplateLoad {
   engine: WakeWordEngine | null;
@@ -10,7 +10,7 @@ export interface WakeWordTemplateLoad {
 export async function loadWakeWordTemplate(
   services: Pick<VoiceCoreServices, "getWakeWordConfig" | "createWakeWordEngine" | "bytesToFeatures">,
   currentEngine: WakeWordEngine | null,
-  threshold: number,
+  threshold: number | undefined,
   onEngine: (engine: WakeWordEngine) => void,
 ): Promise<WakeWordTemplateLoad> {
   const config = await services.getWakeWordConfig();
@@ -20,9 +20,10 @@ export async function loadWakeWordTemplate(
   onEngine(engine);
   const samples = (
     await Promise.all(
-      config.template.samples.map((sample) => services.bytesToFeatures(sample.audio, engine).catch(() => null)),
+      config.template.samples.slice(0, MAX_ENROLLMENT_SAMPLES)
+        .map((sample) => services.bytesToFeatures(sample.audio, engine).catch(() => null)),
     )
-  ).filter((features) => features !== null);
+  ).filter((features): features is AudioFeatures => features !== null && features.data.length > 0);
   if (samples.length === 0) return { engine, template: null };
 
   return {
@@ -30,7 +31,7 @@ export async function loadWakeWordTemplate(
     template: {
       samples,
       label: config.template.label,
-      threshold,
+      threshold: threshold ?? config.template.threshold ?? DEFAULT_WAKE_WORD_THRESHOLD,
       updatedAt: config.template.updatedAt,
       calibration: engine.calibrate?.(samples) ?? null,
     },

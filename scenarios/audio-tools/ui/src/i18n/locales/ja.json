@@ -249,10 +249,14 @@
     "deleteSuccess": "Wake-word template deleted."
   },
   "streamConfigAdmin": {
+    "automaticEngine": "自動",
+    "automaticEngineHelp": "ルーティングの優先順位に従って、最初に利用可能なエンジンを使用します。",
+    "automaticEngineSaved": "エンジンの自動選択を有効にしました。",
+    "engineSaveError": "エンジンの選択を保存できませんでした。",
     "pageTitle": "Stream Config",
     "pageDescription": "Tune the streaming STT pipeline parameters.",
     "enginesTitle": "Speech-to-text engine",
-    "enginesHelp": "Select which engine the local streaming pipeline uses. Unavailable engines cannot be selected until their backing resource is reachable.",
+    "enginesHelp": "ローカルのストリーミング処理に自動ルーティングを使用するか、特定のエンジンに固定します。",
     "modelLanguagesLabel": "言語",
     "modelRuntimeLabel": "ランタイム",
     "modelSizeLabel": "サイズ",

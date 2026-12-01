@@ -47,11 +47,11 @@ function harness(overrides: Partial<ConstructorParameters<typeof GPTLiveSessionC
   return { client, socket, socketFactory, media, onEvent, onError };
 }
 
-async function admit(h: ReturnType<typeof harness>): Promise<void> {
+async function admit(h: ReturnType<typeof harness>, playbackMode?: string): Promise<void> {
   const started = h.client.start(request);
   h.socket.open();
   await waitUntil(() => h.socket.sent.length > 0);
-  h.socket.message({ type: "ready" });
+  h.socket.message({ type: "ready", playback_mode: playbackMode });
   await started;
 }
 
@@ -108,12 +108,100 @@ describe("GPTLiveSessionClient", () => {
     expect(JSON.parse(h.socket.sent.at(-1) ?? "{}")).toMatchObject({ type: "barge_in", reason: "explicit" });
   });
 
+  it("fences unscoped playback and stops capture on explicit interrupt until the session ends", async () => {
+    const h = harness(); await admit(h, "session_end_on_interrupt");
+    const audio = {
+      Type: "audio_output", AudioOutput: { Bytes: "AQI=", Format: "pcm_s16le", SampleRate: 24_000 },
+    };
+    h.socket.message(audio);
+    h.client.bargeIn("vad");
+    expect(h.media.stop).not.toHaveBeenCalled();
+
+    h.client.bargeIn(); h.client.bargeIn();
+    expect(h.media.stop).toHaveBeenCalledOnce();
+    h.socket.message(audio);
+    h.socket.message({ Type: "assistant_delta", AssistantDelta: { Text: "late output" } });
+    h.media.callbacks.onAudio({ data: "AQI=", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 1, itemId: null });
+    expect(h.media.acceptAudio).toHaveBeenCalledOnce();
+    expect(h.socket.sent.map((wire) => JSON.parse(wire).type)).toEqual(["open", "barge_in"]);
+
+    const terminal = { Type: "closed", Closed: { Reason: "interrupted-context-unconfirmed" } };
+    h.socket.message(terminal);
+    expect(h.onEvent.mock.calls.map(([event]) => event)).toEqual([audio, terminal]);
+    expect(h.media.stop).toHaveBeenCalledOnce();
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it("retires explicitly interrupted response audio while keeping newer audio and capture", async () => {
+    const h = harness(); await admit(h, "response_scoped_local");
+    const start = (id: string) => h.socket.message({ Type: "audio_response_started", AudioResponseStarted: { ResponseID: id } });
+    const audio = (id?: string) => h.socket.message({ Type: "audio_output", AudioOutput: {
+      ResponseID: id, Format: "pcm_s16le", SampleRate: 24_000, Bytes: "AQI=",
+    } });
+    audio("old");
+    start("old");
+    audio("old");
+    h.client.bargeIn();
+    audio("old");
+    start("old");
+    audio("old");
+    start("new");
+    h.socket.message({ Type: "barge_in_cancel", BargeInCancel: { Reason: "explicit" } });
+    h.socket.message({ Type: "vad", VAD: { State: "speech_start" } });
+    h.client.bargeIn("vad");
+    audio("old");
+    audio();
+    audio("new");
+    h.media.callbacks.onAudio({ data: "AQI=", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 1, itemId: null });
+    expect(h.media.acceptAudio).toHaveBeenCalledTimes(2);
+    expect(h.media.interrupt).toHaveBeenCalledOnce();
+    expect(h.socket.sent.map((wire) => JSON.parse(wire).type)).toEqual(["open", "audio"]);
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it("sends one exact explicit provider cancel and keeps newer output through old acknowledgments", async () => {
+    const h = harness(); await admit(h, "response_scoped_cancel");
+    const start = (id: string) => h.socket.message({ Type: "audio_response_started", AudioResponseStarted: { ResponseID: id } });
+    const finish = (id: string) => h.socket.message({ Type: "audio_response_finished", AudioResponseFinished: { ResponseID: id } });
+    const audio = (id: string) => h.socket.message({ Type: "audio_output", AudioOutput: {
+      ResponseID: id, Format: "pcm_s16le", SampleRate: 24_000, Bytes: "AQI=",
+    } });
+    start("old"); audio("old");
+    h.client.bargeIn("vad");
+    h.client.bargeIn(); h.client.bargeIn();
+    audio("old");
+    start("new"); finish("old");
+    h.socket.message({ Type: "audio_response_cancel_failed", AudioResponseCancelFailed: { ResponseID: "old" } });
+    audio("new"); finish("new");
+    audio("new");
+    h.client.bargeIn();
+    expect(h.media.acceptAudio).toHaveBeenCalledTimes(2);
+    expect(h.socket.sent.slice(1).map((wire) => JSON.parse(wire))).toEqual([
+      { type: "cancel_response", reason: "explicit", response_id: "old" },
+    ]);
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
   it("fails closed on outbound audio backpressure and releases media/socket", async () => {
     const h = harness({ maxBufferedAudioBytes: 1 }); await admit(h);
     h.media.callbacks.onAudio({ data: "AQI=", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 2, itemId: null });
     expect(h.onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("backpressure") }));
     expect(h.media.stop).toHaveBeenCalledOnce();
     expect(h.socket.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes an unreconciled context with one ordered close and releases media", async () => {
+    const h = harness(); await admit(h, "response_scoped_context");
+    const pcm = { data: "AQI=", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 1, itemId: null };
+    h.media.callbacks.onAudio(pcm);
+    const result = { Type: "audio_response_context_unconfirmed", AudioResponseContextUnconfirmed: { ResponseID: "old", Status: "timed_out" } };
+    h.socket.message(result);
+    h.media.callbacks.onAudio(pcm);
+    h.client.close();
+    expect(h.onEvent).toHaveBeenCalledExactlyOnceWith(result);
+    expect(h.onError).not.toHaveBeenCalled();
+    expect(h.media.stop).toHaveBeenCalledOnce();
+    expect(h.socket.sent.map((wire) => JSON.parse(wire).type)).toEqual(["open", "audio", "close"]);
   });
 
   it("closes cleanly and releases resources on close event or provider error", async () => {
@@ -183,5 +271,28 @@ describe("GPTLiveSessionClient", () => {
     expect(h.media.mute).toHaveBeenCalledWith(true); expect(h.media.stop).toHaveBeenCalledOnce();
     expect(JSON.parse(h.socket.sent.at(-1) ?? "{}")).toEqual({ type: "close" });
     expect(h.socket.close).toHaveBeenCalledOnce();
+  });
+
+  it.each(["user close", "socket failure"])("settles startup on %s while media is still pending", async (reason) => {
+    const h = harness();
+    let releaseMedia!: () => void;
+    h.media.start.mockImplementationOnce(() => new Promise<undefined>((resolve) => {
+      releaseMedia = () => resolve(undefined);
+    }));
+    let failure: unknown;
+    const starting = h.client.start(request).catch((error: unknown) => { failure = error; });
+    h.socket.open();
+    if (reason === "user close") h.client.close();
+    else h.socket.fail();
+    await waitUntil(() => failure !== undefined);
+
+    expect(failure).toMatchObject({ message: reason === "user close"
+      ? "GPT-Live session closed before admission"
+      : "GPT-Live WebSocket failed" });
+    expect(h.socket.sent).toHaveLength(0);
+    expect(h.media.stop).toHaveBeenCalledOnce();
+    releaseMedia();
+    await starting;
+    expect(h.socket.sent).toHaveLength(0);
   });
 });

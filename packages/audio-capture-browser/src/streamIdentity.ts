@@ -30,17 +30,16 @@ function rotateRight(value: number, bits: number): number {
   return (value >>> bits) | (value << (32 - bits));
 }
 
-function sha256Fallback(input: ArrayBuffer): ArrayBuffer {
-  const source = new Uint8Array(input);
-  const padding = (64 - ((source.length + 9) % 64)) % 64;
-  const bytes = new Uint8Array(source.length + 9 + padding);
-  bytes.set(source);
-  bytes[source.length] = 0x80;
-  new DataView(bytes.buffer).setBigUint64(bytes.length - 8, BigInt(source.length) * 8n, false);
-  const state = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
-  const words = new Uint32Array(64);
-  const view = new DataView(bytes.buffer);
-  for (let offset = 0; offset < bytes.length; offset += 64) {
+const SHA256_BLOCK_BYTES = 64;
+const DIGEST_BLOB_SLICE_BYTES = 4 * 1024 * 1024;
+
+function initialHashState() {
+  return new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+}
+
+function consumeHashBlocks(view: DataView, state: Uint32Array, words: Uint32Array) {
+  const length = view.byteLength - view.byteLength % SHA256_BLOCK_BYTES;
+  for (let offset = 0; offset < length; offset += SHA256_BLOCK_BYTES) {
     for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4, false);
     for (let i = 16; i < 64; i++) {
       const a = words[i - 15] ?? 0;
@@ -73,10 +72,44 @@ function sha256Fallback(input: ArrayBuffer): ArrayBuffer {
     state[6] = ((state[6] ?? 0) + g) >>> 0;
     state[7] = ((state[7] ?? 0) + h) >>> 0;
   }
+  return length;
+}
+
+function finalizeHash(state: Uint32Array, words: Uint32Array, tail: Uint8Array, totalBytes: number): ArrayBuffer {
+  const padding = new Uint8Array(tail.length < 56 ? SHA256_BLOCK_BYTES : 2 * SHA256_BLOCK_BYTES);
+  padding.set(tail);
+  padding[tail.length] = 0x80;
+  const view = new DataView(padding.buffer);
+  view.setBigUint64(padding.length - 8, BigInt(totalBytes) * 8n, false);
+  consumeHashBlocks(view, state, words);
   const digest = new ArrayBuffer(32);
   const digestView = new DataView(digest);
   for (let i = 0; i < state.length; i++) digestView.setUint32(i * 4, state[i] ?? 0, false);
   return digest;
+}
+
+function sha256Fallback(input: ArrayBuffer): ArrayBuffer {
+  const state = initialHashState();
+  const words = new Uint32Array(SHA256_BLOCK_BYTES);
+  const consumed = consumeHashBlocks(new DataView(input), state, words);
+  return finalizeHash(state, words, new Uint8Array(input, consumed), input.byteLength);
+}
+
+/** Hash a large Blob without materializing it or retaining prior slices. */
+export async function digestAudioBlob(input: Blob, signal?: AbortSignal): Promise<ArrayBuffer> {
+  signal?.throwIfAborted();
+  const state = initialHashState();
+  const words = new Uint32Array(SHA256_BLOCK_BYTES);
+  // All intermediate slices end on a SHA-256 block boundary.
+  for (let offset = 0; offset < input.size; offset += DIGEST_BLOB_SLICE_BYTES) {
+    const slice = await input.slice(offset, offset + DIGEST_BLOB_SLICE_BYTES).arrayBuffer();
+    signal?.throwIfAborted();
+    const consumed = consumeHashBlocks(new DataView(slice), state, words);
+    if (offset + slice.byteLength === input.size) {
+      return finalizeHash(state, words, new Uint8Array(slice, consumed), input.size);
+    }
+  }
+  return finalizeHash(state, words, new Uint8Array(), 0);
 }
 
 export function newSessionIdentity(): string {

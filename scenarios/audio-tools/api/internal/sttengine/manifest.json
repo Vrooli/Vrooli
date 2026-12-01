@@ -42,6 +42,25 @@
       ]
     },
     {
+      "id": "nemotron-streaming",
+      "displayName": "NVIDIA Nemotron 3.5 ASR (streaming, local)",
+      "kind": "local_resource",
+      "resource": "nemotron-stt",
+      "autoPlacementModes": ["vulkan"],
+      "provides": {
+        "nativeStreaming": true,
+        "builtinVad": false,
+        "confidenceSignals": [],
+        "wordTimestamps": false
+      },
+      "requires": {
+        "pcm16kMono": true
+      },
+      "strategies": [
+        "passthrough"
+      ]
+    },
+    {
       "id": "sherpa-streaming",
       "displayName": "Sherpa-ONNX Zipformer (streaming, local)",
       "kind": "local_resource",
@@ -69,9 +88,14 @@
       "workload_capable"
     ],
     "rankedPreferences": [
+      "dictation_performance",
       "low_footprint",
       "native_streaming",
       "accelerated"
+    ],
+    "dictationPerformanceOrder": [
+      "nemotron-streaming",
+      "sherpa-streaming"
     ],
     "tiebreakRank": [
       "manifest_order"

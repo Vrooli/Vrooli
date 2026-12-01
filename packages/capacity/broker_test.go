@@ -34,6 +34,96 @@ func TestOwnerIdentityHelpersRejectColonComponents(t *testing.T) {
 	}
 }
 
+func TestRAMLeaseShrinkPreservesOwnershipAndHeartbeat(t *testing.T) {
+	ctx := context.Background()
+	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
+	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:shrink-test", RAMBytes: 8 << 30, NoReclaim: true})
+	if err != nil || lease == nil || verdict.Kind != "grant" {
+		t.Fatalf("acquire: %+v %v", verdict, err)
+	}
+	shrinker, ok := lease.(RAMShrinker)
+	if !ok {
+		t.Fatal("RAM lease cannot shrink")
+	}
+	if err := shrinker.ShrinkRAM(ctx, 2<<30); err != nil {
+		t.Fatal(err)
+	}
+	if err := shrinker.ShrinkRAM(ctx, 3<<30); err == nil {
+		t.Fatal("shrink accepted an increase")
+	}
+	if err := shrinker.ShrinkRAM(ctx, 0); err == nil {
+		t.Fatal("shrink accepted zero")
+	}
+	if err := lease.(RenewableLease).Heartbeat(ctx); err != nil {
+		t.Fatalf("heartbeat after shrink: %v", err)
+	}
+	if err := lease.(ActivityReporter).ReportActivity(ctx, true); err != nil {
+		t.Fatalf("activity after shrink: %v", err)
+	}
+	claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerID: "image-tools:shrink-test", Statuses: internalcapacity.ActiveClaimStatuses()})
+	if err != nil || len(claims) != 1 || claims[0].AmountBytes != 2<<30 || claims[0].FloorBytes != 2<<30 || claims[0].PreferredBytes != 2<<30 {
+		t.Fatalf("claims=%+v err=%v", claims, err)
+	}
+	if err := lease.Release(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := shrinker.ShrinkRAM(ctx, 1<<30); err == nil {
+		t.Fatal("shrink accepted released lease")
+	}
+}
+
+func TestRAMLeaseShrinkRejectsMixedResources(t *testing.T) {
+	ctx := context.Background()
+	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
+	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:mixed-test", RAMBytes: 4 << 30, CPUMilli: 1000, NoReclaim: true})
+	if err != nil || lease == nil || verdict.Kind != "grant" {
+		t.Fatalf("acquire: %+v %v", verdict, err)
+	}
+	defer func() { _ = lease.Release(ctx) }()
+	if err := lease.(RAMShrinker).ShrinkRAM(ctx, 2<<30); err == nil {
+		t.Fatal("mixed lease was shrunk")
+	}
+}
+
+func TestRAMLeaseShrinkDoesNotOverwriteExternalGeneration(t *testing.T) {
+	ctx := context.Background()
+	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
+	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:stale-test", RAMBytes: 4 << 30, NoReclaim: true})
+	if err != nil || lease == nil || verdict.Kind != "grant" {
+		t.Fatalf("acquire: %+v %v", verdict, err)
+	}
+	defer func() { _ = lease.Release(ctx) }()
+	claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerID: "image-tools:stale-test", Statuses: internalcapacity.ActiveClaimStatuses()})
+	if err != nil || len(claims) != 1 {
+		t.Fatalf("claims=%+v err=%v", claims, err)
+	}
+	if _, err := store.ReportActivity(ctx, claims[0].ClaimID, claims[0].Generation, internalcapacity.ActivityActive); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.(RAMShrinker).ShrinkRAM(ctx, 2<<30); err == nil {
+		t.Fatal("stale owner overwrote newer claim generation")
+	}
+	claims, err = store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerID: "image-tools:stale-test", Statuses: internalcapacity.ActiveClaimStatuses()})
+	if err != nil || len(claims) != 1 || claims[0].AmountBytes != 4<<30 {
+		t.Fatalf("claims=%+v err=%v", claims, err)
+	}
+}
+
 func TestAcquireGPURequiresExactUUIDAndCreatesBoundActiveLease(t *testing.T) {
 	ctx := context.Background()
 	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})

@@ -222,6 +222,9 @@ type StreamStart struct {
 	// every batch call in the session. The Segmenter stamps it from the
 	// resolved StreamConfig before handing the start to a batch strategy.
 	VADFilter bool
+	// SegmentSilenceMs sets the pause before a native recognizer commits a
+	// phrase while the stream stays open.
+	SegmentSilenceMs int
 	// EngineID is the active STT engine selection (sttengine manifest id,
 	// e.g. "whisper-local", "kyutai", or "sherpa-streaming"). The Segmenter stamps it from
 	// resolved StreamConfig before enumerating candidates so the chain can

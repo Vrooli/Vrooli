@@ -1,31 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeVoiceTransport as FakeWebSocket, stubCryptoWithoutSubtle } from "./fakeVoiceTransport";
+import { FakeVoiceTransport as FakeWebSocket } from "../test/fakeVoiceTransport";
+import { createPcmProviderFixture, makeStream, type FakeTrack } from "../test/pcmProviderFixture";
 import { MemoryTurnJournalStore, TurnJournal } from "./turnJournal";
-import { MAX_RETAINED_TURN_AUDIO_BYTES, PCM_WIRE_BATCH_SAMPLES, PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
+import { FALLBACK_MIN_DELAY_MS, MAX_RETAINED_TURN_AUDIO_BYTES, PCM_WIRE_BATCH_SAMPLES, type PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
 import { readStreamDiagnosticTelemetry } from "./streamDiagnostic";
-import { forgetUnfinishedSession, rememberUnfinishedSession } from "./sessionIdentity";
+import { loadUnfinishedSession, rememberUnfinishedSession } from "./sessionIdentity";
 import { getActiveMicLeases } from "./voice/micOwnership";
-
-type FakeTrack = {
-  readyState: "live" | "ended";
-  muted: boolean;
-  onended: (() => void) | null;
-  onmute: (() => void) | null;
-  onunmute: (() => void) | null;
-  stop: ReturnType<typeof vi.fn>;
-};
-
-function makeStream(): { stream: MediaStream; track: FakeTrack } {
-  const track: FakeTrack = {
-    readyState: "live",
-    muted: false,
-    onended: null,
-    onmute: null,
-    onunmute: null,
-    stop: vi.fn(),
-  };
-  return { stream: { getTracks: () => [track] } as unknown as MediaStream, track };
-}
 
 async function settle(): Promise<void> {
   for (let index = 0; index < 6; index += 1) await Promise.resolve();
@@ -63,34 +43,22 @@ const BASELINE_FRAME_SAMPLES = 16_000 * BASELINE_FRAME_SECONDS;
 
 describe("shared PCM long-session recovery harness", () => {
   let provider: PcmVoiceStreamProvider;
-  let streams: ReturnType<typeof makeStream>[];
+  let fixture: ReturnType<typeof createPcmProviderFixture>;
   let getUserMedia: ReturnType<typeof vi.fn>;
   let status: ReturnType<typeof vi.fn>;
   let result: ReturnType<typeof vi.fn>;
   let transcribeRetained: ReturnType<typeof vi.fn>;
   let journal: TurnJournal;
-  let captureOnFrame: ((samples: Float32Array, sampleRate: number) => void) | null;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    stubCryptoWithoutSubtle();
-    FakeWebSocket.instances = [];
-    FakeWebSocket.autoOpen = true;
-    streams = [makeStream(), makeStream(), makeStream()];
-    captureOnFrame = null;
-    getUserMedia = vi.fn(async () => streams.shift()!.stream);
     status = vi.fn();
     result = vi.fn();
     transcribeRetained = vi.fn(async () => "recovered");
+    fixture = createPcmProviderFixture({ transport: new FakeWebSocket(transcribeRetained) });
+    getUserMedia = fixture.getUserMedia;
     journal = new TurnJournal(new MemoryTurnJournalStore(), "test", 0n, 16 * 1024 * 1024, "memory");
 
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
+    provider = fixture.createProvider({
       journalFactory: () => journal,
     });
     provider.onStatus = status;
@@ -98,11 +66,8 @@ describe("shared PCM long-session recovery harness", () => {
   });
 
   afterEach(() => {
-    provider.dispose();
-    forgetUnfinishedSession();
+    fixture.dispose();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
 
   it("publishes recording state once capture is ready", async () => {
@@ -122,8 +87,7 @@ describe("shared PCM long-session recovery harness", () => {
     let openCalls = 0;
     let finishCapture!: (capture: { stop: ReturnType<typeof vi.fn> }) => void;
     const captureStop = vi.fn();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
+    provider = fixture.createProvider({
       transport: {
         retainedRoutePolicy: "exact-model",
         transcribeRetained: async () => "recovered",
@@ -261,12 +225,12 @@ describe("shared PCM long-session recovery harness", () => {
   it("ignores late frames from the capture graph replaced by mic reacquisition", async () => {
     await provider.start();
     await settleLong();
-    const staleCapture = captureOnFrame!;
+    const staleCapture = fixture.onFrame!;
     expect(staleCapture).toBeTypeOf("function");
 
     (provider.getStream()!.getTracks()[0] as unknown as FakeTrack).onended?.();
     await settleLong();
-    const activeCapture = captureOnFrame!;
+    const activeCapture = fixture.onFrame!;
     expect(activeCapture).toBeTypeOf("function");
     expect(activeCapture).not.toBe(staleCapture);
 
@@ -281,7 +245,7 @@ describe("shared PCM long-session recovery harness", () => {
     await settleLong();
     const firstSocket = FakeWebSocket.instances.at(-1)!;
     identifyLocalRoute(firstSocket);
-    captureOnFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
     await settleLong();
     FakeWebSocket.autoOpen = false;
 
@@ -308,7 +272,7 @@ describe("shared PCM long-session recovery harness", () => {
     await settleLong();
     const firstSocket = FakeWebSocket.instances.at(-1)!;
     identifyLocalRoute(firstSocket);
-    captureOnFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
     await settleLong();
     FakeWebSocket.autoOpen = false;
 
@@ -372,14 +336,14 @@ describe("shared PCM long-session recovery harness", () => {
 
   it("releases the microphone and transport when capture graph startup fails", async () => {
     const captureError = new Error("audio graph unavailable");
-    const acquiredStream = streams[0]!;
+    const acquiredStream = fixture.streams[0]!;
     provider.captureFactory = vi.fn(async () => { throw captureError; });
     const diagnostics = vi.fn();
     provider.onDiagnostic = diagnostics;
 
     await expect(provider.start()).rejects.toBe(captureError);
 
-    expect(streams).toHaveLength(2);
+    expect(fixture.streams).toHaveLength(2);
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(provider.getStream()).toBeNull();
     expect(acquiredStream.track.stop).toHaveBeenCalledOnce();
@@ -392,7 +356,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     identifyLocalRoute(FakeWebSocket.instances.at(-1)!);
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     FakeWebSocket.autoOpen = false;
     for (const delay of [1_000, 2_000, 4_000, 8_000, 8_000]) {
@@ -420,14 +384,8 @@ describe("shared PCM long-session recovery harness", () => {
       expect(audio.size).toBe(44 + (2 * PCM_WIRE_BATCH_SAMPLES * 2));
       return "recovered from journal tail";
     });
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
+    provider = fixture.createProvider({
       maxRetainedTurnAudioBytes: PCM_WIRE_BATCH_SAMPLES * 2,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
       // Keep the durable journal larger than the short-turn UX copy so the
       // test isolates the recovery-source boundary.
       journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "journal-tail", 0n, 16 * 1024 * 1024, "memory"),
@@ -447,8 +405,8 @@ describe("shared PCM long-session recovery harness", () => {
       modelId: "whisper-medium", providerTier: "local",
     }) });
     const frame = new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5);
-    captureOnFrame?.(frame, 16_000);
-    captureOnFrame?.(frame, 16_000);
+    fixture.onFrame?.(frame, 16_000);
+    fixture.onFrame?.(frame, 16_000);
     await settleLong();
     firstSocket.onmessage?.({ data: JSON.stringify({ type: "partial", text: "first visible partial" }) });
     await settle();
@@ -488,7 +446,7 @@ describe("shared PCM long-session recovery harness", () => {
       modelId: "gpt-live-1.1",
       providerTier: "byok",
     }) });
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     provider.stop();
@@ -516,13 +474,8 @@ describe("shared PCM long-session recovery harness", () => {
       text: "recovered by fallback",
       providerIdentity: { providerId: "whisper-local", modelId: "whisper-medium" },
     }));
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
+    provider = fixture.createProvider({
       transport: new FakeWebSocket(transcribeRetained, transcribeRetainedWithIdentity),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
       journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "provider-identity", 0n, 16 * 1024 * 1024, "memory"),
     });
     provider.onResult = result;
@@ -537,7 +490,7 @@ describe("shared PCM long-session recovery harness", () => {
       modelId: "kyutai/stt-1b-en_fr",
       providerTier: "local",
     }) });
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     FakeWebSocket.autoOpen = false;
@@ -565,40 +518,65 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances.at(-1)!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
+    provider.markStopRequested();
     provider.stop();
     socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "terminal tail" }) });
     await settle();
 
-    await vi.waitFor(() => expect(provider.getDiagnostic().committedTextLagMs).not.toBeNull());
+    await vi.waitFor(() => expect(provider.getDiagnostic().stopToFinalTailMs).not.toBeNull());
+    expect(provider.getDiagnostic().processedEndSample).toBeNull();
+    expect(provider.getDiagnostic().committedSamples).toBeNull();
     expect(result).toHaveBeenCalledWith("terminal tail");
   });
 
-  it("deletes durable journal data after a committed terminal final", async () => {
+  it.each([false, true])("settles committed journal cleanup after consumer disposal (storage failure: %s)", async (failRemoval) => {
     const store = new MemoryTurnJournalStore();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
+    const remove = store.remove.bind(store);
+    let allowRemoval!: () => void;
+    const removalGate = new Promise<void>((resolve) => { allowRemoval = resolve; });
+    vi.spyOn(store, "remove").mockImplementation(async (key) => {
+      await removalGate;
+      if (failRemoval) throw new Error("cleanup transaction failed");
+      await remove(key);
+    });
+    provider = fixture.createProvider({
       journalFactory: () => new TurnJournal(store, "cleanup", 0n, 16 * 1024 * 1024, "memory"),
     });
-    provider.onResult = result;
+    provider.onStatus = status;
+    provider.onResult = (text) => {
+      result(text);
+      provider.dispose();
+    };
+    const key = TurnJournal.key("cleanup", 0n);
 
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances.at(-1)!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settleLong();
     provider.stop();
+    await settleLong();
+    expect(await store.loadRecords(key)).toHaveLength(1);
     socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "committed" }) });
     await settleLong();
 
     expect(result).toHaveBeenCalledWith("committed");
-    expect(await store.load(TurnJournal.key("cleanup", 0n))).toBeUndefined();
+    expect(store.remove).toHaveBeenCalledOnce();
+    expect(provider.getDiagnostic()).toMatchObject({ state: "completed", retainedBytes: 256 });
+    expect(await store.loadRecords(key)).toHaveLength(1);
+    allowRemoval();
+    await settleLong();
+    if (failRemoval) {
+      expect(await store.loadRecords(key)).toHaveLength(1);
+      expect(provider.getDiagnostic()).toMatchObject({ state: "completed", retainedBytes: 256 });
+      expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "durability_cleanup_failed" }));
+      return;
+    }
+    expect(await store.loadRecords(key)).toEqual([]);
+    expect(provider.getDiagnostic().retainedBytes).toBe(0);
+    expect(readStreamDiagnosticTelemetry()?.latest.retainedBytes).toBe(0);
   });
 
   it("starts with a fresh session identity when retained audio has expired", async () => {
@@ -613,13 +591,7 @@ describe("shared PCM long-session recovery harness", () => {
     const oldJournal = new TurnJournal(store, oldSessionId, 0n, 16 * 1024 * 1024, "persistent");
     await oldJournal.append({ sequence: 0n, startSample: 0n, endSample: 2n, audio: new Uint8Array([1, 2]).buffer, sha256: new ArrayBuffer(0) });
     rememberUnfinishedSession({ sessionId: oldSessionId, resumeToken: "expired-token" });
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
+    provider = fixture.createProvider({
       journalFactory: () => new TurnJournal(store, oldSessionId, 0n, 16 * 1024 * 1024, "persistent"),
     });
     provider.onStatus = status;
@@ -636,7 +608,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances[0]!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "" }) });
@@ -657,7 +629,7 @@ describe("shared PCM long-session recovery harness", () => {
     const socket = FakeWebSocket.instances[0]!;
     const onError = vi.fn();
     provider.onError = onError;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "backend_restart", text: "backend restarted" }) });
@@ -678,7 +650,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const first = FakeWebSocket.instances[0]!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     first.readyState = FakeWebSocket.CLOSED;
@@ -747,7 +719,7 @@ describe("shared PCM long-session recovery harness", () => {
 		await provider.start();
 		await settle();
 		identifyLocalRoute(FakeWebSocket.instances[0]!);
-		captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+		fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
 		await settle();
 		FakeWebSocket.autoOpen = false;
 		provider.stop();
@@ -762,6 +734,25 @@ describe("shared PCM long-session recovery harness", () => {
 		expect(result).toHaveBeenCalledWith("recovered");
 	});
 
+  it("does not accept final text when the server confirms only part of the captured audio", async () => {
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
+    await settle();
+    provider.stop();
+
+    socket.onmessage?.({ data: JSON.stringify({
+      type: "final", text: "missing the last word", processedEndSample: 800, processedSequence: 0,
+    }) });
+    await settleLong();
+
+    expect(result).not.toHaveBeenCalledWith("missing the last word");
+    expect(transcribeRetained).toHaveBeenCalledOnce();
+    expect(provider.getDiagnostic()).toMatchObject({ processedEndSample: 800, terminalReason: "http_fallback" });
+  });
+
 	it("replays a stopped stream before trying unary recovery", async () => {
 		await provider.start();
 		await settle();
@@ -770,7 +761,7 @@ describe("shared PCM long-session recovery harness", () => {
 			type: "status", code: "provider_identity", providerId: "sherpa-stt",
 			modelId: "sherpa-onnx/streaming-zipformer-en-2023-06-26", providerTier: "local",
 		}) });
-		captureOnFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
+		fixture.onFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
 		await settle();
 		provider.stop();
 		first.readyState = FakeWebSocket.CLOSED;
@@ -787,17 +778,59 @@ describe("shared PCM long-session recovery harness", () => {
 		expect(replay.end).toHaveBeenCalledOnce();
 		expect(transcribeRetained).not.toHaveBeenCalled();
 
-		replay.onmessage?.({ data: JSON.stringify({ type: "final", text: "complete recovered tail" }) });
+		replay.onmessage?.({ data: JSON.stringify({ type: "final", text: "complete recovered tail", processedEndSample: 1_600, processedSequence: 0 }) });
 		await settleLong();
 		expect(result).toHaveBeenCalledWith("complete recovered tail");
-		expect(provider.getDiagnostic()).toMatchObject({ state: "completed", committedSamples: 1_600 });
+		expect(provider.getDiagnostic()).toMatchObject({ state: "completed", processedEndSample: 1_600 });
 	});
+
+  it.each(["terminal", "watchdog"])("reissues a lost End after replay and handles %s", async (outcome) => {
+    await provider.start();
+    await settleLong();
+    const first = FakeWebSocket.instances[0]!;
+    identifyLocalRoute(first);
+    const captured = PCM_WIRE_BATCH_SAMPLES + 128;
+    fixture.onFrame?.(new Float32Array(captured).fill(0.25), 16_000);
+    await settleLong();
+    provider.stop();
+    await settleLong();
+    expect(first.end).toHaveBeenCalledOnce();
+    const tail = first.sendAudio.mock.calls.at(-1)?.[0];
+    expect(tail).toMatchObject({
+      sequence: 1n, startSample: BigInt(PCM_WIRE_BATCH_SAMPLES), endSample: BigInt(captured),
+    });
+    first.readyState = FakeWebSocket.CLOSED;
+    first.onclose?.();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settleLong();
+    const resumed = FakeWebSocket.instances[1]!;
+    expect(resumed.start.sessionId).toBe(first.start.sessionId);
+    expect(resumed.sendAudio).toHaveBeenLastCalledWith(tail);
+    expect(resumed.end).toHaveBeenCalledOnce();
+    expect(resumed.end.mock.invocationCallOrder[0]).toBeGreaterThan(resumed.sendAudio.mock.invocationCallOrder.at(-1)!);
+    expect(result).not.toHaveBeenCalled();
+
+    if (outcome === "terminal") {
+      resumed.onmessage?.({ data: JSON.stringify({
+        type: "final", text: "complete retained turn", processedEndSample: captured, processedSequence: 1,
+      }) });
+    }
+    await vi.advanceTimersByTimeAsync(FALLBACK_MIN_DELAY_MS);
+    await settleLong();
+    if (outcome === "terminal") {
+      expect(result).toHaveBeenCalledExactlyOnceWith("complete retained turn");
+      expect(transcribeRetained).not.toHaveBeenCalled();
+    } else {
+      expect(transcribeRetained).toHaveBeenCalledOnce();
+      expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    }
+  });
 
 	it("recovers retained PCM when a stopped turn receives an empty final", async () => {
     await provider.start();
     await settle();
     identifyLocalRoute(FakeWebSocket.instances[0]!);
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     const socket = FakeWebSocket.instances[0]!;
     provider.stop();
@@ -812,7 +845,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     identifyLocalRoute(FakeWebSocket.instances[0]!);
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     const socket = FakeWebSocket.instances[0]!;
     provider.stop();
@@ -836,7 +869,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances[0]!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     provider.stop();
     await vi.advanceTimersByTimeAsync(3_000);
@@ -857,7 +890,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances[0]!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
 
     // The shared capture action marks stop before its user-tap encoder settle.
@@ -882,7 +915,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     identifyLocalRoute(FakeWebSocket.instances.at(-1)!);
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     FakeWebSocket.autoOpen = false;
     for (const delay of [1_000, 2_000, 4_000, 8_000, 8_000]) {
@@ -911,6 +944,49 @@ describe("shared PCM long-session recovery harness", () => {
     expect(provider.getStream()).not.toBe(active);
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(status).toHaveBeenCalledWith(expect.objectContaining({ code: "mic_reacquired" }));
+  });
+
+  it("cuts off a revoked microphone and preserves the interrupted PCM outside the next turn", async () => {
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances[0]!;
+    const capturedSamples = PCM_WIRE_BATCH_SAMPLES * 2 + 123;
+    const oldFrame = fixture.onFrame!;
+    oldFrame(new Float32Array(capturedSamples).fill(0.5), 16_000);
+    await settleLong();
+    expect(socket.sendAudio).toHaveBeenCalled();
+    const previouslySent = socket.sendAudio.mock.calls.length;
+
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state: "denied" }) } });
+    const track = provider.getStream()!.getTracks()[0] as unknown as FakeTrack;
+    track.readyState = "ended";
+    track.onended?.();
+    await settleLong();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(provider.getDiagnostic()).toMatchObject({ state: "cancelled", terminalReason: "mic_permission_revoked" });
+    expect(journal.read().nextSample).toBe(BigInt(capturedSamples));
+    expect(journal.retainedBytes).toBe(capturedSamples * 2);
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(44 + capturedSamples * 2);
+
+    oldFrame(new Float32Array(800).fill(0.9), 16_000);
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "stale" }) });
+    socket.onclose?.();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(socket.sendAudio).toHaveBeenCalledTimes(previouslySent);
+    expect(socket.end).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    const next = fixture.createProvider();
+    next.preConnect("en");
+    await next.start();
+    const nextSocket = FakeWebSocket.instances[1]!;
+    expect(nextSocket.start.sessionId).not.toBe(socket.start.sessionId);
+    expect(nextSocket.sendAudio).not.toHaveBeenCalled();
+    expect(journal.read().nextSample).toBe(BigInt(capturedSamples));
   });
 
   it("reports mute and unmute without closing the active socket", async () => {
@@ -945,7 +1021,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const originalTrack = provider.getStream()!.getTracks()[0] as unknown as FakeTrack;
-    const reacquired = streams[0]!;
+    const reacquired = fixture.streams[0]!;
     const onError = vi.fn();
     provider.onError = onError;
     provider.captureFactory = vi.fn(async () => {
@@ -969,11 +1045,11 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const socket = FakeWebSocket.instances[0]!;
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     const beforeDrop = socket.send.mock.calls.length;
     provider.dropTail();
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     expect(socket.send.mock.calls.length).toBe(beforeDrop);
   });
@@ -987,26 +1063,20 @@ describe("shared PCM long-session recovery harness", () => {
     await settleLong();
     await provider.start();
     await settle();
-    captureOnFrame?.(new Float32Array(128).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(128).fill(0.5), 16_000);
     await settle();
     expect(provider.getDiagnostic().capturedSequence).toBe(0);
   });
 
   it("drops the whole-turn retry copy at its fixed recovery budget", async () => {
     provider.dispose();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
+    provider = fixture.createProvider({
       maxRetainedTurnAudioBytes: 512,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
       journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "bounded-retry", 0n, 16 * 1024 * 1024, "memory"),
     });
     await provider.start();
     await settle();
-    captureOnFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
     await settle();
     provider.stop();
 
@@ -1026,7 +1096,7 @@ describe("shared PCM long-session recovery harness", () => {
     });
     const frame = new Float32Array(BASELINE_FRAME_SAMPLES).fill(0.25);
     for (let index = 0; index < BASELINE_SIMULATED_SECONDS / BASELINE_FRAME_SECONDS; index += 1) {
-      captureOnFrame?.(frame, 16_000);
+      fixture.onFrame?.(frame, 16_000);
       // Pace each virtual minute through its real journal/transport chain.
       // A synchronous 115 MiB burst is outside bounded capture support.
       await (provider as unknown as { writes: Promise<void> }).writes;
@@ -1082,11 +1152,29 @@ describe("shared PCM long-session recovery harness", () => {
   // `sent=-1 processed=-1` and the assertion has failed as "not collected"
   // while reading like "frames were dropped". These tests hold the seam the
   // soak depends on.
+  it("coalesces worklet-rate status updates without delaying capture counters", async () => {
+    const observed = vi.fn();
+    provider.onDiagnostic = observed;
+    await provider.start();
+    await settleLong();
+    observed.mockClear();
+
+    const frame = new Float32Array(128).fill(0.5);
+    for (let index = 0; index < 100; index += 1) fixture.onFrame?.(frame, 16_000);
+
+    // The synchronous capture callback has no need to rerender the consumer
+    // for each small quantum. Actual send and final status still publish.
+    expect(observed).toHaveBeenCalledOnce();
+    expect(provider.getDiagnostic().capturedSamples).toBe(12_800);
+    await settleLong();
+    expect(readStreamDiagnosticTelemetry()?.latest.capturedSamples).toBe(12_800);
+  });
+
   it("advances the published sent cursor as batches reach the wire", async () => {
     await provider.start();
     await settle();
     const frame = new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5);
-    for (let index = 0; index < 4; index += 1) captureOnFrame?.(frame, 16_000);
+    for (let index = 0; index < 4; index += 1) fixture.onFrame?.(frame, 16_000);
     await settleLong();
 
     const published = readStreamDiagnosticTelemetry()?.latest;
@@ -1099,7 +1187,7 @@ describe("shared PCM long-session recovery harness", () => {
     await settle();
     const socket = FakeWebSocket.instances.at(-1)!;
     const frame = new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5);
-    for (let index = 0; index < 3; index += 1) captureOnFrame?.(frame, 16_000);
+    for (let index = 0; index < 3; index += 1) fixture.onFrame?.(frame, 16_000);
     await settleLong();
 
     socket.onmessage?.({ data: JSON.stringify({ type: "status", code: "processed_acknowledgement", text: "processed", processedSequence: 2 }) });
@@ -1113,7 +1201,7 @@ describe("shared PCM long-session recovery harness", () => {
     await provider.start();
     await settle();
     const frame = new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5);
-    for (let index = 0; index < 3; index += 1) captureOnFrame?.(frame, 16_000);
+    for (let index = 0; index < 3; index += 1) fixture.onFrame?.(frame, 16_000);
     await settleLong();
     // Nothing has reached the wire yet; the sentinel is still honest here.
     expect(readStreamDiagnosticTelemetry()?.latest.sentSequence).toBe(-1);

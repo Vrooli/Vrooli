@@ -23,11 +23,11 @@ export {
 
 export { extractMfcc } from "./mfcc";
 export { bytesToFeatures, MFCC_SAMPLE_RATE } from "./extractFromBytes";
-export { dtwDistance, calibratedScore, uncalibratedScore, distanceToScore } from "./dtw";
+export { dtwDistance, calibratedScore, uncalibratedScore } from "./dtw";
 export { trimSilence } from "./trim";
 export { MfccDtwEngine, createWakeWordEngine, normalizeFeatures, applyCms } from "./engine";
 export { nextPow2, fft, hzToMel, melToHz, buildMelFilterbank, dctII } from "./mfcc";
 export { PassiveListener } from "./passiveListener";
-export type { PassiveListenerOpts, PassiveListenerSeams } from "./passiveListener";
+export type { PassiveListenerOpts, PassiveListenerSeams, WakeWordCaptureHandoff } from "./passiveListener";
 export { useWakeWordTest } from "./useWakeWordTest";
 export type { TestAttempt, TestStatus, WakeWordTestState, UseWakeWordTestOpts, UseWakeWordTestReturn } from "./useWakeWordTest";

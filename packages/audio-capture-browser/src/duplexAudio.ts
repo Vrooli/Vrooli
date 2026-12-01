@@ -9,6 +9,13 @@ export interface DuplexAudioChunk {
   numChannels: number;
   samplesPerChannel: number | null;
   itemId: string | null;
+  responseId?: string;
+}
+
+export interface PlaybackPosition {
+  readonly responseId: string;
+  readonly itemId: string;
+  readonly audioEndMs: number;
 }
 
 export interface DuplexAudioCallbacks {
@@ -53,6 +60,12 @@ export class VoicePcmEncoder {
 export class VoicePcmPlayback {
   private next = 0;
   private sources = new Set<AudioBufferSourceNode>();
+  private position: {
+    responseId: string;
+    itemId: string;
+    segments: { start: number; samples: number }[];
+  } | null = null;
+  private ambiguous = false;
   constructor(private readonly context: AudioContext) {}
   append(chunk: DuplexAudioChunk): void {
     if (chunk.sampleRate !== 24_000 || chunk.numChannels !== 1 || chunk.data.length > 65_536) throw new Error("Invalid voice playback format");
@@ -71,16 +84,54 @@ export class VoicePcmPlayback {
     source.onended = () => { this.sources.delete(source); source.disconnect(); };
     const start = Math.max(this.context.currentTime, this.next);
     source.start(start); this.next = start + buffer.duration;
+    if (chunk.responseId && chunk.itemId) {
+      const position = this.position ??= { responseId: chunk.responseId, itemId: chunk.itemId, segments: [] };
+      if (position.responseId !== chunk.responseId || position.itemId !== chunk.itemId || position.segments.length >= 2048) {
+        this.ambiguous = true;
+      } else {
+        position.segments.push({ start, samples: buffer.length });
+      }
+    } else if (this.position || chunk.responseId) {
+      this.ambiguous = true;
+    }
   }
+  stopWithPosition(): PlaybackPosition | null {
+    try {
+      return this.readPosition();
+    } catch {
+      return null;
+    } finally {
+      this.stop();
+    }
+  }
+
+  private readPosition(): PlaybackPosition | null {
+    const position = this.position;
+    if (this.ambiguous || !position || this.context.state !== "running" || typeof this.context.getOutputTimestamp !== "function") return null;
+    const { contextTime, performanceTime } = this.context.getOutputTimestamp();
+    const age = performance.now() - (performanceTime ?? Number.NaN);
+    if (contextTime === undefined || !Number.isFinite(contextTime) || contextTime < 0 || contextTime > this.context.currentTime ||
+      !Number.isFinite(age) || age < -10 || age > 250 || !performanceTime) return null;
+    let played = 0;
+    for (const { start, samples } of position.segments) {
+      const rendered = Math.min(samples, Math.max(0, Math.floor((contextTime - start) * 24_000)));
+      played += rendered;
+      if (rendered < samples) break;
+    }
+    return { responseId: position.responseId, itemId: position.itemId, audioEndMs: Math.floor(played / 24) };
+  }
+
   stop(): void {
     for (const source of this.sources) { source.onended = null; try { source.stop(); } catch { /* already ended */ } source.disconnect(); }
     this.sources.clear(); this.next = 0;
+    this.position = null; this.ambiguous = false;
   }
 }
 
 /** Provider-neutral media only. The host owns agent signaling and transcripts. */
 export class DuplexAudio {
   private lease: MicLease | null = null;
+  private readonly microphoneOpening = new AbortController();
   private capture: PcmCapture | null = null;
   private peer: RTCPeerConnection | null = null;
   private remote: MediaStreamAudioSourceNode | null = null;
@@ -101,9 +152,16 @@ export class DuplexAudio {
     // Called directly from the mic gesture, before awaiting device permission.
     const contextPromise = ensureRunningSharedAudioContext();
     void contextPromise.catch(() => {}); // permission may reject before this promise is awaited
-    const lease = await acquireMicStream("agent-voice", { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, {
-      onRelease: () => { if (!this.closed) this.fail(new Error("Microphone disconnected")); },
-    });
+    let lease: MicLease;
+    try {
+      lease = await acquireMicStream("agent-voice", { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, {
+        signal: this.microphoneOpening.signal,
+        onRelease: () => { if (!this.closed) this.fail(new Error("Microphone disconnected")); },
+      });
+    } catch (error) {
+      if (this.closed) return;
+      throw error;
+    }
     if (this.closed) { lease.release("owner-replaced"); return; }
     this.lease = lease;
     const context = await contextPromise;
@@ -179,9 +237,11 @@ export class DuplexAudio {
   ready(): void { if (!this.closed && !this.connected) { this.connected = true; this.callbacks.onConnected(); } }
   acceptAudio(chunk: DuplexAudioChunk): void { if (!this.closed && this.mode === "websocket") this.playback?.append(chunk); }
   interrupt(): void { this.playback?.stop(); }
+  interruptWithPosition(): PlaybackPosition | null { return this.playback?.stopWithPosition() ?? null; }
   mute(muted: boolean): void { this.muted = muted; for (const track of this.lease?.stream.getAudioTracks() ?? []) track.enabled = !muted; if (muted) this.callbacks.onLevel(0); }
   stop(): void {
     if (this.closed) return; this.closed = true; this.connected = false;
+    this.microphoneOpening.abort();
     this.capture?.stop(); this.capture = null;
     if (this.peer) { this.peer.onconnectionstatechange = null; this.peer.ontrack = null; this.peer.close(); this.peer = null; }
     this.stopRemotePlayback(); this.playback?.stop(); this.playback = null;

@@ -12,6 +12,7 @@ import { pushToast } from "../../components/ui/toast";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
+import { getVoiceStreamConfig } from "../../audio-integration";
 import {
   getEngineSwitchImpact,
   listEngines,
@@ -41,6 +42,7 @@ export function StreamConfigPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const engines = useQuery({ queryKey: ["stt", "engines"], queryFn: listEngines });
+  const config = useQuery({ queryKey: ["stream", "config"], queryFn: getVoiceStreamConfig });
 
   // Registry facts for the picker. Fetched independently so a registry outage
   // never blocks engine selection — each row carries its own loading/error UI.
@@ -63,12 +65,17 @@ export function StreamConfigPage() {
 
   const switchMut = useMutation({
     mutationFn: (engineId: string) => setEngine(engineId),
-    onSuccess: (_data, engineId) => {
+    onSuccess: async (_data, engineId) => {
       const target = (engines.data ?? []).find((e) => e.id === engineId);
       setPending(null);
-      void qc.invalidateQueries({ queryKey: ["stt", "engines"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["stt", "engines"] }),
+        qc.invalidateQueries({ queryKey: ["stream", "config"] }),
+      ]);
       pushToast({
-        title: t(strings.streamConfigAdmin.switchSuccess, { engine: target?.displayName ?? engineId }),
+        title: engineId === ""
+          ? t(strings.streamConfigAdmin.automaticEngineSaved)
+          : t(strings.streamConfigAdmin.switchSuccess, { engine: target?.displayName ?? engineId }),
       });
     },
   });
@@ -98,6 +105,9 @@ export function StreamConfigPage() {
   }
 
   const list = engines.data;
+  const configuredEngine = config.data?.engineId;
+  const isAutomatic = configuredEngine === "";
+  const selectionDisabled = !config.isSuccess || impactMut.isPending || switchMut.isPending || pending !== null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,8 +124,26 @@ export function StreamConfigPage() {
           className="flex flex-col gap-2 p-4"
           data-testid={selectors.streamConfig.enginePicker}
         >
+          <li className={`flex flex-wrap items-start justify-between gap-3 rounded-control border px-3 py-2 ${
+            isAutomatic ? "border-app-primary" : "border-app-border"
+          }`}>
+            <p className="text-xs text-app-muted-foreground">
+              {t(strings.streamConfigAdmin.automaticEngineHelp)}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant={isAutomatic ? "ghost" : "default"}
+              aria-pressed={configuredEngine === undefined ? undefined : isAutomatic}
+              disabled={selectionDisabled || isAutomatic}
+              onClick={() => switchMut.mutate("")}
+            >
+              {t(strings.streamConfigAdmin.automaticEngine)}
+            </Button>
+          </li>
           {list.map((engine) => {
             const disabled = !engine.available;
+            const isPinned = configuredEngine === engine.id;
             return (
               <li
                 key={engine.id}
@@ -147,12 +175,12 @@ export function StreamConfigPage() {
                   <Button
                     type="button"
                     size="sm"
-                    variant={engine.isActive ? "ghost" : "default"}
-                    disabled={disabled || engine.isActive || impactMut.isPending || switchMut.isPending}
+                    variant={isPinned ? "ghost" : "default"}
+                    disabled={disabled || isPinned || selectionDisabled}
                     data-testid={selectors.streamConfig.engineSelect({ id: engine.id })}
-                    onClick={() => impactMut.mutate(engine)}
+                    onClick={() => engine.isActive ? switchMut.mutate(engine.id) : impactMut.mutate(engine)}
                   >
-                    {engine.isActive
+                    {isPinned
                       ? t(strings.streamConfigAdmin.engineActive)
                       : t(strings.streamConfigAdmin.selectEngine)}
                   </Button>
@@ -162,6 +190,16 @@ export function StreamConfigPage() {
             );
           })}
         </ul>
+        {config.isError ? (
+          <ApiErrorState
+            error={config.error}
+            title={t(strings.streamConfigAdmin.overlapLoadError)}
+            onRetry={() => void config.refetch()}
+          />
+        ) : null}
+        {switchMut.isError ? (
+          <ApiErrorState error={switchMut.error} title={t(strings.streamConfigAdmin.engineSaveError)} />
+        ) : null}
       </Panel>
 
       <OverlapStallGuard />

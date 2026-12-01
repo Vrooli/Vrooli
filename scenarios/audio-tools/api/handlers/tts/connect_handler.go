@@ -152,12 +152,16 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 	}
 	env := envelope.FromConnectRequest(req)
 	opID := req.Header().Get("X-Audio-Operation-ID")
-	var hosted bool
+	var hosted, localOnly bool
 	format := protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())
 	switch req.Header().Get(envelope.HeaderProcessingDestination) {
 	case "":
 		env.LPBSToken = ""
 		env.Provider, env.Key = h.applyDefaultCredential(ctx, "tts", env.Provider, env.Key)
+		format = h.effectiveResponseFormat(ctx, format)
+	case "local":
+		localOnly = true
+		env = envelope.Envelope{}
 		format = h.effectiveResponseFormat(ctx, format)
 	case "vrooli":
 		hosted = true
@@ -187,6 +191,7 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		LPBSToken:      env.LPBSToken,
 		UserIdentity:   env.UserIdentity,
 		HostedBatch:    hosted,
+		LocalOnly:      localOnly,
 		OperationID:    opID,
 	}
 	start := h.deps.Clock.Now()

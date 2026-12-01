@@ -1,5 +1,8 @@
 import type { TTSPlaybackCapabilities, TTSPlaybackProgressCallback, TTSPlaybackState, TTSProvider, TTSSpeakOptions } from "./types";
+import { isLocalPresetVoice } from "./types";
 import type { TTSCacheControl, TTSSynthesisMetrics } from "./runtime";
+
+type PreparedSpeech = { blob: Blob; metrics: TTSSynthesisMetrics | null };
 
 export type KokoroSynthesizeFn = (
   input: string,
@@ -56,11 +59,6 @@ export interface KokoroProviderOptions {
 const SILENT_WAV_DATA_URL =
   "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
 
-// Bound on concurrent in-flight synths inside speakSequence. Allows N+1 to
-// be ready by the time N finishes playing, without overloading audio-tools.
-// Lives here (not in config) per plan section 8.
-const SPEAK_SEQUENCE_CONCURRENCY = 2;
-
 /**
  * Non-fatal outcome for a single paragraph inside speakSequence when its
  * primary synth+play failed but the sequence continued: it was recovered by a
@@ -80,14 +78,18 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
+type PlaybackTrack = {
+  pause: () => void;
+  resume: () => void;
+} & ({ kind: "media"; settle: (error?: Error) => void } | { kind: "browser" });
+
 export class KokoroProvider implements TTSProvider {
   private _isSpeaking = false;
   private _isPaused = false;
   private abortController: AbortController | null = null;
   private audio: HTMLAudioElement;
   private blobUrl: string | null = null;
-  private playbackResolve: (() => void) | null = null;
-  private playbackReject: ((reason?: unknown) => void) | null = null;
+  private track: PlaybackTrack | null = null;
   private progressCallback: TTSPlaybackProgressCallback | null = null;
   private unlocked = false;
 
@@ -145,7 +147,7 @@ export class KokoroProvider implements TTSProvider {
     // sticky activation must already exist if we're actively playing, and
     // a stray gesture-handler unlock call mid-playback would otherwise
     // interrupt the audio and spray MEDIA_ERR_DECODE events.
-    if (this._isSpeaking && !this.audio.paused) {
+    if (this._isSpeaking && (this.track || !this.audio.paused)) {
       this.unlocked = true;
       return true;
     }
@@ -177,97 +179,78 @@ export class KokoroProvider implements TTSProvider {
     return { eventId: opts.eventId, version: opts.version, chunkIndex };
   }
 
+  private async prepareSpeech(text: string, index: number, opts: TTSSpeakOptions | undefined, signal: AbortSignal): Promise<PreparedSpeech> {
+    if (opts?.loadCachedParagraph) {
+      let cached: Blob | null = null;
+      try {
+        cached = await opts.loadCachedParagraph(index, signal);
+      } catch {
+        // A failed cache lookup uses this paragraph's synthesis.
+      }
+      this.throwIfAborted(signal);
+      if (cached !== null) return { blob: cached, metrics: null };
+    }
+    return this.synthesizeWithMetrics(text, opts?.voice, opts?.rate, signal, this.cacheControl(opts, index));
+  }
+
   async speak(text: string, opts?: TTSSpeakOptions): Promise<void> {
-    this.stop();
-    this.abortController = new AbortController();
-    this._isSpeaking = true;
-    this._isPaused = false;
-    const signal = this.abortController.signal;
+    const controller = this.beginPlayback();
+    const { signal } = controller;
 
     try {
-      const { blob, metrics } = await this.synthesizeWithMetrics(text, opts?.voice, opts?.rate, signal, this.cacheControl(opts, 0));
-      if (metrics.providerId) this.onProviderResolved?.(metrics.providerId, metrics.providerTier);
-      this.throwIfAborted(signal);
-
-      // Kokoro returns 0-byte audio for non-speakable input (e.g. "---",
-      // lone punctuation). Skip silently instead of crashing playback.
-      if (blob.size === 0) {
-        this.cleanup();
-        return;
-      }
-      await this.playBlobAndWait(blob, metrics);
-      this.cleanup();
-    } catch (err) {
-      this.cleanup();
-      throw err;
+      await this.playPrepared(this.prepareSpeech(text, 0, opts, signal), signal);
+    } finally {
+      this.finishPlayback(controller);
     }
   }
 
   /**
-   * Pipelined sequence playback. Synthesizes up to SPEAK_SEQUENCE_CONCURRENCY
-   * paragraphs in parallel so paragraph N+1 is ready (or almost ready) by
-   * the time paragraph N finishes playing. Playback order is preserved.
-   *
-   * Each paragraph is played as its own track — unlike the prior version
-   * which concatenated all blobs before starting playback (which forced
-   * time-to-first-audio to scale with TOTAL synth duration).
+   * Play each paragraph as its cache lookup or synthesis resolves, with one
+   * successor prepared during native playback.
    *
    * TTS twin of the event-durability contract: each paragraph is a DURABLE
    * ORDERED UNIT. A single-paragraph fault is isolated on that unit
    * (playParagraphResilient: retry → browser-voice fallback → skip-with-notice)
-   * and MUST NOT truncate the paragraphs after it — survivors synthesize and
-   * play to completion, in order. Only a real abort (stop/dispose) halts the
-   * tail. This is the playback analogue of a durable STT segment.
+   * so the remaining paragraphs normally play to completion. An explicitly
+   * selected local stock preset must keep its voice and language. When retry
+   * fails for that selection, surface the error without a substitute voice.
+   * This is the playback analogue of a durable STT segment.
    * See scenarios/audio-tools/docs/domains/stt/streaming-pipeline.md#event-durability-contract.
    */
   async speakSequence(texts: string[], opts?: TTSSpeakOptions): Promise<void> {
     if (texts.length === 0) return;
     if (texts.length === 1 && texts[0]) return this.speak(texts[0], opts);
 
-    this.stop();
-    this.abortController = new AbortController();
-    this._isSpeaking = true;
-    this._isPaused = false;
-    const signal = this.abortController.signal;
+    const controller = this.beginPlayback();
+    const { signal } = controller;
 
-    // Kick synthesis up to CONCURRENCY at a time; build an array of promises
-    // indexed by paragraph order so playback consumes them in sequence.
-    const synths = new Array<Promise<{ blob: Blob; metrics: TTSSynthesisMetrics }>>(texts.length);
-    let nextToKick = 0;
-    let inFlight = 0;
-    const kick = (): void => {
-      while (inFlight < SPEAK_SEQUENCE_CONCURRENCY && nextToKick < texts.length) {
-        const i = nextToKick++;
-        const text = texts[i] ?? "";
-        inFlight++;
-        synths[i] = this.synthesizeWithMetrics(text, opts?.voice, opts?.rate, signal, this.cacheControl(opts, i))
-          .finally(() => { inFlight--; kick(); });
-        // Surface synth rejections via the consumer await below; .catch here
-        // would swallow them. The unhandled-rejection window is bounded by
-        // the await in the consumer loop (always within a tick).
-        synths[i].catch(() => undefined);
-      }
+    const prepare = (index: number) => {
+      const pending = this.prepareSpeech(texts[index] ?? "", index, opts, signal);
+      // Observe early lookahead failures. The original promise still rejects
+      // when playback reaches this paragraph and applies its recovery policy.
+      pending.catch(() => undefined);
+      return pending;
     };
-    kick();
+    let lookahead: ReturnType<typeof prepare> | undefined;
 
     try {
       for (let i = 0; i < texts.length; i++) {
         if (signal.aborted) throw this.createAbortError();
-        const promise = synths[i];
-        if (!promise) continue;
-        // Per-paragraph resilience: a single paragraph's synth-reject or decode
-        // error is isolated (retry once, else browser-voice fallback, else
-        // skip-with-notice) and the sequence CONTINUES. Only a real abort
-        // (stop/dispose) propagates and halts the tail.
-        await this.playParagraphResilient(i, promise, texts[i] ?? "", opts, signal);
+        const promise = lookahead ?? prepare(i);
+        lookahead = undefined;
+        const prefetchNext = () => {
+          if (!lookahead && !signal.aborted && i + 1 < texts.length) {
+            lookahead = prepare(i + 1);
+          }
+        };
+        await this.playParagraphResilient(i, promise, texts[i] ?? "", opts, signal, prefetchNext);
       }
-      this.cleanup();
     } catch (err) {
-      // Only a genuine abort reaches here now — paragraph failures are handled
-      // inline. Cancel any not-yet-awaited synths so they abort upstream.
-      this.abortController?.abort();
-      this.cleanup();
+      // Cancel any lookahead when the turn aborts or the chosen preset fails.
+      controller.abort();
       throw err;
+    } finally {
+      this.finishPlayback(controller);
     }
   }
 
@@ -288,36 +271,38 @@ export class KokoroProvider implements TTSProvider {
    * Play one paragraph of a sequence with graceful degradation. Attempts, in
    * order: (1) the already-pipelined synth + play; (2) one fresh re-synth +
    * play; (3) the browser speech voice; else skip. Every step short-circuits on
-   * a real abort (rethrown). A non-abort failure never halts the sequence — the
-   * outcome is reported via onParagraphOutcome and playback moves on.
+   * an abort. A selected local stock preset stops after a failed retry. For
+   * other voices, report the outcome and move on.
    */
   private async playParagraphResilient(
     index: number,
-    synthPromise: Promise<{ blob: Blob; metrics: TTSSynthesisMetrics }>,
+    prepared: Promise<PreparedSpeech>,
     text: string,
     opts: TTSSpeakOptions | undefined,
     signal: AbortSignal,
+    prefetchNext: () => void,
   ): Promise<void> {
-    // Attempt 1: the in-flight pipelined synth.
+    // Attempt 1: the pipelined cache lookup or synthesis.
     try {
-      await this.synthAndPlay(synthPromise, signal);
+      await this.playPrepared(prepared, signal, prefetchNext);
       return;
     } catch (err) {
-      if (isAbortError(err) || signal.aborted) throw err;
+      if (isAbortError(err) || signal.aborted || (err instanceof DOMException && err.name === "NotAllowedError")) throw err;
     }
 
     // Attempt 2: retry this paragraph once with a fresh synth.
     try {
       const retry = this.synthesizeWithMetrics(text, opts?.voice, opts?.rate, signal, this.cacheControl(opts, index));
       retry.catch(() => undefined); // bound the unhandled-rejection window
-      await this.synthAndPlay(retry, signal);
+      await this.playPrepared(retry, signal, prefetchNext);
       this.reportParagraphOutcome(index, "retried", text);
       return;
     } catch (err) {
-      if (isAbortError(err) || signal.aborted) throw err;
+      if (isAbortError(err) || signal.aborted || isLocalPresetVoice(opts?.voice)) throw err;
     }
 
     // Attempt 3: per-paragraph browser-voice fallback.
+    prefetchNext();
     const spoke = await this.speakViaBrowser(text, opts, signal);
     if (signal.aborted) throw this.createAbortError();
     if (spoke) {
@@ -329,17 +314,20 @@ export class KokoroProvider implements TTSProvider {
     this.reportParagraphOutcome(index, "skipped", text);
   }
 
-  /** Await a synth and play its blob, mapping abort to createAbortError. A
-   *  0-byte blob (non-speakable input) counts as a clean, played paragraph. */
-  private async synthAndPlay(
-    synthPromise: Promise<{ blob: Blob; metrics: TTSSynthesisMetrics }>,
+  /** A 0-byte blob counts as a complete non-speakable paragraph. */
+  private async playPrepared(
+    prepared: Promise<PreparedSpeech>,
     signal: AbortSignal,
+    prefetchNext?: () => void,
   ): Promise<void> {
-    const { blob, metrics } = await synthPromise;
-    if (metrics.providerId) this.onProviderResolved?.(metrics.providerId, metrics.providerTier);
+    const { blob, metrics } = await prepared;
     this.throwIfAborted(signal);
-    if (blob.size === 0) return;
-    await this.playBlobAndWait(blob, metrics);
+    if (metrics?.providerId) this.onProviderResolved?.(metrics.providerId, metrics.providerTier);
+    if (blob.size === 0) {
+      prefetchNext?.();
+      return;
+    }
+    await this.playBlobAndWait(blob, metrics, prefetchNext);
     if (signal.aborted) throw this.createAbortError();
   }
 
@@ -355,27 +343,45 @@ export class KokoroProvider implements TTSProvider {
     }
     if (signal.aborted) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
-      let settled = false;
       const finish = (ok: boolean): void => {
-        if (settled) return;
-        settled = true;
+        if (this.track !== track) return;
+        this.track = null;
         signal.removeEventListener("abort", onAbort);
+        if (paused) synth.resume();
         resolve(ok);
       };
       const onAbort = (): void => {
-        try { synth.cancel(); } catch { /* ignore */ }
+        if (started) {
+          try { synth.cancel(); } catch { /* ignore */ }
+        }
         finish(false);
       };
       const utter = new SpeechSynthesisUtterance(text);
       if (opts?.rate) utter.rate = opts.rate;
       utter.onend = () => finish(true);
       utter.onerror = () => finish(false);
+      let started = false;
+      let paused = false;
+      const track: PlaybackTrack = {
+        kind: "browser",
+        pause: () => {
+          if (!started) return;
+          paused = true;
+          synth.pause();
+        },
+        resume: () => {
+          if (paused) {
+            paused = false;
+            synth.resume();
+            return;
+          }
+          started = true;
+          try { synth.speak(utter); } catch { finish(false); }
+        },
+      };
+      this.track = track;
       signal.addEventListener("abort", onAbort, { once: true });
-      try {
-        synth.speak(utter);
-      } catch {
-        finish(false);
-      }
+      if (!this._isPaused) track.resume();
     });
   }
 
@@ -392,20 +398,11 @@ export class KokoroProvider implements TTSProvider {
    * Reuses the same HTMLAudioElement and blob lifecycle as speak().
    */
   async speakFromBlob(blob: Blob): Promise<void> {
-    this.stop();
-    this._isSpeaking = true;
-    this._isPaused = false;
-
-    if (blob.size === 0) {
-      this.cleanup();
-      return;
-    }
+    const controller = this.beginPlayback();
     try {
-      await this.playBlobAndWait(blob, null);
-      this.cleanup();
-    } catch (err) {
-      this.cleanup();
-      throw err;
+      if (blob.size > 0) await this.playBlobAndWait(blob, null);
+    } finally {
+      this.finishPlayback(controller);
     }
   }
 
@@ -421,11 +418,8 @@ export class KokoroProvider implements TTSProvider {
     if (blobs.length === 0) return;
     if (blobs.length === 1 && blobs[0]) return this.speakFromBlob(blobs[0]);
 
-    this.stop();
-    this.abortController = new AbortController();
-    this._isSpeaking = true;
-    this._isPaused = false;
-    const signal = this.abortController.signal;
+    const controller = this.beginPlayback();
+    const { signal } = controller;
 
     try {
       for (const blob of blobs) {
@@ -434,29 +428,35 @@ export class KokoroProvider implements TTSProvider {
         await this.playBlobAndWait(blob, null);
         if (signal.aborted) throw this.createAbortError();
       }
-      this.cleanup();
-    } catch (err) {
-      this.abortController?.abort();
-      this.cleanup();
-      throw err;
+    } finally {
+      this.finishPlayback(controller);
     }
+  }
+
+  private beginPlayback(): AbortController {
+    this.stop();
+    const controller = new AbortController();
+    this.abortController = controller;
+    this._isSpeaking = true;
+    return controller;
+  }
+
+  private finishPlayback(controller: AbortController): void {
+    if (this.abortController !== controller) return;
+    this.abortController = null;
+    this.cleanup();
   }
 
   stop(): void {
     this.abortController?.abort();
     this.abortController = null;
 
+    if (this.track?.kind === "media") this.track.settle(this.createAbortError());
     if (!this.audio.paused) {
       this.audio.pause();
     }
     this.audio.removeAttribute("src");
     this.audio.load(); // reset the element
-
-    if (this.playbackReject) {
-      this.playbackReject(this.createAbortError());
-      this.playbackReject = null;
-      this.playbackResolve = null;
-    }
 
     this.revokeBlobUrl();
     this.cleanup();
@@ -475,15 +475,15 @@ export class KokoroProvider implements TTSProvider {
 
   pause(): void {
     if (this._isSpeaking && !this._isPaused) {
-      this.audio.pause();
       this._isPaused = true;
+      this.track?.pause();
     }
   }
 
   resume(): void {
     if (this._isSpeaking && this._isPaused) {
-      void this.audio.play();
       this._isPaused = false;
+      this.track?.resume();
     }
   }
 
@@ -524,28 +524,45 @@ export class KokoroProvider implements TTSProvider {
    * resolve when the track ends. Emits a play-start timing event keyed to
    * the synthesis requestId (when metrics are available).
    */
-  private playBlobAndWait(blob: Blob, metrics: TTSSynthesisMetrics | null): Promise<void> {
+  private playBlobAndWait(blob: Blob, metrics: TTSSynthesisMetrics | null, onStart?: () => void): Promise<void> {
     this.revokeBlobUrl();
     this.blobUrl = URL.createObjectURL(blob);
     this.audio.src = this.blobUrl;
     this.audio.currentTime = 0;
     return new Promise<void>((resolve, reject) => {
-      this.playbackResolve = resolve;
-      this.playbackReject = reject;
-      this.audio.play().then(() => {
-        // Skip telemetry for the test-injected synthesize sentinel.
-        if (metrics && metrics.requestId !== "test-no-rid") {
-			try { this.reportTTSPlayStart?.(metrics); } catch { /* never block playback */ }
-        }
-      }).catch((err: unknown) => {
-        this.playbackResolve = null;
-        this.playbackReject = null;
-        // Do NOT cleanup() here: speakSequence isolates a single paragraph's
-        // play failure and continues, so flipping _isSpeaking=false mid-sequence
-        // would corrupt the run. The terminal caller (speak / speakSequence /
-        // speakFromBlob catch, or stop) owns cleanup.
-        reject(err instanceof Error ? err : new Error(String(err)));
-      });
+      let attempt: Promise<void> | null = null;
+      let reportedStart = false;
+      const track: Extract<PlaybackTrack, { kind: "media" }> = {
+        kind: "media",
+        pause: () => {
+          // Pausing an outstanding play() may reject it with AbortError.
+          attempt = null;
+          this.audio.pause();
+        },
+        resume: () => {
+          const current = this.audio.play();
+          attempt = current;
+          current.then(() => {
+            if (this.track !== track || attempt !== current || reportedStart) return;
+            reportedStart = true;
+            if (metrics && metrics.requestId !== "test-no-rid") {
+              try { this.reportTTSPlayStart?.(metrics); } catch { /* never block playback */ }
+            }
+            onStart?.();
+          }, (error: unknown) => {
+            if (attempt !== current) return;
+            track.settle(error instanceof Error || error instanceof DOMException ? error : new Error(String(error)));
+          });
+        },
+        settle: (error) => {
+          if (this.track !== track) return;
+          this.track = null;
+          if (error) reject(error);
+          else resolve();
+        },
+      };
+      this.track = track;
+      if (!this._isPaused) track.resume();
     });
   }
 
@@ -560,21 +577,14 @@ export class KokoroProvider implements TTSProvider {
     // speakSequence chains multiple plays, and flipping _isSpeaking=false
     // between paragraphs would race external observers. The terminal
     // caller (speak/speakSequence/speakFromBlob) runs cleanup() itself.
-    const resolve = this.playbackResolve;
-    this.playbackResolve = null;
-    this.playbackReject = null;
-    resolve?.();
+    if (this.track?.kind === "media") this.track.settle();
   };
 
   private handleError = (): void => {
-    const reject = this.playbackReject;
-    this.playbackResolve = null;
-    this.playbackReject = null;
-    // Do NOT cleanup() here (see playBlobAndWait catch): a decode error on one
-    // paragraph must not tear down a sequence that will retry / continue. The
-    // terminal caller owns cleanup.
     const mediaError = this.audio.error;
-    reject?.(new Error(mediaError?.message ?? "Audio playback error"));
+    if (this.track?.kind === "media") {
+      this.track.settle(new Error(mediaError?.message ?? "Audio playback error"));
+    }
   };
 
   private cleanup(): void {

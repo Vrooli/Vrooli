@@ -131,12 +131,17 @@ func NewKyutaiProvider(baseURL string) *KyutaiProvider {
 // provenance vary; the wire contract remains the same Vrooli stream contract.
 func NewSherpaProvider(baseURL string) *KyutaiProvider {
 	const engineID = "sherpa-streaming"
+	catalog := modelcatalog.Default()
 	model := strings.TrimSpace(os.Getenv("AUDIO_SHERPA_MODEL_ID"))
 	if model == "" {
-		model = "sherpa-onnx/streaming-zipformer-en-2023-06-26"
+		declared, err := catalog.DefaultForEngine(modelcatalog.CapabilitySTT, engineID, "", modelcatalog.Platform{})
+		if err != nil {
+			baseURL = ""
+		}
+		model = declared.RuntimeModelID
 	}
 	var composition string
-	if declared, ok := modelcatalog.Default().ByEngineModelID(engineID, model); ok && declared.RuntimeCompositionSHA256 != "" {
+	if declared, ok := catalog.ByEngineModelID(engineID, model); ok && declared.RuntimeCompositionSHA256 != "" {
 		model = declared.RuntimeModelID
 		composition = declared.RuntimeCompositionSHA256
 	}

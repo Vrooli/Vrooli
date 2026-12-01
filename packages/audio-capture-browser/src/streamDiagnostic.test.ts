@@ -22,6 +22,7 @@ const diagnostic: StreamTurnDiagnostic = {
   captureCallbackCount: 0,
   captureCallbackMaxCostRatio: null,
   sentSequence: 3,
+  processedEndSample: null,
   processedSequence: 2,
   committedSamples: null,
   retainedBytes: 3200,

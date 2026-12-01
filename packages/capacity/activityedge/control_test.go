@@ -19,7 +19,7 @@ func TestControlSocketDrainsAndResumesLiveTracker(t *testing.T) {
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "edge.sock")
 	h := &Handlers{}
-	srv, listener, err := serveControlSocket(path, h)
+	srv, listener, err := serveControlSocket(path, h, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestControlReconcileSkipsBusyEdgeWithoutDeadlockingWake(t *testing.T) {
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "edge.sock")
 	h := &Handlers{}
-	srv, listener, err := serveControlSocket(path, h)
+	srv, listener, err := serveControlSocket(path, h, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestControlSocketRefusesRegularFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("operator file"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := serveControlSocket(path, &Handlers{}); err == nil {
+	if _, _, err := serveControlSocket(path, &Handlers{}, nil); err == nil {
 		t.Fatal("regular file at control path was accepted")
 	}
 }
@@ -261,7 +261,7 @@ func TestControlSocketUnloadUsesPrivateUpstream(t *testing.T) {
 			return ModelUnloadResult{Model: name, Unloaded: true}, nil
 		},
 	}
-	srv, listener, err := serveControlSocket(path, h)
+	srv, listener, err := serveControlSocket(path, h, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

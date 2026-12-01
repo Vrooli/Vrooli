@@ -60,6 +60,12 @@ export interface WakeWordEngine {
   extractFeatures(audio: Float32Array, sampleRate: number): AudioFeatures;
 
   /**
+   * Find the end of a matching prefix in a VAD onset window. A sample index
+   * starts command retention, null rejects, and undefined awaits more PCM.
+   */
+  matchPrefix?(audio: Float32Array, sampleRate: number, template: WakeWordTemplate): number | null | undefined;
+
+  /**
    * Compare candidate features against a single stored template.
    * @param threshold - 0-1 similarity threshold for isMatch.
    */
@@ -69,10 +75,8 @@ export interface WakeWordEngine {
    * Compare candidate against multiple templates, returning the best match.
    * This handles natural speaker variation across enrollment recordings.
    * @param threshold - 0-1 similarity threshold for isMatch.
-   * @param calibration - Optional enrollment-set calibration. When provided, the
-   *   score is mapped relative to the user's own enrollment consistency; when
-   *   absent the engine falls back to an uncalibrated logistic so it is still
-   *   usable before calibration is available.
+   * @param calibration - Precomputed enrollment consistency. Omit to derive
+   * from the supplied templates, or pass null when no estimate is available.
    */
   compareBest(
     candidate: AudioFeatures,
@@ -135,14 +139,7 @@ export const MEL_LOW_HZ = 300;
 export const MEL_HIGH_HZ = 8000;
 /** Sakoe-Chiba band width as a fraction of the longer sequence length. */
 export const DTW_BAND_RATIO = 0.2;
-/**
- * Default similarity threshold for wake word matching. Re-picked for the
- * calibrated score scale (see SCORE_* below): genuine same-speaker/same-phrase
- * utterances score ≈0.85–0.99 (distance near the enrollment mean), the 0.5
- * crossover sits at the enrollment mean + SCORE_MIDPOINT_Z·σ, and clearly
- * different words/noise sit many σ out (score ≲0.3). 0.7 accepts the user's own
- * natural variation while keeping clear separation from non-matches.
- */
+/** Default minimum similarity score. Higher values require a closer match. */
 export const DEFAULT_WAKE_WORD_THRESHOLD = 0.7;
 /**
  * Floor for calibration σ. Prevents divide-by-zero and over-confident scoring
@@ -150,22 +147,13 @@ export const DEFAULT_WAKE_WORD_THRESHOLD = 0.7;
  * distance deviation blow up the z-score).
  */
 export const SIGMA_FLOOR = 0.05;
-/**
- * Calibrated-score crossover, in σ above the enrollment mean: a live distance of
- * μ + SCORE_MIDPOINT_Z·σ maps to score 0.5. At distance == μ the score is ≈0.99.
- */
+/** Estimate the enrollment variation before applying the absolute distance bounds. */
 export const SCORE_MIDPOINT_Z = 3;
-/** Calibrated-score logistic slope (per σ). Higher = sharper falloff. */
-export const SCORE_SLOPE = 1.5;
-/**
- * Fallback (uncalibrated) logistic, used only when no calibration is available
- * (<2 enrollment samples, or a pre-calibration comparison). Maps raw normalized
- * DTW distance → score directly. Rough seeds — calibration is the real path
- * since enrollment requires ≥ MIN_ENROLLMENT_SAMPLES samples.
- */
-export const UNCALIBRATED_MIDPOINT_DISTANCE = 2.5;
-/** Logistic slope for the uncalibrated fallback (per unit distance). */
-export const UNCALIBRATED_SLOPE = 1.5;
+/** Score slope per normalized DTW distance, shared by both comparison paths. */
+export const SCORE_SLOPE = 14;
+/** Base normalized DTW distance for a score of 0.5. */
+export const UNCALIBRATED_MIDPOINT_DISTANCE = 1.2;
+export const UNCALIBRATED_SLOPE = SCORE_SLOPE;
 /**
  * Microphone capture constraints shared by ALL wake-word audio paths: enrollment
  * (VoiceInputSection), the settings test (useWakeWordTest), and the passive

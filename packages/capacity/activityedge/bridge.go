@@ -108,18 +108,27 @@ func runBridge(args []string) error {
 				return
 			}
 			defer backend.Close()
-			copyDone := make(chan struct{}, 1)
-			go func() {
-				_, _ = io.Copy(backend, reader)
-				if c, ok := backend.(*net.TCPConn); ok {
-					_ = c.CloseWrite()
-				}
-				copyDone <- struct{}{}
-			}()
-			_, _ = io.Copy(client, backend)
-			<-copyDone
+			relayBridge(client, backend, reader)
 		}(conn)
 	}
+}
+
+func relayBridge(client, backend net.Conn, reader io.Reader) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = io.Copy(backend, reader)
+		if conn, ok := backend.(*net.TCPConn); ok {
+			_ = conn.CloseWrite()
+		}
+	}()
+	_, _ = io.Copy(client, backend)
+	// Propagate backend EOF before waiting for the client. An HTTP transport
+	// can otherwise keep an idle Unix connection whose TCP peer already left.
+	if conn, ok := client.(*net.UnixConn); ok {
+		_ = conn.CloseWrite()
+	}
+	<-done
 }
 
 func authorizeUnixPeer(conn net.Conn, expectedPID, expectedUID int) error {

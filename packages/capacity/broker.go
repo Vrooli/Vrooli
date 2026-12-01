@@ -57,6 +57,12 @@ type RenewableLease interface {
 	Heartbeat(context.Context) error
 }
 
+// RAMShrinker lets an owner reduce a single RAM claim after its peak phase.
+// Increasing a claim requires a new admission; zero requires Release.
+type RAMShrinker interface {
+	ShrinkRAM(context.Context, int64) error
+}
+
 // ActivityReporter is implemented by leases whose owner reports idleness.
 // The broker never infers idleness: a claim stays idle until its work-owner
 // says it is serving work, and an idle unprotected claim can be reclaimed by a
@@ -421,7 +427,7 @@ func (b *Broker) acquire(ctx context.Context, ownerID string, ramBytes, cpuMilli
 		if err != nil {
 			return nil, Verdict{}, rollback(fmt.Errorf("create %s capacity claim: %w", spec.kind, err))
 		}
-		claims = append(claims, leaseClaim{id: claim.ClaimID, generation: claim.Generation})
+		claims = append(claims, leaseClaim{id: claim.ClaimID, generation: claim.Generation, kind: spec.kind, amount: claim.AmountBytes})
 		if b.afterClaimCreated != nil {
 			b.afterClaimCreated(claim)
 		}
@@ -591,6 +597,8 @@ func (b *Broker) snapshot(ctx context.Context) (hostinventory.Snapshot, error) {
 type leaseClaim struct {
 	id         string
 	generation int64
+	kind       string
+	amount     int64
 }
 
 type lease struct {
@@ -598,6 +606,35 @@ type lease struct {
 	broker   *Broker
 	claims   []leaseClaim
 	released bool
+}
+
+// ShrinkRAM changes only a single-resource RAM lease. Serializing it with
+// heartbeat and activity updates keeps the optimistic generation current.
+func (l *lease) ShrinkRAM(ctx context.Context, bytes int64) error {
+	if l == nil || l.broker == nil {
+		return fmt.Errorf("capacity lease is unavailable")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.released {
+		return fmt.Errorf("capacity lease has been released")
+	}
+	if len(l.claims) != 1 || l.claims[0].kind != internalcapacity.ResourceKindRAM {
+		return fmt.Errorf("capacity shrink requires a single RAM claim")
+	}
+	claim := &l.claims[0]
+	if bytes <= 0 || bytes > claim.amount {
+		return fmt.Errorf("capacity shrink requires a positive amount no greater than the current claim")
+	}
+	if bytes == claim.amount {
+		return nil
+	}
+	updated, err := l.broker.store.ShrinkOperationRAM(ctx, claim.id, claim.generation, bytes)
+	if err != nil {
+		return fmt.Errorf("shrink RAM claim %s: %w", claim.id, err)
+	}
+	claim.generation, claim.amount = updated.Generation, updated.AmountBytes
+	return nil
 }
 
 // Heartbeat extends every claim under its captured generation. If a claim was

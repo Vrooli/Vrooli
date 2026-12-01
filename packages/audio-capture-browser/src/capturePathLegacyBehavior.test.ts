@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FakeVoiceTransport as FakeWebSocket, type FakeVoiceConnection, stubCryptoWithoutSubtle } from "./fakeVoiceTransport";
-import { forgetUnfinishedSession, loadUnfinishedSession } from "./sessionIdentity";
+import { FakeVoiceTransport as FakeWebSocket, type FakeVoiceConnection } from "../test/fakeVoiceTransport";
+import { createPcmProviderFixture } from "../test/pcmProviderFixture";
+import { loadUnfinishedSession } from "./sessionIdentity";
 import { MemoryTurnJournalStore, TurnJournal, type JournalRecord } from "./turnJournal";
-import { fallbackDelayMs, PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
+import { fallbackDelayMs, type PcmVoiceStreamProvider } from "./pcmVoiceStreamProvider";
 import {
   _resetMicOwnershipForTesting,
   acquireMicStream,
@@ -10,27 +11,6 @@ import {
   installMicLifecycleCleanup,
   releaseAllMicLeases,
 } from "./voice/micOwnership";
-
-type FakeTrack = {
-  readyState: "live" | "ended";
-  muted: boolean;
-  onended: (() => void) | null;
-  onmute: (() => void) | null;
-  onunmute: (() => void) | null;
-  stop: ReturnType<typeof vi.fn>;
-};
-
-function makeStream(): { stream: MediaStream; track: FakeTrack } {
-  const track: FakeTrack = {
-    readyState: "live",
-    muted: false,
-    onended: null,
-    onmute: null,
-    onunmute: null,
-    stop: vi.fn(),
-  };
-  return { stream: { getTracks: () => [track] } as unknown as MediaStream, track };
-}
 
 class FailOnceJournalStore extends MemoryTurnJournalStore {
   private failed = false;
@@ -50,38 +30,17 @@ async function settle(): Promise<void> {
 
 describe("ported capture-path behavior", () => {
   let provider: PcmVoiceStreamProvider;
-  let streams: ReturnType<typeof makeStream>[];
-  let getUserMedia: ReturnType<typeof vi.fn>;
+  let fixture: ReturnType<typeof createPcmProviderFixture>;
   let transcribeRetained: ReturnType<typeof vi.fn>;
-  let captureOnFrame: ((samples: Float32Array, sampleRate: number) => void) | null;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    stubCryptoWithoutSubtle();
-    FakeWebSocket.instances = [];
-    FakeWebSocket.autoOpen = true;
-    streams = [makeStream(), makeStream(), makeStream()];
-    captureOnFrame = null;
-    getUserMedia = vi.fn(async () => streams.shift()!.stream);
     transcribeRetained = vi.fn(async () => "recovered");
+    fixture = createPcmProviderFixture({ transport: new FakeWebSocket(transcribeRetained) });
 
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
-      journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "ported", 0n, 16 * 1024 * 1024, "memory"),
-    });
+    provider = fixture.createProvider();
   });
 
-  afterEach(() => {
-    provider.dispose();
-    forgetUnfinishedSession();
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
-  });
+  afterEach(() => fixture.dispose());
 
   async function start(): Promise<FakeVoiceConnection> {
     await provider.start();
@@ -90,7 +49,7 @@ describe("ported capture-path behavior", () => {
   }
 
   function pushFrame(samples = 128): void {
-    captureOnFrame?.(new Float32Array(samples).fill(0.5), 16_000);
+    fixture.onFrame?.(new Float32Array(samples).fill(0.5), 16_000);
   }
 
   it("surfaces a poisoned journal write and keeps the promise chain usable", async () => {
@@ -98,13 +57,7 @@ describe("ported capture-path behavior", () => {
     const onError = vi.fn();
     const onDiagnostic = vi.fn();
     const store = new FailOnceJournalStore();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
+    provider = fixture.createProvider({
       journalFactory: () => new TurnJournal(store, "poisoned", 0n, 16 * 1024 * 1024, "memory"),
     });
     provider.onError = onError;
@@ -128,18 +81,13 @@ describe("ported capture-path behavior", () => {
     const onError = vi.fn();
     const onStatus = vi.fn();
     const store = new FailOnceJournalStore();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: vi.fn() };
-      },
+    provider = fixture.createProvider({
       journalFactory: () => new TurnJournal(store, "persistent-poisoned", 0n, 16 * 1024 * 1024, "persistent"),
     });
     provider.onError = onError;
     provider.onStatus = onStatus;
     await start();
+    expect(provider.getDiagnostic().durability).toBe("persistent");
     const socket = FakeWebSocket.instances.at(-1)!;
     pushFrame(1_600);
     await settle();
@@ -169,7 +117,7 @@ describe("ported capture-path behavior", () => {
     expect(fallbackDelayMs(16_000n * 60n * 60n, 0)).toBe(3_600_000);
   });
 
-  it("promotes only the uncommitted fallback tail after committed segments", async () => {
+  it("subtracts the committed prefix from an interim hypothesis", async () => {
     const { uncommittedRemainder } = await import("./voice/trailingPartial");
     expect(uncommittedRemainder({ committedText: "committed words", latestPartial: "committed words final tail" })).toBe(" final tail");
     expect(uncommittedRemainder({ committedText: "committed words", latestPartial: "final tail" })).toBe(" final tail");
@@ -255,6 +203,21 @@ describe("ported capture-path behavior", () => {
     expect(loadUnfinishedSession()).toMatchObject({ sessionId: expect.any(String), resumeToken: expect.any(String) });
   });
 
+  it("stops on a selected model mismatch without retrying or changing to batch", async () => {
+    const socket = await start();
+    const onError = vi.fn();
+    provider.onError = onError;
+    socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "composition_mismatch", text: "Attach the selected model." }) });
+    socket.onclose?.();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith("Attach the selected model.");
+    expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "composition_mismatch" });
+    expect(provider.getStream()).toBeNull();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(transcribeRetained).not.toHaveBeenCalled();
+  });
+
   it("forgets recovery state only after a committed terminal final", async () => {
     const socket = await start();
     pushFrame();
@@ -297,17 +260,42 @@ describe("ported capture-path behavior", () => {
     expect(provider.getLastTurnAudio()).toBeNull();
   });
 
+  it("persists and sends the last canonical sample before the end marker", async () => {
+    const socket = await start();
+    fixture.onFrame?.(Float32Array.of(0.25, 0.5, 0.75, -0.5), 48_000);
+    const lastCaptureAtMs = provider.getDiagnostic().lastCaptureAtMs;
+    await vi.advanceTimersByTimeAsync(1);
+
+    provider.stop();
+
+    await vi.waitFor(() => expect(socket.end).toHaveBeenCalledOnce());
+    const chunk = socket.sendAudio.mock.calls[0]?.[0];
+    expect(chunk).toMatchObject({ startSample: 0n, endSample: 2n });
+    expect(Array.from(chunk?.audio ?? [])).toEqual([0, 32, 0, 192]);
+    expect(socket.send.mock.calls.map(([frame]) => "sequence" in frame ? "audio" : frame.type)).toEqual(["audio", "end"]);
+    expect(provider.getDiagnostic().capturedSamples).toBe(2);
+    expect(provider.getDiagnostic().lastCaptureAtMs).toBe(lastCaptureAtMs);
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(48);
+  });
+
+  it("keeps the final canonical sample local on permission revocation", async () => {
+    const socket = await start();
+    fixture.onFrame?.(Float32Array.of(0.25, 0.5, 0.75, -0.5), 48_000);
+
+    provider.revokeMicrophonePermission();
+    await settle();
+
+    expect(socket.sendAudio).not.toHaveBeenCalled();
+    expect(socket.end).not.toHaveBeenCalled();
+    expect(provider.getDiagnostic()).toMatchObject({ capturedSamples: 2, state: "cancelled" });
+    expect(provider.getLastTurnAudio()?.blob.size).toBe(48);
+  });
+
   it("stops the capture seam exactly once when a turn stops", async () => {
     const captureStop = vi.fn();
     provider.dispose();
-    provider = new PcmVoiceStreamProvider({
-      getUserMedia,
-      transport: new FakeWebSocket(transcribeRetained),
-      captureFactory: async (_stream, onFrame) => {
-        captureOnFrame = onFrame;
-        return { stop: captureStop };
-      },
-      journalFactory: () => new TurnJournal(new MemoryTurnJournalStore(), "ported-stop", 0n, 16 * 1024 * 1024, "memory"),
+    provider = fixture.createProvider({
+      captureFactory: () => ({ stop: captureStop }),
     });
     await start();
     provider.stop();

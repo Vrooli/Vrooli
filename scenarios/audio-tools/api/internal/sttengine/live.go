@@ -77,6 +77,58 @@ func (r *LiveResolver) ResolveForAdmission(ctx context.Context, registry *Regist
 	return r.resolve(ctx, registry, false)
 }
 
+// ResolveCached combines the bounded inventory snapshot with serviceability
+// supplied by the caller. It never probes the control plane or mutates the cache.
+func (r *LiveResolver) ResolveCached(registry *Registry, serviceable func(string) bool) (Resolution, bool) {
+	if r == nil || registry == nil || serviceable == nil {
+		return Resolution{}, false
+	}
+	r.mu.Lock()
+	facts := cloneFacts(r.facts)
+	age := time.Since(r.checked)
+	r.mu.Unlock()
+	if facts == nil || age > staleInventoryMaxAge*r.ttl {
+		return Resolution{}, false
+	}
+	for _, engine := range registry.Engines() {
+		if canProbeProvider(engine, facts) {
+			applyProviderLiveness(facts, engine, serviceable(engine.ID))
+		}
+	}
+	resolution, _ := registry.ResolveFacts(facts)
+	return resolution, true
+}
+
+// StartInventoryRefresh keeps managed engine facts current even when no
+// requests arrive. The caller owns the service lifetime through ctx.
+func (r *LiveResolver) StartInventoryRefresh(ctx context.Context, registry *Registry) {
+	if r == nil || r.run == nil || ctx == nil || registry == nil || ctx.Err() != nil {
+		return
+	}
+	hasManagedEngine := false
+	for _, engine := range registry.Engines() {
+		if engine.Kind == KindLocalResource && engine.Resource != "" && !engine.AttachOnly {
+			hasManagedEngine = true
+			break
+		}
+	}
+	if !hasManagedEngine {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(max(r.ttl/2, time.Nanosecond))
+		defer ticker.Stop()
+		for {
+			r.startRefresh(ctx, registry)
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+}
+
 func (r *LiveResolver) resolve(ctx context.Context, registry *Registry, allowColdProbe bool) (Resolution, error) {
 	if registry == nil {
 		return Resolution{}, fmt.Errorf("sttengine: registry is nil")
@@ -174,10 +226,9 @@ func (r *LiveResolver) refreshLiveness(ctx context.Context, registry *Registry, 
 	results := make(chan liveness, len(registry.Engines()))
 	var wg sync.WaitGroup
 	for _, engine := range registry.Engines() {
-		if engine.Kind != KindLocalResource || (attachmentsOnly && !engine.AttachOnly) {
+		if (attachmentsOnly && !engine.AttachOnly) || !canProbeProvider(engine, snapshot) {
 			continue
 		}
-		engine := engine
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -189,22 +240,32 @@ func (r *LiveResolver) refreshLiveness(ctx context.Context, registry *Registry, 
 	wg.Wait()
 	close(results)
 	for result := range results {
-		id := result.engine.ID
-		if result.engine.AttachOnly {
-			snapshot[id] = attachmentFacts(result.engine, result.serviceable)
-			continue
-		}
-		facts := snapshot[id]
-		facts.ServiceabilityObserved = true
-		facts.Serviceable = result.serviceable
-		facts.Running = result.serviceable
-		facts.Healthy = result.serviceable
-		if !result.serviceable {
-			facts.Reason = "provider liveness unavailable; cached inventory not admitted"
-		}
-		snapshot[id] = facts
+		applyProviderLiveness(snapshot, result.engine, result.serviceable)
 	}
 	return snapshot
+}
+
+func canProbeProvider(engine Engine, snapshot map[string]EngineFacts) bool {
+	// Liveness alone supplies no platform or installation evidence for a
+	// managed resource whose inventory failed.
+	facts, observed := snapshot[engine.ID]
+	return engine.Kind == KindLocalResource && (engine.AttachOnly || (observed && (facts.PlatformSupported || !facts.SignalUnavailable)))
+}
+
+func applyProviderLiveness(snapshot map[string]EngineFacts, engine Engine, serviceable bool) {
+	if engine.AttachOnly {
+		snapshot[engine.ID] = attachmentFacts(engine, serviceable)
+		return
+	}
+	facts := snapshot[engine.ID]
+	facts.ServiceabilityObserved = true
+	facts.Serviceable = serviceable
+	facts.Running = serviceable
+	facts.Healthy = serviceable
+	if !serviceable {
+		facts.Reason = "provider liveness unavailable; cached inventory not admitted"
+	}
+	snapshot[engine.ID] = facts
 }
 
 func attachmentFacts(engine Engine, serviceable bool) EngineFacts {
@@ -226,6 +287,15 @@ func (r *LiveResolver) refreshAsync(parent context.Context, registry *Registry) 
 	if parent == nil || parent.Err() != nil {
 		return
 	}
+	// Request-triggered refreshes survive the request while keeping its
+	// diagnostic values. The probe itself still has a fixed deadline.
+	r.startRefresh(context.WithoutCancel(parent), registry)
+}
+
+func (r *LiveResolver) startRefresh(parent context.Context, registry *Registry) {
+	if parent.Err() != nil {
+		return
+	}
 	r.mu.Lock()
 	if r.refreshing {
 		r.mu.Unlock()
@@ -240,9 +310,7 @@ func (r *LiveResolver) refreshAsync(parent context.Context, registry *Registry) 
 			r.refreshing = false
 			r.mu.Unlock()
 		}()
-		// Refresh must outlive the request that triggered it, but retain its
-		// tracing and diagnostic values and enforce a strict upper bound.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), backgroundRefreshBudget)
+		ctx, cancel := context.WithTimeout(parent, backgroundRefreshBudget)
 		defer cancel()
 		facts, err := r.observe(ctx, registry)
 		if err != nil {
@@ -250,7 +318,7 @@ func (r *LiveResolver) refreshAsync(parent context.Context, registry *Registry) 
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if revision != r.revision {
+		if revision != r.revision || parent.Err() != nil {
 			return
 		}
 		r.facts = cloneFacts(facts)
@@ -357,18 +425,26 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 					s.Healthy = false
 				}
 			}
-			accelerated := strings.TrimSpace(s.Resource.ObservedMode) != "" && s.Resource.ObservedMode != "cpu"
+			observedMode := strings.TrimSpace(s.Resource.ObservedMode)
+			accelerated := observedMode != "" && observedMode != "cpu"
 			signalUnavailable := false
 			accel, accelErr := accelerationProbe.body, accelerationProbe.err
 			if accelErr == nil {
 				var a struct {
 					Selected  string `json:"selected"`
 					Placement struct {
-						State string `json:"state"`
+						State    string `json:"state"`
+						Observed string `json:"observed"`
 					} `json:"placement"`
 				}
 				if json.Unmarshal(accel, &a) == nil {
 					accelerated = a.Placement.State == "ok" && a.Selected != "" && a.Selected != "cpu"
+					explicitPlacement := strings.TrimSpace(a.Placement.Observed)
+					if observedMode == "" || observedMode == "not_evaluated" {
+						observedMode = explicitPlacement
+					} else if explicitPlacement != "" && observedMode != explicitPlacement {
+						observedMode = ""
+					}
 				} else {
 					signalUnavailable = true
 				}
@@ -398,6 +474,7 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 				Installed:         s.Installed, Running: s.Running, Healthy: s.Healthy,
 				WorkloadCapable:   len(engine.Strategies) > 0,
 				Accelerated:       accelerated,
+				ObservedMode:      observedMode,
 				Attached:          attached,
 				SignalUnavailable: signalUnavailable,
 				Reason:            reason,
@@ -407,11 +484,20 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 	wg.Wait()
 	close(observations)
 	var firstErr error
+	var managedObserved bool
 	for result := range observations {
 		facts[result.id] = result.facts
 		if firstErr == nil && result.err != nil {
 			firstErr = result.err
 		}
+		if result.err == nil && !registry.byID[result.id].AttachOnly {
+			managedObserved = true
+		}
+	}
+	// An optional resource can fail independently. Cache the proven inventory
+	// and preserve the failed candidate's rejection in that same snapshot.
+	if managedObserved {
+		return facts, nil
 	}
 	return facts, firstErr
 }

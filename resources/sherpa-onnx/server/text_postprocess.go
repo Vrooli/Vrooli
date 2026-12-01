@@ -34,6 +34,47 @@ func normalizePunctuation(text string) string {
 	return normalized.String()
 }
 
+// Restore a space at a period only when the recognizer placed a word boundary
+// there. A dot already inside a recognized token is left alone.
+func restoreSentenceSpacing(recognized, punctuated string) string {
+	source := []rune(recognized)
+	output := []rune(punctuated)
+	var spaced strings.Builder
+	spaced.Grow(len(punctuated))
+	sourceIndex := 0
+	previous := -1
+	for index, r := range output {
+		if !isTranscriptContent(r) {
+			spaced.WriteRune(r)
+			continue
+		}
+		wordBoundary := false
+		for sourceIndex < len(source) && !isTranscriptContent(source[sourceIndex]) {
+			wordBoundary = wordBoundary || unicode.IsSpace(source[sourceIndex])
+			sourceIndex++
+		}
+		if sourceIndex == len(source) || unicode.ToLower(source[sourceIndex]) != unicode.ToLower(r) {
+			return punctuated
+		}
+		if wordBoundary && previous >= 0 && output[index-1] == '.' && isLatinLetter(output[previous]) && isLatinLetter(r) {
+			spaced.WriteByte(' ')
+		}
+		spaced.WriteRune(r)
+		sourceIndex++
+		previous = index
+	}
+	for _, r := range source[sourceIndex:] {
+		if isTranscriptContent(r) {
+			return punctuated
+		}
+	}
+	return spaced.String()
+}
+
+func isTranscriptContent(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r)
+}
+
 func isWordSeparator(r rune) bool {
 	switch r {
 	case ',', ';', ':', '?', '!':

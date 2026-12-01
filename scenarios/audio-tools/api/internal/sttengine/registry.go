@@ -19,6 +19,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 )
 
 //go:embed manifest.json
@@ -80,10 +82,13 @@ type Engine struct {
 	// AttachOnly marks a local engine whose runtime is managed outside scenario
 	// lifecycle. The provider's own health probe, not a lifecycle dependency,
 	// proves that the attached runtime is serviceable.
-	AttachOnly bool     `json:"attachOnly,omitempty"`
-	Provides   Provides `json:"provides"`
-	Requires   Requires `json:"requires"`
-	Strategies []string `json:"strategies"`
+	AttachOnly bool `json:"attachOnly,omitempty"`
+	// AutoPlacementModes limits automatic selection to qualified observed
+	// placements. A running engine can still be selected explicitly.
+	AutoPlacementModes []string `json:"autoPlacementModes,omitempty"`
+	Provides           Provides `json:"provides"`
+	Requires           Requires `json:"requires"`
+	Strategies         []string `json:"strategies"`
 }
 
 // SpeakerMethod is one pluggable speaker-isolation method.
@@ -108,10 +113,11 @@ type Manifest struct {
 }
 
 type SelectionPolicy struct {
-	HardFilters       []string `json:"hardFilters"`
-	RankedPreferences []string `json:"rankedPreferences"`
-	TiebreakRank      []string `json:"tiebreakRank"`
-	ProbeTTLSeconds   int      `json:"probeTtlSeconds"`
+	HardFilters               []string `json:"hardFilters"`
+	RankedPreferences         []string `json:"rankedPreferences"`
+	DictationPerformanceOrder []string `json:"dictationPerformanceOrder,omitempty"`
+	TiebreakRank              []string `json:"tiebreakRank"`
+	ProbeTTLSeconds           int      `json:"probeTtlSeconds"`
 }
 
 // Registry is the loaded, validated engine manifest.
@@ -179,6 +185,9 @@ type Candidate struct {
 type Resolution struct {
 	Selected   string      `json:"selected"`
 	Candidates []Candidate `json:"candidates"`
+	// RankedEngineIDs lists all serviceable engines in selection order.
+	// Admission can continue down the same order when a request cannot use an engine.
+	RankedEngineIDs []string `json:"rankedEngineIds,omitempty"`
 }
 
 // EngineFacts are the bounded host observations used by ResolveFacts. They
@@ -194,6 +203,7 @@ type EngineFacts struct {
 	Serviceable            bool   `json:"serviceable,omitempty"`
 	WorkloadCapable        bool   `json:"workloadCapable"`
 	Accelerated            bool   `json:"accelerated"`
+	ObservedMode           string `json:"observedMode,omitempty"`
 	Attached               bool   `json:"attached,omitempty"`
 	SignalUnavailable      bool   `json:"signalUnavailable"`
 	Reason                 string `json:"reason,omitempty"`
@@ -280,6 +290,11 @@ func (r *Registry) ResolveFacts(facts map[string]EngineFacts) (Resolution, error
 		if candidate.Reason != "" {
 			continue
 		}
+		if len(e.AutoPlacementModes) != 0 && !slices.Contains(e.AutoPlacementModes, fact.ObservedMode) {
+			candidate.Reason = fmt.Sprintf("placement_not_qualified: automatic selection requires one of %v; observed placement %q", e.AutoPlacementModes, fact.ObservedMode)
+			resolution.Candidates = append(resolution.Candidates, candidate)
+			continue
+		}
 		candidate.Verdict = "candidate"
 		candidate.Reason = fact.Reason
 		if candidate.Reason == "" {
@@ -290,18 +305,23 @@ func (r *Registry) ResolveFacts(facts map[string]EngineFacts) (Resolution, error
 		}
 		resolution.Candidates = append(resolution.Candidates, candidate)
 	}
-	selected := -1
+	ranked := make([]int, 0, len(resolution.Candidates))
 	for i := range resolution.Candidates {
-		if resolution.Candidates[i].Verdict != "candidate" {
-			continue
-		}
-		if selected < 0 || betterByPolicy(r.manifest.SelectionPolicy, resolution.Candidates[i].Engine, resolution.Candidates[selected].Engine, facts) {
-			selected = i
+		if resolution.Candidates[i].Verdict == "candidate" {
+			ranked = append(ranked, i)
 		}
 	}
-	if selected < 0 {
+	if len(ranked) == 0 {
 		return resolution, fmt.Errorf("%w: start a configured STT resource", ErrNoServiceableEngine)
 	}
+	sort.SliceStable(ranked, func(i, j int) bool {
+		return betterByPolicy(r.manifest.SelectionPolicy, resolution.Candidates[ranked[i]].Engine, resolution.Candidates[ranked[j]].Engine, facts)
+	})
+	resolution.RankedEngineIDs = make([]string, 0, len(ranked))
+	for _, index := range ranked {
+		resolution.RankedEngineIDs = append(resolution.RankedEngineIDs, resolution.Candidates[index].Engine.ID)
+	}
+	selected := ranked[0]
 	resolution.Candidates[selected].Selected = true
 	resolution.Candidates[selected].Verdict = "selected"
 	reason := selectionReason(r.manifest.SelectionPolicy, resolution.Candidates, selected, facts)
@@ -349,6 +369,10 @@ func countEligible(candidates []Candidate, pred func(Candidate) bool) int {
 func selectionReason(policy SelectionPolicy, candidates []Candidate, selected int, facts map[string]EngineFacts) string {
 	for _, preference := range policy.RankedPreferences {
 		switch preference {
+		case "dictation_performance":
+			if rank := slices.Index(policy.DictationPerformanceOrder, candidates[selected].Engine.ID); rank >= 0 {
+				return fmt.Sprintf("dictation_performance: highest serviceable engine at declared rank %d", rank+1)
+			}
 		case "native_streaming":
 			if candidates[selected].Engine.Provides.NativeStreaming {
 				return "native_streaming=true ranked above buffered candidates"
@@ -389,6 +413,10 @@ func selectionReason(policy SelectionPolicy, candidates []Candidate, selected in
 func betterByPolicy(policy SelectionPolicy, left, right Engine, facts map[string]EngineFacts) bool {
 	for _, preference := range policy.RankedPreferences {
 		switch preference {
+		case "dictation_performance":
+			if l, r := policy.dictationRank(left.ID), policy.dictationRank(right.ID); l != r {
+				return l < r
+			}
 		case "accelerated":
 			if facts[left.ID].Accelerated != facts[right.ID].Accelerated {
 				return facts[left.ID].Accelerated
@@ -404,6 +432,14 @@ func betterByPolicy(policy SelectionPolicy, left, right Engine, facts map[string
 		}
 	}
 	return false
+}
+
+func (p SelectionPolicy) dictationRank(id string) int {
+	rank := slices.Index(p.DictationPerformanceOrder, id)
+	if rank < 0 {
+		return len(p.DictationPerformanceOrder)
+	}
+	return rank
 }
 
 // ResolveEngineID is the compact seam used by pipeline components that need
@@ -454,6 +490,9 @@ func (r *Registry) Validate() error {
 		default:
 			return fmt.Errorf("engine %q: unknown kind %q", e.ID, e.Kind)
 		}
+		if len(e.AutoPlacementModes) != 0 && (e.Kind != KindLocalResource || e.AttachOnly) {
+			return fmt.Errorf("engine %q: autoPlacementModes requires a managed local resource", e.ID)
+		}
 		if len(e.Strategies) == 0 {
 			return fmt.Errorf("engine %q: must declare at least one strategy", e.ID)
 		}
@@ -472,12 +511,34 @@ func (r *Registry) Validate() error {
 			}
 		}
 	}
+	if err := r.validateDictationPerformanceOrder(); err != nil {
+		return err
+	}
 	si := r.manifest.SpeakerIsolation
 	if si.Active == "" {
 		return fmt.Errorf("speakerIsolation.active must be set")
 	}
 	if _, ok := si.Methods[si.Active]; !ok {
 		return fmt.Errorf("speakerIsolation.active %q is not in methods", si.Active)
+	}
+	return nil
+}
+
+func (r *Registry) validateDictationPerformanceOrder() error {
+	policy := r.manifest.SelectionPolicy
+	if slices.Contains(policy.RankedPreferences, "dictation_performance") != (len(policy.DictationPerformanceOrder) > 0) {
+		return fmt.Errorf("selectionPolicy: dictation_performance requires a nonempty dictationPerformanceOrder and vice versa")
+	}
+	seen := make(map[string]struct{}, len(policy.DictationPerformanceOrder))
+	for _, id := range policy.DictationPerformanceOrder {
+		engine, known := r.Engine(id)
+		if !known || !engine.Provides.NativeStreaming || engine.Kind != KindLocalResource {
+			return fmt.Errorf("selectionPolicy.dictationPerformanceOrder: %q must name a local native streaming engine", id)
+		}
+		if _, duplicate := seen[id]; duplicate {
+			return fmt.Errorf("selectionPolicy.dictationPerformanceOrder: duplicate engine %q", id)
+		}
+		seen[id] = struct{}{}
 	}
 	return nil
 }

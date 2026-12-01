@@ -249,6 +249,7 @@ export async function createPassiveCapturePipeline(
   ctx: AudioContext,
   source: MediaStreamAudioSourceNode,
   ringBuffer: AudioRingBuffer,
+  writeFrame: (samples: Float32Array) => void = (samples) => ringBuffer.write(samples),
 ): Promise<{ analyser: AnalyserNode; nodes: AudioNode[] }> {
   const highpass = ctx.createBiquadFilter();
   highpass.type = "highpass";
@@ -276,26 +277,26 @@ export async function createPassiveCapturePipeline(
       await loadPassiveCaptureWorklet(ctx);
       const worklet = new AudioWorkletNode(ctx, "vrooli-passive-capture", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        if (event.data instanceof Float32Array) ringBuffer.write(event.data);
+        if (event.data instanceof Float32Array) writeFrame(event.data);
       };
       lowpass.connect(worklet);
       processor = worklet;
     } catch {
       // Unsupported or blocked worklet modules retain the historical fallback.
-      const fallback = ctx.createScriptProcessor(4096, 1, 1);
+      const fallback = ctx.createScriptProcessor(1024, 1, 1);
       fallback.onaudioprocess = (event: AudioProcessingEvent) => {
         const input = event.inputBuffer.getChannelData(0);
-        ringBuffer.write(input);
+        writeFrame(input);
         event.outputBuffer.getChannelData(0).set(input);
       };
       lowpass.connect(fallback);
       processor = fallback;
     }
   } else {
-    const fallback = ctx.createScriptProcessor(4096, 1, 1);
+    const fallback = ctx.createScriptProcessor(1024, 1, 1);
     fallback.onaudioprocess = (event: AudioProcessingEvent) => {
       const input = event.inputBuffer.getChannelData(0);
-      ringBuffer.write(input);
+      writeFrame(input);
       event.outputBuffer.getChannelData(0).set(input);
     };
     lowpass.connect(fallback);

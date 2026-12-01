@@ -21,6 +21,7 @@ import (
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/stt"
 	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
@@ -95,38 +96,81 @@ func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart,
 		engineID = cfg.RequestEngineID
 		start.LocalOnly = true
 	}
-	if engineID == "" && s.deps.Registry != nil {
-		resolverRejected := false
-		if s.deps.EngineResolver != nil {
-			if resolution, err := s.deps.EngineResolver.ResolveForAdmission(ctx, s.deps.Registry); err == nil {
-				engineID = resolution.Selected
-			} else if errors.Is(err, sttengine.ErrNoServiceableEngine) {
-				resolverRejected = true
-			}
-		}
-		if engineID == "" && !resolverRejected {
-			engineID = s.deps.Registry.ResolveEngineID(func(id string) bool {
-				e, ok := s.deps.Registry.Engine(id)
-				if !ok || e.Kind != sttengine.KindLocalResource {
-					return false
-				}
-				if observe {
-					return s.deps.Chain.LocalEngineServiceable(ctx, id)
-				}
-				return s.deps.Chain.LocalEngineAvailable(ctx, id)
-			})
-		}
-		if engineID == "" {
-			for _, engine := range s.deps.Registry.Engines() {
-				if engine.AttachOnly && cfg.Mode != stt.ModeOff {
-					if err := s.deps.Chain.AttachedCompositionFailure(ctx, engine.ID); err != nil {
-						return stt.Selection{}, engine.ID, err
-					}
+	if engineID != "" || s.deps.Registry == nil {
+		return s.selectEngine(ctx, start, cfg, engineID, observe)
+	}
+	resolution := s.resolveEngines(ctx, observe)
+	if resolution.Selected == "" {
+		for _, engine := range s.deps.Registry.Engines() {
+			if engine.AttachOnly && cfg.Mode != stt.ModeOff {
+				if err := s.deps.Chain.AttachedCompositionFailure(ctx, engine.ID); err != nil {
+					return stt.Selection{}, engine.ID, err
 				}
 			}
-			return stt.Selection{}, "", sttengine.ErrNoServiceableEngine
+		}
+		return stt.Selection{}, "", sttengine.ErrNoServiceableEngine
+	}
+	if cfg.Mode == stt.ModeOff {
+		return s.selectEngine(ctx, start, cfg, resolution.Selected, observe)
+	}
+
+	// Model ranking applies only to new automatic turns. Resolve a local
+	// provider before tier fallback and keep explicit or resumed routes fixed.
+	localStart := start
+	localStart.LocalOnly = true
+	var firstErr error
+	var firstEngine string
+	models := modelcatalog.Default()
+	for _, id := range resolution.RankedEngineIDs {
+		selection, _, err := s.selectEngine(ctx, localStart, cfg, id, observe)
+		if err == nil {
+			if model, known := models.ByEngineModelID(id, selection.Provider.Model()); known {
+				if !model.Speaks(start.Language) {
+					continue
+				}
+			} else if !models.EngineSupportsLanguage(id, start.Language) {
+				continue
+			}
+			return selection, id, nil
+		}
+		if firstErr == nil {
+			firstErr, firstEngine = err, id
 		}
 	}
+	if firstErr != nil {
+		// Preserve the established tier fallback for requests that already
+		// carry an explicit BYOK key. It cannot outrank any eligible local model.
+		if !start.LocalOnly && start.BYOKKey != "" {
+			if selection, id, err := s.selectEngine(ctx, start, cfg, firstEngine, observe); err == nil {
+				return selection, id, nil
+			}
+		}
+		return stt.Selection{}, firstEngine, firstErr
+	}
+	return stt.Selection{}, "", stt.ErrNoEligibleProvider
+}
+
+func (s *Segmenter) resolveEngines(ctx context.Context, observe bool) sttengine.Resolution {
+	if s.deps.EngineResolver != nil {
+		resolution, err := s.deps.EngineResolver.ResolveForAdmission(ctx, s.deps.Registry)
+		if err == nil || errors.Is(err, sttengine.ErrNoServiceableEngine) {
+			return resolution
+		}
+	}
+	resolution, _ := s.deps.Registry.Resolve(func(id string) bool {
+		engine, ok := s.deps.Registry.Engine(id)
+		if !ok || engine.Kind != sttengine.KindLocalResource {
+			return false
+		}
+		if observe {
+			return s.deps.Chain.LocalEngineServiceable(ctx, id)
+		}
+		return s.deps.Chain.LocalEngineAvailable(ctx, id)
+	})
+	return resolution
+}
+
+func (s *Segmenter) selectEngine(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, engineID string, observe bool) (stt.Selection, string, error) {
 	start.EngineID = engineID
 	cfg.EngineID = engineID
 
@@ -165,30 +209,37 @@ func (s *Segmenter) Run(
 	chunks <-chan sttchain.AudioChunk,
 	events chan<- sttchain.StreamEvent,
 ) error {
-	run, _, _ := s.Prepare(ctx, start, cfg)
-	return run(ctx, start, chunks, events)
+	prepared, _ := s.Prepare(ctx, start, cfg)
+	return prepared.Run(ctx, start, chunks, events)
+}
+
+type PreparedStream struct {
+	Run           func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error
+	LocalEngineID string
+	NativeRoute   session.NativeRoute
 }
 
 // Prepare resolves once and returns a runnable session. Transports must reject
 // a preparation error before acknowledging PCM. Run retains terminal events
 // for in-process callers.
-func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error, session.NativeRoute, error) {
+func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (PreparedStream, error) {
 	selection, engineID, err := s.selectRoute(ctx, start, cfg, false)
-	var route session.NativeRoute
-	if err == nil && engineID != "" && selection.Tier == sttchain.TierLocal &&
-		selection.Kind == sttchain.StrategyPassthrough && selection.Provider != nil {
-		if modelID := selection.Provider.Model(); modelID != "" {
-			route = session.NativeRoute{EngineID: engineID, ModelID: modelID}
+	prepared := PreparedStream{}
+	if err == nil && selection.Tier == sttchain.TierLocal && selection.Kind != sttchain.StrategyBuffered {
+		prepared.LocalEngineID = engineID
+		if selection.Kind == sttchain.StrategyPassthrough && engineID != "" && selection.Provider.Model() != "" {
+			prepared.NativeRoute = session.NativeRoute{EngineID: engineID, ModelID: selection.Provider.Model()}
 		}
 	}
-	return func(ctx context.Context, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+	prepared.Run = func(ctx context.Context, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
 		defer close(events)
 		if err != nil {
 			emitTerminal(events, err)
 			return err
 		}
 		return s.runAdmitted(ctx, start, cfg, selection, engineID, chunks, events)
-	}, route, err
+	}
+	return prepared, err
 }
 
 func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, selection stt.Selection, engineID string, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
@@ -263,6 +314,7 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// Stamp the session VAD-filter lever onto the start so every batch call
 	// the strategy makes enables faster-whisper's silence filter.
 	start.VADFilter = cfg.VADFilterEnabled
+	start.SegmentSilenceMs = cfg.SegmentSilenceMs
 
 	// Post-recognition egress gate: the single seam every SegmentEvent
 	// passes through before the wire. The strategy writes to an internal

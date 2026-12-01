@@ -206,9 +206,12 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 			}
 		}
 	}
+	engineInventoryCtx, stopEngineInventory := context.WithCancel(ctx)
+	compositionDeps.EngineInventoryContext = engineInventoryCtx
 	srv := composeAPI(compositionDeps, experiments.labRuntime)
 
 	cleanup := func() error {
+		stopEngineInventory()
 		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = nativeTurns.Close(stopCtx)

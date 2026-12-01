@@ -107,6 +107,30 @@ func TestStreamConfigGetJSONPreservesLegacyText(t *testing.T) {
 	require.NotContains(t, buf.String(), "\"config\"")
 }
 
+func TestStreamConfigEngineAutoClearsOnlyThePin(t *testing.T) {
+	app := mountSTT(t, &fakeSvc{})
+	manifest, err := cliapp.ParseManifest(cliapptest.ReadManifest(t))
+	require.NoError(t, err)
+	group := manifest.FindGroup(GroupName)
+	require.NotNil(t, group)
+	var schema cliapp.ArgSchema
+	for _, command := range group.Commands {
+		if command.Name == "stream-config-set" {
+			schema, err = cliapp.ManifestArgs(command)
+			require.NoError(t, err)
+			break
+		}
+	}
+	require.NotEmpty(t, schema.Flags)
+	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
+		Flags: map[string]string{"engine": "auto"},
+	})
+	config, mask, err := streamConfigUpdateFromFlags(ctx)
+	require.NoError(t, err)
+	require.Empty(t, config.GetEngineId())
+	require.Equal(t, []string{"engine_id"}, mask.GetPaths())
+}
+
 // speaker-config builds a field mask from the provided flags and prints the
 // resolved config. --mode/--threshold/--enabled must map to the right paths.
 

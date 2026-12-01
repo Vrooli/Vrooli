@@ -50,6 +50,9 @@ func (h *connectHandler) resolveStreamPipelineConfig(ctx context.Context) (sttpk
 	if d.VadSilenceMs != 0 {
 		cfg.VADSilenceMs = int(d.VadSilenceMs)
 	}
+	if d.SegmentSilenceMs > 0 {
+		cfg.SegmentSilenceMs = int(d.SegmentSilenceMs)
+	}
 	if d.OverlapWindowMs != 0 {
 		cfg.OverlapWindowMs = int(d.OverlapWindowMs)
 	}

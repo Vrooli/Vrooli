@@ -9,19 +9,19 @@ import { VoiceCaptureController } from "./voice/voiceCaptureController";
 import { installMicLeaseRecovery } from "./voice/micLeaseRecovery";
 import type { MicReleaseReason } from "./voice/micOwnership";
 import { installVoicePageLifecycle } from "./voice/pageLifecycle";
-import { setServerVadState, resetServerVadState, useServerVadStateStore } from "./voice/useServerVadStateStore";
+import { setServerVadState, resetServerVadState } from "./voice/useServerVadStateStore";
 import { decidePassiveArm } from "./voice/passiveArmDecision";
 import { decidePersistentMode, PERSISTENT_STREAMING_UNAVAILABLE_MESSAGE } from "./voice/persistentModeDecision";
 import { TranscriptBuffer } from "./transcriptBuffer";
 import { VoiceRejectionController } from "./voice/rejectionController";
 import { StreamNoticeController } from "./voice/streamNoticeController";
-import { createCaptureProvider, ensurePcmStreamProvider } from "./voice/providerOrchestration";
+import { createCaptureProvider } from "./voice/providerOrchestration";
 import { loadWakeWordTemplate } from "./voice/wakeWordTemplateLoader";
 import { PartialTranscriptRenderer } from "./voice/partialTranscriptRenderer";
 import { AudioCueSession } from "./voice/audioCueSession";
 import { WHISPER_FAILED_SENTINEL } from "./voice/types";
 import type { TranscriptionProvider, VoiceBackend, VoiceInputState, VoiceMode, VoiceSegment, CommandSuggestion, StartRecordingOpts } from "./voice/types";
-import type { WakeWordEngine, WakeWordTemplate } from "./voice/wakeword";
+import type { WakeWordCaptureHandoff, WakeWordEngine, WakeWordTemplate } from "./voice/wakeword";
 import type { VoiceCoreServices } from "./voice/services";
 
 
@@ -86,6 +86,26 @@ export interface VoiceCapabilityProbe {
   capabilityReason?: string;
   /** Operator command that repairs or inspects the unavailable provider. */
   operatorCommand?: string;
+}
+
+function waitForColdStartup(
+  capture: Promise<WakeWordCaptureHandoff>,
+  probe: Promise<VoiceCapabilityProbe>,
+  signal: AbortSignal,
+): Promise<[WakeWordCaptureHandoff, VoiceCapabilityProbe]> {
+  let timer: ReturnType<typeof setTimeout>;
+  let cancel: () => void;
+  return new Promise<[WakeWordCaptureHandoff, VoiceCapabilityProbe]>((resolve, reject) => {
+    cancel = () => reject(signal.reason);
+    timer = setTimeout(() => reject(new Error("Voice readiness could not be confirmed. Try again.")), 5000);
+    signal.addEventListener("abort", cancel, { once: true });
+    void probe.then(() => clearTimeout(timer), () => clearTimeout(timer));
+    Promise.all([capture, probe]).then(resolve, reject);
+    if (signal.aborted) cancel();
+  }).finally(() => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  });
 }
 
 export interface UseVoiceCoreOptions {
@@ -272,7 +292,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
   const isActiveRef = useRef(false);
   isActiveRef.current = isRecording || isListening;
   /** When true, stopRecording was called during startup -- recording should abort after start completes. */
-  const stopRequestedRef = useRef(false);
+  const stopRequestedRef = useRef<number>();
+  const stopPreparingInputRef = useRef<(() => void) | undefined>();
 
   // ── Audio Cue Session Guard ──
   //
@@ -299,6 +320,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
   // Track whether the mount-time capability check has resolved,
   // so startRecording knows if streamingAvailableRef is trustworthy.
   const capCheckResolvedRef = useRef(false);
+  const mountProbeRef = useRef<Promise<VoiceCapabilityProbe>>();
+  const pendingCaptureRef = useRef<AbortController>();
 
   // Load wake word template and initialize engine on mount.
   // The legacy workspace-store hydration (persistentMode / wakeWordEnabled /
@@ -313,23 +336,32 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     // still resolves; the response itself is opaque to the core (host owns
     // the store).
     services.getVoiceStreamConfig().catch(() => { /* host owns the store, ignore */ });
+  }, [voiceEnabled]);
 
-    // The persisted template contains raw samples; the loader re-derives
-    // engine features and calibration at startup.
-    loadWakeWordTemplate(
+  useEffect(() => {
+    if (!voiceEnabled || !wakeWordEnabled) {
+      wakeWordTemplateRef.current = null;
+      setState((s) => s.wakeWordConfigured ? { ...s, wakeWordConfigured: false } : s);
+      return;
+    }
+    let cancelled = false;
+    // Enrollment saves raw samples before enabling listening. Read them on
+    // enable so a composer already open during enrollment can arm immediately.
+    void loadWakeWordTemplate(
       services,
       wakeWordEngineRef.current,
       wakeWordThresholdRef.current,
       (engine) => { wakeWordEngineRef.current = engine; },
     )
       .then(({ template }) => {
-        if (!template) return;
+        if (cancelled || !template) return;
         // Threshold is live configuration, not the stale persisted value.
         wakeWordTemplateRef.current = template;
         setState((s) => s.wakeWordConfigured ? s : { ...s, wakeWordConfigured: true });
       })
       .catch(() => { /* No wake word configured */ });
-  }, [voiceEnabled]);
+    return () => { cancelled = true; };
+  }, [voiceEnabled, wakeWordEnabled]);
 
   // Sync voice mode state from reactive option value
   useEffect(() => {
@@ -339,11 +371,17 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     });
   }, [persistentMode]);
 
+  /** Cancel queued interim UI work at a transcript boundary. */
+  const cancelPartialRender = useCallback(() => {
+    partialTranscriptRenderer.cancel();
+  }, [partialTranscriptRenderer]);
+
   /** Handle a segment-final transcript in persistent mode. */
   const handleSegmentFinal = useCallback((text: string, segmentIndex: number) => {
     if (!text.trim()) return;
     const transcript = transcriptBufferRef.current.segmentFinal(text, segmentIndex);
     if (!transcript.accepted) return;
+    cancelPartialRender();
     // A recognized segment (dictation OR command) means this turn produced
     // usable output — it is not a silent loss. Record it before either branch.
     turnDeliveredTextRef.current = true;
@@ -381,12 +419,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     const delivered =
       segmentIndex > 0 && !/^[\s,.!?;:]/.test(finalText) ? ` ${finalText}` : finalText;
     onTranscriptRef.current(delivered);
-  }, []);
-
-  /** Cancel queued interim UI work so stale text cannot paint after turn end. */
-  const cancelPartialRender = useCallback(() => {
-    partialTranscriptRenderer.cancel();
-  }, [partialTranscriptRenderer]);
+  }, [cancelPartialRender]);
 
   /** Session counter for diagnostic logging — helps correlate log lines
    *  across multiple recording sessions within the same component mount. */
@@ -448,22 +481,13 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     let cancelled = false;
     let bgRefreshInterval: ReturnType<typeof setInterval> | null = null;
 
-    // Warm the streaming transport immediately. This creates no microphone
-    // lease and sends no audio; it only opens the provider's stream so
-    // a slow capability probe cannot sit between the user's press and the
-    // first streaming batch. The probe below still decides whether the host
-    // advertises streaming and remains the source of capability truth.
-    ensurePcmStreamProvider(controller, () => new services.PcmVoiceStreamProvider());
-    if (isStreamingProvider(providerRef.current)) {
-      const currentLanguage = voiceLanguageRef.current;
-      const lang = currentLanguage === "auto" ? "" : (currentLanguage.split("-")[0] ?? "en");
-      providerRef.current.preConnect(lang);
-    }
-
     (async () => {
+      let unavailable: Pick<VoiceCapabilityProbe, "capabilityReason" | "operatorCommand"> = {};
       try {
         const mountCapStart = Date.now();
-        const probe = await capabilityCheckRef.current();
+        const request = capabilityCheckRef.current();
+        mountProbeRef.current = request;
+        const probe = await request;
         console.info("[voice] Mount capability check took %dms", Date.now() - mountCapStart);
         if (cancelled) return;
         if (probe.whisperHealthy) {
@@ -471,25 +495,27 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           capCheckResolvedRef.current = true;
           console.info("[voice] Backend confirmed: whisper, streaming=%s", streamingAvailableRef.current);
 
-          // Pre-connect the bidi stream so it's ready when the user presses
-          // the mic button, eliminating 10-100ms of connection latency.
-          // DOC: docs/internal/VOICE-LATENCY.md#websocket-pre-connection
-          if (streamingAvailableRef.current) {
-            if (isStreamingProvider(providerRef.current)) {
+          // Warm the stream only after read-only readiness confirms the route.
+          // An unavailable or batch-only tab has no reason to request admission.
+          if (streamingAvailableRef.current && !startingRef.current && voiceStateRef.current === "idle") {
+            const provider = controller.ensure(() => new services.PcmVoiceStreamProvider());
+            if (isStreamingProvider(provider)) {
               const currentLanguage = voiceLanguageRef.current;
               const lang = currentLanguage === "auto" ? "" : (currentLanguage.split("-")[0] ?? "en");
-              providerRef.current.preConnect(lang);
+              provider.preConnect(lang);
             }
           }
 
           return;
         }
+        unavailable = { capabilityReason: probe.capabilityReason, operatorCommand: probe.operatorCommand };
       } catch (err) {
         console.warn("[voice] Capabilities probe failed on mount:", err);
       }
 
       if (cancelled) return;
       capCheckResolvedRef.current = true;
+      if (pendingCaptureRef.current) return;
 
       console.info("[voice] Backend: none (durable audio path unavailable)");
       // Readiness only — deliberately silent.
@@ -506,18 +532,32 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // A turn already in flight is the exception: the user did ask, so
       // it still gets its error.
       setState((s) => s.voiceState !== "idle"
-        ? { ...s, supported: false, backend: "none", error: "Durable audio path unavailable" }
-        : { ...s, supported: false, backend: "none" });
+        ? { ...s, ...unavailable, supported: false, backend: "none", error: unavailable.capabilityReason ?? "Durable audio path unavailable" }
+        : { ...s, ...unavailable, supported: false, backend: "none" });
     })();
 
-    // Background capability refresh — keeps the snapshot warm so
-    // startRecording() never needs to await a network call.
+    // A recovered streaming route should be picked on the next press.
+    // A liveness probe never interrupts audio already being captured.
     bgRefreshInterval = setInterval(() => {
-      capabilityCheckRef.current().catch(() => {});
+      void capabilityCheckRef.current().then((probe) => {
+        if (cancelled || startingRef.current || voiceStateRef.current !== "idle") return;
+        streamingAvailableRef.current = probe.whisperHealthy && (probe.streamingAvailable ?? true);
+        capCheckResolvedRef.current = true;
+        setState((s) => ({
+          ...s,
+          supported: probe.whisperHealthy,
+          backend: probe.whisperHealthy ? "whisper" : "none",
+          capabilityReason: probe.capabilityReason,
+          operatorCommand: probe.operatorCommand,
+        }));
+      }).catch(() => {});
     }, 25_000);
 
     return () => {
       cancelled = true;
+      capCheckResolvedRef.current = false;
+      mountProbeRef.current = undefined;
+      pendingCaptureRef.current?.abort();
       if (bgRefreshInterval) clearInterval(bgRefreshInterval);
       partialTranscriptRenderer.cancel();
       // Single-authority shutdown: disposes the provider (releasing its mic
@@ -553,7 +593,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       ? globalThis.performance.now()
       : Date.now();
     startingRef.current = true;
-    stopRequestedRef.current = false;
+    stopRequestedRef.current = undefined;
+    stopPreparingInputRef.current = undefined;
     // Generation token for this start. A lifecycle shutdown (tab hidden, unmount)
     // calls controller.cancelStarts(), invalidating the token; when the async
     // start resolves we compare and release any late-acquired lease instead of
@@ -587,6 +628,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     setState((s) => ({
       ...s,
       voiceState: "preparing",
+      audioLevel: 0,
       error: null,
       fallbackNotice: null,
       streamingDegradationNotice: null,
@@ -622,77 +664,95 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     // Determine the mode for this session. Persistent mode is an explicit
     // long-form reliability contract: it must never silently become a
     // one-shot/buffered turn when the durable streaming path is unavailable.
-    const isPersistent = persistentModeRef.current;
+    let isPersistent = persistentModeRef.current;
 
     if (!controller.isCurrentStart(startToken)) {
-      controller.shutdown("hidden");
-      setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
+      startingRef.current = false;
       return;
     }
 
-    // The mount probe is deliberately best-effort and may be slow while a
-    // provider/resource manager wakes up. It must never sit between the
-    // user's press and microphone acquisition: the hook already exposes an
-    // optimistic durable voice capability and the stream itself is the
-    // authoritative readiness check. If the probe has not resolved yet,
-    // choose the streaming path and let a real startup error fail visibly.
-    const streamingReady = capCheckResolvedRef.current ? streamingAvailableRef.current : true;
-    const persistentDecision = decidePersistentMode(isPersistent, backendRef.current, streamingReady);
-    if (!persistentDecision.allowed) {
-      const reason = persistentDecision.reason ?? PERSISTENT_STREAMING_UNAVAILABLE_MESSAGE;
-      console.warn("[voice] %s", reason);
-      controller.shutdown("provider-error");
-      setState((s) => ({
-        ...s,
-        voiceState: "idle",
-        error: reason,
-        fallbackNotice: reason,
-        streamingDegradationNotice: "Streaming is unavailable. No buffered or one-shot fallback was selected.",
-      }));
-      return;
-    }
-
+    let monitoredStream: MediaStream | undefined;
+    let captureStarted = false;
+    const showLocalInput = (stream: MediaStream, stopInput?: () => void) => {
+      if (!controller.isCurrentStart(startToken) || stopRequestedRef.current !== undefined) return;
+      if (stopInput) stopPreparingInputRef.current = stopInput;
+      if (stream === monitoredStream) return;
+      monitoredStream = stream;
+      void startLevelMonitor(stream);
+    };
+    let earlyCapture: WakeWordCaptureHandoff | undefined;
+    let pending: AbortController | undefined;
+    let streamingReady = capCheckResolvedRef.current ? streamingAvailableRef.current : true;
+    let backend = backendRef.current;
     try {
-      // ── Capability re-probe (best-effort, non-blocking) ──
-      // DOC: docs/internal/VOICE-LATENCY.md#background-capability-check
-      //
-      // Kick off a fresh probe and let it settle into refs/state. We do NOT
-      // await it on the critical start path; the background interval has
-      // typically populated the snapshot already. The probe is here mainly so
-      // a stale "unhealthy" state can flip back to "healthy" on next start.
-      capabilityCheckRef.current().then((probe) => {
-        // A prior turn's probe may finish after that turn has stopped and a
-        // newer capture has started. Its health snapshot must not dispose or
-        // overwrite the newer session's provider and UI state.
-        if (!controller.isCurrentStart(startToken)) return;
-        if (!probe.whisperHealthy) {
-          controller.shutdown("provider-error");
-          // One fact, one field. `error` is the unreachable-backend
-          // channel; `fallbackNotice` is for degradation *during* a
-          // turn (see the transport-failure path below). Writing both
-          // made the host render the same sentence twice.
-          setState((s) => ({ ...s, supported: false, backend: "none", error: "Durable audio path unavailable" }));
-        } else {
-          streamingAvailableRef.current = probe.streamingAvailable ?? true;
-          setState((s) => ({ ...s, supported: true, backend: "whisper", error: null, fallbackNotice: null, capabilityReason: undefined, operatorCommand: undefined }));
-        }
-      }).catch(() => {});
-
-      // Lazily create the durable provider on first use. All assignment goes
-      // through the controller so a failed provider can never be orphaned.
-      if (!providerRef.current) {
-        if (backendRef.current === "whisper") {
-          const selectedProvider = createCaptureProvider(backendRef.current, streamingReady, {
-            pcmStream: () => new services.PcmVoiceStreamProvider(),
-            whisper: () => new services.WhisperProvider(),
-          });
-          if (selectedProvider) controller.set(selectedProvider);
-          console.info("[voice] Provider:", streamingReady ? "PCMVoiceStreamV2" : "WhisperHTTP");
-        } else {
-          const reason = "Voice input is unavailable because audio-tools cannot be reached.";
-          setState((s) => ({ ...s, supported: false, voiceState: "idle", backend: "none", error: reason }));
+      const prepareCapture = services.prepareCaptureBeforeReadiness;
+      if (!capCheckResolvedRef.current && prepareCapture) {
+        pending = new AbortController();
+        pendingCaptureRef.current = pending;
+        const capture = prepareCapture(pending.signal, showLocalInput);
+        let probe: VoiceCapabilityProbe;
+        try {
+          const request = mountProbeRef.current ?? capabilityCheckRef.current();
+          [earlyCapture, probe] = await waitForColdStartup(capture, request, pending.signal);
+        } catch (error) {
+          // The microphone permission promise may finish after readiness failed.
+          // Cancellation also owns that late lease and never dispatches audio.
+          pending.abort();
+          void capture.then((handoff) => handoff.cancel(), () => {});
+          if (controller.isCurrentStart(startToken)) {
+            if (stopRequestedRef.current === undefined) {
+              setState((s) => ({ ...s, error: describeProviderStartFailure(error), voiceState: "idle" }));
+            } else {
+              setState((s) => ({ ...s, voiceState: "idle" }));
+            }
+          }
           return;
         }
+        if (!controller.isCurrentStart(startToken)) return;
+        isPersistent ||= persistentModeRef.current;
+        const { whisperHealthy, streamingAvailable, capabilityReason, operatorCommand } = probe;
+        if (!whisperHealthy) {
+          setState((s) => ({ ...s, supported: false, backend: "none", voiceState: "idle",
+            capabilityReason, operatorCommand, error: capabilityReason ?? "Durable audio path unavailable" }));
+          return;
+        }
+        backend = "whisper";
+        streamingReady = streamingAvailable ?? true;
+        streamingAvailableRef.current = streamingReady;
+        capCheckResolvedRef.current = true;
+      }
+      const persistentDecision = decidePersistentMode(isPersistent, backend, streamingReady);
+      if (!persistentDecision.allowed) {
+        const reason = persistentDecision.reason ?? PERSISTENT_STREAMING_UNAVAILABLE_MESSAGE;
+        controller.shutdown("provider-error");
+        setState((s) => ({ ...s, voiceState: "idle", error: reason, fallbackNotice: reason,
+          streamingDegradationNotice: "Streaming is unavailable. No buffered or one-shot fallback was selected." }));
+        return;
+      }
+
+      if (!pending) {
+        capabilityCheckRef.current().then((probe) => {
+          // A prior turn's probe may finish after that turn has stopped and a
+          // newer capture has started. Its health snapshot must not dispose or
+          // overwrite the newer session's provider and UI state.
+          if (!controller.isCurrentStart(startToken)) return;
+          if (probe.whisperHealthy) streamingAvailableRef.current = probe.streamingAvailable ?? true;
+        }).catch(() => {});
+      }
+
+      if (backend === "none") {
+        const reason = "Voice input is unavailable because audio-tools cannot be reached.";
+        setState((s) => ({ ...s, supported: false, voiceState: "idle", backend: "none", error: reason }));
+        return;
+      }
+      // Replace a previous provider if readiness changed between turns.
+      if (!providerRef.current || streamingReady !== isStreamingProvider(providerRef.current)) {
+        const selectedProvider = createCaptureProvider(backend, streamingReady, {
+          pcmStream: () => new services.PcmVoiceStreamProvider(),
+          whisper: () => new services.WhisperProvider(),
+        });
+        if (selectedProvider) controller.set(selectedProvider);
+        console.info("[voice] Provider:", streamingReady ? "PCMVoiceStreamV2" : "WhisperHTTP");
       }
 
       // Set language from opts. Provider assignment flows through the controller
@@ -703,18 +763,19 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
         return;
       }
+      if (!isStreamingProvider(provider) && !streamingReady) {
+        setState((s) => ({ ...s, fallbackNotice: "Live transcription is unavailable. Text will appear after you stop recording." }));
+      }
       provider.markStartRequested?.(startRequestedAtMs);
       const langCode = voiceLanguage === "auto" ? "" : (voiceLanguage.split("-")[0] ?? "en");
       if ("language" in provider) provider.language = langCode;
-      // The capability probe is intentionally asynchronous. If the user presses
-      // the control before it has completed, admit the stream transport here so
-      // the first voiced batch does not pay the stream setup. The provider
-      // preserves this identity through start(), which makes the preconnect a
-      // real handoff rather than an orphaned stream.
+      // A host with cold-capture support has confirmed this route before
+      // opening transport. Keep the existing handoff for warm providers.
       if (isStreamingProvider(provider)) provider.preConnect(langCode);
 
       // Wire up segment-final handler for persistent mode
       if (isStreamingProvider(provider)) {
+        provider.onLocalCaptureReady = showLocalInput;
         provider.onSegmentFinal = handleSegmentFinal;
         // A segment-accepted event proves verification is wired up and the
         // profile is configured. We no longer surface a soft banner when a
@@ -801,15 +862,6 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           turnDeliveredTextRef.current = true;
         }
 
-        // Promote a teardown-raced partial exactly once. TranscriptBuffer owns
-        // the committed-prefix cursor, so normal segment-finals cannot be
-        // appended again here.
-        const promoted = transcriptBufferRef.current.promoteTurnEnd();
-        if (promoted !== null) {
-          onTranscriptRef.current(promoted);
-          turnDeliveredTextRef.current = true;
-        }
-
         // Silent-loss guard: the turn ended but nothing was ever delivered
         // (empty final, empty HTTP fallback, or a mid-turn reconnect that lost
         // server context). Unless speaker verification already owns this turn's
@@ -855,6 +907,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           setState((s) => ({
             ...s,
             voiceState: "idle",
+            partialTranscript: "",
             error: "Durable transcription path failed; audio was retained for recovery",
             audioLevel: 0,
             voiceActivity: IDLE_VOICE_ACTIVITY,
@@ -872,6 +925,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           ...s,
           voiceState: "idle",
           error,
+          partialTranscript: "",
           audioLevel: 0,
           voiceActivity: IDLE_VOICE_ACTIVITY,
           fallbackNotice: null,
@@ -879,9 +933,9 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         streamNoticeController.clearDismissed();
       };
       if (provider.onPartial !== undefined) {
-        provider.onPartial = (text) => {
+        provider.onPartial = (text, segmentLocal) => {
           streamNoticeController.clearDismissed();
-          const transcript = transcriptBufferRef.current.partial(text);
+          const transcript = transcriptBufferRef.current.partial(text, segmentLocal);
           // The latest replaceable partial wins. The renderer schedules one
           // React state write per animation frame instead of one write per
           // provider event.
@@ -904,8 +958,10 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // idle to save start latency was the audio-session/ducking anti-pattern.
       const providerStartTime = Date.now();
       try {
-        await provider.start();
+        if (earlyCapture) await provider.start(earlyCapture);
+        else await provider.start();
       } catch (error: unknown) {
+        if (!controller.isCurrentStart(startToken)) return;
         // Provider startup owns the microphone acquisition boundary. A
         // rejected getUserMedia/capture setup promise must never leave the
         // shared hook stuck in `preparing` (which otherwise looks like a
@@ -938,15 +994,37 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // just-acquired lease) and bail before showing any capture UI.
       if (!controller.isCurrentStart(startToken)) {
         console.info("[voice] S%d start resolved stale (cancelled during preparing) — releasing mic", sessionCountRef.current);
-        controller.shutdown("hidden");
-        setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
+        if (providerRef.current === provider) {
+          controller.shutdown("hidden");
+          setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
+        }
         return;
       }
 
       // If start() failed (e.g. permission denied), onError already set state.
       // Check if the mic stream was acquired before entering recording state.
       const stream = provider.getStream();
+      if (stopRequestedRef.current !== undefined) {
+        if (stream && stopPreparingInputRef.current) {
+          // A short dictation can end while the endpoint or journal is still
+          // opening. Its sealed audio still belongs to this turn.
+          setState((s) => ({
+            ...s,
+            voiceState: "transcribing",
+            audioLevel: 0,
+            voiceActivity: IDLE_VOICE_ACTIVITY,
+          }));
+          provider.markStopRequested?.(stopRequestedRef.current);
+          provider.stop();
+        } else {
+          controller.shutdown("manual-stop");
+          setState((s) => ({ ...s, voiceState: "idle", audioLevel: 0, voiceActivity: IDLE_VOICE_ACTIVITY }));
+        }
+        stopLevelMonitor();
+        return;
+      }
       if (stream) {
+        captureStarted = true;
         // Arm VAD
         // DOC: docs/internal/VOICE-LATENCY.md#persistent-noise-floor-cache
         if (startOpts?.vadEnabled || isPersistent) {
@@ -990,7 +1068,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           commandSuggestion: null,
         }));
         cueSessionRef.current?.start();
-        startLevelMonitor(stream);
+        showLocalInput(stream);
 
         // Warn if no audio detected after 2s (catches dead/muted mics).
         // Use a small threshold, not strict ===0: a wedged AudioContext or a
@@ -1012,46 +1090,32 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           }
         }, 2000);
 
-        // If stop was requested during async start, abort immediately.
-        // The start cue already played above, so play the matching stop cue
-        // to keep the pair balanced.
-        if (stopRequestedRef.current) {
-          stopRequestedRef.current = false;
-          cueSessionRef.current?.stop();
-          if (noAudioTimerRef.current) { clearTimeout(noAudioTimerRef.current); noAudioTimerRef.current = null; }
-          vadActiveRef.current = false;
-          vadRef.current.state = "idle";
-          stopLevelMonitor();
-          // Don't touch rejectedAudio here — the rejection banner (if any) is
-          // from a prior completed turn and belongs to the user to dismiss.
-          // Disposing the provider below releases its own retained blob;
-          // state-level rejection keeps its own copy of the reference.
-          setState((s) => ({
-            ...s,
-            voiceState: "idle",
-            audioLevel: 0,
-            voiceActivity: IDLE_VOICE_ACTIVITY,
-            partialTranscript: "",
-            segments: [],
-          }));
-          // Single-authority shutdown: disposes the provider (releasing its mic
-          // lease) and runs capture teardown. The stop cue already played above.
-          controller.shutdown("manual-stop");
-          return;
-        }
       } else {
         setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
       }
     } finally {
+      earlyCapture?.cancel();
+      pending?.abort();
+      if (!captureStarted && monitoredStream && controller.isCurrentStart(startToken)) stopLevelMonitor();
+      if (pendingCaptureRef.current === pending) pendingCaptureRef.current = undefined;
+      stopPreparingInputRef.current = undefined;
       startingRef.current = false;
     }
   }, [state.voiceState, state.backend, voiceLanguage, startLevelMonitor, stopLevelMonitor, handleSegmentFinal, rejectionController, cancelPartialRender]);
 
   const endCapture = useCallback((opts?: { reason?: "auto" | "user" }) => {
     const reason = opts?.reason ?? "user";
-    // If start is in progress, signal it to abort after completing
     if (startingRef.current) {
-      stopRequestedRef.current = true;
+      if (stopRequestedRef.current !== undefined) return;
+      stopRequestedRef.current = typeof globalThis.performance?.now === "function"
+        ? globalThis.performance.now()
+        : Date.now();
+      if (stopPreparingInputRef.current) {
+        stopPreparingInputRef.current();
+        stopLevelMonitor();
+      } else {
+        pendingCaptureRef.current?.abort();
+      }
       console.info("[voice] S%d endCapture: deferred (start in progress)", sessionCountRef.current);
       return;
     }
@@ -1088,25 +1152,14 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     vadActiveRef.current = false;
     vadRef.current.state = "idle";
     stopLevelMonitor();
-    if (isListening) {
-      // Persistent mode: stop cleanly, the final segment-final will be
-      // the last retranscription from the backend's "done" handler.
-      setState((s) => ({
-        ...s,
-        voiceState: state.backend === "whisper" ? "transcribing" : "idle",
-        audioLevel: 0,
-        voiceActivity: IDLE_VOICE_ACTIVITY,
-        partialTranscript: "",
-      }));
-    } else {
-      setState((s) => ({
-        ...s,
-        voiceState: state.backend === "whisper" ? "transcribing" : "idle",
-        audioLevel: 0,
-        voiceActivity: IDLE_VOICE_ACTIVITY,
-        partialTranscript: "",
-      }));
-    }
+    // Keep the last visible hypothesis in view while the provider drains.
+    // The final result or terminal error owns retiring the preview.
+    setState((s) => ({
+      ...s,
+      voiceState: state.backend === "whisper" ? "transcribing" : "idle",
+      audioLevel: 0,
+      voiceActivity: IDLE_VOICE_ACTIVITY,
+    }));
     // Auto-stop: server-VAD verdict has already fired; capturing more audio
     // would leak post-verdict words into the transcript. Arm tail-drop so
     // the encoder's in-flight chunk is discarded and `{type:"done"}` is sent
@@ -1139,6 +1192,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     if (provider.onStatus !== undefined) provider.onStatus = null;
     if (isStreamingProvider(provider)) {
       provider.onSegmentFinal = null;
+      provider.onLocalCaptureReady = null;
       provider.onSegmentAccepted = null;
       provider.onSegmentRejected = null;
       provider.onSpeakerStatus = null;
@@ -1250,6 +1304,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       template: wakeWordTemplateRef.current,
       audioContext: sharedCtx,
       onWakeWordDetected: (_stream: MediaStream) => {
+        if (passiveListenerRef.current !== listener) return;
         console.info("[voice] Wake word detected — activating mic");
         // The wake word fires the SAME path as a manual button press. The
         // provider re-acquires its own mic stream in startRecording, so dispose
@@ -1261,6 +1316,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         startRecording({ vadEnabled: true });
       },
       onError: (error: string) => {
+        if (passiveListenerRef.current !== listener) return;
         console.error("[voice] Passive listener error:", error);
         // Latch so the auto-arm effect stops retrying until the toggle flips.
         // Background listening must not surface as a user-facing error or flip
@@ -1274,7 +1330,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // the honest passive state false so the mic control never shows idle while
       // a stream was live.
       onMicReleased: () => {
-        if (passiveListenerRef.current === listener) passiveListenerRef.current = null;
+        if (passiveListenerRef.current !== listener) return;
+        passiveListenerRef.current = null;
         setState((s) => (s.passiveListeningActive ? { ...s, passiveListeningActive: false } : s));
       },
     });
@@ -1289,10 +1346,10 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
   }, [startRecording]);
 
   /** Stop background passive listening (does not touch voiceState). */
-  const exitPassiveMode = useCallback(() => {
+  const exitPassiveMode = useCallback((reason: MicReleaseReason = "manual-stop") => {
     if (passiveListenerRef.current) {
       // dispose() releases the lease → onMicReleased clears the ref + state.
-      passiveListenerRef.current.dispose("manual-stop");
+      passiveListenerRef.current.dispose(reason);
       passiveListenerRef.current = null;
     }
   }, []);
@@ -1382,10 +1439,16 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     if (!voiceEnabled) return;
     return installVoicePageLifecycle({
       onVisibilityChange: (hidden) => { documentHiddenRef.current = hidden; },
-      cancelPendingStarts: () => {
-        // A late getUserMedia result must release its lease instead of recording.
+      cancelPendingStarts: (reason) => {
+        // A permission prompt may resolve after backgrounding, when the
+        // lease backstop has already run. Invalidate both capture paths.
         micIntentArmedRef.current = false;
         controller.cancelStarts();
+        if (pendingCaptureRef.current) {
+          pendingCaptureRef.current.abort();
+          setState((s) => s.voiceState === "preparing" ? { ...s, voiceState: "idle" } : s);
+        }
+        exitPassiveMode(reason);
       },
       isActiveRecording: () => isActiveRef.current,
       stopActiveRecording: () => {
@@ -1399,7 +1462,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       },
       suspendAudio: suspendSharedAudioContext,
     });
-  }, [voiceEnabled]);
+  }, [voiceEnabled, exitPassiveMode]);
 
   // ── Registry-driven UI honesty + stale-lease self-healing (Phase 4) ──
   // DOC: docs/internal/INVARIANTS.md#voice-input-ui-invariants
@@ -1425,12 +1488,15 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
   // User-triggered "release microphone" recovery (mic control affordance). Frees
   // any orphaned lease and tears down active capture; safe to call anytime.
   const releaseMicrophone = useCallback(() => {
+    micIntentArmedRef.current = false;
+    exitPassiveMode("recovery");
     controller.recoverStaleLeases({
       voiceState: voiceStateRef.current,
       passiveListenerActive: !!passiveListenerRef.current,
       reason: "recovery",
     });
     controller.shutdown("recovery");
+    pendingCaptureRef.current?.abort();
     setState((s) => ({
       ...s,
       voiceState: "idle",
@@ -1439,7 +1505,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       voiceActivity: IDLE_VOICE_ACTIVITY,
       partialTranscript: "",
     }));
-  }, [controller]);
+  }, [controller, exitPassiveMode]);
 
   /** Returns a privacy-safe diagnostic JSON document, never audio or text. */
   const exportTurnDiagnostic = useCallback((): string | null => {

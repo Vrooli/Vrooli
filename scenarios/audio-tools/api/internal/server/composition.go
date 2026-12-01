@@ -91,6 +91,7 @@ type (
 		SpeakerResource           *sttpipeline.SpeakerClient
 		AudioEngine               *audioformat.Engine
 		EngineRegistry            *sttengine.Registry
+		EngineInventoryContext    context.Context
 		Usage                     *usagereport.AsyncRecorder
 		Stores                    CompositionStores
 		Sessions                  *intsession.Registry
@@ -127,7 +128,8 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 	speakerResource, audioEngine, engineRegistry, usage := d.SpeakerResource, d.AudioEngine, d.EngineRegistry, d.Usage
 	stores, sessions, streamLedgers, cache := d.Stores, d.Sessions, d.StreamLedgers, d.Cache
 	summarizeConfig := d.SummarizeConfig
-	engineResolver := sttengine.NewLiveResolver(controlplane.New().Run, 30*time.Second)
+	controlPlane := controlplane.New()
+	engineResolver := sttengine.NewLiveResolver(controlPlane.Run, 30*time.Second)
 	engineResolver.SetAvailability(func(ctx context.Context, id string) bool {
 		return chains.STT != nil && chains.STT.LocalEngineServiceable(ctx, id)
 	})
@@ -242,6 +244,9 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 				MaxBudgetMicros: d.DuplexMaxSessionBudgetMicros,
 			})(composed.router)
 		}
+	}
+	if chains.STT != nil && controlPlane.Available() {
+		engineResolver.StartInventoryRefresh(d.EngineInventoryContext, engineRegistry)
 	}
 	return composed
 }

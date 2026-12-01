@@ -132,12 +132,50 @@ beforeEach(() => {
   vi.clearAllMocks();
   listEngines.mockResolvedValue(ENGINES);
   listModels.mockResolvedValue({ ok: true, data: MODELS });
-  setEngine.mockResolvedValue(undefined);
-  getVoiceStreamConfig.mockResolvedValue({ overlapMaxStallRejects: 3 });
+  mockEngineConfig("whisper-local");
   updateVoiceStreamConfig.mockResolvedValue({ overlapMaxStallRejects: 3 });
 });
 
+function mockEngineConfig(initialEngineId: string) {
+  let engineId = initialEngineId;
+  getVoiceStreamConfig.mockImplementation(() => Promise.resolve({ engineId, overlapMaxStallRejects: 3 }));
+  setEngine.mockImplementation((next: string) => {
+    engineId = next;
+    return Promise.resolve();
+  });
+}
+
 describe("StreamConfigPage engine picker", () => {
+  it("clears the persisted engine pin and shows when Automatic is selected", async () => {
+    renderPage();
+
+    const automatic = await screen.findByRole("button", { name: strings.streamConfigAdmin.automaticEngine });
+    await waitFor(() => expect(automatic).toHaveAttribute("aria-pressed", "false"));
+    await userEvent.click(automatic);
+
+    await waitFor(() => expect(setEngine).toHaveBeenCalledWith(""));
+    await waitFor(() => expect(automatic).toHaveAttribute("aria-pressed", "true"));
+    expect(automatic).toBeDisabled();
+    expect(getEngineSwitchImpact).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId(selectors.streamConfig.engineSelect({ id: "whisper-local" }))).toBeEnabled(),
+    );
+  });
+
+  it("can pin the engine Automatic already selected", async () => {
+    mockEngineConfig("");
+    renderPage();
+
+    const whisper = await screen.findByTestId(selectors.streamConfig.engineSelect({ id: "whisper-local" }));
+    await waitFor(() => expect(whisper).toBeEnabled());
+    await userEvent.click(whisper);
+
+    await waitFor(() => expect(setEngine).toHaveBeenCalledWith("whisper-local"));
+    await waitFor(() => expect(whisper).toHaveTextContent(strings.streamConfigAdmin.engineActive));
+    expect(whisper).toBeDisabled();
+    expect(getEngineSwitchImpact).not.toHaveBeenCalled();
+  });
+
   it("renders each engine with its kind, streaming badge, and availability", async () => {
     renderPage();
     await waitFor(() =>

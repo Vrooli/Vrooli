@@ -3,12 +3,14 @@ package segmenter
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"audio-tools/internal/ai/sttchain"
 	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/sttengine"
 )
 
 // drain pulls events into a slice until the channel closes.
@@ -18,6 +20,56 @@ func drain(events <-chan sttchain.StreamEvent) []sttchain.StreamEvent {
 		out = append(out, ev)
 	}
 	return out
+}
+
+func TestAutomaticRouteSelectsFirstApplicableEngine(t *testing.T) {
+	registry := sttengine.Default()
+	native := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true})
+	batch := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+	executor := &sttmocks.FakeBatchExecutor{}
+	for _, tt := range []struct {
+		name, language, pinned, expected string
+		preference                       stt.StrategyPreference
+		nemotronUp                       bool
+		cpuOnly                          bool
+		wantError                        error
+	}{
+		{name: "preferred ready", language: "en-US", nemotronUp: true, expected: "nemotron-streaming"},
+		{name: "CPU placement skips the unqualified engine", language: "en-US", nemotronUp: true, cpuOnly: true, expected: "sherpa-streaming"},
+		{name: "preferred absent", language: "en-US", expected: "sherpa-streaming"},
+		{name: "language bypasses English fallback", language: "es-ES", expected: "whisper-local"},
+		{name: "strategy bypasses ineligible streaming engines", nemotronUp: true, preference: stt.PreferenceVAD, expected: "whisper-local"},
+		{name: "explicit pin stays fixed", pinned: "sherpa-streaming", nemotronUp: true, expected: "sherpa-streaming"},
+		{name: "explicit incompatible pin fails", pinned: "sherpa-streaming", nemotronUp: true, preference: stt.PreferenceVAD, expected: "sherpa-streaming", wantError: stt.ErrIncompatibleStrategyProvider},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			engines := map[string]sttchain.Provider{"sherpa-streaming": native, "whisper-local": batch}
+			if tt.nemotronUp {
+				engines["nemotron-streaming"] = native
+			}
+			chain := sttchain.NewChain(sttchain.Options{LocalEngines: engines, EnableLocal: true, LocalFirst: true})
+			resolver := sttengine.NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
+				mode := "cpu"
+				if !tt.cpuOnly && strings.Contains(strings.Join(args, " "), "nemotron-stt") {
+					mode = "vulkan"
+				}
+				if args[1] == "acceleration" {
+					return []byte(`{"selected":"` + mode + `","placement":{"state":"ok","observed":"` + mode + `"}}`), nil
+				}
+				return []byte(`{"installed":true,"running":true,"healthy":true,"resource":{"observed_mode":"` + mode + `","status_code":"ok"}}`), nil
+			}, time.Minute)
+			resolver.SetAvailability(func(_ context.Context, id string) bool { return engines[id] != nil })
+			if _, err := resolver.Resolve(t.Context(), registry); err != nil {
+				t.Fatal(err)
+			}
+			seg := New(Deps{Chain: chain, Registry: registry, EngineResolver: resolver, Selector: stt.NewSelectorWithRegistry(executor, nil, registry)})
+			_, id, err := seg.selectRoute(context.Background(),
+				sttchain.StreamStart{Language: tt.language}, stt.StreamConfig{EngineID: tt.pinned, StrategyPreference: tt.preference}, false)
+			if !errors.Is(err, tt.wantError) || id != tt.expected {
+				t.Fatalf("route = %q, error = %v; want %q, %v", id, err, tt.expected, tt.wantError)
+			}
+		})
+	}
 }
 
 // TestSegmenter_NilGuard asserts the nil-Deps guard fires and emits a

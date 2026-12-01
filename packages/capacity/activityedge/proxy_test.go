@@ -411,6 +411,7 @@ func TestEveryAcceleratorResourceTransitionsActiveThenIdle(t *testing.T) {
 		{resource: "whisper", method: http.MethodPost, path: "/asr", wantNative: true},
 		{resource: "kokoro", method: http.MethodPost, path: "/v1/audio/speech"},
 		{resource: "kyutai-stt", method: http.MethodGet, path: "/v1/stream"},
+		{resource: "nemotron-stt", method: http.MethodGet, path: "/v1/audio/transcriptions/realtime"},
 		{resource: "ace-step", method: http.MethodPost, path: "/v1/compose"},
 		{resource: "stable-audio-3", method: http.MethodPost, path: "/v1/compose"},
 		{resource: "speaker-verification", method: http.MethodPost, path: "/v1/verify"},
@@ -722,6 +723,7 @@ func TestMissionResidencyEdgesSeparateWorkFromHealthAndProbeRequests(t *testing.
 		{resource: "reranker", probeMethod: http.MethodGet, probePath: "/rerank"},
 		{resource: "ollama", probeMethod: http.MethodGet, probePath: "/api/tags"},
 		{resource: "kyutai-stt", probeMethod: http.MethodGet, probePath: "/health"},
+		{resource: "nemotron-stt", probeMethod: http.MethodGet, probePath: "/v1/models"},
 	} {
 		t.Run(tc.resource, func(t *testing.T) {
 			h, err := ForResource(tc.resource)
@@ -1384,5 +1386,48 @@ func TestOllamaEdgeTracksCompatibleAPIAndRealDeletes(t *testing.T) {
 		if got := h.isWork(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.work {
 			t.Errorf("%s %s work = %t, want %t", tc.method, tc.path, got, tc.work)
 		}
+	}
+}
+
+func TestWhisperEdgeKeepsModelSwitchAtTheLifecycleBoundary(t *testing.T) {
+	var upstreamCalls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls.Add(1)
+		_, _ = io.WriteString(w, r.URL.Path)
+	}))
+	t.Cleanup(upstream.Close)
+	h, err := ForResource("whisper")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return []byte("{}"), nil }
+	srv, err := h.server("127.0.0.1:0", upstream.URL, time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"/load", "/load/", "/%6coad"} {
+		rec := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, route, strings.NewReader("fixture")))
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("public %s status = %d, want 403", route, rec.Code)
+		}
+	}
+	if n := upstreamCalls.Load(); n != 0 {
+		t.Fatalf("rejected model mutation reached the worker %d times", n)
+	}
+	for _, route := range []string{"/asr", "/inference"} {
+		if !h.Match(httptest.NewRequest(http.MethodPost, route, nil)) {
+			t.Errorf("real inference path %s bypasses demand accounting", route)
+		}
+	}
+	for _, route := range []string{"/health", "/detect-language"} {
+		if h.Match(httptest.NewRequest(http.MethodPost, route, nil)) {
+			t.Errorf("observation route %s should not wake a worker", route)
+		}
+	}
+	rec := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "/health" {
+		t.Fatalf("health routing changed: status=%d body=%q", rec.Code, rec.Body.String())
 	}
 }

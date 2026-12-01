@@ -167,6 +167,9 @@ func validateModelRuntime(m Model, lookups validationLookups, readinesses map[st
 	if m.RuntimeModelID != "" && strings.TrimSpace(m.RuntimeModelID) != m.RuntimeModelID {
 		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_model_id", "runtime model id must not have surrounding whitespace"))
 	}
+	if m.RuntimeServedModelID != "" && (strings.TrimSpace(m.RuntimeServedModelID) != m.RuntimeServedModelID || m.RuntimeModelID == "") {
+		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_served_model_id", "served model id requires runtime_model_id and must not have surrounding whitespace"))
+	}
 	if m.RuntimeCompositionSHA256 != "" &&
 		(!runtimeCompositionPattern.MatchString(m.RuntimeCompositionSHA256) || m.RuntimeModelID == "" || len(m.EngineIDs) == 0) {
 		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_composition_sha256", "composition requires a lowercase SHA-256, a runtime model ID, and a bound engine"))

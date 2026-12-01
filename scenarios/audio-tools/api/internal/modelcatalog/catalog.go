@@ -99,6 +99,7 @@ const (
 var Runtimes = []Runtime{
 	{ID: "whisper.cpp", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilitySTT}},
 	{ID: "kyutai", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilitySTT}},
+	{ID: "nemo-speech.cpp", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilitySTT}},
 	{ID: "sherpa-onnx", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilitySTT, CapabilityTTS, CapabilitySpeaker}},
 	{ID: "kokoro", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilityTTS}},
 	{ID: "onnxruntime", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilityTTS}},
@@ -149,24 +150,27 @@ type Artifact struct {
 
 // Model is one model or voice family record.
 type Model struct {
-	ID             string        `json:"id"`
-	Name           string        `json:"name"`
-	ProviderIDs    []string      `json:"provider_ids"`
-	EngineIDs      []string      `json:"engine_ids"`
-	EngineDefaults []string      `json:"engine_defaults,omitempty"`
-	Capability     Capability    `json:"capability"`
-	Runtime        string        `json:"runtime"`
-	RuntimeModelID string        `json:"runtime_model_id,omitempty"`
-	BatchAdapterID string        `json:"batch_adapter_id,omitempty"`
-	Artifact       *Artifact     `json:"artifact,omitempty"`
-	Languages      []string      `json:"languages"`
-	SizeMBApprox   float64       `json:"size_mb_approx"`
-	Params         string        `json:"params"`
-	License        string        `json:"license"`
-	Commercial     CommercialUse `json:"commercial_use"`
-	LicenseNotes   string        `json:"license_notes"`
-	Source         Source        `json:"source"`
-	Readiness      Readiness     `json:"readiness"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	ProviderIDs    []string   `json:"provider_ids"`
+	EngineIDs      []string   `json:"engine_ids"`
+	EngineDefaults []string   `json:"engine_defaults,omitempty"`
+	Capability     Capability `json:"capability"`
+	Runtime        string     `json:"runtime"`
+	RuntimeModelID string     `json:"runtime_model_id,omitempty"`
+	// RuntimeServedModelID is the vendor protocol's model name when it differs
+	// from RuntimeModelID, the model identity reported by Audio Tools.
+	RuntimeServedModelID string        `json:"runtime_served_model_id,omitempty"`
+	BatchAdapterID       string        `json:"batch_adapter_id,omitempty"`
+	Artifact             *Artifact     `json:"artifact,omitempty"`
+	Languages            []string      `json:"languages"`
+	SizeMBApprox         float64       `json:"size_mb_approx"`
+	Params               string        `json:"params"`
+	License              string        `json:"license"`
+	Commercial           CommercialUse `json:"commercial_use"`
+	LicenseNotes         string        `json:"license_notes"`
+	Source               Source        `json:"source"`
+	Readiness            Readiness     `json:"readiness"`
 	// AllowDefault is the explicit, auditable opt-in that lets a record carry a
 	// generic default role or an engine-scoped default outside normal readiness
 	// eligibility. In both cases license/readiness notes must state uncertainty,
@@ -546,9 +550,10 @@ func (m Model) HasRole(role string) bool {
 // Speaks reports whether the record declares a language. A request-level
 // language matches by primary subtag ("en-US" matches "en"); the ISO 639-3
 // codes "mul" (multiple) and "und" (undetermined) match every language. An
-// empty request language imposes no filter.
+// unspecified request language imposes no filter.
 func (m Model) Speaks(language string) bool {
-	if language == "" {
+	switch strings.ToLower(strings.TrimSpace(language)) {
+	case "", "auto", "und":
 		return true
 	}
 	want := primarySubtag(language)
@@ -557,6 +562,22 @@ func (m Model) Speaks(language string) bool {
 			return true
 		}
 		if primarySubtag(tag) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// EngineSupportsLanguage checks whether an implicitly selected STT engine has
+// an available model for the requested language. Custom engines not described
+// by this catalog are left to their provider's own eligibility checks.
+func (c *Catalog) EngineSupportsLanguage(engineID, language string) bool {
+	models, known := c.byEngine[engineID]
+	if !known {
+		return true
+	}
+	for _, model := range models {
+		if model.Capability == CapabilitySTT && model.Readiness == ReadinessAvailable && model.Speaks(language) {
 			return true
 		}
 	}

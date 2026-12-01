@@ -18,7 +18,18 @@ import (
 )
 
 func TestSherpaVerifiesDeclaredCompositionBeforePCM(t *testing.T) {
-	const modelID = "sherpa-zipformer-en-2023-06-26-int8"
+	for _, modelID := range []string{
+		"sherpa-zipformer-en-2023-06-26-int8",
+		"sherpa-zipformer-en-kroko-2025-08-06",
+	} {
+		t.Run(modelID, func(t *testing.T) {
+			testSherpaVerifiesDeclaredCompositionBeforePCM(t, modelID)
+		})
+	}
+}
+
+func testSherpaVerifiesDeclaredCompositionBeforePCM(t *testing.T, modelID string) {
+	t.Helper()
 	model, found := modelcatalog.Default().ByID(modelID)
 	require.True(t, found)
 	require.NotEmpty(t, model.RuntimeCompositionSHA256)

@@ -25,11 +25,12 @@
 //
 // DOC: docs/internal/VOICE-LATENCY.md#visibility-based-mic-lifecycle
 
-/** Every code path in web-console UI that can open a browser mic stream. */
+/** Browser workflows that can open a microphone stream. */
 export type MicOwner =
   | "agent-voice"
   | "voice-stream"
   | "whisper"
+  | "diagnostics-oneshot"
   | "passive-wake-word"
   | "wake-word-enrollment"
   | "wake-word-test"
@@ -48,6 +49,7 @@ export type MicReleaseReason =
   | "pagehide"
   | "freeze"
   | "ended"
+  | "permission-revoked"
   // A live lease was found while the UI was idle/off (the "mic indicator on but
   // app looks idle" violation); the registry-driven recovery path released it.
   | "invariant-violation"
@@ -92,6 +94,10 @@ export type MicLeasePredicate = (lease: Pick<MicLease, "id" | "owner" | "metadat
 
 export interface AcquireMicOptions {
   metadata?: MicLeaseMetadata;
+  /** Discard a late permission result if the caller has already stopped. */
+  signal?: AbortSignal;
+  /** Optional capture source for embedders using the same ownership rules. */
+  getUserMedia?: () => Promise<MediaStream>;
   /**
    * Fired exactly once when this lease is released, regardless of who released
    * it (the owner, emergency lifecycle cleanup, or an OS `ended` event). Lets
@@ -144,7 +150,7 @@ function safeTrackStop(track: MediaStreamTrack): boolean {
 
 class LeaseImpl implements MicLease {
   readonly id: string;
-  readonly owner: MicOwner;
+  owner: MicOwner;
   readonly stream: MediaStream;
   readonly acquiredAt: number;
   readonly metadata?: MicLeaseMetadata;
@@ -238,13 +244,26 @@ export async function acquireMicStream(
   constraints: MediaStreamConstraints,
   options?: AcquireMicOptions,
 ): Promise<MicLease> {
-  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  if (options?.signal?.aborted) throw new DOMException("Microphone request cancelled", "AbortError");
+  const stream = await (options?.getUserMedia?.() ?? navigator.mediaDevices.getUserMedia(constraints));
+  if (options?.signal?.aborted) {
+    for (const track of stream.getTracks()) safeTrackStop(track);
+    throw new DOMException("Microphone request cancelled", "AbortError");
+  }
   return registerMicStream(owner, stream, options);
 }
 
 /** Release a single lease. Idempotent; safe to call on an already-released lease. */
 export function releaseMicLease(lease: MicLease | null | undefined, reason: MicReleaseReason): void {
   lease?.release(reason);
+}
+
+/** Promote the matching wake listener's lease while leaving the device live. */
+export function promoteWakeWordMicLease(lease: MicLease): boolean {
+  if (!(lease instanceof LeaseImpl) || lease.released || lease.owner !== "passive-wake-word") return false;
+  lease.owner = "voice-stream";
+  notifyLeaseListeners();
+  return !lease.released;
 }
 
 /**

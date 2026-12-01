@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryTurnJournalStore, TurnJournal } from "./turnJournal";
+import { IndexedDBTurnJournalStore, MemoryTurnJournalStore, TurnJournal, type JournalRecord } from "./turnJournal";
 
 const chunk = (sequence: bigint) => ({
   sequence,
@@ -40,6 +40,30 @@ describe("TurnJournal acknowledgement bounds", () => {
     expect(journal.nextSequence).toBe(2n);
   });
 
+  it("skips disk writes for a replayed processed prefix and persists new progress", async () => {
+    const store = new MemoryTurnJournalStore();
+    const key = TurnJournal.key("replayed-ack", 0n);
+    const journal = new TurnJournal(store, "replayed-ack", 0n, 32, "persistent");
+    for (const sequence of [0n, 1n, 2n]) await journal.append(chunk(sequence));
+    await journal.acknowledgeProcessed(1n);
+
+    for (let replay = 0; replay < 100; replay += 1) {
+      await journal.acknowledgeProcessed(0n);
+      await journal.acknowledgeProcessed(1n);
+    }
+    expect((await store.loadRecords(key)).filter(({ kind }) => kind === "ack")).toEqual([
+      { kind: "ack", sequence: 1n },
+    ]);
+    expect(journal.read().chunks.map(({ sequence }) => sequence)).toEqual([2n]);
+
+    await journal.acknowledgeProcessed(2n);
+    expect((await store.loadRecords(key)).filter(({ kind }) => kind === "ack")).toEqual([
+      { kind: "ack", sequence: 1n },
+      { kind: "ack", sequence: 2n },
+    ]);
+    expect(journal.read().chunks).toEqual([]);
+  });
+
   it("rejects negative cursors", async () => {
     const journal = new TurnJournal(new MemoryTurnJournalStore(), "negative-ack", 0n, 32, "memory");
     await journal.append(chunk(0n));
@@ -50,6 +74,55 @@ describe("TurnJournal acknowledgement bounds", () => {
 });
 
 describe("retention-aware restore", () => {
+  it("recovers acknowledged frames still present on disk only for explicit retired export", async () => {
+    const first = { ...chunk(0n), audio: new Int16Array([251, -47]).buffer };
+    const second = { ...chunk(1n), audio: new Int16Array([7, -912]).buffer };
+    const records: JournalRecord[] = [
+      { kind: "append", chunk: first },
+      { kind: "ack", sequence: 0n },
+      { kind: "append", chunk: second },
+    ];
+    const replayStore = new MemoryTurnJournalStore();
+    const key = TurnJournal.key("interrupted", 0n);
+    for (const record of records) await replayStore.appendRecord(key, record);
+    const replay = new TurnJournal(replayStore, "interrupted", 0n, 32, "persistent");
+    expect((await replay.restore()).chunks).toEqual([second]);
+
+    class RetiredStore extends IndexedDBTurnJournalStore {
+      async readRetired() { return { snapshot: undefined, records }; }
+    }
+    const archived = await TurnJournal.restoreRetired(new RetiredStore(), { key, expiresAt: Date.now() + 1000 }, 32);
+    expect(archived?.chunks).toEqual([first, second]);
+  });
+
+  it("records retirement after accepted writes under the original identity", async () => {
+    let releaseAppend!: () => void;
+    const appendGate = new Promise<void>((resolve) => { releaseAppend = resolve; });
+    class ExpiringStore extends MemoryTurnJournalStore {
+      retired: { key: string; records: JournalRecord[] }[] = [];
+      async appendRecord(key: string, record: JournalRecord): Promise<void> {
+        await appendGate;
+        await super.appendRecord(key, record);
+      }
+      async markRetired(key: string): Promise<void> {
+        this.retired.push({ key, records: await this.loadRecords(key) });
+      }
+    }
+    const store = new ExpiringStore();
+    const journal = new TurnJournal(store, "interrupted", 0n, 32, "persistent");
+    const accepted = chunk(0n);
+    const append = journal.append(accepted);
+    const retire = journal.retire();
+    await Promise.resolve();
+    expect(store.retired).toEqual([]);
+    releaseAppend();
+    await Promise.all([append, retire]);
+    expect(store.retired).toEqual([{
+      key: TurnJournal.key("interrupted", 0n),
+      records: [{ kind: "append", chunk: accepted }],
+    }]);
+  });
+
   it("does not treat a never-used journal as expired", async () => {
     class EmptyStore extends MemoryTurnJournalStore {
       async prepareRestore(_key: string): Promise<boolean> { return true; }

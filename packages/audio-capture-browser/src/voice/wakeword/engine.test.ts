@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MfccDtwEngine, normalizeFeatures } from "./engine";
 import type { AudioFeatures } from "./types";
@@ -91,6 +91,42 @@ describe("package-owned wake-word engine", () => {
 
     expect(engine.calibrate([first])).toBeNull();
     expect(engine.calibrate([first, second])).toMatchObject({ kind: "mfcc-v1" });
+  });
+
+  it("scores the same enrollment consistently in the live and test paths", () => {
+    const engine = new MfccDtwEngine();
+    const enrollment = [11, 12, 13].map((seed) => engine.extractFeatures(synthWord(WORD_A, seed), SAMPLE_RATE));
+    const candidate = engine.extractFeatures(synthWord(WORD_A, 14), SAMPLE_RATE);
+    const calibration = engine.calibrate(enrollment);
+    const result = engine.compareBest(candidate, enrollment, 0.7, calibration);
+    expect(engine.compareBest(candidate, enrollment, 0.7)).toEqual(result);
+    expect(engine.compareBest(candidate, enrollment, result.score + 0.001, calibration).isMatch).toBe(false);
+  });
+
+  it("produces no matchable features for silent or oversized input", () => {
+    const engine = new MfccDtwEngine();
+    const silent = engine.extractFeatures(silence(1), SAMPLE_RATE);
+    const oversized = engine.extractFeatures(concat(synthWord(WORD_A, 1), silence(6)), SAMPLE_RATE);
+    expect(silent.data).toEqual([]);
+    expect(oversized.data).toEqual([]);
+    expect(engine.compare(silent, silent, 0.1).isMatch).toBe(false);
+  });
+
+  it("finds the end of a wake phrase followed immediately by other audio", () => {
+    const engine = new MfccDtwEngine();
+    const wake = synthWord(WORD_A, 13);
+    const following = synthWord(WORD_B, 14);
+    const samples = [11, 12, 13].map((seed) => engine.extractFeatures(synthWord(WORD_A, seed), SAMPLE_RATE));
+    const template = { samples, label: "wake", threshold: 0.7, updatedAt: "", calibration: engine.calibrate(samples) };
+    const comparisons = vi.spyOn(engine, "compareBest");
+
+    expect(engine.matchPrefix(wake, SAMPLE_RATE, template)).toBeUndefined();
+    expect(comparisons).not.toHaveBeenCalled();
+    const boundary = engine.matchPrefix(concat(wake, following), SAMPLE_RATE, template);
+    expect(boundary).toBeGreaterThan(wake.length - SAMPLE_RATE * 0.08);
+    expect(boundary).toBeLessThanOrEqual(wake.length);
+    expect(comparisons.mock.calls.length).toBeLessThanOrEqual(18);
+    expect(engine.matchPrefix(concat(following, wake), SAMPLE_RATE, template)).toBeNull();
   });
 
   it("produces zero-mean, unit-variance normalized MFCC coefficients", () => {

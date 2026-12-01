@@ -86,6 +86,18 @@ var generatedKnown = []Def{
 		OperatorCommand: "vrooli resource start sherpa-onnx",
 	},
 	{
+		ID:              "nemotron-asr",
+		Name:            "Nemotron ASR",
+		Description:     "Local Nemotron 3.5 streaming speech recognition",
+		DependencyKind:  DependencyResource,
+		DependencySlug:  "nemotron-stt",
+		Features:        []string{"voice-streaming"},
+		Platform:        PlatformVerdict{Support: PlatformSupported},
+		Criticality:     CriticalityOptional,
+		ActionKind:      ActionKindOperatorCommand,
+		OperatorCommand: "vrooli resource start nemotron-stt",
+	},
+	{
 		ID:              "ollama",
 		Name:            "Ollama Summarize",
 		Description:     "Local language-model summarization provider",
@@ -227,6 +239,7 @@ var generatedProviderTiers = map[string]commonv1.ProviderTier{
 	"kokoro-tts":           commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
 	"speaker-verification": commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
 	"sherpa-stt":           commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
+	"nemotron-asr":         commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
 	"ollama":               commonv1.ProviderTier_PROVIDER_TIER_LOCAL,
 	"openrouter":           commonv1.ProviderTier_PROVIDER_TIER_BYOK,
 	"openai-whisper":       commonv1.ProviderTier_PROVIDER_TIER_BYOK,
@@ -261,6 +274,7 @@ var generatedResourceSlugs = map[string]string{
 	"kokoro-tts":           "kokoro",
 	"speaker-verification": "sherpa-onnx",
 	"sherpa-stt":           "sherpa-onnx",
+	"nemotron-asr":         "nemotron-stt",
 	"ollama":               "ollama",
 }
 
@@ -292,6 +306,7 @@ var generatedProviderActions = map[string][]string{
 	"kokoro-tts":           {"start", "stop", "restart", "view_logs"},
 	"speaker-verification": {"start", "stop", "restart", "view_logs"},
 	"sherpa-stt":           {"start", "stop", "restart", "view_logs"},
+	"nemotron-asr":         {"start", "stop", "restart", "view_logs"},
 	"ollama":               {"start", "stop", "restart", "pull_model", "view_logs"},
 }
 

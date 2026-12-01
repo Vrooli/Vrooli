@@ -131,14 +131,11 @@ func evalProviderFactory(env Env, whisperSvc *sttpipeline.WhisperTranscriber) fu
 	// Adapter implementations are registered once. Providers and engines bind
 	// to these stable adapter keys in providercatalog, so adding another engine
 	// which speaks an existing protocol is a catalogue-only change.
-	adapters := map[string]func() sttchain.Provider{
-		"whisper-local": func() sttchain.Provider { return sttchain.NewLocalProvider(whisperSvc) },
-		"vrooli-stream": func() sttchain.Provider { return sttchain.NewKyutaiProvider(env.KyutaiURL) },
-		"sherpa-stream": func() sttchain.Provider { return sttchain.NewSherpaProvider(env.SherpaURL) },
-	}
+	whisper := sttchain.NewLocalProvider(whisperSvc)
+	adapters := localSTTAdapters(env, whisper)
 	return func(engineID string) sttchain.Provider {
 		if engineID == "" || engineID == "eval-whisper-local" {
-			return sttchain.NewLocalProvider(whisperSvc)
+			return whisper
 		}
 		providerID, ok := providercatalog.ProviderIDForEngine(engineID)
 		if !ok {
@@ -152,6 +149,6 @@ func evalProviderFactory(env Env, whisperSvc *sttpipeline.WhisperTranscriber) fu
 		if factory == nil {
 			return nil
 		}
-		return factory()
+		return factory(provider)
 	}
 }

@@ -85,11 +85,11 @@ describe("getEngineSwitchImpact", () => {
 });
 
 describe("setEngine", () => {
-  it("persists the engine id through a masked stream-config update", async () => {
+  it.each(["whisper-local", ""])("persists engine id %j through a masked stream-config update", async (engineId) => {
     updateStreamConfigRpc.mockResolvedValue({});
-    await setEngine("whisper-local");
+    await setEngine(engineId);
     const req = updateStreamConfigRpc.mock.calls[0]![0];
     expect(req.updateMask.paths).toEqual(["engine_id"]);
-    expect(req.config).toEqual({ engineId: "whisper-local" });
+    expect(req.config).toEqual({ engineId });
   });
 });

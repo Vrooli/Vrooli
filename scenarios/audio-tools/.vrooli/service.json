@@ -297,6 +297,12 @@
         "required": false,
         "startup_policy": "ignore"
       },
+      "nemotron-stt": {
+        "description": "Preferred local dictation engine when the verified model is ready within host capacity",
+        "required": false,
+        "startup_policy": "try_start",
+        "degraded_behavior": "Local dictation considers the next serviceable model when Nemotron is unavailable."
+      },
       "kokoro": {
         "degraded_behavior": "Audio Tools remains available; if Kale is unavailable, Kokoro is started on demand with a bounded, single-flight start and cooldown, and the TTS chain falls through to later provider tiers if startup fails.",
         "description": "Fallback text-to-speech resource started only when an auto TTS request needs Kokoro",

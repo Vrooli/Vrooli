@@ -1,25 +1,4 @@
-/**
- * Turn-end uncommitted-tail recovery — the committed-length cursor.
- *
- * Streaming STT (kyutai) delivers durable text as `segment-final` events; the
- * final message carries only the un-segmented tail, and for kyutai it is empty
- * once any segment committed. If the last words of a turn were still an
- * uncommitted partial when the turn ended — because a teardown race dropped the
- * server flush — that text used to be wiped, a silent tail-loss.
- *
- * The recovery rule is a committed-length cursor rather than a single
- * overwritten slot: it promotes exactly the remainder of the latest partial
- * that lies BEYOND what the durable segment-finals already committed. This is
- * robust to both partial shapes the durability contract permits:
- *   - a per-segment tail (kyutai today: the partial is already only the
- *     uncommitted segment), and
- *   - a coalesced running FULL hypothesis (the natural shape of a
- *     "coalesce-to-latest" partial), where the already-committed prefix must be
- *     stripped so it is not double-appended.
- *
- * Kept pure so the promotion rule is directly testable; the hook owns the
- * stateful cursor (the committed transcript this turn and the latest partial).
- */
+/** Subtract the committed prefix from a running speech hypothesis. */
 export interface UncommittedRemainderInput {
   /** The durable transcript committed this turn (segment-finals joined). */
   committedText: string;
@@ -29,7 +8,7 @@ export interface UncommittedRemainderInput {
 
 /**
  * Returns the durable text delta to append for the uncommitted tail beyond the
- * committed transcript, or null when there is nothing new to promote (empty
+ * committed transcript, or null when there is no new text (empty
  * tail, or the partial adds nothing past what segment-finals already committed).
  */
 export function uncommittedRemainder(input: UncommittedRemainderInput): string | null {

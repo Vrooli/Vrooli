@@ -50,12 +50,32 @@ export class StreamingPcm16Resampler {
   private ratio = 1;
   private pending = new Float32Array(0);
   private position = 0;
+  private inputSamples = 0;
+  private outputSamples = 0;
 
   reset(): void {
     this.captureRate = TARGET_SAMPLE_RATE;
     this.ratio = 1;
     this.pending = new Float32Array(0);
     this.position = 0;
+    this.inputSamples = 0;
+    this.outputSamples = 0;
+  }
+
+  /**
+   * Finish the input interval without extrapolating past its length. At most
+   * one grid point still needs the final source sample held in place. Count
+   * from the input interval so interpolation's floating-point phase cannot
+   * add a sample when the next grid point lies exactly at the end.
+   */
+  finish(): Int16Array {
+    const end = Math.ceil(this.inputSamples * TARGET_SAMPLE_RATE / this.captureRate);
+    const lastSample = this.pending.at(-1);
+    const tail = lastSample !== undefined && this.outputSamples < end
+      ? Int16Array.of(floatSampleTo16Bit(lastSample))
+      : new Int16Array(0);
+    this.reset();
+    return tail;
   }
 
   process(frame: Float32Array, captureRate: number): Int16Array {
@@ -63,14 +83,13 @@ export class StreamingPcm16Resampler {
       throw new Error(`Unsupported capture sample rate: ${captureRate}`);
     }
     if (captureRate === TARGET_SAMPLE_RATE) {
-      const tail = this.flushPendingTail();
-      this.reset();
+      if (this.captureRate === TARGET_SAMPLE_RATE) return floatTo16BitPCM(frame);
+      const tail = this.finish();
       const canonical = floatTo16BitPCM(frame);
       return concatInt16([tail, canonical]);
     }
     if (captureRate !== this.captureRate) {
-      const tail = this.flushPendingTail();
-      this.reset();
+      const tail = this.finish();
       this.captureRate = captureRate;
       this.ratio = captureRate / TARGET_SAMPLE_RATE;
       const output = this.processResampledFrame(frame);
@@ -80,32 +99,8 @@ export class StreamingPcm16Resampler {
     return this.processResampledFrame(frame);
   }
 
-  /**
-   * Finish the old rate's pending interval on a rate boundary. We use bounded
-   * zero-order hold: emit canonical grid points strictly before the end of the
-   * captured interval, holding the final captured value when interpolation
-   * would otherwise need a sample from the next (different-rate) stream. This
-   * emits no point beyond the old interval's boundary and avoids dropping its
-   * final fraction of a sample period.
-   */
-  private flushPendingTail(): Int16Array {
-    if (this.pending.length === 0) return new Int16Array(0);
-    const output: number[] = [];
-    while (this.position < this.pending.length) {
-      const floor = Math.floor(this.position);
-      const fraction = this.position - floor;
-      const left = this.pending[floor] ?? this.pending[this.pending.length - 1]!;
-      const right = this.pending[floor + 1] ?? left;
-      output.push(floatSampleTo16Bit(Math.fround(left * (1 - fraction) + right * fraction)));
-      this.position += this.ratio;
-    }
-    this.pending = new Float32Array(0);
-    this.position = 0;
-    return Int16Array.from(output);
-  }
-
   private processResampledFrame(frame: Float32Array): Int16Array {
-
+    this.inputSamples += frame.length;
     const pendingLength = this.pending.length;
     const sourceLength = pendingLength + frame.length;
     const sampleAt = (index: number) => index < pendingLength ? this.pending[index]! : frame[index - pendingLength]!;
@@ -118,6 +113,7 @@ export class StreamingPcm16Resampler {
       outputLength++;
       position += this.ratio;
     }
+    this.outputSamples += outputLength;
 
     const output = new Int16Array(outputLength);
     let outputIndex = 0;

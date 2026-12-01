@@ -893,6 +893,9 @@
     "stateUnknown": "Unknown"
   },
   "streamConfigAdmin": {
+    "automaticEngine": "Automatic",
+    "automaticEngineHelp": "Use the first available engine in routing priority order.",
+    "automaticEngineSaved": "Automatic engine selection enabled.",
     "badgeBatch": "batch",
     "badgeNativeStreaming": "native-streaming",
     "cancelSwitch": "Cancel",
@@ -901,8 +904,9 @@
     "copied": "Copied",
     "copyCommand": "Copy",
     "engineActive": "Active",
+    "engineSaveError": "Could not save the engine selection.",
     "engineUnavailable": "Resource unavailable",
-    "enginesHelp": "Select which engine the local streaming pipeline uses. Unavailable engines cannot be selected until their backing resource is reachable.",
+    "enginesHelp": "Choose automatic routing or pin a specific engine for the local streaming pipeline.",
     "enginesTitle": "Speech-to-text engine",
     "modelLanguagesLabel": "Languages",
     "modelRuntimeLabel": "Runtime",

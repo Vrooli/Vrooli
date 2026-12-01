@@ -905,6 +905,9 @@ export const strings = {
     stateUnknown: "status.stateUnknown",
   },
   streamConfigAdmin: {
+    automaticEngine: "streamConfigAdmin.automaticEngine",
+    automaticEngineHelp: "streamConfigAdmin.automaticEngineHelp",
+    automaticEngineSaved: "streamConfigAdmin.automaticEngineSaved",
     badgeBatch: "streamConfigAdmin.badgeBatch",
     badgeNativeStreaming: "streamConfigAdmin.badgeNativeStreaming",
     cancelSwitch: "streamConfigAdmin.cancelSwitch",
@@ -913,6 +916,7 @@ export const strings = {
     copied: "streamConfigAdmin.copied",
     copyCommand: "streamConfigAdmin.copyCommand",
     engineActive: "streamConfigAdmin.engineActive",
+    engineSaveError: "streamConfigAdmin.engineSaveError",
     engineUnavailable: "streamConfigAdmin.engineUnavailable",
     enginesHelp: "streamConfigAdmin.enginesHelp",
     enginesTitle: "streamConfigAdmin.enginesTitle",

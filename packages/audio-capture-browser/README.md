@@ -34,6 +34,12 @@ Default100ms batching and optional20ms first frame preserve exact sample quality
 
 ## Internal lifecycle ownership
 
+`UnaryWhisperProvider` owns MediaRecorder capture, microphone release before
+submission, and retained retry audio for Audio Tools, Web Console, and Swarm
+Manager. Each host supplies its existing unary transport. Web Console can
+also pass claimed wake-word PCM into the same provider, which submits the
+bounded turn as WAV. Audio Tools keeps its legacy pre-warmed mic path.
+
 `useVoiceCore` delegates its input-level meter to the internal
 `voice/levelMonitor` controller. The controller owns its animation-frame loop,
 filter/analyser nodes, generation fence for asynchronous shared `AudioContext`

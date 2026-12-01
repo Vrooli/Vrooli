@@ -142,7 +142,7 @@ func defaultStreamCfg() streamCfgDoc {
 	return streamCfgDoc{
 		FlushIntervalMs: 250, MinDeltaBytes: 16384, OverlapBytes: 2048,
 		PersistentMode: false, WakeWordEnabled: false, WakeWordThreshold: 0.6,
-		SegmentSilenceMs:   800,
+		SegmentSilenceMs:   sttpkg.DefaultSegmentSilenceMs,
 		StreamingMode:      "auto",
 		StrategyPreference: "auto",
 		// Empty means unpinned. The resolver selects the serviceable engine

@@ -171,6 +171,89 @@ func TestLiveResolverAdmissionDoesNotWaitForColdInventory(t *testing.T) {
 	}
 }
 
+func TestLiveResolverCachesPartialManagedInventory(t *testing.T) {
+	registry := Default()
+	resolver := NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
+		if args[1] == "acceleration" {
+			return []byte(`{"selected":"cpu","placement":{"state":"ok"}}`), nil
+		}
+		switch args[2] {
+		case "nemotron-stt":
+			return []byte(`{"installed":true,"running":true,"healthy":true,"status_code":"ok","resource":{"observed_mode":"vulkan"}}`), nil
+		case "whisper":
+			return []byte(`{"installed":`), nil
+		default:
+			return nil, errors.New("resource inventory unavailable")
+		}
+	}, time.Minute)
+	resolver.SetAvailability(func(context.Context, string) bool { return true })
+
+	// The initial admission can use Sherpa while the managed inventory warms.
+	resolution, err := resolver.ResolveForAdmission(t.Context(), registry)
+	require.NoError(t, err)
+	require.Equal(t, "sherpa-streaming", resolution.Selected)
+
+	require.Eventually(t, func() bool {
+		resolution, err = resolver.ResolveForAdmission(t.Context(), registry)
+		return err == nil && resolution.Selected == "nemotron-streaming"
+	}, time.Second, time.Millisecond)
+	require.Equal(t, []string{"nemotron-streaming", "sherpa-streaming"}, resolution.RankedEngineIDs)
+}
+
+func TestLiveResolverKeepsManagedInventoryFreshWhileIdle(t *testing.T) {
+	const ttl = 50 * time.Millisecond
+	var blockStatus atomic.Bool
+	blocked, canceled := make(chan struct{}), make(chan struct{})
+	resolver := NewLiveResolver(func(ctx context.Context, args ...string) ([]byte, error) {
+		if args[1] == "acceleration" {
+			return []byte(`{"selected":"cpu","placement":{"state":"ok"}}`), nil
+		}
+		if args[2] == "nemotron-stt" && blockStatus.Load() {
+			close(blocked)
+			<-ctx.Done()
+			close(canceled)
+			return nil, ctx.Err()
+		}
+		return []byte(`{"installed":true,"running":true,"healthy":true,"status_code":"ok","resource":{"observed_mode":"vulkan"}}`), nil
+	}, ttl)
+	resolver.SetAvailability(func(_ context.Context, id string) bool {
+		return id == "nemotron-streaming" || id == "sherpa-streaming"
+	})
+	registry := Default()
+	lifetime, stop := context.WithCancel(t.Context())
+	defer stop()
+	resolver.StartInventoryRefresh(lifetime, registry)
+
+	require.Eventually(t, func() bool {
+		resolver.mu.Lock()
+		defer resolver.mu.Unlock()
+		return !resolver.checked.IsZero()
+	}, time.Second, time.Millisecond)
+	// Stay idle past the stale admission bound before the first request.
+	time.Sleep((staleInventoryMaxAge + 1) * ttl)
+	resolution, err := resolver.ResolveForAdmission(t.Context(), registry)
+	require.NoError(t, err)
+	require.Equal(t, "nemotron-streaming", resolution.Selected)
+
+	require.Eventually(t, func() bool {
+		resolver.mu.Lock()
+		defer resolver.mu.Unlock()
+		return !resolver.refreshing
+	}, time.Second, time.Millisecond)
+	blockStatus.Store(true)
+	select {
+	case <-blocked:
+	case <-time.After(time.Second):
+		t.Fatal("periodic inventory probe did not start")
+	}
+	stop()
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("inventory probe outlived the service")
+	}
+}
+
 func TestLiveResolverRejectsNilRequestContext(t *testing.T) {
 	registry := New(Manifest{Engines: []Engine{{ID: "engine"}}})
 	if _, err := NewLiveResolver(nil, time.Minute).Resolve(nil, registry); err == nil {
@@ -556,6 +639,78 @@ func TestShippedPolicyPrefersSherpaOverKyutai(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "sherpa-streaming", resolution.Selected)
+}
+
+func TestShippedDictationOrderReturnsEligibleFallbacks(t *testing.T) {
+	registry := Default()
+	serviceable := EngineFacts{PlatformSupported: true, Installed: true, Running: true, Healthy: true, WorkloadCapable: true}
+	facts := map[string]EngineFacts{
+		"nemotron-streaming": serviceable,
+		"sherpa-streaming":   serviceable,
+		"kyutai":             serviceable,
+		"whisper-local":      serviceable,
+	}
+	nemotron := facts["nemotron-streaming"]
+	nemotron.ObservedMode = "vulkan"
+	facts["nemotron-streaming"] = nemotron
+	resolution, err := registry.ResolveFacts(facts)
+	require.NoError(t, err)
+	require.Equal(t, "nemotron-streaming", resolution.Selected)
+	require.Equal(t, []string{"nemotron-streaming", "sherpa-streaming", "kyutai", "whisper-local"}, resolution.RankedEngineIDs)
+
+	// Capacity or runtime liveness failures exclude the preferred engine
+	// without changing the order of the remaining eligible candidates.
+	facts["nemotron-streaming"] = EngineFacts{PlatformSupported: true, ServiceabilityObserved: true, WorkloadCapable: true}
+	resolution, err = registry.ResolveFacts(facts)
+	require.NoError(t, err)
+	require.Equal(t, "sherpa-streaming", resolution.Selected)
+	require.Equal(t, []string{"sherpa-streaming", "kyutai", "whisper-local"}, resolution.RankedEngineIDs)
+}
+
+func TestLiveResolverUsesObservedPlacementForAutoAdmissionAndCachedPicker(t *testing.T) {
+	registry := Default()
+	for _, tc := range []struct {
+		name, statusMode, placementMode, want string
+	}{
+		{"accelerated status", "vulkan", "", "nemotron-streaming"},
+		{"accelerated placement", "", "vulkan", "nemotron-streaming"},
+		{"advertised acceleration only", "", "", "sherpa-streaming"},
+		{"CPU placement", "cpu", "cpu", "sherpa-streaming"},
+		{"conflicting observations", "vulkan", "cpu", "sherpa-streaming"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var probeCalls atomic.Int32
+			resolver := NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
+				probeCalls.Add(1)
+				if args[1] == "acceleration" {
+					return []byte(fmt.Sprintf(`{"selected":"vulkan","placement":{"state":"ok","observed":%q}}`, tc.placementMode)), nil
+				}
+				return []byte(fmt.Sprintf(`{"installed":true,"running":true,"healthy":true,"status_code":"ok","resource":{"observed_mode":%q}}`, tc.statusMode)), nil
+			}, time.Minute)
+			serviceable := func(id string) bool { return id == "nemotron-streaming" || id == "sherpa-streaming" }
+			resolver.SetAvailability(func(_ context.Context, id string) bool { return serviceable(id) })
+			_, ok := resolver.ResolveCached(registry, serviceable)
+			require.False(t, ok)
+			require.Zero(t, probeCalls.Load())
+
+			resolution, err := resolver.Resolve(t.Context(), registry)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, resolution.Selected)
+			probed := probeCalls.Load()
+
+			resolution, ok = resolver.ResolveCached(registry, serviceable)
+			require.True(t, ok)
+			require.Equal(t, tc.want, resolution.Selected)
+			require.Equal(t, probed, probeCalls.Load())
+
+			resolver.mu.Lock()
+			resolver.checked = time.Now().Add(-(staleInventoryMaxAge + 1) * resolver.ttl)
+			resolver.mu.Unlock()
+			_, ok = resolver.ResolveCached(registry, serviceable)
+			require.False(t, ok)
+			require.Equal(t, probed, probeCalls.Load())
+		})
+	}
 }
 
 // TestLiveResolverAcceptsAttachedProvider covers attach-only operation: the

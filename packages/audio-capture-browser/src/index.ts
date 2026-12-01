@@ -1,5 +1,7 @@
 export * from "./streamIdentity";
+export { digestAudioBlobInWorker } from "./audioDigest";
 export * from "./turnJournal";
+export * from "./retiredRecording";
 export * from "./pcm";
 export * from "./pcmCapture";
 export * from "./duplexAudio";
@@ -9,11 +11,12 @@ export * from "./streamDiagnostic";
 export * from "./streamMessages";
 export * from "./transport";
 export * from "./pushableAsyncIterable";
-export * from "./connectVoiceTransport";
 export * from "./webSocketVoiceTransport";
+export { voiceProtobufEvent } from "./voiceProtobufEvent";
 export * from "./pcmVoiceStreamProvider";
 export * from "./useVoiceCore";
 export * from "./voice/types";
+export { UnaryWhisperProvider } from "./voice/unaryWhisperProvider";
 export * from "./voice/activity";
 export * from "./voice/audioUtils";
 export * from "./voice/audioCues";
@@ -39,9 +42,23 @@ export * from "./voice/trailingPartial";
 export * from "./transcriptBuffer";
 export * from "./voice/useServerVadStateStore";
 export * from "./voice/wakeword";
+export { loadWakeWordTemplate } from "./voice/wakeWordTemplateLoader";
+export { installVoiceHistoryDeparture, installVoicePageLifecycle } from "./voice/pageLifecycle";
 export * from "./voice/services";
+export { prepareColdVoiceCapture } from "./voice/coldCapture";
+export { RetainedPcmBuffer } from "./retainedPcmBuffer";
 export * from "./tts/types";
 export * from "./api/protomap";
+export * from "./api/relayVoiceApi";
+export { readTranscriptionReply, retainedTranscriptionOptions, retryTranscription } from "./api/voiceTranscription";
+export {
+  decodeSpeakerVerificationConfig,
+  decodeVoiceStreamConfig,
+  encodeSpeakerVerificationConfigPatch,
+  encodeVoiceStreamConfigPatch,
+  type SpeakerVerificationConfig,
+  type VoiceStreamConfig,
+} from "./api/voiceConfig";
 export * from "./tts/runtime";
 export * from "./tts/KokoroProvider";
 export * from "./tts/BrowserTTSProvider";

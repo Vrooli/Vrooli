@@ -37,23 +37,37 @@ export function joinTranscriptText(left: string, right: string): string {
   return `${a}${transcriptSeparator(a, b)}${b}`;
 }
 
-const joinText = joinTranscriptText;
+const words = /[\p{L}\p{M}\p{N}]+(?:['’‑-][\p{L}\p{M}\p{N}]+)*/gu;
+
+/** Keep a legacy preview's surplus words only if its prefix matches the commit. */
+function remainingPreview(interim: string, final: string): string {
+  const committed = final.toLowerCase().match(words);
+  if (!committed?.length) return interim.startsWith(final) ? interim.slice(final.length).trim() : "";
+  const preview = interim.matchAll(words);
+  for (const word of committed) {
+    if (preview.next().value?.[0].toLowerCase() !== word) return "";
+  }
+  const firstNewWord = preview.next().value;
+  if (!firstNewWord) return "";
+  return interim.startsWith(final) ? interim.slice(final.length).trim() : interim.slice(firstNewWord.index);
+}
 
 /**
  * Stateful transcript boundary handling for streaming dictation.
  *
- * Partials are replaceable. Segment-finals are durable. A segment-final may
- * cover only the prefix of the current partial, so the uncovered suffix stays
- * visible as interim text instead of being cleared or appended a second time.
+ * Segment-finals retire the active segment preview. Legacy rolling previews
+ * can extend beyond the commit, so a matching uncovered suffix stays visible.
  */
 export class TranscriptBuffer {
   private committed = "";
   private interim = "";
+  private segmentLocal = false;
   private readonly finalizedSegments = new Set<number>();
 
   reset(): TranscriptBufferSnapshot {
     this.committed = "";
     this.interim = "";
+    this.segmentLocal = false;
     this.finalizedSegments.clear();
     return this.snapshot();
   }
@@ -63,8 +77,9 @@ export class TranscriptBuffer {
   }
 
   /** Replace the current interim hypothesis; never append it. */
-  partial(text: string): TranscriptBufferSnapshot {
-    const remainder = uncommittedRemainder({
+  partial(text: string, segmentLocal = false): TranscriptBufferSnapshot {
+    this.segmentLocal = segmentLocal;
+    const remainder = segmentLocal ? text : uncommittedRemainder({
       committedText: this.committed,
       latestPartial: text,
     });
@@ -73,8 +88,8 @@ export class TranscriptBuffer {
   }
 
   /**
-   * Commit one server segment and retain any uncovered portion of the latest
-   * partial. Duplicate segment indexes are harmless and produce no delivery.
+   * Commit one server segment and retain an identifiable legacy preview tail.
+   * Duplicate segment indexes are harmless and produce no delivery.
    */
   segmentFinal(text: string, segmentIndex: number): TranscriptBufferSnapshot {
     if (this.finalizedSegments.has(segmentIndex)) return { ...this.snapshot(), accepted: false };
@@ -82,10 +97,8 @@ export class TranscriptBuffer {
     const finalText = normalize(text);
     if (!finalText) return this.snapshot();
 
-    const previousCommitted = this.committed;
-    const previousInterim = this.interim;
-    this.committed = joinText(this.committed, finalText);
-    this.interim = this.remainderAfterCommit(previousCommitted, previousInterim, finalText, this.committed);
+    this.committed = joinTranscriptText(this.committed, finalText);
+    this.interim = this.segmentLocal ? "" : remainingPreview(this.interim, finalText);
     return this.snapshot();
   }
 
@@ -96,57 +109,17 @@ export class TranscriptBuffer {
    */
   result(text: string): string | null {
     const finalText = normalize(text);
+    // A terminal result replaces speculative text, including stale partials
+    // that disagree with the committed casing, punctuation or wording.
+    this.interim = "";
     if (!finalText) return null;
 
-    const previousCommitted = this.committed;
-    const previousInterim = this.interim;
     const delta = uncommittedRemainder({
       committedText: this.committed,
       latestPartial: finalText,
     });
     const delivered = normalize(delta ?? "");
-    this.committed = joinText(this.committed, delivered);
-    this.interim = this.remainderAfterCommit(previousCommitted, previousInterim, delivered || finalText, this.committed);
+    this.committed = joinTranscriptText(this.committed, delivered);
     return delivered || null;
   }
-
-  /** Promote an uncommitted tail exactly once at turn end. */
-  promoteTurnEnd(): string | null {
-    const promoted = uncommittedRemainder({
-      committedText: this.committed,
-      latestPartial: this.interim,
-    });
-    const text = normalize(promoted ?? "");
-    if (!text) {
-      this.interim = "";
-      return null;
-    }
-    this.committed = joinText(this.committed, text);
-    this.interim = "";
-    return text;
-  }
-
-  private remainderAfterCommit(
-    previousCommitted: string,
-    previousInterim: string,
-    finalText: string,
-    committedText: string,
-  ): string {
-    const interim = normalize(previousInterim);
-    const final = normalize(finalText);
-    const committed = normalize(committedText);
-    if (!interim || !final || !committed) return "";
-
-    // A longer final supersedes a shortened interim. Otherwise the helper
-    // below preserves the exact committed-prefix arithmetic for both a pure
-    // tail and a full running hypothesis.
-    if (final.startsWith(interim)) return "";
-    const fullHypothesis = joinText(previousCommitted, interim);
-    const remainder = uncommittedRemainder({
-      committedText: committed,
-      latestPartial: fullHypothesis,
-    });
-    return normalize(remainder ?? "");
-  }
-
 }

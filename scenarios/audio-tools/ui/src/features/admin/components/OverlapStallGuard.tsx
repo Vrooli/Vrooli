@@ -25,10 +25,11 @@ export function OverlapStallGuard() {
   const config = useQuery({ queryKey: ["stream", "config"], queryFn: getVoiceStreamConfig });
 
   const [value, setValue] = useState<number | null>(null);
+  const savedValue = config.data?.overlapMaxStallRejects;
 
   useEffect(() => {
-    if (config.data) setValue(config.data.overlapMaxStallRejects);
-  }, [config.data]);
+    if (savedValue !== undefined) setValue(savedValue);
+  }, [savedValue]);
 
   const save = useMutation({
     mutationFn: (next: number) => updateVoiceStreamConfig({ overlapMaxStallRejects: next }),

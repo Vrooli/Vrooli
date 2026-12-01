@@ -88,7 +88,7 @@ func renderEngines(ctx cliapp.RunContext, resp *sttv1.ListEnginesResponse) error
 			marker, e.GetId(), e.GetDisplayName(), e.GetKind(), streaming, availabilityLabel(e.GetAvailable()), e.GetVerdict())
 		fmt.Fprintf(ctx.Stdout(), "      verdict=%s reason=%s\n", e.GetVerdict(), e.GetReason())
 	}
-	fmt.Fprintf(ctx.Stdout(), "(* = active; set with `audio-tools stt stream-config-set --engine <id>`)\n")
+	fmt.Fprintf(ctx.Stdout(), "(* = active; set with `audio-tools stt stream-config-set --engine <id|auto>`)\n")
 	return nil
 }
 
@@ -246,7 +246,9 @@ func applyStreamConfigPipelineFlags(ctx cliapp.OperationContext, cfg *sttv1.Stre
 		mask.Paths = append(mask.Paths, "strategy_preference")
 	}
 	if v := ctx.Flag("engine"); v != "" {
-		cfg.EngineId = v
+		if !strings.EqualFold(strings.TrimSpace(v), "auto") {
+			cfg.EngineId = v
+		}
 		mask.Paths = append(mask.Paths, "engine_id")
 	}
 	if v := ctx.Flag("vad-silence-ms"); v != "" {

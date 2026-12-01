@@ -309,15 +309,16 @@ func (p HealthProfile) Valid() bool {
 type HealthBaseURLField string
 
 const (
-	HealthBaseURLWhisper HealthBaseURLField = "WhisperURL"
-	HealthBaseURLKyutai  HealthBaseURLField = "KyutaiURL"
-	HealthBaseURLSherpa  HealthBaseURLField = "SherpaURL"
-	HealthBaseURLOllama  HealthBaseURLField = "OllamaURL"
+	HealthBaseURLWhisper  HealthBaseURLField = "WhisperURL"
+	HealthBaseURLKyutai   HealthBaseURLField = "KyutaiURL"
+	HealthBaseURLSherpa   HealthBaseURLField = "SherpaURL"
+	HealthBaseURLNemotron HealthBaseURLField = "NemotronURL"
+	HealthBaseURLOllama   HealthBaseURLField = "OllamaURL"
 )
 
 func (f HealthBaseURLField) Valid() bool {
 	switch f {
-	case HealthBaseURLWhisper, HealthBaseURLKyutai, HealthBaseURLSherpa, HealthBaseURLOllama:
+	case HealthBaseURLWhisper, HealthBaseURLKyutai, HealthBaseURLSherpa, HealthBaseURLNemotron, HealthBaseURLOllama:
 		return true
 	default:
 		return false

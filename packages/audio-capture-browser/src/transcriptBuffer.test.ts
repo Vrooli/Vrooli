@@ -31,24 +31,39 @@ describe("TranscriptBuffer", () => {
     expect(state.interimText).toBe("");
   });
 
-  it("keeps a disagreeing partial replaceable rather than duplicating it", () => {
+  it("retires a disagreeing legacy preview on commit", () => {
     const buffer = new TranscriptBuffer();
     buffer.partial("weather");
 
     const state = buffer.segmentFinal("whether", 0);
 
     expect(state.committedText).toBe("whether");
-    expect(state.interimText).toBe("weather");
+    expect(state.interimText).toBe("");
   });
 
-  it("promotes a turn-end tail once and never delivers it twice", () => {
+  it("retains recognizable legacy suffix words when a final adds case and punctuation", () => {
     const buffer = new TranscriptBuffer();
-    buffer.segmentFinal("committed", 0);
-    buffer.partial("committed final tail");
+    buffer.partial("hello world and welcome");
 
-    expect(buffer.promoteTurnEnd()).toBe("final tail");
-    expect(buffer.promoteTurnEnd()).toBeNull();
-    expect(buffer.snapshot().committedText).toBe("committed final tail");
+    expect(buffer.segmentFinal("Hello world.", 0).interimText).toBe("and welcome");
+  });
+
+  it("keeps intentional repetition within a new segment and clears its preview on commit", () => {
+    const buffer = new TranscriptBuffer();
+    buffer.segmentFinal("hello", 0);
+    expect(buffer.partial("hello guess", true).interimText).toBe("hello guess");
+
+    expect(buffer.segmentFinal("hello", 0).interimText).toBe("hello guess");
+    expect(buffer.segmentFinal("hello", 1)).toMatchObject({ committedText: "hello hello", interimText: "" });
+  });
+
+  it("drops a stale partial when the server final confirms the committed text", () => {
+    const buffer = new TranscriptBuffer();
+    buffer.partial("THE QUICK BROWN FOX");
+    buffer.segmentFinal("The quick brown, fox jumps.", 0);
+
+    expect(buffer.result("The quick brown, fox jumps.")).toBeNull();
+    expect(buffer.snapshot().committedText).toBe("The quick brown, fox jumps.");
     expect(buffer.snapshot().interimText).toBe("");
   });
 

@@ -42,6 +42,8 @@ func (c *Catalog) RenderMarkdown() string {
 	b.WriteString("An STT record may additionally declare `engine_defaults` for an engine-specific model choice. ")
 	b.WriteString("`DefaultForEngine` and `model resolve --engine` honor that declaration without changing the ")
 	b.WriteString("generic capability default; these routes use the same evidence gate and commercial filter.\n\n")
+	b.WriteString("Live dictation engine order is declared in `api/internal/sttengine/manifest.json`. ")
+	b.WriteString("Stream admission follows that order after checking serviceability and request eligibility.\n\n")
 	b.WriteString("In the tables, `Default` is `yes` for an available promoted default, `opt-in` for a ")
 	b.WriteString("non-available record that carries the default role with `allow_default`, and `—` for a record ")
 	b.WriteString("that is a valid alternative but not a promoted default.\n\n")

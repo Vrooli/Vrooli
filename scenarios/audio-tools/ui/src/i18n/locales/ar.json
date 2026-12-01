@@ -249,10 +249,14 @@
     "deleteSuccess": "Wake-word template deleted."
   },
   "streamConfigAdmin": {
+    "automaticEngine": "تلقائي",
+    "automaticEngineHelp": "يُستخدم أول محرّك متاح حسب أولوية التوجيه.",
+    "automaticEngineSaved": "تم تفعيل الاختيار التلقائي للمحرّك.",
+    "engineSaveError": "تعذّر حفظ اختيار المحرّك.",
     "pageTitle": "Stream Config",
     "pageDescription": "Tune the streaming STT pipeline parameters.",
     "enginesTitle": "Speech-to-text engine",
-    "enginesHelp": "Select which engine the local streaming pipeline uses. Unavailable engines cannot be selected until their backing resource is reachable.",
+    "enginesHelp": "اختر التوجيه التلقائي أو ثبّت محرّكًا محددًا للبث المحلي.",
     "modelLanguagesLabel": "اللغات",
     "modelRuntimeLabel": "بيئة التشغيل",
     "modelSizeLabel": "الحجم",

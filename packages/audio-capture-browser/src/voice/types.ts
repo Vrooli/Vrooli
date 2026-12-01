@@ -3,6 +3,7 @@
 // Shared types, constants, and interfaces for the voice input system.
 
 import type { StreamTurnDiagnostic } from "../streamDiagnostic";
+import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
 
 /** Sentinel error value indicating Whisper transcription failed after retries. */
 export const WHISPER_FAILED_SENTINEL = "__WHISPER_FAILED__";
@@ -263,12 +264,12 @@ export interface TranscriptionProvider {
    * actually use. The optional argument preserves the consumer adapter seam
    * while the shared package owns the lifecycle contract.
    */
-  start(preWarmedStream?: MediaStream): void | Promise<void>;
+  start(preWarmedStream?: MediaStream | WakeWordCaptureHandoff): void | Promise<void>;
   /** Preserve the consumer's user-action timestamp for start-to-ready diagnostics. */
   markStartRequested?(atMs: number): void;
   stop(): void;
   /** Mark the shared user/automatic stop action before any encoder settle delay. */
-  markStopRequested?(): void;
+  markStopRequested?(atMs?: number): void;
   dispose(): void;
   getStream(): MediaStream | null;
   /**
@@ -298,7 +299,7 @@ export interface TranscriptionProvider {
    */
   onResult: ((text: string) => void) | null;
   onError: ((error: string) => void) | null;
-  onPartial?: ((text: string) => void) | null;
+  onPartial?: ((text: string, segmentLocal?: boolean) => void) | null;
   onStatus?: ((status: { code: string; message: string }) => void) | null;
   onDiagnostic?: ((diagnostic: StreamTurnDiagnostic) => void) | null;
   getDiagnostic?(): StreamTurnDiagnostic;

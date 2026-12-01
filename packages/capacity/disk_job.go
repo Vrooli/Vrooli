@@ -158,8 +158,7 @@ type DiskJobAdmitter interface {
 }
 
 // DiskJobReattacher transfers an owner's active reservation after the previous
-// producer identity has exited. Reattachment preserves the reservation and
-// rotates the lease capability to the current producer process.
+// producer identity has exited. It does not revive a lapsed reservation.
 type DiskJobReattacher interface {
 	ReattachDiskJob(context.Context, string, string, string) (DiskJobLease, error)
 }
@@ -189,6 +188,19 @@ func (b *Broker) ReattachDiskJob(ctx context.Context, ownerID, jobID, leaseID st
 		return nil, errors.New("capacity broker is unavailable")
 	}
 	r, capability, err := b.store.ReattachDiskJob(ctx, ownerID, jobID, leaseID)
+	if err != nil {
+		return nil, err
+	}
+	return &diskJobLease{store: b.store, capability: capability, processID: r.ProcessID, processStart: r.ProcessStart, reservation: fromInternalDiskJobReceipt(r)}, nil
+}
+
+// ReattachDiskJobForCleanup transfers a receipt whose producer has exited.
+// Lapsed receipts remain lapsed and may only be completed after cleanup.
+func (b *Broker) ReattachDiskJobForCleanup(ctx context.Context, ownerID, jobID, leaseID string) (DiskJobLease, error) {
+	if b == nil || b.store == nil {
+		return nil, errors.New("capacity broker is unavailable")
+	}
+	r, capability, err := b.store.ReattachDiskJobForCleanup(ctx, ownerID, jobID, leaseID)
 	if err != nil {
 		return nil, err
 	}
