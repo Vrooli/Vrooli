@@ -65,6 +65,14 @@ func runTemplateValidate[C any](deps HandlerDeps[C], ctx C, req templatecontract
 	return report, nil
 }
 
+// templateValidationScenarioID gives each deep run a distinct Test Genie
+// scenario identity. Test Genie retains phase artifacts by scenario ID; a
+// stable ID can therefore replay findings (including paths) from an earlier
+// generated workspace even when --scenario-path points at the current run.
+func templateValidationScenarioID(templateName string, at time.Time) string {
+	return fmt.Sprintf("template-validation-%s-deep-%d", templateName, at.UTC().UnixNano())
+}
+
 func validationContextErr[C any](ctx C) error {
 	if context, ok := any(ctx).(interface{ Err() error }); ok {
 		return context.Err()
@@ -239,7 +247,7 @@ func validateGeneratedModules[C any](deps HandlerDeps[C], ctx C, info templateco
 }
 
 func validateTemplateDeep[C any](deps HandlerDeps[C], ctx C, info templatecontracts.TemplateInfo, req templatecontracts.TemplateValidateRequest) (run templatecontracts.TemplateValidationDeepRun, issues []templatecontracts.TemplateValidationIssue) {
-	scenarioID := "template-validation-" + info.Name + "-deep"
+	scenarioID := templateValidationScenarioID(info.Name, time.Now())
 	run = templatecontracts.TemplateValidationDeepRun{
 		Template:   info.Name,
 		ScenarioID: scenarioID,

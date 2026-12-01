@@ -5,14 +5,17 @@ How this scenario is packaged, where it can run, and what must be true of the
 host before it starts. Use it to answer: which tiers are supported, what the
 runtime needs, and what a release and a rollback involve.
 
-## Supported Tiers
+## Supported Deployment Targets
+
+These target names are Switchboard-specific and do not use the project-wide
+deployment tier numbers. See the [Deployment Hub](../../../../docs/deployment/README.md#two-tier-vocabularies).
 
 | Tier | Support | Notes |
 |---|---|---|
-| **Tier 1 — local scenario** | **Primary** | The intended deployment. API, CLI, and console on the owner's own machine |
-| Tier 1 on a macOS fleet node | **Required for iMessage** | A second install on a Mac, reached through `vrooli-bridge`. This is not an optional nicety — it is how the most valuable channel works, and it is why no resource whose macOS support is unsupported or unproven may ever be added |
-| Tier 2 — desktop app | Possible, unplanned | The console would package, but a desktop bundle running an inbound listener needs an always-on story this scenario does not have yet |
-| Tier 3 — hosted | **Rejected for the default product** | Hosting the inbound path means the operator's private conversations transit somebody else's machine, which forfeits the custody promise the scenario exists to make. Only a deliberately labelled relay offering could ever be hosted |
+| Local scenario | **Primary** | The intended deployment. API, CLI, and console on the owner's own machine |
+| macOS fleet node | **Required for iMessage** | A second install on a Mac, reached through `vrooli-bridge`. This is not an optional nicety — it is how the most valuable channel works, and it is why no resource whose macOS support is unsupported or unproven may ever be added |
+| Desktop app | Possible, unplanned | The console would package, but a desktop bundle running an inbound listener needs an always-on story this scenario does not have yet |
+| Hosted | **Rejected for the default product** | Hosting the inbound path means the operator's private conversations transit somebody else's machine, which forfeits the custody promise the scenario exists to make. Only a deliberately labelled relay offering could ever be hosted |
 
 ## Runtime Requirements
 

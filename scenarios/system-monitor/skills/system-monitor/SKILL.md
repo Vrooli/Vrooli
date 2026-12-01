@@ -9,7 +9,7 @@ metadata:
   modes: ["tools"]
   tags: ["system-monitor", "cpu", "memory", "disk", "gpu", "host-health", "resource-usage", "processes", "alerts", "monitoring"]
   requires:
-    scenarios: ["system-monitor"]
+    scenarios: ["system-monitor", "program-runtime"]
     commands: ["system-monitor metrics current", "system-monitor overview alerts"]
   origin:
     kind: "authored"
@@ -27,7 +27,7 @@ unless marked.
 | What is using CPU or swap | `system-monitor metrics processes`; over a window, grouped by owner: `metrics process-timeline` (`--rank swap` to surface the largest measured swap consumers with coverage counts) |
 | Recent history | `system-monitor metrics timeline` |
 | Active alerts | `system-monitor overview alerts` |
-| GPU contention and who holds it | `system-monitor capacity overview`, `capacity claims` |
+| GPU contention / capacity claims | Aggregate utilization: `system-monitor capacity overview`. List up to 40 claims: `program-runtime library run system-monitor.capacity-claims-read`; inspect `signals.claims`, `count`, `truncated`, and envelope `status` before treating it as complete. Leave caller/provenance unset; the verified session harness supplies identity. |
 | Why was the host slow | `system-monitor investigations latest` or `investigations list`; start one with `investigations trigger` (writes; has a cooldown, see `investigations cooldown`) |
 | Daily report | `system-monitor reports generate daily`, then `reports get` |
 | Weekly per-owner host-headroom report | `program-runtime library run system-monitor.owner-headroom-weekly` (writes one weekly report and returns bounded owner resource rows plus actionable follow-ups when attribution or swap coverage is partial) |

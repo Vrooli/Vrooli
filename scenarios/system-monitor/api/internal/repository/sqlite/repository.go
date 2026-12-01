@@ -12,6 +12,8 @@ import (
 	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" database/sql driver
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
+	"github.com/vrooli/api-core/storage"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/modules"
@@ -183,33 +185,29 @@ func NewRepository(dbPath string) (*Repository, error) {
 	// Open via api-core/database so the connection gets retry-with-backoff and
 	// jitter (avoids thundering-herd on contended SQLite) instead of a bare
 	// sql.Open. MaxOpenConns=1 preserves the single-writer SQLite discipline.
-	db, err := database.Open(context.Background(), database.Config{
+	ctx := context.Background()
+	dsn := dbPath
+	if dbPath != memorySQLiteDSN {
+		var err error
+		dsn, err = storage.SQLiteDSNAt(dbPath, storage.SQLiteTuning{BusyTimeout: 5 * time.Second})
+		if err != nil {
+			return nil, fmt.Errorf("build SQLite connection: %w", err)
+		}
+	}
+	db, err := database.Open(ctx, database.Config{
 		Driver:       database.DriverSQLite,
-		DSN:          dbPath,
+		DSN:          dsn,
 		MaxOpenConns: 1,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 
-	// SQLite pragmas for performance and correctness.
-	primary := db.Primary()
-	// auto_vacuum=INCREMENTAL must precede table creation to take effect on a
-	// new database; an existing NONE-mode database adopts it on its next full
-	// VACUUM (maintenance Compact). Retention then releases freed pages via
-	// ReleaseFreePages instead of leaving the file at its high-water mark.
-	for _, pragma := range []string{
-		"PRAGMA auto_vacuum=INCREMENTAL",
-		"PRAGMA journal_mode=WAL",
-		"PRAGMA busy_timeout=5000",
-		"PRAGMA synchronous=NORMAL",
-		"PRAGMA foreign_keys=ON",
-	} {
-		if _, err := primary.Exec(pragma); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("pragma %s: %w", pragma, err)
-		}
+	if err := sqlitemaintenance.Initialize(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize SQLite reclamation: %w", err)
 	}
+	primary := db.Primary()
 
 	providers := []database.SchemaProvider{database.SchemaProviderFunc(Schema)}
 	providers = append(providers, modules.AllSchemas()...)
@@ -319,8 +317,10 @@ func (r *Repository) RoutedDB() *database.RoutedDB {
 // NewInMemoryRepository creates a SQLite repository using an in-memory database.
 // Uses shared-cache mode so all connections see the same data.
 func NewInMemoryRepository() (*Repository, error) {
-	return NewRepository("file::memory:?cache=shared")
+	return NewRepository(memorySQLiteDSN)
 }
+
+const memorySQLiteDSN = "file::memory:?cache=shared&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
 
 // Close closes the underlying database connection.
 func (r *Repository) Close() error {

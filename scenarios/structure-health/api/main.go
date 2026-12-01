@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"time"
 
 	"structure-health/internal/modules"
 	"structure-health/internal/server"
@@ -72,7 +73,12 @@ func main() {
 
 	if err := apiserver.Run(apiserver.Config{
 		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
+		// Project validation walks the repository and can legitimately exceed
+		// the 30s default write budget. Cutting the response off makes the
+		// hygiene client see an unavailable provider for a validation that
+		// actually completed.
+		WriteTimeout: 2 * time.Minute,
+		Cleanup:      func(ctx context.Context) error { return db.Close() },
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}

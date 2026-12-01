@@ -149,8 +149,7 @@ Stop and escalate to the operator rather than continuing, when:
 - A non-owner tier is exposed in production while `SWBD-PROB-001` is open —
   that is an accepted-risk decision only the operator may make.
 
-File defects outside this scenario's scope through the `report-bug` skill to
-`scenario-qa`. Record completed non-trivial work with
+Capture defects outside this scenario's scope with `vrooli-memory remember`. Record completed non-trivial work with
 `vrooli-memory journal note --kind work-record`.
 
 ## Cross-References

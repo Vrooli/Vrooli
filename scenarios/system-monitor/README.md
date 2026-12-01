@@ -49,11 +49,9 @@ are directly addressable:
 | `/capacity` | Resource findings and policy state |
 | `/scripts` | Read-only investigation catalog and supported scripts |
 
-The dashboard uses HTTP polling. Metric values keep measured, failed,
-unsupported, stale and not-yet-sampled states distinct. Timeline charts preserve
-gaps instead of turning missing observations into zero. Disk usage history
-represents the system-monitored path; a selected mount's directory scan is a
-current snapshot, not a per-mount historical series.
+The dashboard uses HTTP polling. See the
+[metric contract](docs/internal/METRIC_CONTRACT.md) for value-state, timeline,
+and system-history versus mount-snapshot semantics.
 
 ## Investigation and safety boundaries
 

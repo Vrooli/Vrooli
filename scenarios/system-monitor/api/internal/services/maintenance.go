@@ -173,8 +173,7 @@ func (s *MetricsMaintenanceService) RunScheduledRetention(ctx context.Context, s
 		}
 		return res, nil
 	}
-	// Without a full compaction, hand pages freed by this prune back to the
-	// filesystem so the file tracks live data instead of its high-water mark.
+	// Online reclamation lets the database shrink when the WAL is checkpointed.
 	if _, rerr := s.repo.ReleaseFreePages(ctx, releaseBatchPages); rerr != nil && !errors.Is(rerr, repository.ErrNotSupported) {
 		return res, fmt.Errorf("release free pages: %w", rerr)
 	}

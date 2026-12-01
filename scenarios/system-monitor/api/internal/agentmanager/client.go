@@ -101,7 +101,11 @@ func (c *Client) CreateTask(ctx context.Context, task *domainpb.Task) (*domainpb
 	if err != nil {
 		return nil, fmt.Errorf("agent-manager create task: %w", err)
 	}
-	return resp.Msg.GetTask(), nil
+	created := resp.Msg.GetTask()
+	if created == nil {
+		return nil, fmt.Errorf("agent-manager create task: response omitted task")
+	}
+	return created, nil
 }
 
 // GetTask retrieves a task by ID.
@@ -146,7 +150,11 @@ func (c *Client) CreateRun(ctx context.Context, req *apipb.CreateRunRequest) (*d
 	if err != nil {
 		return nil, fmt.Errorf("%s", owneridentity.RedactCreateRunCaller(ctx, err.Error()))
 	}
-	return resp.Msg.GetRun(), nil
+	created := resp.Msg.GetRun()
+	if created == nil {
+		return nil, fmt.Errorf("agent-manager create run: response omitted run")
+	}
+	return created, nil
 }
 
 // GetRun retrieves a run by ID.
@@ -344,4 +352,3 @@ func (c *Client) GetRunnerStatus(ctx context.Context) ([]*domainpb.RunnerStatus,
 func (c *Client) ResolveURL(ctx context.Context) (string, error) {
 	return c.resolveBaseURL(ctx)
 }
-

@@ -1,13 +1,14 @@
-// Package capabilities exposes the generated scenario capability registry.
+// Package capabilities exposes the service-manifest-backed capability registry.
 package capabilities
 
 import (
+	"github.com/vrooli/api-core/discovery"
 	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
 	capabilitydefaults "github.com/vrooli/vrooli/packages/capability-registry-go/defaults"
 )
 
 type Registry = capabilityregistry.Registry
 
-var Known = capabilitydefaults.AudioToolsDefinitions()
-
-func NewRegistry() *Registry { return capabilitydefaults.NewAudioToolsRegistry() }
+func NewRegistry() *Registry {
+	return capabilitydefaults.MustNewManifestRegistry(discovery.ResolveScenarioURLDefaultNoCLI)
+}

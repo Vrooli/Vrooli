@@ -51,6 +51,26 @@ func TestClientGetTaskMapsFoundAndMissing(t *testing.T) {
 	}
 }
 
+func TestClientCreateTaskRejectsSuccessWithoutTask(t *testing.T) {
+	f := newFakeAgentManager(t)
+	c := newTestClient(f)
+	f.reply(http.MethodPost, "/api/v1/tasks", http.StatusCreated, &apipb.CreateTaskResponse{})
+
+	if task, err := c.CreateTask(context.Background(), &domainpb.Task{Title: "investigation"}); err == nil || task != nil || !strings.Contains(err.Error(), "response omitted task") {
+		t.Fatalf("CreateTask with empty success response = %+v, %v; want missing-task error", task, err)
+	}
+}
+
+func TestClientCreateRunRejectsSuccessWithoutRun(t *testing.T) {
+	f := newFakeAgentManager(t)
+	c := newTestClient(f)
+	f.reply(http.MethodPost, "/api/v1/runs", http.StatusCreated, &apipb.CreateRunResponse{})
+
+	if run, err := c.CreateRun(auth01FixtureCaller(t, context.Background()), &apipb.CreateRunRequest{TaskId: "task-1"}); err == nil || run != nil || !strings.Contains(err.Error(), "response omitted run") {
+		t.Fatalf("CreateRun with empty success response = %+v, %v; want missing-run error", run, err)
+	}
+}
+
 func TestClientStopRunByTagPostsTagStop(t *testing.T) {
 	f := newFakeAgentManager(t)
 	c := newTestClient(f)

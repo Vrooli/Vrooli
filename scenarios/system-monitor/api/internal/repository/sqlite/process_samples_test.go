@@ -2,6 +2,9 @@ package sqlite
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,6 +156,132 @@ func TestRollupProcessSamples_AggregatesAndPrunesRaw(t *testing.T) {
 	}
 	if e.GPUVRAMMB != 80 {
 		t.Fatalf("rollup max GPU VRAM = %.1f, want 80", e.GPUVRAMMB)
+	}
+}
+
+func TestRollupProcessSamplesResumesAfterLaterWindowFailure(t *testing.T) {
+	repo, err := NewInMemoryRepository()
+	if err != nil {
+		t.Fatalf("repo: %v", err)
+	}
+	defer repo.Close()
+	ctx := context.Background()
+	start := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
+	end := start.Add(2 * time.Hour)
+	if err := repo.SaveProcessSamples(ctx, []repository.ProcessSample{
+		{Timestamp: start.Add(10 * time.Minute), PID: 1, Comm: "first-window", Owner: "system-monitor", CPUPct: 10},
+		{Timestamp: start.Add(time.Hour), PID: 2, Comm: "boundary-window", Owner: "system-monitor", CPUPct: 15},
+		{Timestamp: start.Add(time.Hour + 10*time.Minute), PID: 2, Comm: "later-window", Owner: "system-monitor", CPUPct: 20},
+		{Timestamp: end, PID: 3, Comm: "at-end", Owner: "system-monitor", CPUPct: 30},
+	}); err != nil {
+		t.Fatalf("save samples: %v", err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `CREATE TRIGGER fail_later_rollup
+		BEFORE INSERT ON process_sample_rollups
+		WHEN NEW.comm = 'later-window'
+		BEGIN SELECT RAISE(ABORT, 'seeded later-window failure'); END`); err != nil {
+		t.Fatalf("create seeded failure: %v", err)
+	}
+
+	partial, err := repo.RollupProcessSamples(ctx, start, end)
+	if err == nil || !strings.Contains(err.Error(), "seeded later-window failure") {
+		t.Fatalf("rollup error = %v, want seeded later-window failure", err)
+	}
+	if partial.RawRowsConsumed != 1 || partial.RollupRows != 1 {
+		t.Fatalf("committed progress = %+v, want one committed row in the first window", partial)
+	}
+	assertProcessRollupRows(t, repo, []string{"first-window"})
+	assertRawProcessSampleNames(t, repo, []string{"boundary-window", "later-window", "at-end"})
+
+	if _, err := repo.db.ExecContext(ctx, "DROP TRIGGER fail_later_rollup"); err != nil {
+		t.Fatalf("remove seeded failure: %v", err)
+	}
+	retried, err := repo.RollupProcessSamples(ctx, time.Time{}, end)
+	if err != nil {
+		t.Fatalf("retry rollup: %v", err)
+	}
+	if retried.RawRowsConsumed != 2 || retried.RollupRows != 2 {
+		t.Fatalf("retry progress = %+v, want only the remaining window", retried)
+	}
+	assertProcessRollupRows(t, repo, []string{"first-window", "boundary-window", "later-window"})
+	assertRawProcessSampleNames(t, repo, []string{"at-end"})
+}
+
+func TestRollupProcessSamplesEmptyAndCanceledWindows(t *testing.T) {
+	repo, err := NewInMemoryRepository()
+	if err != nil {
+		t.Fatalf("repo: %v", err)
+	}
+	defer repo.Close()
+	start := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
+
+	empty, err := repo.RollupProcessSamples(context.Background(), start, start.Add(time.Hour))
+	if err != nil || empty.RawRowsConsumed != 0 || empty.RollupRows != 0 {
+		t.Fatalf("empty explicit window = %+v, err=%v", empty, err)
+	}
+	noBacklog, err := repo.RollupProcessSamples(context.Background(), time.Time{}, start.Add(time.Hour))
+	if err != nil || noBacklog.RawRowsConsumed != 0 || noBacklog.RollupRows != 0 {
+		t.Fatalf("empty backlog = %+v, err=%v", noBacklog, err)
+	}
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := repo.RollupProcessSamples(canceled, start, start.Add(time.Hour)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled rollup error = %v, want context.Canceled", err)
+	}
+	noRange, err := repo.RollupProcessSamples(context.Background(), start.Add(time.Hour), start)
+	if err != nil || noRange.RawRowsConsumed != 0 || noRange.RollupRows != 0 {
+		t.Fatalf("empty interval = %+v, err=%v", noRange, err)
+	}
+}
+
+func assertProcessRollupRows(t *testing.T, repo *Repository, want []string) {
+	t.Helper()
+	rows, err := repo.db.QueryContext(context.Background(), "SELECT comm, sample_count FROM process_sample_rollups ORDER BY minute")
+	if err != nil {
+		t.Fatalf("query rollups: %v", err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var comm string
+		var samples int64
+		if err := rows.Scan(&comm, &samples); err != nil {
+			t.Fatalf("scan rollup: %v", err)
+		}
+		if samples != 1 {
+			t.Fatalf("rollup %q has sample_count=%d, want 1 after retry", comm, samples)
+		}
+		got = append(got, comm)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read rollups: %v", err)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rollup names = %v, want %v", got, want)
+	}
+}
+
+func assertRawProcessSampleNames(t *testing.T, repo *Repository, want []string) {
+	t.Helper()
+	rows, err := repo.db.QueryContext(context.Background(), "SELECT comm FROM process_samples ORDER BY ts")
+	if err != nil {
+		t.Fatalf("query raw samples: %v", err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var comm string
+		if err := rows.Scan(&comm); err != nil {
+			t.Fatalf("scan raw sample: %v", err)
+		}
+		got = append(got, comm)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read raw samples: %v", err)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("raw sample names = %v, want %v", got, want)
 	}
 }
 

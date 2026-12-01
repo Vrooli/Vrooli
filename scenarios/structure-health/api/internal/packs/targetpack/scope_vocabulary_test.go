@@ -21,7 +21,7 @@ func TestScopeVocabularyRuleWalksProductionRepository(t *testing.T) {
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../.."))
+	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../../../../.."))
 	findings := projectScopeVocabularyRules(root)
 	if len(findings) != 0 {
 		t.Fatalf("repository scope vocabulary findings = %v", findings)

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/collectors"
-	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	catalogpkg "github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/investigations"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
@@ -30,10 +29,9 @@ func (fakeProcessSnapshotSource) GetProcessTimelineRanked(context.Context, time.
 }
 
 func TestNewAlertEvaluatorRegistersOwnerProcessRules(t *testing.T) {
-	settings := NewSettingsManager(WithSettingsConfigStore(NewMemoryConfigStore()))
-	repo := memory.NewRepository()
+	world := newAlertTestWorld(t, time.Time{})
 	source := fakeProcessSnapshotSource{fakeSnapshotSource: &fakeSnapshotSource{}}
-	evaluator := NewAlertEvaluator(settings, source, repo, NewAlertService(&config.Config{}, repo), nil)
+	evaluator := NewAlertEvaluator(world.settings, source, world.repo, world.alerts, nil)
 
 	got := make(map[string]bool, len(evaluator.rules))
 	for _, rule := range evaluator.rules {
@@ -97,35 +95,34 @@ type evaluatorHarness struct {
 	source    *fakeSnapshotSource
 	repo      *memory.MemoryRepository
 	clock     *StubClock
+	alerts    *AlertService
 	escalator *fakeEscalator
 	settings  *SettingsManager
 }
 
 func newEvaluatorHarness(t *testing.T, rules ...AlertRule) *evaluatorHarness {
 	t.Helper()
-	settings := NewSettingsManager(WithSettingsConfigStore(NewMemoryConfigStore()), WithSettingsClock(NewStubClock(time.Unix(0, 0))))
-	next := settings.GetSettings()
+	world := newAlertTestWorld(t, time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
+	next := world.settings.GetSettings()
 	next.Active = true
 	next.AlertSustainSeconds = 300
-	if err := settings.UpdateSettings(next); err != nil {
+	if err := world.settings.UpdateSettings(next); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	clock := NewStubClock(time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
-	repo := memory.NewRepository()
 	source := &fakeSnapshotSource{}
 	escalator := &fakeEscalator{}
-	alerts := NewAlertService(&config.Config{}, repo, WithAlertClock(clock))
-	opts := []AlertEvaluatorOption{WithAlertEvaluatorClock(clock), WithAlertEscalator(escalator)}
+	opts := []AlertEvaluatorOption{WithAlertEvaluatorClock(world.clock), WithAlertEscalator(escalator)}
 	if len(rules) > 0 {
 		opts = append(opts, WithAlertRules(rules...))
 	}
 	return &evaluatorHarness{
-		eval:      NewAlertEvaluator(settings, source, repo, alerts, nil, opts...),
+		eval:      NewAlertEvaluator(world.settings, source, world.repo, world.alerts, nil, opts...),
 		source:    source,
-		repo:      repo,
-		clock:     clock,
+		repo:      world.repo,
+		clock:     world.clock,
+		alerts:    world.alerts,
 		escalator: escalator,
-		settings:  settings,
+		settings:  world.settings,
 	}
 }
 
@@ -374,7 +371,7 @@ func TestAlertEvaluator_AdoptsOpenAlertsAcrossRestart(t *testing.T) {
 		t.Fatal("setup: alert did not open")
 	}
 
-	restarted := NewAlertEvaluator(h.settings, h.source, h.repo, NewAlertService(&config.Config{}, h.repo, WithAlertClock(h.clock)), nil,
+	restarted := NewAlertEvaluator(h.settings, h.source, h.repo, h.alerts, nil,
 		WithAlertEvaluatorClock(h.clock), WithAlertRules(cpuUsageRule{}))
 	h.eval = restarted
 	h.pass(t, 20*time.Second)
@@ -409,8 +406,7 @@ func TestAlertEvaluator_InactiveMonitoringEvaluatesNothing(t *testing.T) {
 
 func TestAlertEvaluator_ListAlertsSeparatesEventsFromConditions(t *testing.T) {
 	h := newEvaluatorHarness(t, cpuUsageRule{})
-	alerts := NewAlertService(&config.Config{}, h.repo, WithAlertClock(h.clock))
-	if err := alerts.SendThresholdViolation(context.Background(), &models.ThresholdViolation{MetricName: "disk_used_percent", CurrentValue: 91, Severity: "high", Timestamp: h.clock.Now()}); err != nil {
+	if err := h.alerts.SendThresholdViolation(context.Background(), &models.ThresholdViolation{MetricName: "disk_used_percent", CurrentValue: 91, Severity: "high", Timestamp: h.clock.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	h.source.setCPU(90, h.clock.Now())
@@ -601,10 +597,9 @@ func (r *recordingRuns) ExecuteForAnomaly(_ context.Context, entryID, anomalyID 
 }
 
 func TestAnomalyEscalator_RecordsAnomalyAndTaggedInvestigationRun(t *testing.T) {
-	repo := memory.NewRepository()
-	clock := NewStubClock(time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
+	world := newAlertTestWorld(t, time.Date(2026, 10, 7, 12, 0, 0, 0, time.UTC))
 	runs := &recordingRuns{}
-	escalator := NewAnomalyEscalator(NewAlertService(&config.Config{}, repo, WithAlertClock(clock)), runs, clock)
+	escalator := NewAnomalyEscalator(world.alerts, runs, world.clock)
 	alert := &models.Alert{ID: "cond_memory_pressure_host_1", Message: "Memory pressure is critical", MetricName: "memory_pressure_level", Details: map[string]interface{}{"rule_id": RuleMemoryPressure, "level": "critical"}}
 
 	anomalyID, err := escalator.Escalate(context.Background(), alert)
@@ -620,7 +615,7 @@ func TestAnomalyEscalator_RecordsAnomalyAndTaggedInvestigationRun(t *testing.T) 
 	if len(runs.findings) != 1 || runs.findings[0].Code != "sustained_memory_pressure" || runs.findings[0].Severity != SeverityCritical {
 		t.Fatalf("findings = %+v", runs.findings)
 	}
-	events, err := repo.ListAlerts(context.Background(), repository.AlertFilter{Type: "anomaly"})
+	events, err := world.repo.ListAlerts(context.Background(), repository.AlertFilter{Type: "anomaly"})
 	if err != nil {
 		t.Fatal(err)
 	}

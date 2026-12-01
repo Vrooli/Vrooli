@@ -135,7 +135,6 @@ package manager, and never hand-edit the approved-dependencies file.
   server-owned and survives a cancel; to wait, block **once** with
   `test-genie runs wait --json`. Never poll.
 - Test the desired behavior, not the current implementation.
-- File defects outside this scenario's scope with the `report-bug` skill to
-  `scenario-qa`. Record completed non-trivial work with
+- Capture defects outside this scenario's scope with `vrooli-memory remember`. Record completed non-trivial work with
   `vrooli-memory journal note --kind work-record`.
 - `pnpm` everywhere for JavaScript workspaces; never `npm` or `yarn`.

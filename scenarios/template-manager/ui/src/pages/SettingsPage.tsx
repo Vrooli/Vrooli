@@ -1,4 +1,4 @@
-import { Button } from "../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
@@ -44,6 +44,7 @@ export function SettingsPage() {
               type="button"
               variant={choice === optionChoice ? "primary" : "secondary"}
               size="sm"
+              shape="square"
               role="radio"
               aria-checked={choice === optionChoice}
               onClick={() => setTheme(optionChoice)}
@@ -66,6 +67,7 @@ export function SettingsPage() {
               type="button"
               variant={currentLocale === lng ? "primary" : "secondary"}
               size="sm"
+              shape="square"
               role="radio"
               aria-checked={currentLocale === lng}
               onClick={() => void setLocale(lng)}

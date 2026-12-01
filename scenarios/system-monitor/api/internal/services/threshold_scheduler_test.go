@@ -9,7 +9,6 @@ import (
 
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/collectors"
-	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/memory"
@@ -79,11 +78,8 @@ type thresholdHarness struct {
 func newThresholdHarness(t *testing.T, interval int, threshold float64, mutate ...func(*Settings)) *thresholdHarness {
 	t.Helper()
 
-	settings := NewSettingsManager(
-		WithSettingsConfigStore(NewMemoryConfigStore()),
-		WithSettingsClock(NewStubClock(time.Unix(0, 0))),
-	)
-	next := settings.GetSettings()
+	world := newAlertTestWorld(t, time.Date(2026, 7, 31, 0, 0, 0, 0, time.UTC))
+	next := world.settings.GetSettings()
 	next.Active = true
 	next.ThresholdCheckInterval = interval
 	next.DiskThreshold = threshold
@@ -94,19 +90,15 @@ func newThresholdHarness(t *testing.T, interval int, threshold float64, mutate .
 	for _, m := range mutate {
 		m(&next)
 	}
-	if err := settings.UpdateSettings(next); err != nil {
+	if err := world.settings.UpdateSettings(next); err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
 
-	repo := memory.NewRepository()
 	source := &fakeDiskSource{}
 	source.setPercent(10)
-	clock := NewStubClock(time.Date(2026, 7, 31, 0, 0, 0, 0, time.UTC))
 	evaluated := make(chan struct{}, 64)
-
-	alerts := NewAlertService(&config.Config{}, repo, WithAlertClock(clock))
-	scheduler := NewThresholdScheduler(settings, alerts, repo, nil,
-		WithThresholdClock(clock),
+	scheduler := NewThresholdScheduler(world.settings, world.alerts, world.repo, nil,
+		WithThresholdClock(world.clock),
 		WithDiskUsageSource(source),
 		WithEvaluationSignal(evaluated),
 	)
@@ -114,9 +106,9 @@ func newThresholdHarness(t *testing.T, interval int, threshold float64, mutate .
 	return &thresholdHarness{
 		scheduler: scheduler,
 		source:    source,
-		repo:      repo,
-		clock:     clock,
-		settings:  settings,
+		repo:      world.repo,
+		clock:     world.clock,
+		settings:  world.settings,
 		evaluated: evaluated,
 	}
 }

@@ -2,7 +2,7 @@
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "tech-tree-designer.setpoint-read",
   "version": "1",
-  "helpers": {"program": "1"},
+  "helpers": {"program": "2"},
   "purpose": "Enumerate all ecosystem-design outcomes and compose bounded proto-plan, ontology and skill-registry diagnostics without manufacturing product acceptance.",
   "inputs": {
     "collect_diagnostics": {"type": "boolean", "default": true, "description": "False reads only the declared outcome inventory; it never qualifies live behavior."}
@@ -38,7 +38,7 @@
       "diagnostics": "At most three unbanded standard rows: proto-plans count, ontology capability/scenario counts, skill-registry usage/improve booleans. Failed reads have null reading and a validity reason.",
       "child": "Optional bounded skill-set child status and artifact digest, acceptance_eligible false. Child success alone does not prove complete readings."
     },
-    "errors": {"classes": ["scenario_unreachable", "no_grant", "not_run_eligible", "inference_spend_exceeded", "delegated_run_spend_exceeded", "ambiguous_response", "invalid_input", "no_governed_binding", "remote_error", "deadline_exceeded", "binding_error", "kernel_runtime", "invalid_evidence"]},
+    "errors": {"classes": ["scenario_unreachable", "no_grant", "not_run_eligible", "inference_spend_exceeded", "delegated_run_spend_exceeded", "ambiguous_response", "invalid_input", "no_governed_binding", "remote_error", "deadline_exceeded", "binding_error", "invalid_response", "kernel_runtime", "invalid_evidence"]},
     "evidence": "At most three governed read or child program locators; not acceptance receipts"
   },
   "budget": {"wall_ms": 60000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 50, "output_bytes": 65536},

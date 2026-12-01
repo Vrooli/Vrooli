@@ -147,6 +147,7 @@ type cpuDeltaTracker struct {
 type cpuTicks struct {
 	utime          uint64
 	stime          uint64
+	startTimeTicks uint64
 	majorFaults    uint64
 	faultsReadable bool
 }
@@ -170,7 +171,7 @@ func (t *cpuDeltaTracker) apply(samples []ProcessSample, now time.Time) {
 	next := make(map[int]cpuTicks, len(samples))
 	for i := range samples {
 		s := &samples[i]
-		cur := cpuTicks{utime: s.utime, stime: s.stime, majorFaults: s.MajorFaults, faultsReadable: s.FaultStatus != FaultUnsupported}
+		cur := cpuTicks{utime: s.utime, stime: s.stime, startTimeTicks: s.StartTimeTicks, majorFaults: s.MajorFaults, faultsReadable: s.FaultStatus != FaultUnsupported}
 		next[s.PID] = cur
 		faultsReadable := s.FaultStatus != FaultUnsupported
 		if faultsReadable {
@@ -185,6 +186,14 @@ func (t *cpuDeltaTracker) apply(samples []ProcessSample, now time.Time) {
 		if !ok {
 			s.CPUSecondsStatus = "not_yet_sampled"
 			s.CPUSecondsReason = "process has no prior CPU counter sample"
+			continue
+		}
+		// Linux supplies a process start identity alongside its counters. A PID
+		// can be reused even when the new process's counters exceed the previous
+		// process's values, so counter monotonicity alone is not sufficient.
+		if cur.startTimeTicks != 0 && prior.startTimeTicks != 0 && cur.startTimeTicks != prior.startTimeTicks {
+			s.CPUSecondsStatus = "not_yet_sampled"
+			s.CPUSecondsReason = "process start identity changed or PID was reused"
 			continue
 		}
 		// Guard against pid reuse / counter resets: a negative delta means a

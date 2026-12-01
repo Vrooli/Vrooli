@@ -352,21 +352,23 @@ validate template-manager --json` passes.
 
 ### Gate 5b — Business And Operations Stubs
 
-These documents start as stubs. Review them early so missing business,
-deployment, security, and telemetry assumptions are visible before
-implementation hardens around them.
+These documents start as stubs. Review applicable business, deployment,
+security, and telemetry assumptions before implementation hardens around
+them. Keep conditional documents absent until their stated trigger applies.
 
-- [ ] Review `docs/business/MONETIZATION.md` and
-      `docs/business/GO-TO-MARKET.md`; mark them deferred or fill the
-      scenario-specific hypothesis.
+- [ ] Review `docs/business/MONETIZATION.md`; it records that this
+      operator-facing platform capability has no accepted monetization
+      hypothesis. Add and register a separate `GO-TO-MARKET.md` only if a
+      product decision creates a distinct launch or channel strategy.
 - [ ] Review `docs/operations/DEPLOYMENT.md`,
       `docs/operations/RUNBOOK.md`, and
       `docs/operations/OBSERVABILITY.md`; confirm local-run assumptions
       are accurate.
-- [ ] Review `docs/internal/SECURITY.md`,
-      `docs/internal/PERFORMANCE.md`, and
-      `docs/internal/DECISIONS.md`; fill any risk, budget, or durable
-      choice discovered during initialization.
+- [ ] Review `docs/internal/SECURITY.md` and
+      `docs/internal/DECISIONS.md`; fill any risk or durable choice
+      discovered during initialization. Add and register
+      `docs/internal/PERFORMANCE.md` only when a measurable performance
+      target is accepted.
 - [ ] Keep `docs/manifest.json` maturity values aligned with the real
       state of these documents.
 

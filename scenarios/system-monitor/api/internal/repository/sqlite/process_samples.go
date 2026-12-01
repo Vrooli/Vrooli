@@ -4,6 +4,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -196,15 +197,66 @@ func (r *Repository) PruneProcessRollupsBefore(ctx context.Context, cutoff time.
 	return n, nil
 }
 
+const processSampleRollupWindow = time.Hour
+
 // RollupProcessSamples downsamples raw rows in [from, to) into per-owner/minute
-// rollups and deletes the rows it consumed. The aggregation runs in Go (read,
-// then upsert, then delete) inside one transaction so the single-connection
-// pool never nests a query inside an open rows loop.
+// rollups and deletes the rows it consumed. It works in hour-aligned windows
+// so memory and write-lock time stay bounded even when retention has a large
+// backlog. Each window commits independently; a later failure leaves its raw
+// rows intact and earlier committed windows safe to retry.
 func (r *Repository) RollupProcessSamples(ctx context.Context, from, to time.Time) (repository.RollupResult, error) {
+	result := repository.RollupResult{From: from, To: to}
+	to = to.UTC()
+	if from.IsZero() {
+		var first sql.NullString
+		r.mu.RLock()
+		err := r.db.QueryRowContext(ctx, "SELECT MIN(ts) FROM process_samples WHERE ts < ?", to).Scan(&first)
+		r.mu.RUnlock()
+		if err != nil {
+			return result, fmt.Errorf("find first process sample for rollup: %w", err)
+		}
+		if !first.Valid {
+			return result, nil
+		}
+		firstTime, err := parseTime(first.String)
+		if err != nil {
+			return result, fmt.Errorf("parse first process sample timestamp: %w", err)
+		}
+		from = firstTime
+	}
+	from = from.UTC()
+	if !to.After(from) {
+		return result, nil
+	}
+
+	for batchStart := from; batchStart.Before(to); {
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		batchEnd := batchStart.Truncate(processSampleRollupWindow).Add(processSampleRollupWindow)
+		if batchEnd.After(to) {
+			batchEnd = to
+		}
+		batch, err := r.rollupProcessSampleWindow(ctx, batchStart, batchEnd)
+		if err != nil {
+			return result, err
+		}
+		result.RawRowsConsumed += batch.RawRowsConsumed
+		result.RollupRows += batch.RollupRows
+		batchStart = batchEnd
+	}
+	return result, nil
+}
+
+func (r *Repository) rollupProcessSampleWindow(ctx context.Context, from, to time.Time) (repository.RollupResult, error) {
+	result := repository.RollupResult{}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	result := repository.RollupResult{From: from, To: to}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return result, fmt.Errorf("begin rollup tx: %w", err)
+	}
 
 	type bucket struct {
 		minute       time.Time
@@ -227,10 +279,11 @@ func (r *Repository) RollupProcessSamples(ctx context.Context, from, to time.Tim
 	buckets := map[string]*bucket{}
 
 	// Read raw rows fully into memory first (drain the cursor before any write).
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := tx.QueryContext(ctx,
 		"SELECT ts, owner, comm, cpu_pct, cpu_seconds, rss_kb, swap_kb, swap_status, gpu_vram_mb, major_faults_per_second FROM process_samples WHERE ts >= ? AND ts < ?",
-		from.UTC(), to.UTC())
+		from, to)
 	if err != nil {
+		_ = tx.Rollback()
 		return result, fmt.Errorf("read raw for rollup: %w", err)
 	}
 	for rows.Next() {
@@ -242,7 +295,8 @@ func (r *Repository) RollupProcessSamples(ctx context.Context, from, to time.Tim
 			gpuVRAM, faults         float64
 		)
 		if err := rows.Scan(&ts, &owner, &comm, &cpu, &cpuSeconds, &rss, &swap, &swapStatus, &gpuVRAM, &faults); err != nil {
-			rows.Close()
+			_ = rows.Close()
+			_ = tx.Rollback()
 			return result, err
 		}
 		minute := ts.UTC().Truncate(time.Minute)
@@ -281,18 +335,18 @@ func (r *Repository) RollupProcessSamples(ctx context.Context, from, to time.Tim
 		result.RawRowsConsumed++
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		_ = rows.Close()
+		_ = tx.Rollback()
 		return result, err
 	}
-	rows.Close()
-
-	if result.RawRowsConsumed == 0 {
-		return result, nil
+	if err := rows.Close(); err != nil {
+		_ = tx.Rollback()
+		return result, err
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return result, fmt.Errorf("begin rollup tx: %w", err)
+	if result.RawRowsConsumed == 0 {
+		_ = tx.Rollback()
+		return result, nil
 	}
 	// Upsert each bucket, merging into any existing rollup for that minute so a
 	// re-run (overlapping windows) stays correct rather than double-counting.
@@ -328,7 +382,7 @@ func (r *Repository) RollupProcessSamples(ctx context.Context, from, to time.Tim
 		}
 		result.RollupRows++
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM process_samples WHERE ts >= ? AND ts < ?", from.UTC(), to.UTC()); err != nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM process_samples WHERE ts >= ? AND ts < ?", from, to); err != nil {
 		_ = tx.Rollback()
 		return result, fmt.Errorf("delete rolled-up raw: %w", err)
 	}

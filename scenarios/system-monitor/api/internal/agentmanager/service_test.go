@@ -494,6 +494,68 @@ func TestExecuteAsyncSurfacesAgentManagerFailures(t *testing.T) {
 	}
 }
 
+func TestExecuteAndExecuteAsyncRejectIncompleteCreatedResources(t *testing.T) {
+	cases := []struct {
+		name    string
+		setup   func(*fakeAgentManager)
+		wantErr []string
+	}{
+		{
+			name: "created task missing from success response",
+			setup: func(f *fakeAgentManager) {
+				f.reply(http.MethodPost, "/api/v1/tasks", http.StatusCreated, &apipb.CreateTaskResponse{})
+			},
+			wantErr: []string{"create task", "response omitted task"},
+		},
+		{
+			name: "created run missing from success response",
+			setup: func(f *fakeAgentManager) {
+				f.reply(http.MethodPost, "/api/v1/tasks", http.StatusCreated, &apipb.CreateTaskResponse{Task: &domainpb.Task{Id: "task-1"}})
+				f.reply(http.MethodPost, "/api/v1/runs", http.StatusCreated, &apipb.CreateRunResponse{})
+			},
+			wantErr: []string{"create run", "response omitted run"},
+		},
+	}
+	operations := []struct {
+		name string
+		call func(*AgentService, context.Context) error
+	}{
+		{name: "Execute", call: func(s *AgentService, ctx context.Context) error {
+			_, err := s.Execute(ctx, ExecuteRequest{InvestigationID: "inv-1"})
+			return err
+		}},
+		{name: "ExecuteAsync", call: func(s *AgentService, ctx context.Context) error {
+			_, err := s.ExecuteAsync(ctx, ExecuteRequest{InvestigationID: "inv-1"})
+			return err
+		}},
+	}
+
+	for _, operation := range operations {
+		for _, tc := range cases {
+			t.Run(operation.name+"/"+tc.name, func(t *testing.T) {
+				f := newFakeAgentManager(t)
+				svc := newTestService(t, f, "key")
+				tc.setup(f)
+
+				err := operation.call(svc, auth01FixtureCaller(t, context.Background()))
+				if err == nil {
+					t.Fatal("operation succeeded without the created resource")
+				}
+				for _, part := range tc.wantErr {
+					if !strings.Contains(err.Error(), part) {
+						t.Fatalf("error %q does not mention %q", err, part)
+					}
+				}
+				for _, call := range f.calls() {
+					if call.Method == http.MethodGet && strings.HasPrefix(call.Path, "/api/v1/runs/") {
+						t.Fatalf("operation requested run status after invalid create response: %s", call.Path)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestGetRunStatusMapsFoundMissingAndFailure(t *testing.T) {
 	f := newFakeAgentManager(t)
 	svc := newTestService(t, f, "key")

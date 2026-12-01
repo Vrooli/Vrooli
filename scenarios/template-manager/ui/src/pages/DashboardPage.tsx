@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ValidationMode } from "@vrooli/proto-types/template-manager/v1/validation/validation_pb";
 
 import { fetchTemplateDashboard } from "../api/templateDomain";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../consts/selectors";

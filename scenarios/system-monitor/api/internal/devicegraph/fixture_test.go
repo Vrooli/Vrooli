@@ -373,11 +373,18 @@ func referenceEnv(t *testing.T, f *fakeSys) Env {
 // collectFixture runs the Linux sysfs walk directly so the fixture suite is
 // identical on every build target, not only on a Linux host.
 func collectFixture(t *testing.T, env Env) Graph {
+	return collectGraphForTest(t, env, "linux", collectSysfsGraph)
+}
+
+// collectGraphForTest keeps graph finalization identical across the sysfs and
+// cross-platform backend fixtures. Both paths must attach parents and discard
+// dangling references before their assertions inspect the graph.
+func collectGraphForTest(t *testing.T, env Env, platform string, collect func(context.Context, *builder)) Graph {
 	t.Helper()
 	normalized := env.normalized()
-	graph := &Graph{CollectedAt: normalized.Now().UTC(), Platform: "linux"}
+	graph := &Graph{CollectedAt: normalized.Now().UTC(), Platform: platform}
 	b := newBuilder(normalized, graph, grader{at: graph.CollectedAt})
-	collectSysfsGraph(context.Background(), b)
+	collect(context.Background(), b)
 	b.setParents()
 	b.dropDanglingParents()
 	return *graph

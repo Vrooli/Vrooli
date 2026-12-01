@@ -17,8 +17,7 @@ verified. An entry here is a claim someone can falsify. Specifically:
   that is a state, not a defect.
 - Ideas and wishes — those are operational targets.
 - Anything already fixed — move it to the resolved section with its evidence.
-- Bug reports against *other* scenarios that do not affect this one. File those
-  to `scenario-qa` through the `report-bug` skill.
+- Defects in other scenarios. Capture these with `vrooli-memory remember` and name the owner.
 
 ## Entry template
 

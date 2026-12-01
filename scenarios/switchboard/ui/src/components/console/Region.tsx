@@ -5,7 +5,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { ExperienceSurface, type ExperienceSurfaceState } from "../experience/ExperienceSurface";
+import { ExperienceSurface, type ExperienceSurfaceState } from "@vrooli/react-component-library/ExperienceSurface/1";
 import { Panel } from "./Panel";
 
 interface RegionProps {

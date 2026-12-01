@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 	"time"
 )
@@ -47,17 +46,27 @@ func (f *fakeProcFS) Readlink(pid int, name string) (string, error) {
 
 // statLine builds a /proc/<pid>/stat line with the fields the parser reads.
 // Layout after the closing paren (index): [0]=state [1]=ppid ... [11]=utime
-// [12]=stime ... [17]=threads ... [21]=rss(pages).
-func statLine(comm string, ppid int, utime, stime uint64, threads, rssPages int) string {
+// [12]=stime ... [17]=threads [19]=starttime ... [21]=rss(pages).
+func statLine(comm string, ppid int, utime, stime uint64, threads, rssPages int, startTimeTicks ...uint64) string {
+	var start uint64
+	if len(startTimeTicks) > 0 {
+		start = startTimeTicks[0]
+	}
+	return statLineWithCounters(comm, ppid, utime, stime, threads, rssPages, 0, start)
+}
+
+func statLineWithCounters(comm string, ppid int, utime, stime uint64, threads, rssPages int, majorFaults, startTimeTicks uint64) string {
 	fields := make([]string, 22)
 	for i := range fields {
 		fields[i] = "0"
 	}
 	fields[0] = "S"
 	fields[1] = fmt.Sprintf("%d", ppid)
+	fields[9] = fmt.Sprintf("%d", majorFaults)
 	fields[11] = fmt.Sprintf("%d", utime)
 	fields[12] = fmt.Sprintf("%d", stime)
 	fields[17] = fmt.Sprintf("%d", threads)
+	fields[19] = fmt.Sprintf("%d", startTimeTicks)
 	fields[21] = fmt.Sprintf("%d", rssPages)
 	line := "1234 (" + comm + ")"
 	for _, f := range fields {
@@ -117,13 +126,8 @@ func TestLinuxSampler_ParsesFieldsAndCmdlineCwd(t *testing.T) {
 }
 
 func TestLinuxSampler_MajorFaultRateAndStatusFixture(t *testing.T) {
-	stat := statLine("faulting", 1, 0, 0, 1, 8)
-	closeParen := strings.LastIndexByte(stat, ')')
-	rest := strings.Fields(stat[closeParen+1:])
-	rest[9] = "42"
-	stat = stat[:closeParen+1] + " " + strings.Join(rest, " ")
 	fs := &fakeProcFS{pids: []int{12}, files: map[string][]byte{
-		"12/stat": []byte(stat), "12/status": []byte("VmSwap:\t8192 kB\n"),
+		"12/stat": []byte(statLineWithCounters("faulting", 1, 0, 0, 1, 8, 42, 0)), "12/status": []byte("VmSwap:\t8192 kB\n"),
 	}}
 	now := time.Unix(100, 0)
 	s := newSamplerWithFS(fs, func() time.Time { return now })
@@ -135,8 +139,7 @@ func TestLinuxSampler_MajorFaultRateAndStatusFixture(t *testing.T) {
 		t.Fatalf("first faults = %+v", first[0])
 	}
 	now = now.Add(time.Second)
-	rest[9] = "52"
-	fs.files["12/stat"] = []byte(stat[:closeParen+1] + " " + strings.Join(rest, " "))
+	fs.files["12/stat"] = []byte(statLineWithCounters("faulting", 1, 0, 0, 1, 8, 52, 0))
 	second, _ := s.Sample(context.Background())
 	if second[0].MajorFaultsPerSecond != 10 {
 		t.Fatalf("major fault rate = %f, want 10", second[0].MajorFaultsPerSecond)
@@ -217,5 +220,73 @@ func TestLinuxSampler_PIDReuseDropsBogusSpike(t *testing.T) {
 	out, _ := s.Sample(context.Background())
 	if out[0].CPUPct != 0 {
 		t.Fatalf("pid reuse CPU = %f, want 0", out[0].CPUPct)
+	}
+}
+
+func TestLinuxSampler_PIDReuseWithHigherCountersIsNotAttributed(t *testing.T) {
+	fs := &fakeProcFS{
+		pids:  []int{41},
+		files: map[string][]byte{"41/stat": []byte(statLineWithCounters("first", 1, 100, 0, 1, 0, 40, 100))},
+	}
+	now := time.Unix(0, 0)
+	s := newSamplerWithFS(fs, func() time.Time { return now })
+	if _, err := s.Sample(context.Background()); err != nil {
+		t.Fatalf("first sample: %v", err)
+	}
+
+	// PID 41 is reused by a process whose counters are higher than the previous
+	// process. Counter-reset detection alone would falsely attribute this delta.
+	now = now.Add(time.Second)
+	fs.files["41/stat"] = []byte(statLineWithCounters("second", 1, 150, 0, 1, 0, 49, 200))
+	out, err := s.Sample(context.Background())
+	if err != nil {
+		t.Fatalf("reused-pid sample: %v", err)
+	}
+	if got := out[0].StartTimeTicks; got != 200 {
+		t.Fatalf("start identity = %d, want 200", got)
+	}
+	if out[0].CPUSecondsStatus != "not_yet_sampled" || out[0].CPUSeconds != 0 || out[0].CPUPct != 0 {
+		t.Fatalf("reused-pid CPU delta = status %q, seconds %f, pct %f; want unmeasured zero", out[0].CPUSecondsStatus, out[0].CPUSeconds, out[0].CPUPct)
+	}
+	if out[0].FaultStatus != FaultNotYetSampled || out[0].MajorFaultsPerSecond != 0 {
+		t.Fatalf("reused-pid major-fault delta = status %q, rate %f; want unmeasured zero", out[0].FaultStatus, out[0].MajorFaultsPerSecond)
+	}
+
+	// The new process becomes a valid baseline for the next cycle.
+	now = now.Add(time.Second)
+	fs.files["41/stat"] = []byte(statLineWithCounters("second", 1, 250, 0, 1, 0, 55, 200))
+	out, err = s.Sample(context.Background())
+	if err != nil {
+		t.Fatalf("post-reuse sample: %v", err)
+	}
+	if out[0].CPUSecondsStatus != "measured" || out[0].CPUPct < 99 || out[0].CPUPct > 101 {
+		t.Fatalf("post-reuse CPU = status %q, pct %f; want measured ~100%%", out[0].CPUSecondsStatus, out[0].CPUPct)
+	}
+	if out[0].FaultStatus != FaultMeasured || out[0].MajorFaultsPerSecond != 6 {
+		t.Fatalf("post-reuse major-fault rate = status %q, rate %f; want measured 6/s", out[0].FaultStatus, out[0].MajorFaultsPerSecond)
+	}
+}
+
+func TestLinuxSampler_MissingStartIdentityKeepsCounterFallback(t *testing.T) {
+	fs := &fakeProcFS{
+		pids:  []int{42},
+		files: map[string][]byte{"42/stat": []byte(statLine("first", 1, 100, 0, 1, 0, 100))},
+	}
+	now := time.Unix(0, 0)
+	s := newSamplerWithFS(fs, func() time.Time { return now })
+	if _, err := s.Sample(context.Background()); err != nil {
+		t.Fatalf("first sample: %v", err)
+	}
+
+	// A missing identity keeps the established counter-only fallback. This is
+	// the available behavior on platforms where process start identity is zero.
+	now = now.Add(time.Second)
+	fs.files["42/stat"] = []byte(statLine("identity-unavailable", 1, 150, 0, 1, 0))
+	out, err := s.Sample(context.Background())
+	if err != nil {
+		t.Fatalf("sample without start identity: %v", err)
+	}
+	if out[0].StartTimeTicks != 0 || out[0].CPUSecondsStatus != "measured" || out[0].CPUPct < 49 || out[0].CPUPct > 51 {
+		t.Fatalf("missing-identity CPU = identity %d, status %q, pct %f; want counter fallback ~50%%", out[0].StartTimeTicks, out[0].CPUSecondsStatus, out[0].CPUPct)
 	}
 }

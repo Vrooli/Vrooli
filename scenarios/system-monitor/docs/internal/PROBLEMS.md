@@ -30,10 +30,10 @@
 
 ## Open Issues
 
-- **Process kill endpoint not implemented**: the UI process monitor has a kill confirmation dialog, but `POST /api/v1/processes/{pid}/kill` is not registered in the router (`api/internal/server/router.go`). The kill action currently no-ops. Tracked as P0 operational target OT-P0-009 (process-monitoring) — see `requirements/09-process-monitoring-and-management/`. Severity: medium.
-- **Explicit development memory mode**: SQLite is the runtime default. In-memory storage is available only when `SYSTEM_MONITOR_STORAGE_MODE=memory` is explicitly set in a non-production environment, and history is then intentionally lost on restart. Severity: low (development-only).
-- **No authentication**: all API endpoints are publicly accessible; no auth middleware is enabled. Acceptable for the current local-monitoring posture but must be addressed before any networked deployment. Severity: medium (deployment-gated).
-- **HTTP polling, no WebSocket**: the UI polls (5s metrics, 60s detailed, 4s agents) rather than streaming. Introduces latency vs real-time; acceptable for V1. Severity: low.
+- <!-- pt5-id: SYSTEM-MONITOR-PROCESS-KILL; opened: 2026-02-16 --> **Process kill endpoint not implemented**: the UI process monitor has a kill confirmation dialog, but `POST /api/v1/processes/{pid}/kill` is not registered in the router (`api/internal/server/router.go`). The kill action currently no-ops. Tracked as P0 operational target OT-P0-009 (process-monitoring) — see `requirements/09-process-monitoring-and-management/`. Severity: medium.
+- <!-- pt5-id: SYSTEM-MONITOR-MEMORY-LIFETIME; opened: 2026-02-16 --> **Explicit development memory mode**: SQLite is the runtime default. In-memory storage is available only when `SYSTEM_MONITOR_STORAGE_MODE=memory` is explicitly set in a non-production environment, and history is then intentionally lost on restart. Severity: low (development-only).
+- <!-- pt5-id: SYSTEM-MONITOR-AUTH; opened: 2026-02-16 --> **No authentication**: all API endpoints are publicly accessible; no auth middleware is enabled. Acceptable for the current local-monitoring posture but must be addressed before any networked deployment. Severity: medium (deployment-gated).
+- <!-- pt5-id: SYSTEM-MONITOR-STREAMING; opened: 2026-02-16 --> **HTTP polling, no WebSocket**: the UI polls (5s metrics, 60s detailed, 4s agents) rather than streaming. Introduces latency vs real-time; acceptable for V1. Severity: low.
 
 ## Performance — residual gated by fleet infrastructure (not scenario code)
 

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/vrooli/internal/shell"
 	scenariocli "github.com/vrooli/vrooli/scenarios/template-manager/api/internal/templatecontracts"
@@ -392,27 +393,36 @@ func TestRunTemplateValidateRoutesHookOutputToStderr(t *testing.T) {
 	}
 }
 
-func TestRunTemplateValidateDeepInvokesTestGenieWithScenarioPath(t *testing.T) {
+func newDeepValidationTestFixture(t *testing.T, templateName, output string, commandErr error) (string, HandlerDeps[struct{}], *capturedSubprocess) {
+	t.Helper()
 	repoRoot := t.TempDir()
 	seedRepoContract(t, repoRoot)
-	templateName := "demo-template"
 	templateDir := filepath.Join(repoRoot, "templates", "scenarios", templateName)
 	if err := os.MkdirAll(templateDir, 0o755); err != nil {
 		t.Fatalf("mkdir template dir: %v", err)
 	}
-	writeTestFile(t, filepath.Join(templateDir, "template.json"), `{
-  "name": "demo-template",
-  "requiredVars": {
-    "SCENARIO_ID": {"flag": "id"},
-    "SCENARIO_DISPLAY_NAME": {"flag": "display-name"},
-    "SCENARIO_DESCRIPTION": {"flag": "description"}
-  }
-}`)
+	manifest, err := json.MarshalIndent(map[string]any{
+		"name": templateName,
+		"requiredVars": map[string]any{
+			"SCENARIO_ID":           map[string]string{"flag": "id"},
+			"SCENARIO_DISPLAY_NAME": map[string]string{"flag": "display-name"},
+			"SCENARIO_DESCRIPTION":  map[string]string{"flag": "description"},
+		},
+	}, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal validation template manifest: %v", err)
+	}
+	writeTestFile(t, filepath.Join(templateDir, "template.json"), string(manifest))
 	writeTestFile(t, filepath.Join(templateDir, "README.md"), "# {{SCENARIO_DISPLAY_NAME}}\n")
-	var stdout, stderr strings.Builder
-	capture := &capturedSubprocess{stdout: `{"success":true}`}
-	deps := newRelocationTestDeps(repoRoot, &stdout, &stderr, capture)
+	capture := &capturedSubprocess{stdout: output, err: commandErr}
+	deps := newRelocationTestDeps(repoRoot, io.Discard, io.Discard, capture)
 	deps.LocateTestGenieCLI = func(struct{}) (string, error) { return "/tmp/test-genie", nil }
+	return repoRoot, deps, capture
+}
+
+func TestRunTemplateValidateDeepInvokesTestGenieWithScenarioPath(t *testing.T) {
+	templateName := "demo-template"
+	repoRoot, deps, capture := newDeepValidationTestFixture(t, templateName, `{"success":true}`, nil)
 
 	report, err := runTemplateValidate(deps, struct{}{}, scenariocli.TemplateValidateRequest{
 		Mode:         scenariocli.TemplateValidationModeDeep,
@@ -429,7 +439,7 @@ func TestRunTemplateValidateDeepInvokesTestGenieWithScenarioPath(t *testing.T) {
 		t.Fatalf("report = %#v", report)
 	}
 	deepRun := report.DeepRuns[0]
-	if deepRun.ScenarioID != "template-validation-demo-template-deep" ||
+	if !strings.HasPrefix(deepRun.ScenarioID, "template-validation-demo-template-deep-") ||
 		deepRun.TestPreset != "quick" ||
 		deepRun.CleanupStatus != "removed" ||
 		deepRun.RetainedTemp {
@@ -450,16 +460,34 @@ func TestRunTemplateValidateDeepInvokesTestGenieWithScenarioPath(t *testing.T) {
 	}
 	args := strings.Join(call.Args, " ")
 	for _, want := range []string{
-		"execute template-validation-demo-template-deep",
+		"execute " + deepRun.ScenarioID,
 		"--scenario-path " + deepRun.ScenarioPath,
 		"--logical-repo-root " + repoRoot,
-		"--logical-scenario-relpath scenarios/template-validation-demo-template-deep",
+		"--logical-scenario-relpath scenarios/" + deepRun.ScenarioID,
 		"--preset quick",
 		"--wait",
 		"--json",
 	} {
 		if !strings.Contains(args, want) {
 			t.Fatalf("args = %q, want %q", args, want)
+		}
+	}
+}
+
+func TestTemplateValidationScenarioIDIsUniquePerDeepRun(t *testing.T) {
+	first := templateValidationScenarioID("react-vite", time.Unix(1, 0))
+	second := templateValidationScenarioID("react-vite", time.Unix(1, 1))
+	if first == second {
+		t.Fatalf("deep validation scenario IDs reused: %q", first)
+	}
+	for _, id := range []string{first, second} {
+		if !strings.HasPrefix(id, "template-validation-react-vite-deep-") {
+			t.Fatalf("scenario ID %q lost the stable template prefix", id)
+		}
+		for _, r := range id {
+			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+				t.Fatalf("scenario ID %q contains unsupported character %q", id, r)
+			}
 		}
 	}
 }
@@ -476,24 +504,8 @@ func TestRunTemplateValidateDeepReportsAndFailsWarningsByPolicy(t *testing.T) {
 		{name: "ignore", policy: scenariocli.TemplateValidationWarningPolicyIgnore},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repoRoot := t.TempDir()
-			seedRepoContract(t, repoRoot)
 			templateName := "demo-template"
-			templateDir := filepath.Join(repoRoot, "templates", "scenarios", templateName)
-			if err := os.MkdirAll(templateDir, 0o755); err != nil {
-				t.Fatalf("mkdir template dir: %v", err)
-			}
-			writeTestFile(t, filepath.Join(templateDir, "template.json"), `{
-  "name": "demo-template",
-  "requiredVars": {
-    "SCENARIO_ID": {"flag": "id"},
-    "SCENARIO_DISPLAY_NAME": {"flag": "display-name"},
-    "SCENARIO_DESCRIPTION": {"flag": "description"}
-  }
-}`)
-			writeTestFile(t, filepath.Join(templateDir, "README.md"), "# {{SCENARIO_DISPLAY_NAME}}\n")
-			var stdout, stderr strings.Builder
-			capture := &capturedSubprocess{stdout: `{
+			_, deps, _ := newDeepValidationTestFixture(t, templateName, `{
   "success": true,
   "warningSummary": {
     "total": 1,
@@ -508,9 +520,7 @@ func TestRunTemplateValidateDeepReportsAndFailsWarningsByPolicy(t *testing.T) {
       }]
     }]
   }
-}`}
-			deps := newRelocationTestDeps(repoRoot, &stdout, &stderr, capture)
-			deps.LocateTestGenieCLI = func(struct{}) (string, error) { return "/tmp/test-genie", nil }
+}`, nil)
 
 			report, err := runTemplateValidate(deps, struct{}{}, scenariocli.TemplateValidateRequest{
 				Mode:          scenariocli.TemplateValidationModeDeep,
@@ -532,33 +542,15 @@ func TestRunTemplateValidateDeepReportsAndFailsWarningsByPolicy(t *testing.T) {
 }
 
 func TestRunTemplateValidateDeepFailsWhenTestGenieJSONReportsFailure(t *testing.T) {
-	repoRoot := t.TempDir()
-	seedRepoContract(t, repoRoot)
 	templateName := "demo-template"
-	templateDir := filepath.Join(repoRoot, "templates", "scenarios", templateName)
-	if err := os.MkdirAll(templateDir, 0o755); err != nil {
-		t.Fatalf("mkdir template dir: %v", err)
-	}
-	writeTestFile(t, filepath.Join(templateDir, "template.json"), `{
-  "name": "demo-template",
-  "requiredVars": {
-    "SCENARIO_ID": {"flag": "id"},
-    "SCENARIO_DISPLAY_NAME": {"flag": "display-name"},
-    "SCENARIO_DESCRIPTION": {"flag": "description"}
-  }
-}`)
-	writeTestFile(t, filepath.Join(templateDir, "README.md"), "# {{SCENARIO_DISPLAY_NAME}}\n")
-	var stdout, stderr strings.Builder
-	capture := &capturedSubprocess{stdout: `{
+	_, deps, _ := newDeepValidationTestFixture(t, templateName, `{
   "success": false,
   "phaseSummary": {"total": 2, "passed": 1, "failed": 1},
   "phases": [
     {"name": "structure", "status": "passed"},
     {"name": "unit", "status": "failed", "error": "go test failed"}
   ]
-}`}
-	deps := newRelocationTestDeps(repoRoot, &stdout, &stderr, capture)
-	deps.LocateTestGenieCLI = func(struct{}) (string, error) { return "/tmp/test-genie", nil }
+}`, nil)
 
 	report, err := runTemplateValidate(deps, struct{}{}, scenariocli.TemplateValidateRequest{
 		Mode:         scenariocli.TemplateValidationModeDeep,
@@ -581,25 +573,8 @@ func TestRunTemplateValidateDeepFailsWhenTestGenieJSONReportsFailure(t *testing.
 }
 
 func TestRunTemplateValidateDeepParsesTestGenieJSONOnNonzeroExit(t *testing.T) {
-	repoRoot := t.TempDir()
-	seedRepoContract(t, repoRoot)
 	templateName := "demo-template"
-	templateDir := filepath.Join(repoRoot, "templates", "scenarios", templateName)
-	if err := os.MkdirAll(templateDir, 0o755); err != nil {
-		t.Fatalf("mkdir template dir: %v", err)
-	}
-	writeTestFile(t, filepath.Join(templateDir, "template.json"), `{
-  "name": "demo-template",
-  "requiredVars": {
-    "SCENARIO_ID": {"flag": "id"},
-    "SCENARIO_DISPLAY_NAME": {"flag": "display-name"},
-    "SCENARIO_DESCRIPTION": {"flag": "description"}
-  }
-}`)
-	writeTestFile(t, filepath.Join(templateDir, "README.md"), "# {{SCENARIO_DISPLAY_NAME}}\n")
-	var stdout, stderr strings.Builder
-	capture := &capturedSubprocess{
-		stdout: `{
+	_, deps, _ := newDeepValidationTestFixture(t, templateName, `{
   "success": false,
   "phaseSummary": {"total": 3, "passed": 1, "failed": 2},
   "phases": [
@@ -607,11 +582,7 @@ func TestRunTemplateValidateDeepParsesTestGenieJSONOnNonzeroExit(t *testing.T) {
     {"name": "standards", "status": "failed", "error": "26 violations"},
     {"name": "business", "status": "failed", "error": "no requirement modules found"}
   ]
-}`,
-		err: errors.New("suite execution completed with failures"),
-	}
-	deps := newRelocationTestDeps(repoRoot, &stdout, &stderr, capture)
-	deps.LocateTestGenieCLI = func(struct{}) (string, error) { return "/tmp/test-genie", nil }
+}`, errors.New("suite execution completed with failures"))
 
 	report, err := runTemplateValidate(deps, struct{}{}, scenariocli.TemplateValidateRequest{
 		Mode:         scenariocli.TemplateValidationModeDeep,
@@ -674,33 +645,12 @@ func TestParseTestGenieJSONResultUsesTerminalResultAfterRunHandle(t *testing.T) 
 }
 
 func TestRunTemplateValidateDeepReportsTestGenieStartupErrorDetails(t *testing.T) {
-	repoRoot := t.TempDir()
-	seedRepoContract(t, repoRoot)
 	templateName := "demo-template"
-	templateDir := filepath.Join(repoRoot, "templates", "scenarios", templateName)
-	if err := os.MkdirAll(templateDir, 0o755); err != nil {
-		t.Fatalf("mkdir template dir: %v", err)
-	}
-	writeTestFile(t, filepath.Join(templateDir, "template.json"), `{
-  "name": "demo-template",
-  "requiredVars": {
-    "SCENARIO_ID": {"flag": "id"},
-    "SCENARIO_DISPLAY_NAME": {"flag": "display-name"},
-    "SCENARIO_DESCRIPTION": {"flag": "description"}
-  }
-}`)
-	writeTestFile(t, filepath.Join(templateDir, "README.md"), "# {{SCENARIO_DISPLAY_NAME}}\n")
-	var stdout, stderr strings.Builder
-	capture := &capturedSubprocess{
-		stdout: `{
+	_, deps, _ := newDeepValidationTestFixture(t, templateName, `{
   "success": false,
   "error": "suite execution failed",
   "errors": ["start target scenario demo: exit status 2; lifecycle start output: NotesCard.tsx(134,11): error TS2322: Property 'tableTestId' does not exist"]
-}`,
-		err: errors.New("api error (500): suite execution failed"),
-	}
-	deps := newRelocationTestDeps(repoRoot, &stdout, &stderr, capture)
-	deps.LocateTestGenieCLI = func(struct{}) (string, error) { return "/tmp/test-genie", nil }
+}`, errors.New("api error (500): suite execution failed"))
 
 	report, err := runTemplateValidate(deps, struct{}{}, scenariocli.TemplateValidateRequest{
 		Mode:         scenariocli.TemplateValidationModeDeep,

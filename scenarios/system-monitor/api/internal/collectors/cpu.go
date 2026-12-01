@@ -138,7 +138,10 @@ func GetTopProcessesByCPU(limit int) ([]map[string]interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
+	return cpuProcessDetails(samples), nil
+}
 
+func cpuProcessDetails(samples []procsampler.ProcessSample) []map[string]interface{} {
 	totalKB := totalMemoryKB()
 	processes := make([]map[string]interface{}, 0, len(samples))
 	for _, sample := range samples {
@@ -154,7 +157,7 @@ func GetTopProcessesByCPU(limit int) ([]map[string]interface{}, error) {
 		})
 	}
 
-	return processes, nil
+	return processes
 }
 
 // GetTopProcessesByCPUSeconds ranks the same sampled process set by cumulative

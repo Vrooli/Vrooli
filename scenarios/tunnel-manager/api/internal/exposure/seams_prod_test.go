@@ -36,7 +36,7 @@ func TestEnsureRunning_SkipsStartWhenPortListening(t *testing.T) {
 	}
 }
 
-func TestEnsureRunning_StartsWhenNotListening(t *testing.T) {
+func TestEnsureRunning_UsesSafeRestartWhenNotListening(t *testing.T) {
 	cmd := &mocks.FakeCmdRunner{}
 	runner := &CLIRunner{
 		Runner: cmd.Run,
@@ -46,26 +46,19 @@ func TestEnsureRunning_StartsWhenNotListening(t *testing.T) {
 	if err := runner.EnsureRunning(context.Background(), "react-component-library"); err != nil {
 		t.Fatalf("EnsureRunning: %v", err)
 	}
-	// When not listening on the pinned port we force stop+start to heal port pins etc.
-	if cmd.CallCount() != 2 {
-		t.Fatalf("expected stop+start (2 calls) when port not listening, got %d", cmd.CallCount())
+	if cmd.CallCount() != 1 {
+		t.Fatalf("expected one lifecycle restart, got %d calls", cmd.CallCount())
 	}
-	// Last call should be the start
-	got := cmd.Calls[1]
-	if got.Name != "vrooli" || len(got.Args) < 3 || got.Args[0] != "scenario" || got.Args[1] != "start" {
-		t.Fatalf("unexpected argv for start: %s %v", got.Name, got.Args)
-	}
-	// First call should be the stop
-	stopCall := cmd.Calls[0]
-	if stopCall.Name != "vrooli" || len(stopCall.Args) < 3 || stopCall.Args[0] != "scenario" || stopCall.Args[1] != "stop" {
-		t.Fatalf("expected first call to be stop, got %v", stopCall.Args)
+	got := cmd.Calls[0]
+	if got.Name != "vrooli" || len(got.Args) != 3 || got.Args[0] != "scenario" || got.Args[1] != "restart" || got.Args[2] != "react-component-library" {
+		t.Fatalf("unexpected argv for restart: %s %v", got.Name, got.Args)
 	}
 }
 
-func TestEnsureRunning_RangedScenarioFallsBackToStart(t *testing.T) {
+func TestEnsureRunning_RangedScenarioFallsBackToRestart(t *testing.T) {
 	cmd := &mocks.FakeCmdRunner{}
 	// No fixed UI port (ranged scenario): resolver errors, so the fast-path is
-	// disabled and EnsureRunning falls back to the idempotent start.
+	// disabled and EnsureRunning falls back to restart.
 	runner := &CLIRunner{
 		Runner: cmd.Run,
 		Ports:  fixedPorts{err: ErrPortUnresolved{Scenario: "ranged", Reason: "no fixed UI port"}},
@@ -74,9 +67,8 @@ func TestEnsureRunning_RangedScenarioFallsBackToStart(t *testing.T) {
 	if err := runner.EnsureRunning(context.Background(), "ranged"); err != nil {
 		t.Fatalf("EnsureRunning: %v", err)
 	}
-	// For unresolved port we still force stop+start (best effort heal); no dial happened.
-	if cmd.CallCount() != 2 {
-		t.Fatalf("expected stop+start for unresolved port case, got %d calls", cmd.CallCount())
+	if cmd.CallCount() != 1 || cmd.Calls[0].Args[1] != "restart" {
+		t.Fatalf("expected one lifecycle restart for unresolved port, got %v", cmd.Calls)
 	}
 }
 

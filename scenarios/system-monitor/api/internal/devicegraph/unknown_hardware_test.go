@@ -65,6 +65,11 @@ func buildUnfamiliarHardwareHost(t *testing.T) *fakeSys {
 	return f
 }
 
+func collectUnfamiliarHardwareHost(t *testing.T) Graph {
+	t.Helper()
+	return collectFixture(t, toollessEnv(t, buildUnfamiliarHardwareHost(t)))
+}
+
 // toollessEnv is a host with no vendor tools at all: nothing resolves on PATH
 // and every probe invocation fails. Anything the graph reports under it was
 // found by the device tree alone.
@@ -102,13 +107,31 @@ func assertEveryGapExplainsItself(t *testing.T, subject string, rungs map[Rung]R
 	}
 }
 
+// assertUnmeasuredRungs shares the no-fabricated-measurement contract while
+// leaving the expected gaps independent and explicit at each call site.
+func assertUnmeasuredRungs(t *testing.T, subject string, rungs map[Rung]RungState, expected []Rung) {
+	t.Helper()
+	for _, rung := range expected {
+		state, ok := rungs[rung]
+		if !ok {
+			t.Errorf("%s: rung %q is missing", subject, rung)
+			continue
+		}
+		if state.State == StateMeasured {
+			t.Errorf("%s: rung %q reports measured despite having no reader", subject, rung)
+		}
+		if strings.TrimSpace(state.Reason) == "" {
+			t.Errorf("%s: rung %q is %q with no reason", subject, rung, state.State)
+		}
+	}
+}
+
 // TestUnknownPCIVendorIsEnumeratedWithRawIDs covers a card whose vendor and
 // device ids resolve to no name in a database that is otherwise working. The
 // device must still be enumerated under its durable address and must report
 // the raw ids rather than being dropped or given an invented name.
 func TestUnknownPCIVendorIsEnumeratedWithRawIDs(t *testing.T) {
-	fixture := buildUnfamiliarHardwareHost(t)
-	graph := collectFixture(t, toollessEnv(t, fixture))
+	graph := collectUnfamiliarHardwareHost(t)
 
 	device := deviceByID(t, graph, "pci:"+unknownAccelerator)
 	if device.Vendor != "1eae" || device.Model != "beef" {
@@ -134,20 +157,12 @@ func TestUnknownPCIVendorIsEnumeratedWithRawIDs(t *testing.T) {
 // the collector special-cases. It must appear with rung-one identity satisfied
 // and every rung nobody can read for it reported as a graded gap.
 func TestUnfamiliarPCIClassIsGradedWithoutAGuess(t *testing.T) {
-	fixture := buildUnfamiliarHardwareHost(t)
-	graph := collectFixture(t, toollessEnv(t, fixture))
+	graph := collectUnfamiliarHardwareHost(t)
 
 	accelerator := deviceByID(t, graph, "pci:"+unknownAccelerator)
 	assertRung(t, accelerator.Rungs, RungIdentity, StateMeasured)
-	for _, rung := range []Rung{RungTelemetry, RungEvidence, RungAnticipation} {
-		state := accelerator.Rungs[rung]
-		if state.State == StateMeasured {
-			t.Errorf("rung %q reports measured for a device with no reader; nothing read it", rung)
-		}
-		if strings.TrimSpace(state.Reason) == "" {
-			t.Errorf("rung %q is %q without a reason", rung, state.State)
-		}
-	}
+	assertUnmeasuredRungs(t, "unfamiliar accelerator", accelerator.Rungs,
+		[]Rung{RungTelemetry, RungEvidence, RungAnticipation})
 	if len(accelerator.Readings) != 0 {
 		t.Errorf("readings = %#v, want none invented for an unread device", accelerator.Readings)
 	}
@@ -171,8 +186,7 @@ func TestUnfamiliarPCIClassIsGradedWithoutAGuess(t *testing.T) {
 // realistic reason nothing is bound — gets the same specific diagnosis rather
 // than a generic failure.
 func TestUnfamiliarDeviceWithoutADriverNamesTheControlGap(t *testing.T) {
-	fixture := buildUnfamiliarHardwareHost(t)
-	graph := collectFixture(t, toollessEnv(t, fixture))
+	graph := collectUnfamiliarHardwareHost(t)
 
 	device := deviceByID(t, graph, "pci:"+unknownCaptureCard)
 	if device.Driver != "" {
@@ -196,8 +210,7 @@ func TestUnfamiliarDeviceWithoutADriverNamesTheControlGap(t *testing.T) {
 // would have supplied must be reported as a gap with a reason instead of being
 // absent or reported as a healthy zero.
 func TestNewGPUWithoutAVendorToolIsStillDiscovered(t *testing.T) {
-	fixture := buildUnfamiliarHardwareHost(t)
-	graph := collectFixture(t, toollessEnv(t, fixture))
+	graph := collectUnfamiliarHardwareHost(t)
 
 	graphics := graph.DevicesOfClass(ClassGraphicsDevice)
 	if len(graphics) != 1 {
@@ -222,15 +235,8 @@ func TestNewGPUWithoutAVendorToolIsStillDiscovered(t *testing.T) {
 
 	// Utilisation, memory and power are what a vendor tool would have filled.
 	// With no tool on the host they must be graded gaps, never zeros.
-	for _, rung := range []Rung{RungTelemetry, RungEvidence, RungAnticipation} {
-		state := gpu.Rungs[rung]
-		if state.State == StateMeasured {
-			t.Errorf("rung %q reports measured for a GPU no tool on this host can read", rung)
-		}
-		if strings.TrimSpace(state.Reason) == "" {
-			t.Errorf("rung %q is %q with no reason; an unexplained gap reads as health", rung, state.State)
-		}
-	}
+	assertUnmeasuredRungs(t, "vendor-tool-less GPU", gpu.Rungs,
+		[]Rung{RungTelemetry, RungEvidence, RungAnticipation})
 	if len(gpu.Readings) != 0 {
 		t.Errorf("readings = %#v, want no invented values for an unreadable GPU", gpu.Readings)
 	}
@@ -252,8 +258,7 @@ func TestNewGPUWithoutAVendorToolIsStillDiscovered(t *testing.T) {
 // the missing value as zero degrees would read as a very cold, very healthy
 // part; it must report unmeasurable with the reason instead.
 func TestUnreadableSensorAttributeIsUnmeasurableNotZero(t *testing.T) {
-	fixture := buildUnfamiliarHardwareHost(t)
-	graph := collectFixture(t, toollessEnv(t, fixture))
+	graph := collectUnfamiliarHardwareHost(t)
 
 	sensors := graph.DevicesOfClass(ClassThermalSensor)
 	if len(sensors) != 1 {

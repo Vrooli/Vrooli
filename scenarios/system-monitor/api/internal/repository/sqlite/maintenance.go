@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
@@ -119,68 +120,22 @@ func (r *Repository) pruneCollectorBatch(ctx context.Context, collector string, 
 	return deleted, nil
 }
 
-// ReleaseFreePages returns free pages in bounded incremental_vacuum batches,
+// ReleaseFreePages shrinks the logical database in incremental vacuum batches,
 // taking the write lock per batch so collection writes and reads interleave.
-// It only shrinks the file once the database is in auto_vacuum=INCREMENTAL
-// mode; in NONE mode it releases nothing and returns at once.
 func (r *Repository) ReleaseFreePages(ctx context.Context, batchPages int64) (int64, error) {
-	if batchPages <= 0 {
-		batchPages = 1024
-	}
 	var released int64
 	for {
 		if err := ctx.Err(); err != nil {
 			return released, err
 		}
-		freed, more, err := r.releaseFreePagesBatch(ctx, batchPages)
+		r.mu.Lock()
+		freed, more, err := sqlitemaintenance.ReleaseFreePagesBatch(ctx, r.db, batchPages)
+		r.mu.Unlock()
 		released += freed
 		if err != nil || !more {
 			return released, err
 		}
 	}
-}
-
-func (r *Repository) releaseFreePagesBatch(ctx context.Context, batchPages int64) (int64, bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	var mode, pageSize, free int64
-	if err := r.db.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil {
-		return 0, false, fmt.Errorf("read auto_vacuum: %w", err)
-	}
-	if mode != repository.AutoVacuumIncremental {
-		return 0, false, nil
-	}
-	if err := r.db.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize); err != nil {
-		return 0, false, err
-	}
-	if err := r.db.QueryRowContext(ctx, "PRAGMA freelist_count").Scan(&free); err != nil {
-		return 0, false, err
-	}
-	if free == 0 {
-		return 0, false, nil
-	}
-	// incremental_vacuum(N) returns one row per freed page; drain the result
-	// set so the pragma runs to completion.
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf("PRAGMA incremental_vacuum(%d)", batchPages))
-	if err != nil {
-		return 0, false, fmt.Errorf("incremental vacuum: %w", err)
-	}
-	for rows.Next() { //nolint:revive // draining is the work
-		// Each row is one released page; nothing to read.
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, false, fmt.Errorf("incremental vacuum rows: %w", err)
-	}
-	_ = rows.Close()
-
-	var after int64
-	if err := r.db.QueryRowContext(ctx, "PRAGMA freelist_count").Scan(&after); err != nil {
-		return 0, false, err
-	}
-	freed := (free - after) * pageSize
-	return freed, after > 0 && after < free, nil
 }
 
 // SQLiteStats reports the current database storage footprint.
@@ -252,7 +207,7 @@ func (r *Repository) Compact(ctx context.Context) (repository.CompactionResult, 
 
 	// In WAL mode VACUUM writes the rewritten database through the WAL;
 	// truncate it so the sidecar does not keep the reclaimed bytes.
-	if _, err := r.db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+	if err := sqlitemaintenance.Checkpoint(ctx, r.db); err != nil {
 		return repository.CompactionResult{}, fmt.Errorf("checkpoint after vacuum: %w", err)
 	}
 

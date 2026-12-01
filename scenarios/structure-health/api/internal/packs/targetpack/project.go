@@ -248,10 +248,15 @@ func projectRuntimeHome(c projectContract) error {
 		"cache":       {"cache", "dir", true, false, postureManaged},
 		"logs":        {"logs", "dir", true, false, postureManaged},
 		"metrics":     {"metrics", "dir", true, false, postureManaged},
-		"processes":   {"processes", "dir", true, false, postureManaged},
+		"processes":   {"processes", "dir", false, false, postureProtected},
 		"build":       {"build", "dir", true, false, postureManaged},
 		"test_runs":   {"test-runs", "dir", true, false, postureManaged},
-		"artifacts":   {"artifacts", "dir", true, false, postureManaged},
+		"artifacts":   {"artifacts", "dir", true, false, postureProtected},
+		// Protected roots delegated to scenario owners. They are durable, so they
+		// carry the protected posture rather than a storage-manager retention.
+		"evidence":       {"evidence", "dir", false, false, postureProtected},
+		"plan_artifacts": {"plan-artifacts", "dir", false, false, postureProtected},
+		"research":       {"research", "dir", false, false, postureProtected},
 	}
 	if len(c.RuntimeHome.Entries) != len(want) {
 		return fmt.Errorf("runtime_home entry count is invalid")
@@ -311,6 +316,13 @@ func projectConfigSurface(root string, c projectContract) []rules.Finding {
 	}
 	var out []rules.Finding
 	for _, entry := range entries {
+		// Advisory locks are transient by design: a producer mints one on demand
+		// and removes it when the operation ends. Requiring a contract edit for
+		// every lock name would make the surface check report churn instead of
+		// deliberate config entries.
+		if strings.HasSuffix(entry.Name(), ".lock") || entry.Name() == ".gitkeep" {
+			continue
+		}
 		if !allowed[entry.Name()] {
 			out = append(out, finding("PROJECT_CONFIG_SURFACE", "error", fmt.Sprintf("project config contains unapproved entry %q", entry.Name()), filepath.ToSlash(filepath.Join(c.Layout.ProjectConfigDir, entry.Name())), "Remove the entry or add it deliberately to layout.project_config_allowlist."))
 		}

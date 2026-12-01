@@ -4,8 +4,10 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/storage"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	healthpb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/health"
@@ -28,7 +31,6 @@ type HealthHandler struct {
 	config      *config.Config
 	monitorSvc  MonitorQuerier
 	settingsMgr SettingsProvider
-	startTime   time.Time
 }
 
 type selfMetricsProvider interface {
@@ -41,7 +43,6 @@ func NewHealthHandler(cfg *config.Config, monitorSvc MonitorQuerier, settingsMgr
 		config:      cfg,
 		monitorSvc:  monitorSvc,
 		settingsMgr: settingsMgr,
-		startTime:   time.Now(),
 	}
 }
 
@@ -56,102 +57,65 @@ func (h *HealthHandler) Health(ctx context.Context, _ *connect.Request[healthpb.
 	return connect.NewResponse(h.healthResponseToProto(h.buildHealthResponse(ctx))), nil
 }
 
+// buildHealthResponse serves the shared api-core/health envelope, so the response
+// carries the lifecycle build and start identity the control plane verifies, and
+// adds the monitor-specific fields the UI and CLI read at the top level.
 func (h *HealthHandler) buildHealthResponse(ctx context.Context) map[string]interface{} {
-	overallStatus := "healthy"
-
-	// Schema-compliant health response
-	healthResponse := map[string]interface{}{
-		"status":         overallStatus,
-		"service":        h.config.Server.ServiceName,
-		"timestamp":      time.Now().UTC().Format(time.RFC3339),
-		"readiness":      true, // Service is ready to accept requests
-		"version":        h.config.Server.Version,
-		"build_identity": strings.TrimSpace(h.config.Health.BuildIdentity),
-		"processor_active": func() bool {
-			if h.settingsMgr == nil {
-				return true
-			}
-			return h.settingsMgr.IsActive()
-		}(),
-		"maintenance_state": func() string {
-			if h.settingsMgr == nil {
-				return "unknown"
-			}
-			return h.settingsMgr.GetMaintenanceState()
-		}(),
-		"dependencies": map[string]interface{}{},
-		"metrics": map[string]interface{}{
-			"uptime_seconds": time.Since(h.startTime).Seconds(),
-		},
+	processorActive, maintenanceState := true, "unknown"
+	if h.settingsMgr != nil {
+		processorActive = h.settingsMgr.IsActive()
+		maintenanceState = h.settingsMgr.GetMaintenanceState()
 	}
 
-	dependencies := healthResponse["dependencies"].(map[string]interface{})
-
-	// 1. Check system metrics collection capability (core functionality)
-	metricsHealth := h.checkMetricsCollection(ctx)
-	dependencies["metrics_collection"] = metricsHealth
-	if metricsHealth["connected"] == false {
-		overallStatus = "degraded"
+	builder := health.New(h.config.Server.ServiceName).
+		Version(h.config.Server.Version).
+		Check(dependencyChecker("metrics_collection", func() map[string]interface{} { return h.checkMetricsCollection(ctx) }), health.Optional).
+		Check(dependencyChecker("investigation_system", h.checkInvestigationSystem), health.Optional).
+		Check(dependencyChecker("ollama", h.checkOllama), health.Optional)
+	if identity := strings.TrimSpace(h.config.Health.BuildIdentity); identity != "" {
+		builder = builder.BuildIdentity(identity)
 	}
-
-	// 2. Check investigation system (file I/O for investigations and results)
-	investigationHealth := h.checkInvestigationSystem()
-	dependencies["investigation_system"] = investigationHealth
-	if investigationHealth["connected"] == false {
-		if overallStatus == "healthy" {
-			overallStatus = "degraded"
-		}
-	}
-
-	// Check the optional external webhook integration when it is configured.
 	if h.config.Alerts.EnableWebhooks && h.config.Alerts.WebhookURL != "" {
-		webhookHealth := h.checkWebhookEndpoint()
-		dependencies["webhooks"] = webhookHealth
-		if webhookHealth["connected"] == false && overallStatus == "healthy" {
-			overallStatus = "degraded"
-		}
+		builder = builder.Check(dependencyChecker("webhooks", h.checkWebhookEndpoint), health.Optional)
 	}
-
-	// 3. Check external services (if configured)
 	if h.config.Resources.NodeRedURL != "" {
-		nodeRedHealth := h.checkNodeRed()
-		dependencies["node_red"] = nodeRedHealth
-		if nodeRedHealth["connected"] == false {
-			// Node-RED is optional, so only degrade if we were healthy
-			if overallStatus == "healthy" {
-				overallStatus = "degraded"
-			}
-		}
+		builder = builder.Check(dependencyChecker("node_red", h.checkNodeRed), health.Optional)
 	}
-
-	ollamaHealth := h.checkOllama()
-	dependencies["ollama"] = ollamaHealth
-	if ollamaHealth["connected"] == false {
-		if overallStatus == "healthy" {
-			overallStatus = "degraded"
-		}
-	}
-
-	// Update overall status and metrics
-	healthResponse["status"] = overallStatus
-
-	// Add system resource metrics if available
 	if metrics, err := h.monitorSvc.GetCurrentMetrics(ctx); err == nil && metrics != nil {
-		systemMetrics := healthResponse["metrics"].(map[string]interface{})
-		systemMetrics["cpu_usage_percent"] = metrics.CPUUsage
-		systemMetrics["memory_usage_percent"] = metrics.MemoryUsage
-		if h.settingsMgr != nil {
-			systemMetrics["active_monitoring"] = h.settingsMgr.IsActive()
-		} else {
-			systemMetrics["active_monitoring"] = true
-		}
+		builder = builder.
+			Metric("cpu_usage_percent", func(time.Time) any { return metrics.CPUUsage }).
+			Metric("memory_usage_percent", func(time.Time) any { return metrics.MemoryUsage }).
+			Metric("active_monitoring", func(time.Time) any { return processorActive })
 	}
 	if provider, ok := h.monitorSvc.(selfMetricsProvider); ok {
-		systemMetrics := healthResponse["metrics"].(map[string]interface{})
-		systemMetrics["self"] = provider.SelfMetrics()
+		builder = builder.Metric("self", func(time.Time) any { return provider.SelfMetrics() })
 	}
 
-	return healthResponse
+	recorder := httptest.NewRecorder()
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/health", nil)
+	builder.Handler()(recorder, request)
+	response := map[string]interface{}{}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		response = map[string]interface{}{"status": "unhealthy", "readiness": false, "service": h.config.Server.ServiceName}
+	}
+	response["processor_active"] = processorActive
+	response["maintenance_state"] = maintenanceState
+	return response
+}
+
+// dependencyChecker adapts a dependency probe that reports a healthutil result
+// map into an api-core health checker.
+func dependencyChecker(name string, probe func() map[string]interface{}) health.Checker {
+	return health.CheckerFunc(func(context.Context) health.CheckResult {
+		result := probe()
+		connected, _ := result["connected"].(bool)
+		check := health.CheckResult{Name: name, Connected: connected}
+		if detail, ok := result["error"].(map[string]interface{}); ok {
+			retryable, _ := detail["retryable"].(bool)
+			check.Error = health.NewErrorDetail(stringValue(detail["code"]), stringValue(detail["message"]), stringValue(detail["category"]), retryable)
+		}
+		return check
+	})
 }
 
 func (h *HealthHandler) healthResponseToProto(response map[string]interface{}) *healthpb.HealthResponse {

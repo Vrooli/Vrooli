@@ -11,20 +11,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/codefacts"
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 )
-
-const codeFactsScenarioID = "code-facts"
 
 // Surface is a detected scenario surface tagged with the language/framework
 // facts structure-health needs.
@@ -135,35 +131,17 @@ func (c CodeFactsClient) Describe(ctx context.Context, scenario, path string) (F
 		return Facts{}, err
 	}
 
-	resolver := c.Resolver
-	if resolver == nil {
-		resolver = discovery.NewResolver(discovery.ResolverConfig{})
-	}
-	httpClient := c.HTTPClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	baseURL, err := resolver.ResolveScenarioURLDefault(ctx, codeFactsScenarioID)
+	report, err := (codefacts.Client{Resolver: c.Resolver, HTTPClient: c.HTTPClient}).Describe(ctx, codefacts.SurfaceInventoryRequest(&factsv1.CodeTarget{
+		Kind:     targetKindToProto(targetKind),
+		Scenario: scenarioName,
+		Path:     rootPath,
+	}, false))
 	if err != nil {
 		f := fallbackFacts(scenarioName, targetKind, rootPath)
 		f.DegradedReason = fmt.Sprintf("Code Facts unavailable: %v", err)
 		return f, nil
 	}
-	client := factsconnect.NewCodeFactsServiceClient(httpClient, baseURL)
-	resp, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
-		Target: &factsv1.CodeTarget{
-			Kind:     targetKindToProto(targetKind),
-			Scenario: scenarioName,
-			Path:     rootPath,
-		},
-		Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SURFACES, factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS},
-	}))
-	if err != nil {
-		f := fallbackFacts(scenarioName, targetKind, rootPath)
-		f.DegradedReason = fmt.Sprintf("Code Facts unavailable: %v", err)
-		return f, nil
-	}
-	return fromCodeFacts(resp.Msg, scenarioName, targetKind, rootPath), nil
+	return fromCodeFacts(report, scenarioName, targetKind, rootPath), nil
 }
 
 func targetKindToProto(kind string) factsv1.TargetKind {

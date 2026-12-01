@@ -14,14 +14,7 @@ import (
 // macOS and Windows paths are exercised from every build target instead of
 // only compiling.
 func collectWithBackend(t *testing.T, env Env, backend func(context.Context, *builder)) Graph {
-	t.Helper()
-	normalized := env.normalized()
-	graph := &Graph{CollectedAt: normalized.Now().UTC(), Platform: "fixture"}
-	b := newBuilder(normalized, graph, grader{at: graph.CollectedAt})
-	backend(context.Background(), b)
-	b.setParents()
-	b.dropDanglingParents()
-	return *graph
+	return collectGraphForTest(t, env, "fixture", backend)
 }
 
 // scriptedRunner answers each probe by the first argument fragment that matches.

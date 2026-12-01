@@ -14,6 +14,35 @@
   },
   "storage": {
     "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "system-monitor.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "owner": "scenarios/system-monitor/api/internal/services/maintenance.go",
+          "rationale": "Age retention deletes frequent system telemetry samples."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "system-monitor.db-wal",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "system-monitor.db-shm",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",

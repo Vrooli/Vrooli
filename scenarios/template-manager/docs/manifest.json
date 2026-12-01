@@ -812,52 +812,6 @@
             ],
             "allowNotApplicable": true
           }
-        },
-        {
-          "path": "business/GO-TO-MARKET.md",
-          "docType": "go-to-market",
-          "title": "Go To Market",
-          "aliases": [
-            "gtm",
-            "launch",
-            "channels"
-          ],
-          "description": "Launch strategy, target channels, positioning, and validation experiments",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "go-to-market",
-            "channels",
-            "launch-strategy",
-            "market-validation"
-          ],
-          "maturity": "stub",
-          "requiredBy": [
-            "monetizable"
-          ],
-          "completion": "conditional",
-          "condition": "Required when the scenario has a market-facing use case or monetization hypothesis.",
-          "ownerSkills": [
-            "signal-classifier"
-          ],
-          "validation": {
-            "requiredHeadings": [
-              "Purpose Of This Document",
-              "Audience And Positioning",
-              "Channels",
-              "Launch Motion",
-              "Messaging",
-              "Validation Experiments",
-              "Cross-References"
-            ],
-            "forbiddenPlaceholders": [
-              "[TODO]"
-            ],
-            "allowNotApplicable": true
-          }
         }
       ]
     },
@@ -1409,50 +1363,6 @@
               "Secrets",
               "Threat Model",
               "Security Gaps",
-              "Cross-References"
-            ],
-            "forbiddenPlaceholders": [
-              "[TODO]"
-            ],
-            "allowNotApplicable": true
-          }
-        },
-        {
-          "path": "internal/PERFORMANCE.md",
-          "docType": "performance",
-          "title": "Performance",
-          "aliases": [
-            "perf",
-            "performance-budgets"
-          ],
-          "description": "Performance budgets, measurements, constraints, and regression procedures",
-          "audience": [
-            "developers",
-            "agents",
-            "operators"
-          ],
-          "canonicalFor": [
-            "performance",
-            "budgets",
-            "measurements"
-          ],
-          "maturity": "stub",
-          "requiredBy": [
-            "validated",
-            "deployable"
-          ],
-          "completion": "conditional",
-          "condition": "Required once the scenario has performance-sensitive UX, data, AI, or deployment targets.",
-          "ownerSkills": [
-            "performance"
-          ],
-          "validation": {
-            "requiredHeadings": [
-              "Purpose Of This Document",
-              "Budgets",
-              "Current Measurements",
-              "Known Constraints",
-              "Regression Procedure",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [

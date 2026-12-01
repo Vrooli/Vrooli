@@ -81,8 +81,7 @@ def step_classify():
                                  "scenarios": int(meta.get("totalScenarios", 0))})
             envelope["evidence"].append("tech-tree-designer/ontology/coverage")
         else:
-            child_rows = value.head(1)
-            child = child_rows[0] if child_rows else {}
+            child = program.child_envelope(value, invalid_class="invalid_response", where="classify:skill-registry")
             child_signals = child.get("signals", {})
             child_sensor_rows = child_signals.get("rows", [])
             expected_rows = {"registered-under-scenario-pack", "usage-id-present", "improve-id-present",
@@ -105,6 +104,7 @@ def step_classify():
                 diagnostic(key, reason="unreliable:child_evidence")
                 envelope["status"] = "partial"
                 envelope["errors"].append({"class": "invalid_evidence", "detail": "Skill-set child failed or returned incomplete evidence", "where": key})
+            envelope["errors"].extend(issue for issue in child.get("errors", []) if issue.get("class") == "invalid_response")
             child_meta = value.meta()
             envelope["signals"]["child"] = {
                 "status": str(child.get("status", "missing"))[:32],

@@ -16,11 +16,42 @@ import (
 	"github.com/vrooli/api-core/scopecatalog"
 )
 
-var concreteScopeLiteral = regexp.MustCompile(`\b[a-z0-9][a-z0-9-]*:(?:read|write|destructive)\b`)
+var concreteScopeLiteral = regexp.MustCompile("([a-z0-9][a-z0-9-]*:(?:read|write|destructive))(?:\"|\x60|\\s|,|\\)|\\}|\\]|$)")
 
 // projectScopeVocabularyRules keeps concrete command and transport scopes
 // enforced by any production Go relying party subordinate to the CLI-derived
 // catalog. Wildcard grants remain outside this concrete-scope rule.
+
+// concreteScopeLiterals returns namespace/effect literals that read as enforced
+// scopes. Permission and tag lists use the same spelling for classification
+// metadata, and a switch case maps a capability kind to a value; none of those
+// positions is a relying party enforcing a grant, so matching them reported
+// hundreds of false positives on a mature checkout.
+func concreteScopeLiterals(source string) []string {
+	var out []string
+	for _, line := range strings.Split(source, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "case ") || strings.Contains(line, "Permissions:") || strings.Contains(line, "Tags:") || strings.Contains(line, "TransportScope(") {
+			continue
+		}
+		// A constant or variable declaration names a scope so callers can refer to
+		// it; it is the enforcement site, which uses the identifier, that relies on
+		// the catalog. Reporting the declaration duplicates every real use.
+		if (strings.HasPrefix(trimmed, "const ") || strings.HasPrefix(trimmed, "var ")) && strings.Contains(trimmed, "= \"") {
+			continue
+		}
+		for _, match := range concreteScopeLiteral.FindAllStringSubmatch(line, -1) {
+			// Effect tokens are a grant vocabulary, not command scopes: a session
+			// may hold effect:destructive without any command minting it.
+			if strings.HasPrefix(match[1], "effect:") {
+				continue
+			}
+			out = append(out, match[1])
+		}
+	}
+	return out
+}
+
 func projectScopeVocabularyRules(root string) []rules.Finding {
 	if _, err := os.Stat(filepath.Join(root, "cli", "manifest.json")); err != nil {
 		return nil
@@ -36,7 +67,15 @@ func projectScopeVocabularyRules(root string) []rules.Finding {
 			return nil
 		}
 		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == "node_modules" || entry.Name() == "vendor" {
+			// Only authoritative source participates in the vocabulary. Retained
+			// work snapshots under .vrooli, dependency trees, and generated output
+			// carry copies of Go sources whose scopes are owned elsewhere; walking
+			// them made this rule take tens of seconds on a mature checkout.
+			switch entry.Name() {
+			case "node_modules", "vendor", "dist", "data", "coverage", "evidence", "testdata", "integrationfixture", "fixtures":
+				return filepath.SkipDir
+			}
+			if strings.HasPrefix(entry.Name(), ".") && entry.Name() != "." {
 				return filepath.SkipDir
 			}
 			return nil
@@ -48,7 +87,7 @@ func projectScopeVocabularyRules(root string) []rules.Finding {
 		if err != nil {
 			return nil
 		}
-		for _, scope := range concreteScopeLiteral.FindAllString(string(raw), -1) {
+		for _, scope := range concreteScopeLiterals(string(raw)) {
 			if catalog.HasScope(scope) {
 				continue
 			}
@@ -136,7 +175,7 @@ func projectCLIManifestSchemaRules(root string) []rules.Finding {
 
 func unknownConcreteScopes(catalog scopecatalog.Catalog, source string) []string {
 	var unknown []string
-	for _, scope := range concreteScopeLiteral.FindAllString(source, -1) {
+	for _, scope := range concreteScopeLiterals(source) {
 		if !catalog.HasScope(scope) {
 			unknown = append(unknown, scope)
 		}

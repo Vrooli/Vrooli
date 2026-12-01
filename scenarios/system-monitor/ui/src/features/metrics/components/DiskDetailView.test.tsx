@@ -66,7 +66,7 @@ describe('DiskDetailView', () => {
     expect(screen.getByText('File Descriptor Utilization')).toBeInTheDocument();
     expect(screen.getByText('Inotify Watcher Utilization')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Find Largest Files (>50MB)' }));
-    expect(screen.getByText('/var/log/app.log')).toBeInTheDocument();
+    expect(await screen.findByText('/var/log/app.log')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '3' } });
     await waitFor(() => { expect(screen.getByRole('button', { name: 'Refresh Scan' })).toBeEnabled(); });
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Scan' }));
@@ -81,7 +81,7 @@ describe('DiskDetailView', () => {
     render(<DiskDetailView detailedMetrics={null} storageIO={null} metricHistory={null} diskLastUpdated="2026-01-01T00:00:00Z" onBack={vi.fn()} />);
     expect(await screen.findByText('Awaiting disk telemetry')).toBeInTheDocument();
     expect(screen.getByText('Storage I/O metrics unavailable.')).toBeInTheDocument();
-    expect(screen.getByText('Partition information is unavailable on this platform.')).toBeInTheDocument();
+    expect(screen.getByText('No successful mount inventory is available for this request.')).toBeInTheDocument();
     expect(await screen.findByText('No successful directory scan is available for this request.')).toBeInTheDocument();
     expect(screen.getByText('No successful largest-file scan is available for this request.')).toBeInTheDocument();
     expect(screen.queryByText('No directories exceeded the scan threshold at this depth.')).not.toBeInTheDocument();

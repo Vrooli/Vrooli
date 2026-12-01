@@ -5,10 +5,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/vrooli/cli-core/cliutil"
@@ -45,16 +43,6 @@ func Decode(body []byte, dest interface{}) error {
 	return nil
 }
 
-// DecodeRaw returns the inner data payload if the body is a {success, data}
-// envelope, else returns the body unchanged. Callers that want to keep the
-// payload as json.RawMessage use this.
-func DecodeRaw(body []byte) json.RawMessage {
-	if raw, ok := unwrapEnvelope(body); ok {
-		return raw
-	}
-	return body
-}
-
 func unwrapEnvelope(body []byte) (json.RawMessage, bool) {
 	trimmed := strings.TrimSpace(string(body))
 	if !strings.HasPrefix(trimmed, "{") {
@@ -71,18 +59,6 @@ func unwrapEnvelope(body []byte) (json.RawMessage, bool) {
 		return nil, false
 	}
 	return env.Data, true
-}
-
-// BuildQuery returns url.Values with only non-empty trimmed values set.
-func BuildQuery(params map[string]string) url.Values {
-	values := url.Values{}
-	for key, value := range params {
-		value = strings.TrimSpace(value)
-		if value != "" {
-			values.Set(key, value)
-		}
-	}
-	return values
 }
 
 // ReadJSONFile loads a JSON file and returns the parsed RawMessage. An empty path
@@ -137,44 +113,4 @@ func SplitCSV(value string) []string {
 		}
 	}
 	return out
-}
-
-// MapRows renders a map as sorted `key: value` lines for ListReport output.
-func MapRows(data map[string]interface{}) []string {
-	if len(data) == 0 {
-		return []string{"(empty payload)"}
-	}
-	keys := make([]string, 0, len(data))
-	for k := range data {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	rows := make([]string, 0, len(keys))
-	for _, k := range keys {
-		rows = append(rows, fmt.Sprintf("%s: %s", k, RenderValue(data[k])))
-	}
-	return rows
-}
-
-// RenderValue formats a JSON-decoded value for human display.
-func RenderValue(value interface{}) string {
-	switch v := value.(type) {
-	case nil:
-		return "null"
-	case string:
-		return v
-	case bool:
-		return fmt.Sprintf("%t", v)
-	case float64:
-		if float64(int64(v)) == v {
-			return fmt.Sprintf("%d", int64(v))
-		}
-		return fmt.Sprintf("%g", v)
-	default:
-		data, err := json.Marshal(value)
-		if err != nil {
-			return fmt.Sprintf("%v", value)
-		}
-		return string(data)
-	}
 }

@@ -121,7 +121,7 @@ port, tier, lease, enabled. Data-retrieval contract.
 
 Request **leased** exposure of a scenario. Ensures a route (using the scenario
 name as the subdomain), ensures the scenario is running on a *fixed* UI port
-(delegated to `internal/lifecycle` via a stop+start cycle if needed), pins a
+(delegated to `internal/lifecycle` via a build-validated restart if needed), pins a
 fixed port via structure-health if the scenario only declared a range, and
 requests ingress + DNS. Mutation contract.
 

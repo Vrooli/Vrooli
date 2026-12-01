@@ -16,7 +16,7 @@ import {
 } from "@vrooli/proto-types/tech-tree-designer/v1/ontology/ontology_pb";
 
 import { ontologyClient, describeOverlayGraph, getOntologyCoverage, listCapabilities, listFulfillments, listOntologyFocus, unlinkFulfillment } from "../../api/techTree";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";

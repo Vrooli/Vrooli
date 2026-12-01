@@ -26,6 +26,7 @@ var schemaScanExcludedDirs = map[string]struct{}{
 // their original paths.
 var schemaScanExcludedPaths = map[string]struct{}{
 	filepath.Join(".vrooli", "work"): {},
+	filepath.Join(".vrooli", "tmp"):  {},
 }
 
 func projectSchemaIDRules(root string) []rules.Finding {

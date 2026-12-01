@@ -67,7 +67,13 @@ func (c *ProcessCollector) Collect(ctx context.Context) (*MetricData, error) {
 	totalProcesses := len(samples)
 	zombieProcesses, zombieCount := zombieProcessesFromSamples(samples)
 	highThreadProcesses := highThreadProcessesFromSamples(samples)
-	topProcesses, _ := GetTopProcessesByCPU(10)
+	topSamples := rankProcessSamples(samples, 10, func(a, b procsampler.ProcessSample) bool {
+		if a.CPUPct != b.CPUPct {
+			return a.CPUPct > b.CPUPct
+		}
+		return a.RSSKB > b.RSSKB
+	})
+	topProcesses := cpuProcessDetails(topSamples)
 
 	now := time.Now()
 	values := map[string]interface{}{
@@ -75,7 +81,7 @@ func (c *ProcessCollector) Collect(ctx context.Context) (*MetricData, error) {
 		"zombie_processes":  zombieProcesses,
 		"high_thread_count": highThreadProcesses,
 		"top_by_cpu":        topProcesses,
-		"process_health":    c.processHealth(ctx, totalProcesses, zombieCount, highThreadProcesses),
+		"process_health":    c.processHealth(samples, totalProcesses, zombieCount, highThreadProcesses),
 	}
 	// Process-creation rate. A fork storm is invisible in total_count because
 	// the processes are short-lived: the population stays flat while the host
@@ -125,11 +131,16 @@ func highThreadProcessesFromSamples(samples []procsampler.ProcessSample) []map[s
 		if sample.Threads <= 20 {
 			continue
 		}
-		processes = append(processes, map[string]interface{}{
+		process := map[string]interface{}{
 			"pid":     sample.PID,
 			"name":    sample.Comm,
 			"threads": sample.Threads,
-		})
+		}
+		if sample.MetricsStatus == "measured" {
+			process["cpu_percent"] = sample.CPUPct
+			process["memory_mb"] = float64(sample.RSSKB) / 1024
+		}
+		processes = append(processes, process)
 		if len(processes) >= 5 {
 			break
 		}
@@ -137,17 +148,17 @@ func highThreadProcessesFromSamples(samples []procsampler.ProcessSample) []map[s
 	return processes
 }
 
-// processHealth builds the health summary from the zombie and high-thread
-// results already computed in Collect (no re-shelling), plus a single
-// process-table scan for critical-process presence (replaces 4 pgrep forks).
-func (c *ProcessCollector) processHealth(ctx context.Context, totalProcesses, zombieCount int, highThread []map[string]interface{}) map[string]interface{} {
+// processHealth builds the health summary from the measurements and process
+// snapshot already computed in Collect; it does not scan the process table
+// again to answer the critical-process presence checks.
+func (c *ProcessCollector) processHealth(samples []procsampler.ProcessSample, totalProcesses, zombieCount int, highThread []map[string]interface{}) map[string]interface{} {
 	health := map[string]interface{}{
 		"status":             "healthy",
 		"total_count":        totalProcesses,
 		"zombie_count":       zombieCount,
 		"high_thread_count":  len(highThread),
 		"leak_candidates":    0,
-		"critical_processes": c.checkCriticalProcesses(ctx),
+		"critical_processes": criticalProcessesFromSamples(samples),
 	}
 
 	if zombieCount > 5 || len(highThread) > 10 {
@@ -166,11 +177,15 @@ var criticalProcessNames = []string{
 	"system-monitor-api",
 }
 
-// checkCriticalProcesses reports presence of each critical process using one
-// native /proc scan rather than one pgrep fork per name.
-func (c *ProcessCollector) checkCriticalProcesses(ctx context.Context) []map[string]interface{} {
-	running := c.runningCommandSet(ctx)
-
+// criticalProcessesFromSamples reports presence from the collector cycle's
+// process table snapshot, so every metric in the cycle describes the same set.
+func criticalProcessesFromSamples(samples []procsampler.ProcessSample) []map[string]interface{} {
+	running := make(map[string]struct{}, len(samples))
+	for _, sample := range samples {
+		if sample.Comm != "" {
+			running[sample.Comm] = struct{}{}
+		}
+	}
 	status := make([]map[string]interface{}, 0, len(criticalProcessNames))
 	for _, process := range criticalProcessNames {
 		status = append(status, map[string]interface{}{
@@ -179,23 +194,6 @@ func (c *ProcessCollector) checkCriticalProcesses(ctx context.Context) []map[str
 		})
 	}
 	return status
-}
-
-// runningCommandSet returns the set of running process command names from a
-// single /proc scan. On non-Linux platforms it returns nil and callers treat
-// every critical process as present (the prior behavior).
-func (c *ProcessCollector) runningCommandSet(ctx context.Context) map[string]struct{} {
-	samples, err := currentProcessSamples(ctx)
-	if err != nil {
-		return map[string]struct{}{}
-	}
-	set := map[string]struct{}{}
-	for _, sample := range samples {
-		if sample.Comm != "" {
-			set[sample.Comm] = struct{}{}
-		}
-	}
-	return set
 }
 
 // runningContains reports whether any running command name contains the target
@@ -241,20 +239,27 @@ func topProcessSamples(limit int, less func(a, b procsampler.ProcessSample) bool
 		}
 		return nil, err
 	}
-	filtered := samples[:0]
+	return rankProcessSamples(samples, limit, less), nil
+}
+
+func rankProcessSamples(samples []procsampler.ProcessSample, limit int, less func(a, b procsampler.ProcessSample) bool) []procsampler.ProcessSample {
+	if limit <= 0 {
+		return nil
+	}
+	filtered := make([]procsampler.ProcessSample, 0, len(samples))
 	for _, sample := range samples {
 		if sample.MetricsStatus != "unsupported" {
 			filtered = append(filtered, sample)
 		}
 	}
 	samples = filtered
-	sort.SliceStable(samples, func(i, j int) bool {
-		return less(samples[i], samples[j])
+	sort.SliceStable(filtered, func(i, j int) bool {
+		return less(filtered[i], filtered[j])
 	})
-	if len(samples) > limit {
-		samples = samples[:limit]
+	if len(filtered) > limit {
+		filtered = filtered[:limit]
 	}
-	return samples, nil
+	return filtered
 }
 
 func totalMemoryKB() int64 {

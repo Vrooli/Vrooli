@@ -28,11 +28,14 @@ settings-taken-too-literally bugs we have actually seen downstream.
 
 Generated `docs/internal/TESTING.md` files link to
 [shared harness recipes](../internal/TESTING-RECIPES.md) and retain scenario-local
-strategy and examples. Generated `cli/domains/README.md` files link to
-[CLI Core's domain guide](/packages/cli-core/README.md#scenario-cli-domains).
-Keep shared manuals with these owners; update incoming heading links and manifest
-requirements when consolidating older scenario copies. Preserve local obligations
-and exceptions. The recipe file is not part of the generated document set.
+strategy and examples. CLI domain authoring guidance has one home in
+[CLI Core](/packages/cli-core/README.md#scenario-cli-domains); generated scenarios
+link there from their root documentation map rather than copying a local manual.
+Keep scenario-specific command usage in `docs/reference/cli-commands.md` and
+boundary obligations in the relevant architecture/seam document. When migrating
+older copies, preserve unique local obligations, update incoming links, and remove
+manifest requirements; identical generated guides carry no local exceptions. The
+recipe file is not part of the generated document set.
 
 ## Manifest Behavior
 

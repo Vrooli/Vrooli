@@ -10,6 +10,8 @@ package validation
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"structure-health/internal/autofix"
 	"structure-health/internal/intent"
@@ -93,13 +95,39 @@ func New() *Service { return &Service{} }
 
 // Validate reconciles the target scenario and returns its structure findings.
 func (s *Service) Validate(ctx context.Context, req Request) (Response, error) {
-	describer := s.Facts
-	if describer == nil {
-		describer = profile.CodeFactsClient{}
-	}
-	facts, err := describer.Describe(ctx, req.Scenario, req.Path)
-	if err != nil {
-		return Response{}, err
+	targetKind := req.TargetKind
+	var facts profile.Facts
+	if strings.EqualFold(targetKind, "project") {
+		// Project checks read repository declarations and filesystem layout. They
+		// do not consume surfaces, parse units, or a language profile, so asking
+		// Code Facts to describe the whole repository would add tens of seconds
+		// and a large response for evidence this target never reads.
+		rootPath := strings.TrimSpace(req.TargetRoot)
+		if rootPath == "" {
+			rootPath = strings.TrimSpace(req.Path)
+		}
+		if rootPath == "" {
+			return Response{}, fmt.Errorf("project target requires a root path")
+		}
+		rootPath, err := filepath.Abs(rootPath)
+		if err != nil {
+			return Response{}, fmt.Errorf("resolve project root: %w", err)
+		}
+		scenarioName := strings.TrimSpace(req.TargetID)
+		if scenarioName == "" {
+			scenarioName = filepath.Base(rootPath)
+		}
+		facts = profile.Facts{Scenario: scenarioName, TargetKind: "project", RootPath: rootPath}
+	} else {
+		describer := s.Facts
+		if describer == nil {
+			describer = profile.CodeFactsClient{}
+		}
+		var err error
+		facts, err = describer.Describe(ctx, req.Scenario, req.Path)
+		if err != nil {
+			return Response{}, err
+		}
 	}
 	p := profile.Derive(facts)
 
@@ -116,7 +144,6 @@ func (s *Service) Validate(ctx context.Context, req Request) (Response, error) {
 		},
 	}
 
-	targetKind := req.TargetKind
 	if targetKind == "" {
 		targetKind = facts.TargetKind
 	}

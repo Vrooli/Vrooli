@@ -211,27 +211,6 @@ func sendErrorResponseV2(w http.ResponseWriter, message string, code int) {
 	})
 }
 
-func checkResourceHealth(url string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return "error"
-	}
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "disconnected"
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return "connected"
-	}
-	return "unhealthy"
-}
-
 // Processing functions (simplified stubs - implement actual logic)
 
 func (s *Server) processDiffV1(req DiffRequest) DiffResponse {

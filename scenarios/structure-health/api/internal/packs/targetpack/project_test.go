@@ -83,10 +83,13 @@ func projectFixtureJSON(t *testing.T) string {
 		{"cache", "cache", "dir", true, false, postureManaged},
 		{"logs", "logs", "dir", true, false, postureManaged},
 		{"metrics", "metrics", "dir", true, false, postureManaged},
-		{"processes", "processes", "dir", true, false, postureManaged},
+		{"processes", "processes", "dir", false, false, postureProtected},
 		{"build", "build", "dir", true, false, postureManaged},
 		{"test_runs", "test-runs", "dir", true, false, postureManaged},
-		{"artifacts", "artifacts", "dir", true, false, postureManaged},
+		{"artifacts", "artifacts", "dir", true, false, postureProtected},
+		{"evidence", "evidence", "dir", false, false, postureProtected},
+		{"plan_artifacts", "plan-artifacts", "dir", false, false, postureProtected},
+		{"research", "research", "dir", false, false, postureProtected},
 	} {
 		entry := map[string]any{
 			"path": item.path, "kind": item.kind,
@@ -209,6 +212,7 @@ func TestProjectPackIgnoresSchemaSnapshotsInEvidence(t *testing.T) {
 	write(t, root, "schemas/first.schema.json", schema)
 	write(t, root, "scenarios/demo/docs/goal/evidence/E1/preimage/first.schema.json", schema)
 	write(t, root, ".vrooli/work/delivery/task/source-before/schemas/first.schema.json", schema)
+	write(t, root, ".vrooli/tmp/disposable-proof/scenarios/demo/schemas/testing.schema.json", schema)
 
 	for _, finding := range Evaluate("project", root, "repo") {
 		if finding.Code == "REPO_SCHEMA_ID_UNIQUE" {
@@ -359,5 +363,33 @@ func TestProjectWorkspaceCommentsDoNotTriggerScenarioWorkspaceFinding(t *testing
 	write(t, root, "pnpm-workspace.yaml", "# scenarios/ must stay isolated\npackages:\n  - packages/*\nautoInstallPeers: false\nlink-workspace-packages: false\n")
 	if findings := projectWorkspaceSmells(root); len(findings) != 0 {
 		t.Fatalf("comment-only scenario reference produced findings: %v", findings)
+	}
+}
+
+func TestProjectConfigSurfaceIgnoresAdvisoryLocks(t *testing.T) {
+	root := validProjectFixture(t)
+	write(t, root, ".vrooli/.apply-admission.lock", "")
+	write(t, root, ".vrooli/apply-target-0123456789.lock", "")
+
+	if got := codes(Evaluate("project", root, "repo")); got["PROJECT_CONFIG_SURFACE"] {
+		t.Fatalf("transient advisory locks were reported as unapproved config: %v", got)
+	}
+}
+
+func TestConcreteScopeLiteralsIgnorePermissionAndTagVocabulary(t *testing.T) {
+	source := `package sample
+var read = commandCatalogEntry{Permissions: []string{"api:read"}}
+var entry = toolEntry{Tags: []string{"builtin", "effect:read"}}
+switch kind {
+case "filesystem:read", "filesystem:write":
+}
+var transport = scopecatalog.TransportScope("interactive-session:write")
+var enforced = scopecatalog.ParseScope("nutrition-planner:destructive")
+var code = "perf-audit:read-error"
+const ScopeMetricsRead = "metrics:read"
+`
+	got := concreteScopeLiterals(source)
+	if len(got) != 1 || got[0] != "nutrition-planner:destructive" {
+		t.Fatalf("scope literals = %v, want only the enforced scope", got)
 	}
 }

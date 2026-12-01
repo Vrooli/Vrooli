@@ -162,7 +162,7 @@ func (s *service) Expose(ctx context.Context, in ExposeInput) (Lease, string, in
 
 	// Ensure the scenario process is up, then publish ingress.
 	// When we just pinned a new fixed port, EnsureRunning will force a
-	// stop+start cycle (see CLIRunner) so the process binds the port from
+	// lifecycle restart (see CLIRunner) so the process binds the port from
 	// the updated service.json.
 	if err := s.runner.EnsureRunning(ctx, scenario); err != nil {
 		return Lease{}, "", 0, false, err

@@ -25,10 +25,10 @@ type MaintenanceRepository interface {
 	// than the global metrics window (e.g. large device-graph snapshots).
 	PruneCollectorMetricsBefore(ctx context.Context, collector string, cutoff time.Time) (RetentionResult, error)
 
-	// ReleaseFreePages returns free pages to the filesystem without a full
-	// rewrite (SQLite incremental vacuum) in batches of at most batchPages,
-	// releasing the write lock between batches, and reports the bytes
-	// released. It is a no-op on a file still in auto_vacuum=NONE mode.
+	// ReleaseFreePages removes free pages from the logical SQLite database in
+	// batches of at most batchPages and returns the bytes released. It releases
+	// the write lock between batches. On WAL databases the file can shrink
+	// after checkpointing. Databases in auto_vacuum=NONE release zero bytes.
 	// Backends without page-level storage return ErrNotSupported.
 	ReleaseFreePages(ctx context.Context, batchPages int64) (int64, error)
 

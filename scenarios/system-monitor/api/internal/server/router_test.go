@@ -67,9 +67,14 @@ func TestMountDebugRoutesProduction(t *testing.T) {
 	}
 }
 
-func TestMountConnectRoutesHealth(t *testing.T) {
+type connectRouteTestOptions struct {
+	investigationConfig config.Config
+	validateRunCaller   bool
+}
+
+func newConnectRouteTestServer(t *testing.T, monitor *handlermocks.MonitorQuerier, options connectRouteTestOptions) *httptest.Server {
+	t.Helper()
 	r := http.NewServeMux()
-	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{CPUUsage: 12.5, MemoryUsage: 42})
 	health := handlers.NewHealthHandler(
 		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
 		monitor,
@@ -80,11 +85,25 @@ func TestMountConnectRoutesHealth(t *testing.T) {
 	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
 	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
 	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
+	investigation := handlers.NewInvestigationHandler(
+		&options.investigationConfig,
+		newFakeInvestigationManager(),
+		newFakeScriptRunner(),
+		nil,
+	)
+	if options.validateRunCaller {
+		investigation.SetRunCallerValidator(routerOwnerVerifier{})
+	}
 	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
 
 	server := httptest.NewServer(r)
-	defer server.Close()
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestMountConnectRoutesHealth(t *testing.T) {
+	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{CPUUsage: 12.5, MemoryUsage: 42})
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := healthconnect.NewHealthServiceClient(server.Client(), server.URL)
 	resp, err := client.Health(context.Background(), connect.NewRequest(&healthpb.HealthRequest{}))
@@ -107,25 +126,10 @@ func TestMountConnectRoutesHealth(t *testing.T) {
 }
 
 func TestMountConnectRoutesMetrics(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().
 		WithCurrentMetrics(&models.MetricsResponse{CPUUsage: 12.5, MemoryUsage: 42}).
 		WithFreshMetrics(&models.MetricsResponse{CPUUsage: 88.8, MemoryUsage: 44})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := metricsconnect.NewMetricsServiceClient(server.Client(), server.URL)
 	resp, err := client.GetCurrentMetrics(context.Background(), connect.NewRequest(&metricspb.GetCurrentMetricsRequest{Fresh: true}))
@@ -139,23 +143,8 @@ func TestMountConnectRoutesMetrics(t *testing.T) {
 }
 
 func TestMountConnectRoutesReports(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := reportsconnect.NewReportsServiceClient(server.Client(), server.URL)
 	resp, err := client.GetReport(context.Background(), connect.NewRequest(&reportspb.GetReportRequest{Id: "report-1"}))
@@ -169,23 +158,8 @@ func TestMountConnectRoutesReports(t *testing.T) {
 }
 
 func TestMountConnectRoutesSettings(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := settingsconnect.NewSettingsServiceClient(server.Client(), server.URL)
 	resp, err := client.GetSettings(context.Background(), connect.NewRequest(&settingspb.GetSettingsRequest{}))
@@ -199,23 +173,8 @@ func TestMountConnectRoutesSettings(t *testing.T) {
 }
 
 func TestMountConnectRoutesCapacity(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := capacityconnect.NewCapacityServiceClient(server.Client(), server.URL)
 	resp, err := client.GetCapacityOverview(context.Background(), connect.NewRequest(&capacitypb.GetCapacityOverviewRequest{}))
@@ -232,23 +191,8 @@ func TestMountConnectRoutesCapacity(t *testing.T) {
 }
 
 func TestMountConnectRoutesMaintenance(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := maintenanceconnect.NewMaintenanceServiceClient(server.Client(), server.URL)
 	resp, err := client.MetricsRetentionPreview(context.Background(), connect.NewRequest(&maintenancepb.MetricsRetentionPreviewRequest{RetentionDays: 7}))
@@ -265,23 +209,8 @@ func TestMountConnectRoutesMaintenance(t *testing.T) {
 }
 
 func TestMountConnectRoutesScripts(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{})
 
 	client := scriptsconnect.NewScriptsServiceClient(server.Client(), server.URL)
 	resp, err := client.GetScript(context.Background(), connect.NewRequest(&scriptspb.GetScriptRequest{Id: "cpu-check"}))
@@ -298,24 +227,11 @@ func TestMountConnectRoutesScripts(t *testing.T) {
 }
 
 func TestMountConnectRoutesInvestigations(t *testing.T) {
-	r := http.NewServeMux()
 	monitor := handlermocks.NewMonitorQuerier().WithCurrentMetrics(&models.MetricsResponse{})
-	health := handlers.NewHealthHandler(
-		&config.Config{Server: config.ServerConfig{ServiceName: "system-monitor", Version: "test"}},
-		monitor,
-		nil,
-	)
-	metrics := handlers.NewMetricsHandler(&config.Config{}, monitor, nil)
-	reports := handlers.NewReportHandler(&config.Config{}, fakeReportGenerator{reports: []*models.EnhancedSystemReport{sampleReport("report-1")}}, nil)
-	settings := handlers.NewSettingsHandler(newFakeSettingsProvider(), nil)
-	capacity := handlers.NewCapacityHandler(newFakeCapacityProvider(), nil)
-	maintenance := handlers.NewMaintenanceHandler(newFakeMaintenanceProvider(), nil)
-	investigation := handlers.NewInvestigationHandler(&config.Config{Server: config.ServerConfig{APIPort: "16914"}}, newFakeInvestigationManager(), newFakeScriptRunner(), nil)
-	investigation.SetRunCallerValidator(routerOwnerVerifier{})
-	mountConnectRoutes(r, health, metrics, reports, settings, capacity, maintenance, investigation, handlers.NewDeviceGraphHandler(stubDeviceGraphProvider{}, nil), nil)
-
-	server := httptest.NewServer(r)
-	defer server.Close()
+	server := newConnectRouteTestServer(t, monitor, connectRouteTestOptions{
+		investigationConfig: config.Config{Server: config.ServerConfig{APIPort: "16914"}},
+		validateRunCaller:   true,
+	})
 
 	client := investigationsconnect.NewInvestigationsServiceClient(server.Client(), server.URL)
 	listResp, err := client.ListInvestigations(context.Background(), connect.NewRequest(&investigationspb.ListInvestigationsRequest{}))
