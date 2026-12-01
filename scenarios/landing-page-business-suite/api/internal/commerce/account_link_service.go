@@ -67,6 +67,48 @@ func (s *AccountLinkService) LookupCustomerID(userIdentity string) string {
 	return customerID.String
 }
 
+// LookupCheckoutCustomer binds provider customer reuse to the commercial
+// account. Email is a lookup hint within that scope. Legacy unscoped checkout
+// may reuse personal or pre-account purchases, but never a workspace customer.
+func (s *AccountLinkService) LookupCheckoutCustomer(ctx context.Context, userIdentity, accountID string) (string, error) {
+	user := normalizeEmail(userIdentity)
+	if user == "" {
+		return "", nil
+	}
+	scope := `AND (COALESCE(candidate.business_account_id, '') = '' OR candidate.business_account_id LIKE 'personal:%')`
+	args := []any{user}
+	if accountID != "" {
+		scope = `AND candidate.business_account_id = $2`
+		args = append(args, accountID)
+	}
+	var customerID string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT candidate.customer_id
+		FROM subscriptions candidate
+		WHERE (candidate.customer_email = $1 OR candidate.customer_id = $1)
+		  AND COALESCE(candidate.customer_id, '') <> ''
+		  `+scope+`
+		  AND NOT EXISTS (
+		    SELECT 1 FROM subscriptions other
+		    WHERE other.customer_id = candidate.customer_id
+		      AND COALESCE(other.business_account_id, '') <> COALESCE(candidate.business_account_id, '')
+		  )
+		  AND NOT EXISTS (
+		    SELECT 1 FROM checkout_sessions other
+		    WHERE other.customer_id = candidate.customer_id
+		      AND COALESCE(other.business_account_id, '') <> COALESCE(candidate.business_account_id, '')
+		  )
+		ORDER BY candidate.updated_at DESC
+		LIMIT 1`, args...).Scan(&customerID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("locate account checkout customer: %w", err)
+	}
+	return customerID, nil
+}
+
 // MigrateCustomerEmail updates all commerce records atomically. When an
 // account already exists at the new address, it preserves the used-intro flag
 // and avoids creating duplicate user records.

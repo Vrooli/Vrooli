@@ -10,9 +10,15 @@ import (
 	"fmt"
 	"io"
 	"landing-page-business-suite-api/internal/commerce"
+	"landing-page-business-suite-api/internal/content"
+	"landing-page-business-suite-api/internal/delivery"
+	"landing-page-business-suite-api/internal/metrics"
+	"os"
 	"slices"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func (c *checkoutFixture) reversal(t *testing.T, id, kind string, object map[string]any) error {
@@ -93,12 +99,45 @@ func TestJ16_DisputeFreezesUnspentAndRecordsLoss(t *testing.T) {
 func TestJ16_RefundStopsLotBeingSpendable(t *testing.T) {
 	c := newCheckout(t)
 	c.event(t, "paid", "checkout.session.completed", "paid")
+	for _, schema := range []string{content.Schema(), delivery.Schema()} {
+		if _, err := c.s.db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertRefundCohort := func(want int64) {
+		t.Helper()
+		digest, err := metrics.NewService(c.s.db).GetBusinessDigest(t.Context(), 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, cohort := range digest.GetCommerceFunnels() {
+			if cohort.GetKey() == "credit-top-up" && cohort.GetMode() == "test" {
+				if cohort.RefundedOrders == nil || cohort.GetRefundedOrders() != want || cohort.GetSteps()[1].GetValue() != 1 {
+					t.Fatalf("credit checkout refund observation = %+v, want %d", cohort, want)
+				}
+				t.Logf("test Stripe credit checkout paid=1 refund_orders=%d", want)
+				if path := os.Getenv("LPBS_REFUND_EVIDENCE"); path != "" && want == 1 {
+					payload, err := protojson.MarshalOptions{Indent: "  "}.Marshal(digest)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(path, payload, 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return
+			}
+		}
+		t.Fatal("refund-backed credit checkout cohort was unavailable")
+	}
+	assertRefundCohort(0)
 	object := map[string]any{"id": "ch_fixture", "payment_intent": "pi_fixture", "amount_refunded": c.plan.AmountCents}
 	for i := 0; i < 2; i++ {
 		if err := c.reversal(t, "refund", "charge.refunded", object); err != nil {
 			t.Fatal(err)
 		}
 	}
+	assertRefundCohort(1)
 	resp := c.s.request(t, c.s.key.Token, "after-refund", "hello")
 	resp.Body.Close()
 	if resp.StatusCode != 402 {

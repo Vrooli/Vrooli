@@ -17,6 +17,8 @@ var (
 // retain the current commerce service's email-based entitlement projection.
 type Repository interface {
 	ListForUser(context.Context, string, string) ([]Account, error)
+	// ResolveForUser checks explicit account membership. An empty request
+	// selects the user's deterministic personal account.
 	ResolveForUser(context.Context, string, string, string) (Account, error)
 	CreateForUser(context.Context, string, string, string) (Account, error)
 }

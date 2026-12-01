@@ -39,7 +39,7 @@ func (s *StripeWebhookService) recordStripeTestLifecycleReceipt(ctx context.Cont
 	billingReason := ""
 	switch eventType {
 	case "invoice.paid":
-		subscriptionID = stripeReference(object["subscription"])
+		subscriptionID = stripeInvoiceSubscription(object)
 		if subscriptionID == "" || !strings.HasPrefix(objectID, "in_") {
 			return errors.New("paid PY1 lifecycle invoice lacks invoice or subscription identity")
 		}
@@ -57,7 +57,7 @@ func (s *StripeWebhookService) recordStripeTestLifecycleReceipt(ctx context.Cont
 		externalID = "lpbs-py1-invoice:" + objectID
 		billingReason, _ = object["billing_reason"].(string)
 	case "invoice.payment_failed":
-		subscriptionID = stripeReference(object["subscription"])
+		subscriptionID = stripeInvoiceSubscription(object)
 		paymentStatus = "failed"
 	case "customer.subscription.updated":
 		subscriptionID = objectID

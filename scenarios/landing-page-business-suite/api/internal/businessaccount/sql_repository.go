@@ -68,20 +68,19 @@ func (r *SQLRepository) ResolveForUser(ctx context.Context, userID, userEmail, r
 		return Account{}, err
 	}
 	requestedID = strings.TrimSpace(requestedID)
-	query := `
+	explicit := requestedID != ""
+	if !explicit {
+		requestedID = defaultID(userID)
+	}
+	var account Account
+	err := r.db.QueryRowContext(ctx, `
 		SELECT a.id, a.display_name, a.billing_email, m.role, a.created_at
 		FROM business_accounts a
 		JOIN business_account_members m ON m.business_account_id = a.id
-		WHERE m.user_id = $1`
-	args := []any{userID}
-	if requestedID != "" {
-		query += ` AND a.id = $2`
-		args = append(args, requestedID)
-	}
-	query += ` ORDER BY a.created_at, a.id LIMIT 1`
-	var account Account
-	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&account.ID, &account.DisplayName, &account.BillingEmail, &account.Role, &account.CreatedAt); err != nil {
-		if requestedID != "" {
+		WHERE m.user_id = $1 AND a.id = $2`, userID, requestedID).
+		Scan(&account.ID, &account.DisplayName, &account.BillingEmail, &account.Role, &account.CreatedAt)
+	if err != nil {
+		if explicit {
 			return Account{}, ErrNotMember
 		}
 		return Account{}, ErrNotFound

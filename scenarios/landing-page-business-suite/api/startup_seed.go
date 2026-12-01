@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"landing-page-business-suite-api/internal/analytics"
 	"landing-page-business-suite-api/internal/commerce"
@@ -19,12 +21,38 @@ import (
 // applyRuntimeSchema applies the ordered, domain-owned declarative schemas.
 // api-core performs only additive column reconciliation for existing tables;
 // there are no migration or data-move statements at application startup.
-func applyRuntimeSchema(db StartupStore) error {
+func applyRuntimeSchema(db StartupStore) (result error) {
 	concrete, ok := db.(*sql.DB)
 	if !ok {
 		return fmt.Errorf("schema initialization requires a concrete database connection")
 	}
 	ctx := context.Background()
+	conn, err := concrete.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("open schema initialization connection: %w", err)
+	}
+	defer conn.Close()
+	// Keep PostgreSQL's schema lock and all reconciliation statements on one
+	// connection. A second startup must inspect the schema after the first
+	// finishes adding columns, including the hosted batch recovery claim.
+	const lockKey = "hashtextextended('landing-page-business-suite/runtime-schema/' || current_schema(), 0)"
+	discard := func() { _ = conn.Raw(func(any) error { return driver.ErrBadConn }) }
+	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock("+lockKey+")"); err != nil {
+		discard()
+		return fmt.Errorf("acquire runtime schema lock: %w", err)
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		var released bool
+		if err := conn.QueryRowContext(cleanup, "SELECT pg_advisory_unlock("+lockKey+")").Scan(&released); err != nil {
+			discard()
+			result = errors.Join(result, fmt.Errorf("release runtime schema lock: %w", err))
+		} else if !released {
+			discard()
+			result = errors.Join(result, errors.New("runtime schema connection did not own its advisory lock"))
+		}
+	}()
 	provider := database.SchemaProviderFunc(runtimeSchema)
 	// api-core deliberately refuses to add UNIQUE columns to an existing
 	// table because doing so can hide a data-integrity decision. These two
@@ -32,32 +60,32 @@ func applyRuntimeSchema(db StartupStore) error {
 	// rows: NULL values do not collide under a unique index, and passkey
 	// registration fills the handle for each account. Repair this specific
 	// legacy shape before the generic reconciler evaluates the declaration.
-	if err := repairLegacyWebAuthnColumns(ctx, concrete); err != nil {
+	if err := repairLegacyWebAuthnColumns(ctx, conn); err != nil {
 		return err
 	}
 	// Reconcile additive columns before executing the domain DDL. Existing
 	// deployments can contain indexes in CREATE TABLE blobs that reference
 	// columns added after the table was first created; applying those blobs
 	// first would fail before api-core gets a chance to repair the drift.
-	if err := database.ReconcileDeclaredColumns(ctx, concrete, provider); err != nil {
+	if err := database.ReconcileDeclaredColumns(ctx, conn, provider); err != nil {
 		return err
 	}
-	if err := database.ApplySchemas(ctx, concrete, provider); err != nil {
+	if err := database.ApplySchemas(ctx, conn, provider); err != nil {
 		return err
 	}
-	if err := database.VerifyDeclaredColumns(ctx, concrete, provider); err != nil {
+	if err := database.VerifyDeclaredColumns(ctx, conn, provider); err != nil {
 		return err
 	}
-	if _, err := concrete.ExecContext(ctx, analytics.IndexesSchema()); err != nil {
+	if _, err := conn.ExecContext(ctx, analytics.IndexesSchema()); err != nil {
 		return fmt.Errorf("apply analytics indexes: %w", err)
 	}
-	if _, err := concrete.ExecContext(ctx, commerce.FinancialIndexesSchema()); err != nil {
+	if _, err := conn.ExecContext(ctx, commerce.FinancialIndexesSchema()); err != nil {
 		return fmt.Errorf("apply financial indexes: %w", err)
 	}
 	return nil
 }
 
-func repairLegacyWebAuthnColumns(ctx context.Context, db *sql.DB) error {
+func repairLegacyWebAuthnColumns(ctx context.Context, db *sql.Conn) error {
 	for _, table := range []string{"admin_users", "users"} {
 		var tableExists bool
 		if err := db.QueryRowContext(ctx, `

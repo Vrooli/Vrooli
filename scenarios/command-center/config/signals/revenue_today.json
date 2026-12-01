@@ -1,7 +1,7 @@
 {
   "id": "revenue_today",
-  "label": "Revenue today",
-  "description": "Sum of successful checkout sessions in the current day.",
+  "label": "Live checkout revenue today",
+  "description": "Signed positive live Stripe checkout payments in the current day.",
   "unit": "currency",
   "format": "currency",
   "shape": "series",
@@ -14,7 +14,7 @@
     "integrationId": "landing-page-business-suite",
     "origin": "production",
     "featureId": "revenue_today",
-    "contractVersion": "revenue-summary.v1",
+    "contractVersion": "revenue-summary.v2",
     "selector": "revenue_today",
     "expectedUnit": "currency",
     "sourceTimePolicy": "producer_required"

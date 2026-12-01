@@ -29,6 +29,19 @@ func TestStripeOutcomePhaseWithoutExecutionIsNotEvaluated(t *testing.T) {
 	}
 }
 
+func TestStripeOutcomePhaseRejectsAnotherScenarioBeforeExecuting(t *testing.T) {
+	handler := Handler{outcomeRunner: func(context.Context) (*StripeOutcomeReport, error) {
+		t.Fatal("another scenario request reached the Stripe runner")
+		return nil, nil
+	}}
+	_, err := handler.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
+		Scenario: "nutrition-planner", Phase: "stripe-test-outcomes", IncludeExecution: true,
+	}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("ValidateScenario() error = %v, want invalid argument", err)
+	}
+}
+
 func TestStripeOutcomeAssessmentOnlyAdvancesObservedLevels(t *testing.T) {
 	assessment := buildStripeOutcomeAssessment("landing-page-business-suite", &StripeOutcomeReport{
 		Catalog:  CatalogReplay{Status: "passed", DonationPrice: "verified"},

@@ -15,7 +15,7 @@ import (
 // transport. Keeping this adapter beside the handler prevents the API root
 // from becoming a second account domain.
 type CommerceSource interface {
-	GetSubscriptionContext(context.Context, string) (*shared.SubscriptionStatus, error)
+	GetSubscriptionForBusinessAccountContext(context.Context, string, string) (*shared.SubscriptionStatus, error)
 	GetCreditsForBusinessAccountContext(context.Context, string, string) (*commerce.CreditsEnvelope, error)
 	GetEntitlementsForBusinessAccountContext(context.Context, string, string) (*commerce.EntitlementPayload, error)
 }
@@ -45,7 +45,11 @@ func (r commerceReader) account(ctx context.Context, user string) (string, error
 }
 
 func (r commerceReader) GetSubscriptionContext(ctx context.Context, user string) (*shared.SubscriptionStatus, error) {
-	return r.service.GetSubscriptionContext(ctx, user)
+	account, err := r.account(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	return r.service.GetSubscriptionForBusinessAccountContext(ctx, user, account)
 }
 
 func (r commerceReader) GetCreditsContext(ctx context.Context, user string) (*Credits, error) {
@@ -75,7 +79,11 @@ func (r commerceReader) GetEntitlementsContext(ctx context.Context, user string)
 	if entitlements == nil {
 		return nil, fmt.Errorf("entitlements source returned no payload")
 	}
-	return &Entitlements{Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription}, nil
+	appAccess := make([]*lpbsv1.AccountAppAccess, 0, len(entitlements.AppEntitlements))
+	for _, grant := range entitlements.AppEntitlements {
+		appAccess = append(appAccess, &lpbsv1.AccountAppAccess{AppKey: grant.AppKey, BundleKey: grant.BundleKey, Status: grant.Status})
+	}
+	return &Entitlements{Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription, AppAccess: appAccess}, nil
 }
 
 func (r commerceReader) GetCommercialContext(ctx context.Context, user, placement, capabilityID string) (*CommercialContext, error) {

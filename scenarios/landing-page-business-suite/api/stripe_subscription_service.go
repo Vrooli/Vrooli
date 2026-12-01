@@ -155,6 +155,10 @@ func (s *StripeService) CreateBillingPortalSession(ctx context.Context, userIden
 	return s.subscriptionManagementService().CreateBillingPortalSession(ctx, userIdentity, returnURL)
 }
 
+func (s *StripeService) CreateBillingPortalSessionForBusinessAccount(ctx context.Context, userIdentity, accountID, returnURL string) (*landing_page_business_suite_v1.BillingPortalResponse, error) {
+	return s.subscriptionManagementService().CreateBillingPortalSessionForBusinessAccount(ctx, userIdentity, accountID, returnURL)
+}
+
 // refreshSubscriptionFromStripe fetches subscription data from Stripe and updates local cache.
 func (s *StripeService) refreshSubscriptionFromStripe(userIdentity string, currentSubscriptionID string) (*shared.SubscriptionStatus, error) {
 	return s.refreshSubscriptionFromStripeContext(context.Background(), userIdentity, currentSubscriptionID)

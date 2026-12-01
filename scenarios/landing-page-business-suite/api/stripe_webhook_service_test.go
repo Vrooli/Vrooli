@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -354,7 +355,14 @@ func TestScopedOffersFlowThroughCheckoutWebhookAndLeaseEntitlements(t *testing.T
 		"price_audio_only":  {"cs_audio_only", "sub_audio_only"},
 		"price_full_bundle": {"cs_full_bundle", "sub_full_bundle"},
 	}
+	var currentAudioPrice atomic.Value
+	currentAudioPrice.Store("price_audio_only")
 	stripeMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/subscriptions/sub_audio_only" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"id":"sub_audio_only","customer":"cus_atomicity","customer_email":%q,"status":"active","metadata":{"business_account_id":%q},"items":{"data":[{"price":{"id":%q}}]}}`, email, accountID, currentAudioPrice.Load().(string))
+			return
+		}
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/checkout/sessions" {
 			http.NotFound(w, r)
 			return
@@ -410,6 +418,7 @@ func TestScopedOffersFlowThroughCheckoutWebhookAndLeaseEntitlements(t *testing.T
 		signature := "t=" + timestamp + ",v1=" + hex.EncodeToString(mac.Sum(nil))
 		require.NoError(t, service.HandleWebhook(payload, signature))
 	}
+	currentAudioPrice.Store("price_audio_plus")
 	sendSubscriptionEvent("evt_scoped_audio_upgrade", "customer.subscription.updated", map[string]interface{}{
 		"id": "sub_audio_only", "customer": "cus_atomicity", "customer_email": email, "status": "active",
 		"metadata": map[string]interface{}{"business_account_id": accountID, "plan_tier": "pro", "bundle_key": "business_suite"},
@@ -436,6 +445,7 @@ func TestScopedOffersFlowThroughCheckoutWebhookAndLeaseEntitlements(t *testing.T
 	assert.ElementsMatch(t, []string{"transcribe", "enhanced_export"}, effective.AppEntitlements[0].Features)
 	assert.Equal(t, int64(150), effective.AppEntitlements[0].Limits[0].Value)
 
+	currentAudioPrice.Store("price_audio_only")
 	sendSubscriptionEvent("evt_scoped_audio_downgrade", "customer.subscription.updated", map[string]interface{}{
 		"id": "sub_audio_only", "customer": "cus_atomicity", "customer_email": email, "status": "active",
 		"metadata": map[string]interface{}{"business_account_id": accountID, "plan_tier": "pro", "bundle_key": "business_suite"},

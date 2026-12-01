@@ -576,12 +576,15 @@ func registerEntitlementRoute(s *Server) {
 		if payload.SharedDecision().Warning {
 			w.Header().Set("X-Entitlement-Warning", "past_due")
 		}
-		lease, err := s.userAuthService.SignEntitlementLease(payload.LeaseClaims(identity))
+		claims := payload.LeaseClaims(identity)
+		claims.BusinessAccountID = account.ID
+		lease, err := s.userAuthService.SignEntitlementLease(claims)
 		if err != nil {
 			writeJSONError(w, http.StatusServiceUnavailable, "entitlement signing unavailable", ApiErrorTypeServerError)
 			return
 		}
 		payload.Lease = lease
+		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, payload)
 	})).Methods(http.MethodGet)
 }
@@ -719,7 +722,9 @@ func registerContentRoutes(s *Server) {
 }
 
 func registerMetricsRoutes(s *Server) {
-	metricshttp.RegisterConnectRoutes(s.router, metricsConnectDependencies(s.metricsService), s.requireMetricsReader)
+	metricsDeps := metricsConnectDependencies(s.metricsService)
+	metricsDeps.TestCommerce = s.serviceOrderHTTP != nil
+	metricshttp.RegisterConnectRoutes(s.router, metricsDeps, s.requireMetricsReader)
 }
 
 func registerFeedbackRoutes(s *Server) {

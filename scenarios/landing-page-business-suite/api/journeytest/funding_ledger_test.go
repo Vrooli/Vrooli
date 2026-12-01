@@ -70,6 +70,76 @@ func startFundingLedger(t *testing.T) map[string]string {
 	t.Fatalf("Money Ledger did not start: %s %s", startup.String(), stderr.String())
 	return nil
 }
+
+// Journal observation uses the fixture owner. Service writers only ingest
+// events under their scoped principal.
+func listJourneyLedgerPostings(ctx context.Context, fixture map[string]string, limit int32) (*connect.Response[ledgerpb.ListPostingsResponse], error) {
+	request := connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: fixture["book"], Limit: limit})
+	request.Header().Set("Authorization", "Bearer "+fixture["owner_token"])
+	return ledgerconnect.NewJournalServiceClient(http.DefaultClient, fixture["url"]).ListPostings(ctx, request)
+}
+
+func startJourneyFundingWorker(t *testing.T, s *spine, fixture map[string]string) {
+	t.Helper()
+	live := false
+	usage := commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{
+		DB:            s.db,
+		Dialect:       "postgres",
+		LimitsService: commerce.NewLimitsService(s.db, "postgres", nil),
+		LiveMode:      &live,
+		FundingLedger: func(context.Context) (string, commerce.MoneyLedgerServiceOrderTokenSource, error) {
+			return fixture["url"], serviceOrderJourneyToken(fixture["landing_page_token"]), nil
+		},
+	})
+	t.Cleanup(usage.StartReservationCleanup(10 * time.Millisecond))
+}
+
+func TestJ16_SignedCreditRefundPostsOnce(t *testing.T) {
+	c := newCheckout(t)
+	c.event(t, "paid", "checkout.session.completed", "paid")
+	config := startFundingLedger(t)
+	if _, err := c.s.db.Exec(`INSERT INTO funding_ledger_sinks VALUES(FALSE,$1,$2,$3,$4,$5,$6)`, config["url"], config["adapter"], config["book"], config["loss"], config["refund"], config["fee"]); err != nil {
+		t.Fatal(err)
+	}
+	startJourneyFundingWorker(t, c.s, config)
+
+	amount := c.plan.AmountCents / 2
+	refund := map[string]any{"id": "ch_fixture", "payment_intent": "pi_fixture", "amount_refunded": amount}
+	if err := c.reversal(t, "refund", "charge.refunded", refund); err != nil {
+		t.Fatal(err)
+	}
+	waitFundingLedgerDelivery(t, c.s)
+	postings, err := listJourneyLedgerPostings(t.Context(), config, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(postings.Msg.GetPostings()) != 1 {
+		t.Fatalf("signed refund must produce one Ledger posting: %v", postings.Msg)
+	}
+	posted := postings.Msg.GetPostings()[0]
+	event := posted.GetEvent()
+	if event.GetCategory() != "funding.credit_topup.refund" || event.GetAmountMinor() != amount ||
+		event.GetAccountId() != config["refund"] || posted.GetId() == "" {
+		t.Fatalf("unexpected signed refund posting: %v", posted)
+	}
+
+	if _, err := c.s.db.Exec(`UPDATE funding_ledger_outbox SET delivered_at=NULL WHERE category='refund'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.reversal(t, "refund", "charge.refunded", refund); err != nil {
+		t.Fatal(err)
+	}
+	waitFundingLedgerDelivery(t, c.s)
+	replayed, err := listJourneyLedgerPostings(t.Context(), config, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(replayed.Msg.GetPostings()) != 1 || replayed.Msg.GetPostings()[0].GetId() != posted.GetId() {
+		t.Fatalf("callback and outbox retries must preserve the accepted refund: %v", replayed.Msg)
+	}
+	t.Logf("signed test credit refund: %d %s to refund account, posting %s unchanged after retries", amount, event.GetCurrency(), posted.GetId())
+}
+
 func TestJ16_LedgerRollupMatchesLots(t *testing.T) {
 	c := newCheckout(t)
 	c.event(t, "paid", "checkout.session.completed", "paid")
@@ -127,17 +197,14 @@ func TestJ16_LedgerRollupMatchesLots(t *testing.T) {
 	}
 	// Production main starts this existing worker and Cleanup joins it. Prove
 	// automatic delivery rather than invoking the dispatch helper directly.
-	usage := commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{DB: c.s.db, Dialect: "postgres", LimitsService: commerce.NewLimitsService(c.s.db, "postgres", nil), LiveMode: &live})
-	stop := usage.StartReservationCleanup(10 * time.Millisecond)
-	t.Cleanup(stop)
+	startJourneyFundingWorker(t, c.s, config)
 	waitFundingLedgerDelivery(t, c.s)
 	// Simulate lost delivery acknowledgement. Replay must keep one posting.
 	if _, err := c.s.db.Exec(`UPDATE funding_ledger_outbox SET delivered_at=NULL`); err != nil {
 		t.Fatal(err)
 	}
 	waitFundingLedgerDelivery(t, c.s)
-	client := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"])
-	postings, err := client.ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(context.Background(), config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +292,7 @@ func TestJ16_LedgerRollupMatchesLots(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFundingLedgerDelivery(t, c.s)
-	postings, err = client.ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err = listJourneyLedgerPostings(context.Background(), config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,16 +339,13 @@ func assertAutomaticFundingLossOnce(t *testing.T, c *checkoutFixture, costMicros
 	if _, err := c.s.db.Exec(`INSERT INTO funding_ledger_sinks VALUES(FALSE,$1,$2,$3,$4,$5,$6)`, config["url"], config["adapter"], config["book"], config["loss"], config["refund"], config["fee"]); err != nil {
 		t.Fatal(err)
 	}
-	live := false
-	usage := commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{DB: c.s.db, Dialect: "postgres", LimitsService: commerce.NewLimitsService(c.s.db, "postgres", nil), LiveMode: &live})
-	stop := usage.StartReservationCleanup(10 * time.Millisecond)
-	t.Cleanup(stop)
+	startJourneyFundingWorker(t, c.s, config)
 	waitFundingLedgerDelivery(t, c.s)
 	if _, err := c.s.db.Exec(`UPDATE funding_ledger_outbox SET delivered_at=NULL WHERE category='loss'`); err != nil {
 		t.Fatal(err)
 	}
 	waitFundingLedgerDelivery(t, c.s)
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(context.Background(), config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

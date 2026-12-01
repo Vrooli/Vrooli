@@ -174,7 +174,7 @@ func TestMissionControlRevenueUsesTheProducerSummaryProjection(t *testing.T) {
 		return pathCheckingUpstreamClient{
 			name: "lpbs",
 			path: "/api/v1/admin/dashboard/revenue/summary",
-			body: json.RawMessage(fmt.Sprintf(`{"observed_at":%q,"mrr_minor":12500,"revenue_today_minor":3500}`, time.Now().UTC().Format(time.RFC3339Nano))),
+			body: json.RawMessage(fmt.Sprintf(`{"contract_version":"revenue-summary.v2","observed_at":%q,"mrr_minor":12500,"revenue_today_minor":3500}`, time.Now().UTC().Format(time.RFC3339Nano))),
 		}
 	}}
 	response := httptest.NewRecorder()

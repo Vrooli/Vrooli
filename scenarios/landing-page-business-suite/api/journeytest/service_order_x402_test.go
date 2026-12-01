@@ -13,9 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"landing-page-business-suite-api/internal/commerce"
@@ -187,10 +184,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	ctx := context.Background()
 	spine := newSpine(t)
 	config := startFundingLedger(t)
-	writer, err := commerce.NewMoneyLedgerTestFixtureWriter(config["url"], config["fixture_id"])
-	if err != nil {
-		t.Fatal(err)
-	}
+	writer := newTreasuryJourneyLedgerWriter(config)
 	treasury := newX402JourneyTreasury(writer, config)
 	server := httptest.NewServer(treasury)
 	defer server.Close()
@@ -279,7 +273,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	if treasury.settlementExecutions != 1 {
 		t.Fatalf("terminal LPBS replay called Treasury settlement %d times", treasury.settlementExecutions)
 	}
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(ctx, connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(ctx, config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +312,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	if treasury.settlementExecutions != 1 || treasury.cancelCalls != 2 {
 		t.Fatalf("failed verification did not cancel only its un-settled authorization: settlements=%d cancellations=%d", treasury.settlementExecutions, treasury.cancelCalls)
 	}
-	postings, err = ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(ctx, connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err = listJourneyLedgerPostings(ctx, config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

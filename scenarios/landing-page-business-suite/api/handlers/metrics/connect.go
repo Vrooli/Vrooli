@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
@@ -21,10 +23,11 @@ import (
 )
 
 type ConnectDependencies struct {
-	Tracker EventTracker
-	Reader  AnalyticsReader
-	Traffic TrafficReader
-	Revenue RevenueReader
+	Tracker      EventTracker
+	Reader       AnalyticsReader
+	Traffic      TrafficReader
+	Revenue      RevenueReader
+	TestCommerce bool
 }
 
 type RevenueReader interface {
@@ -78,6 +81,14 @@ func (h *ConnectHandler) TrackEvent(_ context.Context, request *connect.Request[
 		dimensions.ReferrerHost = referrerHost
 	}
 	trafficClass := analytics.ClassifyTraffic(request.Header().Get("User-Agent"), request.Header().Get("Cookie"), request.Header().Get("X-LPBS-Internal"))
+	if _, acquisition := data["commerce_site"]; acquisition {
+		if !h.deps.TestCommerce {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("test commerce acquisition is unavailable"))
+		}
+		if err := validateTestCommerceAcquisition(request.Peer().Addr, trafficClass, input, data); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
 	if err := h.deps.Tracker.TrackEvent(metrics.Event{EventType: input.GetEventType(), VariantSlug: slug, EventData: data, SessionID: input.GetSessionId(), VisitorID: input.GetVisitorId(), EventID: input.GetEventId(), ReferrerHost: dimensions.ReferrerHost, ReferrerKind: dimensions.ReferrerKind, DeviceClass: dimensions.DeviceClass, CountryCode: dimensions.CountryCode, UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign(), LandingPath: input.GetLandingPath(), TrafficClass: trafficClass}); err != nil {
 		var validation *metrics.ValidationError
 		if errors.As(err, &validation) {
@@ -86,6 +97,34 @@ func (h *ConnectHandler) TrackEvent(_ context.Context, request *connect.Request[
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("track event: %w", err))
 	}
 	return connect.NewResponse(&lpbsv1.TrackEventResponse{Success: true, Message: "Event tracked successfully"}), nil
+}
+
+func validateTestCommerceAcquisition(peer, trafficClass string, event *lpbsv1.TrackEventRequest, data map[string]interface{}) error {
+	host, _, err := net.SplitHostPort(peer)
+	if err != nil {
+		host = peer
+	}
+	visit, visitErr := uuid.Parse(event.GetSessionId())
+	site, _ := data["commerce_site"].(string)
+	offer, _ := data["commerce_offer"].(string)
+	version, _ := data["commerce_version"].(string)
+	versionNumber, versionErr := strconv.Atoi(version)
+	if !net.ParseIP(host).IsLoopback() || trafficClass != "internal" || event.GetVariantSlug() != "test-commerce" ||
+		visitErr != nil || visit.String() != event.GetSessionId() || !commerceAcquisitionSlug(site) || !commerceAcquisitionSlug(offer) ||
+		versionErr != nil || versionNumber < 1 || strconv.Itoa(versionNumber) != version ||
+		event.GetLandingPath() != "/services/"+offer ||
+		event.GetEventId() != "commerce:"+event.GetEventType()+":"+visit.String() {
+		return errors.New("test commerce acquisition requires a scoped loopback event with canonical site, offer, route and visit")
+	}
+	if event.GetEventType() != "page_view" && (event.GetEventType() != "click" || data["element_type"] != "cta") {
+		return errors.New("test commerce acquisition supports offer views and checkout CTA clicks")
+	}
+	return nil
+}
+
+func commerceAcquisitionSlug(value string) bool {
+	return len(value) > 0 && len(value) <= 100 && value[0] != '-' && value[len(value)-1] != '-' &&
+		strings.IndexFunc(value, func(r rune) bool { return r != '-' && (r < 'a' || r > 'z') && (r < '0' || r > '9') }) < 0
 }
 
 func (h *ConnectHandler) GetAnalyticsSummary(_ context.Context, request *connect.Request[lpbsv1.GetAnalyticsSummaryRequest]) (*connect.Response[lpbsv1.AnalyticsSummary], error) {
@@ -187,6 +226,8 @@ func (h *ConnectHandler) GetRevenueSummary(_ context.Context, _ *connect.Request
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("get revenue summary: %w", err))
 	}
 	result := &lpbsv1.RevenueSummary{
+		ContractVersion: summary.ContractVersion, UnclassifiedSubscriptions: summary.UnclassifiedSubscriptions,
+		UnclassifiedCheckoutsWindow: summary.UnclassifiedCheckoutsWindow, UnverifiedLiveCheckoutsWindow: summary.UnverifiedLiveCheckoutsWindow,
 		Currency: summary.Currency, MrrMinor: summary.MRRMinor, RevenueTodayMinor: summary.RevenueTodayMinor,
 		RevenueWindowMinor: summary.RevenueWindowMinor, ActiveSubscriptions: summary.ActiveSubscriptions,
 		SubscriptionsChurnedWindow: summary.SubscriptionsChurnedWindow, ChurnRatePercent: summary.ChurnRatePercent,

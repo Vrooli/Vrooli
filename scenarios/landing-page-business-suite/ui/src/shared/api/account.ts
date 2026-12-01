@@ -1,5 +1,5 @@
 import { createClient } from '@connectrpc/connect';
-import { AccountService, type GetEntitlementsResponse, type GetMyCreditsResponse, type GetMySubscriptionResponse } from '@vrooli/proto-types/landing-page-business-suite/v1/account_pb';
+import { AccountService } from '@vrooli/proto-types/landing-page-business-suite/v1/account_pb';
 import { SubscriptionState } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/commerce_pb';
 import { createScenarioConnectTransport } from '@vrooli/api-base';
 import { CONNECT_API_BASE } from './common';
@@ -10,11 +10,12 @@ import {
   EntitlementPayloadSchema,
 } from './schemas/billing.schema';
 import type { CreditInfo, SubscriptionInfo } from './types';
+import { normalizeTimestamp } from '../lib/protobuf-utils';
 
 const accountClient = createClient(AccountService, createScenarioConnectTransport({ baseUrl: CONNECT_API_BASE }));
 
 export function getSubscriptionInfo() {
-  return accountClient.getMySubscription({}).then((message: GetMySubscriptionResponse) => {
+  return accountClient.getMySubscription({}).then(message => {
     const status = message.status;
     const mapState = (state?: SubscriptionState) => {
       switch (state) {
@@ -38,7 +39,7 @@ export function getSubscriptionInfo() {
       plan_tier: status?.planTier,
       price_id: status?.stripePriceId,
       bundle_key: status?.bundleKey,
-      updated_at: status?.cachedAt?.toJsonString?.(),
+      updated_at: normalizeTimestamp(status?.cachedAt),
     };
     const validated = parseOrNull(SubscriptionInfoSchema, subscription, 'SubscriptionInfo');
     if (!validated) {
@@ -49,14 +50,14 @@ export function getSubscriptionInfo() {
 }
 
 export function getCreditInfo() {
-  return accountClient.getMyCredits({}).then((resp: GetMyCreditsResponse) => {
-    const balance = resp.balance ?? {};
+  return accountClient.getMyCredits({}).then(resp => {
+    const balance = resp.balance;
     const credits: CreditInfo = {
-      customer_email: balance.customerEmail ?? '',
-      balance_credits: Number(balance.balanceCredits ?? 0),
+      customer_email: balance?.customerEmail ?? '',
+      balance_credits: Number(balance?.balanceCredits ?? 0),
       bonus_credits: 0,
-      display_credits_label: resp.displayCreditsLabel ?? 'credits',
-      display_credits_multiplier: resp.displayCreditsMultiplier ?? 1,
+      display_credits_label: resp.displayCreditsLabel || 'credits',
+      display_credits_multiplier: resp.displayCreditsMultiplier || 1,
     };
     const validated = parseOrNull(CreditInfoSchema, credits, 'CreditInfo');
     if (!validated) {
@@ -67,7 +68,7 @@ export function getCreditInfo() {
 }
 
 export function getEntitlements() {
-  return accountClient.getEntitlements({}).then((resp: GetEntitlementsResponse) => {
+  return accountClient.getEntitlements({}).then(resp => {
     const mapState = (state?: SubscriptionState) => {
       switch (state) {
         case SubscriptionState.ACTIVE: return 'active';
@@ -90,8 +91,8 @@ export function getEntitlements() {
       bundle_key: resp.subscription.bundleKey,
     } : undefined;
     const credits = resp.credits ? {
-      customer_email: resp.credits.customerEmail ?? '',
-      balance_credits: Number(resp.credits.balanceCredits ?? 0),
+      customer_email: resp.credits.customerEmail,
+      balance_credits: Number(resp.credits.balanceCredits),
       bonus_credits: 0,
       display_credits_label: 'credits',
       display_credits_multiplier: 1,
@@ -101,6 +102,7 @@ export function getEntitlements() {
       plan_tier: resp.planTier,
       price_id: resp.priceId,
       features: resp.features,
+      app_access: resp.appAccess.map(grant => ({ app_key: grant.appKey, bundle_key: grant.bundleKey, status: grant.status })),
       credits,
       subscription,
       billing_cycle_start: resp.billingCycleStart,

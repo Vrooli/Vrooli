@@ -123,7 +123,7 @@ func remoteProfileRequest(readPath string) (string, map[string]string, json.RawM
 			query[key] = values[0]
 		}
 	}
-	if u.Path == "/api/v1/admin/dashboard/revenue" {
+	if u.Path == "/api/v1/admin/dashboard/revenue" || u.Path == "/api/v1/admin/dashboard/revenue/summary" {
 		return "/landing_page_business_suite.v1.AdminRevenueService/GetRevenueSummary", query, json.RawMessage(`{}`), nil
 	}
 	if !strings.Contains(u.Path, ".v1.") {

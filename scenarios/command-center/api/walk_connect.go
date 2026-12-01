@@ -14,6 +14,7 @@ import (
 type walkConnectService struct {
 	server             *Server
 	ledger             journalconnect.JournalServiceClient
+	installationLedger journalconnect.JournalServiceClient
 	resolveJournalBase func() string
 }
 

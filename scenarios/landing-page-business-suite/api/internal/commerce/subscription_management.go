@@ -91,6 +91,30 @@ func (s *SubscriptionManagementService) CreateBillingPortalSession(ctx context.C
 	if customerID == "" {
 		return nil, errors.New("no Stripe customer found for user")
 	}
+	return s.createCustomerBillingPortal(ctx, customerID, returnURL)
+}
+
+// CreateBillingPortalSessionForBusinessAccount opens the provider customer
+// linked to the selected LPBS account. Email-only discovery cannot determine
+// which workspace's subscriptions a provider customer exposes.
+func (s *SubscriptionManagementService) CreateBillingPortalSessionForBusinessAccount(ctx context.Context, userIdentity, accountID, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
+	if s.store == nil || s.requester == nil {
+		return nil, errors.New("subscription management dependencies unavailable")
+	}
+	if strings.TrimSpace(accountID) == "" {
+		return nil, ErrBusinessAccountRequired
+	}
+	customerID, err := NewAccountLinkService(s.store).LookupCheckoutCustomer(ctx, userIdentity, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if customerID == "" {
+		return nil, errors.New("no Stripe customer established for the business account")
+	}
+	return s.createCustomerBillingPortal(ctx, customerID, returnURL)
+}
+
+func (s *SubscriptionManagementService) createCustomerBillingPortal(ctx context.Context, customerID, returnURL string) (*lpbsv1.BillingPortalResponse, error) {
 	values := url.Values{"customer": {customerID}}
 	if strings.TrimSpace(returnURL) != "" {
 		values.Set("return_url", returnURL)

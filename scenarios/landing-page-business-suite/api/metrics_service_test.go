@@ -5,13 +5,84 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
 	"landing-page-business-suite-api/internal/experimentation"
 	domainmetrics "landing-page-business-suite-api/internal/metrics"
 )
+
+func TestBusinessDigestCommerceSeparatesTestAndLiveOrderCohorts(t *testing.T) {
+	db, service := setupMetricsTestDB(t)
+	_, err := db.Exec(`
+		INSERT INTO checkout_sessions(session_id, session_type, status, metadata, completed_at, created_at)
+		VALUES ('cs_test_COMMERCE1','subscription','complete','{"bundle_key":"business_suite"}', NOW()-interval '1 hour', NOW()-interval '2 hours'),
+		       ('cs_test_COMMERCE2','subscription','open','{"bundle_key":"business_suite"}', NULL, NOW()-interval '2 hours'),
+		       ('cs_live_COMMERCE1','subscription','complete','{"bundle_key":"business_suite"}', NOW()-interval '1 hour', NOW()-interval '2 hours'),
+		       ('cs_test_COMMERCE3','credits_topup','complete','{"bundle_key":"business_suite"}',NOW()-interval '1 hour', NOW()-interval '2 hours');
+		INSERT INTO py1_test_economic_receipts(stripe_event_id, checkout_session_id, payment_intent_id, run_id, outcome, amount_minor, currency,
+			payment_status, money_ledger_external_id, money_ledger_status, money_ledger_posting_id, money_ledger_receipt_id, created_at, posted_at)
+		VALUES ('evt_commerce', 'cs_test_COMMERCE1','pi_commerce','py1-commerce','subscription',1000,'usd','paid',
+			'test-commerce-external','posted','test-commerce-posting','test-commerce-receipt',NOW()-interval '1 hour',NOW()-interval '30 minutes');
+		INSERT INTO service_orders(id, job_id, idempotency_key, terms_sha256, offer_id, offer_version, amount_minor, currency, door, mode, state, ledger_receipt_id, created_at)
+		VALUES ('00000000-0000-4000-8000-000000000001','00000000-0001-4000-8000-000000000001','commerce1',repeat('0',64),'company-market-scan',1,4900,'USD','browser','sandbox','reconciled','test-service-receipt',NOW()-interval '2 hours'),
+		       ('00000000-0000-4000-8000-000000000002','00000000-0001-4000-8000-000000000002','commerce2',repeat('0',64),'company-market-scan',1,4900,'USD','agent_manager_x402','sandbox','ledger_pending',NULL,NOW()-interval '2 hours'),
+		       ('00000000-0000-4000-8000-000000000003','00000000-0001-4000-8000-000000000003','commerce3',repeat('0',64),'company-market-scan',1,4900,'USD','browser','sandbox','voided',NULL,NOW()-interval '2 hours'),
+		       ('00000000-0000-4000-8000-000000000004','00000000-0001-4000-8000-000000000004','commerce4',repeat('0',64),'other-service',1,5000,'USD','browser','sandbox','verified',NULL,NOW()-interval '2 hours');
+		INSERT INTO service_order_events(order_id,event_id,event_kind,payload_sha256,created_at)
+		SELECT o.id, o.idempotency_key || '-' || event_kind, event_kind, repeat('1',64), NOW()-interval '1 hour'
+		FROM service_orders o
+		CROSS JOIN (VALUES ('verification_passed'),('capture'),('ledger_reconciled')) stages(event_kind)
+		WHERE (o.idempotency_key IN ('commerce1','commerce2','commerce4') AND event_kind='verification_passed')
+		   OR (o.idempotency_key IN ('commerce1','commerce2') AND event_kind='capture')
+		   OR (o.idempotency_key='commerce1' AND event_kind='ledger_reconciled')
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = db.Exec(`DELETE FROM py1_test_economic_receipts WHERE stripe_event_id='evt_commerce';
+			DELETE FROM service_order_events WHERE event_id LIKE 'commerce%';
+			DELETE FROM service_orders WHERE idempotency_key IN ('commerce1','commerce2','commerce3','commerce4');
+			DELETE FROM checkout_sessions WHERE session_id IN ('cs_test_COMMERCE1','cs_test_COMMERCE2','cs_test_COMMERCE3','cs_live_COMMERCE1')`)
+	}()
+	digest, err := service.GetBusinessDigest(t.Context(), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"business-suite:live":      "started=1 completed=1 ",
+		"business-suite:test":      "started=2 completed=1 paid=1 reconciled=1 delivered=0 ",
+		"company-market-scan:test": "started=3 verified=2 paid=2 reconciled=1 delivered=0 ",
+		"other-service:test":       "started=1 verified=1 paid=0 reconciled=0 delivered=0 ",
+	}
+	for _, funnel := range digest.GetCommerceFunnels() {
+		var got strings.Builder
+		for _, step := range funnel.GetSteps() {
+			fmt.Fprintf(&got, "%s=%d ", step.GetKey(), step.GetValue())
+		}
+		key := funnel.GetKey() + ":" + funnel.GetMode()
+		if got.String() != want[key] {
+			t.Fatalf("%s = %q; want %q", key, got.String(), want[key])
+		}
+		delete(want, key)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing commerce funnels: %v", want)
+	}
+	if path := os.Getenv("LPBS_COMMERCE_DIGEST_EVIDENCE"); path != "" {
+		payload, err := protojson.MarshalOptions{Indent: "  "}.Marshal(digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, payload, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 type digestVariantReader struct{}
 

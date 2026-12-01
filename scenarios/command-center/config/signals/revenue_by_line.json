@@ -1,7 +1,7 @@
 {
   "id": "revenue_by_line",
-  "label": "Revenue by line",
-  "description": "Successful checkout revenue split by subscription, credit top-up and other session types.",
+  "label": "Live checkout revenue by line",
+  "description": "Signed positive live Stripe checkout payments by product line.",
   "unit": "currency",
   "format": "currency.compact",
   "kind": "panel",
@@ -28,13 +28,13 @@
   "source": {
     "team": "monetization",
     "binding": "scenario:landing-page-business-suite",
-    "read": "/api/v1/admin/dashboard/revenue",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
     "select": "revenue_by_line",
     "ttlSeconds": 300,
     "integrationId": "landing-page-business-suite",
     "origin": "production",
     "featureId": "revenue_by_line",
-    "contractVersion": "revenue-summary.v1",
+    "contractVersion": "revenue-summary.v2",
     "selector": "revenue_by_line",
     "expectedUnit": "currency",
     "sourceTimePolicy": "producer_required"

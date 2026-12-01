@@ -78,6 +78,9 @@ type OutcomeObservation struct {
 }
 
 func (h Handler) validateStripeOutcomes(ctx context.Context, req *connect.Request[scenariovalidationv1.ValidateScenarioRequest]) (*connect.Response[scenariovalidationv1.ValidateScenarioResponse], error) {
+	if req.Msg.GetScenario() != "landing-page-business-suite" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("stripe-test-outcomes only applies to landing-page-business-suite"))
+	}
 	if !req.Msg.GetIncludeExecution() {
 		return stripeOutcomeResponse(req.Msg.GetScenario(), &StripeOutcomeReport{
 			Status: "not_evaluated", HostEnvironment: "unknown", StripeMode: "unknown", Catalog: CatalogReplay{Status: "not_evaluated", DonationPrice: "not_evaluated"},

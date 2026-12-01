@@ -17,6 +17,7 @@ type UsageService struct {
 	logf                func(string, map[string]interface{})
 	insufficientCredits error
 	liveMode            bool
+	fundingLedger       FundingLedgerConnection
 	// serviceAuthConfigured reports whether the service-to-service credential
 	// the request gate actually checks (the shared LPBS service secret) resolves.
 	// It is a composition-owned seam so this package does not read credentials.
@@ -32,6 +33,7 @@ type UsageServiceOptions struct {
 	Log                   func(string, map[string]interface{})
 	InsufficientCredits   error
 	LiveMode              *bool
+	FundingLedger         FundingLedgerConnection
 	ServiceAuthConfigured func() bool
 }
 
@@ -48,6 +50,7 @@ func NewUsageServiceWithOptions(opts UsageServiceOptions) *UsageService {
 		logf:                  opts.Log,
 		insufficientCredits:   opts.InsufficientCredits,
 		liveMode:              liveMode,
+		fundingLedger:         opts.FundingLedger,
 		serviceAuthConfigured: opts.ServiceAuthConfigured,
 	}
 }
@@ -302,7 +305,7 @@ func (s *UsageService) StartReservationCleanup(interval time.Duration) func() {
 			select {
 			case <-ticker.C:
 				if s.dialect != "sqlite" {
-					if _, err := DispatchFundingLedger(ctx, s.db); err != nil {
+					if _, err := dispatchFundingLedger(ctx, s.db, s.liveMode, s.fundingLedger); err != nil {
 						s.log("funding_ledger_dispatch_failed", map[string]interface{}{"error": err.Error()})
 					}
 				}

@@ -343,7 +343,13 @@ The database stores runtime state (sessions, subscriptions, metrics) rather than
 - `checkout_sessions` — Stripe checkout tracking
 - `subscriptions`, `subscription_schedules` — subscription lifecycle cache
 - `subscription_tier_limits` — per-tier usage limits
+- `business_account_credit_lifecycle` — account credit reservation and settlement state for authorized apps
 - Download tables (apps/artifacts/storage) for gated assets
+
+The commerce schema declares the hosted credit lifecycle columns and their
+defaults. Runtime startup locks the target PostgreSQL schema and reconciles
+missing additive columns from that declaration. Existing settlement values
+stay in place.
 
 > **Note:** Legacy `bundle_products`/`bundle_prices` tables may still exist for migrations, but pricing is now sourced from `.vrooli/plans.json`.
 

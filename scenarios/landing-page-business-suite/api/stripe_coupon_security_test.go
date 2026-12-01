@@ -4,212 +4,151 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"landing-page-business-suite-api/internal/businessaccount"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
-// TestCoupon_PaymentTimeEligibilityRecheck verifies that a second eligibility check
-// is performed at invoice.paid time for subscription_create events with intro coupons.
+// TestCoupon_PaymentTimeEligibilityRecheck verifies that an intro coupon is
+// rechecked when Stripe reports the first subscription invoice as paid.
 func TestCoupon_PaymentTimeEligibilityRecheck(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	// Set up bundle product for ConfigureStripeService
-	upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 100, 0.001, "credits")
-
-	// Recreate the minimum tables the scenario needs; payment_anomaly_log is
-	// created by setupTestDB via the declarative runtime schema.
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
-		DELETE FROM payment_anomaly_log;
- 
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255) NOT NULL,
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			created_at TIMESTAMP DEFAULT NOW()
-		);
-	`)
-	require.NoError(t, err)
-
-	// Create a user who has already used their intro coupon
-	_, err = db.Exec(`INSERT INTO users (email, has_used_intro) VALUES ($1, TRUE)`, "ineligible@example.com")
-	require.NoError(t, err)
-
-	// Configure service with intro coupon enabled
-	cfg := DefaultStripeTestConfig().
-		WithKeys("pk_test", "sk_test", "whsec_test").
-		WithIntroCoupon(true, map[string]string{"pro": "coupon_intro_pro"})
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	// Simulate invoice.paid webhook with billing_reason = subscription_create
-	event := map[string]interface{}{
-		"id":   "evt_invoice_intro_check",
-		"type": "invoice.paid",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"subscription":   "sub_intro_123",
-				"customer":       "cus_intro_123",
-				"customer_email": "ineligible@example.com",
-				"billing_reason": "subscription_create",
-				"discount": map[string]interface{}{
-					"coupon": map[string]interface{}{
-						"id": "coupon_intro_pro",
-					},
-				},
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
-	require.NoError(t, err)
-
-	// Verify that an anomaly was logged for ineligible user at payment time
-	var anomalyCount int
-	var anomalyType string
-	err = db.QueryRow(`SELECT COUNT(*), MAX(anomaly_type) FROM payment_anomaly_log WHERE email = $1 AND subject_kind = 'intro_coupon'`, "ineligible@example.com").Scan(&anomalyCount, &anomalyType)
-	require.NoError(t, err)
-	assert.Equal(t, 1, anomalyCount, "should log exactly one anomaly")
-	assert.Equal(t, "ineligible_at_payment", anomalyType, "anomaly type should be 'ineligible_at_payment'")
+	testIntroCouponPayment(t, "ineligible@example.com", true, "ineligible_at_payment")
 }
 
-// TestCoupon_EligibleUser_NoAnomalyLogged verifies that eligible users don't get anomaly logged.
 func TestCoupon_EligibleUser_NoAnomalyLogged(t *testing.T) {
+	testIntroCouponPayment(t, "eligible@example.com", false, "")
+}
+
+func testIntroCouponPayment(t *testing.T, email string, usedIntro bool, wantAnomaly string) {
+	t.Helper()
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
-
-	// Set up bundle product for ConfigureStripeService
-	upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 100, 0.001, "credits")
-
-	// Create tables (payment_anomaly_log is provided by setupTestDB's runtime schema).
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
-		DELETE FROM payment_anomaly_log;
- 
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255) NOT NULL,
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			created_at TIMESTAMP DEFAULT NOW()
-		);
-	`)
+	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 100, 0.001, "credits")
+	insertBundlePrice(t, db, productID, "price_intro_invoice", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 100, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	accountID := introCheckoutPersonalAccount(t, db, email)
+	const (
+		customer     = "cus_intro_invoice"
+		subscription = "sub_intro_invoice"
+		coupon       = "coupon_intro_pro"
+		secret       = "whsec_test"
+	)
+	_, err := db.ExecContext(t.Context(), `
+		UPDATE users SET has_used_intro=$2 WHERE email=$1
+	`, email, usedIntro)
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO subscriptions (subscription_id,customer_id,customer_email,business_account_id,status,plan_tier,price_id,bundle_key)
+		VALUES ($1,$2,$3,$4,'past_due','pro','price_intro_invoice','business_suite')
+	`, subscription, customer, email, accountID)
 	require.NoError(t, err)
 
-	// Create an eligible user (has_used_intro = FALSE)
-	_, err = db.Exec(`INSERT INTO users (email, has_used_intro) VALUES ($1, FALSE)`, "eligible@example.com")
-	require.NoError(t, err)
+	var reads atomic.Int32
+	metadataSynced := make(chan struct{}, 1)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case http.MethodGet + " /v1/subscriptions/" + subscription:
+			reads.Add(1)
+			_, _ = fmt.Fprintf(w, `{"id":%q,"customer":%q,"customer_email":%q,"status":"active","metadata":{"business_account_id":%q,"bundle_key":"business_suite"},"items":{"data":[{"price":{"id":"price_intro_invoice"}}]}}`, subscription, customer, email, accountID)
+		case http.MethodPost + " /v1/customers/" + customer:
+			if err := r.ParseForm(); err != nil {
+				t.Errorf("parse customer metadata: %v", err)
+				http.Error(w, "invalid fixture form", http.StatusBadRequest)
+				return
+			}
+			assert.Equal(t, "true", r.Form.Get("metadata[has_used_intro]"))
+			assert.Equal(t, coupon, r.Form.Get("metadata[intro_coupon_id]"))
+			_, _ = fmt.Fprintf(w, `{"id":%q}`, customer)
+			select {
+			case metadataSynced <- struct{}{}:
+			default:
+				t.Error("duplicate customer metadata request")
+			}
+		default:
+			t.Errorf("unexpected provider request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(provider.Close)
 
-	cfg := DefaultStripeTestConfig().
-		WithKeys("pk_test", "sk_test", "whsec_test").
-		WithIntroCoupon(true, map[string]string{"pro": "coupon_intro_pro"})
-	service := ConfigureStripeService(t, db, cfg, nil)
+	cfg := DefaultStripeTestConfig().WithKeys("pk_test", "sk_test", secret).WithIntroCoupon(true, map[string]string{"pro": coupon})
+	service := ConfigureStripeService(t, db, cfg, provider)
+	eligible, err := service.checkIntroEligibility(t.Context(), email)
+	require.NoError(t, err)
+	require.Equal(t, !usedIntro, eligible)
 
 	event := map[string]interface{}{
-		"id":   "evt_invoice_eligible",
-		"type": "invoice.paid",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"subscription":   "sub_eligible_123",
-				"customer":       "cus_eligible_123",
-				"customer_email": "eligible@example.com",
-				"billing_reason": "subscription_create",
-				"discount": map[string]interface{}{
-					"coupon": map[string]interface{}{
-						"id": "coupon_intro_pro",
-					},
-				},
-			},
-		},
+		"id": "evt_invoice_intro_check", "type": "invoice.paid",
+		"data": map[string]interface{}{"object": map[string]interface{}{
+			"subscription": subscription, "customer": customer, "customer_email": email,
+			"billing_reason": "subscription_create",
+			"discount":       map[string]interface{}{"coupon": map[string]string{"id": coupon}},
+			"lines": map[string]interface{}{"data": []interface{}{
+				map[string]interface{}{"price": map[string]string{"id": "price_intro_invoice"}},
+			}},
+		}},
+	}
+	payload, err := json.Marshal(event)
+	require.NoError(t, err)
+	require.NoError(t, service.HandleWebhook(payload, createTestSignature(string(payload), secret)))
+	require.EqualValues(t, 1, reads.Load(), "account-bound invoice must refresh the provider subscription")
+	select {
+	case <-metadataSynced:
+	case <-time.After(3 * time.Second):
+		t.Fatal("intro coupon redemption did not reach the synthetic Stripe customer")
 	}
 
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
+	var status, boundAccount string
+	require.NoError(t, db.QueryRowContext(t.Context(), `
+		SELECT status,business_account_id FROM subscriptions WHERE subscription_id=$1
+	`, subscription).Scan(&status, &boundAccount))
+	require.Equal(t, "active", status)
+	require.Equal(t, accountID, boundAccount)
 
-	err = service.HandleWebhook(payload, signatureHeader)
+	var uses int
+	require.NoError(t, db.QueryRowContext(t.Context(), `
+		SELECT COUNT(*) FROM intro_coupon_usage
+		WHERE email=$1 AND stripe_customer_id=$2 AND coupon_id=$3 AND subscription_id=$4 AND plan_tier='pro'
+	`, email, customer, coupon, subscription).Scan(&uses))
+	require.Equal(t, 1, uses, "both payments record coupon usage")
+	eligible, err = service.checkIntroEligibility(t.Context(), email)
 	require.NoError(t, err)
+	require.False(t, eligible)
 
-	// Verify no anomaly was logged
 	var anomalyCount int
-	err = db.QueryRow(`SELECT COUNT(*) FROM payment_anomaly_log WHERE email = $1 AND subject_kind = 'intro_coupon'`, "eligible@example.com").Scan(&anomalyCount)
+	var anomalyType string
+	require.NoError(t, db.QueryRowContext(t.Context(), `
+		SELECT COUNT(*), COALESCE(MAX(anomaly_type),'') FROM payment_anomaly_log
+		WHERE email=$1 AND subject_kind='intro_coupon'
+	`, email).Scan(&anomalyCount, &anomalyType))
+	if wantAnomaly == "" {
+		require.Zero(t, anomalyCount, "eligible users should have no payment anomaly")
+		return
+	}
+	require.Equal(t, 1, anomalyCount, "ineligible users should have one payment anomaly")
+	require.Equal(t, wantAnomaly, anomalyType)
+}
+
+func introCheckoutPersonalAccount(t *testing.T, db *sql.DB, email string) string {
+	t.Helper()
+	auth := newUserAuthServiceForTest(db, nil)
+	require.NotNil(t, auth)
+	user, err := auth.GetOrCreateUser(t.Context(), email)
 	require.NoError(t, err)
-	assert.Equal(t, 0, anomalyCount, "should not log anomaly for eligible user")
+	account, err := businessaccount.NewSQLRepository(db).ResolveForUser(t.Context(), user.ID, email, "")
+	require.NoError(t, err)
+	return account.ID
 }
 
 // TestCoupon_EmailMigration_IntroFlagCarriesOver verifies that the has_used_intro

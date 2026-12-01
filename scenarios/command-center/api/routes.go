@@ -27,7 +27,7 @@ func (s *Server) setupRoutes() {
 	s.registerDashboardRoutes()
 	s.registerGapRoutes()
 	s.registerBoardRoutes()
-	walkPath, walkHandler := walkconnect.NewWalkServiceHandler(walkConnectService{server: s})
+	walkPath, walkHandler := walkconnect.NewWalkServiceHandler(newWalkService(s))
 	s.router.PathPrefix(walkPath).Handler(walkHandler)
 	s.registerDebugRoutes()
 	s.registerIntegrationRoutes()

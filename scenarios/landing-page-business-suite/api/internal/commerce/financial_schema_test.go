@@ -3,6 +3,8 @@ package commerce
 import (
 	"strings"
 	"testing"
+
+	"github.com/vrooli/api-core/database"
 )
 
 func TestFinancialSchemaOwnsCommerceRuntimeTables(t *testing.T) {
@@ -12,9 +14,21 @@ func TestFinancialSchemaOwnsCommerceRuntimeTables(t *testing.T) {
 			t.Errorf("missing %s", table)
 		}
 	}
-	for _, migration := range []string{"add column if not exists contract_version", "add column if not exists usd_budget_micros", "add column if not exists cost_multiplier"} {
-		if !strings.Contains(sql, migration) {
-			t.Errorf("missing lifecycle forward migration %q", migration)
+	want := map[string]string{
+		"contract_version":  "CONTRACT_VERSION INTEGER NOT NULL DEFAULT 0",
+		"usd_budget_micros": "USD_BUDGET_MICROS BIGINT NOT NULL DEFAULT 0",
+		"cost_multiplier":   "COST_MULTIPLIER BIGINT NOT NULL DEFAULT 0",
+	}
+	for _, column := range database.DeclaredColumnDefs(FinancialSchema())["business_account_credit_lifecycle"] {
+		if definition, ok := want[column.Name]; ok {
+			got := strings.Join(strings.Fields(strings.ToUpper(column.Definition)), " ")
+			if got != definition {
+				t.Errorf("lifecycle column %s = %q, want %q", column.Name, got, definition)
+			}
+			delete(want, column.Name)
 		}
+	}
+	for name := range want {
+		t.Errorf("missing lifecycle column %s", name)
 	}
 }

@@ -45,14 +45,11 @@ func expectRevenueSummaryQueries(mock sqlmock.Sqlmock, mrr, today, window float6
 	mock.ExpectQuery("revenue-subscriptions").WillReturnRows(
 		sqlmock.NewRows([]string{"mrr", "active", "trials", "currency", "currencies"}).AddRow(mrr, active, trials, currency, currencies),
 	)
-	mock.ExpectQuery("(?s)SELECT COALESCE\\(SUM\\(amount_cents\\)").WillReturnRows(
-		sqlmock.NewRows([]string{"sum"}).AddRow(today),
+	mock.ExpectQuery("WITH stripe_checkout_evidence").WithArgs(currency).WillReturnRows(
+		sqlmock.NewRows([]string{"today", "window", "unclassified", "unverified"}).AddRow(int64(today), int64(window), 0, 0),
 	)
-	mock.ExpectQuery("(?s)SELECT COALESCE\\(SUM\\(amount_cents\\)").WillReturnRows(
-		sqlmock.NewRows([]string{"sum"}).AddRow(window),
-	)
-	mock.ExpectQuery("(?s)SELECT COUNT\\(\\*\\) FILTER").WillReturnRows(
-		sqlmock.NewRows([]string{"count"}).AddRow(churned),
+	mock.ExpectQuery("WITH mode_evidence").WillReturnRows(
+		sqlmock.NewRows([]string{"churned", "unclassified"}).AddRow(churned, 0),
 	)
 	mock.ExpectQuery("revenue-business-credit-lots").WillReturnRows(
 		sqlmock.NewRows([]string{"sum"}).AddRow(creditBalance),
@@ -72,7 +69,7 @@ func expectRevenueSummaryQueries(mock sqlmock.Sqlmock, mrr, today, window float6
 			lineResult.AddRow(line.Key, line.AmountMinor, line.Transactions)
 		}
 	}
-	mock.ExpectQuery("(?s)SELECT COALESCE\\(NULLIF\\(session_type").WillReturnRows(lineResult)
+	mock.ExpectQuery("WITH stripe_checkout_evidence").WithArgs(currency).WillReturnRows(lineResult)
 }
 
 func TestRevenueSummarySplitsRevenueByCheckoutLine(t *testing.T) { // [REQ:FIN-REVENUE-001]

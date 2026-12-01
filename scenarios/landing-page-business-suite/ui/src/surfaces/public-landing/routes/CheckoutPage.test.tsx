@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import { CheckoutPage } from './CheckoutPage';
 import * as api from '../../../shared/api';
@@ -97,6 +98,27 @@ describe('CheckoutPage', () => {
         price_id: 'price_solo',
       }));
     });
+  });
+
+  it('shows the scoped offer name and amount before signing the checkout terms', async () => {
+    getPlans.mockResolvedValue({ ...pricing, monthly: [{
+      ...pricing.monthly[0]!, plan_name: 'Audio Tools', amount_cents: 1000, stripe_price_id: 'price_audio',
+      metadata: { app_entitlements: { 'audio-tools': { features: ['transcribe'] } } },
+    }] });
+    renderCheckout('/checkout?price_id=price_audio&business_account_id=personal-test');
+    expect(await screen.findByRole('heading', { name: 'Audio Tools', level: 2 })).toBeVisible();
+    expect(screen.getByText('$10 / month')).toBeVisible();
+    expect(screen.getByText(/this subscription is for Audio Tools/)).toBeVisible();
+    expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_audio', business_account_id: 'personal-test' }));
+  });
+
+  it.each([Code.PermissionDenied, Code.Unauthenticated])('directs an unavailable checkout account to sign-in (%s)', async code => {
+    createCheckoutSession.mockRejectedValue(new ConnectError('owner denial', code));
+    renderCheckout('/checkout?price_id=price_solo&business_account_id=personal-test');
+
+    expect(await screen.findByText('Sign in to the account selected for this checkout.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'View your account' })).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('button', { name: 'Retry checkout' })).toBeNull();
   });
 
   it('shows a retryable load error when the plan catalog cannot be fetched', async () => {

@@ -1,7 +1,7 @@
 {
   "id": "revenue_mrr",
-  "label": "Monthly recurring revenue",
-  "description": "Rolling MRR computed from Stripe subscriptions.",
+  "label": "Live monthly recurring revenue",
+  "description": "MRR from qualified live Stripe subscriptions.",
   "unit": "currency",
   "format": "currency.compact",
   "shape": "series",
@@ -14,7 +14,7 @@
     "integrationId": "landing-page-business-suite",
     "origin": "production",
     "featureId": "revenue_mrr",
-    "contractVersion": "revenue-summary.v1",
+    "contractVersion": "revenue-summary.v2",
     "selector": "revenue_mrr",
     "expectedUnit": "currency",
     "sourceTimePolicy": "producer_required"

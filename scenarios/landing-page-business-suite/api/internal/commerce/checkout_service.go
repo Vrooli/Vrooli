@@ -126,7 +126,11 @@ func (s *CheckoutService) create(ctx context.Context, priceID, successURL, cance
 		values.Set("customer_email", customerEmail)
 		values.Set("metadata[user_identity]", customerEmail)
 	}
-	if customerID := NewAccountLinkService(s.store).LookupCustomerID(customerEmail); customerID != "" {
+	customerID, err := NewAccountLinkService(s.store).LookupCheckoutCustomer(ctx, customerEmail, businessAccountID)
+	if err != nil {
+		return nil, err
+	}
+	if customerID != "" {
 		values.Del("customer_email")
 		values.Set("customer", customerID)
 	}

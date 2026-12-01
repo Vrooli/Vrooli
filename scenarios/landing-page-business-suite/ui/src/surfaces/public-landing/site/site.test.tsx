@@ -159,7 +159,7 @@ describe('contact page', () => {
 
 describe('thank-you page', () => {
   it.each([
-    ['/thank-you?type=checkout', 'You are all set.'],
+    ['/thank-you?type=checkout', 'Check your subscription.'],
     ['/thank-you?type=message', 'Message received.'],
     ['/thank-you?type=unknown', 'Message received.'],
   ])('confirms %s', async (path, heading) => {

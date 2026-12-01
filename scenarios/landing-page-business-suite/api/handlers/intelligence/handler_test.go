@@ -346,22 +346,37 @@ func TestBillingAuthorityErrorsAreActionableAndDistinct(t *testing.T) {
 }
 
 func TestHTTPAdmissionRejectsMissingVerifiedBillingScopeBeforeSideEffects(t *testing.T) {
-	for _, account := range []string{"", "acct-selected"} {
+	for _, tc := range []struct {
+		name        string
+		requested   string
+		resolved    string
+		hasResolver bool
+		status      int
+		code        string
+	}{
+		{name: "missing billing account", status: 403, code: "billing_account_required"},
+		{name: "default account unavailable", hasResolver: true, status: 403, code: "forbidden"},
+		{name: "resolved default without billing scope", hasResolver: true, resolved: "acct-default", status: 503, code: "billing_scope_unavailable"},
+		{name: "requested account without billing scope", hasResolver: true, requested: "acct-selected", resolved: "acct-selected", status: 503, code: "billing_scope_unavailable"},
+	} {
 		for _, route := range []string{"chat", "stream", "inference", "inference-stream"} {
-			t.Run(route+"/"+account, func(t *testing.T) {
-				h := New(Dependencies{
+			t.Run(route+"/"+tc.name, func(t *testing.T) {
+				deps := Dependencies{
 					Service:         intelligence.NewMeteredInferenceService(intelligence.MeteredInferenceServiceOptions{}),
 					UserRateLimiter: allowLimiter{}, IPRateLimiter: allowLimiter{}, IPKeyFunc: func(*http.Request) string { return "ip" },
 					UserID: func(context.Context) string { return "user" }, UserIdentity: func(context.Context) string { return "actor@example.test" },
-					ResolveBusinessAccount: func(_ context.Context, user, actor, id string) (string, error) {
-						if user != "user" || actor != "actor@example.test" {
-							t.Fatal("lost principal")
-						}
-						return id, nil
-					},
 					WriteJSONError: writeTestError, Log: func(string, map[string]interface{}) {}, LogError: func(string, map[string]interface{}) {},
-				})
-				payload := map[string]any{"business_account_id": account, "messages": []map[string]string{{"role": "user", "content": "hello"}}, "metadata": map[string]string{"app_bundle_key": "caller-controlled"}}
+				}
+				if tc.hasResolver {
+					deps.ResolveBusinessAccount = func(_ context.Context, user, actor, id string) (string, error) {
+						if user != "user" || actor != "actor@example.test" || id != tc.requested {
+							t.Fatalf("account resolver received unexpected principal or selection: %q %q %q", user, actor, id)
+						}
+						return tc.resolved, nil
+					}
+				}
+				h := New(deps)
+				payload := map[string]any{"business_account_id": tc.requested, "messages": []map[string]string{{"role": "user", "content": "hello"}}, "metadata": map[string]string{"app_bundle_key": "caller-controlled"}}
 				if route == "inference" || route == "inference-stream" {
 					payload["role"] = "code.default"
 				} else {
@@ -380,9 +395,11 @@ func TestHTTPAdmissionRejectsMissingVerifiedBillingScopeBeforeSideEffects(t *tes
 				case "inference-stream":
 					h.InferenceStream()(w, r)
 				}
-				status, code := 503, "billing_scope_unavailable"
-				if account == "" {
-					status, code = 403, "billing_account_required"
+				status, code := tc.status, tc.code
+				// Owner-scoped inference checks caller authority before the
+				// metered service can reject a missing account.
+				if !tc.hasResolver && (route == "inference" || route == "inference-stream") {
+					status, code = 503, "billing_scope_unavailable"
 				}
 				if w.Code != status || !bytes.Contains(w.Body.Bytes(), []byte(code)) {
 					t.Fatalf("status=%d body=%s", w.Code, w.Body)

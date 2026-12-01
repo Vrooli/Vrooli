@@ -71,6 +71,13 @@ func TestRuntimeSchemaIsDeclarativeAndCoversRuntimeTables(t *testing.T) {
 	}
 }
 
+func TestRuntimeSchemaIncludesBatchRecoveryStore(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(runtimeSchema(), "CREATE TABLE IF NOT EXISTS ai_batch_deliveries") {
+		t.Fatal("the server must initialize the batch recovery store before starting its worker")
+	}
+}
+
 func TestHealthEndpoint(t *testing.T) {
 	t.Run("optional sign-in gaps degrade while database readiness stays available", func(t *testing.T) {
 		srv, cleanup := newHealthTestServer(t)

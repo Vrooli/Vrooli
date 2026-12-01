@@ -156,6 +156,9 @@ type AccountServicer interface {
 // BusinessAccountUsageServicer persists the selected billing audience and the
 // authenticated actor as separate identities. Account-scoped inference fails
 // closed when this owner interface is unavailable.
+//
+// seam: BusinessAccountUsageServicer keeps inference orchestration separate
+// from the account wallet.
 type BusinessAccountUsageServicer interface {
 	ReserveBusinessAccountCredits(context.Context, string, string, string, string, int64) (string, error)
 	ReserveBusinessAccountCreditsWithID(context.Context, string, string, string, string, int64, string) (string, bool, error)

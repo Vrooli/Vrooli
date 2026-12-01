@@ -75,12 +75,7 @@ func TestServiceOrderRequestRejectsUnknownDoorBeforePersistence(t *testing.T) {
 }
 
 func TestCompanyMarketScanRequestEnforcesItsPublishedInputLimit(t *testing.T) {
-	base := BeginServiceOrderRequest{
-		Quote: ServiceOrderQuote{OfferID: "company-market-scan", OfferVersion: 1, AmountMinor: 4900, Currency: "USD"},
-		Door:  ServiceOrderDoorBrowser, IdempotencyKey: "bounded-input-test",
-		JobInput: json.RawMessage(`{"sector":"Battery storage"}`),
-	}
-	if err := validateServiceOrderRequest(base); err != nil {
+	if err := validateCompanyMarketScanInput(json.RawMessage(`{"sector":"Battery storage"}`)); err != nil {
 		t.Fatalf("valid sector request rejected: %v", err)
 	}
 	for name, input := range map[string]string{
@@ -90,9 +85,7 @@ func TestCompanyMarketScanRequestEnforcesItsPublishedInputLimit(t *testing.T) {
 		"over limit":    `{"sector":"` + strings.Repeat("x", 501) + `"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			request := base
-			request.JobInput = json.RawMessage(input)
-			if err := validateServiceOrderRequest(request); err == nil {
+			if err := validateCompanyMarketScanInput(json.RawMessage(input)); err == nil {
 				t.Fatalf("invalid job input %s was accepted", name)
 			}
 		})

@@ -2,16 +2,18 @@ package main
 
 import (
 	_ "embed"
+	"net/http"
 
 	"command-center/cli/domains"
 
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 const (
-	appName        = "command-center"
-	appVersion     = "0.1.0"
-	defaultAPIBase = ""
+	appName    = "command-center"
+	appVersion = "0.1.0"
 )
 
 var (
@@ -29,11 +31,10 @@ type App struct {
 
 func NewApp() (*App, error) {
 	app := &App{}
-	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
+	options := cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
 		Description:      "Command Center CLI",
-		DefaultAPIBase:   defaultAPIBase,
 		ExtraAPIEnvVars:  []string{"API_BASE_URL", "VITE_API_BASE_URL"},
 		BuildFingerprint: buildFingerprint,
 		BuildTimestamp:   buildTimestamp,
@@ -43,7 +44,13 @@ func NewApp() (*App, error) {
 		SubcommandGroups: func(core *cliapp.ScenarioApp) []cliapp.SubcommandGroup {
 			return domains.SubcommandGroups(core, cliManifest)
 		},
-	})
+	}
+	if localhttp.Supported {
+		options.DefaultAPIBase = localhttp.BaseURL
+		options.DisableAPIPortDiscovery = true
+		options.HTTPClientOptions = cliutil.HTTPClientOptions{Client: &http.Client{Transport: localhttp.NewScenarioTransport(appName, true)}}
+	}
+	core, err := cliapp.NewStandardScenarioApp(options)
 	if err != nil {
 		return nil, err
 	}

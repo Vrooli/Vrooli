@@ -245,7 +245,7 @@ func (s *AccountCreditLifecycleService) BeginDispatch(ctx context.Context, actor
 	if err != nil || !started {
 		return started, err
 	}
-	result, err = tx.ExecContext(ctx, s.bind(`UPDATE business_account_credit_reservations SET expires_at=$1 WHERE id=$2 AND actor_identity=$3 AND app_bundle_key=$4 AND status='pending' AND livemode=$5`), time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC), id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app), s.usage.liveMode)
+	result, err = tx.ExecContext(ctx, s.bind(`UPDATE business_account_credit_reservations SET expires_at=$1 WHERE id=$2 AND actor_identity=$3 AND app_bundle_key=$4 AND status='pending' AND livemode=$5`), retainedReservationExpiry, id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app), s.usage.liveMode)
 	updated, err := oneRow(result, err)
 	if err != nil {
 		return false, err
@@ -354,7 +354,10 @@ func (s *AccountCreditLifecycleService) Settle(ctx context.Context, actor, app, 
 	if oldPhase == "settled" && oldFingerprint == fingerprint {
 		return nil
 	}
-	result, err := s.usage.db.ExecContext(ctx, s.bind(`UPDATE business_account_credit_lifecycle SET phase='settling',settlement_fingerprint=CASE WHEN settlement_fingerprint='' THEN $1 ELSE settlement_fingerprint END,provider_receipt_id=CASE WHEN provider_receipt_id='' THEN $2 ELSE provider_receipt_id END,updated_at=$3 WHERE reservation_id=$4 AND actor_identity=$5 AND app_bundle_key=$6 AND ((phase IN ('dispatched','uncertain') AND settlement_fingerprint='') OR (phase='settling' AND settlement_fingerprint=$1))`), fingerprint, strings.TrimSpace(input.ProviderReceiptID), s.now().UTC(), id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app))
+	// A transaction failure can leave the measurement fingerprint durable
+	// before the wallet finalizes. Retaining the hold does not revoke that
+	// measurement or allow a different one to replace it.
+	result, err := s.usage.db.ExecContext(ctx, s.bind(`UPDATE business_account_credit_lifecycle SET phase='settling',settlement_fingerprint=CASE WHEN settlement_fingerprint='' THEN $1 ELSE settlement_fingerprint END,provider_receipt_id=CASE WHEN provider_receipt_id='' THEN $2 ELSE provider_receipt_id END,updated_at=$3 WHERE reservation_id=$4 AND actor_identity=$5 AND app_bundle_key=$6 AND ((phase IN ('dispatched','uncertain') AND settlement_fingerprint='') OR (phase IN ('settling','uncertain') AND settlement_fingerprint=$1))`), fingerprint, strings.TrimSpace(input.ProviderReceiptID), s.now().UTC(), id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app))
 	ok, err := oneRow(result, err)
 	if err != nil {
 		return err
@@ -406,7 +409,15 @@ func (s *AccountCreditLifecycleService) RetainUncertain(ctx context.Context, act
 
 func (s *AccountCreditLifecycleService) Recover(ctx context.Context, actor, app, id string) (AccountCreditLifecycle, error) {
 	var result AccountCreditLifecycle
-	err := s.usage.db.QueryRowContext(ctx, s.bind(`SELECT l.reservation_id,l.phase,l.lease_expires_at,r.status,r.reserved_amount,r.actual_amount,l.provider_receipt_id,l.updated_at FROM business_account_credit_lifecycle l JOIN business_account_credit_reservations r ON r.id=l.reservation_id AND r.business_account_id=l.business_account_id WHERE l.reservation_id=$1 AND l.actor_identity=$2 AND l.app_bundle_key=$3`), id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app)).Scan(&result.ReservationID, &result.Phase, &result.LeaseExpires, &result.WalletStatus, &result.Reserved, &result.Actual, &result.ProviderReceiptID, &result.UpdatedAt)
+	// Bind the same operation twice so each owner table can use its own
+	// indexed key type. PostgreSQL stores the wallet ID as UUID and the
+	// lifecycle ID as text.
+	err := s.usage.db.QueryRowContext(ctx, s.bind(`SELECT l.reservation_id,l.phase,l.lease_expires_at,r.status,r.reserved_amount,r.actual_amount,l.provider_receipt_id,l.updated_at
+		FROM business_account_credit_lifecycle l
+		JOIN business_account_credit_reservations r ON r.id=$4 AND r.business_account_id=l.business_account_id
+		WHERE l.reservation_id=$1 AND l.actor_identity=$2 AND l.app_bundle_key=$3`),
+		id, strings.ToLower(strings.TrimSpace(actor)), strings.TrimSpace(app), id).
+		Scan(&result.ReservationID, &result.Phase, &result.LeaseExpires, &result.WalletStatus, &result.Reserved, &result.Actual, &result.ProviderReceiptID, &result.UpdatedAt)
 	if err != nil {
 		return AccountCreditLifecycle{}, err
 	}

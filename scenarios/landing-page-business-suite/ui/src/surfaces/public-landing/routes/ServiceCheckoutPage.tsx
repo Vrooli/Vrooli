@@ -20,6 +20,8 @@ export function ServiceCheckoutPage() {
   const [params] = useSearchParams();
   const offerID = params.get('offer_id')?.trim() ?? '';
   const offerVersion = Number(params.get('offer_version'));
+  const acquisitionSite = params.get('acquisition_site') ?? '';
+  const acquisitionVisit = params.get('acquisition_visit') ?? '';
   const doorParam = params.get('door')?.trim() || 'browser';
   const validDoor = doorParam === 'browser' || doorParam === 'browsing_agent';
   const door: ServiceOrderDoor = validDoor ? doorParam : 'browser';
@@ -90,6 +92,7 @@ export function ServiceCheckoutPage() {
         door,
         idempotency_key: idempotencyRef.current.key,
         job_input: { sector: trimmedInput },
+        ...(acquisitionSite && acquisitionVisit ? { acquisition_site: acquisitionSite, acquisition_visit: acquisitionVisit } : {}),
       });
       setOrder(result);
     } catch (error) {

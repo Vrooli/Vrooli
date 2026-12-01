@@ -199,9 +199,28 @@ func TestAccountCreditLifecycleFencesDispatchSettlementReleaseAndRecovery(t *tes
 	if err := lifecycle.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", fifth, settlement); err != nil {
 		t.Fatalf("USD measured settlement: %v", err)
 	}
-	var actual int64
-	if err := db.QueryRow(`SELECT actual_amount FROM business_account_credit_reservations WHERE id=?`, fifth).Scan(&actual); err != nil || actual != 1 {
-		t.Fatalf("settled credits=%d err=%v want persisted-policy value 1", actual, err)
+	// Model a lost settlement response and a fresh worker retrying against the
+	// owner. The stored quote conversion survives the tier policy change, and
+	// the dispatch fence and persisted usage still name one operation.
+	restarted := NewAccountCreditLifecycleService(usage)
+	state, created, err = restarted.ReserveUSDBudgetV1(ctx, "acct", "owner@example.test", "pro", "audio-tools", fifth, 1)
+	if err != nil || created || state.Phase != "settled" || state.Actual == nil || *state.Actual != 1 || state.ProviderReceiptID != "receipt-usd-v1" {
+		t.Fatalf("USD replay after lost response=%+v created=%t err=%v", state, created, err)
+	}
+	if started, err := restarted.BeginDispatch(ctx, "owner@example.test", "audio-tools", fifth); err != nil || started {
+		t.Fatalf("settled operation must not dispatch again: started=%t err=%v", started, err)
+	}
+	if err := restarted.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", fifth, settlement); err != nil {
+		t.Fatalf("identical measured settlement retry: %v", err)
+	}
+	conflicting := settlement
+	conflicting.ProviderReceiptID = "different-provider-receipt"
+	if err := restarted.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", fifth, conflicting); !errors.Is(err, ErrCreditLifecycleState) {
+		t.Fatalf("different measured receipt for settled operation: %v", err)
+	}
+	var events, credits, costMicros int64
+	if err := db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(credits),0), COALESCE(SUM(cost_micros),0) FROM business_account_usage_events WHERE operation_id=? AND business_account_id='acct' AND app_bundle_key='audio-tools'`, fifth).Scan(&events, &credits, &costMicros); err != nil || events != 1 || credits != 1 || costMicros != 1 {
+		t.Fatalf("USD replay ledger: events=%d credits=%d cost_micros=%d err=%v", events, credits, costMicros, err)
 	}
 
 	usage.limitsSvc = &racingLifecycleLimits{ready: make(chan struct{})}
@@ -221,6 +240,48 @@ func TestAccountCreditLifecycleFencesDispatchSettlementReleaseAndRecovery(t *tes
 	left, right := <-results, <-results
 	if left.err != nil || right.err != nil || left.state.CostMultiplier == nil || right.state.CostMultiplier == nil || *left.state.CostMultiplier != *right.state.CostMultiplier || left.state.Reserved != right.state.Reserved || (left.created == right.created) {
 		t.Fatalf("concurrent USD replay left=%+v right=%+v", left, right)
+	}
+
+	// A wallet transaction can fail after the lifecycle commits its intent.
+	// Retaining the uncertain hold must preserve the first measurement and
+	// allow that exact settlement to resume after a process restart.
+	usage.limitsSvc = &mutableLifecycleLimits{multiplier: 10000}
+	const interrupted = "00000000-0000-4000-8000-000000000107"
+	if _, created, err := lifecycle.ReserveUSDBudgetV1(ctx, "acct", "owner@example.test", "pro", "audio-tools", interrupted, 4); err != nil || !created {
+		t.Fatalf("reserve interrupted operation: created=%t err=%v", created, err)
+	}
+	if dispatched, err := lifecycle.BeginDispatch(ctx, "owner@example.test", "audio-tools", interrupted); err != nil || !dispatched {
+		t.Fatalf("dispatch interrupted operation: dispatched=%t err=%v", dispatched, err)
+	}
+	if _, err := db.Exec(`CREATE TEMP TRIGGER fail_duplex_wallet_finalization
+		BEFORE UPDATE OF status ON business_account_credit_reservations
+		WHEN OLD.id='00000000-0000-4000-8000-000000000107' AND NEW.status='finalized'
+		BEGIN SELECT RAISE(ABORT, 'injected wallet failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	measured := AccountCreditSettlement{CostMicros: 2, ActiveSeconds: int64Pointer(3), PausedSeconds: int64Pointer(1), Model: "fixture-model", Provider: "fixture-duplex", ProviderReceiptID: "fixture-duplex-receipt"}
+	if err := lifecycle.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", interrupted, measured); err == nil {
+		t.Fatal("planted wallet failure did not interrupt settlement")
+	}
+	if err := lifecycle.RetainUncertain(ctx, "owner@example.test", "audio-tools", interrupted); err != nil {
+		t.Fatalf("retain interrupted settlement: %v", err)
+	}
+	if _, err := db.Exec(`DROP TRIGGER fail_duplex_wallet_finalization`); err != nil {
+		t.Fatal(err)
+	}
+	renewed := NewAccountCreditLifecycleService(usage)
+	wrong := measured
+	wrong.ProviderReceiptID = "new-receipt-for-the-same-operation"
+	if err := renewed.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", interrupted, wrong); !errors.Is(err, ErrCreditLifecycleState) {
+		t.Fatalf("expected the original fingerprint to fence a conflicting receipt, got %v", err)
+	}
+	for range 2 {
+		if err := renewed.SettleMeasuredCostV1(ctx, "owner@example.test", "audio-tools", interrupted, measured); err != nil {
+			t.Fatalf("resume identical interrupted settlement: %v", err)
+		}
+	}
+	if err := db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(credits),0), COALESCE(SUM(cost_micros),0) FROM business_account_usage_events WHERE operation_id=?`, interrupted).Scan(&events, &credits, &costMicros); err != nil || events != 1 || credits != 2 || costMicros != 2 {
+		t.Fatalf("interrupted settlement ledger: events=%d credits=%d cost_micros=%d err=%v", events, credits, costMicros, err)
 	}
 }
 

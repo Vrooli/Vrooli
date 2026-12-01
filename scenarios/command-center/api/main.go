@@ -9,6 +9,7 @@ import (
 
 	"command-center/internal/trends"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -50,12 +51,16 @@ func main() {
 	}
 	srv := NewServerWithTrendStore(reg, trends.NewResilientStore(trends.NewSQLiteStore(db)))
 
-	if err := server.Run(server.Config{
+	config := server.Config{
 		Handler: srv.Handler(),
 		Cleanup: func(ctx context.Context) error {
 			return srv.Shutdown(ctx)
 		},
-	}); err != nil {
+	}
+	if localhttp.Supported {
+		config.LocalOwnerSocket = localhttp.ScenarioNamespace(scenarioName)
+	}
+	if err := server.Run(config); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }

@@ -25,7 +25,7 @@ export function ThankYouPage() {
       <p className="site-lede">{copy[kind].body}</p>
       <div className="site-actions">
         {kind === 'checkout'
-          ? <Link className="button button-primary" to="/auth/login">{copy.signIn}<ArrowRight aria-hidden="true" /></Link>
+          ? <Link className="button button-primary" to="/account">{copy.account}<ArrowRight aria-hidden="true" /></Link>
           : <Link className="button button-primary" to="/">{copy.home}<ArrowRight aria-hidden="true" /></Link>}
         {kind === 'checkout' && <Link className="button button-secondary" to="/">{copy.home}</Link>}
       </div>

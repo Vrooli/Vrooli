@@ -41,9 +41,9 @@ export const siteCopy = {
     eyebrow: 'All set',
     message: { heading: 'Message received.', body: 'Thanks for writing in. We reply within 1–2 business days — keep an eye on your inbox.' },
     refund: { heading: 'Refund request received.', body: 'We will confirm by email within 1–2 business days. Approved refunds reach your account in 5–7 business days.' },
-    checkout: { heading: 'You are all set.', body: 'Your payment went through. A receipt is on its way to your inbox, and your plan is active now.' },
+    checkout: { heading: 'Check your subscription.', body: 'Open your account to see your current plan and app access.' },
     waitlist: { heading: 'You are on the list.', body: 'We will email you once — when it is ready.' },
-    home: 'Back to home', contact: 'Contact us', signIn: 'Sign in to your account',
+    home: 'Back to home', contact: 'Contact us', account: 'View your account',
     questions: 'Questions?',
   },
 

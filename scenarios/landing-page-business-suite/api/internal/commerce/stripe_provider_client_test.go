@@ -56,3 +56,13 @@ func TestStripeProviderClientRejectsUnavailableRequester(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestStripeProviderClientRejectsDifferentSubscriptionIdentity(t *testing.T) {
+	client := NewStripeProviderClient(providerRequesterFunc(func(context.Context, string, string, io.Reader, string) ([]byte, error) {
+		return []byte(`{"id":"sub_other"}`), nil
+	}))
+	result, err := client.FetchSubscription(t.Context(), "sub_requested")
+	if result != nil || err == nil || !strings.Contains(err.Error(), "does not match subscription") {
+		t.Fatalf("subscription = %#v, err = %v", result, err)
+	}
+}

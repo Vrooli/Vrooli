@@ -32,6 +32,30 @@ key table is not consulted by metered inference. This keeps provider
 credentials with the resource owner while LPBS remains the server-authorized
 metering owner.
 
+## Hosted batch recovery
+
+The prepared speech route uses the shared `lpbsbatch` wire contract.
+Transcription counts complete 16 kHz mono PCM16 samples. Preset synthesis
+counts Unicode scalars and returns canonical 24 kHz mono PCM16 WAV. The
+capability owner supplies the allowed presets, pricing, and delivery policy.
+
+The LPBS process runs recovery for durable prepared-result batch operations
+on startup and once a minute. The worker uses the primary database and the
+process's funding mode. It settles committed acknowledgements, completes
+releases, and clears expired prepared media. It uses measurements already
+stored with the delivery, so recovery needs no supplier request. Shutdown
+cancels the active pass before closing the database. Each pass has a
+15-second deadline and can claim up to eight pages of 100 deliveries. Busy
+delivery rows and timed-out attempts remain eligible on a later pass.
+Each page has a 20-second database claim shared by all LPBS replicas.
+Completing a page or shutting down releases its claim. If the process is
+lost or a row stays locked during cleanup, the claim expires on its own.
+During an upgrade, replica startup serializes schema reconciliation on
+the target PostgreSQL schema before recovery starts.
+The `batch_recovery_pass` log records claims, attempts, failures and whether
+the pass reached the page limit. The worker logs `batch_recovery_pass_failed`
+on error and retries on the next tick.
+
 ## API Endpoints
 
 ### POST /api/v1/ai/inference

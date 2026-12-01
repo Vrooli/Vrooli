@@ -21,3 +21,12 @@ CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_outcome
   ON stripe_webhook_events(py1_test_run_id, py1_test_outcome, status);
 CREATE INDEX IF NOT EXISTS idx_stripe_webhook_events_object
   ON stripe_webhook_events(stripe_object_id, livemode, event_type);
+
+-- Retain only normalized facts from a verified notification. The receipt
+-- stays the mode and processing authority, including on retry.
+CREATE TABLE IF NOT EXISTS stripe_checkout_payment_evidence (
+  stripe_event_id TEXT PRIMARY KEY REFERENCES stripe_webhook_events(stripe_event_id),
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  currency CHAR(3) NOT NULL,
+  payment_intent_id TEXT
+);

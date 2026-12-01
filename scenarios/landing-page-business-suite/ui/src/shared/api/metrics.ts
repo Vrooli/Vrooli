@@ -64,8 +64,8 @@ function analyticsSummaryFromProto(value: GeneratedAnalyticsSummary): AnalyticsS
   };
 }
 
-export async function trackMetric(event: MetricEvent): Promise<{ success: boolean }> {
-  const response = await metricsClient.trackEvent({
+export async function trackMetric(event: MetricEvent, testAcquisition = false): Promise<{ success: boolean }> {
+  const request = {
     eventType: event.event_type,
     variantSlug: event.variant_slug,
     sessionId: event.session_id,
@@ -78,7 +78,10 @@ export async function trackMetric(event: MetricEvent): Promise<{ success: boolea
     referrer: event.referrer ?? '',
     eventData: metricDataToProto(event.event_data),
     trafficClass: event.traffic_class ?? '',
-  });
+  };
+  const response = testAcquisition
+    ? await metricsClient.trackEvent(request, { headers: { 'X-LPBS-Internal': '1' }, timeoutMs: 1500 })
+    : await metricsClient.trackEvent(request);
   return { success: response.success };
 }
 

@@ -30,7 +30,10 @@
     ]
   },
   "applicability": {
-    "default": "applies"
+    "default": "not_applicable",
+    "any": [
+      { "fileExists": ".vrooli/test-genie-stripe-outcomes.json" }
+    ]
   },
   "policy": {
     "selection": "never_by_default",

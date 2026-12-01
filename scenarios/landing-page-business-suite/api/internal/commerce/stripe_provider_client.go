@@ -92,6 +92,9 @@ func (c *StripeProviderClient) FetchSubscription(ctx context.Context, subscripti
 	if resp.ID == "" {
 		return nil, fmt.Errorf("subscription %s not found", subscriptionID)
 	}
+	if resp.ID != subscriptionID {
+		return nil, fmt.Errorf("provider response does not match subscription %s", subscriptionID)
+	}
 	return &resp, nil
 }
 

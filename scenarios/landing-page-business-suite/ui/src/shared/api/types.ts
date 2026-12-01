@@ -453,6 +453,7 @@ export interface EntitlementPayload {
   plan_tier?: string;
   price_id?: string;
   features?: string[];
+  app_access?: { app_key: string; bundle_key: string; status: string }[];
   credits?: CreditInfo;
   subscription?: SubscriptionInfo;
   billing_cycle_start?: number;

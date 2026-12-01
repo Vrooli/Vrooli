@@ -56,11 +56,11 @@ func (s *BusinessAccountUsageService) BindBrowserSessionIdentity(ctx context.Con
 	if s.db == nil || accountID == "" || actor == "" || reservationID == "" || tier == "" || runID == "" || sessionID == "" || !validFingerprint(grantFingerprint) {
 		return errors.New("account, actor, reservation, tier, run, session and grant fingerprint are required")
 	}
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("begin browser session binding: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	query := `SELECT actor_identity,status,browser_run_id,browser_session_id,browser_grant_fingerprint,browser_evidence_fingerprint,browser_tier FROM business_account_credit_reservations WHERE id=? AND business_account_id=?`
 	if s.dialect != "sqlite" {
 		query = `SELECT actor_identity,status,browser_run_id,browser_session_id,browser_grant_fingerprint,browser_evidence_fingerprint,browser_tier FROM business_account_credit_reservations WHERE id=$1 AND business_account_id=$2 FOR UPDATE`
@@ -111,11 +111,11 @@ func (s *BusinessAccountUsageService) BeginBrowserGatewayReceipt(ctx context.Con
 	if s.db == nil || accountID == "" || actor == "" || tier == "" || app == "" || reservationID == "" || runID == "" || sessionID == "" || !validFingerprint(grantFingerprint) || rootOperationID == "" || len(rootOperationID) > 128 || !validFingerprint(requestFingerprint) || estimatedCredits <= 0 {
 		return false, errors.New("account, actor, bound browser session, Gateway operation and request fingerprint are required")
 	}
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return false, fmt.Errorf("begin browser operation claim: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	reservationQuery := `SELECT actor_identity,status,browser_run_id,browser_session_id,browser_grant_fingerprint,browser_tier,app_bundle_key,billing_period FROM business_account_credit_reservations WHERE id=? AND business_account_id=?`
 	if s.dialect != "sqlite" {
 		reservationQuery = `SELECT actor_identity,status,browser_run_id,browser_session_id,browser_grant_fingerprint,browser_tier,app_bundle_key,billing_period FROM business_account_credit_reservations WHERE id=$1 AND business_account_id=$2 FOR UPDATE`
@@ -263,11 +263,11 @@ func (s *BusinessAccountUsageService) RecordBrowserGatewayReceipt(ctx context.Co
 	if accountID == "" || actor == "" || reservationID == "" || receipt.RootOperationID == "" || receipt.State != "settled" || receipt.Credits < 0 || receipt.CostMicros < 0 || receipt.PromptTokens < 0 || receipt.CompletionTokens < 0 || !validFingerprint(receipt.RequestFingerprint) || !validFingerprint(receipt.ReceiptFingerprint) {
 		return errors.New("complete bounded Gateway settlement receipt is required")
 	}
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("begin Gateway receipt attachment: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	query := `SELECT state,business_account_id,actor_identity,request_fingerprint,provider,model,credits,cost_micros,prompt_tokens,completion_tokens,receipt_fingerprint FROM business_account_browser_gateway_receipts WHERE reservation_id=? AND gateway_root_operation_id=?`
 	if s.dialect != "sqlite" {
 		query = `SELECT state,business_account_id,actor_identity,request_fingerprint,provider,model,credits,cost_micros,prompt_tokens,completion_tokens,receipt_fingerprint FROM business_account_browser_gateway_receipts WHERE reservation_id=$1 AND gateway_root_operation_id=$2 FOR UPDATE`

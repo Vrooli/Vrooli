@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -734,7 +735,8 @@ func (s *Service) CommitArtifact(ctx context.Context, bundleKey string, req Comm
 		if lookupErr != nil {
 			return nil, lookupErr
 		}
-		if existing == nil || !sameImmutableObject(*existing, size, req.SHA256, req.SHA512, etag) {
+		if existing == nil || !sameImmutableObject(*existing, size, req.SHA256, req.SHA512, etag) ||
+			!reflect.DeepEqual(existing.Metadata["linux_appimage_proof"], req.Metadata["linux_appimage_proof"]) {
 			return nil, fmt.Errorf("%w: %s/%s", ErrImmutableArtifactConflict, bucket, req.ObjectKey)
 		}
 		return existing, nil

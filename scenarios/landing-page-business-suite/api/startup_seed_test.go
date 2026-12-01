@@ -1,12 +1,33 @@
 package main
 
 import (
+	"errors"
 	"regexp"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"landing-page-business-suite-api/internal/delivery"
 )
+
+func TestApplyRuntimeSchemaReleasesLockAfterFailure(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	failure := errors.New("schema inspection failed")
+	mock.ExpectExec("SELECT pg_advisory_lock").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT EXISTS.*information_schema.tables").WillReturnError(failure)
+	mock.ExpectQuery("SELECT pg_advisory_unlock").
+		WillReturnRows(sqlmock.NewRows([]string{"unlocked"}).AddRow(true))
+
+	if err := applyRuntimeSchema(db); !errors.Is(err, failure) {
+		t.Fatalf("schema failure = %v, want %v", err, failure)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestSeedDownloadDefaultsUsesExactOwnerCatalogOnly(t *testing.T) {
 	apps, err := delivery.DefaultDownloadSeed()

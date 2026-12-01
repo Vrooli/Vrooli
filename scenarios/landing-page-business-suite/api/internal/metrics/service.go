@@ -176,6 +176,9 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 	}
 	end := s.clock.Now().UTC()
 	start := end.AddDate(0, 0, -int(days))
+	var digestRevenue, digestCredits, digestPurchased, digestOperations, digestConsumers int64
+	var digestCostMicros int64
+
 	summary, err := s.GetAnalyticsSummary(start, end)
 	if err != nil {
 		return nil, err
@@ -210,38 +213,28 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 		WHERE traffic_class='human' AND event_type='click' AND event_data->>'element_type'='cta' AND created_at >= $1 AND created_at < $2
 	), checkout_visitors AS (
 		SELECT DISTINCT visitor_id AS visitor_key FROM checkout_sessions
-		WHERE visitor_id IS NOT NULL AND visitor_id <> '' AND created_at >= $1 AND created_at < $2
+		WHERE visitor_id IS NOT NULL AND visitor_id <> '' AND created_at >= $1 AND created_at < $2 AND left(session_id,8) = 'cs_live_'
 	)
 	SELECT COUNT(*) FROM checkout_visitors c JOIN cta_clickers a USING (visitor_key) JOIN visitors v USING (visitor_key)`, start, end).Scan(&checkouts); err != nil {
 		return nil, err
 	}
-	if err = s.db.QueryRow(`WITH cta_clickers AS (
+	if err = s.db.QueryRow(stripeCheckoutEvidence+`, cta_clickers AS (
 		SELECT DISTINCT COALESCE(NULLIF(visitor_id,''), session_id) AS visitor_key
 		FROM metrics_events
 		WHERE traffic_class='human' AND event_type='click' AND event_data->>'element_type'='cta' AND created_at >= $1 AND created_at < $2
-	), checkout_visitors AS (
-		SELECT DISTINCT visitor_id AS visitor_key FROM checkout_sessions
-		WHERE visitor_id IS NOT NULL AND visitor_id <> '' AND created_at >= $1 AND created_at < $2
-	), converted AS (
-		SELECT DISTINCT COALESCE(NULLIF(visitor_id,''), session_id) AS visitor_key
-		FROM metrics_events
-		WHERE traffic_class='human' AND event_type='conversion' AND created_at >= $1 AND created_at < $2
 	)
-	SELECT COUNT(*) FROM converted p JOIN checkout_visitors c USING (visitor_key) JOIN cta_clickers a USING (visitor_key)`, start, end).Scan(&paid); err != nil {
+	SELECT COUNT(DISTINCT c.visitor_id) FILTER (WHERE a.visitor_key IS NOT NULL),
+		COUNT(*),
+		COUNT(*) FILTER (WHERE NULLIF(c.visitor_id,'') IS NULL),
+		COALESCE(SUM(e.amount_minor) FILTER (WHERE e.currency=$3),0)
+	FROM checkout_sessions c JOIN stripe_checkout_evidence e ON e.session_id=c.session_id
+	LEFT JOIN cta_clickers a ON a.visitor_key=c.visitor_id
+	WHERE e.livemode IS TRUE AND e.amount_minor IS NOT NULL AND e.paid_at >= $1 AND e.paid_at < $2`, start, end, revenue.Currency).
+		Scan(&paid, &paidCheckoutTotal, &unattributedPaid, &digestRevenue); err != nil {
 		return nil, err
 	}
-	if err = s.db.QueryRow(`SELECT COUNT(*) FROM metrics_events WHERE traffic_class='human' AND event_type='conversion' AND created_at >= $1 AND created_at < $2`, start, end).Scan(&paidCheckoutTotal); err != nil {
-		return nil, err
-	}
-	if err = s.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE NULLIF(visitor_id,'') IS NULL) FROM checkout_sessions WHERE created_at >= $1 AND created_at < $2`, start, end).Scan(&unattributedCheckouts); err != nil {
-		return nil, err
-	}
-	if err = s.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE NULLIF(visitor_id,'') IS NULL) FROM metrics_events WHERE traffic_class='human' AND event_type='conversion' AND created_at >= $1 AND created_at < $2`, start, end).Scan(&unattributedPaid); err != nil {
-		return nil, err
-	}
-	var digestRevenue, digestCredits, digestPurchased, digestOperations, digestConsumers int64
-	var digestCostMicros int64
-	if err = s.db.QueryRow(`SELECT COALESCE(SUM(amount_cents),0) FROM checkout_sessions WHERE status IN ('paid','complete') AND COALESCE(completed_at, created_at) >= $1 AND COALESCE(completed_at, created_at) <= $2`, start, end).Scan(&digestRevenue); err != nil {
+	if err = s.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE NULLIF(visitor_id,'') IS NULL) FROM checkout_sessions WHERE created_at >= $1 AND created_at < $2
+		AND left(session_id,8) = 'cs_live_'`, start, end).Scan(&unattributedCheckouts); err != nil {
 		return nil, err
 	}
 	if err = s.db.QueryRow(`SELECT COALESCE(SUM(credits),0) FROM business_account_usage_events WHERE created_at >= $1 AND created_at <= $2`, start, end).Scan(&digestCredits); err != nil {
@@ -378,7 +371,21 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 		arms = append(arms, &lpbsv1.ExperimentArm{VariantSlug: stat.VariantSlug, VariantName: stat.VariantName, IsControl: stat.VariantSlug == control, CtaClick: &lpbsv1.ArmMetric{Successes: stat.CTAClicks, Trials: trials, RatePercent: percent(stat.CTAClicks, trials), ProbabilityBeatsControl: prob, Verdict: verdict}, Paid: &lpbsv1.ArmMetric{Successes: stat.Conversions, Trials: trials, RatePercent: percent(stat.Conversions, trials), ProbabilityBeatsControl: prob, Verdict: verdict}})
 	}
 	steps := []*lpbsv1.FunnelStep{{Key: "visitors", Label: "Visitors", Value: summary.TotalVisitors}, {Key: "cta_clickers", Label: "Clicked a CTA", Value: ctaClickers, DenominatorKey: "visitors", Denominator: summary.TotalVisitors}, {Key: "checkouts_started", Label: "Checkouts started", Value: checkouts, DenominatorKey: "cta_clickers", Denominator: ctaClickers}, {Key: "paid", Label: "Paid", Value: paid, DenominatorKey: "checkouts_started", Denominator: checkouts}}
-	return &lpbsv1.BusinessDigest{ContractVersion: "business-digest.v1", ObservedAt: timestamppb.New(end), Window: &lpbsv1.DigestWindow{Start: timestamppb.New(start), End: timestamppb.New(end), Days: days}, Funnel: &lpbsv1.Funnel{Steps: steps, UnattributedCheckoutsStarted: unattributedCheckouts, UnattributedPaid: unattributedPaid, PaidCheckoutsTotal: paidCheckoutTotal, PaidRevenueMinor: digestRevenue, Currency: revenue.Currency}, Apps: apps, Credits: &lpbsv1.CreditEconomy{CreditsBurned: digestCredits, CreditsPurchased: digestPurchased, DistinctConsumers: digestConsumers, Operations: digestOperations, ByApp: byApp, ByModel: byModel, CostMicros: digestCostMicros}, Growth: &lpbsv1.Growth{Signups: signups, WaitlistJoins: waitlist, NewPaidSubscriptions: paidSubs, TrialsStarted: trials}, Experiment: &lpbsv1.Experiment{Arms: arms, ControlSlug: control, MinimumTrials: 100, MinimumSuccesses: 5}, Retention: &lpbsv1.Retention{CohortStart: timestamppb.New(cohortStart), CohortEnd: timestamppb.New(cohortEnd), CohortSize: cohortSize, StillActive: retained}, Exclusions: &lpbsv1.TrafficExclusions{BotEvents: summary.BotEvents, InternalEvents: summary.InternalEvents}, CtaClicks: cta}, nil
+	commerceFunnels, err := s.commerceFunnels(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read commerce funnels: %w", err)
+	}
+	acquisition, err := s.commerceAcquisition(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read commerce acquisition: %w", err)
+	}
+	commerceFunnels = append(commerceFunnels, acquisition...)
+	creditCheckouts, err := s.creditCheckoutRefunds(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read credit checkout refunds: %w", err)
+	}
+	commerceFunnels = append(commerceFunnels, creditCheckouts...)
+	return &lpbsv1.BusinessDigest{CommerceFunnels: commerceFunnels, ContractVersion: "business-digest.v1", ObservedAt: timestamppb.New(end), Window: &lpbsv1.DigestWindow{Start: timestamppb.New(start), End: timestamppb.New(end), Days: days}, Funnel: &lpbsv1.Funnel{Steps: steps, UnattributedCheckoutsStarted: unattributedCheckouts, UnattributedPaid: unattributedPaid, PaidCheckoutsTotal: paidCheckoutTotal, PaidRevenueMinor: digestRevenue, Currency: revenue.Currency}, Apps: apps, Credits: &lpbsv1.CreditEconomy{CreditsBurned: digestCredits, CreditsPurchased: digestPurchased, DistinctConsumers: digestConsumers, Operations: digestOperations, ByApp: byApp, ByModel: byModel, CostMicros: digestCostMicros}, Growth: &lpbsv1.Growth{Signups: signups, WaitlistJoins: waitlist, NewPaidSubscriptions: paidSubs, TrialsStarted: trials}, Experiment: &lpbsv1.Experiment{Arms: arms, ControlSlug: control, MinimumTrials: 100, MinimumSuccesses: 5}, Retention: &lpbsv1.Retention{CohortStart: timestamppb.New(cohortStart), CohortEnd: timestamppb.New(cohortEnd), CohortSize: cohortSize, StillActive: retained}, Exclusions: &lpbsv1.TrafficExclusions{BotEvents: summary.BotEvents, InternalEvents: summary.InternalEvents}, CtaClicks: cta}, nil
 }
 
 func percent(successes, trials int64) float64 {
@@ -448,27 +455,31 @@ type AdminRevenue struct {
 // RevenueSummary is the complete finance-owned aggregate. Money is expressed
 // in minor settlement-currency units; rates are percentages from 0 to 100.
 type RevenueSummary struct {
-	Currency                   string        `json:"currency"`
-	MRRUnit                    string        `json:"mrr_unit"`
-	RevenueTodayUnit           string        `json:"revenue_today_unit"`
-	RevenueWindowUnit          string        `json:"revenue_window_unit"`
-	CreditUnit                 string        `json:"credit_unit"`
-	CurrencyExcludedCount      int64         `json:"currency_excluded_count"`
-	MRRMinor                   int64         `json:"mrr_minor"`
-	RevenueTodayMinor          int64         `json:"revenue_today_minor"`
-	RevenueWindowMinor         int64         `json:"revenue_window_minor"`
-	ActiveSubscriptions        int64         `json:"active_subscriptions"`
-	SubscriptionsChurnedWindow int64         `json:"subscriptions_churned_window"`
-	ChurnRatePercent           float64       `json:"churn_rate_percent"`
-	CreditBalanceTotal         int64         `json:"credit_balance_total"`
-	CreditBurnedWindow         int64         `json:"credit_burned_window"`
-	UsageRecordsWindow         int64         `json:"usage_records_window"`
-	CostMicros                 int64         `json:"cost_micros"`
-	CostUnit                   string        `json:"cost_unit"`
-	RevenueByLine              []RevenueLine `json:"revenue_by_line"`
-	SampleSize                 int64         `json:"sample_size"`
-	TrialsWithoutPaymentMethod int64         `json:"trials_without_payment_method"`
-	ObservedAt                 *time.Time    `json:"observed_at"`
+	ContractVersion               string        `json:"contract_version"`
+	UnclassifiedSubscriptions     int64         `json:"unclassified_subscriptions"`
+	UnclassifiedCheckoutsWindow   int64         `json:"unclassified_checkouts_window"`
+	UnverifiedLiveCheckoutsWindow int64         `json:"unverified_live_checkouts_window"`
+	Currency                      string        `json:"currency"`
+	MRRUnit                       string        `json:"mrr_unit"`
+	RevenueTodayUnit              string        `json:"revenue_today_unit"`
+	RevenueWindowUnit             string        `json:"revenue_window_unit"`
+	CreditUnit                    string        `json:"credit_unit"`
+	CurrencyExcludedCount         int64         `json:"currency_excluded_count"`
+	MRRMinor                      int64         `json:"mrr_minor"`
+	RevenueTodayMinor             int64         `json:"revenue_today_minor"`
+	RevenueWindowMinor            int64         `json:"revenue_window_minor"`
+	ActiveSubscriptions           int64         `json:"active_subscriptions"`
+	SubscriptionsChurnedWindow    int64         `json:"subscriptions_churned_window"`
+	ChurnRatePercent              float64       `json:"churn_rate_percent"`
+	CreditBalanceTotal            int64         `json:"credit_balance_total"`
+	CreditBurnedWindow            int64         `json:"credit_burned_window"`
+	UsageRecordsWindow            int64         `json:"usage_records_window"`
+	CostMicros                    int64         `json:"cost_micros"`
+	CostUnit                      string        `json:"cost_unit"`
+	RevenueByLine                 []RevenueLine `json:"revenue_by_line"`
+	SampleSize                    int64         `json:"sample_size"`
+	TrialsWithoutPaymentMethod    int64         `json:"trials_without_payment_method"`
+	ObservedAt                    *time.Time    `json:"observed_at"`
 }
 
 type RevenueLine struct {
@@ -482,11 +493,12 @@ type RevenueLine struct {
 // producer-owned projection. The SQL keeps currency and sample counts
 // explicit, so an empty tenant returns zeros rather than an error.
 func (s *Service) GetRevenueSummary() (*RevenueSummary, error) {
-	var out RevenueSummary
-	var mrr, today, window float64
+	out := RevenueSummary{ContractVersion: "revenue-summary.v2"}
+	var mrr float64
+	var today, window int64
 	var active, churned, trials, creditBalance, creditBurned, usage, currencies, costMicros int64
 	var currency string
-	if err := s.db.QueryRow(`SELECT
+	if err := s.db.QueryRow(stripeSubscriptionModes+` SELECT
 		COALESCE(SUM(CASE WHEN sub.status = 'active' OR (sub.status = 'trialing' AND sub.customer_id IS NOT NULL)
 			THEN GREATEST(0, (CASE WHEN bp.billing_interval = 'year' THEN CASE WHEN bp.intro_enabled THEN COALESCE(NULLIF(bp.intro_amount_cents, 0), bp.amount_cents) ELSE bp.amount_cents END / 12.0
 				ELSE CASE WHEN bp.intro_enabled THEN COALESCE(NULLIF(bp.intro_amount_cents, 0), bp.amount_cents) ELSE bp.amount_cents END END)
@@ -495,21 +507,30 @@ func (s *Service) GetRevenueSummary() (*RevenueSummary, error) {
 		COALESCE(COUNT(*) FILTER (WHERE sub.status = 'active' OR (sub.status = 'trialing' AND sub.customer_id IS NOT NULL)), 0),
 		COALESCE(COUNT(*) FILTER (WHERE sub.status = 'trialing' AND sub.customer_id IS NULL), 0),
 		COALESCE((SELECT NULLIF(bp2.currency, '') FROM subscriptions sub2 LEFT JOIN bundle_prices bp2 ON bp2.stripe_price_id = sub2.price_id
+			JOIN stripe_subscription_modes m2 ON m2.subscription_id = sub2.subscription_id AND m2.livemode IS TRUE AND m2.recurring_evidence
 			WHERE sub2.status IN ('active','trialing') AND COALESCE(bp2.billing_interval, 'one_time') IN ('month','year')
 			GROUP BY bp2.currency ORDER BY COUNT(*) DESC, bp2.currency LIMIT 1), 'usd'),
 		COALESCE(COUNT(DISTINCT NULLIF(bp.currency, '')), 0)
 		FROM subscriptions sub LEFT JOIN bundle_prices bp ON bp.stripe_price_id = sub.price_id
+		JOIN stripe_subscription_modes m ON m.subscription_id = sub.subscription_id AND m.livemode IS TRUE AND m.recurring_evidence
 		WHERE sub.status IN ('active','trialing') AND COALESCE(bp.billing_interval, 'one_time') IN ('month','year')`).Scan(&mrr, &active, &trials, &currency, &currencies); err != nil {
 		return nil, fmt.Errorf("compute revenue summary subscriptions: %w", err)
 	}
-	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount_cents), 0) FROM checkout_sessions WHERE status IN ('paid','complete') AND COALESCE(completed_at, created_at) >= CURRENT_DATE`).Scan(&today); err != nil {
-		return nil, fmt.Errorf("compute revenue summary today: %w", err)
+	if err := s.db.QueryRow(stripeCheckoutEvidence+` SELECT
+		COALESCE(SUM(e.amount_minor) FILTER (WHERE e.livemode IS TRUE AND e.currency=$1 AND e.paid_at >= CURRENT_DATE),0),
+		COALESCE(SUM(e.amount_minor) FILTER (WHERE e.livemode IS TRUE AND e.currency=$1 AND e.paid_at >= CURRENT_DATE - INTERVAL '30 days'),0),
+		COUNT(*) FILTER (WHERE e.livemode IS NULL AND c.status IN ('paid','complete') AND COALESCE(c.completed_at,c.created_at) >= CURRENT_DATE - INTERVAL '30 days'),
+		COUNT(*) FILTER (WHERE e.livemode IS TRUE AND e.amount_minor IS NULL AND c.status IN ('paid','complete') AND COALESCE(c.completed_at,c.created_at) >= CURRENT_DATE - INTERVAL '30 days')
+		FROM checkout_sessions c LEFT JOIN stripe_checkout_evidence e ON e.session_id=c.session_id`, currency).
+		Scan(&today, &window, &out.UnclassifiedCheckoutsWindow, &out.UnverifiedLiveCheckoutsWindow); err != nil {
+		return nil, fmt.Errorf("compute signed Stripe checkout revenue: %w", err)
 	}
-	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount_cents), 0) FROM checkout_sessions WHERE status IN ('paid','complete') AND COALESCE(completed_at, created_at) >= CURRENT_DATE - INTERVAL '30 days'`).Scan(&window); err != nil {
-		return nil, fmt.Errorf("compute revenue summary window: %w", err)
-	}
-	if err := s.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE canceled_at >= CURRENT_DATE - INTERVAL '30 days') FROM subscriptions WHERE canceled_at IS NOT NULL`).Scan(&churned); err != nil {
-		return nil, fmt.Errorf("compute revenue summary churn: %w", err)
+	if err := s.db.QueryRow(stripeSubscriptionModes+` SELECT
+		COUNT(*) FILTER (WHERE m.livemode IS TRUE AND s.canceled_at >= CURRENT_DATE - INTERVAL '30 days'),
+		COUNT(*) FILTER (WHERE m.livemode IS NULL AND s.status IN ('active','trialing'))
+		FROM subscriptions s LEFT JOIN stripe_subscription_modes m ON s.subscription_id = m.subscription_id`).
+		Scan(&churned, &out.UnclassifiedSubscriptions); err != nil {
+		return nil, fmt.Errorf("compute revenue summary churn and unclassified subscriptions: %w", err)
 	}
 	if err := s.db.QueryRow(`SELECT COALESCE(SUM(l.remaining), 0)
 		FROM credit_funding_lots l
@@ -530,7 +551,10 @@ func (s *Service) GetRevenueSummary() (*RevenueSummary, error) {
 	if err := s.db.QueryRow(`SELECT COALESCE(SUM(cost_micros), 0) FROM business_account_usage_events WHERE created_at >= CURRENT_DATE - INTERVAL '30 days'`).Scan(&costMicros); err != nil {
 		return nil, fmt.Errorf("compute revenue summary cost: %w", err)
 	}
-	lineRows, err := s.db.Query(`SELECT COALESCE(NULLIF(session_type, ''), 'subscription'), COALESCE(SUM(amount_cents), 0), COUNT(*) FROM checkout_sessions WHERE status IN ('paid','complete') AND COALESCE(completed_at, created_at) >= CURRENT_DATE - INTERVAL '30 days' GROUP BY COALESCE(NULLIF(session_type, ''), 'subscription') ORDER BY 1`)
+	lineRows, err := s.db.Query(stripeCheckoutEvidence+` SELECT COALESCE(NULLIF(c.session_type, ''), 'subscription'), SUM(e.amount_minor), COUNT(*)
+		FROM checkout_sessions c JOIN stripe_checkout_evidence e ON e.session_id=c.session_id AND e.livemode IS TRUE
+		WHERE e.currency = $1 AND e.amount_minor IS NOT NULL AND e.paid_at >= CURRENT_DATE - INTERVAL '30 days'
+		GROUP BY 1 ORDER BY 1`, currency)
 	if err != nil {
 		return nil, fmt.Errorf("compute revenue summary lines: %w", err)
 	}
@@ -561,7 +585,7 @@ func (s *Service) GetRevenueSummary() (*RevenueSummary, error) {
 	if active+churned > 0 {
 		out.ChurnRatePercent = float64(churned) * 100 / float64(active+churned)
 	}
-	out.Currency, out.MRRMinor, out.RevenueTodayMinor, out.RevenueWindowMinor = currency, int64(math.Round(mrr)), int64(math.Round(today)), int64(math.Round(window))
+	out.Currency, out.MRRMinor, out.RevenueTodayMinor, out.RevenueWindowMinor = currency, int64(math.Round(mrr)), today, window
 	out.MRRUnit, out.RevenueTodayUnit, out.RevenueWindowUnit, out.CreditUnit = "minor_currency", "minor_currency", "minor_currency", "credits"
 	if currencies > 1 {
 		out.CurrencyExcludedCount = currencies - 1
@@ -779,7 +803,7 @@ func (s *Service) GetVariantStats(startDate, endDate time.Time, variantSlug stri
 	if s.variants != nil {
 		exposureFingerprint = experimentation.WeightFingerprint(s.variants.ListVariants())
 	}
-	query := `SELECT e.variant_slug,
+	query := `SELECT COALESCE(e.variant_slug, ''),
 		COALESCE(SUM(CASE WHEN event_type = 'page_view' THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN event_type = 'click' AND event_data->>'element_type' = 'cta' THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN event_type = 'conversion' THEN 1 ELSE 0 END), 0),
@@ -817,6 +841,9 @@ func (s *Service) GetVariantStats(startDate, endDate time.Time, variantSlug stri
 			return nil, fmt.Errorf("failed to scan variant stats: %w", err)
 		}
 		stat.VariantName = stat.VariantSlug
+		if stat.VariantSlug == "" {
+			stat.VariantName = "Unattributed"
+		}
 		if stat.Exposures > 0 {
 			stat.ConversionRate = float64(stat.Conversions) / float64(stat.Exposures) * 100
 		}

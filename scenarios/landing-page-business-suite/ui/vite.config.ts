@@ -12,15 +12,9 @@ export default defineConfig(({ mode }) => {
     base: './',
     resolve: {
       alias: {
-        // Keep bundling aligned with tsconfig "paths": these generated
-        // modules resolve to the proto source, not the installed copy, so a
-        // field the type checker accepts is never silently dropped at runtime.
-        ...Object.fromEntries(
-          ["variant_pb", "variant_section_pb", "waitlist_pb", "admin_pb", "branding_pb", "account_security_pb"].map((module) => [
-            `@vrooli/proto-types/landing-page-business-suite/v1/${module}`,
-            path.resolve(__dirname, `../../../packages/proto/gen/typescript/landing-page-business-suite/v1/${module}.ts`),
-          ]),
-        ),
+        // Read generated contracts from the workspace in every build. An
+        // installed file dependency can lag the server's additive fields.
+        "@vrooli/proto-types": path.resolve(__dirname, "../../../packages/proto/gen/typescript"),
         ...(isProfile
           ? {
               "react-dom/client": "react-dom/profiling",

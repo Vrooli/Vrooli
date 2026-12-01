@@ -76,7 +76,10 @@ type fakeAccountTransportSource struct {
 	err          error
 }
 
-func (f fakeAccountTransportSource) GetSubscriptionContext(context.Context, string) (*shared.SubscriptionStatus, error) {
+func (f fakeAccountTransportSource) GetSubscriptionForBusinessAccountContext(_ context.Context, _ string, account string) (*shared.SubscriptionStatus, error) {
+	if account != "acct:test" {
+		return nil, errors.New("unverified account reached subscription reader")
+	}
 	return f.subscription, f.err
 }
 

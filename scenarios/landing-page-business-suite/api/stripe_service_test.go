@@ -564,6 +564,13 @@ func TestPersistInvoiceStatus_InfersPlanTierFromPriceID(t *testing.T) {
 	err = db.QueryRow(`SELECT plan_tier FROM subscriptions WHERE subscription_id = $1`, "sub_infer").Scan(&planTier)
 	require.NoError(t, err)
 	assert.Equal(t, "solo", planTier)
+	_, err = db.Exec(`UPDATE subscriptions SET business_account_id='acct_bound_invoice_fixture' WHERE subscription_id='sub_infer'`)
+	require.NoError(t, err)
+	err = service.persistInvoiceStatus("sub_infer", "cus_infer", "infer@example.com", "price_other_monthly", "past_due")
+	require.ErrorContains(t, err, "account binding changed")
+	var price, status, account string
+	require.NoError(t, db.QueryRow(`SELECT price_id,status,business_account_id FROM subscriptions WHERE subscription_id='sub_infer'`).Scan(&price, &status, &account))
+	require.Equal(t, []string{"price_solo_monthly", "active", "acct_bound_invoice_fixture"}, []string{price, status, account})
 }
 
 // ============================================================================
@@ -910,7 +917,11 @@ func TestVerifyStripePriceTyped_Success(t *testing.T) {
 
 func newSignedStripeWebhook(t *testing.T, db StripeTestStore, event map[string]interface{}, publishableKey, secretKey, webhookSecret string) (*StripeService, []byte, string) {
 	t.Helper()
-	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys(publishableKey, secretKey, webhookSecret), nil)
+	// Some handlers try to refresh provider state even when the fixture only
+	// exercises the webhook. Keep those requests on loopback.
+	provider := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(provider.Close)
+	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys(publishableKey, secretKey, webhookSecret), provider)
 	payload, err := json.Marshal(event)
 	require.NoError(t, err)
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())

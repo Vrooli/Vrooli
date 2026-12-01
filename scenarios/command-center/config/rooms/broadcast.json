@@ -6,6 +6,10 @@
   "composition": "signal-constellation",
   "metricIds": [
     "funnel_30d",
+    "bundle_checkout_live",
+    "bundle_checkout_test",
+    "market_scan_test",
+    "market_scan_test_acquisition",
     "visitors",
     "cta_clicks",
     "conversions",
@@ -33,6 +37,38 @@
         "visitors",
         "cta_clicks",
         "conversions"
+      ],
+      "composition": "conversion-funnel",
+      "dwellSeconds": 12
+    },
+    {
+      "hero": "bundle_checkout_live",
+      "readingIds": [
+        "bundle_checkout_live"
+      ],
+      "composition": "conversion-funnel",
+      "dwellSeconds": 12
+    },
+    {
+      "hero": "bundle_checkout_test",
+      "readingIds": [
+        "bundle_checkout_test"
+      ],
+      "composition": "conversion-funnel",
+      "dwellSeconds": 12
+    },
+    {
+      "hero": "market_scan_test",
+      "readingIds": [
+        "market_scan_test"
+      ],
+      "composition": "conversion-funnel",
+      "dwellSeconds": 12
+    },
+    {
+      "hero": "market_scan_test_acquisition",
+      "readingIds": [
+        "market_scan_test_acquisition"
       ],
       "composition": "conversion-funnel",
       "dwellSeconds": 12

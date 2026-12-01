@@ -6,16 +6,21 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
-	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
-	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
+	"github.com/vrooli/api-core/scheduletest"
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
+	"landing-page-business-suite-api/internal/content"
+	deliverydomain "landing-page-business-suite-api/internal/delivery"
+	"landing-page-business-suite-api/internal/metrics"
 )
 
 func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipts(t *testing.T) {
@@ -23,19 +28,18 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	spine := newSpine(t)
 	config := startFundingLedger(t)
 	ledgerAuth := &serviceOrderLedgerAuthTransport{base: http.DefaultTransport}
-	lpbsLedgerWriter, err := commerce.NewMoneyLedgerTestServiceWriter(config["url"], serviceOrderJourneyToken("lpbs-run-only-money-ledger-write"), &http.Client{Transport: ledgerAuth})
+	lpbsLedgerWriter, err := commerce.NewMoneyLedgerTestServiceWriter(config["url"], serviceOrderJourneyToken(config["landing_page_token"]), &http.Client{Transport: ledgerAuth})
 	if err != nil {
 		t.Fatal(err)
 	}
-	treasuryLedgerWriter, err := commerce.NewMoneyLedgerTestFixtureWriter(config["url"], config["fixture_id"])
-	if err != nil {
-		t.Fatal(err)
-	}
+	treasuryLedgerWriter := newTreasuryJourneyLedgerWriter(config)
 
 	// This isolated Offer Desk HTTP projection is seeded from the canonical
 	// service-offer fixture. LPBS resolves every quote and order from this same
 	// source; callers cannot supply or override price terms.
 	offer := loadCompanyMarketScan(t)
+	const sampleSector = "Apple FY2026 public filings"
+	delivery := newMarketScanDeliveryFixture(t, offer, sampleSector)
 	offerDesk := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"offer": offer})
@@ -68,7 +72,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	service, err := commerce.NewServiceOrderSandbox(commerce.ServiceOrderSandboxOptions{
 		DB:               spine.db,
 		Provider:         provider,
-		Verifier:         &serviceOrderJourneyVerifier{fail: make(map[string]bool)},
+		Verifier:         delivery,
 		Ledger:           lpbsLedgerWriter,
 		TreasuryReceipts: treasuryReceiptClient,
 		LedgerTarget: commerce.ServiceOrderLedgerTarget{
@@ -78,7 +82,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := serviceorders.NewHandler(serviceorders.Dependencies{Runtime: service, Offers: offers, TestMode: true})
+	handler, err := serviceorders.NewHandler(serviceorders.Dependencies{Runtime: service, Offers: offers, Results: delivery, TestMode: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +115,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	for _, door := range doors {
 		t.Run(door.name, func(t *testing.T) {
 			key := "http-four-door:" + door.name
-			jobInput := map[string]string{"sector": "battery storage"}
+			jobInput := map[string]string{"sector": sampleSector}
 			beginBody := map[string]any{
 				"offer_id": offer.ID, "offer_version": offer.Version, "door": door.name,
 				"idempotency_key": key, "job_input": jobInput,
@@ -125,6 +129,8 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 			encoded := marshalServiceOrderJSON(t, beginBody)
 			_, firstBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders", encoded, http.StatusOK)
 			first := decodeServiceOrderHTTPResponse(t, firstBody)
+			resultURL := api.URL + "/api/v1/service-orders/" + first.ID + "/result"
+			serviceOrderHTTPCall(t, api.Client(), http.MethodGet, resultURL, "", http.StatusConflict)
 			_, replayBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders", encoded, http.StatusOK)
 			replay := decodeServiceOrderHTTPResponse(t, replayBody)
 			if first.ID == "" || first.JobID == "" || first.ID != replay.ID || first.JobID != replay.JobID {
@@ -185,6 +191,21 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 			if captureReplay.CaptureID != reconciled.CaptureID || ledgerReplay.LedgerPostingID != reconciled.LedgerPostingID || ledgerReplay.LedgerReceiptID != reconciled.LedgerReceiptID {
 				t.Fatalf("terminal replay changed capture or accepted ledger receipt: initial=%+v capture-replay=%+v ledger-replay=%+v", reconciled, captureReplay, ledgerReplay)
 			}
+			result, resultBody := serviceOrderHTTPCall(t, api.Client(), http.MethodGet, resultURL, "", http.StatusOK)
+			_, resultReplay := serviceOrderHTTPCall(t, api.Client(), http.MethodGet, resultURL, "", http.StatusOK)
+			digest := sha256Hex(resultBody)
+			if result.Header.Get("X-Content-SHA256") != digest || !bytes.Equal(resultBody, resultReplay) ||
+				!bytes.Contains(resultBody, []byte(first.ID+" / job "+first.JobID)) || !bytes.Contains(resultBody, delivery.report) {
+				t.Fatalf("result should be byte-stable and bound to reconciled order %s", first.ID)
+			}
+			if door.name == commerce.ServiceOrderDoorAgentRun {
+				if path := os.Getenv("LPBS_PS2_X402_RESULT"); path != "" {
+					if err := os.WriteFile(path, resultBody, 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Logf("x402 test result order=%s job=%s sha256=%s receipt=%s posting=%s", first.ID, first.JobID, digest, reconciled.LedgerReceiptID, reconciled.LedgerPostingID)
+			}
 			orders[door.name] = reconciled
 		})
 	}
@@ -208,7 +229,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 		t.Fatalf("durable Postgres orders/jobs/reconciled=%d/%d/%d, want 4/4/4", durableOrders, durableJobs, durableReconciled)
 	}
 
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(ctx, connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(ctx, config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,8 +243,8 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 		t.Fatalf("LPBS posted %d scoped test Money Ledger requests; want three non-x402 doors", len(ledgerTokens))
 	}
 	for _, token := range ledgerTokens {
-		if token != "Bearer lpbs-run-only-money-ledger-write" {
-			t.Fatalf("LPBS Money Ledger request used unexpected credential %q", token)
+		if token != "Bearer "+config["landing_page_token"] {
+			t.Fatal("LPBS Money Ledger request used an unexpected fixture identity")
 		}
 	}
 	postingCategories := make(map[string]string, len(postings.Msg.Postings))
@@ -242,6 +263,71 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 	if treasury.settlementExecutions != 1 || treasury.verifyCalls != 1 {
 		t.Fatalf("Agent Manager fake Treasury call counts verify=%d settlement=%d, want 1 each", treasury.verifyCalls, treasury.settlementExecutions)
 	}
+	t.Run("joined_report", func(t *testing.T) {
+		checkout := checkoutOnSpine(t, spine)
+		for _, schema := range []string{content.Schema(), deliverydomain.Schema()} {
+			if _, err := spine.db.Exec(schema); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var issuedAt time.Time
+		var issuanceCount int
+		if err := spine.db.QueryRow(`SELECT COUNT(*),max(created_at) FROM service_order_events
+			WHERE event_kind='result_issued'`).Scan(&issuanceCount, &issuedAt); err != nil || issuanceCount != len(doors) {
+			t.Fatalf("issued results count = %d, want %d after replay: %v", issuanceCount, len(doors), err)
+		}
+		earlier := metrics.NewServiceWithClock(spine.db, scheduletest.New(issuedAt.Add(-time.Microsecond)))
+		beforeLastIssue, err := earlier.GetBusinessDigest(t.Context(), 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertJourneyCohort(t, beforeLastIssue, "company-market-scan", map[string]int64{
+			"started": 4, "verified": 4, "paid": 4, "reconciled": 4, "delivered": 3,
+		})
+		exerciseBundleCheckout(t, checkout, config)
+		report, err := metrics.NewService(spine.db).GetBusinessDigest(t.Context(), 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertJourneyCohort(t, report, "company-market-scan", map[string]int64{
+			"started": 4, "verified": 4, "paid": 4, "reconciled": 4, "delivered": 4,
+		})
+		assertJourneyCohort(t, report, "business-suite", map[string]int64{
+			"started": 1, "completed": 1, "paid": 1, "reconciled": 1, "delivered": 1,
+		})
+		if len(report.CommerceFunnels) != 2 || report.GetFunnel().GetPaidRevenueMinor() != 0 {
+			t.Fatalf("unexpected offer or sandbox revenue leaked into live digest: %+v", report)
+		}
+		if path := os.Getenv("LPBS_JOINED_DIGEST_EVIDENCE"); path != "" {
+			payload, err := protojson.MarshalOptions{Indent: "  "}.Marshal(report)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, payload, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+func assertJourneyCohort(t *testing.T, report *lpbsv1.BusinessDigest, key string, want map[string]int64) {
+	t.Helper()
+	for _, cohort := range report.GetCommerceFunnels() {
+		if cohort.GetKey() != key || cohort.GetMode() != "test" {
+			continue
+		}
+		if len(cohort.GetSteps()) != len(want) {
+			t.Fatalf("%s reported unexpected steps: %v", key, cohort.GetSteps())
+		}
+		for _, step := range cohort.GetSteps() {
+			if value, exists := want[step.GetKey()]; !exists || value != step.GetValue() {
+				t.Fatalf("%s step %q = %d; expected %v", key, step.GetKey(), step.GetValue(), want)
+			}
+		}
+		t.Logf("%s test steps verified against immutable event and Ledger counts: %v", key, want)
+		return
+	}
+	t.Fatalf("missing test cohort for %s", key)
 }
 
 type serviceOrderLedgerAuthTransport struct {

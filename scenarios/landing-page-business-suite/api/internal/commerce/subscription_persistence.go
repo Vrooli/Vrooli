@@ -29,6 +29,10 @@ func (s *SubscriptionPersistenceService) Persist(userHint string, sub *StripeSub
 }
 
 func (s *SubscriptionPersistenceService) PersistContext(ctx context.Context, userHint string, sub *StripeSubscription) (*shared.SubscriptionStatus, error) {
+	return s.persist(ctx, userHint, sub, "")
+}
+
+func (s *SubscriptionPersistenceService) persist(ctx context.Context, userHint string, sub *StripeSubscription, revision string) (*shared.SubscriptionStatus, error) {
 	if sub == nil {
 		return nil, nil
 	}
@@ -73,12 +77,19 @@ func (s *SubscriptionPersistenceService) PersistContext(ctx context.Context, use
 		value := time.Unix(sub.CanceledAt, 0)
 		canceledAt = &value
 	}
-	if err := s.repository.UpsertSubscriptionContext(ctx, &SubscriptionRecord{
+	record := &SubscriptionRecord{
 		SubscriptionID: sub.ID, CustomerID: sub.Customer, CustomerEmail: sub.CustomerEmail,
 		BusinessAccountID: strings.TrimSpace(metadataString(sub.Metadata, "business_account_id")),
 		Status:            SubscriptionStateLabel(state), PlanTier: nullableString(planTier), PriceID: nullableString(priceID), BundleKey: nullableString(bundleKey),
 		BillingCycleStart: ExtractBillingCycleDay(sub.BillingCycleAnchor), CanceledAt: canceledAt,
-	}); err != nil {
+	}
+	var err error
+	if revision == "" {
+		err = s.repository.UpsertSubscriptionContext(ctx, record)
+	} else {
+		err = s.repository.updateSubscriptionAtRevision(ctx, record, revision)
+	}
+	if err != nil {
 		return nil, err
 	}
 

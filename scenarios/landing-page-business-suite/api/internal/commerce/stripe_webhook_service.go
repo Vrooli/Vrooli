@@ -146,11 +146,15 @@ func copyTrafficAttribution(ctx context.Context, tx *sql.Tx, subscriptionID stri
 	return nil
 }
 
-func recordConversion(ctx context.Context, tx *sql.Tx, session *CheckoutSessionRecord, amount int64, currency, kind string) error {
+func recordConversion(ctx context.Context, tx *sql.Tx, session *CheckoutSessionRecord, amount int64, currency, kind string, live bool) error {
 	if session == nil || strings.TrimSpace(session.SessionID) == "" {
 		return nil
 	}
-	data, _ := json.Marshal(map[string]interface{}{"checkout_kind": kind, "amount_minor": amount, "currency": currency, "stripe_session_id": session.SessionID})
+	trafficClass, mode := "internal", "test"
+	if live {
+		trafficClass, mode = "human", "live"
+	}
+	data, _ := json.Marshal(map[string]interface{}{"checkout_kind": kind, "amount_minor": amount, "currency": currency, "stripe_session_id": session.SessionID, "payment_mode": mode})
 	metadata := session.Metadata
 	value := func(key string) string {
 		if metadata == nil {
@@ -159,7 +163,7 @@ func recordConversion(ctx context.Context, tx *sql.Tx, session *CheckoutSessionR
 		v, _ := metadata[key].(string)
 		return v
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO metrics_events (event_type,event_id,event_data,session_id,visitor_id,variant_slug,utm_source,utm_medium,utm_campaign,landing_path,referrer_kind,country_code,device_class,traffic_class) VALUES ('conversion',$1,$2,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),NULLIF($11,''),NULLIF($12,''),'human') ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`, "conversion:"+session.SessionID, data, value("session_id"), value("visitor_id"), value("variant_slug"), value("utm_source"), value("utm_medium"), value("utm_campaign"), value("landing_path"), value("referrer_kind"), value("country_code"), value("device_class"))
+	_, err := tx.ExecContext(ctx, `INSERT INTO metrics_events (event_type,event_id,event_data,session_id,visitor_id,variant_slug,utm_source,utm_medium,utm_campaign,landing_path,referrer_kind,country_code,device_class,traffic_class) VALUES ('conversion',$1,$2,NULLIF($3,''),NULLIF($4,''),NULLIF($5,''),NULLIF($6,''),NULLIF($7,''),NULLIF($8,''),NULLIF($9,''),NULLIF($10,''),NULLIF($11,''),NULLIF($12,''),$13) ON CONFLICT (event_id) WHERE event_id IS NOT NULL DO NOTHING`, "conversion:"+session.SessionID, data, value("session_id"), value("visitor_id"), value("variant_slug"), value("utm_source"), value("utm_medium"), value("utm_campaign"), value("landing_path"), value("referrer_kind"), value("country_code"), value("device_class"), trafficClass)
 	return err
 }
 
@@ -403,10 +407,15 @@ func (s *StripeWebhookService) processEventPayload(ctx context.Context, body []b
 		handlerErr = s.handleFundingReversal(ctx, eventID, eventType, obj, eventLiveMode)
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		handlerErr = s.handleCheckoutCompleted(ctx, obj, eventID, eventLiveMode)
+		if handlerErr == nil {
+			handlerErr = s.recordCheckoutPaymentEvidence(ctx, eventID, obj)
+		}
 	case "customer.subscription.created":
 		handlerErr = s.handleSubscriptionCreated(ctx, obj)
 	case "customer.subscription.updated":
 		handlerErr = s.handleSubscriptionUpdated(ctx, obj)
+	case "customer.subscription.pending_update_applied", "customer.subscription.pending_update_expired":
+		handlerErr = s.refreshChangedSubscription(ctx, stripeObjectID(obj))
 	case "customer.subscription.deleted":
 		handlerErr = s.handleSubscriptionDeleted(ctx, obj)
 	case "customer.updated":
@@ -542,7 +551,7 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 			return err
 		}
 		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType)
+			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
 		})
 	case plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION:
 		if _, err := s.db.ExecContext(ctx, `
@@ -558,26 +567,38 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 			"amount":     amountCents,
 		})
 		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType)
+			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
 		})
 	default:
+		// Delayed-payment subscription checkouts can complete before Stripe
+		// collects payment. Keep the checkout open for async_payment_succeeded.
+		if obj["payment_status"] == "unpaid" {
+			return nil
+		}
 		return withTransaction(ctx, s.db, func(tx *sql.Tx) error {
-			if _, err := tx.ExecContext(ctx, `
+			// Separate Stripe events can describe the same checkout. Claim
+			// completion in the transaction that grants the subscription.
+			result, err := tx.ExecContext(ctx, `
 				UPDATE checkout_sessions
 				SET status = $1, subscription_id = $2, customer_id = $3, customer_email = $4, completed_at = $5, updated_at = $5
-				WHERE session_id = $6
-			`, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID); err != nil {
+				WHERE session_id = $6 AND status <> $1
+			`, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID)
+			if err != nil {
 				return err
 			}
-			if err := s.handleSubscriptionCompletion(ctx, tx, subscriptionID, customerID, customerEmail, plan, sessionRec, amountCents); err != nil {
+			claimed, err := result.RowsAffected()
+			if err != nil || claimed == 0 {
 				return err
 			}
-			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType)
+			if err := s.handleSubscriptionCompletion(ctx, tx, subscriptionID, customerID, customerEmail, plan, sessionRec); err != nil {
+				return err
+			}
+			return recordConversion(ctx, tx, sessionRec, amountCents, "usd", sessionRec.SessionType, eventLiveMode)
 		})
 	}
 }
 
-func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context, tx *sql.Tx, subscriptionID, customerID, customerEmail string, plan *PlanOption, session *CheckoutSessionRecord, amountCents int64) error {
+func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context, tx *sql.Tx, subscriptionID, customerID, customerEmail string, plan *PlanOption, session *CheckoutSessionRecord) error {
 	if plan == nil {
 		// Without plan metadata we cannot create enriched entries
 		return nil
@@ -585,10 +606,6 @@ func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context,
 
 	if subscriptionID == "" {
 		return errors.New("subscription id required for subscription completion")
-	}
-
-	if amountCents == 0 {
-		amountCents = plan.AmountCents
 	}
 
 	now := time.Now()
@@ -622,7 +639,7 @@ func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context,
 	}
 
 	if plan.IntroEnabled && plan.BillingInterval == shared.BillingInterval_BILLING_INTERVAL_MONTH {
-		scheduleID, err := s.createSubscriptionSchedule(ctx, tx, subscriptionID, plan, amountCents)
+		scheduleID, err := s.createSubscriptionSchedule(ctx, tx, subscriptionID, plan)
 		if err != nil {
 			return err
 		}
@@ -653,13 +670,9 @@ func (s *StripeWebhookService) handleSubscriptionCompletion(ctx context.Context,
 	return nil
 }
 
-func (s *StripeWebhookService) createSubscriptionSchedule(ctx context.Context, tx *sql.Tx, subscriptionID string, plan *PlanOption, amountCents int64) (string, error) {
+func (s *StripeWebhookService) createSubscriptionSchedule(ctx context.Context, tx *sql.Tx, subscriptionID string, plan *PlanOption) (string, error) {
 	if plan == nil || subscriptionID == "" {
 		return "", nil
-	}
-
-	if amountCents == 0 {
-		amountCents = plan.AmountCents
 	}
 
 	scheduleID := fmt.Sprintf("sched_%d", time.Now().UnixNano())
@@ -693,7 +706,7 @@ func (s *StripeWebhookService) createSubscriptionSchedule(ctx context.Context, t
 			metadata = EXCLUDED.metadata,
 			updated_at = NOW()
 	`, scheduleID, subscriptionID, plan.StripePriceId, BillingIntervalLabel(plan.BillingInterval),
-		plan.IntroEnabled, plan.IntroAmountCents, plan.IntroPeriods, amountCents,
+		plan.IntroEnabled, plan.IntroAmountCents, plan.IntroPeriods, plan.AmountCents,
 		nextBilling, string(metaBytes))
 	if err != nil {
 		return "", err
@@ -737,6 +750,19 @@ func (s *StripeWebhookService) handleSubscriptionUpdated(ctx context.Context, ob
 	if !ok {
 		return errors.New("missing subscription id")
 	}
+	if _, pending := obj["pending_update"].(map[string]interface{}); pending {
+		return s.refreshChangedSubscription(ctx, subscriptionID)
+	}
+	// A linked subscription controls account entitlements. An ordinary event
+	// can carry a snapshot from before an already applied plan change, so
+	// reconcile the exact subscription instead of projecting that snapshot.
+	linked, err := s.isAccountLinkedSubscription(ctx, subscriptionID)
+	if err != nil {
+		return err
+	}
+	if linked {
+		return s.refreshChangedSubscription(ctx, subscriptionID)
+	}
 
 	status, _ := obj["status"].(string)
 	if payload, err := json.Marshal(obj); err == nil {
@@ -749,13 +775,51 @@ func (s *StripeWebhookService) handleSubscriptionUpdated(ctx context.Context, ob
 	}
 
 	// [REQ:SUB-CACHE] Cache invalidation - update subscription status
-	_, err := s.db.ExecContext(ctx, `
+	_, err = s.db.ExecContext(ctx, `
 		UPDATE subscriptions
 		SET status = $1, updated_at = $2
 		WHERE subscription_id = $3
 	`, status, time.Now(), subscriptionID)
 
 	return err
+}
+
+func (s *StripeWebhookService) isAccountLinkedSubscription(ctx context.Context, subscriptionID string) (bool, error) {
+	if subscriptionID == "" {
+		return false, nil
+	}
+	var linked bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM subscriptions
+		WHERE subscription_id=$1 AND business_account_id IS NOT NULL AND business_account_id<>'')`, subscriptionID).Scan(&linked); err != nil {
+		return false, fmt.Errorf("check subscription account binding: %w", err)
+	}
+	return linked, nil
+}
+
+// An upgrade invoice can refer to an unapplied change and can list both the
+// old and the proposed price. Reconcile the provider's current subscription
+// before changing access. Returning errors keeps the event receipt retryable.
+func (s *StripeWebhookService) refreshChangedSubscription(ctx context.Context, subscriptionID string) error {
+	if subscriptionID == "" {
+		return errors.New("subscription change is missing its subscription reference")
+	}
+	current, err := s.subscriptionRefreshContext(ctx, "", subscriptionID)
+	if err != nil {
+		return fmt.Errorf("refresh changed Stripe subscription: %w", err)
+	}
+	if current == nil {
+		return errors.New("Stripe returned no subscription for change reconciliation")
+	}
+	return nil
+}
+
+func stripeInvoiceSubscription(obj map[string]interface{}) string {
+	if subscriptionID := stripeReference(obj["subscription"]); subscriptionID != "" {
+		return subscriptionID
+	}
+	parent, _ := obj["parent"].(map[string]interface{})
+	details, _ := parent["subscription_details"].(map[string]interface{})
+	return stripeReference(details["subscription"])
 }
 
 func (s *StripeWebhookService) handleSubscriptionDeleted(ctx context.Context, obj map[string]interface{}) error {
@@ -859,7 +923,7 @@ func (s *StripeWebhookService) persistInvoiceStatusContext(ctx context.Context, 
 	}
 
 	now := time.Now()
-	_, err := s.db.ExecContext(ctx, `
+	result, err := s.db.ExecContext(ctx, `
 		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, plan_tier, price_id, bundle_key, created_at, updated_at)
 		VALUES ($1::varchar,$2::varchar,$3::varchar,$4::varchar,$5::varchar,$6::varchar,$7::varchar,COALESCE((SELECT created_at FROM subscriptions WHERE subscription_id = $1::varchar), $8::timestamp), $8::timestamp)
 		ON CONFLICT (subscription_id) DO UPDATE SET
@@ -870,18 +934,40 @@ func (s *StripeWebhookService) persistInvoiceStatusContext(ctx context.Context, 
 			price_id = COALESCE(NULLIF($6,''), subscriptions.price_id),
 			bundle_key = COALESCE(NULLIF($7,''), subscriptions.bundle_key),
 			updated_at = $8
+		WHERE COALESCE(subscriptions.business_account_id,'')=''
 	`, subscriptionID, customerID, customerEmail, status, planTier, priceID, bundleKey, now)
+	updated, err := oneRow(result, err)
+	if err == nil && !updated {
+		return errors.New("subscription account binding changed during invoice projection")
+	}
 	return err
 }
 
+// Invoice events describe a payment attempt. For a linked subscription,
+// only a current exact subscription read may change account access.
+func (s *StripeWebhookService) reconcileInvoiceSubscription(ctx context.Context, id, customerID, email, priceID, status string) (bool, error) {
+	linked, err := s.isAccountLinkedSubscription(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if linked {
+		return true, s.refreshChangedSubscription(ctx, id)
+	}
+	return false, s.persistInvoiceStatusContext(ctx, id, customerID, email, priceID, status)
+}
+
 func (s *StripeWebhookService) handleInvoicePaid(ctx context.Context, obj map[string]interface{}) error {
-	subscriptionID, _ := obj["subscription"].(string)
+	subscriptionID := stripeInvoiceSubscription(obj)
 	customerID, _ := obj["customer"].(string)
 	customerEmail, _ := obj["customer_email"].(string)
 	priceID := s.extractInvoicePriceID(obj)
 	billingReason, _ := obj["billing_reason"].(string)
+	if billingReason == "subscription_update" {
+		return s.refreshChangedSubscription(ctx, subscriptionID)
+	}
 
-	if err := s.persistInvoiceStatusContext(ctx, subscriptionID, customerID, customerEmail, priceID, "active"); err != nil {
+	linked, err := s.reconcileInvoiceSubscription(ctx, subscriptionID, customerID, customerEmail, priceID, "active")
+	if err != nil {
 		return err
 	}
 
@@ -934,7 +1020,7 @@ func (s *StripeWebhookService) handleInvoicePaid(ctx context.Context, obj map[st
 	}
 
 	// Proactively refresh from Stripe if we have an ID to backfill details
-	if subscriptionID != "" {
+	if !linked && subscriptionID != "" {
 		if refreshed, err := s.subscriptionRefreshContext(ctx, customerEmail, subscriptionID); err == nil && refreshed != nil {
 			return nil
 		}
@@ -943,15 +1029,17 @@ func (s *StripeWebhookService) handleInvoicePaid(ctx context.Context, obj map[st
 }
 
 func (s *StripeWebhookService) handleInvoicePaymentFailed(ctx context.Context, obj map[string]interface{}) error {
-	subscriptionID, _ := obj["subscription"].(string)
+	subscriptionID := stripeInvoiceSubscription(obj)
 	customerID, _ := obj["customer"].(string)
 	customerEmail, _ := obj["customer_email"].(string)
+	billingReason, _ := obj["billing_reason"].(string)
+	if billingReason == "subscription_update" {
+		return s.refreshChangedSubscription(ctx, subscriptionID)
+	}
 	priceID := s.extractInvoicePriceID(obj)
 
-	if err := s.persistInvoiceStatusContext(ctx, subscriptionID, customerID, customerEmail, priceID, "past_due"); err != nil {
-		return err
-	}
-	return nil
+	_, err := s.reconcileInvoiceSubscription(ctx, subscriptionID, customerID, customerEmail, priceID, "past_due")
+	return err
 }
 
 // handleCustomerUpdated handles the customer.updated webhook event.

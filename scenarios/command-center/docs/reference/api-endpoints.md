@@ -152,9 +152,12 @@ scope with separate operator/test kinds. Publish and Checkpoint are explicit
 writes of owned records only. Each requires a request key and predecessor id
 (empty for no predecessor). Invalid input is rejected; conflicting replay or
 predecessor returns `aborted`; downstream errors remain failures. The Journal
-client resolves `SOURCE_LEDGER_BASE_URL` when explicitly configured, otherwise
-uses api-core scenario discovery on each request and falls back to
-`SOURCE_LEDGER_API_PORT`. A valid append receipt is checked against the
+client uses the private Source Ledger socket for Walk requests admitted by
+Command Center's OS-owner socket. Ordinary network requests use api-core
+scenario discovery and fall back to `SOURCE_LEDGER_API_PORT`. An explicit
+`SOURCE_LEDGER_BASE_URL` selects network ingress for either entry point.
+Source Ledger authorizes the caller on network ingress. A valid append receipt
+is checked against the
 requested kind/body; no follow-up read is needed on the normal path. On
 `unavailable` or `deadline_exceeded`, Command Center reads the same request key
 once and accepts only matching durable content. Exact retries resolve by

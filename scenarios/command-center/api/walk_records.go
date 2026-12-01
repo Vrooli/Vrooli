@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/provenance"
 	walkv1 "github.com/vrooli/vrooli/packages/proto/gen/go/command-center/v1/walk"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
@@ -35,9 +37,21 @@ func walkKind(channel, kind string) (string, error) {
 	return "", connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("channel must be operator or test"))
 }
 
-func (s walkConnectService) journal() journalconnect.JournalServiceClient {
+func newWalkService(s *Server) walkConnectService {
+	service := walkConnectService{server: s}
+	if localhttp.Supported {
+		client := &http.Client{Timeout: 90 * time.Second, Transport: localhttp.NewScenarioTransport("source-ledger", false)}
+		service.installationLedger = journalconnect.NewJournalServiceClient(client, localhttp.BaseURL)
+	}
+	return service
+}
+
+func (s walkConnectService) journal(ctx context.Context) journalconnect.JournalServiceClient {
 	if s.ledger != nil {
 		return s.ledger
+	}
+	if s.installationLedger != nil && localhttp.IsOwner(ctx) && os.Getenv("SOURCE_LEDGER_BASE_URL") == "" {
+		return s.installationLedger
 	}
 	baseURL := ""
 	if s.resolveJournalBase != nil {
@@ -75,7 +89,7 @@ func ownWalkRecord(kind, body string) bool {
 // of that kind whatever wrote it. Source Ledger enforces a conditional append against the
 // latter, so chaining steps over the foreign entries that reading skips.
 func (s walkConnectService) latest(ctx context.Context, kind string) (*walkv1.StoredRecord, string, error) {
-	r, err := s.journal().ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: walkScope, Kind: kind, NewestFirst: true, Limit: walkScanLimit}))
+	r, err := s.journal(ctx).ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: walkScope, Kind: kind, NewestFirst: true, Limit: walkScanLimit}))
 	if err != nil {
 		return nil, "", err
 	}
@@ -127,7 +141,7 @@ func (s walkConnectService) replay(ctx context.Context, kind, key, body, channel
 	if len(key) < 1 || len(key) > 160 {
 		return nil, badWalk("request_key must contain 1-160 characters")
 	}
-	e, err := s.journal().GetEntry(ctx, connect.NewRequest(&journalv1.GetEntryRequest{Scope: walkScope, RequestKey: "command-center/" + kind + "/" + key}))
+	e, err := s.journal(ctx).GetEntry(ctx, connect.NewRequest(&journalv1.GetEntryRequest{Scope: walkScope, RequestKey: "command-center/" + kind + "/" + key}))
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return nil, nil
 	}
@@ -143,12 +157,12 @@ func (s walkConnectService) replay(ctx context.Context, kind, key, body, channel
 // chain is the newest entry of kind whatever wrote it, not the caller's expected
 // predecessor: the caller's is checked against the newest own record before this point.
 func (s walkConnectService) appendWalk(ctx context.Context, kind, key, chain, body, channel string) (*connect.Response[walkv1.Receipt], error) {
-	r, err := s.journal().AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: walkScope, Kind: kind, Body: body, RequestKey: "command-center/" + kind + "/" + key, ExpectedLatestId: &chain}))
+	r, err := s.journal(ctx).AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: walkScope, Kind: kind, Body: body, RequestKey: "command-center/" + kind + "/" + key, ExpectedLatestId: &chain}))
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodeUnavailable || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
 			// Source Ledger commits request keys atomically. If the append reply is
 			// lost, reconcile that exact request before returning an ambiguous error.
-			found, readErr := s.journal().GetEntry(ctx, connect.NewRequest(&journalv1.GetEntryRequest{Scope: walkScope, RequestKey: "command-center/" + kind + "/" + key}))
+			found, readErr := s.journal(ctx).GetEntry(ctx, connect.NewRequest(&journalv1.GetEntryRequest{Scope: walkScope, RequestKey: "command-center/" + kind + "/" + key}))
 			if readErr == nil {
 				if found.Msg.GetEntry().GetBody() != body || found.Msg.GetEntry().GetKind() != kind {
 					return nil, conflictWalk("request key already names different content")

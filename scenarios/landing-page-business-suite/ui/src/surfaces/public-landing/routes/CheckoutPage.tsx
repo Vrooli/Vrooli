@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Sparkles, WifiOff } from 'lucide-react';
 import { SiteShell } from '../site/SiteShell';
 import { createCheckoutSession, getPlans, isApiError, type PlanOption, type PricingOverview } from '../../../shared/api';
@@ -29,6 +30,14 @@ function getPlanFeatures(plan: PlanOption): string[] {
     : [];
 }
 
+function checkoutOfferName(plan: PlanOption | undefined, bundleName: string | undefined): string {
+  const scope = plan?.metadata?.app_entitlements;
+  if (scope && typeof scope === 'object' && !Array.isArray(scope) && Object.keys(scope).length > 0) {
+    return plan.plan_name.trim() || 'the selected plan';
+  }
+  return bundleName?.trim() || 'the selected plan';
+}
+
 function buildDefaultURLs() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   return {
@@ -39,7 +48,7 @@ function buildDefaultURLs() {
 
 interface ErrorState {
   message: string;
-  type: 'network' | 'server' | 'validation' | 'unknown';
+  type: 'network' | 'server' | 'validation' | 'account' | 'unknown';
   retryable: boolean;
 }
 
@@ -79,7 +88,7 @@ function classifyErrorState(err: unknown): ErrorState {
       retryable: false,
     };
   }
-  const detail = err instanceof Error ? err.message : String(err ?? '');
+  const detail = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   if (/stripe configuration|create checkout session/i.test(detail)) {
     return {
       message: 'Payments are temporarily unavailable. Please try again later.',
@@ -195,7 +204,10 @@ export function CheckoutPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setSessionError(classifyErrorState(err));
+          const code = err instanceof ConnectError ? err.code : undefined;
+          setSessionError(businessAccountId && (code === Code.PermissionDenied || code === Code.Unauthenticated)
+            ? { type: 'account', retryable: false, message: 'Sign in to the account selected for this checkout.' }
+            : classifyErrorState(err));
           startedRef.current = false;
         }
       } finally {
@@ -315,6 +327,7 @@ export function CheckoutPage() {
                     <p>{sessionError.message}</p>
                   </div>
                 </div>
+                {sessionError.type === 'account' && <Link className="button button-primary" to="/account">View your account</Link>}
                 {sessionError.retryable && (
                   <button
                     type="button"
@@ -342,7 +355,7 @@ export function CheckoutPage() {
             )}
             {back}
             <p className="site-checkout-fine">
-              By continuing you agree to the <Link to="/terms">terms</Link> and acknowledge this subscription{pricing?.bundle.name.trim() ? ` is for ${pricing.bundle.name.trim()}` : ' is for the selected plan'}. See our <Link to="/privacy">privacy policy</Link>.
+              By continuing you agree to the <Link to="/terms">terms</Link> and acknowledge this subscription is for {checkoutOfferName(selectedPlan, pricing?.bundle.name)}. See our <Link to="/privacy">privacy policy</Link>.
             </p>
           </section>
         </div>

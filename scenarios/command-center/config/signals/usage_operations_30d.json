@@ -9,13 +9,13 @@
   "source": {
     "team": "monetization",
     "binding": "scenario:landing-page-business-suite",
-    "read": "/api/v1/admin/dashboard/revenue",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
     "select": "usage_operations_30d",
     "ttlSeconds": 300,
     "integrationId": "landing-page-business-suite",
     "origin": "production",
     "featureId": "usage_operations_30d",
-    "contractVersion": "revenue-summary.v1",
+    "contractVersion": "revenue-summary.v2",
     "selector": "usage_operations_30d",
     "expectedUnit": "count",
     "sourceTimePolicy": "producer_required"

@@ -26,6 +26,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/consumeridentity"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/nodereach"
@@ -131,6 +132,8 @@ type Server struct {
 	stopProviderChecks        func()
 	stopCreditMaintenance     func()
 	stopPaymentReconciliation func()
+	stopBatchRecovery         func()
+	hostedSpeechBatches       []hostedSpeechBatch
 	// AI MeteredInferenceProvider service
 	meteredInferenceService *intelligence.MeteredInferenceService
 	meteredInferenceHandler *aihandler.Handler
@@ -172,6 +175,7 @@ func runtimeSchema() string {
 		commerce.OperationsSchema(),
 		bridgeadmin.Schema(),
 		aidoor.Schema(),
+		aidoor.BatchSchema(),
 	}, "\n")
 }
 
@@ -218,6 +222,15 @@ func (m devRoutingMux) Mount(pattern string, handler http.Handler) {
 
 // NewServer initializes configuration, database, and routes
 func NewServer() (*Server, error) {
+	return NewServerWithHostedSpeech(HostedSpeechBatchDependencies{})
+}
+
+// NewServerWithHostedSpeech composes optional, explicit prepared speech policies.
+func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Server, error) {
+	hostedSpeechBatches, err := dependencies.validate()
+	if err != nil {
+		return nil, err
+	}
 	logx.Info("server_initialization_started", nil)
 	if err := validateProductionCredentials(); err != nil {
 		return nil, err
@@ -236,9 +249,6 @@ func NewServer() (*Server, error) {
 	logx.Info("server_database_connected", nil)
 	db := routedDB.Primary()
 	routedDB.SetTestPoolInitializer(func(ctx context.Context, testDB *sql.DB) error {
-		if err := database.EnsureSchemas(ctx, testDB, database.SchemaProviderFunc(runtimeSchema)); err != nil {
-			return err
-		}
 		if err := seedDefaultData(testDB); err != nil {
 			return err
 		}
@@ -572,6 +582,7 @@ func NewServer() (*Server, error) {
 		config:                   &RuntimeConfig{},
 		db:                       db,
 		routedDB:                 routedDB,
+		hostedSpeechBatches:      hostedSpeechBatches,
 		fileRoots:                fileRoots,
 		presentationAssetHandler: assetCache.Handler(),
 		presentationMediaHandler: presentationMediaHandler,
@@ -749,6 +760,7 @@ func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsSer
 		Log:                 logx.Info,
 		InsufficientCredits: intelligence.ErrInsufficientCredits,
 		LiveMode:            &liveMode,
+		FundingLedger:       runtimeFundingLedgerConnection,
 		// The status endpoint must report what the request gate actually
 		// checks: whether the shared service secret resolves from the
 		// authority. A missing secret is the only real "disabled" state.
@@ -757,6 +769,21 @@ func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsSer
 			return err == nil && binding.Scope == "service:lpbs-bootstrap" && strings.TrimSpace(binding.Value) != ""
 		},
 	})
+}
+
+func runtimeFundingLedgerConnection(ctx context.Context) (string, commerce.MoneyLedgerServiceOrderTokenSource, error) {
+	endpoint, err := discovery.ResolveScenarioURLDefault(ctx, "money-ledger")
+	if err != nil {
+		return "", nil, fmt.Errorf("resolve funding Money Ledger: %w", err)
+	}
+	authenticator, err := discovery.ResolveScenarioURLDefault(ctx, "scenario-authenticator")
+	if err != nil {
+		return "", nil, fmt.Errorf("resolve funding Money Ledger authenticator: %w", err)
+	}
+	tokens := commerce.NewMoneyLedgerServiceOrderTokens(func(context.Context) (string, error) {
+		return resolveMoneyLedgerServiceCredential()
+	}, authenticator, nil)
+	return endpoint, tokens, nil
 }
 
 // resolveVariantsDir finds the variants directory
@@ -822,6 +849,9 @@ func (s *Server) Router() http.Handler {
 
 // Cleanup releases resources when the server shuts down
 func (s *Server) Cleanup() error {
+	if s.stopBatchRecovery != nil {
+		s.stopBatchRecovery()
+	}
 	if s.stopPaymentReconciliation != nil {
 		s.stopPaymentReconciliation()
 	}
@@ -987,7 +1017,7 @@ func main() {
 		return // Process was re-exec'd after rebuild
 	}
 
-	srv, err := NewServer()
+	srv, err := newServerFromRuntimePolicy()
 	if err != nil {
 		logx.Fatalf("failed to initialize server: %v", err)
 	}
@@ -996,6 +1026,7 @@ func main() {
 	srv.stopProviderChecks = srv.startProviderVerification()
 	srv.stopCreditMaintenance = srv.usageService.StartReservationCleanup(time.Minute)
 	srv.stopPaymentReconciliation = srv.startPaymentReconciliation()
+	srv.stopBatchRecovery = srv.startBatchRecovery(time.Minute)
 
 	if err := server.Run(server.Config{
 		Handler: apihttp.TestModeMiddleware(srv.Router()),

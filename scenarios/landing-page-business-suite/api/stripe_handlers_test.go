@@ -263,7 +263,9 @@ func TestHandleStripeWebhookInvoiceEvents(t *testing.T) {
 	}
 
 	cfg := DefaultStripeTestConfig().WithKeys("pk_test_handlers", "sk_test_handlers", "whsec_handlers")
-	stripeService := ConfigureStripeService(t, db, cfg, nil)
+	provider := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(provider.Close)
+	stripeService := ConfigureStripeService(t, db, cfg, provider)
 
 	paidPayload := map[string]interface{}{
 		"id":   "evt_invoice_paid_handler",

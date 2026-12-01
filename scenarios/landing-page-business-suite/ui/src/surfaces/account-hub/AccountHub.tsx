@@ -16,19 +16,19 @@ const copy = {
   intro: 'Your plan, credits, apps, and security in one place.',
   plan: 'Plan',
   planNone: 'No subscription yet',
-  planNoneDetail: 'A subscription unlocks every app in the suite, on desktop and web.',
+  planNoneDetail: 'See current subscription options for desktop and web.',
   planError: 'We could not load your plan right now. Try again in a moment.',
   planLoading: 'Checking your plan…',
   seePlans: 'See plans',
   manageBilling: 'Manage billing',
   billingNote: 'Invoices, payment method, plan changes, and cancellation are handled in the secure Stripe billing portal.',
   billingFailed: 'The billing portal could not be opened. If this keeps happening, verify your identity under Security and try again.',
-  billingCycle: (day: number) => `Billing cycle starts on day ${day} of each month.`,
+  billingCycle: (day: number) => `Billing cycle starts on day ${String(day)} of each month.`,
   credits: 'Credits',
   creditsDetail: 'Review available credits, holds, and usage across the suite.',
   buyCredits: 'Manage credits',
   apps: 'Your apps',
-  appsDetail: 'Every suite app is included with your account.',
+  appsDetail: 'Explore apps in the suite.',
   openApp: 'View',
   downloadApp: 'Download',
   security: 'Security',
@@ -48,11 +48,16 @@ function tierName(tier?: string): string {
   return tier.charAt(0).toUpperCase() + tier.slice(1);
 }
 
+type PlanRead = { userID: string } & (
+  | { status: 'ready'; entitlements: EntitlementPayload }
+  | { status: 'loading' | 'error' }
+);
+
 export function AccountHub() {
   const auth = useUserAuth();
   const navigate = useNavigate();
-  const [entitlements, setEntitlements] = useState<EntitlementPayload | null>(null);
-  const [entitlementsState, setEntitlementsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const userID = auth.isAuthenticated ? auth.user?.id : undefined;
+  const [planRead, setPlanRead] = useState<PlanRead | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [spotlights, setSpotlights] = useState<Spotlight[]>([]);
@@ -64,7 +69,7 @@ export function AccountHub() {
     let live = true;
     getLandingConfig(undefined, undefined, { route: '/' })
       .then(config => {
-        if (!live || !config.presentation) return;
+        if (!live) return;
         try { setSpotlights((decodeProductPresentation(config.presentation).spotlights ?? []).filter(app => app.slug && app.detail_route)); } catch { /* apps list stays empty */ }
       })
       .catch(() => undefined);
@@ -72,23 +77,30 @@ export function AccountHub() {
   }, [auth.isAuthenticated]);
 
   useEffect(() => {
-    if (!auth.isAuthenticated) return;
+    if (!userID) return;
     let live = true;
-    setEntitlementsState('loading');
+    setPlanRead({ userID, status: 'loading' });
     getEntitlements()
-      .then(value => { if (live) { setEntitlements(value); setEntitlementsState('ready'); } })
-      .catch(() => { if (live) setEntitlementsState('error'); });
+      .then(entitlements => { if (live) setPlanRead({ userID, status: 'ready', entitlements }); })
+      .catch(() => { if (live) setPlanRead({ userID, status: 'error' }); });
     return () => { live = false; };
-  }, [auth.isAuthenticated]);
+  }, [userID]);
 
   if (auth.isSessionLoading) {
     return <SiteShell meta={{ title: copy.title, description: copy.intro, noindex: true }}><p role="status">{copy.loading}</p></SiteShell>;
   }
   if (!auth.isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount" replace />;
 
+  const currentPlan = planRead?.userID === userID ? planRead : null;
+  const entitlementsState = currentPlan?.status ?? 'loading';
+  const entitlements = currentPlan?.status === 'ready' ? currentPlan.entitlements : null;
   const subscription = entitlements?.subscription;
   const hasPlan = subscription && ['active', 'trialing', 'past_due'].includes(subscription.status);
   const billingCycleStart = entitlements?.billing_cycle_start ?? 0;
+  const includedAppKeys = new Set(entitlements?.app_access?.map(grant => grant.app_key));
+  const includedAppNames = Array.from(includedAppKeys, key => (
+    spotlights.find(app => app.app_key === key)?.name ?? key.split('-').map(tierName).join(' ')
+  ));
 
   const openBillingPortal = async () => {
     setPortalBusy(true); setMessage('');
@@ -116,8 +128,9 @@ export function AccountHub() {
         {entitlementsState === 'error' && <p role="status">{copy.planError}</p>}
         {entitlementsState === 'ready' && (hasPlan
           ? <>
-            <p className="account-plan-name">{tierName(subscription?.plan_tier) || 'Subscription'}
-              <span className="account-chip" data-status={subscription?.status}>{copy.statuses[subscription?.status ?? ''] ?? subscription?.status}</span></p>
+            <p className="account-plan-name">{tierName(subscription.plan_tier) || 'Subscription'}
+              <span className="account-chip" data-status={subscription.status}>{copy.statuses[subscription.status] ?? subscription.status}</span></p>
+            {includedAppNames.length > 0 && <p className="account-fine">Includes {includedAppNames.join(', ')}.</p>}
             {billingCycleStart > 0 && <p className="account-fine">{copy.billingCycle(billingCycleStart)}</p>}
             <p className="account-fine">{copy.billingNote}</p>
             <div className="account-card-actions">

@@ -12,7 +12,7 @@ func TestAuthoredMetricsHaveExplicitTypedBindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(reg.Metrics) != 57 {
+	if len(reg.Metrics) != 65 {
 		t.Fatalf("metrics = %d, want current authored set", len(reg.Metrics))
 	}
 	for _, metric := range reg.Metrics {
@@ -46,8 +46,8 @@ func TestRevenueSummarySelectorsReadTheSummaryProjection(t *testing.T) {
 				continue
 			}
 			seen[metric.ID] = true
-			if metric.Source.Read != path || metric.Source.ContractVersion != "revenue-summary.v1" {
-				t.Errorf("%s metric %q reads %q under contract %q; want %q under revenue-summary.v1", stage, metric.ID, metric.Source.Read, metric.Source.ContractVersion, path)
+			if metric.Source.Read != path || metric.Source.ContractVersion != "revenue-summary.v2" {
+				t.Errorf("%s metric %q reads %q under contract %q; want %q under revenue-summary.v2", stage, metric.ID, metric.Source.Read, metric.Source.ContractVersion, path)
 			}
 		}
 		for id := range want {
@@ -92,7 +92,7 @@ func TestOutcomeRegistrySelectorsAreDeclared(t *testing.T) {
 			if _, postureOK := postureSelectors[metric.Source.Selector]; postureOK {
 				continue
 			}
-			if _, panelOK := panelSelectors[metric.Source.Selector]; panelOK {
+			if _, panelOK := lookupPanelSelector(metric.Source.Selector); panelOK {
 				continue
 			}
 			if _, ladderOK := ladderSelectors[metric.Source.Selector]; ladderOK {
@@ -184,7 +184,7 @@ func TestOutcomeRegistryCarriesIndependentReadingAxesAndSamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reg.SchemaVersion != "2.0.0" || len(reg.Metrics) != 57 {
+	if reg.SchemaVersion != "2.0.0" || len(reg.Metrics) != 65 {
 		t.Fatalf("schema=%s metrics=%d", reg.SchemaVersion, len(reg.Metrics))
 	}
 	for _, m := range reg.Metrics {
@@ -272,19 +272,19 @@ func TestLedgerAndBroadcastOwnCreditAndRevenueStories(t *testing.T) {
 	}
 	ledger := rooms["ledger"]
 	broadcast := rooms["broadcast"]
-	if len(ledger.MetricIDs) != 15 {
-		t.Fatalf("ledger metrics = %d, want 15", len(ledger.MetricIDs))
+	if len(ledger.MetricIDs) != 19 {
+		t.Fatalf("ledger metrics = %d, want 19", len(ledger.MetricIDs))
 	}
-	if len(ledger.Beats) != 4 {
-		t.Fatalf("ledger beats = %d, want 4", len(ledger.Beats))
+	if len(ledger.Beats) != 6 {
+		t.Fatalf("ledger beats = %d, want 6", len(ledger.Beats))
 	}
 	for _, id := range []string{"revenue_mrr", "revenue_rollup", "subscriber_counts", "new_paid_subscriptions_30d", "churn", "credit_balances", "credit_burn_by_app", "credit_burn_by_model", "credits_purchased_30d", "credits_burned_30d", "usage_operations_30d", "offer_posture", "ai_cost_30d", "credit_margin_30d", "revenue_by_line"} {
 		if !contains(ledger.MetricIDs, id) {
 			t.Errorf("ledger missing metric %q", id)
 		}
 	}
-	if len(broadcast.MetricIDs) != 19 {
-		t.Fatalf("broadcast metrics = %d, want 19 after credit economy move", len(broadcast.MetricIDs))
+	if len(broadcast.MetricIDs) != 23 {
+		t.Fatalf("broadcast metrics = %d, want 23 including commerce and acquisition funnels", len(broadcast.MetricIDs))
 	}
 	for _, id := range []string{"credit_burn_by_app", "credit_burn_by_model", "credits_purchased_30d", "credits_burned_30d"} {
 		if contains(broadcast.MetricIDs, id) {

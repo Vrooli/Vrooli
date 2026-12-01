@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -24,10 +25,12 @@ const maxRequestBytes = 64 << 10
 // Runtime is deliberately limited to the service-order operations needed by
 // the maintained test transport.
 type Runtime interface {
+	SupportsOffer(string, int) bool
 	BeginFromOffer(context.Context, commerce.ServiceOrderOfferSource, commerce.ServiceOrderOfferRequest) (*commerce.ServiceOrder, error)
 	GetOrder(context.Context, string) (*commerce.ServiceOrder, error)
 	VerifyAndCapture(context.Context, string) (*commerce.ServiceOrder, error)
 	Reconcile(context.Context, string) (*commerce.ServiceOrder, error)
+	RecordResultIssued(context.Context, string, string) error
 }
 
 type DeliveryResult struct {
@@ -90,6 +93,10 @@ func (h *Handler) offer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "offer_version must be a positive integer")
 		return
 	}
+	if !h.deps.Runtime.SupportsOffer(strings.TrimSpace(offerIDs[0]), version) {
+		writeError(w, http.StatusNotFound, "service offer is unavailable for test checkout")
+		return
+	}
 	quote, err := h.deps.Offers.ResolveServiceOrderQuote(r.Context(), offerIDs[0], version)
 	if err != nil {
 		writeServiceError(w, err)
@@ -121,6 +128,8 @@ type beginRequest struct {
 	IdempotencyKey    string          `json:"idempotency_key"`
 	JobInput          json.RawMessage `json:"job_input"`
 	PaymentSignature  string          `json:"payment_signature,omitempty"`
+	AcquisitionSite   string          `json:"acquisition_site,omitempty"`
+	AcquisitionVisit  string          `json:"acquisition_visit,omitempty"`
 }
 
 func (h *Handler) begin(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +150,7 @@ func (h *Handler) begin(w http.ResponseWriter, r *http.Request) {
 		OfferID: request.OfferID, OfferVersion: request.OfferVersion, Door: request.Door,
 		AgentManagerRunID: request.AgentManagerRunID,
 		IdempotencyKey:    request.IdempotencyKey, JobInput: request.JobInput, PaymentSignature: request.PaymentSignature,
+		AcquisitionSite: request.AcquisitionSite, AcquisitionVisit: request.AcquisitionVisit,
 	})
 	if err != nil {
 		writeServiceError(w, err)
@@ -190,10 +200,15 @@ func (h *Handler) result(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	digest := sha256.Sum256(result.Body)
-	filename := fmt.Sprintf("company-market-scan-%s.md", order.JobID)
+	digestHex := hex.EncodeToString(digest[:])
+	if err := h.deps.Runtime.RecordResultIssued(r.Context(), order.ID, digestHex); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "verified result receipt could not be recorded")
+		return
+	}
+	filename := fmt.Sprintf("%s-%s.md", url.PathEscape(order.OfferID), order.JobID)
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
-	w.Header().Set("X-Content-SHA256", hex.EncodeToString(digest[:]))
+	w.Header().Set("X-Content-SHA256", digestHex)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(result.Body)

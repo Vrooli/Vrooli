@@ -2,6 +2,8 @@ package commerce
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
@@ -22,10 +24,29 @@ func NewSubscriptionRefresher(store StripeStore, plans *PlanService, requester S
 
 func (s *SubscriptionRefresher) Refresh(ctx context.Context, userIdentity, currentSubscriptionID string) (*shared.SubscriptionStatus, error) {
 	if currentSubscriptionID != "" {
-		if sub, err := s.provider.FetchSubscription(ctx, currentSubscriptionID); err == nil {
-			return s.persistence.PersistContext(ctx, userIdentity, sub)
-		} else {
-			s.log("stripe fetch subscription failed", map[string]interface{}{"level": "warn", "id": currentSubscriptionID, "error": err.Error(), "user_id": userIdentity})
+		const maxAttempts = 3
+		for attempt := range maxAttempts {
+			revision, err := s.persistence.repository.linkedSubscriptionRevision(ctx, currentSubscriptionID)
+			if err != nil {
+				return nil, fmt.Errorf("read subscription projection revision: %w", err)
+			}
+			if attempt > 0 && revision == "" {
+				return nil, errSubscriptionRevisionChanged
+			}
+			sub, err := s.provider.FetchSubscription(ctx, currentSubscriptionID)
+			if err != nil {
+				if attempt > 0 || userIdentity == "" {
+					return nil, err
+				}
+				s.log("stripe fetch subscription failed", map[string]interface{}{"level": "warn", "id": currentSubscriptionID, "error": err.Error(), "user_id": userIdentity})
+				break
+			}
+			status, err := s.persistence.persist(ctx, userIdentity, sub, revision)
+			if !errors.Is(err, errSubscriptionRevisionChanged) || attempt == maxAttempts-1 {
+				return status, err
+			}
+			// The stale response cannot be applied. Fetch the exact subscription
+			// again without holding a database transaction open during the request.
 		}
 	}
 	if strings.HasPrefix(strings.TrimSpace(userIdentity), "sub_") {

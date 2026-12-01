@@ -33,7 +33,11 @@ type checkoutFixture struct {
 
 func newCheckout(t *testing.T) *checkoutFixture {
 	t.Helper()
-	s := newSpine(t)
+	return checkoutOnSpine(t, newSpine(t))
+}
+
+func checkoutOnSpine(t *testing.T, s *spine) *checkoutFixture {
+	t.Helper()
 	for _, schema := range []string{commerce.FinancialSchema(), analytics.Schema(), analytics.IndexesSchema()} {
 		if _, err := s.db.Exec(schema); err != nil {
 			t.Fatal(err)
@@ -81,7 +85,7 @@ func newCheckout(t *testing.T) *checkoutFixture {
 }
 func (c *checkoutFixture) event(t *testing.T, id, kind, payment string) {
 	t.Helper()
-	body, err := json.Marshal(map[string]any{"id": id, "type": kind, "livemode": false, "data": map[string]any{"object": map[string]any{"id": "checkout", "customer_email": "actor@example.invalid", "payment_intent": "pi_fixture", "payment_status": payment, "amount_total": c.plan.AmountCents}}})
+	body, err := json.Marshal(map[string]any{"id": id, "type": kind, "livemode": false, "data": map[string]any{"object": map[string]any{"id": "checkout", "customer_email": "actor@example.invalid", "payment_intent": "pi_fixture", "payment_status": payment, "amount_total": c.plan.AmountCents, "currency": "usd"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

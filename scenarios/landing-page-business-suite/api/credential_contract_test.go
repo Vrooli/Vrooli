@@ -180,11 +180,13 @@ func TestCredentialDescriptorsMatchRuntimeOwnership(t *testing.T) {
 	var cloud struct {
 		Secrets struct {
 			Summary struct {
-				Total      int `json:"total_secrets"`
-				UserPrompt int `json:"user_prompt"`
+				Total               int `json:"total_secrets"`
+				UserPrompt          int `json:"user_prompt"`
+				PerInstallGenerated int `json:"per_install_generated"`
 			} `json:"summary"`
 			BundleSecrets []struct {
 				ID         string `json:"id"`
+				Class      string `json:"class"`
 				Descriptor struct {
 					LogicalID string `json:"logical_id"`
 					Field     string `json:"field"`
@@ -199,9 +201,12 @@ func TestCredentialDescriptorsMatchRuntimeOwnership(t *testing.T) {
 	if err := json.Unmarshal(cloudData, &cloud); err != nil {
 		t.Fatal(err)
 	}
-	cloudByID := make(map[string]struct{ descriptor, target string })
+	type cloudBinding struct{ descriptor, target, class string }
+	cloudByID := make(map[string]cloudBinding)
+	classCounts := make(map[string]int)
 	for _, secret := range cloud.Secrets.BundleSecrets {
-		cloudByID[secret.ID] = struct{ descriptor, target string }{secret.Descriptor.LogicalID + ":" + secret.Descriptor.Field, secret.Target.Type + ":" + secret.Target.Name}
+		cloudByID[secret.ID] = cloudBinding{secret.Descriptor.LogicalID + ":" + secret.Descriptor.Field, secret.Target.Type + ":" + secret.Target.Name, secret.Class}
+		classCounts[secret.Class]++
 	}
 	cloudTargets := map[string]string{
 		"admin-default-password": "ADMIN_DEFAULT_PASSWORD",
@@ -212,11 +217,17 @@ func TestCredentialDescriptorsMatchRuntimeOwnership(t *testing.T) {
 	}
 	for field, expectedTarget := range cloudTargets {
 		entry, ok := cloudByID[field]
-		if !ok || entry.descriptor != "vrooli/landing-page-business-suite:"+field || entry.target != "env:"+expectedTarget {
+		if !ok || entry.descriptor != "vrooli/landing-page-business-suite:"+field || entry.target != "env:"+expectedTarget || entry.class != "user_prompt" {
 			t.Fatalf("cloud manifest must bind %q to its LPBS descriptor and exact owner target env %q: %#v", field, expectedTarget, entry)
 		}
 	}
-	if cloud.Secrets.Summary.Total != len(cloud.Secrets.BundleSecrets) || cloud.Secrets.Summary.UserPrompt != len(cloud.Secrets.BundleSecrets) {
+	wantRemote := cloudBinding{"vrooli/landing-page-business-suite:service-secret", "env:LPBS_SERVICE_SECRET", "per_install_generated"}
+	if got := cloudByID["remote-profile-service-secret"]; got != wantRemote {
+		t.Fatalf("cloud remote profile credential binding = %#v, want %#v", got, wantRemote)
+	}
+	if cloud.Secrets.Summary.Total != len(cloud.Secrets.BundleSecrets) ||
+		cloud.Secrets.Summary.UserPrompt != classCounts["user_prompt"] ||
+		cloud.Secrets.Summary.PerInstallGenerated != classCounts["per_install_generated"] {
 		t.Fatalf("cloud secret summary disagrees with explicit descriptors: summary=%#v bundle_count=%d", cloud.Secrets.Summary, len(cloud.Secrets.BundleSecrets))
 	}
 	if strings.Contains(string(cloudData), `"value":`) {

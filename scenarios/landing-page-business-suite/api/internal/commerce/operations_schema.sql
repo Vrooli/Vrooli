@@ -139,6 +139,12 @@ CREATE TABLE IF NOT EXISTS service_orders (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS service_orders_treasury_external_id ON service_orders(treasury_external_id) WHERE treasury_external_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS service_orders_state_created ON service_orders(state, created_at);
+CREATE TABLE IF NOT EXISTS service_order_acquisition (
+  order_id UUID PRIMARY KEY REFERENCES service_orders(id),
+  site_key TEXT NOT NULL,
+  visit_id UUID NOT NULL
+);
+CREATE INDEX IF NOT EXISTS service_order_acquisition_visit ON service_order_acquisition(site_key,visit_id);
 
 CREATE TABLE IF NOT EXISTS service_order_events (
   id BIGSERIAL PRIMARY KEY,

@@ -15,9 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"landing-page-business-suite-api/internal/commerce"
@@ -144,24 +141,28 @@ func newServiceOrderSandbox(t *testing.T, verifier commerce.ServiceOrderVerifier
 	t.Helper()
 	c := newSpine(t)
 	config := startFundingLedger(t)
-	writer, err := commerce.NewMoneyLedgerTestFixtureWriter(config["url"], config["fixture_id"])
+	fixture, err := commerce.NewMoneyLedgerTestFixtureWriter(config["url"], config["fixture_id"])
 	if err != nil {
 		t.Fatal(err)
 	}
 	target := commerce.PY1TestLedgerTarget{AdapterID: config["adapter"], BookID: config["book"], RevenueAccountID: config["service_order_revenue"]}
-	if err := writer.ValidatePY1Target(target); err != nil {
+	if err := fixture.ValidatePY1Target(target); err != nil {
 		t.Fatalf("fixture did not prove its configured PY1 target: %v", err)
 	}
-	derivedTarget, err := writer.PY1Target()
+	derivedTarget, err := fixture.PY1Target()
 	if err != nil || derivedTarget != target {
 		t.Fatalf("fixture-derived PY1 target = %+v, err=%v; want %+v", derivedTarget, err, target)
 	}
 	wrongTarget := target
 	wrongTarget.RevenueAccountID = "unrelated-account"
-	if err := writer.ValidatePY1Target(wrongTarget); err == nil {
+	if err := fixture.ValidatePY1Target(wrongTarget); err == nil {
 		t.Fatal("fixture accepted a PY1 revenue account outside its scope")
 	}
-	provider.treasuryLedger = writer
+	writer, err := commerce.NewMoneyLedgerTestServiceWriter(config["url"], serviceOrderJourneyToken(config["landing_page_token"]), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.treasuryLedger = newTreasuryJourneyLedgerWriter(config)
 	provider.treasuryAdapter = config["adapter"]
 	provider.treasuryBook = config["book"]
 	provider.treasuryAccount = config["service_order_revenue"]
@@ -247,14 +248,16 @@ func TestServiceOrderSandboxFourDoorContractUsesOneOfferAndFourReceipts(t *testi
 	jobs := make(map[string]struct{}, len(doors))
 	for _, door := range doors {
 		key := "four-door-contract:" + door
-		jobInput := json.RawMessage(`{"sector":"battery storage","market":"US"}`)
+		jobInput := json.RawMessage(`{"sector":"US battery storage"}`)
 		paymentSignature := ""
+		runID := ""
 		if door == commerce.ServiceOrderDoorAgentRun {
 			paymentSignature = "test-payment-signature:" + key
+			runID = "00000000-0000-4000-8000-000000000402"
 		}
 		request := commerce.BeginServiceOrderRequest{
 			Quote: commerce.ServiceOrderQuote{OfferID: offer.ID, OfferVersion: offer.Version, AmountMinor: offer.ProposedPrice.AmountMinor, Currency: offer.ProposedPrice.Currency, X402PriceID: offer.X402PriceID},
-			Door:  door, IdempotencyKey: key, JobInput: jobInput, PaymentSignature: paymentSignature,
+			Door:  door, IdempotencyKey: key, JobInput: jobInput, PaymentSignature: paymentSignature, AgentManagerRunID: runID,
 		}
 		first, err := service.Begin(ctx, request)
 		if err != nil {
@@ -268,7 +271,7 @@ func TestServiceOrderSandboxFourDoorContractUsesOneOfferAndFourReceipts(t *testi
 			t.Fatalf("%s exact replay changed the durable order/job: first=%+v replay=%+v", door, first, replay)
 		}
 		changed := request
-		changed.JobInput = json.RawMessage(`{"sector":"battery storage","market":"CA"}`)
+		changed.JobInput = json.RawMessage(`{"sector":"Canadian battery storage"}`)
 		if _, err := service.Begin(ctx, changed); !errors.Is(err, commerce.ErrServiceOrderIdempotencyConflict) {
 			t.Fatalf("%s accepted changed job input under the same idempotency key: %v", door, err)
 		}
@@ -316,7 +319,7 @@ func TestServiceOrderSandboxFourDoorContractUsesOneOfferAndFourReceipts(t *testi
 	if provider.authorizations != len(doors) || provider.captures != len(doors) {
 		t.Fatalf("door count did not match provider receipts: authorizations=%d captures=%d", provider.authorizations, provider.captures)
 	}
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(ctx, connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(ctx, config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +470,7 @@ document.querySelector('#ledger').onclick=async()=>{let r=await fetch('/api/reco
 		t.Fatalf("browser retry did not recover the same order with its original key: attempts=%d keys=%v ids=%v", orderAttempts, orderKeys, orderIDs)
 	}
 	orderMu.Unlock()
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, config["url"]).ListPostings(ctx, connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: config["book"], Limit: 100}))
+	postings, err := listJourneyLedgerPostings(ctx, config, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +480,7 @@ document.querySelector('#ledger').onclick=async()=>{let r=await fetch('/api/reco
 	if postings.Msg.Postings[0].Event.Description != "TEST ONLY sandbox capture simulation; no real funds moved" {
 		t.Fatalf("browser flow ledger event is not labeled test-only: %+v", postings.Msg.Postings[0].Event)
 	}
-	writer, err := commerce.NewMoneyLedgerTestFixtureWriter(config["url"], config["fixture_id"])
+	writer, err := commerce.NewMoneyLedgerTestServiceWriter(config["url"], serviceOrderJourneyToken(config["landing_page_token"]), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

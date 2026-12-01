@@ -34,6 +34,8 @@ export function beginServiceOrder(input: {
   door: ServiceOrderDoor;
   idempotency_key: string;
   job_input: { sector: string };
+  acquisition_site?: string;
+  acquisition_visit?: string;
 }): Promise<ServiceOrder> {
   return apiCall<ServiceOrder>('/service-orders', {
     method: 'POST',

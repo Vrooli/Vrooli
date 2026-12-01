@@ -5,12 +5,51 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/consumeridentity"
 	"github.com/vrooli/api-core/discovery"
 	"landing-page-business-suite-api/internal/aidoor"
 	"landing-page-business-suite-api/internal/commerce"
+	"landing-page-business-suite-api/internal/intelligence"
+	"landing-page-business-suite-api/internal/logx"
 )
+
+// startBatchRecovery resumes durable acknowledgements and releases using the
+// same funding mode as the LPBS process. The worker only needs the primary DB.
+func (s *Server) startBatchRecovery(interval time.Duration) func() {
+	db := s.primaryDB()
+	if db == nil {
+		return nil
+	}
+	live := isProductionEnvironment()
+	worker := &aidoor.BatchDoor{
+		Door: &aidoor.Door{Wallet: commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{
+			DB: db, Limits: commerce.NewLimitsService(db, "postgres", nil), Dialect: "postgres", LiveMode: &live,
+		})},
+		Store: aidoor.BatchStore{DB: db},
+		ObserveRecovery: func(pass aidoor.BatchRecoveryPass) {
+			logx.Info("batch_recovery_pass", map[string]interface{}{
+				"livemode": live, "claimed": pass.Claimed, "attempted": pass.Attempted,
+				"failed": pass.Failed, "reached_page_limit": pass.ReachedPageLimit,
+			})
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		logx.Info("batch_recovery_worker_started", map[string]interface{}{"livemode": live})
+		worker.RunRecovery(ctx, interval, func(err error) {
+			logx.Error("batch_recovery_pass_failed", map[string]interface{}{"livemode": live, "error": err.Error()})
+		})
+		logx.Info("batch_recovery_worker_stopped", map[string]interface{}{"livemode": live})
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
 
 func registerAIDoor(s *Server) {
 	db := s.primaryDB()
@@ -18,13 +57,17 @@ func registerAIDoor(s *Server) {
 		return
 	}
 	live := isProductionEnvironment()
-	door := &aidoor.Door{Keys: aidoor.KeyStore{DB: db}, Wallet: commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{DB: db, Limits: commerce.NewLimitsService(db, "postgres", nil), Dialect: "postgres", LiveMode: &live}), SignCreditAssertion: func(key aidoor.Key, operation, featureID string) (string, error) {
+	door := &aidoor.Door{Keys: aidoor.KeyStore{DB: db}, Wallet: commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{
+		DB: db, Limits: commerce.NewLimitsService(db, "postgres", nil), Dialect: "postgres", LiveMode: &live,
+		Insufficient: intelligence.ErrInsufficientCredits,
+	}), SignCreditAssertion: func(key aidoor.Key, operation, featureID string) (string, error) {
 		return s.userAuthService.SignAICreditAssertion(consumeridentity.CreditAssertionExpectation{BusinessAccountID: key.Account, ActorID: key.Actor, AppKey: key.App, FeatureID: featureID, MaxCredits: key.MaxCredits, Audience: consumeridentity.CreditGatewayAudience, OperationID: operation, Source: consumeridentity.CreditAssertionSource})
 	}, ResolveGateway: func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "ai-gateway")
 	}}
 	go door.RunRecovery(context.Background())
 	registerAIDoorRoutes(s, door)
+	registerHostedSpeechBatchRoutes(s, door)
 }
 
 func registerAIDoorRoutes(s *Server, door *aidoor.Door) {

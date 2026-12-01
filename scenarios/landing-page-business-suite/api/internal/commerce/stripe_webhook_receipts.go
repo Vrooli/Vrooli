@@ -255,6 +255,27 @@ func (s *StripeWebhookService) recordStripeTestEconomicReceipt(ctx context.Conte
 	return nil
 }
 
+func (s *StripeWebhookService) recordCheckoutPaymentEvidence(ctx context.Context, eventID string, object map[string]interface{}) error {
+	if object["payment_status"] != "paid" {
+		return nil
+	}
+	amount, ok := object["amount_total"].(float64)
+	currency, _ := object["currency"].(string)
+	currency = strings.ToLower(strings.TrimSpace(currency))
+	if !ok || amount <= 0 || amount != float64(int64(amount)) || len(currency) != 3 ||
+		strings.IndexFunc(currency, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
+		// A positive recorded receipt is required for cash reporting. Legacy
+		// callbacks and zero-cost checkouts can still provision entitlement.
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO stripe_checkout_payment_evidence(stripe_event_id,amount_minor,currency,payment_intent_id)
+		VALUES($1,$2,$3,NULLIF($4,'')) ON CONFLICT(stripe_event_id) DO NOTHING`, eventID, int64(amount), currency, stripeReference(object["payment_intent"]))
+	if err != nil {
+		return fmt.Errorf("persist signed Stripe payment evidence: %w", err)
+	}
+	return nil
+}
+
 // LoadTestEconomicReceipt reads back a verified paid test Checkout and its
 // durable ledger-outbox state by run/outcome correlation.
 func (s *StripeWebhookService) LoadTestEconomicReceipt(ctx context.Context, runID, outcome string) (*StripeTestEconomicReceipt, error) {

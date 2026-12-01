@@ -12,9 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
@@ -74,7 +71,7 @@ func TestPY1TestCheckoutSignedWebhookPersistsPostgresReceiptAndLedgerPosting(t *
 	if duplicate, err := c.webhook.DispatchTestEconomicReceipt(context.Background(), writer, target, runID, outcome); err != nil || duplicate.MoneyLedgerPostingID != posted.MoneyLedgerPostingID || duplicate.MoneyLedgerReceiptID != posted.MoneyLedgerReceiptID {
 		t.Fatalf("idempotent Money Ledger retry = %+v, err=%v", duplicate, err)
 	}
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, ledgerConfig["url"]).ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: ledgerConfig["book"], Limit: 20}))
+	postings, err := listJourneyLedgerPostings(context.Background(), ledgerConfig, 20)
 	if err != nil {
 		t.Fatal(err)
 	}

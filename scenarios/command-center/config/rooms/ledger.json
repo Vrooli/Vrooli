@@ -19,7 +19,11 @@
     "offer_posture",
     "ai_cost_30d",
     "credit_margin_30d",
-    "revenue_by_line"
+    "revenue_by_line",
+    "unclassified_subscriptions",
+    "unclassified_checkouts",
+    "unverified_live_checkouts",
+    "credit_checkout_test_refunds"
   ],
   "beats": [
     {
@@ -66,6 +70,23 @@
         "credit_margin_30d"
       ],
       "dwellSeconds": 14
+    },
+    {
+      "hero": "unclassified_subscriptions",
+      "readingIds": [
+        "unclassified_subscriptions",
+        "unclassified_checkouts",
+        "unverified_live_checkouts"
+      ],
+      "dwellSeconds": 12
+    },
+    {
+      "hero": "credit_checkout_test_refunds",
+      "readingIds": [
+        "credit_checkout_test_refunds"
+      ],
+      "composition": "conversion-funnel",
+      "dwellSeconds": 12
     }
   ],
   "bind": {

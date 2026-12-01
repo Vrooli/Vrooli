@@ -422,7 +422,7 @@ func (s *Server) py1TestLedgerWriter(ctx context.Context) (commerce.ServiceOrder
 		return nil, commerce.PY1TestLedgerTarget{}, nil, errors.New("Scenario Authenticator service URL could not be resolved")
 	}
 	tokens := commerce.NewMoneyLedgerServiceOrderTokens(func(context.Context) (string, error) {
-		return resolvePY1MoneyLedgerServiceCredential()
+		return resolveMoneyLedgerServiceCredential()
 	}, authenticatorURL, nil)
 	if _, err := tokens.Token(ctx); err != nil {
 		release()
@@ -436,10 +436,10 @@ func (s *Server) py1TestLedgerWriter(ctx context.Context) (commerce.ServiceOrder
 	return writer, target, release, nil
 }
 
-// resolvePY1MoneyLedgerServiceCredential reads the operator-issued credential
+// resolveMoneyLedgerServiceCredential reads the operator-issued credential
 // at the same identity Scenario Authenticator writes for the declared principal.
 // It never falls back to an environment variable or the legacy LPBS secret.
-func resolvePY1MoneyLedgerServiceCredential() (string, error) {
+func resolveMoneyLedgerServiceCredential() (string, error) {
 	want := serviceprincipal.CredentialIdentity("landing-page-business-suite-money-ledger-writer", "money-ledger")
 	if want != py1MoneyLedgerCredentialIdentity {
 		return "", errors.New("Money Ledger service principal identity contract changed")

@@ -3,11 +3,13 @@ package commerce
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net/url"
 	"testing"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"landing-page-business-suite-api/internal/businessaccount"
 	reservationstate "landing-page-business-suite-api/internal/commerce/reservation/flow/generated"
@@ -45,6 +47,34 @@ func TestFundingLotsPostgresSpendOrderAndIsolation(t *testing.T) {
 		}
 	}
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
+	t.Run("reservation with one pooled connection", func(t *testing.T) {
+		if _, err := db.ExecContext(t.Context(), `
+			INSERT INTO subscription_tier_limits(tier_id,limit_type,limit_key,limit_value)
+			VALUES ('pool','cost_based','ai_credits',100);
+			INSERT INTO credit_funding_lots(business_account_id,source_kind,provider,provider_ref,livemode,settlement_state,granted,remaining,status)
+			VALUES ('acct-pool','paid','stripe','fixture-single-pool',FALSE,'settled',100,100,'open')
+		`); err != nil {
+			t.Fatal(err)
+		}
+		db.SetMaxOpenConns(1)
+		defer db.SetMaxOpenConns(0)
+		svc := NewBusinessAccountUsageService(BusinessAccountUsageOptions{
+			DB: db, Limits: NewLimitsService(db, "postgres", nil), Dialect: "postgres", LiveMode: boolRef(false),
+		})
+		testCtx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		const reservation = "00000000-0000-4000-8000-000000000381"
+		id, created, err := svc.ReserveScopedCreditsWithID(testCtx, "acct-pool", "buyer@example.com", "pool", "ai_credits", "audio-tools", 3, reservation)
+		if err != nil || !created || id != reservation {
+			t.Fatalf("reservation using one connection: id=%s created=%t err=%v", id, created, err)
+		}
+		if err := svc.ReleaseReservation(testCtx, "acct-pool", id); err != nil {
+			t.Fatalf("release fixture reservation: %v", err)
+		}
+	})
+	t.Run("stalled account does not exhaust the reservation pool", func(t *testing.T) {
+		testAccountReservationPoolIsolation(t, db, url)
+	})
 	if _, err := db.ExecContext(ctx, `INSERT INTO business_account_credit_wallets VALUES('acct','buyer@example.com',0,0,NOW())`); err != nil {
 		t.Fatal(err)
 	}
@@ -313,3 +343,106 @@ func assertPostgresReservationOverrunCapped(t *testing.T, ctx context.Context, d
 
 func pTime(value time.Time) *time.Time { return &value }
 func boolRef(value bool) *bool         { return &value }
+
+func testAccountReservationPoolIsolation(t *testing.T, authority *sql.DB, dsn string) {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := authority.ExecContext(ctx, `
+		INSERT INTO subscription_tier_limits(tier_id,limit_type,limit_key,limit_value)
+		VALUES ('pool-isolation','cost_based','ai_credits',100);
+		INSERT INTO credit_funding_lots(business_account_id,source_kind,provider,provider_ref,livemode,settlement_state,granted,remaining,status)
+		VALUES ('pool-hot','paid','stripe','fixture-pool-hot',FALSE,'settled',100,100,'open'),
+		       ('pool-cold','paid','stripe','fixture-pool-cold',FALSE,'settled',100,100,'open')
+	`); err != nil {
+		t.Fatal(err)
+	}
+	fixtureURL, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := fixtureURL.Query()
+	query.Set("application_name", "wallet-pool-isolation")
+	fixtureURL.RawQuery = query.Encode()
+	pool, err := sql.Open("postgres", fixtureURL.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	pool.SetMaxOpenConns(2)
+	opts := BusinessAccountUsageOptions{
+		DB: pool, Limits: NewLimitsService(pool, "postgres", nil), LiveMode: boolRef(false),
+	}
+	services := [2]*BusinessAccountUsageService{NewBusinessAccountUsageService(opts), NewBusinessAccountUsageService(opts)}
+	svc := services[0]
+	holder, err := authority.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback()
+	if _, err := holder.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "pool-hot"); err != nil {
+		t.Fatal(err)
+	}
+
+	hot, cancelHot := context.WithCancel(ctx)
+	defer cancelHot()
+	const contenders = 6
+	results := make(chan error, contenders)
+	for i := range contenders {
+		go func() {
+			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", 920+i)
+			_, _, err := services[i%len(services)].ReserveScopedCreditsWithID(hot, "pool-hot", "hot@example.com", "pool-isolation", "ai_credits", "audio-tools", 3, id)
+			results <- err
+		}()
+	}
+	// Give the hot requests time to queue behind the remote lock holder.
+	// On the original path, they occupy both physical local connections.
+	deadline := time.Now().Add(350 * time.Millisecond)
+	var waiting int
+	for {
+		if err := authority.QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_stat_activity
+			WHERE application_name='wallet-pool-isolation' AND wait_event_type='Lock' AND wait_event='advisory'`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting == 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if waiting == 0 {
+		t.Fatal("fixture did not reach the remote PostgreSQL advisory lock")
+	}
+	stats := pool.Stats()
+	cold, cancelCold := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancelCold()
+	const coldID = "00000000-0000-4000-8000-000000000929"
+	id, created, coldErr := svc.ReserveScopedCreditsWithID(cold, "pool-cold", "cold@example.com", "pool-isolation", "ai_credits", "audio-tools", 3, coldID)
+	cancelHot()
+	for range contenders {
+		err := <-results
+		var pgErr *pq.Error
+		// lib/pq may report cancellation as SQLSTATE 57014 for the caller
+		// whose context interrupts the running advisory-lock query.
+		if !errors.Is(err, context.Canceled) && !(errors.As(err, &pgErr) && pgErr.Code == "57014") {
+			t.Errorf("hot reservation escaped cancellation: %v", err)
+		}
+	}
+	if id != coldID || !created || coldErr != nil {
+		t.Fatalf("independent wallet blocked with %d/%d connections active and %d advisory waiters: id=%q created=%t err=%v", stats.InUse, stats.MaxOpenConnections, waiting, id, created, coldErr)
+	}
+	if waiting != 1 {
+		t.Fatalf("hot wallet took %d waiting PostgreSQL connections, want one", waiting)
+	}
+	if err := holder.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	// A canceled local queue must allow the same account to make progress again.
+	const recoveredID = "00000000-0000-4000-8000-000000000930"
+	id, created, err = svc.ReserveScopedCreditsWithID(ctx, "pool-hot", "hot@example.com", "pool-isolation", "ai_credits", "audio-tools", 3, recoveredID)
+	if id != recoveredID || !created || err != nil {
+		t.Fatalf("contended wallet failed to recover: id=%q created=%t err=%v", id, created, err)
+	}
+	var pending int
+	if err := authority.QueryRowContext(ctx, `SELECT COUNT(*) FROM business_account_credit_reservations WHERE business_account_id IN ('pool-hot','pool-cold')`).Scan(&pending); err != nil || pending != 2 {
+		t.Fatalf("canceled contenders changed reservation ledger: rows=%d err=%v", pending, err)
+	}
+}

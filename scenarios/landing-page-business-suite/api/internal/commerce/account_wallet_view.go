@@ -29,11 +29,11 @@ type (
 // WalletView reads one account-locked snapshot. Funding lots are the balance;
 // reservations reduce availability but never manufacture or double-count funds.
 func (s *BusinessAccountUsageService) WalletView(ctx context.Context, account string) (*AccountWalletView, error) {
-	tx, err := s.beginAccountTransaction(ctx, account)
+	tx, finish, err := s.beginAccountTransaction(ctx, account)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer finish()
 	now := s.now()
 	gross, err := spendableFundingBalance(ctx, tx, s.dialect, account, s.liveMode, now)
 	if err != nil {

@@ -80,6 +80,35 @@ type CreditTransactionRecord struct {
 
 // --- Subscription Operations ---
 
+var errSubscriptionRevisionChanged = errors.New("subscription projection changed during provider refresh")
+
+func (r *StripeRepository) linkedSubscriptionRevision(ctx context.Context, subscriptionID string) (string, error) {
+	var revision string
+	err := r.db.QueryRowContext(ctx, `SELECT xmin::text FROM subscriptions
+		WHERE subscription_id=$1 AND business_account_id IS NOT NULL AND business_account_id<>''`, subscriptionID).Scan(&revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return revision, err
+}
+
+func (r *StripeRepository) updateSubscriptionAtRevision(ctx context.Context, rec *SubscriptionRecord, revision string) error {
+	// PostgreSQL rechecks the revision predicate after a concurrent update.
+	// Retain the existing account binding when provider metadata omits it.
+	result, err := r.db.ExecContext(ctx, `UPDATE subscriptions SET
+		customer_id=$2, customer_email=$3, business_account_id=COALESCE(NULLIF($4,''),business_account_id),
+		status=$5, plan_tier=COALESCE(NULLIF($6,''),plan_tier), price_id=COALESCE(NULLIF($7,''),price_id),
+		bundle_key=COALESCE(NULLIF($8,''),bundle_key), billing_cycle_start=$9, canceled_at=$10, updated_at=NOW()
+		WHERE subscription_id=$1 AND xmin::text=$11`, rec.SubscriptionID, rec.CustomerID, rec.CustomerEmail,
+		rec.BusinessAccountID, rec.Status, nullString(rec.PlanTier), nullString(rec.PriceID), nullString(rec.BundleKey),
+		rec.BillingCycleStart, rec.CanceledAt, revision)
+	updated, err := oneRow(result, err)
+	if err == nil && !updated {
+		return errSubscriptionRevisionChanged
+	}
+	return err
+}
+
 // LookupCustomerID finds the customer ID for a user (by email or customer ID).
 func (r *StripeRepository) LookupCustomerID(user string) string {
 	return NewAccountLinkService(r.db).LookupCustomerID(user)

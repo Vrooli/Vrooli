@@ -21,6 +21,9 @@ type runtimeStub struct {
 	order                                     *commerce.ServiceOrder
 }
 
+func (*runtimeStub) RecordResultIssued(context.Context, string, string) error { return nil }
+func (*runtimeStub) SupportsOffer(string, int) bool                           { return true }
+
 func (s *runtimeStub) BeginFromOffer(_ context.Context, _ commerce.ServiceOrderOfferSource, r commerce.ServiceOrderOfferRequest) (*commerce.ServiceOrder, error) {
 	s.beginCalls++
 	s.beginRequest = r

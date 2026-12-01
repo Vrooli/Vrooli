@@ -76,7 +76,7 @@ export interface Reading {
 
 export interface PanelRow {
   key: string; label: string; value: number; share: number; detail?: string; ink?: "solid" | "reduced" | "hollow" | "dotted";
-  denominator?: number; rate?: number; probability?: number; verdict?: string; is_control?: boolean; cta_clicks?: number; cta_trials?: number;
+  denominator?: number; denominator_key?: string; rate?: number; probability?: number; verdict?: string; is_control?: boolean; cta_clicks?: number; cta_trials?: number;
 }
 
 export interface SourceMetadata {

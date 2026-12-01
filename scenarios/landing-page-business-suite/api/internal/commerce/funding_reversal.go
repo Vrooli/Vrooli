@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"math/big"
 	"net/http"
@@ -42,14 +43,11 @@ func (s *StripeWebhookService) handleFundingReversal(ctx context.Context, eventI
 	if err != nil {
 		return err
 	}
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	tx, finish, err := beginWalletTransaction(ctx, s.db, account, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, account); err != nil {
-		return err
-	}
+	defer finish()
 	if charge != "" {
 		if _, err := tx.ExecContext(ctx, `UPDATE credit_funding_lots SET provider_ref2=$2 WHERE id=$1`, lot, charge); err != nil {
 			return err
@@ -284,14 +282,14 @@ func applyFundingPolicy(ctx context.Context, tx *sql.Tx, lot, account, provider,
 	return err
 }
 
-func checkFundingAgeCap(ctx context.Context, tx *sql.Tx, account string, amount int64, live bool) error {
+func (s *BusinessAccountUsageService) checkFundingAgeCap(ctx context.Context, tx *sql.Tx, account string, amount int64) error {
 	var cap sql.NullInt64
-	err := tx.QueryRowContext(ctx, `SELECT MIN(CASE WHEN a.created_at+make_interval(secs=>p.young_account_seconds::double precision)>NOW() THEN p.young_cap_credits ELSE p.mature_cap_credits END) FROM credit_funding_lots l JOIN funding_source_policies p ON p.id=l.policy_id JOIN business_accounts a ON a.id=l.business_account_id WHERE l.business_account_id=$1 AND l.status='open' AND l.livemode=$2`, account, live).Scan(&cap)
+	err := tx.QueryRowContext(ctx, `SELECT MIN(CASE WHEN a.created_at+make_interval(secs=>p.young_account_seconds::double precision)>NOW() THEN p.young_cap_credits ELSE p.mature_cap_credits END) FROM credit_funding_lots l JOIN funding_source_policies p ON p.id=l.policy_id JOIN business_accounts a ON a.id=l.business_account_id WHERE l.business_account_id=$1 AND l.status='open' AND l.livemode=$2`, account, s.liveMode).Scan(&cap)
 	if err != nil {
 		return err
 	}
 	if cap.Valid && amount > cap.Int64 {
-		return errors.New("insufficient credits: funding account-age cap exceeded")
+		return fmt.Errorf("%w: funding account-age cap exceeded", s.insufficient)
 	}
 	return nil
 }

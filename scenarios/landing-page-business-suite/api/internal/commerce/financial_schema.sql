@@ -29,11 +29,6 @@ CREATE TABLE IF NOT EXISTS business_account_credit_transactions (id SERIAL PRIMA
 -- machine to fence dispatch, safe pre-dispatch release, measured settlement,
 -- lease renewal, and uncertain-outcome recovery for account-credit holds.
 CREATE TABLE IF NOT EXISTS business_account_credit_lifecycle (reservation_id TEXT PRIMARY KEY, business_account_id TEXT NOT NULL, actor_identity TEXT NOT NULL, app_bundle_key TEXT NOT NULL, phase TEXT NOT NULL CHECK (phase IN ('reserved','dispatched','settling','settled','released','expired','uncertain')), lease_expires_at TIMESTAMPTZ NOT NULL, settlement_fingerprint TEXT NOT NULL DEFAULT '', provider_receipt_id TEXT NOT NULL DEFAULT '', contract_version INTEGER NOT NULL DEFAULT 0, usd_budget_micros BIGINT NOT NULL DEFAULT 0, cost_multiplier BIGINT NOT NULL DEFAULT 0, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
--- Forward migration for installs that created the lifecycle table before the
--- versioned USD contract existed. Safe to replay on both fresh and upgraded DBs.
-ALTER TABLE business_account_credit_lifecycle ADD COLUMN IF NOT EXISTS contract_version INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE business_account_credit_lifecycle ADD COLUMN IF NOT EXISTS usd_budget_micros BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE business_account_credit_lifecycle ADD COLUMN IF NOT EXISTS cost_multiplier BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_account_credit_lifecycle_recovery ON business_account_credit_lifecycle(app_bundle_key,phase,lease_expires_at);
 CREATE TABLE IF NOT EXISTS payment_settings (id INTEGER PRIMARY KEY CHECK (id = 1), dashboard_url TEXT, anomaly_webhook_url TEXT, anomaly_webhook_enabled BOOLEAN NOT NULL DEFAULT FALSE, operations_alert_webhook_url TEXT, operations_alert_enabled BOOLEAN NOT NULL DEFAULT FALSE, anomaly_rate_limits JSONB NOT NULL DEFAULT '{}'::jsonb, updated_at TIMESTAMP DEFAULT NOW());
 CREATE TABLE IF NOT EXISTS intro_coupon_usage (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), email VARCHAR(255) NOT NULL, stripe_customer_id VARCHAR(255), coupon_id VARCHAR(255) NOT NULL, plan_tier VARCHAR(50), subscription_id VARCHAR(255), used_at TIMESTAMP DEFAULT NOW(), created_at TIMESTAMP DEFAULT NOW()); CREATE INDEX IF NOT EXISTS idx_intro_coupon_usage_email ON intro_coupon_usage(email);

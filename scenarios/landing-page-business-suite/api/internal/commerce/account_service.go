@@ -219,6 +219,9 @@ func (s *Service) reconcileSubscriptionPlan(ctx context.Context, record *subscri
 }
 
 func subscriptionStatusFromRecord(user string, record *subscriptionRecord) *shared.SubscriptionStatus {
+	if record == nil {
+		return &shared.SubscriptionStatus{State: shared.SubscriptionState_SUBSCRIPTION_STATE_INACTIVE, UserIdentity: user}
+	}
 	result := &shared.SubscriptionStatus{
 		State:          MapSubscriptionState(record.status),
 		SubscriptionId: proto.String(record.id),
@@ -343,10 +346,20 @@ func (s *Service) GetEntitlementsForBusinessAccountContext(ctx context.Context, 
 }
 
 func (s *Service) getEntitlementsContext(ctx context.Context, userIdentity, businessAccountID string) (*EntitlementPayload, error) {
-	subscription, err := s.GetSubscriptionForBusinessAccountContext(ctx, userIdentity, businessAccountID)
-	if err != nil {
-		return nil, err
+	// Read the current plan and provider identifiers from the same row. The
+	// status cache can still describe the plan before a provider update.
+	var record *subscriptionRecord
+	var err error
+	if userIdentity != "" {
+		record, err = s.loadSubscriptionRecordForBusinessAccount(ctx, userIdentity, businessAccountID)
+		if err != nil {
+			return nil, err
+		}
+		if record != nil {
+			s.reconcileSubscriptionPlan(ctx, record)
+		}
 	}
+	subscription := subscriptionStatusFromRecord(userIdentity, record)
 
 	// Subscription-only callers do not obtain credit authority without an
 	// authenticated account selection. Their subscription entitlements remain.
@@ -404,11 +417,11 @@ func (s *Service) getEntitlementsContext(ctx context.Context, userIdentity, busi
 		}
 	}
 
-	if subscriptionRecordSource, externalID := s.subscriptionSourceAndExternalIDForBusinessAccount(userIdentity, businessAccountID, subscription); subscriptionRecordSource != "stripe" && externalID != "" {
+	if record != nil && !strings.EqualFold(strings.TrimSpace(record.source), "stripe") {
 		if resolver, ok := s.planService.(interface {
 			GetPlanByExternalProductID(string) (*shared.PlanOption, error)
-		}); ok {
-			if plan, err := resolver.GetPlanByExternalProductID(externalID); err == nil {
+		}); ok && strings.TrimSpace(record.externalSubscriptionID) != "" {
+			if plan, err := resolver.GetPlanByExternalProductID(strings.TrimSpace(record.externalSubscriptionID)); err == nil {
 				payload.Features = extractFeatureFlags(plan.Metadata)
 			}
 		}
@@ -740,17 +753,6 @@ func parseAppEntitlementDeclarations(metadata map[string]*commonv1.JsonValue) (m
 		return nil, true, fmt.Errorf("app_entitlements must declare at least one app")
 	}
 	return declarations, true, nil
-}
-
-func (s *Service) subscriptionSourceAndExternalIDForBusinessAccount(userIdentity, businessAccountID string, subscription *shared.SubscriptionStatus) (string, string) {
-	// SubscriptionStatus intentionally remains source-neutral and compact for
-	// existing API consumers. The source-specific identifier is resolved from
-	// the authoritative row only when the lease is assembled.
-	record, err := s.loadSubscriptionRecordForBusinessAccount(context.Background(), userIdentity, businessAccountID)
-	if err != nil || record == nil {
-		return "stripe", ""
-	}
-	return strings.ToLower(strings.TrimSpace(record.source)), strings.TrimSpace(record.externalSubscriptionID)
 }
 
 func (s *Service) getCachedSubscription(user string) (*shared.SubscriptionStatus, bool) {

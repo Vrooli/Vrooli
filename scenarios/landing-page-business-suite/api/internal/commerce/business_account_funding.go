@@ -70,6 +70,12 @@ func reservationFundingMode(stored sql.NullBool, expected bool) error {
 	return nil
 }
 
+// FundingLiveMode is the wallet authority used to select operations for this
+// service. Callers cannot derive it from request headers or parameters.
+func (s *BusinessAccountUsageService) FundingLiveMode() bool {
+	return s.liveMode
+}
+
 func (s *BusinessAccountUsageService) checkReservationFundingMode(ctx context.Context, account, id string) error {
 	var mode sql.NullBool
 	err := s.db.QueryRowContext(ctx, `SELECT livemode FROM business_account_credit_reservations WHERE business_account_id=$1 AND id=$2`, account, id).Scan(&mode)

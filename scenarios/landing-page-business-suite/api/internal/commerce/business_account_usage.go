@@ -158,11 +158,11 @@ func (s *BusinessAccountUsageService) BindBrowserEvidenceToReservation(ctx conte
 	if _, err := hex.DecodeString(fingerprint); err != nil {
 		return errors.New("browser evidence fingerprint must be a SHA-256 digest")
 	}
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("begin browser evidence binding: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	query := `SELECT status,browser_run_id,browser_evidence_fingerprint FROM business_account_credit_reservations WHERE id=? AND business_account_id=?`
 	if s.dialect != "sqlite" {
 		query = `SELECT status,browser_run_id,browser_evidence_fingerprint FROM business_account_credit_reservations WHERE id=$1 AND business_account_id=$2 FOR UPDATE`
@@ -246,11 +246,11 @@ func (s *BusinessAccountUsageService) ReserveScopedCreditsWithAdmission(ctx cont
 }
 
 func (s *BusinessAccountUsageService) reserveCreditsOnce(ctx context.Context, accountID, actor, tier, limitKey, app string, amount int64, id string, admission *ReservationAdmission) (string, bool, error) {
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return "", false, fmt.Errorf("begin business-account reservation: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	if admission != nil {
 		if err := admission.Reserve(ctx, tx); err != nil {
 			return "", false, err
@@ -304,7 +304,14 @@ func (s *BusinessAccountUsageService) reserveCreditsInTransaction(ctx context.Co
 	if err := tx.QueryRowContext(ctx, reservationQuery, accountID, period, limitKey).Scan(&pending); err != nil {
 		return "", false, fmt.Errorf("read business-account reservations: %w", err)
 	}
-	scope, err := s.creditScope(ctx, tier, limitKey, app)
+	authority := s.limits
+	if limits, ok := authority.(*LimitsService); ok {
+		// Read the current limits on the locked wallet transaction. Taking a
+		// second connection here can deadlock against other transactions
+		// holding the pool while waiting for this account's advisory lock.
+		authority = NewLimitsService(tx, limits.dialect, limits.logf)
+	}
+	scope, err := resolveCreditScope(ctx, authority, tier, limitKey, app)
 	if err != nil {
 		return "", false, fmt.Errorf("read business-account tier limit: %w", err)
 	}
@@ -318,7 +325,7 @@ func (s *BusinessAccountUsageService) reserveCreditsInTransaction(ctx context.Co
 		return "", false, fmt.Errorf("%w: global credit cap exceeded", s.insufficient)
 	}
 	if s.dialect != "sqlite" {
-		if err := checkFundingAgeCap(ctx, tx, accountID, used+pending+amount, s.liveMode); err != nil {
+		if err := s.checkFundingAgeCap(ctx, tx, accountID, used+pending+amount); err != nil {
 			return "", false, err
 		}
 	}
@@ -432,11 +439,11 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 		appBundleKey = defaultUsageEventAppKey
 	}
 	model, provider = firstNonEmpty(model, defaultUsageEventModel), firstNonEmpty(provider, "openrouter")
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("begin business-account settlement: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	if err := checkSettlementFeature(ctx, tx, s.dialect, accountID, reservationID, feature); err != nil {
 		return err
 	}
@@ -594,8 +601,42 @@ func (s *BusinessAccountUsageService) RetainUncertainReservation(ctx context.Con
 	if s.dialect != "sqlite" {
 		query = `UPDATE business_account_credit_reservations SET expires_at=$1 WHERE business_account_id=$2 AND id=$3 AND status=$4 AND livemode=$5`
 	}
-	_, err = s.db.ExecContext(ctx, query, time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC), strings.TrimSpace(accountID), strings.TrimSpace(reservationID), string(nextStatus), s.liveMode)
+	_, err = s.db.ExecContext(ctx, query, retainedReservationExpiry, strings.TrimSpace(accountID), strings.TrimSpace(reservationID), string(nextStatus), s.liveMode)
 	return err
+}
+
+var retainedReservationExpiry = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+
+// AcknowledgeReservation preserves a live wallet hold and commits the
+// delivery owner's acknowledgement in the same transaction. If the callback
+// refuses the acknowledgement, neither write takes effect. Owner recovery
+// must settle any hold retained this way.
+func (s *BusinessAccountUsageService) AcknowledgeReservation(ctx context.Context, account, actor, app, operation string, acknowledge func(context.Context, *sql.Tx) (bool, error)) (bool, error) {
+	account, actor = strings.TrimSpace(account), strings.ToLower(strings.TrimSpace(actor))
+	app, operation = strings.TrimSpace(app), strings.TrimSpace(operation)
+	if s.db == nil || account == "" || actor == "" || app == "" || operation == "" || acknowledge == nil {
+		return false, errors.New("complete wallet and delivery acknowledgement scope is required")
+	}
+	tx, finish, err := s.beginAccountTransaction(ctx, account)
+	if err != nil {
+		return false, err
+	}
+	defer finish()
+	result, err := tx.ExecContext(ctx, `UPDATE business_account_credit_reservations SET expires_at=$1
+		WHERE business_account_id=$2 AND actor_identity=$3 AND app_bundle_key=$4 AND id=$5 AND livemode=$6
+			AND status='pending' AND expires_at>$7`, retainedReservationExpiry, account, actor, app, operation, s.liveMode, s.now())
+	retained, err := oneRow(result, err)
+	if err != nil || !retained {
+		return false, err
+	}
+	accepted, err := acknowledge(ctx, tx)
+	if err != nil || !accepted {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *BusinessAccountUsageService) RecordUsage(ctx context.Context, accountID, actor, tier, limitKey string, amount int64, operationID, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string) error {
@@ -636,11 +677,11 @@ func (s *BusinessAccountUsageService) RecordUsage(ctx context.Context, accountID
 
 func (s *BusinessAccountUsageService) recordUsageOnce(ctx context.Context, accountID, actor, limitKey string, amount, limitValue int64, operationID, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string) error {
 	period := s.billingPeriod()
-	tx, err := s.beginAccountTransaction(ctx, accountID)
+	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("begin business-account usage record: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer finish()
 	existingEvent, found, err := loadBusinessAccountUsageEvent(ctx, tx, s.dialect, operationID)
 	if err != nil {
 		return fmt.Errorf("check business-account usage replay: %w", err)
@@ -662,7 +703,7 @@ func (s *BusinessAccountUsageService) recordUsageOnce(ctx context.Context, accou
 		return errors.New("credit usage amount overflows")
 	}
 	if s.dialect != "sqlite" {
-		if err := checkFundingAgeCap(ctx, tx, accountID, used+pending+amount, s.liveMode); err != nil {
+		if err := s.checkFundingAgeCap(ctx, tx, accountID, used+pending+amount); err != nil {
 			return err
 		}
 	}
@@ -1008,22 +1049,15 @@ func (s *BusinessAccountUsageService) CleanupExpiredReservations(ctx context.Con
 // Account money mutations share one lock before reading balances and holds.
 // PostgreSQL's serializable snapshots alone can exhaust retries under a burst
 // of independent requests; an account lock makes admission queue predictably.
-func (s *BusinessAccountUsageService) beginAccountTransaction(ctx context.Context, accountID string) (*sql.Tx, error) {
-	isolation := sql.LevelSerializable
+func (s *BusinessAccountUsageService) beginAccountTransaction(ctx context.Context, accountID string) (*sql.Tx, func(), error) {
 	if s.dialect != "sqlite" {
-		isolation = sql.LevelReadCommitted
+		return beginWalletTransaction(ctx, s.db, accountID, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	}
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: isolation})
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if s.dialect != "sqlite" {
-		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, accountID); err != nil {
-			tx.Rollback()
-			return nil, err
-		}
-	}
-	return tx, nil
+	return tx, func() { _ = tx.Rollback() }, nil
 }
 
 // AccountCreditScope derives the account tier and its canonical meter conversion.
@@ -1048,7 +1082,11 @@ func (s *BusinessAccountUsageService) AccountCreditScope(ctx context.Context, ac
 }
 
 func (s *BusinessAccountUsageService) creditScope(ctx context.Context, tier, key, app string) (MeterLimits, error) {
-	scope, err := ResolveMeterLimits(ctx, s.limits, tier, key, app)
+	return resolveCreditScope(ctx, s.limits, tier, key, app)
+}
+
+func resolveCreditScope(ctx context.Context, authority LimitsServicer, tier, key, app string) (MeterLimits, error) {
+	scope, err := ResolveMeterLimits(ctx, authority, tier, key, app)
 	if err != nil {
 		return scope, err
 	}
@@ -1056,7 +1094,7 @@ func (s *BusinessAccountUsageService) creditScope(ctx context.Context, tier, key
 		return scope, errors.New("global credit meter unavailable")
 	}
 	if app == "" {
-		rows, err := s.limits.GetTierLimits(ctx, tier)
+		rows, err := authority.GetTierLimits(ctx, tier)
 		if err != nil {
 			return scope, err
 		}

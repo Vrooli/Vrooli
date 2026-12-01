@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -52,6 +53,8 @@ type ServiceOrderOfferRequest struct {
 	IdempotencyKey    string
 	JobInput          json.RawMessage
 	PaymentSignature  string
+	AcquisitionSite   string
+	AcquisitionVisit  string
 }
 
 // ServiceOrderOfferSource resolves the authoritative staged offer record.
@@ -68,6 +71,8 @@ type BeginServiceOrderRequest struct {
 	IdempotencyKey    string
 	JobInput          json.RawMessage
 	PaymentSignature  string
+	AcquisitionSite   string
+	AcquisitionVisit  string
 }
 
 type ServiceOrder struct {
@@ -174,7 +179,23 @@ type ServiceOrderSandboxOptions struct {
 	TreasuryReceipts TreasuryX402ReceiptLookup
 	LedgerTarget     ServiceOrderLedgerTarget
 	Now              func() time.Time
+	InputBindings    []ServiceOrderInputBinding
 }
+
+// ServiceOrderInputBinding explicitly enables one versioned test offer. Offer
+// Desk remains the owner of price, currency and the rail-specific price ID.
+type ServiceOrderInputBinding struct {
+	OfferID  string
+	Version  int
+	Validate func(json.RawMessage) error
+}
+
+type serviceOrderOfferVersion struct {
+	id      string
+	version int
+}
+
+var serviceOrderOfferIDPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$`)
 
 type ServiceOrderSandbox struct {
 	db               ServiceOrderDB
@@ -184,6 +205,7 @@ type ServiceOrderSandbox struct {
 	treasuryReceipts TreasuryX402ReceiptLookup
 	target           ServiceOrderLedgerTarget
 	now              func() time.Time
+	inputs           map[serviceOrderOfferVersion]func(json.RawMessage) error
 }
 
 func NewServiceOrderSandbox(options ServiceOrderSandboxOptions) (*ServiceOrderSandbox, error) {
@@ -202,11 +224,32 @@ func NewServiceOrderSandbox(options ServiceOrderSandboxOptions) (*ServiceOrderSa
 	if options.Now == nil {
 		options.Now = time.Now
 	}
-	return &ServiceOrderSandbox{db: options.DB, provider: options.Provider, verifier: options.Verifier, ledger: options.Ledger, treasuryReceipts: options.TreasuryReceipts, target: target, now: options.Now}, nil
+	inputs := map[serviceOrderOfferVersion]func(json.RawMessage) error{
+		{id: "company-market-scan", version: 1}: validateCompanyMarketScanInput,
+	}
+	for _, binding := range options.InputBindings {
+		version := serviceOrderOfferVersion{id: binding.OfferID, version: binding.Version}
+		if !serviceOrderOfferIDPattern.MatchString(binding.OfferID) || binding.Version < 1 || binding.Validate == nil || inputs[version] != nil {
+			return nil, fmt.Errorf("invalid or duplicate service order input binding for %q version %d", binding.OfferID, binding.Version)
+		}
+		inputs[version] = binding.Validate
+	}
+	return &ServiceOrderSandbox{db: options.DB, provider: options.Provider, verifier: options.Verifier, ledger: options.Ledger, treasuryReceipts: options.TreasuryReceipts, target: target, now: options.Now, inputs: inputs}, nil
+}
+
+func (s *ServiceOrderSandbox) SupportsOffer(offerID string, version int) bool {
+	return s.inputs[serviceOrderOfferVersion{id: offerID, version: version}] != nil
 }
 
 func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrderRequest) (*ServiceOrder, error) {
 	if err := validateServiceOrderRequest(request); err != nil {
+		return nil, err
+	}
+	validator := s.inputs[serviceOrderOfferVersion{id: request.Quote.OfferID, version: request.Quote.OfferVersion}]
+	if validator == nil {
+		return nil, errors.New("service order requires a supported, versioned service offer")
+	}
+	if err := validator(normalizedJobInput(request.JobInput)); err != nil {
 		return nil, err
 	}
 	if request.Door == ServiceOrderDoorAgentRun && s.treasuryReceipts == nil {
@@ -218,8 +261,13 @@ func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrd
 	digest := serviceOrderTermsDigest(request)
 	jobInput := normalizedJobInput(request.JobInput)
 	id, jobID := uuid.NewString(), uuid.NewString()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO service_orders(id,job_id,idempotency_key,terms_sha256,offer_id,offer_version,job_payload,amount_minor,currency,door,agent_manager_run_id,x402_price_id,mode,state,created_at,updated_at)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'sandbox','created',$13,$13) ON CONFLICT(idempotency_key) DO NOTHING`, id, jobID, request.IdempotencyKey, digest, request.Quote.OfferID, request.Quote.OfferVersion, string(jobInput), request.Quote.AmountMinor, request.Quote.Currency, request.Door, request.AgentManagerRunID, request.Quote.X402PriceID, s.now().UTC())
+	_, err := s.db.ExecContext(ctx, `WITH inserted_order AS (
+		INSERT INTO service_orders(id,job_id,idempotency_key,terms_sha256,offer_id,offer_version,job_payload,amount_minor,currency,door,agent_manager_run_id,x402_price_id,mode,state,created_at,updated_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'sandbox','created',$13,$13)
+		ON CONFLICT(idempotency_key) DO NOTHING RETURNING id
+	)
+	INSERT INTO service_order_acquisition(order_id,site_key,visit_id)
+	SELECT id,$14,NULLIF($15,'')::uuid FROM inserted_order WHERE NULLIF($14,'') IS NOT NULL`, id, jobID, request.IdempotencyKey, digest, request.Quote.OfferID, request.Quote.OfferVersion, string(jobInput), request.Quote.AmountMinor, request.Quote.Currency, request.Door, request.AgentManagerRunID, request.Quote.X402PriceID, s.now().UTC(), request.AcquisitionSite, request.AcquisitionVisit)
 	if err != nil {
 		return nil, fmt.Errorf("persist service order before authorization: %w", err)
 	}
@@ -253,6 +301,9 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'sandbox','created',$13,$13) ON CO
 }
 
 func (s *ServiceOrderSandbox) BeginFromOffer(ctx context.Context, source ServiceOrderOfferSource, request ServiceOrderOfferRequest) (*ServiceOrder, error) {
+	if !s.SupportsOffer(strings.TrimSpace(request.OfferID), request.OfferVersion) {
+		return nil, errors.New("service order requires a supported, versioned service offer")
+	}
 	if source == nil {
 		return nil, errors.New("service offer source is required")
 	}
@@ -266,6 +317,7 @@ func (s *ServiceOrderSandbox) BeginFromOffer(ctx context.Context, source Service
 	return s.Begin(ctx, BeginServiceOrderRequest{
 		Quote: quote, Door: request.Door, AgentManagerRunID: request.AgentManagerRunID, IdempotencyKey: request.IdempotencyKey,
 		JobInput: request.JobInput, PaymentSignature: request.PaymentSignature,
+		AcquisitionSite: request.AcquisitionSite, AcquisitionVisit: request.AcquisitionVisit,
 	})
 }
 
@@ -286,7 +338,11 @@ func (s *ServiceOrderSandbox) VerifyAndCapture(ctx context.Context, orderID stri
 		if verification.Passed {
 			state = ServiceOrderVerified
 		}
-		if err := s.transition(ctx, order.ID, OrderTransition{EventID: "verification:" + verification.ReceiptID, Kind: "verification", ReceiptID: verification.ReceiptID, State: state, VerificationID: verification.ReceiptID, Expected: ServiceOrderAuthorized}); err != nil {
+		kind := "verification_failed"
+		if verification.Passed {
+			kind = "verification_passed"
+		}
+		if err := s.transition(ctx, order.ID, OrderTransition{EventID: "verification:" + verification.ReceiptID, Kind: kind, ReceiptID: verification.ReceiptID, State: state, VerificationID: verification.ReceiptID, Expected: ServiceOrderAuthorized}); err != nil {
 			return nil, err
 		}
 		order, err = s.Get(ctx, byOrderID(order.ID, ""))
@@ -473,7 +529,7 @@ func (s *ServiceOrderSandbox) transition(ctx context.Context, orderID string, tr
 		return err
 	}
 	defer tx.Rollback()
-	if duplicate, err := recordServiceOrderEvent(ctx, tx, orderID, transition.EventID, transition.Kind, transition.ReceiptID, digest); err != nil {
+	if duplicate, err := recordServiceOrderEvent(ctx, tx, orderID, transition.EventID, transition.Kind, transition.ReceiptID, digest, s.now().UTC()); err != nil {
 		return err
 	} else if duplicate {
 		return tx.Commit()
@@ -505,7 +561,7 @@ func (s *ServiceOrderSandbox) completeLedgerReconciliation(ctx context.Context, 
 	}
 	defer tx.Rollback()
 	eventID := "ledger-ack:" + externalID
-	if duplicate, err := recordServiceOrderEvent(ctx, tx, orderID, eventID, "ledger_reconciled", receipt.PostingID, digest); err != nil {
+	if duplicate, err := recordServiceOrderEvent(ctx, tx, orderID, eventID, "ledger_reconciled", receipt.PostingID, digest, s.now().UTC()); err != nil {
 		return err
 	} else if duplicate {
 		return tx.Commit()
@@ -541,7 +597,7 @@ func (s *ServiceOrderSandbox) completeTreasuryReceiptLink(ctx context.Context, o
 		return err
 	}
 	defer tx.Rollback()
-	if duplicate, err := recordServiceOrderEvent(ctx, tx, order.ID, "treasury-receipt:"+receipt.ReceiptID, "treasury_ledger_receipt", receipt.PostingID, digest); err != nil {
+	if duplicate, err := recordServiceOrderEvent(ctx, tx, order.ID, "treasury-receipt:"+receipt.ReceiptID, "treasury_ledger_receipt", receipt.PostingID, digest, s.now().UTC()); err != nil {
 		return err
 	} else if duplicate {
 		return tx.Commit()
@@ -577,7 +633,7 @@ func (s *ServiceOrderSandbox) captureAndQueue(ctx context.Context, order *servic
 		return err
 	}
 	defer tx.Rollback()
-	if duplicate, err := recordServiceOrderEvent(ctx, tx, order.ID, receipt.EventID, "capture", receipt.CaptureID, digest); err != nil {
+	if duplicate, err := recordServiceOrderEvent(ctx, tx, order.ID, receipt.EventID, "capture", receipt.CaptureID, digest, s.now().UTC()); err != nil {
 		return err
 	} else if duplicate {
 		return tx.Commit()
@@ -601,11 +657,35 @@ func (s *ServiceOrderSandbox) captureAndQueue(ctx context.Context, order *servic
 	return tx.Commit()
 }
 
-func recordServiceOrderEvent(ctx context.Context, tx *sql.Tx, orderID, eventID, kind, receiptID, digest string) (bool, error) {
+// RecordResultIssued binds the SHA-256 of the issued bytes to the order.
+// Repeated reads preserve one durable observation and reject different bytes.
+func (s *ServiceOrderSandbox) RecordResultIssued(ctx context.Context, orderID, digest string) error {
+	if len(digest) != sha256.Size*2 {
+		return errors.New("service order result requires a SHA-256 digest")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var state string
+	if err := tx.QueryRowContext(ctx, "SELECT state FROM service_orders WHERE id=$1", orderID).Scan(&state); err != nil {
+		return err
+	}
+	if state != ServiceOrderReconciled {
+		return errors.New("service order result requires reconciliation")
+	}
+	if _, err := recordServiceOrderEvent(ctx, tx, orderID, "result-issued:"+orderID, "result_issued", "", digest, s.now().UTC()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func recordServiceOrderEvent(ctx context.Context, tx *sql.Tx, orderID, eventID, kind, receiptID, digest string, observedAt time.Time) (bool, error) {
 	if strings.TrimSpace(eventID) == "" {
 		return false, errors.New("service order event requires a stable id")
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO service_order_events(order_id,event_id,event_kind,payload_sha256,receipt_id) VALUES($1,$2,$3,$4,NULLIF($5,'')) ON CONFLICT(event_id) DO NOTHING`, orderID, eventID, kind, digest, receiptID)
+	result, err := tx.ExecContext(ctx, `INSERT INTO service_order_events(order_id,event_id,event_kind,payload_sha256,receipt_id,created_at) VALUES($1,$2,$3,$4,NULLIF($5,''),$6) ON CONFLICT(event_id) DO NOTHING`, orderID, eventID, kind, digest, receiptID, observedAt)
 	if err != nil {
 		return false, err
 	}
@@ -638,14 +718,23 @@ func validateServiceOrderRequest(request BeginServiceOrderRequest) error {
 	} else if strings.TrimSpace(request.PaymentSignature) != "" || strings.TrimSpace(request.AgentManagerRunID) != "" {
 		return errors.New("payment signature and Agent Manager run id are accepted only on the Agent Manager x402 door")
 	}
+	if request.AcquisitionSite != "" || request.AcquisitionVisit != "" {
+		visit, err := uuid.Parse(request.AcquisitionVisit)
+		if request.Door != ServiceOrderDoorBrowser || !serviceOrderOfferIDPattern.MatchString(request.AcquisitionSite) || err != nil || visit.String() != request.AcquisitionVisit {
+			return errors.New("acquisition attribution requires a site key and a canonical browser visit UUID")
+		}
+	}
 	input := normalizedJobInput(request.JobInput)
 	var object map[string]json.RawMessage
 	if !json.Valid(input) || json.Unmarshal(input, &object) != nil || object == nil {
 		return errors.New("service order job input must be a JSON object")
 	}
-	if q.OfferID != "company-market-scan" || q.OfferVersion != 1 {
-		return errors.New("service order requires a supported, versioned Company Market Scan offer")
-	}
+	return nil
+}
+
+func validateCompanyMarketScanInput(input json.RawMessage) error {
+	var object map[string]json.RawMessage
+	_ = json.Unmarshal(input, &object) // The generic validator checks the JSON shape.
 	var sector string
 	if len(object) != 1 || json.Unmarshal(object["sector"], &sector) != nil || strings.TrimSpace(sector) == "" || utf8.RuneCountInString(sector) > 500 {
 		return errors.New("Company Market Scan requires one market or vendor category of 1 to 500 characters")
@@ -669,7 +758,12 @@ func serviceOrderTermsDigest(request BeginServiceOrderRequest) string {
 		AgentManagerRunID    string
 		JobInput             json.RawMessage
 		PaymentSignatureHash string
-	}{request.Quote, request.Door, request.AgentManagerRunID, normalizedJobInput(request.JobInput), fmt.Sprintf("%x", sha256.Sum256([]byte(request.PaymentSignature)))})
+		AcquisitionSite      string `json:",omitempty"`
+		AcquisitionVisit     string `json:",omitempty"`
+	}{
+		request.Quote, request.Door, request.AgentManagerRunID, normalizedJobInput(request.JobInput),
+		fmt.Sprintf("%x", sha256.Sum256([]byte(request.PaymentSignature))), request.AcquisitionSite, request.AcquisitionVisit,
+	})
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 

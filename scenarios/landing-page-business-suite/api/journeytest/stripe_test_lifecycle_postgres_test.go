@@ -11,10 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
-	ledgerpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger"
-	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/ledger/ledger_v1connect"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
@@ -80,7 +77,7 @@ func TestPY1SignedLifecycleEventsPersistPostgresAndLedgerReceipts(t *testing.T) 
 	if err != nil || posted == nil || posted.MoneyLedgerStatus != "posted" || posted.MoneyLedgerExternalID != "lpbs-py1-invoice:in_test_cycle_001" || posted.MoneyLedgerPostingID == "" || posted.MoneyLedgerReceiptID == "" {
 		t.Fatalf("Money Ledger lifecycle posting = %+v, err=%v", posted, err)
 	}
-	postings, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, ledgerConfig["url"]).ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: ledgerConfig["book"], Limit: 20}))
+	postings, err := listJourneyLedgerPostings(context.Background(), ledgerConfig, 20)
 	if err != nil || len(postings.Msg.GetPostings()) != 1 {
 		t.Fatalf("Money Ledger postings = %d, err=%v; want one paid renewal", len(postings.Msg.GetPostings()), err)
 	}
@@ -91,7 +88,7 @@ func TestPY1SignedLifecycleEventsPersistPostgresAndLedgerReceipts(t *testing.T) 
 	if err := webhook.DispatchPendingTestLifecycleReceipts(context.Background(), writer, target, runID); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := ledgerconnect.NewJournalServiceClient(http.DefaultClient, ledgerConfig["url"]).ListPostings(context.Background(), connect.NewRequest(&ledgerpb.ListPostingsRequest{BookId: ledgerConfig["book"], Limit: 20})); err != nil || len(count.Msg.GetPostings()) != 1 {
+	if count, err := listJourneyLedgerPostings(context.Background(), ledgerConfig, 20); err != nil || len(count.Msg.GetPostings()) != 1 {
 		t.Fatalf("lifecycle outbox retry duplicated the posting: count=%d err=%v", len(count.Msg.GetPostings()), err)
 	}
 	t.Logf("synthetic signed renewal=%s failed-invoice=%s status=%s Postgres lifecycle receipts=persisted Money Ledger posting=%s receipt=%s", renewal.EventID, failed.EventID, state.EventID, posted.MoneyLedgerPostingID, posted.MoneyLedgerReceiptID)
@@ -99,7 +96,11 @@ func TestPY1SignedLifecycleEventsPersistPostgresAndLedgerReceipts(t *testing.T) 
 
 func handleSignedPY1LifecycleWebhook(t *testing.T, service *commerce.StripeWebhookService, secret, eventID, eventType string, object map[string]any) error {
 	t.Helper()
-	body, err := json.Marshal(map[string]any{"id": eventID, "type": eventType, "livemode": false, "data": map[string]any{"object": object}})
+	return handleSignedFixtureStripeWebhook(service, secret, eventID, eventType, false, object)
+}
+
+func handleSignedFixtureStripeWebhook(service *commerce.StripeWebhookService, secret, eventID, eventType string, live bool, object map[string]any) error {
+	body, err := json.Marshal(map[string]any{"id": eventID, "type": eventType, "livemode": live, "data": map[string]any{"object": object}})
 	if err != nil {
 		return err
 	}

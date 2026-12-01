@@ -81,14 +81,11 @@ func (s *CreditWalletService) AddCreditsForBusinessAccountContext(ctx context.Co
 	if s.db == nil {
 		return errors.New("account funding authority is unavailable")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, finish, err := beginWalletTransaction(ctx, s.db, businessAccountID, nil)
 	if err != nil {
 		return fmt.Errorf("begin account credit transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, businessAccountID); err != nil {
-		return err
-	}
+	defer finish()
 	if err := checkFundingPurchaseBlock(ctx, tx, businessAccountID); err != nil {
 		return err
 	}

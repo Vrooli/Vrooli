@@ -161,6 +161,7 @@ describe('account API', () => {
         status: 'active',
         planTier: 'pro',
         features: ['feature_a', 'feature_b'],
+        appAccess: [{ appKey: 'audio-tools', bundleKey: 'business_suite', status: 'active' }],
       };
       fetchMock.mockResolvedValue(mockResponses.success(response));
 
@@ -168,6 +169,7 @@ describe('account API', () => {
 
       expect(accountClient.getEntitlements).toHaveBeenCalledWith({});
       expect(result.plan_tier).toBe('pro');
+      expect(result.app_access).toEqual([{ app_key: 'audio-tools', bundle_key: 'business_suite', status: 'active' }]);
     });
 
   });

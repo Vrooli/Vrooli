@@ -27,75 +27,8 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
-	// Create all required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS intro_coupon_usage CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS checkout_sessions CASCADE;
-		DROP TABLE IF EXISTS users CASCADE;
-
-		CREATE TABLE users (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			email VARCHAR(255) UNIQUE NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			has_used_intro BOOLEAN DEFAULT FALSE,
-			email_verified BOOLEAN DEFAULT FALSE,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW(),
-			last_login_at TIMESTAMP
-		);
-		CREATE TABLE checkout_sessions (
-			id SERIAL PRIMARY KEY,
-			session_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_email VARCHAR(255),
-			customer_id VARCHAR(255),
-			price_id VARCHAR(255),
-			subscription_id VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			session_type VARCHAR(50) DEFAULT 'subscription',
-			amount_cents INTEGER,
-			schedule_id VARCHAR(255),
-			metadata JSONB DEFAULT '{}'::jsonb,
-			visitor_id VARCHAR(255),
-			attribution_session_id VARCHAR(255),
-			variant_slug VARCHAR(100),
-			landing_path VARCHAR(512),
-			device_class VARCHAR(16),
-			utm_source VARCHAR(128),
-			utm_medium VARCHAR(128),
-			utm_campaign VARCHAR(128),
-			referrer_kind VARCHAR(16),
-			country_code CHAR(2),
-			business_account_id VARCHAR(255),
-			completed_at TIMESTAMP,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE intro_coupon_usage (
-			id SERIAL PRIMARY KEY,
-			email VARCHAR(255) NOT NULL,
-			stripe_customer_id VARCHAR(255),
-			coupon_id VARCHAR(255),
-			plan_tier VARCHAR(50),
-			subscription_id VARCHAR(255),
-			used_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
+	const email = "introflow@example.com"
+	accountID := introCheckoutPersonalAccount(t, db, email)
 
 	// Setup bundle with intro pricing
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_intro_flow", "production", 1000000, 0.001, "credits")
@@ -104,6 +37,17 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 	stripeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/checkout/sessions":
+			if err := r.ParseForm(); err != nil {
+				t.Errorf("parse checkout form: %v", err)
+				http.Error(w, "invalid fixture form", http.StatusBadRequest)
+				return
+			}
+			assert.Equal(t, "subscription", r.Form.Get("mode"))
+			assert.Equal(t, "price_pro_intro", r.Form.Get("line_items[0][price]"))
+			assert.Equal(t, "business_suite", r.Form.Get("metadata[bundle_key]"))
+			assert.Equal(t, "coupon_intro_pro", r.Form.Get("discounts[0][coupon]"))
+			assert.Equal(t, accountID, r.Form.Get("metadata[business_account_id]"))
+			assert.Equal(t, accountID, r.Form.Get("subscription_data[metadata][business_account_id]"))
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{
 				"id":"cs_intro_flow",
@@ -121,6 +65,7 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{"id":"cus_intro_flow"}`)
 		default:
+			t.Errorf("unexpected provider request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)
 		}
 	}))
@@ -129,18 +74,22 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 	cfg := DefaultStripeTestConfig().WithKeys("pk_test", "sk_test", "whsec_test").WithIntroCoupon(true, map[string]string{"pro": "coupon_intro_pro"})
 	service := ConfigureStripeService(t, db, cfg, stripeServer)
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	// Step 1: Verify user is eligible for intro
-	eligible, err := service.checkIntroEligibility(ctx, "introflow@example.com")
+	eligible, err := service.checkIntroEligibility(ctx, email)
 	require.NoError(t, err)
 	assert.True(t, eligible, "new user should be eligible for intro")
 
 	// Step 2: Create checkout session
-	session, err := service.CreateCheckoutSession("price_pro_intro", "/success", "/cancel", "introflow@example.com")
+	session, err := service.CreateCheckoutSessionForBusinessAccount("price_pro_intro", "/success", "/cancel", email, accountID)
 	require.NoError(t, err)
 	require.NotNil(t, session)
 	assert.Contains(t, session.Url, "cs_intro_flow")
+	require.EqualValues(t, 100, session.AmountCents)
+	var checkoutAccount string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT business_account_id FROM checkout_sessions WHERE session_id=$1`, session.SessionId).Scan(&checkoutAccount))
+	require.Equal(t, accountID, checkoutAccount)
 
 	// Step 3: Simulate checkout.session.completed webhook with intro coupon
 	event := map[string]interface{}{
@@ -149,34 +98,55 @@ func TestFlow_NewUser_IntroPricing_FullCycle(t *testing.T) {
 		"data": map[string]interface{}{
 			"object": map[string]interface{}{
 				"id":             "cs_intro_flow",
-				"customer_email": "introflow@example.com",
+				"customer_email": email,
 				"customer":       "cus_intro_flow",
 				"subscription":   "sub_intro_flow",
 				"amount_total":   100, // $1 intro price
+				"payment_status": "paid",
+				"currency":       "usd",
+				"payment_intent": "pi_intro_flow",
 			},
 		},
 	}
 
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
+	payload, err := json.Marshal(event)
+	require.NoError(t, err)
+	err = service.HandleWebhook(payload, createTestSignature(string(payload), "whsec_test"))
 	require.NoError(t, err)
 
 	// Step 4: Verify subscription is active
-	var subStatus string
-	err = db.QueryRow(`SELECT status FROM subscriptions WHERE subscription_id = $1`, "sub_intro_flow").Scan(&subStatus)
+	var subStatus, subAccount, subPrice, subBundle string
+	err = db.QueryRowContext(ctx, `
+		SELECT status,business_account_id,price_id,bundle_key FROM subscriptions WHERE subscription_id=$1
+	`, "sub_intro_flow").Scan(&subStatus, &subAccount, &subPrice, &subBundle)
 	require.NoError(t, err)
 	assert.Equal(t, "active", subStatus)
+	require.Equal(t, accountID, subAccount)
+	require.Equal(t, "price_pro_intro", subPrice)
+	require.Equal(t, "business_suite", subBundle)
+	var introCents, normalCents, introPeriods int
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT s.intro_amount_cents,s.normal_amount_cents,s.intro_periods
+		FROM subscription_schedules s JOIN checkout_sessions c ON s.schedule_id=c.schedule_id
+		WHERE c.session_id=$1 AND s.subscription_id=$2 AND s.status='active'
+	`, session.SessionId, "sub_intro_flow").Scan(&introCents, &normalCents, &introPeriods))
+	require.Equal(t, 100, introCents)
+	require.Equal(t, 2900, normalCents)
+	require.Equal(t, 1, introPeriods)
+	var checkoutCents, receiptCents int
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT amount_cents FROM checkout_sessions WHERE session_id=$1 AND status='complete'
+	`, session.SessionId).Scan(&checkoutCents))
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT amount_minor FROM stripe_checkout_payment_evidence
+		WHERE stripe_event_id='evt_intro_flow_complete' AND currency='usd' AND payment_intent_id='pi_intro_flow'
+	`).Scan(&receiptCents))
+	require.Equal(t, 100, checkoutCents)
+	require.Equal(t, 100, receiptCents)
 
-	// Step 5: Verify user is linked and no longer eligible for intro
+	// Step 5: Verify checkout completion linked the user to the Stripe customer
 	var customerID sql.NullString
-	err = db.QueryRow(`SELECT stripe_customer_id FROM users WHERE email = $1`, "introflow@example.com").Scan(&customerID)
+	err = db.QueryRow(`SELECT stripe_customer_id FROM users WHERE email = $1`, email).Scan(&customerID)
 	require.NoError(t, err)
 	assert.True(t, customerID.Valid)
 	assert.Equal(t, "cus_intro_flow", customerID.String)
@@ -620,54 +590,6 @@ func TestFlow_MultipleCheckouts_SameUser(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
-	// Create required tables
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		DROP TABLE IF EXISTS checkout_sessions CASCADE;
-
-		CREATE TABLE checkout_sessions (
-			id SERIAL PRIMARY KEY,
-			session_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_email VARCHAR(255),
-			customer_id VARCHAR(255),
-			price_id VARCHAR(255),
-			subscription_id VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			session_type VARCHAR(50) DEFAULT 'subscription',
-			amount_cents INTEGER,
-			schedule_id VARCHAR(255),
-			metadata JSONB DEFAULT '{}'::jsonb,
-			visitor_id VARCHAR(255),
-			attribution_session_id VARCHAR(255),
-			variant_slug VARCHAR(100),
-			landing_path VARCHAR(512),
-			device_class VARCHAR(16),
-			utm_source VARCHAR(128),
-			utm_medium VARCHAR(128),
-			utm_campaign VARCHAR(128),
-			referrer_kind VARCHAR(16),
-			country_code CHAR(2),
-			completed_at TIMESTAMP,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_multi", "production", 1000000, 0.001, "credits")
 	insertBundlePrice(t, db, productID, "price_multi_test", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
@@ -704,7 +626,7 @@ func TestFlow_MultipleCheckouts_SameUser(t *testing.T) {
 
 	// Verify all checkout sessions were created
 	var sessionCount int
-	err = db.QueryRow(`SELECT COUNT(*) FROM checkout_sessions WHERE customer_email = $1`, "multi@example.com").Scan(&sessionCount)
+	err := db.QueryRow(`SELECT COUNT(*) FROM checkout_sessions WHERE customer_email = $1`, "multi@example.com").Scan(&sessionCount)
 	require.NoError(t, err)
 	assert.Equal(t, 3, sessionCount)
 }
@@ -843,37 +765,19 @@ func TestFlow_InvoicePaid_RefreshesSubscription(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_invoice", "production", 1000000, 0.001, "credits")
 	insertBundlePrice(t, db, productID, "price_invoice_new", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
 	// Insert subscription with past_due status
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, price_id, bundle_key)
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`, "sub_invoice_flow", "cus_invoice_flow", "invoice@example.com", "past_due", "price_old", "business_suite")
 	require.NoError(t, err)
 
-	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys("pk_test", "sk_test", "whsec_test"), nil)
+	provider := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(provider.Close)
+	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys("pk_test", "sk_test", "whsec_test"), provider)
 
 	// Simulate invoice.paid event
 	event := map[string]interface{}{

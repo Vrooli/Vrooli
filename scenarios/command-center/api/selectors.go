@@ -16,19 +16,35 @@ type panelSelector func(payload any) ([]PanelRow, bool)
 type postureSelector func(payload any) (map[string]any, bool)
 
 type PanelRow struct {
-	Key         string  `json:"key"`
-	Label       string  `json:"label"`
-	Value       float64 `json:"value"`
-	Share       float64 `json:"share"`
-	Detail      string  `json:"detail,omitempty"`
-	Ink         string  `json:"ink,omitempty"`
-	Denominator float64 `json:"denominator,omitempty"`
-	Rate        float64 `json:"rate,omitempty"`
-	Probability float64 `json:"probability,omitempty"`
-	Verdict     string  `json:"verdict,omitempty"`
-	IsControl   bool    `json:"is_control,omitempty"`
-	CTAClicks   float64 `json:"cta_clicks,omitempty"`
-	CTATrials   float64 `json:"cta_trials,omitempty"`
+	Key            string  `json:"key"`
+	Label          string  `json:"label"`
+	Value          float64 `json:"value"`
+	Share          float64 `json:"share"`
+	Detail         string  `json:"detail,omitempty"`
+	Ink            string  `json:"ink,omitempty"`
+	Denominator    float64 `json:"denominator,omitempty"`
+	DenominatorKey string  `json:"denominator_key,omitempty"`
+	Rate           float64 `json:"rate,omitempty"`
+	Probability    float64 `json:"probability,omitempty"`
+	Verdict        string  `json:"verdict,omitempty"`
+	IsControl      bool    `json:"is_control,omitempty"`
+	CTAClicks      float64 `json:"cta_clicks,omitempty"`
+	CTATrials      float64 `json:"cta_trials,omitempty"`
+}
+
+func lookupPanelSelector(name string) (panelSelector, bool) {
+	if selector, ok := panelSelectors[name]; ok {
+		return selector, true
+	}
+	path, ok := strings.CutPrefix(name, "commerce_funnel/")
+	if !ok {
+		return nil, false
+	}
+	mode, offer, ok := strings.Cut(path, "/")
+	if !ok || (mode != "test" && mode != "live") || offer == "" || strings.Contains(offer, "/") {
+		return nil, false
+	}
+	return commerceFunnelPanel(offer, mode), true
 }
 
 var selectors = map[string]selector{
@@ -56,40 +72,43 @@ var selectors = map[string]selector{
 	"scope_stats":          scopeCount,
 
 	// landing-page-business-suite · GET /api/v1/admin/dashboard/summary
-	"visitors":              analyticsSummaryNumber("totalVisitors"),
-	"conversions":           analyticsVariantTotal("conversions"),
-	"cta_clicks":            analyticsVariantTotal("ctaClicks"),
-	"scroll_depth":          number("scroll_depth"),
-	"variant_ab":            number("variant_ab"),
-	"revenue_mrr":           scaledNumber(0.01, "mrr_minor"),
-	"revenue_today":         scaledNumber(0.01, "revenue_today_minor"),
-	"revenue_rollup":        scaledNumber(0.01, "revenue_window_minor"),
-	"ai_cost_30d":           scaledNumber(0.000001, "cost_micros"),
-	"credit_margin_30d":     creditMargin,
-	"subscriber_counts":     number("active_subscriptions"),
-	"churn":                 number("subscriptions_churned_window"),
-	"credit_balances":       number("credit_balance_total"),
-	"credit_consumption":    number("credits", "burned_per_day"),
-	"usage_records":         number("usage", "records"),
-	"composite_revenue":     number("revenue", "mrr"),
-	"composite_reach":       number("visitors"),
-	"digest_visitors":       digestFunnel("visitors"),
-	"digest_paid":           digestFunnel("paid"),
-	"digest_cta_clicks":     number("cta_clicks"),
-	"digest_revenue":        number("funnel", "paid_revenue_minor"),
-	"digest_credits":        digestNumber("credits", "credits_burned"),
-	"digest_purchased":      digestNumber("credits", "credits_purchased"),
-	"digest_operations":     digestNumber("credits", "operations"),
-	"digest_consumers":      digestNumber("credits", "distinct_consumers"),
-	"digest_signups":        digestNumber("growth", "signups"),
-	"digest_waitlist":       digestNumber("growth", "waitlist_joins"),
-	"digest_paid_subs":      digestNumber("growth", "new_paid_subscriptions"),
-	"digest_trials":         digestNumber("growth", "trials_started"),
-	"digest_retained":       digestNumber("retention", "still_active"),
-	"digest_revenue_mrr":    number("revenue", "mrr"),
-	"digest_revenue_today":  number("revenue", "today"),
-	"digest_revenue_window": number("revenue", "month"),
-	"usage_operations_30d":  number("usage_records_window"),
+	"visitors":                   analyticsSummaryNumber("totalVisitors"),
+	"conversions":                analyticsVariantTotal("conversions"),
+	"cta_clicks":                 analyticsVariantTotal("ctaClicks"),
+	"scroll_depth":               number("scroll_depth"),
+	"variant_ab":                 number("variant_ab"),
+	"revenue_mrr":                scaledNumber(0.01, "mrr_minor"),
+	"revenue_today":              scaledNumber(0.01, "revenue_today_minor"),
+	"revenue_rollup":             scaledNumber(0.01, "revenue_window_minor"),
+	"ai_cost_30d":                scaledNumber(0.000001, "cost_micros"),
+	"credit_margin_30d":          creditMargin,
+	"subscriber_counts":          number("active_subscriptions"),
+	"unclassified_subscriptions": number("unclassified_subscriptions"),
+	"unclassified_checkouts":     number("unclassified_checkouts_window"),
+	"unverified_live_checkouts":  number("unverified_live_checkouts_window"),
+	"churn":                      number("subscriptions_churned_window"),
+	"credit_balances":            number("credit_balance_total"),
+	"credit_consumption":         number("credits", "burned_per_day"),
+	"usage_records":              number("usage", "records"),
+	"composite_revenue":          number("revenue", "mrr"),
+	"composite_reach":            number("visitors"),
+	"digest_visitors":            digestFunnel("visitors"),
+	"digest_paid":                digestFunnel("paid"),
+	"digest_cta_clicks":          number("cta_clicks"),
+	"digest_revenue":             number("funnel", "paid_revenue_minor"),
+	"digest_credits":             digestNumber("credits", "credits_burned"),
+	"digest_purchased":           digestNumber("credits", "credits_purchased"),
+	"digest_operations":          digestNumber("credits", "operations"),
+	"digest_consumers":           digestNumber("credits", "distinct_consumers"),
+	"digest_signups":             digestNumber("growth", "signups"),
+	"digest_waitlist":            digestNumber("growth", "waitlist_joins"),
+	"digest_paid_subs":           digestNumber("growth", "new_paid_subscriptions"),
+	"digest_trials":              digestNumber("growth", "trials_started"),
+	"digest_retained":            digestNumber("retention", "still_active"),
+	"digest_revenue_mrr":         number("revenue", "mrr"),
+	"digest_revenue_today":       number("revenue", "today"),
+	"digest_revenue_window":      number("revenue", "month"),
+	"usage_operations_30d":       number("usage_records_window"),
 }
 
 // analyticsSummaryNumber reads the lower-camel JSON shape emitted by the
@@ -154,6 +173,90 @@ var panelSelectors = map[string]panelSelector{
 	"digest_funnel":         digestFunnelPanel,
 	"goal_progress":         goalProgressPanel,
 	"deployment_readiness":  readinessPanel,
+}
+
+func commerceFunnelPanel(key, mode string) panelSelector {
+	return func(payload any) ([]PanelRow, bool) {
+		root, ok := payload.(map[string]any)
+		if !ok || root["contractVersion"] != "business-digest.v1" {
+			return nil, false
+		}
+		funnels, _ := root["commerceFunnels"].([]any)
+		for _, raw := range funnels {
+			funnel, ok := raw.(map[string]any)
+			if !ok || funnel["key"] != key || funnel["mode"] != mode {
+				continue
+			}
+			rows, found := commerceFunnelRows(funnel["steps"])
+			if found {
+				rows[0].Detail = commerceReferrerDetail(funnel["referrerCounts"])
+				for i := range rows {
+					if rows[i].Key == "paid" {
+						rows[i].Detail = "Refund reporting unavailable for this offer"
+						if count, ok := asFloat(funnel["refundedOrders"]); ok && count >= 0 && count <= rows[i].Value && math.Trunc(count) == count {
+							rows[i].Detail = fmt.Sprintf("Refunded %.0f of %.0f paid orders", count, rows[i].Value)
+						}
+					}
+				}
+			}
+			return rows, found
+		}
+		return nil, false
+	}
+}
+
+func commerceReferrerDetail(raw any) string {
+	referrers, _ := raw.(map[string]any)
+	parts := make([]string, 0, len(referrers))
+	for key, count := range referrers {
+		value, ok := asFloat(count)
+		if ok && key != "" && value > 0 && math.Trunc(value) == value {
+			parts = append(parts, fmt.Sprintf("%s %.0f", key, value))
+		}
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, " · ")
+}
+
+func commerceFunnelRows(raw any) ([]PanelRow, bool) {
+	items, ok := raw.([]any)
+	if !ok || len(items) < 2 || len(items) > 6 {
+		return nil, false
+	}
+	rows := make([]PanelRow, 0, len(items))
+	counts := make(map[string]float64, len(items))
+	for i, rawItem := range items {
+		item, ok := rawItem.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		key, _ := item["key"].(string)
+		label, _ := item["label"].(string)
+		base, _ := item["denominatorKey"].(string)
+		value, valid := asFloat(item["value"])
+		// Protobuf JSON omits explicitly zero-valued counts.
+		if item["value"] == nil {
+			value, valid = 0, true
+		}
+		_, duplicate := counts[key]
+		denominator, knownBase := counts[base]
+		if !valid || value < 0 || math.Trunc(value) != value || key == "" || label == "" || duplicate ||
+			(i == 0 && (key != "started" || base != "")) || (i > 0 && (!knownBase || value > denominator)) {
+			return nil, false
+		}
+		row := PanelRow{Key: key, Label: label, Value: value, Denominator: denominator, DenominatorKey: base}
+		if denominator > 0 {
+			row.Rate = value / denominator
+		}
+		if i == 0 && value > 0 {
+			row.Share = 1
+		} else if counts["started"] > 0 {
+			row.Share = value / counts["started"]
+		}
+		counts[key] = value
+		rows = append(rows, row)
+	}
+	return rows, true
 }
 
 func creditMargin(payload any) (float64, bool) {

@@ -93,7 +93,13 @@ func TestBusinessAccountUsageReservationIsAccountScopedAndIdempotent(t *testing.
 	if err != nil || replayCreated || replayedReserveID != reserveID {
 		t.Fatalf("reserve replay id=%q created=%t err=%v", replayedReserveID, replayCreated, err)
 	}
-	if _, err := db.Exec(`INSERT INTO credit_funding_lots(id,business_account_id,source_kind,provider,provider_ref,livemode,settlement_state,granted,remaining,expires_at,status,created_at) VALUES('expiring-first','acct-alpha','paid','test','expiring-first',FALSE,'settled',15,15,?,'open',?)`, now.Add(30*24*time.Hour), now.Add(-24*time.Hour)); err != nil {
+	// Finalization uses the adapter's wall clock. Keep this lot spendable
+	// under both clocks while testing its priority over non-expiring funding.
+	expiryBase := now
+	if wallNow := time.Now().UTC(); wallNow.After(expiryBase) {
+		expiryBase = wallNow
+	}
+	if _, err := db.Exec(`INSERT INTO credit_funding_lots(id,business_account_id,source_kind,provider,provider_ref,livemode,settlement_state,granted,remaining,expires_at,status,created_at) VALUES('expiring-first','acct-alpha','paid','test','expiring-first',FALSE,'settled',15,15,?,'open',?)`, expiryBase.Add(30*24*time.Hour), now.Add(-24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	first, err := service.ReserveCredits(ctx, "acct-alpha", "buyer@example.com", "pro", "ai_credits", 40)

@@ -8,13 +8,13 @@
   "source": {
     "team": "monetization",
     "binding": "scenario:landing-page-business-suite",
-    "read": "/api/v1/admin/dashboard/revenue",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
     "select": "credit_balances",
     "ttlSeconds": 300,
     "integrationId": "landing-page-business-suite",
     "origin": "production",
     "featureId": "credit_balances",
-    "contractVersion": "revenue-summary.v1",
+    "contractVersion": "revenue-summary.v2",
     "selector": "credit_balances",
     "expectedUnit": "count",
     "sourceTimePolicy": "producer_required"

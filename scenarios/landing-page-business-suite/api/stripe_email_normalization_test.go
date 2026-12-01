@@ -19,53 +19,6 @@ func TestCheckoutSession_NormalizesEmail(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
-	// Create checkout_sessions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS checkout_sessions CASCADE;
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE checkout_sessions (
-			id SERIAL PRIMARY KEY,
-			session_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_email VARCHAR(255),
-			business_account_id VARCHAR(255),
-			customer_id VARCHAR(255),
-			price_id VARCHAR(255),
-			subscription_id VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			session_type VARCHAR(50) DEFAULT 'subscription',
-			amount_cents INTEGER,
-			schedule_id VARCHAR(255),
-			metadata JSONB DEFAULT '{}'::jsonb,
-			visitor_id VARCHAR(255),
-			attribution_session_id VARCHAR(255),
-			variant_slug VARCHAR(100),
-			landing_path VARCHAR(512),
-			device_class VARCHAR(16),
-			utm_source VARCHAR(128),
-			utm_medium VARCHAR(128),
-			utm_campaign VARCHAR(128),
-			referrer_kind VARCHAR(16),
-			country_code CHAR(2),
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		);
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 1000000, 0.001, "credits")
 	insertBundlePrice(t, db, productID, "price_email_test", "Test Plan", "pro", "month", "usd", 5000, false, "", 0, 0, "", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 

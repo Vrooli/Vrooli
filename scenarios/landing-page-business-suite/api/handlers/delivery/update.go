@@ -114,6 +114,10 @@ func UpdateFile(deps UpdateDependencies, assets UpdateAssetLookup, artifacts Upd
 			deps.WriteError(w, http.StatusGone, "channel is halted; no new offers are available", "channel_halted")
 			return
 		}
+		if isLinuxProofRequest(file) {
+			serveLinuxUpdateProof(w, r, deps, assets, artifacts, bundleKey, appKey, channel, variantKey, file)
+			return
+		}
 		if platform := ManifestFilenameToPlatform(file); platform != "" {
 			asset, err := assets.GetAssetByVariant(bundleKey, appKey, platform, variantKey)
 			if err != nil {

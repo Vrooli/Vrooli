@@ -324,28 +324,3 @@ declare module '@vrooli/proto-types/landing-page-business-suite/v1/seo_pb' {
     updateVariantSEO: { methodKind: 'unary'; input: typeof UpdateVariantSEORequestSchema; output: typeof UpdateVariantSEOResponseSchema };
   }>;
 }
-
-declare module '@vrooli/proto-types/landing-page-business-suite/v1/account_pb' {
-  import type { Message } from '@bufbuild/protobuf';
-  import type { GenMessage, GenService } from '@bufbuild/protobuf/codegenv2';
-
-  export type GetMySubscriptionRequest = Message<'landing_page_business_suite.v1.GetMySubscriptionRequest'>;
-  export type GetMyCreditsRequest = Message<'landing_page_business_suite.v1.GetMyCreditsRequest'>;
-  export type GetEntitlementsRequest = Message<'landing_page_business_suite.v1.GetEntitlementsRequest'>;
-  export interface SubscriptionStatus { state?: number; subscriptionId?: string; userIdentity?: string; planTier?: string; stripePriceId?: string; bundleKey?: string; cachedAt?: { toJsonString?: () => string }; }
-  export interface CreditsBalance { customerEmail?: string; balanceCredits?: number; bundleKey?: string; }
-  export interface GetMySubscriptionResponse extends Message<'vrooli.landing_page_business_suite.v1.shared.VerifySubscriptionResponse'> { status?: SubscriptionStatus; }
-  export interface GetMyCreditsResponse extends Message<'landing_page_business_suite.v1.GetMyCreditsResponse'> { balance?: CreditsBalance; displayCreditsLabel?: string; displayCreditsMultiplier?: number; }
-  export interface GetEntitlementsResponse extends Message<'landing_page_business_suite.v1.GetEntitlementsResponse'> { status: string; planTier: string; priceId: string; features: string[]; credits?: CreditsBalance; subscription?: SubscriptionStatus; billingCycleStart: number; }
-  export const GetMySubscriptionRequestSchema: GenMessage<GetMySubscriptionRequest>;
-  export const GetMyCreditsRequestSchema: GenMessage<GetMyCreditsRequest>;
-  export const GetEntitlementsRequestSchema: GenMessage<GetEntitlementsRequest>;
-  export const GetMySubscriptionResponseSchema: GenMessage<GetMySubscriptionResponse>;
-  export const GetMyCreditsResponseSchema: GenMessage<GetMyCreditsResponse>;
-  export const GetEntitlementsResponseSchema: GenMessage<GetEntitlementsResponse>;
-  export const AccountService: GenService<{
-    getMySubscription: { methodKind: 'unary'; input: typeof GetMySubscriptionRequestSchema; output: typeof GetMySubscriptionResponseSchema };
-    getMyCredits: { methodKind: 'unary'; input: typeof GetMyCreditsRequestSchema; output: typeof GetMyCreditsResponseSchema };
-    getEntitlements: { methodKind: 'unary'; input: typeof GetEntitlementsRequestSchema; output: typeof GetEntitlementsResponseSchema };
-  }>;
-}

@@ -23,10 +23,10 @@ vi.unmock('../../app/providers/useUserAuth');
 const user = { id: 'user-1', email: 'customer@example.test', email_verified: true };
 const auth: UserAuthContextValue = { user, isAuthenticated: true, isSessionLoading: false, logout: vi.fn().mockResolvedValue(undefined), refreshSession: vi.fn().mockResolvedValue(undefined) };
 
-function mount(session = auth) {
+function accountHubTree(session: UserAuthContextValue) {
   const config = publicConfig('/');
   const value: LandingVariantContextType = { config, variant: { slug: 'control' }, loading: false, error: null, resolution: 'api_select', statusNote: null, lastUpdated: null, refresh: vi.fn(), request: { route: '/', locale: '', variant: '' } };
-  return render(
+  return (
     <MemoryRouter initialEntries={['/account']}>
       <LandingVariantContext.Provider value={value}>
         <UserAuthContext.Provider value={session}>
@@ -36,9 +36,12 @@ function mount(session = auth) {
           </Routes>
         </UserAuthContext.Provider>
       </LandingVariantContext.Provider>
-    </MemoryRouter>,
-    { withoutRouter: true },
+    </MemoryRouter>
   );
+}
+
+function mount(session = auth) {
+  return render(accountHubTree(session), { withoutRouter: true });
 }
 
 beforeEach(() => {
@@ -66,6 +69,35 @@ describe('account hub', () => {
     expect(await screen.findByText('No subscription yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /plans|credits/i }).length).toBeGreaterThan(0);
+  });
+  it('shows the effective app scope instead of promising access to the whole suite', async () => {
+    mocks.getEntitlements.mockResolvedValue({
+      status: 'active', plan_tier: 'pro', features: [], subscription: { status: 'active', plan_tier: 'pro' },
+      app_access: [{ app_key: 'audio-tools', bundle_key: 'business_suite', status: 'active' }],
+    });
+    mount();
+    expect(await screen.findByText('Includes Audio Tools.')).toBeVisible();
+    expect(screen.queryByText(/every suite app is included/i)).not.toBeInTheDocument();
+  });
+  it('hides a previous user’s plan as soon as a different account owns the session', async () => {
+    mocks.getEntitlements.mockResolvedValueOnce({
+      status: 'active', plan_tier: 'pro', features: [], subscription: { status: 'active', plan_tier: 'pro' },
+      app_access: [{ app_key: 'audio-tools', bundle_key: 'business_suite', status: 'active' }],
+    });
+    type Snapshot = Awaited<ReturnType<typeof mocks.getEntitlements>>;
+    let finishRead!: (snapshot: Snapshot) => void;
+    mocks.getEntitlements.mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; }));
+    const view = mount();
+    expect(await screen.findByText('Includes Audio Tools.')).toBeVisible();
+
+    const alternate = { ...user, id: 'user-2', email: 'alternate@example.test' };
+    view.rerender(accountHubTree({ ...auth, user: alternate }));
+    expect(screen.getByText(alternate.email)).toBeVisible();
+    expect(screen.queryByText('Includes Audio Tools.')).toBeNull();
+    expect(screen.getByText('Checking your plan…')).toBeVisible();
+
+    finishRead({ status: 'inactive', features: [], subscription: { status: 'inactive' } });
+    expect(await screen.findByText('No subscription yet')).toBeVisible();
   });
   it('reports an entitlement outage without breaking the page', async () => {
     mocks.getEntitlements.mockRejectedValue(new Error('offline'));

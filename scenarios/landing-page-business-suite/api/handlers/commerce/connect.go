@@ -170,7 +170,29 @@ func (h *ConnectHandler) GetBillingPortal(ctx context.Context, request *connect.
 	if err != nil {
 		return nil, invalidArgument("invalid return URL: %v", err)
 	}
-	response, err := h.deps.Payments.CreateBillingPortalSession(ctx, user, returnURL)
+	var response *lpbsv1.BillingPortalResponse
+	if h.deps.ResolveBusinessAccount != nil {
+		if h.deps.UserID == nil {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		}
+		userID := strings.TrimSpace(h.deps.UserID(ctx))
+		if userID == "" {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required"))
+		}
+		account, resolveErr := h.deps.ResolveBusinessAccount(ctx, userID, user, "")
+		if resolveErr != nil || account.ID == "" || account.BillingEmail == "" {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("personal account is unavailable"))
+		}
+		payments, ok := h.deps.Payments.(interface {
+			CreateBillingPortalSessionForBusinessAccount(context.Context, string, string, string) (*lpbsv1.BillingPortalResponse, error)
+		})
+		if !ok {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("account-scoped billing portal unavailable"))
+		}
+		response, err = payments.CreateBillingPortalSessionForBusinessAccount(ctx, account.BillingEmail, account.ID, returnURL)
+	} else {
+		response, err = h.deps.Payments.CreateBillingPortalSession(ctx, user, returnURL)
+	}
 	if err != nil {
 		return nil, internal("create billing portal", err)
 	}

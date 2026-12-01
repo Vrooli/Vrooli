@@ -203,7 +203,11 @@
         "offer_posture",
         "ai_cost_30d",
         "credit_margin_30d",
-        "revenue_by_line"
+        "revenue_by_line",
+        "unclassified_subscriptions",
+        "unclassified_checkouts",
+        "unverified_live_checkouts",
+        "credit_checkout_test_refunds"
       ],
       "beats": [
         {
@@ -250,6 +254,23 @@
             "credit_margin_30d"
           ],
           "dwellSeconds": 14
+        },
+        {
+          "hero": "unclassified_subscriptions",
+          "readingIds": [
+            "unclassified_subscriptions",
+            "unclassified_checkouts",
+            "unverified_live_checkouts"
+          ],
+          "dwellSeconds": 12
+        },
+        {
+          "hero": "credit_checkout_test_refunds",
+          "readingIds": [
+            "credit_checkout_test_refunds"
+          ],
+          "composition": "conversion-funnel",
+          "dwellSeconds": 12
         }
       ],
       "bind": {
@@ -268,6 +289,10 @@
       "theme": "signal-tower",
       "metricIds": [
         "funnel_30d",
+        "bundle_checkout_live",
+        "bundle_checkout_test",
+        "market_scan_test",
+        "market_scan_test_acquisition",
         "visitors",
         "cta_clicks",
         "conversions",
@@ -295,6 +320,38 @@
             "visitors",
             "cta_clicks",
             "conversions"
+          ],
+          "composition": "conversion-funnel",
+          "dwellSeconds": 12
+        },
+        {
+          "hero": "bundle_checkout_live",
+          "readingIds": [
+            "bundle_checkout_live"
+          ],
+          "composition": "conversion-funnel",
+          "dwellSeconds": 12
+        },
+        {
+          "hero": "bundle_checkout_test",
+          "readingIds": [
+            "bundle_checkout_test"
+          ],
+          "composition": "conversion-funnel",
+          "dwellSeconds": 12
+        },
+        {
+          "hero": "market_scan_test",
+          "readingIds": [
+            "market_scan_test"
+          ],
+          "composition": "conversion-funnel",
+          "dwellSeconds": 12
+        },
+        {
+          "hero": "market_scan_test_acquisition",
+          "readingIds": [
+            "market_scan_test_acquisition"
           ],
           "composition": "conversion-funnel",
           "dwellSeconds": 12
@@ -389,6 +446,195 @@
   ],
   "metrics": [
     {
+      "coverage": "NOW",
+      "description": "Signed test checkouts. Paid orders display whether the funding owner recorded a refund.",
+      "format": "integer",
+      "id": "credit_checkout_test_refunds",
+      "kind": "funnel",
+      "label": "Credit top-ups · Test payments and refunds",
+      "shape": "series",
+      "source": {
+        "binding": "scenario:landing-page-business-suite",
+        "contractVersion": "business-digest.v1",
+        "expectedUnit": "count",
+        "featureId": "commerce_funnel/test/credit-top-up",
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+        "select": "commerce_funnel/test/credit-top-up",
+        "selector": "commerce_funnel/test/credit-top-up",
+        "sourceTimePolicy": "producer_required",
+        "team": "monetization",
+        "ttlSeconds": 300
+      },
+      "unit": "count"
+    },
+    {
+      "coverage": "NOW",
+      "description": "Business Suite landing visits through checkout, test payment, ledger reconciliation and verified result delivery. The first row shows the observed referral mix.",
+      "format": "integer",
+      "id": "market_scan_test_acquisition",
+      "kind": "funnel",
+      "label": "Company Market Scan · Test site acquisition",
+      "shape": "series",
+      "source": {
+        "binding": "scenario:landing-page-business-suite",
+        "contractVersion": "business-digest.v1",
+        "expectedUnit": "count",
+        "featureId": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+        "select": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+        "selector": "commerce_funnel/test/acquisition:business-suite:company-market-scan:1",
+        "sourceTimePolicy": "producer_required",
+        "team": "monetization",
+        "ttlSeconds": 300
+      },
+      "unit": "count"
+    },
+    {
+      "id": "unclassified_subscriptions",
+      "label": "Unclassified subscriptions",
+      "description": "Active or trialing subscriptions without a consistent signed Stripe mode receipt.",
+      "source": {
+        "team": "director-swarm",
+        "binding": "scenario:landing-page-business-suite",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
+        "select": "unclassified_subscriptions",
+        "ttlSeconds": 300,
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "featureId": "unclassified_subscriptions",
+        "contractVersion": "revenue-summary.v2",
+        "selector": "unclassified_subscriptions",
+        "expectedUnit": "count",
+        "sourceTimePolicy": "producer_required"
+      },
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
+      "id": "unclassified_checkouts",
+      "label": "Unclassified checkouts",
+      "description": "Recently completed checkout sessions without a consistent signed Stripe mode receipt.",
+      "source": {
+        "team": "director-swarm",
+        "binding": "scenario:landing-page-business-suite",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
+        "select": "unclassified_checkouts",
+        "ttlSeconds": 300,
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "featureId": "unclassified_checkouts",
+        "contractVersion": "revenue-summary.v2",
+        "selector": "unclassified_checkouts",
+        "expectedUnit": "count",
+        "sourceTimePolicy": "producer_required"
+      },
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
+      "id": "unverified_live_checkouts",
+      "label": "Live checkouts without paid evidence",
+      "description": "Recent live-mode completions with no verified positive payment. Includes free, historical, and conflicting amounts.",
+      "source": {
+        "team": "director-swarm",
+        "binding": "scenario:landing-page-business-suite",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
+        "select": "unverified_live_checkouts",
+        "ttlSeconds": 300,
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "featureId": "unverified_live_checkouts",
+        "contractVersion": "revenue-summary.v2",
+        "selector": "unverified_live_checkouts",
+        "expectedUnit": "count",
+        "sourceTimePolicy": "producer_required"
+      },
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
+      "id": "bundle_checkout_live",
+      "label": "Business Suite · Live checkout",
+      "description": "Live-mode subscription cohorts. This view measures checkout completion. Payment and refund totals belong to the separately qualified live revenue read.",
+      "source": {
+        "binding": "scenario:landing-page-business-suite",
+        "contractVersion": "business-digest.v1",
+        "expectedUnit": "count",
+        "featureId": "commerce_funnel/live/business-suite",
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+        "select": "commerce_funnel/live/business-suite",
+        "selector": "commerce_funnel/live/business-suite",
+        "sourceTimePolicy": "producer_required",
+        "team": "monetization",
+        "ttlSeconds": 300
+      },
+      "kind": "funnel",
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
+      "id": "bundle_checkout_test",
+      "label": "Business Suite · Test checkout",
+      "description": "Stripe test subscription cohorts. Paid and reconciled stages require signed payment evidence and an accepted test-ledger posting. Provisioned subscriptions are counted separately. Refunds are unmeasured.",
+      "source": {
+        "binding": "scenario:landing-page-business-suite",
+        "contractVersion": "business-digest.v1",
+        "expectedUnit": "count",
+        "featureId": "commerce_funnel/test/business-suite",
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+        "select": "commerce_funnel/test/business-suite",
+        "selector": "commerce_funnel/test/business-suite",
+        "sourceTimePolicy": "producer_required",
+        "team": "monetization",
+        "ttlSeconds": 300
+      },
+      "kind": "funnel",
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
+      "id": "market_scan_test",
+      "label": "Company Market Scan · Test orders",
+      "description": "Sandbox service orders through verification, capture, reconciliation and verified result issuance. Refunds are unmeasured.",
+      "source": {
+        "binding": "scenario:landing-page-business-suite",
+        "contractVersion": "business-digest.v1",
+        "expectedUnit": "count",
+        "featureId": "commerce_funnel/test/company-market-scan",
+        "integrationId": "landing-page-business-suite",
+        "origin": "production",
+        "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+        "select": "commerce_funnel/test/company-market-scan",
+        "selector": "commerce_funnel/test/company-market-scan",
+        "sourceTimePolicy": "producer_required",
+        "team": "monetization",
+        "ttlSeconds": 300
+      },
+      "kind": "funnel",
+      "coverage": "NOW",
+      "unit": "count",
+      "format": "integer",
+      "shape": "series"
+    },
+    {
       "id": "active_scenarios",
       "label": "Apps running",
       "description": "Apps the control plane reports as running.",
@@ -482,8 +728,8 @@
     },
     {
       "id": "revenue_mrr",
-      "label": "Monthly recurring revenue",
-      "description": "Rolling MRR computed from Stripe subscriptions.",
+      "label": "Live monthly recurring revenue",
+      "description": "MRR from qualified live Stripe subscriptions.",
       "unit": "currency",
       "format": "currency.compact",
       "tags": [],
@@ -496,7 +742,7 @@
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "revenue_mrr",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "revenue_mrr",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -521,8 +767,8 @@
     },
     {
       "id": "revenue_today",
-      "label": "Revenue today",
-      "description": "Sum of successful checkout sessions in the current day.",
+      "label": "Live checkout revenue today",
+      "description": "Signed positive live Stripe checkout payments in the current day.",
       "unit": "currency",
       "format": "currency",
       "tags": [],
@@ -535,7 +781,7 @@
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "revenue_today",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "revenue_today",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -874,21 +1120,21 @@
     },
     {
       "id": "subscriber_counts",
-      "label": "Active subscribers",
-      "description": "Active subscriptions across free, solo, pro, studio and business tiers.",
+      "label": "Qualified live subscribers",
+      "description": "Live Stripe subscriptions included in the MRR sample.",
       "unit": "count",
       "format": "integer",
       "tags": [],
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "subscriber_counts",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "subscriber_counts",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "subscriber_counts",
         "expectedUnit": "count",
         "sourceTimePolicy": "producer_required"
@@ -913,21 +1159,21 @@
     },
     {
       "id": "revenue_rollup",
-      "label": "Revenue · 30 days",
-      "description": "Revenue from successful checkout sessions in the trailing thirty days.",
+      "label": "Live checkout revenue, 30 days",
+      "description": "Signed positive live Stripe checkout payments in the trailing 30 days.",
       "unit": "currency",
       "format": "currency.compact",
       "tags": [],
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "revenue_rollup",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "revenue_rollup",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "revenue_rollup",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -993,13 +1239,13 @@
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "ai_cost_30d",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "ai_cost_30d",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "ai_cost_30d",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -1031,13 +1277,13 @@
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "credit_margin_30d",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "credit_margin_30d",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "credit_margin_30d",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -1061,21 +1307,21 @@
     },
     {
       "id": "revenue_by_line",
-      "label": "Revenue by line",
-      "description": "Successful checkout revenue split by subscription, credit top-up and other session types.",
+      "label": "Live checkout revenue by line",
+      "description": "Signed positive live Stripe checkout payments by product line.",
       "unit": "currency",
       "format": "currency.compact",
       "kind": "panel",
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "revenue_by_line",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "revenue_by_line",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "revenue_by_line",
         "expectedUnit": "currency",
         "sourceTimePolicy": "producer_required"
@@ -1121,13 +1367,13 @@
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "churn",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "churn",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "churn",
         "expectedUnit": "count",
         "sourceTimePolicy": "producer_required"
@@ -1160,13 +1406,13 @@
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "credit_balances",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "credit_balances",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "credit_balances",
         "expectedUnit": "count",
         "sourceTimePolicy": "producer_required"
@@ -2450,13 +2696,13 @@
       "source": {
         "team": "monetization",
         "binding": "scenario:landing-page-business-suite",
-        "read": "/api/v1/admin/dashboard/revenue",
+        "read": "/api/v1/admin/dashboard/revenue/summary",
         "select": "usage_operations_30d",
         "ttlSeconds": 300,
         "integrationId": "landing-page-business-suite",
         "origin": "production",
         "featureId": "usage_operations_30d",
-        "contractVersion": "revenue-summary.v1",
+        "contractVersion": "revenue-summary.v2",
         "selector": "usage_operations_30d",
         "expectedUnit": "count",
         "sourceTimePolicy": "producer_required"

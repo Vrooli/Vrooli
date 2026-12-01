@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"command-center/upstream"
+
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // errMissingObservationTime rejects producer responses that cannot be tied to
@@ -23,7 +26,7 @@ func qualifyMetricObservation(entry MetricEntry, env Envelope, fetchErr error) (
 	m.Trust, m.TrustReason = TrustUntrusted, ""
 	selectorID := first(m.Source.Selector, m.Source.Select)
 	pick, known := selectors[selectorID]
-	panelPick, panelKnown := panelSelectors[selectorID]
+	panelPick, panelKnown := lookupPanelSelector(selectorID)
 	ladderPick, ladderKnown := ladderSelectors[selectorID]
 	posturePick, postureKnown := postureSelectors[selectorID]
 	if !known && !panelKnown && !ladderKnown && !postureKnown {
@@ -35,9 +38,28 @@ func qualifyMetricObservation(entry MetricEntry, env Envelope, fetchErr error) (
 		m.TrustReason = "source returned a body that is not JSON"
 		return m, false
 	}
-	if version := sourceContractVersion(env.Data); version != "" && m.Source.ContractVersion != "" && version != m.Source.ContractVersion {
+	if version := sourceContractVersion(env.Data); m.Source.ContractVersion != "" && version != m.Source.ContractVersion &&
+		(version != "" || m.Source.ContractVersion == "revenue-summary.v2") {
+		if version == "" {
+			m.TrustReason = "producer did not supply required contract version " + m.Source.ContractVersion
+			return m, false
+		}
 		m.TrustReason = "producer contract version " + version + " does not match expected " + m.Source.ContractVersion
 		return m, false
+	}
+	if m.Source.ContractVersion == "revenue-summary.v2" {
+		// The same producer supports REST and Connect JSON. Normalize both to
+		// proto field names and preserve zero-valued finance measurements.
+		var summary lpbsv1.RevenueSummary
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(env.Data, &summary); err != nil {
+			m.TrustReason = "producer returned invalid revenue fields"
+			return m, false
+		}
+		normalized, err := (protojson.MarshalOptions{UseProtoNames: true, EmitUnpopulated: true}).Marshal(&summary)
+		if err != nil || json.Unmarshal(normalized, &payload) != nil {
+			m.TrustReason = "producer returned invalid revenue fields"
+			return m, false
+		}
 	}
 	if unit := sourceUnit(env.Data, selectorID); unit != "" && !sameUnit(unit, m.Source.ExpectedUnit, m.Unit) {
 		m.TrustReason = "producer unit " + unit + " does not match expected " + first(m.Source.ExpectedUnit, m.Unit)
@@ -78,6 +100,10 @@ func qualifyMetricObservation(entry MetricEntry, env Envelope, fetchErr error) (
 		}
 		rows, found := panelPick(payload)
 		if !found {
+			if strings.HasPrefix(selectorID, "commerce_funnel/") {
+				m.Trust, m.TrustReason = TrustUnavailable, "no measured checkout cohort matches this offer and mode"
+				return m, false
+			}
 			m.TrustReason = "panel selector " + selectorID + " found no rows in the source payload"
 			return m, false
 		}
@@ -93,6 +119,11 @@ func qualifyMetricObservation(entry MetricEntry, env Envelope, fetchErr error) (
 		var total float64
 		for _, row := range rows {
 			total += row.Value
+		}
+		if strings.HasPrefix(selectorID, "commerce_funnel/") {
+			// Funnel stages overlap. The numerical summary is the number of
+			// started orders, while the full progression remains in rows.
+			total = rows[0].Value
 		}
 		m.Value = total
 		m.trustFromProducerTime(env, fetchErr)
