@@ -798,3 +798,34 @@ captures under `docs/mockups/commit-audit/`). Verified in Chrome at 1600, 1440,
 self-contained file. This is a proposal, not a ratified concept or implemented
 UI. The next decision is the direction, and whether the composer may become a
 separate mode (B) or a docked sheet (C).
+
+## Release Desk — UX proposal awaiting ratification (2026-12-01)
+
+The operator asked for the PR and release-note drafting capability to be fully
+implemented, safely, and asked to see the proposed UX first. This is the concept
+checkpoint; no product UI, data shape or authority rule changed.
+
+- **Shape:** a Release Desk mode (like History) comparing two refs, with five
+  steps: Compare (pin refs, build a no-AI snapshot grouped by area), Areas (per
+  area fact sheet and a cited AI summary, cached by content fingerprint),
+  Themes (one AI call proposes 8–12 sections; operator rearranges), Draft
+  (style learned from published releases; every claim links to evidence; human
+  edits survive regeneration via comparison), Handoff (privacy check, copy-out,
+  GitHub compare link, confirmed save to `docs/releases/vX.Y.Z.md`).
+- **Authority:** draft-only per "Draft safety" above. Reads Git objects by ID;
+  AI jobs are explicit, read-only and text-only and reuse the staged-message job
+  owner; branch movement marks work stale without discarding it. Direct GitHub
+  PR/release creation stays locked until a verified host connection exists and
+  is a separately authorized action; merge stays on the host.
+- **Open decisions:** mode vs inspector vs separate scenario; one text for PR
+  body and release notes; release files in the repo; model split; version
+  number; GitHub publishing now or later. Recommendations and switch costs are
+  in the mockup.
+
+Artifact: `docs/mockups/release-desk-concept.html` (self-contained). Revision 2
+replaced a rejected hand-drawn sketch: every screen is composited from captures
+of the running Rigel UI (real shell, RCL tabs/bottom nav, served CSS, GCT's
+Tailwind) across 8 desktop states at 1440×900 and 4 phone states at 390×844.
+Method, captures and limits: the operator experiment
+`~/.vrooli/research/topics/experience-engineering/operator-experiments/gct-release-desk-20261201/`.
+UI product code begins only after ratification.
