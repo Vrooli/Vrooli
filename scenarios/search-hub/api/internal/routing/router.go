@@ -23,10 +23,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -84,6 +86,9 @@ const (
 	// defaultSupplementalQueryBudget bounds automatic recovery and derived-part
 	// retrieval so secondary work cannot consume the caller's full query budget.
 	defaultSupplementalQueryBudget = 900 * time.Millisecond
+	// The aggregate provider budget bounds queueing and service discovery as well
+	// as HTTP. Later ranking has its own budget.
+	defaultFederationTimeout = 5 * time.Second
 	// defaultCircuitOpenQuorum is the share of active leaves whose transport
 	// circuit may be open before Search Hub itself reports federation degraded.
 	// A majority threshold avoids declaring a fleet outage for one isolated leaf
@@ -197,9 +202,10 @@ func (e ErrInvalidQuery) Error() string { return e.Reason }
 // query emits a TelemetrySample; when nil, no telemetry is
 // recorded.
 type Deps struct {
-	Lister   ProviderLister
-	Resolver URLResolver
-	Doer     httpc.Doer
+	LedgerIngress *LedgerIngress
+	Lister        ProviderLister
+	Resolver      URLResolver
+	Doer          httpc.Doer
 	// Classifier is a deprecated test-only seam. Production wiring leaves it
 	// nil; automatic routing uses the strategy catalog below.
 	Classifier                Classifier
@@ -212,6 +218,7 @@ type Deps struct {
 	Concurrency               int
 	PerProviderTimeout        time.Duration
 	QueryTimeout              time.Duration
+	FederationTimeout         time.Duration
 	RerankTimeout             time.Duration
 	CrossEncoderRerankTimeout time.Duration
 	LLMRerankTimeout          time.Duration
@@ -310,6 +317,9 @@ func NewRouter(d Deps) *Router {
 	if d.QueryTimeout <= 0 {
 		d.QueryTimeout = factors.QueryBudget
 	}
+	if d.FederationTimeout <= 0 {
+		d.FederationTimeout = defaultFederationTimeout
+	}
 	if d.RerankTimeout <= 0 {
 		d.RerankTimeout = defaultRerankTimeout
 	}
@@ -378,6 +388,15 @@ func (r *Router) RouterFactors() RouterFactorValues { return r.factors }
 // It returns an error only for caller mistakes (ErrInvalidQuery) or a registry
 // read failure — never for an individual provider's runtime failure.
 func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routingv1.QueryResponse, error) {
+	query := strings.TrimSpace(req.GetQuery())
+	if query == "" {
+		return nil, ErrInvalidQuery{Reason: "query text is required"}
+	}
+	scope := strings.TrimSpace(req.GetScope())
+	if _, err := aisearch.ParseScope(scope); err != nil {
+		return nil, ErrInvalidQuery{Reason: err.Error()}
+	}
+
 	r.providerBreakers.restore(ctx)
 	start := r.deps.Now()
 	qctx := ctx
@@ -386,12 +405,13 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		qctx, cancelQuery = context.WithTimeout(ctx, r.deps.QueryTimeout)
 	}
 	defer cancelQuery()
+	var ledgerReads *ledgerReadSet
+	if r.deps.LedgerIngress != nil {
+		ledgerReads = &ledgerReadSet{}
+		qctx = context.WithValue(qctx, ledgerReadSetKey{}, ledgerReads)
+	}
 	qctx, resolverCacheObservation := discovery.ObserveResolverCache(qctx)
 
-	query := strings.TrimSpace(req.GetQuery())
-	if query == "" {
-		return nil, ErrInvalidQuery{Reason: "query text is required"}
-	}
 	backgroundEvaluation := isBackgroundEvaluation(ctx)
 	routingEvaluation := isRoutingEvaluation(ctx)
 	selectedStrategy := r.strategy
@@ -425,8 +445,6 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	if limit <= 0 {
 		limit = defaultLimit
 	}
-	scope := strings.TrimSpace(req.GetScope())
-
 	// Only ACTIVE leaves are callable; capability_gap stubs carry no endpoint
 	// and are intentionally excluded from fan-out.
 	active, err := r.deps.Lister.List(qctx, internalregistry.ListFilter{
@@ -497,9 +515,25 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		// (AutoRouteExternal) and the classifier judged the query web-shaped.
 		// External providers always stay reachable via the explicit path above.
 		autoCandidates, withheldExternal := partitionByScope(active)
+		if r.deps.LedgerIngress != nil {
+			parsed, _ := aisearch.ParseScope(scope)
+			permitted := func(provider *registryv1.ProviderDescriptor) bool {
+				id := provider.GetProviderId()
+				return !ledgerProvider(id) || ledgerCanSearch(qctx, id, parsed)
+			}
+			autoCandidates = slices.DeleteFunc(autoCandidates, func(provider *registryv1.ProviderDescriptor) bool { return !permitted(provider) })
+			withheldExternal = slices.DeleteFunc(withheldExternal, func(provider *registryv1.ProviderDescriptor) bool { return !permitted(provider) })
+		}
 		var qualityExplain []string
 		autoCandidates, qualityExplain = r.filterAutomatic(qctx, autoCandidates)
 		autoCandidates, demotionExplain := r.filterDemoted(autoCandidates)
+		if r.deps.AutoRouteExternal {
+			// External opt-in changes scope eligibility. Fixture and experimental
+			// providers remain explicit-only, including on empty-result fallback.
+			var externalExplain []string
+			withheldExternal, externalExplain = r.filterAutomatic(qctx, withheldExternal)
+			qualityExplain = append(qualityExplain, externalExplain...)
+		}
 		automaticEligible = append([]*registryv1.ProviderDescriptor(nil), autoCandidates...)
 		var webShaped bool
 		var selectionExplain []string
@@ -539,6 +573,8 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	}
 
 	fanoutStarted := r.deps.Now()
+	fanoutCtx, cancelFanout := context.WithTimeoutCause(qctx, r.deps.FederationTimeout, errFederationBudget)
+	defer cancelFanout()
 	fetchLimit := limit
 	if scenarioScope.Scenario != "" {
 		fetchLimit = scenarioScopeFetchLimit(limit)
@@ -548,7 +584,7 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	// selected for, not an additional full-query call. Keep `targets` as the
 	// union for reporting and final ranking; the primary call uses only the
 	// original selector result plus external owners admitted by the auto-route gate.
-	groups := r.fanOut(qctx, primaryTargets, query, fetchLimit, hasExplicit, scope)
+	groups := r.fanOut(fanoutCtx, primaryTargets, query, fetchLimit, hasExplicit, scope)
 	partStates := newQueryPartStates(query, variants, targets)
 	if len(targets) == 0 && len(variants) <= 1 && len(partStates) > 0 {
 		reason := selectionReason
@@ -564,7 +600,7 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		state := partStates[0]
 		recordQueryPartPrimaryResults(state, primaryTargets, groups)
 	}
-	if !hasExplicit && !backgroundEvaluation && !routingEvaluation && !isRecoveryProbe(ctx) && len(variants) == 0 && len(primaryTargets) > 0 && selectionReason != "exact_provider_identity" && qctx.Err() == nil && !hasHealthyPartEvidence(groups) {
+	if !hasExplicit && !backgroundEvaluation && !routingEvaluation && !isRecoveryProbe(ctx) && len(variants) == 0 && len(primaryTargets) > 0 && selectionReason != "exact_provider_identity" && fanoutCtx.Err() == nil && !hasHealthyPartEvidence(groups) {
 		// Single-query automatic routes receive the same bounded failure
 		// recovery as compound parts. Preserve the exact-name fast path; otherwise
 		// use only one uniquely supported reserve from the prefiltered local pool.
@@ -577,9 +613,9 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 			targets = append(targets, reserve)
 			widenedLeafCount++
 			queuedProviderCount += max(0, 1-r.deps.Concurrency)
-			supplementalCtx, cancelSupplemental := context.WithTimeout(qctx, defaultSupplementalQueryBudget)
+			supplementalCtx, cancelSupplemental := context.WithTimeout(fanoutCtx, defaultSupplementalQueryBudget)
 			extra := r.fanOutWithEvidence(supplementalCtx, []*registryv1.ProviderDescriptor{reserve}, query, min(fetchLimit, maxSupplementalHitsPerPart), false, scope, false)
-			supplementalBudgetExpired := supplementalCtx.Err() != nil && qctx.Err() == nil
+			supplementalBudgetExpired := supplementalCtx.Err() != nil && fanoutCtx.Err() == nil
 			cancelSupplemental()
 			recordQueryPartHits(state, extra, routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY)
 			groups = mergeIntentHits(groups, extra, int(fetchLimit)+maxSupplementalHitsPerPart)
@@ -624,7 +660,7 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 			healthy[group.GetProviderId()] = !group.GetDegraded()
 			primaryAttempted[group.GetProviderId()] = true
 		}
-		intentCtx, cancelIntent := context.WithTimeout(qctx, defaultSupplementalQueryBudget)
+		intentCtx, cancelIntent := context.WithTimeout(fanoutCtx, defaultSupplementalQueryBudget)
 		for variantIndex, variant := range variants {
 			state := queryPartForVariant(partStates, variantIndex, len(variants))
 			var selectedForPart []*registryv1.ProviderDescriptor
@@ -835,19 +871,15 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	if scenarioScope.Scenario != "" {
 		scenarioExamined = filterGroupsToScenario(groups, scenarioScope.Scenario, limit)
 	}
-	if qctx.Err() != nil {
-		_, pendingProviders, pendingParts, partial = queryDeadlineCoverage(groups, partStates)
-		queryDeadlinePartial = partial
-	}
 	// OT-P2-002 fallback escalation: if the project corpus returned nothing —
 	// or only hits below the weakness threshold — and the operator opted in,
 	// escalate to the withheld external provider(s) via the same
 	// governor-protected path (only on the automatic path, and only when we
 	// did not already auto-route external above).
-	if !hasExplicit && r.deps.AutoRouteExternal && !autoRoutedExternal && len(pendingExternal) > 0 {
+	if fanoutCtx.Err() == nil && !hasExplicit && r.deps.AutoRouteExternal && !autoRoutedExternal && len(pendingExternal) > 0 {
 		if weakReason := resultsWeakness(groups, autoExternalThreshold()); weakReason != "" {
 			queuedProviderCount += max(0, len(pendingExternal)-r.deps.Concurrency)
-			escalationGroups := r.fanOut(qctx, pendingExternal, query, limit, false, scope)
+			escalationGroups := r.fanOut(fanoutCtx, pendingExternal, query, limit, false, scope)
 			groups = append(groups, escalationGroups...)
 			groups = collapseDocumentHits(groups)
 			targets = append(targets, pendingExternal...)
@@ -856,12 +888,24 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 		}
 	}
 	fanoutLatency := r.deps.Now().Sub(fanoutStarted).Milliseconds()
+	if fanoutCtx.Err() != nil {
+		_, pendingProviders, pendingParts, partial = queryDeadlineCoverage(groups, partStates)
+		queryDeadlinePartial = partial && qctx.Err() != nil
+	}
+	cancelFanout()
+	if ledgerReads != nil {
+		r.fenceLedgerRelease(qctx, ledgerReads, groups, partStates)
+	}
 
 	var ranked []*routingv1.SearchHit
 	var reranked, rerankDegraded bool
 	var rerankReason, rerankLeg string
 	var rerankExplain []string
-	if backgroundEvaluation || routingEvaluation {
+	if r.deps.LedgerIngress != nil && slices.ContainsFunc(groups, func(group *routingv1.ProviderResultGroup) bool {
+		return ledgerProvider(group.GetProviderId()) && len(group.GetHits()) > 0
+	}) {
+		rerankExplain = []string{"Source Ledger evidence stays grouped by provider"}
+	} else if backgroundEvaluation || routingEvaluation {
 		rerankExplain = []string{"background evaluation: classifier and reranker bypassed to protect interactive latency"}
 		if routingEvaluation {
 			rerankExplain = []string{"routing evaluation: reranker bypassed; provider selection remains automatic"}
@@ -932,7 +976,9 @@ func (r *Router) Query(ctx context.Context, req *routingv1.QueryRequest) (*routi
 	// Phase-7 telemetry: record the query's outcome (best-effort; the recorder
 	// swallows its own errors so a telemetry failure never affects the query).
 	// LatencyMs is already stamped, so recording time is not counted.
-	if r.deps.Recorder != nil {
+	if r.deps.Recorder != nil && (r.deps.LedgerIngress == nil || !slices.ContainsFunc(targets, func(provider *registryv1.ProviderDescriptor) bool {
+		return ledgerProvider(provider.GetProviderId())
+	})) {
 		sample := buildSample(query, targets, resp)
 		sample.AutoRoutedExternal = autoRoutedExternal
 		sample.Escalated = escalated
@@ -1258,11 +1304,12 @@ func collapseDocumentHits(groups []*routingv1.ProviderResultGroup) []*routingv1.
 			}
 			key := documentKey(hit, i)
 			entry, ok := byDocument[key]
+			count := max(hit.GetMergedCount(), 1)
 			if !ok {
-				byDocument[key] = documentHit{hit: hit, count: 1, order: i}
+				byDocument[key] = documentHit{hit: hit, count: count, order: i}
 				continue
 			}
-			entry.count++
+			entry.count += count
 			if hit.GetScore() > entry.hit.GetScore() {
 				entry.hit = hit
 			}
@@ -1284,12 +1331,17 @@ func collapseDocumentHits(groups []*routingv1.ProviderResultGroup) []*routingv1.
 }
 
 func documentKey(hit *routingv1.SearchHit, fallback int) string {
-	if hit.GetType() != "" || hit.GetId() != "" || hit.GetPath() != "" {
-		// Keep the same identity dimensions used when supplemental hits are
-		// merged. A provider can legitimately return distinct typed resources
-		// at one path; path-only evidence keys would attribute one part's
-		// retrieval to both resources after fusion.
-		return fmt.Sprintf("%d:%s%d:%s%d:%s", len(hit.GetType()), hit.GetType(), len(hit.GetId()), hit.GetId(), len(hit.GetPath()), hit.GetPath())
+	typeID, id, path := hit.GetType(), hit.GetId(), hit.GetPath()
+	// Document providers may use passage IDs and share a document locator.
+	// Other resource types can contain distinct identities at a single path.
+	switch typeID {
+	case "", "doc", "document":
+		if documentPath := strings.TrimSpace(path); documentPath != "" {
+			id, path = "", documentPath
+		}
+	}
+	if typeID != "" || id != "" || path != "" {
+		return fmt.Sprintf("%d:%s%d:%s%d:%s", len(typeID), typeID, len(id), id, len(path), path)
 	}
 	return fmt.Sprintf("anonymous:%d", fallback)
 }
@@ -1937,66 +1989,117 @@ func (r *Router) fanOut(ctx context.Context, targets []*registryv1.ProviderDescr
 	return r.fanOutWithEvidence(ctx, targets, query, limit, explicit, scope, true)
 }
 
+var errFederationBudget = errors.New("federation budget exhausted")
+
 func (r *Router) fanOutWithEvidence(ctx context.Context, targets []*registryv1.ProviderDescriptor, query string, limit int32, explicit bool, scope string, recordEvidence bool) []*routingv1.ProviderResultGroup {
+	if len(targets) == 0 {
+		return nil
+	}
 	if isRecoveryProbe(ctx) {
-		// The provider must be selected explicitly so a demoted leaf can be
-		// tested, but its result is automatic recovery evidence rather than an
-		// operator override.
+		// A recovery probe selects an exact provider but contributes automatic evidence.
 		explicit = false
 	}
+	type completion struct {
+		index int
+		group *routingv1.ProviderResultGroup
+	}
 	groups := make([]*routingv1.ProviderResultGroup, len(targets))
-	sem := make(chan struct{}, r.deps.Concurrency)
-	var wg sync.WaitGroup
-	for i, t := range targets {
-		wg.Add(1)
-		go func(i int, t *registryv1.ProviderDescriptor) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			if !recordEvidence {
-				// A derived request can report provider-local transport health, but
-				// it is not zero-yield corpus evidence. Do not let the shared
-				// supplemental deadline poison the provider circuit.
-				var probeClaimed uint64
-				if !isFailureRecoveryProbe(ctx) && r.providerBreakers != nil {
-					ok, note, claimed := r.providerBreakers.allowClaim(t.GetProviderId(), r.deps.Now())
-					probeClaimed = claimed
-					if !ok {
-						groups[i] = degrade(&routingv1.ProviderResultGroup{ProviderId: t.GetProviderId()}, note)
-						return
-					}
-				}
-				group := r.callProvider(ctx, t, query, limit, scope)
-				groups[i] = group
-				if r.providerBreakers != nil {
-					if supplementalOutcomeHasCircuitEvidence(ctx, group) {
-						r.providerBreakers.recordGroup(t.GetProviderId(), group, r.deps.Now(), probeClaimed)
-					} else if probeClaimed != 0 {
-						r.providerBreakers.breaker(t.GetProviderId()).releaseProbe(probeClaimed)
-					}
-				}
-				return
-			}
-			var probeClaimed uint64
-			if !isFailureRecoveryProbe(ctx) {
-				ok, note, claimed := r.providerBreakers.allowClaim(t.GetProviderId(), r.deps.Now())
-				probeClaimed = claimed
-				if !ok {
-					groups[i] = degrade(&routingv1.ProviderResultGroup{ProviderId: t.GetProviderId()}, note)
+	completed := make(chan completion, len(targets))
+	jobs := make(chan int, len(targets))
+	for i := range targets {
+		jobs <- i
+	}
+	close(jobs)
+	for range min(r.deps.Concurrency, len(targets)) {
+		go func() {
+			for i := range jobs {
+				if ctx.Err() != nil {
 					return
 				}
+				group := r.runProvider(ctx, targets[i], query, limit, explicit, scope, recordEvidence)
+				completed <- completion{index: i, group: group}
 			}
-			groups[i] = r.callProvider(ctx, t, query, limit, scope)
-			r.providerBreakers.recordGroup(t.GetProviderId(), groups[i], r.deps.Now(), probeClaimed)
-			r.providerBreakers.recordResult(t.GetProviderId(), len(groups[i].GetHits()), providerFailed(groups[i]), explicit, r.deps.Now())
-		}(i, t)
+		}()
 	}
-	wg.Wait()
-
+collect:
+	for range targets {
+		select {
+		case item := <-completed:
+			groups[item.index] = item.group
+		case <-ctx.Done():
+			// Keep responses already complete even when the deadline wins the select.
+			for {
+				select {
+				case item := <-completed:
+					groups[item.index] = item.group
+				default:
+					break collect
+				}
+			}
+		}
+	}
+	for i, group := range groups {
+		if group == nil {
+			groups[i] = interruptedProvider(ctx, targets[i].GetProviderId())
+		}
+	}
 	sort.SliceStable(groups, func(i, j int) bool {
 		return groups[i].GetProviderId() < groups[j].GetProviderId()
 	})
 	return groups
+}
+
+func (r *Router) runProvider(ctx context.Context, target *registryv1.ProviderDescriptor, query string, limit int32, explicit bool, scope string, recordEvidence bool) *routingv1.ProviderResultGroup {
+	id := target.GetProviderId()
+	if r.deps.LedgerIngress != nil && ledgerProvider(id) {
+		callCtx, cancel := context.WithTimeoutCause(ctx, r.deps.PerProviderTimeout, errProviderCallBudget)
+		defer cancel()
+		return r.callLedger(callCtx, target, query, limit, scope)
+	}
+	var probeClaimed uint64
+	if !isFailureRecoveryProbe(ctx) {
+		ok, note, claimed := r.providerBreakers.allowClaim(id, r.deps.Now())
+		probeClaimed = claimed
+		if !ok {
+			return degrade(&routingv1.ProviderResultGroup{ProviderId: id}, note)
+		}
+	}
+	callCtx, cancel := context.WithTimeoutCause(ctx, r.deps.PerProviderTimeout, errProviderCallBudget)
+	defer cancel()
+	group := r.callProvider(callCtx, target, query, limit, scope)
+	if !supplementalOutcomeHasCircuitEvidence(ctx, group) {
+		if probeClaimed != 0 {
+			r.providerBreakers.breaker(id).releaseProbe(probeClaimed)
+		}
+		return group
+	}
+	r.providerBreakers.recordGroup(id, group, r.deps.Now(), probeClaimed)
+	if recordEvidence {
+		r.providerBreakers.recordResult(id, len(group.GetHits()), providerFailed(group), explicit, r.deps.Now())
+	}
+	return group
+}
+
+var errProviderCallBudget = errors.New("provider call budget exhausted")
+
+func interruptedProvider(ctx context.Context, providerID string) *routingv1.ProviderResultGroup {
+	var reason string
+	cause := context.Cause(ctx)
+	switch {
+	case errors.Is(cause, errProviderCallBudget):
+		reason = "provider_call_deadline_exhausted"
+	case errors.Is(cause, errFederationBudget):
+		reason = "federation_budget_exhausted"
+	case errors.Is(cause, context.DeadlineExceeded):
+		reason = "query_deadline_exhausted"
+	default:
+		reason = "query_cancelled"
+	}
+	note := "request cancelled: " + cause.Error()
+	return &routingv1.ProviderResultGroup{
+		ProviderId: providerID, Degraded: true, Note: note,
+		Degradations: []*routingv1.ProviderDegradation{{Reason: reason, Leg: "provider", Detail: note, Retryable: true}},
+	}
 }
 
 // callProvider performs one provider's round-trip and always returns a group:
@@ -2066,6 +2169,11 @@ func (r *Router) callProvider(ctx context.Context, d *registryv1.ProviderDescrip
 	resolveStarted := r.deps.Now()
 	base, err := r.deps.Resolver.ResolveScenarioURL(ctx, hj.GetScenarioId())
 	resolveLatency := r.deps.Now().Sub(resolveStarted).Milliseconds()
+	if ctx.Err() != nil {
+		group := interruptedProvider(ctx, d.GetProviderId())
+		group.LatencyMs = resolveLatency
+		return group
+	}
 	if err != nil {
 		if isScenarioNotRunning(err) {
 			r.providerBreakers.openImmediately(d.GetProviderId(), r.deps.Now())
@@ -2116,7 +2224,7 @@ func (r *Router) waitForProviderCall(ctx context.Context, key, providerID string
 			}
 		}
 		r.providerCallMu.Unlock()
-		return degrade(&routingv1.ProviderResultGroup{ProviderId: providerID}, fmt.Sprintf("request cancelled: %s", oneLine(ctx.Err().Error())))
+		return interruptedProvider(ctx, providerID)
 	}
 }
 
@@ -2158,7 +2266,11 @@ func (r *Router) callProviderDirect(ctx context.Context, d *registryv1.ProviderD
 		return degrade(g, fmt.Sprintf("provider returned HTTP %d", resp.StatusCode))
 	}
 
-	mapped, err := providers.MapResponse(d, respBody)
+	return mapProviderGroup(g, d, respBody, limit)
+}
+
+func mapProviderGroup(g *routingv1.ProviderResultGroup, d *registryv1.ProviderDescriptor, body []byte, limit int32) *routingv1.ProviderResultGroup {
+	mapped, err := providers.MapResponse(d, body)
 	if err != nil {
 		return degrade(g, fmt.Sprintf("result mapping failed: %s", oneLine(err.Error())))
 	}

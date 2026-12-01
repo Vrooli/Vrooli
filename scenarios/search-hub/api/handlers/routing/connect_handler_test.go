@@ -133,6 +133,30 @@ func apiTestProvider(id, group, description, scenarioID string) *registryv1.Prov
 	}
 }
 
+func TestQueryValidatesCorpusScopeBeforeProviderCall(t *testing.T) {
+	provider := apiTestProvider("source-ledger.scopes", "source-ledger", "Journal recall", "source-ledger")
+	provider.GetEndpoint().GetHttpJson().BodyTemplate = `{"query":"{{query}}","scope":"{{scope_value}}"}`
+	doer := &apiTestDoer{}
+	client := newClient(t, internalrouting.NewRouter(internalrouting.Deps{
+		Lister: apiTestLister{providers: []*registryv1.ProviderDescriptor{provider}}, Resolver: apiTestResolver{}, Doer: doer,
+	}))
+	ctx := context.Background()
+	for _, scope := range []string{"team:problem-triage", "scenario:", "path:  "} {
+		_, err := client.Query(ctx, connect.NewRequest(&routingv1.QueryRequest{Query: "capture", Group: "source-ledger", Scope: scope}))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), scope)
+		require.Contains(t, err.Error(), "scope")
+	}
+	require.Empty(t, doer.bodies, "an invalid scope must never run an unscoped search")
+
+	for _, tc := range []struct{ scope, value string }{
+		{"", ""}, {"global", ""}, {"scenario:browser-automation-studio", "browser-automation-studio"}, {"path:/workspace/project", "/workspace/project"},
+	} {
+		_, err := client.Query(ctx, connect.NewRequest(&routingv1.QueryRequest{Query: "capture", Group: "source-ledger", Scope: tc.scope}))
+		require.NoError(t, err, tc.scope)
+		require.JSONEq(t, `{"query":"capture","scope":"`+tc.value+`"}`, doer.body)
+	}
+}
+
 // This exercises the ordinary Connect API through the real router and a local
 // provider seam. It proves the additive evidence contract is produced by the
 // serving route, rather than only being transportable from a fake response.

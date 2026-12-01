@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	aisearch "github.com/vrooli/ai-go/search"
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 )
 
@@ -32,32 +33,22 @@ func RenderBodyWithScope(tmpl, query string, limit int32, typ, scope string) (st
 	if strings.TrimSpace(tmpl) == "" {
 		return "", fmt.Errorf("empty body_template")
 	}
-	scopeKind, scopeValue := splitScope(scope)
-	out := tmpl
-	out = strings.ReplaceAll(out, "{{query}}", jsonStringInner(query))
-	out = strings.ReplaceAll(out, "{{limit}}", strconv.FormatInt(int64(limit), 10))
-	out = strings.ReplaceAll(out, "{{type}}", jsonStringInner(typ))
-	out = strings.ReplaceAll(out, "{{scope}}", jsonStringInner(strings.TrimSpace(scope)))
-	out = strings.ReplaceAll(out, "{{scope_kind}}", jsonStringInner(scopeKind))
-	out = strings.ReplaceAll(out, "{{scope_value}}", jsonStringInner(scopeValue))
+	parsedScope, err := aisearch.ParseScope(scope)
+	if err != nil {
+		return "", err
+	}
+	out := strings.NewReplacer(
+		"{{query}}", jsonStringInner(query),
+		"{{limit}}", strconv.FormatInt(int64(limit), 10),
+		"{{type}}", jsonStringInner(typ),
+		"{{scope}}", jsonStringInner(strings.TrimSpace(scope)),
+		"{{scope_kind}}", jsonStringInner(string(parsedScope.Kind)),
+		"{{scope_value}}", jsonStringInner(parsedScope.Value),
+	).Replace(tmpl)
 	if !json.Valid([]byte(out)) {
 		return "", fmt.Errorf("rendered body is not valid JSON")
 	}
 	return out, nil
-}
-
-func splitScope(scope string) (kind, value string) {
-	scope = strings.TrimSpace(scope)
-	switch {
-	case scope == "", scope == "global":
-		return "global", ""
-	case strings.HasPrefix(scope, "scenario:"):
-		return "scenario", strings.TrimSpace(strings.TrimPrefix(scope, "scenario:"))
-	case strings.HasPrefix(scope, "path:"):
-		return "path", strings.TrimSpace(strings.TrimPrefix(scope, "path:"))
-	default:
-		return "global", ""
-	}
 }
 
 // jsonStringInner returns s JSON-escaped with the surrounding quotes stripped,

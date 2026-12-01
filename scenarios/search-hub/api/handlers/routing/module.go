@@ -23,6 +23,7 @@ import (
 	"search-hub/internal/httpc"
 	internalmetrics "search-hub/internal/metrics"
 	"search-hub/internal/module"
+	"search-hub/internal/subscriber"
 
 	"github.com/vrooli/api-core/schedule"
 
@@ -115,6 +116,7 @@ func newRouterWithDescriptionIndex(db *database.RoutedDB, clk schedule.Clock, lo
 	store := internalregistry.NewSQLiteStore(db, clk)
 	router := internalrouting.NewRouter(internalrouting.Deps{
 		Lister:                    store,
+		LedgerIngress:             internalrouting.NewLedgerIngress(),
 		Resolver:                  newScenarioResolver(),
 		Doer:                      httpc.NewDefault(),
 		Reranker:                  internalrouting.NewDefaultRerankerChain(),
@@ -159,9 +161,15 @@ func StartRecoveryProbes(router *internalrouting.Router, logger *log.Logger) {
 // ModuleWithRouter mounts an already-wired router. Keeping construction
 // separate lets main.go share the exact breaker state with health checks.
 func ModuleWithRouter(router *internalrouting.Router, logger *log.Logger) module.Module {
+	return ModuleWithSubscriber(router, nil, logger)
+}
+
+// ModuleWithSubscriber attaches the explicit hosted-intelligence leg at the request edge.
+func ModuleWithSubscriber(router *internalrouting.Router, provider *subscriber.Provider, logger *log.Logger) module.Module {
 	connectPath, connectHandler := routingconnect.NewRoutingServiceHandler(NewConnectHandler(Deps{
-		Router: router,
-		Logger: logger,
+		Router:     router,
+		Subscriber: provider,
+		Logger:     logger,
 	}))
 	return module.Module{
 		Name: "routing",
@@ -219,18 +227,24 @@ func (r *evalQualityReader) LatestProviderEval(ctx context.Context, providerID s
 		if listErr != nil {
 			return internalrouting.EvalQualityEvidence{}, listErr
 		}
-		runs = append(runs, suiteRuns...)
 		for _, run := range suiteRuns {
 			if run != nil && (newest == nil || evalRunCreatedAt(run).After(evalRunCreatedAt(newest))) {
 				newest = run
 			}
 		}
+		var validation *internaleval.CorpusValidationRecord
 		if hasValidator {
-			validation, validationErr := validator.LatestCorpusValidation(ctx, suite.GetSuiteId())
+			var validationErr error
+			validation, validationErr = validator.LatestCorpusValidation(ctx, suite.GetSuiteId())
 			if validationErr == nil && validation != nil && validation.Result != nil && validation.Result.GetRollup() != nil {
 				rollup := validation.Result.GetRollup()
 				validatedPositives += rollup.GetPositives()
 				validatedStale += rollup.GetStale()
+			}
+		}
+		for _, run := range suiteRuns {
+			if internaleval.AutomaticRoutingEvidence(suite, run, validation, r.now()) {
+				runs = append(runs, run)
 			}
 		}
 	}

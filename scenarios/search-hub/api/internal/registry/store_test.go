@@ -152,10 +152,16 @@ func TestStoreTokenFailsClosedWhenAuthorityLosesWitnessedToken(t *testing.T) {
 	delete(credentials.values, "provider-control-token-set")
 	credentials.mu.Unlock()
 
-	_, err = store.Token(ctx, "cli-health.commands")
-	require.ErrorContains(t, err, "credential is missing")
-	_, _, err = store.Upsert(ctx, validActive(), "")
-	require.ErrorContains(t, err, "credential is missing")
+	token, err := store.Token(ctx, "cli-health.commands")
+	require.EqualError(t, err, `control token for provider "cli-health.commands" is missing from the credential authority`)
+	require.Empty(t, token)
+	created, replacement, err := store.Upsert(ctx, validActive(), "")
+	require.ErrorContains(t, err, `provider control-token credential is missing for witnessed provider "cli-health.commands"`)
+	require.False(t, created)
+	require.Empty(t, replacement)
+	credentials.mu.Lock()
+	defer credentials.mu.Unlock()
+	require.NotContains(t, credentials.values, "provider-control-token-set")
 }
 
 func TestStoreUpsertRetriesAfterAuthorityWriteBeforeProviderInsert(t *testing.T) {

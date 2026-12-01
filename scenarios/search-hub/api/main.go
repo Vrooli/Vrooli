@@ -18,6 +18,7 @@ import (
 	internalregistry "search-hub/internal/registry"
 	internalrouting "search-hub/internal/routing"
 	"search-hub/internal/server"
+	"search-hub/internal/subscriber"
 
 	ollamapolicy "github.com/vrooli/ai-go/ollama/policy"
 	aisearch "github.com/vrooli/ai-go/search"
@@ -28,6 +29,7 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	apihealth "github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	corestorage "github.com/vrooli/api-core/storage"
@@ -256,13 +258,18 @@ func main() {
 		return nil
 	}))
 
+	subscriberProvider, err := subscriber.FromEnvironment(os.Getenv)
+	if err != nil {
+		log.Printf("subscriber intelligence unavailable: %v", err)
+	}
+
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "search-hub-api", "1.0.0", resourceChecks...),
 		metricsH.Module(db, schedule.System(), log.Default(), embeddingTelemetry),
 		registryH.ModuleAfterLegacyTokenMigration(db, schedule.System(), log.Default(), repoRoot),
 		experimentH.Module(armRegistry, fleetStage),
-		routingH.ModuleWithRouter(router, log.Default()),
+		routingH.ModuleWithSubscriber(router, subscriberProvider, log.Default()),
 		evalH.ModuleWithRoutabilityAndStrategySnapshot(db, schedule.System(), log.Default(), router, activeStrategy.Name, strategyCatalog),
 		validationH.Module(log.Default(), repoRoot, db, schedule.System(), router),
 		publicbenchH.Module(os.Getenv("SEARCH_HUB_SCIFACT_DATA_DIR")),
@@ -288,9 +295,14 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
 
+	var ownerNamespace string
+	if localhttp.Supported {
+		ownerNamespace = localhttp.ScenarioNamespace("search-hub")
+	}
 	if err := apiserver.Run(apiserver.Config{
-		Handler:        handler,
-		Authentication: &authConfig,
+		LocalOwnerSocket: ownerNamespace,
+		Handler:          handler,
+		Authentication:   &authConfig,
 		// EvalService.RunSuite is a synchronous, long-running RPC: it fans out one
 		// HTTP call per golden case to the target provider, and a provider whose
 		// active reranker leg is an LLM (seconds per query) can push a full suite

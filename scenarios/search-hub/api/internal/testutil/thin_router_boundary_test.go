@@ -49,9 +49,12 @@ var knownTables = map[string]bool{
 	// Credential-loss witnesses are registry metadata; bearer values live in
 	// the credential authority, not in router storage.
 	"provider_control_token_witness": true,
-	// Query telemetry (internal/metrics/schema.sql)
+	// Query telemetry (internal/telemetry/schema.sql)
 	"query_telemetry":          true,
 	"query_telemetry_provider": true,
+	// Bounded embedding operation metadata (internal/telemetry/schema.sql).
+	// Rows contain operation kind, model/role labels, timing, count and outcome.
+	"embedding_telemetry": true,
 	// Eval suite registry + run history (internal/eval/schema.sql)
 	// These are telemetry/registry in character: eval_suites are provider
 	// descriptors; eval_runs are immutable run records.

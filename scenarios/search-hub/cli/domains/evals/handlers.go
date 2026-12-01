@@ -775,6 +775,9 @@ func formatCase(c *evalv1.EvalCase) string {
 
 func formatAggregate(r *evalv1.EvalRun) string {
 	a := r.GetAggregate()
+	if a == nil {
+		return "aggregate: (none captured)"
+	}
 	rates := fmt.Sprintf("routing_precision=%s retrieval_recall=%s fixed_denominator_recall=%s retrieval_hits=%d/%d", optionalRate(a.RoutingPrecision), optionalRate(a.RetrievalRecall), optionalRate(a.FixedDenominatorRecall), a.GetRetrievalHits(), a.GetRetrievalDenominator())
 	return fmt.Sprintf("aggregate: cases=%d met=%d below=%d pass_rate=%.3f %s mean_strong_top1=%.3f max_gibberish=%.3f p95=%dms",
 		a.GetCases(), a.GetMet(), a.GetBelow(), a.GetPassRate(), rates, a.GetMeanStrongTop1(), a.GetMaxGibberishScore(), a.GetLatencyP95Ms())

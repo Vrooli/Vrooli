@@ -39,7 +39,7 @@
             },
             {
               "name": "scope",
-              "description": "Optional corpus facet passed to scoped providers"
+              "description": "Optional corpus facet for scoped providers: global, scenario:<id>, or path:<prefix>"
             },
             {
               "name": "limit",

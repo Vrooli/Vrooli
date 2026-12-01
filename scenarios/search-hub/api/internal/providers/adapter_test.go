@@ -33,6 +33,12 @@ func TestRenderBodyPropagatesFederatedScopeWithoutLosingProviderFilters(t *testi
 	require.Equal(t, []string{"FACT_FAMILY_SYMBOLS"}, payload.Families)
 }
 
+func TestRenderBodyRejectsUnsupportedScope(t *testing.T) {
+	body, err := providers.RenderBodyWithScope(`{"scope":"{{scope_value}}"}`, "recall", 5, "record", "team:problem-triage")
+	require.ErrorContains(t, err, `scope "team:problem-triage" is unsupported`)
+	require.Empty(t, body)
+}
+
 // TestMapResultsCLIHealthFixture is the Phase 3 proof that the generic mapping
 // path turns a real cli-health SearchService.Search response into unified
 // SearchHits using ONLY the cli-health.commands descriptor's ResultMapping — no

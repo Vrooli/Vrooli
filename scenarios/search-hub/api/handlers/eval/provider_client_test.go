@@ -82,6 +82,23 @@ func TestSearchBaselineSendsNoOverrideHeaders(t *testing.T) {
 	require.Empty(t, req.Header.Get(aisearch.ControlTokenHeader), "baseline call must not leak a token header")
 }
 
+func TestSearchReportsMappedProviderDegradation(t *testing.T) {
+	doer := &apihttptest.FakeDoer{}
+	doer.AddResponse(http.StatusOK, []byte(`{"results":[],"degradations":[{"reason":"SEMANTIC_UNAVAILABLE"}]}`))
+	doer.AddResponse(http.StatusOK, []byte(`{"results":[]}`))
+	client := newHTTPProviderClient(staticResolver{url: "http://provider.test"}, doer)
+	desc := httpJSONDescriptor()
+	desc.ResultMapping.DegradationsField = "degradations"
+	var reported []bool
+	for i := 0; i < 2; i++ {
+		_, err := client.Search(t.Context(), desc, "restart", 10, internaleval.SearchCallOptions{
+			ReportDegradation: func(value bool) { reported = append(reported, value) },
+		})
+		require.NoError(t, err)
+	}
+	require.Equal(t, []bool{true, false}, reported)
+}
+
 func TestSearchRendersScopePlaceholders(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
 	doer.AddResponse(http.StatusOK, []byte(`{"results":[]}`))

@@ -11,6 +11,7 @@ import (
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 
 	internalrouting "search-hub/internal/routing"
+	"search-hub/internal/subscriber"
 )
 
 // Querier is the router seam the Connect handler depends on. Production wires
@@ -25,8 +26,9 @@ type Querier interface {
 
 // Deps wires the seams the routing Connect handler needs.
 type Deps struct {
-	Router Querier
-	Logger *log.Logger
+	Router     Querier
+	Subscriber *subscriber.Provider
+	Logger     *log.Logger
 }
 
 type connectHandler struct {
@@ -59,16 +61,25 @@ func (h *connectHandler) Query(ctx context.Context, req *connect.Request[routing
 	if req.Header().Get("X-Vrooli-Search-Hub-Evaluation") == "1" {
 		ctx = internalrouting.WithRoutingEvaluation(ctx)
 	}
-	runQuery := h.deps.Router.Query
-	queryResponse, err := runQuery(ctx, req.Msg)
+	ctx = internalrouting.WithLedgerProof(ctx, req.Header())
+	if local, selected := withoutSubscriber(req.Msg); selected {
+		return h.queryWithSubscriber(ctx, req, local)
+	}
+	return h.queryLocal(ctx, req.Msg)
+}
+
+func (h *connectHandler) queryLocal(ctx context.Context, req *routingv1.QueryRequest) (*connect.Response[routingv1.QueryResponse], error) {
+	queryResponse, err := h.deps.Router.Query(ctx, req)
 	if err != nil {
 		connectErr := toConnectError(err)
 		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("routing.Query(%q): %v", req.Msg.GetQuery(), err)
+			h.deps.Logger.Printf("routing.Query(%q): %v", req.GetQuery(), err)
 		}
 		return nil, connectErr
 	}
-	return connect.NewResponse(queryResponse), nil
+	response := connect.NewResponse(queryResponse)
+	response.Header().Set("Cache-Control", "private, no-store")
+	return response, nil
 }
 
 func (h *connectHandler) Repromote(ctx context.Context, req *connect.Request[routingv1.RepromoteRequest]) (*connect.Response[routingv1.RepromoteResponse], error) {

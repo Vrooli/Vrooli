@@ -112,8 +112,10 @@ verified evidence. `--json-connect` is an explicit opt-in spelling of the same
 typed response with lowerCamelCase ProtoJSON field names, matching Connect
 HTTP JSON; it does not replace or change `--json`.
 
-`--type`, `--group`, and `--scope` narrow the provider set, while `--all`
-explicitly fans out across active providers.
+`--type` and `--group` narrow the provider set. `--all` explicitly fans out
+across active providers. `--scope` passes a corpus facet to providers that
+support it. Accepted values are `global`, `scenario:<id>`, and `path:<prefix>`.
+An omitted scope leaves the corpus unfiltered.
 
 ```bash
 search-hub query "how do I inspect a completed run" --type command,doc --limit 5
@@ -132,18 +134,18 @@ search-hub query "take a screenshot" --group device-control
 
 ### Agent memory
 
-Memory results use the recall engine shared with Vrooli Memory. Category phrases
-such as “bug reports” or “capability gaps” help rank memory while plain topic
-queries can surface procedures and prior work. The live capability registry
-remains the source for available operations.
+Use explicit record search to find shared Memory. To print copyable commands
+for opening its underlying evidence, pass each hit's node ID and scope to
+`vrooli-memory recall zoom`.
 
 ```bash
-search-hub query "open browser capture bug reports" --group source-ledger --json
-vrooli-memory recall zoom <node-id> --scope <scope>
+search-hub query "how do I set up browser capture" --type record --group source-ledger --json |
+  jq -r '.groups[].hits[]?.metadata | select(.node_id and .scope) |
+    @sh "vrooli-memory recall zoom \(.node_id) --scope \(.scope)"'
 ```
 
-Use the memory hit’s `metadata.node_id` and `metadata.scope` to zoom into the
-underlying evidence. The complete summary is in the hit’s `snippet`.
+Add `--scope scenario:<id>` to search one scenario ledger. For a team ledger,
+use `vrooli-memory recall "<query>" --scope team:<id>`.
 
 ## Scenario commands — `intents` (discoverability)
 

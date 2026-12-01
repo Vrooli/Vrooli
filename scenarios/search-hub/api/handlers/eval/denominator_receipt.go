@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
@@ -66,8 +67,8 @@ func (v *independentDenominatorReviewVerifier) VerifyIndependentDenominatorRevie
 		return fmt.Errorf("Source Ledger receipt digest does not match evidence URI")
 	}
 	attribution := entry.GetAttribution()
-	if attribution == nil {
-		return fmt.Errorf("Source Ledger review receipt has no verified actor attribution")
+	if attribution.GetActorKind() != string(identity.ActorHuman) {
+		return fmt.Errorf("Source Ledger review receipt requires independent human attribution")
 	}
 	return internaleval.ValidateIndependentReviewReceipt(
 		suite,

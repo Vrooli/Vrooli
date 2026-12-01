@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "search-hub",
   "generator": "v1.0.0",
-  "manifest_hash": "84ae5de00a4b9f3411182332d938fe2350cfd951171982a6c3de98f63ff328bd",
+  "manifest_hash": "f03d8a7d1f4d33a99f4baaa87908a960341e1be517c832b80c2090be3eeae91e",
   "commands": [
     {
       "path": "embedding apply-shadow",

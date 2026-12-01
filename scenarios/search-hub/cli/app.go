@@ -1,9 +1,13 @@
 package main
 
 import (
+	"net/http"
+
 	"search-hub/cli/domains"
 
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 const (
@@ -35,7 +39,7 @@ func NewApp() (*App, error) {
 		}
 		return groups
 	}
-	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
+	options := cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
 		Description:      "Search Hub CLI",
@@ -47,7 +51,11 @@ func NewApp() (*App, error) {
 		AllowAnonymous:   true,
 		CommandGroups:    domains.CommandGroups,
 		SubcommandGroups: subcommandGroups,
-	})
+	}
+	if localhttp.Supported {
+		options.HTTPClientOptions = cliutil.HTTPClientOptions{Client: &http.Client{Transport: localhttp.NewScenarioTransport(appName, true)}}
+	}
+	core, err := cliapp.NewStandardScenarioApp(options)
 	if err != nil {
 		return nil, err
 	}

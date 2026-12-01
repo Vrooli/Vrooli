@@ -99,7 +99,16 @@ func (c *httpProviderClient) Search(ctx context.Context, d *registryv1.ProviderD
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("provider returned HTTP %d", resp.StatusCode)
 	}
-	hits, err := providers.MapResults(d, raw)
+	var hits []*routingv1.SearchHit
+	if opts.ReportDegradation != nil {
+		mapped, mapErr := providers.MapResponse(d, raw)
+		hits, err = mapped.Hits, mapErr
+		if mapErr == nil && d.GetResultMapping().GetDegradationsField() != "" {
+			opts.ReportDegradation(len(mapped.Degradations) > 0)
+		}
+	} else {
+		hits, err = providers.MapResults(d, raw)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("map results: %w", err)
 	}

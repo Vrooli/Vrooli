@@ -61,6 +61,67 @@ delay. Repeated failed probes increase the delay, while a successful probe
 closes the circuit. This transport state does not imply zero-yield demotion:
 only successful, non-degraded empty responses contribute to that separate state.
 
+### Source Ledger federation
+
+On systems with private owner sockets, credential-free local CLI queries use
+the Search Hub owner listener. `search-hub query "previous decision"
+--group source-ledger` can retrieve personal recall through Source Ledger's
+owner socket. Explicit API targets and credentialed queries keep their
+selected network transport. To explicitly select local owner ingress, use
+`--api-base http://owner.vrooli.local` on the same installation.
+
+Network callers can select Source Ledger recall with an explicit
+`--scope scenario:<scope>` and present proof accepted by Source Ledger.
+The ledger checks its own audience, permissions, and current policy.
+Search Hub rechecks the ledger's access and trust revision before releasing
+results, so a concurrent policy change appears as incomplete coverage.
+The research-file provider requires the owner socket.
+
+### Subscriber intelligence pilot
+
+Use an explicit `subscriber-intelligence` type in `RoutingService.Query`.
+An ordinary search and `--all` by itself leave this provider idle. A subscriber
+selector by itself searches only the reviewed corpus. Adding another type or
+explicitly requesting `all` also runs ordinary federation. The hosted results
+stay in their own provider group, outside local ranking and routing telemetry.
+
+| Variable | Meaning |
+|---|---|
+| `SEARCH_HUB_SUBSCRIBER_CORPUS_FILE` | Hosted deployment only. Path to a reviewed JSON corpus manifest on the server. |
+| `SEARCH_HUB_SUBSCRIBER_LPBS_URL` | Hosted deployment only. Trusted landing-page-business-suite origin. |
+| `SEARCH_HUB_SUBSCRIBER_LPBS_ISSUER` | Consumer JWT issuer. Default `landing-page-business-suite`. |
+| `SEARCH_HUB_SUBSCRIBER_HOST_URL` | Relay deployment only. Trusted hosted Search Hub origin. |
+| `SEARCH_HUB_SUBSCRIBER_TIMEOUT` | Independent timeout for authorization and retrieval. Defaults to 750ms. Range 25ms–2s. |
+
+Leave the hosted and relay settings unset for local-only use. Use HTTPS for
+deployed origins. HTTP is accepted for localhost and loopback test fixtures.
+Use a dedicated hosted installation without personal registrations or data.
+The relay forwards the explicit query text, bounded limit, and the request's
+bearer token to the configured origin. It uses a direct connection with
+redirects disabled.
+
+Send a short-lived LPBS consumer bearer using `Authorization`. LPBS must
+resolve the caller's current business account and issue a signed lease carrying
+the `subscriber-intelligence` feature on the `search-hub` app entitlement.
+The signed lease and consumer proof must still be valid at release. Each request
+checks LPBS again, including after a previous successful search. Responses are
+marked private and non-cacheable. The CLI can use its existing
+`SEARCH_HUB_API_TOKEN` request token input for a one-off invocation.
+
+The corpus manifest has `version: 1` and a `documents` array. Each document
+requires `id`, `title`, `snippet`, `source_url` (HTTPS), `source_version`,
+`publisher`, and an internal `rights_approval_ref`. The manifest accepts
+up to 5,000 records within 8 MiB and needs unique IDs. Include only the
+reviewed snippets authorized for subscriber distribution. The approval
+reference records the operator's review and stays on the server. Replace the
+manifest and restart the hosted process to publish an updated snapshot.
+
+An empty healthy provider group means the corpus was searched without a match.
+A degraded group includes a typed reason for missing entitlement, expiry,
+timeout, load shedding, or service unavailability. Local groups remain
+available during subscriber degradation. Already delivered content remains
+with the recipient under the applicable distribution terms.
+
 ### Corpus generation model role
 
 Eval corpus generation uses AI Gateway's `classify.routing` role with a

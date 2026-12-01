@@ -30,11 +30,20 @@ import (
 type fakeLister struct {
 	providers  []*registryv1.ProviderDescriptor
 	err        error
+	mu         sync.Mutex
 	lastFilter internalregistry.ListFilter
 }
 
+func (f *fakeLister) lastListFilter() internalregistry.ListFilter {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lastFilter
+}
+
 func (f *fakeLister) List(_ context.Context, filter internalregistry.ListFilter) ([]*registryv1.ProviderDescriptor, error) {
+	f.mu.Lock()
 	f.lastFilter = filter
+	f.mu.Unlock()
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -426,8 +435,9 @@ func TestQueryAutomaticallyUsesModelFreeRouting(t *testing.T) {
 }
 
 func TestPublicQueryPreservesOriginalAndSearchesBothCompoundIntents(t *testing.T) {
+	doer := &recordingRouteDoer{delegate: threeProviderDoer(), bodies: make(map[string][]string)}
 	r := routing.NewRouter(routing.Deps{
-		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: threeProviderDoer(),
+		Lister: threeProviderLister(), Resolver: threeProviderResolver(), Doer: doer,
 	})
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{
 		Query: "find a scenario and then run its tests", All: true, Explain: true,
@@ -437,6 +447,13 @@ func TestPublicQueryPreservesOriginalAndSearchesBothCompoundIntents(t *testing.T
 	explanation := strings.Join(resp.GetRoutingExplanation(), "\n")
 	require.Contains(t, explanation, "supplemental local retrieval: find a scenario")
 	require.Contains(t, explanation, "supplemental local retrieval: run its tests")
+	for providerURL := range doer.delegate.byURL {
+		bodies := doer.requestBodies(providerURL)
+		require.Len(t, bodies, 3)
+		require.Contains(t, bodies[0], `"query":"find a scenario and then run its tests"`)
+		require.Contains(t, bodies[1], `"query":"find a scenario"`)
+		require.Contains(t, bodies[2], `"query":"run its tests"`)
+	}
 	require.Len(t, resp.GetQueryParts(), 2)
 	for index, part := range resp.GetQueryParts() {
 		require.Equal(t, fmt.Sprintf("part-%d", index+1), part.GetPartId())
@@ -445,7 +462,10 @@ func TestPublicQueryPreservesOriginalAndSearchesBothCompoundIntents(t *testing.T
 		require.NotEmpty(t, part.GetSearchedProviderIds())
 		require.NotEmpty(t, part.GetEvidence())
 		for _, ref := range part.GetEvidence() {
-			require.Equal(t, []routingv1.SearchHitReference_RetrievalSource{routingv1.SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT}, ref.GetRetrievalSources())
+			require.Equal(t, []routingv1.SearchHitReference_RetrievalSource{
+				routingv1.SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY,
+				routingv1.SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT,
+			}, ref.GetRetrievalSources())
 			require.NotNil(t, ref.GroupIndex)
 			require.NotNil(t, ref.HitIndex)
 		}
@@ -847,11 +867,16 @@ func TestAutomaticSingleQueryPrimaryFailureWithEmptyReserveRemainsDegraded(t *te
 			"http://ui-health.test/vrooli.ui_health.v1.search.SearchService/Search": {err: errors.New("connection refused")},
 			"http://ui-backup.test/search":                                          {status: 200, body: `{"results":[]}`},
 		}},
+		Strategy: &routing.RetrievalStrategy{
+			Name:   "single-query-empty-reserve",
+			Stages: []routing.RetrievalStage{{Kind: routing.StageLexical, Params: map[string]interface{}{"shortlist_width": float64(1)}}},
+		},
 	})
 	resp, err := r.Query(context.Background(), &routingv1.QueryRequest{Query: "design a mobile surface for a fitness tracker"})
 	require.NoError(t, err)
 	require.Len(t, resp.GetQueryParts(), 1)
 	part := resp.GetQueryParts()[0]
+	require.ElementsMatch(t, []string{"ui-health.surfaces", "ui-backup.pages"}, part.GetSearchedProviderIds())
 	require.Equal(t, routingv1.QueryPartEvidence_STATUS_PROVIDER_DEGRADED, part.GetStatus())
 	require.True(t, part.GetDegraded())
 	require.False(t, part.GetPartial())
@@ -1214,7 +1239,7 @@ func TestExplicitTypeFanOut(t *testing.T) {
 	require.False(t, resp.GetReranked(), "pre-rerank: ranked list is empty, grouping only")
 	require.False(t, resp.GetDegraded())
 	require.Empty(t, resp.GetRanked())
-	require.Equal(t, int32(registryv1.ProviderState_PROVIDER_STATE_ACTIVE), lister.lastFilter.State,
+	require.Equal(t, int32(registryv1.ProviderState_PROVIDER_STATE_ACTIVE), lister.lastListFilter().State,
 		"router must list only ACTIVE providers (gap stubs are not callable)")
 
 	require.Len(t, resp.GetGroups(), 2)

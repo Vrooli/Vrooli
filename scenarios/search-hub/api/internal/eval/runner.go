@@ -30,6 +30,9 @@ type ProviderResolver interface {
 // ControlToken with the provider's token (looked up via registry Store.Token).
 // Defined at the consumer (seam-discovery) so a fake never depends on transport.
 type SearchCallOptions struct {
+	// ReportDegradation is an optional per-call observation from the provider
+	// transport. A successful call must report both true and false outcomes.
+	ReportDegradation func(bool)
 	// Scope is the optional case-level scope string from the shared corpus
 	// contract: ""|"global"|"scenario:<id>"|"path:<prefix>".
 	Scope string
@@ -113,7 +116,15 @@ func (r *Runner) comparisonIdentity(ctx context.Context, suite *evalv1.EvalSuite
 // configuration. The sweep (Phase 6) re-runs the same suite through RunWith,
 // passing per-arm query-time overrides + the provider's control token.
 func (r *Runner) Run(ctx context.Context, suite *evalv1.EvalSuite, tag string, limit int32) (*evalv1.EvalRun, error) {
-	return r.RunWith(ctx, suite, tag, limit, SearchCallOptions{})
+	routingBaseline := approvedRoutingBaseline(suite)
+	if routingBaseline && r.evidence.Denominators != nil {
+		fixed, err := r.evidence.Denominators.GetFixedDenominator(ctx, suite.GetSuiteId())
+		if err != nil {
+			return nil, fmt.Errorf("load fixed denominator: %w", err)
+		}
+		routingBaseline = fixed == nil
+	}
+	return r.run(ctx, suite, tag, limit, SearchCallOptions{}, routingBaseline)
 }
 
 // RunWith is Run with explicit per-call SearchCallOptions: the sweep passes an
@@ -123,10 +134,23 @@ func (r *Runner) Run(ctx context.Context, suite *evalv1.EvalSuite, tag string, l
 // The returned run is identical in shape to Run's — the overrides change only
 // which configuration the provider serves, not how the result is labeled.
 func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag string, limit int32, opts SearchCallOptions) (*evalv1.EvalRun, error) {
+	return r.run(ctx, suite, tag, limit, opts, false)
+}
+
+func (r *Runner) run(ctx context.Context, suite *evalv1.EvalSuite, tag string, limit int32, opts SearchCallOptions, routingBaseline bool) (*evalv1.EvalRun, error) {
 	if suite == nil {
 		return nil, fmt.Errorf("nil suite")
 	}
-	denominatorSnapshot, denominator, persistedDenominator, err := r.fixedDenominator(ctx, suite)
+	var denominatorSnapshot *evalv1.FixedDenominatorSnapshot
+	var denominator aisearch.FixedDenominator
+	var validation *CorpusValidationRecord
+	var persistedDenominator bool
+	var err error
+	if routingBaseline {
+		validation, err = routingBaselineValidation(ctx, r.evidence.Validation, suite, r.clock.Now())
+	} else {
+		denominatorSnapshot, denominator, persistedDenominator, err = r.fixedDenominator(ctx, suite)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +186,8 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 	preloaded := newPreloadedSuiteSearcher()
 	var unavailable []*evalv1.UnavailableCase
 	var firstFailure string
+	var reportedDegradations int
+	var missingDegradationEvidence bool
 	var fixedDenominatorGrade *aisearch.SuiteReport
 	for _, c := range evaluationSuite.GetCases() {
 		// Candidate and unreviewed generated cases are not acceptance evidence.
@@ -184,6 +210,10 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 		start := r.clock.Now()
 		caseOpts := opts
 		caseOpts.Scope = c.GetScope()
+		reported, degraded := false, false
+		if routingBaseline {
+			caseOpts.ReportDegradation = func(value bool) { reported, degraded = true, value }
+		}
 		caseCtx := ctx
 		cancel := func() {}
 		if timeout := caseTimeout(ctx); timeout > 0 {
@@ -211,6 +241,16 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 			continue
 		}
 		cr.Outcome, cr.ExpectedRank, cr.ObservedTopScore = labelCase(c, top, hits, effLimit)
+		if routingBaseline && degraded {
+			reportedDegradations++
+			if cr.OutcomeReason != "" {
+				cr.OutcomeReason += ". "
+			}
+			cr.OutcomeReason += "Provider reported degraded results."
+		}
+		if routingBaseline && !reported {
+			missingDegradationEvidence = true
+		}
 		cr.LatencyMs = int32(latencies[len(latencies)-1])
 		results = append(results, cr)
 	}
@@ -226,6 +266,15 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 		applyFixedDenominatorGrade(results, grade)
 	}
 
+	var identity *evalv1.EvaluationIdentity
+	if routingBaseline {
+		identity = BuildComparisonIdentity(suite, snapshot, CallerIdentity{}, validation, r.clock.Now())
+		identity.EvaluationVersion = routingBaselineVersion
+		identity.DenominatorCaseIds = nil
+		identity.DenominatorSha256 = ""
+	} else {
+		identity = r.comparisonIdentity(ctx, suite, snapshot, denominatorSnapshot, persistedDenominator)
+	}
 	run := &evalv1.EvalRun{
 		RunId:              r.newID(),
 		SuiteId:            suite.GetSuiteId(),
@@ -236,7 +285,7 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 		Aggregate:          aggregate(evaluationSuite, results, latencies),
 		Tier:               "provider_direct",
 		UnavailableCases:   unavailable,
-		ComparisonIdentity: r.comparisonIdentity(ctx, suite, snapshot, denominatorSnapshot, persistedDenominator),
+		ComparisonIdentity: identity,
 	}
 	applyFixedDenominatorMetrics(run.Aggregate, fixedDenominatorGrade)
 	run.Aggregate.UnavailableCases = int32(len(unavailable))
@@ -246,6 +295,14 @@ func (r *Runner) RunWith(ctx context.Context, suite *evalv1.EvalSuite, tag strin
 	if firstFailure != "" {
 		run.Degraded = true
 		run.DegradedReason = firstFailure
+	}
+	if routingBaseline && !run.Degraded {
+		switch {
+		case missingDegradationEvidence:
+			run.Degraded, run.DegradedReason = true, "routing baseline missing provider degradation evidence"
+		case reportedDegradations*10 > len(evaluationSuite.GetCases()):
+			run.Degraded, run.DegradedReason = true, fmt.Sprintf("routing baseline provider degradation exceeded 10%% (%d/%d cases)", reportedDegradations, len(evaluationSuite.GetCases()))
+		}
 	}
 	if run.GetAggregate().GetGradedCases() == 0 {
 		run.Degraded = true

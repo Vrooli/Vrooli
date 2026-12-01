@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"search-hub/internal/subscriber"
+
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
@@ -57,6 +59,9 @@ func Normalize(d *registryv1.ProviderDescriptor) {
 func Validate(d *registryv1.ProviderDescriptor) error {
 	if d == nil {
 		return ErrInvalidDescriptor{Field: "descriptor", Reason: "required"}
+	}
+	if d.ProviderId == subscriber.ID || d.Type == subscriber.ID {
+		return ErrInvalidDescriptor{Field: "provider_id/type", Reason: "subscriber-intelligence is reserved for the authenticated provider"}
 	}
 	if d.ProviderId == "" {
 		return ErrInvalidDescriptor{Field: "provider_id", Reason: "required"}

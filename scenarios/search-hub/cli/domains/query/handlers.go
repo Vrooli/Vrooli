@@ -2,8 +2,12 @@ package query
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -12,7 +16,9 @@ import (
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing/routing_v1connect"
 
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 // handlers bundles the closure over *cliapp.ScenarioApp so the query handler
@@ -20,13 +26,46 @@ import (
 type handlers struct {
 	core   *cliapp.ScenarioApp
 	client routingconnect.RoutingServiceClient
+	owner  routingconnect.RoutingServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	return &handlers{
+	h := &handlers{
 		core:   core,
 		client: routingconnect.NewRoutingServiceClient(httpClient, baseURL),
+	}
+	if localhttp.Supported {
+		ownerClient := &http.Client{
+			Transport:     localhttp.NewScenarioTransport("search-hub", false),
+			Timeout:       core.HTTPClient.Timeout(),
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
+		h.owner = routingconnect.NewRoutingServiceClient(ownerClient, localhttp.BaseURL)
+	}
+	return h
+}
+
+// Use the owner socket for a local CLI query with no selected network API or
+// credential. Managed runs and explicitly authorized network calls keep
+// their original transport and proof.
+func (h *handlers) useLocalQuery(request *routingv1.QueryRequest) bool {
+	if h.owner == nil || h.core == nil || slices.Contains(request.GetTypes(), subscriberProviderID) ||
+		strings.TrimSpace(h.core.Config.Token) != "" || cliutil.IsAgentControlledContext() || strings.TrimSpace(os.Getenv(cliutil.AgentSessionEnv)) != "" {
+		return false
+	}
+	for _, env := range cliapp.StandardScenarioEnv("search-hub", cliapp.ScenarioEnvOptions{}).TokenEnvVars {
+		if strings.TrimSpace(os.Getenv(env)) != "" {
+			return false
+		}
+	}
+	opts := h.core.APIBaseOptions()
+	opts.PortDetector = nil
+	switch cliutil.ResolveAPIBase(opts).Source {
+	case "override", "environment", "config", "port-environment":
+		return false
+	default:
+		return true
 	}
 }
 
@@ -50,7 +89,18 @@ func (h *handlers) queryCall(ctx cliapp.OperationContext) (*routingv1.QueryRespo
 		Explain: ctx.BoolFlag("explain"),
 	}
 
-	resp, err := h.client.Query(context.Background(), connect.NewRequest(req))
+	var resp *connect.Response[routingv1.QueryResponse]
+	var err error
+	if h.useLocalQuery(req) {
+		resp, err = h.owner.Query(context.Background(), connect.NewRequest(req))
+		// During a rolling upgrade the previous API may still have only
+		// TCP ingress. A missing socket permits ordinary network search.
+		if errors.Is(err, os.ErrNotExist) {
+			resp, err = h.client.Query(context.Background(), connect.NewRequest(req))
+		}
+	} else {
+		resp, err = h.client.Query(context.Background(), connect.NewRequest(req))
+	}
 	if err != nil {
 		return nil, cliapp.WrapAPIError(fmt.Sprintf("query %q", text), err, nil)
 	}
@@ -104,6 +154,15 @@ func (h *handlers) queryReport(ctx cliapp.OperationContext, msg *routingv1.Query
 		if showDiagnostics {
 			results = append(results, "", "Provenance by provider:")
 			results = append(results, renderGroupSummaries(msg.GetGroups())...)
+		}
+	}
+	if resultsHeading != "Results by provider" {
+		for _, group := range msg.GetGroups() {
+			if group.GetProviderId() == subscriberProviderID {
+				results = append(results, "")
+				results = append(results, renderGroupsLimit([]*routingv1.ProviderResultGroup{group}, visibleLimit)...)
+				break
+			}
 		}
 	}
 	hints := nextActionHints(ctx, msg)

@@ -10,6 +10,8 @@ import (
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 )
 
+const subscriberProviderID = "subscriber-intelligence"
+
 var (
 	workspaceSourcePath = regexp.MustCompile(`^scenarios/[a-z0-9][a-z0-9-]*(?:/[A-Za-z0-9_.@+-]+)+$`)
 	lineAnchor          = regexp.MustCompile(`^L([1-9][0-9]*)(?:-L?([1-9][0-9]*))?$`)
@@ -35,7 +37,13 @@ func searchedCorpusCount(msg *routingv1.QueryResponse) int {
 		}
 		return len(seen)
 	}
-	return len(msg.GetGroups())
+	count := 0
+	for _, group := range msg.GetGroups() {
+		if group.GetProviderId() != subscriberProviderID || !group.GetDegraded() {
+			count++
+		}
+	}
+	return count
 }
 
 func responseHitCount(msg *routingv1.QueryResponse) (int, string) {

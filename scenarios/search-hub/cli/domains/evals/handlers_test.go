@@ -39,7 +39,7 @@ func TestRunReportRendersRunSuiteAdequacyWarnings(t *testing.T) {
 		Adequacy: []*evalv1.AdequacyWarning{{Code: "coverage_gap", Message: "compound coverage is underrepresented"}},
 	})
 	changes := strings.Join(report.Changes, "\n")
-	for _, want := range []string{"adequacy: 1 warning(s)", "coverage_gap: compound coverage is underrepresented"} {
+	for _, want := range []string{"adequacy: 1 warning(s)", "coverage_gap: compound coverage is underrepresented", "aggregate: (none captured)"} {
 		if !strings.Contains(changes, want) {
 			t.Fatalf("run report changes %q do not contain API adequacy warning %q", changes, want)
 		}
