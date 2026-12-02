@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/shared"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -187,13 +188,13 @@ func TestProposalDraftsAreAgentCallableAndCarryAttribution(t *testing.T) {
 	if proposal.GetState() != proposalsv1.ProposalState_PROPOSAL_STATE_OPEN || proposal.GetCreatedBy().GetKind() != "vrooli-agent" || proposal.GetCreatedBy().GetRunId() == "" {
 		t.Fatalf("proposal = %v", proposal)
 	}
-	var proposalTrailer *proposalsv1.ProposalTrailer
+	var proposalTrailer *sharedv1.ProposalTrailer
 	for _, trailer := range proposal.GetMessage().GetTrailers() {
 		if trailer.GetKey() == "Vrooli-Proposal" {
 			proposalTrailer = trailer
 		}
 	}
-	if proposalTrailer == nil || proposalTrailer.GetResolution() != proposalsv1.TrailerResolution_TRAILER_RESOLUTION_RESOLVED {
+	if proposalTrailer == nil || proposalTrailer.GetResolution() != sharedv1.TrailerResolution_TRAILER_RESOLUTION_RESOLVED {
 		t.Fatalf("proposal trailer = %v", proposalTrailer)
 	}
 	list, err := p.client.ListProposals(context.Background(), asPrincipal(&proposalsv1.ListProposalsRequest{}, ""))
@@ -204,7 +205,7 @@ func TestProposalDraftsAreAgentCallableAndCarryAttribution(t *testing.T) {
 	// writer: its trailers get agent validation.
 	selfDeclared := asPrincipal(&proposalsv1.CreateProposalRequest{
 		Work: &proposalsv1.ProposalWork{EffortRef: "effort:bas", Epoch: "E28"}, Subject: "bas: next (E28)", Paths: []string{"a.go"},
-		Trailers: []*proposalsv1.ProposalTrailer{{Key: "Co-Authored-By", Value: "Agent <agent@example.com>"}},
+		Trailers: []*sharedv1.ProposalTrailer{{Key: "Co-Authored-By", Value: "Agent <agent@example.com>"}},
 	}, "human")
 	selfDeclared.Header().Set(cliutil.HeaderCaller, cliutil.CallerKindExternalAgent.String())
 	if _, err := p.client.CreateProposal(context.Background(), selfDeclared); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "Vrooli-Run") {

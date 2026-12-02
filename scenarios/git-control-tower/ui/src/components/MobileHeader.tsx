@@ -7,7 +7,8 @@ import {
   RefreshCw,
   Settings,
   Search,
-  Share2
+  Share2,
+  GitCompareArrows,
 } from "lucide-react";
 import { BottomSheet, BottomSheetAction } from "./ui/bottom-sheet";
 import type { RepoStatus, HealthResponse, SyncStatusResponse } from "../lib/api";
@@ -36,6 +37,7 @@ interface MobileHeaderProps {
   onOpenUpstreamInfo?: () => void;
   onOpenFileSearch?: () => void;
   onOpenSourceDistributions?: () => void;
+  onOpenReleaseDesk?: () => void;
   viewingCommit?: ViewingCommit | null;
   onExitHistoryMode?: () => void;
   viewingFileBlame?: ViewingFileBlame | null;
@@ -62,6 +64,7 @@ export function MobileHeader({
   onOpenUpstreamInfo,
   onOpenFileSearch,
   onOpenSourceDistributions,
+  onOpenReleaseDesk,
   viewingCommit,
   onExitHistoryMode,
   viewingFileBlame,
@@ -81,7 +84,7 @@ export function MobileHeader({
     branches: branchesQuery.data,
     isLoading: branchesQuery.isLoading,
   }), [branchActions, branchesQuery.data, branchesQuery.isLoading]);
-  const headerLoading = isLoading || healthQuery.isLoading;
+  const headerLoading = isLoading || (!currentHealth && healthQuery.isLoading);
   const { isHealthy } = useHeaderState(status, currentHealth, syncStatus);
 
   if (viewingFileBlame && onExitBlameMode) {
@@ -233,6 +236,19 @@ export function MobileHeader({
                 onOpenFileSearch();
               }}
               testId="mobile-menu-search"
+            />
+          )}
+
+          {onOpenReleaseDesk && (
+            <BottomSheetAction
+              icon={<GitCompareArrows className="h-5 w-5 text-sky-400" />}
+              label="Release Desk"
+              description="Draft the pull request and release notes for two branches"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenReleaseDesk();
+              }}
+              testId="mobile-menu-release-desk"
             />
           )}
 

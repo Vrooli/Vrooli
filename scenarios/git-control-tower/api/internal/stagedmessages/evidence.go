@@ -10,8 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
 	"git-control-tower/internal/reviewjobs"
+
+	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -66,23 +67,7 @@ func (g GitSnapshotter) EvidenceFile(ctx context.Context, dir string, file *v1.S
 			return nil, err
 		}
 	}
-	if bytes.IndexByte(before, 0) >= 0 || bytes.IndexByte(after, 0) >= 0 || !utf8.Valid(before) || !utf8.Valid(after) {
-		out.OmissionReason = "binary content cannot be supplied as a text patch"
-		return out, nil
-	}
-	patch, err := renderPatch(ctx, file.Path, before, after)
-	if err != nil {
-		return nil, err
-	}
-	if file.OldMode != file.NewMode {
-		patch = fmt.Sprintf("old mode %s\nnew mode %s\n", file.OldMode, file.NewMode) + patch
-	}
-	if patch == "" {
-		patch = "No textual content change; immutable metadata retained."
-	}
-	out.Patch = patch
-	out.CompletePatch = true
-	return out, nil
+	return evidencePatch(ctx, file, out, before, after, true)
 }
 
 func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMessageFile, captured FileBytes) (*v1.StagedMessageEvidenceFile, error) {
@@ -105,20 +90,7 @@ func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMe
 			return nil, errors.New("captured worktree bytes fail immutable blob identity")
 		}
 	}
-	if bytes.IndexByte(captured.Before, 0) >= 0 || bytes.IndexByte(captured.After, 0) >= 0 || !utf8.Valid(captured.Before) || !utf8.Valid(captured.After) {
-		out.OmissionReason = "binary content cannot be supplied as a text patch"
-		return out, nil
-	}
-	patch, err := renderPatch(ctx, file.Path, captured.Before, captured.After)
-	if err != nil {
-		return nil, err
-	}
-	if file.OldMode != file.NewMode {
-		patch = fmt.Sprintf("old mode %s\nnew mode %s\n", file.OldMode, file.NewMode) + patch
-	}
-	out.Patch = patch
-	out.CompletePatch = true
-	return out, nil
+	return evidencePatch(ctx, file, out, captured.Before, captured.After, false)
 }
 
 func priorCovered(input DraftInput) map[string]bool {
@@ -361,4 +333,26 @@ func suppliedInventory(checks []reviewjobs.Check, snapshot, execution string) ma
 		}
 	}
 	return ids
+}
+
+func isBinaryContent(data []byte) bool { return bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) }
+
+func evidencePatch(ctx context.Context, file *v1.StagedMessageFile, out *v1.StagedMessageEvidenceFile, before, after []byte, describeEmpty bool) (*v1.StagedMessageEvidenceFile, error) {
+	if isBinaryContent(before) || isBinaryContent(after) {
+		out.OmissionReason = "binary content cannot be supplied as a text patch"
+		return out, nil
+	}
+	patch, err := renderPatch(ctx, file.Path, before, after)
+	if err != nil {
+		return nil, err
+	}
+	if file.OldMode != file.NewMode {
+		patch = fmt.Sprintf("old mode %s\nnew mode %s\n", file.OldMode, file.NewMode) + patch
+	}
+	if patch == "" && describeEmpty {
+		patch = "No textual content change; immutable metadata retained."
+	}
+	out.Patch = patch
+	out.CompletePatch = true
+	return out, nil
 }

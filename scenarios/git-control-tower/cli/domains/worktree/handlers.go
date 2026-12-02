@@ -48,31 +48,8 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 	}
 	fmt.Fprintf(out, "Worktrees (%d):\n", len(resp.Msg.Worktrees))
 	for _, w := range resp.Msg.Worktrees {
-		marker := "  "
-		if w.IsMain {
-			marker = "* "
-		}
-		summary := w.Path
-		if w.Branch != "" {
-			summary = fmt.Sprintf("%s [%s]", w.Path, w.Branch)
-		} else if w.Detached {
-			summary = fmt.Sprintf("%s [detached %s]", w.Path, shortSHA(w.HeadCommit))
-		}
-		flags := []string{}
-		if w.Locked {
-			if w.LockReason != "" {
-				flags = append(flags, fmt.Sprintf("locked: %s", w.LockReason))
-			} else {
-				flags = append(flags, "locked")
-			}
-		}
-		if w.Prunable {
-			flags = append(flags, fmt.Sprintf("prunable: %s", w.PrunableReason))
-		}
-		if len(flags) > 0 {
-			summary += " (" + strings.Join(flags, "; ") + ")"
-		}
-		fmt.Fprintf(out, "%s%s\n", marker, summary)
+		fmt.Fprintln(out, worktreeSummary(w))
+
 	}
 	return nil
 }
@@ -250,4 +227,33 @@ func shortSHA(s string) string {
 		return s[:7]
 	}
 	return s
+}
+
+func worktreeSummary(w *worktreev1.Worktree) string {
+	marker := "  "
+	if w.IsMain {
+		marker = "* "
+	}
+	summary := w.Path
+	if w.Branch != "" {
+		summary = fmt.Sprintf("%s [%s]", w.Path, w.Branch)
+	} else if w.Detached {
+		summary = fmt.Sprintf("%s [detached %s]", w.Path, shortSHA(w.HeadCommit))
+	}
+	flags := []string{}
+	if w.Locked {
+		if w.LockReason != "" {
+			flags = append(flags, fmt.Sprintf("locked: %s", w.LockReason))
+		} else {
+			flags = append(flags, "locked")
+		}
+	}
+	if w.Prunable {
+		flags = append(flags, fmt.Sprintf("prunable: %s", w.PrunableReason))
+	}
+	if len(flags) > 0 {
+		summary += " (" + strings.Join(flags, "; ") + ")"
+	}
+	return marker + summary
+
 }

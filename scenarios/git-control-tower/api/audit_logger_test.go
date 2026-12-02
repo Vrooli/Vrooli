@@ -60,7 +60,7 @@ func TestSQLiteAuditLogger_LogAndQueryFilters(t *testing.T) {
 		}
 	}
 
-	resp, err := logger.Query(ctx, AuditQueryRequest{Operation: AuditOpStage})
+	resp, err := logger.ListAuditEntries(ctx, AuditQueryRequest{Operation: AuditOpStage})
 	if err != nil {
 		t.Fatalf("query stage entries: %v", err)
 	}
@@ -80,7 +80,7 @@ func TestSQLiteAuditLogger_LogAndQueryFilters(t *testing.T) {
 		t.Fatalf("metadata = %#v, want source=test", resp.Entries[1].Metadata)
 	}
 
-	resp, err = logger.Query(ctx, AuditQueryRequest{
+	resp, err = logger.ListAuditEntries(ctx, AuditQueryRequest{
 		Branch: "feature",
 		Since:  baseTime.Add(30 * time.Second),
 		Until:  baseTime.Add(90 * time.Second),
@@ -114,7 +114,7 @@ func TestSQLiteAuditLogger_QueryPaginationAndGracefulDegradation(t *testing.T) {
 		}
 	}
 
-	resp, err := logger.Query(ctx, AuditQueryRequest{Limit: 2, Offset: 1})
+	resp, err := logger.ListAuditEntries(ctx, AuditQueryRequest{Limit: 2, Offset: 1})
 	if err != nil {
 		t.Fatalf("query paginated entries: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestSQLiteAuditLogger_QueryPaginationAndGracefulDegradation(t *testing.T) {
 	if err := unconfigured.Log(ctx, AuditEntry{Operation: AuditOpStage}); err != nil {
 		t.Fatalf("nil SQLiteAuditLogger Log() error = %v, want nil", err)
 	}
-	empty, err := unconfigured.Query(ctx, AuditQueryRequest{})
+	empty, err := unconfigured.ListAuditEntries(ctx, AuditQueryRequest{})
 	if err != nil {
 		t.Fatalf("nil SQLiteAuditLogger Query() error = %v, want nil", err)
 	}
@@ -220,7 +220,7 @@ func TestFakeAuditLogger_Query(t *testing.T) {
 	})
 
 	// Query all
-	resp, err := logger.Query(context.Background(), AuditQueryRequest{})
+	resp, err := logger.ListAuditEntries(context.Background(), AuditQueryRequest{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestFakeAuditLogger_Query(t *testing.T) {
 	}
 
 	// Query by operation
-	resp, err = logger.Query(context.Background(), AuditQueryRequest{
+	resp, err = logger.ListAuditEntries(context.Background(), AuditQueryRequest{
 		Operation: AuditOpStage,
 	})
 	if err != nil {
@@ -253,7 +253,7 @@ func TestFakeAuditLogger_QueryPagination(t *testing.T) {
 	}
 
 	// Query with limit
-	resp, err := logger.Query(context.Background(), AuditQueryRequest{
+	resp, err := logger.ListAuditEntries(context.Background(), AuditQueryRequest{
 		Limit: 2,
 	})
 	if err != nil {
@@ -267,7 +267,7 @@ func TestFakeAuditLogger_QueryPagination(t *testing.T) {
 	}
 
 	// Query with offset
-	resp, err = logger.Query(context.Background(), AuditQueryRequest{
+	resp, err = logger.ListAuditEntries(context.Background(), AuditQueryRequest{
 		Offset: 3,
 	})
 	if err != nil {
@@ -355,7 +355,7 @@ func TestNoOpAuditLogger(t *testing.T) {
 		t.Errorf("expected no error from NoOp logger, got: %v", err)
 	}
 
-	resp, err := logger.Query(context.Background(), AuditQueryRequest{})
+	resp, err := logger.ListAuditEntries(context.Background(), AuditQueryRequest{})
 	if err != nil {
 		t.Errorf("expected no error from NoOp query, got: %v", err)
 	}

@@ -4,10 +4,13 @@
     "description": "Capture grouped Changes view switching and scrolling with measured virtual group/category/file rows.",
     "labels": {
       "intent": "performance",
-      "reset": "none"
+      "reset": "none",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh",
+      "requires_confirmation": "true"
     },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "EXECUTION_MODE_MUTATING"
   },
   "settings": {
     "viewport_width": 1440,

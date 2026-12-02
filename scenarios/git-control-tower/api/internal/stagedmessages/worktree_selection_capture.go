@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"git-control-tower/internal/reviewjobs"
+
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 )
 
@@ -285,7 +286,7 @@ func (s *Service) captureSelectedStaged(ctx context.Context, repo, dir string, p
 				return Captured{}, fmt.Errorf("selected staged content exceeds the %d MiB immutable queue capture limit", maxQueuedCaptureBytes>>20)
 			}
 			total += sizes[file.OldBlobId] + sizes[file.NewBlobId]
-			file.Binary = bytes.IndexByte(after, 0) >= 0 || !utf8.Valid(after)
+			file.Binary = isBinaryContent(after)
 			data[file.Path] = FileBytes{Before: before, After: after}
 		}
 	}

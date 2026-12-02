@@ -40,20 +40,24 @@ func (s *Server) handleRunArtifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target := fmt.Sprintf("%s/api/v1/scenarios/%s/runs/%s/artifacts/%s",
-		strings.TrimRight(base, "/"),
+	route := fmt.Sprintf("/api/v1/scenarios/%s/runs/%s/artifacts/%s",
 		url.PathEscape(scenario),
 		url.PathEscape(runID),
 		url.PathEscape(artifactID),
 	)
 
+	target, err := ownerEndpoint(base, route)
+	if err != nil {
+		http.Error(w, "invalid artifact location", http.StatusBadRequest)
+		return
+	}
 	if err := proxyRunArtifact(ctx, w, r, s.httpDoer, target); err != nil {
 		http.Error(w, fmt.Sprintf("fetch video: %v", err), http.StatusBadGateway)
 	}
 }
 
 func proxyRunArtifact(ctx context.Context, w http.ResponseWriter, r *http.Request, doer HTTPDoer, target string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil) // #nosec G704 -- The handler constructs target from Test Genie discovery and a validated route.
 	if err != nil {
 		return err
 	}
@@ -62,7 +66,7 @@ func proxyRunArtifact(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	}
 
 	if doer == nil {
-		doer = &http.Client{Timeout: 60 * time.Second}
+		doer = ownerHTTPClient(60 * time.Second)
 	}
 	resp, err := doer.Do(req)
 	if err != nil {

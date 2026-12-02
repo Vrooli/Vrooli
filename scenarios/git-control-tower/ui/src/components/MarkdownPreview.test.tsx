@@ -38,12 +38,12 @@ const value: number = 42;
     expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
   });
 
-  it("uses the shared Mermaid asset and preserves its source toggle", () => {
+  it("uses the shared Mermaid asset and preserves its source toggle", async () => {
     renderWithProviders(
       <MarkdownPreview content={"```mermaid\ngraph TD; A-->B\n```"} />,
     );
 
-    expect(screen.getByText("Diagram")).toBeInTheDocument();
+    expect(await screen.findByText("Diagram")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Source" }));
     expect(screen.getByText("graph TD; A-->B")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Diagram" })).toHaveAttribute(

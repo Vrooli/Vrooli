@@ -333,3 +333,9 @@ The retired REST paths `/api/v1/scenarios` and
 `/api/v1/scenarios/{slug}/envelope` and
 `/api/v1/scenarios/{slug}/isolation` have no route registrations. The
 scenario picker and review panel use the generated ScenarioService client.
+
+## Release Desk
+
+The Connect service `ReleaseDeskService` owns snapshot, area evidence, advisory runs, theme editing, section comparison and handoff. Its request and response definitions live under `packages/proto/schemas/git-control-tower/v1/release/`. Saving requires separate human intent for `repo.release.save`.
+
+A new generation request records the pinned GCT release-text program on the existing review job before submission. Reopening the desk observes the same job. Program Runtime runs the text request through the local AI Gateway, and GCT checks the returned evidence references before updating the draft. Older jobs resume through their recorded execution provider.

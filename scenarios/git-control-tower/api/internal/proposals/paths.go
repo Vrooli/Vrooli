@@ -20,7 +20,7 @@ func CleanPath(raw string) (string, error) {
 	if strings.ContainsAny(value, "\x00\r\n") {
 		return "", fmt.Errorf("%w: path %q contains control characters", ErrInvalid, raw)
 	}
-	if strings.HasPrefix(value, "/") || strings.HasPrefix(value, "-") || strings.HasPrefix(value, ":") {
+	if strings.ContainsRune("/-:", rune(value[0])) {
 		return "", fmt.Errorf("%w: path %q must be repository-relative", ErrInvalid, raw)
 	}
 	cleaned := path.Clean(value)
@@ -68,26 +68,8 @@ func newScopeMatcher(scopes []string) (scopeMatcher, error) {
 		if _, err := CleanPath(strings.NewReplacer("*", "x", "?", "x").Replace(trimmed)); err != nil {
 			return scopeMatcher{}, fmt.Errorf("%w: scope %q", ErrInvalid, scope)
 		}
-		var builder strings.Builder
-		builder.WriteString("^")
-		for i := 0; i < len(trimmed); i++ {
-			switch {
-			case strings.HasPrefix(trimmed[i:], "**/"):
-				builder.WriteString("(?:.*/)?")
-				i += 2
-			case strings.HasPrefix(trimmed[i:], "**"):
-				builder.WriteString(".*")
-				i++
-			case trimmed[i] == '*':
-				builder.WriteString("[^/]*")
-			case trimmed[i] == '?':
-				builder.WriteString("[^/]")
-			default:
-				builder.WriteString(regexp.QuoteMeta(trimmed[i : i+1]))
-			}
-		}
-		builder.WriteString("(?:/.*)?$")
-		pattern, err := regexp.Compile(builder.String())
+
+		pattern, err := regexp.Compile(scopeExpression(trimmed))
 		if err != nil {
 			return scopeMatcher{}, fmt.Errorf("%w: scope %q", ErrInvalid, scope)
 		}
@@ -103,4 +85,27 @@ func (m scopeMatcher) Match(p string) bool {
 		}
 	}
 	return false
+}
+
+func scopeExpression(trimmed string) string {
+	var builder strings.Builder
+	builder.WriteString("^")
+	for i := 0; i < len(trimmed); i++ {
+		switch {
+		case strings.HasPrefix(trimmed[i:], "**/"):
+			builder.WriteString("(?:.*/)?")
+			i += 2
+		case strings.HasPrefix(trimmed[i:], "**"):
+			builder.WriteString(".*")
+			i++
+		case trimmed[i] == '*':
+			builder.WriteString("[^/]*")
+		case trimmed[i] == '?':
+			builder.WriteString("[^/]")
+		default:
+			builder.WriteString(regexp.QuoteMeta(trimmed[i : i+1]))
+		}
+	}
+	builder.WriteString("(?:/.*)?$")
+	return builder.String()
 }

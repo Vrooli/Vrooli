@@ -27,6 +27,7 @@ export default defineConfig(({ mode }): UserConfig => {
   return {
     // INTEROP-CRITICAL: Relative asset URLs are required when the UI is embedded behind scenario tunnels/proxies.
     base: "./", // Required for tunnel/proxy contexts
+    build: { rollupOptions: { input: { workspace: "index.html", changesFixture: "experience-fixtures/changes.html" } } },
     plugins: [sourceLibraryResolver({ devOnly: true }), react()],
     resolve: isProfile
       ? {

@@ -63,7 +63,7 @@ describe("typed tidiness API adapters", () => {
     await fetchTidinessIssues("demo", "x.go", "lint", "error", 25, "42");
     expect(client.listIssues).toHaveBeenCalledWith(expect.objectContaining({
       scenarioName: "demo", repositoryId: "42", file: "x.go", category: "lint", severity: "error", limit: 25,
-    }));
+    }), { signal: undefined });
     client.triggerLightScan.mockResolvedValue({ fileMetrics: [], longFiles: [] });
     await triggerTidinessLightScan({ scenario_name: "demo" }, "42");
     expect(client.triggerLightScan).toHaveBeenCalledWith(expect.objectContaining({

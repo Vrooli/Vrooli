@@ -53,7 +53,7 @@ func (c *AgentManagerClient) sharedClient() *agentmanagerclient.Client {
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 120 * time.Second}
+		httpClient = ownerHTTPClient(120 * time.Second)
 	}
 	c.shared = agentmanagerclient.NewWithResolver(0, agentManagerResolver{owner: c},
 		agentmanagerclient.WithHTTPClient(httpClient),
@@ -238,9 +238,13 @@ func (c *AgentManagerClient) UploadAttachment(ctx context.Context, body io.Reade
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 120 * time.Second}
+		httpClient = ownerHTTPClient(120 * time.Second)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/v1/attachments/upload", body)
+	target, err := ownerEndpoint(baseURL, "/api/v1/attachments/upload")
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, body) // #nosec G704 -- Only Agent Manager discovery selects the host; attachment values stay in the validated path.
 	if err != nil {
 		return nil, fmt.Errorf("create upload request: %w", err)
 	}
@@ -249,7 +253,7 @@ func (c *AgentManagerClient) UploadAttachment(ctx context.Context, body io.Reade
 	for name, values := range policygate.VerifiedOwnerHeaders(ctx) {
 		request.Header[name] = append([]string(nil), values...)
 	}
-	response, err := httpClient.Do(request)
+	response, err := httpClient.Do(request) // #nosec G704 -- The destination is the validated Agent Manager endpoint; cross-origin redirects are refused.
 	if err != nil {
 		c.clearCachedURL()
 		return nil, fmt.Errorf("agent-manager upload failed: %w", err)
@@ -274,9 +278,13 @@ func (c *AgentManagerClient) DeleteAttachment(ctx context.Context, id string) er
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		httpClient = ownerHTTPClient(30 * time.Second)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, baseURL+"/api/v1/attachments/"+url.PathEscape(id), nil)
+	target, err := ownerEndpoint(baseURL, "/api/v1/attachments/"+url.PathEscape(id))
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, target, nil) // #nosec G704 -- Only Agent Manager discovery selects the host; attachment values stay in the validated path.
 	if err != nil {
 		return fmt.Errorf("create attachment delete request: %w", err)
 	}
@@ -284,7 +292,7 @@ func (c *AgentManagerClient) DeleteAttachment(ctx context.Context, id string) er
 	for name, values := range policygate.VerifiedOwnerHeaders(ctx) {
 		request.Header[name] = append([]string(nil), values...)
 	}
-	response, err := httpClient.Do(request)
+	response, err := httpClient.Do(request) // #nosec G704 -- The destination is the validated Agent Manager endpoint; cross-origin redirects are refused.
 	if err != nil {
 		c.clearCachedURL()
 		return fmt.Errorf("agent-manager attachment delete failed: %w", err)

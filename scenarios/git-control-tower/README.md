@@ -18,6 +18,8 @@ Agent-friendly git repository control plane: a REST/Connect API, CLI, and web UI
 
 Host-neutral advisory drafts, provenance, trailer resolution, and constrained review are implemented as the maturity work advances. Provider authentication and host mutation remain owned by Integration Hub, and live publication remains a separate human acceptance gate.
 
+For human CLI mutations, the branch commands and repository staging, untracking, commit and recovery-preparation commands display a preview. To acknowledge it, repeat the same command and append the printed `--confirm-preview=TOKEN`. The acknowledgement covers the arguments, repository, operation and reviewed revision. The server verifies human authority and issues the one-time intent. The existing explicit `repo commit --yes` option still requires server-verified human authority.
+
 ## Baselines — the primary review primitive
 
 A **baseline** anchors one comprehensive Test Genie run at a point in time so
@@ -54,3 +56,7 @@ Use the scenario Makefile:
 - `make test`
 
 Review test summaries read Test Genie's canonical run history, including scoped native runs. An exact requested run is never replaced by a newer run. Phase counts and failed/error outcomes come from that run; a scoped passing run is evidence for its selected phases and does not certify the entire scenario. Fresh review test execution retains the canonical run ID for its follow-up read.
+
+## Release Desk
+
+Open **Release Desk** from the header to compare local branches. Review area evidence, organize themes and edit one text for the pull request and release notes. Handoff provides the privacy check, copy action and confirmed release-file save.

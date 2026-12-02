@@ -9,7 +9,8 @@
       "reset": "none",
       "routed_isolation": "true",
       "fixture": "fully-mocked-owner",
-      "requires_confirmation": "true"
+      "requires_confirmation": "true",
+      "seed": "bas/seeds/seed.sh"
     }
   },
   "settings": {
@@ -23,18 +24,33 @@
   },
   "nodes": [
     {
-      "id": "open-safe-health",
+      "id": "open-routed-workspace",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "metadata": {
-          "label": "Open GET-only health before network mock registration; do not load app scripts"
+          "label": "Open the leased workspace before registering page-scoped browser mocks"
         },
         "navigate": {
           "destinationType": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "git-control-tower",
-          "scenarioPath": "/health",
-          "waitUntil": "NAVIGATE_WAIT_EVENT_LOAD",
+          "scenarioPath": "/?primary=commit",
+          "waitUntil": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeoutMs": 30000
+        }
+      },
+      "executionSettings": {
+        "continueOnError": false
+      }
+    },
+    {
+      "id": "verify-leased-repository",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "metadata": {
+          "label": "Require the leased synthetic repository before installing workflow fixtures"
+        },
+        "evaluate": {
+          "expression": "(async () => { const response = await fetch('/vrooli.git_control_tower.v1.repo.RepoService/GetActiveRepository', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); const repo = (await response.json()).repo; if (!response.ok || String(repo?.id) !== '999' || repo?.name !== 'Browser fixture' || !/\\/test-genie-playbooks-[^/]+\\/browser-workspace$/.test(repo.path)) throw new Error('Expected the disposable workflow repository'); return true; })()"
         }
       },
       "executionSettings": {
@@ -518,18 +534,31 @@
       }
     },
     {
-      "id": "open-commit",
+      "id": "await-routed-workspace",
       "action": {
-        "type": "ACTION_TYPE_NAVIGATE",
+        "type": "ACTION_TYPE_WAIT",
         "metadata": {
-          "label": "open commit"
+          "label": "Wait for the routed workspace composer"
         },
-        "navigate": {
-          "destinationType": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
-          "scenario": "git-control-tower",
-          "scenarioPath": "/?primary=commit",
-          "waitUntil": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
-          "timeoutMs": 30000
+        "wait": {
+          "selector": "@selector/commitMessage.suggest",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeoutMs": 15000
+        }
+      },
+      "executionSettings": {
+        "continueOnError": false
+      }
+    },
+    {
+      "id": "verify-drawer-fixture-routes",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "metadata": {
+          "label": "Verify both the staged fixture and the unmatched request guard before interacting"
+        },
+        "evaluate": {
+          "expression": "(async () => { const post = path => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); const guard = await post('/__gct_drawer_fixture_probe__'); if (guard.status !== 503 || (await guard.json()).message !== 'Unmatched POST blocked by isolated drawer fixture') throw new Error('Drawer fixture POST guard is inactive'); const status = await (await post('/vrooli.git_control_tower.v1.repo.RepoService/GetRepoStatus')).json(); if (status.repoDir !== '/fixtures/gct-drawer' || !status.summary?.staged) throw new Error('Drawer fixture repository is inactive'); return true; })()"
         }
       },
       "executionSettings": {
@@ -643,7 +672,7 @@
           "label": "assert immediate starting"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Starting drafting agent"
@@ -820,7 +849,7 @@
           "label": "assert stopping"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Requesting cancellation\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Requesting cancellation…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Requesting cancellation"
@@ -852,10 +881,10 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "metadata": {
-          "label": "Wait for exact visible heading: Stopping agent\u2026"
+          "label": "Wait for exact visible heading: Stopping agent…"
         },
         "wait": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent…\")",
           "state": "WAIT_STATE_VISIBLE",
           "timeoutMs": 15000
         }
@@ -872,7 +901,7 @@
           "label": "assert stopping"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Stopping agent"
@@ -956,11 +985,11 @@
       "action": {
         "type": "ACTION_TYPE_NETWORK_MOCK",
         "metadata": {
-          "label": "mock next start failed"
+          "label": "Return a terminal failure for the explicit retry of the cancelled job"
         },
         "networkMock": {
           "operation": "NETWORK_MOCK_OPERATION_MOCK",
-          "urlPattern": "**/StartStagedMessage*",
+          "urlPattern": "**/vrooli.git_control_tower.v1.advisory.AdvisoryService/RetryStagedMessage",
           "method": "POST",
           "statusCode": 200,
           "headers": {
@@ -975,49 +1004,17 @@
       }
     },
     {
-      "id": "check-evidence-again",
-      "action": {
-        "type": "ACTION_TYPE_CLICK",
-        "metadata": {
-          "label": "check evidence again"
-        },
-        "click": {
-          "selector": "@selector/commitMessage.primary"
-        }
-      },
-      "executionSettings": {
-        "continueOnError": false
-      }
-    },
-    {
-      "id": "wait-heading-second-evidence",
-      "action": {
-        "type": "ACTION_TYPE_WAIT",
-        "metadata": {
-          "label": "Wait for exact visible heading: No reusable message found"
-        },
-        "wait": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"No reusable message found\")",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeoutMs": 15000
-        }
-      },
-      "executionSettings": {
-        "continueOnError": false
-      }
-    },
-    {
-      "id": "assert-second-evidence",
+      "id": "assert-cancelled-job-retry",
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "metadata": {
-          "label": "assert second evidence"
+          "label": "The operator can retry the saved cancelled selection"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"No reusable message found\")",
+          "selector": "@selector/commitMessage.primary",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
-            "stringValue": "No reusable message"
+            "stringValue": "Retry quick draft"
           },
           "timeoutMs": 15000
         }
@@ -1049,7 +1046,7 @@
           "label": "assert second starting"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Starting drafting agent"
@@ -1385,7 +1382,7 @@
           "label": "assert expanded immediate feedback"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Starting drafting agent"
@@ -1507,7 +1504,7 @@
           "label": "assert expanded cancel feedback"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Requesting cancellation\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Requesting cancellation…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Requesting cancellation"
@@ -1527,7 +1524,7 @@
           "label": "wait expanded stopping"
         },
         "wait": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Stopping agent…\")",
           "state": "WAIT_STATE_VISIBLE",
           "timeoutMs": 15000
         }
@@ -1604,7 +1601,7 @@
           "label": "assert previous draft adoption after cancel"
         },
         "assert": {
-          "selector": "@selector/commitMessage.primary",
+          "selector": "@selector/commitMessage.previousDraft button:text-is(\"Use previous draft\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Use previous draft"
@@ -1677,7 +1674,7 @@
           "label": "assert expanded retry immediate feedback"
         },
         "assert": {
-          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent\u2026\")",
+          "selector": "@selector/commitMessage.stage h3:text-is(\"Starting drafting agent…\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Starting drafting agent"
@@ -1879,7 +1876,7 @@
           "label": "Previous draft adoption remains a separate explicit action"
         },
         "assert": {
-          "selector": "@selector/commitMessage.primary",
+          "selector": "@selector/commitMessage.previousDraft button:text-is(\"Use previous draft\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Use previous draft"
@@ -2024,7 +2021,7 @@
           "label": "Previous draft adoption remains a separate explicit action"
         },
         "assert": {
-          "selector": "@selector/commitMessage.primary",
+          "selector": "@selector/commitMessage.previousDraft button:text-is(\"Use previous draft\")",
           "mode": "ASSERTION_MODE_TEXT_CONTAINS",
           "expected": {
             "stringValue": "Use previous draft"
@@ -2074,7 +2071,7 @@
           "label": "adopt previous suggestion in fake editor"
         },
         "click": {
-          "selector": "@selector/commitMessage.primary"
+          "selector": "@selector/commitMessage.previousDraft button:text-is(\"Use previous draft\")"
         }
       },
       "executionSettings": {
@@ -2100,7 +2097,12 @@
   "edges": [
     {
       "id": "edge-1",
-      "source": "open-safe-health",
+      "source": "open-routed-workspace",
+      "target": "verify-leased-repository"
+    },
+    {
+      "id": "edge-verified-seed",
+      "source": "verify-leased-repository",
       "target": "capture-fixture-clock"
     },
     {
@@ -2206,11 +2208,16 @@
     {
       "id": "edge-22",
       "source": "mock-cancel-pending",
-      "target": "open-commit"
+      "target": "await-routed-workspace"
     },
     {
       "id": "edge-23",
-      "source": "open-commit",
+      "source": "await-routed-workspace",
+      "target": "verify-drawer-fixture-routes"
+    },
+    {
+      "id": "edge-verified-fixture",
+      "source": "verify-drawer-fixture-routes",
       "target": "wait-composer"
     },
     {
@@ -2332,26 +2339,6 @@
       "id": "edge-47",
       "source": "capture-cancelled",
       "target": "mock-next-start-failed"
-    },
-    {
-      "id": "edge-48",
-      "source": "mock-next-start-failed",
-      "target": "check-evidence-again"
-    },
-    {
-      "id": "edge-49",
-      "source": "check-evidence-again",
-      "target": "wait-heading-second-evidence"
-    },
-    {
-      "id": "edge-50",
-      "source": "wait-heading-second-evidence",
-      "target": "assert-second-evidence"
-    },
-    {
-      "id": "edge-51",
-      "source": "assert-second-evidence",
-      "target": "retry-explicit-launch"
     },
     {
       "id": "edge-52",
@@ -2642,6 +2629,16 @@
       "id": "empty-fallback-guard-to-budget",
       "source": "guard-empty-failure-retry-prerequisite",
       "target": "mock-budget-failed-investigation"
+    },
+    {
+      "id": "edge-show-saved-retry",
+      "source": "mock-next-start-failed",
+      "target": "assert-cancelled-job-retry"
+    },
+    {
+      "id": "edge-retry-cancelled-job",
+      "source": "assert-cancelled-job-retry",
+      "target": "retry-explicit-launch"
     }
   ]
 }

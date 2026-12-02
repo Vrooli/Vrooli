@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/vrooli/api-core/database"
 )
 
 const repoIDHeader = "X-Repo-Id"
@@ -197,6 +199,9 @@ func (s *RepoService) ResolveID(ctx context.Context, repoID int64) (ResolvedRepo
 		return resolved, resolveErr
 	}
 
+	if database.IsTestMode(ctx) {
+		return ResolvedRepo{}, newRepoError(RepoErrorMissing, "no fixture repository is active for this test lease", nil)
+	}
 	return s.resolveFromRoot(ctx)
 }
 

@@ -41,7 +41,7 @@ func readArgs(repoDir string, args ...string) []string {
 }
 
 func (r *ExecGitRunner) StatusPorcelainV2(ctx context.Context, repoDir string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx,
+	cmd := exec.CommandContext(ctx, // #nosec G702 -- The service configures the executable. The status arguments are fixed and the repository is the value of -C.
 		r.gitPath(),
 		readArgs(repoDir, "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z")...,
 	)
@@ -58,7 +58,7 @@ func (r *ExecGitRunner) StatusPorcelainV2(ctx context.Context, repoDir string) (
 }
 
 func (r *ExecGitRunner) Diff(ctx context.Context, repoDir string, path string, staged bool) ([]byte, error) {
-	args := readArgs(repoDir, "diff", "--no-color")
+	args := readArgs(repoDir, "--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "--no-textconv")
 	if staged {
 		args = append(args, "--cached")
 	}
@@ -66,7 +66,7 @@ func (r *ExecGitRunner) Diff(ctx context.Context, repoDir string, path string, s
 		args = append(args, "--", path)
 	}
 
-	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), args...) // #nosec G702 -- The service fixes the Git executable and diff options; any filename follows the path separator.
 	out, err := cmd.Output()
 	if err == nil {
 		return out, nil
@@ -87,6 +87,9 @@ func (r *ExecGitRunner) Blame(ctx context.Context, repoDir, revision, path strin
 	if strings.EqualFold(strings.TrimSpace(revision), "index") {
 		args = append(args, "--cached")
 	} else if strings.TrimSpace(revision) != "" && !strings.EqualFold(strings.TrimSpace(revision), "worktree") {
+		if strings.HasPrefix(strings.TrimSpace(revision), "-") {
+			return nil, fmt.Errorf("invalid blame revision")
+		}
 		args = append(args, strings.TrimSpace(revision))
 	}
 	args = append(args, "--", path)
@@ -286,10 +289,28 @@ func (r *ExecGitRunner) WriteTree(ctx context.Context, repoDir string) (string, 
 }
 
 func (r *ExecGitRunner) RevParse(ctx context.Context, repoDir string, args ...string) ([]byte, error) {
+	for i, arg := range args {
+		if !strings.HasPrefix(arg, "-") {
+			continue
+		}
+		// Only named inspection forms used by GitRunner are supported. A ref
+		// supplied alongside --verify must never be interpreted as an option.
+		switch arg {
+		case "--is-inside-work-tree", "--show-toplevel", "--absolute-git-dir", "--git-common-dir":
+			if len(args) == 1 {
+				continue
+			}
+		case "--verify", "--symbolic-full-name":
+			if i == 0 && len(args) == 2 && !strings.HasPrefix(args[1], "-") {
+				continue
+			}
+		}
+		return nil, fmt.Errorf("unsupported rev-parse option")
+	}
 	cmdArgs := readArgs(repoDir, "rev-parse")
 	cmdArgs = append(cmdArgs, args...)
 
-	cmd := exec.CommandContext(ctx, r.gitPath(), cmdArgs...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), cmdArgs...) // #nosec G702 -- Options are checked above and each remaining revision is a single argv value.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		exitErr := &exec.ExitError{}
@@ -324,7 +345,7 @@ func (r *ExecGitRunner) ResolveRepoRoot(ctx context.Context) string {
 		return root
 	}
 
-	cmd := exec.CommandContext(ctx, r.gitPath(), "rev-parse", "--show-toplevel")
+	cmd := exec.CommandContext(ctx, r.gitPath(), "rev-parse", "--show-toplevel") // #nosec G702 -- The executable is service configuration and both arguments are constants.
 	out, err := cmd.Output()
 	if err == nil {
 		return strings.TrimSpace(string(out))
@@ -334,10 +355,10 @@ func (r *ExecGitRunner) ResolveRepoRoot(ctx context.Context) string {
 }
 
 func (r *ExecGitRunner) ConfigGet(ctx context.Context, repoDir string, key string) (string, error) {
-	if strings.TrimSpace(key) == "" {
+	if strings.TrimSpace(key) == "" || strings.HasPrefix(key, "-") {
 		return "", fmt.Errorf("config key is required")
 	}
-	cmd := exec.CommandContext(ctx, r.gitPath(), readArgs(repoDir, "config", "--get", key)...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), readArgs(repoDir, "config", "--get", key)...) // #nosec G702 -- The config key cannot be an option, and the repository occupies the -C value.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		exitErr := &exec.ExitError{}

@@ -6,6 +6,7 @@ import type { LayoutPreset, LayoutSection } from "./LayoutSettingsModal";
 import type { GroupingRule } from "./FileList";
 
 const connectMocks = vi.hoisted(() => ({
+  visualCaptureClient: { getStorageStats: vi.fn() },
   integrationClient: { getCapabilities: vi.fn() },
   repoClient: {
     listCredentials: vi.fn(),
@@ -20,12 +21,6 @@ const connectMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../lib/connect", () => connectMocks);
-
-function requestUrl(input: RequestInfo | URL) {
-  if (input instanceof Request) return input.url;
-  if (input instanceof URL) return input.toString();
-  return input;
-}
 
 function settingsProps(overrides: Partial<React.ComponentProps<typeof SettingsModal>> = {}) {
   return {
@@ -204,32 +199,19 @@ describe("SettingsModal", () => {
   });
 
   it("renders storage stats and sends a repo-scoped clear request", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = requestUrl(input);
-      if (url.endsWith("/repo/visual-capture-storage") && init?.method === "DELETE") {
-        return jsonResponse({});
-      }
-      return jsonResponse({
-        totalSizeBytes: 3 * 1024 * 1024,
-        snapshotCount: 3,
-        perScenario: [
-          {
-            scenarioSlug: "git-control-tower",
-            snapshotCount: 2,
-            sizeBytes: 2 * 1024 * 1024,
-          },
-          {
-            scenarioSlug: "workspace-sandbox",
-            snapshotCount: 1,
-            sizeBytes: 1024 * 1024,
-          },
-        ],
-      });
+    connectMocks.visualCaptureClient.getStorageStats.mockResolvedValue({
+      totalSizeBytes: 3n * 1024n * 1024n,
+      snapshotCount: 3,
+      perScenario: [
+        { scenarioSlug: "git-control-tower", snapshotCount: 2, sizeBytes: 2n * 1024n * 1024n },
+        { scenarioSlug: "workspace-sandbox", snapshotCount: 1, sizeBytes: 1024n * 1024n },
+      ],
     });
+    const fetchMock = vi.fn(async () => jsonResponse({}));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     renderWithQueryClient(
-      <SettingsModal {...settingsProps({ initialTab: "storage" as SettingsTab })} />,
+      <SettingsModal {...settingsProps({ repoId: "42", initialTab: "storage" as SettingsTab })} />,
     );
 
     expect(await screen.findByText("3 snapshots — 3.0 MB")).toBeInTheDocument();
@@ -244,7 +226,7 @@ describe("SettingsModal", () => {
         "https://git-control-tower.test/api/v1/repo/visual-capture-storage",
         expect.objectContaining({
           method: "DELETE",
-          headers: expect.objectContaining({ "X-Repo-Id": "repo-1" }),
+          headers: expect.objectContaining({ "X-Repo-Id": "42" }),
         }),
       );
     });

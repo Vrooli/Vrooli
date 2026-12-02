@@ -120,6 +120,7 @@ export function StageDuringSuggestionModal({ hold, paths, queuedConflicts = [], 
             variant="secondary"
             size="sm"
             onClick={onQueue}
+            disabled={queuedPathOverlap}
             data-testid="stage-during-suggestion-queue"
             style={{ background: "transparent" }}
           >Queue files</Button>}

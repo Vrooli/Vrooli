@@ -70,6 +70,8 @@ func writerIntentOperation(operation string) string {
 		return "repo.files.delete"
 	case "save file content":
 		return "repo.files.content"
+	case "save release file":
+		return "repo.release.save"
 	case "ignore path":
 		return "repo.ignore"
 	case "untrack binary":

@@ -5,8 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"connectrpc.com/connect"
 	"git-control-tower/internal/reviewjobs"
+
+	"connectrpc.com/connect"
 )
 
 // recordExecutionError turns an owner failure into the durable lifecycle
@@ -72,15 +73,7 @@ func attachUnreadableExecution(job, next reviewjobs.Job, execution Execution, ca
 	if execution.Phase != "" {
 		next.Phase = execution.Phase
 	}
-	if execution.ExecutionStartedKnown {
-		next.ExecutionStarted, next.ExecutionStartedKnown = execution.ExecutionStarted, true
-	}
-	if execution.TokensKnown {
-		next.TokensUsed, next.TokensKnown = execution.TokensUsed, true
-	}
-	if execution.ChargeKnown {
-		next.ChargeMicroUSD, next.ChargeKnown = execution.ChargeMicroUSD, true
-	}
+	applyKnownExecutionUsage(&next, execution)
 	if job.ExecutionID == "" && execution.Status == "succeeded" && next.State == reviewjobs.Dispatching {
 		if err := next.Transition(reviewjobs.Running); err != nil {
 			return reviewjobs.Job{}, err
@@ -118,4 +111,17 @@ func definitiveAdmissionRefusal(err error) bool {
 	default:
 		return false
 	}
+}
+
+func applyKnownExecutionUsage(next *reviewjobs.Job, execution Execution) {
+	if execution.ExecutionStartedKnown {
+		next.ExecutionStarted, next.ExecutionStartedKnown = execution.ExecutionStarted, true
+	}
+	if execution.TokensKnown {
+		next.TokensUsed, next.TokensKnown = execution.TokensUsed, true
+	}
+	if execution.ChargeKnown {
+		next.ChargeMicroUSD, next.ChargeKnown = execution.ChargeMicroUSD, true
+	}
+
 }

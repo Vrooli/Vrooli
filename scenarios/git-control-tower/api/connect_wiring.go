@@ -24,6 +24,7 @@ import (
 	humancontrolconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/human_control/human_control_v1connect"
 	integrationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/integration/integration_v1connect"
 	proposalsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/proposals/proposals_v1connect"
+	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/release/release_v1connect"
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review/review_v1connect"
 	scenariosconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/scenarios/scenarios_v1connect"
 	source_distributionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_distributions/source_distributions_v1connect"
@@ -174,6 +175,9 @@ func (s *Server) mountConnectHandlers() {
 	integrationPath, integrationHandler := integrationconnect.NewIntegrationServiceHandler(integrationConnectServer{server: s}, policyOpt)
 	auditPath, auditHandler := auditconnect.NewAuditServiceHandler(auditConnectServer{server: s}, policyOpt)
 	visualCapturesPath, visualCapturesHandler := visualcapturesconnect.NewVisualCaptureServiceHandler(visualCaptureConnectServer{server: s}, policyOpt)
+	// Release Desk: reads and drafts write GCT's database only; SaveReleaseFile
+	// is handler-managed human intent (see policygate.HandlerManagedIntentProcedures).
+	releasePath, releaseHandler := releaseconnect.NewReleaseDeskServiceHandler(releaseDeskConnectServer{server: s}, policyOpt)
 
 	browserObservationPath, browserObservation := browserObservationHandler()
 
@@ -197,5 +201,6 @@ func (s *Server) mountConnectHandlers() {
 		connectx.ServiceMount{Path: integrationPath, Handler: integrationHandler},
 		connectx.ServiceMount{Path: auditPath, Handler: auditHandler},
 		connectx.ServiceMount{Path: visualCapturesPath, Handler: visualCapturesHandler},
+		connectx.ServiceMount{Path: releasePath, Handler: releaseHandler},
 	)
 }

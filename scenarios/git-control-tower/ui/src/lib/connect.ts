@@ -30,6 +30,7 @@ import { TidinessService } from "@vrooli/proto-types/git-control-tower/v1/tidine
 import { AgentReadService } from "@vrooli/proto-types/git-control-tower/v1/agent_reads/agent_reads_pb";
 import { IntegrationService } from "@vrooli/proto-types/git-control-tower/v1/integration/integration_pb";
 import { VisualCaptureService } from "@vrooli/proto-types/git-control-tower/v1/visual_captures/visual_captures_pb";
+import { ReleaseDeskService } from "@vrooli/proto-types/git-control-tower/v1/release/release_pb";
 
 // Bare origin (no "/api/v1" suffix): Connect appends the full procedure path.
 export const transport = createScenarioConnectTransport({ baseUrl: resolveApiBase() });
@@ -95,6 +96,9 @@ export const integrationClient: Client<typeof IntegrationService> = createClient
 
 /** Typed metadata/path reads for GCT-owned visual capture storage. */
 export const visualCaptureClient: Client<typeof VisualCaptureService> = createClient(VisualCaptureService, transport);
+
+/** Release Desk: compares two local branches and drafts release notes. Never fetches, merges, commits, pushes or publishes. */
+export const releaseDeskClient: Client<typeof ReleaseDeskService> = createClient(ReleaseDeskService, transport);
 
 // Same-origin intake only; UI Health owns retained browser layout evidence.
 import { VisualHealthService } from "@vrooli/proto-types/ui-health/v1/visualhealth/visualhealth_pb";

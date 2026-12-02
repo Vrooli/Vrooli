@@ -25,7 +25,7 @@ type AuditLogger interface {
 	Log(ctx context.Context, entry AuditEntry) error
 
 	// Query retrieves audit entries matching the request.
-	Query(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error)
+	ListAuditEntries(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error)
 
 	// IsConfigured returns true if audit logging is available.
 	IsConfigured() bool
@@ -178,7 +178,7 @@ func scanAuditEntry(rows *sql.Rows) (AuditEntry, error) {
 	return entry, nil
 }
 
-func (l *SQLiteAuditLogger) Query(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
+func (l *SQLiteAuditLogger) ListAuditEntries(ctx context.Context, req AuditQueryRequest) (*AuditQueryResponse, error) {
 	if !l.IsConfigured() {
 		return &AuditQueryResponse{
 			Entries:   []AuditEntry{},
@@ -242,7 +242,7 @@ func (l *NoOpAuditLogger) Log(_ context.Context, _ AuditEntry) error {
 	return nil
 }
 
-func (l *NoOpAuditLogger) Query(_ context.Context, _ AuditQueryRequest) (*AuditQueryResponse, error) {
+func (l *NoOpAuditLogger) ListAuditEntries(_ context.Context, _ AuditQueryRequest) (*AuditQueryResponse, error) {
 	return &AuditQueryResponse{
 		Entries:   []AuditEntry{},
 		Timestamp: time.Now().UTC(),

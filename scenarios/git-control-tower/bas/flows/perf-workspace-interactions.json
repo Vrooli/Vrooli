@@ -4,10 +4,13 @@
     "description": "Performance capture for the primary Changes-list scroll journey. Assertion-free and intentionally excluded from functional Playbooks.",
     "labels": {
       "intent": "performance",
-      "reset": "none"
+      "reset": "none",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh",
+      "requires_confirmation": "true"
     },
     "version": "1",
-    "execution_mode": "observer"
+    "execution_mode": "EXECUTION_MODE_MUTATING"
   },
   "settings": {
     "viewport_width": 1440,

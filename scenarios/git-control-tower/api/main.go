@@ -16,6 +16,7 @@ import (
 	"git-control-tower/internal/logx"
 	"git-control-tower/internal/policygate"
 	"git-control-tower/internal/proposals"
+	"git-control-tower/internal/releasedesk"
 	"git-control-tower/internal/stagedmessages"
 	"git-control-tower/ssh"
 
@@ -56,34 +57,35 @@ type Server struct {
 	repos        *RepoService
 	precommit    *PrecommitService
 	// candidateSecurity remains unset until the RH2 commit-policy proposal is approved.
-	candidateSecurity       *CandidateSecurityClient
-	commitChecks            *CommitCheckStore
-	credStore               *CredentialsStore
-	storageResolver         *storage.Resolver
-	fileRoots               *filerouting.RoutedRoots
-	basClient               *BrowserAutomationClient
-	visualCaptureStorage    *VisualCaptureStorage
-	periodicCapture         *PeriodicCapture
-	testGenieClient         *TestGenieClient
-	testGenieEligibility    *TestGenieEligibilityClient
-	isolationCache          *IsolationCache
-	tidinessClient          TidinessManagerAPI
-	agentManagerClient      *AgentManagerClient
-	auditorClient           *AuditorClient
-	scenarioLocator         *ScenarioLocator
-	envelopeCache           *EnvelopeCache
-	reviewJobStore          *ReviewJobStore
-	configCache             *GitConfigCache
-	statusCache             *RepoStatusCache
-	statusPageCache         *RepoStatusPageCache
-	sourceDistributions     SourceDistributionReader
-	baselineService         *baseline.Service
-	authVerifier            policygate.PrincipalVerifier
-	authConfig              authn.Config
-	intentService           *policygate.IntentService
-	proposalService         *proposals.Service
-	stagedMessages          *stagedmessages.Service
-	notifier                *gctNotifier
+	candidateSecurity    *CandidateSecurityClient
+	commitChecks         *CommitCheckStore
+	credStore            *CredentialsStore
+	storageResolver      *storage.Resolver
+	fileRoots            *filerouting.RoutedRoots
+	basClient            *BrowserAutomationClient
+	visualCaptureStorage *VisualCaptureStorage
+	periodicCapture      *PeriodicCapture
+	testGenieClient      *TestGenieClient
+	testGenieEligibility *TestGenieEligibilityClient
+	isolationCache       *IsolationCache
+	tidinessClient       TidinessManagerAPI
+	agentManagerClient   *AgentManagerClient
+	auditorClient        *AuditorClient
+	scenarioLocator      *ScenarioLocator
+	envelopeCache        *EnvelopeCache
+	reviewJobStore       *ReviewJobStore
+	configCache          *GitConfigCache
+	statusCache          *RepoStatusCache
+	statusPageCache      *RepoStatusPageCache
+	sourceDistributions  SourceDistributionReader
+	baselineService      *baseline.Service
+	authVerifier         policygate.PrincipalVerifier
+	authConfig           authn.Config
+	intentService        *policygate.IntentService
+	proposalService      *proposals.Service
+	stagedMessages       *stagedmessages.Service
+	releaseDesk          *releasedesk.Service
+	notifier             *gctNotifier
 }
 
 // NewServer initializes configuration, database, and routes
@@ -106,7 +108,7 @@ func NewServer() (*Server, error) {
 	}
 
 	srv := &Server{
-		httpDoer:     &http.Client{Timeout: 60 * time.Second},
+		httpDoer:     ownerHTTPClient(60 * time.Second),
 		Logger:       logx.NewStandard(log.Default()),
 		config:       cfg,
 		policy:       policyCfg,
@@ -163,6 +165,8 @@ func projectedCapabilities() []CapabilityDef {
 }
 
 var capabilityFeatures = map[string][]string{
+	"ai-gateway":                {"Tool-free Release Desk generation"},
+	"program-runtime":           {"Governed Release Desk text workflows"},
 	"workspace-sandbox":         {"Approved changes panel", "Commit preview filtering"},
 	"browser-automation-studio": {"Visual capture", "Screenshot history", "Periodic snapshots"},
 	"test-genie":                {"Test execution", "Test history", "Phase-based testing"},
@@ -276,6 +280,7 @@ func (s *Server) initServices() {
 	}
 	s.initProposalService()
 	s.initStagedMessages()
+	s.initReleaseDesk()
 	s.startBaselineCollectionReconciler()
 	s.startProposalDigest()
 	s.startNotifications()

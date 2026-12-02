@@ -162,23 +162,7 @@ func (s PathSnapshot) Validate() error {
 	if _, err := normalizeSnapshotSelections(s.Selections); err != nil {
 		return err
 	}
-	seen := make(map[string]struct{}, len(s.Entries))
-	for _, entry := range s.Entries {
-		if entry.Path == "" || filepath.IsAbs(entry.Path) || strings.Contains(filepath.ToSlash(entry.Path), "../") {
-			return fmt.Errorf("unsafe snapshot entry path %q", entry.Path)
-		}
-		if _, duplicate := seen[entry.Path]; duplicate {
-			return fmt.Errorf("duplicate snapshot entry path %q", entry.Path)
-		}
-		seen[entry.Path] = struct{}{}
-		if entry.State == PathEntryPresent && entry.Type == "file" && entry.Digest == "" {
-			return fmt.Errorf("present file %q is missing digest", entry.Path)
-		}
-		if entry.ContentRef != "" && entry.ContentRef != entry.Digest {
-			return fmt.Errorf("snapshot entry %q content reference must equal digest", entry.Path)
-		}
-	}
-	return nil
+	return validatePathEntries(s.Entries)
 }
 
 var deniedSnapshotPathPrefixes = []string{".git/", ".env", "secrets/", "credentials/"}
@@ -237,16 +221,7 @@ func capturePathSnapshotWithPathSet(root, name, branch string, selections []stri
 	}
 	created := now.UTC()
 	snapshot := PathSnapshot{Name: strings.TrimSpace(name), Branch: strings.TrimSpace(branch), CreatedAt: created, ExpiresAt: created.Add(lease), SchemaVersion: PathSnapshotSchemaVersion, PolicyVersion: PathSnapshotPolicyVersion, Selections: estimate.Selections, Policy: policy}
-	objects := map[string][]byte{}
-	for _, resolved := range estimate.entries {
-		entry := resolved.entry
-		if policy.RetainContent && entry.Type == "file" && entry.Size <= maxSnapshotFileBytes && !isBinary(resolved.data) {
-			entry.ContentRef = entry.Digest
-			objects[entry.ContentRef] = resolved.data
-		}
-		snapshot.Entries = append(snapshot.Entries, entry)
-	}
-	sort.Slice(snapshot.Entries, func(i, j int) bool { return snapshot.Entries[i].Path < snapshot.Entries[j].Path })
+	objects := snapshot.captureEntries(estimate)
 	var retained int
 	for _, object := range objects {
 		retained += len(object)
@@ -327,7 +302,7 @@ func estimatePathSnapshotContext(ctx context.Context, root string, selections []
 		if entry.Size > maxSnapshotFileBytes {
 			estimate.OversizedFiles++
 		}
-		if policy.RetainContent && entry.Type == "file" && entry.Size <= maxSnapshotFileBytes && !isBinary(data) {
+		if policy.retains(entry, data) {
 			estimate.RetainedContentBytes += int64(len(data))
 		}
 		estimate.entries = append(estimate.entries, resolvedPath{entry: entry, data: data})
@@ -679,4 +654,50 @@ func sourceDeltaMatches(patterns []string, delta SourceDelta) bool {
 		}
 	}
 	return false
+}
+
+func validatePathEntries(entries []PathEntry) error {
+	seen := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if entry.Path == "" || filepath.IsAbs(entry.Path) || strings.Contains(filepath.ToSlash(entry.Path), "../") {
+			return fmt.Errorf("unsafe snapshot entry path %q", entry.Path)
+		}
+		if _, duplicate := seen[entry.Path]; duplicate {
+			return fmt.Errorf("duplicate snapshot entry path %q", entry.Path)
+		}
+		seen[entry.Path] = struct{}{}
+		if err := entry.validateDigest(); err != nil {
+			return err
+		}
+
+	}
+	return nil
+}
+
+func (entry PathEntry) validateDigest() error {
+	if entry.State == PathEntryPresent && entry.Type == "file" && entry.Digest == "" {
+		return fmt.Errorf("present file %q is missing digest", entry.Path)
+	}
+	if entry.ContentRef != "" && entry.ContentRef != entry.Digest {
+		return fmt.Errorf("snapshot entry %q content reference must equal digest", entry.Path)
+	}
+	return nil
+}
+
+func (snapshot *PathSnapshot) captureEntries(estimate PathSnapshotEstimate) map[string][]byte {
+	objects := map[string][]byte{}
+	for _, resolved := range estimate.entries {
+		entry := resolved.entry
+		if snapshot.Policy.retains(entry, resolved.data) {
+			entry.ContentRef = entry.Digest
+			objects[entry.ContentRef] = resolved.data
+		}
+		snapshot.Entries = append(snapshot.Entries, entry)
+	}
+	sort.Slice(snapshot.Entries, func(i, j int) bool { return snapshot.Entries[i].Path < snapshot.Entries[j].Path })
+	return objects
+}
+
+func (policy PathSnapshotPolicy) retains(entry PathEntry, data []byte) bool {
+	return policy.RetainContent && entry.Type == "file" && entry.Size <= maxSnapshotFileBytes && !isBinary(data)
 }

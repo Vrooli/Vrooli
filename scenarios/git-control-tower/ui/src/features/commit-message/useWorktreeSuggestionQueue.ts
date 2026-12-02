@@ -246,12 +246,12 @@ export function useWorktreeSuggestionQueue({ repoId, notify, stageBatcher, pendi
         notify({ tone: "warning", title: "Files belong to another queued group", message: `${blocked.length} file${blocked.length === 1 ? " is" : "s are"} already in a different queued selection. Start or remove that group before adding ${blocked.length === 1 ? "it" : "them"}.` });
         return "already-queued";
       }
-      if (open) {
+      if (open?.selectionId && open.snapshotDigest) {
         const additions = uniquePaths.filter(path => !open.paths.includes(path));
         const extended = await extendQueuedSelection({
           repositoryId: targetRepo,
-          selectionId: open.selectionId!,
-          expectedSnapshotDigest: open.snapshotDigest!,
+          selectionId: open.selectionId,
+          expectedSnapshotDigest: open.snapshotDigest,
           paths: additions,
         });
         autoQueueGroup.current = open.id;

@@ -142,6 +142,9 @@ func (g *proposalGit) baseTreeEntries(ctx context.Context, base string, files []
 	if len(files) == 0 {
 		return map[string]proposalTreeEntry{}, nil
 	}
+	if !isProposalObjectID(base) {
+		return nil, fmt.Errorf("invalid proposal base tree ID")
+	}
 	args := []string{"ls-tree", "-z", base, "--"}
 	for _, f := range files {
 		args = append(args, f.Path)

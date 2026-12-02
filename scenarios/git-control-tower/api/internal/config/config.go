@@ -76,7 +76,8 @@ type PolicyConfig struct {
 
 // Config is the loader's top-level shape.
 type Config struct {
-	Policy PolicyConfig `json:"policy"`
+	Policy                 PolicyConfig `json:"policy"`
+	ReleaseAreaConcurrency int          `json:"releaseAreaConcurrency"`
 }
 
 // DefaultConfig returns the locked defaults: confirm policy, broad
@@ -84,6 +85,7 @@ type Config struct {
 // runtime uses its hardcoded strong default).
 func DefaultConfig() Config {
 	return Config{
+		ReleaseAreaConcurrency: 2,
 		Policy: PolicyConfig{
 			AgentAccess:              AgentAccessConfirm,
 			AgentOverrideFlag:        "--i-was-explicitly-authorized",
@@ -114,15 +116,22 @@ func Load(scenarioDir string) (Config, error) {
 		return defaults, nil
 	}
 	var raw struct {
-		Policy *PolicyConfig `json:"policy,omitempty"`
+		Policy                 *PolicyConfig `json:"policy,omitempty"`
+		ReleaseAreaConcurrency *int          `json:"releaseAreaConcurrency,omitempty"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return defaults, fmt.Errorf("parse %s: %w", path, err)
 	}
-	if raw.Policy == nil {
-		return defaults, nil
-	}
 	merged := defaults
+	if n := raw.ReleaseAreaConcurrency; n != nil {
+		if *n < 1 || *n > 6 {
+			return defaults, fmt.Errorf("validate %s: releaseAreaConcurrency must be between 1 and 6", path)
+		}
+		merged.ReleaseAreaConcurrency = *n
+	}
+	if raw.Policy == nil {
+		return merged, nil
+	}
 	if v := strings.TrimSpace(string(raw.Policy.AgentAccess)); v != "" {
 		merged.Policy.AgentAccess = AgentAccess(v)
 	}

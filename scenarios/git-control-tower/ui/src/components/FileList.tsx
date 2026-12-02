@@ -1258,7 +1258,7 @@ function FileListImpl({
       <Card
         ref={cardRef}
         className={`flex min-w-0 flex-col ${isMobile ? "!m-0 !rounded-none !border-0 !bg-slate-950" : ""} ${fillHeight ? "h-full" : "h-auto"}`}
-        data-testid="file-list-panel"
+        role="region" aria-label="Changed files" data-testid="file-list-panel"
       >
         <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 !border-0 bg-slate-900/90 px-3 py-2 min-w-0">
           <CardTitle className="flex min-w-0 flex-1 items-center gap-2">

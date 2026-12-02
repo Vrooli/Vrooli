@@ -163,16 +163,16 @@ describe("QueuedSuggestionCard", () => {
     expect(onUse).toHaveBeenCalledWith(suggestion);
   });
 
-  it("retains an inapplicable result as stale and explains how to queue the current files", async () => {
+  it("keeps an inapplicable result visible and waits for file status before offering recovery", async () => {
     const onRefresh = vi.fn();
     vi.mocked(getMessageJob).mockResolvedValue(makeJob("succeeded", false));
-    renderWithProviders(<QueuedStageSuggestionStatus repositoryId="repo-1" selection={selection} isStaged onUse={vi.fn()} onRetry={vi.fn()} onRefresh={onRefresh} />);
+    renderWithProviders(<QueuedStageSuggestionStatus repositoryId="repo-1" selection={selection} isStaged onUse={vi.fn()} onRetry={vi.fn()} onStageNow={vi.fn()} onRefresh={onRefresh} />);
     expect(await screen.findByTestId("queued-suggestion-state")).toHaveTextContent("Stale");
     expect(screen.getByText("fix: preserve queued work")).toBeInTheDocument();
     expect(screen.getByText("The selected files changed.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use suggestion" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Remove this selection, then stage and queue the current files as a new selection/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Refresh selection" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Checking staged files and current edits/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Stage current versions|Keep staged files and clear queue/ })).not.toBeInTheDocument();
     expect(onRefresh).not.toHaveBeenCalled();
   });
 

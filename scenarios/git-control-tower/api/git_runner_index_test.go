@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"git-control-tower/internal/testutil"
 )
 
 func TestParseStagedCandidateIndexPreservesUnusualPaths(t *testing.T) {
@@ -98,6 +100,7 @@ func TestExecGitRunnerReadsMismatchedCandidateFromRealIndex(t *testing.T) {
 		t.Helper()
 		cmd := exec.Command(git, args...)
 		cmd.Dir = repo
+		cmd.Env = testutil.FixtureGitEnv()
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %s failed: %v (%s)", strings.Join(args, " "), err, strings.TrimSpace(string(output)))
 		}
@@ -106,7 +109,7 @@ func TestExecGitRunnerReadsMismatchedCandidateFromRealIndex(t *testing.T) {
 	runGit("config", "user.email", "candidate-test@example.invalid")
 	runGit("config", "user.name", "Candidate Test")
 	path := filepath.Join(repo, "config candidate.env")
-	const stagedSecret = "AWS_ACCESS_KEY_ID=AKIA1234567890ABCDEF\n"
+	stagedSecret := fmt.Sprintf("AWS_ACCESS_KEY_ID=%s%016d\n", "AKIA", 1)
 	const cleanCandidate = "MODE=demo\n"
 	if err := os.WriteFile(path, []byte(stagedSecret), 0o600); err != nil {
 		t.Fatal(err)

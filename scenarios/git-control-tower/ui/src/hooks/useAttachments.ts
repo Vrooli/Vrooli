@@ -67,7 +67,8 @@ export function useAttachments(
       return;
     }
 
-    if (!attachment.serverId) {
+    const serverId = attachment.serverId;
+    if (!serverId) {
       // Keep the operation as a tombstone until the upload settles. Its ID is
       // needed to delete the server file if the request wins the remove race.
       operation.removed = true;
@@ -82,7 +83,7 @@ export function useAttachments(
       : item));
     const deleteUploaded = async () => {
       try {
-        await deleteFnRef.current(attachment.serverId!);
+        await deleteFnRef.current(serverId);
         operationsRef.current.delete(id);
         if (mountedRef.current) {
           replaceAttachments(attachmentsRef.current.filter((item) => item.id !== id));

@@ -1,6 +1,6 @@
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
-import { AlertTriangle, CheckCircle2, Clock3, FileCode2, GitBranch, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, Clock3, FileCode2, GitBranch, ShieldCheck, Sparkles } from "lucide-react";
 import type { MutationPreviewResponse } from "../lib/api";
 export { readSkipPrecommitPreference, writeSkipPrecommitPreference } from "../lib/commitAuthorizationPreference";
 

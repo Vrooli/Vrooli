@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RepoFilesStatus } from "../lib/api";
@@ -467,7 +467,7 @@ describe("FileList", () => {
     expect(screen.getByRole("button", { name: "Go to parent folder" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Go to parent folder" }));
     await user.click(screen.getByRole("button", { name: "Back to all change groups" }));
-    expect(scroller.scrollTop).toBe(120);
+    await waitFor(() => expect(scroller.scrollTop).toBe(120));
   });
 
   it("stages a whole group from the group index", async () => {

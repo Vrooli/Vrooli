@@ -125,3 +125,16 @@ func writeConfig(t *testing.T, dir, body string) {
 		t.Fatalf("write: %v", err)
 	}
 }
+
+func TestReleaseAreaConcurrencyWithoutPolicyOverride(t *testing.T) {
+	dir := t.TempDir()
+	writeConfig(t, dir, `{"releaseAreaConcurrency":1}`)
+	got, err := Load(dir)
+	if err != nil || got.ReleaseAreaConcurrency != 1 || got.Policy != DefaultConfig().Policy {
+		t.Fatalf("config=%+v err=%v", got, err)
+	}
+	writeConfig(t, dir, `{"releaseAreaConcurrency":7}`)
+	if _, err = Load(dir); err == nil {
+		t.Fatal("accepted unbounded parallel release admissions")
+	}
+}

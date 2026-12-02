@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { ProposalTrailerSchema } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
+import { ProposalTrailerSchema } from "@vrooli/proto-types/git-control-tower/v1/shared/trailers_pb";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GitHistory } from "./GitHistory";

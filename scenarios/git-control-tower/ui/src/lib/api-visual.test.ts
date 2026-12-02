@@ -34,7 +34,7 @@ describe("visual capture typed read adapters", () => {
 
     const result = await fetchVisualCaptures("demo", "42");
 
-    expect(mocks.listCaptures).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n, scenarioSlug: "demo" }));
+    expect(mocks.listCaptures).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n, scenarioSlug: "demo" }), { signal: undefined });
     expect(result.total).toBe(1);
     expect(result.snapshots[0]).toMatchObject({ id: "cap-1", role: "capture", createdAt: "2026-11-21T10:00:00Z" });
     expect(result.staleness).toEqual({ isStale: true, lastFileChange: "2026-11-21T10:01:00Z", captureCreatedAt: "2026-11-21T10:00:00Z" });
@@ -49,7 +49,7 @@ describe("visual capture typed read adapters", () => {
 
     const result = await fetchVisualCaptureDetail("cap-2", "demo", "42");
 
-    expect(mocks.getCaptureDetail).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n, scenarioSlug: "demo", captureId: "cap-2" }));
+    expect(mocks.getCaptureDetail).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n, scenarioSlug: "demo", captureId: "cap-2" }), { signal: undefined });
     expect(result).toMatchObject({ id: "cap-2", screenshots: [{ filename: "home.png", sizeBytes: 123, viewportWidth: 1440 }], videos: [{ filename: "home.webm", sizeBytes: 456 }] });
   });
 
@@ -61,7 +61,7 @@ describe("visual capture typed read adapters", () => {
       snapshotCount: 3,
       perScenario: [{ scenarioSlug: "demo", snapshotCount: 3, sizeBytes: 2048 }],
     });
-    expect(mocks.getStorageStats).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n }));
+    expect(mocks.getStorageStats).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 42n }), { signal: undefined });
   });
 
   it("uses the typed path lookup for local agent context", async () => {

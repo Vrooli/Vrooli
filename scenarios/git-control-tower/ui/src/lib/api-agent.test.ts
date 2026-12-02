@@ -47,9 +47,9 @@ describe("typed Agent Manager read adapters", () => {
   it("sends scenario, bounds, repository, and cursor in typed requests", async () => {
     client.listRuns.mockResolvedValue({ runs: [], total: 0 });
     await fetchAgentRuns("git-control-tower", 8, "42");
-    expect(client.listRuns).toHaveBeenCalledWith(expect.objectContaining({ scenarioSlug: "git-control-tower", limit: 8, repositoryId: "42" }));
+    expect(client.listRuns).toHaveBeenCalledWith(expect.objectContaining({ scenarioSlug: "git-control-tower", limit: 8, repositoryId: "42" }), { signal: undefined });
     client.getRunEvents.mockResolvedValue({ events: [] });
     await fetchAgentRunEvents("r1", "demo", 11, "42");
-    expect(client.getRunEvents).toHaveBeenCalledWith(expect.objectContaining({ runId: "r1", scenarioSlug: "demo", afterSequence: 11n, limit: 100, repositoryId: "42" }));
+    expect(client.getRunEvents).toHaveBeenCalledWith(expect.objectContaining({ runId: "r1", scenarioSlug: "demo", afterSequence: 11n, limit: 100, repositoryId: "42" }), { signal: undefined });
   });
 });

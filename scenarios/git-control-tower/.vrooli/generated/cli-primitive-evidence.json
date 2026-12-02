@@ -4,13 +4,13 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "git-control-tower",
   "generator": "v1.0.0",
-  "manifest_hash": "6c594036e0d3337d3a23fd16e81b32f075db5a56c5fc9416f578422749d7ec18",
+  "manifest_hash": "095e1c6b6f3aa79128c35d4343388d2ff3698e84b448a23104e3703afffd3928",
   "commands": [
     {
       "path": "audit list",
       "group": "audit",
       "command": "list",
-      "binding": "."
+      "binding": "AuditService.ListEntries"
     },
     {
       "path": "baseline abandon",
@@ -234,7 +234,7 @@
       "path": "proposal diff",
       "group": "proposal",
       "command": "diff",
-      "binding": "RepoService.GetRepoDiff"
+      "binding": "."
     },
     {
       "path": "proposal edit",
@@ -265,6 +265,150 @@
       "group": "proposal",
       "command": "withdraw",
       "binding": "ProposalService.WithdrawProposal"
+    },
+    {
+      "path": "release area",
+      "group": "release",
+      "command": "area",
+      "binding": "ReleaseDeskService.GetArea",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release cancel",
+      "group": "release",
+      "command": "cancel",
+      "binding": "ReleaseDeskService.CancelAreaSummaries",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release check",
+      "group": "release",
+      "command": "check",
+      "binding": "ReleaseDeskService.CheckDesk",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release compare",
+      "group": "release",
+      "command": "compare",
+      "binding": "ReleaseDeskService.ResolveSectionProposal",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release draft",
+      "group": "release",
+      "command": "draft",
+      "binding": "ReleaseDeskService.WriteDraft",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release edit",
+      "group": "release",
+      "command": "edit",
+      "binding": "ReleaseDeskService.EditSection",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release evidence",
+      "group": "release",
+      "command": "evidence",
+      "binding": "ReleaseDeskService.ReadAreaEvidence",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release get",
+      "group": "release",
+      "command": "get",
+      "binding": "ReleaseDeskService.GetDesk",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release handoff",
+      "group": "release",
+      "command": "handoff",
+      "binding": "ReleaseDeskService.GetHandoff",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release list",
+      "group": "release",
+      "command": "list",
+      "binding": "ReleaseDeskService.ListDesks",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release moved",
+      "group": "release",
+      "command": "moved",
+      "binding": "ReleaseDeskService.ListMovedCommits",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release open",
+      "group": "release",
+      "command": "open",
+      "binding": "ReleaseDeskService.OpenDesk",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release privacy",
+      "group": "release",
+      "command": "privacy",
+      "binding": "ReleaseDeskService.ResolvePrivacyFinding",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release refresh",
+      "group": "release",
+      "command": "refresh",
+      "binding": "ReleaseDeskService.RefreshDesk",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release regenerate",
+      "group": "release",
+      "command": "regenerate",
+      "binding": "ReleaseDeskService.RegenerateSection",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release summarize",
+      "group": "release",
+      "command": "summarize",
+      "binding": "ReleaseDeskService.StartAreaSummaries",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release themes",
+      "group": "release",
+      "command": "themes",
+      "binding": "ReleaseDeskService.ProposeThemes",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "release version",
+      "group": "release",
+      "command": "version",
+      "binding": "ReleaseDeskService.SetReleaseVersion",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "repo blame",
@@ -348,19 +492,19 @@
       "path": "review run",
       "group": "review",
       "command": "run",
-      "binding": "."
+      "binding": "ReviewService.Start"
     },
     {
       "path": "review status",
       "group": "review",
       "command": "status",
-      "binding": "."
+      "binding": "ReviewService.GetJobStatus"
     },
     {
       "path": "review summary",
       "group": "review",
       "command": "summary",
-      "binding": "."
+      "binding": "ReviewService.GetSummary"
     },
     {
       "path": "worktree create",

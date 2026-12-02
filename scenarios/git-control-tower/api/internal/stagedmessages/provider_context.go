@@ -25,18 +25,7 @@ func (s *Service) searchDraftContexts(ctx context.Context, snapshot *v1.StagedMe
 		return nil, []*v1.Omission{{Reason: "Agent Manager context unavailable"}}
 	}
 	contexts, omissions, err := s.provider.Search(ctx, snapshot)
-	out := make([]*v1.StagedMessageContext, 0, min(len(contexts), MaxSelectedContexts))
-	dropped := 0
-	for _, candidate := range contexts {
-		if candidate == nil {
-			continue
-		}
-		if len(out) == MaxSelectedContexts {
-			dropped++
-			continue
-		}
-		out = append(out, candidate)
-	}
+	out, dropped := selectDraftContexts(contexts)
 	bounded := make([]*v1.Omission, 0, min(len(omissions)+2, maxProviderOmissions))
 	add := func(o *v1.Omission) {
 		if len(bounded) >= maxProviderOmissions || o == nil {
@@ -85,4 +74,21 @@ func safeProviderReason(text string) string {
 		return r
 	}, text)), " ")
 	return boundedText(text, maxProviderReasonBytes)
+}
+
+func selectDraftContexts(contexts []*v1.StagedMessageContext) ([]*v1.StagedMessageContext, int) {
+	out := make([]*v1.StagedMessageContext, 0, min(len(contexts), MaxSelectedContexts))
+	dropped := 0
+	for _, candidate := range contexts {
+		if candidate == nil {
+			continue
+		}
+		if len(out) == MaxSelectedContexts {
+			dropped++
+			continue
+		}
+		out = append(out, candidate)
+	}
+
+	return out, dropped
 }

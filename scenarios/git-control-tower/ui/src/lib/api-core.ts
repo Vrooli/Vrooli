@@ -2,7 +2,7 @@
 // Core Git/Repo API Functions
 // ============================================================================
 
-import { API_BASE, buildRepoHeaders, handleResponse, buildApiUrl } from "./api-internals";
+import { API_BASE, handleResponse, buildApiUrl } from "./api-internals";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@vrooli/proto-types/git-control-tower/v1/branch/branch_pb";
 import { branchClient, humanControlClient, repoClient } from "./connect";
 import type { DiffStats as ProtoDiffStats, FileStats as ProtoFileStats, GetRepoDiffResponse, GetRepoStatusResponse } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
-import { CreateCommitRequestSchema, DeletePathRequestSchema, DiscardFilesRequestSchema, GetApprovedChangesRequestSchema, GetBlameRequestSchema, GetDirectoryContentsRequestSchema, GetFilesRequestSchema, GetPrecommitConfigRequestSchema, GetProvenanceRequestSchema, GetRelatedFilesRequestSchema, GetRepoChangeMetricsRequestSchema, GetRepoDiffRequestSchema, GetRepoHistoryRequestSchema, GetRepoStatusRequestSchema, GetRepoStatusResponseSchema, GetSyncStatusRequestSchema, IgnorePathRequestSchema, PullFromRemoteRequestSchema, PushToRemoteRequestSchema, RunPrecommitRequestSchema, RunUpstreamActionRequestSchema, SaveFileContentRequestSchema, SavePrecommitConfigRequestSchema, SearchContentRequestSchema, StageFilesRequestSchema, UnstageFilesRequestSchema } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
+import { CreateCommitRequestSchema, DeletePathRequestSchema, DiscardFilesRequestSchema, FilesStatusSchema, FileStatsSchema, GetApprovedChangesRequestSchema, GetBlameRequestSchema, GetDirectoryContentsRequestSchema, GetFilesRequestSchema, GetPrecommitConfigRequestSchema, GetProvenanceRequestSchema, GetRelatedFilesRequestSchema, GetRepoChangeMetricsRequestSchema, GetRepoDiffRequestSchema, GetRepoHistoryRequestSchema, GetRepoStatusRequestSchema, GetRepoStatusResponseSchema, GetSyncStatusRequestSchema, IgnorePathRequestSchema, PullFromRemoteRequestSchema, PushToRemoteRequestSchema, RunPrecommitRequestSchema, RunUpstreamActionRequestSchema, SaveFileContentRequestSchema, SavePrecommitConfigRequestSchema, SearchContentRequestSchema, StageFilesRequestSchema, UnstageFilesRequestSchema } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
 import type { HealthResponse, RepoFileStats, RepoStatus, RepoHistoryResponse, RepoBranchesResponse, BranchInfo, BranchWarning, BranchCreateResponse, BranchSwitchResponse, BranchPublishResponse, CreateBranchRequest, SwitchBranchRequest, PublishBranchRequest, CommitCheckKind, CommitCheckStatus } from "./api-types-repo";
 import {
   FileContentConflictError,
@@ -119,11 +119,19 @@ export async function fetchRepoStatus(repoId?: string, hotspots = false, signal?
           repositoryId: repoId ?? "", includeHotspots: hotspots, pageSize: 512, pageToken: token,
         }), ...(signal ? [{ signal }] : []));
         if (!next.page || next.page.snapshotId !== initial.page?.snapshotId || next.page.totalEntries !== initial.page?.totalEntries) throw new Error("repository status changed between pages");
-        for (const key of ["staged", "unstaged", "untracked", "conflicts", "ignored"] as const) initial.files![key].push(...(next.files?.[key] ?? []));
-        initial.files!.binary = [...new Set([...initial.files!.binary, ...(next.files?.binary ?? [])])];
-        Object.assign(initial.files!.statuses, next.files?.statuses ?? {}); Object.assign(initial.files!.renames, next.files?.renames ?? {});
-        Object.assign(initial.fileStats!.staged, next.fileStats?.staged ?? {}); Object.assign(initial.fileStats!.unstaged, next.fileStats?.unstaged ?? {}); Object.assign(initial.fileStats!.untracked, next.fileStats?.untracked ?? {});
-        Object.assign(initial.fileHotspots, next.fileHotspots); Object.assign(initial.scopes, next.scopes);
+        const files = initial.files ??= create(FilesStatusSchema);
+        for (const key of ["staged", "unstaged", "untracked", "conflicts", "ignored"] as const) {
+          files[key].push(...(next.files?.[key] ?? []));
+        }
+        files.binary = [...new Set([...files.binary, ...(next.files?.binary ?? [])])];
+        Object.assign(files.statuses, next.files?.statuses);
+        Object.assign(files.renames, next.files?.renames);
+        const stats = initial.fileStats ??= create(FileStatsSchema);
+        for (const key of ["staged", "unstaged", "untracked"] as const) {
+          Object.assign(stats[key], next.fileStats?.[key]);
+        }
+        Object.assign(initial.fileHotspots, next.fileHotspots);
+        Object.assign(initial.scopes, next.scopes);
         returnedEntries += next.page.returnedEntries;
         token = next.page.nextPageToken;
       }

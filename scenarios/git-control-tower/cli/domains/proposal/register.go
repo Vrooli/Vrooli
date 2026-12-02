@@ -14,6 +14,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/shared"
 	"io"
 	"os"
 	"strconv"
@@ -186,6 +187,10 @@ func runCreateWithEnv(core *cliapp.ScenarioApp, args []string, env environment) 
 	fs.Var(&plans, "plan", "Plan Manager plan reference (repeatable)")
 	fs.Var(&trailerFlags, "trailer", "Extra trailer KEY=VALUE (repeatable)")
 	fs.Var(&gates, "gate", "Gate receipt digest or ID (repeatable)")
+	fs.StringVar(effort, "effort-ref", "", "Agent Manager effort reference")
+	fs.Var(&runs, "run-ids", "Agent Manager run ID (repeatable)")
+	fs.Var(&plans, "plans", "Plan Manager plan reference (repeatable)")
+	fs.Var(&gates, "gate-receipts", "Gate receipt digest or ID (repeatable)")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -232,7 +237,7 @@ func runCreateWithEnv(core *cliapp.ScenarioApp, args []string, env environment) 
 		if !ok || strings.TrimSpace(key) == "" {
 			return fmt.Errorf("--trailer must be KEY=VALUE, got %q", raw)
 		}
-		req.Trailers = append(req.Trailers, &proposalsv1.ProposalTrailer{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)})
+		req.Trailers = append(req.Trailers, &sharedv1.ProposalTrailer{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)})
 	}
 	if req.CreatorRunId == "" {
 		req.CreatorRunId = env.Getenv(creatorRunEnv)
@@ -387,7 +392,7 @@ func runEdit(core *cliapp.ScenarioApp, args []string) error {
 		if !ok {
 			return fmt.Errorf("--trailer must be KEY=VALUE, got %q", raw)
 		}
-		req.Trailers = append(req.Trailers, &proposalsv1.ProposalTrailer{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)})
+		req.Trailers = append(req.Trailers, &sharedv1.ProposalTrailer{Key: strings.TrimSpace(key), Value: strings.TrimSpace(value)})
 	}
 	if len(req.Trailers) > 0 && !req.ReplaceTrailers {
 		return errors.New("--trailer requires --replace-trailers; pass the full list you want")
@@ -705,7 +710,7 @@ func runCombine(core *cliapp.ScenarioApp, args []string) error {
 	req := &proposalsv1.CombineProposalsRequest{Subject: *subject}
 	for _, value := range sources {
 		id, version, ok := strings.Cut(value, "@")
-		revision, err := strconv.Atoi(version)
+		revision, err := strconv.ParseInt(version, 10, 32)
 		if !ok || id == "" || err != nil || revision < 1 {
 			return fmt.Errorf("invalid source %q; use ID@REV", value)
 		}

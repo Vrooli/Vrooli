@@ -87,6 +87,13 @@ type Job struct {
 
 type Store struct{ db dbschema.DB }
 
+// AdvisoryOperation reports whether operation uses the explicit, text-only
+// advisory lifecycle (durable admission, claimed dispatch, owner idempotency
+// key, monotonic cancellation). Staged messages and release-desk jobs share it.
+func AdvisoryOperation(operation string) bool {
+	return operation == "staged-message" || strings.HasPrefix(operation, "release-")
+}
+
 func New(db dbschema.DB) (*Store, error) {
 	if db == nil {
 		return nil, fmt.Errorf("review jobs database is required")
@@ -129,7 +136,7 @@ func (s *Store) Create(ctx context.Context, job Job) (Job, bool, error) {
 	if !job.State.Valid() {
 		return Job{}, false, fmt.Errorf("unknown review-job state %q", job.State)
 	}
-	if job.Operation == "staged-message" && job.State == Queued && !job.DispatchAttemptedKnown {
+	if AdvisoryOperation(job.Operation) && job.State == Queued && !job.DispatchAttemptedKnown {
 		job.DispatchAttemptedKnown = true
 	}
 	if job.CreatedAt.IsZero() {
@@ -464,7 +471,7 @@ func (s *Store) RequestAdvisoryCancel(ctx context.Context, id, repositoryID stri
 		if err != nil {
 			return err
 		}
-		if job.Operation != "staged-message" || job.RepositoryID != repositoryID || job.State.Terminal() {
+		if !AdvisoryOperation(job.Operation) || job.RepositoryID != repositoryID || job.State.Terminal() {
 			return nil
 		}
 		next := job
@@ -480,7 +487,7 @@ func (s *Store) RequestAdvisoryCancel(ctx context.Context, id, repositoryID stri
 		if !updatedAt.After(job.UpdatedAt) {
 			updatedAt = job.UpdatedAt.Add(time.Nanosecond)
 		}
-		res, err := s.db.ExecContext(ctx, `UPDATE gct_review_jobs SET state=?,cancel_requested=1,updated_at=? WHERE id=? AND operation='staged-message' AND repository_id=? AND state=? AND updated_at=?`, string(next.State), updatedAt.Format(time.RFC3339Nano), id, repositoryID, string(job.State), job.UpdatedAt.Format(time.RFC3339Nano))
+		res, err := s.db.ExecContext(ctx, `UPDATE gct_review_jobs SET state=?,cancel_requested=1,updated_at=? WHERE id=? AND operation=? AND repository_id=? AND state=? AND updated_at=?`, string(next.State), updatedAt.Format(time.RFC3339Nano), id, job.Operation, repositoryID, string(job.State), job.UpdatedAt.Format(time.RFC3339Nano))
 		if err != nil {
 			return storageFailure("request cancellation", err)
 		}

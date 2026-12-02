@@ -152,12 +152,17 @@ func (m BaselineManifest) Validate() error {
 		return fmt.Errorf("baseline capture profile must be %q", CaptureProfile)
 	}
 	if m.Migration == nil {
-		if m.Run.TreeDigest == "" || m.Run.PhaseSetDigest == "" {
-			return fmt.Errorf("new baseline requires tree and phase-set digests")
-		}
-		if m.Run.DescriptorSnapshotRef == "" || m.Run.DescriptorSnapshotDigest == "" || m.Run.DescriptorSnapshotSchemaVersion == 0 {
-			return fmt.Errorf("new baseline requires descriptor snapshot identity")
-		}
+		return m.Run.validateIdentity()
+	}
+	return nil
+}
+
+func (run RunAnchor) validateIdentity() error {
+	if run.TreeDigest == "" || run.PhaseSetDigest == "" {
+		return fmt.Errorf("new baseline requires tree and phase-set digests")
+	}
+	if run.DescriptorSnapshotRef == "" || run.DescriptorSnapshotDigest == "" || run.DescriptorSnapshotSchemaVersion == 0 {
+		return fmt.Errorf("new baseline requires descriptor snapshot identity")
 	}
 	return nil
 }

@@ -1,4 +1,5 @@
 {
+  "releaseAreaConcurrency": 2,
   "policy": {
     "agentAccess": "confirm",
     "agentOverrideFlag": "--i-was-explicitly-authorized",

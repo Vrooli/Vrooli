@@ -1,3 +1,4 @@
+import { WorkspaceInspector } from "./layout/WorkspaceInspector";
 import { usePendingWorkspaceChanges } from "./lib/hooks-core";
 import { useAppViewport } from "./hooks/useAppViewport";
 import { PushSafetyProvider } from "./components/PushSafetyIndicators";
@@ -92,6 +93,7 @@ import { invalidateFileDiffVariants, invalidateManualRefresh } from "./lib/hooks
 
 const ScenarioReviewPanel = lazy(() => import("./components/ScenarioReviewPanel").then(module => ({ default: module.ScenarioReviewPanel })));
 const ProposalWorkspace = lazy(() => import("./features/proposals/ProposalWorkspace").then(module => ({ default: module.ProposalWorkspace })));
+const ReleaseDeskWorkspace = lazy(() => import("./features/release-desk/ReleaseDeskWorkspace").then(module => ({ default: module.ReleaseDeskWorkspace })));
 const SourceDistributionPanel = lazy(() => import("./components/SourceDistributionPanel").then(module => ({ default: module.SourceDistributionPanel })));
 const GitHistory = lazy(() => import("./components/GitHistory").then(module => ({ default: module.GitHistory })));
 const UpstreamInfoModal = lazy(() => import("./components/UpstreamInfoModal").then(module => ({ default: module.UpstreamInfoModal })));
@@ -367,6 +369,8 @@ export default function App() {
   // History mode: when viewing a previous commit
   const [viewingCommit, setViewingCommit] = useState<ViewingCommit | null>(null);
   const [proposalView, setProposalView] = useState<string | null>(() => parseUrlState(window.location.search).proposal ?? null);
+  // Release Desk mode: null when closed, otherwise a desk ID, "choose" or "" (resume the latest desk).
+  const [releaseView, setReleaseView] = useState<string | null>(() => parseUrlState(window.location.search).release ?? null);
   const [proposalFile, setProposalFile] = useState<string | undefined>(() => parseUrlState(window.location.search).proposalFile);
   const [proposalRevision, setProposalRevision] = useState<number | undefined>(() => parseUrlState(window.location.search).proposalRevision);
   const handleOpenProposal = useCallback((id: string, revision?: number) => {
@@ -383,6 +387,7 @@ export default function App() {
   // URL state management - handle browser back/forward and initial state
   const handleUrlStateChange = useCallback((state: UrlState) => {
     setProposalView(state.proposal ?? null);
+    setReleaseView(state.release ?? null);
     setProposalFile(state.proposalFile);
     setProposalRevision(state.proposalRevision);
     setIsSourceDistributionOpen(Boolean(state.sourceDistributionId));
@@ -450,7 +455,7 @@ export default function App() {
         agentRunId: initialState.agentRunId ?? null,
       };
     }
-    if (initialState.proposal || initialState.file || initialState.commit || initialState.primary || initialState.reviewScenario || initialState.agentRunId || initialState.sourceDistributionId) {
+    if (initialState.proposal || initialState.release !== undefined || initialState.file || initialState.commit || initialState.primary || initialState.reviewScenario || initialState.agentRunId || initialState.sourceDistributionId) {
       handleUrlStateChange(initialState);
     }
     // Mark as initialized so URL update effect can run
@@ -468,6 +473,7 @@ export default function App() {
 
     const urlState: UrlState = {};
     if (proposalView) { urlState.proposal = proposalView; urlState.proposalFile = proposalFile; urlState.proposalRevision = proposalRevision; }
+    if (releaseView !== null) urlState.release = releaseView;
 
     if (selectedFile) {
       urlState.file = selectedFile;
@@ -505,7 +511,7 @@ export default function App() {
     }
 
     updateUrlState(urlState);
-  }, [selectedFile, selectedIsStaged, viewMode, showRelatedFiles, viewingCommit?.hash, primaryPanel, reviewScenarioSlug, scenarioReview.state.activeTab, isViewingAnyFile, scenarioReview.state.agentRunId, isSourceDistributionOpen, sourceDistributionId, proposalView, proposalFile, proposalRevision, updateUrlState]);
+  }, [selectedFile, selectedIsStaged, viewMode, showRelatedFiles, viewingCommit?.hash, primaryPanel, reviewScenarioSlug, scenarioReview.state.activeTab, isViewingAnyFile, scenarioReview.state.agentRunId, isSourceDistributionOpen, sourceDistributionId, proposalView, proposalFile, proposalRevision, releaseView, updateUrlState]);
 
   const stackPosition: "left" | "right" | "bottom" =
     layoutPreset === "bottom" ? "bottom" : layoutPreset === "split" ? "right" : "left";
@@ -3217,6 +3223,15 @@ export default function App() {
     }
   };
 
+  if (releaseView !== null) {
+    // Release Desk takes over the workspace the way History mode does. It only
+    // reads local branches and drafts text; see features/release-desk.
+    return <div className="h-full">
+      <Suspense fallback={panelLoading}><ReleaseDeskWorkspace repoId={repoId} deskParam={releaseView} onDeskChange={setReleaseView}
+        onExit={() => setReleaseView(null)} isMobile={isMobile} sidebarWidth={sidebarWidth} stackSide={stackPosition === "right" ? "right" : "left"} /></Suspense>
+    </div>;
+  }
+
   if (proposalView) {
     return <div className="h-full" data-testid="git-control-tower" role="application">
       <Suspense fallback={panelLoading}><ProposalWorkspace repoId={repoId} proposalId={proposalView} selectedPath={proposalFile} revision={proposalRevision}
@@ -3255,7 +3270,7 @@ export default function App() {
           onRefresh={handleRefresh}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenSourceDistributions={() => { setSourceDistributionId(null); setIsSourceDistributionOpen(true); }}
-
+          onOpenReleaseDesk={() => setReleaseView("")}
           onOpenUpstreamInfo={() => setIsUpstreamInfoOpen(true)}
           onOpenFileSearch={openFileSearch}
           viewingCommit={viewingCommit}
@@ -3400,6 +3415,7 @@ export default function App() {
         onOpenUpstreamInfo={() => setIsUpstreamInfoOpen(true)}
         onOpenFileSearch={openFileSearch}
         onOpenReview={() => setPrimaryPanel("review")}
+        onOpenReleaseDesk={() => setReleaseView("")}
         viewingCommit={viewingCommit}
         onExitHistoryMode={handleExitHistoryMode}
         viewingFileBlame={viewingFileBlame}
@@ -3418,47 +3434,15 @@ export default function App() {
 
       {/* Main Content - Layout */}
       <div
-        className={`flex-1 overflow-hidden ${isBottomLayout ? "flex flex-col" : "flex"}`}
+        className="min-h-0 flex-1 overflow-hidden"
         ref={mainRef}
       >
-        {isWorkspaceLayoutRestoring ? layoutRestoreState : <>
-        {!isBottomLayout && stackPosition === "left" && (
-          <>
-            {stackPanel}
-            <div
-              className="w-1 bg-slate-900 hover:bg-slate-800 cursor-col-resize"
-              onMouseDown={handleStackResizeStart}
-              aria-hidden="true"
-            />
-          </>
-        )}
-
-        <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
-          {renderDesktopPane(primaryPanel, "main")}
-        </div>
-
-        {!isBottomLayout && stackPosition === "right" && (
-          <>
-            <div
-              className="w-1 bg-slate-900 hover:bg-slate-800 cursor-col-resize"
-              onMouseDown={handleStackResizeStart}
-              aria-hidden="true"
-            />
-            {stackPanel}
-          </>
-        )}
-
-        {isBottomLayout && (
-          <>
-            <div
-              className="h-1 bg-slate-900 hover:bg-slate-800 cursor-row-resize"
-              onMouseDown={handleStackResizeStart}
-              aria-hidden="true"
-            />
-            {stackPanel}
-          </>
-        )}
-        </>}
+        {isWorkspaceLayoutRestoring ? layoutRestoreState : <WorkspaceInspector
+          position={stackPosition}
+          primary={renderDesktopPane(primaryPanel, "main")}
+          stack={stackPanel}
+          onResize={handleStackResizeStart}
+        />}
       </div>
 
       {pendingCommitAuthorization && (

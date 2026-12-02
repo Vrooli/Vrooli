@@ -227,6 +227,9 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 }
 
 func (g *proposalGit) publishCandidate(ctx context.Context, candidate, oid, head, branch string, p proposals.Proposal) (string, error) {
+	if !filepath.IsAbs(candidate) || !isProposalObjectID(oid) || (head != "" && !isProposalObjectID(head)) || strings.ContainsAny(branch, " \t\n\r\x00") || branch == "" {
+		return "", fmt.Errorf("invalid candidate destination or ref transaction identity")
+	}
 	var locks []string
 	defer func() {
 		for _, path := range locks {
@@ -307,7 +310,7 @@ func (g *proposalGit) publishCandidate(ctx context.Context, candidate, oid, head
 	}
 	// Git owns the branch/HEAD locks through a prepared ref transaction. Manual
 	// HEAD.lock files prevent update-ref from taking its required reflog lock.
-	cmd := exec.CommandContext(ctx, g.gitPath, "-C", g.repoDir, "update-ref", "-m", "commit: "+p.Message.Subject, "--stdin")
+	cmd := exec.CommandContext(ctx, g.gitPath, "-C", g.repoDir, "update-ref", "-m", "commit: "+p.Message.Subject, "--stdin") // #nosec G702 -- The subject is a single reflog-message argument. Object IDs and the branch token are checked before the stdin transaction.
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return "", err

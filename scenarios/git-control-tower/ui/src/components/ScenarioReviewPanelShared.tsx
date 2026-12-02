@@ -1,3 +1,4 @@
+import { openModalDialog } from "../lib/openModalDialog";
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, ChevronRight, ChevronLeft, X, AlertCircle, Copy, Check } from "lucide-react";
@@ -48,8 +49,11 @@ export function MediaLightbox({
   const hasNext = clampedIndex < items.length - 1;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex flex-col bg-black/95"
+    <dialog
+      ref={openModalDialog}
+      aria-modal="true"
+      aria-label="Review media"
+      className="m-0 h-full max-h-none w-full max-w-none text-inherit fixed inset-0 z-[60] flex flex-col bg-black/95"
       onClick={onClose}
     >
       {/* Top info bar */}
@@ -140,7 +144,7 @@ export function MediaLightbox({
           </button>
         </div>
       )}
-    </div>,
+    </dialog>,
     document.body,
   );
 }

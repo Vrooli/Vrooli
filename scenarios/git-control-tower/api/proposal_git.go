@@ -53,7 +53,7 @@ func (g *proposalGit) read(ctx context.Context, stdin []byte, args ...string) ([
 		global = []string{"--no-optional-locks", "-C", g.repoDir}
 	}
 	full := append(global, args...)
-	cmd := exec.CommandContext(ctx, g.gitPath, full...)
+	cmd := exec.CommandContext(ctx, g.gitPath, full...) // #nosec G702 -- Private typed operations provide fixed verbs, checked object IDs, and literal path arguments or stdin.
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
@@ -69,7 +69,7 @@ func (g *proposalGit) read(ctx context.Context, stdin []byte, args ...string) ([
 func (g *proposalGit) write(ctx context.Context, stdin []byte, args ...string) error {
 	build := func() *exec.Cmd {
 		full := append([]string{"--literal-pathspecs", "-C", g.repoDir}, args...)
-		cmd := exec.CommandContext(ctx, g.gitPath, full...)
+		cmd := exec.CommandContext(ctx, g.gitPath, full...) // #nosec G702 -- Fixed update/add/fetch operations receive index data via stdin or a service-created candidate directory and checked object ID.
 		cmd.Stdin = bytes.NewReader(stdin)
 		return cmd
 	}
@@ -81,6 +81,15 @@ func (g *proposalGit) write(ctx context.Context, stdin []byte, args ...string) e
 		return fmt.Errorf("git %s failed: %w (%s)", args[0], err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// Proposal snapshots identify Git objects by full hash, including SHA-256 repositories.
+func isProposalObjectID(value string) bool {
+	if len(value) != 40 && len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }
 
 func (g *proposalGit) Head(ctx context.Context) (string, error) {
@@ -255,6 +264,9 @@ func (g *proposalGit) ChangedPaths(ctx context.Context, from, to string, paths [
 	if to == "" {
 		to = emptyTreeOID
 	}
+	if !isProposalObjectID(from) || !isProposalObjectID(to) {
+		return nil, fmt.Errorf("invalid proposal comparison object ID")
+	}
 	var changed []string
 	for start := 0; start < len(paths); start += 500 {
 		batch := paths[start:min(start+500, len(paths))]
@@ -283,6 +295,9 @@ func (g *proposalGit) Ignored(ctx context.Context, paths []string) ([]string, er
 }
 
 func (g *proposalGit) ObjectExists(ctx context.Context, oid string) (bool, error) {
+	if !isProposalObjectID(oid) {
+		return false, fmt.Errorf("invalid proposal commit ID")
+	}
 	_, err := g.read(ctx, nil, "cat-file", "-e", oid+"^{commit}")
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -315,6 +330,9 @@ func (g *proposalGit) RestoreIndex(ctx context.Context, paths []string, prior ma
 }
 
 func (g *proposalGit) CommitFacts(ctx context.Context, oid string) (proposals.CommitFacts, error) {
+	if !isProposalObjectID(oid) {
+		return proposals.CommitFacts{}, fmt.Errorf("invalid proposal commit ID")
+	}
 	out, err := g.read(ctx, nil, "diff-tree", "-r", "--root", "--no-commit-id", "--no-renames", "-z", oid)
 	if err != nil {
 		return proposals.CommitFacts{}, err

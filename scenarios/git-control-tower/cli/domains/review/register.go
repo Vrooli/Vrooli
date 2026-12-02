@@ -98,15 +98,12 @@ func runRun(core *cliapp.ScenarioApp, args []string) error {
 	if *checks != "" {
 		checksValue = strings.Split(*checks, ",")
 	}
-	active, err := repositoryClientFactory(core).GetActiveRepository(context.Background(), connect.NewRequest(&repov1.GetActiveRepositoryRequest{}))
+	id, err := activeReviewRepository(core)
 	if err != nil {
 		return err
 	}
-	if active == nil || active.Msg == nil || active.Msg.GetRepo() == nil || active.Msg.GetRepo().GetId() <= 0 {
-		return fmt.Errorf("active repository is required to start a readiness review")
-	}
 	started, err := reviewClientFactory(core).Start(context.Background(), connect.NewRequest(&reviewv1.StartReviewRequest{
-		RepositoryId: active.Msg.GetRepo().GetId(),
+		RepositoryId: id,
 		ScenarioName: scenario,
 		Checks:       checksValue,
 		Details:      int32(*details),
@@ -114,21 +111,13 @@ func runRun(core *cliapp.ScenarioApp, args []string) error {
 	if err != nil {
 		return err
 	}
-	if started == nil || started.Msg == nil || strings.TrimSpace(started.Msg.GetJobId()) == "" {
-		return fmt.Errorf("readiness review admission returned no job id")
+	runResp, err := admittedReview(started)
+	if err != nil {
+		return err
 	}
-	runResp := runResponse{JobID: started.Msg.GetJobId()}
 	if *noWait {
-		if *jsonOutput {
-			body, marshalErr := json.Marshal(runResp)
-			if marshalErr != nil {
-				return marshalErr
-			}
-			cliutil.PrintJSON(body)
-		} else {
-			fmt.Printf("Job started: %s\n", runResp.JobID)
-		}
-		return nil
+		return printReviewAdmission(runResp, *jsonOutput)
+
 	}
 	jobStatus, err := pollJob(core, runResp.JobID, scenario)
 	if err != nil {
@@ -232,6 +221,36 @@ func runStatus(core *cliapp.ScenarioApp, args []string) error {
 		cliutil.PrintJSON(body)
 		return nil
 	}
+	return printReviewStatus(resp)
+
+}
+
+func activeReviewRepository(core *cliapp.ScenarioApp) (int64, error) {
+	active, err := repositoryClientFactory(core).GetActiveRepository(context.Background(), connect.NewRequest(&repov1.GetActiveRepositoryRequest{}))
+	if err != nil {
+		return 0, err
+	}
+	if active == nil || active.Msg == nil || active.Msg.GetRepo() == nil || active.Msg.GetRepo().GetId() <= 0 {
+		return 0, fmt.Errorf("active repository is required to start a readiness review")
+	}
+	return active.Msg.GetRepo().GetId(), nil
+}
+
+func printReviewAdmission(runResp runResponse, jsonOutput bool) error {
+	if jsonOutput {
+		body, marshalErr := json.Marshal(runResp)
+		if marshalErr != nil {
+			return marshalErr
+		}
+		cliutil.PrintJSON(body)
+	} else {
+		fmt.Printf("Job started: %s\n", runResp.JobID)
+	}
+	return nil
+
+}
+
+func printReviewStatus(resp jobStatusResponse) error {
 	report := cliapp.OperationalReport{
 		Status: []string{
 			fmt.Sprintf("Job: %s", resp.JobID),
@@ -264,4 +283,13 @@ func runStatus(core *cliapp.ScenarioApp, args []string) error {
 		return renderSummary(os.Stdout, resp.Summary)
 	}
 	return nil
+
+}
+
+func admittedReview(started *connect.Response[reviewv1.StartReviewResponse]) (runResponse, error) {
+	if started == nil || started.Msg == nil || strings.TrimSpace(started.Msg.GetJobId()) == "" {
+		return runResponse{}, fmt.Errorf("readiness review admission returned no job id")
+	}
+	return runResponse{JobID: started.Msg.GetJobId()}, nil
+
 }

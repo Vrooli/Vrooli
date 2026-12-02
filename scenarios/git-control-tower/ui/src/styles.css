@@ -106,7 +106,7 @@ body {
   padding-block: 2px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-width: 939px) and (max-height: 480px) {
   /* The Changes panel owns the mobile frame edge. Do not let the generic Card
      recipe create a rounded, inset island with the shell showing through. */
   .gct-mobile-content [data-testid="file-list-panel"] {
@@ -116,21 +116,18 @@ body {
     background: var(--gct-app-color);
   }
 
-  .gct-mobile-content [data-testid="file-list-panel"] [data-testid="view-mode-cycle-button"] {
-    display: inline-flex;
-    flex: 0 0 2rem;
-    width: 2rem;
-    min-width: 2rem;
-    height: 2rem;
-    min-height: 2rem;
-    border: 0;
-    opacity: 1;
+  .gct-mobile-header button,
+  .gct-mobile-content [data-testid="file-list-panel"] :is(button, [role="tab"]) {
+    /* Dense desktop controls explicitly reset their minimum sizes. */
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 
-  /* Keep the mode control in the header's layout even when the status action
-     set changes after async data arrives. */
   .gct-mobile-content [data-testid="view-mode-cycle-button"] {
-    flex: 0 0 auto;
+    display: inline-flex;
+    flex: 0 0 44px;
+    border: 0;
+    opacity: 1;
   }
 }
 
@@ -339,8 +336,28 @@ pre {
 /* The library's toast viewport is fixed to the bottom of the frame. On mobile the shell
    ends in a flow-positioned BottomNav, so the viewport has to clear it or the newest
    notice lands under the tab bar. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-width: 939px) and (max-height: 480px) {
   [data-rcl-toast-viewport] {
     inset-block-end: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Keep the governed inspector inside the resizable desktop workspace. */
+.gct-inspector[data-rcl-inspector-layout] {
+  display: flex; height: 100%; min-width: 0; gap: 0; padding: 0; color: inherit;
+}
+.gct-inspector > [data-rcl-inspector-canvas] {
+  display: flex; flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent;
+}
+.gct-inspector [data-rcl-inspector-canvas-body] {
+  flex: 1; padding: 0; overflow: hidden; background: transparent;
+}
+.gct-inspector > .rcl-inspector-panel {
+  display: flex; align-self: stretch; flex: none; padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+.gct-inspector--left .rcl-inspector-panel { order: -1; }
+.gct-inspector--right .rcl-inspector-panel { flex-direction: row-reverse; }
+.gct-inspector--bottom[data-rcl-inspector-layout] { flex-direction: column; }
+.gct-inspector--bottom .rcl-inspector-panel { flex-direction: column-reverse; }
+.gct-stack-resizer { width: 4px; cursor: col-resize; }
+.gct-inspector--bottom .gct-stack-resizer { width: 100%; height: 4px; cursor: row-resize; }

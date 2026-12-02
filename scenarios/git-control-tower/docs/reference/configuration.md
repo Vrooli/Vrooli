@@ -22,6 +22,13 @@ The Go API reads (search [CODE: api/main.go]):
   suggestions ([REQ: OT-P1-002]).
 - Optional Redis URL for diff/status caching.
 
+## Release Desk concurrency
+
+Each desk can run two area summaries concurrently by default. Set
+`releaseAreaConcurrency` in the scenario's `.vrooli/config.json` to an integer
+from 1 through 6. Use 1 to limit concurrent requests on a shared local model
+host. Reopening a desk resumes observation of its existing jobs.
+
 ## CLI configuration
 
 The CLI follows the cli-core pattern:

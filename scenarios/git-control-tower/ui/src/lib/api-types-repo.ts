@@ -1,4 +1,4 @@
-import type { ProposalTrailer } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
+import type { ProposalTrailer } from "@vrooli/proto-types/git-control-tower/v1/shared/trailers_pb";
 // ============================================================================
 // Core Repo & Branch Type Definitions
 // ============================================================================

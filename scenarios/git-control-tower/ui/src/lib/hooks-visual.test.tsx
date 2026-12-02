@@ -141,6 +141,7 @@ describe("visual, test, and tidiness hooks", () => {
         "warning",
         25,
         "repo-6",
+        expect.any(AbortSignal),
       );
     });
   });

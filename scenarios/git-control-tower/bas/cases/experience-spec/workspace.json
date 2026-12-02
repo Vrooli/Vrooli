@@ -5,7 +5,9 @@
     "labels": {
       "reset": "none",
       "spec_entry_id": "workspace",
-      "surface": "experience-workspace"
+      "surface": "experience-workspace",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
     },
     "name": "experience-workspace-spec-smoke",
     "requirement": "OT-P0-002",

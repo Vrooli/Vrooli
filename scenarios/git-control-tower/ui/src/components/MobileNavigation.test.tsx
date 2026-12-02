@@ -122,6 +122,7 @@ describe("MobileHeader", () => {
     const onRefresh = vi.fn();
     const onOpenSettings = vi.fn();
     const onOpenFileSearch = vi.fn();
+    const onOpenReleaseDesk = vi.fn();
 
     renderWithProviders(
       <MobileHeader
@@ -133,6 +134,7 @@ describe("MobileHeader", () => {
         onRefresh={onRefresh}
         onOpenSettings={onOpenSettings}
         onOpenFileSearch={onOpenFileSearch}
+        onOpenReleaseDesk={onOpenReleaseDesk}
         onPush={vi.fn()}
         onPull={vi.fn()}
       />,
@@ -153,6 +155,10 @@ describe("MobileHeader", () => {
 
     fireEvent.click(within(screen.getByRole("dialog", { name: "Repository tools" })).getByTestId("mobile-menu-search"));
     expect(onOpenFileSearch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("mobile-menu-button"));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Repository tools" })).getByRole("button", { name: /Release Desk/i }));
+    expect(onOpenReleaseDesk).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId("mobile-menu-button"));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Repository tools" })).getByRole("button", { name: /Refresh status/i }));

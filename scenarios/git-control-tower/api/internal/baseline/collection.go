@@ -77,27 +77,8 @@ func (m CollectionManifest) Validate() error {
 	if len(m.Members) == 0 {
 		return fmt.Errorf("collection requires at least one member")
 	}
-	seen := map[string]struct{}{}
-	for _, member := range m.Members {
-		scenario := strings.TrimSpace(member.Scenario)
-		if scenario == "" {
-			return fmt.Errorf("collection member scenario is required")
-		}
-		if _, duplicate := seen[scenario]; duplicate {
-			return fmt.Errorf("collection has duplicate scenario %q", scenario)
-		}
-		seen[scenario] = struct{}{}
-		if strings.TrimSpace(member.BaselineName) == "" {
-			return fmt.Errorf("collection member %q baseline name is required", scenario)
-		}
-		switch member.Status {
-		case CollectionMemberPending, CollectionMemberReady, CollectionMemberFailed, CollectionMemberSkipped, CollectionMemberStale:
-		default:
-			return fmt.Errorf("collection member %q has invalid status %q", scenario, member.Status)
-		}
-		if member.Status == CollectionMemberReady && strings.TrimSpace(member.RunID) == "" {
-			return fmt.Errorf("ready collection member %q requires baseline run id", scenario)
-		}
+	if err := validateCollectionMembers(m.Members); err != nil {
+		return err
 	}
 	pathSeen := map[string]struct{}{}
 	for _, snapshot := range m.PathSnapshots {
@@ -298,4 +279,30 @@ func AggregateCollectionDiff(collection CollectionManifest, members []Collection
 		}
 	}
 	return result
+}
+
+func validateCollectionMembers(members []CollectionMember) error {
+	seen := map[string]struct{}{}
+	for _, member := range members {
+		scenario := strings.TrimSpace(member.Scenario)
+		if scenario == "" {
+			return fmt.Errorf("collection member scenario is required")
+		}
+		if _, duplicate := seen[scenario]; duplicate {
+			return fmt.Errorf("collection has duplicate scenario %q", scenario)
+		}
+		seen[scenario] = struct{}{}
+		if strings.TrimSpace(member.BaselineName) == "" {
+			return fmt.Errorf("collection member %q baseline name is required", scenario)
+		}
+		switch member.Status {
+		case CollectionMemberPending, CollectionMemberReady, CollectionMemberFailed, CollectionMemberSkipped, CollectionMemberStale:
+		default:
+			return fmt.Errorf("collection member %q has invalid status %q", scenario, member.Status)
+		}
+		if member.Status == CollectionMemberReady && strings.TrimSpace(member.RunID) == "" {
+			return fmt.Errorf("ready collection member %q requires baseline run id", scenario)
+		}
+	}
+	return nil
 }

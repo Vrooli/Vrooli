@@ -185,7 +185,7 @@ export const FileRow = memo(function FileRow({
       )}
 
       {runAttribution && (
-        <button type="button" className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-slate-100" style={{ backgroundColor: runHue(runAttribution.runId) }} data-testid={`run-chip-${runAttribution.runId.slice(0, 8)}`} title={`From agent run ${runAttribution.runId}`} onClick={(event) => { event.stopPropagation(); onOpenRun?.(runAttribution.runId); }}>
+        <button type="button" className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] text-slate-100 ${isMobile ? "min-h-11 min-w-11" : ""}`} style={{ backgroundColor: runHue(runAttribution.runId) }} data-testid={`run-chip-${runAttribution.runId.slice(0, 8)}`} title={`From agent run ${runAttribution.runId}`} onClick={(event) => { event.stopPropagation(); onOpenRun?.(runAttribution.runId); }}>
           ◆ {runAttribution.runId.slice(0, 8)}
         </button>
       )}

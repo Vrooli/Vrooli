@@ -1,11 +1,10 @@
 package branch
 
 import (
-	"bufio"
 	"context"
+
 	"fmt"
-	"io"
-	"os"
+	"git-control-tower/cli/internal/previewconfirmation"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -185,11 +184,13 @@ func printCreateResult(resp *createResponse, name string, allowDirty bool) {
 }
 
 func runCreate(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parseCreateFlags(args)
 	if f.name == "" {
 		return fmt.Errorf("usage: branch create NAME [--from=BASE] [--no-checkout] [--allow-dirty]")
 	}
-	intent, err := confirmBranchMutation(core, "repo.branch.create")
+	intent, err := confirmBranchMutation(core, "repo.branch.create", review)
 	if err != nil {
 		return err
 	}
@@ -255,11 +256,13 @@ func printSwitchResult(resp *switchResponse, f switchFlags) {
 }
 
 func runSwitch(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parseSwitchFlags(args)
 	if f.name == "" {
 		return fmt.Errorf("usage: branch switch NAME [--allow-dirty] [--track-remote]")
 	}
-	intent, err := confirmBranchMutation(core, "repo.branch.switch")
+	intent, err := confirmBranchMutation(core, "repo.branch.switch", review)
 	if err != nil {
 		return err
 	}
@@ -316,8 +319,10 @@ func printPublishResult(resp *publishResponse, fetch bool) {
 }
 
 func runPublish(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parsePublishFlags(args)
-	intent, err := confirmBranchMutation(core, "repo.branch.publish")
+	intent, err := confirmBranchMutation(core, "repo.branch.publish", review)
 	if err != nil {
 		return err
 	}
@@ -340,7 +345,7 @@ type branchIntent struct {
 	intentID     string
 }
 
-func confirmBranchMutation(core *cliapp.ScenarioApp, operation string) (branchIntent, error) {
+func confirmBranchMutation(core *cliapp.ScenarioApp, operation string, review previewconfirmation.Review) (branchIntent, error) {
 	client := humanControlClientFactory(core)
 	ctx := context.Background()
 	authorityResp, err := client.GetAuthorityStatus(ctx, connect.NewRequest(&humancontrolv1.GetAuthorityStatusRequest{}))
@@ -363,13 +368,8 @@ func confirmBranchMutation(core *cliapp.ScenarioApp, operation string) (branchIn
 	for _, path := range preview.StagedFiles {
 		fmt.Printf("  %s\n", path)
 	}
-	fmt.Print("Type 'confirm' to authorize this exact mutation: ")
-	line, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-	if readErr != nil && readErr != io.EOF {
-		return branchIntent{}, readErr
-	}
-	if strings.TrimSpace(line) != "confirm" {
-		return branchIntent{}, fmt.Errorf("mutation not confirmed")
+	if err := review.Verify(preview); err != nil {
+		return branchIntent{}, err
 	}
 	intentResp, err := client.ConfirmMutation(ctx, connect.NewRequest(&humancontrolv1.ConfirmMutationRequest{
 		Operation: operation, RepositoryId: preview.RepositoryId,

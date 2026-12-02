@@ -4,8 +4,8 @@ import { computeNextSelection, selectStackSlots, type SelectionEntry } from "./A
 describe("workspace stack slots", () => {
   it.each([
     ["diff", { top: "changes", middle: "history", bottom: "commit" }],
-    ["commit", { top: "changes", middle: "history", bottom: "diff" }],
-    ["history", { top: "changes", middle: "diff", bottom: "commit" }],
+    ["commit", { top: "diff", middle: "changes", bottom: "history" }],
+    ["history", { top: "diff", middle: "changes", bottom: "commit" }],
     ["changes", { top: "diff", middle: "history", bottom: "commit" }],
     ["review", { top: "changes", middle: "history", bottom: "commit" }],
   ] as const)("keeps three unique panels when %s is primary", (primary, expected) => {

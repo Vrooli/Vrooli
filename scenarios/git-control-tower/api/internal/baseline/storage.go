@@ -431,30 +431,12 @@ func (s *Storage) LoadSnapshotIntent(repoID int64, scenario, branch, name, runID
 // ListSnapshotIntents lists durable snapshot intents for a scenario. Empty
 // branch lists across every branch; empty name lists every baseline name.
 func (s *Storage) ListSnapshotIntents(repoID int64, scenario, branch, name string) ([]SnapshotIntent, error) {
-	var dirs []string
-	if branch != "" {
-		dir, err := s.branchDir(repoID, scenario, branch)
-		if err != nil {
-			return nil, err
-		}
-		dirs = append(dirs, dir)
-	} else {
-		root, err := s.scenarioDir(repoID, scenario)
-		if err != nil {
-			return nil, err
-		}
-		entries, rerr := os.ReadDir(root)
-		if rerr != nil {
-			if os.IsNotExist(rerr) {
-				return []SnapshotIntent{}, nil
-			}
-			return nil, fmt.Errorf("read scenario baselines: %w", rerr)
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				dirs = append(dirs, filepath.Join(root, e.Name()))
-			}
-		}
+	dirs, err := s.baselineBranchDirs(repoID, scenario, branch)
+	if err != nil {
+		return nil, err
+	}
+	if dirs == nil {
+		return []SnapshotIntent{}, nil
 	}
 
 	var out []SnapshotIntent
@@ -467,15 +449,11 @@ func (s *Storage) ListSnapshotIntents(repoID int64, scenario, branch, name strin
 			return nil, fmt.Errorf("read snapshot intents: %w", err)
 		}
 		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
-				continue
-			}
-			data, rerr := os.ReadFile(filepath.Join(dir, ".snapshots", e.Name()))
-			if rerr != nil {
+			if !isJSONRecord(e) {
 				continue
 			}
 			var intent SnapshotIntent
-			if json.Unmarshal(data, &intent) != nil {
+			if !readIntent(filepath.Join(dir, ".snapshots", e.Name()), &intent) {
 				continue
 			}
 			if name != "" && intent.Name != name {
@@ -620,15 +598,11 @@ func (s *Storage) LatestDiffIntent(repoID int64, scenario, branch, name string) 
 	var latest DiffIntent
 	found := false
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
-			continue
-		}
-		data, ferr := os.ReadFile(filepath.Join(intentDir, e.Name()))
-		if ferr != nil {
+		if !isJSONRecord(e) {
 			continue
 		}
 		var intent DiffIntent
-		if json.Unmarshal(data, &intent) != nil {
+		if !readIntent(filepath.Join(intentDir, e.Name()), &intent) {
 			continue
 		}
 		if intent.Name != name {
@@ -786,17 +760,9 @@ func (s *Storage) LoadCollection(repoID int64, branch, name string) (CollectionM
 	}
 	var collection CollectionManifest
 	err = s.withLock(dir, name, func() error {
-		data, err := os.ReadFile(s.collectionPath(dir, name))
-		if os.IsNotExist(err) {
-			return ErrNotFound
+		if err := readCollectionRecord(s.collectionPath(dir, name), &collection); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("read collection: %w", err)
-		}
-		if err := json.Unmarshal(data, &collection); err != nil {
-			return fmt.Errorf("decode collection: %w", err)
-		}
-		collection = collection.Normalized()
 		return collection.Validate()
 	})
 	if err != nil {
@@ -900,7 +866,7 @@ func (s *Storage) ListCollectionDiffOperations(repoID int64) ([]CollectionDiffOp
 			return nil, fmt.Errorf("read collection diff directory: %w", readErr)
 		}
 		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			if !isJSONRecord(entry) {
 				continue
 			}
 			data, readErr := os.ReadFile(filepath.Join(diffDir, entry.Name()))
@@ -943,7 +909,7 @@ func (s *Storage) ListCollections(repoID int64) ([]CollectionManifest, error) {
 			return nil, fmt.Errorf("read collection directory: %w", readErr)
 		}
 		for _, entry := range entries {
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			if !isJSONRecord(entry) {
 				continue
 			}
 			data, readErr := os.ReadFile(filepath.Join(root, branch.Name(), entry.Name()))
@@ -1136,28 +1102,8 @@ func (s *Storage) SweepExpiredPathSnapshots(repoID int64, now time.Time) (int, e
 	}
 	removed := 0
 	err = s.withLock(root, ".path-snapshot-store", func() error {
-		var expired []string
-		err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") || strings.Contains(filepath.ToSlash(path), "/.locks/") {
-				return nil
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			var snapshot PathSnapshot
-			if json.Unmarshal(data, &snapshot) != nil {
-				return nil // preserve corrupt evidence for manual recovery
-			}
-			if !snapshot.ExpiresAt.After(now.UTC()) {
-				expired = append(expired, path)
-			}
-			return nil
-		})
-		if err != nil && !os.IsNotExist(err) {
+		expired, err := expiredSnapshotPaths(root, now)
+		if err != nil {
 			return err
 		}
 		for _, path := range expired {
@@ -1217,7 +1163,7 @@ func (s *Storage) collectPathSnapshotObjectsLocked(repoID int64) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") || strings.Contains(filepath.ToSlash(path), "/.locks/") {
+		if !isJSONRecord(entry) || strings.Contains(filepath.ToSlash(path), "/.locks/") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -1236,29 +1182,8 @@ func (s *Storage) collectPathSnapshotObjectsLocked(repoID int64) error {
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("scan path snapshots for garbage collection: %w", err)
 	}
-	dir, err := s.pathSnapshotObjectDir(repoID)
-	if err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read path snapshot objects for garbage collection: %w", err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if _, retained := refs[entry.Name()]; retained {
-			continue
-		}
-		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove unreferenced path snapshot object: %w", err)
-		}
-	}
-	return nil
+	return s.removeUnreferencedSnapshotObjects(repoID, refs)
+
 }
 
 // UpdateCollectionMember applies one member transition while holding the
@@ -1271,17 +1196,9 @@ func (s *Storage) UpdateCollectionMember(repoID int64, branch, name, scenario st
 	}
 	var out CollectionManifest
 	err = s.withLock(dir, name, func() error {
-		data, err := os.ReadFile(s.collectionPath(dir, name))
-		if os.IsNotExist(err) {
-			return ErrNotFound
+		if err := readCollectionRecord(s.collectionPath(dir, name), &out); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("read collection: %w", err)
-		}
-		if err := json.Unmarshal(data, &out); err != nil {
-			return fmt.Errorf("decode collection: %w", err)
-		}
-		out = out.Normalized()
 		found := false
 		for i := range out.Members {
 			if out.Members[i].Scenario != scenario {
@@ -1322,35 +1239,11 @@ func (s *Storage) AppendCollectionMembers(repoID int64, branch, name string, tar
 	}
 	var out CollectionManifest
 	err = s.withLock(dir, name, func() error {
-		data, err := os.ReadFile(s.collectionPath(dir, name))
-		if os.IsNotExist(err) {
-			return ErrNotFound
+		if err := readCollectionRecord(s.collectionPath(dir, name), &out); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("read collection: %w", err)
-		}
-		if err := json.Unmarshal(data, &out); err != nil {
-			return fmt.Errorf("decode collection: %w", err)
-		}
-		out = out.Normalized()
-		existing := make(map[string]struct{}, len(out.Members))
-		for _, member := range out.Members {
-			existing[member.Scenario] = struct{}{}
-		}
-		added := make(map[string]struct{}, len(targets))
-		for _, target := range targets {
-			scenario, baseline := strings.TrimSpace(target.Scenario), strings.TrimSpace(target.BaselineName)
-			if scenario == "" || baseline == "" {
-				return fmt.Errorf("collection extension member scenario and baseline name are required")
-			}
-			if _, found := existing[scenario]; found {
-				return fmt.Errorf("collection %q already contains scenario %q; member replacement is forbidden", name, scenario)
-			}
-			if _, duplicate := added[scenario]; duplicate {
-				return fmt.Errorf("collection extension contains duplicate scenario %q", scenario)
-			}
-			added[scenario] = struct{}{}
-			out.Members = append(out.Members, CollectionMember{Scenario: scenario, BaselineName: baseline, Required: target.Required, Status: CollectionMemberPending, UpdatedAt: now.UTC()})
+		if err := out.appendTargets(name, targets, now); err != nil {
+			return err
 		}
 		out.UpdatedAt = now.UTC()
 		out = out.Normalized()
@@ -1369,30 +1262,12 @@ func (s *Storage) AppendCollectionMembers(repoID int64, branch, name string, tar
 // branch; a non-empty branch restricts to that branch. Results are sorted
 // newest-first by CreatedAt.
 func (s *Storage) List(repoID int64, scenario, branch string) ([]BaselineManifest, error) {
-	var dirs []string
-	if branch != "" {
-		dir, err := s.branchDir(repoID, scenario, branch)
-		if err != nil {
-			return nil, err
-		}
-		dirs = append(dirs, dir)
-	} else {
-		root, err := s.scenarioDir(repoID, scenario)
-		if err != nil {
-			return nil, err
-		}
-		entries, rerr := os.ReadDir(root)
-		if rerr != nil {
-			if os.IsNotExist(rerr) {
-				return []BaselineManifest{}, nil
-			}
-			return nil, fmt.Errorf("read scenario baselines: %w", rerr)
-		}
-		for _, e := range entries {
-			if e.IsDir() {
-				dirs = append(dirs, filepath.Join(root, e.Name()))
-			}
-		}
+	dirs, err := s.baselineBranchDirs(repoID, scenario, branch)
+	if err != nil {
+		return nil, err
+	}
+	if dirs == nil {
+		return []BaselineManifest{}, nil
 	}
 
 	var out []BaselineManifest
@@ -1405,7 +1280,7 @@ func (s *Storage) List(repoID int64, scenario, branch string) ([]BaselineManifes
 			return nil, fmt.Errorf("read baseline dir: %w", err)
 		}
 		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			if !isJSONRecord(e) {
 				continue
 			}
 			name := strings.TrimSuffix(e.Name(), ".json")
@@ -1580,4 +1455,135 @@ func writeBytesAtomic(path string, data []byte, mode os.FileMode) error {
 		_ = dir.Close()
 	}
 	return nil
+}
+
+func readCollectionRecord(path string, out *CollectionManifest) error {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read collection: %w", err)
+	}
+	if err := json.Unmarshal(data, out); err != nil {
+		return fmt.Errorf("decode collection: %w", err)
+	}
+	*out = out.Normalized()
+	return nil
+}
+
+func (out *CollectionManifest) appendTargets(name string, targets []CollectionTarget, now time.Time) error {
+	existing := make(map[string]struct{}, len(out.Members))
+	for _, member := range out.Members {
+		existing[member.Scenario] = struct{}{}
+	}
+	added := make(map[string]struct{}, len(targets))
+	for _, target := range targets {
+		scenario, baseline := strings.TrimSpace(target.Scenario), strings.TrimSpace(target.BaselineName)
+		if scenario == "" || baseline == "" {
+			return fmt.Errorf("collection extension member scenario and baseline name are required")
+		}
+		if _, found := existing[scenario]; found {
+			return fmt.Errorf("collection %q already contains scenario %q; member replacement is forbidden", name, scenario)
+		}
+		if _, duplicate := added[scenario]; duplicate {
+			return fmt.Errorf("collection extension contains duplicate scenario %q", scenario)
+		}
+		added[scenario] = struct{}{}
+		out.Members = append(out.Members, CollectionMember{Scenario: scenario, BaselineName: baseline, Required: target.Required, Status: CollectionMemberPending, UpdatedAt: now.UTC()})
+	}
+	return nil
+}
+
+func (s *Storage) baselineBranchDirs(repoID int64, scenario, branch string) ([]string, error) {
+	dirs := []string{}
+	if branch != "" {
+		dir, err := s.branchDir(repoID, scenario, branch)
+		if err != nil {
+			return nil, err
+		}
+		dirs = append(dirs, dir)
+	} else {
+		root, err := s.scenarioDir(repoID, scenario)
+		if err != nil {
+			return nil, err
+		}
+		entries, rerr := os.ReadDir(root)
+		if rerr != nil {
+			if os.IsNotExist(rerr) {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("read scenario baselines: %w", rerr)
+		}
+		for _, e := range entries {
+			if e.IsDir() {
+				dirs = append(dirs, filepath.Join(root, e.Name()))
+			}
+		}
+	}
+	return dirs, nil
+}
+
+func readIntent(path string, intent any) bool {
+	data, err := os.ReadFile(path)
+	return err == nil && json.Unmarshal(data, intent) == nil
+}
+
+func isJSONRecord(entry os.DirEntry) bool {
+	return !entry.IsDir() && strings.HasSuffix(entry.Name(), ".json")
+}
+
+func expiredSnapshotPaths(root string, now time.Time) ([]string, error) {
+	var expired []string
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !isJSONRecord(entry) || strings.Contains(filepath.ToSlash(path), "/.locks/") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var snapshot PathSnapshot
+		if json.Unmarshal(data, &snapshot) != nil {
+			return nil // preserve corrupt evidence for manual recovery
+		}
+		if !snapshot.ExpiresAt.After(now.UTC()) {
+			expired = append(expired, path)
+		}
+		return nil
+	})
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	return expired, nil
+}
+
+func (s *Storage) removeUnreferencedSnapshotObjects(repoID int64, refs map[string]struct{}) error {
+	dir, err := s.pathSnapshotObjectDir(repoID)
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read path snapshot objects for garbage collection: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if _, retained := refs[entry.Name()]; retained {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove unreferenced path snapshot object: %w", err)
+		}
+	}
+	return nil
+
 }

@@ -1,13 +1,14 @@
 package repo
 
 import (
-	"bufio"
 	"context"
+
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
+	"git-control-tower/cli/internal/previewconfirmation"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -147,7 +148,7 @@ func Register(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			{Name: "stage", NeedsAPI: true, Description: "Stage files (FILE... or --scope=scenario:name)", Run: func(args []string) error { return runStage(core, args) }},
 			{Name: "unstage", NeedsAPI: true, Description: "Unstage files (FILE... or --scope=scenario:name)", Run: func(args []string) error { return runUnstage(core, args) }},
 			{Name: "untracked", NeedsAPI: true, Description: "List tracked files that should not be committed: build binaries, and files now covered by an ignore rule or over the push limit ([--json])", Run: func(args []string) error { return runUntrackedList(core, args) }},
-			{Name: "untrack", NeedsAPI: true, Description: "Stop tracking a file but keep it on disk, adding an ignore rule (PATH [--pattern=P]); requires interactive human confirmation", Run: func(args []string) error { return runUntrack(core, args) }},
+			{Name: "untrack", NeedsAPI: true, Description: "Stop tracking a file but keep it on disk, adding an ignore rule (PATH [--pattern=P]); requires exact preview confirmation", Run: func(args []string) error { return runUntrack(core, args) }},
 			{Name: "commit", NeedsAPI: true, Description: "Create a commit (-m MESSAGE [--conventional])", Run: func(args []string) error { return runCommit(core, args) }},
 			{Name: "prepare-push-recovery", NeedsAPI: true, Description: "Review and prepare isolated recovery artifacts (--fingerprint=ID)", Run: func(args []string) error { return runPrepareRecovery(core, args) }},
 			{Name: "push-safety", NeedsAPI: true, Description: "Inspect outgoing file sizes without changing the repository", Run: func(args []string) error { return runPushSafety(core, args) }},
@@ -202,18 +203,10 @@ func parseBlameFlags(args []string) (*repov1.GetBlameRequest, bool, error) {
 			request.Paths = append(request.Paths, strings.TrimPrefix(arg, "--path="))
 		case strings.HasPrefix(arg, "--revision="):
 			request.Revision = strings.TrimPrefix(arg, "--revision=")
-		case strings.HasPrefix(arg, "--start="):
-			value, err := strconv.Atoi(strings.TrimPrefix(arg, "--start="))
-			if err != nil {
-				return nil, false, fmt.Errorf("invalid --start value: %w", err)
+		case strings.HasPrefix(arg, "--start="), strings.HasPrefix(arg, "--end="):
+			if err := setBlameLine(request, arg); err != nil {
+				return nil, false, err
 			}
-			request.StartLine = int32(value)
-		case strings.HasPrefix(arg, "--end="):
-			value, err := strconv.Atoi(strings.TrimPrefix(arg, "--end="))
-			if err != nil {
-				return nil, false, fmt.Errorf("invalid --end value: %w", err)
-			}
-			request.EndLine = int32(value)
 		case arg == "--enrich":
 			request.Enrich = true
 		case arg == "--json":
@@ -260,22 +253,8 @@ func parseDiffFlags(args []string) (diffFlags, error) {
 			f.json = true
 		}
 	}
-	if f.mode == "" && f.commit == "" {
-		return f, nil
-	}
-	if f.path == "" {
-		return f, fmt.Errorf("source mode requires --path=FILE")
-	}
-	if f.staged {
-		return f, fmt.Errorf("--staged cannot be combined with --commit or --mode")
-	}
-	if f.mode != "source" {
-		return f, fmt.Errorf("historical reads require --mode=source")
-	}
-	if !isFullCommitID(f.commit) {
-		return f, fmt.Errorf("source mode requires --commit with a full 40- or 64-character hexadecimal object ID")
-	}
-	return f, nil
+	return f, f.validate()
+
 }
 
 func isFullCommitID(commit string) bool {
@@ -293,22 +272,8 @@ func runStatus(core *cliapp.ScenarioApp, _ []string) error {
 	if err != nil {
 		return err
 	}
-	first := response.Msg
-	token := first.GetPage().GetNextPageToken()
-	returned := int(first.GetPage().GetReturnedEntries())
-	for token != "" {
-		page, pageErr := client.GetRepoStatus(context.Background(), connect.NewRequest(&repov1.GetRepoStatusRequest{PageSize: 512, PageToken: token}))
-		if pageErr != nil {
-			return pageErr
-		}
-		if page.Msg.GetPage().GetSnapshotId() != first.GetPage().GetSnapshotId() {
-			return fmt.Errorf("repository status changed between pages; retry status")
-		}
-		returned += int(page.Msg.GetPage().GetReturnedEntries())
-		token = page.Msg.GetPage().GetNextPageToken()
-	}
-	if first.GetPage() != nil && returned != int(first.GetPage().GetTotalEntries()) {
-		return fmt.Errorf("repository status response was incomplete (%d of %d entries)", returned, first.GetPage().GetTotalEntries())
+	if err := verifyStatusPages(client, response.Msg); err != nil {
+		return err
 	}
 
 	parsed := statusResponse{RepoDir: response.Msg.RepoDir}
@@ -396,33 +361,8 @@ func runDiff(core *cliapp.ScenarioApp, args []string) error {
 		return err
 	}
 	if f.mode == "source" {
-		parsed := sourceResponse{
-			RepoDir: response.Msg.GetRepoDir(), Path: response.Msg.GetPath(),
-			RequestedCommit: f.commit, ContentHash: response.Msg.GetContentHash(),
-			ContentBytes: len([]byte(response.Msg.GetFullContent())), Content: response.Msg.GetFullContent(),
-		}
-		if f.json {
-			body, err := json.MarshalIndent(parsed, "", "  ")
-			if err != nil {
-				return err
-			}
-			cliutil.PrintJSON(body)
-			return nil
-		}
-		fmt.Printf("Source at requested commit %s\n", parsed.RequestedCommit)
-		fmt.Printf("Path: %s\n", parsed.Path)
-		fmt.Printf("Returned content bytes: %d\n", parsed.ContentBytes)
-		if parsed.ContentHash != "" {
-			fmt.Printf("SHA-256: %s\n", parsed.ContentHash)
-		} else {
-			fmt.Println("SHA-256: unavailable for this source representation")
-		}
-		fmt.Println("---")
-		fmt.Print(parsed.Content)
-		if parsed.Content != "" && !strings.HasSuffix(parsed.Content, "\n") {
-			fmt.Println()
-		}
-		return nil
+		return printSourceResponse(response.Msg, f)
+
 	}
 	if f.json {
 		body, err := (protojson.MarshalOptions{Multiline: true, UseProtoNames: true}).Marshal(response.Msg)
@@ -497,11 +437,13 @@ func printUnstageResult(parsed *stageResponse) {
 }
 
 func runStage(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parseStageFlags(args)
 	if len(f.paths) == 0 && f.scope == "" {
 		return fmt.Errorf("usage: repo stage FILE... or --scope=scenario:name")
 	}
-	intent, err := confirmRepoMutation(core, "repo.stage")
+	intent, err := confirmRepoMutation(core, "repo.stage", review)
 	if err != nil {
 		return err
 	}
@@ -516,11 +458,13 @@ func runStage(core *cliapp.ScenarioApp, args []string) error {
 }
 
 func runUnstage(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parseStageFlags(args)
 	if len(f.paths) == 0 && f.scope == "" {
 		return fmt.Errorf("usage: repo unstage FILE... or --scope=scenario:name")
 	}
-	intent, err := confirmRepoMutation(core, "repo.unstage")
+	intent, err := confirmRepoMutation(core, "repo.unstage", review)
 	if err != nil {
 		return err
 	}
@@ -548,12 +492,7 @@ type untrackedCandidate struct {
 func mib(bytes int64) string { return fmt.Sprintf("%.2f MiB", float64(bytes)/1048576) }
 
 func runUntrackedList(core *cliapp.ScenarioApp, args []string) error {
-	jsonOut := false
-	for _, arg := range args {
-		if arg == "--json" {
-			jsonOut = true
-		}
-	}
+	jsonOut := slices.Contains(args, "--json")
 	resp, err := repoClientFactory(core).GetTrackedBinaries(context.Background(), connect.NewRequest(&repov1.GetTrackedBinariesRequest{}))
 	if err != nil {
 		return err
@@ -601,43 +540,25 @@ func ignoreOwnerLabel(ownerDir string) string {
 }
 
 func runUntrack(core *cliapp.ScenarioApp, args []string) error {
-	var path, pattern string
-	for _, arg := range args {
-		switch {
-		case strings.HasPrefix(arg, "--pattern="):
-			pattern = strings.TrimPrefix(arg, "--pattern=")
-		case !strings.HasPrefix(arg, "-"):
-			if path == "" {
-				path = arg
-			}
-		}
-	}
-	if path == "" {
-		return fmt.Errorf("usage: repo untrack PATH [--pattern=P]")
+	review := previewconfirmation.Parse(args)
+	args = review.Args
+	path, pattern, err := untrackTarget(args)
+	if err != nil {
+		return err
 	}
 	// Resolve the server-computed owner directory and ignore pattern for this
 	// path so the ignore rule lands in the convention-correct .gitignore, exactly
 	// as the UI remediation does. This also guards against untracking a path the
 	// server does not consider a removal candidate.
-	listResp, err := repoClientFactory(core).GetTrackedBinaries(context.Background(), connect.NewRequest(&repov1.GetTrackedBinariesRequest{}))
+	match, err := trackedRemovalCandidate(core, path)
 	if err != nil {
 		return err
-	}
-	var match *repov1.TrackedBinary
-	for _, b := range listResp.Msg.GetBinaries() {
-		if b.GetPath() == path {
-			match = b
-			break
-		}
-	}
-	if match == nil {
-		return fmt.Errorf("%s is not a tracked removal candidate; run 'repo untracked' to see the list", path)
 	}
 	ownerDir := match.GetOwnerDir()
 	if pattern == "" {
 		pattern = match.GetIgnorePattern()
 	}
-	intent, err := confirmRepoMutation(core, "repo.tracked-binaries.untrack")
+	intent, err := confirmRepoMutation(core, "repo.tracked-binaries.untrack", review)
 	if err != nil {
 		return err
 	}
@@ -668,36 +589,24 @@ type repoIntent struct {
 	intentID     string
 }
 
-func confirmRepoMutation(core *cliapp.ScenarioApp, operation string) (repoIntent, error) {
-	return confirmRepoMutationContext(core, operation, "")
+func confirmRepoMutation(core *cliapp.ScenarioApp, operation string, review previewconfirmation.Review) (repoIntent, error) {
+	return confirmRepoMutationContext(core, operation, "", review)
 }
 
-func confirmRepoMutationContext(core *cliapp.ScenarioApp, operation, subjectContext string) (repoIntent, error) {
+func confirmRepoMutationContext(core *cliapp.ScenarioApp, operation, subjectContext string, review previewconfirmation.Review) (repoIntent, error) {
 	client := humanControlClientFactory(core)
 	ctx := context.Background()
-	authorityResp, err := client.GetAuthorityStatus(ctx, connect.NewRequest(&humancontrolv1.GetAuthorityStatusRequest{}))
-	if err != nil {
+	if err := requireMutationAuthority(ctx, client); err != nil {
 		return repoIntent{}, err
-	}
-	if !authorityResp.Msg.CanMutate {
-		return repoIntent{}, formatAuthorityRefusal(authorityResp.Msg.AuthSource, authorityResp.Msg.Reason, authorityResp.Msg.RecoveryUrl)
 	}
 	previewResp, err := client.PrepareMutation(ctx, connect.NewRequest(&humancontrolv1.PrepareMutationRequest{Operation: operation, SubjectContext: subjectContext}))
 	if err != nil {
 		return repoIntent{}, err
 	}
 	preview := previewResp.Msg
-	fmt.Printf("Repository: %s\nBranch: %s\nRevision: %s\nSubject digest: %s\nStaged files (%d):\n", preview.RepositoryPath, preview.Branch, preview.ExpectedRevision, preview.SubjectDigest, preview.FileCount)
-	for _, path := range preview.StagedFiles {
-		fmt.Printf("  %s\n", path)
-	}
-	fmt.Print("Type 'confirm' to authorize this exact mutation: ")
-	line, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-	if readErr != nil && readErr != io.EOF {
-		return repoIntent{}, readErr
-	}
-	if strings.TrimSpace(line) != "confirm" {
-		return repoIntent{}, fmt.Errorf("mutation not confirmed")
+	printMutationPreview(preview)
+	if err := review.Verify(preview); err != nil {
+		return repoIntent{}, err
 	}
 	intentResp, err := client.ConfirmMutation(ctx, connect.NewRequest(&humancontrolv1.ConfirmMutationRequest{
 		Operation: operation, RepositoryId: preview.RepositoryId, SubjectContext: subjectContext,
@@ -760,35 +669,25 @@ func printCommitResult(parsed *commitResponse) {
 }
 
 func runCommit(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	f := parseCommitFlags(args)
 	if f.message == "" && !f.amend {
 		return fmt.Errorf("usage: repo commit [-m MESSAGE] [--conventional] [--amend] [--yes]")
 	}
 	client := humanControlClientFactory(core)
-	authorityResp, err := client.GetAuthorityStatus(context.Background(), connect.NewRequest(&humancontrolv1.GetAuthorityStatusRequest{}))
-	if err != nil {
+	if err := requireMutationAuthority(context.Background(), client); err != nil {
 		return err
-	}
-	if !authorityResp.Msg.CanMutate {
-		return formatAuthorityRefusal(authorityResp.Msg.AuthSource, authorityResp.Msg.Reason, authorityResp.Msg.RecoveryUrl)
 	}
 	previewResp, err := client.PrepareMutation(context.Background(), connect.NewRequest(&humancontrolv1.PrepareMutationRequest{Operation: "repo.commit"}))
 	if err != nil {
 		return err
 	}
 	preview := previewResp.Msg
-	fmt.Printf("Repository: %s\nBranch: %s\nRevision: %s\nSubject digest: %s\nStaged files (%d):\n", preview.RepositoryPath, preview.Branch, preview.ExpectedRevision, preview.SubjectDigest, preview.FileCount)
-	for _, path := range preview.StagedFiles {
-		fmt.Printf("  %s\n", path)
-	}
+	printMutationPreview(preview)
 	if !f.confirmed {
-		fmt.Print("Type 'confirm' to authorize this exact mutation: ")
-		line, readErr := bufio.NewReader(os.Stdin).ReadString('\n')
-		if readErr != nil && readErr != io.EOF {
-			return readErr
-		}
-		if strings.TrimSpace(line) != "confirm" {
-			return fmt.Errorf("mutation not confirmed")
+		if err := review.Verify(preview); err != nil {
+			return err
 		}
 	}
 	intentResp, err := client.ConfirmMutation(context.Background(), connect.NewRequest(&humancontrolv1.ConfirmMutationRequest{Operation: preview.Operation, ExpectedRevision: preview.ExpectedRevision, SubjectDigest: preview.SubjectDigest}))
@@ -912,4 +811,143 @@ func runSyncStatus(core *cliapp.ScenarioApp, args []string) error {
 	formatSyncActions(&resp)
 	formatSyncWarnings(&resp)
 	return nil
+}
+
+func (f diffFlags) validate() error {
+	if f.mode == "" && f.commit == "" {
+		return nil
+	}
+	if f.path == "" {
+		return fmt.Errorf("source mode requires --path=FILE")
+	}
+	if f.staged {
+		return fmt.Errorf("--staged cannot be combined with --commit or --mode")
+	}
+	if f.mode != "source" {
+		return fmt.Errorf("historical reads require --mode=source")
+	}
+	if !isFullCommitID(f.commit) {
+		return fmt.Errorf("source mode requires --commit with a full 40- or 64-character hexadecimal object ID")
+	}
+	return nil
+
+}
+
+func verifyStatusPages(client repoconnect.RepoServiceClient, first *repov1.GetRepoStatusResponse) error {
+	token := first.GetPage().GetNextPageToken()
+	returned := int(first.GetPage().GetReturnedEntries())
+	for token != "" {
+		page, pageErr := client.GetRepoStatus(context.Background(), connect.NewRequest(&repov1.GetRepoStatusRequest{PageSize: 512, PageToken: token}))
+		if pageErr != nil {
+			return pageErr
+		}
+		if page.Msg.GetPage().GetSnapshotId() != first.GetPage().GetSnapshotId() {
+			return fmt.Errorf("repository status changed between pages; retry status")
+		}
+		returned += int(page.Msg.GetPage().GetReturnedEntries())
+		token = page.Msg.GetPage().GetNextPageToken()
+	}
+	if first.GetPage() != nil && returned != int(first.GetPage().GetTotalEntries()) {
+		return fmt.Errorf("repository status response was incomplete (%d of %d entries)", returned, first.GetPage().GetTotalEntries())
+	}
+	return nil
+}
+
+func printSourceResponse(msg *repov1.GetRepoDiffResponse, f diffFlags) error {
+	parsed := sourceResponse{
+		RepoDir: msg.GetRepoDir(), Path: msg.GetPath(),
+		RequestedCommit: f.commit, ContentHash: msg.GetContentHash(),
+		ContentBytes: len([]byte(msg.GetFullContent())), Content: msg.GetFullContent(),
+	}
+	if f.json {
+		body, err := json.MarshalIndent(parsed, "", "  ")
+		if err != nil {
+			return err
+		}
+		cliutil.PrintJSON(body)
+		return nil
+	}
+	fmt.Printf("Source at requested commit %s\n", parsed.RequestedCommit)
+	fmt.Printf("Path: %s\n", parsed.Path)
+	fmt.Printf("Returned content bytes: %d\n", parsed.ContentBytes)
+	if parsed.ContentHash != "" {
+		fmt.Printf("SHA-256: %s\n", parsed.ContentHash)
+	} else {
+		fmt.Println("SHA-256: unavailable for this source representation")
+	}
+	fmt.Println("---")
+	fmt.Print(parsed.Content)
+	if parsed.Content != "" && !strings.HasSuffix(parsed.Content, "\n") {
+		fmt.Println()
+	}
+	return nil
+
+}
+
+func trackedRemovalCandidate(core *cliapp.ScenarioApp, path string) (*repov1.TrackedBinary, error) {
+	listResp, err := repoClientFactory(core).GetTrackedBinaries(context.Background(), connect.NewRequest(&repov1.GetTrackedBinariesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	var match *repov1.TrackedBinary
+	for _, b := range listResp.Msg.GetBinaries() {
+		if b.GetPath() == path {
+			match = b
+			break
+		}
+	}
+	if match == nil {
+		return nil, fmt.Errorf("%s is not a tracked removal candidate; run 'repo untracked' to see the list", path)
+	}
+	return match, nil
+}
+
+func printMutationPreview(preview *humancontrolv1.MutationPreview) {
+	fmt.Printf("Repository: %s\nBranch: %s\nRevision: %s\nSubject digest: %s\nStaged files (%d):\n", preview.RepositoryPath, preview.Branch, preview.ExpectedRevision, preview.SubjectDigest, preview.FileCount)
+	for _, path := range preview.StagedFiles {
+		fmt.Printf("  %s\n", path)
+	}
+}
+
+func requireMutationAuthority(ctx context.Context, client humancontrolconnect.HumanControlServiceClient) error {
+	authorityResp, err := client.GetAuthorityStatus(ctx, connect.NewRequest(&humancontrolv1.GetAuthorityStatusRequest{}))
+	if err != nil {
+		return err
+	}
+	if !authorityResp.Msg.CanMutate {
+		return formatAuthorityRefusal(authorityResp.Msg.AuthSource, authorityResp.Msg.Reason, authorityResp.Msg.RecoveryUrl)
+	}
+	return nil
+}
+
+func setBlameLine(request *repov1.GetBlameRequest, arg string) error {
+	name, raw, _ := strings.Cut(arg, "=")
+	value, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil {
+		return fmt.Errorf("invalid %s value: %w", name, err)
+	}
+	if name == "--start" {
+		request.StartLine = int32(value)
+	} else {
+		request.EndLine = int32(value)
+	}
+	return nil
+}
+
+func untrackTarget(args []string) (string, string, error) {
+	var path, pattern string
+	for _, arg := range args {
+		switch {
+		case strings.HasPrefix(arg, "--pattern="):
+			pattern = strings.TrimPrefix(arg, "--pattern=")
+		case !strings.HasPrefix(arg, "-"):
+			if path == "" {
+				path = arg
+			}
+		}
+	}
+	if path == "" {
+		return "", "", fmt.Errorf("usage: repo untrack PATH [--pattern=P]")
+	}
+	return path, pattern, nil
 }

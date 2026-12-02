@@ -70,7 +70,9 @@ describe("queued stage selections", () => {
   });
 
   it("blocks a commit while a captured selection still overlaps the staged index", () => {
-    const queue = [{ ...appendStageSelection([], ["extra.go", "extra_test.go"], "selection")[0]!, state: "awaiting_unstage" as const }];
+    const [selection] = appendStageSelection([], ["extra.go", "extra_test.go"], "selection");
+    if (!selection) throw new Error("fixture requires a queue item");
+    const queue = [{ ...selection, state: "awaiting_unstage" as const }];
     expect(queuedSelectionAwaitingUnstage(queue, ["current.go", "extra.go"])?.id).toBe("selection");
     expect(queuedSelectionAwaitingUnstage(queue, ["current.go"])).toBeUndefined();
   });

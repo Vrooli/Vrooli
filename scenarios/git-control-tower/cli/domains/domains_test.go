@@ -17,8 +17,8 @@ func TestSubcommandGroupsRegistersExpectedDomains(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubcommandGroups: %v", err)
 	}
-	if len(groups) != 8 {
-		t.Fatalf("SubcommandGroups() returned %d groups, want 8", len(groups))
+	if len(groups) != 9 {
+		t.Fatalf("SubcommandGroups() returned %d groups, want 9", len(groups))
 	}
 
 	got := make(map[string]int, len(groups))
@@ -37,6 +37,7 @@ func TestSubcommandGroupsRegistersExpectedDomains(t *testing.T) {
 		"audit":    1,
 		"baseline": 15, // 6 record/lifecycle verbs + collection/path evidence + 7 engagement verbs
 		"message":  10, // collection/check, staged/worktree drafting, retry, paged evidence, and typed metrics
+		"release":  18, // Release Desk: open/read/check/refresh, staged AI text jobs, edits and handoff; no save or publish
 	}
 	for name, count := range want {
 		if got[name] != count {

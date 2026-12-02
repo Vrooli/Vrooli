@@ -4,8 +4,7 @@ import {
   Share2,
   RefreshCw,
   Search,
-  Settings
-} from "lucide-react";
+  Settings, GitCompareArrows } from "lucide-react";
 import type { RepoStatus, HealthResponse, SyncStatusResponse } from "../lib/api";
 import type { ViewingCommit } from "./HistoryModeHeader";
 import type { ViewingFileBlame } from "./BlameModeHeader";
@@ -39,6 +38,8 @@ interface StatusHeaderProps {
   onOpenUpstreamInfo?: () => void;
   onOpenFileSearch?: () => void;
   onOpenReview?: () => void;
+  /** Opens Release Desk mode (compare two branches and draft release notes). */
+  onOpenReleaseDesk?: () => void;
   onOpenSourceDistributions?: () => void;
   viewingCommit?: ViewingCommit | null;
   onExitHistoryMode?: () => void;
@@ -69,6 +70,7 @@ export function StatusHeader({
   onOpenUpstreamInfo,
   onOpenFileSearch,
   onOpenReview,
+  onOpenReleaseDesk,
   onOpenSourceDistributions,
   viewingCommit,
   onExitHistoryMode,
@@ -160,6 +162,25 @@ export function StatusHeader({
         >
           <ClipboardCheck className="h-4 w-4 text-slate-400" />
         </IconButton>
+
+        {onOpenReleaseDesk && (
+          <div className="group relative">
+            <IconButton
+              onClick={onOpenReleaseDesk}
+              aria-label="Release Desk"
+              size="xs"
+              surface="ghost"
+              aria-describedby="release-desk-entry-hint"
+              data-testid="release-desk-button"
+            >
+              <GitCompareArrows className="h-4 w-4 text-sky-400" />
+            </IconButton>
+            <div id="release-desk-entry-hint" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-64 rounded-lg border border-slate-700 bg-slate-900 p-3 text-xs leading-relaxed text-slate-300 shadow-lg group-hover:visible group-focus-within:visible">
+              <strong className="block text-sm text-sky-300">Release Desk</strong>
+              Compare branches and draft the pull request and release notes. You review the draft before sharing.
+            </div>
+          </div>
+        )}
 
         {onOpenSourceDistributions && <IconButton onClick={onOpenSourceDistributions} aria-label="Source distributions" size="xs" surface="ghost" title="Source distributions" data-testid="source-distributions-button"><Share2 className="h-4 w-4 text-cyan-400" /></IconButton>}
 

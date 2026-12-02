@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import { ProposalsSection } from "./ProposalsSection";
 import { useProposals } from "../../lib/hooks-proposals";
 
@@ -15,7 +16,7 @@ describe("ProposalsSection", () => {
       data: undefined,
     } as never);
 
-    render(<ProposalsSection repoId="repo" onOpen={vi.fn()}><div /></ProposalsSection>);
+    renderWithProviders(<ProposalsSection repoId="repo" onOpen={vi.fn()}><div /></ProposalsSection>);
 
     expect(screen.getByTestId("proposal-inbox-error")).toHaveTextContent("Proposal inbox is unavailable");
     fireEvent.click(screen.getByTestId("proposal-inbox-retry"));

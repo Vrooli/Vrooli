@@ -781,47 +781,8 @@ func (s *Service) GetSnapshotStatus(ctx context.Context, req SnapshotStatusReque
 	out.RunID = intent.Run.RunID
 	out.RunStatus = intent.Status
 	out.Error = intent.Error
-	pending := intent.PendingCapture()
+	return s.statusFromSnapshotIntent(ctx, req, intent, out)
 
-	st, serr := s.exec.RunStatus(ctx, intent.Scenario, intent.Run.RunID)
-	if serr == nil {
-		out.RunStatus = st.Status
-		out.RecommendedNextCheckSeconds = st.RecommendedNextCheckSeconds
-		if !st.Terminal && !req.Wait {
-			out.Status = "pending"
-			return out, nil
-		}
-	} else if req.Wait || intent.Status == "pending" {
-		return SnapshotStatus{}, serr
-	}
-
-	if intent.Status == "ready" {
-		if manifest, err := s.Get(ctx, req.RepoID, req.Scenario, req.Branch, req.Name); err == nil {
-			m := manifest
-			out.Baseline = &m
-			out.RunID = m.RunID()
-			return out, nil
-		}
-		out.Status = "failed"
-		out.Error = "snapshot intent says ready but baseline manifest is missing"
-		return out, nil
-	}
-	if intent.Status == "failed" {
-		return out, nil
-	}
-
-	res, ferr := s.FinalizeCapture(ctx, pending)
-	if ferr != nil {
-		out.Status = "failed"
-		out.Error = ferr.Error()
-		return out, nil
-	}
-	out.Status = "ready"
-	out.Error = ""
-	out.RunStatus = "passed"
-	out.Baseline = &res.Manifest
-	out.RunID = res.Manifest.RunID()
-	return out, nil
 }
 
 // PendingSnapshotCaptures reconstructs pending snapshot finalizers after an API
@@ -1113,18 +1074,8 @@ type GetDiffResultRequest struct {
 // terminal but uncached (finalize lost to a crash) → recompute once on demand
 // and cache it. The returned CachedDiff.Status is one of in_progress | ready.
 func (s *Service) GetDiffResult(ctx context.Context, req GetDiffResultRequest) (CachedDiff, int, error) {
-	if req.RunID == "" && req.Latest {
-		intent, ok, err := s.storage.LatestDiffIntent(req.RepoID, req.Scenario, req.Branch, req.Name)
-		if err != nil {
-			return CachedDiff{}, 0, err
-		}
-		if !ok {
-			return CachedDiff{}, 0, fmt.Errorf("no diff run found for baseline %q (start one with `baseline diff --scenario %s --name %s`)", req.Name, req.Scenario, req.Name)
-		}
-		req.RunID = intent.CurRunID
-	}
-	if strings.TrimSpace(req.RunID) == "" {
-		return CachedDiff{}, 0, fmt.Errorf("run id is required")
+	if err := s.resolveDiffRun(&req); err != nil {
+		return CachedDiff{}, 0, err
 	}
 	cached, ok, err := s.storage.LoadDiffResult(req.RepoID, req.Scenario, req.Branch, req.Name, req.RunID)
 	if err != nil {
@@ -1313,4 +1264,64 @@ func (s *Service) unpinRun(ctx context.Context, m BaselineManifest) error {
 		return fmt.Errorf("baseline has no retained run")
 	}
 	return s.runs.UnpinRun(ctx, m.Scenario, runID, PinOwner(m.Name))
+}
+
+func (s *Service) statusFromSnapshotIntent(ctx context.Context, req SnapshotStatusRequest, intent SnapshotIntent, out SnapshotStatus) (SnapshotStatus, error) {
+	st, serr := s.exec.RunStatus(ctx, intent.Scenario, intent.Run.RunID)
+	if serr == nil {
+		out.RunStatus = st.Status
+		out.RecommendedNextCheckSeconds = st.RecommendedNextCheckSeconds
+		if !st.Terminal && !req.Wait {
+			out.Status = "pending"
+			return out, nil
+		}
+	} else if req.Wait || intent.Status == "pending" {
+		return SnapshotStatus{}, serr
+	}
+
+	if intent.Status == "ready" {
+		if manifest, err := s.Get(ctx, req.RepoID, req.Scenario, req.Branch, req.Name); err == nil {
+			m := manifest
+			out.Baseline = &m
+			out.RunID = m.RunID()
+			return out, nil
+		}
+		out.Status = "failed"
+		out.Error = "snapshot intent says ready but baseline manifest is missing"
+		return out, nil
+	}
+	if intent.Status == "failed" {
+		return out, nil
+	}
+
+	res, ferr := s.FinalizeCapture(ctx, intent.PendingCapture())
+	if ferr != nil {
+		out.Status = "failed"
+		out.Error = ferr.Error()
+		return out, nil
+	}
+	out.Status = "ready"
+	out.Error = ""
+	out.RunStatus = "passed"
+	out.Baseline = &res.Manifest
+	out.RunID = res.Manifest.RunID()
+	return out, nil
+
+}
+
+func (s *Service) resolveDiffRun(req *GetDiffResultRequest) error {
+	if req.RunID == "" && req.Latest {
+		intent, ok, err := s.storage.LatestDiffIntent(req.RepoID, req.Scenario, req.Branch, req.Name)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return fmt.Errorf("no diff run found for baseline %q (start one with `baseline diff --scenario %s --name %s`)", req.Name, req.Scenario, req.Name)
+		}
+		req.RunID = intent.CurRunID
+	}
+	if strings.TrimSpace(req.RunID) == "" {
+		return fmt.Errorf("run id is required")
+	}
+	return nil
 }

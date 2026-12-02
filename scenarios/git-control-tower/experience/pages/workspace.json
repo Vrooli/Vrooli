@@ -17,7 +17,11 @@
     { "statement": "Mobile chrome stays pinned and safely tappable at the device edge." }
   ],
   "states": [
-    { "id": "default", "description": "Repository workspace loaded with status chrome, panel navigation, and the primary review surface." },
+    { "id": "default", "description": "Repository workspace loaded with status chrome, panel navigation, and the primary review surface.", "setup": { "route": "/" } },
+    { "id": "mobile-changes", "description": "Changes is the active phone panel.", "setup": { "query": { "primary": "changes" } } },
+    { "id": "mobile-diff", "description": "Diff is the active phone panel.", "setup": { "query": { "primary": "diff" } } },
+    { "id": "grouped-changes", "description": "Production Changes panel with deterministic local changes across two target kinds.", "setup": { "route": "/experience-fixtures/changes.html", "query": { "view": "grouped" } } },
+    { "id": "attributed-changes", "description": "Production Changes panel with a deterministic attributed file.", "setup": { "route": "/experience-fixtures/changes.html", "query": { "view": "flat" } } },
     { "id": "loading", "description": "Initial health and repository status requests are in flight." },
     { "id": "request-error", "description": "A git operation or status request failed and is surfaced as a toast." },
     { "id": "history-mode", "description": "A previous commit is selected; the file list and diff inspect that commit instead of the working tree." },
@@ -185,7 +189,7 @@
       "statement": "Grouped Changes identifies repository target kinds with non-collapsible bands.",
       "tier": "machine",
       "elements": ["kind-band"],
-      "states": ["default"],
+      "states": ["grouped-changes"],
       "viewports": ["mobile"]
     },
     {
@@ -203,7 +207,7 @@
       "statement": "An attributed run chip is large enough to tap on mobile.",
       "tier": "machine",
       "elements": ["run-chip"],
-      "states": ["default"],
+      "states": ["attributed-changes"],
       "viewports": ["mobile"]
     },
     {
@@ -242,7 +246,7 @@
       "statement": "The Changes panel is present as the anchored surface for mobile scroll-restoration evidence.",
       "tier": "machine",
       "elements": ["changes-panel"],
-      "states": ["default"],
+      "states": ["mobile-changes"],
       "viewports": ["mobile"]
     },
     {
@@ -251,7 +255,7 @@
       "statement": "The Changes panel is present as the anchored surface for selection-toolbar evidence.",
       "tier": "machine",
       "elements": ["changes-panel"],
-      "states": ["default"],
+      "states": ["mobile-changes"],
       "viewports": ["mobile"]
     },
     {
@@ -260,7 +264,7 @@
       "statement": "The diff panel is present as the anchored surface for mobile footer evidence.",
       "tier": "machine",
       "elements": ["diff-panel"],
-      "states": ["default"],
+      "states": ["mobile-diff"],
       "viewports": ["mobile"]
     },
     {

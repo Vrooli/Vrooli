@@ -265,3 +265,7 @@ Several API surfaces do not have CLI commands yet (for example descriptor-aware
 EvidenceService history/search, visual capture, agent runs, tidiness, SSH key
 management, and credentials). EvidenceService is intentionally UI-first;
 agents use Test Genie's canonical runs CLI and GCT's baseline commands.
+
+## Release Desk
+
+Use `git-control-tower release open --help` for branch selection. Inspect the pinned snapshot with `release area` and `release evidence`. Start summaries with `release summarize` and poll with `release get` under the same authority to advance queued work. Use `release themes`, then `release draft` and `release handoff`. Each command accepts `--help`.

@@ -34,6 +34,8 @@ export interface UrlState {
   agentRunId?: string;
   /** Durable source-ramp distribution opened from the repository workspace */
   sourceDistributionId?: string;
+  /** Release Desk mode: a desk ID, "choose" for the branch chooser, or "" to resume the latest desk. */
+  release?: string;
 }
 
 /**
@@ -106,6 +108,11 @@ export function parseUrlState(search: string): UrlState {
     state.sourceDistributionId = sourceDistributionId;
   }
 
+  const release = params.get("release");
+  if (release !== null) {
+    state.release = release === "resume" ? "" : release;
+  }
+
   return state;
 }
 
@@ -114,6 +121,7 @@ export function parseUrlState(search: string): UrlState {
  */
 export function buildUrlSearch(state: UrlState): string {
   const params = new URLSearchParams();
+  if (state.release !== undefined) params.set("release", state.release || "resume");
   if (state.proposal) params.set("proposal", state.proposal);
   if (state.proposalFile) params.set("proposalFile", state.proposalFile);
   if (state.proposalRevision) params.set("proposalRevision", String(state.proposalRevision));

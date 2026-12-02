@@ -45,13 +45,9 @@ func retry(ctx cliapp.OperationContext) (*v1.StagedMessageJob, error) {
 	if jobID == "" || digest == "" || key == "" {
 		return nil, fmt.Errorf("a saved job ID, --snapshot, and --request-key are required")
 	}
-	mode := v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK
-	switch strings.ToLower(strings.TrimSpace(ctx.Flag("mode"))) {
-	case "quick":
-	case "deep":
-		mode = v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP
-	default:
-		return nil, fmt.Errorf("--mode must be quick or deep")
+	mode, err := messageMode(ctx.Flag("mode"))
+	if err != nil {
+		return nil, err
 	}
 	r, err := clientFactory(ctx.Core()).RetryStagedMessage(context.Background(), connect.NewRequest(&v1.RetryStagedMessageRequest{
 		RepositoryId: ctx.Flag("repo-id"), JobId: jobID, SnapshotDigest: digest, RequestKey: key, Mode: mode,
@@ -71,13 +67,9 @@ func startWorktree(ctx cliapp.OperationContext) (*v1.StagedMessageJob, error) {
 	if key == "" {
 		return nil, fmt.Errorf("--request-key is required")
 	}
-	mode := v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK
-	switch strings.ToLower(strings.TrimSpace(ctx.Flag("mode"))) {
-	case "quick":
-	case "deep":
-		mode = v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP
-	default:
-		return nil, fmt.Errorf("--mode must be quick or deep")
+	mode, err := messageMode(ctx.Flag("mode"))
+	if err != nil {
+		return nil, err
 	}
 	note := ctx.Flag("note")
 	if len(note) > 4000 {
@@ -129,23 +121,9 @@ func start(ctx cliapp.OperationContext) (*v1.StagedMessageJob, error) {
 	if parent != "" && collection != "" {
 		return nil, fmt.Errorf("choose either --collection for a new draft or --continue-from for deeper investigation")
 	}
-	contexts := ctx.FlagValues("context-id")
-	if len(contexts) > 20 {
-		return nil, fmt.Errorf("select at most 20 context IDs")
-	}
-	seen := map[string]bool{}
-	for _, id := range contexts {
-		if strings.TrimSpace(id) == "" || seen[id] {
-			return nil, fmt.Errorf("context IDs must be nonempty and unique")
-		}
-		seen[id] = true
-	}
-	note := ctx.Flag("note")
-	if len(note) > 4000 {
-		return nil, fmt.Errorf("--note exceeds 4000 UTF-8 bytes")
-	}
-	if parent != "" && (len(contexts) > 0 || note != "") {
-		return nil, fmt.Errorf("continuation preserves the original context and note; omit --context-id and --note")
+	contexts, note, err := draftContext(ctx, parent)
+	if err != nil {
+		return nil, err
 	}
 	r, err := clientFactory(ctx.Core()).StartStagedMessage(context.Background(), connect.NewRequest(&v1.StartStagedMessageRequest{RepositoryId: ctx.Flag("repo-id"), CollectionId: collection, SnapshotDigest: digest, SelectedContextIds: contexts, RequestKey: key, OperatorNote: note, ContinuationOfJobId: parent}))
 	if err != nil {
@@ -168,18 +146,9 @@ func evidence(ctx cliapp.OperationContext) (*v1.ReadStagedMessageEvidenceRespons
 		return nil, fmt.Errorf("--max-bytes must be 1024 through 49152")
 	}
 	inventory := ctx.BoolFlag("inventory")
-	var ids []uint32
-	seen := map[uint64]bool{}
-	for _, value := range ctx.FlagValues("file-id") {
-		id, err := strconv.ParseUint(value, 10, 32)
-		if err != nil || id < 1 || id > 4096 || seen[id] {
-			return nil, fmt.Errorf("--file-id must be a unique stable ID from 1 through 4096")
-		}
-		seen[id] = true
-		ids = append(ids, uint32(id))
-	}
-	if len(ids) > 64 || (len(ids) > 0 && (inventory || cursor != 0)) {
-		return nil, fmt.Errorf("select at most 64 file IDs without --inventory or a nonzero --cursor")
+	ids, err := evidenceIDs(ctx.FlagValues("file-id"), inventory, cursor)
+	if err != nil {
+		return nil, err
 	}
 	r, err := clientFactory(ctx.Core()).ReadStagedMessageEvidence(context.Background(), connect.NewRequest(&v1.ReadStagedMessageEvidenceRequest{RepositoryId: ctx.Flag("repo-id"), JobId: id, SnapshotDigest: digest, Cursor: uint32(cursor), MaxBytes: uint32(limit), InventoryOnly: inventory, FileIds: ids}))
 	if err != nil {
@@ -209,12 +178,8 @@ func job(action string) func(cliapp.OperationContext) (*v1.StagedMessageJob, err
 			return nil, fmt.Errorf("a job ID or --request-key is required")
 		}
 		req := &v1.StagedMessageJobRequest{RepositoryId: ctx.Flag("repo-id"), JobId: id, RequestKey: key}
-		if action == "wait" {
-			seconds, err := strconv.Atoi(ctx.Flag("timeout"))
-			if err != nil || seconds < 1 || seconds > 55 {
-				return nil, fmt.Errorf("--timeout must be 1 through 55 seconds")
-			}
-			req.TimeoutSeconds = int32(seconds)
+		if err := setJobTimeout(req, action, ctx); err != nil {
+			return nil, err
 		}
 		client := clientFactory(ctx.Core())
 		var r *connect.Response[v1.StagedMessageJob]
@@ -284,4 +249,66 @@ func jobReport(_ cliapp.OperationContext, r *v1.StagedMessageJob) cliapp.Operati
 		report.NextSteps = []string{"Review the result before filling the commit editor. Repository commit remains a separate action."}
 	}
 	return report
+}
+
+func messageMode(raw string) (v1.StagedMessageMode, error) {
+	mode := v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "quick":
+	case "deep":
+		mode = v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP
+	default:
+		return mode, fmt.Errorf("--mode must be quick or deep")
+	}
+	return mode, nil
+}
+
+func draftContext(ctx cliapp.OperationContext, parent string) ([]string, string, error) {
+	contexts := ctx.FlagValues("context-id")
+	if len(contexts) > 20 {
+		return nil, "", fmt.Errorf("select at most 20 context IDs")
+	}
+	seen := map[string]bool{}
+	for _, id := range contexts {
+		if strings.TrimSpace(id) == "" || seen[id] {
+			return nil, "", fmt.Errorf("context IDs must be nonempty and unique")
+		}
+		seen[id] = true
+	}
+	note := ctx.Flag("note")
+	if len(note) > 4000 {
+		return nil, "", fmt.Errorf("--note exceeds 4000 UTF-8 bytes")
+	}
+	if parent != "" && (len(contexts) > 0 || note != "") {
+		return nil, "", fmt.Errorf("continuation preserves the original context and note; omit --context-id and --note")
+	}
+	return contexts, note, nil
+}
+
+func evidenceIDs(values []string, inventory bool, cursor uint64) ([]uint32, error) {
+	var ids []uint32
+	seen := map[uint64]bool{}
+	for _, value := range values {
+		id, err := strconv.ParseUint(value, 10, 32)
+		if err != nil || id < 1 || id > 4096 || seen[id] {
+			return nil, fmt.Errorf("--file-id must be a unique stable ID from 1 through 4096")
+		}
+		seen[id] = true
+		ids = append(ids, uint32(id))
+	}
+	if len(ids) > 64 || (len(ids) > 0 && (inventory || cursor != 0)) {
+		return nil, fmt.Errorf("select at most 64 file IDs without --inventory or a nonzero --cursor")
+	}
+	return ids, nil
+}
+
+func setJobTimeout(req *v1.StagedMessageJobRequest, action string, ctx cliapp.OperationContext) error {
+	if action == "wait" {
+		seconds, err := strconv.ParseInt(ctx.Flag("timeout"), 10, 32)
+		if err != nil || seconds < 1 || seconds > 55 {
+			return fmt.Errorf("--timeout must be 1 through 55 seconds")
+		}
+		req.TimeoutSeconds = int32(seconds)
+	}
+	return nil
 }

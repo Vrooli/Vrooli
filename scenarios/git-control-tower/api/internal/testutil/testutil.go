@@ -8,3 +8,20 @@
 // helpers depend on testing.T, httptest, and deterministic fake state without
 // leaking those choices into runtime code.
 package testutil
+
+import (
+	"os"
+	"strings"
+)
+
+// FixtureGitEnv prevents inherited repository, index, hook and config settings
+// from redirecting a fixture command outside its temporary repository.
+func FixtureGitEnv() []string {
+	var env []string
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(strings.ToUpper(entry), "GIT_") {
+			env = append(env, entry)
+		}
+	}
+	return append(env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_TEMPLATE_DIR=", "GIT_ALLOW_PROTOCOL=")
+}

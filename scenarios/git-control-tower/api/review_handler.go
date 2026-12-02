@@ -98,7 +98,7 @@ func (s *Server) startReviewRun(ctx context.Context, repoID int64, repoDir strin
 	}
 	jobID := uuid.New().String()
 	s.reviewJobStore.CreateWithIdempotency(jobID, idempotencyKey, checks, scenarioName, detailCount, thresholds)
-	go s.executeReviewRun(jobID, scenarioName, checks, repoID, repoDir)
+	go s.executeReviewRun(context.WithoutCancel(ctx), jobID, scenarioName, checks, repoID, repoDir)
 	return ReviewRunResponse{JobID: jobID}, nil
 }
 
@@ -234,8 +234,8 @@ func (s *Server) buildReviewSummary(ctx context.Context, repoID int64, repoDir, 
 }
 
 // executeReviewRun runs checks in the background and updates the job store.
-func (s *Server) executeReviewRun(jobID, scenarioName string, checks []string, repoID int64, repoDir string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+func (s *Server) executeReviewRun(parent context.Context, jobID, scenarioName string, checks []string, repoID int64, repoDir string) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 
 	var wg sync.WaitGroup

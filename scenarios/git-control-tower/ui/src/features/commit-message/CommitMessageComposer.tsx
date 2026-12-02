@@ -171,8 +171,8 @@ export function CommitMessageComposer({ value, onChange, repoId, stagedCount, st
           {terminalJob?.errorCode && <span className="w-full text-slate-400">Failure category: {terminalJob.errorCode}</span>}
           {terminalJob?.tokensKnown && <span className="w-full text-slate-400">Agent tokens used: {String(terminalJob.tokensUsed)}</span>}
           {terminalJob && <span className="w-full text-slate-400">{terminalJob.chargeKnown ? `Marginal charge: ${formatMicroUSD(terminalJob.chargeMicroUsd)} USD` : "Marginal charge unknown; token counts are not a charge estimate"}</span>}
-          {terminalJob && terminalJob.executionStartedKnown === false && <span className="w-full text-slate-400">Agent start status unknown</span>}
-          {terminalJob && terminalJob.executionStartedKnown && terminalJob.executionStarted === false && <span className="w-full text-slate-400">Agent did not start</span>}
+          {terminalJob && !terminalJob.executionStartedKnown && <span className="w-full text-slate-400">Agent start status unknown</span>}
+          {terminalJob && terminalJob.executionStartedKnown && !terminalJob.executionStarted && <span className="w-full text-slate-400">Agent did not start</span>}
           {terminalJob?.errorCode === "provider_admission_maintenance" && <span className="w-full text-slate-400">Retry is paused until Workspace Sandbox reports ready.</span>}
           {terminalJob?.phase && <span className="w-full text-slate-400">Last stage: {terminalJob.phase}{elapsedSeconds !== undefined && Number.isFinite(elapsedSeconds) ? ` · elapsed ${elapsedSeconds}s` : ""}</span>}
           {suggestions.job?.executionId && <a className="w-full text-cyan-200 underline" href={workflowExecutionLink(suggestions.job.executionId, window.location.hostname, window.location.protocol)} target="_blank" rel="noreferrer">Open workflow execution</a>}

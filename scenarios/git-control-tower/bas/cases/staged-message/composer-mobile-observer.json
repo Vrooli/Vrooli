@@ -6,7 +6,9 @@
     "version": "1",
     "labels": {
       "reset": "none",
-      "safety": "observer"
+      "safety": "observer",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
     },
     "execution_mode": "observer"
   },

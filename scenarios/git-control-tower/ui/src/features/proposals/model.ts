@@ -1,7 +1,7 @@
+import { TrailerResolution } from "@vrooli/proto-types/git-control-tower/v1/shared/trailers_pb";
 import {
   FileChangeKind,
   FreshnessState,
-  TrailerResolution,
   type Proposal,
 } from "@vrooli/proto-types/git-control-tower/v1/proposals/proposals_pb";
 

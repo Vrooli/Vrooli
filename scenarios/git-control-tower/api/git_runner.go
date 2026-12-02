@@ -273,7 +273,7 @@ func httpsCredentialEnv(base []string, username, token string) ([]string, func()
 
 // createAskpassScript writes a temporary shell script that echoes GIT_USERNAME/GIT_PASSWORD.
 func createAskpassScript() (string, error) {
-	askpassScript := "#!/bin/sh\ncase \"$1\" in\n  *[Uu]sername*) echo \"$GIT_USERNAME\" ;;\n  *[Pp]assword*) echo \"$GIT_PASSWORD\" ;;\nesac"
+	askpassScript := "#!/bin/sh\ncase \"$1\" in\n  *[Uu]sername*) echo \"$GIT_USERNAME\" ;;\n  *[Pp]assword*) echo \"$GIT_PASSWORD\" ;;\nesac" // #nosec G101 -- The script references environment variable names; the credential is supplied at execution.
 	tmpFile, err := os.CreateTemp("", "git-askpass-*.sh")
 	if err != nil {
 		return "", fmt.Errorf("failed to create askpass script: %w", err)

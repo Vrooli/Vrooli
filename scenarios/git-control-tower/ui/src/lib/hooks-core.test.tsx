@@ -37,7 +37,7 @@ describe("core repo hooks", () => {
 
     const reader = renderHookWithQueryClient(() => useRepoStatus("status-load"), { queryClient: writer.queryClient });
     await waitFor(() => expect(reader.result.current.data?.files.unstaged).toEqual(["visible.ts"]));
-    expect(mockFetchRepoStatus).toHaveBeenCalledWith("status-load");
+    expect(mockFetchRepoStatus).toHaveBeenCalledWith("status-load", false, expect.any(AbortSignal));
     act(() => finishStage({ success: true, staged: ["other.ts"], timestamp: "now" }));
   });
 

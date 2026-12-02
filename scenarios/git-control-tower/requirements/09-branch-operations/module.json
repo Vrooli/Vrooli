@@ -29,8 +29,8 @@
         },
         {
           "type": "test",
-          "ref": "bas/cases/04-branch-operations/api/branches.json",
-          "phase": "e2e",
+          "ref": "api/repository_surface_transport_test.go",
+          "phase": "unit",
           "status": "implemented",
           "notes": "Validates branch list endpoint shape"
         },

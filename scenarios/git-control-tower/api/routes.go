@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"database/sql"
+	"fmt"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/provenance"
+	"net/http"
+	"strings"
 )
 
 // DOC: docs/reference/api-endpoints.md
@@ -17,10 +22,7 @@ func (s *Server) setupRoutes() {
 	s.router.Use(provenance.Middleware(provenance.CLIUtilVerifier{}))
 	// Health endpoint at both root (for infrastructure) and /api/v1 (for clients)
 	// Uses api-core/health for standardized response format
-	healthHandler := health.New().
-		Version("1.0.0").
-		Check(health.DB(s.db.Primary()), health.Critical).
-		Handler()
+	healthHandler := s.repositoryHealthHandler(s.db.Primary())
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")
 	// Advisory drafts are exposed through AdvisoryService.Draft. The mention
@@ -63,4 +65,26 @@ func (s *Server) setupRoutes() {
 	// Connect-RPC handlers (proto-first surface). Worktree is the first
 	// proto+Connect domain in GCT; see api/connect_wiring.go.
 	s.mountConnectHandlers()
+}
+
+// A fresh installation can open its first repository even if the repository
+// dependency is degraded. Database and Git availability gate core operations.
+func (s *Server) repositoryHealthHandler(db *sql.DB) http.HandlerFunc {
+	return health.New().Version("1.0.0").
+		Check(health.DB(db), health.Critical).
+		Check(health.Func("git", func(ctx context.Context) error {
+			_, err := s.git.LookPath()
+			return err
+		}), health.Critical).
+		Check(health.Func("repository", func(ctx context.Context) error {
+			repo, err := s.repos.ResolveID(ctx, 0)
+			if err != nil {
+				return err
+			}
+			out, err := s.git.RevParse(ctx, repo.Path, "--is-inside-work-tree")
+			if err == nil && strings.TrimSpace(string(out)) != "true" {
+				return fmt.Errorf("active repository is outside a work tree")
+			}
+			return err
+		}), health.Optional).Handler()
 }

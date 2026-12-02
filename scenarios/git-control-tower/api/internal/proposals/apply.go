@@ -307,12 +307,7 @@ func verifyIndex(ctx context.Context, git Git, proposal Proposal) ([]string, err
 	for _, file := range proposal.Files {
 		entry, inIndex := entries[file.Path]
 		_, isStaged := stagedSet[file.Path]
-		switch {
-		case !isStaged:
-			mismatch = append(mismatch, file.Path)
-		case file.Deleted && inIndex:
-			mismatch = append(mismatch, file.Path)
-		case !file.Deleted && (!inIndex || entry.BlobID != file.BlobID || entry.Mode != file.Mode):
+		if !isStaged || !matchesIndex(file, entry, inIndex) {
 			mismatch = append(mismatch, file.Path)
 		}
 	}

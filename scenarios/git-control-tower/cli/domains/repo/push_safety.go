@@ -3,7 +3,9 @@ package repo
 import (
 	"context"
 	"flag"
+
 	"fmt"
+	"git-control-tower/cli/internal/previewconfirmation"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -84,6 +86,8 @@ func runRecoveryStatus(core *cliapp.ScenarioApp, args []string) error {
 }
 
 func runPrepareRecovery(core *cliapp.ScenarioApp, args []string) error {
+	review := previewconfirmation.Parse(args)
+	args = review.Args
 	fs := flag.NewFlagSet("prepare-push-recovery", flag.ContinueOnError)
 	fingerprint := ""
 	fs.StringVar(&fingerprint, "fingerprint", "", "Exact reviewed preview identity")
@@ -103,7 +107,7 @@ func runPrepareRecovery(core *cliapp.ScenarioApp, args []string) error {
 	}
 	formatPushSafety(r.Msg)
 	fmt.Println("Preparation excludes every version of the blocked paths from outgoing commits. It preserves other paths and committed history in isolated artifacts. It does not back up live files or the index, add ignore rules, apply history, or push. It may require several copies of committed history on disk.")
-	i, e := confirmRepoMutationContext(core, "repo.recovery.prepare", fingerprint)
+	i, e := confirmRepoMutationContext(core, "repo.recovery.prepare", fingerprint, review)
 	if e != nil {
 		return e
 	}

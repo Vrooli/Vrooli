@@ -47,22 +47,15 @@ func applyExecutionReceiptFields(next *reviewjobs.Job, job reviewjobs.Job, ex Ex
 	// error. Do not leave a recovered job carrying a stale failure category.
 	next.ErrorCode = ex.ErrorCode
 	next.Retryable = ex.Retryable
-	if ex.ExecutionStartedKnown {
-		next.ExecutionStarted, next.ExecutionStartedKnown = ex.ExecutionStarted, true
-	} else if ex.ErrorCode == "provider_admission_maintenance" {
-		// Backward-compatible workflow projections may carry the stable
-		// maintenance terminal receipt without the new evidence bit.
-		next.ExecutionStarted = false
-		next.ExecutionStartedKnown = true
-	} else if ex.Status == "succeeded" {
-		// A completed drafting workflow proves that its child runner ran.
-		next.ExecutionStarted, next.ExecutionStartedKnown = true, true
-	}
-	if ex.TokensKnown {
-		next.TokensUsed, next.TokensKnown = ex.TokensUsed, true
-	}
-	if ex.ChargeKnown {
-		next.ChargeMicroUSD, next.ChargeKnown = ex.ChargeMicroUSD, true
+	applyKnownExecutionUsage(next, ex)
+	if !ex.ExecutionStartedKnown {
+		switch {
+		case ex.ErrorCode == "provider_admission_maintenance":
+			// Older prelaunch refusals lack an explicit execution-started bit.
+			next.ExecutionStarted, next.ExecutionStartedKnown = false, true
+		case ex.Status == "succeeded":
+			next.ExecutionStarted, next.ExecutionStartedKnown = true, true
+		}
 	}
 	if maintenanceRefusal {
 		// A typed prelaunch refusal proves that no child work or charge occurred.

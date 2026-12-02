@@ -1300,25 +1300,7 @@ func (s *Service) GetCollectionDiffStatus(ctx context.Context, repoID int64, bra
 		if member.Status != "pending" || member.RunID == "" {
 			continue
 		}
-		status, statusErr := s.exec.RunStatus(ctx, member.Scenario, member.RunID)
-		if statusErr != nil {
-			standing.Children = append(standing.Children, &commonv1.OperationStanding{Owner: "test-genie", OperationId: member.RunID, Lifecycle: "executing", Directive: "recover", Detail: statusErr.Error()})
-			continue
-		}
-		child := status.Standing
-		if child == nil {
-			child = &commonv1.OperationStanding{Owner: "test-genie", OperationId: member.RunID, Directive: "wait", RecommendedWaitSeconds: int32(status.RecommendedNextCheckSeconds)}
-			if status.Terminal {
-				child.Lifecycle = "terminal"
-			} else {
-				child.Lifecycle = "executing"
-			}
-		} else if !status.Terminal && child.Lifecycle == "queued" {
-			// Once the parent has durably recorded a Test Genie run ID, it owns an
-			// attached execution. Preserve Test Genie's phase detail but never
-			// expose the parent child as a fresh queued handoff.
-			child.Lifecycle = "executing"
-		}
+		child := s.collectionChildStanding(ctx, member)
 		standing.Children = append(standing.Children, child)
 	}
 	standing.Lifecycle = collectionDiffStandingLifecycle(operation, standing.Children)
@@ -1771,4 +1753,26 @@ func SortedTargets(targets []CollectionTarget) []CollectionTarget {
 	out := append([]CollectionTarget(nil), targets...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Scenario < out[j].Scenario })
 	return out
+}
+
+func (s *Service) collectionChildStanding(ctx context.Context, member CollectionDiffMember) *commonv1.OperationStanding {
+	status, statusErr := s.exec.RunStatus(ctx, member.Scenario, member.RunID)
+	if statusErr != nil {
+		return &commonv1.OperationStanding{Owner: "test-genie", OperationId: member.RunID, Lifecycle: "executing", Directive: "recover", Detail: statusErr.Error()}
+	}
+	child := status.Standing
+	if child == nil {
+		child = &commonv1.OperationStanding{Owner: "test-genie", OperationId: member.RunID, Directive: "wait", RecommendedWaitSeconds: int32(status.RecommendedNextCheckSeconds)}
+		if status.Terminal {
+			child.Lifecycle = "terminal"
+		} else {
+			child.Lifecycle = "executing"
+		}
+	} else if !status.Terminal && child.Lifecycle == "queued" {
+		// Once the parent has durably recorded a Test Genie run ID, it owns an
+		// attached execution. Preserve Test Genie's phase detail but never
+		// expose the parent child as a fresh queued handoff.
+		child.Lifecycle = "executing"
+	}
+	return child
 }

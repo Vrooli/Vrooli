@@ -494,7 +494,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "unstage",
@@ -511,7 +518,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "untracked",
@@ -545,7 +559,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "commit",
@@ -562,7 +583,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "prepare-push-recovery",
@@ -581,7 +609,14 @@
               "filesystem:write",
               "network:external"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "push-safety",
@@ -669,7 +704,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "switch",
@@ -685,7 +727,14 @@
             "permissions": [
               "filesystem:write"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         },
         {
           "name": "publish",
@@ -703,7 +752,14 @@
               "filesystem:read",
               "network:external"
             ]
-          }
+          },
+          "flags": [
+            {
+              "name": "confirm-preview",
+              "local_only": true,
+              "description": "Append --confirm-preview=TOKEN from the reviewed command. A changed command or repository preview requires a fresh acknowledgement."
+            }
+          ]
         }
       ]
     },
@@ -715,7 +771,9 @@
           "name": "summary",
           "description": "Show scenario readiness",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "GetSummary"
           },
           "governance": {
             "effect": "read",
@@ -728,7 +786,10 @@
             {
               "name": "scenario",
               "required": true,
-              "description": "Scenario to summarize (for example git-control-tower)"
+              "description": "Scenario to summarize (for example git-control-tower)",
+              "bind": {
+                "field": "scenario_name"
+              }
             }
           ]
         },
@@ -736,7 +797,9 @@
           "name": "run",
           "description": "Start readiness checks",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "Start"
           },
           "governance": {
             "effect": "write",
@@ -749,7 +812,10 @@
             {
               "name": "scenario",
               "required": true,
-              "description": "Scenario to review"
+              "description": "Scenario to review",
+              "bind": {
+                "field": "scenario_name"
+              }
             }
           ]
         },
@@ -757,7 +823,9 @@
           "name": "status",
           "description": "Inspect a review run",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "ReviewService",
+            "method": "GetJobStatus"
           },
           "governance": {
             "effect": "read",
@@ -770,7 +838,10 @@
             {
               "name": "job",
               "required": true,
-              "description": "Review job ID"
+              "description": "Review job ID",
+              "bind": {
+                "field": "job_id"
+              }
             }
           ]
         }
@@ -784,7 +855,9 @@
           "name": "list",
           "description": "List bounded audit records",
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "AuditService",
+            "method": "ListEntries"
           },
           "governance": {
             "effect": "read",
@@ -1047,7 +1120,10 @@
             {
               "name": "effort",
               "required": true,
-              "description": "Agent Manager effort reference"
+              "description": "Agent Manager effort reference",
+              "bind": {
+                "field": "effort_ref"
+              }
             },
             {
               "name": "epoch",
@@ -1058,7 +1134,10 @@
               "name": "scope",
               "required": true,
               "repeatable": true,
-              "description": "Path or glob in scope"
+              "description": "Path or glob in scope",
+              "bind": {
+                "field": "scopes"
+              }
             }
           ]
         },
@@ -1081,12 +1160,17 @@
             {
               "name": "request-file",
               "required": false,
-              "description": "CreateProposalRequest proto JSON"
+              "description": "CreateProposalRequest proto JSON",
+              "bind_waiver": "Local input file decoded as a full CreateProposalRequest before individual flag overrides.",
+              "local_only": true
             },
             {
-              "name": "effort",
+              "name": "effort-ref",
               "required": false,
-              "description": "Agent Manager effort reference"
+              "description": "Agent Manager effort reference",
+              "aliases": [
+                "effort"
+              ]
             },
             {
               "name": "effort-revision",
@@ -1101,7 +1185,10 @@
             {
               "name": "anchor",
               "required": false,
-              "description": "Existing anchor ID"
+              "description": "Existing anchor ID",
+              "bind": {
+                "field": "anchor_id"
+              }
             },
             {
               "name": "subject",
@@ -1116,7 +1203,9 @@
             {
               "name": "body-file",
               "required": false,
-              "description": "Read proposal body from a file"
+              "description": "Read proposal body from a file",
+              "bind_waiver": "Read the file locally and use its contents as the proposal body.",
+              "local_only": true
             },
             {
               "name": "epoch-file",
@@ -1141,7 +1230,10 @@
             {
               "name": "repo-id",
               "required": false,
-              "description": "Repository ID"
+              "description": "Repository ID",
+              "bind": {
+                "field": "repository_id"
+              }
             },
             {
               "name": "validate-only",
@@ -1153,31 +1245,47 @@
               "name": "path",
               "required": false,
               "repeatable": true,
-              "description": "Path to capture"
+              "description": "Path to capture",
+              "bind": {
+                "field": "paths"
+              }
             },
             {
-              "name": "run",
+              "name": "run-ids",
               "required": false,
               "repeatable": true,
-              "description": "Agent Manager run ID"
+              "description": "Agent Manager run ID",
+              "aliases": [
+                "run"
+              ]
             },
             {
-              "name": "plan",
+              "name": "plans",
               "required": false,
               "repeatable": true,
-              "description": "Plan Manager reference"
+              "description": "Plan Manager reference",
+              "aliases": [
+                "plan"
+              ]
             },
             {
               "name": "trailer",
               "required": false,
               "repeatable": true,
-              "description": "Extra trailer KEY=VALUE"
+              "description": "Extra trailer KEY=VALUE",
+              "bind_waiver": "Parse each KEY=VALUE pair into a typed trailer key and value.",
+              "bind": {
+                "field": "trailers"
+              }
             },
             {
-              "name": "gate",
+              "name": "gate-receipts",
               "required": false,
               "repeatable": true,
-              "description": "Gate receipt digest or ID"
+              "description": "Gate receipt digest or ID",
+              "aliases": [
+                "gate"
+              ]
             }
           ]
         },
@@ -1295,11 +1403,10 @@
         },
         {
           "name": "diff",
-          "description": "Review exact retained revision bytes, or explicitly compare with current workspace contents",
+          "description": "Resolve the proposal and its repository, then compare the exact retained revision or explicitly compare with current workspace contents.",
           "binding": {
-            "kind": "connect-rpc",
-            "service": "RepoService",
-            "method": "GetRepoDiff"
+            "kind": "local",
+            "handler": "runDiff"
           },
           "governance": {
             "effect": "read",
@@ -1513,7 +1620,10 @@
             {
               "name": "path",
               "required": true,
-              "repeatable": true
+              "repeatable": true,
+              "bind": {
+                "field": "paths"
+              }
             },
             {
               "name": "request-key",
@@ -1820,11 +1930,11 @@
             },
             {
               "name": "width",
-              "description": "Viewport width, 320\u20132560; default 1280"
+              "description": "Viewport width, 320–2560; default 1280"
             },
             {
               "name": "height",
-              "description": "Viewport height, 240\u20131600; default 720"
+              "description": "Viewport height, 240–1600; default 720"
             },
             {
               "name": "theme",
@@ -1868,6 +1978,889 @@
           }
         }
       ]
+    },
+    {
+      "name": "release",
+      "description": "Release Desk: compare two local branches and draft cited release notes. Never fetches, checks out, merges, commits, pushes or publishes.",
+      "commands": [
+        {
+          "name": "open",
+          "description": "Pin two local branches and build the release snapshot (no AI, never fetches)",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "base",
+              "required": true,
+              "description": "Branch being released into, for example master",
+              "bind": {
+                "field": "base_ref"
+              }
+            },
+            {
+              "name": "head",
+              "required": true,
+              "description": "Branch with the new work, for example agi",
+              "bind": {
+                "field": "head_ref"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "OpenDesk"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "list",
+          "description": "List release desks for a repository",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ListDesks"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "get",
+          "description": "Show a release desk: areas, run progress, themes, draft and privacy",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "GetDesk"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "check",
+          "description": "Report whether either pinned branch moved locally since the desk was pinned",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "CheckDesk"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "moved",
+          "description": "List commits added to the head branch since it was pinned",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ListMovedCommits"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "refresh",
+          "description": "Re-pin both branches and redo only the areas whose content changed",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "revision",
+              "required": false,
+              "description": "Desk revision you last read; the change is refused if the desk moved on",
+              "bind": {
+                "field": "expected_revision"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "RefreshDesk"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "area",
+          "description": "Show one area: fact sheet, cited summary and sources",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "area",
+              "required": true,
+              "description": "Area key, for example scenarios/git-control-tower",
+              "bind": {
+                "field": "area_key"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "GetArea"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "evidence",
+          "description": "Page the full file or commit list behind an area",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "area",
+              "required": true,
+              "bind": {
+                "field": "area_key"
+              }
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "description": "files (default) or commits",
+              "bind": {
+                "field": "kind"
+              }
+            },
+            {
+              "name": "page-token",
+              "required": false,
+              "bind": {
+                "field": "page_token"
+              }
+            },
+            {
+              "name": "page-size",
+              "required": false,
+              "bind_waiver": "Release evidence is paged by the service. The CLI validates this limit and passes it to ReadAreaEvidenceRequest.page_size.",
+              "bind": {
+                "field": "page_size"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ReadAreaEvidence"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "summarize",
+          "description": "Start capped area summaries; areas with a current summary are reused. Text-only AI jobs",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "request-key",
+              "required": true,
+              "description": "Stable key so a retried request starts nothing new",
+              "bind": {
+                "field": "request_key"
+              }
+            },
+            {
+              "name": "tier",
+              "required": false,
+              "description": "fast (default) or strong",
+              "bind": {
+                "field": "tier"
+              }
+            },
+            {
+              "name": "area",
+              "required": false,
+              "description": "Redo only these areas, skipping the cache",
+              "bind": {
+                "field": "area_keys"
+              },
+              "repeatable": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "StartAreaSummaries"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Cancel queued and running area summaries; finished ones are kept",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "CancelAreaSummaries"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "themes",
+          "description": "Group the included areas into release sections in one strong-model call",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "request-key",
+              "required": true,
+              "bind": {
+                "field": "request_key"
+              }
+            },
+            {
+              "name": "note",
+              "required": false,
+              "description": "Instructions for the grouping",
+              "bind": {
+                "field": "note"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ProposeThemes"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "draft",
+          "description": "Write the release notes; sections you edited are kept and the new text is offered to compare",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "request-key",
+              "required": true,
+              "bind": {
+                "field": "request_key"
+              }
+            },
+            {
+              "name": "note",
+              "required": false,
+              "description": "Instructions for the draft",
+              "bind": {
+                "field": "note"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "WriteDraft"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "regenerate",
+          "description": "Rewrite one section as a version to compare; the current text is not replaced",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "section",
+              "required": true,
+              "bind": {
+                "field": "section_id"
+              }
+            },
+            {
+              "name": "request-key",
+              "required": true,
+              "bind": {
+                "field": "request_key"
+              }
+            },
+            {
+              "name": "note",
+              "required": false,
+              "bind": {
+                "field": "note"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "RegenerateSection"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "compare",
+          "description": "Use or discard a regenerated section after comparing it",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "section",
+              "required": true,
+              "bind": {
+                "field": "section_id"
+              }
+            },
+            {
+              "name": "accept",
+              "required": false,
+              "type": "bool",
+              "description": "Use the new version; without it the new version is discarded",
+              "bind": {
+                "field": "accept"
+              }
+            },
+            {
+              "name": "revision",
+              "required": false,
+              "description": "Desk revision you last read; the change is refused if the desk moved on",
+              "bind": {
+                "field": "expected_revision"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ResolveSectionProposal"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "edit",
+          "description": "Replace a section's Markdown (or the title) with your own text",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "section",
+              "required": false,
+              "bind": {
+                "field": "section_id"
+              }
+            },
+            {
+              "name": "heading",
+              "required": false,
+              "bind": {
+                "field": "heading"
+              }
+            },
+            {
+              "name": "markdown",
+              "required": false,
+              "bind": {
+                "field": "markdown"
+              }
+            },
+            {
+              "name": "title-only",
+              "required": false,
+              "type": "bool",
+              "description": "Edit the release title instead of a section",
+              "bind": {
+                "field": "title_only"
+              }
+            },
+            {
+              "name": "title",
+              "required": false,
+              "bind": {
+                "field": "title"
+              }
+            },
+            {
+              "name": "revision",
+              "required": false,
+              "description": "Desk revision you last read; the change is refused if the desk moved on",
+              "bind": {
+                "field": "expected_revision"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "EditSection"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "privacy",
+          "description": "Remove the flagged text or keep it after review",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "finding",
+              "required": true,
+              "bind": {
+                "field": "finding_id"
+              }
+            },
+            {
+              "name": "action",
+              "required": true,
+              "description": "remove or keep",
+              "bind": {
+                "field": "action"
+              }
+            },
+            {
+              "name": "revision",
+              "required": false,
+              "description": "Desk revision you last read; the change is refused if the desk moved on",
+              "bind": {
+                "field": "expected_revision"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "ResolvePrivacyFinding"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "version",
+          "description": "Choose the release version, for example v3.3.0",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            },
+            {
+              "name": "version",
+              "required": true,
+              "bind": {
+                "field": "version"
+              }
+            },
+            {
+              "name": "revision",
+              "required": false,
+              "description": "Desk revision you last read; the change is refused if the desk moved on",
+              "bind": {
+                "field": "expected_revision"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "SetReleaseVersion"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "handoff",
+          "description": "Show the exact title and body that would be copied, the compare link and the privacy result",
+          "flags": [
+            {
+              "name": "repo-id",
+              "required": false,
+              "bind": {
+                "field": "repository_id"
+              }
+            },
+            {
+              "name": "desk",
+              "required": true,
+              "description": "Release desk ID from 'release open' or 'release list'",
+              "bind": {
+                "field": "desk_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleaseDeskService",
+            "method": "GetHandoff"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        }
+      ]
     }
   ],
   "omitted": [
@@ -1880,6 +2873,11 @@
       "service": "AdvisoryService",
       "method": "QueueWorktreeSelection",
       "reason": "Browser-owned follow-up queue admission captures exact selected Git state; the CLI exposes direct suggestion jobs, not the browser's ordered commit queue."
+    },
+    {
+      "service": "AdvisoryService",
+      "method": "ExtendQueuedSelection",
+      "reason": "Browser-owned queue action adds selected paths before the queued suggestion starts."
     },
     {
       "service": "AdvisoryService",
@@ -2049,77 +3047,77 @@
     {
       "service": "BaselinesService",
       "method": "SnapshotForBaseline",
-      "reason": "Hand-written in cli/domains/baseline (baseline snapshot) \u2014 custom Connect client with rich human output and dirty-tree/skip warnings; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline snapshot) — custom Connect client with rich human output and dirty-tree/skip warnings; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "GetSnapshotStatus",
-      "reason": "Hand-written in cli/domains/baseline (baseline snapshot status) \u2014 custom Connect client with snapshot lifecycle exit codes and not-found diagnostics; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline snapshot status) — custom Connect client with snapshot lifecycle exit codes and not-found diagnostics; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "GetBaseline",
-      "reason": "Hand-written in cli/domains/baseline (baseline show) \u2014 custom Connect client; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline show) — custom Connect client; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "ListBaselines",
-      "reason": "Hand-written in cli/domains/baseline (baseline list) \u2014 custom Connect client; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline list) — custom Connect client; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "StartDiff",
-      "reason": "Hand-written in cli/domains/baseline (baseline diff) \u2014 custom Connect client; durable return-fast start with re-attach banner; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline diff) — custom Connect client; durable return-fast start with re-attach banner; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "GetDiffResult",
-      "reason": "Hand-written in cli/domains/baseline (baseline diff status) \u2014 custom Connect client with diff exit codes 0/1/2/3; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline diff status) — custom Connect client with diff exit codes 0/1/2/3; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "DeleteBaseline",
-      "reason": "Hand-written in cli/domains/baseline (baseline delete) \u2014 custom Connect client; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline delete) — custom Connect client; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "RepairBaseline",
-      "reason": "Hand-written in cli/domains/baseline (baseline repair) \u2014 custom Connect client with explicit dry-run and --apply lifecycle mutation boundary; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (baseline repair) — custom Connect client with explicit dry-run and --apply lifecycle mutation boundary; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "StartCollectionCapture",
-      "reason": "Hand-written in cli/domains/baseline (collection capture) \u2014 producer-owned wait guidance; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection capture) — producer-owned wait guidance; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "GetCollectionStatus",
-      "reason": "Hand-written in cli/domains/baseline (collection show) \u2014 pure durable standing read rendered through the shared operation-standing renderer; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection show) — pure durable standing read rendered through the shared operation-standing renderer; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "WaitCollectionCapture",
-      "reason": "Hand-written in cli/domains/baseline (collection show --wait) \u2014 explicit parent attachment with typed detach exit; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection show --wait) — explicit parent attachment with typed detach exit; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "ExtendCollection",
-      "reason": "Hand-written in cli/domains/baseline (collection extend) \u2014 append-only member workflow; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection extend) — append-only member workflow; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "StartCollectionDiff",
-      "reason": "Hand-written in cli/domains/baseline (collection diff) \u2014 durable producer operation rendering; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection diff) — durable producer operation rendering; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "GetCollectionDiffStatus",
-      "reason": "Hand-written in cli/domains/baseline (collection diff status) \u2014 pure aggregate/child standing read rendered through the shared operation-standing renderer; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection diff status) — pure aggregate/child standing read rendered through the shared operation-standing renderer; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "WaitCollectionDiff",
-      "reason": "Hand-written in cli/domains/baseline (collection diff wait) \u2014 explicit aggregate attachment with typed terminal/detached exit; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (collection diff wait) — explicit aggregate attachment with typed terminal/detached exit; not manifest-bound."
     },
     {
       "service": "BaselinesService",
@@ -2129,12 +3127,12 @@
     {
       "service": "BaselinesService",
       "method": "EstimatePathSnapshot",
-      "reason": "Hand-written in cli/domains/baseline (path estimate) \u2014 renders contributor and scope-repair guidance; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (path estimate) — renders contributor and scope-repair guidance; not manifest-bound."
     },
     {
       "service": "BaselinesService",
       "method": "CapturePathSnapshot",
-      "reason": "Hand-written in cli/domains/baseline (path capture) \u2014 explicit content/ignored policy flags; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (path capture) — explicit content/ignored policy flags; not manifest-bound."
     },
     {
       "service": "BaselinesService",
@@ -2144,7 +3142,7 @@
     {
       "service": "BaselinesService",
       "method": "DiffPathSnapshots",
-      "reason": "Hand-written in cli/domains/baseline (path diff) \u2014 informational source evidence rendering; not manifest-bound."
+      "reason": "Hand-written in cli/domains/baseline (path diff) — informational source evidence rendering; not manifest-bound."
     },
     {
       "service": "BaselinesService",
@@ -2227,11 +3225,6 @@
       "reason": "UI/inter-scenario advisory presentation surface; no standalone CLI draft command is exposed."
     },
     {
-      "service": "ReviewService",
-      "method": "Start",
-      "reason": "UI review-panel lifecycle admission; the CLI exposes focused validation commands rather than the composite review runner."
-    },
-    {
       "service": "AuditorService",
       "method": "StartCheck",
       "reason": "UI/inter-scenario auditor scan admission; no standalone CLI command is exposed."
@@ -2300,6 +3293,146 @@
       "service": "AdvisoryService",
       "method": "RemoveWorktreeSuggestionQueueEntry",
       "reason": "Internal durable UI queue operations; the CLI exposes worktree suggestion admission/status, not raw queue CRUD."
+    },
+    {
+      "service": "ReleaseDeskService",
+      "method": "SaveReleaseFile",
+      "reason": "No autonomous file-write CLI command; saving docs/releases/vX.Y.Z.md is UI-only, requires human intent and a passing privacy check, and creates one unstaged file."
+    },
+    {
+      "service": "ReleaseDeskService",
+      "method": "UpdateThemes",
+      "reason": "Browser drag-and-drop arrangement of nested theme objects (rename, merge, move areas); 'release themes' proposes the grouping from the CLI."
+    },
+    {
+      "service": "ReleaseDeskService",
+      "method": "MarkArea",
+      "reason": "Browser star, exclude and hand-written summary toggles need tri-state input the flag binder does not express; the desk view shows every mark."
+    },
+    {
+      "service": "AgentReadService",
+      "method": "GetRun",
+      "reason": "The Agent tab consumes these projections. Direct CLI access to runs, diffs, events and profiles belongs to Agent Manager."
+    },
+    {
+      "service": "AgentReadService",
+      "method": "GetRunDiff",
+      "reason": "The Agent tab consumes these projections. Direct CLI access to runs, diffs, events and profiles belongs to Agent Manager."
+    },
+    {
+      "service": "AgentReadService",
+      "method": "GetRunEvents",
+      "reason": "The Agent tab consumes these projections. Direct CLI access to runs, diffs, events and profiles belongs to Agent Manager."
+    },
+    {
+      "service": "AgentReadService",
+      "method": "ListProfiles",
+      "reason": "The Agent tab consumes these projections. Direct CLI access to runs, diffs, events and profiles belongs to Agent Manager."
+    },
+    {
+      "service": "AgentReadService",
+      "method": "ListRuns",
+      "reason": "The Agent tab consumes these projections. Direct CLI access to runs, diffs, events and profiles belongs to Agent Manager."
+    },
+    {
+      "service": "IntegrationService",
+      "method": "GetCapabilities",
+      "reason": "The settings and collaboration views use this readiness projection. It has no independent GCT CLI operation."
+    },
+    {
+      "service": "IntegrationService",
+      "method": "GetCollaborationStatus",
+      "reason": "The settings and collaboration views use this readiness projection. It has no independent GCT CLI operation."
+    },
+    {
+      "service": "RepoService",
+      "method": "CancelPrecommitCandidateCheck",
+      "reason": "Used by the commit review UI to supervise the exact precommit candidate job. The CLI commit command uses the normal server-side precommit gate."
+    },
+    {
+      "service": "RepoService",
+      "method": "GetPrecommitCandidateCheck",
+      "reason": "Used by the commit review UI to supervise the exact precommit candidate job. The CLI commit command uses the normal server-side precommit gate."
+    },
+    {
+      "service": "RepoService",
+      "method": "GetRepoChangeMetrics",
+      "reason": "Used by the repository changes metrics dialog to display detailed change counts."
+    },
+    {
+      "service": "RepoService",
+      "method": "StartPrecommitCandidateCheck",
+      "reason": "Used by the commit review UI to supervise the exact precommit candidate job. The CLI commit command uses the normal server-side precommit gate."
+    },
+    {
+      "service": "ScenarioService",
+      "method": "GetScenarioEnvelope",
+      "reason": "Used by the scenario review UI for discovery, isolation and metadata."
+    },
+    {
+      "service": "ScenarioService",
+      "method": "GetScenarioIsolation",
+      "reason": "Used by the scenario review UI for discovery, isolation and metadata."
+    },
+    {
+      "service": "ScenarioService",
+      "method": "ListScenarios",
+      "reason": "Used by the scenario review UI for discovery, isolation and metadata."
+    },
+    {
+      "service": "SourceDistributionService",
+      "method": "GetDistributionDetails",
+      "reason": "Serves the source distribution browser in the repository tools UI."
+    },
+    {
+      "service": "SourceDistributionService",
+      "method": "ListDistributions",
+      "reason": "Serves the source distribution browser in the repository tools UI."
+    },
+    {
+      "service": "TidinessService",
+      "method": "GetScenarioDetail",
+      "reason": "The scenario review panel uses this scoped integration; direct CLI scans and quality reads belong to Tidiness Manager."
+    },
+    {
+      "service": "TidinessService",
+      "method": "GetScore",
+      "reason": "The scenario review panel uses this scoped integration; direct CLI scans and quality reads belong to Tidiness Manager."
+    },
+    {
+      "service": "TidinessService",
+      "method": "GetStaleness",
+      "reason": "The scenario review panel uses this scoped integration; direct CLI scans and quality reads belong to Tidiness Manager."
+    },
+    {
+      "service": "TidinessService",
+      "method": "ListIssues",
+      "reason": "The scenario review panel uses this scoped integration; direct CLI scans and quality reads belong to Tidiness Manager."
+    },
+    {
+      "service": "TidinessService",
+      "method": "TriggerLightScan",
+      "reason": "The scenario review panel uses this scoped integration; direct CLI scans and quality reads belong to Tidiness Manager."
+    },
+    {
+      "service": "VisualCaptureService",
+      "method": "GetCaptureDetail",
+      "reason": "Used by the visual capture browser and storage settings. The GCT ux-capture command orchestrates captures separately."
+    },
+    {
+      "service": "VisualCaptureService",
+      "method": "GetScreenshotPath",
+      "reason": "Used by the visual capture browser and storage settings. The GCT ux-capture command orchestrates captures separately."
+    },
+    {
+      "service": "VisualCaptureService",
+      "method": "GetStorageStats",
+      "reason": "Used by the visual capture browser and storage settings. The GCT ux-capture command orchestrates captures separately."
+    },
+    {
+      "service": "VisualCaptureService",
+      "method": "ListCaptures",
+      "reason": "Used by the visual capture browser and storage settings. The GCT ux-capture command orchestrates captures separately."
     }
   ]
 }

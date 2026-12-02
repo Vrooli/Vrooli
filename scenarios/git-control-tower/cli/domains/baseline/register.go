@@ -251,44 +251,8 @@ func runDiff(core *cliapp.ScenarioApp, args []string) error {
 		return err
 	}
 
-	// A reused run is already terminal — resolve its verdict inline regardless of
-	// caller (nothing to wait on, so nothing to park).
-	if start.Msg.GetReusedRun() {
-		return resolveDiff(core, c, start.Msg.GetRunId(), wait)
-	}
+	return reportStartedDiff(core, c, start.Msg, wait)
 
-	// Inside an agent-manager run, park instead of blocking on the verdict:
-	// agent-manager performs the wait on the agent's behalf (re-running the
-	// blocking diff from its own non-agent context) and wakes the run with the
-	// result. The await-handle key is "<scenario>/<name>" — the gct Waiter
-	// resolves it via `baseline diff --scenario --name --wait`. Outside an AM run
-	// this is a no-op and we fall through to today's behaviour.
-	if park, parked, perr := parkForDiff(c.scenario, c.name); parked {
-		if perr == nil {
-			fmt.Println(park.Message)
-			return nil
-		}
-		fmt.Fprintf(os.Stderr, "agent-manager park unavailable (%v) — resolving inline instead\n", perr)
-		return resolveDiff(core, c, start.Msg.GetRunId(), true)
-	}
-
-	// --wait: resolve the verdict inline. Otherwise return fast with the
-	// re-attach banner (no client polling).
-	if wait {
-		if c.json {
-			fmt.Fprintf(os.Stderr, "baseline diff started: scenario=%s name=%s run=%s; recover with `git-control-tower baseline diff status --scenario %s --name %s --run %s --wait --json`\n",
-				c.scenario, c.name, start.Msg.GetRunId(), c.scenario, c.name, start.Msg.GetRunId())
-		} else {
-			fmt.Fprint(os.Stderr, diffStartBanner(start.Msg))
-			fmt.Fprintf(os.Stderr, "  waiting once for verdict; interrupt detaches but the server-side diff continues.\n")
-		}
-		return resolveDiff(core, c, start.Msg.GetRunId(), wait)
-	}
-	if c.json {
-		return printJSON(start.Msg)
-	}
-	printDiffStart(start.Msg)
-	return nil
 }
 
 // parkForDiff asks agent-manager to park the current run on this baseline diff
@@ -350,33 +314,8 @@ func resolveDiff(core *cliapp.ScenarioApp, c commonFlags, run string, wait bool,
 	if recovered {
 		fmt.Fprintf(os.Stderr, "diff wait attachment ended unexpectedly; recovered current state once by durable run id %s\n", run)
 	}
-	msg := resp.Msg
-	effectiveRun := run
-	if msg.GetRunId() != "" {
-		effectiveRun = msg.GetRunId()
-	}
-	if msg.GetStatus() == "in_progress" {
-		if c.json {
-			if err := printJSON(msg); err != nil {
-				return err
-			}
-		} else {
-			printDiffPending(c.scenario, c.name, effectiveRun, int(msg.GetRecommendedNextCheckSeconds()))
-		}
-		os.Exit(exitNotReady)
-	}
-	if c.json {
-		if err := printJSON(msg); err != nil {
-			return err
-		}
-	} else if d := msg.GetDiff(); d != nil {
-		printDiff(d)
-	}
-	if msg.GetDiff() == nil {
-		os.Exit(exitNotComparable)
-	}
-	os.Exit(exitCodeForVerdict(msg.GetDiff().GetVerdict()))
-	return nil
+	return reportDiffResult(c, run, resp.Msg)
+
 }
 
 // durableReadWithEOFRecovery performs one blocking attachment and, only when
@@ -616,4 +555,76 @@ func printJSON(v any) error {
 	}
 	fmt.Println(string(b))
 	return nil
+}
+
+func reportStartedDiff(core *cliapp.ScenarioApp, c commonFlags, msg *baselinesv1.StartDiffResponse, wait bool) error {
+	// A reused run is already terminal — resolve its verdict inline regardless of
+	// caller (nothing to wait on, so nothing to park).
+	if msg.GetReusedRun() {
+		return resolveDiff(core, c, msg.GetRunId(), wait)
+	}
+
+	// Inside an agent-manager run, park instead of blocking on the verdict:
+	// agent-manager performs the wait on the agent's behalf (re-running the
+	// blocking diff from its own non-agent context) and wakes the run with the
+	// result. The await-handle key is "<scenario>/<name>" — the gct Waiter
+	// resolves it via `baseline diff --scenario --name --wait`. Outside an AM run
+	// this is a no-op and we fall through to today's behaviour.
+	if park, parked, perr := parkForDiff(c.scenario, c.name); parked {
+		if perr == nil {
+			fmt.Println(park.Message)
+			return nil
+		}
+		fmt.Fprintf(os.Stderr, "agent-manager park unavailable (%v) — resolving inline instead\n", perr)
+		return resolveDiff(core, c, msg.GetRunId(), true)
+	}
+
+	// --wait: resolve the verdict inline. Otherwise return fast with the
+	// re-attach banner (no client polling).
+	if wait {
+		if c.json {
+			fmt.Fprintf(os.Stderr, "baseline diff started: scenario=%s name=%s run=%s; recover with `git-control-tower baseline diff status --scenario %s --name %s --run %s --wait --json`\n",
+				c.scenario, c.name, msg.GetRunId(), c.scenario, c.name, msg.GetRunId())
+		} else {
+			fmt.Fprint(os.Stderr, diffStartBanner(msg))
+			fmt.Fprintf(os.Stderr, "  waiting once for verdict; interrupt detaches but the server-side diff continues.\n")
+		}
+		return resolveDiff(core, c, msg.GetRunId(), wait)
+	}
+	if c.json {
+		return printJSON(msg)
+	}
+	printDiffStart(msg)
+	return nil
+
+}
+
+func reportDiffResult(c commonFlags, run string, msg *baselinesv1.GetDiffResultResponse) error {
+	effectiveRun := run
+	if msg.GetRunId() != "" {
+		effectiveRun = msg.GetRunId()
+	}
+	if msg.GetStatus() == "in_progress" {
+		if c.json {
+			if err := printJSON(msg); err != nil {
+				return err
+			}
+		} else {
+			printDiffPending(c.scenario, c.name, effectiveRun, int(msg.GetRecommendedNextCheckSeconds()))
+		}
+		os.Exit(exitNotReady)
+	}
+	if c.json {
+		if err := printJSON(msg); err != nil {
+			return err
+		}
+	} else if d := msg.GetDiff(); d != nil {
+		printDiff(d)
+	}
+	if msg.GetDiff() == nil {
+		os.Exit(exitNotComparable)
+	}
+	os.Exit(exitCodeForVerdict(msg.GetDiff().GetVerdict()))
+	return nil
+
 }

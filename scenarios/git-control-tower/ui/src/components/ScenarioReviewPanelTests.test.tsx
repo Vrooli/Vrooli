@@ -75,7 +75,7 @@ describe("TestsTab", () => {
     expect(screen.getAllByText("future-class", { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByText(/6 findings/)).toBeInTheDocument();
     expect(await screen.findByText("Future report")).toBeInTheDocument();
-    expect(getRun).toHaveBeenCalledWith("git-control-tower", "run-latest", expect.objectContaining({ limit: 100 }));
+    expect(getRun).toHaveBeenCalledWith("git-control-tower", "run-latest", expect.objectContaining({ limit: 100 }), expect.any(AbortSignal));
     expect(screen.getByText("Run history")).toBeInTheDocument();
   });
 

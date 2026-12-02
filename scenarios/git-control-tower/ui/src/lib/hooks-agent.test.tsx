@@ -80,7 +80,7 @@ describe("agent, auditor, and review hooks", () => {
     renderHookWithQueryClient(() => useAgentRunEvents("run-1", "git-control-tower", 12, true, "repo-1", "running"));
 
     await waitFor(() => {
-      expect(mockFetchAgentRunEvents).toHaveBeenCalledWith("run-1", "git-control-tower", 12, "repo-1");
+      expect(mockFetchAgentRunEvents).toHaveBeenCalledWith("run-1", "git-control-tower", 12, "repo-1", expect.any(AbortSignal));
     });
   });
 

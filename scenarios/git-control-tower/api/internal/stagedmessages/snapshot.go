@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"git-control-tower/internal/gitpaths"
+
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 )
 
@@ -181,7 +182,7 @@ func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 		before := oldBlobs[file.OldBlobId]
 		after := afterByPath[file.Path]
 		captured.Bytes[file.Path] = FileBytes{Before: before, After: after}
-		if bytes.IndexByte(before, 0) >= 0 || bytes.IndexByte(after, 0) >= 0 || !utf8.Valid(before) || !utf8.Valid(after) {
+		if isBinaryContent(before) || isBinaryContent(after) {
 			file.Binary = true
 			file.OmissionReason = "binary content omitted"
 			continue
@@ -752,7 +753,7 @@ func (g GitSnapshotter) Capture(ctx context.Context, repo, dir string) (Captured
 		if f.OmissionReason != "" {
 			continue
 		}
-		if bytes.IndexByte(fb.Before, 0) >= 0 || bytes.IndexByte(fb.After, 0) >= 0 || !utf8.Valid(fb.Before) || !utf8.Valid(fb.After) {
+		if isBinaryContent(fb.Before) || isBinaryContent(fb.After) {
 			f.Binary = true
 			f.OmissionReason = "binary content omitted"
 			continue
@@ -975,16 +976,7 @@ func timingHints(dir string, f *v1.StagedMessageFile, cached time.Time, after []
 	var out []*v1.StagedMessageTimingHint
 	match := false
 	full := filepath.Join(dir, filepath.FromSlash(f.Path))
-	root, e := filepath.EvalSymlinks(dir)
-	if e != nil {
-		return out
-	}
-	parent, e := filepath.EvalSymlinks(filepath.Dir(full))
-	if e != nil {
-		return out
-	}
-	relative, e := filepath.Rel(root, parent)
-	if e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if !parentInsideRepository(dir, full) {
 		return out
 	}
 	if st, e := os.Lstat(full); e == nil {
@@ -1001,4 +993,20 @@ func timingHints(dir string, f *v1.StagedMessageFile, cached time.Time, after []
 		out = append(out, &v1.StagedMessageTimingHint{Source: "cached_index_stat_mtime", Timestamp: cached.Format(time.RFC3339Nano), ContentMatchesIndex: match, Limitation: "mutable stat cache; may be refreshed without content change; partial staging may omit it"})
 	}
 	return out
+}
+
+func parentInsideRepository(dir, full string) bool {
+	root, e := filepath.EvalSymlinks(dir)
+	if e != nil {
+		return false
+	}
+	parent, e := filepath.EvalSymlinks(filepath.Dir(full))
+	if e != nil {
+		return false
+	}
+	relative, e := filepath.Rel(root, parent)
+	if e != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return true
 }

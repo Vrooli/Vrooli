@@ -64,11 +64,13 @@ func runCollection(core *cliapp.ScenarioApp, args []string) error {
 }
 
 func runCollectionDiff(core *cliapp.ScenarioApp, args []string) error {
-	if len(args) > 0 && args[0] == "status" {
-		return runCollectionDiffStatus(core, args[1:])
-	}
-	if len(args) > 0 && args[0] == "wait" {
-		return runCollectionDiffWait(core, args[1:])
+	if len(args) > 0 {
+		switch args[0] {
+		case "status":
+			return runCollectionDiffStatus(core, args[1:])
+		case "wait":
+			return runCollectionDiffWait(core, args[1:])
+		}
 	}
 	fs := newFlagSet("baseline collection diff")
 	name, branch, asJSON := collectionFlags(fs)
@@ -81,7 +83,7 @@ func runCollectionDiff(core *cliapp.ScenarioApp, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*name) == "" || strings.TrimSpace(*operationID) == "" {
+	if !hasCollectionDiffIdentity(*name, *operationID) {
 		return collectionDiffIdentityError("start")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), snapshotStartCeiling)
@@ -98,11 +100,7 @@ func runCollectionDiff(core *cliapp.ScenarioApp, args []string) error {
 		}
 		return runCollectionDiffWait(core, collectionFollowupArgs(*name, *branch, "--operation-id", *operationID, "--json"))
 	}
-	fmt.Printf("Collection diff %q (%s): %s\n", *name, resp.Msg.GetOperationId(), resp.Msg.GetClassification())
-	printParentReceipt(resp.Msg.GetParentReceiptId())
-	for _, member := range resp.Msg.GetMembers() {
-		fmt.Printf("  %-18s %-14s run=%s\n", member.GetScenario(), member.GetStatus(), member.GetRunId())
-	}
+	printCollectionDiffMembers(*name, resp.Msg)
 	fmt.Printf("  wait once: %s\n", collectionFollowupCommand("diff wait", *name, *branch, "--operation-id", resp.Msg.GetOperationId()))
 	fmt.Println("  Ctrl-C detaches; rerun that exact wait command to recover. Do not poll.")
 	if *wait {
@@ -118,7 +116,7 @@ func runCollectionDiffStatus(core *cliapp.ScenarioApp, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*name) == "" || strings.TrimSpace(*operationID) == "" {
+	if !hasCollectionDiffIdentity(*name, *operationID) {
 		return collectionDiffIdentityError("status")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), snapshotStartCeiling)
@@ -133,11 +131,7 @@ func runCollectionDiffStatus(core *cliapp.ScenarioApp, args []string) error {
 		}
 		return nil
 	}
-	fmt.Printf("Collection diff %q (%s): %s\n", *name, resp.Msg.GetOperationId(), resp.Msg.GetClassification())
-	printParentReceipt(resp.Msg.GetParentReceiptId())
-	for _, member := range resp.Msg.GetMembers() {
-		fmt.Printf("  %-18s %-14s run=%s\n", member.GetScenario(), member.GetStatus(), member.GetRunId())
-	}
+	printCollectionDiffMembers(*name, resp.Msg)
 	printCollectionStanding(resp.Msg.GetStanding())
 	return nil
 }
@@ -150,7 +144,7 @@ func runCollectionDiffWait(core *cliapp.ScenarioApp, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*name) == "" || strings.TrimSpace(*operationID) == "" {
+	if !hasCollectionDiffIdentity(*name, *operationID) {
 		return collectionDiffIdentityError("wait")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), baselineClientTimeout)
@@ -181,11 +175,7 @@ func runCollectionDiffWait(core *cliapp.ScenarioApp, args []string) error {
 			return err
 		}
 	} else {
-		fmt.Printf("Collection diff %q (%s): %s\n", *name, resp.Msg.GetOperationId(), resp.Msg.GetClassification())
-		printParentReceipt(resp.Msg.GetParentReceiptId())
-		for _, member := range resp.Msg.GetMembers() {
-			fmt.Printf("  %-18s %-14s run=%s\n", member.GetScenario(), member.GetStatus(), member.GetRunId())
-		}
+		printCollectionDiffMembers(*name, resp.Msg)
 		printCollectionStanding(resp.Msg.GetStanding())
 	}
 	if resp.Msg.GetDetached() {
@@ -347,16 +337,10 @@ func runCollectionShow(core *cliapp.ScenarioApp, args []string) error {
 		if err := printJSON(payload); err != nil {
 			return err
 		}
-		if detached {
-			return renderedExitError{code: 124}
-		}
-		if *wait {
-			return captureWaitExitForStanding(standing)
-		}
-		return nil
+	} else {
+		printCollection(collection, false)
+		printCollectionStanding(standing)
 	}
-	printCollection(collection, false)
-	printCollectionStanding(standing)
 	if detached {
 		return renderedExitError{code: 124}
 	}
@@ -432,4 +416,23 @@ func runCollectionDelete(core *cliapp.ScenarioApp, args []string) error {
 	}
 	fmt.Printf("Deleted collection %q\n", *name)
 	return nil
+}
+
+type collectionDiffSummary interface {
+	GetOperationId() string
+	GetClassification() string
+	GetParentReceiptId() string
+	GetMembers() []*baselinesv1.CollectionDiffMember
+}
+
+func printCollectionDiffMembers(name string, msg collectionDiffSummary) {
+	fmt.Printf("Collection diff %q (%s): %s\n", name, msg.GetOperationId(), msg.GetClassification())
+	printParentReceipt(msg.GetParentReceiptId())
+	for _, member := range msg.GetMembers() {
+		fmt.Printf("  %-18s %-14s run=%s\n", member.GetScenario(), member.GetStatus(), member.GetRunId())
+	}
+}
+
+func hasCollectionDiffIdentity(name, operationID string) bool {
+	return strings.TrimSpace(name) != "" && strings.TrimSpace(operationID) != ""
 }

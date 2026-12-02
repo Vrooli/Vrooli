@@ -5,8 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"connectrpc.com/connect"
 	"git-control-tower/internal/reviewjobs"
+
+	"connectrpc.com/connect"
 )
 
 // resolveCancelledDispatch never retries Start after cancellation. It first
@@ -105,10 +106,6 @@ func classifyDispatchError(err error, firstDispatch bool) (code, message string,
 	switch connect.CodeOf(err) {
 	case connect.CodeInvalidArgument:
 		return "invalid_request", "Agent Manager rejected the request as invalid.", false
-	case connect.CodeUnauthenticated:
-		return "authentication_required", "Agent Manager authentication is required before this request can start.", true
-	case connect.CodePermissionDenied:
-		return "policy_denied", "Agent Manager policy denied the request.", false
 	case connect.CodeFailedPrecondition:
 		return "workflow_precondition_failed", "Agent Manager refused this workflow request before confirming an execution.", false
 	case connect.CodeUnimplemented:

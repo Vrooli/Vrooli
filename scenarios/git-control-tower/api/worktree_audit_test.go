@@ -15,7 +15,7 @@ func (s asyncAuditSink) Log(_ context.Context, entry AuditEntry) error {
 	s.entries <- entry
 	return nil
 }
-func (s asyncAuditSink) Query(context.Context, AuditQueryRequest) (*AuditQueryResponse, error) {
+func (s asyncAuditSink) ListAuditEntries(context.Context, AuditQueryRequest) (*AuditQueryResponse, error) {
 	return &AuditQueryResponse{}, nil
 }
 

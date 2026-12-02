@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/vrooli/api-core/database"
 )
 
 func TestRepoService_OpenSetsActive(t *testing.T) {
@@ -130,4 +132,25 @@ func TestRepoService_CloneCallsGitClone(t *testing.T) {
 	if !found {
 		t.Fatalf("expected git clone to be called")
 	}
+}
+
+func TestTestModeRequiresAnActiveFixtureRepository(t *testing.T) {
+	git := NewFakeGitRunner()
+	git.RepoRoot = "/working-checkout"
+	service := NewRepoService(newTestRepoStore(t), git)
+	_, err := service.ResolveID(database.WithTestMode(context.Background()), 0)
+	if err == nil || len(git.Calls) != 0 {
+		t.Fatalf("test lease reached checkout: calls=%v error=%v", git.Calls, err)
+	}
+	fixturePath := t.TempDir()
+	git.RepoRoot = fixturePath
+	fixture, err := service.Open(authorizedHumanContext(), fixturePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := service.ResolveID(database.WithTestMode(context.Background()), 0)
+	if err != nil || got.Source != "active" || got.Path != fixturePath || got.ID != fixture.ID {
+		t.Fatalf("fixture resolution: %+v %v", got, err)
+	}
+
 }

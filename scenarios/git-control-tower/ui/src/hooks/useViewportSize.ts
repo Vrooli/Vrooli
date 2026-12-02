@@ -16,8 +16,9 @@ export interface ViewportSize {
 const MOBILE_MAX = 640;
 const TABLET_MAX = 1024;
 
-function getBreakpoint(width: number): Breakpoint {
-  if (width < MOBILE_MAX) return "mobile";
+// Short landscape phone windows still need the single-panel workspace.
+function getBreakpoint(width: number, height: number): Breakpoint {
+  if (width < MOBILE_MAX || (width < 940 && height <= 480)) return "mobile";
   if (width < TABLET_MAX) return "tablet";
   return "desktop";
 }
@@ -47,7 +48,7 @@ function getViewportSize(): ViewportSize {
 
   const width = window.innerWidth;
   const height = window.innerHeight;
-  const breakpoint = getBreakpoint(width);
+  const breakpoint = getBreakpoint(width, height);
 
   return {
     width,
@@ -100,14 +101,14 @@ export function useViewportSize(): ViewportSize {
 export function useIsMobile(): boolean {
   const [isMobile, setIsMobile] = useState(() => {
     if (typeof window === "undefined") return false;
-    return window.innerWidth < MOBILE_MAX;
+    return getBreakpoint(window.innerWidth, window.innerHeight) === "mobile";
   });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const handleResize = () => {
-      setIsMobile(window.innerWidth < MOBILE_MAX);
+      setIsMobile(getBreakpoint(window.innerWidth, window.innerHeight) === "mobile");
     };
 
     handleResize();

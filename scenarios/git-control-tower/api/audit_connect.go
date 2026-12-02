@@ -27,7 +27,7 @@ func (s auditConnectServer) ListEntries(ctx context.Context, req *connect.Reques
 	if limit > 1000 {
 		limit = 1000
 	}
-	result, err := s.server.audit.Query(ctx, AuditQueryRequest{
+	result, err := s.server.audit.ListAuditEntries(ctx, AuditQueryRequest{
 		Operation: AuditOperation(req.Msg.GetOperation()), Branch: req.Msg.GetBranch(),
 		Limit: limit, Offset: int(req.Msg.GetOffset()),
 	})

@@ -18,7 +18,7 @@ type auditQueryCapture struct {
 
 func (a *auditQueryCapture) Log(context.Context, AuditEntry) error { return nil }
 func (a *auditQueryCapture) IsConfigured() bool                    { return true }
-func (a *auditQueryCapture) Query(_ context.Context, request AuditQueryRequest) (*AuditQueryResponse, error) {
+func (a *auditQueryCapture) ListAuditEntries(_ context.Context, request AuditQueryRequest) (*AuditQueryResponse, error) {
 	a.request = request
 	return a.result, a.err
 }

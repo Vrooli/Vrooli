@@ -22,8 +22,8 @@
         },
         {
           "type": "test",
-          "ref": "bas/cases/03-file-diff-endpoint/api/diff.json",
-          "phase": "e2e",
+          "ref": "api/repository_surface_transport_test.go",
+          "phase": "unit",
           "status": "implemented",
           "notes": "Calls typed RepoService.GetRepoDiff and asserts structured response schema"
         },

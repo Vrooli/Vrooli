@@ -22,8 +22,8 @@
         },
         {
           "type": "test",
-          "ref": "bas/cases/02-repository-status-api/api/repo-status.json",
-          "phase": "e2e",
+          "ref": "api/repository_surface_transport_test.go",
+          "phase": "unit",
           "status": "implemented",
           "notes": "Calls repo status endpoint and asserts branch fields exist"
         }
@@ -60,22 +60,22 @@
         },
     {
       "type": "test",
-      "ref": "bas/cases/02-repository-status-api/api/repo-status.json",
-      "phase": "e2e",
+      "ref": "api/repository_surface_transport_test.go",
+      "phase": "unit",
       "status": "implemented",
       "notes": "Calls repo status endpoint and asserts file containers exist"
     },
     {
       "type": "test",
-      "ref": "bas/cases/02-repository-status-api/api/repo-groups.json",
-      "phase": "e2e",
+      "ref": "api/repository_surface_transport_test.go",
+      "phase": "unit",
       "status": "implemented",
       "notes": "Calls the contract-aware groups endpoint and asserts a structured groups response"
     },
     {
       "type": "test",
-      "ref": "bas/cases/02-repository-status-api/api/repo-groups-fallback.json",
-      "phase": "e2e",
+      "ref": "api/repository_surface_transport_test.go",
+      "phase": "unit",
       "status": "implemented",
       "notes": "Calls the groups endpoint through the contract-free fallback surface"
     }

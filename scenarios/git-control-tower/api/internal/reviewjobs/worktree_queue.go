@@ -109,26 +109,7 @@ func (s *Store) ListWorktreeQueue(ctx context.Context, repo string) (WorktreeQue
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var e WorktreeQueueEntry
-		var paths, created, updated string
-		e.RepositoryID = repo
-		if err = rows.Scan(&e.ID, &e.JobID, &e.SnapshotDigest, &paths, &e.Mode, &e.RequestKey, &e.Sequence, &e.State, &e.FailureReason, &created, &updated, &e.SelectionID, &e.SelectionSource, &e.SelectionPayload); err != nil {
-			return WorktreeQueue{}, err
-		}
-		if !e.State.Active() {
-			return WorktreeQueue{}, fmt.Errorf("queue entry %q has invalid active state %d", e.ID, e.State)
-		}
-		if err = json.Unmarshal([]byte(paths), &e.Paths); err != nil {
-			return WorktreeQueue{}, err
-		}
-		if err = validateWorktreeQueuePaths(e.Paths); err != nil {
-			return WorktreeQueue{}, fmt.Errorf("validate queue entry %q paths: %w", e.ID, err)
-		}
-		e.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
-		if err != nil {
-			return WorktreeQueue{}, err
-		}
-		e.UpdatedAt, err = time.Parse(time.RFC3339Nano, updated)
+		e, err := scanActiveQueueEntry(rows, repo)
 		if err != nil {
 			return WorktreeQueue{}, err
 		}
@@ -144,22 +125,7 @@ func (s *Store) EnqueueWorktreeQueue(ctx context.Context, entry WorktreeQueueEnt
 	if err := validateWorktreeQueuePaths(entry.Paths); err != nil {
 		return WorktreeQueueEntry{}, 0, err
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	defer tx.Rollback()
-	queued, revision, err := enqueueWorktreeQueueTx(ctx, tx, entry)
-	if err != nil {
-		return WorktreeQueueEntry{}, revision, err
-	}
-	if err = tx.Commit(); err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	return queued, revision, nil
+	return s.enqueueQueueEntry(ctx, entry)
 }
 
 // EnqueueCapturedSelection records immutable capture bytes in the authoritative
@@ -168,31 +134,13 @@ func (s *Store) EnqueueCapturedSelection(ctx context.Context, entry WorktreeQueu
 	if entry.JobID != "" || entry.SelectionID == "" || entry.SelectionPayload == "" || (entry.State != WorktreeQueueQueued && entry.State != WorktreeQueueAwaitingUnstage) {
 		return WorktreeQueueEntry{}, 0, fmt.Errorf("captured queue selection identity and payload are required")
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	defer tx.Rollback()
-	queued, rev, err := enqueueWorktreeQueueTx(ctx, tx, entry)
-	if err != nil {
-		return WorktreeQueueEntry{}, rev, err
-	}
-	if err = tx.Commit(); err != nil {
-		return WorktreeQueueEntry{}, 0, err
-	}
-	return queued, rev, nil
+	return s.enqueueQueueEntry(ctx, entry)
 }
 
 // FinalizeCapturedSelection is idempotent after unstage succeeds. It changes
 // only the lifecycle state and payload, preserving the entry's queue position.
 func (s *Store) FinalizeCapturedSelection(ctx context.Context, repo, id, digest, payload string) (WorktreeQueue, error) {
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return WorktreeQueue{}, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return WorktreeQueue{}, err
 	}
@@ -209,24 +157,11 @@ func (s *Store) FinalizeCapturedSelection(ctx context.Context, repo, id, digest,
 		return WorktreeQueue{}, ErrQueueConflict
 	}
 	if state == WorktreeQueueAwaitingUnstage {
-		if _, err = tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET state=?,updated_at=? WHERE repository_id=? AND id=?`, WorktreeQueueQueued, time.Now().UTC().Format(time.RFC3339Nano), repo, id); err != nil {
-			return WorktreeQueue{}, err
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE gct_worktree_selection_payloads SET payload_json=? WHERE entry_id=?`, payload, id); err != nil {
-			return WorktreeQueue{}, err
-		}
-		if err = incrementQueueRevision(ctx, tx, repo); err != nil {
+		if err := finalizeSelection(ctx, tx, repo, id, payload); err != nil {
 			return WorktreeQueue{}, err
 		}
 	}
-	q, err := queueFromTx(ctx, tx, repo)
-	if err != nil {
-		return WorktreeQueue{}, err
-	}
-	if err = tx.Commit(); err != nil {
-		return WorktreeQueue{}, err
-	}
-	return q, nil
+	return commitQueue(ctx, tx, repo)
 }
 
 // ExtendCapturedSelection replaces a captured queue entry with a wider capture.
@@ -240,51 +175,24 @@ func (s *Store) ExtendCapturedSelection(ctx context.Context, repo, id, expectedD
 	if err := validateWorktreeQueuePaths(paths); err != nil {
 		return WorktreeQueue{}, err
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return WorktreeQueue{}, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return WorktreeQueue{}, err
 	}
 	defer tx.Rollback()
-	var gotDigest, jobID string
-	var state WorktreeQueueState
-	if err = tx.QueryRowContext(ctx, `SELECT snapshot_digest,state,COALESCE(job_id,'') FROM gct_worktree_suggestion_queue_entries WHERE repository_id=? AND id=?`, repo, id).Scan(&gotDigest, &state, &jobID); err != nil {
+	if err := checkExtendableSelection(ctx, tx, repo, id, expectedDigest); err != nil {
 		return WorktreeQueue{}, err
-	}
-	if gotDigest != expectedDigest || state != WorktreeQueueQueued || jobID != "" {
-		return WorktreeQueue{}, ErrQueueConflict
 	}
 	if err = ensureWorktreePathsAvailable(ctx, tx, repo, id, paths); err != nil {
 		return WorktreeQueue{}, err
 	}
-	rawPaths, err := json.Marshal(paths)
-	if err != nil {
+	if err := writeExtendedSelection(ctx, tx, repo, id, paths, digest, payload); err != nil {
 		return WorktreeQueue{}, err
-	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if _, err = tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET paths_json=?,snapshot_digest=?,failure_reason='',updated_at=? WHERE repository_id=? AND id=?`, string(rawPaths), digest, now, repo, id); err != nil {
-		return WorktreeQueue{}, err
-	}
-	result, err := tx.ExecContext(ctx, `UPDATE gct_worktree_selection_payloads SET payload_json=? WHERE entry_id=?`, payload, id)
-	if err != nil {
-		return WorktreeQueue{}, err
-	}
-	if changed, rowsErr := result.RowsAffected(); rowsErr == nil && changed != 1 {
-		return WorktreeQueue{}, ErrQueueConflict
 	}
 	if err = incrementQueueRevision(ctx, tx, repo); err != nil {
 		return WorktreeQueue{}, err
 	}
-	q, err := queueFromTx(ctx, tx, repo)
-	if err != nil {
-		return WorktreeQueue{}, err
-	}
-	if err = tx.Commit(); err != nil {
-		return WorktreeQueue{}, err
-	}
-	return q, nil
+	return commitQueue(ctx, tx, repo)
 }
 
 func incrementQueueRevision(ctx context.Context, tx *sql.Tx, repo string) error {
@@ -344,11 +252,8 @@ func (s *Store) UpdateWorktreeQueueEntry(ctx context.Context, repo, id, head str
 	if err = incQueueRevision(ctx, tx, repo, expected); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
-	q, err := queueFromTx(ctx, tx, repo)
+	q, err := commitQueue(ctx, tx, repo)
 	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if err = tx.Commit(); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
 	entry.RepositoryID = repo
@@ -360,16 +265,10 @@ func (s *Store) UpdateWorktreeQueueEntry(ctx context.Context, repo, id, head str
 }
 
 func (s *Store) ReplaceWorktreeQueueEntry(ctx context.Context, repo, id string, expected uint64, replacement WorktreeQueueEntry) (WorktreeQueue, *WorktreeQueueEntry, error) {
-	if repo == "" || id == "" || replacement.JobID == "" || replacement.SnapshotDigest == "" || replacement.RequestKey == "" || len(replacement.Paths) == 0 {
-		return WorktreeQueue{}, nil, fmt.Errorf("complete worktree replacement is required")
-	}
-	if err := validateWorktreeQueuePaths(replacement.Paths); err != nil {
+	if err := validateQueueReplacement(repo, id, replacement); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return WorktreeQueue{}, nil, err
 	}
@@ -378,11 +277,8 @@ func (s *Store) ReplaceWorktreeQueueEntry(ctx context.Context, repo, id string, 
 	if err != nil {
 		return WorktreeQueue{}, nil, err
 	}
-	q, err := queueFromTx(ctx, tx, repo)
+	q, err := commitQueue(ctx, tx, repo)
 	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if err = tx.Commit(); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
 	q.Revision = revision
@@ -413,21 +309,11 @@ func (s *Store) RetireWorktreeQueueHead(ctx context.Context, repo, head string, 
 	if !entry.State.CanTransitionTo(next) {
 		return WorktreeQueue{}, nil, ErrQueueConflict
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET state=?,updated_at=? WHERE repository_id=? AND id=? AND state=?`, next, time.Now().UTC().Format(time.RFC3339Nano), repo, head, entry.State)
+	if err := retireQueueEntry(ctx, tx, repo, head, expected, entry.State, next); err != nil {
+		return WorktreeQueue{}, nil, err
+	}
+	q, err := commitQueue(ctx, tx, repo)
 	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if changed, _ := result.RowsAffected(); changed != 1 {
-		return WorktreeQueue{}, nil, ErrQueueConflict
-	}
-	if err = incQueueRevision(ctx, tx, repo, expected); err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	q, err := queueFromTx(ctx, tx, repo)
-	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if err = tx.Commit(); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
 	entry.RepositoryID = repo
@@ -456,21 +342,11 @@ func (s *Store) RemoveWorktreeQueueEntry(ctx context.Context, repo, id string, e
 	if !entry.State.CanTransitionTo(WorktreeQueueRemoved) {
 		return WorktreeQueue{}, nil, ErrQueueConflict
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET state=?,updated_at=? WHERE repository_id=? AND id=? AND state=?`, WorktreeQueueRemoved, time.Now().UTC().Format(time.RFC3339Nano), repo, id, entry.State)
+	if err := retireQueueEntry(ctx, tx, repo, id, expected, entry.State, WorktreeQueueRemoved); err != nil {
+		return WorktreeQueue{}, nil, err
+	}
+	q, err := commitQueue(ctx, tx, repo)
 	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if changed, _ := result.RowsAffected(); changed != 1 {
-		return WorktreeQueue{}, nil, ErrQueueConflict
-	}
-	if err = incQueueRevision(ctx, tx, repo, expected); err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	q, err := queueFromTx(ctx, tx, repo)
-	if err != nil {
-		return WorktreeQueue{}, nil, err
-	}
-	if err = tx.Commit(); err != nil {
 		return WorktreeQueue{}, nil, err
 	}
 	entry.RepositoryID = repo
@@ -483,10 +359,7 @@ func (s *Store) beginQueueRevision(ctx context.Context, repo string, expected ui
 	if repo == "" {
 		return nil, fmt.Errorf("repository is required")
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return nil, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -510,10 +383,7 @@ func (s *Store) beginQueueMutation(ctx context.Context, repo string, expected ui
 	if repo == "" || expectedHead == "" {
 		return nil, fmt.Errorf("repository and expected queue head are required")
 	}
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return nil, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -624,15 +494,12 @@ func insertWorktreeJobTx(ctx context.Context, tx *sql.Tx, job Job) (Job, error) 
 
 // CreateWorktreeJobAndEnqueue makes initial job admission and queue membership one transaction.
 func (s *Store) CreateWorktreeJobAndEnqueue(ctx context.Context, job Job, entry WorktreeQueueEntry) (Job, WorktreeQueueEntry, uint64, error) {
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return Job{}, WorktreeQueueEntry{}, 0, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return Job{}, WorktreeQueueEntry{}, 0, err
 	}
 	defer tx.Rollback()
-	if job.ID == "" || job.IdempotencyKey == "" || job.InputDigest == "" || entry.RepositoryID != job.RepositoryID || entry.JobID != job.ID {
+	if !queueJobMatches(job, entry) {
 		return Job{}, WorktreeQueueEntry{}, 0, fmt.Errorf("job and queue entry identities must agree")
 	}
 	job, err = insertWorktreeJobTx(ctx, tx, job)
@@ -653,15 +520,12 @@ func (s *Store) CreateWorktreeJobAndEnqueue(ctx context.Context, job Job, entry 
 // CreateWorktreeJobAndReplaceQueueEntry atomically admits a refreshed job and
 // swaps its queue row without changing that row's sequence.
 func (s *Store) CreateWorktreeJobAndReplaceQueueEntry(ctx context.Context, job Job, entryID string, expected uint64, replacement WorktreeQueueEntry) (Job, WorktreeQueueEntry, uint64, error) {
-	if err := s.ensureWorktreeQueue(ctx); err != nil {
-		return Job{}, WorktreeQueueEntry{}, 0, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginQueueTx(ctx)
 	if err != nil {
 		return Job{}, WorktreeQueueEntry{}, 0, err
 	}
 	defer tx.Rollback()
-	if entryID == "" || job.ID == "" || job.IdempotencyKey == "" || job.InputDigest == "" || replacement.RepositoryID != job.RepositoryID || replacement.JobID != job.ID {
+	if entryID == "" || !queueJobMatches(job, replacement) {
 		return Job{}, WorktreeQueueEntry{}, 0, fmt.Errorf("job and replacement identities must agree")
 	}
 	job, err = insertWorktreeJobTx(ctx, tx, job)
@@ -742,10 +606,7 @@ func replaceWorktreeQueueEntryTx(ctx context.Context, tx *sql.Tx, repo, entryID 
 }
 
 func enqueueWorktreeQueueTx(ctx context.Context, tx *sql.Tx, entry WorktreeQueueEntry) (WorktreeQueueEntry, uint64, error) {
-	if entry.ID == "" || entry.RepositoryID == "" || (entry.JobID == "" && (entry.SelectionID == "" || entry.SelectionPayload == "")) || entry.SnapshotDigest == "" || entry.RequestKey == "" || len(entry.Paths) == 0 {
-		return WorktreeQueueEntry{}, 0, fmt.Errorf("complete worktree queue entry is required")
-	}
-	if err := validateWorktreeQueuePaths(entry.Paths); err != nil {
+	if err := validateQueueAdmission(entry); err != nil {
 		return WorktreeQueueEntry{}, 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO gct_worktree_suggestion_queues(repository_id) VALUES(?) ON CONFLICT(repository_id) DO NOTHING`, entry.RepositoryID); err != nil {
@@ -849,4 +710,138 @@ func insertWorktreeQueueEntryTx(ctx context.Context, tx *sql.Tx, entry WorktreeQ
 		return WorktreeQueueEntry{}, 0, err
 	}
 	return entry, revision + 1, nil
+}
+
+func (s *Store) beginQueueTx(ctx context.Context) (*sql.Tx, error) {
+	if err := s.ensureWorktreeQueue(ctx); err != nil {
+		return nil, err
+	}
+	return s.db.BeginTx(ctx, nil)
+}
+func commitQueue(ctx context.Context, tx *sql.Tx, repo string) (WorktreeQueue, error) {
+	q, err := queueFromTx(ctx, tx, repo)
+	if err != nil {
+		return WorktreeQueue{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return WorktreeQueue{}, err
+	}
+	return q, nil
+}
+
+func (s *Store) enqueueQueueEntry(ctx context.Context, entry WorktreeQueueEntry) (WorktreeQueueEntry, uint64, error) {
+	tx, err := s.beginQueueTx(ctx)
+	if err != nil {
+		return WorktreeQueueEntry{}, 0, err
+	}
+	defer tx.Rollback()
+	queued, revision, err := enqueueWorktreeQueueTx(ctx, tx, entry)
+	if err != nil {
+		return WorktreeQueueEntry{}, revision, err
+	}
+	if err = tx.Commit(); err != nil {
+		return WorktreeQueueEntry{}, 0, err
+	}
+	return queued, revision, nil
+}
+
+func queueJobMatches(job Job, entry WorktreeQueueEntry) bool {
+	return job.ID != "" && job.IdempotencyKey != "" && job.InputDigest != "" && entry.RepositoryID == job.RepositoryID && entry.JobID == job.ID
+}
+
+func validateQueueAdmission(entry WorktreeQueueEntry) error {
+	if entry.ID == "" || entry.RepositoryID == "" || (entry.JobID == "" && (entry.SelectionID == "" || entry.SelectionPayload == "")) || entry.SnapshotDigest == "" || entry.RequestKey == "" || len(entry.Paths) == 0 {
+		return fmt.Errorf("complete worktree queue entry is required")
+	}
+
+	return validateWorktreeQueuePaths(entry.Paths)
+}
+
+func scanActiveQueueEntry(rows *sql.Rows, repo string) (WorktreeQueueEntry, error) {
+	var err error
+	var e WorktreeQueueEntry
+	var paths, created, updated string
+	e.RepositoryID = repo
+	if err = rows.Scan(&e.ID, &e.JobID, &e.SnapshotDigest, &paths, &e.Mode, &e.RequestKey, &e.Sequence, &e.State, &e.FailureReason, &created, &updated, &e.SelectionID, &e.SelectionSource, &e.SelectionPayload); err != nil {
+		return WorktreeQueueEntry{}, err
+	}
+	if !e.State.Active() {
+		return WorktreeQueueEntry{}, fmt.Errorf("queue entry %q has invalid active state %d", e.ID, e.State)
+	}
+	if err = json.Unmarshal([]byte(paths), &e.Paths); err != nil {
+		return WorktreeQueueEntry{}, err
+	}
+	if err = validateWorktreeQueuePaths(e.Paths); err != nil {
+		return WorktreeQueueEntry{}, fmt.Errorf("validate queue entry %q paths: %w", e.ID, err)
+	}
+	e.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
+	if err != nil {
+		return WorktreeQueueEntry{}, err
+	}
+	e.UpdatedAt, err = time.Parse(time.RFC3339Nano, updated)
+	if err != nil {
+		return WorktreeQueueEntry{}, err
+	}
+	return e, nil
+}
+
+func validateQueueReplacement(repo, id string, replacement WorktreeQueueEntry) error {
+	if repo == "" || id == "" || replacement.JobID == "" || replacement.SnapshotDigest == "" || replacement.RequestKey == "" || len(replacement.Paths) == 0 {
+		return fmt.Errorf("complete worktree replacement is required")
+	}
+
+	return validateWorktreeQueuePaths(replacement.Paths)
+}
+
+func checkExtendableSelection(ctx context.Context, tx *sql.Tx, repo, id, expectedDigest string) error {
+	var gotDigest, jobID string
+	var state WorktreeQueueState
+	if err := tx.QueryRowContext(ctx, `SELECT snapshot_digest,state,COALESCE(job_id,'') FROM gct_worktree_suggestion_queue_entries WHERE repository_id=? AND id=?`, repo, id).Scan(&gotDigest, &state, &jobID); err != nil {
+		return err
+	}
+	if gotDigest != expectedDigest || state != WorktreeQueueQueued || jobID != "" {
+		return ErrQueueConflict
+	}
+	return nil
+}
+
+func writeExtendedSelection(ctx context.Context, tx *sql.Tx, repo, id string, paths []string, digest, payload string) error {
+	rawPaths, err := json.Marshal(paths)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err = tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET paths_json=?,snapshot_digest=?,failure_reason='',updated_at=? WHERE repository_id=? AND id=?`, string(rawPaths), digest, now, repo, id); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE gct_worktree_selection_payloads SET payload_json=? WHERE entry_id=?`, payload, id)
+	if err != nil {
+		return err
+	}
+	if changed, rowsErr := result.RowsAffected(); rowsErr == nil && changed != 1 {
+		return ErrQueueConflict
+	}
+	return nil
+}
+
+func finalizeSelection(ctx context.Context, tx *sql.Tx, repo, id, payload string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET state=?,updated_at=? WHERE repository_id=? AND id=?`, WorktreeQueueQueued, time.Now().UTC().Format(time.RFC3339Nano), repo, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE gct_worktree_selection_payloads SET payload_json=? WHERE entry_id=?`, payload, id); err != nil {
+		return err
+	}
+
+	return incrementQueueRevision(ctx, tx, repo)
+}
+
+func retireQueueEntry(ctx context.Context, tx *sql.Tx, repo, id string, expected uint64, old, next WorktreeQueueState) error {
+	result, err := tx.ExecContext(ctx, `UPDATE gct_worktree_suggestion_queue_entries SET state=?,updated_at=? WHERE repository_id=? AND id=? AND state=?`, next, time.Now().UTC().Format(time.RFC3339Nano), repo, id, old)
+	if err != nil {
+		return err
+	}
+	if changed, _ := result.RowsAffected(); changed != 1 {
+		return ErrQueueConflict
+	}
+	return incQueueRevision(ctx, tx, repo, expected)
 }

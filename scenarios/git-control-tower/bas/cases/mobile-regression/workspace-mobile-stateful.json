@@ -1,12 +1,15 @@
 {
   "metadata": {
     "name": "gct-mobile-embedded-regression",
-    "description": "Stateful layout gate for GCT-MOBILE-001 through GCT-MOBILE-006. It asserts mobile chrome colour agreement and Changes \u2192 Diff \u2192 Changes geometry (nav within viewport, header not overlapping content, geometry restored) without mutating repository state. Requires observed nonzero phone insets and verifies nav descendants, hit targets, single-inset spacing and menu/Settings canvas restoration. Chromium only; synthetic standalone geometry is not physical installed-app qualification. Header controls must fit a 44\u201348px row below the status inset.",
-    "execution_mode": "observer",
+    "description": "Stateful layout gate for GCT-MOBILE-001 through GCT-MOBILE-006. It asserts mobile chrome colour agreement and Changes → Diff → Changes geometry (nav within viewport, header not overlapping content, geometry restored) without mutating repository state. Requires observed nonzero phone insets and verifies nav descendants, hit targets, single-inset spacing and menu/Settings canvas restoration. Chromium only; synthetic standalone geometry is not physical installed-app qualification. Header controls must fit a 44–48px row below the status inset.",
+    "execution_mode": "EXECUTION_MODE_MUTATING",
     "requirement": "GCT-MOBILE-001",
     "version": "1",
     "labels": {
-      "reset": "none"
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "seed": "bas/seeds/seed.sh"
     }
   },
   "nodes": [
@@ -216,7 +219,7 @@
           "selector": "body",
           "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
           "timeout_ms": 10000,
-          "failure_message": "GCT-MOBILE-004: after Changes \u2192 Diff \u2192 Changes, the Changes panel and bottom nav must remain within the viewport",
+          "failure_message": "GCT-MOBILE-004: after Changes → Diff → Changes, the Changes panel and bottom nav must remain within the viewport",
           "attribute_name": "data-gct-geometry-restored",
           "expected": {
             "string_value": "true"
@@ -716,7 +719,7 @@
             "string_value": "true"
           },
           "timeout_ms": 10000,
-          "failure_message": "Mobile header must be 44\u201348px high below the separate status inset; remove excess vertical padding."
+          "failure_message": "Mobile header must be 44–48px high below the separate status inset; remove excess vertical padding."
         }
       }
     }

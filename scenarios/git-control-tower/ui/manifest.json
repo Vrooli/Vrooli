@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-ui-manifest.schema.json",
+  "title": "Git Control Tower",
+  "description": "A configurable repository inspector with a primary canvas and supporting panel stack.",
+  "contract": { "kind": "scenario-ui", "schema": "scenario-ui-manifest/v2", "template": "legacy-react" },
+  "shell": { "archetype": "inspector", "asset": "InspectorLayout", "entry": "ui/src/layout/WorkspaceInspector.tsx", "export": "WorkspaceInspector" },
+  "slots": { "layout-shell": { "dir": "ui/src/layout" } }
+}

@@ -34,6 +34,18 @@
         "required": false,
         "startup_policy": "try_start"
       },
+      "program-runtime": {
+        "uses": [{"id": "release-inference", "name": "Release drafting", "description": "Run the pinned release text program with durable admission", "group": "release"}],
+        "description": "Durable execution for release-area summaries, themes and drafts",
+        "required": false,
+        "startup_policy": "try_start"
+      },
+      "ai-gateway": {
+        "uses": [{"id": "local-release-writing", "name": "Local release writing", "description": "Generate cited release text with local models", "group": "release"}],
+        "description": "Local-only typed inference through the Release Desk program",
+        "required": false,
+        "startup_policy": "try_start"
+      },
       "agent-manager": {
         "uses": [{"id": "agent-runs", "name": "Agent runs", "description": "Run agents and review their progress", "group": "agents"}, {"id": "agent-conversations", "name": "Agent conversations", "description": "Continue multi-turn conversations about your repository", "group": "agents"}, {"id": "agent-approval", "name": "Change approval", "description": "Review and approve agent changes before committing", "group": "agents"}],
         "description": "AI agent orchestration and run management through Git Control Tower's declared role-only profile",
@@ -46,7 +58,14 @@
               ".vrooli/agent-manager/staged-message-profile.json",
               ".vrooli/agent-manager/staged-message.json",
               ".vrooli/agent-manager/staged-message-deep-profile.json",
-              ".vrooli/agent-manager/staged-message-deep.json"
+              ".vrooli/agent-manager/staged-message-deep.json",
+              ".vrooli/agent-manager/release-area-profile.json",
+              ".vrooli/agent-manager/release-writer-profile.json",
+              ".vrooli/agent-manager/release-area.json",
+              ".vrooli/agent-manager/release-area-strong.json",
+              ".vrooli/agent-manager/release-themes.json",
+              ".vrooli/agent-manager/release-draft.json",
+              ".vrooli/agent-manager/release-section.json"
             ]
           }
         },
@@ -209,6 +228,29 @@
   },
   "storage": {
     "entries": {
+      "retention_receipt": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "subpath": "retention/enforcement-receipt.json",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The latest enforcement receipt records the outcome of retention operations."
+        },
+        "rationale": "Retain the last enforcement receipt for inspection."
+      },
+      "repository_preferences": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "config",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "16MiB",
+          "rationale": "Repository grouping rules and operator preferences are small configuration records. The ceiling flags unexpected growth."
+        },
+        "rationale": "Per-repository grouping rules reside beneath the Git Control Tower configuration root."
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",

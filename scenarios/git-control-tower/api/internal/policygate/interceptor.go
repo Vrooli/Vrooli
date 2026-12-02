@@ -14,6 +14,7 @@ import (
 	auditorconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/auditor/auditor_v1connect"
 	branchconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/branch/branch_v1connect"
 	proposalsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/proposals/proposals_v1connect"
+	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/release/release_v1connect"
 	repoconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo/repo_v1connect"
 	worktreeconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/worktree/worktree_v1connect"
 )
@@ -78,6 +79,8 @@ var HandlerManagedIntentProcedures = map[string]string{
 	// Proposal drafts (anchor, create, edit, refresh, withdraw) write only
 	// GCT's database and stay agent-callable; applying one commits.
 	proposalsconnect.ProposalServiceApplyProposalProcedure: "write",
+	// Creates one new, unstaged docs/releases/vX.Y.Z.md; never overwrites.
+	releaseconnect.ReleaseDeskServiceSaveReleaseFileProcedure: "write",
 }
 
 // AuditLogger is the minimal log seam the interceptor uses to record

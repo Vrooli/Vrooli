@@ -233,3 +233,7 @@ detection-signal catalog the gate relies on.
 - Configuration: [docs/reference/configuration.md](../reference/configuration.md)
 - Integration boundaries: [docs/internal/SEAMS.md](../internal/SEAMS.md)
 - Performance audits: [docs/perf/2026-05-03-after-fixes.md](../perf/2026-05-03-after-fixes.md)
+
+## Release Desk
+
+The `internal/releasedesk` package builds fact sheets from pinned local objects and stores fingerprints alongside durable desk state. The shared reviewjobs store owns admission and progress. New jobs use Program Runtime for keyed execution and AI Gateway for local, tool-free text generation. Historical Agent Manager executions retain their original handles. Agent Manager sessions, plans and journal entries supplement pinned repository evidence. Authenticated desk requests advance queued work. Operator edits and proposed replacements have separate representations so a section can be compared before acceptance.

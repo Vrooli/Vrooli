@@ -3,10 +3,12 @@ package stagedmessages
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	"git-control-tower/internal/reviewjobs"
+
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 )
 
@@ -121,7 +123,7 @@ func (s *Service) queueEntryForJob(ctx context.Context, repo, jobID, digest stri
 	if err != nil {
 		return reviewjobs.WorktreeQueueEntry{}, err
 	}
-	if !input.WorktreeCapture || input.Snapshot == nil || input.Snapshot.Digest != digest || normalizeInputMode(input) != normalizeMode(mode) || job.IdempotencyKey != "worktree-staged-message:"+repo+":"+requestKey {
+	if !input.matchesWorktreeDigest(digest) || normalizeInputMode(input) != normalizeMode(mode) || job.IdempotencyKey != "worktree-staged-message:"+repo+":"+requestKey {
 		return reviewjobs.WorktreeQueueEntry{}, ErrConflict
 	}
 	manifest := worktreeSnapshotPaths(input.Snapshot)
@@ -152,28 +154,9 @@ func (s *Service) UpdateWorktreeQueue(ctx context.Context, repo, dir string, req
 	} else {
 		target := reviewjobs.WorktreeQueueState(req.State)
 		failureReason := req.FailureReason
-		if target == reviewjobs.WorktreeQueueStaged || target == reviewjobs.WorktreeQueueCommitPending || target == reviewjobs.WorktreeQueueQueued {
-			entry, snapshot, snapshotErr := s.worktreeQueueSnapshot(ctx, repo, req.EntryId)
-			if snapshotErr != nil {
-				return nil, snapshotErr
-			}
-			var matches bool
-			switch target {
-			case reviewjobs.WorktreeQueueStaged, reviewjobs.WorktreeQueueCommitPending:
-				matches, err = WorktreeSelectionStagedApplicable(ctx, dir, snapshot)
-			case reviewjobs.WorktreeQueueQueued:
-				matches, err = WorktreeSelectionUnstagedApplicable(ctx, dir, snapshot)
-			}
-			if err != nil {
-				return nil, err
-			}
-			if !matches {
-				if target == reviewjobs.WorktreeQueueCommitPending {
-					return nil, fmt.Errorf("queue state does not match the current Git index for %q: %w", entry.ID, ErrConflict)
-				}
-				target = reviewjobs.WorktreeQueueStale
-				failureReason = "The saved file versions no longer match the Git index. Review the files and stage the current versions or remove this selection."
-			}
+		target, failureReason, err = s.validateQueueTransition(ctx, repo, dir, req.EntryId, target, failureReason)
+		if err != nil {
+			return nil, err
 		}
 		q, e, err = s.store.UpdateWorktreeQueueEntry(ctx, repo, req.EntryId, req.ExpectedHeadEntryId, req.ExpectedRevision, target, failureReason)
 	}
@@ -195,25 +178,11 @@ func (s *Service) worktreeQueueSnapshot(ctx context.Context, repo, id string) (r
 		return entry.ID == id
 	})
 	if entry != nil {
-		var input DraftInput
-		if entry.SelectionPayload != "" {
-			input, err = decodeDraftInput([]byte(entry.SelectionPayload))
-		} else if entry.JobID != "" {
-			var job reviewjobs.Job
-			job, err = s.store.Get(ctx, entry.JobID)
-			if err == nil && (job.Operation != operation || job.RepositoryID != repo) {
-				err = ErrNotFound
-			}
-			if err == nil {
-				input, err = decodeDraftInput([]byte(job.InputJSON))
-			}
-		} else {
-			err = ErrNotFound
-		}
+		input, err := s.queueEntryInput(ctx, repo, entry)
 		if err != nil {
 			return reviewjobs.WorktreeQueueEntry{}, nil, err
 		}
-		if !input.WorktreeCapture || input.Snapshot == nil || input.Snapshot.Digest != entry.SnapshotDigest {
+		if !input.matchesWorktreeDigest(entry.SnapshotDigest) {
 			return reviewjobs.WorktreeQueueEntry{}, nil, fmt.Errorf("queue entry has no matching immutable snapshot: %w", ErrConflict)
 		}
 		if !sameWorktreePaths(input.Snapshot, entry.Paths) {
@@ -270,3 +239,57 @@ func (s *Service) RemoveWorktreeQueueEntry(ctx context.Context, repo string, req
 }
 
 const timeFormat = "2006-01-02T15:04:05.999999999Z07:00"
+
+func (input DraftInput) matchesWorktreeDigest(digest string) bool {
+	return input.WorktreeCapture && input.Snapshot != nil && input.Snapshot.Digest == digest
+}
+
+func (s *Service) queueEntryInput(ctx context.Context, repo string, entry *reviewjobs.WorktreeQueueEntry) (DraftInput, error) {
+	var input DraftInput
+	var err error
+	if entry.SelectionPayload != "" {
+		input, err = decodeDraftInput([]byte(entry.SelectionPayload))
+	} else if entry.JobID != "" {
+		var job reviewjobs.Job
+		job, err = s.store.Get(ctx, entry.JobID)
+		if err == nil && (job.Operation != operation || job.RepositoryID != repo) {
+			err = ErrNotFound
+		}
+		if err == nil {
+			input, err = decodeDraftInput([]byte(job.InputJSON))
+		}
+	} else {
+		err = ErrNotFound
+	}
+
+	return input, err
+}
+
+func (s *Service) validateQueueTransition(ctx context.Context, repo, dir, entryID string, target reviewjobs.WorktreeQueueState, failureReason string) (reviewjobs.WorktreeQueueState, string, error) {
+	var err error
+	if slices.Contains([]reviewjobs.WorktreeQueueState{reviewjobs.WorktreeQueueStaged, reviewjobs.WorktreeQueueCommitPending, reviewjobs.WorktreeQueueQueued}, target) {
+		entry, snapshot, snapshotErr := s.worktreeQueueSnapshot(ctx, repo, entryID)
+		if snapshotErr != nil {
+			return target, failureReason, snapshotErr
+		}
+		var matches bool
+		switch target {
+		case reviewjobs.WorktreeQueueStaged, reviewjobs.WorktreeQueueCommitPending:
+			matches, err = WorktreeSelectionStagedApplicable(ctx, dir, snapshot)
+		case reviewjobs.WorktreeQueueQueued:
+			matches, err = WorktreeSelectionUnstagedApplicable(ctx, dir, snapshot)
+		}
+		if err != nil {
+			return target, failureReason, err
+		}
+		if !matches {
+			if target == reviewjobs.WorktreeQueueCommitPending {
+				return target, failureReason, fmt.Errorf("queue state does not match the current Git index for %q: %w", entry.ID, ErrConflict)
+			}
+			target = reviewjobs.WorktreeQueueStale
+			failureReason = "The saved file versions no longer match the Git index. Review the files and stage the current versions or remove this selection."
+		}
+	}
+
+	return target, failureReason, nil
+}

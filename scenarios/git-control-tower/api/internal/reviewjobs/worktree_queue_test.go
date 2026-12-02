@@ -28,10 +28,10 @@ func TestWorktreeQueueStateTransitionGraphRejectsInvalidEdges(t *testing.T) {
 	states := []WorktreeQueueState{WorktreeQueueQueued, WorktreeQueueStaged, WorktreeQueueFailed, WorktreeQueueStale, WorktreeQueueCommitPending, WorktreeQueueCommitted, WorktreeQueueRemoved, WorktreeQueueAwaitingUnstage}
 	allowed := map[WorktreeQueueState]map[WorktreeQueueState]bool{
 		WorktreeQueueQueued:          {WorktreeQueueStaged: true, WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueCommitPending: true, WorktreeQueueRemoved: true, WorktreeQueueAwaitingUnstage: true},
-		WorktreeQueueStaged:          {WorktreeQueueQueued: true, WorktreeQueueCommitPending: true, WorktreeQueueRemoved: true},
+		WorktreeQueueStaged:          {WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueQueued: true, WorktreeQueueCommitPending: true, WorktreeQueueRemoved: true},
 		WorktreeQueueFailed:          {WorktreeQueueQueued: true, WorktreeQueueRemoved: true},
 		WorktreeQueueStale:           {WorktreeQueueQueued: true, WorktreeQueueRemoved: true},
-		WorktreeQueueCommitPending:   {WorktreeQueueQueued: true, WorktreeQueueStaged: true, WorktreeQueueCommitted: true},
+		WorktreeQueueCommitPending:   {WorktreeQueueStale: true, WorktreeQueueQueued: true, WorktreeQueueStaged: true, WorktreeQueueCommitted: true},
 		WorktreeQueueCommitted:       {},
 		WorktreeQueueRemoved:         {},
 		WorktreeQueueAwaitingUnstage: {WorktreeQueueQueued: true, WorktreeQueueFailed: true, WorktreeQueueStale: true, WorktreeQueueRemoved: true},
