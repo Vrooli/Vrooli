@@ -79,14 +79,14 @@ func kindOrder(k Kind) int {
 }
 
 // ResolveConditioning validates an ordered adapter request list against a base
-// model's architecture and returns the execution-ready adapters (sorted into the
+// model's architecture and any declared base revision, then returns the execution-ready adapters (sorted into the
 // canonical application order) plus any non-fatal warnings. It fails closed on the
 // first incompatible / disabled / not-installed / not-Ready adapter, or a missing
 // required reference image. byID is the merged (seed+custom) catalog lookup;
 // enabled/installed may be nil (nil enabled ⇒ seed default; nil installed ⇒ treated
 // as not installed, so a request fails honestly until the adapter is installed).
 func ResolveConditioning(
-	modelArch models.Architecture,
+	base models.Model,
 	reqs []AdapterRequest,
 	byID func(id string) (Adapter, bool),
 	enabled func(id string) bool,
@@ -119,8 +119,12 @@ func ResolveConditioning(
 		if !ok {
 			return nil, nil, fmt.Errorf("conditioning: adapter %q not found in the catalog", rq.ID)
 		}
-		if !a.CompatibleWith(modelArch) {
-			return nil, nil, fmt.Errorf("conditioning: adapter %q targets architecture %q, incompatible with the chosen model's architecture %q", a.ID, a.Architecture, modelArch)
+		if !a.CompatibleWith(base.Architecture) {
+			return nil, nil, fmt.Errorf("conditioning: adapter %q targets architecture %q, incompatible with the chosen model's architecture %q", a.ID, a.Architecture, base.Architecture)
+		}
+		if pin := a.BaseRevision; pin != nil &&
+			(base.Source.Repo.RepoID != pin.RepoID || base.Source.Repo.Revision != pin.Revision) {
+			return nil, nil, fmt.Errorf("conditioning: adapter %q requires base %s@%s", a.ID, pin.RepoID, pin.Revision)
 		}
 		if a.LicenseTermsVersion != "" && !rq.LicenseTermsAccepted {
 			return nil, nil, fmt.Errorf("conditioning: adapter %q requires acceptance of license terms %q", a.ID, a.LicenseTermsVersion)

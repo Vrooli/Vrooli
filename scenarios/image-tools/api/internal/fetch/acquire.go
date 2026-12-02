@@ -34,6 +34,8 @@ type Source struct {
 	LocalPath    string   `json:"local_path,omitempty"`
 	Assets       []Asset  `json:"assets,omitempty"`
 	Repo         RepoSpec `json:"repo,omitempty"`
+	// TreeSHA256 pins the complete managed tree independently of the primary asset checksum.
+	TreeSHA256 string `json:"tree_sha256,omitempty"`
 	// HubCompanions are small pinned Hub repos the model's runtime reads by
 	// repo id at load time (diffusers from_single_file resolves its pipeline
 	// config and tokenizer this way). Inference runs offline, so the governed
@@ -140,6 +142,15 @@ func (a Acquirer) Acquire(ctx context.Context, source Source, destination, pinne
 	if err := ctx.Err(); err != nil {
 		return out, err
 	}
+	if source.TreeSHA256 != "" {
+		manifest, err := readTreeManifestContext(ctx, stage)
+		if err != nil {
+			return out, err
+		}
+		if err := verifyChecksum(source.TreeSHA256, manifest.checksum); err != nil {
+			return out, fmt.Errorf("fetch: staged tree: %w", err)
+		}
+	}
 	// Companions are part of the same install: a model whose runtime needs a Hub
 	// repo that cannot be placed in the managed cache is not published.
 	if err := a.EnsureCompanions(ctx, source, emit); err != nil {
@@ -186,6 +197,10 @@ func (a Acquirer) ValidateInstalled(source Source, installed, pinned string) err
 		_, err := acquireLocal(source, pinned)
 		return err
 	}
+	if source.TreeSHA256 != "" {
+		_, _, err := a.ValidateInstalledTree(context.Background(), source, installed)
+		return err
+	}
 	if source.HasRepo() {
 		manifest, err := readRepoManifest(installed, source.Repo)
 		if err != nil {
@@ -229,6 +244,9 @@ func (a Acquirer) ValidateInstalledTree(ctx context.Context, source Source, inst
 	manifest, err := readTreeManifestContext(ctx, installed)
 	if err != nil {
 		return "", 0, err
+	}
+	if err := verifyChecksum(source.TreeSHA256, manifest.checksum); err != nil {
+		return "", 0, fmt.Errorf("fetch: installed tree: %w", err)
 	}
 	if source.LocalPath != "" {
 		if err := a.ValidateInstalled(source, installed, ""); err != nil {

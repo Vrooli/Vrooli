@@ -208,6 +208,18 @@
           "research.unrestricted.default"
         ],
         "startup_policy": "try_start"
+      },
+      "subq": {
+        "type": "subq",
+        "enabled": true,
+        "required": false,
+        "description": "Explicit-only SubQ Savant long-context provider for own-account coding and analysis routes",
+        "model_roles": [
+          "chat.default",
+          "code.default",
+          "code.longcontext"
+        ],
+        "startup_policy": "try_start"
       }
     }
   },
@@ -242,6 +254,16 @@
         "required": false,
         "provisioning": "operator",
         "obtain_url": "https://abliteration.ai/console"
+      },
+      {
+        "logical_id": "vrooli/subq",
+        "field": "api-key",
+        "env": "SUBQ_API_KEY",
+        "label": "SubQ API key for explicit long-context routes",
+        "description": "Process-scoped credential consumed only by the resource-subq command invoked behind AI Gateway. Absent unless an operator configures an explicit SubQ route.",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://console.subq.ai/api-keys"
       },
       {
         "logical_id": "vrooli/edenai",

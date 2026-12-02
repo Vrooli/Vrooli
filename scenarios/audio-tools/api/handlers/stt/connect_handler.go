@@ -263,6 +263,9 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	if h.deps.Usage != nil {
 		h.deps.Usage.Enqueue(row)
 	}
+	if res.CompositionSHA256 != "" {
+		resp.Header().Set("X-Audio-Composition-SHA256", res.CompositionSHA256)
+	}
 	resp.Msg = h.responseFromResult(ctx, res, chainReq.Audio, cfg, speakerBatch == nil)
 	if speakerBatch != nil {
 		h.addBatchSpeakerPolicy(resp.Msg, speakerBatch)

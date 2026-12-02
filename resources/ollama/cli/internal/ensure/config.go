@@ -11,9 +11,10 @@ import (
 // live under the dependency block in a scenario's service.json and are routed
 // to this resource verbatim.
 type Config struct {
-	Model      string                      `json:"model,omitempty"`
-	ModelRoles []policy.RoleRequest        `json:"model_roles,omitempty"`
-	Models     []policy.DirectModelRequest `json:"models,omitempty"`
+	Model                  string                      `json:"model,omitempty"`
+	ModelRoles             []policy.RoleRequest        `json:"model_roles,omitempty"`
+	Models                 []policy.DirectModelRequest `json:"models,omitempty"`
+	expectedManifestDigest string
 }
 
 // ParseConfig parses the JSON object shipped from the orchestrator. Unknown

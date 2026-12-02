@@ -508,15 +508,14 @@ type EmbedResponse struct {
 	PromptEvalDuration int64       `json:"prompt_eval_duration,omitempty"`
 }
 
-// BatchEmbedRequest mirrors Ollama's /api/embed request surface. Truncate is
-// always true: an input longer than the runner context keeps its head and drops
-// the tail (runtimeprofile.OverflowTruncateTail), so a long input never fails
-// deterministically. Options carries only runtime-profile variant options.
+// BatchEmbedRequest mirrors Ollama's /api/embed request surface. Options
+// carries only runtime-profile variant options.
 type BatchEmbedRequest struct {
-	Model    string         `json:"model"`
-	Input    []string       `json:"input"`
-	Truncate bool           `json:"truncate"`
-	Options  map[string]any `json:"options,omitempty"`
+	Model      string         `json:"model"`
+	Input      []string       `json:"input"`
+	Truncate   bool           `json:"truncate"`
+	Dimensions int            `json:"dimensions,omitempty"`
+	Options    map[string]any `json:"options,omitempty"`
 }
 
 // EmbedBatch calls /api/embed for one or more texts and preserves the runtime
@@ -524,10 +523,26 @@ type BatchEmbedRequest struct {
 // the only embedding path; the legacy single-input /api/embeddings endpoint
 // neither truncates nor normalizes and is not used.
 func (c *Client) EmbedBatch(ctx context.Context, model string, inputs []string, options map[string]any) (EmbedResponse, error) {
+	return c.EmbedBatchDimensions(ctx, model, inputs, options, 0)
+}
+
+func (c *Client) EmbedBatchDimensions(ctx context.Context, model string, inputs []string, options map[string]any, dimensions int) (EmbedResponse, error) {
+	return c.embedBatch(ctx, model, inputs, options, dimensions, true)
+}
+
+// EmbedBatchRejectOverflow asks the runtime to refuse over-limit inputs.
+func (c *Client) EmbedBatchRejectOverflow(ctx context.Context, model string, inputs []string, options map[string]any, dimensions int) (EmbedResponse, error) {
+	return c.embedBatch(ctx, model, inputs, options, dimensions, false)
+}
+
+func (c *Client) embedBatch(ctx context.Context, model string, inputs []string, options map[string]any, dimensions int, truncate bool) (EmbedResponse, error) {
+	if dimensions < 0 {
+		return EmbedResponse{}, fmt.Errorf("embedding dimensions cannot be negative")
+	}
 	if len(inputs) == 0 {
 		return EmbedResponse{}, fmt.Errorf("embed batch requires at least one input")
 	}
-	body, err := json.Marshal(BatchEmbedRequest{Model: model, Input: inputs, Truncate: true, Options: options})
+	body, err := json.Marshal(BatchEmbedRequest{Model: model, Input: inputs, Truncate: truncate, Options: options, Dimensions: dimensions})
 	if err != nil {
 		return EmbedResponse{}, err
 	}
@@ -553,6 +568,9 @@ func (c *Client) EmbedBatch(ctx context.Context, model string, inputs []string, 
 		return EmbedResponse{}, fmt.Errorf("embed batch: response vector count %d differs from input count %d", len(parsed.Embeddings), len(inputs))
 	}
 	for i, vector := range parsed.Embeddings {
+		if dimensions > 0 && len(vector) != dimensions {
+			return EmbedResponse{}, fmt.Errorf("embed batch: response vector %d has %d dimensions, want %d", i, len(vector), dimensions)
+		}
 		if len(vector) == 0 {
 			return EmbedResponse{}, fmt.Errorf("embed batch: response vector %d is empty", i)
 		}
@@ -603,6 +621,7 @@ type GenerateRequest struct {
 	Format      json.RawMessage `json:"format,omitempty"`
 	NumPredict  *int            `json:"num_predict,omitempty"`
 	Temperature *float64        `json:"temperature,omitempty"`
+	TopP        *float64        `json:"top_p,omitempty"`
 	KeepAlive   *int            `json:"keep_alive,omitempty"`
 	// RuntimeOptions carries only runtimeprofile.GatewayOptions output; callers
 	// never choose runner load options themselves.
@@ -634,6 +653,9 @@ func (c *Client) Generate(ctx context.Context, in GenerateRequest) (GenerateResp
 	}
 	if in.Temperature != nil {
 		options["temperature"] = *in.Temperature
+	}
+	if in.TopP != nil {
+		options["top_p"] = *in.TopP
 	}
 	for key, value := range in.RuntimeOptions {
 		options[key] = value
@@ -723,6 +745,7 @@ type ChatRequest struct {
 	Messages    []ChatMessage
 	NumPredict  *int
 	Temperature *float64
+	TopP        *float64
 	Think       *bool
 	Tools       []ChatTool
 	// RuntimeOptions carries only runtimeprofile.GatewayOptions output.
@@ -753,6 +776,9 @@ func (c *Client) Chat(ctx context.Context, in ChatRequest) (ChatResponse, error)
 	}
 	if in.Temperature != nil {
 		options["temperature"] = *in.Temperature
+	}
+	if in.TopP != nil {
+		options["top_p"] = *in.TopP
 	}
 	for key, value := range in.RuntimeOptions {
 		options[key] = value

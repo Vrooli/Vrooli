@@ -45,6 +45,16 @@ func newEngineFromEnv() (TTS, error) {
 	data := filepath.Join(modelDir, envOr("SHERPA_ONNX_KOKORO_DATA_DIR", "espeak-ng-data"))
 	lexicon := filepath.Join(modelDir, envOr("SHERPA_ONNX_KOKORO_LEXICON", "lexicon-us-en.txt"))
 
+	for _, path := range []string{model, voices, tokens} {
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, fmt.Errorf("read Kokoro asset %q: %w", path, err)
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, fmt.Errorf("Kokoro asset %q must be a nonempty regular file", path)
+		}
+	}
+
 	modelC := C.CString(model)
 	voicesC := C.CString(voices)
 	tokensC := C.CString(tokens)

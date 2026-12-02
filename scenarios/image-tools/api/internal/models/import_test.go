@@ -190,6 +190,27 @@ func diffusersRepo(pipelineClass string, files ...string) hfmeta.Metadata {
 	return meta
 }
 
+func TestPinnedRepoImportRetainsExactSelectedFileBytes(t *testing.T) {
+	meta := diffusersRepo("Flux2KleinPipeline", "model_index.json", "transformer/model.safetensors", "duplicate.safetensors")
+	meta.Revision = strings.Repeat("a", 40)
+	meta.Files[0].Size = 513
+	meta.Files[1].SHA256 = strings.Repeat("B", 64)
+	meta.Files[2].SHA256 = strings.Repeat("c", 64)
+	const exact = (1 << 20) + 513
+	entry := ProposeImport(meta).Entry
+	if got := entry.Source.Repo.SnapshotBytes; got != exact {
+		t.Fatalf("snapshot bytes = %d, want %d", got, exact)
+	}
+	pins := entry.Source.Repo.FileSHA256
+	if len(pins) != 1 || pins["transformer/model.safetensors"] != strings.Repeat("b", 64) {
+		t.Fatalf("pins must cover only the selected weight: %v", pins)
+	}
+	meta.Files[0].Size = 0
+	if got := ProposeImport(meta).Entry.Source.Repo.SnapshotBytes; got != 0 {
+		t.Fatalf("incomplete listing created an exact size: %d", got)
+	}
+}
+
 // TestImportOfAKnownFamilyIsRunnableWithNoOperatorInput is the shortest path to a
 // new HF diffusers model: the repo's pipeline class finds its adapter, the adapter
 // supplies the operations and runtime, the duplicate root checkpoint is not

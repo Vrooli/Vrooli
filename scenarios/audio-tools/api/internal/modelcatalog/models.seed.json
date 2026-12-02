@@ -19,7 +19,7 @@
   "field_reference": {
     "id": "stable kebab-case identifier; registry key",
     "name": "human display name",
-    "provider_ids": "stable provider ids used for health, lifecycle, and settings (must appear in known_provider_ids)",
+    "provider_ids": "stable provider ids used for health, lifecycle, and settings (must appear in known_provider_ids); metadata-only candidates with a pinned published artifact may omit providers",
     "engine_ids": "STT engine ids (sttengine manifest ids); empty for non-STT records and remote BYOK/gateway/browser providers",
     "engine_defaults": "engine ids for which this model is the explicit model default; each id must also occur in engine_ids, and a single model may be declared per capability/engine",
     "capability": "stt | tts | summarize | speaker | duplex",
@@ -528,6 +528,130 @@
       "notes": "Candidate quality tier. The 16 GB VRAM figure is an estimate for the 2.6B checkpoint plus decoder overhead and is not measured on this host."
     },
     {
+      "id": "speedasr-v1-65m-onnx",
+      "name": "SpeedASR v1 65M (ONNX)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "stt",
+      "runtime": "onnxruntime",
+      "languages": ["en"],
+      "size_mb_approx": 266.24,
+      "params": "65.55M",
+      "license": "Apache-2.0",
+      "commercial_use": "yes",
+      "license_notes": "The publisher releases the model under Apache-2.0 and retains notices for vendored Icefall code. Full training data composition has not been disclosed.",
+      "source": {
+        "url": "https://huggingface.co/SpeedAudio261119/SpeedASR-v1-65M/tree/222829c201d4f94538af7c3af83a1d933d312721",
+        "repo": ""
+      },
+      "readiness": "candidate",
+      "roles": ["fast"],
+      "hardware": {
+        "cpu_capable": false,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "Open ASR Leaderboard v1.17.1 reports 6.90% mean WER over seven public English sets for the FP32 PyTorch checkpoint evaluated on H200. ONNX parity and CPU serving cost have not been established."
+      },
+      "notes": "Discovery candidate for English batch transcription. The size covers three published ONNX graphs. The encoder processes complete recordings. Managed acquisition and serving are pending."
+    },
+    {
+      "id": "parakeet-tdt-ctc-110m-en-mixed-int8",
+      "name": "Parakeet TDT-CTC 110M (mixed INT8)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "stt",
+      "runtime": "sherpa-onnx",
+      "languages": ["en"],
+      "size_mb_approx": 100.50,
+      "params": "110M",
+      "license": "CC-BY-4.0",
+      "commercial_use": "yes",
+      "license_notes": "Cassini declares CC BY 4.0 for this export and attributes the upstream NVIDIA model. Managed distribution remains subject to owner review.",
+      "source": {
+        "url": "https://github.com/codemyriad/gocassini/tree/e28d67ec746dc28aac7fd1b6265902ebca0ec658",
+        "repo": "https://github.com/codemyriad/gocassini"
+      },
+      "readiness": "candidate",
+      "roles": ["fast"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "Cassini reports 9.55% WER on the full 647-utterance FLEURS en_us test split, compared with 9.82% for its previous INT8 export and 9.46% for FP32. Six-thread CPU decode completed in 71.82 seconds versus 146.27 seconds for the previous INT8 export. The CPU model and Vrooli serving costs are unverified."
+      },
+      "notes": "Discovery candidate for English CPU batch transcription. Cassini publishes the ONNX graph and tokens as two seekable Zstandard objects with compressed and extracted SHA-256 digests. Together they occupy 100,501,592 compressed bytes and 132,275,585 extracted bytes. These are payload totals. Managed acquisition and batch serving are pending."
+    },
+    {
+      "id": "orukeet-r3-int8",
+      "name": "Orukeet r3 (ONNX INT8)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "stt",
+      "runtime": "sherpa-onnx",
+      "languages": ["en", "de", "fr", "es", "it", "pt", "ru", "uk", "hr", "sl", "lv", "lt", "et", "fi", "sv", "da", "nl", "pl", "cs", "sk", "hu", "ro", "bg", "el", "mt"],
+      "size_mb_approx": 486.81,
+      "params": "0.6B",
+      "license": "CC-BY-SA-4.0",
+      "commercial_use": "yes",
+      "license_notes": "Weights and fitted kernels use CC BY-SA 4.0 with upstream NVIDIA attribution. Managed distribution requires review of the share-alike and attribution terms.",
+      "source": {
+        "url": "https://huggingface.co/oruk/orukeet/tree/55a984d46f68323301837194ce647c702f55facc",
+        "repo": "https://github.com/Oruk-AI/orukeet"
+      },
+      "readiness": "candidate",
+      "roles": ["quality"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": ["darwin/arm64"]
+      },
+      "benchmarks": {
+        "notes": "The publisher reports 11.40% WER versus 11.93% for Parakeet v3 INT8 on 640 paired English clips in OpenWhispr. On 160 clips, the optimized archive had a 390 ms warm median versus 428 ms for Parakeet v3 on an M5 Max with four CPU threads. These measurements use Sherpa ONNX 1.13.4. The exact encoder also passed publisher speech-equivalence checks on Linux x86-64. Linux timing covers only the encoder on synthetic features."
+      },
+      "notes": "Discovery candidate for offline batch transcription. The pinned archive is 486,807,585 compressed bytes and the publisher reports 671,619,800 extracted bytes. Archive SHA-256 is f9191f30178cc9122ce2f023bf9fefafc822028307b0efa4caff645ba3fe8d0a. The exact encoder passed publisher speech-equivalence checks on Linux x86-64. Vrooli acquisition, serving and Linux end-to-end performance are unverified."
+    },
+    {
+      "id": "parakeet-ultra-0.6b-mixed-int8",
+      "name": "Parakeet Ultra 0.6B (mixed INT8)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "stt",
+      "runtime": "sherpa-onnx",
+      "languages": ["en", "de", "fr", "es", "it", "pt", "ru", "uk", "hr", "sl", "lv", "lt", "et", "fi", "sv", "da", "nl", "pl", "cs", "sk", "hu", "ro", "bg", "el", "mt"],
+      "size_mb_approx": 487.31,
+      "params": "0.6B",
+      "license": "CC-BY-4.0",
+      "commercial_use": "yes",
+      "license_notes": "The mixed-precision publisher identifies CC BY 4.0 for the weights and lists upstream attribution. Managed distribution remains subject to owner review.",
+      "source": {
+        "url": "https://github.com/ceoptrsltd/myaifriend-models/tree/d8b5ec2ea040fd862d016683856681627a76e69f",
+        "repo": "https://github.com/ceoptrsltd/myaifriend-models"
+      },
+      "readiness": "candidate",
+      "roles": ["fast"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": ["linux/amd64"]
+      },
+      "benchmarks": {
+        "notes": "Publisher tests on 200 FLEURS clips per language report 5.63% English WER, 7.65% Polish WER and a 0.127 real-time factor using Sherpa 1.13.5, greedy batch decoding and four x86-64 CPU threads."
+      },
+      "notes": "Discovery candidate for CPU batch transcription. The size is the compressed four-file export, not an installed bound. Results apply to the author's mixed-precision archive. The encoder retains 29 convolutions in float32. Managed acquisition, native streaming coverage and independent caller quality remain unverified."
+    },
+    {
       "id": "nemotron-3.5-asr-streaming-0.6b",
       "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B (Q8_0)",
       "provider_ids": ["nemotron-asr"],
@@ -961,7 +1085,7 @@
       "benchmarks": {
         "notes": "No scenario-measured naturalness or WER is pinned. Voice catalogue and per-voice quality are owned by the tts domain."
       },
-      "notes": "Qualified catalog default. Product auto mode tries the conditional Kale Nano route first when healthy, with Kokoro as the availability fallback. The resolver keeps Kokoro as the static default because Kale remains an unqualified candidate. The 330 MB figure reflects the FP32 ONNX artifact; int8 is smaller. Language coverage depends on the loaded voice packs."
+      "notes": "Qualified catalog default. Product auto mode tries the conditional Kale Nano route first when healthy, with Kokoro as the availability fallback. The resolver keeps Kokoro as the static default because Kale remains an unqualified candidate. The 330 MB figure describes the managed PyTorch checkpoint, rounded from its pinned download size. The Sherpa INT8 candidate is a separate artifact. Language coverage depends on the loaded voice packs."
     },
     {
       "id": "kokoro-82m-v1.0-sherpa-int8",
@@ -975,7 +1099,7 @@
         "resource": "sherpa-onnx",
         "name": "kokoro-multi-lang-v1-0"
       },
-      "languages": ["en", "es", "fr", "hi", "it", "ja", "pt", "zh"],
+      "languages": ["en"],
       "size_mb_approx": 0,
       "params": "82M",
       "license": "Apache-2.0",
@@ -997,7 +1121,83 @@
       "benchmarks": {
         "notes": "Sherpa Kokoro int8 artifact and HTTP route are declared; no current managed lifecycle or joined product latency, memory, and quality receipt."
       },
-      "notes": "Explicit Sherpa-hosted quantized Kokoro route. Candidate status reflects incomplete runtime lifecycle and quality qualification; it is not the default model."
+      "notes": "Explicit Sherpa-hosted quantized Kokoro route with the US English frontend configured by the resource. Candidate status reflects incomplete runtime lifecycle and quality qualification; it is not the default model."
+    },
+    {
+      "id": "nano-edge-tts-standalone-v2.3",
+      "name": "Nano Edge TTS Standalone v2.3 (ONNX)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "tts",
+      "runtime": "onnxruntime",
+      "languages": ["en"],
+      "size_mb_approx": 56.83,
+      "params": "3.27M synthesis network",
+      "license": "Apache-2.0",
+      "commercial_use": "unknown",
+      "license_notes": "The publisher declares Apache-2.0 for the model. Review the separate frontend and voice data terms before distribution.",
+      "source": {
+        "url": "https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/ad9bbdbd80e1e017f9c0a86856b62144594f5569",
+        "repo": ""
+      },
+      "readiness": "candidate",
+      "roles": ["fast", "edge"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "Publisher-reported v2.2 English composite is 0.69% WER and 4.465 UTMOS with af_heart. Upstream used the leaderboard corpus to select frontend changes. Open TTS Leaderboard v1.8.1 reports 0.74% WER and 4.44 UTMOS for v2.0 across four English fixed-voice sets. Independent held-out v2.3 ONNX quality and managed caller latency are unverified."
+      },
+      "notes": "Discovery candidate. The size covers the published ONNX runner files, external graph data, voice bank and frontend before runtime dependencies. All 20 selected files have the same upstream object identities as v2.2. The CPU ONNX runner returns complete audio. Managed acquisition and provider support are pending."
+    },
+    {
+      "id": "paradee-8m-v1.3-int8",
+      "name": "Paradee 8M v1.3 (INT8)",
+      "provider_ids": [],
+      "engine_ids": [],
+      "capability": "tts",
+      "runtime": "onnxruntime",
+      "languages": [
+        "en",
+        "hi",
+        "fr",
+        "es"
+      ],
+      "size_mb_approx": 8.46,
+      "params": "7.88M",
+      "license": "Apache-2.0",
+      "commercial_use": "yes",
+      "license_notes": "The publisher declares Apache-2.0 for the distilled graph. Frontend and full redistribution closure need owner review.",
+      "source": {
+        "url": "https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3/tree/b569f5efb789af5ba643a44af348427242ceb784",
+        "repo": "https://github.com/sahilmahendrakar/paradee",
+        "published_artifact": {
+          "url": "https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3/resolve/b569f5efb789af5ba643a44af348427242ceb784/onnx/paradee_int8.onnx",
+          "revision": "b569f5efb789af5ba643a44af348427242ceb784",
+          "sha256": "f68ed87562d040693dd0dd34e99c11b35ca24294e2149b840503bd1f25a2199f",
+          "bytes": 8462503
+        }
+      },
+      "readiness": "candidate",
+      "roles": [
+        "fast",
+        "edge"
+      ],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "Publisher-reported four-voice English panel averages 2.775% WER versus 2.975% for teacher Kokoro, with lower predicted naturalness. In a four-input Linux amd64 canary, the managed prototype and Kale produced identical Nemotron transcripts. The canary covers one English voice at standard speed."
+      },
+      "notes": "Discovery candidate. The isolated Linux amd64 prototype passed managed lifecycle checks with its English frontend. Audio Tools has no registered provider for this model. Native execution on other targets and product quality qualification remain open."
     },
     {
       "id": "kale-tts-1-nano",

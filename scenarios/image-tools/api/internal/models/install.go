@@ -498,6 +498,44 @@ func (in *Installer) acquireArtifactsFrom(ctx context.Context, m Model, prior pr
 	return rec, nil
 }
 
+// VerifyInstalledComposition reads the managed installation under the model use gate.
+func (in *Installer) VerifyInstalledComposition(ctx context.Context, id string) (string, error) {
+	release, err := in.useGate().Acquire(id)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	m, err := in.Resolve(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if in.State == nil || !m.RequiresWeights() || m.Source.LocalPath != "" {
+		return "", errors.New("verified managed installation required")
+	}
+	if len(m.Source.HubCompanions) > 0 {
+		return "", errors.New("models: composition includes companions outside the managed model tree")
+	}
+	record, ok := in.installedRecord(ctx, id)
+	if !ok || filepath.Clean(record.Path) != filepath.Clean(in.modelDir(id)) {
+		return "", errors.New("verified managed installation required")
+	}
+	if !m.Source.HasRepo() {
+		assets, err := m.Source.ResolvedAssets()
+		if err != nil {
+			return "", err
+		}
+		for i, asset := range assets {
+			if asset.SHA256 == "" && (i != 0 || m.Source.Checksum.Value == "") {
+				return "", fmt.Errorf("models: artifact %q requires a catalog checksum", asset.Filename)
+			}
+		}
+	} else if m.Source.Checksum.Value == "" {
+		return "", errors.New("models: repository composition requires a catalog tree checksum")
+	}
+	digest, _, err := (fetch.Acquirer{}).ValidateInstalledTree(ctx, m.Source, record.Path)
+	return digest, err
+}
+
 // AdoptExisting records the install receipt for a catalog model whose files
 // already sit at its managed location (<Root>/models/<id>) without one, after
 // checking them against the catalog source (pinned file hashes, repo file pins

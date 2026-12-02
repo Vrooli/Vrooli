@@ -122,7 +122,7 @@ func runtimeLookup() map[string]Runtime {
 // BatchAdapterIDs identify batch protocol adapters that bootstrap can wire to
 // an explicitly configured endpoint. They describe a protocol, not a model;
 // additional models using the same protocol need only declare the adapter id.
-var BatchAdapterIDs = []string{"vllm-openai-chat-audio"}
+var BatchAdapterIDs = []string{"vllm-openai-chat-audio", "sherpa-offline-pcm"}
 
 // CommercialUse says whether the weights/terms permit commercial use.
 type CommercialUse string
@@ -251,8 +251,18 @@ type Pricing struct {
 
 // Source is provenance for the weights and the runtime adapter.
 type Source struct {
-	URL  string `json:"url"`
-	Repo string `json:"repo"`
+	URL       string             `json:"url"`
+	Repo      string             `json:"repo"`
+	Published *PublishedArtifact `json:"published_artifact,omitempty"`
+}
+
+// PublishedArtifact records upstream graph metadata for discovery. It has no
+// installation authority, which belongs to a resource Artifact reference.
+type PublishedArtifact struct {
+	URL      string `json:"url"`
+	Revision string `json:"revision"`
+	SHA256   string `json:"sha256"`
+	Bytes    uint64 `json:"bytes"`
 }
 
 // Hardware describes the host envelope. Empty OSArch means "no constraint
@@ -645,6 +655,9 @@ func (c *Catalog) CandidatesFor(capability Capability, language string, platform
 func (c *Catalog) CandidatesForEngine(capability Capability, engineID, language string, platform Platform) []Model {
 	out := make([]Model, 0, len(c.byCapability[capability]))
 	for _, m := range c.byCapability[capability] {
+		if len(m.ProviderIDs) == 0 {
+			continue
+		}
 		if engineID != "" && !m.hasEngine(engineID) {
 			continue
 		}

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"time"
 
 	"connectrpc.com/connect"
 	apiidentity "github.com/vrooli/api-core/identity"
@@ -136,6 +137,7 @@ func (h *connectHandler) Decide(ctx context.Context, req *connect.Request[infere
 	// The enum fallback runs the typed path, which may reach the metered
 	// provider on the caller's behalf.
 	ctx = caller.Observe(ctx, req.Peer().Addr)
+	ctx = internalinference.WithResidencyOwner(ctx, h.service.ResidencyOwner(ctx))
 	ctx = providers.WithAccessToken(ctx, req.Header().Get("Authorization"))
 	ctx = providers.WithCreditCallerAuthorization(ctx, req.Header().Get(providers.CreditCallerAuthorizationHeader))
 	ctx = providers.WithSource(ctx, req.Header().Get("X-Vrooli-AI-Source"))
@@ -144,8 +146,35 @@ func (h *connectHandler) Decide(ctx context.Context, req *connect.Request[infere
 	return connect.NewResponse(h.service.Decide(ctx, internalinference.DecisionRequest{
 		Role: req.Msg.GetRole(), State: req.Msg.GetState(), StateJSON: req.Msg.GetStateJson(),
 		Questions: req.Msg.GetQuestions(), Profile: req.Msg.GetProfile(), PrivacyClass: req.Msg.GetPrivacyClass(),
-		PrivacyProvenance: req.Msg.GetPrivacyProvenance(), PinResourceRole: req.Msg.GetPinResourceRole(),
+		PrivacyProvenance: req.Msg.GetPrivacyProvenance(), PinResourceRole: req.Msg.GetPinResourceRole(), ResidencyLeaseID: req.Msg.GetResidencyLeaseId(),
 	})), nil
+}
+
+func (h *connectHandler) AcquireLease(ctx context.Context, req *connect.Request[inferencev1.AcquireLeaseRequest]) (*connect.Response[inferencev1.AcquireLeaseResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, internalinference.ErrUnavailable)
+	}
+	ctx = caller.Observe(ctx, req.Peer().Addr)
+	response := h.service.AcquireResidencyLease(ctx, req.Msg.GetResourceRole(), time.Duration(req.Msg.GetMaxDwellMs())*time.Millisecond, time.Duration(req.Msg.GetQueueTimeoutMs())*time.Millisecond)
+	return connect.NewResponse(response), nil
+}
+
+func (h *connectHandler) RenewLease(ctx context.Context, req *connect.Request[inferencev1.RenewLeaseRequest]) (*connect.Response[inferencev1.RenewLeaseResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, internalinference.ErrUnavailable)
+	}
+	ctx = caller.Observe(ctx, req.Peer().Addr)
+	response := h.service.RenewResidencyLease(ctx, req.Msg.GetLeaseId(), time.Duration(req.Msg.GetMaxDwellMs())*time.Millisecond)
+	return connect.NewResponse(response), nil
+}
+
+func (h *connectHandler) ReleaseLease(ctx context.Context, req *connect.Request[inferencev1.ReleaseLeaseRequest]) (*connect.Response[inferencev1.ReleaseLeaseResponse], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, internalinference.ErrUnavailable)
+	}
+	ctx = caller.Observe(ctx, req.Peer().Addr)
+	response := h.service.ReleaseResidencyLease(ctx, req.Msg.GetLeaseId())
+	return connect.NewResponse(response), nil
 }
 
 func (h *connectHandler) DecideBatch(ctx context.Context, req *connect.Request[inferencev1.DecideBatchRequest]) (*connect.Response[inferencev1.DecideBatchResponse], error) {

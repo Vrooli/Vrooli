@@ -32,6 +32,14 @@
     "spend_capable": false
   },
   {
+    "id": "subq",
+    "command_name": "resource-subq",
+    "locality": "remote",
+    "family": "openai-compatible",
+    "text": true,
+    "spend_capable": false
+  },
+  {
     "id": "pii-detector",
     "command_name": "resource-pii-detector",
     "locality": "local",

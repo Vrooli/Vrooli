@@ -21,12 +21,15 @@ func main() {
 	} else {
 		fmt.Fprintln(os.Stderr, "TTS disabled by SHERPA_ONNX_TTS_ENABLED=false")
 	}
-	streaming, streamingErr := newStreamingEngineFromEnv()
-	if streamingErr != nil {
-		fmt.Fprintln(os.Stderr, "streaming STT disabled:", streamingErr)
-	} else {
-		streaming = limitStreaming(streaming, streamingSessionLimit())
-		defer streaming.Close()
+	var streaming StreamingSTT
+	if envBool("SHERPA_ONNX_STREAMING_ENABLED", true) {
+		loaded, err := newStreamingEngineFromEnv()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "streaming STT disabled:", err)
+		} else {
+			streaming = limitStreaming(loaded, streamingSessionLimit())
+			defer streaming.Close()
+		}
 	}
 	var speaker SpeakerRuntime
 	if envBool("SHERPA_ONNX_SPEAKER_ENABLED", true) {
@@ -40,8 +43,19 @@ func main() {
 	} else {
 		fmt.Fprintln(os.Stderr, "speaker runtime disabled by SHERPA_ONNX_SPEAKER_ENABLED=false")
 	}
+	var offline offlineSTT
+	if dir := strings.TrimSpace(os.Getenv("SHERPA_ONNX_OFFLINE_MODEL_DIR")); dir != "" {
+		loaded, err := newOfflineSTT(dir, os.Getenv("SHERPA_ONNX_OFFLINE_MODEL_KIND"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "offline STT disabled:", err)
+		} else {
+			offline = loaded
+			defer offline.Close()
+		}
+	}
 	addr := envOr("RESOURCE_LISTEN_ADDR", "127.0.0.1:8881")
-	if err := http.ListenAndServe(addr, newHandlerWithEncoderStreamingAndSpeaker(engine, newFFmpegEncoder(), streaming, speaker)); err != nil {
+	handler := newSpeechServiceHandler(engine, newFFmpegEncoder(), streaming, speaker, offline)
+	if err := http.ListenAndServe(addr, handler); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -88,14 +88,15 @@ syncs the OpenRouter key into `auth.json`.
 - **OpenRouter** is the wired cloud default
   (`openrouter/x-ai/grok-code-fast-1`); the key is injected by the credential
   authority and written to `auth.json`.
-- **OrcaRouter** and **Abliteration** are written as OpenAI-compatible provider
-  blocks when their optional credentials (`ORCAROUTER_API_KEY`, `ABLIT_KEY`) are
-  present. Each block also registers the provider resource's chat-capable
-  models, read from `resource-<provider> policy models --json`. OpenCode only
-  discovers catalogs for its built-in providers, so a custom provider without
-  those model entries rejects every model ID as invalid. Set
-  `OPENCODE_PROVIDER=orcarouter` or `OPENCODE_PROVIDER=abliteration` to make one
-  the active provider; otherwise they remain available in the picker without
+- **OrcaRouter**, **Abliteration**, and **SubQ** are written as
+  OpenAI-compatible provider blocks when their optional credentials
+  (`ORCAROUTER_API_KEY`, `ABLIT_KEY`, `SUBQ_API_KEY`) are present. Each block
+  also registers the provider resource's chat-capable models, read from
+  `resource-<provider> policy models --json`. OpenCode only discovers catalogs
+  for its built-in providers, so a custom provider without those model entries
+  rejects every model ID as invalid. Set `OPENCODE_PROVIDER=orcarouter`,
+  `OPENCODE_PROVIDER=abliteration`, or `OPENCODE_PROVIDER=subq` to make one the
+  active provider; otherwise they remain available in the picker without
   changing the default tier order.
 - **Ollama** is configured as a keyless local provider at the loopback managed
   activity edge (`http://127.0.0.1:11434/api`). `resource-opencode ensure`

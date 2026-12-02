@@ -436,6 +436,271 @@
         }
       }
     },
+    "snowflake-arctic-embed:110m": {
+      "family": "snowflake-arctic-embed",
+      "tags": [
+        "110m"
+      ],
+      "capabilities": [
+        "embedding"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "vector"
+        ]
+      },
+      "context_window_tokens": 512,
+      "embedding_dimensions": 768,
+      "disk_size_gb_estimate": 0.22,
+      "ram_gb_estimate": 0.8,
+      "vram_gb_estimate": 0.8,
+      "default_eligible": false,
+      "use_case_notes": "Short-text retrieval candidate for a separate shadow index.",
+      "caveats": [
+        "Use the Arctic query instruction with a distinct embedding recipe.",
+        "Snowflake identifies intfloat/e5-unsupervised-base as Arctic Embed M's base and describes a web-search and public-dataset training mix in its technical report (https://arxiv.org/html/2405.05374v1#S3.SS4). The report does not enumerate the exact training snapshot or document-level rights.",
+        "Require a measured runtime identity, rights disposition and matched retrieval evidence before serving."
+      ],
+      "provenance": {
+        "identity": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://registry.ollama.ai/v2/library/snowflake-arctic-embed/manifests/110m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "embedding_dimensions": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "context_window_tokens": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "capacity_estimates": {
+          "source_kind": "static_estimate",
+          "confidence": "low",
+          "source": "Pinned 218667776-byte registry weight. Unmeasured memory uses the existing Nomic embedding estimate as a provisional proxy.",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        }
+      },
+      "rights": {
+        "artifact_id": "registry.ollama.ai/library/snowflake-arctic-embed:110m",
+        "revision": "ollama-manifest:sha256:8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+        "sha256": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+        "license_id": "Apache-2.0",
+        "classification": "unknown",
+        "unverified_reason": "publisher_training_mix_disclosed_exact_training_snapshot_and_source_rights_unverified",
+        "evidence": {
+          "url": "https://ollama.com/library/snowflake-arctic-embed:110m/blobs/c71d239df917",
+          "revision": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "observed_at": "2026-12-02"
+        },
+        "lineage": [
+          {
+            "kind": "model_weights",
+            "identity": "registry.ollama.ai/library/snowflake-arctic-embed:110m",
+            "revision": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+            "sha256": "a0161942122c78867159cab13fc83be9bd0e1d769f005b486ff7c074cf92f0ad"
+          }
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ]
+      }
+    },
+    "snowflake-arctic-embed:137m": {
+      "family": "snowflake-arctic-embed",
+      "tags": [
+        "137m"
+      ],
+      "capabilities": [
+        "embedding"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "vector"
+        ]
+      },
+      "context_window_tokens": 2048,
+      "embedding_dimensions": 768,
+      "disk_size_gb_estimate": 0.274,
+      "ram_gb_estimate": 0.8,
+      "vram_gb_estimate": 0.8,
+      "default_eligible": false,
+      "use_case_notes": "Longer-context retrieval candidate for an isolated shadow index.",
+      "caveats": [
+        "Use the Arctic query instruction with a distinct embedding recipe.",
+        "The exact GGUF header declares 2048 context tokens. Some current documentation chunks exceed this limit.",
+        "Require a measured runtime identity, rights disposition and matched retrieval evidence before serving."
+      ],
+      "provenance": {
+        "identity": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://registry.ollama.ai/v2/library/snowflake-arctic-embed/manifests/137m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "embedding_dimensions": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m-long",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "context_window_tokens": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "Pinned Ollama GGUF header sha256:4c5716ded514a70491f8fe29d33fe7787f2b4802db38b5df53e68cb1a108882f declares nomic-bert.context_length=2048.",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "capacity_estimates": {
+          "source_kind": "static_estimate",
+          "confidence": "low",
+          "source": "Pinned 274177792-byte registry weight. Unmeasured memory uses the existing Nomic embedding estimate as a provisional proxy.",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        }
+      },
+      "rights": {
+        "artifact_id": "registry.ollama.ai/library/snowflake-arctic-embed:137m",
+        "revision": "ollama-manifest:sha256:12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+        "sha256": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+        "license_id": "Apache-2.0",
+        "classification": "unknown",
+        "unverified_reason": "publisher_training_mix_disclosed_exact_training_snapshot_and_source_rights_unverified",
+        "evidence": {
+          "url": "https://ollama.com/library/snowflake-arctic-embed:137m/blobs/c71d239df917",
+          "revision": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "observed_at": "2026-12-02"
+        },
+        "lineage": [
+          {
+            "kind": "model_weights",
+            "identity": "registry.ollama.ai/library/snowflake-arctic-embed:137m",
+            "revision": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+            "sha256": "4c5716ded514a70491f8fe29d33fe7787f2b4802db38b5df53e68cb1a108882f"
+          }
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ]
+      }
+    },
+    "embeddinggemma:latest": {
+      "family": "embeddinggemma",
+      "tags": [
+        "latest"
+      ],
+      "capabilities": [
+        "embedding"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "vector"
+        ]
+      },
+      "context_window_tokens": 2048,
+      "embedding_dimensions": 768,
+      "disk_size_gb_estimate": 0.622,
+      "ram_gb_estimate": 1.25,
+      "vram_gb_estimate": 1.25,
+      "default_eligible": false,
+      "use_case_notes": "Multilingual retrieval candidate for testing reduced vector widths.",
+      "caveats": [
+        "Publisher-documented reduced dimensions require exact Ollama runtime qualification.",
+        "Require verified rights and observed runtime identity before inference."
+      ],
+      "provenance": {
+        "identity": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://registry.ollama.ai/v2/library/embeddinggemma/manifests/latest",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "embedding_dimensions": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://huggingface.co/google/embeddinggemma-300m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "context_window_tokens": {
+          "source_kind": "manual_policy",
+          "confidence": "high",
+          "source": "https://huggingface.co/google/embeddinggemma-300m",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        },
+        "capacity_estimates": {
+          "source_kind": "static_estimate",
+          "confidence": "low",
+          "source": "Pinned 621867104-byte registry weight. Memory estimate is a provisional two-times-weight allowance.",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        }
+      },
+      "rights": {
+        "artifact_id": "registry.ollama.ai/library/embeddinggemma:latest",
+        "revision": "ollama-manifest:sha256:85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+        "sha256": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+        "license_id": "Gemma Terms of Use",
+        "classification": "unknown",
+        "unverified_reason": "gemma_terms_and_training_source_rights_unverified",
+        "evidence": {
+          "url": "https://registry.ollama.ai/v2/library/embeddinggemma/blobs/sha256:1adbfec9dcf025cbf301c072f3847527468dcfa399da7491ee4a1c9e9f1b33e9",
+          "revision": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+          "sha256": "1adbfec9dcf025cbf301c072f3847527468dcfa399da7491ee4a1c9e9f1b33e9",
+          "observed_at": "2026-12-02"
+        },
+        "lineage": [
+          {
+            "kind": "model_weights",
+            "identity": "registry.ollama.ai/library/embeddinggemma:latest",
+            "revision": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+            "sha256": "0800cbac9c2064dde519420e75e512a83cb360de3ad5df176185dc69652fc515"
+          }
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ]
+      },
+      "embedding_reduced_dimensions": [
+        128,
+        256,
+        512
+      ]
+    },
     "mxbai-embed-large:latest": {
       "family": "mxbai-embed-large",
       "tags": [

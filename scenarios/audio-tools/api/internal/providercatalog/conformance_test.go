@@ -11,12 +11,15 @@ import (
 )
 
 // TestEveryModelHasAProviderReference is the orphan-model gate: a model in the
-// model catalogue must be referenced by at least one provider whose declared
-// capability matches. The test imports modelcatalog only from the test package;
+// serving model must reference at least one provider whose declared capability
+// matches. The test imports modelcatalog only from the test package;
 // production providercatalog stays independent.
 func TestEveryModelHasAProviderReference(t *testing.T) {
 	models := modelcatalog.Default()
 	for _, model := range models.All() {
+		if model.DiscoveryOnly() {
+			continue
+		}
 		refs := 0
 		for _, providerID := range model.ProviderIDs {
 			provider, ok := providercatalog.ByID(providerID)

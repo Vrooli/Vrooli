@@ -356,6 +356,35 @@ func TestEnsure_RegistersProviderCatalogModelsForCustomProviders(t *testing.T) {
 	}
 }
 
+func TestEnsure_RegistersSubQProviderAndContextWindow(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	_, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath: path,
+		Defaults:   DefaultDefaults(func(string) string { return "" }),
+		HaveSubQ:   true,
+		Resolver:   fakeResolver{listErr: errors.New("connection refused")},
+		ProviderModels: func(_ context.Context, providerID string) ([]ProviderModel, error) {
+			if providerID != subqProviderID {
+				t.Fatalf("unexpected provider %q", providerID)
+			}
+			return []ProviderModel{{ID: "subq-savant-1.4", Name: "SubQ Savant 1.4", ContextWindow: 4000000}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, mustRead(t, path))
+	block := m["provider"].(map[string]any)[subqProviderID].(map[string]any)
+	if block["options"].(map[string]any)["baseURL"] != subqBaseURL {
+		t.Errorf("subq baseURL = %v", block["options"])
+	}
+	entry := block["models"].(map[string]any)["subq-savant-1.4"].(map[string]any)
+	if got := entry["limit"].(map[string]any)["context"]; got != float64(4000000) {
+		t.Errorf("subq context limit = %v, want 4000000", got)
+	}
+}
+
 func TestEnsure_ProviderCatalogFailureLeavesTheProviderUsableForBuiltIns(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
@@ -1072,6 +1101,7 @@ func TestRender_OpenAICompatibleProviderBlocks(t *testing.T) {
 		OpenAIProviders: []OpenAIProvider{
 			{ID: "orcarouter", Name: "OrcaRouter", NPM: "@ai-sdk/openai-compatible", BaseURL: "https://api.orcarouter.ai/v1", Models: []ProviderModel{{ID: "openai/gpt-4o-mini", Name: "GPT-4o mini"}}},
 			{ID: "abliteration", Name: "Abliteration", NPM: "@ai-sdk/openai-compatible", BaseURL: "https://api.abliteration.ai/v1", Models: []ProviderModel{{ID: "abliterated-model", Name: "Abliterated Model"}, {ID: "abliterated-model-large", Name: "Abliterated Large"}}},
+			{ID: "subq", Name: "SubQ", NPM: "@ai-sdk/openai-compatible", BaseURL: "https://api.subq.ai/v1", Models: []ProviderModel{{ID: "subq-savant-1.4", Name: "SubQ Savant 1.4", ContextWindow: 4000000}}},
 		},
 	})
 	if err != nil {
@@ -1079,7 +1109,7 @@ func TestRender_OpenAICompatibleProviderBlocks(t *testing.T) {
 	}
 	m := parse(t, out)
 	providers := m["provider"].(map[string]any)
-	for _, id := range []string{"orcarouter", "abliteration"} {
+	for _, id := range []string{"orcarouter", "abliteration", "subq"} {
 		block := providers[id].(map[string]any)
 		if block["npm"] != "@ai-sdk/openai-compatible" {
 			t.Errorf("%s npm = %v", id, block["npm"])

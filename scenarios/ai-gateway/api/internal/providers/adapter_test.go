@@ -312,7 +312,7 @@ func TestNewDefaultAdaptersAreExecutableResourceCommands(t *testing.T) { // [REQ
 	want := map[string]string{
 		ProviderOllama: "resource-ollama", ProviderOpenRouter: "resource-openrouter",
 		ProviderOrcaRouter: "resource-orcarouter", ProviderAbliteration: "resource-abliteration",
-		ProviderPiiDetector: "resource-pii-detector", ProviderOllaya: "resource-ollaya",
+		ProviderSubQ: "resource-subq", ProviderPiiDetector: "resource-pii-detector", ProviderOllaya: "resource-ollaya",
 	}
 	for _, adapter := range NewDefaultAdapters(nil) {
 		if want[adapter.Provider] != adapter.CommandName {
@@ -667,7 +667,7 @@ func TestCPUOnlyExecutionRejectsRemoteAdapterBeforeDispatch(t *testing.T) {
 }
 
 func TestOpenAICompatibleProvidersShareExecutionShape(t *testing.T) { // [REQ:AIGW-PROVIDER-CLI-ONLY]
-	for _, provider := range []string{ProviderOrcaRouter, ProviderAbliteration} {
+	for _, provider := range []string{ProviderOrcaRouter, ProviderAbliteration, ProviderSubQ} {
 		adapter := Adapter{Provider: provider, CommandName: "resource-" + provider, Locality: "remote"}
 		command, err := adapter.executionCommand(ExecutionRequest{
 			Kind:            sharedv1.RequestKind_REQUEST_KIND_TEXT_GENERATION,
@@ -725,5 +725,29 @@ func TestAdapterDecodesDecisionLimitsAndPlacementFromResolveAndRoles(t *testing.
 	}
 	if got := inventory.Roles[0]; got.Limits == nil || *got.Limits != want || got.Placement == nil || got.Placement.Device != "gpu" || got.Model != "kev:4b" {
 		t.Fatalf("inventory role = %+v, want the declared limits and placement", got)
+	}
+}
+
+func TestLocalWritingAndSummaryCarryTheGovernedRoleDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		role    string
+		profile sharedv1.Profile
+		want    string
+	}{
+		{"write.default", sharedv1.Profile_PROFILE_LOCAL_ONLY, "4m0s"},
+		{"summarize.default", sharedv1.Profile_PROFILE_LOCAL_ONLY, "4m0s"},
+		{"write.default", sharedv1.Profile_PROFILE_LOCAL_FIRST, ""},
+		{"classify.fast", sharedv1.Profile_PROFILE_LOCAL_ONLY, ""},
+	} {
+		command, err := (Adapter{Provider: ProviderOllama, CommandName: "resource-ollama", Locality: "local"}).executionCommand(ExecutionRequest{
+			Kind: sharedv1.RequestKind_REQUEST_KIND_STRUCTURED_EXTRACTION, Role: tc.role,
+			InputText: "fixture", Profile: tc.profile, Timeout: 4 * time.Minute,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := command.Env["OLLAMA_GATEWAY_ACQUIRE_TIMEOUT"]; got != tc.want {
+			t.Errorf("%s %s resource timeout = %q, want %q", tc.role, tc.profile, got, tc.want)
+		}
 	}
 }

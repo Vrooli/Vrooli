@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"sync"
@@ -109,5 +110,36 @@ func TestExecProviderEmitsExplicitChildRSSMetadata(t *testing.T) {
 	}
 	if bytes, err := strconv.ParseInt(result.Meta["process_peak_rss_bytes"], 10, 64); err != nil || bytes <= 0 {
 		t.Fatalf("RSS byte metadata = %#v (parse error %v)", result.Meta, err)
+	}
+}
+
+func TestStableDiffusionGPUProbeRequiresModelLoaderEvidence(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture")
+	}
+	for _, tc := range []struct {
+		name, script string
+		want         bool
+	}{
+		{name: "missing launcher"},
+		{name: "silent startup failure", script: "exit 7"},
+		{name: "CPU only", script: `printf "backend '%s' was not found\n" "$2"; exit 1`},
+		{
+			name:   "Vulkan reaches model loader",
+			script: `if [ "$2" = vulkan0 ]; then printf "init model loader from file failed: '%s'\n" "$6"; fi; exit 1`,
+			want:   true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			program := filepath.Join(t.TempDir(), "sd")
+			if tc.script != "" {
+				if err := os.WriteFile(program, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := probeStableDiffusionGPU(t.Context(), program); got != tc.want {
+				t.Fatalf("GPU probe = %t, want %t", got, tc.want)
+			}
+		})
 	}
 }

@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	Purpose  = "audio-tools.local.voice-clone-audition"
-	Provider = "sopro-tts"
-	Model    = "sopro-v2-turbo-voice-cloning"
+	Purpose                 = "audio-tools.local.voice-clone-audition"
+	ProjectSyntheticPurpose = "audio-tools.local.project-synthetic-character-clone-audition"
+	Provider                = "sopro-tts"
+	Model                   = "sopro-v2-turbo-voice-cloning"
 
 	approvalLifetime    = 2 * time.Minute
 	maxApprovals        = 64
@@ -34,16 +35,38 @@ var (
 	sourceID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 )
 
-// Scope is the exact subject of the separate human approval action. SHA256
-// identifies the received mono PCM16 bytes, before any engine transformation.
+// Scope is the exact subject of a separate human approval action. The
+// self-voice purpose has no project fields; the project-synthetic purpose
+// requires the exact project and fictional-character IDs. SHA256 identifies
+// the received mono PCM16 bytes before any engine transformation.
 type Scope struct {
 	Purpose, Provider, Model, ReferenceID string
+	ProjectID, CharacterID                string
 	SHA256                                [sha256.Size]byte
 }
 
 func (s Scope) valid() bool {
-	return s.Purpose == Purpose && s.Provider == Provider && s.Model == Model &&
-		sourceID.MatchString(s.ReferenceID) && s.SHA256 != ([sha256.Size]byte{})
+	if s.Provider != Provider || s.Model != Model || !sourceID.MatchString(s.ReferenceID) ||
+		s.SHA256 == ([sha256.Size]byte{}) {
+		return false
+	}
+	switch s.Purpose {
+	case Purpose:
+		return s.ProjectID == "" && s.CharacterID == ""
+	case ProjectSyntheticPurpose:
+		return sourceID.MatchString(s.ProjectID) && sourceID.MatchString(s.CharacterID)
+	default:
+		return false
+	}
+}
+
+func (s Scope) ownVoice() bool {
+	return s.Purpose == Purpose && s.ProjectID == "" && s.CharacterID == ""
+}
+
+func (s Scope) projectSynthetic() bool {
+	return s.Purpose == ProjectSyntheticPurpose && sourceID.MatchString(s.ProjectID) &&
+		sourceID.MatchString(s.CharacterID)
 }
 
 // Receipt is a bearer secret. Only its digest lives in the owner process.

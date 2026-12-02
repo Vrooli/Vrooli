@@ -1037,6 +1037,13 @@
             "billing_mode": "metered",
             "credential_key": "ABLIT_KEY",
             "endpoint": "https://api.abliteration.ai/v1"
+          },
+          {
+            "id": "subq",
+            "label": "SubQ",
+            "billing_mode": "metered",
+            "credential_key": "SUBQ_API_KEY",
+            "endpoint": "https://api.subq.ai/v1"
           }
         ]
       },
@@ -1151,6 +1158,16 @@
           "canonical_model": "abliteration/abliterated-model-large-v2",
           "provider": "abliteration",
           "display_name": "Abliterated Large v2"
+        },
+        "subq/subq-savant-1.4": {
+          "canonical_model": "subq/subq-savant-1.4",
+          "provider": "subq",
+          "display_name": "SubQ Savant 1.4"
+        },
+        "subq/subq-savant-latest": {
+          "canonical_model": "subq/subq-savant-latest",
+          "provider": "subq",
+          "display_name": "SubQ Savant (latest)"
         }
       },
       "roles": {
@@ -1181,6 +1198,11 @@
             {
               "model": "openrouter/deepseek/deepseek-v4.1-flash",
               "source": "openrouter",
+              "effort": null
+            },
+            {
+              "model": "subq/subq-savant-1.4",
+              "source": "subq",
               "effort": null
             },
             {
@@ -1304,6 +1326,11 @@
               "effort": null
             },
             {
+              "model": "subq/subq-savant-1.4",
+              "source": "subq",
+              "effort": null
+            },
+            {
               "model": "gemma4:12b",
               "source": "ollama",
               "effort": null
@@ -1317,6 +1344,31 @@
             "ollama/gemma4:12b"
           ],
           "description": "Long-horizon autonomous coding work with multi-source fallback chain.",
+          "capabilities": [
+            "code",
+            "tools",
+            "reasoning"
+          ]
+        },
+        "code.longcontext": {
+          "models": [
+            {
+              "model": "subq/subq-savant-1.4",
+              "source": "subq",
+              "effort": null
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "source": "openrouter",
+              "effort": null
+            }
+          ],
+          "model": "subq/subq-savant-1.4",
+          "canonical_model": "subq/subq-savant-1.4",
+          "fallbacks": [
+            "subq/subq-savant-latest"
+          ],
+          "description": "Repository-wide and long-agent-history coding work on SubQ Savant's 4M-token context window.",
           "capabilities": [
             "code",
             "tools",
@@ -6620,6 +6672,271 @@
               }
             }
           },
+          "snowflake-arctic-embed:110m": {
+            "family": "snowflake-arctic-embed",
+            "tags": [
+              "110m"
+            ],
+            "capabilities": [
+              "embedding"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "vector"
+              ]
+            },
+            "context_window_tokens": 512,
+            "embedding_dimensions": 768,
+            "disk_size_gb_estimate": 0.22,
+            "ram_gb_estimate": 0.8,
+            "vram_gb_estimate": 0.8,
+            "default_eligible": false,
+            "use_case_notes": "Short-text retrieval candidate for a separate shadow index.",
+            "caveats": [
+              "Use the Arctic query instruction with a distinct embedding recipe.",
+              "Snowflake identifies intfloat/e5-unsupervised-base as Arctic Embed M's base and describes a web-search and public-dataset training mix in its technical report (https://arxiv.org/html/2405.05374v1#S3.SS4). The report does not enumerate the exact training snapshot or document-level rights.",
+              "Require a measured runtime identity, rights disposition and matched retrieval evidence before serving."
+            ],
+            "provenance": {
+              "identity": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://registry.ollama.ai/v2/library/snowflake-arctic-embed/manifests/110m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "embedding_dimensions": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "context_window_tokens": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "low",
+                "source": "Pinned 218667776-byte registry weight. Unmeasured memory uses the existing Nomic embedding estimate as a provisional proxy.",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              }
+            },
+            "rights": {
+              "artifact_id": "registry.ollama.ai/library/snowflake-arctic-embed:110m",
+              "revision": "ollama-manifest:sha256:8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+              "sha256": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+              "license_id": "Apache-2.0",
+              "classification": "unknown",
+              "unverified_reason": "publisher_training_mix_disclosed_exact_training_snapshot_and_source_rights_unverified",
+              "evidence": {
+                "url": "https://ollama.com/library/snowflake-arctic-embed:110m/blobs/c71d239df917",
+                "revision": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+                "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+                "observed_at": "2026-12-02"
+              },
+              "lineage": [
+                {
+                  "kind": "model_weights",
+                  "identity": "registry.ollama.ai/library/snowflake-arctic-embed:110m",
+                  "revision": "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a",
+                  "sha256": "a0161942122c78867159cab13fc83be9bd0e1d769f005b486ff7c074cf92f0ad"
+                }
+              ],
+              "review_triggers": [
+                "license_source_revision_changed",
+                "artifact_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ]
+            }
+          },
+          "snowflake-arctic-embed:137m": {
+            "family": "snowflake-arctic-embed",
+            "tags": [
+              "137m"
+            ],
+            "capabilities": [
+              "embedding"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "vector"
+              ]
+            },
+            "context_window_tokens": 2048,
+            "embedding_dimensions": 768,
+            "disk_size_gb_estimate": 0.274,
+            "ram_gb_estimate": 0.8,
+            "vram_gb_estimate": 0.8,
+            "default_eligible": false,
+            "use_case_notes": "Longer-context retrieval candidate for an isolated shadow index.",
+            "caveats": [
+              "Use the Arctic query instruction with a distinct embedding recipe.",
+              "The exact GGUF header declares 2048 context tokens. Some current documentation chunks exceed this limit.",
+              "Require a measured runtime identity, rights disposition and matched retrieval evidence before serving."
+            ],
+            "provenance": {
+              "identity": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://registry.ollama.ai/v2/library/snowflake-arctic-embed/manifests/137m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "embedding_dimensions": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m-long",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "context_window_tokens": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "Pinned Ollama GGUF header sha256:4c5716ded514a70491f8fe29d33fe7787f2b4802db38b5df53e68cb1a108882f declares nomic-bert.context_length=2048.",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "low",
+                "source": "Pinned 274177792-byte registry weight. Unmeasured memory uses the existing Nomic embedding estimate as a provisional proxy.",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              }
+            },
+            "rights": {
+              "artifact_id": "registry.ollama.ai/library/snowflake-arctic-embed:137m",
+              "revision": "ollama-manifest:sha256:12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+              "sha256": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+              "license_id": "Apache-2.0",
+              "classification": "unknown",
+              "unverified_reason": "publisher_training_mix_disclosed_exact_training_snapshot_and_source_rights_unverified",
+              "evidence": {
+                "url": "https://ollama.com/library/snowflake-arctic-embed:137m/blobs/c71d239df917",
+                "revision": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+                "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+                "observed_at": "2026-12-02"
+              },
+              "lineage": [
+                {
+                  "kind": "model_weights",
+                  "identity": "registry.ollama.ai/library/snowflake-arctic-embed:137m",
+                  "revision": "12616299a158799353f29e8697de067e7079f0a75abeb6a946bda70e1173a86c",
+                  "sha256": "4c5716ded514a70491f8fe29d33fe7787f2b4802db38b5df53e68cb1a108882f"
+                }
+              ],
+              "review_triggers": [
+                "license_source_revision_changed",
+                "artifact_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ]
+            }
+          },
+          "embeddinggemma:latest": {
+            "family": "embeddinggemma",
+            "tags": [
+              "latest"
+            ],
+            "capabilities": [
+              "embedding"
+            ],
+            "modalities": {
+              "input": [
+                "text"
+              ],
+              "output": [
+                "vector"
+              ]
+            },
+            "context_window_tokens": 2048,
+            "embedding_dimensions": 768,
+            "disk_size_gb_estimate": 0.622,
+            "ram_gb_estimate": 1.25,
+            "vram_gb_estimate": 1.25,
+            "default_eligible": false,
+            "use_case_notes": "Multilingual retrieval candidate for testing reduced vector widths.",
+            "caveats": [
+              "Publisher-documented reduced dimensions require exact Ollama runtime qualification.",
+              "Require verified rights and observed runtime identity before inference."
+            ],
+            "provenance": {
+              "identity": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://registry.ollama.ai/v2/library/embeddinggemma/manifests/latest",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "embedding_dimensions": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://huggingface.co/google/embeddinggemma-300m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "context_window_tokens": {
+                "source_kind": "manual_policy",
+                "confidence": "high",
+                "source": "https://huggingface.co/google/embeddinggemma-300m",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              },
+              "capacity_estimates": {
+                "source_kind": "static_estimate",
+                "confidence": "low",
+                "source": "Pinned 621867104-byte registry weight. Memory estimate is a provisional two-times-weight allowance.",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              }
+            },
+            "rights": {
+              "artifact_id": "registry.ollama.ai/library/embeddinggemma:latest",
+              "revision": "ollama-manifest:sha256:85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+              "sha256": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+              "license_id": "Gemma Terms of Use",
+              "classification": "unknown",
+              "unverified_reason": "gemma_terms_and_training_source_rights_unverified",
+              "evidence": {
+                "url": "https://registry.ollama.ai/v2/library/embeddinggemma/blobs/sha256:1adbfec9dcf025cbf301c072f3847527468dcfa399da7491ee4a1c9e9f1b33e9",
+                "revision": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+                "sha256": "1adbfec9dcf025cbf301c072f3847527468dcfa399da7491ee4a1c9e9f1b33e9",
+                "observed_at": "2026-12-02"
+              },
+              "lineage": [
+                {
+                  "kind": "model_weights",
+                  "identity": "registry.ollama.ai/library/embeddinggemma:latest",
+                  "revision": "85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1",
+                  "sha256": "0800cbac9c2064dde519420e75e512a83cb360de3ad5df176185dc69652fc515"
+                }
+              ],
+              "review_triggers": [
+                "license_source_revision_changed",
+                "artifact_revision_changed",
+                "business_context_changed",
+                "use_changed"
+              ]
+            },
+            "embedding_reduced_dimensions": [
+              128,
+              256,
+              512
+            ]
+          },
           "mxbai-embed-large:latest": {
             "family": "mxbai-embed-large",
             "tags": [
@@ -11701,6 +12018,301 @@
         }
       }
     },
+    "subq": {
+      "credential_field": "api-key",
+      "credential_identity": "vrooli/subq",
+      "endpoint": "https://api.subq.ai/v1",
+      "family": "openai-compatible",
+      "id": "subq",
+      "locality": "remote",
+      "policy": {
+        "schema_version": "2026-12-02",
+        "provider": {
+          "id": "subq",
+          "family": "openai-compatible",
+          "endpoints": [
+            "chat",
+            "models"
+          ],
+          "capabilities": [
+            "chat",
+            "tools",
+            "structured_output",
+            "vision",
+            "reasoning",
+            "streaming",
+            "long_context"
+          ],
+          "terms": {
+            "plan_rules": [
+              {
+                "plan": "pay_as_you_go",
+                "access_tier": "2",
+                "use_classes": {
+                  "own_account": "allowed",
+                  "bounded_feature": "unverified",
+                  "in_app": "unverified",
+                  "harness_access": "unverified"
+                },
+                "conditions": [
+                  "The operator's own SubQ account key may be used for own-account work under SubQ's public terms and usage policy.",
+                  "SubQ Savant is offered in preview; model availability, context limits, pricing and rate limits may change without notice.",
+                  "Never provide a SubQ account key to downstream users or spend it as fleet capacity; hosted or harness-funded use needs a separately reviewed agreement.",
+                  "SubQ's data-retention and model-specific usage terms require operator review before any downstream or customer-code use is admitted."
+                ],
+                "clause": "SubQ Terms of Service and Usage Policy (public pages reviewed 2026-12-02); no downstream resale or harness-funded grant verified",
+                "reason": "Own-account use is permitted through the operator's API key. Bounded-feature, in-app and harness-access use remain unverified until an operator-approved agreement establishes scope, trust and pricing."
+              }
+            ],
+            "evidence": {
+              "url": "https://subq.ai/terms",
+              "document_date": "unknown",
+              "read_at": "2026-12-02"
+            },
+            "review": {
+              "status": "proposed"
+            },
+            "effective_from": "2026-12-02",
+            "on_expiry": "deny"
+          },
+          "hosted_routes": []
+        },
+        "excluded_models": [],
+        "roles": {
+          "chat.default": {
+            "model": "subq-savant-1.4",
+            "fallbacks": [
+              "subq-savant-latest"
+            ],
+            "endpoint": "chat",
+            "required_capabilities": [
+              "chat"
+            ],
+            "description": "Default SubQ Savant chat role for long-context analysis and generation.",
+            "preference": 10,
+            "request_defaults": {
+              "max_tokens": 32768
+            },
+            "sampling_support": {
+              "temperature": "rejected"
+            },
+            "provenance": {
+              "source_kind": "subq_docs",
+              "confidence": "medium",
+              "source": "SubQ Models \u0026 pricing and Chat Completions API docs, 2026-12-02",
+              "observed_at": "2026-12-02",
+              "sample_count": 0
+            }
+          },
+          "code.default": {
+            "model": "subq-savant-1.4",
+            "fallbacks": [
+              "subq-savant-latest"
+            ],
+            "endpoint": "chat",
+            "required_capabilities": [
+              "chat",
+              "tools",
+              "code"
+            ],
+            "description": "SubQ Savant coding role for repository-wide reasoning, planning and code review.",
+            "preference": 20,
+            "request_defaults": {
+              "max_tokens": 32768
+            },
+            "sampling_support": {
+              "temperature": "rejected"
+            },
+            "provenance": {
+              "source_kind": "subq_docs",
+              "confidence": "medium",
+              "source": "SubQ coding-agent cookbook and Chat Completions API docs, 2026-12-02",
+              "observed_at": "2026-12-02",
+              "sample_count": 0
+            }
+          },
+          "code.longcontext": {
+            "model": "subq-savant-1.4",
+            "fallbacks": [
+              "subq-savant-latest"
+            ],
+            "endpoint": "chat",
+            "required_capabilities": [
+              "chat",
+              "tools",
+              "code",
+              "long_context"
+            ],
+            "description": "Explicit long-context coding role for large repositories and long agent histories.",
+            "preference": 30,
+            "request_defaults": {
+              "max_tokens": 32768
+            },
+            "sampling_support": {
+              "temperature": "rejected"
+            },
+            "provenance": {
+              "source_kind": "subq_docs",
+              "confidence": "medium",
+              "source": "SubQ Models \u0026 pricing (4M context) and coding-agent cookbook, 2026-12-02",
+              "observed_at": "2026-12-02",
+              "sample_count": 0
+            }
+          }
+        },
+        "models": {
+          "subq-savant-1.4": {
+            "provider": "subq",
+            "family": "subq-savant",
+            "capabilities": [
+              "chat",
+              "text_input",
+              "text_output",
+              "tools",
+              "structured_output",
+              "vision",
+              "reasoning",
+              "long_context",
+              "code"
+            ],
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "endpoints": [
+              "chat"
+            ],
+            "context_window_tokens": 4000000,
+            "default_eligible": true,
+            "caveats": [
+              "Savant is a preview model; availability and exact limits are controlled by the SubQ account.",
+              "Temperature is fixed at 1. Omit it rather than sending another value.",
+              "Reasoning bills as output tokens, so a small max_tokens can be consumed before visible text is produced."
+            ],
+            "provenance": {
+              "catalog": {
+                "source_kind": "subq_docs",
+                "confidence": "medium",
+                "source": "https://docs.subq.ai/using-the-api/models/",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              }
+            },
+            "pricing": {
+              "unit": "per_mtok",
+              "input_per_mtok": 0.1,
+              "output_per_mtok": 0.5
+            },
+            "display_name": "SubQ Savant 1.4"
+          },
+          "subq-savant-latest": {
+            "provider": "subq",
+            "family": "subq-savant",
+            "capabilities": [
+              "chat",
+              "text_input",
+              "text_output",
+              "tools",
+              "structured_output",
+              "vision",
+              "reasoning",
+              "long_context",
+              "code"
+            ],
+            "modalities": {
+              "input": [
+                "text",
+                "image"
+              ],
+              "output": [
+                "text"
+              ]
+            },
+            "endpoints": [
+              "chat"
+            ],
+            "context_window_tokens": 4000000,
+            "default_eligible": true,
+            "caveats": [
+              "The -latest alias moves to the newest Savant version; pin subq-savant-1.4 when a stable identity is required.",
+              "Temperature is fixed at 1. Omit it rather than sending another value.",
+              "Reasoning bills as output tokens, so a small max_tokens can be consumed before visible text is produced."
+            ],
+            "provenance": {
+              "catalog": {
+                "source_kind": "subq_docs",
+                "confidence": "medium",
+                "source": "https://docs.subq.ai/using-the-api/models/",
+                "observed_at": "2026-12-02",
+                "sample_count": 0
+              }
+            },
+            "pricing": {
+              "unit": "per_mtok",
+              "input_per_mtok": 0.1,
+              "output_per_mtok": 0.5
+            },
+            "display_name": "SubQ Savant (latest)"
+          }
+        },
+        "constraints": {
+          "endpoints": [
+            "chat"
+          ],
+          "capability_vocabulary": [
+            "chat",
+            "text_input",
+            "text_output",
+            "tools",
+            "structured_output",
+            "vision",
+            "reasoning",
+            "long_context",
+            "code"
+          ],
+          "role_preference_order": [
+            "chat.default",
+            "code.default",
+            "code.longcontext"
+          ],
+          "direct_model_exception_required_fields": [
+            "reason",
+            "owner",
+            "review_after"
+          ],
+          "provenance_required": true,
+          "provenance_source_kinds": [
+            "manual_policy",
+            "operator_override",
+            "subq_docs",
+            "subq_models",
+            "static_estimate",
+            "scenario_pin"
+          ],
+          "modality_vocabulary": [
+            "text",
+            "image",
+            "vector",
+            "video",
+            "audio"
+          ]
+        },
+        "provenance": {
+          "policy": {
+            "source_kind": "manual_policy",
+            "confidence": "medium",
+            "source": "Initial SubQ provider policy from public SubQ docs, 2026-12-02",
+            "observed_at": "2026-12-02",
+            "sample_count": 0
+          }
+        }
+      }
+    },
     "uuapi": {
       "id": "uuapi",
       "family": "openai-compatible",
@@ -12347,6 +12959,21 @@
           }
         ]
       },
+      "write.git_control_tower_release": {
+        "description": "Draft grounded Git Control Tower release text and organize large branch comparisons on a local writing model, allowing bounded CPU prefill and structured decoding.",
+        "timeout_ms": 600000,
+        "sampling": {
+          "temperature": 0.2,
+          "overridable": false
+        },
+        "candidates": [
+          {
+            "provider": "ollama",
+            "resource_role": "write.default",
+            "reason": "Use the local writing model for a confidential release packet; the longer CPU deadline belongs to release generation."
+          }
+        ]
+      },
       "write.diverse": {
         "description": "Diversity-controlled prose generation: one request returns k candidate drafts with verbalized hints. Hosted-first, inverting write.default, because diversity gains are emergent with model capability \u2014 a small local rung would underperform on the technique this role exists to serve. Candidate count is carried by instruction; the schema subset cannot enforce it.",
         "timeout_ms": 300000,
@@ -12404,6 +13031,21 @@
             "provider": "ollama",
             "resource_role": "code.local",
             "reason": "Local fallback for a host with no hosted credential. Every authored generator is validated before storage \u2014 determinism, declared parameters, no active content, composition at both small and large sizes \u2014 so a weaker candidate costs a rejection rather than a bad artifact."
+          }
+        ]
+      },
+      "code.longcontext": {
+        "description": "Explicit-only long-context coding and analysis on SubQ Savant's 4M-token window. Callers must name this role deliberately; it is never a default or fallback target.",
+        "timeout_ms": 300000,
+        "sampling": {
+          "temperature": 1,
+          "overridable": false
+        },
+        "candidates": [
+          {
+            "provider": "subq",
+            "resource_role": "code.longcontext",
+            "reason": "SubQ Savant currently leads on ultra-long-context repository and agent-history work, but it is a preview model and is never selected by default. The resource policy owns the concrete model and its terms gate."
           }
         ]
       },

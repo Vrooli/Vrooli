@@ -29,7 +29,7 @@ import (
 
 const (
 	RegistryHost     = "registry.ollama.ai"
-	maxManifestBytes = 4 << 20
+	MaxManifestBytes = 4 << 20
 )
 
 type descriptor struct {
@@ -80,6 +80,79 @@ type PinnedPull struct {
 // explicit registry.ollama.ai/ prefix. Credentials and alternate registries
 // are intentionally unsupported.
 func PreparePinnedPull(ctx context.Context, originalRef string, preflight PreflightClient) (*PinnedPull, error) {
+	return preparePinnedPull(ctx, originalRef, preflight, "")
+}
+
+func preparePinnedPull(ctx context.Context, originalRef string, preflight PreflightClient, expectedDigest string) (*PinnedPull, error) {
+	pull, err := checkRegistryManifest(ctx, originalRef, preflight, expectedDigest)
+	if err != nil {
+		return nil, err
+	}
+	pull.pin, err = OpenRegistryPin(pull.repository, pull.tag, pull.manifest)
+	if err != nil {
+		return nil, err
+	}
+	return pull, nil
+}
+
+// ReadSavedRegistryManifest reads a bounded local recovery manifest.
+func ReadSavedRegistryManifest(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	body, err := io.ReadAll(io.LimitReader(file, MaxManifestBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) == 0 || len(body) > MaxManifestBytes {
+		return nil, errors.New("saved registry manifest has an invalid size")
+	}
+	return body, nil
+}
+
+type savedManifestPreflight struct {
+	PreflightClient
+	manifest []byte
+}
+
+func (p savedManifestPreflight) FetchManifest(context.Context, string, string) ([]byte, error) {
+	return p.manifest, nil
+}
+
+// VerifyRegistryManifest checks the exact tag and all blob sizes using registry metadata.
+func VerifyRegistryManifest(ctx context.Context, modelRef, expectedDigest string) (int64, error) {
+	expectedDigest = strings.ToLower(expectedDigest)
+	if !validDigest(expectedDigest) {
+		return 0, errors.New("expected sha256:hex manifest digest is required")
+	}
+	pull, err := checkRegistryManifest(ctx, modelRef, registryPreflight{}, expectedDigest)
+	if err != nil {
+		return 0, err
+	}
+	return EstimateColdPullPeak(pull.manifest)
+}
+
+// VerifySavedRegistryManifest checks the saved manifest digest and the
+// availability and sizes of its exact blobs in the model's repository.
+func VerifySavedRegistryManifest(ctx context.Context, modelRef, expectedDigest string, manifest []byte) (int64, error) {
+	expectedDigest = strings.ToLower(expectedDigest)
+	if !validDigest(expectedDigest) {
+		return 0, errors.New("expected sha256:hex manifest digest is required")
+	}
+	repo, tag, err := parseOriginalRef(modelRef)
+	if err != nil {
+		return 0, err
+	}
+	pull, err := checkManifestBlobs(ctx, repo, tag, manifest, registryPreflight{}, expectedDigest)
+	if err != nil {
+		return 0, err
+	}
+	return EstimateColdPullPeak(pull.manifest)
+}
+
+func checkRegistryManifest(ctx context.Context, originalRef string, preflight PreflightClient, expectedDigest string) (*PinnedPull, error) {
 	if preflight == nil {
 		return nil, errors.New("pinned pull requires a registry preflight client")
 	}
@@ -91,13 +164,16 @@ func PreparePinnedPull(ctx context.Context, originalRef string, preflight Prefli
 	if err != nil {
 		return nil, fmt.Errorf("fetch default registry manifest: %w", err)
 	}
-	pin, err := OpenRegistryPin(repo, tag, manifestBytes)
-	if err != nil {
-		return nil, err
+	return checkManifestBlobs(ctx, repo, tag, manifestBytes, preflight, expectedDigest)
+}
+
+func checkManifestBlobs(ctx context.Context, repo, tag string, manifestBytes []byte, preflight PreflightClient, expectedDigest string) (*PinnedPull, error) {
+	digest := "sha256:" + sha256Hex(manifestBytes)
+	if expectedDigest != "" && digest != expectedDigest {
+		return nil, fmt.Errorf("registry manifest for %q has digest %s, expected %s", repo+":"+tag, digest, expectedDigest)
 	}
-	var m manifest
-	if err := json.Unmarshal(manifestBytes, &m); err != nil {
-		_ = pin.Close(context.Background())
+	_, m, err := manifestPeak(manifestBytes)
+	if err != nil {
 		return nil, err
 	}
 	// Ollama fetches the config descriptor and each layer into the same blob
@@ -107,19 +183,17 @@ func PreparePinnedPull(ctx context.Context, originalRef string, preflight Prefli
 	var modelBytes int64
 	for _, d := range append([]descriptor{m.Config}, m.Layers...) {
 		if err := preflight.ValidateBlobSize(ctx, repo, d.Digest, d.Size); err != nil {
-			_ = pin.Close(context.Background())
 			return nil, fmt.Errorf("validate pinned blob size %s: %w", d.Digest, err)
 		}
 	}
 	for _, d := range m.Layers {
 		layers = append(layers, d.Digest)
 		if d.Size > math.MaxInt64-modelBytes {
-			_ = pin.Close(context.Background())
 			return nil, errors.New("pinned model size overflows")
 		}
 		modelBytes += d.Size
 	}
-	return &PinnedPull{pin: pin, digest: "sha256:" + sha256Hex(manifestBytes), modelBytes: modelBytes, layers: layers, manifest: append([]byte(nil), manifestBytes...), repository: repo, tag: tag}, nil
+	return &PinnedPull{digest: digest, modelBytes: modelBytes, layers: layers, manifest: append([]byte(nil), manifestBytes...), repository: repo, tag: tag}, nil
 }
 
 func parseOriginalRef(ref string) (string, string, error) {
@@ -266,26 +340,9 @@ func OpenRegistryPin(repo, tag string, manifestBytes []byte) (*Pin, error) {
 	if !validRepo(repo) || !validSegment(tag) {
 		return nil, errors.New("invalid pinned registry repository or tag")
 	}
-	if len(manifestBytes) == 0 || len(manifestBytes) > maxManifestBytes {
-		return nil, errors.New("pinned manifest size is invalid")
-	}
-	var m manifest
-	dec := json.NewDecoder(strings.NewReader(string(manifestBytes)))
-	if err := dec.Decode(&m); err != nil {
-		return nil, fmt.Errorf("invalid pinned manifest: %w", err)
-	}
-	if err := dec.Decode(new(any)); err != io.EOF {
-		return nil, errors.New("pinned manifest contains trailing data")
-	}
-	if m.SchemaVersion != 2 || len(m.Layers) == 0 {
-		return nil, errors.New("pinned manifest has unsupported or empty schema")
-	}
-	var peak int64
-	for _, d := range append([]descriptor{m.Config}, m.Layers...) {
-		if !validDigest(d.Digest) || d.Size <= 0 || d.Size > math.MaxInt64-peak {
-			return nil, errors.New("pinned manifest contains invalid descriptor size or digest")
-		}
-		peak += d.Size
+	peak, m, err := manifestPeak(manifestBytes)
+	if err != nil {
+		return nil, err
 	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
@@ -370,6 +427,15 @@ func validSegment(s string) bool {
 	}
 	return true
 }
+
+// The daemon reports a bare hexadecimal digest while registry manifests use sha256:.
+func matchesManifestDigest(observed, expected string) bool {
+	normalize := func(value string) string {
+		return strings.TrimPrefix(strings.ToLower(value), "sha256:")
+	}
+	return observed != "" && normalize(observed) == normalize(expected)
+}
+
 func validDigest(s string) bool {
 	if !strings.HasPrefix(s, "sha256:") || len(s) != 71 {
 		return false
@@ -398,4 +464,29 @@ func (p *Pin) Close(ctx context.Context) error {
 	var closeErr error
 	p.once.Do(func() { closeErr = p.server.Shutdown(ctx) })
 	return closeErr
+}
+
+func manifestPeak(manifestBytes []byte) (int64, manifest, error) {
+	if len(manifestBytes) == 0 || len(manifestBytes) > MaxManifestBytes {
+		return 0, manifest{}, errors.New("pinned manifest size is invalid")
+	}
+	var m manifest
+	dec := json.NewDecoder(strings.NewReader(string(manifestBytes)))
+	if err := dec.Decode(&m); err != nil {
+		return 0, manifest{}, fmt.Errorf("invalid pinned manifest: %w", err)
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		return 0, manifest{}, errors.New("pinned manifest contains trailing data")
+	}
+	if m.SchemaVersion != 2 || len(m.Layers) == 0 {
+		return 0, manifest{}, errors.New("pinned manifest has unsupported or empty schema")
+	}
+	var peak int64
+	for _, d := range append([]descriptor{m.Config}, m.Layers...) {
+		if !validDigest(d.Digest) || d.Size <= 0 || d.Size > math.MaxInt64-peak {
+			return 0, manifest{}, errors.New("pinned manifest contains invalid descriptor size or digest")
+		}
+		peak += d.Size
+	}
+	return peak, m, nil
 }

@@ -34,9 +34,20 @@ type RepoSpec struct {
 	// AllowPatterns optionally restricts which files are fetched (e.g. skip the
 	// original/ fp32 mirror). Empty fetches the whole repo.
 	AllowPatterns []string `json:"allow_patterns,omitempty"`
+	// SnapshotBytes is the total size of the files selected by AllowPatterns
+	// at Revision. Zero leaves sizing to the catalog estimate or probe.
+	SnapshotBytes int64 `json:"snapshot_bytes,omitempty"`
 	// FileSHA256 pins selected high-value files independently of the computed
 	// installed-tree receipt. Paths are relative to the repository root.
 	FileSHA256 map[string]string `json:"file_sha256,omitempty"`
+}
+
+// ValidateSnapshotSize checks whether the declared size has an immutable source.
+func (r RepoSpec) ValidateSnapshotSize() error {
+	if r.SnapshotBytes < 0 || (r.SnapshotBytes > 0 && (strings.TrimSpace(r.RepoID) == "" || !commitSHA.MatchString(r.Revision))) {
+		return fmt.Errorf("snapshot_bytes requires a nonnegative size and a repo pinned to a full commit SHA")
+	}
+	return nil
 }
 
 // RepoFetcher fetches a whole multi-file model repository (a HuggingFace

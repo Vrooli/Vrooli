@@ -323,3 +323,92 @@ func TestAcquireRefusesADestinationOutsideTheManagedRoot(t *testing.T) {
 		t.Fatalf("bytes landed outside the managed root: %v", entries)
 	}
 }
+
+func TestPinnedGGUFCompositionRejectsProjectorDriftDespiteMatchingPrimary(t *testing.T) {
+	root := t.TempDir()
+	model := append([]byte("GGUF"), bytes.Repeat([]byte{0x11}, 1024)...)
+	projector := append([]byte("GGUF"), bytes.Repeat([]byte{0x22}, 1024)...)
+	source := Source{Assets: []Asset{
+		{URL: "https://models.example/model.gguf", Filename: "model.gguf", Kind: ArtifactGGUF, SHA256: hashBytes(model)},
+		{URL: "https://models.example/mmproj.gguf", Filename: "mmproj.gguf", Kind: ArtifactGGUF, SHA256: hashBytes(projector)},
+	}}
+	if err := os.WriteFile(filepath.Join(root, "model.gguf"), model, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	projectorPath := filepath.Join(root, "mmproj.gguf")
+	if err := os.WriteFile(projectorPath, projector, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	acquirer := Acquirer{}
+	first, _, err := acquirer.ValidateInstalledTree(t.Context(), source, root)
+	if err != nil || first == hashBytes(model) {
+		t.Fatalf("composition identity = %q, error %v", first, err)
+	}
+	source.TreeSHA256 = first
+	if err := acquirer.ValidateInstalled(source, root, hashBytes(model)); err != nil {
+		t.Fatalf("expected pinned composition to validate: %v", err)
+	}
+	extra := filepath.Join(root, "extra.gguf")
+	if err := os.WriteFile(extra, model, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := acquirer.ValidateInstalled(source, root, hashBytes(model)); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("expected undeclared file to invalidate pinned tree, got %v", err)
+	}
+	if err := os.Remove(extra); err != nil {
+		t.Fatal(err)
+	}
+	projector[len(projector)-1] ^= 1
+	if err := os.WriteFile(projectorPath, projector, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := acquirer.ValidateInstalled(source, root, hashBytes(model)); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("expected unmodified primary digest to be insufficient, got %v", err)
+	}
+	if _, _, err := acquirer.ValidateInstalledTree(t.Context(), source, root); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("expected composition receipt to refuse projector drift, got %v", err)
+	}
+}
+
+func TestAcquireChecksPinnedTreeBeforeReplacingInstallation(t *testing.T) {
+	root := t.TempDir()
+	dest := filepath.Join(root, "caption")
+	if err := os.Mkdir(dest, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(dest, "previous.gguf")
+	if err := os.WriteFile(old, []byte("previous install"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	model := append([]byte("GGUF"), bytes.Repeat([]byte{0x11}, 1024)...)
+	projector := append([]byte("GGUF"), bytes.Repeat([]byte{0x22}, 1024)...)
+	source := Source{Assets: []Asset{
+		{URL: "https://models.example/model.gguf", Filename: "model.gguf", Kind: ArtifactGGUF, SHA256: hashBytes(model)},
+		{URL: "https://models.example/mmproj.gguf", Filename: "mmproj.gguf", Kind: ArtifactGGUF, SHA256: hashBytes(projector)},
+	}}
+	acquirer := Acquirer{Root: root, Download: acquireDownloader(func(_ context.Context, url, path string, _ func(int64, int64)) error {
+		switch url {
+		case source.Assets[0].URL:
+			return os.WriteFile(path, model, 0o600)
+		case source.Assets[1].URL:
+			return os.WriteFile(path, projector, 0o600)
+		default:
+			return fmt.Errorf("unexpected URL %q", url)
+		}
+	})}
+	source.TreeSHA256 = hashBytes(model)
+	if _, err := acquirer.Acquire(t.Context(), source, dest, "", 1, nil); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("expected incorrect tree pin to refuse publication, got %v", err)
+	}
+	if got, err := os.ReadFile(old); err != nil || string(got) != "previous install" {
+		t.Fatalf("previous installation = %q, error %v", got, err)
+	}
+	source.TreeSHA256 = hashBytes([]byte("mmproj.gguf\x00" + hashBytes(projector) + "\nmodel.gguf\x00" + hashBytes(model) + "\n"))
+	result, err := acquirer.Acquire(t.Context(), source, dest, "", 1, nil)
+	if err != nil || result.Checksum != hashBytes(model) {
+		t.Fatalf("acquisition = %+v, error %v", result, err)
+	}
+	if err := acquirer.ValidateInstalled(source, dest, result.Checksum); err != nil {
+		t.Fatalf("read back installed bundle: %v", err)
+	}
+}

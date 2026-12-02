@@ -80,6 +80,7 @@ type captionModelRun struct {
 	CorpusSHA256  string               `json:"corpus_sha256"`
 	ModelID       string               `json:"model_id"`
 	ModelRevision string               `json:"model_revision"`
+	RevisionScope string               `json:"model_revision_scope"`
 	ResolvedTier  string               `json:"resolved_tier"`
 	Support       string               `json:"support"`
 	StartedAt     string               `json:"started_at"`
@@ -173,7 +174,8 @@ func captionCompareCommand(core *cliapp.ScenarioApp, ctx cliapp.RunContext) erro
 		run := captionModelRun{
 			SchemaVersion: 1, DatasetID: captionDatasetID, CorpusSHA256: corpusHash,
 			ModelID: model.ID, ModelRevision: model.Revision, ResolvedTier: "local-cpu",
-			Support: model.Support, StartedAt: time.Now().UTC().Format(time.RFC3339Nano), State: "running",
+			RevisionScope: "Verified Image Tools installed artifact tree, including the projector when present.",
+			Support:       model.Support, StartedAt: time.Now().UTC().Format(time.RFC3339Nano), State: "running",
 			Tasks: []captionTaskReceipt{}, Limits: []string{"Only the frozen five-image synthetic corpus is covered; it contains no client uploads, private media, or real-person likenesses.", "Caption jobs are forced to local CPU, local-only, serialized and non-reclaiming; each still requires a fresh successful whole-job admission.", "The local judge is a model opinion, not calibrated human preference; promotion applies only to this corpus and evaluator version."},
 		}
 		runPath := filepath.Join(outDir, model.ID+"-run.json")
@@ -297,7 +299,7 @@ func loadCaptionCorpus(path string) (*captionCorpusFile, []byte, string, error) 
 func preflightCaptionModel(ctx context.Context, core *cliapp.ScenarioApp, modelID string) (captionModelReady, error) {
 	hc, base := cliapp.NewConnectHTTPClient(core)
 	models := modelsconnect.NewModelsServiceClient(hc, base)
-	got, err := models.GetModel(ctx, connect.NewRequest(&modelsv1.GetModelRequest{Id: modelID}))
+	got, err := models.GetModel(ctx, connect.NewRequest(&modelsv1.GetModelRequest{Id: modelID, VerifyComposition: true}))
 	if err != nil {
 		return captionModelReady{}, cliapp.WrapAPIError("get caption model", err, nil)
 	}
@@ -305,9 +307,9 @@ func preflightCaptionModel(ctx context.Context, core *cliapp.ScenarioApp, modelI
 	if model == nil || model.GetId() != modelID || !model.GetInstall().GetInstalled() {
 		return captionModelReady{}, fmt.Errorf("model is not installed; this evaluator never installs or downloads models")
 	}
-	revision := strings.TrimSpace(model.GetInstall().GetChecksum())
+	revision := strings.TrimSpace(got.Msg.GetVerifiedCompositionSha256())
 	if len(revision) != 64 {
-		return captionModelReady{}, fmt.Errorf("installed model has no pinned SHA-256 identity; refusing an unbound comparison")
+		return captionModelReady{}, fmt.Errorf("installed model has no verified composition SHA-256; refusing an unbound comparison")
 	}
 	if _, err := hex.DecodeString(revision); err != nil {
 		return captionModelReady{}, fmt.Errorf("installed model checksum is not hexadecimal: %w", err)

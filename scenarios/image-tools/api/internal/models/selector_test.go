@@ -444,6 +444,23 @@ func TestFit(t *testing.T) {
 	}
 }
 
+func TestSelectOverrideReportsMissingGPUAdmissionFloor(t *testing.T) {
+	r := testRegistry(t)
+	const id = "gpu-quality"
+	model := r.byID[id]
+	model.Hardware.MinVRAMGB = 0
+	r.byID[id] = model
+	_, err := r.Select(SelectRequest{
+		Operation:       "upscale",
+		OverrideID:      id,
+		Host:            gpuHost(16),
+		RightsEvaluator: allowRightsForTest,
+	}, func(candidate string) bool { return candidate == id })
+	if !errors.Is(err, ErrOverrideInvalid) || !strings.Contains(err.Error(), "requires a declared minimum VRAM for GPU admission") {
+		t.Fatalf("expected the missing VRAM floor diagnostic, got %v", err)
+	}
+}
+
 func TestFitUsesBestGPUAndSeparatesCapacityAdmission(t *testing.T) {
 	host := capabilities.Host{GPUs: []capabilities.GPU{
 		{Name: "gpu-a", VRAMBytes: 16 * bytesPerGB, VRAMUsedBytes: 11 * bytesPerGB},

@@ -67,6 +67,61 @@ func NewService(repository Repository, options ...ServiceOption) *Service {
 	return service
 }
 
+// ResidencyOwner derives a scenario owner from the process observed on the
+// Gateway's request socket. Callers cannot supply or override this identity.
+func (s *Service) ResidencyOwner(ctx context.Context) string {
+	if s == nil {
+		return ""
+	}
+	return s.scenarios.Of(caller.Await(ctx, callerWait))
+}
+
+type residencyLeaseRepository interface {
+	AcquireResidencyLease(context.Context, string, string, time.Duration, time.Duration) *inferencev1.AcquireLeaseResponse
+	RenewResidencyLease(context.Context, string, string, time.Duration) *inferencev1.RenewLeaseResponse
+	ReleaseResidencyLease(context.Context, string, string) *inferencev1.ReleaseLeaseResponse
+}
+
+func (s *Service) AcquireResidencyLease(ctx context.Context, role string, dwell, queue time.Duration) *inferencev1.AcquireLeaseResponse {
+	owner := s.ResidencyOwner(ctx)
+	repository, ok := s.repository.(residencyLeaseRepository)
+	if !ok || owner == "" || owner == caller.Unknown {
+		return &inferencev1.AcquireLeaseResponse{Status: inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_REFUSED, Reason: "authenticated_scenario_owner_unavailable"}
+	}
+	return repository.AcquireResidencyLease(ctx, owner, role, dwell, queue)
+}
+
+func (s *Service) RenewResidencyLease(ctx context.Context, leaseID string, dwell time.Duration) *inferencev1.RenewLeaseResponse {
+	owner := s.ResidencyOwner(ctx)
+	repository, ok := s.repository.(residencyLeaseRepository)
+	if !ok || owner == "" || owner == caller.Unknown {
+		return &inferencev1.RenewLeaseResponse{Status: inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_REFUSED, Reason: "authenticated_scenario_owner_unavailable"}
+	}
+	return repository.RenewResidencyLease(ctx, owner, leaseID, dwell)
+}
+
+func (s *Service) ReleaseResidencyLease(ctx context.Context, leaseID string) *inferencev1.ReleaseLeaseResponse {
+	owner := s.ResidencyOwner(ctx)
+	repository, ok := s.repository.(residencyLeaseRepository)
+	if !ok || owner == "" || owner == caller.Unknown {
+		return &inferencev1.ReleaseLeaseResponse{}
+	}
+	return repository.ReleaseResidencyLease(ctx, owner, leaseID)
+}
+
+type residencyOwnerContextKey struct{}
+
+// WithResidencyOwner transfers a server-derived owner from the Connect edge to
+// the candidate walk without exposing it to the request schema.
+func WithResidencyOwner(ctx context.Context, owner string) context.Context {
+	return context.WithValue(ctx, residencyOwnerContextKey{}, owner)
+}
+
+func residencyOwnerFromContext(ctx context.Context) string {
+	owner, _ := ctx.Value(residencyOwnerContextKey{}).(string)
+	return owner
+}
+
 // Run answers one typed request and records its route event.
 func (s *Service) Run(ctx context.Context, request ProviderRequest) *inferencev1.RunResponse {
 	ctx, finish := s.beginRoute(ctx, runRoute(request))

@@ -14,7 +14,7 @@ func validateHardware(m Model) []Issue {
 			Message: "gpu_required and cpu_capable are mutually exclusive",
 		})
 	}
-	if !h.GPURequired && !h.CPUCapable {
+	if !h.GPURequired && !h.CPUCapable && !sourceTreeDiscovery(m) {
 		issues = append(issues, Issue{
 			Code: IssueInvalidHardware, ModelID: m.ID, Field: "hardware",
 			Message: "model must be cpu_capable or gpu_required (remote models declare cpu_capable for the provider host)",

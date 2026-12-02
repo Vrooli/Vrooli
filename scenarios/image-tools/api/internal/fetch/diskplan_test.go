@@ -288,6 +288,30 @@ func TestInstallPlanBoundsDeclaredSizesByHostAdmissionNotTheProbeCeiling(t *test
 	}
 }
 
+func TestInstallPlanUsesPinnedSnapshotBytesBeforeCatalogEstimate(t *testing.T) {
+	useManagedRoot(t)
+	const bytes = int64(15_980_141_329)
+	root := t.TempDir()
+	source := Source{Repo: RepoSpec{RepoID: "org/model", Revision: strings.Repeat("a", 40), SnapshotBytes: bytes}}
+	request, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "job-exact", root, 16000, source, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rootPeak int64
+	for _, path := range request.Paths {
+		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") {
+			rootPeak = path.PeakBytes
+		}
+	}
+	if rootPeak != bytes+bytes/10 {
+		t.Fatalf("model root reservation = %d, want %d", rootPeak, bytes+bytes/10)
+	}
+	source.Repo.Revision = "main"
+	if _, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "job-unpinned", root, 16000, source, 1); err == nil {
+		t.Fatal("accepted snapshot bytes without an immutable revision")
+	}
+}
+
 func TestInstallPlanChargesOneStagedCopyAndBoundedHubCache(t *testing.T) {
 	useManagedRoot(t)
 	const declaredMB = 7350 // instruct-pix2pix diffusers tree (~7.7 GB)

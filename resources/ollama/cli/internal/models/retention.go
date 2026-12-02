@@ -4,18 +4,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
@@ -35,12 +38,16 @@ type RetentionDeps struct {
 	Paths           func() (modelretention.Paths, error)
 	LoadPolicy      func() (policy.Policy, error)
 	// Ensure runs `resource-ollama ensure` with the given arguments.
-	Ensure func([]string) error
-	Now    func() time.Time
+	Ensure              func([]string) error
+	VerifySavedManifest func(context.Context, string, string, []byte) (int64, error)
+	Now                 func() time.Time
 }
 
 func (h *Handlers) retentionDeps() RetentionDeps {
 	d := h.Retention
+	if d.VerifySavedManifest == nil {
+		d.VerifySavedManifest = ensure.VerifySavedRegistryManifest
+	}
 	if d.PublicStore == nil {
 		d.PublicStore = func() (*StoreClient, error) {
 			client, err := ensure.NewLoopbackClient()
@@ -249,6 +256,7 @@ func (h *Handlers) Evict(args []string) error {
 	fs := flag.NewFlagSet("models evict", flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
 	digest := fs.String("digest", "", "Installed manifest digest the decision saw (required)")
+	exactRecovery := fs.Bool("require-exact-recovery", false, "Verify and preserve a pinned restore manifest before eviction")
 	size := fs.Int64("size", -1, "Installed size in bytes the decision saw (required)")
 	reason := fs.String("reason", "", "Why the model is evicted (recorded in the receipt)")
 	requestedBy := fs.String("requested-by", "", "Who asked (recorded in the receipt)")
@@ -270,7 +278,7 @@ func (h *Handlers) Evict(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	result, err := evictModel(ctx, h.retentionDeps(), evictRequest{Name: name, Digest: *digest, Size: *size, Reason: *reason, RequestedBy: *requestedBy, OperationID: *operationID, ModelRoot: *modelRoot, InstalledAt: installedAt, IdleBefore: idleBefore})
+	result, err := evictModel(ctx, h.retentionDeps(), evictRequest{Name: name, Digest: *digest, Size: *size, Reason: *reason, RequestedBy: *requestedBy, OperationID: *operationID, ModelRoot: *modelRoot, InstalledAt: installedAt, IdleBefore: idleBefore}, *exactRecovery)
 	if *asJSON {
 		if writeErr := writeJSON(h.Stdout, result); writeErr != nil {
 			return writeErr
@@ -324,7 +332,7 @@ func (h *Handlers) ImportGGUFCommand(args []string) error {
 
 type evictRequest = modelretention.EvictionRequest
 
-func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (modelretention.EvictResult, error) {
+func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest, exactRecovery bool) (modelretention.EvictResult, error) {
 	key := modelretention.CanonicalName(req.Name)
 	result := modelretention.EvictResult{Resource: retentionResource, Model: req.Name, Digest: req.Digest, Reacquire: reacquireArgv(req.Name)}
 	refuse := func(format string, args ...any) (modelretention.EvictResult, error) {
@@ -395,6 +403,14 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		result.Retryable = refusal == "model is loaded in memory"
 		return refuse("%s", refusal)
 	}
+	if exactRecovery {
+		restore, err := preserveRecoveryManifest(ctx, deps, paths.ReceiptsFile, mutation.ModelRoot, *installed)
+		if err != nil {
+			return refuse("exact recovery preflight failed: %v", err)
+		}
+		result.Reacquire = restore
+		result.ReacquireExact = true
+	}
 	var unique int64
 	if fp, err := modelretention.ReadFootprint(mutation.ModelRoot, ensure.RegistryHost); err == nil {
 		unique = fp.Models[key].UniqueBytes
@@ -404,7 +420,7 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		OperationID: req.OperationID, ModelRoot: req.ModelRoot, InstalledAt: req.InstalledAt,
 		Resource: retentionResource, Model: installed.Name, Digest: installed.Digest, Bytes: installed.Size, UniqueBytes: unique,
 		Status: modelretention.ReceiptEvicting, At: deps.Now().UTC(), LastRequestAt: usage.Models[key].LastRequestAt,
-		Reacquire: result.Reacquire, ReacquireExact: false, Reason: req.Reason, RequestedBy: req.RequestedBy,
+		Reacquire: result.Reacquire, ReacquireExact: result.ReacquireExact, Reason: req.Reason, RequestedBy: req.RequestedBy,
 	}
 	if err := modelretention.AppendReceipt(ctx, paths.ReceiptsFile, receipt); err != nil {
 		return result, fmt.Errorf("record reacquisition receipt before deleting: %w", err)
@@ -438,6 +454,30 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 	result.Evicted = true
 	result.FreedBytes = unique
 	return result, nil
+}
+
+func preserveRecoveryManifest(ctx context.Context, deps RetentionDeps, receiptsPath, modelRoot string, installed storeTag) ([]string, error) {
+	manifest, err := ensure.ReadInstalledManifest(modelRoot, installed.Name)
+	if err != nil {
+		return nil, err
+	}
+	digest := "sha256:" + strings.TrimPrefix(strings.ToLower(installed.Digest), "sha256:")
+	if _, err := deps.VerifySavedManifest(ctx, installed.Name, digest, manifest); err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(filepath.Dir(receiptsPath), "recovery-manifests")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	path := recoveryManifestPath(receiptsPath, digest)
+	if err := config.WriteOwnedFileAtomic(path, manifest, 0o600); err != nil {
+		return nil, err
+	}
+	return append(reacquireArgv(installed.Name), "--expected-manifest-digest", digest, "--manifest", path), nil
+}
+
+func recoveryManifestPath(receiptsPath, digest string) string {
+	return filepath.Join(filepath.Dir(receiptsPath), "recovery-manifests", strings.TrimPrefix(digest, "sha256:")+".json")
 }
 
 // checkEvictable applies every refusal in a fixed order: residency (re-read
@@ -482,6 +522,8 @@ func (h *Handlers) Reacquire(args []string) error {
 	fs := flag.NewFlagSet("models reacquire", flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
 	timeout := fs.Int("timeout-seconds", 0, "Overall pull deadline in seconds (0 means ensure's default)")
+	expectedManifest := fs.String("expected-manifest-digest", "", "Require this exact sha256:hex manifest digest")
+	manifestPath := fs.String("manifest", "", "Restore from a saved exact registry manifest")
 	name, rest := splitPositional(args)
 	if err := fs.Parse(rest); err != nil {
 		return err
@@ -492,15 +534,42 @@ func (h *Handlers) Reacquire(args []string) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("usage: resource-ollama models reacquire <name>")
 	}
+	if *manifestPath != "" && *expectedManifest == "" {
+		return errors.New("--manifest requires --expected-manifest-digest")
+	}
 	deps := h.retentionDeps()
 	ensureArgs, err := reacquireEnsureArgs(name, deps.Now(), *timeout)
 	if err != nil {
 		return err
 	}
-	if paths, err := deps.Paths(); err == nil {
-		if receipt, ok, _ := modelretention.LatestReceipt(paths.ReceiptsFile, name); ok {
-			fmt.Fprintf(h.Stderr, "reacquiring %s (evicted %s at %s, %d bytes; the registry tag may now resolve to a newer digest than %s)\n", name, receipt.Status, receipt.At.Format(time.RFC3339), receipt.Bytes, receipt.Digest)
+	if paths, pathErr := deps.Paths(); pathErr == nil {
+		receipt, ok, readErr := modelretention.LatestReceipt(paths.ReceiptsFile, name)
+		if readErr != nil && *expectedManifest == "" {
+			return fmt.Errorf("read model eviction receipt: %w", readErr)
 		}
+		if ok {
+			fmt.Fprintf(h.Stderr, "reacquiring %s (eviction status %s at %s, %d bytes, previous digest %s)\n", name, receipt.Status, receipt.At.Format(time.RFC3339), receipt.Bytes, receipt.Digest)
+			if *expectedManifest == "" {
+				if receipt.ReacquireExact {
+					digest := strings.TrimPrefix(strings.ToLower(receipt.Digest), "sha256:")
+					if decoded, err := hex.DecodeString(digest); err != nil || len(decoded) != 32 {
+						return errors.New("exact eviction receipt has an invalid manifest digest")
+					}
+					*expectedManifest = "sha256:" + digest
+					*manifestPath = recoveryManifestPath(paths.ReceiptsFile, *expectedManifest)
+				} else {
+					fmt.Fprintln(h.Stderr, "The registry tag may now resolve to a different manifest.")
+				}
+			}
+		}
+	} else if *expectedManifest == "" {
+		return fmt.Errorf("resolve model eviction receipts: %w", pathErr)
+	}
+	if *expectedManifest != "" {
+		ensureArgs = append(ensureArgs, "--expected-manifest-digest", *expectedManifest)
+	}
+	if *manifestPath != "" {
+		ensureArgs = append(ensureArgs, "--manifest", *manifestPath)
 	}
 	return deps.Ensure(ensureArgs)
 }

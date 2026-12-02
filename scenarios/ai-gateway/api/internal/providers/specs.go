@@ -15,6 +15,7 @@ const (
 	ProviderOpenRouter   = "openrouter"
 	ProviderOrcaRouter   = "orcarouter"
 	ProviderAbliteration = "abliteration"
+	ProviderSubQ         = "subq"
 	ProviderMetered      = "lpbs"
 	ProviderPiiDetector  = "pii-detector"
 	// ProviderOllaya is the decision-model resource: the local Ollaya daemon

@@ -22,12 +22,14 @@ type BatchBackend interface {
 // BatchResult contains only signals batch providers can return. Empty words
 // and confidence mean unknown; adapters must not synthesize backend evidence.
 type BatchResult struct {
-	Text             string
-	DetectedLanguage string
-	Words            []TimedWord
-	Confidence       *Confidence
-	ModelID          string
-	ManagedWhisper   *activityedge.WhisperInferenceIdentity
+	Text              string
+	DetectedLanguage  string
+	Words             []TimedWord
+	Confidence        *Confidence
+	ModelID           string
+	CompositionSHA256 string
+	DurationSeconds   float64
+	ManagedWhisper    *activityedge.WhisperInferenceIdentity
 }
 
 // BatchProvider adapts a protocol-specific BatchBackend to the common STT
@@ -88,15 +90,17 @@ func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, e
 		return nil, err
 	}
 	return &Result{
-		Text:             got.Text,
-		DetectedLanguage: firstNonEmpty(got.DetectedLanguage, req.Language),
-		Tier:             TierLocal,
-		ProviderID:       p.providerID,
-		ModelID:          firstNonEmpty(got.ModelID, p.backend.Model()),
-		ManagedWhisper:   got.ManagedWhisper,
-		Latency:          p.clock.Now().Sub(started),
-		Words:            append([]TimedWord(nil), got.Words...),
-		Confidence:       got.Confidence,
+		Text:              got.Text,
+		DetectedLanguage:  firstNonEmpty(got.DetectedLanguage, req.Language),
+		Tier:              TierLocal,
+		ProviderID:        p.providerID,
+		ModelID:           firstNonEmpty(got.ModelID, p.backend.Model()),
+		CompositionSHA256: got.CompositionSHA256,
+		DurationSeconds:   got.DurationSeconds,
+		ManagedWhisper:    got.ManagedWhisper,
+		Latency:           p.clock.Now().Sub(started),
+		Words:             append([]TimedWord(nil), got.Words...),
+		Confidence:        got.Confidence,
 	}, nil
 }
 

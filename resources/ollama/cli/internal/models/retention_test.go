@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -137,7 +138,7 @@ func newRetentionHarness(t *testing.T) *retentionHarness {
 
 func (h *retentionHarness) evict(t *testing.T, name string) modelretention.EvictResult {
 	t.Helper()
-	result, err := evictModel(context.Background(), h.deps, evictRequest{Name: name, Digest: fallbackDigest, Size: fallbackSize, RequestedBy: "test"})
+	result, err := evictModel(context.Background(), h.deps, evictRequest{Name: name, Digest: fallbackDigest, Size: fallbackSize, RequestedBy: "test"}, false)
 	if err != nil {
 		t.Fatalf("evict %s: %v", name, err)
 	}
@@ -172,7 +173,7 @@ func TestEvictRefusesALoadedModelBeforeLookingAtItsIdentity(t *testing.T) {
 		t.Fatal("a refusal on the public pass must not take the lifecycle lock")
 		return ensure.ManagedModelMutation{}, nil
 	}
-	result, err := evictModel(context.Background(), h.deps, evictRequest{Name: "gemma4:12b", Digest: "wrong", Size: 1})
+	result, err := evictModel(context.Background(), h.deps, evictRequest{Name: "gemma4:12b", Digest: "wrong", Size: 1}, false)
 	if err != nil || result.Refused != "model is loaded in memory" {
 		t.Fatalf("result = %+v err=%v", result, err)
 	}
@@ -231,11 +232,11 @@ func TestEvictRecordsTheReacquireReceiptThenDeletes(t *testing.T) {
 	h := newRetentionHarness(t)
 	ctx := context.Background()
 	req := evictRequest{Name: "llama3.1:8b", Digest: fallbackDigest, Size: fallbackSize, OperationID: "approved-operation", InstalledAt: h.store.tags[0].ModifiedAt}
-	got, err := evictModel(ctx, h.deps, req)
+	got, err := evictModel(ctx, h.deps, req, false)
 	if err != nil || !got.Evicted || got.Refused != "" || got.FreedBytes != fallbackSize {
 		t.Fatalf("result = %+v, %v", got, err)
 	}
-	replayed, err := evictModel(ctx, h.deps, req)
+	replayed, err := evictModel(ctx, h.deps, req, false)
 	if err != nil || !replayed.Evicted || replayed.FreedBytes != got.FreedBytes {
 		t.Fatalf("replay: %+v %v", replayed, err)
 	}
@@ -259,6 +260,67 @@ func TestEvictRecordsTheReacquireReceiptThenDeletes(t *testing.T) {
 	if strings.Join(first.Reacquire, " ") != "resource-ollama models reacquire llama3.1:8b" || first.Bytes != fallbackSize ||
 		first.Digest != fallbackDigest || first.OperationID != req.OperationID || !first.InstalledAt.Equal(req.InstalledAt) {
 		t.Fatalf("receipt = %+v", first)
+	}
+}
+
+func TestExactEvictionPreservesVerifiedManifestInReceipt(t *testing.T) {
+	h := newRetentionHarness(t)
+	req := evictRequest{Name: "llama3.1:8b", Digest: fallbackDigest, Size: fallbackSize}
+	h.deps.VerifySavedManifest = func(context.Context, string, string, []byte) (int64, error) {
+		return 0, errors.New("pinned blob unavailable")
+	}
+	got, err := evictModel(t.Context(), h.deps, req, true)
+	if err != nil || got.Evicted || !strings.Contains(got.Refused, "pinned blob unavailable") {
+		t.Fatalf("unrecoverable eviction: %+v, %v", got, err)
+	}
+	h.assertNothingDeleted(t)
+
+	root, err := h.deps.ModelRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ensure.ReadInstalledManifest(root, req.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinnedDigest, err := ensure.InstalledManifestDigest(root, req.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Digest = strings.TrimPrefix(pinnedDigest, "sha256:")
+	h.store.tags[0].Digest = req.Digest
+	h.deps.VerifySavedManifest = func(_ context.Context, name, digest string, manifest []byte) (int64, error) {
+		if name != req.Name || digest != pinnedDigest || !bytes.Equal(manifest, saved) {
+			t.Fatalf("incorrect verification inputs: %s, %s", name, digest)
+		}
+		return fallbackSize, nil
+	}
+	got, err = evictModel(t.Context(), h.deps, req, true)
+	if err != nil || !got.Evicted || !got.ReacquireExact {
+		t.Fatalf("exact eviction: %+v, %v", got, err)
+	}
+	receipt, ok, err := modelretention.LatestReceipt(h.paths.ReceiptsFile, req.Name)
+	if err != nil || !ok || !receipt.ReacquireExact || !slices.Equal(got.Reacquire, receipt.Reacquire) {
+		t.Fatalf("exact receipt: %+v, %v", receipt, err)
+	}
+	path := filepath.Join(filepath.Dir(h.paths.ReceiptsFile), "recovery-manifests", req.Digest+".json")
+	if !slices.Equal(receipt.Reacquire, []string{"resource-ollama", "models", "reacquire", req.Name, "--expected-manifest-digest", pinnedDigest, "--manifest", path}) {
+		t.Fatalf("restore arguments: %v", receipt.Reacquire)
+	}
+	if restored, err := os.ReadFile(path); err != nil || !bytes.Equal(restored, saved) {
+		t.Fatalf("saved manifest differs: %v", err)
+	}
+	var args []string
+	h.deps.Ensure = func(got []string) error {
+		args = got
+		return nil
+	}
+	handler := &Handlers{Stdout: io.Discard, Stderr: io.Discard, Retention: h.deps}
+	if err := handler.Reacquire([]string{req.Name, "--timeout-seconds", "45"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(args) < 2 || !slices.Equal(args[2:], []string{"--timeout-seconds", "45", "--expected-manifest-digest", pinnedDigest, "--manifest", path}) {
+		t.Fatalf("reacquire from exact receipt: %v", args)
 	}
 }
 

@@ -64,14 +64,15 @@ type Request struct {
 
 // Result is the chain's response, including provider trace.
 type Result struct {
-	Text             string
-	DetectedLanguage string
-	DurationSeconds  float64
-	Tier             ProviderTier
-	ProviderID       string
-	ModelID          string
-	ManagedWhisper   *activityedge.WhisperInferenceIdentity
-	Latency          time.Duration
+	Text              string
+	DetectedLanguage  string
+	DurationSeconds   float64
+	Tier              ProviderTier
+	ProviderID        string
+	ModelID           string
+	CompositionSHA256 string
+	ManagedWhisper    *activityedge.WhisperInferenceIdentity
+	Latency           time.Duration
 	// Confidence carries the backend's per-segment confidence signals when
 	// available (Local/Whisper). nil for tiers that report none.
 	Confidence *Confidence

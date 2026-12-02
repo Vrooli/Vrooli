@@ -21,6 +21,7 @@ package adapters
 
 import (
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -118,6 +119,14 @@ func (r ScaleRange) Clamp(v float64) float64 {
 
 type Source = fetch.Source
 
+// BaseRevision identifies a checkpoint-specific dependency on an immutable
+// repository revision. Architecture remains the compatibility key for
+// adapter records that do not declare a checkpoint-specific dependency.
+type BaseRevision struct {
+	RepoID   string `json:"repo_id"`
+	Revision string `json:"revision"`
+}
+
 // Adapter is one catalog entry: a conditioning modifier compatible with exactly
 // one base architecture.
 type Adapter struct {
@@ -128,6 +137,7 @@ type Adapter struct {
 	// compatibility rule is data: adapter.Architecture == model.Architecture
 	// (decision CC2). It reuses the models architecture SSOT so the two never drift.
 	Architecture models.Architecture `json:"architecture"`
+	BaseRevision *BaseRevision       `json:"base_revision,omitempty"`
 	// Weight is the consent weight this adapter contributes (decision C4): the
 	// effective op weight is max(op, adapters...). IP-Adapter (identity/style) and
 	// identity-class LoRAs carry WeightHigh; structural ControlNets carry none.
@@ -239,6 +249,14 @@ func validateAdapter(a Adapter) error {
 	// nonsense compatibility key (it would match nothing) and is rejected.
 	if a.Architecture == "" || a.Architecture == models.ArchNone || !a.Architecture.Valid() {
 		return fmt.Errorf("invalid architecture %q (must be a concrete base architecture)", a.Architecture)
+	}
+	if base := a.BaseRevision; base != nil {
+		owner, repo, ok := strings.Cut(base.RepoID, "/")
+		_, hexErr := hex.DecodeString(base.Revision)
+		if !ok || owner == "" || repo == "" || strings.ContainsAny(base.RepoID, " \t\n\r") || strings.Contains(repo, "/") ||
+			len(base.Revision) != 40 || base.Revision != strings.ToLower(base.Revision) || hexErr != nil {
+			return fmt.Errorf("base_revision requires a repository ID and pinned 40-character commit SHA")
+		}
 	}
 	if !a.Weight.Valid() {
 		return fmt.Errorf("invalid weight %q", a.Weight)

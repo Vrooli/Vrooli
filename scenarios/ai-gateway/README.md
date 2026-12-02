@@ -6,8 +6,8 @@ This scenario is Vrooli's policy-driven AI inference gateway. It exposes
 provider-neutral API, CLI, UI, and Test Genie conformance surfaces while
 delegating concrete provider credentials and model catalogs to the
 `resource-ollama`, `resource-openrouter`, `resource-orcarouter`,
-`resource-abliteration`, `resource-pii-detector` and `resource-ollaya`
-resources.
+`resource-abliteration`, `resource-subq`, `resource-pii-detector` and
+`resource-ollaya` resources.
 
 The public feature-route contract is documented in
 [`docs/reference/feature-routes.md`](docs/reference/feature-routes.md). That

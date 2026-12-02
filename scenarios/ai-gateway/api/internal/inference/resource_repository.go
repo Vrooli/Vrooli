@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	"ai-gateway/internal/providers"
 	"ai-gateway/internal/rolecatalog"
@@ -33,6 +34,8 @@ type ResourceRepository struct {
 	ledger        AttemptLedger
 	rightsContext func(context.Context) (policy.RightsContext, error)
 	consent       RemoteConsentVerifier
+	leaseMu       sync.Mutex
+	leases        map[string]gatewayResidencyLease
 }
 
 // RemoteConsentVerifier is the Gateway-owned, revocation-aware consent
@@ -56,7 +59,7 @@ func NewResourceRepository(catalog rolecatalog.RoleCatalog, adapters []providers
 	if err := catalog.Validate(); err != nil {
 		return nil, err
 	}
-	repository := &ResourceRepository{catalog: catalog, adapters: make(map[string]providers.Adapter, len(adapters))}
+	repository := &ResourceRepository{catalog: catalog, adapters: make(map[string]providers.Adapter, len(adapters)), leases: make(map[string]gatewayResidencyLease)}
 	if len(ledgers) > 0 {
 		repository.ledger = ledgers[0]
 	}

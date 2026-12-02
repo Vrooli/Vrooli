@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/capability"
+	"image-tools/internal/fetch"
 	"math"
 	"reflect"
 	"strings"
@@ -558,6 +559,44 @@ func parseSeedWithEnabled(t *testing.T, ids ...string) *Registry {
 		t.Fatalf("Parse seed overlay: %v", err)
 	}
 	return r
+}
+
+func TestSeedRepoModelsCarryExactSnapshotBounds(t *testing.T) {
+	registry, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found int
+	for _, model := range registry.Models() {
+		if !model.Source.HasRepo() {
+			continue
+		}
+		found++
+		repo := model.Source.Repo
+		if repo.SnapshotBytes <= 0 || len(repo.FileSHA256) == 0 {
+			t.Errorf("%s has no exact snapshot size or file pins", model.ID)
+		}
+		plan, err := fetch.PlanInstallDiskJob(t.Context(), "image-tools:model-install", "catalog-"+model.ID,
+			t.TempDir(), model.SizeMBApprox, model.Source, 1)
+		if err != nil {
+			t.Errorf("%s disk plan: %v", model.ID, err)
+			continue
+		}
+		want := repo.SnapshotBytes + max(repo.SnapshotBytes/10, 64<<20)
+		matched := false
+		for _, path := range plan.Paths {
+			if path.Role == "model-adapter-staging-and-final" && path.PeakBytes == want {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			t.Errorf("%s staging reservation did not use the exact snapshot size", model.ID)
+		}
+	}
+	if found == 0 {
+		t.Fatal("registry loaded no repository-backed models")
+	}
 }
 
 // TestNewEditInstructModelsInstallabilityContract pins the per-model doctor

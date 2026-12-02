@@ -21,6 +21,15 @@ without deleting them; the fixed-denominator grader keeps them in the recall
 denominator as misses. A ready evidence inventory still waits for the separate
 operator-routed LM2 inference admission before a model-evaluation run can execute.
 
+Use the Gateway CLI for an inspection against the running provider:
+
+```bash
+ai-gateway validation validate --scenario ai-gateway --phase model-eval --json
+```
+
+This request leaves execution disabled. The Test Genie phase descriptor
+requests execution, which remains subject to readiness and LM2 owner admission.
+
 ## Readiness report contract
 
 The `native_detail.readiness` object uses schema version `1.0.0`. Its JSON keys

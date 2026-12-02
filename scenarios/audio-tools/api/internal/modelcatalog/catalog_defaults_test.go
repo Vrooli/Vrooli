@@ -420,3 +420,73 @@ func TestWhisperRuntimeArtifactMatchesRegistryDefault(t *testing.T) {
 			resolved.ID, resolved.Artifact.Name, runtimeArtifact)
 	}
 }
+
+func TestPublishedCandidateCannotBecomeRunnableWithoutAnOwner(t *testing.T) {
+	catalog := Default()
+	candidate, ok := catalog.ByID("paradee-8m-v1.3-int8")
+	if !ok || candidate.Source.Published == nil || candidate.Source.Published.Bytes != 8_462_503 {
+		t.Fatalf("pinned upstream graph metadata missing: %+v", candidate)
+	}
+	if candidate.Artifact != nil || len(candidate.ProviderIDs) > 0 || candidate.DefaultEligible() {
+		t.Fatalf("upstream metadata unexpectedly admits a serving route: %+v", candidate)
+	}
+	for _, runnable := range catalog.CandidatesFor(CapabilityTTS, "en", Platform{OS: "linux", Arch: "amd64"}) {
+		if runnable.ID == candidate.ID {
+			t.Fatal("published candidate leaked into provider-backed candidates")
+		}
+	}
+	changed := *candidate.Source.Published
+	candidate.Source.Published = &changed
+	changed.Revision = "main"
+	if len(validatePublishedArtifact(candidate)) != 1 {
+		t.Fatal("mutable published artifact revision was accepted")
+	}
+}
+
+func TestSourceTreeCandidateCannotBecomeRunnableWithoutAnOwner(t *testing.T) {
+	catalog := Default()
+	candidate, ok := catalog.ByID("nano-edge-tts-standalone-v2.3")
+	if !ok || !pinnedSourceTree(candidate.Source.URL) || candidate.Source.Published != nil || candidate.Artifact != nil || candidate.DefaultEligible() {
+		t.Fatalf("invalid multi-file discovery candidate: %+v", candidate)
+	}
+	for _, runnable := range catalog.CandidatesFor(CapabilityTTS, "en", Platform{OS: "linux", Arch: "amd64"}) {
+		if runnable.ID == candidate.ID {
+			t.Fatal("source-only candidate leaked into provider-backed candidates")
+		}
+	}
+	candidate.Source.URL = "https://huggingface.co/drmhse/nano-edge-tts-standalone/tree/main"
+	if len(catalog.validateModelProviders(candidate)) != 1 {
+		t.Fatal("mutable source tree was accepted for a providerless candidate")
+	}
+}
+
+func TestUnqualifiedDiscoveryRequiresServingValidationWhenBound(t *testing.T) {
+	catalog := Default()
+	const id = "speedasr-v1-65m-onnx"
+	candidate, ok := catalog.ByID(id)
+	if !ok || !sourceTreeDiscovery(candidate) || candidate.DefaultEligible() {
+		t.Fatalf("expected a pinned discovery record: %+v", candidate)
+	}
+	for _, row := range catalog.CandidatesFor(CapabilitySTT, "en", Platform{OS: "linux", Arch: "amd64", Accelerated: true}) {
+		if row.ID == id {
+			t.Fatal("unqualified discovery candidate leaked into serving selection")
+		}
+	}
+	seed := catalog.Seed()
+	seed.Models = catalog.SortedForDisplay()
+	for i := range seed.Models {
+		if seed.Models[i].ID == id {
+			seed.Models[i].ProviderIDs = []string{"whisper-local"}
+		}
+	}
+	hardwareRejected, runtimeRejected := false, false
+	for _, issue := range New(seed).ValidationIssues() {
+		if issue.ModelID == id {
+			hardwareRejected = hardwareRejected || issue.Code == IssueInvalidHardware
+			runtimeRejected = runtimeRejected || issue.Code == IssueUnsupportedRuntimeCapability
+		}
+	}
+	if !hardwareRejected || !runtimeRejected {
+		t.Fatal("binding discovery to a provider bypassed hardware or runtime validation")
+	}
+}

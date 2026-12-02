@@ -41,8 +41,9 @@ const (
 
 // FileInfo is one file in a source listing, used for layout detection + size.
 type FileInfo struct {
-	Path string `json:"path"`
-	Size int64  `json:"size"`
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 // Metadata is the inspected, install-relevant facts about a model source. It is

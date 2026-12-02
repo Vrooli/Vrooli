@@ -289,7 +289,7 @@
             },
             {
               "name": "chunk-bytes",
-              "description": "Chunk size in PCM bytes, rounded down to a whole sample (minimum 2, default 32768)",
+              "description": "Chunk size in PCM bytes, rounded down to a whole sample (minimum 2, default 32000)",
               "local_only": true
             }
           ],

@@ -180,6 +180,9 @@ func BuildChains(
 	for modelID, provider := range declaredVLLMBatchModels(env.RumbleVLLMURL) {
 		batchModels[modelID] = provider
 	}
+	for modelID, provider := range declaredBatchModelsForAdapter(modelcatalog.Default(), env.SherpaURL, "sherpa-offline-pcm") {
+		batchModels[modelID] = provider
+	}
 	defaultTTSProvider := declaredQualifiedDefaultTTSProvider(providercatalog.All(), modelcatalog.Default())
 	localTTSRuntimeProvider := defaultTTSProvider
 	localTTSServiceProviderID := defaultTTSProvider.ID
@@ -394,13 +397,20 @@ func declaredVLLMBatchModels(endpoint string) map[string]sttchain.Provider {
 }
 
 func declaredBatchModels(catalog *modelcatalog.Catalog, endpoint string) map[string]sttchain.Provider {
+	return declaredBatchModelsForAdapter(catalog, endpoint, "vllm-openai-chat-audio")
+}
+
+func declaredBatchModelsForAdapter(catalog *modelcatalog.Catalog, endpoint, adapter string) map[string]sttchain.Provider {
 	endpoint = strings.TrimSpace(endpoint)
 	if endpoint == "" || catalog == nil {
 		return nil
 	}
 	routes := make(map[string]sttchain.Provider)
 	for _, model := range catalog.All() {
-		factory := batchAdapterFactories[model.BatchAdapterID]
+		if model.BatchAdapterID != adapter {
+			continue
+		}
+		factory := batchAdapterFactories[adapter]
 		if factory == nil {
 			continue
 		}
@@ -421,6 +431,9 @@ func declaredBatchModels(catalog *modelcatalog.Catalog, endpoint string) map[str
 // choose an implemented adapter by declaration; adding another model on an
 // existing protocol does not require another model-id branch here.
 var batchAdapterFactories = map[string]func(string, modelcatalog.Model) sttchain.BatchBackend{
+	"sherpa-offline-pcm": func(endpoint string, model modelcatalog.Model) sttchain.BatchBackend {
+		return &sttchain.SherpaBatchBackend{Endpoint: endpoint, ModelID: model.ID, Composition: model.RuntimeCompositionSHA256}
+	},
 	"vllm-openai-chat-audio": func(endpoint string, model modelcatalog.Model) sttchain.BatchBackend {
 		backend := sttchain.NewRumbleVLLMBackend(endpoint, nil)
 		backend.ServedModel = model.RuntimeModelID

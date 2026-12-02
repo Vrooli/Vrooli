@@ -1,7 +1,6 @@
 // Package catalogconformance proves the provider and model catalogs agree.
 //
-// It deliberately reads the checked-in seeds as JSON instead of importing the
-// packages: the model catalog owns model facts and provider_ids; the provider
+// It reads the checked-in seeds as JSON: the model catalog owns model facts and provider_ids; the provider
 // catalog owns provider facts and capabilities. This seam keeps references
 // valid without making either runtime package depend on the other.
 package catalogconformance
@@ -13,6 +12,7 @@ import (
 	"sort"
 	"testing"
 
+	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/tts"
 )
 
@@ -36,24 +36,7 @@ type modelSeed struct {
 	Models []model `json:"models"`
 }
 
-type model struct {
-	ID           string   `json:"id"`
-	ProviderIDs  []string `json:"provider_ids"`
-	EngineIDs    []string `json:"engine_ids"`
-	Capability   string   `json:"capability"`
-	Languages    []string `json:"languages"`
-	License      string   `json:"license"`
-	Commercial   string   `json:"commercial_use"`
-	LicenseNotes string   `json:"license_notes"`
-	SizeMBApprox float64  `json:"size_mb_approx"`
-	Source       struct {
-		URL string `json:"url"`
-	} `json:"source"`
-	Readiness    string   `json:"readiness"`
-	Roles        []string `json:"roles"`
-	AllowDefault bool     `json:"allow_default"`
-	Artifact     any      `json:"artifact"`
-}
+type model = modelcatalog.Model
 
 func loadSeeds(t *testing.T) ([]provider, []model) {
 	t.Helper()
@@ -112,8 +95,8 @@ func TestModelProviderReferencesResolve(t *testing.T) {
 		byID[p.ID] = p
 	}
 	for _, m := range models {
-		if len(m.ProviderIDs) == 0 {
-			t.Errorf("model %q has no provider_ids", m.ID)
+		if len(m.ProviderIDs) == 0 && !m.DiscoveryOnly() {
+			t.Errorf("model %q has no provider_ids or standalone published candidate evidence", m.ID)
 		}
 		for _, id := range m.ProviderIDs {
 			p, ok := byID[id]
@@ -121,7 +104,7 @@ func TestModelProviderReferencesResolve(t *testing.T) {
 				t.Errorf("model %q references unknown provider %q", m.ID, id)
 				continue
 			}
-			if !contains(p.Capabilities, m.Capability) {
+			if !contains(p.Capabilities, string(m.Capability)) {
 				t.Errorf("model %q capability %q is not offered by provider %q (%v)", m.ID, m.Capability, id, p.Capabilities)
 			}
 		}
@@ -399,12 +382,9 @@ func TestModelEngineIDsAreShippedBySTTEngineManifest(t *testing.T) {
 	}
 }
 
-// TestAvailableLocalSTTModelsNameAnEngine closes the "model with weights but
-// no selectable stream path" hole for models declared available. Candidate
-// models deliberately remain unjoined until their runtime route is qualified;
-// requiring an engine here would advertise a path that product requests cannot
-// actually select.
-func TestAvailableLocalSTTModelsNameAnEngine(t *testing.T) {
+// Available local STT models require a serving route. An explicit validated
+// batch adapter supplies that route without advertising native streaming.
+func TestAvailableLocalSTTModelsDeclareAServingRoute(t *testing.T) {
 	providers, models := loadSeeds(t)
 	byID := map[string]provider{}
 	for _, p := range providers {
@@ -412,6 +392,14 @@ func TestAvailableLocalSTTModelsNameAnEngine(t *testing.T) {
 	}
 	for _, m := range models {
 		if m.Capability != "stt" || m.Readiness != "available" {
+			continue
+		}
+		if m.BatchAdapterID != "" && len(m.EngineIDs) == 0 {
+			// Default loads and validates the catalog's adapter contract.
+			validated, ok := modelcatalog.Default().ByID(m.ID)
+			if !ok || validated.BatchAdapterID != m.BatchAdapterID {
+				t.Errorf("model %q batch route was not loaded by the model catalog", m.ID)
+			}
 			continue
 		}
 		for _, providerID := range m.ProviderIDs {

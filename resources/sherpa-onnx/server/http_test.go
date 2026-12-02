@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +18,30 @@ func (fakeTTS) Synthesize(context.Context, string, int, float32) (Audio, error) 
 }
 
 func (fakeTTS) Close() {}
+
+type sampleTTS struct {
+	fakeTTS
+	sample float32
+}
+
+func (s sampleTTS) Synthesize(context.Context, string, int, float32) (Audio, error) {
+	return Audio{SampleRate: 24000, Samples: []float32{0, s.sample, 0}}, nil
+}
+
+func TestSpeechRejectsNonFiniteSamplesBeforeEncoding(t *testing.T) {
+	for _, sample := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		for _, format := range []string{"wav", "mp3"} {
+			handler := newHandlerWithEncoder(sampleTTS{sample: float32(sample)}, fakeEncoder{data: []byte("encoded")})
+			body := `{"input":"Hello.","voice":"af_heart","response_format":"` + format + `"}`
+			req := httptest.NewRequest(http.MethodPost, "/v1/audio/speech", strings.NewReader(body))
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "non-finite audio") {
+				t.Errorf("%v in %s response = %d %s", sample, format, rec.Code, rec.Body.String())
+			}
+		}
+	}
+}
 
 type fakeEncoder struct {
 	data        []byte

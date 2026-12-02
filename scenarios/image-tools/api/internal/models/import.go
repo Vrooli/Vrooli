@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/hex"
 	"fmt"
 	"path"
 	"strings"
@@ -286,9 +287,17 @@ func applyLayoutSource(m *Model, meta hfmeta.Metadata) {
 	if m.Source.HasRepo() {
 		plan := planRepoFetch(meta)
 		m.Source.Repo.AllowPatterns = plan.Files
+		m.Source.Repo.FileSHA256 = plan.FileSHA256
 		m.Runtime.Variant = plan.Variant
 		if plan.Bytes > 0 {
 			m.SizeMBApprox = int(plan.Bytes >> 20)
+			if plan.HasCompleteSizes {
+				pinned := m.Source.Repo
+				pinned.SnapshotBytes = plan.Bytes
+				if pinned.ValidateSnapshotSize() == nil {
+					m.Source.Repo = pinned
+				}
+			}
 		}
 	}
 }
@@ -298,10 +307,14 @@ type repoFetchPlan struct {
 	// Files are the exact repo paths to fetch (nil fetches the whole repo, used
 	// when the listing is unknown or has no component folders to prefer).
 	Files []string
+	// FileSHA256 pins selected files with a published LFS SHA-256.
+	FileSHA256 map[string]string
 	// Variant is the diffusers weight variant the files are, "" for full precision.
 	Variant string
 	// Bytes is the size of Files (0 when the listing carries no sizes).
 	Bytes int64
+	// HasCompleteSizes requires a positive listed size for every selected file.
+	HasCompleteSizes bool
 }
 
 // planRepoFetch chooses the files a diffusers repo needs so an import cannot end
@@ -315,6 +328,7 @@ func planRepoFetch(meta hfmeta.Metadata) repoFetchPlan {
 	type entry struct {
 		path    string
 		size    int64
+		sha256  string
 		dir     string
 		weight  bool
 		variant bool
@@ -326,7 +340,7 @@ func planRepoFetch(meta hfmeta.Metadata) repoFetchPlan {
 		if p == "" {
 			continue
 		}
-		e := entry{path: p, size: f.Size, dir: path.Dir(p)}
+		e := entry{path: p, size: f.Size, sha256: f.SHA256, dir: path.Dir(p)}
 		if e.dir != "." {
 			components = true
 		}
@@ -359,7 +373,7 @@ func planRepoFetch(meta hfmeta.Metadata) repoFetchPlan {
 	}
 	useFP16 := len(fp16Dirs) > 0 && len(fp16Dirs) == len(weightDirs)
 
-	var plan repoFetchPlan
+	plan := repoFetchPlan{HasCompleteSizes: true}
 	if useFP16 {
 		plan.Variant = "fp16"
 	}
@@ -376,7 +390,14 @@ func planRepoFetch(meta hfmeta.Metadata) repoFetchPlan {
 			}
 		}
 		plan.Files = append(plan.Files, e.path)
+		if digest, err := hex.DecodeString(e.sha256); err == nil && len(digest) == 32 {
+			if plan.FileSHA256 == nil {
+				plan.FileSHA256 = map[string]string{}
+			}
+			plan.FileSHA256[e.path] = strings.ToLower(e.sha256)
+		}
 		plan.Bytes += e.size
+		plan.HasCompleteSizes = plan.HasCompleteSizes && e.size > 0
 	}
 	return plan
 }

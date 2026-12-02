@@ -54,6 +54,11 @@ const (
 	abliterationName       = "Abliteration"
 	abliterationBaseURL    = "https://api.abliteration.ai/v1"
 
+	subqProviderID = "subq"
+	subqNPM        = "@ai-sdk/openai-compatible"
+	subqName       = "SubQ"
+	subqBaseURL    = "https://api.subq.ai/v1"
+
 	// retiredOllamaModelSubstr is dropped from the provider block: its family
 	// narrates tool calls as text instead of emitting structured tool_calls.
 	retiredOllamaModelSubstr = "qwen2.5-coder"

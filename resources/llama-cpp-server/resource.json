@@ -5,6 +5,33 @@
   "description": "Managed local SenseNova CPU server with an owner-built, digest-pinned llama.cpp runtime.",
   "driver": "managed-service",
   "bundling": "host-required",
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "unsupported",
+          "mode": "manual",
+          "architectures": ["amd64"],
+          "limitations": ["The current server contract is host-managed Linux amd64 and CPU-only."],
+          "reason": "The managed Linux amd64 CPU server has a host acquisition contract. Desktop delivery has no target smoke evidence."
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "manual",
+          "architectures": ["amd64", "arm64"],
+          "limitations": ["The managed server acquisition is Linux-only."],
+          "reason": "This resource has no macOS acquisition target or desktop runtime evidence."
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "manual",
+          "architectures": ["amd64", "arm64"],
+          "limitations": ["The managed server acquisition is Linux-only."],
+          "reason": "This resource has no Windows acquisition target or desktop runtime evidence."
+        }
+      }
+    }
+  },
   "privilege": "user",
   "cli": {
     "enabled": true,

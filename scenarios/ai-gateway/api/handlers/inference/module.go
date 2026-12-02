@@ -25,11 +25,14 @@ func Module(deps Deps) module.Module {
 	if deps.RunCallerVerifier == nil {
 		deps.RunCallerVerifier = identity.NewLPBSConsumerProvider("")
 	}
-	connectPath, connectHandler := inferenceconnect.NewInferenceServiceHandler(NewConnectHandler(deps.Service, deps.RunCallerVerifier))
+	handler := NewConnectHandler(deps.Service, deps.RunCallerVerifier)
+	connectPath, connectHandler := inferenceconnect.NewInferenceServiceHandler(handler)
+	residencyPath, residencyHandler := inferenceconnect.NewResidencyServiceHandler(handler)
 	return module.Module{
 		Name: "inference",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
+			connectx.RegisterServices(r, connectx.ServiceMount{Path: residencyPath, Handler: residencyHandler})
 		},
 		Endpoints: Endpoints,
 	}

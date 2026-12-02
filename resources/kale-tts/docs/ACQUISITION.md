@@ -40,15 +40,18 @@ assets. Preserve them when redistributing installed artifacts.
 
 ## Current qualification and lifecycle status
 
-The managed-service artifact tree is pinned in `resource.json` with SHA-256
-`cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63` for
-Linux/amd64. It uses the upstream CPython `install_only_stripped` archive
-(SHA-256 `5acfa3e9ba26b51ae161c83aff278da915b590d22373a424b2ba55b8afe91fcc`).
-Offline candidate composition reproduces the artifact digest, and
-`vrooli resource validate kale-tts` passes. Replacing the previous unstripped
-runtime reduced the installed bundle from 498 MiB to 257 MiB (about 48%).
-`vrooli resource status kale-tts` confirms the new digest is installed,
-serving, and healthy; the manifest budgets 512 MiB RAM and 768 MiB disk.
+The Linux/amd64 source manifest pins runtime tree
+`38aadf7e93d716dc0afe2828d777000f6849335d1f8d09e1f53c6508e4f1819b`.
+Two offline compositions from the checked-in adapter, runtime, and wheel
+inputs reproduced this digest. A private CPU process served a checksum-pinned
+Nano graph and returned a non-silent 24 kHz mono PCM16 canary. The staging
+check left the installed resource on its previously verified runtime
+`cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63`.
+
+The bundle uses the CPython `install_only_stripped` archive with SHA-256
+`5acfa3e9ba26b51ae161c83aff278da915b590d22373a424b2ba55b8afe91fcc`.
+Moving from the earlier unstripped interpreter reduced the installed bundle
+from 498 MiB to 257 MiB. The manifest budgets 512 MiB RAM and 768 MiB disk.
 
 The resource CLI exposes the standard shared lifecycle commands. After the
 managed reacquire and start on 2026-11-23, the product route selected

@@ -378,3 +378,17 @@ func sectionBody(t *testing.T, doc, heading, next string) string {
 	}
 	return body[:end]
 }
+
+func TestReleaseWritingUsesOnlyTheLocalWritingModel(t *testing.T) {
+	_, roles, _ := loadCommitted(t)
+	role := roles.Roles["write.git_control_tower_release"]
+	if role.TimeoutMS != 600000 || len(role.Candidates) != 1 {
+		t.Fatalf("release writing role = %+v", role)
+	}
+	if candidate := role.Candidates[0]; candidate.Provider != "ollama" || candidate.ResourceRole != "write.default" {
+		t.Fatalf("release writing candidate = %+v", candidate)
+	}
+	if roles.Roles["write.default"].TimeoutMS != 240000 {
+		t.Fatal("generic writing deadline changed")
+	}
+}

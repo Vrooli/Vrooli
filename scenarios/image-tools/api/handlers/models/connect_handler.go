@@ -318,9 +318,20 @@ func (h *connectHandler) GetModel(ctx context.Context, req *connect.Request[mode
 		h.deps.Logger.Printf("models.GetModel state: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("load model state"))
 	}
-	return connect.NewResponse(&modelsv1.GetModelResponse{
+	response := &modelsv1.GetModelResponse{
 		Model: domainToProto(m, h.viewFor(m, custom, st)),
-	}), nil
+	}
+	if req.Msg.GetVerifyComposition() {
+		if h.deps.Installer == nil || custom {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("verified managed installation required"))
+		}
+		digest, err := h.deps.Installer.VerifyInstalledComposition(ctx, m.ID)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("verify model composition: %w", err))
+		}
+		response.VerifiedCompositionSha256 = digest
+	}
+	return connect.NewResponse(response), nil
 }
 
 func (h *connectHandler) ListOperations(_ context.Context, _ *connect.Request[modelsv1.ListOperationsRequest]) (*connect.Response[modelsv1.ListOperationsResponse], error) {

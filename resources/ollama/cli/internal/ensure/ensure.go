@@ -76,7 +76,7 @@ func CommandGroup(validator AdmissionValidator) cliapp.CommandGroup {
 			{
 				Name:        "ensure",
 				Description: "Resolve and pull models declared in a scenario's ollama dependency config",
-				Usage:       "resource-ollama ensure --config-base64 <base64-json>",
+				Usage:       "resource-ollama ensure --config-base64 <base64-json> [--expected-manifest-digest <sha256:hex> [--manifest <path>]]",
 				Run:         func(args []string) error { return runCLI(args, validator) },
 			},
 		},
@@ -85,8 +85,10 @@ func CommandGroup(validator AdmissionValidator) cliapp.CommandGroup {
 
 func runCLI(args []string, validator AdmissionValidator) error {
 	var (
-		configB64      string
-		timeoutSeconds int
+		configB64              string
+		timeoutSeconds         int
+		expectedManifestDigest string
+		manifestPath           string
 	)
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -106,6 +108,18 @@ func runCLI(args []string, validator AdmissionValidator) error {
 			}
 			timeoutSeconds = v
 			i++
+		case "--manifest":
+			if i+1 >= len(args) || args[i+1] == "" {
+				return errors.New("--manifest requires a file path")
+			}
+			manifestPath = args[i+1]
+			i++
+		case "--expected-manifest-digest":
+			if i+1 >= len(args) || !validDigest(strings.ToLower(args[i+1])) {
+				return errors.New("--expected-manifest-digest requires a sha256:hex manifest digest")
+			}
+			expectedManifestDigest = strings.ToLower(args[i+1])
+			i++
 		default:
 			return fmt.Errorf("unknown flag %q", args[i])
 		}
@@ -122,7 +136,27 @@ func runCLI(args []string, validator AdmissionValidator) error {
 	if err != nil {
 		return err
 	}
+	if expectedManifestDigest != "" && (len(cfg.Models) != 1 || cfg.Models[0].Ref() == "" || len(cfg.ModelRoles) > 0 || strings.TrimSpace(cfg.Model) != "") {
+		return errors.New("--expected-manifest-digest requires exactly one direct model in the config")
+	}
 
+	var savedManifest []byte
+	if manifestPath != "" {
+		if expectedManifestDigest == "" {
+			return errors.New("--manifest requires --expected-manifest-digest")
+		}
+		savedManifest, err = ReadSavedRegistryManifest(manifestPath)
+		if err != nil {
+			return err
+		}
+		if digest := "sha256:" + sha256Hex(savedManifest); digest != expectedManifestDigest {
+			return fmt.Errorf("saved manifest has digest %s, expected %s", digest, expectedManifestDigest)
+		}
+		if _, err := EstimateColdPullPeak(savedManifest); err != nil {
+			return err
+		}
+	}
+	cfg.expectedManifestDigest = expectedManifestDigest
 	ctx := context.Background()
 	if timeoutSeconds > 0 {
 		var cancel context.CancelFunc
@@ -140,7 +174,7 @@ func runCLI(args []string, validator AdmissionValidator) error {
 				return nil, setupErr
 			}
 		}
-		return admission.Admit(admitCtx, modelRef)
+		return admission.admit(admitCtx, modelRef, expectedManifestDigest, savedManifest)
 	}
 	prepareEndpoint := func(prepareCtx context.Context, target *Client) (func(), error) {
 		release, lockErr := acquireManagedOllamaLifecycleLock(prepareCtx)
@@ -219,20 +253,21 @@ func runWithPullAdmissionAndEndpoint(ctx context.Context, cfg Config, client *Cl
 		return nil
 	}
 
-	installed, err := client.ListTags(ctx)
-	if err != nil {
-		return fmt.Errorf("list installed models: %w", err)
-	}
-
 	missing := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		if !modelReferenceInstalled(installed, ref) {
-			missing = append(missing, ref)
+	if cfg.expectedManifestDigest == "" {
+		installed, err := client.ListTags(ctx)
+		if err != nil {
+			return fmt.Errorf("list installed models: %w", err)
 		}
-	}
-	if len(missing) == 0 {
-		fmt.Fprintf(stdout, "%s all %d model(s) already installed\n", logPrefix, len(refs))
-		return gate()
+		for _, ref := range refs {
+			if !modelReferenceInstalled(installed, ref) {
+				missing = append(missing, ref)
+			}
+		}
+		if len(missing) == 0 {
+			fmt.Fprintf(stdout, "%s all %d model(s) already installed\n", logPrefix, len(refs))
+			return gate()
+		}
 	}
 	if pullAdmission == nil {
 		return fmt.Errorf("%s shared disk-job admission is unavailable; refusing missing-model pull(s): %s", logPrefix, strings.Join(missing, ", "))
@@ -258,7 +293,7 @@ func runWithPullAdmissionAndEndpoint(ctx context.Context, cfg Config, client *Cl
 	// The initial inventory may have come from the caller's configured endpoint.
 	// Once bound to the verified managed process, re-read tags before admitting
 	// so we neither pull a model already installed there nor trust foreign tags.
-	installed, err = client.ListTags(ctx)
+	installed, err := client.ListTags(ctx)
 	if err != nil {
 		return fmt.Errorf("verify managed Ollama model inventory: %w", err)
 	}
@@ -269,6 +304,19 @@ func runWithPullAdmissionAndEndpoint(ctx context.Context, cfg Config, client *Cl
 		}
 	}
 	if len(missing) == 0 {
+		if cfg.expectedManifestDigest != "" {
+			inventory, err := client.ListModelInventory(ctx)
+			if err != nil {
+				return fmt.Errorf("read managed Ollama manifest digest: %w", err)
+			}
+			model := findInstalledModel(inventory, refs[0])
+			if model == nil {
+				return fmt.Errorf("model %q disappeared from managed Ollama inventory", refs[0])
+			}
+			if !matchesManifestDigest(model.Digest, cfg.expectedManifestDigest) {
+				return fmt.Errorf("installed model %q has manifest digest %q, expected %q", refs[0], model.Digest, cfg.expectedManifestDigest)
+			}
+		}
 		fmt.Fprintf(stdout, "%s all %d model(s) already installed on managed Ollama\n", logPrefix, len(refs))
 		return gate()
 	}
@@ -313,14 +361,7 @@ func runWithPullAdmissionAndEndpoint(ctx context.Context, cfg Config, client *Cl
 			if err != nil {
 				err = fmt.Errorf("verify installed model inventory: %w", err)
 			} else {
-				var installed *ModelInfo
-				canonicalRef := normalizedDefaultModelRef(ref)
-				for i := range inventory {
-					if inventory[i].Name == ref || inventory[i].Name == withLatestTag(ref) || inventory[i].Name == canonicalRef || inventory[i].Name == withLatestTag(canonicalRef) {
-						installed = &inventory[i]
-						break
-					}
-				}
+				installed := findInstalledModel(inventory, ref)
 				if installed == nil || installed.Size <= 0 || strings.TrimSpace(installed.Digest) == "" {
 					err = fmt.Errorf("verify installed model state: %s is absent or has unknown size/digest", ref)
 				} else if err = lease.VerifyInstalled(workCtx, *installed); err == nil {
@@ -390,4 +431,15 @@ func reportProgress(w io.Writer, ref string, p PullProgress) {
 		return
 	}
 	fmt.Fprintf(w, "%s %s: %s\n", logPrefix, ref, status)
+}
+
+func findInstalledModel(inventory []ModelInfo, ref string) *ModelInfo {
+	canonical := normalizedDefaultModelRef(ref)
+	for i := range inventory {
+		switch inventory[i].Name {
+		case ref, withLatestTag(ref), canonical, withLatestTag(canonical):
+			return &inventory[i]
+		}
+	}
+	return nil
 }

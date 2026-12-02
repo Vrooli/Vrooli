@@ -22,7 +22,7 @@ func TestProviderModelsReadsChatModelsFromTheOwningResource(t *testing.T) {
 	script := `#!/bin/sh
 cat <<'JSON'
 {"models":[
-  {"model":"chat-a","display_name":"Chat A","endpoints":["chat"],"capabilities":["chat"]},
+  {"model":"chat-a","display_name":"Chat A","endpoints":["chat"],"capabilities":["chat"],"context_window_tokens":4000000},
   {"model":"embed","endpoints":["embeddings"],"capabilities":["embeddings"]},
   {"model":"chat-b","capabilities":["chat"]},
   {"model":"chat-a","endpoints":["chat"]},
@@ -40,7 +40,7 @@ JSON
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []config.ProviderModel{{ID: "chat-a", Name: "Chat A"}, {ID: "chat-b"}}; !slices.Equal(models, want) {
+	if want := []config.ProviderModel{{ID: "chat-a", Name: "Chat A", ContextWindow: 4000000}, {ID: "chat-b"}}; !slices.Equal(models, want) {
 		t.Fatalf("models = %v, want %v", models, want)
 	}
 }

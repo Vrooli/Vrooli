@@ -45,7 +45,7 @@ func (c *validationCaptureClient) ApplyFix(_ context.Context, req *connect.Reque
 }
 
 func validationContext(flags map[string]string, boolFlags map[string]bool, jsonOutput bool) (cliapp.RunContext, *bytes.Buffer) {
-	flagDefs := []cliapp.Flag{{Name: "scenario"}, {Name: "path"}, {Name: "rule-ids"}, {Name: "include-execution"}}
+	flagDefs := []cliapp.Flag{{Name: "scenario"}, {Name: "path"}, {Name: "phase"}, {Name: "rule-ids"}, {Name: "include-execution"}}
 	buf := &bytes.Buffer{}
 	return cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Schema: cliapp.ArgSchema{Flags: flagDefs}, Flags: flags, BoolFlags: boolFlags, JSON: jsonOutput, Stdout: buf}), buf
 }
@@ -60,14 +60,15 @@ func TestValidateMapsRequestAndRendersServerResponse(t *testing.T) {
 	require.JSONEq(t, `{"scenario":"demo","status":"VALIDATION_STATUS_PASSED"}`, output.String())
 }
 
-func TestValidatePreservesEmptyOptionalSelectorsAndFalseExecution(t *testing.T) {
-	ctx, output := validationContext(map[string]string{"scenario": "demo", "path": ""}, nil, false)
-	client := &validationCaptureClient{validateResp: connect.NewResponse(&v1.ValidateScenarioResponse{Scenario: "demo", Status: v1.ValidationStatus_VALIDATION_STATUS_PASSED})}
+func TestValidateSelectsReadinessPhaseWithoutExecution(t *testing.T) {
+	ctx, output := validationContext(map[string]string{"scenario": "ai-gateway", "path": "", "phase": "model-eval"}, nil, false)
+	client := &validationCaptureClient{validateResp: connect.NewResponse(&v1.ValidateScenarioResponse{Scenario: "ai-gateway", Status: v1.ValidationStatus_VALIDATION_STATUS_PASSED})}
 	require.NoError(t, (&handlers{client: client}).validate(ctx))
-	require.Equal(t, "demo", client.validateReq.GetScenario())
+	require.Equal(t, "ai-gateway", client.validateReq.GetScenario())
+	require.Equal(t, "model-eval", client.validateReq.GetPhase())
 	require.Empty(t, client.validateReq.GetPath())
 	require.False(t, client.validateReq.GetIncludeExecution())
-	require.Contains(t, output.String(), "Shared AI conformance validation for demo")
+	require.Contains(t, output.String(), "Shared AI conformance validation for ai-gateway")
 	require.Contains(t, output.String(), "status=VALIDATION_STATUS_PASSED")
 }
 

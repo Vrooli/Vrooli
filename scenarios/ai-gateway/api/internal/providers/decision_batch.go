@@ -54,6 +54,9 @@ func (a Adapter) ExecuteDecisionBatch(ctx context.Context, req ExecutionRequest,
 	}
 	args := append([]string{"gateway", "decide-batch", "--role", role, "--input-stdin", "--json",
 		"--timeout", perDecision.String(), "--concurrency", strconv.Itoa(DecisionBatchConcurrency)}, ollayaIdentityArgs(req)...)
+	if strings.TrimSpace(req.ResidencyLeaseID) != "" {
+		args = append(args, "--residency-lease-id", strings.TrimSpace(req.ResidencyLeaseID), "--residency-lease-owner", strings.TrimSpace(req.ResidencyLeaseOwner))
+	}
 	result, err := a.runner().Run(ctx, Command{
 		Name: a.CommandName, Args: args, Stdin: string(stdin),
 		Timeout: decisionBatchDeadline(perDecision, len(states)) + resourceCommandGrace,

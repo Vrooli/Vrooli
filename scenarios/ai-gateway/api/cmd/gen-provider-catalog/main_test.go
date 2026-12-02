@@ -466,7 +466,7 @@ func TestRunFixtureRoot(t *testing.T) {
 		if err := json.Unmarshal(data, &bundle); err != nil {
 			t.Fatalf("parse generated output: %v", err)
 		}
-		for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration"} {
+		for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "subq"} {
 			if _, ok := bundle.Providers[provider]; !ok {
 				t.Errorf("generated output omitted projected provider %q", provider)
 			}
@@ -515,14 +515,14 @@ func fixtureRoot(t *testing.T, roleCatalog string) string {
 	writeFixtureFile(t, root, serviceRelPath, `{"dependencies":{"resources":{
 		"ollama":{"type":"ollama","model_roles":["chat.default"]}
 	}}}`)
-	for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "pii-detector", "ollaya"} {
+	for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "subq", "pii-detector", "ollaya"} {
 		policy := `{"roles":{"chat.default":{}}}`
 		if provider == "openrouter" {
 			policy = `{"roles":{"chat.default":{}},"provider":{"id":"openrouter","terms":{"plan_rules":[{"plan":"standard","clause":"Terms §7","reason":"Standard resale prohibited.","use_classes":{"in_app":"denied"},"conditions":["separate agreement required"],"source_anchors":[{"supplier_id":"openrouter","claim_ref":"standard","url":"https://openrouter.ai/terms","anchor":"Terms §7","document_date":"2026-08-31","observed_at":"2026-11-23","retrieval_status":"read_public_page","supports":"Standard resale prohibited.","does_not_establish":"enterprise rights remain unknown"}]}],"evidence":{"url":"https://openrouter.ai/terms","document_date":"2026-08-31","read_at":"2026-11-23"}},"hosted_routes":[]},"models":{"fixture-openrouter-model":{"caveats":["This model's upstream terms have not been evaluated."],"provenance":{"terms":{"source":"https://openrouter.ai/terms; upstream model terms unreviewed","observed_at":"2026-11-23","source_anchors":[{"supplier_id":"openrouter","model_id":"fixture-openrouter-model","url":"https://openrouter.ai/terms","anchor":"Terms §§5.1–5.2","document_date":"2026-08-31","observed_at":"2026-11-23","retrieval_status":"read_public_page","supports":"Model-specific terms apply.","does_not_establish":"model rights remain unknown"}]},"identity":{"source":"https://example.invalid/models/fixture-openrouter-model; exact fixture-openrouter-model ID","observed_at":"2026-11-23"}}}}}`
 		}
 		writeFixtureFile(t, root, filepath.Join("resources", provider, "model-policy.json"), policy)
 	}
-	for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration"} {
+	for _, provider := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "subq"} {
 		writeFixtureFile(t, root, filepath.Join("resources", provider, "resource.json"), `{"endpoint":"https://example.invalid"}`)
 	}
 	return root

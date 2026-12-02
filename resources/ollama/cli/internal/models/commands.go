@@ -2,12 +2,15 @@ package models
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/vrooli/internal/cliout"
@@ -65,6 +68,18 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 		Description: "Inspect, import, validate, and retain managed Ollama models (SSOT)",
 		Subcommands: []cliapp.Command{
 			{
+				Name:        "pull-plan",
+				Description: "Estimate cold model-store peak from a saved registry manifest",
+				Usage:       "resource-ollama models pull-plan --manifest <path>",
+				Run:         h.PullPlan,
+			},
+			{
+				Name:        "verify-reacquire",
+				Description: "Check the recovery manifest and blob sizes without downloading weights",
+				Usage:       "resource-ollama models verify-reacquire <name> --expected-manifest-digest <sha256:hex> [--manifest <path>]",
+				Run:         h.VerifyReacquire,
+			},
+			{
 				Name:        "variant-jobs",
 				Description: "Create and inspect durable, pinned model transformation jobs; run requires the supported LM7 stage authority",
 				Usage:       "resource-ollama models variant-jobs (create --plan-file <json> [--json] | get <job-id> | list | run <job-id>)",
@@ -121,13 +136,13 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 			{
 				Name:        "evict",
 				Description: "Fenced disk eviction of one idle, non-required model; records the reacquire command first",
-				Usage:       "resource-ollama models evict <name> --digest <digest> --size <bytes> [--reason <text>] [--requested-by <who>] [--json]",
+				Usage:       "resource-ollama models evict <name> --digest <digest> --size <bytes> [--reason <text>] [--requested-by <who>] [--require-exact-recovery] [--json]",
 				Run:         h.Evict,
 			},
 			{
 				Name:        "reacquire",
 				Description: "Pull an evicted model back through ensure's disk admission",
-				Usage:       "resource-ollama models reacquire <name> [--timeout-seconds <n>]",
+				Usage:       "resource-ollama models reacquire <name> [--expected-manifest-digest <sha256:hex> [--manifest <path>]] [--timeout-seconds <n>]",
 				Run:         h.Reacquire,
 			},
 			{
@@ -418,4 +433,64 @@ func (h *Handlers) loadPolicy() (policy.Policy, string, error) {
 
 func writeJSON(w io.Writer, v any) error {
 	return cliout.NewEncoder(w).Encode(v)
+}
+
+func (h *Handlers) PullPlan(args []string) error {
+	flags := flag.NewFlagSet("models pull-plan", flag.ContinueOnError)
+	flags.SetOutput(h.Stderr)
+	path := flags.String("manifest", "", "Saved registry manifest")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *path == "" || flags.NArg() != 0 {
+		return errors.New("models pull-plan requires --manifest <path>")
+	}
+	manifest, err := ensure.ReadSavedRegistryManifest(*path)
+	if err != nil {
+		return err
+	}
+	peak, err := ensure.EstimateColdPullPeak(manifest)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(h.Stdout).Encode(struct {
+		ManifestDigest string `json:"manifest_digest"`
+		ColdPeakBytes  int64  `json:"cold_peak_bytes"`
+	}{fmt.Sprintf("sha256:%x", sha256.Sum256(manifest)), peak})
+}
+
+func (h *Handlers) VerifyReacquire(args []string) error {
+	flags := flag.NewFlagSet("models verify-reacquire", flag.ContinueOnError)
+	flags.SetOutput(h.Stderr)
+	digest := flags.String("expected-manifest-digest", "", "Exact sha256:hex registry manifest digest")
+	path := flags.String("manifest", "", "Saved exact registry manifest")
+	name, rest := splitPositional(args)
+	if err := flags.Parse(rest); err != nil {
+		return err
+	}
+	if name == "" || flags.NArg() != 0 {
+		return errors.New("models verify-reacquire requires a model name followed by --expected-manifest-digest")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var peak int64
+	var err error
+	if *path == "" {
+		peak, err = ensure.VerifyRegistryManifest(ctx, name, *digest)
+	} else {
+		manifest, readErr := ensure.ReadSavedRegistryManifest(*path)
+		if readErr != nil {
+			return readErr
+		}
+		peak, err = ensure.VerifySavedRegistryManifest(ctx, name, *digest, manifest)
+	}
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(h.Stdout).Encode(struct {
+		Model          string `json:"model"`
+		ManifestDigest string `json:"manifest_digest"`
+		ColdPeakBytes  int64  `json:"cold_peak_bytes"`
+		CheckedAt      string `json:"checked_at"`
+	}{name, strings.ToLower(*digest), peak, time.Now().UTC().Format(time.RFC3339Nano)})
 }

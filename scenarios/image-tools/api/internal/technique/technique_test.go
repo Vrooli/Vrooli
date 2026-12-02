@@ -362,6 +362,76 @@ func TestStableDiffusionCppCPUFallbackPinsComputeAndWeights(t *testing.T) {
 	}
 }
 
+func TestStableDiffusionCppBindsSeparatePinnedStillImageWeights(t *testing.T) {
+	parts := &models.NativeImageArtifacts{Diffusion: "diffusion.gguf", TextEncoder: "encoder.gguf", VAE: "vae.safetensors"}
+	req := backends.Request{Operation: "text_to_image", Model: models.Model{
+		Backend: "stable-diffusion.cpp", Operations: []string{"text_to_image"},
+		Runtime: models.Runtime{ImageArtifacts: parts},
+		Source: models.Source{Assets: []models.Asset{
+			{Filename: parts.Diffusion, Kind: models.ArtifactGGUF, SHA256: strings.Repeat("a", 64), MinBytes: 1},
+			{Filename: parts.TextEncoder, Kind: models.ArtifactGGUF, SHA256: strings.Repeat("b", 64), MinBytes: 1},
+			{Filename: parts.VAE, Kind: models.ArtifactSafetensors, SHA256: strings.Repeat("c", 64), MinBytes: 1},
+		}},
+	}}
+	root := t.TempDir()
+	args, err := StableDiffusionCpp(req, root)
+	want := []string{"--diffusion-model", filepath.Join(root, parts.Diffusion), "--llm", filepath.Join(root, parts.TextEncoder), "--vae", filepath.Join(root, parts.VAE)}
+	if err != nil || len(args) < len(want) || !slices.Equal(args[:len(want)], want) || slices.Contains(args, "-m") {
+		t.Fatalf("component invocation = %v, %v", args, err)
+	}
+	req.Model.Source.Assets[2].SHA256 = ""
+	if _, err := StableDiffusionCpp(req, root); err == nil {
+		t.Fatal("accepted an unpinned VAE")
+	}
+}
+
+func TestStableDiffusionCppUsesNativeImageSamplingDefaults(t *testing.T) {
+	req := backends.Request{
+		Operation: "text_to_image",
+		Model: models.Model{
+			Backend: "stable-diffusion.cpp", Operations: []string{"text_to_image"},
+			Runtime: models.Runtime{ImageSampling: &models.NativeImageSampling{Steps: 8, CFGScale: 1}},
+		},
+	}
+	for _, tc := range []struct {
+		params map[string]string
+		want   string
+	}{
+		{nil, "--cfg-scale 1 --steps 8"},
+		{map[string]string{"steps": "12", "cfg_scale": "2.5"}, "--cfg-scale 2.5 --steps 12"},
+	} {
+		req.Params = tc.params
+		args, err := StableDiffusionCpp(req, "/model")
+		if err != nil || !strings.Contains(strings.Join(args, " "), tc.want) {
+			t.Fatalf("argv = %v, %v, want %q", args, err, tc.want)
+		}
+	}
+	req.Model.Runtime.ImageSampling.Steps = 0
+	if _, err := StableDiffusionCpp(req, "/model"); err == nil {
+		t.Fatal("accepted invalid image sampling")
+	}
+}
+
+func TestStableDiffusionCppGatesImageGPUOptionsOnGPUExecution(t *testing.T) {
+	registry, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	model, ok := registry.ByID("z-image-turbo-q3k")
+	if !ok || model.Enabled {
+		t.Fatal("expected disabled catalog candidate")
+	}
+	for _, gpu := range []bool{false, true} {
+		args, err := StableDiffusionCpp(backends.Request{Operation: "text_to_image", Model: model, GPU: gpu}, "/model")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(args, "--offload-to-cpu") != gpu || slices.Contains(args, "--diffusion-fa") != gpu {
+			t.Fatalf("GPU=%t produced unexpected argv %v", gpu, args)
+		}
+	}
+}
+
 // sd-cli defaults to one compute thread per physical core, so a CPU job must
 // pass its admitted thread budget or it runs far beyond the CPU it was granted.
 func TestStableDiffusionCppCPUBindsAdmittedThreadBudget(t *testing.T) {

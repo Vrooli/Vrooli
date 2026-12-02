@@ -47,6 +47,9 @@ type DecisionRequest struct {
 	// PinResourceRole restricts the walk to exactly one of the role's declared
 	// candidates. Empty means the ordinary ordered walk.
 	PinResourceRole string
+	// ResidencyLeaseID references a caller-owned bounded local model lease.
+	// It only pins warm residency; the normal decision policy remains active.
+	ResidencyLeaseID string
 }
 
 // DecisionError is a request defect, reported with the construct to fix.

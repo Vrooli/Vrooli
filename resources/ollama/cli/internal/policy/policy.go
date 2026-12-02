@@ -194,22 +194,23 @@ func clampInt(v, lo, hi int) int {
 }
 
 type Model struct {
-	Rights               *sharedpolicy.ArtifactRights          `json:"rights,omitempty"`
-	RuntimeIdentity      *sharedpolicy.RuntimeArtifactIdentity `json:"runtime_identity,omitempty"`
-	Family               string                                `json:"family"`
-	Tags                 []string                              `json:"tags"`
-	Capabilities         []string                              `json:"capabilities"`
-	Modalities           Modalities                            `json:"modalities"`
-	CoordinateConvention string                                `json:"coordinate_convention,omitempty"`
-	ContextWindowTokens  int                                   `json:"context_window_tokens,omitempty"`
-	EmbeddingDimensions  int                                   `json:"embedding_dimensions,omitempty"`
-	DiskSizeGBEstimate   float64                               `json:"disk_size_gb_estimate"`
-	RAMGBEstimate        float64                               `json:"ram_gb_estimate"`
-	VRAMGBEstimate       float64                               `json:"vram_gb_estimate"`
-	DefaultEligible      bool                                  `json:"default_eligible"`
-	UseCaseNotes         string                                `json:"use_case_notes"`
-	Caveats              []string                              `json:"caveats"`
-	Provenance           map[string]Provenance                 `json:"provenance"`
+	Rights                     *sharedpolicy.ArtifactRights          `json:"rights,omitempty"`
+	RuntimeIdentity            *sharedpolicy.RuntimeArtifactIdentity `json:"runtime_identity,omitempty"`
+	Family                     string                                `json:"family"`
+	Tags                       []string                              `json:"tags"`
+	Capabilities               []string                              `json:"capabilities"`
+	Modalities                 Modalities                            `json:"modalities"`
+	CoordinateConvention       string                                `json:"coordinate_convention,omitempty"`
+	ContextWindowTokens        int                                   `json:"context_window_tokens,omitempty"`
+	EmbeddingDimensions        int                                   `json:"embedding_dimensions,omitempty"`
+	EmbeddingReducedDimensions []int                                 `json:"embedding_reduced_dimensions,omitempty"`
+	DiskSizeGBEstimate         float64                               `json:"disk_size_gb_estimate"`
+	RAMGBEstimate              float64                               `json:"ram_gb_estimate"`
+	VRAMGBEstimate             float64                               `json:"vram_gb_estimate"`
+	DefaultEligible            bool                                  `json:"default_eligible"`
+	UseCaseNotes               string                                `json:"use_case_notes"`
+	Caveats                    []string                              `json:"caveats"`
+	Provenance                 map[string]Provenance                 `json:"provenance"`
 }
 
 // Modality is the provider-neutral inference vocabulary shared by local and
@@ -361,23 +362,24 @@ type ResolvedModel struct {
 }
 
 type ResolvedPolicyModel struct {
-	SchemaVersion        string            `json:"schema_version"`
-	Role                 string            `json:"role,omitempty"`
-	Source               string            `json:"source"`
-	Model                string            `json:"model"`
-	Fallbacks            []string          `json:"fallbacks,omitempty"`
-	RequiredCapabilities []string          `json:"required_capabilities,omitempty"`
-	Capabilities         []string          `json:"capabilities"`
-	Modalities           Modalities        `json:"modalities"`
-	CoordinateConvention string            `json:"coordinate_convention,omitempty"`
-	ContextWindowTokens  int               `json:"context_window_tokens,omitempty"`
-	EmbeddingDimensions  int               `json:"embedding_dimensions,omitempty"`
-	DiskSizeGBEstimate   float64           `json:"disk_size_gb_estimate"`
-	RAMGBEstimate        float64           `json:"ram_gb_estimate"`
-	VRAMGBEstimate       float64           `json:"vram_gb_estimate"`
-	DefaultEligible      bool              `json:"default_eligible"`
-	SamplingDefaults     *SamplingDefaults `json:"sampling_defaults,omitempty"`
-	Sampling             *Sampling         `json:"sampling,omitempty"`
+	SchemaVersion              string            `json:"schema_version"`
+	Role                       string            `json:"role,omitempty"`
+	Source                     string            `json:"source"`
+	Model                      string            `json:"model"`
+	Fallbacks                  []string          `json:"fallbacks,omitempty"`
+	RequiredCapabilities       []string          `json:"required_capabilities,omitempty"`
+	Capabilities               []string          `json:"capabilities"`
+	Modalities                 Modalities        `json:"modalities"`
+	CoordinateConvention       string            `json:"coordinate_convention,omitempty"`
+	ContextWindowTokens        int               `json:"context_window_tokens,omitempty"`
+	EmbeddingDimensions        int               `json:"embedding_dimensions,omitempty"`
+	EmbeddingReducedDimensions []int             `json:"embedding_reduced_dimensions,omitempty"`
+	DiskSizeGBEstimate         float64           `json:"disk_size_gb_estimate"`
+	RAMGBEstimate              float64           `json:"ram_gb_estimate"`
+	VRAMGBEstimate             float64           `json:"vram_gb_estimate"`
+	DefaultEligible            bool              `json:"default_eligible"`
+	SamplingDefaults           *SamplingDefaults `json:"sampling_defaults,omitempty"`
+	Sampling                   *Sampling         `json:"sampling,omitempty"`
 	// SamplingSupport and MaxTokens are role-owned, so they are populated only
 	// by ResolveRole. A direct model reference has no role to declare them.
 	SamplingSupport map[string]SamplingSupportState       `json:"sampling_support,omitempty"`
@@ -945,16 +947,17 @@ func (p Policy) resolvedPolicyModel(source, modelRef string, model Model) Resolv
 			Input:  append([]Modality{}, model.Modalities.Input...),
 			Output: append([]Modality{}, model.Modalities.Output...),
 		},
-		CoordinateConvention: model.CoordinateConvention,
-		ContextWindowTokens:  model.ContextWindowTokens,
-		EmbeddingDimensions:  model.EmbeddingDimensions,
-		DiskSizeGBEstimate:   model.DiskSizeGBEstimate,
-		RAMGBEstimate:        model.RAMGBEstimate,
-		VRAMGBEstimate:       model.VRAMGBEstimate,
-		DefaultEligible:      model.DefaultEligible,
-		Provenance:           copyProvenanceMap(model.Provenance),
-		Rights:               model.Rights,
-		RuntimeIdentity:      model.RuntimeIdentity,
+		CoordinateConvention:       model.CoordinateConvention,
+		ContextWindowTokens:        model.ContextWindowTokens,
+		EmbeddingDimensions:        model.EmbeddingDimensions,
+		EmbeddingReducedDimensions: append([]int(nil), model.EmbeddingReducedDimensions...),
+		DiskSizeGBEstimate:         model.DiskSizeGBEstimate,
+		RAMGBEstimate:              model.RAMGBEstimate,
+		VRAMGBEstimate:             model.VRAMGBEstimate,
+		DefaultEligible:            model.DefaultEligible,
+		Provenance:                 copyProvenanceMap(model.Provenance),
+		Rights:                     model.Rights,
+		RuntimeIdentity:            model.RuntimeIdentity,
 	}
 }
 
@@ -1011,6 +1014,13 @@ func (p Policy) Validate() error {
 		validateProvenance(&errs, "roles."+name+".provenance", role.Provenance, sourceKinds)
 	}
 	for name, model := range p.Models {
+		seenReducedWidths := make(map[int]bool, len(model.EmbeddingReducedDimensions))
+		for _, width := range model.EmbeddingReducedDimensions {
+			if width <= 0 || width >= model.EmbeddingDimensions || seenReducedWidths[width] {
+				return fmt.Errorf("model %q has invalid or duplicate reduced embedding dimension %d", name, width)
+			}
+			seenReducedWidths[width] = true
+		}
 		if binding := model.RuntimeIdentity; binding != nil {
 			if model.Rights == nil || binding.Provider != sharedpolicy.RuntimeProviderOllama || binding.Model != name ||
 				binding.ArtifactID != model.Rights.ArtifactID || binding.ArtifactRevision != model.Rights.Revision ||

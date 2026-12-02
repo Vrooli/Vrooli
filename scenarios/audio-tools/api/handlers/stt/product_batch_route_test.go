@@ -93,3 +93,40 @@ func TestTranscribeRejectsIncompleteLocalRouteBeforeResolvingCredentials(t *test
 		})
 	}
 }
+
+func TestTranscribeSherpaBatchReportsServedComposition(t *testing.T) {
+	const digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/healthz/offline-stt":
+			_, _ = io.WriteString(w, `{"composition_sha256":"`+digest+`"}`)
+		case "/v1/audio/transcriptions":
+			if r.Header.Get("X-Sherpa-Composition-SHA256") != digest {
+				w.WriteHeader(http.StatusPreconditionFailed)
+				return
+			}
+			_, _ = io.WriteString(w, `{"text":"Offline fixture.","composition_sha256":"`+digest+`"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	model := "sherpa-offline-test"
+	provider := sttchain.NewBatchProvider("sherpa-stt", &sttchain.SherpaBatchBackend{
+		Endpoint: srv.URL, ModelID: model, Composition: digest,
+	}, nil)
+	client := newSTTRuntimeClient(t, Deps{Chain: sttchain.NewChain(sttchain.Options{
+		EnableLocal: true, BatchModels: map[string]sttchain.Provider{model: provider},
+	})})
+	req := connect.NewRequest(&sttv1.TranscribeRequest{
+		Audio: []byte{1, 0, 2, 0}, Format: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE,
+		Language: "en", SkipSpeakerVerification: true,
+	})
+	req.Header().Set("X-Audio-Model-ID", model)
+	res, err := client.Transcribe(t.Context(), req)
+	require.NoError(t, err)
+	require.Equal(t, "Offline fixture.", res.Msg.GetText())
+	require.Equal(t, model, res.Msg.GetModelId())
+	require.Equal(t, digest, res.Header().Get("X-Audio-Composition-SHA256"))
+	require.Equal(t, 2.0/16000, res.Msg.GetDurationSeconds())
+}

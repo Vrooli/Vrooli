@@ -6,8 +6,8 @@
     "gpt-5.6-sol"
   ],
   "provenance": {
-    "source": "OpenCode models listing, OpenRouter model catalog, and optional OrcaRouter/Abliteration provider catalogs; refreshed 2026-10-30",
-    "observed_at": "2026-10-30"
+    "source": "OpenCode models listing, OpenRouter model catalog, and optional OrcaRouter/Abliteration/SubQ provider catalogs; refreshed 2026-12-02",
+    "observed_at": "2026-12-02"
   },
   "billing": {
     "mode": "unknown",
@@ -47,6 +47,13 @@
         "billing_mode": "metered",
         "credential_key": "ABLIT_KEY",
         "endpoint": "https://api.abliteration.ai/v1"
+      },
+      {
+        "id": "subq",
+        "label": "SubQ",
+        "billing_mode": "metered",
+        "credential_key": "SUBQ_API_KEY",
+        "endpoint": "https://api.subq.ai/v1"
       }
     ]
   },
@@ -161,6 +168,16 @@
       "canonical_model": "abliteration/abliterated-model-large-v2",
       "provider": "abliteration",
       "display_name": "Abliterated Large v2"
+    },
+    "subq/subq-savant-1.4": {
+      "canonical_model": "subq/subq-savant-1.4",
+      "provider": "subq",
+      "display_name": "SubQ Savant 1.4"
+    },
+    "subq/subq-savant-latest": {
+      "canonical_model": "subq/subq-savant-latest",
+      "provider": "subq",
+      "display_name": "SubQ Savant (latest)"
     }
   },
   "roles": {
@@ -191,6 +208,11 @@
         {
           "model": "openrouter/deepseek/deepseek-v4.1-flash",
           "source": "openrouter",
+          "effort": null
+        },
+        {
+          "model": "subq/subq-savant-1.4",
+          "source": "subq",
           "effort": null
         },
         {
@@ -314,6 +336,11 @@
           "effort": null
         },
         {
+          "model": "subq/subq-savant-1.4",
+          "source": "subq",
+          "effort": null
+        },
+        {
           "model": "gemma4:12b",
           "source": "ollama",
           "effort": null
@@ -327,6 +354,31 @@
         "ollama/gemma4:12b"
       ],
       "description": "Long-horizon autonomous coding work with multi-source fallback chain.",
+      "capabilities": [
+        "code",
+        "tools",
+        "reasoning"
+      ]
+    },
+    "code.longcontext": {
+      "models": [
+        {
+          "model": "subq/subq-savant-1.4",
+          "source": "subq",
+          "effort": null
+        },
+        {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash",
+          "source": "openrouter",
+          "effort": null
+        }
+      ],
+      "model": "subq/subq-savant-1.4",
+      "canonical_model": "subq/subq-savant-1.4",
+      "fallbacks": [
+        "subq/subq-savant-latest"
+      ],
+      "description": "Repository-wide and long-agent-history coding work on SubQ Savant's 4M-token context window.",
       "capabilities": [
         "code",
         "tools",

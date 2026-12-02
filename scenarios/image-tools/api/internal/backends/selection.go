@@ -3,6 +3,7 @@ package backends
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"image-tools/internal/models"
@@ -62,6 +63,9 @@ type SelectRequest struct {
 	// When set, the matching local provider is preferred. Empty for intrinsic
 	// ops (any provider for the op is acceptable).
 	ModelBackend string
+	// CompatibleLocalBackends limits local substitution for models with
+	// a runtime-specific artifact layout. Empty preserves operation-level selection.
+	CompatibleLocalBackends []string
 	// GPUViable reports whether the model selector judged the chosen model
 	// runnable on this host's GPU. Used to label the local tier and emit the
 	// GPU→CPU transition message.
@@ -118,6 +122,9 @@ func (r *Registry) SelectProvider(ctx context.Context, req SelectRequest) (Selec
 		unavailableLocals []Provider
 	)
 	for _, p := range providers {
+		if !p.IsCloud() && len(req.CompatibleLocalBackends) > 0 && !slices.Contains(req.CompatibleLocalBackends, p.Name()) {
+			continue
+		}
 		if !providerAvailability(ctx, p).Available {
 			unavailable = append(unavailable, p)
 			if p.IsCloud() {

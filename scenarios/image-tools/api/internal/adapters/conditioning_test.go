@@ -46,7 +46,7 @@ func TestResolveConditioningHappyPathOrdersAndClamps(t *testing.T) {
 		{ID: "cn1", ConditioningImageKey: "edges.png"},
 		{ID: "lora1", Scale: 0}, // 0 → default 1.0
 	}
-	resolved, _, err := ResolveConditioning(models.ArchSD15, reqs, byID, nil, alwaysInstalled)
+	resolved, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15}, reqs, byID, nil, alwaysInstalled)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestResolveConditioningHappyPathOrdersAndClamps(t *testing.T) {
 
 func TestResolveConditioningWeightElevation(t *testing.T) {
 	ipa := readyAdapter("ipa1", KindIPAdapter, models.ArchSD15, safety.WeightHigh)
-	resolved, _, err := ResolveConditioning(models.ArchSD15,
+	resolved, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15},
 		[]AdapterRequest{{ID: "ipa1", ConditioningImageKey: "ref.png"}},
 		lookup(ipa), nil, alwaysInstalled)
 	if err != nil {
@@ -101,7 +101,7 @@ func TestResolveConditioningFailsClosed(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := ResolveConditioning(models.ArchSD15, tc.reqs, byID, tc.enabled, tc.installed); err == nil {
+			if _, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15}, tc.reqs, byID, tc.enabled, tc.installed); err == nil {
 				t.Fatalf("expected fail-closed for %s", tc.name)
 			}
 		})
@@ -115,7 +115,7 @@ func TestResolveConditioningRejectsNonFiniteScale(t *testing.T) {
 		scale float64
 	}{{"nan", math.NaN()}, {"positive infinity", math.Inf(1)}, {"negative infinity", math.Inf(-1)}} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := ResolveConditioning(models.ArchSD15,
+			if _, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15},
 				[]AdapterRequest{{ID: lora.ID, Scale: tc.scale}}, lookup(lora), nil, alwaysInstalled); err == nil {
 				t.Fatalf("non-finite scale %v was accepted", tc.scale)
 			}
@@ -125,7 +125,7 @@ func TestResolveConditioningRejectsNonFiniteScale(t *testing.T) {
 
 func TestResolveConditioningControlNetAutoPreprocessWarns(t *testing.T) {
 	cn := readyAdapter("cn1", KindControlNet, models.ArchSD15, safety.WeightNone) // preprocessor canny
-	resolved, warnings, err := ResolveConditioning(models.ArchSD15,
+	resolved, warnings, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15},
 		[]AdapterRequest{{ID: "cn1"}}, // no conditioning image → auto-derive via canny
 		lookup(cn), nil, alwaysInstalled)
 	if err != nil {
@@ -143,10 +143,10 @@ func TestResolveConditioningRequiresAndRecordsVersionedLicenseAcceptance(t *test
 	adapter := readyAdapter("controlnet-openpose-sd15", KindControlNet, models.ArchSD15, safety.WeightNone)
 	adapter.LicenseTermsVersion = OpenRAILMTermsVersion
 	byID := lookup(adapter)
-	if _, _, err := ResolveConditioning(models.ArchSD15, []AdapterRequest{{ID: adapter.ID}}, byID, nil, alwaysInstalled); err == nil {
+	if _, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15}, []AdapterRequest{{ID: adapter.ID}}, byID, nil, alwaysInstalled); err == nil {
 		t.Fatal("accepted a restricted adapter without affirmative terms acceptance")
 	}
-	resolved, _, err := ResolveConditioning(models.ArchSD15, []AdapterRequest{{ID: adapter.ID, LicenseTermsAccepted: true}}, byID, nil, alwaysInstalled)
+	resolved, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15}, []AdapterRequest{{ID: adapter.ID, LicenseTermsAccepted: true}}, byID, nil, alwaysInstalled)
 	if err != nil {
 		t.Fatalf("resolve with acceptance: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestResolveConditioningRequiresAndRecordsVersionedLicenseAcceptance(t *test
 }
 
 func TestResolveConditioningNilCatalogRejects(t *testing.T) {
-	if _, _, err := ResolveConditioning(models.ArchSD15, []AdapterRequest{{ID: "x"}}, nil, nil, alwaysInstalled); err == nil {
+	if _, _, err := ResolveConditioning(models.Model{Architecture: models.ArchSD15}, []AdapterRequest{{ID: "x"}}, nil, nil, alwaysInstalled); err == nil {
 		t.Fatal("expected rejection when no catalog lookup is supplied")
 	}
 }

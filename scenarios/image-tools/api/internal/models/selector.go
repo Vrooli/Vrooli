@@ -417,6 +417,9 @@ func (r *Registry) selectOverride(req SelectRequest, isEnabled EnabledFunc) (Sel
 	}
 	fit := req.fit(m)
 	if !fit.Runnable {
+		if !req.ForceCPU && m.Hardware.GPURequired && m.Hardware.MinVRAMGB == 0 {
+			return Selection{}, fmt.Errorf("%w: model %q requires a declared minimum VRAM for GPU admission", ErrOverrideInvalid, req.OverrideID)
+		}
 		if fit.VRAMShortfallGB > 0 {
 			return Selection{}, fmt.Errorf("%w: model %q needs ~%d GB more VRAM and is not CPU-capable", ErrOverrideInvalid, req.OverrideID, fit.VRAMShortfallGB)
 		}

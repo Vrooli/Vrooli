@@ -129,19 +129,24 @@ type SummaryEvaluationReport struct {
 	HeldoutReviewReceiptSHA256     string                    `json:"heldout_review_receipt_sha256,omitempty"`
 	Arms                           []SummaryEvaluationArm    `json:"arms"`
 	Results                        []SummaryEvaluationResult `json:"results"`
-	BaselineCalls                  int                       `json:"baseline_calls"`
-	CandidateCalls                 int                       `json:"candidate_calls"`
-	BaselineP50Ms                  int64                     `json:"baseline_p50_ms"`
-	BaselineP95Ms                  int64                     `json:"baseline_p95_ms"`
-	CandidateP50Ms                 int64                     `json:"candidate_p50_ms"`
-	CandidateP95Ms                 int64                     `json:"candidate_p95_ms"`
-	LatencyImproved                bool                      `json:"latency_improved"`
-	FailureCount                   int                       `json:"failure_count"`
-	RetryCount                     int                       `json:"retry_count"`
-	P50Ms                          int64                     `json:"p50_ms"`
-	P95Ms                          int64                     `json:"p95_ms"`
-	QualityEligible                bool                      `json:"quality_eligible"`
-	BlindReviewRequired            bool                      `json:"blind_review_required"`
+	// Latency sample counts are absent on legacy receipts. New receipts count
+	// successful results with matching serving identity, including zero.
+	BaselineLatencySamples  *int `json:"baseline_latency_samples,omitempty"`
+	CandidateLatencySamples *int `json:"candidate_latency_samples,omitempty"`
+	// Calls records the frozen requested denominator.
+	BaselineCalls       int   `json:"baseline_calls"`
+	CandidateCalls      int   `json:"candidate_calls"`
+	BaselineP50Ms       int64 `json:"baseline_p50_ms"`
+	BaselineP95Ms       int64 `json:"baseline_p95_ms"`
+	CandidateP50Ms      int64 `json:"candidate_p50_ms"`
+	CandidateP95Ms      int64 `json:"candidate_p95_ms"`
+	LatencyImproved     bool  `json:"latency_improved"`
+	FailureCount        int   `json:"failure_count"`
+	RetryCount          int   `json:"retry_count"`
+	P50Ms               int64 `json:"p50_ms"`
+	P95Ms               int64 `json:"p95_ms"`
+	QualityEligible     bool  `json:"quality_eligible"`
+	BlindReviewRequired bool  `json:"blind_review_required"`
 }
 
 // Validate enforces the predeclared 12/8 split and caller provenance before
@@ -158,6 +163,7 @@ func (d SummaryEvaluationDataset) Validate() error {
 	}
 	ids := make(map[string]struct{}, len(d.Cases))
 	groupSplits := make(map[string]string, len(d.Cases))
+	inputSplits := make(map[[sha256.Size]byte]string, len(d.Cases))
 	counts := map[string]int{"calibration": 0, "heldout": 0}
 	for i, c := range d.Cases {
 		if strings.TrimSpace(c.ID) == "" || strings.TrimSpace(c.SourceGroup) == "" || strings.TrimSpace(c.Input) == "" || strings.TrimSpace(c.ReviewerOracleID) == "" {
@@ -175,6 +181,11 @@ func (d SummaryEvaluationDataset) Validate() error {
 			return fmt.Errorf("source group %q appears in both splits", c.SourceGroup)
 		}
 		groupSplits[c.SourceGroup] = c.Split
+		inputDigest := sha256.Sum256([]byte(normalizeSummaryEvaluationText(c.Input)))
+		if previous, ok := inputSplits[inputDigest]; ok && previous != c.Split {
+			return fmt.Errorf("cases[%d] input duplicates an input in the other split", i)
+		}
+		inputSplits[inputDigest] = c.Split
 		if c.Level != "light" && c.Level != "moderate" && c.Level != "heavy" {
 			return fmt.Errorf("cases[%d] has invalid summary level %q", i, c.Level)
 		}
@@ -184,10 +195,16 @@ func (d SummaryEvaluationDataset) Validate() error {
 		if len(c.RequiredFacts) == 0 {
 			return fmt.Errorf("cases[%d] requires independently reviewed facts", i)
 		}
+		facts := make(map[string]struct{}, len(c.RequiredFacts))
 		for j, fact := range c.RequiredFacts {
-			if strings.TrimSpace(fact) == "" {
+			normalized := normalizeSummaryEvaluationText(fact)
+			if normalized == "" {
 				return fmt.Errorf("cases[%d].required_facts[%d] is empty", i, j)
 			}
+			if _, exists := facts[normalized]; exists {
+				return fmt.Errorf("cases[%d].required_facts[%d] duplicates another required fact", i, j)
+			}
+			facts[normalized] = struct{}{}
 		}
 	}
 	if counts["calibration"] != SummaryEvaluationCalibration || counts["heldout"] != SummaryEvaluationHeldOut {
@@ -236,8 +253,8 @@ func (id SummaryEvaluationIdentity) validate() error {
 	if strings.TrimSpace(id.CallerID) == "" || !sha256Hex.MatchString(id.CallerRevisionSHA256) {
 		return errors.New("exact caller id and caller revision SHA-256 are required")
 	}
-	if id.Role != SummaryEvaluationRole {
-		return fmt.Errorf("evaluation role must be %q", SummaryEvaluationRole)
+	if id.Role != SummaryEvaluationRole && !IsAudioToolsSummarizeRole(id.Role) {
+		return fmt.Errorf("evaluation role must be %q or an Audio Tools summary role", SummaryEvaluationRole)
 	}
 	if strings.TrimSpace(id.ResolvedModel) == "" || !sha256Hex.MatchString(id.ArtifactDigest) {
 		return errors.New("exact resolved model and artifact SHA-256 are required")
@@ -423,6 +440,7 @@ func RunSummaryEvaluation(ctx context.Context, service *SummarizationService, da
 				RightsEvaluatedAt:      identity.RightsEvaluatedAt,
 				RightsReceiptSHA256:    identity.RightsReceiptSHA256,
 				PolicyFileSHA256:       identity.PolicySHA256,
+				ExpectedRole:           identity.Role,
 				ExpectedModel:          identity.ResolvedModel,
 				ExpectedArtifactDigest: identity.ArtifactDigest,
 			})
@@ -436,9 +454,10 @@ func RunSummaryEvaluation(ctx context.Context, service *SummarizationService, da
 			}
 			if row.Error != "" || row.IdentityError != "" {
 				report.FailureCount++
+			} else {
+				latencies = append(latencies, row.ElapsedMs)
+				armLatencies[arm.ID] = append(armLatencies[arm.ID], row.ElapsedMs)
 			}
-			latencies = append(latencies, row.ElapsedMs)
-			armLatencies[arm.ID] = append(armLatencies[arm.ID], row.ElapsedMs)
 			report.Results = append(report.Results, row)
 		}
 	}
@@ -453,8 +472,11 @@ func RunSummaryEvaluation(ctx context.Context, service *SummarizationService, da
 	report.BaselineP95Ms = percentileInt64(armLatencies["baseline"], 0.95)
 	report.CandidateP50Ms = percentileInt64(armLatencies["candidate"], 0.50)
 	report.CandidateP95Ms = percentileInt64(armLatencies["candidate"], 0.95)
-	report.LatencyImproved = report.CandidateP95Ms < report.BaselineP95Ms
+	baselineSamples, candidateSamples := len(armLatencies["baseline"]), len(armLatencies["candidate"])
+	report.BaselineLatencySamples = &baselineSamples
+	report.CandidateLatencySamples = &candidateSamples
 	report.QualityEligible = len(report.Results) == 2*SummaryEvaluationCases && report.FailureCount == 0
+	report.LatencyImproved = report.QualityEligible && report.CandidateP95Ms < report.BaselineP95Ms
 	return report, nil
 }
 
@@ -482,9 +504,9 @@ func scoreSummaryResult(c SummaryEvaluationCase, arm string, result SummarizeRes
 	case "heavy":
 		row.LengthPass = wordCount <= 40 && sentenceCount(result.Summary) <= 2
 	}
-	normalizedOutput := strings.ToLower(strings.Join(strings.Fields(result.Summary), " "))
+	normalizedOutput := normalizeSummaryEvaluationText(result.Summary)
 	for _, fact := range c.RequiredFacts {
-		if strings.Contains(normalizedOutput, strings.ToLower(strings.Join(strings.Fields(fact), " "))) {
+		if containsSummaryFact(normalizedOutput, fact) {
 			row.RequiredFactsHit++
 		}
 	}
@@ -494,6 +516,19 @@ func scoreSummaryResult(c SummaryEvaluationCase, arm string, result SummarizeRes
 		row.Error = "summary omits one or more independently reviewed required facts"
 	}
 	return row
+}
+
+func normalizeSummaryEvaluationText(text string) string {
+	return strings.ToLower(strings.Join(strings.Fields(text), " "))
+}
+
+// containsSummaryFact is a lexical coverage check. Blinded review still
+// assesses whether the matched phrase is asserted accurately in context.
+func containsSummaryFact(normalizedOutput, fact string) bool {
+	normalizedFact := normalizeSummaryEvaluationText(fact)
+	pattern := `(^|[^\pL\pM\pN])` + regexp.QuoteMeta(normalizedFact) + `($|[^\pL\pM\pN])`
+	matched, _ := regexp.MatchString(pattern, normalizedOutput)
+	return normalizedFact != "" && matched
 }
 
 func sentenceCount(value string) int {

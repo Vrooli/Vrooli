@@ -104,7 +104,10 @@ func TestOrdinaryStreamCommandSendsExactCanonicalSamples(t *testing.T) {
 }
 
 func TestStreamSampleAlignmentPreflight(t *testing.T) {
-	_, err := streamChunkBytes("1")
+	defaultChunk, err := streamChunkBytes("")
+	require.NoError(t, err)
+	require.Equal(t, 32_000, defaultChunk)
+	_, err = streamChunkBytes("1")
 	require.ErrorContains(t, err, "one 2-byte sample")
 	chunk, err := streamChunkBytes("5")
 	require.NoError(t, err)

@@ -182,12 +182,17 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolution, error)
 		if r.backends == nil {
 			return res, nil
 		}
+		var compatibleBackends []string
+		if sel.Model.Runtime.PipelineClass != "" || sel.Model.Runtime.ImageArtifacts != nil {
+			compatibleBackends = append([]string{sel.Model.Backend}, sel.Model.AltBackends...)
+		}
 		bsel, berr := r.backends.SelectProvider(ctx, backends.SelectRequest{
-			Operation:       req.Operation,
-			ModelBackend:    sel.Model.Backend,
-			GPUViable:       sel.GPUViable,
-			AllowBYOK:       allowBYOK,
-			RequireAdapters: len(res.Adapters) > 0,
+			Operation:               req.Operation,
+			ModelBackend:            sel.Model.Backend,
+			CompatibleLocalBackends: compatibleBackends,
+			GPUViable:               sel.GPUViable,
+			AllowBYOK:               allowBYOK,
+			RequireAdapters:         len(res.Adapters) > 0,
 		})
 		if berr != nil {
 			if !errors.Is(berr, backends.ErrNoneAvailable) && !errors.Is(berr, backends.ErrNoProvider) {
@@ -237,7 +242,7 @@ func (r *Resolver) resolutionForSelection(sel models.Selection, req Request) (Re
 
 	if len(req.Adapters) > 0 {
 		resolved, warns, cerr := adapters.ResolveConditioning(
-			sel.Model.Architecture,
+			sel.Model,
 			req.Adapters,
 			req.AdapterByID,
 			req.AdapterEnabled,

@@ -228,6 +228,7 @@
             {
               "url": "https://github.com/remsky/Kokoro-FastAPI/releases/download/v0.1.4/kokoro-v1_0.pth",
               "sha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+              "download_bytes": 327212226,
               "layout": "file"
             }
           ]
@@ -246,6 +247,7 @@
             {
               "url": "https://github.com/remsky/Kokoro-FastAPI/releases/download/v0.1.4/config.json",
               "sha256": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f",
+              "download_bytes": 2351,
               "layout": "file"
             }
           ]

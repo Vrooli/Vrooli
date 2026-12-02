@@ -26,7 +26,7 @@ import (
 
 const (
 	ollamaDiskOwner          = "resource-ollama:model-pull"
-	manifestWriteAllowance   = int64(3 * maxManifestBytes)
+	manifestWriteAllowance   = int64(3 * MaxManifestBytes)
 	metadataPerBlobAllowance = int64(1 << 20)
 	maxPinnedDescriptors     = 64
 )
@@ -154,6 +154,10 @@ func configuredModelRoot(getenv func(string) string, home, runtimeOS string, sud
 }
 
 func (a *DiskAdmission) Admit(ctx context.Context, modelRef string) (PullLease, error) {
+	return a.admit(ctx, modelRef, "", nil)
+}
+
+func (a *DiskAdmission) admit(ctx context.Context, modelRef, expectedDigest string, savedManifest []byte) (PullLease, error) {
 	if a == nil || a.Broker == nil || a.Client == nil || a.Fetch == nil {
 		return nil, errors.New("shared Ollama disk admission is not configured")
 	}
@@ -166,25 +170,22 @@ func (a *DiskAdmission) Admit(ctx context.Context, modelRef string) (PullLease, 
 	if err != nil {
 		return nil, fmt.Errorf("resolve Ollama model root before admission: %w", err)
 	}
-	pinned, err := PreparePinnedPull(ctx, modelRef, a.Fetch)
+	preflight := a.Fetch
+	if savedManifest != nil {
+		if !validDigest(expectedDigest) {
+			return nil, errors.New("saved manifest requires an exact digest")
+		}
+		preflight = savedManifestPreflight{PreflightClient: preflight, manifest: savedManifest}
+	}
+	pinned, err := preparePinnedPull(ctx, modelRef, preflight, expectedDigest)
 	if err != nil {
 		return nil, err
 	}
 	closePin := func() { _ = pinned.Close() }
-	if len(pinned.LayerDigests()) > maxPinnedDescriptors {
+	peak, err := coldPullPeak(pinned.PeakBytes(), len(pinned.LayerDigests()))
+	if err != nil {
 		closePin()
-		return nil, fmt.Errorf("pinned manifest has more than %d bounded descriptors", maxPinnedDescriptors)
-	}
-	peak := pinned.PeakBytes()
-	metadataAllowance := int64(len(pinned.LayerDigests())) * metadataPerBlobAllowance
-	if peak > math.MaxInt64-manifestWriteAllowance || peak+manifestWriteAllowance > math.MaxInt64-metadataAllowance {
-		closePin()
-		return nil, errors.New("pinned pull peak overflows capacity accounting")
-	}
-	peak += manifestWriteAllowance + metadataAllowance
-	if peak <= 0 {
-		closePin()
-		return nil, errors.New("pinned pull has unknown peak; refusing admission")
+		return nil, err
 	}
 	baseline, err := directoryBytes(root)
 	if err != nil {
@@ -340,7 +341,7 @@ func (l *ollamaPullLease) VerifyInstalled(ctx context.Context, model ModelInfo) 
 			return fmt.Errorf("verify managed Ollama process before installation completion: %w", err)
 		}
 	}
-	if model.Digest != l.expectedDigest {
+	if !matchesManifestDigest(model.Digest, l.expectedDigest) {
 		return fmt.Errorf("installed model digest %q does not match pinned manifest %q", model.Digest, l.expectedDigest)
 	}
 	if model.Size <= 0 || model.Size > l.peak {
@@ -358,7 +359,7 @@ func (l *ollamaPullLease) RecordInstallProvenance(ctx context.Context, model Mod
 			return fmt.Errorf("verify managed Ollama process before provenance receipt: %w", err)
 		}
 	}
-	if model.Digest != l.expectedDigest {
+	if !matchesManifestDigest(model.Digest, l.expectedDigest) {
 		return fmt.Errorf("installed model digest %q does not match pinned manifest %q", model.Digest, l.expectedDigest)
 	}
 	if err := recordModelInstallProvenance(l.root, l.pinned, model, time.Now()); err != nil {
@@ -510,14 +511,14 @@ func (registryPreflight) FetchManifest(ctx context.Context, repository, tag stri
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("registry manifest request returned HTTP %d", resp.StatusCode)
 	}
-	if resp.ContentLength > maxManifestBytes {
+	if resp.ContentLength > MaxManifestBytes {
 		return nil, errors.New("registry manifest exceeds the bounded response size")
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxManifestBytes+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxManifestBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(body) == 0 || len(body) > maxManifestBytes {
+	if len(body) == 0 || len(body) > MaxManifestBytes {
 		return nil, errors.New("registry manifest has empty or oversized body")
 	}
 	return body, nil
@@ -574,4 +575,28 @@ func registryHTTPClient(allowBlobStorageRedirect bool) *http.Client {
 		},
 	}
 	return client
+}
+
+// EstimateColdPullPeak validates frozen manifest bytes and computes the same
+// cold-store reservation used during pull admission.
+func EstimateColdPullPeak(manifestBytes []byte) (int64, error) {
+	peak, m, err := manifestPeak(manifestBytes)
+	if err != nil {
+		return 0, err
+	}
+	return coldPullPeak(peak, len(m.Layers)+1)
+}
+
+func coldPullPeak(peak int64, count int) (int64, error) {
+	if count > maxPinnedDescriptors {
+		return 0, fmt.Errorf("pinned manifest has more than %d bounded descriptors", maxPinnedDescriptors)
+	}
+	allowance := manifestWriteAllowance + int64(count)*metadataPerBlobAllowance
+	if peak <= 0 {
+		return 0, errors.New("pinned pull has unknown peak; refusing admission")
+	}
+	if peak > math.MaxInt64-allowance {
+		return 0, errors.New("pinned pull peak overflows capacity accounting")
+	}
+	return peak + allowance, nil
 }

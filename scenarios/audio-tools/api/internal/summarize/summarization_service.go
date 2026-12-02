@@ -70,6 +70,7 @@ type SummarizeRequest struct {
 	RightsEvaluatedAt      string
 	RightsReceiptSHA256    string
 	PolicyFileSHA256       string
+	ExpectedRole           string
 	ExpectedModel          string
 	ExpectedArtifactDigest string
 }
@@ -94,6 +95,21 @@ type SummarizeResult struct {
 	RawLen     int
 }
 
+type summarizeInflightKey struct {
+	eventID    string
+	evaluation SummarizeRequest
+}
+
+func (req SummarizeRequest) inflightKey() summarizeInflightKey {
+	key := summarizeInflightKey{eventID: req.EventID}
+	if req.ExpectedRole != "" {
+		// Evaluation requests may reuse a case ID while changing model, policy or
+		// context. Share a result only when the whole pinned request matches.
+		key.evaluation = req
+	}
+	return key
+}
+
 type summarizeFuture struct {
 	done   chan struct{}
 	result SummarizeResult
@@ -109,7 +125,7 @@ type SummarizationService struct {
 	clk        schedule.Clock
 
 	mu          sync.Mutex
-	inflight    map[string]*summarizeFuture
+	inflight    map[summarizeInflightKey]*summarizeFuture
 	autoBackoff map[string]time.Time
 }
 
@@ -130,7 +146,7 @@ func NewSummarizationServiceWith(summarizer *Summarizer, getConfig func() Summar
 		getConfig:   getConfig,
 		sem:         make(chan struct{}, defaultSummarizeConcurrency),
 		clk:         clk,
-		inflight:    make(map[string]*summarizeFuture),
+		inflight:    make(map[summarizeInflightKey]*summarizeFuture),
 		autoBackoff: make(map[string]time.Time),
 	}
 }
@@ -148,6 +164,9 @@ func (s *SummarizationService) Summarize(ctx context.Context, req SummarizeReque
 	}
 
 	cfg := s.getConfig()
+	if req.ExpectedRole != "" && cfg.Model != req.ExpectedRole {
+		return SummarizeResult{Config: cfg}, fmt.Errorf("caller role mismatch: got %q, want %q", cfg.Model, req.ExpectedRole)
+	}
 	if strings.TrimSpace(req.Level) != "" {
 		if req.Level != "light" && req.Level != "moderate" && req.Level != "heavy" {
 			return SummarizeResult{Config: cfg}, fmt.Errorf("unsupported summary level %q", req.Level)
@@ -160,19 +179,20 @@ func (s *SummarizationService) Summarize(ctx context.Context, req SummarizeReque
 		}
 	}
 
+	key := req.inflightKey()
 	s.mu.Lock()
-	if future, ok := s.inflight[req.EventID]; ok {
+	if future, ok := s.inflight[key]; ok {
 		s.mu.Unlock()
 		return waitForSummarizeFuture(ctx, future)
 	}
 	future := &summarizeFuture{done: make(chan struct{})}
-	s.inflight[req.EventID] = future
+	s.inflight[key] = future
 	s.mu.Unlock()
 
 	result, err := s.run(ctx, req, cfg)
 
 	s.mu.Lock()
-	delete(s.inflight, req.EventID)
+	delete(s.inflight, key)
 	if err != nil && req.Path == "auto" && isDeadlineExceededError(err) {
 		s.autoBackoff[req.EventID] = s.now().Add(autoSummarizeFailureCooldown)
 	} else if err == nil {

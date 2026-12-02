@@ -30,6 +30,7 @@ import (
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	"github.com/vrooli/vrooli/internal/cliout"
+	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/runtimeprofile"
@@ -142,6 +143,7 @@ func telemetryContextWindow(selected selectedModel, override *int) int {
 
 // Handlers owns the runtime dependencies for the gateway subcommand group.
 type Handlers struct {
+	ModelFencePaths      func() (modelretention.Paths, error)
 	NewClient            func() Client
 	NewLoopbackClient    func() (Client, error)
 	HostPressureSnapshot func() *HostPressureSample
@@ -181,19 +183,19 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 			{
 				Name:        "embed",
 				Description: "Compute an embedding vector for --input (or stdin) using --role or --model",
-				Usage:       "resource-ollama gateway embed --role embedding.default [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--json] [--cpu-only] [--input <text> | --input-stdin | --input-json-stdin]",
+				Usage:       "resource-ollama gateway embed --role embedding.default [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--dimensions <n>] [--reject-overflow] [--json] [--cpu-only] [--input <text> | --input-stdin | --input-json-stdin]",
 				Run:         h.Embed,
 			},
 			{
 				Name:        "generate",
 				Description: "Generate a completion for --prompt (or stdin) using --role or --model",
-				Usage:       "resource-ollama gateway generate --role chat.default [--json] [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--require-worker-digest <sha256>] [--one-shot --timeout 90s] [--cpu-only] [--max-tokens <n>] [--temperature <f>] [--context-budget <n>] [--prompt <text> | --prompt-stdin | --input-json-stdin]",
+				Usage:       "resource-ollama gateway generate --role chat.default [--json] [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--require-worker-digest <sha256>] [--one-shot --timeout 90s] [--cpu-only] [--max-tokens <n>] [--temperature <f>] [--top-p <f>] [--context-budget <n>] [--prompt <text> | --prompt-stdin | --input-json-stdin]",
 				Run:         h.Generate,
 			},
 			{
 				Name:        "chat",
 				Description: "Generate a chat response for --prompt (or stdin) using --role or --model",
-				Usage:       "resource-ollama gateway chat --role summarize.default --system <text> [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--json] [--think=false] [--max-tokens <n>] [--temperature <f>] [--context-budget <n>] [--prompt <text> | --prompt-stdin]",
+				Usage:       "resource-ollama gateway chat --role summarize.default --system <text> [--require-loopback] [--expected-model <ref> --expected-artifact-digest <sha256>] [--expected-rights-decision-sha256 <sha256> --expected-rights-evaluated-at <timestamp> --expected-rights-receipt-sha256 <sha256> --expected-policy-file-sha256 <sha256>] [--json] [--think=false] [--max-tokens <n>] [--temperature <f>] [--top-p <f>] [--context-budget <n>] [--prompt <text> | --prompt-stdin]",
 				Run:         h.Chat,
 			},
 		},
@@ -215,12 +217,17 @@ func (h *Handlers) Embed(args []string) error {
 	expectedPolicyFileSHA256 := fs.String("expected-policy-file-sha256", "", "Require the exact current Ollama model-policy file SHA-256")
 	fs.Bool("require-loopback", false, "Compatibility assertion; gateway inference always requires verified loopback transport")
 	input := fs.String("input", "", "Inline text to embed")
+	dimensions := fs.Int("dimensions", 0, "Request an exact output dimension from Ollama; zero uses model default")
+	rejectOverflow := fs.Bool("reject-overflow", false, "Refuse inputs that exceed the model's context")
 	fromStdin := fs.Bool("input-stdin", false, "Read input text from stdin")
 	inputJSONStdin := fs.Bool("input-json-stdin", false, "Read {\"inputs\":[...]} from stdin for a bounded batch")
 	cpuOnly := fs.Bool("cpu-only", false, "Run on the runtime profile's cpu-only variant (replaces a loaded GPU runner for this model)")
 	asJSON := fs.Bool("json", false, "Emit compact embedding JSON with resource timing and host-pressure snapshots when available")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *dimensions < 0 {
+		return fmt.Errorf("--dimensions cannot be negative")
 	}
 	selected, err := h.resolveModelSelection(*model, *role, "embedding")
 	if err != nil {
@@ -258,6 +265,22 @@ func (h *Handlers) Embed(args []string) error {
 	defer release()
 	admissionWaitNS := max(time.Since(admissionStarted).Nanoseconds(), 0)
 
+	if *expectedArtifactDigest != "" {
+		fencePaths := h.ModelFencePaths
+		if fencePaths == nil {
+			fencePaths = func() (modelretention.Paths, error) { return modelretention.StorePaths("ollama") }
+		}
+		paths, err := fencePaths()
+		if err != nil {
+			return err
+		}
+		releaseFence, err := (modelretention.Fence{Dir: paths.FenceDir}).EnterRequest(selected.Ref)
+		if err != nil {
+			return fmt.Errorf("hold pinned embedding model fence: %w", err)
+		}
+		defer releaseFence()
+	}
+
 	client, err := h.newLoopbackClient()
 	if err != nil {
 		return err
@@ -271,14 +294,42 @@ func (h *Handlers) Embed(args []string) error {
 	// Inputs longer than the runner context are truncated at the tail by
 	// Ollama (runtime profile embedding overflow policy), so a long document
 	// embeds its head instead of failing on every retry.
-	runtimeResponse, err := client.EmbedBatch(ctx, selected.Ref, inputs, options)
+	var runtimeResponse ensure.EmbedResponse
+	if *rejectOverflow {
+		strict, ok := client.(interface {
+			EmbedBatchRejectOverflow(context.Context, string, []string, map[string]any, int) (ensure.EmbedResponse, error)
+		})
+		if !ok {
+			return fmt.Errorf("Ollama embedding transport does not support overflow rejection")
+		}
+		runtimeResponse, err = strict.EmbedBatchRejectOverflow(ctx, selected.Ref, inputs, options, *dimensions)
+	} else if *dimensions == 0 {
+		runtimeResponse, err = client.EmbedBatch(ctx, selected.Ref, inputs, options)
+	} else {
+		dimensioned, ok := client.(interface {
+			EmbedBatchDimensions(context.Context, string, []string, map[string]any, int) (ensure.EmbedResponse, error)
+		})
+		if !ok {
+			return fmt.Errorf("Ollama embedding transport does not support explicit dimensions")
+		}
+		runtimeResponse, err = dimensioned.EmbedBatchDimensions(ctx, selected.Ref, inputs, options, *dimensions)
+	}
 	providerDurationNS := max(time.Since(providerStarted).Nanoseconds(), 0)
 	if err != nil {
 		return err
 	}
+	if *expectedArtifactDigest != "" {
+		if err := h.requireLocalRights(ctx, selected, client, *expectedArtifactDigest, *expectedRightsDecision, *expectedRightsEvaluatedAt, *expectedRightsReceipt, *expectedPolicyFileSHA256); err != nil {
+			return fmt.Errorf("verify model after embedding before returning vectors: %w", err)
+		}
+	}
 	var hostPressureAfter *HostPressureSample
 	if *asJSON {
 		hostPressureAfter = h.hostPressureSnapshot()
+	}
+	servedModel := runtimeResponse.Model
+	if served := normalizeModelRef(servedModel); served != "" && served != normalizeModelRef(selected.Ref) {
+		return fmt.Errorf("embed: provider returned model %q for requested model %q", servedModel, selected.Ref)
 	}
 	vectors := runtimeResponse.Embeddings
 	if len(vectors) != len(inputs) {
@@ -286,6 +337,7 @@ func (h *Handlers) Embed(args []string) error {
 	}
 	if *asJSON {
 		out := struct {
+			Model                       string              `json:"model,omitempty"`
 			Embedding                   []float64           `json:"embedding,omitempty"`
 			Embeddings                  [][]float64         `json:"embeddings,omitempty"`
 			InputLimitTokens            int                 `json:"input_limit_tokens"`
@@ -301,16 +353,22 @@ func (h *Handlers) Embed(args []string) error {
 			TelemetryContractVersion    string              `json:"telemetry_contract_version"`
 			TTFTAvailable               bool                `json:"ttft_available"`
 			RequestTelemetry            RequestTelemetry    `json:"request_telemetry"`
-		}{InputLimitTokens: inputLimit, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS,
+		}{Model: servedModel, InputLimitTokens: inputLimit, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS,
 			HostPressureBefore: hostPressureBefore, HostPressureAfter: hostPressureAfter,
 			TelemetryContractVersion: "ollama.resource.gateway.v1", TTFTAvailable: false,
 			RequestTelemetry: requestTelemetry("embed", selected, inputLimit, 0, admissionWaitNS, providerDurationNS,
 				hostPressureBefore, hostPressureAfter, runtimeResponse.LoadDuration,
 				runtimeResponse.PromptEvalCount, runtimeResponse.PromptEvalDuration, 0, 0, runtimeResponse.TotalDuration)}
+		if *rejectOverflow {
+			truncated := false
+			out.Truncated = &truncated
+		}
 		if len(vectors) == 1 {
 			out.Embedding = vectors[0]
-			truncated := runtimeResponse.PromptEvalCount >= inputLimit
-			out.Truncated = &truncated
+			if !*rejectOverflow {
+				truncated := runtimeResponse.PromptEvalCount >= inputLimit
+				out.Truncated = &truncated
+			}
 		} else {
 			out.Embeddings = vectors
 		}
@@ -329,6 +387,18 @@ func (h *Handlers) Embed(args []string) error {
 }
 
 // --- generate -----------------------------------------------------------------
+
+// registerTopPFlag preserves omission separately from an explicit value.
+func registerTopPFlag(fs *flag.FlagSet, topP **float64) {
+	fs.Func("top-p", "Nucleus sampling threshold in (0, 1]; omit to use the daemon default", func(raw string) error {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil || !(value > 0 && value <= 1) {
+			return fmt.Errorf("must be greater than 0 and at most 1")
+		}
+		*topP = &value
+		return nil
+	})
+}
 
 func (h *Handlers) Generate(args []string) error {
 	fs := flag.NewFlagSet("gateway generate", flag.ContinueOnError)
@@ -349,6 +419,8 @@ func (h *Handlers) Generate(args []string) error {
 	cpuOnly := fs.Bool("cpu-only", false, "Force Ollama to run this request without GPU layers")
 	maxTokens := fs.Int("max-tokens", 0, "Maximum tokens to generate; omitted when <= 0")
 	temperature := fs.Float64("temperature", -1, "Sampling temperature; omitted when < 0")
+	var topP *float64
+	registerTopPFlag(fs, &topP)
 	contextBudget := fs.Int("context-budget", 0, "Refuse the request unless estimated prompt plus max tokens fit in n tokens; n may not exceed the runner context, which the runtime profile owns")
 	oneShot := fs.Bool("one-shot", false, "Require target model absent before generation, unload after, and verify it left /api/ps")
 	requestTimeout := fs.Duration("timeout", 0, "Generation timeout (e.g. 90s); requires --one-shot")
@@ -464,6 +536,7 @@ func (h *Handlers) Generate(args []string) error {
 	if *temperature >= 0 {
 		req.Temperature = temperature
 	}
+	req.TopP = topP
 	if *oneShot {
 		keepAlive := 0
 		if workerDigest != "" {
@@ -697,6 +770,8 @@ func (h *Handlers) Chat(args []string) error {
 	fromStdin := fs.Bool("prompt-stdin", false, "Read user prompt from stdin")
 	maxTokens := fs.Int("max-tokens", 0, "Maximum tokens to generate; omitted when <= 0")
 	temperature := fs.Float64("temperature", -1, "Sampling temperature; omitted when < 0")
+	var topP *float64
+	registerTopPFlag(fs, &topP)
 	contextBudget := fs.Int("context-budget", 0, "Refuse the request unless estimated prompt plus max tokens fit in n tokens; n may not exceed the runner context, which the runtime profile owns")
 	think := fs.Bool("think", false, "Allow model thinking output when supported")
 	asJSON := fs.Bool("json", false, "Emit compact chat JSON with runtime, admission, and host timing")
@@ -753,6 +828,7 @@ func (h *Handlers) Chat(args []string) error {
 	if *temperature >= 0 {
 		req.Temperature = temperature
 	}
+	req.TopP = topP
 	client, err := h.newLoopbackClient()
 	if err != nil {
 		return err

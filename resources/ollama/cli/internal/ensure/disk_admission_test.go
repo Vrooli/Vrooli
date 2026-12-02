@@ -359,6 +359,12 @@ func TestDiskAdmissionAbandonRetainsActiveLeaseDuringStaleWorkerWrites(t *testin
 }
 
 func TestDiskAdmissionRunsPinnedPullAndCompletesOnlyAfterAliasRemoval(t *testing.T) {
+	t.Run("registry tag", func(t *testing.T) { testDiskAdmissionPinnedPull(t, false) })
+	t.Run("saved manifest", func(t *testing.T) { testDiskAdmissionPinnedPull(t, true) })
+}
+
+func testDiskAdmissionPinnedPull(t *testing.T, saved bool) {
+	t.Helper()
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "blobs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -368,6 +374,8 @@ func TestDiskAdmissionRunsPinnedPullAndCompletesOnlyAfterAliasRemoval(t *testing
 	models := map[string]bool{}
 	var alias string
 	var pullInsecure, deleted bool
+	job := &fakeDiskJobLease{}
+	broker := &fakeDiskAdmitter{lease: job}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/tags", func(w http.ResponseWriter, _ *http.Request) {
 		rows := make([]ModelInfo, 0, len(models))
@@ -388,6 +396,28 @@ func TestDiskAdmissionRunsPinnedPullAndCompletesOnlyAfterAliasRemoval(t *testing
 			return
 		}
 		alias, pullInsecure = req.Name, req.Insecure
+		host, ref, ok := strings.Cut(req.Name, "/")
+		repo, tag, tagged := strings.Cut(ref, ":")
+		if !ok || !tagged || !strings.HasPrefix(host, "127.0.0.1:") || broker.request.JobID == "" {
+			http.Error(w, "pinned pull requires a reserved loopback target", http.StatusBadRequest)
+			return
+		}
+		pinnedRequest, err := http.NewRequestWithContext(r.Context(), http.MethodGet, "http://"+host+"/v2/"+repo+"/manifests/"+tag, nil)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		response, err := http.DefaultClient.Do(pinnedRequest)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer response.Body.Close()
+		served, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode != http.StatusOK || !bytes.Equal(served, manifestBytes) {
+			http.Error(w, "pinned registry did not serve the exact manifest", http.StatusBadGateway)
+			return
+		}
 		models[alias] = true
 		_, _ = fmt.Fprintln(w, `{"status":"success"}`)
 	})
@@ -408,16 +438,25 @@ func TestDiskAdmissionRunsPinnedPullAndCompletesOnlyAfterAliasRemoval(t *testing
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	client := &Client{BaseURL: srv.URL, HTTP: http.DefaultClient}
-	job := &fakeDiskJobLease{}
-	broker := &fakeDiskAdmitter{lease: job}
-	a := &DiskAdmission{Broker: broker, Root: root, Client: client, Fetch: preflightFunc(func(context.Context, string, string) ([]byte, error) { return manifestBytes, nil })}
-	err := runWithPullAdmission(context.Background(), Config{Models: []policy.DirectModelRequest{{Name: "model:latest"}}}, client, io.Discard, nil, a.Admit)
+	a := &DiskAdmission{Broker: broker, Root: root, Client: client, Fetch: preflightFunc(func(context.Context, string, string) ([]byte, error) {
+		if saved {
+			return nil, errors.New("mutable tag lookup attempted during saved-manifest restore")
+		}
+		return manifestBytes, nil
+	})}
+	admit := a.Admit
+	if saved {
+		admit = func(ctx context.Context, modelRef string) (PullLease, error) {
+			return a.admit(ctx, modelRef, wantDigest, manifestBytes)
+		}
+	}
+	err := runWithPullAdmission(context.Background(), Config{Models: []policy.DirectModelRequest{{Name: "model:latest"}}}, client, io.Discard, nil, admit)
 	if err != nil {
 		t.Fatal(err)
 	}
 	manifestPath := filepath.Join(root, "manifests", RegistryHost, "library", "model", "latest")
-	if _, err := os.Stat(manifestPath); err != nil {
-		t.Fatalf("atomically published target manifest: %v", err)
+	if installed, err := os.ReadFile(manifestPath); err != nil || "sha256:"+sha256Hex(installed) != wantDigest {
+		t.Fatalf("atomically published target manifest digest or read error: %v", err)
 	}
 	if !pullInsecure || !deleted || alias == "" || models[alias] || !models["model:latest"] {
 		t.Fatalf("pull/install lifecycle insecure=%t deleted=%t alias=%q models=%v", pullInsecure, deleted, alias, models)

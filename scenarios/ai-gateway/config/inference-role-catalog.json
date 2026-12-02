@@ -570,6 +570,21 @@
         }
       ]
     },
+    "write.git_control_tower_release": {
+      "description": "Draft grounded Git Control Tower release text and organize large branch comparisons on a local writing model, allowing bounded CPU prefill and structured decoding.",
+      "timeout_ms": 600000,
+      "sampling": {
+        "temperature": 0.2,
+        "overridable": false
+      },
+      "candidates": [
+        {
+          "provider": "ollama",
+          "resource_role": "write.default",
+          "reason": "Use the local writing model for a confidential release packet; the longer CPU deadline belongs to release generation."
+        }
+      ]
+    },
     "write.diverse": {
       "description": "Diversity-controlled prose generation: one request returns k candidate drafts with verbalized hints. Hosted-first, inverting write.default, because diversity gains are emergent with model capability \u2014 a small local rung would underperform on the technique this role exists to serve. Candidate count is carried by instruction; the schema subset cannot enforce it.",
       "timeout_ms": 300000,
@@ -627,6 +642,21 @@
           "provider": "ollama",
           "resource_role": "code.local",
           "reason": "Local fallback for a host with no hosted credential. Every authored generator is validated before storage \u2014 determinism, declared parameters, no active content, composition at both small and large sizes \u2014 so a weaker candidate costs a rejection rather than a bad artifact."
+        }
+      ]
+    },
+    "code.longcontext": {
+      "description": "Explicit-only long-context coding and analysis on SubQ Savant's 4M-token window. Callers must name this role deliberately; it is never a default or fallback target.",
+      "timeout_ms": 300000,
+      "sampling": {
+        "temperature": 1,
+        "overridable": false
+      },
+      "candidates": [
+        {
+          "provider": "subq",
+          "resource_role": "code.longcontext",
+          "reason": "SubQ Savant currently leads on ultra-long-context repository and agent-history work, but it is a preview model and is never selected by default. The resource policy owns the concrete model and its terms gate."
         }
       ]
     },

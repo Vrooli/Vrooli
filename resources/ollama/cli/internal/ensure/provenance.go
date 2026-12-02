@@ -39,7 +39,7 @@ func recordModelInstallProvenance(modelRoot string, pull *PinnedPull, model Mode
 	if pull == nil || pull.repository == "" || pull.tag == "" || pull.digest == "" {
 		return errors.New("pinned pull is unavailable for provenance receipt")
 	}
-	if strings.TrimSpace(model.Name) == "" || model.Size <= 0 || model.Digest == "" || model.Digest != pull.ManifestDigest() {
+	if strings.TrimSpace(model.Name) == "" || model.Size <= 0 || !matchesManifestDigest(model.Digest, pull.ManifestDigest()) {
 		return errors.New("installed model identity does not match the verified pinned manifest")
 	}
 	if verifiedAt.IsZero() {

@@ -55,6 +55,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `chat.quality` | typed_value | 240000 | 1 |
 | `chat.uncensored` | typed_value | 240000 | 1 |
 | `classify.fast` | typed_value | 45000 | 4 |
+| `code.longcontext` | typed_value | 300000 | 1 |
 | `decide.accurate` | decision | 120000 | 6 |
 | `decide.candidates` | decision | 120000 | 15 |
 | `decide.fast` | decision | 30000 | 5 |
@@ -78,6 +79,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `ux.visual-critique` | typed_value | 90000 | 1 |
 | `write.default` | typed_value | 240000 | 4 |
 | `write.diverse` | typed_value | 300000 | 4 |
+| `write.git_control_tower_release` | typed_value | 600000 | 1 |
 
 ## Providers
 
@@ -89,6 +91,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `openrouter` | openai-compatible | remote | yes | yes |
 | `orcarouter` | openai-compatible | remote | yes | no |
 | `pii-detector` | pii-detector | local | no | no |
+| `subq` | openai-compatible | remote | yes | no |
 
 ## Role to Candidate Matrix
 
@@ -121,6 +124,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `classify.fast` | `openrouter` | `classify.routing` | Hosted classification fallback when the local resource is unavailable. |
 | `classify.fast` | `orcarouter` | `classify.routing` | Hosted OrcaRouter classification fallback when the local resource is unavailable and OpenRouter is not preferred. |
 | `classify.fast` | `lpbs` | `classify.fast` | Subscription-backed metered fallback when local and operator BYOK routes are unavailable. (role `classify.fast`, provider `lpbs`) |
+| `code.longcontext` | `subq` | `code.longcontext` | SubQ Savant currently leads on ultra-long-context repository and agent-history work, but it is a preview model and is never selected by default. The resource policy owns the concrete model and its terms gate. |
 | `decide.accurate` | `ollaya` | `decide.local.accurate` | Winnow-E4B is the most accurate open decision model; skipped until it is pulled (8 GB, ~9 GB VRAM for GPU). |
 | `decide.accurate` | `ollaya` | `decide.jev.edenai` | Hosted TypeSafe Jev through Eden AI. |
 | `decide.accurate` | `ollaya` | `decide.jev.typesafe` | Hosted TypeSafe Jev direct. |
@@ -188,6 +192,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `write.diverse` | `orcarouter` | `write.default` | Hosted OrcaRouter diversity fallback at a different gateway. |
 | `write.diverse` | `lpbs` | `write.diverse` | Subscription-backed metered fallback, ordered ahead of the local rung because capability matters more than locality for this role specifically. |
 | `write.diverse` | `ollama` | `write.default` | Local last resort so a host with no credential still gets candidates rather than a failure. Expect measurably lower diversity here; the role's own description says so. |
+| `write.git_control_tower_release` | `ollama` | `write.default` | Use the local writing model for a confidential release packet; the longer CPU deadline belongs to release generation. |
 
 ## Semantic Escalation Candidates (Caller Opt-In)
 

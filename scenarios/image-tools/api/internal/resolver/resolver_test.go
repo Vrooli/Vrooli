@@ -82,6 +82,34 @@ func TestResolveForceCPUOnGPUHost(t *testing.T) {
 	}
 }
 
+func TestResolveRejectsUndeclaredBackendForPinnedPipeline(t *testing.T) {
+	reg, err := models.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	be := backends.New()
+	for _, provider := range []fakeProvider{
+		{name: "diffusers", ops: []string{"text_to_image"}, down: true},
+		{name: "stable-diffusion.cpp", ops: []string{"text_to_image"}},
+	} {
+		if err := be.Register(provider); err != nil {
+			t.Fatal(err)
+		}
+	}
+	host := cpuHost()
+	host.GPUs = []capabilities.GPU{{VRAMBytes: 16 << 30}}
+	const modelID = "flux-2-klein-4b"
+	_, err = New(reg, be, allowRightsForTest).Resolve(context.Background(), Request{
+		Operation:     "text_to_image",
+		Host:          host,
+		ModelOverride: modelID,
+		IsEnabled:     func(id string) bool { return id == modelID },
+	})
+	if !errors.Is(err, backends.ErrNoneAvailable) {
+		t.Fatalf("expected unavailable native provider, got %v", err)
+	}
+}
+
 func (p fakeCloudProvider) IsCloud() bool { return true }
 
 // newResolver builds a resolver over the real registry and a backend registry

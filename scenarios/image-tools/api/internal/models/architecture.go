@@ -27,6 +27,8 @@ const (
 	ArchSDXL Architecture = "sdxl"
 	// ArchFlux is the FLUX.1/FLUX.2 architecture family.
 	ArchFlux Architecture = "flux"
+	// ArchZImage is the Z-Image diffusion architecture.
+	ArchZImage Architecture = "z-image"
 	// ArchWan21 is the Wan 2.1 video diffusion architecture.
 	ArchWan21 Architecture = "wan21"
 	// ArchWan22 is the Wan 2.2 video diffusion architecture.
@@ -47,6 +49,7 @@ var architectures = map[Architecture]struct{}{
 	ArchSD15:             {},
 	ArchSDXL:             {},
 	ArchFlux:             {},
+	ArchZImage:           {},
 	ArchWan21:            {},
 	ArchWan22:            {},
 	ArchLTX23:            {},

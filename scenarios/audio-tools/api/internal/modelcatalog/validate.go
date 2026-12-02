@@ -1,7 +1,9 @@
 package modelcatalog
 
 import (
+	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -126,6 +128,7 @@ func (c *Catalog) validateModel(m Model, seenIDs map[string]struct{}, lookups va
 	}
 	issues = append(issues, validateModelLicense(m)...)
 	issues = append(issues, c.validateModelProviders(m)...)
+	issues = append(issues, validatePublishedArtifact(m)...)
 	issues = append(issues, validateModelEngines(m)...)
 	issues = append(issues, validateModelEngineDefaults(m)...)
 	issues = append(issues, validateModelLanguages(m)...)
@@ -161,7 +164,7 @@ func validateModelRuntime(m Model, lookups validationLookups, readinesses map[st
 	runtime, ok := lookups.runtimes[m.Runtime]
 	if !ok {
 		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime", "unknown runtime %q", m.Runtime))
-	} else if !slices.Contains(runtime.Capabilities, m.Capability) {
+	} else if !slices.Contains(runtime.Capabilities, m.Capability) && !sourceTreeDiscovery(m) {
 		issues = append(issues, newIssue(IssueUnsupportedRuntimeCapability, m.ID, "runtime", "runtime %q does not support capability %q", m.Runtime, m.Capability))
 	}
 	if m.RuntimeModelID != "" && strings.TrimSpace(m.RuntimeModelID) != m.RuntimeModelID {
@@ -170,16 +173,22 @@ func validateModelRuntime(m Model, lookups validationLookups, readinesses map[st
 	if m.RuntimeServedModelID != "" && (strings.TrimSpace(m.RuntimeServedModelID) != m.RuntimeServedModelID || m.RuntimeModelID == "") {
 		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_served_model_id", "served model id requires runtime_model_id and must not have surrounding whitespace"))
 	}
+	offlineSherpa := m.BatchAdapterID == "sherpa-offline-pcm"
 	if m.RuntimeCompositionSHA256 != "" &&
-		(!runtimeCompositionPattern.MatchString(m.RuntimeCompositionSHA256) || m.RuntimeModelID == "" || len(m.EngineIDs) == 0) {
-		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_composition_sha256", "composition requires a lowercase SHA-256, a runtime model ID, and a bound engine"))
+		(!runtimeCompositionPattern.MatchString(m.RuntimeCompositionSHA256) || m.RuntimeModelID == "" || (len(m.EngineIDs) == 0 && !offlineSherpa)) {
+		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_composition_sha256", "composition requires a lowercase SHA-256, a runtime model ID, and an engine or offline adapter binding"))
 	}
 	if m.BatchAdapterID != "" {
 		knownAdapters := stringSet(BatchAdapterIDs)
 		if _, ok := knownAdapters[m.BatchAdapterID]; !ok {
 			issues = append(issues, newIssue(IssueInvalidBatchAdapter, m.ID, "batch_adapter_id", "unknown batch adapter id %q", m.BatchAdapterID))
-		} else if m.Capability != CapabilitySTT || m.Runtime != "vllm" || m.RuntimeModelID == "" {
+		} else if m.BatchAdapterID == "vllm-openai-chat-audio" && (m.Capability != CapabilitySTT || m.Runtime != "vllm" || m.RuntimeModelID == "") {
 			issues = append(issues, newIssue(IssueInvalidBatchAdapter, m.ID, "batch_adapter_id", "batch adapter %q requires STT capability, vllm runtime, and runtime_model_id", m.BatchAdapterID))
+		} else if offlineSherpa &&
+			(m.Capability != CapabilitySTT || m.Runtime != "sherpa-onnx" || m.RuntimeCompositionSHA256 == "" ||
+				m.Artifact == nil || m.Artifact.Resource != "sherpa-onnx" || len(m.EngineIDs) != 0 ||
+				m.AllowDefault || len(m.ProviderIDs) != 1 || m.ProviderIDs[0] != "sherpa-stt") {
+			issues = append(issues, newIssue(IssueInvalidBatchAdapter, m.ID, "batch_adapter_id", "Sherpa offline requires an explicit sherpa-stt batch route with a managed artifact and a pinned composition"))
 		}
 	}
 	if m.Artifact != nil {
@@ -195,6 +204,18 @@ func validateModelRuntime(m Model, lookups validationLookups, readinesses map[st
 		issues = append(issues, newIssue(IssueInvalidReadiness, m.ID, "readiness", "unknown readiness %q", m.Readiness))
 	}
 	return issues
+}
+
+func sourceTreeDiscovery(m Model) bool {
+	return m.Source.Published == nil && m.DiscoveryOnly()
+}
+
+// DiscoveryOnly reports whether a pinned candidate has no serving bindings.
+func (m Model) DiscoveryOnly() bool {
+	return m.Readiness == ReadinessCandidate && len(m.ProviderIDs) == 0 && len(m.EngineIDs) == 0 &&
+		m.Artifact == nil && m.RuntimeModelID == "" &&
+		m.RuntimeServedModelID == "" && m.RuntimeCompositionSHA256 == "" && m.BatchAdapterID == "" &&
+		!m.AllowDefault && (m.Source.Published != nil || pinnedSourceTree(m.Source.URL))
 }
 
 func validateModelLicense(m Model) []Issue {
@@ -215,7 +236,7 @@ func validateModelLicense(m Model) []Issue {
 
 func (c *Catalog) validateModelProviders(m Model) []Issue {
 	var issues []Issue
-	if len(m.ProviderIDs) == 0 {
+	if len(m.ProviderIDs) == 0 && !m.DiscoveryOnly() {
 		issues = append(issues, newIssue(IssueMissingProviderID, m.ID, "provider_ids", "model must name at least one stable provider id"))
 	}
 	seen := make(map[string]struct{}, len(m.ProviderIDs))
@@ -233,6 +254,37 @@ func (c *Catalog) validateModelProviders(m Model) []Issue {
 		}
 	}
 	return issues
+}
+
+// A revision-pinned source tree can describe multi-file discovery candidates
+// whose runtime cannot be identified by a single published graph.
+func pinnedSourceTree(raw string) bool {
+	ref, err := url.Parse(raw)
+	if err != nil || ref.Scheme != "https" || ref.Host == "" || ref.User != nil ||
+		ref.RawQuery != "" || ref.ForceQuery || ref.Fragment != "" {
+		return false
+	}
+	_, revision, found := strings.Cut(ref.Path, "/tree/")
+	_, err = hex.DecodeString(revision)
+	return found && (len(revision) == 40 || len(revision) == 64) && err == nil && revision == strings.ToLower(revision)
+}
+
+func validatePublishedArtifact(m Model) []Issue {
+	published := m.Source.Published
+	if published == nil {
+		return nil
+	}
+	ref, err := url.Parse(published.URL)
+	_, revisionErr := hex.DecodeString(published.Revision)
+	if err != nil || ref.Scheme != "https" || ref.Host == "" || ref.User != nil ||
+		ref.RawQuery != "" || ref.ForceQuery || ref.Fragment != "" ||
+		(len(published.Revision) != 40 && len(published.Revision) != 64) || revisionErr != nil ||
+		published.Revision != strings.ToLower(published.Revision) ||
+		!strings.Contains(ref.Path, "/"+published.Revision+"/") ||
+		!validShortlistDigest(published.SHA256) || published.Bytes == 0 {
+		return []Issue{newIssue(IssueInvalidArtifact, m.ID, "source.published_artifact", "published artifact requires a revision-pinned HTTPS URL, canonical SHA-256, and positive bytes")}
+	}
+	return nil
 }
 
 func validateModelEngines(m Model) []Issue {

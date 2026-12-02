@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
+	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/runtimeprofile"
@@ -113,6 +114,9 @@ func newHandlers(t *testing.T, client *fakeClient, env map[string]string) (*Hand
 		env[envLockDir] = t.TempDir()
 	}
 	h := &Handlers{
+		ModelFencePaths: func() (modelretention.Paths, error) {
+			return modelretention.Paths{FenceDir: env[envLockDir]}, nil
+		},
 		NewClient:         func() Client { return client },
 		NewLoopbackClient: func() (Client, error) { return client, nil },
 		GetEnv:            func(k string) string { return env[k] },
@@ -147,6 +151,39 @@ func TestEmbedJSONOutput(t *testing.T) {
 	}
 	if len(got.Embedding) != 3 {
 		t.Fatalf("embedding length = %d, want 3 (raw=%q)", len(got.Embedding), stdout.String())
+	}
+}
+
+func TestEmbedJSONBindsProviderModelEcho(t *testing.T) {
+	for _, tc := range []struct {
+		echo      string
+		wantError bool
+	}{
+		{echo: "nomic-embed-text"},
+		{echo: "embeddinggemma:latest", wantError: true},
+	} {
+		t.Run(tc.echo, func(t *testing.T) {
+			client := &fakeClient{embedBatch: func(context.Context, string, []string, map[string]any) (ensure.EmbedResponse, error) {
+				return ensure.EmbedResponse{Model: tc.echo, Embeddings: [][]float64{{0.1}}}, nil
+			}}
+			h, stdout, _ := newHandlers(t, client, nil)
+			err := h.Embed([]string{"--model", "nomic-embed-text:latest", "--input", "hello", "--json"})
+			if tc.wantError {
+				if err == nil || !strings.Contains(err.Error(), "provider returned model") || stdout.Len() != 0 {
+					t.Fatalf("mismatch emitted %q, error = %v", stdout.String(), err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var response struct {
+				Model string `json:"model"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &response); err != nil || response.Model != tc.echo {
+				t.Fatalf("provider echo missing from %q: %v", stdout.String(), err)
+			}
+		})
 	}
 }
 
@@ -832,6 +869,57 @@ func TestGenerateRejectsPlannedArtifactDigestChangeBeforeProvider(t *testing.T) 
 	}
 }
 
+func TestEmbedRejectsPlannedArtifactDigestChangeBeforeProvider(t *testing.T) {
+	client := &fakeClient{embedBatch: func(context.Context, string, []string, map[string]any) (ensure.EmbedResponse, error) {
+		t.Fatal("provider called with a mismatched artifact digest")
+		return ensure.EmbedResponse{}, nil
+	}}
+	h, _, _ := newHandlers(t, client, policyEnv(t))
+	err := h.Embed([]string{
+		"--model", "nomic-embed-text:latest", "--expected-artifact-digest", strings.Repeat("e", 64),
+		"--require-loopback", "--input", "hello",
+	})
+	if err == nil || !strings.Contains(err.Error(), "planned artifact digest") {
+		t.Fatalf("expected a planned artifact digest refusal, got %v", err)
+	}
+}
+
+func TestEmbedDiscardsVectorsIfPinnedArtifactChangesDuringCall(t *testing.T) {
+	const model = "nomic-embed-text:latest"
+	client := &fakeClient{}
+	h, stdout, _ := newHandlers(t, client, policyEnv(t))
+	var digest string
+	for _, item := range client.inventory {
+		if item.Name == model {
+			digest = item.Digest
+		}
+	}
+	if digest == "" {
+		t.Fatal("missing fixture digest")
+	}
+	var called bool
+	client.embedBatch = func(context.Context, string, []string, map[string]any) (ensure.EmbedResponse, error) {
+		called = true
+		paths, err := h.ModelFencePaths()
+		if err != nil {
+			t.Fatal(err)
+		}
+		release, err := (modelretention.Fence{Dir: paths.FenceDir}).AcquireEviction(model)
+		if release != nil {
+			release()
+		}
+		if !errors.Is(err, modelretention.ErrModelInUse) {
+			t.Fatalf("expected pinned request to hold model fence, got %v", err)
+		}
+		client.inventory = []ensure.ModelInfo{{Name: model, Digest: strings.Repeat("e", 64)}}
+		return ensure.EmbedResponse{Model: model, Embeddings: [][]float64{{1}}}, nil
+	}
+	err := h.Embed([]string{"--model", model, "--expected-artifact-digest", digest, "--json", "--input", "hello"})
+	if !called || err == nil || !strings.Contains(err.Error(), "verify model after embedding") || stdout.Len() != 0 {
+		t.Fatalf("called=%v error=%v output=%q", called, err, stdout.String())
+	}
+}
+
 func TestEmbedRequiresModel(t *testing.T) {
 	h, _, _ := newHandlers(t, &fakeClient{}, nil)
 	err := h.Embed([]string{"--input", "hi"})
@@ -977,6 +1065,20 @@ func TestEmbedSurfacesUpstreamError(t *testing.T) {
 	}
 }
 
+func TestGatewayRejectsInvalidTopPBeforeDispatch(t *testing.T) {
+	h, _, _ := newHandlers(t, &fakeClient{}, nil)
+	for name, run := range map[string]func([]string) error{"generate": h.Generate, "chat": h.Chat} {
+		for _, invalid := range []string{"-1", "0", "1.01", "NaN", "+Inf", "text"} {
+			t.Run(name+"/"+invalid, func(t *testing.T) {
+				err := run([]string{"--top-p", invalid})
+				if err == nil || !strings.Contains(err.Error(), "must be greater than 0 and at most 1") {
+					t.Fatalf("error = %v, want top-p validation error", err)
+				}
+			})
+		}
+	}
+}
+
 func TestGenerateJSONOutput(t *testing.T) {
 	client := &fakeClient{
 		generate: func(_ context.Context, in ensure.GenerateRequest) (ensure.GenerateResponse, error) {
@@ -988,6 +1090,9 @@ func TestGenerateJSONOutput(t *testing.T) {
 			}
 			if in.Temperature == nil || *in.Temperature != 0.25 {
 				t.Errorf("temperature = %v, want 0.25", in.Temperature)
+			}
+			if in.TopP == nil || *in.TopP != 1 {
+				t.Errorf("top_p = %v, want 1", in.TopP)
 			}
 			if in.Think == nil || *in.Think {
 				t.Errorf("think = %v, want false", in.Think)
@@ -1006,7 +1111,7 @@ func TestGenerateJSONOutput(t *testing.T) {
 		cpu := float64(sampleCount)
 		return &HostPressureSample{ObservedAt: time.Unix(int64(sampleCount), 0).UTC().Format(time.RFC3339), MemAvailableBytes: &free, CPUSomeAvg10: &cpu}
 	}
-	if err := h.Generate([]string{"--model", "llama3.2:1b", "--prompt", "hi", "--max-tokens", "123", "--temperature", "0.25", "--context-budget", "4096", "--json"}); err != nil {
+	if err := h.Generate([]string{"--model", "llama3.2:1b", "--prompt", "hi", "--max-tokens", "123", "--temperature", "0.25", "--top-p", "1", "--context-budget", "4096", "--json"}); err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
 	var got struct {
@@ -1514,6 +1619,9 @@ func TestChatRoleResolvesModelAndForwardsControls(t *testing.T) {
 			if in.Temperature == nil || *in.Temperature != 0.25 {
 				t.Errorf("temperature = %v, want 0.25", in.Temperature)
 			}
+			if in.TopP == nil || *in.TopP != 0.95 {
+				t.Errorf("top_p = %v, want 0.95", in.TopP)
+			}
 			if in.Think == nil || *in.Think != false {
 				t.Errorf("think = %v, want false", in.Think)
 			}
@@ -1525,7 +1633,7 @@ func TestChatRoleResolvesModelAndForwardsControls(t *testing.T) {
 		},
 	}
 	h, stdout, _ := newHandlers(t, client, env)
-	if err := h.Chat([]string{"--role", "summarize.default", "--system", "be concise", "--prompt", "hello", "--max-tokens", "123", "--temperature", "0.25", "--json"}); err != nil {
+	if err := h.Chat([]string{"--role", "summarize.default", "--system", "be concise", "--prompt", "hello", "--max-tokens", "123", "--temperature", "0.25", "--top-p", "0.95", "--json"}); err != nil {
 		t.Fatalf("Chat: %v", err)
 	}
 	var got struct {
@@ -2084,6 +2192,31 @@ func TestEmbedShortInputIsNotReportedTruncated(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), `"truncated":false`) {
 		t.Fatalf("stdout = %s", stdout.String())
+	}
+}
+
+type strictEmbedClient struct {
+	*fakeClient
+}
+
+func (strictEmbedClient) EmbedBatchRejectOverflow(context.Context, string, []string, map[string]any, int) (ensure.EmbedResponse, error) {
+	limit := runtimeprofile.Current().ContextTokens("nomic-embed-text:latest")
+	return ensure.EmbedResponse{Embeddings: [][]float64{{1}}, PromptEvalCount: limit}, nil
+}
+
+func TestEmbedRejectOverflowRequiresStrictTransportAndReportsExactLimit(t *testing.T) {
+	base := &fakeClient{}
+	h, stdout, _ := newHandlers(t, base, policyEnv(t))
+	args := []string{"--role", "embedding.default", "--input", "sample", "--reject-overflow", "--json"}
+	if err := h.Embed(args); err == nil || !strings.Contains(err.Error(), "does not support overflow rejection") {
+		t.Fatalf("unsupported strict transport response: %v", err)
+	}
+	h.NewLoopbackClient = func() (Client, error) { return strictEmbedClient{base}, nil }
+	if err := h.Embed(args); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), `"truncated":false`) {
+		t.Fatalf("exact-context success must be reported as untruncated: %s", stdout.String())
 	}
 }
 

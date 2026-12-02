@@ -54,6 +54,10 @@ func governedModelRegistryIDs(root string) governedModelRegistry {
 		return governedModelRegistry{}
 	}
 	loaderText, validatorText, testText := string(loader), string(validator), string(tests)
+	defaultTestText := testText
+	if defaults, ok := readScenarioFile(root, "api/internal/modelcatalog/catalog_defaults_test.go"); ok {
+		defaultTestText += "\n" + string(defaults)
+	}
 	if !strings.Contains(loaderText, "func Load(raw []byte)") ||
 		!strings.Contains(loaderText, `SupportedSchemaVersion = "`+seed.SchemaVersion+`"`) ||
 		!strings.Contains(loaderText, "c.Validate()") ||
@@ -61,12 +65,12 @@ func governedModelRegistryIDs(root string) governedModelRegistry {
 		!strings.Contains(validatorText, "func (c *Catalog) ValidationIssues()") ||
 		!strings.Contains(testText, "TestEmbeddedSeedIsValid") ||
 		!strings.Contains(testText, "TestDocsMatchRenderer") ||
-		!strings.Contains(testText, "TestSummarizeRecordsMirrorResourceOllamaPolicy") ||
-		!strings.Contains(testText, "model-policy.json") ||
-		!strings.Contains(testText, "resource-ollama") ||
-		!strings.Contains(testText, "Fallbacks []string") ||
-		!strings.Contains(testText, "Model     string") ||
-		!strings.Contains(testText, "summarize.default") {
+		!strings.Contains(defaultTestText, "TestSummarizeRecordsMirrorResourceOllamaPolicy") ||
+		!strings.Contains(defaultTestText, "model-policy.json") ||
+		!strings.Contains(defaultTestText, "resource-ollama") ||
+		!strings.Contains(defaultTestText, "Fallbacks []string") ||
+		!strings.Contains(defaultTestText, "Model     string") ||
+		!strings.Contains(defaultTestText, "summarize.default") {
 		return governedModelRegistry{}
 	}
 	return governedModelRegistry{

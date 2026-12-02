@@ -142,13 +142,6 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	if err := e.ensureRuntimeModel(ctx, model, job.ID, pl.AutoAcquire); err != nil {
 		return admission, err
 	}
-	// The safety review reads weights of its own. They are acquired here, in
-	// admission and before any lease, so waiting for them (or for the smoke
-	// capacity that checks them) reads as admitting, can be returned to the
-	// queue for a restart, and never happens after output already exists.
-	if err := e.acquireReviewModels(ctx, job, model.CapabilityLabels.NSFWCapable); err != nil {
-		return admission, err
-	}
 	if e.deps.ModelRuntimeReadiness != nil {
 		if ready, state := e.deps.ModelRuntimeReadiness(ctx, model.ID); !ready {
 			return admission, fmt.Errorf("%w: %q (%s)", ErrModelNotRuntimeReady, model.ID, state)
@@ -236,6 +229,16 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	local := bsel.Tier == backends.TierLocalCPU || bsel.Tier == backends.TierLocalGPU
 	if e.deps.Disk == nil {
 		return admission, errors.New("ai: shared host disk admission is unavailable; refusing output generation")
+	}
+	if local && e.deps.Memory != nil {
+		if err := validateModelMemoryBudget(model); err != nil {
+			return admission, err
+		}
+	}
+	// Acquire safety-review weights after validating the execution route and
+	// before taking job leases or producing output.
+	if err := e.acquireReviewModels(ctx, job, model.CapabilityLabels.NSFWCapable); err != nil {
+		return admission, err
 	}
 	if e.deps.Disk != nil {
 		rootProvider, ok := e.deps.Store.(interface {
@@ -477,7 +480,11 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 		}))
 		if lease.DegradeToCPU {
 			if pl.RequireGPU {
-				return admission, fmt.Errorf("%w: capacity admission denied or deferred GPU execution for model %q", jobs.ErrCapacityBusy, model.ID)
+				detail := strings.Join(lease.Warnings, "; ")
+				if detail == "" {
+					detail = "capacity admission denied or deferred GPU execution"
+				}
+				return admission, fmt.Errorf("%w: model %q requires GPU: %s", jobs.ErrCapacityBusy, model.ID, detail)
 			}
 			if !model.Hardware.CPUCapable {
 				return admission, fmt.Errorf("%w: GPU capacity unavailable; model %q has no CPU execution path", jobs.ErrCapacityBusy, model.ID)
@@ -715,6 +722,13 @@ func (e *Engine) admitModelMemory(group *leaseGroup, model models.Model, owner s
 	return err
 }
 
+func validateModelMemoryBudget(model models.Model) error {
+	if model.Hardware.MinRAMGB <= 0 || model.Hardware.MinRAMGB > 1024 {
+		return fmt.Errorf("ai: model %q requires a bounded host RAM budget before local execution", model.ID)
+	}
+	return nil
+}
+
 // admitModelMemoryFloor reserves the model's declared RAM or a higher phase
 // floor and returns its lease for an owner that later shrinks it.
 func (e *Engine) admitModelMemoryFloor(group *leaseGroup, model models.Model, owner string, local bool, floor int64) (capacity.MemoryLease, error) {
@@ -738,8 +752,8 @@ func (e *Engine) admitModelMemoryFloor(group *leaseGroup, model models.Model, ow
 		}
 	}
 	if local && e.deps.Memory != nil {
-		if model.Hardware.MinRAMGB <= 0 || model.Hardware.MinRAMGB > 1024 {
-			return nil, fmt.Errorf("ai: model %q requires a bounded host RAM budget before local execution", model.ID)
+		if err := validateModelMemoryBudget(model); err != nil {
+			return nil, err
 		}
 		lease, err := e.deps.Memory(group.ctx, owner, max(int64(model.Hardware.MinRAMGB)<<30, floor))
 		if err != nil {

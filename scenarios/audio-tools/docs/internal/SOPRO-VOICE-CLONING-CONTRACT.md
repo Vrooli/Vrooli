@@ -70,6 +70,18 @@ source, bounded transport decoding, and a managed qualified engine before
 exposure. Account authentication alone cannot establish who appears in a
 recording.
 
+The internal service also has a separate project-synthetic authority path for
+an explicitly owner-allowlisted fictional character source. It binds the
+project ID, character ID, source ID, provider/model and exact PCM digest; an
+independently authenticated project maintainer separately approves one local
+attempt. It does not claim that maintainer is the speaker. The self-voice
+approval method rejects this purpose, and the project path has no default
+grants, HTTP ingress, persistent reference store or reusable receipt. The
+composition that supplies a grant must establish the source's Audio Tools
+generation provenance and project authority before configuring it. This is an
+internal boundary seam only; AV11 has not wired a production operation or
+used it for model inference.
+
 ## Privately staged Voices audition
 
 The `audio_lab` build accepts an explicitly injected audition service. Default

@@ -307,7 +307,20 @@ func StableDiffusionCpp(req backends.Request, modelDir string) ([]string, error)
 	if len(req.Adapters) > 0 {
 		return nil, fmt.Errorf("stable-diffusion.cpp does not support conditioning adapters; use a diffusers-backed model for LoRA/ControlNet/IP-Adapter")
 	}
-	args := []string{"-m", sdModelArg(modelDir), "-o", req.Output.LocalPath, "-p", StrParam(req, "prompt")}
+	var args []string
+	if parts := req.Model.Runtime.ImageArtifacts; parts != nil {
+		if err := req.Model.ValidateNativeImageArtifacts(); err != nil {
+			return nil, err
+		}
+		args = []string{
+			"--diffusion-model", filepath.Join(modelDir, parts.Diffusion),
+			"--llm", filepath.Join(modelDir, parts.TextEncoder),
+			"--vae", filepath.Join(modelDir, parts.VAE),
+		}
+	} else {
+		args = []string{"-m", sdModelArg(modelDir)}
+	}
+	args = append(args, "-o", req.Output.LocalPath, "-p", StrParam(req, "prompt"))
 	if !req.GPU {
 		// A GPU-capable sd launcher can also serve CPU work. Explicitly pin
 		// compute AND parameter placement; offload-to-cpu alone retains GPU compute.
@@ -319,13 +332,35 @@ func StableDiffusionCpp(req backends.Request, modelDir string) ([]string, error)
 			args = append(args, "-t", strconv.Itoa(req.CPUThreads))
 		}
 	}
+	if profile := req.Model.Runtime.ImageGPU; profile != nil && req.GPU && req.Operation == "text_to_image" {
+		if err := req.Model.ValidateNativeImageGPU(); err != nil {
+			return nil, err
+		}
+		if profile.OffloadWeightsToCPU {
+			args = append(args, "--offload-to-cpu")
+		}
+		if profile.DiffusionFlashAttention {
+			args = append(args, "--diffusion-fa")
+		}
+	}
 	if neg := StrParam(req, "negative_prompt"); neg != "" {
 		args = append(args, "-n", neg)
 	}
-	if cfg := StrParam(req, "cfg_scale"); cfg != "" {
+	cfg := StrParam(req, "cfg_scale")
+	defaultSteps := 20
+	if sampling := req.Model.Runtime.ImageSampling; sampling != nil && req.Operation == "text_to_image" {
+		if err := req.Model.ValidateNativeImageSampling(); err != nil {
+			return nil, err
+		}
+		defaultSteps = sampling.Steps
+		if cfg == "" {
+			cfg = strconv.FormatFloat(sampling.CFGScale, 'f', -1, 64)
+		}
+	}
+	if cfg != "" {
 		args = append(args, "--cfg-scale", cfg)
 	}
-	args = append(args, "--steps", strconv.Itoa(IntParam(req, "steps", 20)))
+	args = append(args, "--steps", strconv.Itoa(IntParam(req, "steps", defaultSteps)))
 	args = append(args, "-W", strconv.Itoa(IntParam(req, "width", 512)))
 	args = append(args, "-H", strconv.Itoa(IntParam(req, "height", 512)))
 	if seed := StrParam(req, "seed"); seed != "" {

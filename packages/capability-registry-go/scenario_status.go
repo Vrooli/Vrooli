@@ -2,18 +2,20 @@ package capabilityregistry
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
 
-// ScenarioStatusChecker implements the standard scenario capability
-// check using the control-plane status command. It bounds the command with the
-// caller context and a short default timeout.
+// ScenarioStatusChecker probes a resolved scenario health endpoint. It never
+// invokes a host control-plane command and bounds URL resolution plus HTTP
+// readiness with the caller context and a short default timeout.
 type ScenarioStatusChecker struct {
 	Scenario string
-	CLIPath  string
-	Runner   CommandRunner
+	Resolve  func(context.Context, string) (string, error)
+	Client   *http.Client
 	Timeout  time.Duration
 }
 
@@ -23,16 +25,10 @@ func (c ScenarioStatusChecker) ScenarioSlug() string { return strings.TrimSpace(
 func (c ScenarioStatusChecker) Check(ctx context.Context) (Status, string) {
 	scenario := strings.TrimSpace(c.Scenario)
 	if scenario == "" {
-		return StatusUnavailable, "scenario is unavailable; start it with the operator action"
+		return StatusUnknown, "scenario URL is not configured"
 	}
-
-	cliPath := strings.TrimSpace(c.CLIPath)
-	if cliPath == "" {
-		cliPath = "vrooli"
-	}
-	runner := c.Runner
-	if runner == nil {
-		runner = ExecCommandRunner{}
+	if c.Resolve == nil {
+		return StatusUnknown, scenario + " URL resolver is not configured"
 	}
 	timeout := c.Timeout
 	if timeout <= 0 {
@@ -40,21 +36,32 @@ func (c ScenarioStatusChecker) Check(ctx context.Context) (Status, string) {
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-
-	result, err := runner.Run(checkCtx, cliPath, "scenario", "status", scenario, "--json")
+	base, err := c.Resolve(checkCtx, scenario)
 	if err != nil {
-		return StatusUnavailable, scenario + " is unavailable; start it with the operator action"
+		return StatusUnknown, fmt.Sprintf("%s URL could not be resolved: %v", scenario, err)
 	}
-	var payload struct {
-		Scenario struct {
-			Status string `json:"status"`
-		} `json:"scenario"`
+	parsed, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return StatusUnknown, scenario + " URL is invalid"
 	}
-	if err := json.Unmarshal(result.Stdout, &payload); err != nil {
-		return StatusUnavailable, scenario + " status was not valid JSON"
+	parsed.Path = strings.TrimRight(parsed.Path, "/") + "/health"
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
+	client := c.Client
+	if client == nil {
+		client = &http.Client{Timeout: timeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	if strings.EqualFold(payload.Scenario.Status, "running") || strings.EqualFold(payload.Scenario.Status, "healthy") {
-		return StatusAvailable, scenario + " is healthy"
+	req, err := http.NewRequestWithContext(checkCtx, http.MethodGet, parsed.String(), nil)
+	if err != nil {
+		return StatusUnknown, scenario + " health URL is invalid"
 	}
-	return StatusUnavailable, scenario + " is not running; start it with the operator action"
+	resp, err := client.Do(req)
+	if err != nil {
+		return StatusUnavailable, scenario + " health endpoint is unreachable"
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+		return StatusAvailable, scenario + " health endpoint is responding"
+	}
+	return StatusUnavailable, fmt.Sprintf("%s health endpoint returned HTTP %d", scenario, resp.StatusCode)
 }

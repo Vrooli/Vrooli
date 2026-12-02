@@ -1057,6 +1057,10 @@
               "description": "Optional explicit scenario path"
             },
             {
+              "name": "phase",
+              "description": "Validation phase, for example model-eval for readiness inspection"
+            },
+            {
               "name": "include-execution",
               "bool": true,
               "description": "Ask the provider to include deterministic execution where supported"

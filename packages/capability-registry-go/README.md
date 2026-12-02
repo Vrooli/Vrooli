@@ -20,6 +20,12 @@ dependency kind. It skips disabled entries and sorts the projection by stable
 ID. Overlays can add presentation labels, feature IDs, probes, and recovery
 policy without creating undeclared dependencies.
 
+The `defaults.NewManifestRegistry` constructor builds its definitions from the
+owning scenario's `service.json`. Scenario dependencies use bounded HTTP health
+probes through an injected deployment URL resolver. Resource dependencies stay
+unknown until a resource endpoint resolver is configured; application
+containers do not infer host resource state by invoking the local CLI.
+
 The registry has two check tiers: `ResolveLiveness` is cheap and safe for
 health summaries; `Resolve` performs bounded feature/readiness checks. Cached
 states retain their checked timestamp so consumers can show stale evidence
@@ -44,14 +50,8 @@ validation or in-flight resolution. The optional liveness-checker map may be a
 subset of definitions; validation rejects orphan entries and checks scenario
 target parity for entries that declare a target.
 
-`ScenarioStatusChecker` is the shared bounded checker for local,
-Vrooli-managed scenario dependencies whose status contract is the control-plane
-`vrooli scenario status <slug> --json` command. It uses the caller context, a
-default timeout equal to the registry's liveness-check budget, and an injectable
-`CommandRunner`; scenario modules only declare the target slug. Use a
-scenario-specific checker when the peer requires protocol health or when the
-consumer is packaged, remote, or deployed without the local control-plane CLI.
-Lifecycle status reports that the scenario is running; it does not prove the
-peer's API is reachable. For deployed targets, resolve a configured static or
-Bridge address through the owning discovery path and probe the peer's health
-contract, keeping target addressing with the consumer.
+`ScenarioStatusChecker` probes the resolved `/health` endpoint using the
+caller context, a bounded HTTP client, and no redirect following. Resolution
+failures return unknown, while an unreachable or non-healthy endpoint returns
+unavailable. The resolver stays injectable so deployments can provide their
+own service discovery contract without embedding host control-plane commands.

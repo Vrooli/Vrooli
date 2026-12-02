@@ -25,6 +25,7 @@ type Defaults struct {
 	LocalRole          string // ollama policy role backing local coding (code.local)
 	OrcaRouterRole     string // policy role used when OrcaRouter is selected explicitly
 	AbliterationRole   string // policy role used when Abliteration is selected explicitly
+	SubQRole           string // policy role used when SubQ is selected explicitly
 	ProviderPreference string // explicit provider id (OPENCODE_PROVIDER), empty for the default tier order
 	LegacyTargets      []string
 }
@@ -57,6 +58,7 @@ func DefaultDefaults(getenv func(string) string) Defaults {
 		LocalRole:          "code.local",
 		OrcaRouterRole:     "code.default",
 		AbliterationRole:   "research.unrestricted.default",
+		SubQRole:           "code.default",
 		ProviderPreference: strings.TrimSpace(getenv("OPENCODE_PROVIDER")),
 		LegacyTargets:      []string{"openrouter/qwen3-coder", "openrouter/qwen/qwen3-coder"},
 	}
@@ -119,6 +121,7 @@ type EnsureOptions struct {
 	HaveOpenRouter   bool
 	HaveOrcaRouter   bool
 	HaveAbliteration bool
+	HaveSubQ         bool
 	Resolver         Resolver
 	ProviderModels   ProviderModelCatalog
 	// SelectedOllamaModel commits an explicit local selection into the same
@@ -195,6 +198,7 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		useOpenRouter   bool
 		useOrcaRouter   bool
 		useAbliteration bool
+		useSubQ         bool
 	)
 
 	// Explicit operator preference wins over the default tier order. The
@@ -228,6 +232,20 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			logf("Selected Abliteration by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
 		} else {
 			logf("WARNING: OPENCODE_PROVIDER=%s requested but ABLIT_KEY is not configured", abliterationProviderID)
+		}
+	case subqProviderID:
+		if opts.HaveSubQ {
+			model, err := resolveProviderRole(ctx, "resource-subq", d.SubQRole)
+			if err != nil {
+				return false, fmt.Errorf("resolve SubQ role %q: %w", d.SubQRole, err)
+			}
+			useSubQ = true
+			provider = subqProviderID
+			chatModel = model
+			completionModel = model
+			logf("Selected SubQ by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
+		} else {
+			logf("WARNING: OPENCODE_PROVIDER=%s requested but SUBQ_API_KEY is not configured", subqProviderID)
 		}
 	}
 
@@ -350,6 +368,7 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			useOpenRouter = false
 			useOrcaRouter = false
 			useAbliteration = false
+			useSubQ = false
 			logf("Preserving explicitly selected local Ollama model %s", selectedLocalModel)
 		} else if !available {
 			localSelectionRejected = true
@@ -375,6 +394,8 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	} else if useOrcaRouter && currentProvider != orcaRouterProviderID {
 		in.Repoint = true
 	} else if useAbliteration && currentProvider != abliterationProviderID {
+		in.Repoint = true
+	} else if useSubQ && currentProvider != subqProviderID {
 		in.Repoint = true
 	}
 
@@ -410,6 +431,14 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			Name:    abliterationName,
 			NPM:     abliterationNPM,
 			BaseURL: abliterationBaseURL,
+		})
+	}
+	if opts.HaveSubQ {
+		addOpenAIProvider(OpenAIProvider{
+			ID:      subqProviderID,
+			Name:    subqName,
+			NPM:     subqNPM,
+			BaseURL: subqBaseURL,
 		})
 	}
 	if (ollamaReachable && (localModel != "" || len(extras) > 0)) || len(policyModels) > 0 {
@@ -477,6 +506,8 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		logf("Using OrcaRouter provider (provider=%s, model=%s)", provider, chatModel)
 	case useAbliteration:
 		logf("Using Abliteration provider (provider=%s, model=%s)", provider, chatModel)
+	case useSubQ:
+		logf("Using SubQ provider (provider=%s, model=%s)", provider, chatModel)
 	case useOllama:
 		logf("Self-healed OpenCode model -> %s/%s (no cloud key; local Ollama reachable)", provider, chatModel)
 	default:
@@ -484,7 +515,7 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	}
 
 	if provider == "" {
-		logf("WARNING: No usable provider credentials found. Set OPENCODE_GO_KEY, OPENROUTER_API_KEY, ORCAROUTER_API_KEY, or ABLIT_KEY, or ensure Ollama is running.")
+		logf("WARNING: No usable provider credentials found. Set OPENCODE_GO_KEY, OPENROUTER_API_KEY, ORCAROUTER_API_KEY, ABLIT_KEY, or SUBQ_API_KEY, or ensure Ollama is running.")
 	}
 	return true, nil
 }

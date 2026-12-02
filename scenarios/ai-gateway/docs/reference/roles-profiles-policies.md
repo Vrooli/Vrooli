@@ -26,7 +26,7 @@ generated rows back into prose.
 
 | Layer | Owner | Examples | Source Of Truth |
 |---|---|---|---|
-| Provider model catalog | Resource | `llama3.2`, hosted provider slugs, context windows, embedding dimensions. | `resource-ollama`, `resource-openrouter`, `resource-orcarouter`, `resource-abliteration` policy/model commands. |
+| Provider model catalog | Resource | `llama3.2`, hosted provider slugs, context windows, embedding dimensions. | `resource-ollama`, `resource-openrouter`, `resource-orcarouter`, `resource-abliteration`, `resource-subq` policy/model commands. |
 | Role mapping | Resource | `chat.default`, `summarize.default`, `embedding.default`. | Resource `model-policy.json` and resource policy CLI. |
 | Routing profile | AI Gateway | `local-first`, `privacy-sensitive`, `cheap-first`. | AI Gateway routing policy. |
 | Typed inference role | AI Gateway | `classify.fast`, `extract.structured`, `write.default`, schema subset, sampling stance, provider fallback order. | `config/inference-role-catalog.json`; candidates resolve through resource policy CLIs. |

@@ -183,7 +183,7 @@ contract. See [`../reference/validation-provider.md`](../reference/validation-pr
 
 ## Intentional Non-Goals
 
-- Replacing `resource-ollama`, `resource-openrouter`, `resource-orcarouter`, or `resource-abliteration`.
+- Replacing `resource-ollama`, `resource-openrouter`, `resource-orcarouter`, `resource-abliteration`, or `resource-subq`.
 - Becoming the catalog authority for concrete model slugs.
 - Providing end-user chat widgets; that belongs in chatbot/product
   scenarios.

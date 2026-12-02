@@ -156,7 +156,8 @@
           "when": {
             "os": "linux",
             "arch": "amd64",
-            "accel.backends": "has:vulkan"
+            "accel.backends": "has:vulkan",
+            "operator.accel_preference": "!force_cpu"
           },
           "kind": "oci-image",
           "image": "ghcr.io/ggml-org/whisper.cpp@sha256:4ebde8b234bbca79f304ffd482cbb252c55f8eb0bce18c5d502adcc78047419e",
@@ -176,6 +177,9 @@
           "url": "https://github.com/ggml-org/whisper.cpp/releases/download/v1.9.2/whisper-bin-ubuntu-x64.tar.gz",
           "sha256": "46811a3ecf584307480a220b9ef5ff81b7b22dc41577cbc274ce3afc61f753b1",
           "artifact_sha256": "b4e642e9672dc58d3cfcd28acdd0997c8f57bdb61b459308a1a6b88510b65a30",
+          "download_bytes": 9497583,
+          "max_expanded_bytes": 24519182,
+          "max_entries": 44,
           "archive": "tar.gz",
           "layout": "dir",
           "bin_path": "whisper-bin-ubuntu-x64/whisper-server",
@@ -189,6 +193,9 @@
           "url": "https://github.com/ggml-org/whisper.cpp/releases/download/v1.9.2/whisper-bin-ubuntu-arm64.tar.gz",
           "sha256": "7e26fa6a36d9174d5c0bf033ccbc026c3b5e569e2ee787058241346ef5392719",
           "artifact_sha256": "8a970c63a3b630fdb642cec7364517f42fc07aa0cd50c30e5f4aa519caae3811",
+          "download_bytes": 4572842,
+          "max_expanded_bytes": 10591134,
+          "max_entries": 31,
           "archive": "tar.gz",
           "layout": "dir",
           "bin_path": "whisper-bin-ubuntu-arm64/whisper-server",
@@ -242,8 +249,9 @@
           },
           "targets": [
             {
-              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
               "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+              "download_bytes": 487601967,
               "layout": "file"
             }
           ]
@@ -260,8 +268,9 @@
           },
           "targets": [
             {
-              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin",
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
               "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+              "download_bytes": 1624555275,
               "layout": "file"
             }
           ]
@@ -285,6 +294,7 @@
             {
               "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
               "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+              "download_bytes": 190085487,
               "layout": "file"
             }
           ]
@@ -303,8 +313,9 @@
           },
           "targets": [
             {
-              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
               "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+              "download_bytes": 147951465,
               "layout": "file"
             }
           ]
@@ -326,6 +337,7 @@
             {
               "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
               "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+              "download_bytes": 59707625,
               "layout": "file"
             }
           ]
@@ -344,8 +356,9 @@
           },
           "targets": [
             {
-              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin",
               "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+              "download_bytes": 77691713,
               "layout": "file"
             }
           ]
@@ -364,8 +377,9 @@
           },
           "targets": [
             {
-              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin",
+              "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin",
               "sha256": "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
+              "download_bytes": 1533763059,
               "layout": "file"
             }
           ]
@@ -404,7 +418,8 @@
           ],
           "requires": [],
           "limitations": [
-            "Native whisper.cpp server and small model (turbo/medium/base/tiny are on-demand tiers) are checksum-pinned; Linux hosts with a reported Vulkan backend resolve the digest-pinned OCI tree, while other hosts use the CPU release archive."
+            "Native whisper.cpp server and small model (turbo/medium/base/tiny are on-demand tiers) are checksum-pinned. On Linux amd64, automatic selection uses the digest-pinned OCI tree when Vulkan is available. The explicit CPU preference selects the CPU release archive.",
+            "Both upstream Linux CPU archives require host libraries that provide GLIBC_2.34, GLIBCXX_3.4.30, CXXABI_1.3.13, GCC_3.0, and GOMP_4.5."
           ],
           "evidence": [
             "manifest-validation",

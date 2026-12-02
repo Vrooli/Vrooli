@@ -25,6 +25,7 @@ func (h *handlers) validate(ctx cliapp.RunContext) error {
 	resp, err := h.client.ValidateScenario(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateScenarioRequest{
 		Scenario:         ctx.Flag("scenario"),
 		Path:             ctx.Flag("path"),
+		Phase:            ctx.Flag("phase"),
 		IncludeExecution: ctx.BoolFlag("include-execution"),
 	}))
 	if err != nil {

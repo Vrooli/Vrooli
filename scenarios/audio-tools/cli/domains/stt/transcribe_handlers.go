@@ -129,7 +129,8 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 
 func streamChunkBytes(raw string) (int, error) {
 	if raw == "" {
-		return 32 * 1024, nil
+		// The native route accepts at most one second of 16 kHz mono PCM16.
+		return 16_000 * streamSampleBytes, nil
 	}
 	value, err := strconv.Atoi(raw)
 	if err != nil || value < streamSampleBytes {

@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"audio-tools/internal/audioformat"
+
+	"github.com/vrooli/api-core/identity"
 )
 
 const (
@@ -34,7 +36,24 @@ type Engine interface {
 // ordinary TTS provider resolution, cache, background queue or persistence.
 type Service struct {
 	*audition[Scope]
-	engine Engine
+	engine        Engine
+	projectGrants map[projectGrantAccess]struct{}
+}
+
+// ProjectSyntheticGrant is injected only by the owning scenario composition.
+// Composition must establish the exact source's Audio Tools generation
+// provenance and the project's authority before constructing this grant. The
+// digest then binds that authority to one source. This type is not a grant for
+// arbitrary uploads or human voice recordings, and it does not prove
+// provenance by itself.
+type ProjectSyntheticGrant struct {
+	Owner identity.Principal
+	Scope Scope
+}
+
+type projectGrantAccess struct {
+	human approver
+	scope Scope
 }
 
 func New(engine Engine) (*Service, error) {
@@ -44,16 +63,86 @@ func New(engine Engine) (*Service, error) {
 	return &Service{audition: newAudition[Scope](), engine: engine}, nil
 }
 
+// NewWithProjectSyntheticGrants composes the same bounded engine and one-slot
+// audition boundary with an explicit allowlist of fictional, generated
+// project-character sources. No default grants are installed. This internal
+// API does not itself add an ingress route, persistence, or a reusable grant.
+func NewWithProjectSyntheticGrants(engine Engine, grants []ProjectSyntheticGrant) (*Service, error) {
+	if engine == nil || len(grants) == 0 || len(grants) > maxApprovals {
+		return nil, ErrInput
+	}
+	s, err := New(engine)
+	if err != nil {
+		return nil, err
+	}
+	s.projectGrants = make(map[projectGrantAccess]struct{}, len(grants))
+	for _, grant := range grants {
+		who, err := human(identity.WithPrincipal(context.Background(), grant.Owner), s.consent.clock())
+		if err != nil || !grant.Scope.valid() || !grant.Scope.projectSynthetic() {
+			s.Close()
+			return nil, ErrInput
+		}
+		s.projectGrants[projectGrantAccess{human: who, scope: grant.Scope}] = struct{}{}
+	}
+	return s, nil
+}
+
 // ApproveOwnVoice records a separate decision by the independently authenticated
 // human who represents that the sample is their own voice and approves one
 // local audition. Integration must present that purpose and the exact source
 // to that human. This action does not prove the identity of a recorded speaker.
 func (s *Service) ApproveOwnVoice(ctx context.Context, scope Scope) (Receipt, error) {
+	if !scope.ownVoice() {
+		return Receipt{}, ErrInput
+	}
 	return s.consent.approve(ctx, scope)
 }
 
 func (s *Service) ApproveOwnVoiceAttempt(ctx context.Context, scope Scope, attempt string) (Receipt, error) {
+	if !scope.ownVoice() {
+		return Receipt{}, ErrInput
+	}
 	return s.consent.approveAttempt(ctx, scope, attempt)
+}
+
+// ApproveProjectSynthetic records a separate, exact-source one-use approval
+// for a fictional synthetic character authorized by this service's owner
+// composition. It never asserts that the project maintainer is the voice.
+func (s *Service) ApproveProjectSynthetic(ctx context.Context, scope Scope) (Receipt, error) {
+	if err := s.authorizeProjectSynthetic(ctx, scope); err != nil {
+		return Receipt{}, err
+	}
+	return s.consent.approve(ctx, scope)
+}
+
+func (s *Service) ApproveProjectSyntheticAttempt(ctx context.Context, scope Scope, attempt string) (Receipt, error) {
+	if err := s.authorizeProjectSynthetic(ctx, scope); err != nil {
+		return Receipt{}, err
+	}
+	return s.consent.approveAttempt(ctx, scope, attempt)
+}
+
+func (s *Service) authorizeProjectSynthetic(ctx context.Context, scope Scope) error {
+	who, err := human(ctx, s.consent.clock())
+	if err != nil {
+		return ErrConsent
+	}
+	if !scope.valid() || !scope.projectSynthetic() {
+		return ErrInput
+	}
+	if _, allowed := s.projectGrants[projectGrantAccess{human: who, scope: scope}]; !allowed {
+		return ErrConsent
+	}
+	return nil
+}
+
+// RevokeProjectSyntheticAttempt cancels an in-flight project-source attempt
+// only when the caller still has the exact owner grant for the same scope.
+func (s *Service) RevokeProjectSyntheticAttempt(ctx context.Context, scope Scope, attempt string) error {
+	if err := s.authorizeProjectSynthetic(ctx, scope); err != nil {
+		return err
+	}
+	return s.consent.revokeAttempt(ctx, attempt)
 }
 
 func (s *Service) RevokeOwnVoiceAttempt(ctx context.Context, attempt string) error {
@@ -68,6 +157,7 @@ func (s *Service) CanAccess(ctx context.Context) bool {
 
 type Request struct {
 	Purpose, Provider, Model, ReferenceID string
+	ProjectID, CharacterID                string
 	Receipt, Text                         string
 	ReferencePCM                          []byte
 }
@@ -86,7 +176,8 @@ func (s *Service) Execute(ctx context.Context, req Request) ([]byte, error) {
 	}
 	scope := Scope{
 		Purpose: req.Purpose, Provider: req.Provider, Model: req.Model,
-		ReferenceID: req.ReferenceID, SHA256: sha256.Sum256(req.ReferencePCM),
+		ReferenceID: req.ReferenceID, ProjectID: req.ProjectID,
+		CharacterID: req.CharacterID, SHA256: sha256.Sum256(req.ReferencePCM),
 	}
 	if !scope.valid() {
 		release()

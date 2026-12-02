@@ -71,8 +71,8 @@ func TestEveryCapabilityHasModel(t *testing.T) {
 			continue
 		}
 		for _, m := range models {
-			if len(m.ProviderIDs) == 0 {
-				t.Errorf("%s (%s) has no provider ids", m.ID, capability)
+			if len(m.ProviderIDs) == 0 && (m.Readiness != ReadinessCandidate || (m.Source.Published == nil && !pinnedSourceTree(m.Source.URL))) {
+				t.Errorf("%s (%s) has no provider ids or published candidate evidence", m.ID, capability)
 			}
 		}
 	}
@@ -652,4 +652,25 @@ func hasIssue(issues []Issue, code, modelID string) bool {
 		}
 	}
 	return false
+}
+
+func TestSherpaOfflineBatchIdentityHasNoStreamingBinding(t *testing.T) {
+	model := validModel("offline-fixture", CapabilitySTT)
+	model.Runtime = "sherpa-onnx"
+	model.RuntimeModelID = model.ID
+	model.RuntimeCompositionSHA256 = strings.Repeat("a", 64)
+	model.ProviderIDs = []string{"sherpa-stt"}
+	model.EngineIDs = nil
+	model.Artifact = &Artifact{Resource: "sherpa-onnx", Name: "fixture"}
+	model.BatchAdapterID = "sherpa-offline-pcm"
+	model.Roles = []string{"quality"}
+	seed := fixture(model)
+	seed.KnownProviderIDs = append(seed.KnownProviderIDs, "sherpa-stt")
+	if issues := New(seed).ValidationIssues(); hasIssueCode(issues, IssueInvalidBatchAdapter) || hasIssueCode(issues, IssueInvalidRuntime) {
+		t.Fatalf("offline model without streaming engine: %v", issues)
+	}
+	seed.Models[0].EngineIDs = []string{"sherpa-streaming"}
+	if issues := New(seed).ValidationIssues(); !hasIssueCode(issues, IssueInvalidBatchAdapter) {
+		t.Fatalf("offline model advertised through a streaming engine: %v", issues)
+	}
 }

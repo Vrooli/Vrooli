@@ -30,7 +30,9 @@ repository. These source and model files use the pinned upstream revision.
 The Linux/amd64 composed runtime now uses the pinned CPython
 `install_only_stripped` archive. The managed bundle fell from 498 MiB to 257
 MiB (about 241 MiB / 48%) and is installed and running with artifact SHA-256
-`cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63`. The
+`cf38c6dc79ff578c40454b79c12b35356f6c4049de43b013b525d3fb95facb63`. The current source manifest pins runtime digest
+`38aadf7e93d716dc0afe2828d777000f6849335d1f8d09e1f53c6508e4f1819b`.
+See [Acquisition](docs/ACQUISITION.md) for the staged runtime check. The
 resource manifest retains a 512 MiB RAM and 768 MiB disk budget. After the
 managed update, the product API selected `kale-tts-1-nano` and returned valid
 24 kHz mono PCM16 WAVs: the first post-start request took 1,073.5 ms for 2.55

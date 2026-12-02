@@ -12,7 +12,7 @@ import (
 // Keep the managed data-group contract aligned with the paths consumed by the
 // server. This catches a subtle failure mode where acquisition succeeds but
 // startup silently disables STT because a model was installed elsewhere.
-func TestManagedStreamingProfileMatchesServerPaths(t *testing.T) {
+func TestManagedProfilesMatchServerPaths(t *testing.T) {
 	_, source, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("resolve test source path")
@@ -33,9 +33,14 @@ func TestManagedStreamingProfileMatchesServerPaths(t *testing.T) {
 			} `json:"acquisition"`
 			Environment   map[string]string `json:"environment"`
 			DataArtifacts []struct {
-				Name  string `json:"name"`
-				Path  string `json:"path"`
-				Group string `json:"group"`
+				Name        string `json:"name"`
+				Path        string `json:"path"`
+				Group       string `json:"group"`
+				Acquisition struct {
+					Targets []struct {
+						BinPath string `json:"bin_path"`
+					} `json:"targets"`
+				} `json:"acquisition"`
 			} `json:"data_artifacts"`
 		} `json:"managed_service"`
 	}
@@ -82,6 +87,24 @@ func TestManagedStreamingProfileMatchesServerPaths(t *testing.T) {
 			t.Errorf("%s resolves to %q, want RESOURCE_DATA_DIR/%s", key, got, relative)
 		}
 	}
+	const kokoroGroup = "kokoro-multi-lang-v1-0"
+	kokoroDir := manifest.ManagedService.Environment["SHERPA_ONNX_MODEL_DIR"]
+	for _, artifact := range manifest.ManagedService.DataArtifacts {
+		if artifact.Name != kokoroGroup || artifact.Group != kokoroGroup {
+			continue
+		}
+		if len(artifact.Acquisition.Targets) == 0 {
+			t.Fatal("managed Kokoro group has no acquisition target")
+		}
+		for _, target := range artifact.Acquisition.Targets {
+			entry := filepath.ToSlash(filepath.Join(artifact.Path, target.BinPath))
+			if got := "${RESOURCE_DATA_DIR}/" + entry; got != kokoroDir+"/model.int8.onnx" {
+				t.Errorf("managed Kokoro graph resolves to %q, want %s/model.int8.onnx", got, kokoroDir)
+			}
+		}
+		return
+	}
+	t.Fatalf("missing managed Kokoro data group %q", kokoroGroup)
 }
 
 // Audio Tools can select the local Sherpa adapter, but managed lifecycle must
@@ -99,7 +122,7 @@ func TestLinuxManagedLifecycleRemainsGatedOnPublishedBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	var manifest struct {
-		Platforms map[string]string `json:"platforms"`
+		Platforms  map[string]string `json:"platforms"`
 		Deployment struct {
 			Profiles map[string]map[string]struct {
 				Support string `json:"support"`

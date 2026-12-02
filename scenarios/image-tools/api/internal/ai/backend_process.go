@@ -442,23 +442,27 @@ func scanStableDiffusionProgress(line string) (frac float64, message string, ok 
 	return technique.SamplingProgress(line)
 }
 
-// probeStableDiffusionGPU reports whether the installed sd-cli has a GPU compute
-// backend compiled in. stable-diffusion.cpp validates the --backend device
-// assignment BEFORE loading the model, so pointing it at a non-existent model is
-// a ~millisecond probe: a CPU-only build prints "backend 'cuda0' was not found"
-// and exits; a GPU build gets past backend config to the model-load failure
-// (which never mentions the device). A short timeout bounds the worst case.
+// probeStableDiffusionGPU checks that the launcher accepts a GPU backend and
+// reaches model loading using an isolated path that contains no weights.
 func probeStableDiffusionGPU(ctx context.Context, program string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	missing := filepath.Join(os.TempDir(), "imgtools-gpu-probe-nonexistent.safetensors")
-	out := filepath.Join(os.TempDir(), "imgtools-gpu-probe.png")
+	dir, err := os.MkdirTemp("", "imgtools-gpu-probe-")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(dir)
+	missing := filepath.Join(dir, "missing.safetensors")
+	out := filepath.Join(dir, "probe.png")
 	for _, dev := range []string{"cuda0", "vulkan0"} {
 		cmd := exec.CommandContext(ctx, program, "--backend", dev, "-M", "img_gen",
 			"-m", missing, "-o", out, "-p", "probe", "--steps", "1")
 		combined, _ := cmd.CombinedOutput()
-		if !strings.Contains(string(combined), fmt.Sprintf("backend '%s' was not found", dev)) {
-			return true // device backend is compiled in
+		if ctx.Err() != nil {
+			return false
+		}
+		if strings.Contains(string(combined), "init model loader from file failed: '"+missing+"'") {
+			return true
 		}
 	}
 	return false

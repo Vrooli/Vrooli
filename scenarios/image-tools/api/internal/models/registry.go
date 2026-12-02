@@ -13,6 +13,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -255,7 +256,10 @@ type Runtime struct {
 	VideoSampling *VideoSamplingProfile  `json:"video_sampling,omitempty"`
 	VideoLimits   *VideoGenerationLimits `json:"video_limits,omitempty"`
 	// VideoArtifacts maps native runtime component roles to pinned source assets.
-	VideoArtifacts map[string]string `json:"video_artifacts,omitempty"`
+	VideoArtifacts map[string]string     `json:"video_artifacts,omitempty"`
+	ImageArtifacts *NativeImageArtifacts `json:"image_artifacts,omitempty"`
+	ImageSampling  *NativeImageSampling  `json:"image_sampling,omitempty"`
+	ImageGPU       *NativeImageGPU       `json:"image_gpu,omitempty"`
 	// Family keys the sidecar adapter table AND the Go-side registered-family set
 	// (families.go). One family per pipeline architecture; a genuinely new
 	// architecture is one new adapter row, an existing one is reuse.
@@ -285,6 +289,74 @@ type Runtime struct {
 	// for the normalised 0..1000 grid most use, 0 for source pixels).
 	BoxOrder string `json:"box_order,omitempty"`
 	BoxScale int    `json:"box_scale,omitempty"`
+}
+
+// NativeImageArtifacts binds separate still-image runtime components to asset filenames.
+type NativeImageArtifacts struct {
+	Diffusion   string `json:"diffusion"`
+	TextEncoder string `json:"text_encoder"`
+	VAE         string `json:"vae"`
+}
+
+func (m Model) ValidateNativeImageArtifacts() error {
+	parts := m.Runtime.ImageArtifacts
+	if parts == nil {
+		return nil
+	}
+	if m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_image") || m.Source.HasRepo() || m.Source.LocalPath != "" {
+		return fmt.Errorf("image_artifacts requires an asset-backed native text-to-image model")
+	}
+	assets := make(map[string]fetch.Asset, len(m.Source.Assets))
+	for _, asset := range m.Source.Assets {
+		if _, exists := assets[asset.Filename]; exists {
+			return fmt.Errorf("image_artifacts has duplicate asset %q", asset.Filename)
+		}
+		assets[asset.Filename] = asset
+	}
+	seen := map[string]bool{}
+	for _, name := range []string{parts.Diffusion, parts.TextEncoder, parts.VAE} {
+		asset, ok := assets[name]
+		if !ok || name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\:") || seen[name] ||
+			!fetch.ValidSHA256(asset.SHA256) || asset.MinBytes <= 0 ||
+			(asset.Kind != fetch.ArtifactGGUF && asset.Kind != fetch.ArtifactSafetensors) {
+			return fmt.Errorf("image_artifacts component %q must name a distinct pinned model weight", name)
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
+// NativeImageSampling supplies defaults when a native text-to-image request omits sampling parameters.
+type NativeImageSampling struct {
+	Steps    int     `json:"steps"`
+	CFGScale float64 `json:"cfg_scale"`
+}
+
+func (m Model) ValidateNativeImageSampling() error {
+	sampling := m.Runtime.ImageSampling
+	if sampling == nil {
+		return nil
+	}
+	if m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_image") {
+		return fmt.Errorf("image_sampling requires a native text-to-image model")
+	}
+	if sampling.Steps <= 0 || sampling.CFGScale <= 0 || math.IsNaN(sampling.CFGScale) || math.IsInf(sampling.CFGScale, 0) {
+		return fmt.Errorf("image_sampling requires positive steps and a positive finite cfg_scale")
+	}
+	return nil
+}
+
+// NativeImageGPU declares model-specific execution options for admitted GPU generation.
+type NativeImageGPU struct {
+	OffloadWeightsToCPU     bool `json:"offload_weights_to_cpu,omitempty"`
+	DiffusionFlashAttention bool `json:"diffusion_flash_attention,omitempty"`
+}
+
+func (m Model) ValidateNativeImageGPU() error {
+	if m.Runtime.ImageGPU != nil && (m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_image")) {
+		return fmt.Errorf("image_gpu requires a native text-to-image model")
+	}
+	return nil
 }
 
 // Box orders a gateway vision model can declare.
@@ -783,6 +855,18 @@ func (r *Registry) validateModel(m Model) error {
 	}
 	if m.Hardware.MinVRAMGB < 0 || m.Hardware.MinRAMGB < 0 || m.SizeMBApprox < 0 {
 		return fmt.Errorf("negative hardware/size figure")
+	}
+	if err := m.Source.Repo.ValidateSnapshotSize(); err != nil {
+		return err
+	}
+	if err := m.ValidateNativeImageArtifacts(); err != nil {
+		return err
+	}
+	if err := m.ValidateNativeImageSampling(); err != nil {
+		return err
+	}
+	if err := m.ValidateNativeImageGPU(); err != nil {
+		return err
 	}
 	if !m.Hardware.CPUCapable && !m.Hardware.GPURequired {
 		// A model that is neither CPU-capable nor GPU-required is unrunnable.

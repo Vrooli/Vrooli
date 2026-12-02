@@ -15,6 +15,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 	"image-tools/internal/disktest"
+	"image-tools/internal/fetch"
 
 	db "github.com/vrooli/api-core/databasetest"
 )
@@ -741,6 +742,54 @@ func TestAdoptExistingRecordsAReceiptWithoutMovingBytes(t *testing.T) {
 	}
 	if _, err := f.in.AdoptExisting(ctx, installTestModelID); err == nil || !strings.Contains(err.Error(), "already has an install receipt") {
 		t.Fatalf("second adoption: %v", err)
+	}
+}
+
+func TestVerifyInstalledCompositionRequiresPinnedProjector(t *testing.T) {
+	f := newInstallFixture(t)
+	ctx := t.Context()
+	const id = "moondream2"
+	model, ok := f.in.Reg.ByID(id)
+	if !ok {
+		t.Fatal("missing caption model fixture")
+	}
+	weights := sha256.Sum256(f.payload)
+	projector := bytes.Repeat([]byte("fake-projector\n"), 128)
+	projection := sha256.Sum256(projector)
+	model.Source = Source{Assets: []fetch.Asset{
+		{URL: "https://example.test/model.bin", Filename: "model.bin", SHA256: hex.EncodeToString(weights[:])},
+		{URL: "https://example.test/projector.bin", Filename: "projector.bin", SHA256: hex.EncodeToString(projection[:])},
+	}}
+	f.in.Reg.byID[id] = model
+	dir := f.in.modelDir(id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"model.bin": f.payload, "projector.bin": projector} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.in.VerifyInstalledComposition(ctx, id); err == nil {
+		t.Fatal("verified files without an install receipt")
+	}
+	record, err := f.in.AdoptExisting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := f.in.VerifyInstalledComposition(ctx, id)
+	if err != nil || digest != record.Checksum {
+		t.Fatalf("composition digest = %q, want %q, error = %v", digest, record.Checksum, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "projector.bin"), f.payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.in.VerifyInstalledComposition(ctx, id); !errors.Is(err, fetch.ErrChecksumMismatch) {
+		t.Fatalf("changed projector: %v", err)
+	}
+	model.Source.Assets[1].SHA256 = ""
+	if _, err := f.in.VerifyInstalledComposition(ctx, id); err == nil || !strings.Contains(err.Error(), "requires a catalog checksum") {
+		t.Fatalf("unpinned projector: %v", err)
 	}
 }
 

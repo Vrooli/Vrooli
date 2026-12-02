@@ -285,6 +285,35 @@ func TestRun_MissingModelRequiresLifecycleLockReleaseHandle(t *testing.T) {
 	}
 }
 
+func TestRunChecksExactManifestForAlreadyInstalledModel(t *testing.T) {
+	digest := strings.Repeat("a", 64)
+	managed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/tags" {
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		fmt.Fprintf(w, `{"models":[{"name":"model:latest","size":64,"digest":%q}]}`, digest)
+	}))
+	defer managed.Close()
+	for _, expected := range []string{digest, strings.Repeat("b", 64)} {
+		client := &Client{BaseURL: "http://unused.example.invalid"}
+		prepare := func(_ context.Context, target *Client) (func(), error) {
+			target.BaseURL = managed.URL
+			return func() {}, nil
+		}
+		admission := func(context.Context, string) (PullLease, error) {
+			t.Fatal("an existing tag should not trigger a pull")
+			return nil, nil
+		}
+		cfg := Config{Models: []policy.DirectModelRequest{{Name: "model:latest"}}, expectedManifestDigest: "sha256:" + expected}
+		err := runWithPullAdmissionAndEndpoint(t.Context(), cfg, client, io.Discard, nil, prepare, admission)
+		if expected == digest && err != nil || expected != digest && (err == nil || !strings.Contains(err.Error(), "installed model")) {
+			t.Fatalf("digest %s: err = %v", expected, err)
+		}
+	}
+}
+
 func TestRun_PullsOnlyMissing(t *testing.T) {
 	fake := &fakeOllama{
 		installed: map[string]bool{"qwen3:4b": true},
@@ -697,6 +726,7 @@ func TestGeneratePassesSamplingAndProfileVariantOnly(t *testing.T) {
 
 	maxTokens := 123
 	temperature := 0.25
+	topP := 0.95
 	think := false
 	profile := runtimeprofile.Current()
 	cpuOnly, err := profile.VariantOptions(runtimeprofile.VariantCPUOnly)
@@ -705,12 +735,13 @@ func TestGeneratePassesSamplingAndProfileVariantOnly(t *testing.T) {
 	}
 	client := &Client{BaseURL: srv.URL, HTTP: http.DefaultClient}
 	resp, err := client.Generate(context.Background(), GenerateRequest{
-		Model:       "llama3.2:1b",
-		Prompt:      "hello",
-		Think:       &think,
+		Model:          "llama3.2:1b",
+		Prompt:         "hello",
+		Think:          &think,
 		Images:         []string{"aGVsbG8="},
 		NumPredict:     &maxTokens,
 		Temperature:    &temperature,
+		TopP:           &topP,
 		RuntimeOptions: cpuOnly,
 	})
 	if err != nil {
@@ -733,6 +764,9 @@ func TestGeneratePassesSamplingAndProfileVariantOnly(t *testing.T) {
 	}
 	if got.Options["num_predict"] != float64(123) {
 		t.Fatalf("num_predict = %#v, want 123", got.Options["num_predict"])
+	}
+	if got.Options["top_p"] != 0.95 {
+		t.Errorf("top_p = %v, want 0.95", got.Options["top_p"])
 	}
 	if got.Options["temperature"] != 0.25 {
 		t.Fatalf("temperature = %#v, want 0.25", got.Options["temperature"])
@@ -789,6 +823,7 @@ func TestChatSendsMessagesSamplingAndNoLoadOptions(t *testing.T) {
 
 	maxTokens := 123
 	temperature := 0.25
+	topP := 0.95
 	think := false
 	client := &Client{BaseURL: srv.URL, HTTP: http.DefaultClient}
 	resp, err := client.Chat(context.Background(), ChatRequest{
@@ -799,6 +834,7 @@ func TestChatSendsMessagesSamplingAndNoLoadOptions(t *testing.T) {
 		},
 		NumPredict:  &maxTokens,
 		Temperature: &temperature,
+		TopP:        &topP,
 		Think:       &think,
 	})
 	if err != nil {
@@ -821,6 +857,9 @@ func TestChatSendsMessagesSamplingAndNoLoadOptions(t *testing.T) {
 	}
 	if got.Options["num_predict"] != float64(123) {
 		t.Fatalf("num_predict = %#v, want 123", got.Options["num_predict"])
+	}
+	if got.Options["top_p"] != 0.95 {
+		t.Errorf("top_p = %v, want 0.95", got.Options["top_p"])
 	}
 	if got.Options["temperature"] != 0.25 {
 		t.Fatalf("temperature = %#v, want 0.25", got.Options["temperature"])

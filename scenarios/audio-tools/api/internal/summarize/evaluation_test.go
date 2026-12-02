@@ -2,6 +2,7 @@ package summarize
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -27,7 +28,7 @@ func frozenSummaryDataset() SummaryEvaluationDataset {
 		dataset.Cases = append(dataset.Cases, SummaryEvaluationCase{
 			ID: fmt.Sprintf("case-%02d", i), SourceGroup: fmt.Sprintf("source-%02d", i),
 			Split: split, Level: "moderate", CandidateContextTier: 4096,
-			Input:         strings.Repeat("The report says Q1 revenue rose 5 percent. Details follow. ", 4),
+			Input:         strings.Repeat("The report says Q1 revenue rose 5 percent. Details follow. ", 4) + fmt.Sprintf("Report number %d.", i),
 			RequiredFacts: []string{"Q1 revenue rose 5 percent"}, ReviewerOracleID: fmt.Sprintf("oracle-%02d", i),
 		})
 	}
@@ -94,9 +95,69 @@ func TestSummaryEvaluationDatasetRequiresFixedIndependentDenominator(t *testing.
 	}
 
 	dataset = frozenSummaryDataset()
+	dataset.Cases[19].Input = "  " + strings.ToUpper(dataset.Cases[0].Input) + "\n"
+	if err := dataset.Validate(); err == nil || !strings.Contains(err.Error(), "input duplicates an input in the other split") {
+		t.Fatalf("cross-split duplicate input error = %v, want leakage refusal", err)
+	}
+
+	dataset = frozenSummaryDataset()
+	dataset.Cases[0].RequiredFacts = append(dataset.Cases[0].RequiredFacts, "  Q1 REVENUE  ROSE 5 percent  ")
+	if err := dataset.Validate(); err == nil || !strings.Contains(err.Error(), "duplicates another required fact") {
+		t.Fatalf("duplicate required-fact error = %v, want duplicate refusal", err)
+	}
+
+	dataset = frozenSummaryDataset()
 	dataset.Cases[19].ID = "relabelled-calibration-case"
 	if err := dataset.Validate(); err == nil || !strings.Contains(err.Error(), "membership SHA-256") {
 		t.Fatalf("heldout relabel error = %v, want owner membership receipt mismatch", err)
+	}
+}
+
+func TestSummaryEvaluationFactCoverageRejectsEmbeddedTokens(t *testing.T) {
+	fixture := SummaryEvaluationCase{
+		Level:         "heavy",
+		RequiredFacts: []string{"Revenue rose 5", "François"},
+	}
+	for _, tc := range []struct {
+		output string
+		hits   int
+	}{
+		{"REVENUE rose 5. François reported it.", 2},
+		{"Revenue rose 50. Françoiselle reported it.", 0},
+	} {
+		result := scoreSummaryResult(fixture, "candidate", SummarizeResult{Summary: tc.output}, nil)
+		if result.RequiredFactsHit != tc.hits || (result.Error == "") != (tc.hits == 2) {
+			t.Fatalf("coverage for %q = %+v", tc.output, result)
+		}
+	}
+}
+
+func TestSummaryEvaluationLegacyDigestOmitsUnrecordedLatencySamples(t *testing.T) {
+	legacy, err := json.Marshal(SummaryEvaluationReport{DatasetID: "legacy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(legacy, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := fields["baseline_latency_samples"]; exists {
+		t.Fatal("legacy report invented baseline latency samples")
+	}
+	if _, exists := fields["candidate_latency_samples"]; exists {
+		t.Fatal("legacy report invented candidate latency samples")
+	}
+	canonical, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded SummaryEvaluationReport
+	if err := json.Unmarshal(canonical, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := decoded.Digest()
+	if want := fmt.Sprintf("%x", sha256.Sum256(canonical)); err != nil || digest != want {
+		t.Fatalf("legacy digest = %s, %v, want %s", digest, err, want)
 	}
 }
 
@@ -189,6 +250,69 @@ func TestRunSummaryEvaluationUsesActualCallerRoleAndFixedProviderPath(t *testing
 		if observed[i] != "8192" || observed[i+1] != wantCandidate {
 			t.Fatalf("paired context tiers = %q then %q, want baseline then candidate", observed[i], observed[i+1])
 		}
+	}
+}
+
+func TestEvaluatedSummaryOnlySharesAnIdenticalPinnedRequest(t *testing.T) {
+	baseline := SummarizeRequest{EventID: "same", ExpectedRole: SummaryEvaluationRole, ExpectedArtifactDigest: strings.Repeat("a", 64), RuntimeContextTier: 8192}
+	identical := baseline
+	if baseline.inflightKey() != identical.inflightKey() {
+		t.Fatal("identical pinned evaluations should share in-flight results")
+	}
+	for _, other := range []SummarizeRequest{
+		{EventID: baseline.EventID},
+		{EventID: baseline.EventID, ExpectedRole: baseline.ExpectedRole, ExpectedArtifactDigest: strings.Repeat("b", 64), RuntimeContextTier: 8192},
+		{EventID: baseline.EventID, ExpectedRole: baseline.ExpectedRole, ExpectedArtifactDigest: baseline.ExpectedArtifactDigest, RuntimeContextTier: 4096},
+	} {
+		if baseline.inflightKey() == other.inflightKey() {
+			t.Fatalf("pinned request can share an unrelated result with %+v", other)
+		}
+	}
+}
+
+func TestRunSummaryEvaluationRejectsCallerRoleBeforeProviderCall(t *testing.T) {
+	calls := 0
+	service := NewSummarizationService(NewSummarizerWithRunner("unused", func(context.Context, []string, string) ([]byte, error) {
+		calls++
+		return nil, fmt.Errorf("provider must not be called")
+	}), func() SummarizeConfig {
+		return SummarizeConfig{Model: DefaultSummarizeModel, Level: "moderate"}
+	})
+	report, err := RunSummaryEvaluation(t.Context(), service, frozenSummaryDataset(), validSummaryIdentity(), 4096, &fixtureHeldoutMembershipVerifier{}, &fixtureRightsDecisionReceiptVerifier{})
+	if err != nil || calls != 0 || report.FailureCount != 2*SummaryEvaluationCases || len(report.Results) != 2*SummaryEvaluationCases {
+		t.Fatalf("role mismatch produced %d provider calls, %d failures, %d rows and error %v", calls, report.FailureCount, len(report.Results), err)
+	}
+	for _, row := range report.Results {
+		if row.Output != "" || !strings.Contains(row.IdentityError, "caller role mismatch") {
+			t.Fatalf("expected a role refusal without output, got %+v", row)
+		}
+	}
+}
+
+func TestRunSummaryEvaluationBindsAudioToolsServingRole(t *testing.T) {
+	identity := validSummaryIdentity()
+	identity.Role = DefaultSummarizeModel
+	identity.ResolvedModel = "qwen3:1.7b"
+	var calls int
+	service := NewSummarizationService(NewSummarizerWithRunner("fixture", func(_ context.Context, args []string, _ string) ([]byte, error) {
+		calls++
+		if argValue(args, "--role") != identity.Role || argValue(args, "--expected-model") != identity.ResolvedModel ||
+			argValue(args, "--expected-artifact-digest") != identity.ArtifactDigest {
+			t.Fatalf("provider request lost serving identity: %v", args)
+		}
+		return []byte(`{"model":"qwen3:1.7b","response":"Q1 revenue rose 5 percent.","done_reason":"stop"}`), nil
+	}), func() SummarizeConfig {
+		return SummarizeConfig{Enabled: true, Model: identity.Role, Level: "moderate", TimeoutSeconds: 30}
+	})
+	rights := &fixtureRightsDecisionReceiptVerifier{}
+	report, err := RunSummaryEvaluation(t.Context(), service, frozenSummaryDataset(), identity, 4096, &fixtureHeldoutMembershipVerifier{}, rights)
+	if err != nil || calls != 2*SummaryEvaluationCases || report.FailureCount != 0 ||
+		!strings.HasPrefix(rights.got, identity.Role+"|"+identity.ResolvedModel+"|") {
+		t.Fatalf("Audio Tools role evaluation: calls=%d failures=%d rights=%q error=%v", calls, report.FailureCount, rights.got, err)
+	}
+	identity.Role = "chat.default"
+	if err := identity.validate(); err == nil {
+		t.Fatal("accepted a non-summary role")
 	}
 }
 
@@ -319,7 +443,9 @@ func TestRunSummaryEvaluationRejectsProviderFallbackIdentityDrift(t *testing.T) 
 	if err != nil {
 		t.Fatalf("run identity-drift trial: %v", err)
 	}
-	if report.FailureCount != SummaryEvaluationCases || report.QualityEligible {
+	if report.FailureCount != SummaryEvaluationCases || report.QualityEligible || report.LatencyImproved ||
+		report.BaselineLatencySamples == nil || *report.BaselineLatencySamples != SummaryEvaluationCases ||
+		report.CandidateLatencySamples == nil || *report.CandidateLatencySamples != 0 {
 		t.Fatalf("fallback identity disposition: failures=%d eligible=%t, want every candidate call blocked", report.FailureCount, report.QualityEligible)
 	}
 	for i := 1; i < len(report.Results); i += 2 {

@@ -51,8 +51,11 @@ func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB
 	if source.LocalPath != "" {
 		return sharedcapacity.DiskJobRequest{}, errors.New("local-path artifacts do not write an install copy and do not need a disk acquisition lease")
 	}
-	size := int64(0)
-	if sizeMB > 0 {
+	if err := source.Repo.ValidateSnapshotSize(); err != nil {
+		return sharedcapacity.DiskJobRequest{}, err
+	}
+	size := source.Repo.SnapshotBytes
+	if size == 0 && sizeMB > 0 {
 		if int64(sizeMB) > math.MaxInt64/(1<<20) {
 			return sharedcapacity.DiskJobRequest{}, errors.New("catalog size overflows bytes")
 		}

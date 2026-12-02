@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -45,6 +46,7 @@ type speechHandler struct {
 	streaming   StreamingSTT
 	composition string
 	speaker     SpeakerRuntime
+	offline     offlineSTT
 	mu          sync.Mutex
 }
 
@@ -61,7 +63,11 @@ func newHandlerWithEncoderAndStreaming(engine TTS, encoder Encoder, streaming St
 }
 
 func newHandlerWithEncoderStreamingAndSpeaker(engine TTS, encoder Encoder, streaming StreamingSTT, speaker SpeakerRuntime) http.Handler {
-	h := &speechHandler{engine: engine, encoder: encoder, streaming: streaming, speaker: speaker}
+	return newSpeechServiceHandler(engine, encoder, streaming, speaker, nil)
+}
+
+func newSpeechServiceHandler(engine TTS, encoder Encoder, streaming StreamingSTT, speaker SpeakerRuntime, offline offlineSTT) http.Handler {
+	h := &speechHandler{engine: engine, encoder: encoder, streaming: streaming, speaker: speaker, offline: offline}
 	if streaming != nil {
 		h.composition = streaming.CompositionSHA256()
 	}
@@ -71,6 +77,10 @@ func newHandlerWithEncoderStreamingAndSpeaker(engine TTS, encoder Encoder, strea
 	mux.HandleFunc("/v1/audio/voices", h.listVoices)
 	mux.HandleFunc("/v1/audio/speech", h.speech)
 	mux.HandleFunc("/v1/stream", h.stream)
+	if offline != nil {
+		mux.Handle("/v1/audio/transcriptions", offlineSTTHandler(offline))
+		mux.HandleFunc("/healthz/offline-stt", offlineSTTHealthHandler(offline))
+	}
 	if speaker != nil {
 		mux.Handle("/v1/profiles", speaker)
 		mux.Handle("/v1/profiles/", speaker)
@@ -89,7 +99,7 @@ func (h *speechHandler) health(w http.ResponseWriter, r *http.Request) {
 	ttsReady := h.engine != nil && h.encoderReady()
 	sttReady := h.streaming != nil
 	speakerReady := h.speaker != nil
-	ready := ttsReady || sttReady || speakerReady
+	ready := ttsReady || sttReady || speakerReady || h.offline != nil
 	switch requestPath {
 	case "":
 	case "tts":
@@ -184,6 +194,13 @@ func (h *speechHandler) speech(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.error(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	for _, sample := range audio.Samples {
+		value := float64(sample)
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			h.error(w, http.StatusInternalServerError, "synthesis returned non-finite audio")
+			return
+		}
 	}
 	encoded, contentType, err := h.encoder.Encode(r.Context(), audio, req.ResponseFormat)
 	if err != nil {

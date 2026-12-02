@@ -114,3 +114,38 @@ words whose acoustic evidence arrived at end-of-input. Set
 boundary. Leave it unset for the faster-than-realtime smoke. This is native
 adapter timing evidence; it does not replace browser product-path latency or
 corpus qualification.
+
+## Offline batch STT
+
+Set `SHERPA_ONNX_OFFLINE_MODEL_DIR` to the verified installed model subtree.
+Set `SHERPA_ONNX_OFFLINE_MODEL_KIND` to `nemo_ctc` for a
+`model.int8.onnx` graph or `transducer` for the three
+`encoder.int8.onnx`, `decoder.int8.onnx`, and `joiner.int8.onnx` graphs.
+Both layouts require `tokens.txt`. Set `SHERPA_ONNX_OFFLINE_FEATURE_DIM` to
+the export's feature dimension, either 80 or 128. The current profile uses
+greedy CPU decoding with four backend threads.
+
+For a pinned launch, set `SHERPA_ONNX_OFFLINE_COMPOSITION_SHA256` to the
+expected composition. A mismatch prevents the offline recognizer from loading.
+Set `SHERPA_ONNX_TTS_ENABLED`, `SHERPA_ONNX_STREAMING_ENABLED`, and
+`SHERPA_ONNX_SPEAKER_ENABLED` to `false` for an offline-only process.
+
+`GET /healthz/offline-stt` reports the loaded composition digest.
+`POST /v1/audio/transcriptions` accepts `application/octet-stream` containing
+up to 15 seconds of 16 kHz mono signed 16-bit little-endian PCM. The response
+contains `text` and `composition_sha256`. Audio Tools sends
+`X-Sherpa-Composition-SHA256` and verifies the returned digest. The server
+returns HTTP 412 for a mismatched request digest, HTTP 503 while a request
+holds the decode slot, and HTTP 408 when a PCM upload exceeds the 30-second
+read deadline. A native decode that has started holds its slot until the
+native call returns.
+
+Run the CTC and TDT synthetic checks with the matching native library:
+
+```bash
+make test-native ROOT=/path/to/extracted/sherpa-onnx
+```
+
+The tests load dependency-free fixtures from `testdata/`. Regenerate them with
+`python3 testdata/generate_offline_asr.py`. Production model qualification
+requires a separate run against the exact model and runtime package.

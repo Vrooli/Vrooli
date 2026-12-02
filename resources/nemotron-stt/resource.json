@@ -133,8 +133,8 @@
           "limitations": ["Linux x86-64 with glibc 2.29, libstdc++ with GLIBCXX_3.4.26, and the system Vulkan loader. Vulkan acceleration requires a usable host device. CPU execution uses the same runtime and model."],
           "evidence": ["manifest-validation", "artifact-checksum"]
         },
-        "macos": { "support": "unsupported", "mode": "bundled-service", "reason": "No Vrooli-qualified macOS runtime." },
-        "windows": { "support": "unsupported", "mode": "bundled-service", "reason": "No Vrooli-qualified Windows runtime." }
+        "macos": { "support": "unsupported", "mode": "bundled-service", "limitations": ["The pinned NeMo-Speech.cpp resource artifact targets Linux amd64."], "reason": "No Vrooli-qualified macOS runtime." },
+        "windows": { "support": "unsupported", "mode": "bundled-service", "limitations": ["The pinned NeMo-Speech.cpp resource artifact targets Linux amd64."], "reason": "No Vrooli-qualified Windows runtime." }
       }
     }
   },

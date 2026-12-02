@@ -90,6 +90,8 @@ func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 	haveOrcaRouter := secrets.KeyUsable(orcaRouterKey)
 	abliterationKey := resolveKey(ctx, secretsOpts, "ABLIT_KEY", "abliteration")
 	haveAbliteration := secrets.KeyUsable(abliterationKey)
+	subqKey := resolveKey(ctx, secretsOpts, "SUBQ_API_KEY", "subq")
+	haveSubQ := secrets.KeyUsable(subqKey)
 
 	changed, err := config.Ensure(ctx, config.EnsureOptions{
 		ConfigPath:       configPath(getenv),
@@ -98,6 +100,7 @@ func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 		HaveOpenRouter:   haveOpenRouter,
 		HaveOrcaRouter:   haveOrcaRouter,
 		HaveAbliteration: haveAbliteration,
+		HaveSubQ:         haveSubQ,
 		Resolver:         config.ExecResolver{},
 		ProviderModels:   providerModels,
 		Logf: func(format string, a ...any) {
@@ -139,6 +142,7 @@ func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 	}{
 		{id: "orcarouter", key: orcaRouterKey},
 		{id: "abliteration", key: abliterationKey},
+		{id: "subq", key: subqKey},
 	} {
 		if provider.key == "" {
 			continue
@@ -327,10 +331,11 @@ func providerModels(ctx context.Context, providerID string) ([]config.ProviderMo
 	}
 	var payload struct {
 		Models []struct {
-			Model        string   `json:"model"`
-			DisplayName  string   `json:"display_name"`
-			Endpoints    []string `json:"endpoints"`
-			Capabilities []string `json:"capabilities"`
+			Model               string   `json:"model"`
+			DisplayName         string   `json:"display_name"`
+			Endpoints           []string `json:"endpoints"`
+			Capabilities        []string `json:"capabilities"`
+			ContextWindowTokens int      `json:"context_window_tokens"`
 		} `json:"models"`
 	}
 	if err := json.Unmarshal(out, &payload); err != nil {
@@ -344,7 +349,11 @@ func providerModels(ctx context.Context, providerID string) ([]config.ProviderMo
 			continue
 		}
 		seen[model] = true
-		models = append(models, config.ProviderModel{ID: model, Name: strings.TrimSpace(item.DisplayName)})
+		models = append(models, config.ProviderModel{
+			ID:            model,
+			Name:          strings.TrimSpace(item.DisplayName),
+			ContextWindow: item.ContextWindowTokens,
+		})
 	}
 	return models, nil
 }

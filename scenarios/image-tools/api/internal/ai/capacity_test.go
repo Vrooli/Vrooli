@@ -621,3 +621,21 @@ func TestRecoveredGPUJobRequiresLiveCapacityManager(t *testing.T) {
 		})
 	}
 }
+
+func TestRequiredGPUAdmissionReportsBrokerReason(t *testing.T) {
+	provider := &fakeProvider{}
+	engine, modelID := newCapacityTestEngine(t, "text_to_image", provider, &scriptedBroker{})
+	raw, err := marshalPinnedPayload(t, engine, "text_to_image", Payload{ModelID: modelID, GPU: true, RequireGPU: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = engine.BuildRunners()["text_to_image"](context.Background(), internaljobs.Job{
+		ID: "gpu-denied", Operation: "text_to_image", Payload: raw,
+	}, func(int, string) {})
+	if !errors.Is(err, internaljobs.ErrCapacityBusy) || !strings.Contains(err.Error(), "idle residents are still inside their grace window") {
+		t.Fatalf("expected capacity-busy error with broker reason, got %v", err)
+	}
+	if provider.execN != 0 {
+		t.Fatal("GPU-required job executed after capacity denial")
+	}
+}

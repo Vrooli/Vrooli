@@ -89,6 +89,12 @@ func (r *ResourceRepository) DecideBatch(ctx context.Context, items []DecisionIt
 		return responses
 	}
 	template := items[0].Request
+	if strings.TrimSpace(template.ResidencyLeaseID) != "" {
+		if strings.TrimSpace(template.PinResourceRole) == "" || template.Profile != sharedv1.Profile_PROFILE_LOCAL_ONLY {
+			return refuseAll(inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST,
+				"a residency lease requires a pinned resource_role and LOCAL_ONLY profile", "residency_lease_id")
+		}
+	}
 	definition, ok := r.catalog.Roles[strings.TrimSpace(template.Role)]
 	if !ok {
 		return refuseAll(inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_UNAVAILABLE, fmt.Sprintf("inference role %q is not declared", template.Role), "role")
@@ -220,6 +226,16 @@ func (r *ResourceRepository) decideByModel(ctx context.Context, definition rolec
 			return
 		}
 	}
+	if strings.TrimSpace(template.ResidencyLeaseID) != "" {
+		digest := ""
+		if executionRole.RuntimeIdentity != nil {
+			digest = executionRole.RuntimeIdentity.Digest
+		}
+		if err := r.validateDecisionLease(residencyOwnerFromContext(batch.items[pending[0]].Ctx), template, candidate.ResourceRole, executionRole.Model, digest); err != nil {
+			skipAll(rows, providers.CodeUnconfigured, err.Error())
+			return
+		}
+	}
 	states := make([]json.RawMessage, len(pending))
 	for position, index := range pending {
 		states[position] = systemOneState(batch.items[index].Request)
@@ -228,6 +244,8 @@ func (r *ResourceRepository) decideByModel(ctx context.Context, definition rolec
 	results, err := adapter.ExecuteDecisionBatch(ctx, providers.ExecutionRequest{
 		Kind:                         sharedv1.RequestKind_REQUEST_KIND_DECISION,
 		Role:                         candidate.ResourceRole,
+		ResidencyLeaseID:             template.ResidencyLeaseID,
+		ResidencyLeaseOwner:          residencyOwnerFromContext(batch.items[pending[0]].Ctx),
 		ExpectedModel:                executionRole.Model,
 		ExpectedArtifactDigest:       expectedArtifactDigest,
 		ExpectedRightsDecisionSHA256: executionRole.RightsDecisionSHA256,

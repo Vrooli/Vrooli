@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"image-tools/internal/capacity"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/models"
 )
@@ -280,6 +281,37 @@ func TestAdmitAcquiresTheSafetyReviewWeightsAndReportsTheWaitAsAdmission(t *test
 	}
 	if got := strings.Join(progress, "|"); !strings.Contains(got, "safety review weights: waiting for model smoke capacity") {
 		t.Fatalf("the wait must be reported as admission progress, got %q", got)
+	}
+}
+
+func TestAdmitChecksLocalRAMBeforeAcquiringReviewWeights(t *testing.T) {
+	a, defaultID := newAutoAcquireEngine(t)
+	model, ok := a.deps.Registry.ByID(defaultID)
+	if !ok {
+		t.Fatalf("fixture model %q missing", defaultID)
+	}
+	model.ID = "qualification-candidate"
+	model.DefaultFor = nil
+	model.Hardware.MinRAMGB = 0
+	model.CapabilityLabels.NSFWCapable = true
+	a.deps.CustomModels = func(context.Context) ([]models.Model, error) { return []models.Model{model}, nil }
+	job := admitPayload(t, a, model.ID, false)
+	a.deps.ModelInstalled = func(id string) bool { return id == model.ID }
+	a.deps.ReviewOutput = batchReview(func(context.Context, []byte) (ScanVerdict, error) { return ScanVerdict{}, nil })
+	a.deps.ReviewModels = []string{"review-a"}
+	a.deps.Memory = func(context.Context, string, int64) (capacity.MemoryLease, error) {
+		t.Fatal("invalid model budget reached the memory broker")
+		return nil, nil
+	}
+	admission, err := a.Admit(context.Background(), job)
+	if admission.Release != nil {
+		defer func() { _ = admission.Release(context.Background()) }()
+	}
+	if err == nil || !strings.Contains(err.Error(), "requires a bounded host RAM budget") {
+		t.Fatalf("expected model RAM admission error, got %v", err)
+	}
+	if len(a.acquired) != 0 {
+		t.Fatalf("invalid model budget triggered acquisition: %v", a.acquired)
 	}
 }
 

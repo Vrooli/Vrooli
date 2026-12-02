@@ -139,6 +139,9 @@ func (h *connectHandler) ImportModel(ctx context.Context, req *connect.Request[m
 // importDownloadBytes is what the import would download: the planned file set's
 // size when the source is planned (a diffusers repo), else the listing total.
 func importDownloadBytes(meta internalhfmeta.Metadata, prop internalmodels.ImportProposal) uint64 {
+	if size := prop.Entry.Source.Repo.SnapshotBytes; size > 0 {
+		return uint64(size)
+	}
 	if prop.Entry.Source.HasRepo() && prop.Entry.SizeMBApprox > 0 {
 		return uint64(prop.Entry.SizeMBApprox) << 20
 	}

@@ -33,13 +33,13 @@ func TestLoadFile_CurrentPolicyIsValid(t *testing.T) {
 	}
 }
 
-func TestAllFifteenOllamaModelsHaveExplicitRightsDisposition(t *testing.T) {
+func TestAllOllamaModelsHaveExplicitRightsDisposition(t *testing.T) {
 	p, err := LoadFile(filepath.Join("..", "..", "..", "model-policy.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Models) != 15 {
-		t.Fatalf("model census=%d, want 15", len(p.Models))
+	if len(p.Models) != 18 {
+		t.Fatalf("model census=%d, want 18", len(p.Models))
 	}
 	ctx := sharedpolicy.RightsContext{ID: "operator-stated-business-context", Version: "2026-11-14", EntityScope: "operator-group", RevenueStatus: "pre_revenue", AsOf: "2026-11-10", Source: "operator_statement"}
 	now := time.Date(2026, 11, 14, 17, 0, 0, 0, time.UTC)

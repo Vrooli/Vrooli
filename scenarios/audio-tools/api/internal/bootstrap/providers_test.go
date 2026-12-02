@@ -191,3 +191,27 @@ func TestLocalTTSBootstrapIdentityComesFromCatalog(t *testing.T) {
 		t.Fatalf("Kale provider status changed unexpectedly: %q", kale.Status)
 	}
 }
+
+func TestSherpaBatchRouteUsesItsOwnEndpointAndIdentity(t *testing.T) {
+	model := modelcatalog.Model{
+		ID: "offline-fixture", ProviderIDs: []string{"sherpa-stt"},
+		BatchAdapterID: "sherpa-offline-pcm", RuntimeCompositionSHA256: "expected",
+	}
+	catalog := modelcatalog.New(modelcatalog.Seed{Models: []modelcatalog.Model{model}})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz/offline-stt" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"composition_sha256":"expected"}`)
+	}))
+	defer server.Close()
+	if got := declaredBatchModels(catalog, server.URL); len(got) != 0 {
+		t.Fatalf("vLLM endpoint received Sherpa model binding: %v", got)
+	}
+	routes := declaredBatchModelsForAdapter(catalog, server.URL, model.BatchAdapterID)
+	route := routes[model.ID]
+	if route == nil || !route.IsAvailable(t.Context()) {
+		t.Fatalf("Sherpa model route failed readiness: %v", routes)
+	}
+}

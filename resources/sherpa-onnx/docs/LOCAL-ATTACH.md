@@ -129,7 +129,7 @@ requires signed acquisition and supported device receipts for promotion.
 
 ## 5. Optional: Kokoro TTS, speaker verification, Kroko, and Kale
 
-- **Kokoro TTS**: acquire `vrooli resource acquisition data sherpa-onnx --group kokoro-multi-lang-v1-0`, then run with `SHERPA_ONNX_TTS_ENABLED=true`. This model is optional; Audio Tools' normal Kale/Kokoro selection uses its separate local provider resources.
+- **Kokoro TTS**: the optional `kokoro-multi-lang-v1-0` group currently has a pinned download checksum that differs from the publisher's asset. Fresh acquisition is pending verification of the replacement archive and installed tree. An existing compatible installation can run with `SHERPA_ONNX_TTS_ENABLED=true`. The default English frontend expects `model.int8.onnx`, `voices.bin`, `tokens.txt`, `lexicon-us-en.txt`, and the `espeak-ng-data` directory under `models/kokoro/kokoro-int8-multi-lang-v1_0`. Audio Tools' normal Kale/Kokoro selection uses separate local provider resources.
 - **Speaker verification**: acquire `vrooli resource acquisition data sherpa-onnx --group speaker-verification`, then run with the profile directory configured. The resource default loads this small active capability; the streaming-only attach command above disables it to keep that temporary test path minimal.
 
 - **Kroko**: add `--group streaming-zipformer-kroko` to a data acquisition and

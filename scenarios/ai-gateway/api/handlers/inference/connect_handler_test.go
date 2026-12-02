@@ -48,6 +48,19 @@ func TestRunIsReachableThroughGeneratedConnectClient(t *testing.T) {
 	require.NotContains(t, response.Msg.GetValueJson(), prompt, "the static gateway fixture must not echo source text")
 }
 
+func TestResidencyRPCIsMountedAndRefusesWithoutAnAuthenticatedScenarioOwner(t *testing.T) {
+	srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.Default()},
+		handler.Module(handler.Deps{Service: inference.NewService(nil)}))
+	live := httpx.NewLiveServer(t, srv)
+	client := inferenceconnect.NewResidencyServiceClient(live.Client, live.URL)
+	response, err := client.AcquireLease(t.Context(), connect.NewRequest(&inferencev1.AcquireLeaseRequest{
+		ResourceRole: "decide.local.accurate", MaxDwellMs: 60_000, QueueTimeoutMs: 2_000,
+	}))
+	require.NoError(t, err)
+	require.Equal(t, inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_REFUSED, response.Msg.GetStatus())
+	require.Equal(t, "authenticated_scenario_owner_unavailable", response.Msg.GetReason())
+}
+
 func TestRunCPUOnlyCrossesConnectAndRejectsUnattestedOutput(t *testing.T) {
 	repo := &digestCaptureRepository{}
 	srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.Default()},

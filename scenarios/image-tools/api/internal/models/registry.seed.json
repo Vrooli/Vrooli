@@ -436,6 +436,7 @@
         "repo": {
           "repo_id": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
           "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+          "snapshot_bytes": 19037105642,
           "allow_patterns": [
             "model_index.json",
             "scheduler/scheduler_config.json",
@@ -743,7 +744,23 @@
         "update_source": "https://huggingface.co/Qwen/Qwen-Image-Edit-2509",
         "repo": {
           "repo_id": "Qwen/Qwen-Image-Edit-2509",
-          "revision": "d3968ef930e841f4c73640fb8afa3b306a78167e"
+          "revision": "d3968ef930e841f4c73640fb8afa3b306a78167e",
+          "snapshot_bytes": 57720466551,
+          "file_sha256": {
+            "model_index.json": "5ba11ceee68457ad6a48b899b8c9493e347f4685e11e5eeca952a13f16549e35",
+            "text_encoder/model.safetensors.index.json": "4be35310ddc165e46e88de4c3fec8c1210014b0b8717f4544d82cc740814ae0c",
+            "transformer/diffusion_pytorch_model.safetensors.index.json": "034f003b74493730e1c595b2e23232e99d9e28bcef3b4c10c56d1b53eee4b435",
+            "text_encoder/model-00001-of-00004.safetensors": "d725335e4ea2399be706469e4b8807716a8fa64bd03468252e9f7acf2415fee4",
+            "text_encoder/model-00002-of-00004.safetensors": "b1830db6908dcc76df3a71492acbcf2b8cac130114cf1f3c2d9edae8de8c6de3",
+            "text_encoder/model-00003-of-00004.safetensors": "09c1807c6d00d7cab94f7db39d4c02ebb8537225ccde383861ac48db97945aa6",
+            "text_encoder/model-00004-of-00004.safetensors": "5dd068336d14d45ffb43cef374d286cc6ba9d8741b028f90a7d040d847961f4a",
+            "transformer/diffusion_pytorch_model-00001-of-00005.safetensors": "784a8efc4dcea09ba20b534bbe9e5fae3367d929525031a4bd26c5ddb7eb18e5",
+            "transformer/diffusion_pytorch_model-00002-of-00005.safetensors": "86ce21e5e3bdecfbeaa31aa587c03d0d1af6ab05d79c127149e8217f81e0247f",
+            "transformer/diffusion_pytorch_model-00003-of-00005.safetensors": "c6a046daa991f3b32c3ae39ff95e6e7220455265fcbbb643e9f556bea8641d02",
+            "transformer/diffusion_pytorch_model-00004-of-00005.safetensors": "c28bf871d5db0a6397843eca3987e58ba2c3013d287d5d4a1271d68e158ce7e8",
+            "transformer/diffusion_pytorch_model-00005-of-00005.safetensors": "dd2844e5cafb03b16bed9556aa29c15396a787e17c38a0eda7f5a1281497c76a",
+            "vae/diffusion_pytorch_model.safetensors": "0c8bc8b758c649abef9ea407b95408389a3b2f610d0d10fcb054fe171d0a8344"
+          }
         },
         "checksum": {
           "algo": "sha256",
@@ -832,6 +849,7 @@
         "repo": {
           "repo_id": "black-forest-labs/FLUX.2-klein-4B",
           "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+          "snapshot_bytes": 15980141329,
           "allow_patterns": [
             "model_index.json",
             "LICENSE.md",
@@ -958,6 +976,7 @@
         "repo": {
           "repo_id": "unsloth/FLUX.2-klein-9B",
           "revision": "455f1273c2f08f1fc93d725c2e6f1d7fc681cd94",
+          "snapshot_bytes": 34722791421,
           "allow_patterns": [
             "model_index.json",
             "LICENSE.md",
@@ -1094,6 +1113,7 @@
         "repo": {
           "repo_id": "unsloth/FLUX.1-Kontext-dev",
           "revision": "ed585f929575da3142d1cdd7a49ef25db6f12161",
+          "snapshot_bytes": 33746403286,
           "allow_patterns": [
             "model_index.json",
             "LICENSE.md",
@@ -1427,6 +1447,105 @@
       }
     },
     {
+      "id": "z-image-turbo-q3k",
+      "name": "Z-Image-Turbo (Q3_K)",
+      "operations": [
+        "text_to_image"
+      ],
+      "architecture": "z-image",
+      "default_for": [],
+      "tier": "quality",
+      "backend": "stable-diffusion.cpp",
+      "size_mb_approx": 5699,
+      "hardware": {
+        "cpu_capable": false,
+        "gpu_required": true,
+        "os_arch": [
+          "linux/amd64",
+          "windows/amd64"
+        ],
+        "speed_note": "Upstream demonstrates GPU execution with CPU offload. Image Tools has yet to measure RAM, VRAM or latency."
+      },
+      "runtime": {
+        "image_gpu": {
+          "offload_weights_to_cpu": true,
+          "diffusion_flash_attention": true
+        },
+        "image_sampling": {
+          "steps": 8,
+          "cfg_scale": 1.0
+        },
+        "image_artifacts": {
+          "diffusion": "z_image_turbo-Q3_K.gguf",
+          "text_encoder": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+          "vae": "ae.safetensors"
+        }
+      },
+      "io": {
+        "notes": "The pinned runtime guide demonstrates 512x1024 with 8 steps, CFG 1.0, weight offload and diffusion flash attention. The catalog supplies sampling defaults and GPU runtime options. Qualify placement and output with the exact pinned files."
+      },
+      "capability_labels": {
+        "explicit_use_only": true,
+        "nsfw_capable": true,
+        "license": "Apache-2.0",
+        "commercial_use": "conditional",
+        "commercial_use_notes": "All three source cards declare Apache-2.0. Review the pinned conversions and their source terms before commercial, hosted or redistributed use.",
+        "base_model_lineage": "Tongyi-MAI Z-Image-Turbo"
+      },
+      "source": {
+        "assets": [
+          {
+            "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q3_K.gguf",
+            "filename": "z_image_turbo-Q3_K.gguf",
+            "kind": "gguf",
+            "sha256": "4b44bdaa7814f20d7cf144e3939bd93aa32f50660204dd0c2aea5c5376232980",
+            "min_bytes": 3143559104
+          },
+          {
+            "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+            "filename": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+            "kind": "gguf",
+            "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+            "min_bytes": 2497281120
+          },
+          {
+            "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+            "filename": "ae.safetensors",
+            "kind": "safetensors",
+            "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+            "min_bytes": 335304388
+          }
+        ],
+        "download_url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF",
+        "source_repo": "https://github.com/leejet/stable-diffusion.cpp",
+        "docs_url": "https://github.com/leejet/stable-diffusion.cpp/blob/92a3b73/docs/z_image.md",
+        "update_source": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+        "checksum": {
+          "algo": "sha256",
+          "value": "",
+          "status": "unverified-capture-on-download"
+        }
+      },
+      "enabled": false,
+      "disabled": {
+        "kind": "candidate",
+        "reason": "Qualify the pinned three-file bundle with a successful native runtime smoke before enabling."
+      },
+      "rights": {
+        "artifact_id": "z-image-turbo-q3k",
+        "revision": "",
+        "sha256": "",
+        "license_id": "Apache-2.0",
+        "classification": "unknown",
+        "unverified_reason": "component_conversion_and_source_terms_require_review",
+        "review_triggers": [
+          "artifact_changed",
+          "license_source_changed",
+          "review_due"
+        ]
+      }
+    },
+    {
       "id": "sd-1.5-inpainting",
       "name": "Stable Diffusion 1.5 Inpainting",
       "operations": [
@@ -1572,7 +1691,15 @@
             "**/*.merges",
             "*.fp16.safetensors",
             "**/*.fp16.safetensors"
-          ]
+          ],
+          "snapshot_bytes": 6941218469,
+          "file_sha256": {
+            "model_index.json": "308a792b15086bf89807b88729ef80d33d5b8264b14a96b57d2c92b5ab7f5a53",
+            "text_encoder/model.fp16.safetensors": "fc83cf401d930147807e7c44021c164bcc5508c9d4cc0ff35f4e354685ca9cd0",
+            "text_encoder_2/model.fp16.safetensors": "a8622bd41f8d359df484fdf9de091edb9337a2fd747f0a5c9c320a62e24d1fd3",
+            "unet/diffusion_pytorch_model.fp16.safetensors": "6470840731e98cc16713ddf3ac7ee458c9fdbcb881a98c6727cd4a938f227d3f",
+            "vae/diffusion_pytorch_model.fp16.safetensors": "4ad62825e5c8b31eefb77355ba6693785619bf7d669d9b1a6fd9f19dec6d65b3"
+          }
         },
         "checksum": {
           "algo": "sha256",
@@ -4632,7 +4759,8 @@
             "url": "https://huggingface.co/AdamCodd/vit-base-nsfw-detector/resolve/8587de998f441aac03fdd57a85d2e4cb808c7d64/onnx/model.onnx",
             "filename": "model.onnx",
             "kind": "onnx",
-            "min_bytes": 340000000
+            "min_bytes": 344569044,
+            "sha256": "dce8f5af8509fee39c453b78a66076ead5c97321ddcee0ddfa16f67dc8286384"
           }
         ],
         "checksum": {
@@ -4742,9 +4870,9 @@
       "backend": "llama.cpp",
       "alt_backends": [],
       "requires_comfyui": false,
-      "size_mb_approx": 1800,
+      "size_mb_approx": 3576,
       "quant_variants": [
-        "~2B params, GGUF q ~1.5-2GB"
+        "GGUF F16 weights and F16 vision projector"
       ],
       "hardware": {
         "cpu_capable": true,
@@ -4775,18 +4903,21 @@
         "source_repo": "https://github.com/vikhyat/moondream",
         "docs_url": "https://github.com/ggml-org/llama.cpp",
         "update_source": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF",
+        "tree_sha256": "91b076396836d4346da75474986e0a58040ee34858ef040b518b28c8aeaa0515",
         "assets": [
           {
-            "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-text-model-f16_ct-vicuna.gguf",
+            "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/97d0efa4667189aea70998d0b1ee36a7a3214fcb/moondream2-text-model-f16_ct-vicuna.gguf",
             "filename": "moondream2-text-model-f16_ct-vicuna.gguf",
+            "sha256": "925bcb666baf69ed747e26121af287b16ae7764483be9548b1382f29783689a5",
             "kind": "gguf",
-            "min_bytes": 2800000000
+            "min_bytes": 2839535072
           },
           {
-            "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-mmproj-f16-20250414.gguf",
+            "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/97d0efa4667189aea70998d0b1ee36a7a3214fcb/moondream2-mmproj-f16-20250414.gguf",
             "filename": "moondream2-mmproj-f16-20250414.gguf",
+            "sha256": "4cc1cb3660d87ff56432ebeb7884ad35d67c48c7b9f6b2856f305e39c38eed8f",
             "kind": "gguf",
-            "min_bytes": 900000000
+            "min_bytes": 909777984
           }
         ],
         "checksum": {
@@ -4798,15 +4929,35 @@
       "enabled": true,
       "rights": {
         "artifact_id": "moondream2",
-        "revision": "",
-        "sha256": "",
+        "revision": "97d0efa4667189aea70998d0b1ee36a7a3214fcb",
+        "sha256": "91b076396836d4346da75474986e0a58040ee34858ef040b518b28c8aeaa0515",
         "license_id": "Apache-2.0",
         "classification": "unknown",
-        "unverified_reason": "exact_license_source_revision_and_weight_digest_not_verified",
+        "unverified_reason": "publisher_model_card_and_bundle_manifest_pinned_exact_upstream_checkpoint_revision_unverified",
+        "evidence": {
+          "url": "https://huggingface.co/ggml-org/moondream2-20250414-GGUF/raw/97d0efa4667189aea70998d0b1ee36a7a3214fcb/README.md",
+          "revision": "97d0efa4667189aea70998d0b1ee36a7a3214fcb",
+          "sha256": "12f819f1b85909c285542742d7facde8e186a1d5eed91a804547e74cc1c95e08",
+          "observed_at": "2026-12-02"
+        },
         "review_triggers": [
           "artifact_changed",
           "license_source_changed",
           "review_due"
+        ],
+        "lineage": [
+          {
+            "kind": "weights",
+            "identity": "moondream2-text-model-f16_ct-vicuna.gguf",
+            "revision": "97d0efa4667189aea70998d0b1ee36a7a3214fcb",
+            "sha256": "925bcb666baf69ed747e26121af287b16ae7764483be9548b1382f29783689a5"
+          },
+          {
+            "kind": "vision_projector",
+            "identity": "moondream2-mmproj-f16-20250414.gguf",
+            "revision": "97d0efa4667189aea70998d0b1ee36a7a3214fcb",
+            "sha256": "4cc1cb3660d87ff56432ebeb7884ad35d67c48c7b9f6b2856f305e39c38eed8f"
+          }
         ]
       }
     },
@@ -4821,11 +4972,9 @@
       "backend": "llama.cpp",
       "alt_backends": [],
       "requires_comfyui": false,
-      "size_mb_approx": 400,
+      "size_mb_approx": 266,
       "quant_variants": [
-        "256M",
-        "500M",
-        "2.2B"
+        "256M GGUF Q8_0 weights and Q8_0 vision projector"
       ],
       "hardware": {
         "cpu_capable": true,
@@ -4838,7 +4987,7 @@
           "darwin/arm64",
           "windows/amd64"
         ],
-        "speed_note": "Smallest VLM available; low-RAM fallback for tiny hosts."
+        "speed_note": "Low-RAM captioning candidate."
       },
       "io": {},
       "capability_labels": {
@@ -4847,25 +4996,28 @@
         "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "SmolVLM (HuggingFaceTB)",
-        "known_risks": "Lower caption quality than moondream2."
+        "known_risks": "Comparative caption quality requires paired evaluation."
       },
       "source": {
         "download_url": "https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct",
         "source_repo": "https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct",
         "docs_url": "https://github.com/ggml-org/llama.cpp",
         "update_source": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF",
+        "tree_sha256": "dc7aef55a441480c056f7995e6a14166386f62f4a5958a3c5bd117f745389991",
         "assets": [
           {
-            "url": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/SmolVLM-256M-Instruct-Q8_0.gguf",
+            "url": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-Q8_0.gguf",
             "filename": "SmolVLM-256M-Instruct-Q8_0.gguf",
+            "sha256": "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65",
             "kind": "gguf",
-            "min_bytes": 175000000
+            "min_bytes": 175054528
           },
           {
-            "url": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+            "url": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
             "filename": "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+            "sha256": "7e943f7c53f0382a6fc41b6ee0c2def63ba4fded9ab8ed039cc9e2ab905e0edd",
             "kind": "gguf",
-            "min_bytes": 103000000
+            "min_bytes": 103769856
           }
         ],
         "checksum": {
@@ -4877,15 +5029,35 @@
       "enabled": true,
       "rights": {
         "artifact_id": "smolvlm-256m",
-        "revision": "",
-        "sha256": "",
+        "revision": "b9e4379657e1450d04d02eec8e345667265b0a00",
+        "sha256": "dc7aef55a441480c056f7995e6a14166386f62f4a5958a3c5bd117f745389991",
         "license_id": "Apache-2.0",
         "classification": "unknown",
-        "unverified_reason": "exact_license_source_revision_and_weight_digest_not_verified",
+        "unverified_reason": "publisher_model_card_and_bundle_manifest_pinned_exact_upstream_checkpoint_revision_unverified",
+        "evidence": {
+          "url": "https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/raw/b9e4379657e1450d04d02eec8e345667265b0a00/README.md",
+          "revision": "b9e4379657e1450d04d02eec8e345667265b0a00",
+          "sha256": "e66c089f9f557649bca04d15a95b92c6990783458e07bc26e5240f8481053312",
+          "observed_at": "2026-12-02"
+        },
         "review_triggers": [
           "artifact_changed",
           "license_source_changed",
           "review_due"
+        ],
+        "lineage": [
+          {
+            "kind": "weights",
+            "identity": "SmolVLM-256M-Instruct-Q8_0.gguf",
+            "revision": "b9e4379657e1450d04d02eec8e345667265b0a00",
+            "sha256": "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65"
+          },
+          {
+            "kind": "vision_projector",
+            "identity": "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
+            "revision": "b9e4379657e1450d04d02eec8e345667265b0a00",
+            "sha256": "7e943f7c53f0382a6fc41b6ee0c2def63ba4fded9ab8ed039cc9e2ab905e0edd"
+          }
         ]
       }
     },
@@ -5436,10 +5608,11 @@
         "update_source": "https://github.com/opencv/opencv_zoo",
         "assets": [
           {
-            "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+            "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
             "filename": "face_detection_yunet_2023mar.onnx",
             "kind": "onnx",
-            "min_bytes": 200000
+            "min_bytes": 232589,
+            "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
           }
         ],
         "checksum": {
@@ -7102,6 +7275,7 @@
         "repo": {
           "repo_id": "kkkkk26/lustify_v9",
           "revision": "7587dc094840a60851b073d85e9c27c6a56479b0",
+          "snapshot_bytes": 6945299401,
           "allow_patterns": [
             "model_index.json",
             "scheduler/*",
@@ -7190,6 +7364,7 @@
         "repo": {
           "repo_id": "John6666/big-lust-v16-sdxl",
           "revision": "3085a3b2e0aa7a62cb0ad42b1111ec47d1f6d8cd",
+          "snapshot_bytes": 6941385283,
           "allow_patterns": [
             "model_index.json",
             "scheduler/*",
@@ -7278,6 +7453,7 @@
         "repo": {
           "repo_id": "RunDiffusion/Juggernaut-XL-v9",
           "revision": "cf419233522daa0b9ea36c3aff98fa2cab1fb0fb",
+          "snapshot_bytes": 6941187891,
           "allow_patterns": [
             "model_index.json",
             "scheduler/*",
@@ -7373,6 +7549,7 @@
         "repo": {
           "repo_id": "OnomaAIResearch/Illustrious-xl-early-release-v0",
           "revision": "dca0dac303e6dc4b0c31d8001bc685b89b5d0204",
+          "snapshot_bytes": 6941188084,
           "allow_patterns": [
             "model_index.json",
             "scheduler/*",

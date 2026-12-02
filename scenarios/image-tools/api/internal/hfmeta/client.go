@@ -124,7 +124,9 @@ def cget(k):
         return getattr(card, k, None)
 files = []
 for s in (info.siblings or []):
-    files.append({"path": s.rfilename, "size": int(s.size or 0)})
+    lfs = getattr(s, "lfs", None)
+    digest = lfs.get("sha256") if isinstance(lfs, dict) else getattr(lfs, "sha256", None)
+    files.append({"path": s.rfilename, "size": int(s.size or 0), "sha256": digest or ""})
 pipeline_class = ""
 if any(f["path"] == "model_index.json" for f in files):
     try:

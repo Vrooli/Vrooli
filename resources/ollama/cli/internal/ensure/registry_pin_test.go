@@ -1,6 +1,7 @@
 package ensure
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -88,6 +89,24 @@ type preflightRejectBlobSize struct {
 	err error
 }
 
+func TestSavedManifestDigestCheckedBeforeBlobRequests(t *testing.T) {
+	saved := testManifest(testDigest("c"), testDigest("l"), 7, 11)
+	client := preflightRejectBlobSize{
+		PreflightClient: preflightFunc(func(context.Context, string, string) ([]byte, error) {
+			t.Fatal("saved manifest must bypass mutable tag lookup")
+			return nil, nil
+		}),
+		err: errors.New("blob metadata rejected"),
+	}
+	digest := "sha256:" + sha256Hex(saved)
+	if _, err := checkManifestBlobs(t.Context(), "library/model", "stable", append(bytes.Clone(saved), ' '), client, digest); err == nil || !strings.Contains(err.Error(), "has digest") {
+		t.Fatalf("tampered manifest: %v", err)
+	}
+	if _, err := checkManifestBlobs(t.Context(), "library/model", "stable", saved, client, digest); !errors.Is(err, client.err) {
+		t.Fatalf("verified manifest did not reach blob preflight: %v", err)
+	}
+}
+
 func (p preflightRejectBlobSize) ValidateBlobSize(context.Context, string, string, int64) error {
 	return p.err
 }
@@ -163,6 +182,19 @@ func TestRegistryPinRejectsBadDescriptorsAndOverflow(t *testing.T) {
 		if _, err := OpenRegistryPin("library/model", "latest", b); err == nil {
 			t.Errorf("case %d accepted", i)
 		}
+	}
+}
+
+func TestPreparePinnedPullRejectsTagDriftBeforeBlobChecks(t *testing.T) {
+	manifest := validTestManifest()
+	base := preflightFunc(func(context.Context, string, string) ([]byte, error) { return manifest, nil })
+	blobErr := errors.New("blob preflight reached")
+	client := preflightRejectBlobSize{PreflightClient: base, err: blobErr}
+	if _, err := preparePinnedPull(t.Context(), "model:latest", client, testDigest("another")); err == nil || errors.Is(err, blobErr) {
+		t.Fatalf("expected manifest mismatch before blob preflight, got %v", err)
+	}
+	if _, err := preparePinnedPull(t.Context(), "model:latest", client, "sha256:"+sha256Hex(manifest)); !errors.Is(err, blobErr) {
+		t.Fatalf("expected matching manifest to reach blob preflight, got %v", err)
 	}
 }
 

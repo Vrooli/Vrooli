@@ -129,6 +129,8 @@ type ExecutionRequest struct {
 	ExpectedRightsEvaluatedAt    string
 	ExpectedRightsReceiptSHA256  string
 	ExpectedPolicyFileSHA256     string
+	ResidencyLeaseID             string
+	ResidencyLeaseOwner          string
 	Profile                      sharedv1.Profile
 	InputText                    string
 	// InputTexts are the texts of one embedding call. The resource embeds them
@@ -433,7 +435,15 @@ func ollamaGenerationCommand(a Adapter, req ExecutionRequest, role, input string
 	if err != nil {
 		return Command{}, err
 	}
-	return Command{Name: a.CommandName, Args: args, Stdin: stdin, Timeout: timeout}, nil
+	command := Command{Name: a.CommandName, Args: args, Stdin: stdin, Timeout: timeout}
+	// The Ollama resource uses its acquisition context for the complete generation.
+	// Carry the catalog deadline with local summary and writing commands so its
+	// generic 60s HTTP default does not terminate an admitted longer role.
+	if req.Profile == sharedv1.Profile_PROFILE_LOCAL_ONLY && !req.CPUOnly &&
+		(role == "summarize.default" || role == "write.default") && req.Timeout > 0 {
+		command.Env = map[string]string{"OLLAMA_GATEWAY_ACQUIRE_TIMEOUT": timeout.String()}
+	}
+	return command, nil
 }
 
 func appendOllamaSchema(args []string, req ExecutionRequest, provider string) ([]string, error) {
@@ -531,6 +541,9 @@ func (a Adapter) ollayaExecutionCommand(req ExecutionRequest, role string, input
 		return Command{}, &CommandError{Code: "unsupported_kind", Command: a.Provider, ExitCode: -1, Err: fmt.Errorf("request kind %s is not executable by ollaya", req.Kind.String())}
 	}
 	args := append([]string{"gateway", "decide", "--role", role, "--input-stdin", "--json", "--timeout", timeout.String()}, ollayaIdentityArgs(req)...)
+	if strings.TrimSpace(req.ResidencyLeaseID) != "" {
+		args = append(args, "--residency-lease-id", strings.TrimSpace(req.ResidencyLeaseID), "--residency-lease-owner", strings.TrimSpace(req.ResidencyLeaseOwner))
+	}
 	return Command{
 		Name:    a.CommandName,
 		Args:    args,
