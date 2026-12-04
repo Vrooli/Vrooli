@@ -2,6 +2,7 @@ package facts
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -43,15 +44,16 @@ func TestGraphFlightCoalescesIdenticalWork(t *testing.T) {
 	start := make(chan struct{})
 	release := make(chan struct{})
 	var calls atomic.Int32
-	fn := func(context.Context) (*factsv1.LanguageGraph, error) {
+	cacheErr := errors.New("cache write failed")
+	fn := func(context.Context) (graphFlightResult, error) {
 		calls.Add(1)
 		close(start)
 		<-release
-		return cacheTestGraph("coalesced"), nil
+		return graphFlightResult{graph: cacheTestGraph("coalesced"), cacheWriteErr: cacheErr}, nil
 	}
 	var wg sync.WaitGroup
 	wg.Add(2)
-	results := make(chan *factsv1.LanguageGraph, 2)
+	results := make(chan graphFlightResult, 2)
 	go func() {
 		defer wg.Done()
 		result, _ := group.Do(context.Background(), "same", fn)
@@ -73,7 +75,7 @@ func TestGraphFlightCoalescesIdenticalWork(t *testing.T) {
 		t.Fatalf("coalesced function calls = %d, want 1", calls.Load())
 	}
 	for result := range results {
-		if result == nil || result.GraphHash != "coalesced" {
+		if result.graph == nil || result.graph.GraphHash != "coalesced" || result.cacheWriteErr != cacheErr {
 			t.Fatalf("coalesced result = %#v", result)
 		}
 	}

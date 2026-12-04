@@ -53,7 +53,7 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **RESOLVED 2026-07-07 for deterministic URL states.** `states[].setup` can declare route/query/hash setup before capture. Reconciliation captures those non-default states through the existing viewport matrix, persists evidence by `(page,state,viewport)`, and evaluates `state-distinct` by comparing captured accessibility fingerprints across the scoped states.
 
-**Remaining limitation:** interaction-only states, an additional declared `settleMs` after semantic readiness, and claim-level `x-` dimensions still need a richer deterministic action runner or BAS case binding. A delay alone does not establish a different state. These remain unverifiable with explicit limitation reasons unless represented through supported setup.
+**Remaining limitation:** interaction-only states and claim-level `x-` dimensions still need a richer deterministic action runner or BAS case binding. A declared `settleMs` is now applied after BAS readiness and acknowledged in the capture response; an older BAS that cannot confirm it produces unavailable evidence. A delay alone does not establish a different state.
 
 **Workaround:** Encode reachable state setup with `states[].setup` when a state can be selected through route/query/hash. Keep interaction-only states manual/aspirational until the richer setup runner lands.
 

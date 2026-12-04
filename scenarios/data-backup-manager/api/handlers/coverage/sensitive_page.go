@@ -349,8 +349,11 @@ func sensitiveReviewFacts(items []coverage.Suggestion, snapshots []sensitiveSnap
 			"The risk is small: restoring an old sign-in can stop working until you sign in again. If you do not answer within 7 days, nothing is added.", n),
 		TechnicalDetails: sensitiveTechnicalDetails(snapshots, attentionDigest),
 		Deadline:         deadline,
-		Correlation:      map[string]string{"ask_id": askID, "candidate_fingerprint": fingerprint, "generation": generation},
-		SubjectKey:       "dbm-sensitive-coverage",
+		// An expiry closes the review with nothing added, and a later answer is
+		// not applied; the Hub refuses one and DBM asks again.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
+		Correlation:  map[string]string{"ask_id": askID, "candidate_fingerprint": fingerprint, "generation": generation},
+		SubjectKey:   "dbm-sensitive-coverage",
 	}
 	if len(groups) > 1 {
 		facts.Questions = []operatordecision.Question{groupsQuestion(groups)}

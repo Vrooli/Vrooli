@@ -28,11 +28,18 @@ func BuildReadinessProfile(spec *ScenarioSpec) (ReadinessProfile, error) {
 	}
 	profile := ReadinessProfile{Version: "experience-readiness-profile/v1", Scenario: spec.Index.Scenario}
 	pageIDs := make([]string, 0, len(spec.Pages))
+	statuses := IndexPageStatuses(spec.Index.Pages)
 	for id := range spec.Pages {
 		pageIDs = append(pageIDs, id)
 	}
 	sort.Strings(pageIDs)
 	for _, pageID := range pageIDs {
+		// Deprecated pages remain authored as tombstones, but are no longer part
+		// of the normal served-route readiness census. Draft pages still expose
+		// their real declared routes while their redesign is being built.
+		if statuses[pageID] == "deprecated" {
+			continue
+		}
 		page := spec.Pages[pageID]
 		out := ReadinessProfilePage{ID: page.Page.ID, Routes: append([]string(nil), page.Page.Routes...)}
 		for _, optOut := range page.FloorOptOuts {
@@ -77,6 +84,12 @@ func runtimeRoute(setup Setup) string {
 	}
 	values := make(url.Values, len(setup.Query))
 	for key, value := range setup.Query {
+		// fixture is a capture-harness instruction, not an application URL.
+		// Keep those states covered by targeted state tests rather than feeding
+		// synthetic fixture URLs to generic runtime route visitors.
+		if key == "fixture" {
+			return ""
+		}
 		values.Set(key, value)
 	}
 	if encoded := values.Encode(); encoded != "" {

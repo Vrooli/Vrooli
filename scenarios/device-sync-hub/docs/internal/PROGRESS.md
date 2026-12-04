@@ -25,6 +25,7 @@ work lands, not while work is still speculative.
 | 2026-06-17 | agi | Phase 2 (API foundation + auth integration + devices/pairing/trust domain). | Archived |
 | 2026-06-17 | agi | Phase 3 (transfer domain + retention + presence + quotas + realtime). | Archived |
 | 2026-06-17 | agi | Phase 2 (API foundation + auth integration + devices domain). | Archived |
+| 2026-12-02 | codex | Pairing-code lifetime defaults to and is capped at five minutes per REQ-P0-003; shorter configured TTLs remain supported. `go test ./internal/devices ./handlers/devices` passes. No runtime or pairing action performed. | Source correction |
 
 ## Current State & Phase 6 Handoff
 

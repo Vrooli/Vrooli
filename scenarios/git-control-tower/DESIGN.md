@@ -814,4 +814,27 @@ Handoff checks the current text for privacy findings. An explicit human save
 creates an unstaged release file. Copy and the GitHub compare link support a
 manual handoff. Publishing stays locked.
 
+The area list groups rows under collapsible New, Changed and Removed headings.
+Each row gives the name room and keeps its summary state at the trailing edge.
+When a branch moves, the banner shows the change and offers an update. Details
+opens the pinned revisions and commit list on either device.
+
+The snapshot leads with comparison totals and ranks the six largest areas by
+added and removed lines. Summary sources and writing style expand on demand.
+The draft uses a section picker and expandable evidence panel when its own
+pane is too narrow for the section index, editor and evidence side by side.
+Selecting a sentence pins its evidence. Hovering previews another citation.
+Area search covers every name and repository path in the snapshot. Opening an
+area and returning restores the current search and list position. In Handoff,
+outstanding privacy findings appear before the draft body. The locked copy
+controls lead directly to the first finding. Resolved findings stay available
+in a disclosure.
+
+Reviewing failed summaries uses the current area states. Exiting restores the
+previous tab, area and filters. On phones, run details expand on demand and
+the failure list gets the full content pane. A proposed draft section opens a
+two-version reader with persistent decision controls and separate reading
+positions. Source entries expose their pinned reference and excerpt when
+available. Return to claim restores focus to the originating citation.
+
 [Approved desktop and phone proposal](docs/mockups/release-desk-concept.html)

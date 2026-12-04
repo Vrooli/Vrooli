@@ -728,13 +728,13 @@
   ],
   "freshnessRequirement": "never",
   "phaseClass": "architecture",
-  "runtimeClass": "static",
+  "runtimeClass": "execution",
   "concurrency": {
     "mode": "provider-serial"
   },
   "determinism": {
-    "default": "file-determined",
-    "inputs": ["**"]
+    "default": "observational",
+    "reason": "The contracts phase executes the installed target CLI to inspect its command surface. Installing or replacing that binary changes the result independently of the target scenario files."
   },
   "dimensions": [
     "contracts"

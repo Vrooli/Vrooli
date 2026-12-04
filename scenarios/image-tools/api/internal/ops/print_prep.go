@@ -94,6 +94,15 @@ func printPrepRun(in RunInput) (RunResult, error) {
 			}
 		}
 	}
+	if mode == "1bit" {
+		pixels := width * height
+		switch ink {
+		case 0:
+			return RunResult{}, fmt.Errorf("print_prep: 1-bit output is blank (no visible ink)")
+		case pixels:
+			return RunResult{}, fmt.Errorf("print_prep: 1-bit output is solid black (100%% ink coverage)")
+		}
+	}
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, out); err != nil {
 		return RunResult{}, fmt.Errorf("print_prep: encode PNG: %w", err)

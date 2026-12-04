@@ -73,6 +73,18 @@ func TestCaptureResponseSizeLimit(t *testing.T) {
 	}
 }
 
+func TestBASCaptureRequiresAcknowledgementOfRequestedDelay(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"accessibilityJson": `{"contract":"bas-accessibility-snapshot/v1","root":{"role":"WebArea"}}`})
+	}))
+	defer server.Close()
+	capturer := BASCapturer{Resolve: func(context.Context) (string, error) { return server.URL, nil }, HTTPClient: server.Client(), Tokens: testBASCaptureTokens()}
+	_, err := capturer.CaptureAccessibility(context.Background(), CaptureTarget{Scenario: "demo", Route: "/", SettleMs: 500})
+	if !errors.Is(err, ErrCaptureUnavailable) || !strings.Contains(err.Error(), "did not acknowledge") {
+		t.Fatalf("old BAS must not claim the delay was applied: %v", err)
+	}
+}
+
 func TestBASCapturerLiveCaptureContract(t *testing.T) {
 	baseURL := strings.TrimSpace(os.Getenv("EXPERIENCE_BAS_INTEGRATION_URL"))
 	if baseURL == "" {
@@ -257,6 +269,27 @@ func TestActivePagePersistsPerClaimEvidence(t *testing.T) { // [REQ:EXPERIEN-P0-
 	}
 	if rows[0].ViewportID != "desktop" || rows[0].ViewportWidth != 1280 || rows[0].ViewportHeight != 720 {
 		t.Fatalf("unexpected evidence viewport: %+v", rows[0])
+	}
+}
+
+func TestFailedCaptureRecordsUnverifiableCollectionCoverage(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.NewSQLite(t)
+	if err := apidb.EnsureSchemas(ctx, db, apidb.SchemaProviderFunc(Schema)); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteRepository(db)
+	report := activeReport("primary", spec.Binding{TestID: "primary-action"})
+	page := report.Spec.Pages["home"]
+	page.Kind = "experience-page"
+	report.Spec.Pages["home"] = page
+	Check{Capturer: fakeCapturer{err: errors.New("browser unavailable")}, Repository: repo, CaptureProfiles: testProfiles()}.Run(ctx, report)
+	rows, err := repo.ListEvidence(ctx, EvidenceFilter{Scenario: "demo", PageID: "home", ClaimID: "rcl-collection-coverage"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Verdict != "unverifiable" {
+		t.Fatalf("collection coverage = %+v", rows)
 	}
 }
 
@@ -1142,8 +1175,8 @@ func TestNonDefaultStateSetupCapturesStateRoute(t *testing.T) { // [REQ:EXPERIEN
 		},
 		CaptureProfiles: testProfiles(),
 	}.Run(context.Background(), report)
-	if len(findings) != 1 || findings[0].Code != spec.CodeClaimUnverifiable || !strings.Contains(findings[0].Message, "settle delay") {
-		t.Fatalf("expected unsupported settle delay to be reported, got %+v", findings)
+	if len(findings) != 0 {
+		t.Fatalf("expected captured state to reconcile green, got %+v", findings)
 	}
 	var target CaptureTarget
 	for _, candidate := range targets {
@@ -1159,8 +1192,8 @@ func TestNonDefaultStateSetupCapturesStateRoute(t *testing.T) { // [REQ:EXPERIEN
 	if err != nil {
 		t.Fatalf("ListEvidence: %v", err)
 	}
-	if len(rows) != 1 || rows[0].StateID != "empty" || rows[0].Verdict != "skipped" || !strings.Contains(rows[0].Message, "settle delay") {
-		t.Fatalf("evidence rows = %+v, want skipped evidence for unsupported delay", rows)
+	if len(rows) != 1 || rows[0].StateID != "empty" || rows[0].Verdict != "passed" {
+		t.Fatalf("evidence rows = %+v, want passed empty-state evidence", rows)
 	}
 }
 
@@ -1170,8 +1203,8 @@ func TestDelayAloneCannotProveDistinctState(t *testing.T) {
 		t.Fatalf("an unapplied delay must not make a state capturable: %v", got)
 	}
 	findings := unverifiableStateSetupFindings("page", page)
-	if len(findings) != 2 || findings[0].Code != spec.CodeClaimUnverifiable || findings[1].Code != spec.CodeClaimUnverifiable {
-		t.Fatalf("missing delay and state setup limitations: %+v", findings)
+	if len(findings) != 1 || findings[0].Code != spec.CodeClaimUnverifiable {
+		t.Fatalf("missing state setup limitation: %+v", findings)
 	}
 }
 
@@ -1281,12 +1314,13 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 			t.Fatalf("Capture Authorization = %q, want BAS service bearer", got)
 		}
 		var req struct {
-			URL                 string `json:"url"`
-			InlineAccessibility bool   `json:"inlineAccessibility"`
-			InlineComputedStyle bool   `json:"inlineComputedStyle"`
-			InteractionState    string `json:"interactionState"`
-			Direction           string `json:"direction"`
-			BrowserProfile      struct {
+			URL                  string `json:"url"`
+			InlineAccessibility  bool   `json:"inlineAccessibility"`
+			InlineComputedStyle  bool   `json:"inlineComputedStyle"`
+			InteractionState     string `json:"interactionState"`
+			Direction            string `json:"direction"`
+			PostReadinessDelayMs int    `json:"postReadinessDelayMs"`
+			BrowserProfile       struct {
 				Fingerprint struct {
 					Locale      string `json:"locale"`
 					ColorScheme string `json:"colorScheme"`
@@ -1321,6 +1355,9 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		if req.Dimensions.Width != 390 || req.Dimensions.Height != 844 {
 			t.Fatalf("dimensions = %dx%d, want 390x844", req.Dimensions.Width, req.Dimensions.Height)
 		}
+		if req.PostReadinessDelayMs != 1200 {
+			t.Fatalf("post-readiness delay = %d, want 1200", req.PostReadinessDelayMs)
+		}
 		if got := req.WaitFor.TimeoutMs; got != 0 {
 			t.Fatalf("waitFor.timeoutMs = %d, want no explicit wait", got)
 		}
@@ -1344,6 +1381,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 				"readinessWaitDurationMs": 150,
 				"selectedStrategy":        "declared-surface",
 				"outcome":                 "ready",
+				"postReadinessDelayMs":    1200,
 			},
 			"artifacts": []map[string]any{{
 				"type":       "CAPTURE_TYPE_SCREENSHOT",
@@ -1383,7 +1421,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		ViewportID:       "mobile",
 		ViewportWidth:    390,
 		ViewportHeight:   844,
-		SettleMs:         defaultSettleMs,
+		SettleMs:         1200,
 		ColorScheme:      "dark",
 		Locale:           "ar",
 		Direction:        "rtl",

@@ -230,6 +230,9 @@ func buildReleaseDecisionFacts(in releaseDecisionInputs) operatordecision.Facts 
 		// the hub never auto-applies at a deadline.
 		Reversible: false,
 		Urgency:    "high",
+		// An expiry is recorded as a refusal in the approvals ledger and a
+		// later approval is not carried out; the Hub refuses one.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
 		BigPicture: fmt.Sprintf("An agent wants to release a new build of %s to the %s channel for %s, and its readiness review has not been approved yet, so it asks you. %s A release reaches users and cannot be taken back.\n\n"+
 			"If you approve, Deployment Manager ships this exact build after checking it is still the same artifact. If you say no or do not answer, nothing is released.", app, in.Channel, targets, readiness),
 		TechnicalDetails: tech.String(),

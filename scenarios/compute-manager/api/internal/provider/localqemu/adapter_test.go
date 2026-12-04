@@ -14,7 +14,9 @@ import (
 	"github.com/vrooli/api-core/storage"
 )
 
-func TestAdapterOwnsLocalVMThroughSharedProviderAndOptionalTestControls(t *testing.T) {
+func TestCD5LocalQEMUUsesSharedProviderAndOptionalTestControls(t *testing.T) {
+	var _ cloudprovider.Provider = (*Adapter)(nil)
+	var _ cloudprovider.SnapshotResetProvider = (*Adapter)(nil)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -43,31 +45,39 @@ func TestAdapterOwnsLocalVMThroughSharedProviderAndOptionalTestControls(t *testi
 			StopProcess:    func(int) error { return nil },
 		},
 	}
+	registry := cloudprovider.NewRegistry()
+	if err := registry.Register(provider); err != nil {
+		t.Fatalf("register local-qemu in shared provider registry: %v", err)
+	}
+	selected, err := registry.Get("local-qemu")
+	if err != nil || selected != provider {
+		t.Fatalf("shared provider registry selected %T, %v; want the registered local-qemu adapter", selected, err)
+	}
 	spec := cloudprovider.Spec{
 		Region: "local", Size: "headless-linux", Image: image, Memory: "2048", CPUs: 2,
 		Profile: string(ProfileHeadlessLinux), SSHUser: "vrooli", SSHPort: port,
-		SSHAuthorizedKey: "ssh-ed25519 AAAA fixture", Tags: map[string]string{"vrooli-request": "adapter-test-1"},
+		SSHAuthorizedKey: fixtureAuthorizedPublicKey(), Tags: map[string]string{"vrooli-request": "adapter-test-1"},
 	}
 	ctx := database.WithTestMode(context.Background())
-	created, err := provider.Create(ctx, spec)
+	created, err := selected.Create(ctx, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created.Address != "127.0.0.1" || created.SSHPort != port || created.SSHUser != spec.SSHUser {
 		t.Fatalf("created locator = %#v", created)
 	}
-	if _, err := provider.Create(ctx, spec); err != nil {
+	if _, err := selected.Create(ctx, spec); err != nil {
 		t.Fatalf("idempotent create did not return the existing local guest: %v", err)
 	}
-	loaded, err := provider.Describe(ctx, created.ID)
+	loaded, err := selected.Describe(ctx, created.ID)
 	if err != nil || loaded.SSHPort != port || loaded.SSHUser != spec.SSHUser {
 		t.Fatalf("Describe() = %#v, %v", loaded, err)
 	}
-	listed, err := provider.List(ctx)
+	listed, err := selected.List(ctx)
 	if err != nil || len(listed) != 1 || listed[0].ID != created.ID {
 		t.Fatalf("List() = %#v, %v", listed, err)
 	}
-	controls, ok := any(provider).(cloudprovider.SnapshotResetProvider)
+	controls, ok := any(selected).(cloudprovider.SnapshotResetProvider)
 	if !ok {
 		t.Fatal("local-qemu adapter is missing optional snapshot/reset controls")
 	}
@@ -77,10 +87,10 @@ func TestAdapterOwnsLocalVMThroughSharedProviderAndOptionalTestControls(t *testi
 	if err := controls.Reset(ctx, created.ID, "clean"); err != nil {
 		t.Fatalf("Reset() = %v", err)
 	}
-	if err := provider.Destroy(ctx, created.ID); err != nil {
+	if err := selected.Destroy(ctx, created.ID); err != nil {
 		t.Fatalf("Destroy() = %v", err)
 	}
-	listed, err = provider.List(ctx)
+	listed, err = selected.List(ctx)
 	if err != nil || len(listed) != 0 {
 		t.Fatalf("List after destroy = %#v, %v", listed, err)
 	}

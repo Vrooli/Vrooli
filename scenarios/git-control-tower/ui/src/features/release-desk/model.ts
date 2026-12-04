@@ -5,7 +5,9 @@ export type DeskTab = "area" | "themes" | "draft" | "handoff";
 export type AreaFilter = "all" | "new" | "changed" | "removed";
 export type StepState = "done" | "active" | "running" | "pending" | "failed";
 
-export const SUMMARY_ACTIVE = new Set(["running", "queued"]);
+export function jobIsActive(state?: string): boolean {
+  return state === "queued" || state === "running";
+}
 
 export function statusLetter(change: string): "A" | "M" | "D" {
   if (change === "new") return "A";
@@ -94,10 +96,13 @@ export function groupAreas(areas: ReleaseAreaRow[]): Array<{ change: "new" | "ch
 export function isDeskActive(desk: ReleaseDesk | undefined): boolean {
   if (!desk) return false;
   const run = desk.run;
-  if (run?.areas && ["running", "cancelling"].includes(run.areas.state)) return true;
-  if (run?.themes && ["queued", "running"].includes(run.themes.state)) return true;
-  if (run?.draft && ["queued", "running"].includes(run.draft.state)) return true;
-  return (desk.draft?.sections ?? []).some((s) => ["queued", "running"].includes(s.regenerateState));
+  if (areaRunActive(run?.areas?.state)) return true;
+  if (jobIsActive(run?.themes?.state) || jobIsActive(run?.draft?.state)) return true;
+  return (desk.draft?.sections ?? []).some((s) => jobIsActive(s.regenerateState));
+}
+
+export function areaRunActive(state?: string): boolean {
+  return state === "running" || state === "cancelling";
 }
 
 function stageState(stage: ReleaseStage | undefined): StepState {
@@ -108,6 +113,7 @@ function stageState(stage: ReleaseStage | undefined): StepState {
     case "running":
       return "running";
     case "failed":
+    case "cancelled":
     case "interrupted":
       return "failed";
     default:
@@ -119,18 +125,17 @@ export interface RunSteps {
   areas: StepState;
   themes: StepState;
   draft: StepState;
-  next: "summaries" | "themes" | "draft" | "handoff" | "wait";
+  next: "summaries" | "themes" | "draft" | "handoff" | "wait" | "no-areas";
 }
 
 export function runSteps(desk: ReleaseDesk): RunSteps {
   const areas = desk.run?.areas;
-  const areaState: StepState = !areas || areas.total === 0
-    ? "active"
-    : ["running", "cancelling"].includes(areas.state)
-      ? "running"
-      : areas.failed > 0 && areas.succeeded === 0
-        ? "failed"
-        : "done";
+  const included = desk.areas.filter((row) => !row.excluded);
+  const needsSummaries = included.some((row) => row.summaryState !== "manual" && row.summaryState !== "summarized");
+  let areaState: StepState = "done";
+  if (areaRunActive(areas?.state)) areaState = "running";
+  else if (areas?.state === "partial" || areas?.state === "failed") areaState = "failed";
+  else if (needsSummaries) areaState = "active";
   const hasThemes = (desk.themes?.themes.length ?? 0) > 0;
   let themes = stageState(desk.run?.themes);
   if (themes === "pending" && hasThemes) themes = "done";
@@ -139,9 +144,11 @@ export function runSteps(desk: ReleaseDesk): RunSteps {
   if (draft === "pending" && hasDraft) draft = "done";
   let next: RunSteps["next"] = "handoff";
   if (areaState === "running" || themes === "running" || draft === "running") next = "wait";
+  else if (hasDraft) next = "handoff";
+  else if (hasThemes) next = "draft";
+  else if (included.length === 0) next = "no-areas";
   else if (areaState === "active") next = "summaries";
-  else if (!hasThemes) next = "themes";
-  else if (!hasDraft) next = "draft";
+  else next = "themes";
   if (next === "themes" && themes === "pending") themes = "active";
   if (next === "draft" && draft === "pending") draft = "active";
   return { areas: areaState, themes, draft, next };

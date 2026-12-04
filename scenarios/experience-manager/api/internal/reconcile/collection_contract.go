@@ -20,6 +20,45 @@ type collectionExperienceContract struct {
 
 func loadCollectionExperienceContract(repoRoot string) (collectionExperienceContract, error) {
 	contractPath := filepath.Join(repoRoot, "scenarios", "react-component-library", "experience", "components", "collection-page.json")
+	return readCollectionExperienceContract(contractPath)
+}
+
+// Load the canonical contract and immutable snapshots for prior releases. A
+// missing snapshot is unverified, rather than silently using a newer contract.
+func loadCollectionExperienceContracts(repoRoot string) (map[string]collectionExperienceContract, error) {
+	current, err := loadCollectionExperienceContract(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	contracts := map[string]collectionExperienceContract{current.Version: current}
+	dir := filepath.Join(repoRoot, "scenarios", "react-component-library", "experience", "components", "history", "collection-page")
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return contracts, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read CollectionPage contract history: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		contract, err := readCollectionExperienceContract(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return nil, err
+		}
+		if strings.TrimSuffix(entry.Name(), ".json") != contract.Version {
+			return nil, fmt.Errorf("CollectionPage contract history filename does not match version %q", contract.Version)
+		}
+		if _, exists := contracts[contract.Version]; exists && contract != current {
+			return nil, fmt.Errorf("conflicting CollectionPage contracts for version %q", contract.Version)
+		}
+		contracts[contract.Version] = contract
+	}
+	return contracts, nil
+}
+
+func readCollectionExperienceContract(contractPath string) (collectionExperienceContract, error) {
 	data, err := os.ReadFile(contractPath)
 	if err != nil {
 		return collectionExperienceContract{}, fmt.Errorf("read CollectionPage experience contract: %w", err)
@@ -55,6 +94,9 @@ func loadCollectionExperienceContract(repoRoot string) (collectionExperienceCont
 		}
 		switch claim.ID {
 		case "collection-reachable":
+			if seenReachable {
+				return collectionExperienceContract{}, fmt.Errorf("duplicate collection-reachable claim")
+			}
 			var params struct {
 				MinimumVisiblePixels           float64 `json:"minimumVisiblePixels"`
 				NarrowViewportMaximumWidth     float64 `json:"narrowViewportMaximumWidth"`
@@ -68,6 +110,9 @@ func loadCollectionExperienceContract(repoRoot string) (collectionExperienceCont
 			contract.MaximumInitialViewportFraction = params.MaximumInitialViewportFraction
 			seenReachable = true
 		case "collection-continuation":
+			if seenContinuation {
+				return collectionExperienceContract{}, fmt.Errorf("duplicate collection-continuation claim")
+			}
 			var params struct {
 				ReviewTrailingForms          *bool `json:"reviewTrailingForms"`
 				ReviewTrailingActionSections *bool `json:"reviewTrailingActionSections"`

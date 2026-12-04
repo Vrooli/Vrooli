@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge/child";
 import App from "./App";
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import "./styles.css";
 
 // Code-split routes use lazy(); after a rebuild the old hashed chunks are
@@ -44,6 +45,9 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     }
   }
 }
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 const rootElement = document.getElementById("root");
 

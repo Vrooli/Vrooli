@@ -25,7 +25,7 @@
 import "@testing-library/jest-dom/vitest";
 import { createElement } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { cleanupTestProviders, configureTestProviders } from "@vrooli/api-base/testing";
 import { i18n } from "./i18n";
 import { installConsoleGuard } from "./test-utils/console";
 import { Providers } from "./app/providers";
@@ -57,6 +57,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  cleanupTestProviders();
   finishConsoleGuard();
 });
 

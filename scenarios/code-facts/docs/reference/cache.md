@@ -44,7 +44,7 @@ The cache is bounded by logical identity and bytes:
 
 The `/health` and `/api/v1/health` payloads include cache metrics in the `metrics` block: `cache_total_rows`, `cache_total_payload_bytes`, `cache_budget_bytes`, `cache_utilization`, and `cache_last_sweep_at_unix`.
 
-Cache metadata exposes key, logical key, scope, state (`hit`, `miss`, `bypassed`, or `stored`), reason, analyzer version, provider version, schema version, source hash, config hash, graph hash, payload bytes, codec, age, and hit count.
+Cache metadata exposes key, logical key, scope, state (`hit`, `miss`, `bypassed`, `stored`, or `write_failed`), reason, analyzer version, provider version, schema version, source hash, config hash, graph hash, payload bytes, codec, age, and hit count. When graph extraction succeeds but its cache write fails, Code Facts returns the extracted graph and reports `graph_cache_write_failed` as a persistence warning.
 Status and inspection queries read only those metadata columns. They never load
 the compressed graph/report bodies, so diagnostics memory is independent of
 the retained payload volume.

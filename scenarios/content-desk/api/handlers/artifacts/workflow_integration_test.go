@@ -2,11 +2,14 @@ package artifacts
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"content-desk/handlers/intents"
+	ledgerhandler "content-desk/handlers/ledger"
 	"content-desk/handlers/review"
 	"content-desk/integrations/channelmanager"
 	internalartifacts "content-desk/internal/artifacts"
@@ -29,6 +32,8 @@ import (
 	artifactsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/artifacts/artifacts_v1connect"
 	intentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intents"
 	intentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intents/intents_v1connect"
+	ledgerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/ledger"
+	ledgerconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/ledger/ledger_v1connect"
 	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review"
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review/review_v1connect"
 )
@@ -161,4 +166,86 @@ func TestCampaignFreeDraftReviewApprovalPlanAndQueueWorkflowPersists(t *testing.
 	require.NoError(t, err)
 	require.Len(t, planned.Msg.Intents, 1)
 	require.Equal(t, intent.Msg.Intent.Id, planned.Msg.Intents[0].Id)
+}
+
+// This local fixture proves the source-to-current-revision binding and the
+// changed-revision gate without manufacturing a release or a metric. The
+// separate Channel Manager and ledger tests cover their receipt and projection
+// contracts using isolated synthetic records.
+func TestOneOffSourceRevisionRetryAndChangedRevisionBlockHandoff(t *testing.T) {
+	ctx := context.Background()
+	db := database.NewFromPrimary(databasetest.NewSQLite(t))
+	require.NoError(t, database.EnsureSchemas(ctx, db,
+		database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(internalartifacts.Schema),
+		database.SchemaProviderFunc(internalcampaigns.Schema), database.SchemaProviderFunc(internalclaims.Schema),
+		database.SchemaProviderFunc(internalintents.Schema), database.SchemaProviderFunc(internalledger.Schema),
+		database.SchemaProviderFunc(internalposttypes.Schema), database.SchemaProviderFunc(internalprojects.Schema),
+		database.SchemaProviderFunc(internalreview.Schema)))
+	repo := internalartifacts.NewSQLiteRepository(db)
+	queue := &localQueue{}
+	artifactPath, artifactHandler := artifactsconnect.NewArtifactsServiceHandler(handler{repo: repo, submitter: queue})
+	router := mux.NewRouter()
+	connectx.RegisterServices(router, connectx.ServiceMount{Path: artifactPath, Handler: artifactHandler})
+	review.Module(db).Mount(router)
+	ledgerhandler.Module(db).Mount(router)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	artifactClient := artifactsconnect.NewArtifactsServiceClient(http.DefaultClient, server.URL)
+	reviewClient := reviewconnect.NewReviewServiceClient(http.DefaultClient, server.URL)
+	ledgerClient := ledgerconnect.NewLedgerServiceClient(http.DefaultClient, server.URL)
+
+	// Synthetic source tuple: the deliverable reference/hash remains in the
+	// protected reconciliation map; Content Desk owns the immutable body/revision.
+	const body = "Fixture-only source-backed Reddit text."
+	sourceBodyHash := sha256.Sum256([]byte(body))
+	create := &artifactsv1.CreateDraftRequest{OneOff: true, Body: body, Channel: "reddit", Format: "text", IdempotencyKey: "source-revision-proof"}
+	created, err := artifactClient.CreateDraft(ctx, connect.NewRequest(create))
+	require.NoError(t, err)
+	replayed, err := artifactClient.CreateDraft(ctx, connect.NewRequest(create))
+	require.NoError(t, err)
+	require.Equal(t, created.Msg.Draft.Id, replayed.Msg.Draft.Id)
+	require.Empty(t, created.Msg.Draft.CampaignId)
+	require.Empty(t, created.Msg.Draft.PostTypeId)
+	require.True(t, created.Msg.Draft.OneOff)
+	changedCreate := *create
+	changedCreate.Body = body + " changed"
+	_, err = artifactClient.CreateDraft(ctx, connect.NewRequest(&changedCreate))
+	require.Error(t, err, "an idempotency key cannot be rebound to changed source content")
+
+	currentResponse, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: created.Msg.Draft.Id}))
+	require.NoError(t, err)
+	current := currentResponse.Msg.CurrentRevision
+	require.NotEmpty(t, current.RevisionId)
+	require.Equal(t, hex.EncodeToString(sourceBodyHash[:]), current.BodySha256)
+	require.Equal(t, body, current.Body)
+
+	modes, err := reviewClient.ListRequiredReviewModes(ctx, connect.NewRequest(&reviewv1.ListRequiredReviewModesRequest{}))
+	require.NoError(t, err)
+	require.NotEmpty(t, modes.Msg.Modes, "one-off drafts retain the global review policy")
+	var verdicts []*reviewv1.Verdict
+	for _, mode := range modes.Msg.Modes {
+		verdicts = append(verdicts, &reviewv1.Verdict{Mode: mode, Passed: true, Evidence: "Synthetic fixture check only."})
+	}
+	reviewRun, err := reviewClient.RecordReviewRun(ctx, connect.NewRequest(&reviewv1.RecordReviewRunRequest{DraftId: created.Msg.Draft.Id, ExpectedRevisionId: current.RevisionId, ExpectedBody: current.Body, Verdicts: verdicts}))
+	require.NoError(t, err)
+	require.Equal(t, current.RevisionId, reviewRun.Msg.ReviewRun.SourceRevisionId)
+
+	updated, err := artifactClient.UpdateDraftBody(ctx, connect.NewRequest(&artifactsv1.UpdateDraftBodyRequest{Id: created.Msg.Draft.Id, Body: body + " revised"}))
+	require.NoError(t, err)
+	newCurrent, err := artifactClient.GetDraftCurrentRevision(ctx, connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: created.Msg.Draft.Id}))
+	require.NoError(t, err)
+	require.NotEqual(t, current.RevisionId, newCurrent.Msg.CurrentRevision.RevisionId)
+	require.NotEqual(t, current.BodySha256, newCurrent.Msg.CurrentRevision.BodySha256)
+	require.False(t, newCurrent.Msg.CurrentRevision.HasApplicableReview)
+	_, err = artifactClient.SubmitReleaseDraft(ctx, connect.NewRequest(&artifactsv1.SubmitReleaseDraftRequest{Id: updated.Msg.Draft.Id, IdempotencyKey: "must-not-handoff"}))
+	require.Error(t, err, "a changed, unapproved revision must not reach Channel Manager")
+	require.Zero(t, queue.calls)
+
+	records, err := ledgerClient.ListPublishRecords(ctx, connect.NewRequest(&ledgerv1.ListPublishRecordsRequest{}))
+	require.NoError(t, err)
+	require.Empty(t, records.Msg.PublishRecords, "a blocked handoff leaves no publish record")
+	metrics, err := ledgerClient.GetDraftMetrics(ctx, connect.NewRequest(&ledgerv1.GetDraftMetricsRequest{DraftId: created.Msg.Draft.Id, StaleAfterDays: 1}))
+	require.NoError(t, err)
+	require.False(t, metrics.Msg.HasMeasurements, "no real readback remains missing, not zero")
+	require.Empty(t, metrics.Msg.Readings)
 }

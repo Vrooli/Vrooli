@@ -7,6 +7,7 @@ import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
 import App from './App'
 import './index.css'
 import type { AppMonitorProxyInfo } from './utils/apiClient'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 
 declare global {
   interface Window {
@@ -95,6 +96,9 @@ if (typeof window !== 'undefined' && window.parent !== window && !window.__funne
     console.warn('[FunnelBuilder] Unable to initialize iframe bridge', error)
   }
 }
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

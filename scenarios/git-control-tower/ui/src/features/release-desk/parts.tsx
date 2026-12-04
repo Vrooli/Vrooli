@@ -68,7 +68,7 @@ export function SectionLabel({ children, right }: { children: ReactNode; right?:
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
       <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-400">{children}</span>
-      {right && <span className="text-[11px] text-slate-500">{right}</span>}
+      {right && <span className="text-[11px] text-slate-400">{right}</span>}
     </div>
   );
 }
@@ -87,13 +87,13 @@ export function SummaryStateIcon({ state }: { state: string }) {
     case "running":
       return <span className="text-cyan-300" title="Summarizing"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-label="Summarizing" /></span>;
     case "queued":
-      return <span className="text-slate-500" title="Queued"><Clock className="h-3.5 w-3.5" aria-label="Queued" /></span>;
+      return <span className="text-slate-400" title="Queued"><Clock className="h-3.5 w-3.5" aria-label="Queued" /></span>;
     case "failed":
       return <span className="text-rose-400" title="Summary failed"><AlertTriangle className="h-3.5 w-3.5" aria-label="Summary failed" /></span>;
     case "stale":
       return <span className="text-amber-400" title="Branch moved; summary is from an older version"><Clock className="h-3.5 w-3.5" aria-label="Summary out of date" /></span>;
     case "excluded":
-      return <span className="text-slate-500" title="Excluded from the text"><Ban className="h-3.5 w-3.5" aria-label="Excluded" /></span>;
+      return <span className="text-slate-400" title="Excluded from the text"><Ban className="h-3.5 w-3.5" aria-label="Excluded" /></span>;
     default:
       return null;
   }
@@ -104,7 +104,7 @@ export function StepDot({ state, n }: { state: StepState; n: number }) {
   if (state === "running") return <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-cyan-500/60 text-cyan-300"><Loader2 className="h-3 w-3 animate-spin" /></span>;
   if (state === "failed") return <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-rose-500/60 text-rose-300"><AlertTriangle className="h-3 w-3" /></span>;
   if (state === "active") return <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-cyan-500/60 bg-cyan-950/50 text-[10px] font-bold text-cyan-200">{n}</span>;
-  return <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-slate-700 text-[10px] text-slate-500">{n}</span>;
+  return <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-slate-700 text-[10px] text-slate-400">{n}</span>;
 }
 
 export const buttonClass = {
@@ -115,3 +115,12 @@ export const buttonClass = {
   mode: "inline-flex items-center gap-1.5 rounded-md border border-sky-600/50 px-3 py-1.5 text-xs text-sky-200 hover:bg-sky-900/30",
   warn: "inline-flex items-center gap-1.5 rounded-md border border-amber-600/50 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-900/30 disabled:opacity-50",
 };
+
+export function ReadError({ message, label, retry, retrying }: { message: string; label: string; retry: () => void; retrying?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 p-2 text-xs">
+      <span role="alert" className="text-rose-300">{message}</span>
+      <button type="button" className={buttonClass.secondary} onClick={retry} disabled={retrying}>{label}</button>
+    </div>
+  );
+}

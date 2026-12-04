@@ -68,7 +68,7 @@ func TestAdapterRefusesQEMUCreateBeforeAnyQEMUEffectWithoutCapacityAdmission(t *
 	}
 	_, err := adapter.Create(ctx, cloudprovider.Spec{
 		Region: "local", Size: "headless-linux", Image: image, Memory: "2048", CPUs: 2,
-		Profile: string(ProfileHeadlessLinux), SSHUser: "vrooli", SSHAuthorizedKey: "ssh-ed25519 AAAA fixture",
+		Profile: string(ProfileHeadlessLinux), SSHUser: "vrooli", SSHAuthorizedKey: fixtureAuthorizedPublicKey(),
 		Tags: map[string]string{"vrooli-request": "capacity-refusal"},
 	})
 	if err == nil || admission.calls != 1 || qemuCreateCalls != 0 || starts != 0 {
@@ -92,7 +92,7 @@ func TestAdapterMissingBrokerIsNotReadyAndRefusesBeforeQEMU(t *testing.T) {
 	}
 	_, err := adapter.Create(context.Background(), cloudprovider.Spec{
 		Region: "local", Size: "headless-linux", Image: "/fixture/image", Memory: "2048", CPUs: 2,
-		Profile: string(ProfileHeadlessLinux), SSHUser: "runner", SSHAuthorizedKey: "ssh-ed25519 AAAA fixture",
+		Profile: string(ProfileHeadlessLinux), SSHUser: "runner", SSHAuthorizedKey: fixtureAuthorizedPublicKey(),
 		Tags: map[string]string{"vrooli-request": "missing-broker"},
 	})
 	if err == nil || qemuEffects != 0 {
@@ -125,7 +125,7 @@ func TestAdapterBrokerRAMAndDiskRefusalsReachNoQEMUEffect(t *testing.T) {
 			defer adapter.CloseCapacity()
 			_, err := adapter.Create(context.Background(), cloudprovider.Spec{
 				Region: "local", Size: "headless-linux", Image: "/fixture/base.img", Memory: "2048", CPUs: 2,
-				Profile: string(ProfileHeadlessLinux), SSHUser: "runner", SSHAuthorizedKey: "ssh-ed25519 AAAA fixture",
+				Profile: string(ProfileHeadlessLinux), SSHUser: "runner", SSHAuthorizedKey: fixtureAuthorizedPublicKey(),
 				Tags: map[string]string{"vrooli-request": "capacity-refusal-" + tc.name},
 			})
 			if err == nil || qemuEffects != 0 {

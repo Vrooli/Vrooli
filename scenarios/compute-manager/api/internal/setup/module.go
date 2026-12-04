@@ -403,7 +403,11 @@ func (r ResolutionEffect) Apply(ctx context.Context, res operatordecision.Decisi
 	if err != nil {
 		return true, err
 	}
-	if record.AskID == "" || record.State != "pending" {
+	// A step whose decision expired is closed, but the operator may still
+	// answer it once from the phone; that late answer records the step like an
+	// answer in time. Any other closed or finished step ignores a resolution.
+	lateAnswer := record.State == "closed" && res.State == operatordecision.StateAnswered && res.Late
+	if record.AskID == "" || (record.State != "pending" && !lateAnswer) {
 		return true, nil
 	}
 	answer := strings.TrimSpace(res.Answer)
@@ -420,8 +424,9 @@ func (r ResolutionEffect) Apply(ctx context.Context, res operatordecision.Decisi
 	if r.Now != nil {
 		now = r.Now().UTC()
 	}
+	from := record.State
 	record.State, record.Answer, record.UpdatedAt = state, answer, now
-	if err := r.Repo.ResolveStep(ctx, record); err != nil {
+	if err := r.Repo.ResolveStep(ctx, record, from); err != nil {
 		return true, err
 	}
 	if state != "closed" {

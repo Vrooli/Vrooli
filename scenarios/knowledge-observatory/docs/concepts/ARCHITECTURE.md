@@ -347,6 +347,8 @@ copying table layouts.
 
 ## UI Surface
 
+`ui/src/main.tsx` initializes the shared iframe-bridge spatial navigator before mounting the React shell. This enables the shared D-pad/gamepad route and theme-aware focus ring; it does not qualify TV traversal.
+
 The route parser and `App` own the hash route table. Collection details are a
 child of Metrics; the Viewer URL remains a compatibility redirect into Explorer.
 

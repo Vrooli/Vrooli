@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/databasetest"
 	ledgerv1 "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/ledger"
@@ -69,4 +70,34 @@ func TestGetDraftMetricsOverConnectDistinguishesZeroFromMissing(t *testing.T) {
 	if err != nil || absent.Msg.HasMeasurements || len(absent.Msg.Readings) != 0 {
 		t.Fatalf("absent=%v err=%v", absent, err)
 	}
+}
+
+func TestListPublishRecordsForDraftsNeverReturnsUnrelatedRows(t *testing.T) {
+	db := databasetest.NewSQLite(t)
+	require.NoError(t, database.EnsureSchemas(t.Context(), db,
+		database.SchemaProviderFunc(localdb.SystemSchema),
+		database.SchemaProviderFunc(artifacts.Schema),
+		database.SchemaProviderFunc(claims.Schema),
+		database.SchemaProviderFunc(internalledger.Schema),
+	))
+	repo := internalledger.NewSQLiteRepository(db)
+	for _, draftID := range []string{"mp1-a", "mp1-b", "unrelated"} {
+		_, err := repo.RecordPublish(t.Context(), internalledger.PublishRecord{ID: "publish-" + draftID, DraftID: draftID, PublishedURL: "https://example.test/" + draftID, PlatformPostID: draftID})
+		require.NoError(t, err)
+	}
+	router := mux.NewRouter()
+	Module(database.NewFromPrimary(db)).Mount(router)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	client := ledgerconnect.NewLedgerServiceClient(http.DefaultClient, server.URL)
+	response, err := client.ListPublishRecordsForDrafts(t.Context(), connect.NewRequest(&ledgerv1.ListPublishRecordsForDraftsRequest{DraftIds: []string{"mp1-a", "mp1-b"}}))
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"mp1-a", "mp1-b"}, response.Msg.DraftIds)
+	require.Len(t, response.Msg.PublishRecords, 2)
+	for _, row := range response.Msg.PublishRecords {
+		require.Contains(t, []string{"mp1-a", "mp1-b"}, row.DraftId)
+		require.NotContains(t, row.PublishedUrl, "unrelated")
+	}
+	_, err = client.ListPublishRecordsForDrafts(t.Context(), connect.NewRequest(&ledgerv1.ListPublishRecordsForDraftsRequest{}))
+	require.Error(t, err, "empty scope must not fall back to the global list")
 }

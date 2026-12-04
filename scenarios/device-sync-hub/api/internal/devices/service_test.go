@@ -16,6 +16,10 @@ import (
 )
 
 func newService(t *testing.T) (devices.Service, *mocks.FakeRepository, *mocks.FakeSecrets, *mocks.FakeAuth, *scheduletest.FakeClock) {
+	return newServiceWithTTL(t, 15*time.Minute)
+}
+
+func newServiceWithTTL(t *testing.T, pairingTTL time.Duration) (devices.Service, *mocks.FakeRepository, *mocks.FakeSecrets, *mocks.FakeAuth, *scheduletest.FakeClock) {
 	t.Helper()
 	repo := mocks.NewFakeRepository()
 	sec := &mocks.FakeSecrets{}
@@ -26,7 +30,7 @@ func newService(t *testing.T) (devices.Service, *mocks.FakeRepository, *mocks.Fa
 		Clock:      clk,
 		Secrets:    sec,
 		Auth:       authd,
-		PairingTTL: 15 * time.Minute,
+		PairingTTL: pairingTTL,
 	})
 	return svc, repo, sec, authd, clk
 }
@@ -149,6 +153,27 @@ func TestIssueAndRedeemPairingCode(t *testing.T) {
 	assert.NotEmpty(t, issued.Token, "raw device token returned once")
 }
 
+func TestPairingCodeTTLNeverExceedsFiveMinutes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		ttl  time.Duration
+		want time.Duration
+	}{
+		{name: "default", ttl: 0, want: 5 * time.Minute},
+		{name: "configured above cap", ttl: 15 * time.Minute, want: 5 * time.Minute},
+		{name: "configured below cap", ttl: 2 * time.Minute, want: 2 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _, _, _, clk := newServiceWithTTL(t, tc.ttl)
+			setupOwner(t, svc, "owner-1")
+			issued, err := svc.IssuePairingCode(context.Background(), "owner-1", "Frame")
+			require.NoError(t, err)
+			assert.Equal(t, clk.Now().Add(tc.want), issued.ExpiresAt)
+		})
+	}
+}
+
 func TestRedeemPairingCodeIsSingleUse(t *testing.T) {
 	t.Parallel()
 	svc, _, _, _, _ := newService(t)
@@ -175,7 +200,7 @@ func TestRedeemPairingCodeRejectsExpired(t *testing.T) {
 	pc, err := svc.IssuePairingCode(ctx, "owner-1", "")
 	require.NoError(t, err)
 
-	clk.Advance(16 * time.Minute) // past the 15m TTL
+	clk.Advance(6 * time.Minute) // past the 5m maximum TTL
 
 	_, err = svc.RedeemPairingCode(ctx, pc.Code, devices.Profile{})
 	var bad devices.ErrInvalidPairingCode

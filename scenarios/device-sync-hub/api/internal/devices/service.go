@@ -13,10 +13,11 @@ import (
 	"github.com/vrooli/api-core/schedule"
 )
 
-// defaultPairingTTL is how long an issued pairing code stays redeemable. Short
-// by design: a single-use code that lives for minutes resists online guessing
-// far better than a long-lived one. Overridable via Config for tests.
-const defaultPairingTTL = 15 * time.Minute
+// Pairing codes are single-use credentials and the requirement caps their
+// exposure window at five minutes. Config may shorten the window but cannot
+// lengthen it past that cap.
+const defaultPairingTTL = 5 * time.Minute
+const maxPairingTTL = 5 * time.Minute
 
 // defaultDeviceName is the fallback name when a joining device supplies none.
 const defaultDeviceName = "New device"
@@ -119,6 +120,8 @@ func NewService(cfg Config) Service {
 	}
 	if s.pairingTTL <= 0 {
 		s.pairingTTL = defaultPairingTTL
+	} else if s.pairingTTL > maxPairingTTL {
+		s.pairingTTL = maxPairingTTL
 	}
 	return s
 }

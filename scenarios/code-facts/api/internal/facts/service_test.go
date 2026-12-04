@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/gograph"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 )
 
@@ -2605,29 +2606,8 @@ func BenchmarkSourceFingerprint(b *testing.B) {
 }
 
 func TestDescribeRetainsAllSurfacesWhileDerivedCacheWriterIsBusy(t *testing.T) {
-	repo, root := writeScenarioFixture(t, "cache-contention")
-	_ = root
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "cache.db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(1)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(2)
-	if _, err := db.ExecContext(context.Background(), CacheSchema()); err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateCacheSchema(context.Background(), db); err != nil {
-		t.Fatal(err)
-	}
-	locker, err := db.Conn(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer locker.Close()
-	if _, err = locker.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
-		t.Fatal(err)
-	}
-	defer locker.ExecContext(context.Background(), "ROLLBACK")
+	repo, _ := writeScenarioFixture(t, "cache-contention")
+	db, _ := openContendedCache(t)
 	report, err := NewService(WithCacheRepository(NewSQLiteCacheRepository(db))).Describe(context.Background(), &factsv1.DescribeCodeFactsRequest{Target: &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, Scenario: "cache-contention", RepoRoot: repo}, Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SURFACES}, UseCache: true})
 	if err != nil {
 		t.Fatalf("fresh inventory must survive a contended derived cache write: %v", err)
@@ -2640,4 +2620,86 @@ func TestDescribeRetainsAllSurfacesWhileDerivedCacheWriterIsBusy(t *testing.T) {
 	if len(report.GetWarnings()) == 0 {
 		t.Fatal("cache failure must remain visible")
 	}
+}
+
+func TestDescribeRetainsExtractedGraphWhileDerivedCacheWriterIsBusy(t *testing.T) {
+	ctx := context.Background()
+	repo, root := writeScenarioFixture(t, "graph-contention")
+	writeFile(t, filepath.Join(root, "api", "main.go"), "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(42) }\n")
+	db, locker := openContendedCache(t)
+	provider := &countingProvider{fakeProvider: fakeProvider{language: "go", analyzer: "go-code-graph", result: cacheTestGraph("fresh-graph")}}
+	svc := NewService(WithBroker(NewBroker(provider)), WithCacheRepository(NewSQLiteCacheRepository(db)))
+	req := &factsv1.DescribeCodeFactsRequest{
+		Target:        &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, Scenario: "graph-contention", RepoRoot: repo, LanguageFilter: []string{"go"}},
+		Include:       []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS},
+		IncludeGraphs: true,
+		UseCache:      true,
+	}
+	report, err := svc.Describe(ctx, req)
+	if err != nil {
+		t.Fatalf("fresh graph must survive a contended derived cache write: %v", err)
+	}
+	assertGraphs := func(report *factsv1.CodeFactsReport, state string) {
+		t.Helper()
+		if len(report.GetGraphs()) != 3 {
+			t.Fatalf("want all three Go graphs, got %d", len(report.GetGraphs()))
+		}
+		for _, graph := range report.GetGraphs() {
+			if !proto.Equal(graph.GetGraph(), provider.result.GetGraph()) || graph.GetCache().GetState() != state {
+				t.Fatalf("want complete graph for %s with cache state %q, got %s", graph.GetParseUnit().GetRootPath(), state, graph.GetCache().GetState())
+			}
+		}
+	}
+	assertGraphs(report, "write_failed")
+	if len(report.GetWarnings()) != 3 {
+		t.Fatalf("want one persistence warning per graph, got %v", report.GetWarnings())
+	}
+	for _, warning := range report.GetWarnings() {
+		if warning.GetCode() != "graph_cache_write_failed" || warning.GetStatus() != factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN {
+			t.Fatalf("want persistence warning without missing source evidence, got %v", warning)
+		}
+	}
+
+	if _, err := locker.ExecContext(ctx, "ROLLBACK"); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"miss", "hit"} {
+		report, err := svc.Describe(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertGraphs(report, state)
+		if len(report.GetWarnings()) != 0 {
+			t.Fatalf("unexpected warnings with cache state %q: %v", state, report.GetWarnings())
+		}
+	}
+	if provider.calls != 6 {
+		t.Fatalf("provider calls = %d, want one extraction per unit under lock and one after release", provider.calls)
+	}
+}
+
+func openContendedCache(t *testing.T) (*sql.DB, *sql.Conn) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "cache.db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	db.SetMaxOpenConns(2)
+	if _, err := db.ExecContext(context.Background(), CacheSchema()); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateCacheSchema(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	locker, err := db.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { locker.Close() })
+	if _, err = locker.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { locker.ExecContext(context.Background(), "ROLLBACK") })
+	return db, locker
 }

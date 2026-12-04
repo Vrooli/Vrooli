@@ -145,13 +145,6 @@ func unverifiableStateSetupFindings(loc string, page spec.PageDocument) []spec.F
 		if state.ID != "" && hasStateSetup(state) {
 			setups[state.ID] = true
 		}
-		if state.Setup.SettleMs > 0 && hasMachineClaimForState(page, state.ID) {
-			findings = append(findings, spec.Finding{
-				Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
-				Message:   fmt.Sprintf("state %q declares a settle delay that the capture service does not apply after readiness", state.ID),
-				Locations: []string{loc}, Suggestion: "Use semantic readiness to establish the intended state; verify any additional timing requirement separately.",
-			})
-		}
 	}
 	for _, claim := range page.Claims {
 		if claim.Tier != "machine" || len(claim.States) == 0 || isBaselineFloorType(claim.Type) {

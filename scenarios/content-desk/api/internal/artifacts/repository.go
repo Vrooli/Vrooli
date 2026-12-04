@@ -17,6 +17,7 @@ import (
 
 type Draft struct {
 	ID, CampaignID, PostTypeID, Body, Channel, Format, Lane, SKU, ScenarioName, ProjectID string
+	OneOff                                                                                bool
 	Status                                                                                DraftStatus
 }
 
@@ -328,7 +329,7 @@ func scanDraft(ctx context.Context, queryer interface {
 }, id string,
 ) (Draft, error) {
 	var draft Draft
-	err := queryer.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID)
+	err := queryer.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff)
 	return draft, err
 }
 
@@ -451,7 +452,7 @@ func (r *sqliteRepository) approve(ctx context.Context, id string, expected *Cur
 	}
 	defer func() { _ = tx.Rollback() }()
 	var draft Draft
-	if err := tx.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.ProjectID); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.ProjectID, &draft.OneOff); err != nil {
 		return Draft{}, err
 	}
 	if expected != nil {
@@ -486,7 +487,9 @@ func (r *sqliteRepository) approve(ctx context.Context, id string, expected *Cur
 	}
 	rows.Close()
 	var active int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ? AND status = 'active'`, draft.PostTypeID).Scan(&active); err != nil {
+	if draft.OneOff && draft.CampaignID == "" {
+		active = 1 // one-off retains the normal review and human approval gates
+	} else if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ? AND status = 'active'`, draft.PostTypeID).Scan(&active); err != nil {
 		return Draft{}, err
 	}
 	var currentRevisionID, currentRevisionBody string
@@ -536,7 +539,8 @@ type sqliteRepository struct{ db SQLExecutor }
 func draftCreateFingerprint(draft Draft) (string, error) {
 	basis, err := json.Marshal(struct {
 		CampaignID, PostTypeID, Body, Channel, Format, Lane, SKU, ScenarioName, ProjectID string
-	}{draft.CampaignID, draft.PostTypeID, draft.Body, draft.Channel, draft.Format, draft.Lane, draft.SKU, draft.ScenarioName, draft.ProjectID})
+		OneOff                                                                            bool
+	}{draft.CampaignID, draft.PostTypeID, draft.Body, draft.Channel, draft.Format, draft.Lane, draft.SKU, draft.ScenarioName, draft.ProjectID, draft.OneOff})
 	if err != nil {
 		return "", fmt.Errorf("encode draft-create request: %w", err)
 	}
@@ -612,20 +616,30 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 		if strings.TrimSpace(draft.Body) == "" {
 			return Draft{}, fmt.Errorf("campaign-free draft requires post text")
 		}
-		var activePostTypeExists int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ? AND status = 'active'`, draft.PostTypeID).Scan(&activePostTypeExists); err != nil {
-			return Draft{}, fmt.Errorf("validate active post type: %w", err)
+		if draft.OneOff {
+			if draft.PostTypeID != "" || draft.Format != "text" {
+				return Draft{}, fmt.Errorf("one-off drafts require no native post type and text format")
+			}
+		} else {
+			var activePostTypeExists int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ? AND status = 'active'`, draft.PostTypeID).Scan(&activePostTypeExists); err != nil {
+				return Draft{}, fmt.Errorf("validate active post type: %w", err)
+			}
+			if activePostTypeExists != 1 {
+				return Draft{}, fmt.Errorf("campaign-free draft requires an active post type")
+			}
 		}
-		if activePostTypeExists != 1 {
-			return Draft{}, fmt.Errorf("campaign-free draft requires an active post type")
+	} else if draft.OneOff {
+		return Draft{}, fmt.Errorf("one-off drafts cannot belong to a campaign")
+	}
+	if !draft.OneOff {
+		var postTypeExists int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ?`, draft.PostTypeID).Scan(&postTypeExists); err != nil {
+			return Draft{}, fmt.Errorf("validate post type: %w", err)
 		}
-	}
-	var postTypeExists int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM post_types WHERE id = ?`, draft.PostTypeID).Scan(&postTypeExists); err != nil {
-		return Draft{}, fmt.Errorf("validate post type: %w", err)
-	}
-	if postTypeExists != 1 {
-		return Draft{}, fmt.Errorf("post type %q is not registered", draft.PostTypeID)
+		if postTypeExists != 1 {
+			return Draft{}, fmt.Errorf("post type %q is not registered", draft.PostTypeID)
+		}
 	}
 	if draft.CampaignID != "" {
 		reserved, err := tx.ExecContext(ctx, `UPDATE campaign_slots SET reserved = reserved + 1 WHERE campaign_id = ? AND channel = ? AND format = ? AND reserved < capacity`, draft.CampaignID, draft.Channel, draft.Format)
@@ -644,6 +658,15 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 	_, err = tx.ExecContext(ctx, `INSERT INTO drafts (id, campaign_id, post_type_id, lane, sku, scenario_name, body, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, draft.ID, draft.CampaignID, draft.PostTypeID, draft.Lane, draft.SKU, draft.ScenarioName, draft.Body, draft.Status, now, now)
 	if err != nil {
 		return Draft{}, fmt.Errorf("create draft: %w", err)
+	}
+	actor := provenance.FromContext(ctx)
+	if _, err = tx.ExecContext(ctx, `INSERT INTO draft_revisions (id, draft_id, body, actor_kind, capacity, created_at) VALUES (?, ?, ?, ?, ?, ?)`, uuid.NewString(), draft.ID, draft.Body, actor.Actor, "author", now); err != nil {
+		return Draft{}, fmt.Errorf("record initial draft revision: %w", err)
+	}
+	if draft.OneOff {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO draft_intake_modes (draft_id, mode) VALUES (?, 'one_off')`, draft.ID); err != nil {
+			return Draft{}, fmt.Errorf("record one-off intake mode: %w", err)
+		}
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO draft_slots (draft_id, campaign_id, channel, format) VALUES (?, ?, ?, ?)`, draft.ID, draft.CampaignID, draft.Channel, draft.Format); err != nil {
 		return Draft{}, fmt.Errorf("record draft slot: %w", err)
@@ -667,7 +690,7 @@ func (r *sqliteRepository) create(ctx context.Context, draft Draft, idempotencyK
 }
 
 func (r *sqliteRepository) List(ctx context.Context) ([]Draft, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id ORDER BY d.updated_at DESC, d.id DESC`)
+	rows, err := r.db.QueryContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id ORDER BY d.updated_at DESC, d.id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -675,7 +698,7 @@ func (r *sqliteRepository) List(ctx context.Context) ([]Draft, error) {
 	var drafts []Draft
 	for rows.Next() {
 		var draft Draft
-		if err := rows.Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID); err != nil {
+		if err := rows.Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff); err != nil {
 			return nil, err
 		}
 		drafts = append(drafts, draft)
@@ -685,7 +708,7 @@ func (r *sqliteRepository) List(ctx context.Context) ([]Draft, error) {
 
 func (r *sqliteRepository) Get(ctx context.Context, id string) (Draft, error) {
 	var draft Draft
-	err := r.db.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,'') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID)
+	err := r.db.QueryRowContext(ctx, `SELECT d.id, d.campaign_id, d.post_type_id, d.body, d.status, d.lane, d.sku, d.scenario_name, COALESCE(s.channel,''), COALESCE(s.format,''), COALESCE(pr.project_id,''), EXISTS(SELECT 1 FROM draft_intake_modes im WHERE im.draft_id=d.id AND im.mode='one_off') FROM drafts d LEFT JOIN draft_slots s ON s.draft_id = d.id LEFT JOIN draft_project_refs pr ON pr.draft_id = d.id WHERE d.id = ?`, id).Scan(&draft.ID, &draft.CampaignID, &draft.PostTypeID, &draft.Body, &draft.Status, &draft.Lane, &draft.SKU, &draft.ScenarioName, &draft.Channel, &draft.Format, &draft.ProjectID, &draft.OneOff)
 	return draft, err
 }
 

@@ -28,6 +28,7 @@ func newRepository(t *testing.T) Repository {
 		{"campaigns", internalcampaigns.Schema()},
 		{"ledger", internalledger.Schema()},
 		{"review", internalreview.Schema()},
+		{"claims", internalclaims.Schema()},
 		{"post types", internalposttypes.Schema()},
 		{"projects", internalprojects.Schema()},
 	}
@@ -124,6 +125,65 @@ func TestCreateIdempotentReplaysOneDurableDraftAndRejectsChangedPayload(t *testi
 	}
 	if reserved != 1 {
 		t.Fatalf("campaign reservations after replay = %d, want 1", reserved)
+	}
+}
+
+func TestOneOffSimpleTextCreateIsCampaignFreeAndIdempotent(t *testing.T) {
+	ctx := context.Background()
+	repo := newRepository(t).(*sqliteRepository)
+	input := Draft{ID: "fixture-reddit-one-off", OneOff: true, Body: "Fixture-only Reddit text post.", Channel: "reddit", Format: "text", ProjectID: "unassigned"}
+	first, err := repo.CreateIdempotent(ctx, input, "reddit-one-off-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != input.ID {
+		t.Fatalf("fixture draft ID = %q, want %q", first.ID, input.ID)
+	}
+	second, err := repo.CreateIdempotent(ctx, input, "reddit-one-off-fixture")
+	if err != nil || first.ID != second.ID {
+		t.Fatalf("idempotent one-off replay = %#v, err=%v", second, err)
+	}
+	loaded, err := repo.Get(ctx, first.ID)
+	if err != nil || !loaded.OneOff {
+		t.Fatalf("read one-off draft = %#v, err=%v", loaded, err)
+	}
+	current, err := repo.GetCurrentRevision(ctx, first.ID)
+	if err != nil || current.Body != input.Body {
+		t.Fatalf("current one-off revision = %#v, err=%v", current, err)
+	}
+	if current.RevisionID == "" || !current.HasStoredRevision() {
+		t.Fatalf("new one-off draft lacks an exact stored revision: %#v", current)
+	}
+	digest := sha256.Sum256([]byte(current.Body))
+	t.Logf("fixture receipt: draft_id=%s revision_id=%s body_sha256=%s body=%q", first.ID, current.RevisionID, hex.EncodeToString(digest[:]), current.Body)
+	if _, err := repo.db.ExecContext(ctx, `UPDATE drafts SET status = 'reviewed' WHERE id = ?`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ApproveExact(ctx, first.ID, current.RevisionID, current.Body); err == nil || !strings.Contains(err.Error(), "review has blocking verdicts") {
+		t.Fatalf("one-off without exact-version review was not blocked by review gate: %v", err)
+	}
+	stillUnapproved, err := repo.Get(ctx, first.ID)
+	if err != nil || stillUnapproved.Status != DraftReviewed {
+		t.Fatalf("failed exact approval changed draft state: %#v, err=%v", stillUnapproved, err)
+	}
+	changed := input
+	changed.Format = "thread"
+	if _, err := repo.CreateIdempotent(ctx, changed, "reddit-one-off-fixture"); err == nil {
+		t.Fatal("one-off idempotency key accepted a changed format")
+	}
+	if _, err := repo.Create(ctx, Draft{OneOff: true, CampaignID: "campaign-1", Body: "not allowed", Channel: "reddit", Format: "text"}); err == nil {
+		t.Fatal("campaign-backed one-off was accepted")
+	}
+	if _, err := repo.Create(ctx, Draft{OneOff: true, PostTypeID: "dev-log", Body: "not allowed", Channel: "reddit", Format: "text"}); err == nil {
+		t.Fatal("one-off with a native post type was accepted")
+	}
+	_, err = repo.db.ExecContext(ctx, `INSERT INTO drafts (id,campaign_id,post_type_id,body,status,created_at,updated_at) VALUES ('legacy-empty-type','','','legacy row','requested',?,?)`, time.Now().UTC().Format(time.RFC3339Nano), time.Now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := repo.Get(ctx, "legacy-empty-type")
+	if err != nil || legacy.OneOff {
+		t.Fatalf("legacy empty type was inferred as one-off: %#v, err=%v", legacy, err)
 	}
 }
 
@@ -611,7 +671,7 @@ func TestUpdateBodyPersistsAttributedRevisionAndRejectsTerminalDraft(t *testing.
 			t.Fatalf("body = %q", updated.Body)
 		}
 		var body, actor string
-		if err := repo.(*sqliteRepository).db.QueryRowContext(ctx, `SELECT body, actor_kind FROM draft_revisions WHERE draft_id = ?`, draft.ID).Scan(&body, &actor); err != nil {
+		if err := repo.(*sqliteRepository).db.QueryRowContext(ctx, `SELECT body, actor_kind FROM draft_revisions WHERE draft_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`, draft.ID).Scan(&body, &actor); err != nil {
 			t.Fatal(err)
 		}
 		if body != "after" || actor != "operator" {
@@ -697,7 +757,7 @@ func TestGetCurrentRevisionSelectsCurrentBodyAndApplicableAuthority(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Body != "original" || current.HasStoredRevision() || current.HasApplicableReview() || current.HasApplicableApproval() {
+	if current.Body != "original" || !current.HasStoredRevision() || current.ActorKind != "operator" || current.Capacity != "author" || current.HasApplicableReview() || current.HasApplicableApproval() {
 		t.Fatalf("fresh current revision = %#v", current)
 	}
 	for _, event := range []DraftEvent{DraftBegin, DraftComplete, DraftCheck, DraftReviewPass} {

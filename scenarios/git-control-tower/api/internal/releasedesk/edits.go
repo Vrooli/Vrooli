@@ -44,7 +44,7 @@ func (s *Service) MarkArea(ctx context.Context, repoID, id, key string, change A
 		if change.ManualSummary != nil {
 			text := strings.TrimSpace(*change.ManualSummary)
 			if len(text) > 4000 {
-				return inputErr("a hand-written summary is limited to 4,000 characters")
+				return inputErr("a hand-written summary is limited to 4,000 UTF-8 bytes")
 			}
 			mark.ManualSummary = text
 			mark.ManualAt = s.now()
@@ -135,6 +135,7 @@ func (s *Service) EditSection(ctx context.Context, repoID, id, sectionID, headin
 		section.Heading = heading
 		section.Markdown = strings.TrimSpace(markdown)
 		section.Blocks = blocks
+		section.PrivacyEditOnly = false
 		section.Edited = true
 		section.EditedAt = now
 		section.Revision++
@@ -155,8 +156,12 @@ func (s *Service) ResolveSectionProposal(ctx context.Context, repoID, id, sectio
 			p := section.Proposal
 			section.Heading, section.Markdown, section.Blocks = p.Heading, p.Markdown, p.Blocks
 			section.Edited = false
+			section.PrivacyEditOnly = false
 			section.GeneratedAt = p.CreatedAt
-			section.Basis = s.basis(snap, section.AreaKeys)
+			section.Basis = p.Basis
+			if section.Basis == nil {
+				section.Basis = sectionBasis(snap, *section, nil)
+			}
 			section.Revision++
 			d.addVersion("ai", "Used the new "+p.Heading, s.now())
 		}
@@ -294,6 +299,7 @@ func (d *Desk) removeFindingText(finding *Finding, now time.Time) bool {
 	} else if section, ok := d.section(finding.Section); ok {
 		changed = removeExcerpt(section, finding.Excerpt, finding.Unsourced)
 		if changed {
+			section.PrivacyEditOnly = !section.Edited || section.PrivacyEditOnly
 			section.Edited = true
 			section.EditedAt = now
 			section.Revision++

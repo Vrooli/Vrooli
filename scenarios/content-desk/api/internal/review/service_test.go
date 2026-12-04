@@ -100,6 +100,29 @@ func TestRecordExactBindsReviewToCurrentRevisionAndReportsRequiredModes(t *testi
 	require.Equal(t, 1, bases)
 }
 
+func TestOneOffReviewUsesGlobalPolicyWithoutNativePostType(t *testing.T) {
+	ctx := context.Background()
+	d := db.NewSQLite(t)
+	require.NoError(t, database.EnsureSchemas(ctx, d, database.SchemaProviderFunc(localdb.SystemSchema), database.SchemaProviderFunc(artifacts.Schema), database.SchemaProviderFunc(posttypes.Schema), database.SchemaProviderFunc(review.Schema)))
+	repo := artifacts.NewSQLiteRepository(d)
+	_, err := repo.Create(ctx, artifacts.Draft{ID: "one-off-review", OneOff: true, Body: "synthetic Reddit text", Channel: "reddit", Format: "text"})
+	require.NoError(t, err)
+	current, err := repo.GetCurrentRevision(ctx, "one-off-review")
+	require.NoError(t, err)
+	svc := review.NewService(d, testRevisionSource{repo: repo})
+	modes, err := svc.ListRequiredModes(ctx, "")
+	require.NoError(t, err)
+	require.NotEmpty(t, modes)
+	verdicts := make([]review.Verdict, 0, len(modes))
+	for _, mode := range modes {
+		verdicts = append(verdicts, review.Verdict{Mode: mode, Passed: true, Evidence: "Synthetic local evidence review."})
+	}
+	run, err := svc.RecordExact(ctx, "one-off-review", current.RevisionID, current.Body, verdicts)
+	require.NoError(t, err)
+	require.Equal(t, current.RevisionID, run.SourceRevisionID)
+	require.Equal(t, review.OutcomePassed, run.Outcome)
+}
+
 func TestRecordExactRequiresEvidenceAndFailureFinding(t *testing.T) {
 	ctx := context.Background()
 	d := db.NewSQLite(t)

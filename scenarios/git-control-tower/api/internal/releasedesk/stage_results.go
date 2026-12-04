@@ -36,17 +36,36 @@ func (s *Service) applyStage(ctx context.Context, d *Desk, snap *Snapshot, name 
 		return nil
 	}
 	run.Applied = true
-	summaries, err := s.Store.LatestSummaries(ctx, d.RepositoryID, s.currentFingerprints(snap))
+	task, err := decodeTask(job)
 	if err != nil {
 		return err
 	}
-	return s.applyValidatedStage(d, snap, name, job, run, summaries)
+	return s.applyValidatedStage(d, snap, name, job, run, task.Basis)
 }
 
-func (s *Service) basis(snap *Snapshot, keys []string) map[string]string {
+func evidenceBasis(fingerprint, manual string) string {
+	if manual == "" {
+		return fingerprint
+	}
+	return fingerprint + "/manual/" + shortDigest(manual)
+}
+
+// Section basis is drawn from the admitted packet, even if evidence changes
+// while the model is writing or the proposal is waiting for review.
+func sectionBasis(snap *Snapshot, section Section, admitted map[string]string) map[string]string {
 	out := map[string]string{}
+	keys := append([]string(nil), section.AreaKeys...)
+	for _, b := range section.Blocks {
+		for _, source := range b.Sources {
+			key, _, _ := strings.Cut(source, "#")
+			keys = append(keys, key)
+		}
+	}
 	for _, key := range keys {
-		if a, ok := snap.AreaByKey(key); ok {
+		if fp, ok := admitted[key]; ok {
+			out[key] = fp
+		} else if a, ok := snap.AreaByKey(key); ok {
+			// Older jobs carried only repository evidence, without an override digest.
 			out[key] = a.Fingerprint
 		}
 	}
@@ -55,7 +74,7 @@ func (s *Service) basis(snap *Snapshot, keys []string) map[string]string {
 
 // applyDraft merges a new draft into the desk. Operator-edited sections and
 // an edited title are never replaced: the new text becomes a proposal.
-func (s *Service) applyDraft(d *Desk, snap *Snapshot, result DraftResult, summaries map[string]CachedSummary) {
+func (s *Service) applyDraft(d *Desk, snap *Snapshot, result DraftResult, admitted map[string]string) {
 	now := s.now()
 	existing := map[string]Section{}
 	for _, sec := range d.Draft.Sections {
@@ -72,9 +91,9 @@ func (s *Service) applyDraft(d *Desk, snap *Snapshot, result DraftResult, summar
 		if fresh.Kind == "theme" {
 			fresh.AreaKeys = themeAreas[fresh.ThemeID]
 		}
-		fresh.Basis = s.basis(snap, fresh.AreaKeys)
+		fresh.Basis = sectionBasis(snap, fresh, admitted)
 		if old, ok := existing[fresh.ID]; ok && old.Edited {
-			old.Proposal = &Proposal{Heading: fresh.Heading, Markdown: fresh.Markdown, Blocks: fresh.Blocks, CreatedAt: now, Note: "New draft"}
+			old.Proposal = &Proposal{Heading: fresh.Heading, Markdown: fresh.Markdown, Blocks: fresh.Blocks, Basis: fresh.Basis, CreatedAt: now, Note: "New draft"}
 			next = append(next, old)
 			delete(existing, fresh.ID)
 			return
@@ -164,7 +183,7 @@ func contributorsSection(snap *Snapshot) (Section, bool) {
 	return Section{ID: "contributors", Kind: "contributors", Heading: "Contributors", Blocks: []Block{{ID: "contributors-b1", Kind: "paragraph", Text: text}}}, true
 }
 
-func (s *Service) applyValidatedStage(d *Desk, snap *Snapshot, name string, job reviewjobs.Job, run *StageRun, summaries map[string]CachedSummary) error {
+func (s *Service) applyValidatedStage(d *Desk, snap *Snapshot, name string, job reviewjobs.Job, run *StageRun, admitted map[string]string) error {
 	sectionID := strings.TrimPrefix(name, "section:")
 	switch {
 	case name == "themes":
@@ -180,7 +199,7 @@ func (s *Service) applyValidatedStage(d *Desk, snap *Snapshot, name string, job 
 			run.State, run.Error = "failed", "The draft could not be read."
 			return nil
 		}
-		s.applyDraft(d, snap, result, summaries)
+		s.applyDraft(d, snap, result, admitted)
 	default:
 		var result SectionResult
 		if err := json.Unmarshal([]byte(job.ResultJSON), &result); err != nil {
@@ -188,7 +207,7 @@ func (s *Service) applyValidatedStage(d *Desk, snap *Snapshot, name string, job 
 			return nil
 		}
 		if section, ok := d.section(sectionID); ok {
-			section.Proposal = &Proposal{Heading: result.Heading, Markdown: RenderBlocks(result.Blocks), Blocks: result.Blocks, CreatedAt: s.now(), Note: run.Note}
+			section.Proposal = &Proposal{Heading: result.Heading, Markdown: RenderBlocks(result.Blocks), Blocks: result.Blocks, Basis: sectionBasis(snap, Section{AreaKeys: section.AreaKeys, Blocks: result.Blocks}, admitted), CreatedAt: s.now(), Note: run.Note}
 		}
 	}
 

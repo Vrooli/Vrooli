@@ -2,12 +2,41 @@ package localqemu
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/ssh"
 )
+
+func fixtureAuthorizedPublicKey() string {
+	public := make(ed25519.PublicKey, ed25519.PublicKeySize)
+	for i := range public {
+		public[i] = byte(i + 1)
+	}
+	key, err := ssh.NewPublicKey(public)
+	if err != nil {
+		panic(err)
+	}
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+}
+
+func TestValidateAuthorizedPublicKeyRejectsPrivateOrMultipleKeys(t *testing.T) {
+	if err := ValidateAuthorizedPublicKey(fixtureAuthorizedPublicKey()); err != nil {
+		t.Fatalf("valid public key refused: %v", err)
+	}
+	for _, candidate := range []string{
+		"-----BEGIN OPENSSH PRIVATE KEY-----\nfixture-private-material\n-----END OPENSSH PRIVATE KEY-----",
+		fixtureAuthorizedPublicKey() + "\n" + fixtureAuthorizedPublicKey(),
+	} {
+		if err := ValidateAuthorizedPublicKey(candidate); err == nil {
+			t.Fatalf("unsafe authorized key accepted: %q", candidate)
+		}
+	}
+}
 
 func TestLocalQEMUPlanFailsClosedWhenExecutableIsMissing(t *testing.T) {
 	image := filepath.Join(t.TempDir(), "base.qcow2")
@@ -30,7 +59,7 @@ func TestLocalQEMUPlanIsDeterministicAndDoesNotLeakSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := LocalQEMUProvider{Binary: "/usr/bin/qemu-system-x86_64", LookPath: func(name string) (string, error) { return name, nil }}
-	plan, err := provider.Plan(context.Background(), Request{Name: "lane", Image: image, Workdir: t.TempDir(), Memory: "4096", CPUs: 4, User: "vrooli", AuthorizedKey: "ssh-ed25519 AAAA", SSHPort: 2222})
+	plan, err := provider.Plan(context.Background(), Request{Name: "lane", Image: image, Workdir: t.TempDir(), Memory: "4096", CPUs: 4, User: "vrooli", AuthorizedKey: fixtureAuthorizedPublicKey(), SSHPort: 2222})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +125,7 @@ func TestLocalQEMUCreateBuildsNonRootCloudInitSeed(t *testing.T) {
 		},
 	}
 	workdir := filepath.Join(t.TempDir(), "lane")
-	value, err := provider.Create(context.Background(), Request{Name: "lane", Image: image, Workdir: workdir, User: "vrooli", AuthorizedKey: "ssh-ed25519 AAAA", SSHPort: 2222})
+	value, err := provider.Create(context.Background(), Request{Name: "lane", Image: image, Workdir: workdir, User: "vrooli", AuthorizedKey: fixtureAuthorizedPublicKey(), SSHPort: 2222})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +154,7 @@ func TestLocalQEMUCreateFailureDoesNotDeleteSourceImage(t *testing.T) {
 		},
 		BuildCloudInit: func(_, _, _, _ string) error { return errors.New("seed failed") },
 	}
-	if _, err := provider.Create(context.Background(), Request{Name: "lane", Image: image, Workdir: workdir, User: "vrooli", AuthorizedKey: "ssh-ed25519 AAAA"}); err == nil {
+	if _, err := provider.Create(context.Background(), Request{Name: "lane", Image: image, Workdir: workdir, User: "vrooli", AuthorizedKey: fixtureAuthorizedPublicKey()}); err == nil {
 		t.Fatal("Create succeeded, want seed failure")
 	}
 	if _, err := os.Stat(image); err != nil {
@@ -193,7 +222,7 @@ func TestLocalQEMUDestroyWaitsForProcessExitBeforeRemovingDisk(t *testing.T) {
 }
 
 func TestLocalQEMURequiresNonRootProvisioningUser(t *testing.T) {
-	request := Request{Name: "lane", Image: "/tmp/base.qcow2", Workdir: t.TempDir(), User: "root", AuthorizedKey: "ssh-ed25519 AAAA"}
+	request := Request{Name: "lane", Image: "/tmp/base.qcow2", Workdir: t.TempDir(), User: "root", AuthorizedKey: fixtureAuthorizedPublicKey()}
 	if err := validateProvisioning(request); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("validateProvisioning error = %v, want ErrInvalidRequest", err)
 	}

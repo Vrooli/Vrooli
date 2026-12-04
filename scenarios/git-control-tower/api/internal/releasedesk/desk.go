@@ -112,11 +112,12 @@ type Block struct {
 }
 
 type Proposal struct {
-	Heading   string    `json:"heading"`
-	Markdown  string    `json:"markdown"`
-	Blocks    []Block   `json:"blocks,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	Note      string    `json:"note,omitempty"`
+	Basis     map[string]string `json:"basis,omitempty"`
+	Heading   string            `json:"heading"`
+	Markdown  string            `json:"markdown"`
+	Blocks    []Block           `json:"blocks,omitempty"`
+	CreatedAt time.Time         `json:"created_at"`
+	Note      string            `json:"note,omitempty"`
 }
 
 type Section struct {
@@ -134,6 +135,9 @@ type Section struct {
 	Revision    uint64    `json:"revision,omitempty"`
 	// Fingerprints of the areas behind this section when it was written.
 	Basis map[string]string `json:"basis,omitempty"`
+	// Removing a privacy finding protects the section from regeneration while
+	// leaving the other generated claims subject to evidence review.
+	PrivacyEditOnly bool `json:"privacy_edit_only,omitempty"`
 }
 
 type DraftVersion struct {

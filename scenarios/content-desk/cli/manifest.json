@@ -200,7 +200,7 @@
           "flags": [
             {
               "name": "campaign",
-              "required": true,
+              "required": false,
               "description": "Campaign id",
               "bind": {
                 "field": "campaign_id"
@@ -208,7 +208,7 @@
             },
             {
               "name": "post-type",
-              "required": true,
+              "required": false,
               "description": "Post type id",
               "bind": {
                 "field": "post_type_id"
@@ -229,13 +229,20 @@
               "description": "Campaign slot format"
             },
             {
+              "name": "one-off",
+              "type": "bool",
+              "required": false,
+              "description": "Create a campaign-free simple text handoff without a native post type",
+              "bind": { "field": "one_off" }
+            },
+            {
               "name": "lane",
-              "required": true,
+              "required": false,
               "description": "Editorial coverage lane"
             },
             {
               "name": "sku",
-              "required": true,
+              "required": false,
               "description": "SKU covered by this draft"
             },
             {
@@ -945,7 +952,7 @@
           "name": "modes",
           "description": "List the required failure modes for a native post type",
           "flags": [
-            { "name": "post-type", "required": true, "description": "Native post type id", "bind": { "field": "post_type_id" } }
+            { "name": "post-type", "required": false, "description": "Native post type id; omit for campaign-free one-off global policy", "bind": { "field": "post_type_id" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "ListRequiredReviewModes" },
           "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },

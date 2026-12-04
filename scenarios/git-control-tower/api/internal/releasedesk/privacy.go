@@ -72,10 +72,10 @@ func ScanPrivacy(d *Draft, terms []PrivateTerm) []Finding {
 	scan("title", "Title", d.Title)
 	for _, s := range d.Sections {
 		scan(s.ID, s.Heading, s.Heading+"\n"+s.Markdown)
-		if s.Kind == "theme" && !s.Edited {
+		if s.Kind == "theme" && (!s.Edited || s.PrivacyEditOnly) {
 			for _, b := range s.Blocks {
 				if len(b.Sources) == 0 {
-					add(Finding{Category: "unsourced", Excerpt: boundText(b.Text, 120), Section: s.ID, Heading: s.Heading, Message: "Generated sentence with no source. Keep it only if you can vouch for it.", Action: "remove", Unsourced: true})
+					add(Finding{Category: "unsourced", Excerpt: b.Text, Section: s.ID, Heading: s.Heading, Message: "Generated sentence with no source. Keep it only if you can vouch for it.", Action: "remove", Unsourced: true})
 				}
 			}
 		}
@@ -140,7 +140,7 @@ func removeUnsourcedBlock(s *Section, excerpt string) bool {
 	changed := false
 	var kept []Block
 	for _, b := range s.Blocks {
-		if len(b.Sources) == 0 && boundText(b.Text, 120) == excerpt {
+		if len(b.Sources) == 0 && b.Text == excerpt {
 			changed = true
 			continue
 		}

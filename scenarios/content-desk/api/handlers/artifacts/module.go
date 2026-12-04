@@ -3,6 +3,7 @@ package artifacts
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"time"
 
@@ -44,7 +45,7 @@ func (h handler) ListDrafts(ctx context.Context, _ *connect.Request[artifactsv1.
 }
 
 func (h handler) CreateDraft(ctx context.Context, request *connect.Request[artifactsv1.CreateDraftRequest]) (*connect.Response[artifactsv1.CreateDraftResponse], error) {
-	input := internalartifacts.Draft{CampaignID: request.Msg.CampaignId, PostTypeID: request.Msg.PostTypeId, Body: request.Msg.Body, Channel: request.Msg.Channel, Format: request.Msg.Format, Lane: request.Msg.Lane, SKU: request.Msg.Sku, ScenarioName: request.Msg.ScenarioName, ProjectID: request.Msg.ProjectId}
+	input := internalartifacts.Draft{CampaignID: request.Msg.CampaignId, PostTypeID: request.Msg.PostTypeId, Body: request.Msg.Body, Channel: request.Msg.Channel, Format: request.Msg.Format, Lane: request.Msg.Lane, SKU: request.Msg.Sku, ScenarioName: request.Msg.ScenarioName, ProjectID: request.Msg.ProjectId, OneOff: request.Msg.OneOff}
 	var draft internalartifacts.Draft
 	var err error
 	if request.Msg.IdempotencyKey != "" {
@@ -299,7 +300,7 @@ func (h handler) GetDraftRevision(ctx context.Context, request *connect.Request[
 }
 
 func draftMessage(draft internalartifacts.Draft) *artifactsv1.Draft {
-	return &artifactsv1.Draft{Id: draft.ID, CampaignId: draft.CampaignID, Status: string(draft.Status), PostTypeId: draft.PostTypeID, Body: draft.Body, Channel: draft.Channel, Format: draft.Format, Lane: draft.Lane, Sku: draft.SKU, ScenarioName: draft.ScenarioName, ProjectId: draft.ProjectID}
+	return &artifactsv1.Draft{Id: draft.ID, CampaignId: draft.CampaignID, Status: string(draft.Status), PostTypeId: draft.PostTypeID, Body: draft.Body, Channel: draft.Channel, Format: draft.Format, Lane: draft.Lane, Sku: draft.SKU, ScenarioName: draft.ScenarioName, ProjectId: draft.ProjectID, OneOff: draft.OneOff}
 }
 
 func attachmentMessage(attachment internalartifacts.Attachment) *artifactsv1.DraftAttachment {
@@ -323,6 +324,7 @@ func currentRevisionMessage(current internalartifacts.CurrentRevision) *artifact
 		HasStoredRevision:     current.HasStoredRevision(),
 		HasApplicableReview:   current.HasApplicableReview(),
 		HasApplicableApproval: current.HasApplicableApproval(),
+		BodySha256:            fmt.Sprintf("%x", sha256.Sum256([]byte(current.Body))),
 	}
 }
 

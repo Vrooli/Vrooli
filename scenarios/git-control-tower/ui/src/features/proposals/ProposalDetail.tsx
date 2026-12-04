@@ -37,7 +37,7 @@ import {
   ProposalReviewGuidance,
   reviewBlocker,
 } from "./ProposalReviewGuidance";
-import { useSessionState } from "./sessionState";
+import { useSessionState } from "../../hooks/useSessionState";
 
 interface ProposalDetailProps {
   proposal: Proposal;

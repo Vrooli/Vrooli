@@ -2,6 +2,8 @@ package artifacts
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"testing"
 
 	assetstudio "content-desk/integrations/assetstudio"
@@ -96,6 +98,23 @@ func TestCreateDraftReturnsCampaignFreeUnassignedDraft(t *testing.T) {
 	require.Equal(t, "unassigned", repo.draft.ProjectID)
 	require.Equal(t, "", response.Msg.Draft.CampaignId)
 	require.Equal(t, "unassigned", response.Msg.Draft.ProjectId)
+}
+
+func TestCreateDraftPassesThroughOneOffMode(t *testing.T) {
+	repo := &repositoryStub{current: internalartifacts.CurrentRevision{DraftID: "one-off-fixture", Body: "fixture text", RevisionID: "revision-fixture"}}
+	h := handler{repo: repo}
+	response, err := h.CreateDraft(context.Background(), connect.NewRequest(&artifactsv1.CreateDraftRequest{Body: "fixture text", Channel: "reddit", Format: "text", OneOff: true}))
+	require.NoError(t, err)
+	require.True(t, repo.draft.OneOff)
+	require.True(t, response.Msg.Draft.OneOff)
+	require.Empty(t, response.Msg.Draft.PostTypeId)
+	readback, err := h.GetDraftCurrentRevision(context.Background(), connect.NewRequest(&artifactsv1.GetDraftCurrentRevisionRequest{Id: response.Msg.Draft.Id}))
+	require.NoError(t, err)
+	require.Equal(t, "fixture text", readback.Msg.CurrentRevision.Body)
+	require.Equal(t, "revision-fixture", readback.Msg.CurrentRevision.RevisionId)
+	digest := sha256.Sum256([]byte(readback.Msg.CurrentRevision.Body))
+	require.Equal(t, fmt.Sprintf("%x", digest), readback.Msg.CurrentRevision.BodySha256)
+	t.Logf("handler readback: draft_id=%s revision_id=%s body_sha256=%s", readback.Msg.CurrentRevision.DraftId, readback.Msg.CurrentRevision.RevisionId, readback.Msg.CurrentRevision.BodySha256)
 }
 
 type eligibilityStub struct {
@@ -232,6 +251,8 @@ func TestGetDraftCurrentRevisionExposesOnlyApplicableAuthority(t *testing.T) {
 	current := response.Msg.CurrentRevision
 	require.Equal(t, "draft-1", current.DraftId)
 	require.Equal(t, "effective body", current.Body)
+	digest := sha256.Sum256([]byte(current.Body))
+	require.Equal(t, fmt.Sprintf("%x", digest), current.BodySha256)
 	require.Equal(t, "rev-2", current.RevisionId)
 	require.True(t, current.HasStoredRevision)
 	require.False(t, current.HasApplicableReview)

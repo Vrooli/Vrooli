@@ -2,8 +2,10 @@ package spec
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
+	"experience-manager/internal/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,4 +52,60 @@ func TestBuildReadinessProfileProjectsStateSetupRoutesForRuntimeConsumers(t *tes
 	profile, err := BuildReadinessProfile(spec)
 	require.NoError(t, err)
 	require.Equal(t, []string{"/assets/Button?tab=preview"}, profile.Pages[0].RuntimeRoutes)
+}
+
+func TestBuildReadinessProfileKeepsDraftRoutesAndExcludesDeprecatedPages(t *testing.T) {
+	spec := &ScenarioSpec{
+		Index: IndexDocument{Scenario: "nutrition-planner", Pages: []DocumentRef{
+			{ID: "today", Status: "draft"},
+			{ID: "dashboard", Status: "deprecated"},
+			{ID: "settings", Status: "active"},
+		}},
+		Pages: map[string]PageDocument{
+			"today":     {Page: PageIdentity{ID: "today", Routes: []string{"/today"}}, States: []State{{ID: "empty", Setup: Setup{Route: "/today", Query: map[string]string{"fixture": "empty"}}}}},
+			"dashboard": {Page: PageIdentity{ID: "dashboard", Routes: []string{"/dashboard"}}},
+			"settings":  {Page: PageIdentity{ID: "settings", Routes: []string{"/settings"}}, States: []State{{ID: "ready", Setup: Setup{Route: "/settings"}}}},
+		},
+	}
+	profile, err := BuildReadinessProfile(spec)
+	require.NoError(t, err)
+	require.Len(t, profile.Pages, 2)
+	require.Equal(t, "settings", profile.Pages[0].ID)
+	require.Equal(t, []string{"/settings"}, profile.Pages[0].Routes)
+	require.Equal(t, []string{"/settings"}, profile.Pages[0].RuntimeRoutes)
+	require.Equal(t, "today", profile.Pages[1].ID)
+	require.Equal(t, []string{"/today"}, profile.Pages[1].Routes)
+	require.Empty(t, profile.Pages[1].RuntimeRoutes, "fixture setup must not enter generic route census")
+	for _, page := range profile.Pages {
+		require.NotEqual(t, "dashboard", page.ID)
+		for _, route := range page.RuntimeRoutes {
+			require.NotContains(t, route, "fixture=")
+		}
+	}
+}
+
+func TestRuntimeRouteOmitsSyntheticFixtureSetup(t *testing.T) {
+	require.Empty(t, runtimeRoute(Setup{Route: "/today", Query: map[string]string{"fixture": "empty"}}))
+	require.Equal(t, "/today?view=week", runtimeRoute(Setup{Route: "/today", Query: map[string]string{"view": "week"}}))
+}
+
+func TestNutritionPlannerProfileKeepsRealRoutesAndOmitsSyntheticAndRetiredURLs(t *testing.T) {
+	scenarioDir := filepath.Join(testutil.RepoRoot(t), "scenarios", "nutrition-planner")
+	profile, err := ReadinessProfileForScenario(scenarioDir)
+	require.NoError(t, err)
+
+	var routes []string
+	for _, page := range profile.Pages {
+		routes = append(routes, page.Routes...)
+		routes = append(routes, page.RuntimeRoutes...)
+		for _, route := range page.RuntimeRoutes {
+			require.NotContains(t, route, "fixture=")
+		}
+		require.NotEqual(t, "dashboard", page.ID)
+	}
+	for _, route := range []string{"/today", "/week", "/meals", "/groceries", "/kitchen", "/nutrition", "/setup", "/settings", "/transfer"} {
+		require.Contains(t, routes, route, "expected real route %s in nutrition readiness profile", route)
+	}
+	require.NotContains(t, routes, "/dashboard")
+	require.NotContains(t, routes, "/data")
 }

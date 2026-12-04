@@ -11,6 +11,13 @@ CREATE TABLE IF NOT EXISTS drafts (
   updated_at TEXT NOT NULL
 );
 
+-- Intake mode is explicit and durable. A blank native post_type_id must never
+-- be guessed to mean a supported one-off; only this marker opens that path.
+CREATE TABLE IF NOT EXISTS draft_intake_modes (
+  draft_id TEXT PRIMARY KEY REFERENCES drafts(id),
+  mode TEXT NOT NULL CHECK (mode = 'one_off')
+);
+
 CREATE TABLE IF NOT EXISTS draft_events (
   id TEXT PRIMARY KEY,
   draft_id TEXT NOT NULL REFERENCES drafts(id),

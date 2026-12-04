@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/storage"
+	"golang.org/x/crypto/ssh"
 )
 
 const instanceDiskName = "disk.qcow2"
@@ -493,6 +494,11 @@ func validate(request Request) error {
 	if request.AuthorizedKey != "" && len(strings.Fields(request.AuthorizedKey)) < 2 {
 		return fmt.Errorf("%w: authorized_key must contain an SSH key type and key", ErrInvalidRequest)
 	}
+	if request.AuthorizedKey != "" {
+		if err := ValidateAuthorizedPublicKey(request.AuthorizedKey); err != nil {
+			return fmt.Errorf("%w: authorized_key must be one valid SSH public key: %v", ErrInvalidRequest, err)
+		}
+	}
 	if request.CPUs < 0 {
 		return fmt.Errorf("%w: cpus cannot be negative", ErrInvalidRequest)
 	}
@@ -511,6 +517,24 @@ func validateProvisioning(request Request) error {
 	}
 	if strings.TrimSpace(request.AuthorizedKey) == "" {
 		return fmt.Errorf("%w: authorized_key is required", ErrInvalidRequest)
+	}
+	if err := ValidateAuthorizedPublicKey(request.AuthorizedKey); err != nil {
+		return fmt.Errorf("%w: authorized_key must be one valid SSH public key: %v", ErrInvalidRequest, err)
+	}
+	return nil
+}
+
+// ValidateAuthorizedPublicKey accepts one OpenSSH authorized-key line. It
+// rejects private-key blocks before request material can be persisted or
+// written into a cloud-init seed.
+func ValidateAuthorizedPublicKey(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" || strings.ContainsAny(value, "\r\n") || strings.Contains(value, "PRIVATE KEY") {
+		return fmt.Errorf("authorized_key is empty, multiline, or private-key material")
+	}
+	key, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(value))
+	if err != nil || key == nil || strings.TrimSpace(string(rest)) != "" {
+		return fmt.Errorf("authorized_key is not a single parseable OpenSSH public key")
 	}
 	return nil
 }

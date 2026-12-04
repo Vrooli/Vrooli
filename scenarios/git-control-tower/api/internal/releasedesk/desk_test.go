@@ -799,3 +799,135 @@ func TestAreaETASamplesSuccessfulOwnerExecutionTime(t *testing.T) {
 		t.Fatalf("ETA without samples = %d", got)
 	}
 }
+
+func TestManualOverrideControlsEvidenceWithCachedSummaryAndPendingDraft(t *testing.T) {
+	h := newHarness(t)
+	d := writeFullDraft(t, h)
+	_, snap := h.desk(d.ID)
+	key := d.Themes.Themes[0].AreaKeys[0]
+	sectionID := "theme-" + d.Themes.Themes[0].ID
+	mark := func(text string) {
+		t.Helper()
+		var err error
+		d, err = h.svc.MarkArea(h.ctx, d.RepositoryID, d.ID, key, AreaMarkChange{ManualSummary: &text}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stale := func(id string) bool {
+		t.Helper()
+		view, err := h.svc.DeskView(h.ctx, d, snap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, section := range view.Draft.Sections {
+			if section.Id == id {
+				return section.Stale
+			}
+		}
+		t.Fatalf("missing section %s", id)
+		return false
+	}
+	manual := "Operators can resume a paused review."
+	mark(manual)
+	area, err := h.svc.AreaView(h.ctx, d, snap, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if area.ManualSummary != manual || !area.Summary.Manual || area.Summary.Tagline != manual || len(area.Summary.Claims) != 0 || area.Summary.Cached {
+		t.Fatalf("manual area view includes cached evidence: %+v", area.Summary)
+	}
+	legacy := Section{Blocks: []Block{{Sources: []string{key + "#1"}}}}
+	if !sectionEvidenceChanged(d, legacy, h.svc.currentFingerprints(snap)) {
+		t.Fatal("legacy section with unknown original evidence was shown as current")
+	}
+	if !stale(sectionID) || !stale("overview") {
+		t.Fatal("prior theme and overview should be stale after override")
+	}
+	if _, err := h.svc.ProposeThemes(h.ctx, d.RepositoryID, d.ID, "manual-themes", ""); err != nil {
+		t.Fatal(err)
+	}
+	d = h.settle(d.ID)
+	if _, err := h.svc.WriteDraft(h.ctx, d.RepositoryID, d.ID, "manual-draft", ""); err != nil {
+		t.Fatal(err)
+	}
+	d = h.settle(d.ID)
+	for _, task := range h.model.tasks[len(h.model.tasks)-2:] {
+		if !strings.Contains(string(task.Packet), manual) || strings.Contains(string(task.Packet), key+" gained new behaviour.") {
+			t.Fatalf("%s task used the wrong summary", task.Kind)
+		}
+	}
+	if stale(sectionID) {
+		t.Fatal("fresh draft using manual summary marked stale")
+	}
+	h.model.hold = true
+	if _, err := h.svc.RegenerateSection(h.ctx, d.RepositoryID, d.ID, sectionID, "manual-section", ""); err != nil {
+		t.Fatal(err)
+	}
+	mark("The operator has changed the evidence.")
+	h.model.release()
+	d = h.settle(d.ID)
+	d, err = h.svc.ResolveSectionProposal(h.ctx, d.RepositoryID, d.ID, sectionID, true, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stale(sectionID) {
+		t.Fatal("accepting proposal substituted the current evidence basis for the admitted basis")
+	}
+	mark("")
+	area, err = h.svc.AreaView(h.ctx, d, snap, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if area.Summary.Manual || len(area.Summary.Claims) == 0 {
+		t.Fatalf("clearing override did not restore cache: %+v", area.Summary)
+	}
+}
+
+func TestRemoveUnsourcedFindingOnlyRemovesReviewedText(t *testing.T) {
+	h := newHarness(t)
+	d := h.open()
+	prefix := strings.Repeat("An unsupported generated claim. ", 6)
+	first, second := prefix+"First conclusion.", prefix+"Second conclusion."
+	blocks := []Block{{Text: first}, {Text: second}, {Text: "Supported claim.", Sources: []string{"area"}}}
+	err := h.svc.mutate(h.ctx, "repo-1", d.ID, d.Revision, func(d *Desk, _ *Snapshot) error {
+		d.Draft = Draft{Title: "Release", Sections: []Section{{ID: "theme", Kind: "theme", Heading: "Theme", Blocks: blocks, Markdown: RenderBlocks(blocks)}}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, target := range []string{first, second} {
+		preview, err := h.svc.Handoff(h.ctx, "repo-1", d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if preview.CopyUnlocked || int(preview.Privacy.Open) != 2-i {
+			t.Fatalf("unexpected open findings: %v", preview.Privacy)
+		}
+		var id string
+		for _, f := range preview.Privacy.Findings {
+			if f.Excerpt == target && f.Resolution == "open" {
+				id = f.Id
+			}
+		}
+		if id == "" {
+			t.Fatal("could not identify the distinct unsourced claim")
+		}
+		d, err = h.svc.ResolvePrivacyFinding(h.ctx, "repo-1", d.ID, id, "remove", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := DraftMarkdown(&d.Draft)
+		if strings.Contains(body, target) || !strings.Contains(body, "Supported claim.") || (i == 0 && !strings.Contains(body, second)) {
+			t.Fatalf("unexpected body after removal: %s", body)
+		}
+	}
+	preview, err := h.svc.Handoff(h.ctx, "repo-1", d.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.CopyUnlocked {
+		t.Fatalf("still locked: %v", preview.Privacy)
+	}
+}

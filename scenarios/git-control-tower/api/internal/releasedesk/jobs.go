@@ -56,6 +56,7 @@ type Task struct {
 	Packet        json.RawMessage   `json:"packet"`
 	SourceIDs     []string          `json:"source_ids,omitempty"`
 	AreaKeys      []string          `json:"area_keys,omitempty"`
+	Basis         map[string]string `json:"basis,omitempty"`
 	Sources       []Source          `json:"sources,omitempty"`
 	Omissions     []string          `json:"omissions,omitempty"`
 }

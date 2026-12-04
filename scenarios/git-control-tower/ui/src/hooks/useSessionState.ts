@@ -1,9 +1,6 @@
 import { useCallback, useState } from "react";
 
-// Proposal review state that must survive the commit panel unmounting: on
-// mobile, opening a file's diff switches panels, and returning must restore
-// the open proposal and any unsaved message edits (GCT-053). Session storage
-// keeps it per tab; storage failures fall back to in-memory state.
+// Preserve per-tab edits when a workspace panel unmounts.
 
 function read<T>(key: string, fallback: T): T {
   try {

@@ -42,7 +42,7 @@ type areaStatus struct {
 func statusOf(d *Desk, area *Area, cached map[string]CachedSummary) areaStatus {
 	mark := d.mark(area.Key)
 	st := areaStatus{state: StateNone, tagline: area.Facts.Readme.Tagline}
-	if c, ok := cached[area.Key]; ok {
+	if c, ok := cached[area.Key]; ok && mark.ManualSummary == "" {
 		c := c
 		st.cached = &c
 	}
@@ -173,6 +173,24 @@ func blockViews(blocks []Block) []*pb.ReleaseDraftBlock {
 	return out
 }
 
+func sectionEvidenceChanged(d *Desk, section Section, current map[string]string) bool {
+	for key, fp := range section.Basis {
+		if cur, ok := current[key]; !ok || evidenceBasis(cur, d.mark(key).ManualSummary) != fp {
+			return true
+		}
+	}
+	// Older overview and tail sections stored citations without their basis.
+	for _, block := range section.Blocks {
+		for _, source := range block.Sources {
+			key, _, _ := strings.Cut(source, "#")
+			if _, recorded := section.Basis[key]; !recorded && d.mark(key).ManualSummary != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *Service) draftView(d *Desk, current map[string]string) *pb.ReleaseDraft {
 	view := &pb.ReleaseDraft{Title: d.Draft.Title, StyleVersion: d.Draft.Style, WrittenAt: stamp(d.Draft.WrittenAt)}
 	for _, sec := range d.Draft.Sections {
@@ -180,12 +198,7 @@ func (s *Service) draftView(d *Desk, current map[string]string) *pb.ReleaseDraft
 			Id: sec.ID, Kind: sec.Kind, ThemeId: sec.ThemeID, Heading: sec.Heading, Markdown: sec.Markdown, Blocks: blockViews(sec.Blocks),
 			EditedByOperator: sec.Edited, EditedAt: stamp(sec.EditedAt), GeneratedAt: stamp(sec.GeneratedAt), AreaKeys: sec.AreaKeys,
 		}
-		for key, fp := range sec.Basis {
-			if cur, ok := current[key]; !ok || cur != fp {
-				sv.Stale = true
-				break
-			}
-		}
+		sv.Stale = sectionEvidenceChanged(d, sec, current)
 		if sec.Proposal != nil {
 			sv.Proposal = &pb.ReleaseSectionProposal{Heading: sec.Proposal.Heading, Markdown: sec.Proposal.Markdown, Blocks: blockViews(sec.Proposal.Blocks), CreatedAt: stamp(sec.Proposal.CreatedAt), Note: sec.Proposal.Note}
 		}
@@ -273,7 +286,10 @@ func (s *Service) AreaView(ctx context.Context, d *Desk, snap *Snapshot, key str
 			summary.Tier = st.job.Tier
 		}
 	}
-	summary.Manual = st.state == StateManual
+	summary.Manual = view.ManualSummary != ""
+	if summary.Manual {
+		summary.Tagline = firstSentence(view.ManualSummary)
+	}
 	view.Summary = summary
 	return view, nil
 }

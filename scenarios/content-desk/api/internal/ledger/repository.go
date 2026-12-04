@@ -25,6 +25,7 @@ type Repository interface {
 	ResolveRemediation(context.Context, string) (Remediation, error)
 	ListRemediations(context.Context, string, bool) ([]Remediation, error)
 	ListPublishHistory(context.Context, int) ([]PublishRecord, error)
+	ListPublishHistoryForDrafts(context.Context, []string) ([]PublishRecord, error)
 	SubjectFamiliarity(context.Context, string, string) (SubjectFamiliarity, error)
 	NarratedForScenario(context.Context, string) ([]NarratedItem, error)
 	ContaminatedByClaim(context.Context, string) ([]PublishRecord, error)
@@ -279,6 +280,44 @@ func (r *sqliteRepository) ListPublishHistory(ctx context.Context, limit int) ([
 		var raw string
 		if err := rows.Scan(&record.ID, &record.DraftID, &record.SeriesID, &record.Channel, &record.Audience, &record.PublishedURL, &record.PlatformPostID, &record.SourceKind, &raw); err != nil {
 			return nil, fmt.Errorf("scan publish history: %w", err)
+		}
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return nil, fmt.Errorf("parse publish timestamp: %w", err)
+		}
+		record.PublishedAt = parsed
+		out = append(out, record)
+	}
+	return out, rows.Err()
+}
+
+// ListPublishHistoryForDrafts returns only rows for the caller's explicit
+// draft scope. It is used by owner-backed read workflows that must not export
+// unrelated account publication records.
+func (r *sqliteRepository) ListPublishHistoryForDrafts(ctx context.Context, draftIDs []string) ([]PublishRecord, error) {
+	if len(draftIDs) == 0 || len(draftIDs) > 100 {
+		return nil, fmt.Errorf("draft_id scope must contain between 1 and 100 IDs")
+	}
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(draftIDs)), ",")
+	args := make([]any, len(draftIDs))
+	for i, id := range draftIDs {
+		if strings.TrimSpace(id) == "" {
+			return nil, fmt.Errorf("draft_id scope contains an empty ID")
+		}
+		args[i] = id
+	}
+	query := `SELECT id, COALESCE(draft_id,''), COALESCE(series_id,''), channel, audience, published_url, platform_post_id, source_kind, published_at FROM ledger_publish_records WHERE draft_id IN (` + placeholders + `) ORDER BY published_at DESC, id DESC`
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list scoped publish history: %w", err)
+	}
+	defer rows.Close()
+	var out []PublishRecord
+	for rows.Next() {
+		var record PublishRecord
+		var raw string
+		if err := rows.Scan(&record.ID, &record.DraftID, &record.SeriesID, &record.Channel, &record.Audience, &record.PublishedURL, &record.PlatformPostID, &record.SourceKind, &raw); err != nil {
+			return nil, fmt.Errorf("scan scoped publish history: %w", err)
 		}
 		parsed, err := time.Parse(time.RFC3339Nano, raw)
 		if err != nil {

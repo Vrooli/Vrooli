@@ -72,13 +72,14 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 		// CaptureService is a Connect endpoint, whose canonical JSON field name
 		// is lowerCamelCase. The response has always accepted both shapes, but a
 		// snake_case request silently loses this optional capture flag.
-		InlineAccessibility bool                   `json:"inlineAccessibility"`
-		Label               string                 `json:"label"`
-		Dimensions          dimensionsPayload      `json:"dimensions,omitempty"`
-		InlineComputedStyle bool                   `json:"inlineComputedStyle,omitempty"`
-		BrowserProfile      *browserProfilePayload `json:"browserProfile,omitempty"`
-		InteractionState    string                 `json:"interactionState,omitempty"`
-		Direction           string                 `json:"direction,omitempty"`
+		InlineAccessibility  bool                   `json:"inlineAccessibility"`
+		Label                string                 `json:"label"`
+		Dimensions           dimensionsPayload      `json:"dimensions,omitempty"`
+		InlineComputedStyle  bool                   `json:"inlineComputedStyle,omitempty"`
+		BrowserProfile       *browserProfilePayload `json:"browserProfile,omitempty"`
+		InteractionState     string                 `json:"interactionState,omitempty"`
+		Direction            string                 `json:"direction,omitempty"`
+		PostReadinessDelayMs int                    `json:"postReadinessDelayMs,omitempty"`
 	}
 	payload := captureRequestPayload{
 		URL:                 targetURL,
@@ -102,13 +103,11 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 	}
 	payload.InteractionState = target.InteractionState
 	payload.Direction = target.Direction
+	payload.PostReadinessDelayMs = target.SettleMs
 	if target.ViewportWidth > 0 && target.ViewportHeight > 0 {
 		payload.Dimensions = dimensionsPayload{Width: target.ViewportWidth, Height: target.ViewportHeight}
 	}
-	// No explicit caller wait: BAS first applies declared semantic readiness
-	// and falls back to its compatibility settle delay only when no profile is
-	// available. SettleMs remains part of CaptureTarget for legacy callers and
-	// state metadata, but it must not mask a declared readiness surface.
+	// The explicit post-readiness delay does not replace semantic readiness.
 
 	encoded, err := json.Marshal(payload)
 	if err != nil {
@@ -158,10 +157,15 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 			SelectedStrategy             string          `json:"selected_strategy"`
 			SelectedStrategyCamel        string          `json:"selectedStrategy"`
 			Outcome                      string          `json:"outcome"`
+			PostReadinessDelayMs         int             `json:"postReadinessDelayMs"`
+			PostReadinessDelayMsLegacy   int             `json:"post_readiness_delay_ms"`
 		} `json:"readiness"`
 	}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		return Snapshot{}, fmt.Errorf("%w: decode BAS CaptureService response: %v", ErrCaptureUnavailable, err)
+	}
+	if target.SettleMs > 0 && decoded.Readiness.PostReadinessDelayMs != target.SettleMs && decoded.Readiness.PostReadinessDelayMsLegacy != target.SettleMs {
+		return Snapshot{}, fmt.Errorf("%w: BAS did not acknowledge the requested post-readiness delay", ErrCaptureUnavailable)
 	}
 	if strings.TrimSpace(decoded.AccessibilityJSON) == "" {
 		decoded.AccessibilityJSON = decoded.AccessibilityJSONCamel

@@ -53,6 +53,13 @@ func (l *fakeDiskLease) Release(ctx context.Context) error { _, err := l.Complet
 func (l *fakeDiskLease) Complete(context.Context) (sharedcapacity.DiskJobReceipt, error) {
 	l.released++
 	l.reservation.Status = "completed"
+	outputDelta, tempDelta := int64(2_048), int64(4_096)
+	if len(l.reservation.Filesystems) > 1 {
+		l.reservation.Filesystems[0].ActualDeltaBytes = &outputDelta
+		l.reservation.Filesystems[0].ActualDeltaBasis = "filesystem-free-space-difference"
+		l.reservation.Filesystems[1].ActualDeltaBytes = &tempDelta
+		l.reservation.Filesystems[1].ActualDeltaBasis = "filesystem-free-space-difference"
+	}
 	return l.reservation, nil
 }
 func (l *fakeDiskLease) Extend(context.Context, []sharedcapacity.DiskJobPath) (sharedcapacity.DiskJobReceipt, error) {
@@ -159,6 +166,9 @@ func TestAdmissionAtomicallyReservesAllDiskPathsAndCompletesLease(t *testing.T) 
 	}
 	if disk.leases[0].released != 1 || disk.leases[0].reservation.Status != "completed" {
 		t.Fatalf("disk release=%d status=%s", disk.leases[0].released, disk.leases[0].reservation.Status)
+	}
+	if admission.Meta["disk_job_completion_status"] != "completed" || admission.Meta["disk_job_completion_filesystems"] != "2" || admission.Meta["disk_job_filesystem_0_actual_delta_bytes"] != "2048" || admission.Meta["disk_job_filesystem_1_actual_delta_bytes"] != "4096" || admission.Meta["disk_job_filesystem_0_actual_delta_basis"] != "filesystem-free-space-difference" {
+		t.Fatalf("canonical terminal disk receipt was not retained in job metadata: %+v", admission.Meta)
 	}
 }
 

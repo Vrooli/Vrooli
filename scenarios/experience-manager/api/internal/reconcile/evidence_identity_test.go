@@ -80,6 +80,20 @@ func TestReconciliationPersistsTheParsedSourceIdentity(t *testing.T) {
 	require.NotEmpty(t, identity.SnapshotHash)
 }
 
+func TestEvidenceDefaultsToCapturedState(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.NewSQLite(t)
+	require.NoError(t, apidb.EnsureSchemas(ctx, db, apidb.SchemaProviderFunc(Schema)))
+	repo := NewSQLiteRepository(db)
+	page := spec.PageDocument{Page: spec.PageIdentity{ID: "home"}}
+	target := CaptureTarget{Scenario: "demo", Route: "/", StateID: "filtered"}
+	require.Empty(t, (Check{Repository: repo}).persistEvidence(ctx, "demo", "page", page, target, Snapshot{}, []Evidence{{ClaimID: "coverage", Verdict: "unverifiable"}}))
+	rows, err := repo.ListEvidence(ctx, EvidenceFilter{Scenario: "demo", PageID: "home", ClaimID: "coverage"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, "filtered", rows[0].StateID)
+}
+
 func TestEvidenceAndViewportArePublishedTogether(t *testing.T) {
 	db := testdb.NewSQLite(t)
 	ctx := context.Background()

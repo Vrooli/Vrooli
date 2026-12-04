@@ -13,7 +13,8 @@ import {
 import { renderWithProviders } from "../../test-utils/renderWithProviders";
 import * as api from "./api";
 import { CHOOSE_DESK, ReleaseDeskWorkspace } from "./ReleaseDeskWorkspace";
-import { deskKey } from "./useReleaseDesk";
+import { renderHookWithQueryClient } from "../../test-utils/render";
+import { deskKey, useReleaseDesk } from "./useReleaseDesk";
 import { citedAreas, runSteps } from "./model";
 import { mergeThemes, moveArea, reorder } from "./ThemesTab";
 
@@ -85,7 +86,7 @@ function handoff(open: boolean) {
     bodyDigest: "sha256:reviewed",
     wordCount: 1040,
     githubPublish: { available: false, state: "locked", reason: "Connect GitHub first. Copy-out works without it.", connectionState: "not_connected" },
-    privacy: { passed: !open, open: open ? 1 : 0, findings: open ? [{ id: "f1", category: "internal_id", excerpt: "programme-four-20261110", sectionHeading: "Research Desk", message: "Readers can't use it." }] : [] },
+    privacy: { passed: !open, open: open ? 1 : 0, findings: open ? [{ id: "f1", category: "internal_id", resolution: "open", sectionId: "t1", excerpt: "programme-four-20261110", sectionHeading: "Research Desk", message: "Readers can't use it." }] : [] },
     repositoryName: "vrooli",
   });
 }
@@ -107,10 +108,153 @@ beforeEach(() => {
 });
 
 describe("Release Desk workspace", () => {
+  it.each([false, true])("reviews current failed rows and restores the area browser (mobile %s)", async (mobile) => {
+    const data = desk();
+    for (const row of data.areas.slice(0, 2)) row.summaryState = "failed";
+    if (!data.run) throw new Error("Expected an existing release run");
+    data.run.areas = create(AreaRunProgressSchema, { state: "failed", total: 3, failed: 3 });
+    vi.mocked(api.getDesk).mockResolvedValue(data);
+    renderDesk(mobile);
+    const search = await screen.findByRole("searchbox");
+    fireEvent.change(search, { target: { value: "gone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review 2 failed summaries" }));
+    expect(search).toHaveValue("");
+    expect(screen.queryByTestId("release-area-scenarios/gone")).toBeNull();
+    fireEvent.click(screen.getByTestId("release-filter-new"));
+    fireEvent.change(search, { target: { value: "research" } });
+    fireEvent.click(screen.getByTestId("release-area-scenarios/research-desk"));
+    if (mobile) fireEvent.click(screen.getByTestId("release-nav-areas"));
+    expect(screen.getByRole("searchbox")).toHaveValue("research");
+    fireEvent.click(screen.getByRole("button", { name: "Exit review" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("gone");
+    expect(screen.getByTestId("release-area-scenarios/gone")).toBeVisible();
+  });
+
+  it("keeps one keyboard stop and names the active panel in each nested tablist", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
+    renderDesk();
+    const workspace = within(await screen.findByRole("tablist", { name: "Release draft" }));
+    const area = workspace.getByRole("tab", { name: "Area" });
+    area.focus();
+    fireEvent.keyDown(area, { key: "End" });
+    const handoffTab = workspace.getByRole("tab", { name: "Handoff" });
+    expect(handoffTab).toHaveFocus();
+    fireEvent.keyDown(handoffTab, { key: "ArrowLeft" });
+    expect(workspace.getByRole("tab", { name: "Draft" })).toHaveFocus();
+    const views = within(await screen.findByRole("tablist", { name: "Draft view" }));
+    const preview = views.getByRole("tab", { name: "Preview" });
+    fireEvent.keyDown(preview, { key: "ArrowLeft" });
+    const markdown = views.getByRole("tab", { name: "Markdown", selected: true });
+    expect(markdown).toHaveFocus();
+    expect(preview.tabIndex).toBe(-1);
+    expect(screen.getByRole("tabpanel", { name: "Markdown" }).id).toBe(markdown.getAttribute("aria-controls"));
+  });
+
   it("resumes the latest desk, or offers the chooser when there is none", async () => {
     vi.mocked(api.listDesks).mockResolvedValueOnce([]);
     const { onDeskChange } = renderDesk(false, "");
     await waitFor(() => expect(onDeskChange).toHaveBeenCalledWith(CHOOSE_DESK));
+  });
+
+  it("keeps the new repository selected when the previous snapshot finishes opening", async () => {
+    let finish!: (value: ReleaseDesk) => void;
+    vi.mocked(api.listDesks).mockResolvedValue([]);
+    vi.mocked(api.openDesk).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const props = { deskParam: CHOOSE_DESK, onDeskChange: vi.fn(), onExit: vi.fn(), isMobile: false };
+    const view = renderWithProviders(<ReleaseDeskWorkspace {...props} repoId="7" />);
+    fireEvent.click(await screen.findByTestId("release-open"));
+    await waitFor(() => expect(api.openDesk).toHaveBeenCalled());
+    view.rerender(<ReleaseDeskWorkspace {...props} repoId="8" />);
+    await act(async () => finish(desk()));
+    expect(props.onDeskChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("release-open")).toBeEnabled();
+  });
+
+  it("keeps the newest revision when a poll finishes after a desk action", async () => {
+    let finish!: (value: ReleaseDesk) => void;
+    vi.mocked(api.getDesk).mockResolvedValueOnce(desk()).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const { result, queryClient } = renderHookWithQueryClient(() => useReleaseDesk(ref));
+    await waitFor(() => expect(result.current.desk?.revision).toBe(4n));
+    act(() => result.current.reload());
+    const duplicate = vi.fn();
+    await act(async () => {
+      const update = result.current.run("edit", async () => desk({ revision: 5n }));
+      await result.current.run("edit", duplicate);
+      await update;
+      finish(desk());
+    });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(result.current.desk?.revision).toBe(5n);
+    expect(duplicate).not.toHaveBeenCalled();
+  });
+
+  it("finds areas beyond the collapsed group by path and keeps the search on mobile return and resize", async () => {
+    const areas = Array.from({ length: 14 }, (_, index) => ({
+      key: `area-${index}`, label: `Area ${index}`, path: `scenarios/component-${index}`,
+      change: "new", kind: "scenario", impact: BigInt(20 - index),
+    }));
+    vi.mocked(api.getDesk).mockResolvedValue(desk({ areas }));
+    const props = { repoId: "7", deskParam: "desk-1", onDeskChange: vi.fn(), onExit: vi.fn() };
+    const view = renderWithProviders(<ReleaseDeskWorkspace {...props} isMobile={false} />);
+    const input = await screen.findByRole("searchbox");
+    expect(screen.queryByTestId("release-area-area-13")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New 14 areas" }));
+    fireEvent.change(input, { target: { value: " COMPONENT-13 " } });
+    expect(screen.getByText("1 matching area")).toBeVisible();
+    fireEvent.click(screen.getByTestId("release-filter-changed"));
+    expect(screen.getByText("No areas match your search.")).toBeVisible();
+    fireEvent.click(screen.getByTestId("release-filter-new"));
+    view.rerender(<ReleaseDeskWorkspace {...props} isMobile />);
+    fireEvent.click(screen.getByTestId("release-area-area-13"));
+    fireEvent.click(within(screen.getByTestId("gct-mobile-content")).getByRole("button", { name: "Areas" }));
+    expect(screen.getByRole("searchbox")).toHaveValue(" COMPONENT-13 ");
+    view.rerender(<ReleaseDeskWorkspace {...props} isMobile={false} />);
+    expect(screen.getByTestId("release-area-area-13")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear area search" }));
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "New 14 areas" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("returns from snapshot drilldown to the filtered mobile list across layout changes", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(desk());
+    const props = { repoId: "7", deskParam: "desk-1", onDeskChange: vi.fn(), onExit: vi.fn() };
+    const view = renderWithProviders(<ReleaseDeskWorkspace {...props} isMobile />);
+    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "missing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Snapshot" }));
+    const content = within(screen.getByTestId("gct-mobile-content"));
+    expect(content.getByRole("button", { name: "Areas" })).toHaveFocus();
+    view.rerender(<ReleaseDeskWorkspace {...props} isMobile={false} />);
+    expect(screen.getByTestId("release-snapshot")).toBeVisible();
+    view.rerender(<ReleaseDeskWorkspace {...props} isMobile />);
+    const [largestArea] = within(screen.getByTestId("release-snapshot")).getAllByRole("button");
+    if (!largestArea) throw new Error("Expected an area in the snapshot");
+    fireEvent.click(largestArea);
+    const back = within(screen.getByTestId("gct-mobile-content")).getByRole("button", { name: "Snapshot" });
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    fireEvent.click(within(screen.getByTestId("gct-mobile-content")).getByRole("button", { name: "Areas" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("missing");
+    expect(screen.getByRole("button", { name: "Snapshot" })).toHaveFocus();
+  });
+
+  it("keeps the same active tab across screen sizes", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    const props = { repoId: "7", deskParam: "desk-1", onDeskChange: vi.fn(), onExit: vi.fn() };
+    const view = renderWithProviders(<ReleaseDeskWorkspace {...props} isMobile />);
+    fireEvent.click(await screen.findByTestId("release-nav-draft"));
+    view.rerender(<ReleaseDeskWorkspace {...props} isMobile={false} />);
+    expect(screen.getByRole("tab", { name: "Draft" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows action failures on mobile and lets the operator dismiss them", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(desk());
+    vi.mocked(api.startAreaSummaries).mockRejectedValueOnce(new Error("Summaries unavailable"));
+    renderDesk(true);
+    fireEvent.click(await screen.findByTestId("release-next-action"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Summaries unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("pins master ← the current branch and starts nothing", async () => {
@@ -146,6 +290,25 @@ describe("Release Desk workspace", () => {
     const detail = await screen.findByTestId("release-area-detail");
     expect(await within(detail).findByText(/Research runs from a phone/)).toBeInTheDocument();
     expect(within(detail).getAllByText("scenarios/research-desk/README.md").length).toBeGreaterThan(0);
+  });
+
+  it("closes the previous area's summary editor when another area is selected", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(desk());
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-area-scenarios/research-desk"));
+    const details = await screen.findByTestId("release-area-detail");
+    fireEvent.click(await within(details).findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Your summary" }), { target: { value: "Research only" } });
+    fireEvent.click(screen.getByTestId("release-area-scenarios/agent-manager"));
+    expect(screen.queryByRole("textbox", { name: "Your summary" })).toBeNull();
+  });
+
+  it("offers recovery when the recent desks cannot be loaded", async () => {
+    vi.mocked(api.listDesks).mockRejectedValueOnce(new Error("Cannot list desks")).mockResolvedValueOnce([]);
+    const { onDeskChange } = renderDesk(false, "");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot list desks");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(onDeskChange).toHaveBeenCalledWith(CHOOSE_DESK));
   });
 
   it("reads a selected file patch on demand from the pinned area", async () => {
@@ -193,7 +356,9 @@ describe("Release Desk workspace", () => {
     vi.mocked(api.checkDesk).mockResolvedValue(next);
     vi.mocked(api.getDesk).mockResolvedValue(desk({ movement: next }));
     await act(() => queryClient.invalidateQueries({ queryKey: [...deskKey(ref), "movement"], exact: true }));
-    expect(await screen.findByTestId("release-moved-banner")).toHaveTextContent("3333333");
+    const nextBanner = await screen.findByTestId("release-moved-banner");
+    fireEvent.click(within(nextBanner).getByRole("button", { name: "Details" }));
+    expect(nextBanner).toHaveTextContent("3333333");
   });
 
   it("keeps operator edits and asks before using a regenerated section", async () => {
@@ -210,6 +375,73 @@ describe("Release Desk workspace", () => {
     await waitFor(() => expect(screen.getByTestId("release-evidence")).toHaveTextContent("Research runs from a phone."));
   });
 
+  it("distinguishes area citations, linked evidence, and missing claims", async () => {
+    const snapshot = drafted();
+    const key = "scenarios/research-desk";
+    const citedBlock = snapshot.draft?.sections[1]?.blocks[0];
+    if (!citedBlock) throw new Error("Expected cited draft block");
+    citedBlock.sourceIds = [key, key + "#1", key + "#3"];
+    vi.mocked(api.getDesk).mockResolvedValue(snapshot);
+    vi.mocked(api.getArea).mockResolvedValue(create(ReleaseAreaSchema, {
+      summary: { tagline: "Supervised research", claims: [
+        { text: "Mobile research", sourceIds: ["S1", "S3"] },
+        { text: "Unrelated change", sourceIds: ["S2"] },
+      ] },
+      sources: [{ id: "S1", title: "Mobile README" }, { id: "S2", title: "Unrelated plan" }],
+    }));
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-draft"));
+    fireEvent.click(screen.getByText("This release brings 2,370 commits."));
+    const panel = within(screen.getByTestId("release-evidence"));
+    expect(await panel.findByText(/Cites the area as a whole/)).toHaveTextContent("Supervised research");
+    expect(panel.queryByText(/Mobile research/)).toBeNull();
+    fireEvent.click(screen.getByText("Steer research from a phone."));
+    expect(await panel.findByText(/Claim 1 · Mobile research/)).toBeInTheDocument();
+    expect(panel.getByText("Mobile README")).toBeInTheDocument();
+    expect(panel.getByText(/Source S3 is unavailable/)).toBeInTheDocument();
+    expect(panel.getByText(/Claim 3 is unavailable/)).toBeInTheDocument();
+    expect(panel.queryByText("Unrelated plan")).toBeNull();
+  });
+
+  it("resolves the first claim of a manual summary without attaching arbitrary area sources", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getArea).mockResolvedValue(create(ReleaseAreaSchema, {
+      manualSummary: "Operators can steer research from a phone.",
+      summary: { state: "manual", manual: true, claims: [{ text: "Cached AI claim", sourceIds: ["S1"] }] },
+      sources: [{ id: "S1", title: "Other file" }],
+    }));
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-draft"));
+    fireEvent.click(screen.getByText("Steer research from a phone."));
+    const panel = within(screen.getByTestId("release-evidence"));
+    expect(await panel.findByText(/Operator summary · Operators can steer research from a phone/)).toBeInTheDocument();
+    expect(panel.queryByText(/Cached AI claim/)).toBeNull();
+    expect(panel.getByText(/current area evidence/)).toBeInTheDocument();
+    expect(panel.queryByText("Other file")).toBeNull();
+  });
+
+  it.each(["title", "t1"])("opens the editable privacy finding at %s and preserves local edits on return", async (sectionId) => {
+    const report = handoff(true);
+    const finding = report.privacy?.findings[0];
+    if (!finding) throw new Error("Expected a privacy finding in the handoff fixture");
+    finding.sectionId = sectionId;
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(report);
+    renderDesk();
+    const openEditor = async () => {
+      fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+      const edit = await screen.findByRole("button", { name: "Edit in draft" });
+      await waitFor(() => expect(edit).toBeEnabled());
+      fireEvent.click(edit);
+      return screen.findByRole("textbox", { name: sectionId === "title" ? "Release title" : "Text" });
+    };
+    const field = await openEditor();
+    expect(field).toHaveValue(sectionId === "title" ? drafted().draft?.title : "Steer research from a phone.");
+    fireEvent.change(field, { target: { value: "A reader-friendly rewrite" } });
+    expect(await openEditor()).toHaveValue("A reader-friendly rewrite");
+    expect(api.resolvePrivacyFinding).not.toHaveBeenCalled();
+  });
+
   it("locks copy and save until the privacy check passes, and never publishes", async () => {
     vi.mocked(api.getDesk).mockResolvedValue(drafted());
     vi.mocked(api.getHandoff).mockResolvedValue(handoff(true));
@@ -220,8 +452,75 @@ describe("Release Desk workspace", () => {
     expect(screen.getByTestId("release-copy-body")).toBeDisabled();
     expect(screen.getByTestId("release-save")).toBeDisabled();
     expect(screen.getByText("Connect GitHub first").closest("button")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Review 1 finding to unlock copying" }));
+    expect(screen.getByText("Remove")).toHaveFocus();
     fireEvent.click(screen.getByText("Remove"));
     await waitFor(() => expect(api.resolvePrivacyFinding).toHaveBeenCalledWith(ref, "f1", "remove", 4n));
+  });
+
+  it("keeps the body mounted and locks copy and file creation while a newer revision is checked", async () => {
+    const data = drafted();
+    vi.mocked(api.getDesk).mockResolvedValue(data);
+    vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
+    const { queryClient } = renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    const body = await screen.findByTestId("release-handoff-body");
+    fireEvent.click(screen.getByTestId("release-save"));
+    let finish!: (value: ReturnType<typeof handoff>) => void;
+    vi.mocked(api.getHandoff).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    act(() => { queryClient.setQueryData(deskKey(ref), { ...data, revision: data.revision + 1n }); });
+    await screen.findByText("Checking the latest draft…");
+    expect(screen.getByTestId("release-handoff-body")).toBe(body);
+    expect(screen.getByTestId("release-create-file")).toBeDisabled();
+    expect(screen.getByTestId("release-copy-body")).toBeDisabled();
+    act(() => finish(handoff(true)));
+    await screen.findByText("1 to resolve");
+    expect(screen.getByTestId("release-copy-body")).toBeDisabled();
+    expect(screen.queryByTestId("release-create-file")).toBeNull();
+  });
+
+  it("recovers from a failed handoff check and shows the server's destination once", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    const result = handoff(false);
+    result.destination = "vrooli · Pull request master ← agi";
+    vi.mocked(api.getHandoff).mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(result);
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Offline");
+    fireEvent.click(screen.getByRole("button", { name: "Retry check" }));
+    expect(await screen.findByText(result.destination, { exact: true })).toBeVisible();
+  });
+
+  it("validates version edits locally and requires a new file confirmation after cancelling", async () => {
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(handoff(false));
+    renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    fireEvent.click(await screen.findByTestId("release-save"));
+    const input = screen.getByLabelText("Version");
+    fireEvent.change(input, { target: { value: "next release" } });
+    expect(screen.getByRole("button", { name: "Use" })).toBeDisabled();
+    expect(input).toHaveAccessibleDescription(/v3.3.0/);
+    expect(screen.queryByTestId("release-create-file")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(input).toHaveValue("v3.3.0");
+    expect(screen.getByTestId("release-save")).toBeEnabled();
+    expect(screen.queryByTestId("release-create-file")).toBeNull();
+  });
+
+  it("asks for fresh confirmation when the reviewed body changes", async () => {
+    const result = handoff(false);
+    vi.mocked(api.getDesk).mockResolvedValue(drafted());
+    vi.mocked(api.getHandoff).mockResolvedValue(result);
+    const { queryClient } = renderDesk();
+    fireEvent.click(await screen.findByTestId("release-tab-handoff"));
+    fireEvent.click(await screen.findByTestId("release-save"));
+    expect(screen.getByTestId("release-create-file")).toBeEnabled();
+    vi.mocked(api.getHandoff).mockResolvedValue({ ...result, bodyDigest: "new digest", bodyMarkdown: "Changed body" });
+    await act(() => queryClient.invalidateQueries({ queryKey: ["release-handoff"] }));
+    await screen.findByText("Changed body");
+    expect(screen.queryByTestId("release-create-file")).toBeNull();
+    expect(screen.getByTestId("release-save")).toBeEnabled();
   });
 
   it("saves the reviewed body only after confirmation, as an unstaged file", async () => {
@@ -253,7 +552,7 @@ describe("Release Desk model", () => {
   it("orders the run: summaries, themes, draft, handoff", () => {
     expect(runSteps(desk()).next).toBe("summaries");
     expect(runSteps(desk({ run: { areas: create(AreaRunProgressSchema, { state: "running", total: 3 }) } })).next).toBe("wait");
-    expect(runSteps(desk({ run: { areas: create(AreaRunProgressSchema, { state: "succeeded", total: 3, succeeded: 3 }) } })).next).toBe("themes");
+    expect(runSteps(desk({ areas: desk().areas.map(row => ({ ...row, summaryState: "summarized" })), run: { areas: create(AreaRunProgressSchema, { state: "succeeded", total: 3, succeeded: 3 }) } })).next).toBe("themes");
     expect(runSteps(drafted()).next).toBe("handoff");
   });
 

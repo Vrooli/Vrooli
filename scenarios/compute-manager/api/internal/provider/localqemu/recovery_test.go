@@ -52,7 +52,7 @@ func TestAdapterRecoversPersistedGuestAfterReconstructionAndDestroysOnlyOwnedWor
 	created, err := first.Create(ctx, cloudprovider.Spec{
 		Region: "local", Size: "headless-linux", Image: baseImage, Memory: "2048", CPUs: 2,
 		Profile: string(ProfileHeadlessLinux), SSHUser: "vrooli", SSHPort: port,
-		SSHAuthorizedKey: "ssh-ed25519 AAAA recovery-fixture", Tags: map[string]string{"vrooli-request": "recovery-fixture"},
+		SSHAuthorizedKey: fixtureAuthorizedPublicKey(), Tags: map[string]string{"vrooli-request": "recovery-fixture"},
 	})
 	if err != nil {
 		t.Fatal(err)

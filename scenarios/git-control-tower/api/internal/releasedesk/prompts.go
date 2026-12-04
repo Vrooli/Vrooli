@@ -277,13 +277,14 @@ func draftThemes(desk *Desk, snap *Snapshot, summaries map[string]CachedSummary,
 				continue
 			}
 			da := draftArea{Key: key, Label: area.Label, Change: area.Change, Highlighted: mark.Highlighted, Tagline: area.Facts.Readme.Tagline}
-			if summary, ok := summaries[key]; ok {
+			if mark.ManualSummary != "" {
+				da.Tagline = firstSentence(mark.ManualSummary)
+				da.Claims = []draftClaim{{Ref: key + "#1", Text: mark.ManualSummary}}
+			} else if summary, ok := summaries[key]; ok {
 				da.Tagline = summary.Result.Tagline
 				for i, c := range summary.Result.Claims {
 					da.Claims = append(da.Claims, draftClaim{Ref: fmt.Sprintf("%s#%d", key, i+1), Text: c.Text})
 				}
-			} else if mark.ManualSummary != "" {
-				da.Claims = []draftClaim{{Ref: key + "#1", Text: mark.ManualSummary}}
 			}
 			dt.Areas = append(dt.Areas, da)
 			keys = append(keys, key)
@@ -344,6 +345,12 @@ func writingTask(desk *Desk, snap *Snapshot, summaries map[string]CachedSummary,
 		packet, err = compactWritingPacket(payload, style, themes)
 		if err != nil {
 			return Task{}, err
+		}
+	}
+	task.Basis = map[string]string{}
+	for _, key := range keys {
+		if a, ok := snap.AreaByKey(key); ok {
+			task.Basis[key] = evidenceBasis(a.Fingerprint, desk.mark(key).ManualSummary)
 		}
 	}
 	task.SourceIDs = writingSources(themes, compact)
@@ -410,15 +417,15 @@ func includedThemeLines(desk *Desk, snap *Snapshot, summaries map[string]CachedS
 			continue
 		}
 		line := themeAreaLine{Key: area.Key, Label: area.Label, Change: area.Change, Highlighted: mark.Highlighted}
-		if summary, ok := summaries[area.Key]; ok {
+		if mark.ManualSummary != "" {
+			line.Claims = []string{boundText(mark.ManualSummary, 200)}
+		} else if summary, ok := summaries[area.Key]; ok {
 			line.Tagline = summary.Result.Tagline
 			for _, c := range summary.Result.Claims {
 				if len(line.Claims) < 2 {
 					line.Claims = append(line.Claims, boundText(c.Text, 200))
 				}
 			}
-		} else if mark.ManualSummary != "" {
-			line.Claims = []string{boundText(mark.ManualSummary, 200)}
 		} else {
 			line.Tagline = area.Facts.Readme.Tagline
 		}

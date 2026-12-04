@@ -18,7 +18,6 @@ import (
 const (
 	basScenarioID    = "browser-automation-studio"
 	snapshotContract = "bas-accessibility-snapshot/v1"
-	defaultSettleMs  = 3000
 )
 
 // CaptureProfile names one viewport in the reconciliation matrix.
@@ -59,7 +58,7 @@ type Check struct {
 	Now                     func() time.Time
 	CaptureProfiles         []CaptureProfile
 	CaptureConcurrency      int
-	collectionContract      *collectionExperienceContract
+	collectionContracts     map[string]collectionExperienceContract
 	collectionContractError string
 }
 
@@ -474,7 +473,7 @@ func (c Check) persistEvidence(ctx context.Context, scenario, loc string, page s
 			item.Route = target.Route
 		}
 		if item.StateID == "" {
-			item.StateID = "default"
+			item.StateID = firstNonEmpty(target.StateID, "default")
 		}
 		if item.ViewportID == "" {
 			item.ViewportID = target.ViewportID

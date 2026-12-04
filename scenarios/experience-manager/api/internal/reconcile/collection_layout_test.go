@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -26,6 +28,7 @@ func TestCaptureFailureReasonExplainsFailuresWithoutEchoingResponse(t *testing.T
 
 func TestCollectionLayoutFindings(t *testing.T) {
 	number := func(n float64) *float64 { return &n }
+	occluded := true
 	target := CaptureTarget{StateID: "default", ViewportID: "mobile", ViewportWidth: 390}
 	good := CollectionLayoutObservation{ResultTop: number(250), ResultBottom: number(1100), ViewportTop: 50, ViewportBottom: 760, AtScrollStart: true}
 	tests := []struct {
@@ -34,6 +37,7 @@ func TestCollectionLayoutFindings(t *testing.T) {
 		want        string
 	}{
 		{"ordinary collection", good, ""},
+		{"covered results", CollectionLayoutObservation{ResultTop: number(250), ResultBottom: number(1100), ViewportTop: 50, ViewportBottom: 760, AtScrollStart: true, ResultsOccluded: &occluded}, "covered by another surface"},
 		{"trailing independent forms", CollectionLayoutObservation{ResultTop: number(250), ResultBottom: number(1100), ViewportTop: 50, ViewportBottom: 760, AtScrollStart: true, TrailingForms: 2}, "2 form(s)"},
 		{"results below viewport", CollectionLayoutObservation{ResultTop: number(800), ResultBottom: number(1300), ViewportTop: 50, ViewportBottom: 760, AtScrollStart: true}, "shows 0px"},
 		{"excessive content before results", CollectionLayoutObservation{ResultTop: number(550), ResultBottom: number(1300), ViewportTop: 56, ViewportBottom: 773, AtScrollStart: true}, "begins after 69%"},
@@ -42,6 +46,10 @@ func TestCollectionLayoutFindings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.observation.ResultsOccluded == nil {
+				clear := false
+				tt.observation.ResultsOccluded = &clear
+			}
 			if tt.observation.TrailingActionSections == nil {
 				zero := 0
 				tt.observation.TrailingActionSections = &zero
@@ -65,6 +73,83 @@ func TestLoadCollectionExperienceContract(t *testing.T) {
 	}
 	if contract.Version == "" || contract.MinimumVisiblePixels != 40 || contract.MaximumInitialViewportFraction != 0.6 || !contract.ReviewTrailingForms || !contract.ReviewTrailingActionSections {
 		t.Fatalf("unexpected collection contract: %+v", contract)
+	}
+}
+
+func TestCollectionContractRejectsDuplicateParameters(t *testing.T) {
+	original, err := os.ReadFile(filepath.Join(testutil.RepoRoot(t), "scenarios", "react-component-library", "experience", "components", "collection-page.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document map[string]any
+	if err := json.Unmarshal(original, &document); err != nil {
+		t.Fatal(err)
+	}
+	claims := document["claims"].([]any)
+	for _, id := range []string{"collection-reachable", "collection-continuation"} {
+		t.Run(id, func(t *testing.T) {
+			for _, claim := range claims {
+				if claim.(map[string]any)["id"] == id {
+					document["claims"] = append(append([]any{}, claims...), claim)
+					data, err := json.Marshal(document)
+					if err != nil {
+						t.Fatal(err)
+					}
+					path := filepath.Join(t.TempDir(), "contract.json")
+					if err := os.WriteFile(path, data, 0600); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := readCollectionExperienceContract(path); err == nil || !strings.Contains(err.Error(), "duplicate "+id) {
+						t.Fatalf("expected duplicate %s error, got %v", id, err)
+					}
+					return
+				}
+			}
+			t.Fatalf("missing fixture claim %s", id)
+		})
+	}
+}
+
+func TestReleasedCollectionHistoryIncludesPreviousConsumer(t *testing.T) {
+	contracts, err := loadCollectionExperienceContracts(testutil.RepoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"1.7.6", "1.7.7", "1.7.8", "1.7.9"} {
+		if contracts[version].Version != version {
+			t.Fatalf("missing contract for %s: %+v", version, contracts)
+		}
+	}
+}
+
+func TestCollectionContractsRetainPriorVersion(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "scenarios", "react-component-library", "experience", "components")
+	history := filepath.Join(dir, "history", "collection-page")
+	if err := os.MkdirAll(history, 0755); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(filepath.Join(testutil.RepoRoot(t), "scenarios", "react-component-library", "experience", "components", "collection-page.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := loadCollectionExperienceContract(testutil.RepoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(history, old.Version+".json"), original, 0644); err != nil {
+		t.Fatal(err)
+	}
+	updated := strings.Replace(string(original), "/versions/"+old.Version+"/story.json", "/versions/9.9.9/story.json", 1)
+	if err := os.WriteFile(filepath.Join(dir, "collection-page.json"), []byte(updated), 0644); err != nil {
+		t.Fatal(err)
+	}
+	contracts, err := loadCollectionExperienceContracts(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(contracts) != 2 || contracts[old.Version] != old || contracts["9.9.9"].Version != "9.9.9" {
+		t.Fatalf("contracts = %+v", contracts)
 	}
 }
 
@@ -171,7 +256,8 @@ func TestCaptureMatrixDoesNotOverwriteSameNamedViewportAtDifferentSizes(t *testi
 func TestCollectionContractRequiresExactRenderedVersion(t *testing.T) {
 	top, bottom := 350.0, 1000.0
 	zero := 0
-	observation := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.2.3", ResultTop: &top, ResultBottom: &bottom, ViewportTop: 0, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &zero}
+	clear := false
+	observation := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.2.3", ResultTop: &top, ResultBottom: &bottom, ViewportTop: 0, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &zero, ResultsOccluded: &clear}
 	snapshot := Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{observation}}
 	contract := collectionExperienceContract{Version: "1.2.3", MinimumVisiblePixels: 40, NarrowViewportMaximumWidth: 600, MaximumInitialViewportFraction: 0.4, ReviewTrailingForms: true}
 	target := CaptureTarget{StateID: "default", ViewportID: "mobile", ViewportWidth: 390}
@@ -186,9 +272,56 @@ func TestCollectionContractRequiresExactRenderedVersion(t *testing.T) {
 	}
 }
 
+func TestMissingOcclusionEvidenceIsUnverified(t *testing.T) {
+	top, bottom, sections := 100.0, 700.0, 0
+	observation := CollectionLayoutObservation{ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &sections}
+	findings := collectionLayoutFindings("page", CaptureTarget{}, Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{observation}})
+	if len(findings) != 1 || findings[0].Code != spec.CodeClaimUnverifiable || !strings.Contains(findings[0].Message, "unobstructed-results") {
+		t.Fatalf("missing occlusion evidence findings = %+v", findings)
+	}
+}
+
+func TestCollectionInstancesUseTheirOwnVersionContracts(t *testing.T) {
+	top, bottom, sections, clear := 350.0, 1000.0, 0, false
+	first := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.0.0", ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &sections, ResultsOccluded: &clear}
+	second := first
+	second.ComponentVersion = "2.0.0"
+	contracts := map[string]collectionExperienceContract{
+		"1.0.0": {Version: "1.0.0", MinimumVisiblePixels: 40, NarrowViewportMaximumWidth: 600, MaximumInitialViewportFraction: 0.4},
+		"2.0.0": {Version: "2.0.0", MinimumVisiblePixels: 40, NarrowViewportMaximumWidth: 600, MaximumInitialViewportFraction: 0.6},
+	}
+	observations := []CollectionLayoutObservation{first, second}
+	findings := collectionLayoutFindingsWithContracts("page", CaptureTarget{ViewportWidth: 390}, Snapshot{CollectionLayouts: &observations}, contracts, "")
+	if len(findings) != 1 || !strings.Contains(findings[0].Message, "collection 1") {
+		t.Fatalf("version-specific findings = %+v", findings)
+	}
+}
+
+func TestCollectionCoverageEvidenceReportsWhatWasObserved(t *testing.T) {
+	contracts := map[string]collectionExperienceContract{"1.0.0": {Version: "1.0.0", MinimumVisiblePixels: 40, NarrowViewportMaximumWidth: 600, MaximumInitialViewportFraction: 0.6}}
+	target := CaptureTarget{StateID: "default", ViewportWidth: 390}
+	if got := collectionCoverageEvidence(target, Snapshot{}, contracts); len(got) != 1 || got[0].Verdict != "unverifiable" {
+		t.Fatalf("missing capture evidence = %+v", got)
+	}
+	if got := collectionCoverageEvidence(target, Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{}}, contracts); len(got) != 1 || got[0].Verdict != "skipped" {
+		t.Fatalf("empty capture evidence = %+v", got)
+	}
+	top, bottom, sections, covered := 100.0, 700.0, 0, false
+	observation := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.0.0", ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &sections, ResultsOccluded: &covered}
+	snapshot := Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{observation}}
+	if got := collectionCoverageEvidence(target, snapshot, contracts); len(got) != 1 || got[0].Verdict != "unverifiable" || !strings.Contains(got[0].Message, "not proven") || got[0].MeasurementJSON == "" {
+		t.Fatalf("observed collection evidence = %+v", got)
+	}
+	covered = true
+	if got := collectionCoverageEvidence(target, snapshot, contracts); len(got) != 1 || got[0].Verdict != "unverifiable" {
+		t.Fatalf("covered collection evidence = %+v", got)
+	}
+}
+
 func TestCollectionContractCanDisableActionSectionReview(t *testing.T) {
 	top, bottom, count := 100.0, 700.0, 1
-	observation := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.2.3", ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &count}
+	clear := false
+	observation := CollectionLayoutObservation{ComponentID: "react-component-library:CollectionPage", ComponentVersion: "1.2.3", ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &count, ResultsOccluded: &clear}
 	contract := collectionExperienceContract{Version: "1.2.3", MinimumVisiblePixels: 40, NarrowViewportMaximumWidth: 600, MaximumInitialViewportFraction: 0.6}
 	findings := collectionLayoutFindingsWithContract("page", CaptureTarget{}, Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{observation}}, &contract, "")
 	if len(findings) != 0 {
@@ -198,9 +331,10 @@ func TestCollectionContractCanDisableActionSectionReview(t *testing.T) {
 
 func TestTrailingActionSectionsAreAdvisoryAndOldCapturesAreUnverified(t *testing.T) {
 	top, bottom, sections := 100.0, 700.0, 1
-	observation := CollectionLayoutObservation{ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &sections}
+	clear := false
+	observation := CollectionLayoutObservation{ResultTop: &top, ResultBottom: &bottom, ViewportBottom: 800, AtScrollStart: true, TrailingActionSections: &sections, ResultsOccluded: &clear}
 	findings := collectionLayoutFindings("page", CaptureTarget{}, Snapshot{CollectionLayouts: &[]CollectionLayoutObservation{observation}})
-	if len(findings) != 1 || findings[0].Severity != spec.SeverityWarning || !strings.Contains(findings[0].Message, "1 independent action section") {
+	if len(findings) != 1 || findings[0].Severity != spec.SeverityWarning || !strings.Contains(findings[0].Message, "1 independent action area") {
 		t.Fatalf("findings = %+v", findings)
 	}
 	observation.TrailingActionSections = nil

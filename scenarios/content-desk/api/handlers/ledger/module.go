@@ -4,6 +4,7 @@ package ledger
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	internalledger "content-desk/internal/ledger"
@@ -28,6 +29,34 @@ func (h handler) ListPublishRecords(ctx context.Context, _ *connect.Request[ledg
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	response := &ledgerv1.ListPublishRecordsResponse{}
+	for _, record := range records {
+		response.PublishRecords = append(response.PublishRecords, &ledgerv1.PublishRecord{Id: record.ID, DraftId: record.DraftID, PublishedUrl: record.PublishedURL, PlatformPostId: record.PlatformPostID})
+	}
+	return connect.NewResponse(response), nil
+}
+
+func (h handler) ListPublishRecordsForDrafts(ctx context.Context, request *connect.Request[ledgerv1.ListPublishRecordsForDraftsRequest]) (*connect.Response[ledgerv1.ListPublishRecordsForDraftsResponse], error) {
+	ids := make([]string, 0, len(request.Msg.DraftIds))
+	seen := make(map[string]struct{}, len(request.Msg.DraftIds))
+	for _, raw := range request.Msg.DraftIds {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("draft_ids cannot contain an empty ID"))
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 || len(ids) > 100 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("draft_ids must contain between 1 and 100 unique IDs"))
+	}
+	records, err := h.repo.ListPublishHistoryForDrafts(ctx, ids)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	response := &ledgerv1.ListPublishRecordsForDraftsResponse{DraftIds: ids}
 	for _, record := range records {
 		response.PublishRecords = append(response.PublishRecords, &ledgerv1.PublishRecord{Id: record.ID, DraftId: record.DraftID, PublishedUrl: record.PublishedURL, PlatformPostId: record.PlatformPostID})
 	}
@@ -133,6 +162,7 @@ func Schema() string { return internalledger.Schema() }
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "ledger_list", Path: ledgerconnect.LedgerServiceListPublishRecordsProcedure, Method: "POST", Summary: "List publish records", Category: "ledger"},
+	{ID: "ledger_list_for_drafts", Path: ledgerconnect.LedgerServiceListPublishRecordsForDraftsProcedure, Method: "POST", Summary: "List publish records for explicit draft IDs only", Category: "ledger"},
 	{ID: "ledger_contamination", Path: ledgerconnect.LedgerServiceListContaminatedPublishRecordsProcedure, Method: "POST", Summary: "List published records contaminated by a claim", Category: "ledger"},
 	{ID: "ledger_coverage", Path: ledgerconnect.LedgerServiceListCoverageProcedure, Method: "POST", Summary: "List publish coverage cells and staleness", Category: "ledger"},
 	{ID: "ledger_ingest_metric", Path: ledgerconnect.LedgerServiceIngestMetricSampleProcedure, Method: "POST", Summary: "Ingest idempotent Channel Manager metric sample", Category: "ledger"},

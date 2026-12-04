@@ -72,8 +72,10 @@ func (r Repository) StartStep(ctx context.Context, item StepRecord) (StepRecord,
 	return r.Step(ctx, item.ProviderID, item.StepID)
 }
 
-func (r Repository) ResolveStep(ctx context.Context, item StepRecord) error {
-	_, err := r.DB.ExecContext(ctx, `UPDATE provider_setup_steps SET state=?,answer=?,detail=?,updated_at=? WHERE provider_id=? AND step_id=? AND ask_id=? AND state='pending'`, item.State, item.Answer, item.Detail, item.UpdatedAt.UTC().Format(time.RFC3339Nano), item.ProviderID, item.StepID, item.AskID)
+// ResolveStep records the step's outcome when it is still in state from (the
+// state it was read in), so a concurrent resolution cannot be overwritten.
+func (r Repository) ResolveStep(ctx context.Context, item StepRecord, from string) error {
+	_, err := r.DB.ExecContext(ctx, `UPDATE provider_setup_steps SET state=?,answer=?,detail=?,updated_at=? WHERE provider_id=? AND step_id=? AND ask_id=? AND state=?`, item.State, item.Answer, item.Detail, item.UpdatedAt.UTC().Format(time.RFC3339Nano), item.ProviderID, item.StepID, item.AskID, from)
 	return err
 }
 

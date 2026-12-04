@@ -39,11 +39,11 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 		repoRoot = filepath.Dir(filepath.Dir(filepath.Clean(report.TargetPath)))
 	}
 	if repoRoot != "" {
-		contract, err := loadCollectionExperienceContract(repoRoot)
+		contracts, err := loadCollectionExperienceContracts(repoRoot)
 		if err != nil {
 			c.collectionContractError = err.Error()
 		} else {
-			c.collectionContract = &contract
+			c.collectionContracts = contracts
 		}
 	}
 	discovered := map[string]bool{}
@@ -230,7 +230,7 @@ func defaultPageTarget(scenario string, page spec.PageDocument, profile CaptureP
 		StateID: "default", ViewportID: profile.ID, ViewportAliases: append([]string(nil), profile.Aliases...),
 		ViewportWidth: profile.Width, ViewportHeight: profile.Height, ColorScheme: profile.ColorScheme,
 		Locale: profile.Locale, Direction: profile.Direction, Orientation: profile.Orientation, Pointer: profile.Pointer,
-		MotionPreference: profile.MotionPreference, InteractionState: profile.InteractionState, SettleMs: settleMsForState(state),
+		MotionPreference: profile.MotionPreference, InteractionState: profile.InteractionState, SettleMs: state.Setup.SettleMs,
 	}
 }
 
@@ -248,13 +248,9 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 				finding.Message += ": " + captureFailureReason(err)
 				findings = append(findings, finding)
 				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, skippedEvidence(page, target, "capture unavailable"))...)
-				continue
-			}
-			if page.Kind == "experience-page" && pageState(page, target.StateID).Setup.SettleMs > 0 {
-				// A capture can still inform the advisory collection review, but
-				// cannot prove claims requiring a delay BAS did not apply.
-				findings = append(findings, collectionLayoutFindingsWithContract(loc, target, snapshot, c.collectionContract, c.collectionContractError)...)
-				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, snapshot, skippedEvidence(page, target, "declared settle delay was not applied"))...)
+				if page.Kind == "experience-page" {
+					findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, collectionCoverageEvidence(target, Snapshot{}, c.collectionContracts))...)
+				}
 				continue
 			}
 			snapshots[target.StateID] = snapshot
@@ -289,8 +285,9 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 				}}
 			}
 			result := reconcileActivePageWithGeometry(loc, page, target, snapshot, sharedGeometry, snapshots)
-			if page.Kind == "experience-page" {
-				findings = append(findings, collectionLayoutFindingsWithContract(loc, target, snapshot, c.collectionContract, c.collectionContractError)...)
+			if page.Kind == "experience-page" || (page.Kind == "experience-component" && snapshot.CollectionLayouts != nil && len(*snapshot.CollectionLayouts) > 0) {
+				findings = append(findings, collectionLayoutFindingsWithContracts(loc, target, snapshot, c.collectionContracts, c.collectionContractError)...)
+				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, snapshot, collectionCoverageEvidence(target, snapshot, c.collectionContracts))...)
 			}
 			findings = append(findings, result.Findings...)
 			if page.Kind == "experience-component" && c.GeometryEvaluator != nil {
@@ -316,6 +313,8 @@ func captureFailureReason(err error) string {
 		return "BAS capture capacity remained limited after retries"
 	case strings.Contains(message, "BAS CaptureService response exceeds"):
 		return "BAS capture evidence exceeded the response size limit"
+	case strings.Contains(message, "BAS did not acknowledge the requested post-readiness delay"):
+		return "BAS did not confirm the requested post-readiness delay; update the capture service"
 	case strings.Contains(message, "BAS CaptureService returned HTTP 401"), strings.Contains(message, "BAS CaptureService returned HTTP 403"):
 		return "BAS rejected the capture service's authorization"
 	case strings.Contains(message, "BAS CaptureService returned HTTP 500"), strings.Contains(message, "BAS CaptureService returned HTTP 502"), strings.Contains(message, "BAS CaptureService returned HTTP 503"), strings.Contains(message, "BAS CaptureService returned HTTP 504"):
@@ -399,7 +398,7 @@ func captureTargetsForProfile(scenario string, page spec.PageDocument, profile C
 			ViewportWidth:   profile.Width,
 			ViewportHeight:  profile.Height,
 			ColorScheme:     profile.ColorScheme, Locale: profile.Locale, Direction: profile.Direction, Orientation: profile.Orientation, Pointer: profile.Pointer, MotionPreference: profile.MotionPreference, InteractionState: profile.InteractionState,
-			SettleMs: settleMsForState(state),
+			SettleMs: state.Setup.SettleMs,
 		}
 		if !pageHasMachineClaimForTarget(page, target) {
 			continue
@@ -431,7 +430,6 @@ func captureTargetsForComponentProfile(scenario string, component spec.Component
 			ViewportWidth:   profile.Width,
 			ViewportHeight:  profile.Height,
 			ColorScheme:     profile.ColorScheme, Locale: profile.Locale, Direction: profile.Direction, Orientation: profile.Orientation, Pointer: profile.Pointer, MotionPreference: profile.MotionPreference, InteractionState: profile.InteractionState,
-			SettleMs: defaultSettleMs,
 		}
 		if !pageHasMachineClaimForTarget(page, target) {
 			continue
@@ -534,13 +532,6 @@ func routeForState(page spec.PageDocument, state spec.State) string {
 		parsed.Fragment = strings.TrimPrefix(hash, "#")
 	}
 	return parsed.String()
-}
-
-func settleMsForState(state spec.State) int {
-	if state.Setup.SettleMs > 0 {
-		return state.Setup.SettleMs
-	}
-	return defaultSettleMs
 }
 
 func expectedDraftFindings(loc string, page spec.PageDocument) []spec.Finding {

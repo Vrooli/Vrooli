@@ -428,10 +428,14 @@ func queryUnsupersededRunIDs(ctx context.Context, q interface {
 }
 
 func (s *service) ListRequiredModes(ctx context.Context, postTypeID string) ([]string, error) {
-	if strings.TrimSpace(postTypeID) == "" {
-		return nil, fmt.Errorf("post type id is required")
+	postTypeID = strings.TrimSpace(postTypeID)
+	query := `SELECT mode FROM review_policy_failure_modes ORDER BY 1`
+	args := []any{}
+	if postTypeID != "" {
+		query = `SELECT failure_mode FROM post_type_failure_modes WHERE post_type_id = ? UNION SELECT mode FROM review_policy_failure_modes ORDER BY 1`
+		args = append(args, postTypeID)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT failure_mode FROM post_type_failure_modes WHERE post_type_id = ? UNION SELECT mode FROM review_policy_failure_modes ORDER BY 1`, postTypeID)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -448,6 +452,9 @@ func (s *service) ListRequiredModes(ctx context.Context, postTypeID string) ([]s
 		return nil, err
 	}
 	if len(modes) == 0 {
+		if postTypeID == "" {
+			return nil, fmt.Errorf("global review policy has no declared failure modes")
+		}
 		return nil, fmt.Errorf("post type %q has no declared failure modes", postTypeID)
 	}
 	return modes, nil
@@ -475,7 +482,13 @@ func (s *service) validateDeclaredModes(ctx context.Context, draftID string, ver
 	if err := s.db.QueryRowContext(ctx, `SELECT post_type_id FROM drafts WHERE id = ?`, draftID).Scan(&postTypeID); err != nil {
 		return fmt.Errorf("load draft post type: %w", err)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT failure_mode FROM post_type_failure_modes WHERE post_type_id = ? UNION SELECT mode FROM review_policy_failure_modes ORDER BY 1`, postTypeID)
+	query := `SELECT mode FROM review_policy_failure_modes ORDER BY 1`
+	args := []any{}
+	if strings.TrimSpace(postTypeID) != "" {
+		query = `SELECT failure_mode FROM post_type_failure_modes WHERE post_type_id = ? UNION SELECT mode FROM review_policy_failure_modes ORDER BY 1`
+		args = append(args, postTypeID)
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -492,6 +505,9 @@ func (s *service) validateDeclaredModes(ctx context.Context, draftID string, ver
 		return err
 	}
 	if len(expected) == 0 {
+		if strings.TrimSpace(postTypeID) == "" {
+			return fmt.Errorf("global review policy has no declared failure modes")
+		}
 		return fmt.Errorf("post type %q has no declared failure modes", postTypeID)
 	}
 	seen := map[string]struct{}{}

@@ -601,32 +601,36 @@ func (s *Service) analyze(ctx context.Context, target *factsv1.TargetContext, un
 			}
 		}
 		var err error
+		var graphCacheWriteErr error
 		if result == nil {
-			result, err = s.graphFlights.Do(ctx, graphPlan.Key, func(workCtx context.Context) (*factsv1.LanguageGraph, error) {
+			var flight graphFlightResult
+			flight, err = s.graphFlights.Do(ctx, graphPlan.Key, func(workCtx context.Context) (graphFlightResult, error) {
 				if useCache {
 					cached, _, ok, cacheErr := s.cache.GetGraph(workCtx, graphPlan.Key)
 					if cacheErr != nil {
-						return nil, cacheErr
+						return graphFlightResult{}, cacheErr
 					}
 					if ok {
-						return cached, nil
+						return graphFlightResult{graph: cached}, nil
 					}
 				}
 				release, admissionErr := s.admission.Acquire(workCtx, "graph", 0)
 				if admissionErr != nil {
-					return nil, admissionErr
+					return graphFlightResult{}, admissionErr
 				}
 				defer release()
 				extracted, extractionErr := provider.ExtractForFamilies(workCtx, unit, include)
 				if extractionErr != nil {
-					return nil, extractionErr
+					return graphFlightResult{}, extractionErr
 				}
 				graphPlan.GraphHash = extracted.GraphHash
-				if cacheErr := s.cache.PutGraph(workCtx, graphPlan, extracted); cacheErr != nil {
-					return nil, cacheErr
+				cacheErr := s.cache.PutGraph(workCtx, graphPlan, extracted)
+				if err := workCtx.Err(); err != nil {
+					return graphFlightResult{}, err
 				}
-				return extracted, nil
+				return graphFlightResult{graph: extracted, cacheWriteErr: cacheErr}, nil
 			})
+			result, graphCacheWriteErr = flight.graph, flight.cacheWriteErr
 		}
 		if err != nil {
 			var unsupported ProviderUnsupportedError
@@ -653,14 +657,25 @@ func (s *Service) analyze(ctx context.Context, target *factsv1.TargetContext, un
 			}
 			return analysisResult{}, err
 		}
+		if graphCacheWriteErr != nil {
+			// Extraction succeeded. A cache publication failure does not leave a gap in source evidence.
+			warnings = append(warnings, &factsv1.Warning{
+				Code: "graph_cache_write_failed", Message: fmt.Sprintf("Cache graph for %s: %v", unit.GetRootPath(), graphCacheWriteErr),
+				Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN,
+			})
+		}
 		if includeGraphs {
 			graph := proto.Clone(result).(*factsv1.LanguageGraph)
 			graph.ParseUnit = proto.Clone(unit).(*factsv1.ParseUnit)
 			state := "miss"
+			reason := "shared language graph from Code Facts provider cache"
 			if graphCacheHit {
 				state = "hit"
 			}
-			graph.Cache = graphPlan.metadata(state, "shared language graph from Code Facts provider cache")
+			if graphCacheWriteErr != nil {
+				state, reason = "write_failed", graphCacheWriteErr.Error()
+			}
+			graph.Cache = graphPlan.metadata(state, reason)
 			graph.Cache.GraphHash = result.GraphHash
 			graphs = append(graphs, graph)
 		}

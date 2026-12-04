@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { installChunkReloadGuard } from '@vrooli/api-base'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
 import App from './App'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import './index.css'
 
 // Code-split routes use lazy(); after a rebuild the old hashed chunks are
@@ -43,6 +44,9 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

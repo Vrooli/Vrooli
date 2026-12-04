@@ -28,6 +28,7 @@ type CollectionLayoutObservation struct {
 	AtScrollStart          bool     `json:"atScrollStart"`
 	TrailingForms          int      `json:"trailingForms"`
 	TrailingActionSections *int     `json:"trailingActionSections"`
+	ResultsOccluded        *bool    `json:"resultsOccluded,omitempty"`
 }
 
 // CaptureTiming is the timing reported by Browser Automation Studio for one

@@ -91,6 +91,10 @@ func parseAssertedAt(value string) time.Time {
 func (l decisionLedger) raise(ctx context.Context, ask operatordecision.PendingAsk, facts operatordecision.Facts, key string) error {
 	now := l.now()
 	facts.SubjectKey, facts.ReassertWithin = key, decisionReassertWithin
+	// Every DBM decision is closed locally when it expires, and DBM asks again
+	// while the situation remains; a late answer would not be carried out, so
+	// the Hub refuses one.
+	facts.AnswerWindow = operatordecision.AnswerWindowDeadline
 
 	existing, err := l.asks.Get(ctx, ask.ID)
 	if err != nil {

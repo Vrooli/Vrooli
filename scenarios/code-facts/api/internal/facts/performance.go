@@ -223,9 +223,14 @@ func workloadWeight(workload string) int {
 
 type graphFlightCall struct {
 	done    chan struct{}
-	result  *factsv1.LanguageGraph
+	result  graphFlightResult
 	err     error
 	waiters int
+}
+
+type graphFlightResult struct {
+	graph         *factsv1.LanguageGraph
+	cacheWriteErr error
 }
 
 type graphFlightGroup struct {
@@ -237,14 +242,14 @@ func newGraphFlightGroup() *graphFlightGroup {
 	return &graphFlightGroup{calls: map[string]*graphFlightCall{}}
 }
 
-func (g *graphFlightGroup) Do(ctx context.Context, key string, fn func(context.Context) (*factsv1.LanguageGraph, error)) (*factsv1.LanguageGraph, error) {
+func (g *graphFlightGroup) Do(ctx context.Context, key string, fn func(context.Context) (graphFlightResult, error)) (graphFlightResult, error) {
 	g.mu.Lock()
 	if call := g.calls[key]; call != nil {
 		call.waiters++
 		g.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return graphFlightResult{}, ctx.Err()
 		case <-call.done:
 			return call.result, call.err
 		}

@@ -521,6 +521,9 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	admission.Context = withComputeRelease(admission.Context, group.releaseCompute)
 	admission.Release = func(cleanup context.Context) error {
 		err := group.release(cleanup)
+		if receipt := group.completedDiskJob(); receipt != nil {
+			recordDiskJobCompletionMeta(meta, *receipt)
+		}
 		if err != nil {
 			if errors.Is(err, ErrDiskOutputCleanupUnverified) {
 				meta["capacity_release"] = "retained"
@@ -540,6 +543,20 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 		return err
 	}
 	return admission, nil
+}
+
+func recordDiskJobCompletionMeta(meta map[string]string, receipt sharedcapacity.DiskJobReceipt) {
+	meta["disk_job_completion_status"] = receipt.Status
+	meta["disk_job_completion_filesystems"] = strconv.Itoa(len(receipt.Filesystems))
+	for i, filesystem := range receipt.Filesystems {
+		prefix := fmt.Sprintf("disk_job_filesystem_%d_", i)
+		meta[prefix+"completion_actual_delta_status"] = "unavailable"
+		if filesystem.ActualDeltaBytes != nil {
+			meta[prefix+"actual_delta_bytes"] = strconv.FormatInt(*filesystem.ActualDeltaBytes, 10)
+			meta[prefix+"actual_delta_basis"] = filesystem.ActualDeltaBasis
+			meta[prefix+"completion_actual_delta_status"] = "measured"
+		}
+	}
 }
 
 func hasPosePreprocessor(pl Payload) bool {
@@ -779,6 +796,7 @@ type leaseGroup struct {
 	diskRelease         func(context.Context) error
 	diskStopRenew       func()
 	diskLeaseID         string
+	diskCompletion      func() *sharedcapacity.DiskJobReceipt
 	diskCleanupVerified bool
 	// activity holds the leases whose owner reports idleness. The broker never
 	// infers it, so a claim nobody reports on reads idle while its job runs.
@@ -817,6 +835,14 @@ func (g *leaseGroup) renew(kind string, lease capacity.MemoryLease) {
 		g.activity = append(g.activity, reporter)
 		g.mu.Unlock()
 	}
+	var completedDiskJob *sharedcapacity.DiskJobReceipt
+	if kind == "disk job" {
+		if disk, ok := lease.(sharedcapacity.DiskJobLease); ok {
+			lease = &diskCompletionRecorder{DiskJobLease: disk, record: func(receipt sharedcapacity.DiskJobReceipt) {
+				completedDiskJob = &receipt
+			}}
+		}
+	}
 	scope := sharedcapacity.Maintain(g.ctx, lease)
 	g.ctx = scope.Context()
 	release := func(ctx context.Context) error {
@@ -831,9 +857,30 @@ func (g *leaseGroup) renew(kind string, lease capacity.MemoryLease) {
 		if disk, ok := lease.(sharedcapacity.DiskJobLease); ok {
 			g.diskLeaseID = disk.Reservation().ID
 		}
+		if _, ok := lease.(sharedcapacity.DiskJobLease); ok {
+			g.diskCompletion = func() *sharedcapacity.DiskJobReceipt { return completedDiskJob }
+		}
 		return
 	}
 	g.releases = append(g.releases, release)
+}
+
+// diskCompletionRecorder preserves the capacity owner's terminal receipt while
+// still letting Scope stop renewal and close its broker after the lease completes.
+type diskCompletionRecorder struct {
+	sharedcapacity.DiskJobLease
+	record func(sharedcapacity.DiskJobReceipt)
+}
+
+func (l *diskCompletionRecorder) Release(ctx context.Context) error {
+	receipt, err := l.Complete(ctx)
+	if err != nil {
+		return err
+	}
+	if l.record != nil {
+		l.record(receipt)
+	}
+	return nil
 }
 
 func (g *leaseGroup) release(ctx context.Context) error {
@@ -890,6 +937,13 @@ func (g *leaseGroup) markDiskCleanupVerified(verified bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.diskCleanupVerified = verified
+}
+
+func (g *leaseGroup) completedDiskJob() *sharedcapacity.DiskJobReceipt {
+	if g.diskCompletion == nil {
+		return nil
+	}
+	return g.diskCompletion()
 }
 
 func (g *leaseGroup) releaseWithDisk(ctx context.Context, includeDisk bool) error {
