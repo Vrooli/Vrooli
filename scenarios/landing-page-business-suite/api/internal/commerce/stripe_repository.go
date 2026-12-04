@@ -14,8 +14,9 @@ type StripeRepository struct {
 	db StripeStore
 }
 
-// seam: StripeStore is the transaction-capable persistence boundary for Stripe data.
-// RoutedDB implements this interface so request paths can use test-specific pools.
+// StripeStore is the commerce-owned transaction-capable persistence boundary
+// for Stripe data. RequestRoutedStripeStore adapts api-core routing while the
+// repository and its schema remain domain-owned.
 type StripeStore interface {
 	QueryRow(string, ...any) *sql.Row
 	QueryRowContext(context.Context, string, ...any) *sql.Row

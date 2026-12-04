@@ -48,13 +48,22 @@ function PlanChecks({ checks }: { checks: string[] }) {
   return <ul>{checks.map((check, index) => <li key={index}><CheckGlyph />{check}</li>)}</ul>;
 }
 
-export function ArtifactExplorer({ block, resources }: { block: Block<'artifact-explorer'>; resources: PresentationResources }) {
+export function ArtifactExplorer({ block, resources, onArtifactSelect }: {
+  block: Block<'artifact-explorer'>;
+  resources: PresentationResources;
+  onArtifactSelect?: (blockId: string, artifactId: string) => void;
+}) {
   const content = block.content;
   const display = resources.blocks[block.id] ?? {};
   const [selected, setSelected] = useState(content.selected_example_id);
   const active = content.examples.some(example => example.id === selected) ? selected : content.selected_example_id;
   const prefix = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  function select(artifactId: string) {
+    if (artifactId === active) return;
+    setSelected(artifactId);
+    onArtifactSelect?.(block.id, artifactId);
+  }
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const count = content.examples.length;
     let next: number;
@@ -67,12 +76,12 @@ export function ArtifactExplorer({ block, resources }: { block: Block<'artifact-
     }
     event.preventDefault();
     const example = content.examples[next];
-    if (example) { setSelected(example.id); refs.current[next]?.focus(); }
+    if (example) { select(example.id); refs.current[next]?.focus(); }
   }
   return <section className="artifact-story wrap" id={block.id} data-block={block.kind}><Intro heading={content.heading} body={display.description} eyebrow={display.eyebrow} breaks={display.heading_breaks} />
     <div className="artifact-workbench"><div className="artifact-topline">{display.mark && <ProductMark kind={display.mark} />}<span>{display.badge}</span><small>{display.note}</small></div>
       <div className="artifact-layout"><div className="artifact-tabs" role="tablist" aria-label={display.accessibility_label ?? content.heading}>
-        {content.examples.map((example, index) => <button key={example.id} ref={element => { refs.current[index] = element; }} type="button" role="tab" id={`${prefix}-tab-${example.id}`} aria-controls={`${prefix}-panel-${example.id}`} aria-selected={active === example.id} tabIndex={active === example.id ? 0 : -1} onClick={() => { setSelected(example.id); }} onKeyDown={event => { navigate(event, index); }}><span className="file-icon" aria-hidden="true">{example.icon}</span><span><b>{example.label}</b><small>{example.filename}</small></span></button>)}
+        {content.examples.map((example, index) => <button key={example.id} ref={element => { refs.current[index] = element; }} type="button" role="tab" id={`${prefix}-tab-${example.id}`} aria-controls={`${prefix}-panel-${example.id}`} aria-selected={active === example.id} tabIndex={active === example.id ? 0 : -1} onClick={() => { select(example.id); }} onKeyDown={event => { navigate(event, index); }}><span className="file-icon" aria-hidden="true">{example.icon}</span><span><b>{example.label}</b><small>{example.filename}</small></span></button>)}
       </div><div className="artifact-panels">{content.examples.map(example => {
         return <div key={example.id} role="tabpanel" tabIndex={0} id={`${prefix}-panel-${example.id}`} aria-labelledby={`${prefix}-tab-${example.id}`} hidden={active !== example.id}><Preview fixture={example} resources={resources} /><p className="artifact-caption">{example.caption}</p></div>;
       })}</div></div><div className="artifact-formats">{display.formats?.map((format, index) => <span key={index}>{format}</span>)}</div>

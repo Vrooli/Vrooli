@@ -76,13 +76,13 @@ func (s *StripeWebhookService) handleFundingReversal(ctx context.Context, eventI
 		}
 		return nil
 	}
-	if err = applyFundingReversal(ctx, tx, lot, account, kind, object); err != nil {
+	if err = applyFundingReversal(ctx, tx, lot, account, eventID, kind, object); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func applyFundingReversal(ctx context.Context, tx *sql.Tx, lot, account, kind string, object map[string]interface{}) error {
+func applyFundingReversal(ctx context.Context, tx *sql.Tx, lot, account, eventID, kind string, object map[string]interface{}) error {
 	var status string
 	var granted, remaining int64
 	var paid sql.NullInt64
@@ -134,7 +134,7 @@ func applyFundingReversal(ctx context.Context, tx *sql.Tx, lot, account, kind st
 		if _, err := tx.ExecContext(ctx, `UPDATE funding_payment_states SET refunded_minor=$2,restricted_at=clock_timestamp() WHERE lot_id=$1`, lot, target); err != nil {
 			return err
 		}
-		return refreshFundingLoss(ctx, tx, lot, account)
+		return refreshFundingLoss(ctx, tx, lot, account, eventID, kind)
 	}
 	if strings.HasPrefix(kind, "radar.") {
 		if status == "open" {
@@ -185,7 +185,7 @@ func applyFundingReversal(ctx context.Context, tx *sql.Tx, lot, account, kind st
 		}
 	}
 
-	return refreshFundingLoss(ctx, tx, lot, account)
+	return refreshFundingLoss(ctx, tx, lot, account, eventID, kind)
 }
 
 func proportionalCredits(credits, part, total int64) int64 {
@@ -216,7 +216,7 @@ func transitionFundingStatus(ctx context.Context, tx *sql.Tx, lot, status string
 
 // One derived loss per lot prevents a refund plus dispute from counting the
 // same inference cost twice. Immutable provider events preserve the audit trail.
-func refreshFundingLoss(ctx context.Context, tx *sql.Tx, lot, account string) error {
+func refreshFundingLoss(ctx context.Context, tx *sql.Tx, lot, account, sourceEventID, sourceEventType string) error {
 	var granted, spent, cost, refunded, disputed, fee int64
 	var paid sql.NullInt64
 	var active bool
@@ -257,7 +257,7 @@ func refreshFundingLoss(ctx context.Context, tx *sql.Tx, lot, account string) er
 	}{{"loss", roundedCostMinor(loss) - roundedCostMinor(oldCost)}, {"refund", refunded - oldRefund}, {"dispute", disputed - oldDispute}, {"fee", fee - oldFee}}
 	for _, delta := range deltas {
 		if delta.amount != 0 {
-			if _, err = tx.ExecContext(ctx, `INSERT INTO funding_ledger_outbox(lot_id,category,amount_minor,currency) SELECT $1,$2,$3,CASE WHEN $2='loss' THEN 'USD' ELSE UPPER(paid_currency) END FROM credit_funding_lots WHERE id=$1`, lot, delta.category, delta.amount); err != nil {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO funding_ledger_outbox(lot_id,category,amount_minor,currency,source_event_id,source_event_type) SELECT $1,$2,$3,CASE WHEN $2='loss' THEN 'USD' ELSE UPPER(paid_currency) END,$4,$5 FROM credit_funding_lots WHERE id=$1`, lot, delta.category, delta.amount, sourceEventID, sourceEventType); err != nil {
 				return err
 			}
 		}

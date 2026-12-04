@@ -2,17 +2,27 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useHref, useLocation } from 'react-router-dom';
 import { useLandingVariant } from '../../../app/providers/useLandingVariant';
 import { useMetrics } from '../../../shared/hooks/useMetricsHook';
+import { getAttributionContext } from '../../../shared/lib/attribution';
 import { updateMetaTags, updateThemeColor } from '../../../shared/lib/seo';
 import { PresentationPage, type PresentationPageProps } from '../presentation';
 import { canonicalPresentationHref, publicHref, resolvePublicPresentation } from '../presentation/publicIntegration';
 import { PublicPresentationState } from '../presentation/PublicPresentationState';
 import { resolvePricing } from '../presentation/commerce';
-import { usePresentationExposure } from '../presentation/usePresentationExposure';
+import { canRecordPresentationExposure, presentationExposureKey, usePresentationExposure, type PresentationExposureCheck } from '../presentation/usePresentationExposure';
 import { useSiteIdentity } from '../site/useSiteIdentity';
 import { socialImageUrl } from '../site/siteMeta';
 import type { PresentationDiagnostics } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 
 export const PRESENTATION_READY_TIMEOUT_MS = 15000;
+const AQUILA_TUTORIAL_ROUTE = '/apps/aquila';
+
+function isAquilaTutorialVisit(variant: string, visitorId: string | undefined): boolean {
+  const attribution = getAttributionContext(variant, visitorId);
+  return attribution.landing_path === AQUILA_TUTORIAL_ROUTE
+    && attribution.utm_source === 'vrooli-blog'
+    && attribution.utm_medium === 'owned'
+    && attribution.utm_campaign === 'aquila-launch-2026-09-17';
+}
 
 // These are the locally shipped families declared by presentation.css, not the
 // application's global/admin fonts. Inspect rendered styles to select used faces.
@@ -30,7 +40,7 @@ function presentationFontRequests(root: HTMLElement | null) {
 }
 
 export function PublicLanding() {
-  const { config, loading, notFound, refresh, refreshable, request, canonicalBaseUrl } = useLandingVariant();
+  const { config, loading, notFound, refresh, refreshable, request, canonicalBaseUrl, visitorId } = useLandingVariant();
   const location = useLocation();
   const base = useHref('/');
   const identity = useSiteIdentity();
@@ -50,17 +60,34 @@ export function PublicLanding() {
   if (notFound) return <PublicPresentationState state="not-found" />;
   const diagnostics = config?.presentation.diagnostics;
   if (!resolved || !diagnostics) return <PublicPresentationState state="unavailable" retry={refreshable === false ? undefined : () => { void refresh(); }} />;
-  return <ReadyPresentation key={`${location.pathname}:${diagnostics.resolvedVariant}:${diagnostics.resolvedRevision}:${diagnostics.locale}`} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvePricing(resolved.presentation, config.pricing)} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} />;
+  const { pathname } = location;
+  const tutorialScope = pathname === AQUILA_TUTORIAL_ROUTE
+    && canRecordPresentationExposure(diagnostics, visitorId, pathname)
+    && isAquilaTutorialVisit(diagnostics.resolvedVariant, visitorId)
+    ? presentationExposureKey(diagnostics, visitorId, pathname) : undefined;
+  const pageKey = tutorialScope ?? JSON.stringify([pathname, diagnostics.resolvedVariant, diagnostics.resolvedRevision, diagnostics.locale]);
+  return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvePricing(resolved.presentation, config.pricing)} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} tutorialScope={tutorialScope} />;
 }
 
-function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, ...props }: PresentationPageProps & { diagnostics: PresentationDiagnostics; canonicalBaseUrl?: string }) {
+function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, tutorialScope, ...props }: PresentationPageProps & { diagnostics: PresentationDiagnostics; canonicalBaseUrl?: string; tutorialScope?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [pixels, setPixels] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const failed = useRef(false);
-  const { trackCTAClick } = useMetrics();
+  const [exposureCheck, setExposureCheck] = useState<PresentationExposureCheck>();
   const { visitorId } = useLandingVariant();
   const { pathname } = useLocation();
-  usePresentationExposure(d, visitorId, pixels === 'ready', pathname);
+  usePresentationExposure(d, visitorId, pixels === 'ready', pathname, tutorialScope ? setExposureCheck : undefined);
+  const exposureChecked = exposureCheck !== undefined && exposureCheck.scopeKey === tutorialScope;
+  const exposureVerified = exposureChecked && exposureCheck.verified;
+  const tutorialView = useMemo(() => {
+    if (!tutorialScope) return undefined;
+    return {
+      scopeKey: tutorialScope,
+      ready: pixels === 'ready' && exposureChecked,
+      data: exposureVerified ? { presentation_ready: true, route: d.resolvedRoute, revision: d.resolvedRevision, weight_fingerprint: d.weightFingerprint } : {},
+    };
+  }, [d.resolvedRoute, d.resolvedRevision, d.weightFingerprint, exposureChecked, exposureVerified, pixels, tutorialScope]);
+  const { trackCTAClick } = useMetrics(tutorialView);
   const page = props.presentation.page;
   useEffect(() => {
     const element = document.documentElement;
@@ -150,7 +177,12 @@ function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, ...props }: Prese
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest('a,button');
     if (target?.closest('.unavailable-action')) return;
+    if (tutorialScope && target?.closest('[data-block="artifact-explorer"] button[role="tab"]')) return;
     if (target) trackCTAClick(target.closest('[data-block]')?.id || 'presentation-navigation', { route: d.resolvedRoute, revision: d.resolvedRevision });
+  };
+  const artifactSelected = (blockId: string, artifactId: string) => {
+    if (pixels !== 'ready' || failed.current || artifactId !== 'code') return;
+    trackCTAClick(blockId, { element_type: 'artifact_preview', artifact_id: artifactId, route: d.resolvedRoute, revision: d.resolvedRevision });
   };
   if (pixels === 'unavailable') return <PublicPresentationState state="unavailable" />;
   return <div ref={root} onClick={click} onErrorCapture={event => { if (event.target instanceof HTMLImageElement) { failed.current = true; document.documentElement.dataset.experienceState = 'unavailable'; document.documentElement.dataset.captureReady = 'false'; setPixels('unavailable'); } }} data-testid="landing-experience-surface" data-experience-surface="public-landing" data-experience-state={pixels}
@@ -158,6 +190,6 @@ function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, ...props }: Prese
     data-presentation-digest={d.blockDigest} data-variant-slug={d.resolvedVariant}
     data-presentation-route={d.resolvedRoute} data-presentation-locale={d.locale}
     data-capture-landmark={props.presentation.mode === 'app_detail' ? 'app-detail' : undefined}>
-    <PresentationPage {...props} />
+    <PresentationPage {...props} onArtifactSelect={tutorialScope ? artifactSelected : undefined} />
   </div>;
 }

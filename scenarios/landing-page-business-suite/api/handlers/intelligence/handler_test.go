@@ -38,12 +38,12 @@ type callerInferenceStub struct {
 	err    error
 }
 
-func (s *callerInferenceStub) ExecuteInferenceForCaller(_ context.Context, user, caller string, _ intelligence.InferenceRequest) (*intelligence.AIResponse, error) {
+func (s *callerInferenceStub) ExecuteInferenceForCaller(_ context.Context, user, caller string, req intelligence.InferenceRequest) (*intelligence.AIResponse, error) {
 	s.called = user == "actor@example.test" && caller == "web-console"
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &intelligence.AIResponse{Content: "safe result"}, nil
+	return &intelligence.AIResponse{Content: "safe result", RootOperationID: req.Metadata.GatewayRootOperationID}, nil
 }
 func (*callerInferenceStub) ExecuteInferenceStreamForCaller(context.Context, string, string, intelligence.InferenceRequest, http.ResponseWriter) error {
 	return nil
@@ -131,6 +131,24 @@ func TestValidateInferenceRequestAcceptsToolConversationAndBoundsTools(t *testin
 	}
 }
 
+func TestValidateInferenceRequestBoundsCompletionTokens(t *testing.T) {
+	request := intelligence.InferenceRequest{
+		Role: "author.generator", Messages: []intelligence.AIMessage{{Role: "user", Content: "synthetic prompt"}},
+	}
+	for _, limit := range []int{0, maxMaxTokens} {
+		request.MaxTokens = limit
+		if err := ValidateInferenceRequest(&request); err != nil {
+			t.Fatalf("max_tokens=%d: %v", limit, err)
+		}
+	}
+	for _, limit := range []int{-1, maxMaxTokens + 1} {
+		request.MaxTokens = limit
+		if err := ValidateInferenceRequest(&request); err == nil {
+			t.Fatalf("invalid max_tokens=%d accepted", limit)
+		}
+	}
+}
+
 func TestInferenceRejectsBusinessAccountWithoutMembership(t *testing.T) {
 	resolverCalled := false
 	handler := New(Dependencies{
@@ -160,6 +178,7 @@ func TestInferenceRejectsBusinessAccountWithoutMembership(t *testing.T) {
 }
 
 func TestStandardInferenceUsesVerifiedScenarioRoleAndDefaultHumanAccount(t *testing.T) {
+	const rootOperationID = "0123456789abcdef0123456789abcdef"
 	service := &callerInferenceStub{}
 	verifiedCaller := false
 	resolvedAccount := false
@@ -181,7 +200,7 @@ func TestStandardInferenceUsesVerifiedScenarioRoleAndDefaultHumanAccount(t *test
 		},
 		WriteJSONError: writeTestError, Log: func(string, map[string]interface{}) {}, LogError: func(string, map[string]interface{}) {},
 	})
-	body := []byte(`{"role":"author.generator","messages":[{"role":"user","content":"synthetic prompt"}],"metadata":{"gateway_root_operation_id":"0123456789abcdef0123456789abcdef","app_bundle_key":"caller-controlled"}}`)
+	body := []byte(`{"role":"author.generator","messages":[{"role":"user","content":"synthetic prompt"}],"metadata":{"gateway_root_operation_id":"` + rootOperationID + `","app_bundle_key":"caller-controlled"}}`)
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/ai/inference", bytes.NewReader(body))
 	request.Header.Set("Authorization", "Bearer synthetic-human-session")
 	request.Header.Set(lpbsidentity.CreditCallerAuthorizationHeader, "Bearer synthetic-scenario-principal")
@@ -189,6 +208,13 @@ func TestStandardInferenceUsesVerifiedScenarioRoleAndDefaultHumanAccount(t *test
 	handler.Inference()(response, request)
 	if response.Code != http.StatusOK || !verifiedCaller || !resolvedAccount || !service.called {
 		t.Fatalf("status=%d verifiedCaller=%t resolvedAccount=%t body=%s", response.Code, verifiedCaller, resolvedAccount, response.Body.String())
+	}
+	var result intelligence.AIResponse
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatalf("decode inference response: %v", err)
+	}
+	if result.Content != "safe result" || result.RootOperationID != rootOperationID || response.Header().Get("X-Vrooli-Root-Operation-ID") != rootOperationID {
+		t.Fatalf("response=%+v root header=%q", result, response.Header().Get("X-Vrooli-Root-Operation-ID"))
 	}
 }
 
@@ -213,35 +239,56 @@ func TestStandardInferenceRejectsUnverifiedCallerBeforeReservation(t *testing.T)
 	}
 }
 
-func TestStandardInferenceSurfacesUncertainOutcomeAndRootOperation(t *testing.T) {
-	rootOperationID := "0123456789abcdef0123456789abcdef"
-	service := &callerInferenceStub{err: errors.Join(intelligence.ErrInferenceOutcomeUncertain, intelligence.ErrInferenceReservationRetentionFailed)}
-	handler := New(Dependencies{
-		Service:         service,
-		UserRateLimiter: allowLimiter{}, IPRateLimiter: allowLimiter{}, IPKeyFunc: func(*http.Request) string { return "ip" },
-		UserID: func(context.Context) string { return "actor-1" }, UserIdentity: func(context.Context) string { return "actor@example.test" },
-		ResolveBusinessAccount:      func(context.Context, string, string, string) (string, error) { return "acct-default", nil },
-		ResolveCreditCallerScenario: func(context.Context, string) (string, error) { return "web-console", nil },
-		WriteJSONError:              writeTestError, Log: func(string, map[string]interface{}) {}, LogError: func(string, map[string]interface{}) {},
-	})
-	body := []byte(`{"role":"author.generator","messages":[{"role":"user","content":"synthetic"}],"metadata":{"gateway_root_operation_id":"` + rootOperationID + `"}}`)
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/ai/inference", bytes.NewReader(body))
-	request.Header.Set(lpbsidentity.CreditCallerAuthorizationHeader, "Bearer signed-synthetic-principal")
-	response := httptest.NewRecorder()
-	handler.Inference()(response, request)
-	var envelope map[string]string
-	if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
-		t.Fatalf("decode error response: %v", err)
+func TestStandardInferenceTranslatesPaidOutcomes(t *testing.T) {
+	const rootOperationID = "0123456789abcdef0123456789abcdef"
+	tests := []struct {
+		name   string
+		err    error
+		status int
+		code   string
+		root   string
+	}{
+		{"uncertain", errors.Join(intelligence.ErrInferenceOutcomeUncertain, intelligence.ErrInferenceReservationRetentionFailed), http.StatusBadGateway, "outcome_uncertain", rootOperationID},
+		{"replayed", errors.Join(errors.New("credit check failed"), intelligence.ErrInferenceOperationReplay), http.StatusConflict, "operation_replayed", rootOperationID},
+		{"unfunded", intelligence.ErrInsufficientCredits, http.StatusPaymentRequired, "insufficient_credits", ""},
 	}
-	if response.Code != http.StatusBadGateway || response.Header().Get("X-Vrooli-Root-Operation-ID") != rootOperationID || envelope["type"] != "outcome_uncertain" || !service.called {
-		t.Fatalf("status=%d root=%q envelope=%#v serviceCalled=%t", response.Code, response.Header().Get("X-Vrooli-Root-Operation-ID"), envelope, service.called)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			service := &callerInferenceStub{err: test.err}
+			handler := New(Dependencies{
+				Service:         service,
+				UserRateLimiter: allowLimiter{}, IPRateLimiter: allowLimiter{}, IPKeyFunc: func(*http.Request) string { return "ip" },
+				UserID: func(context.Context) string { return "actor-1" }, UserIdentity: func(context.Context) string { return "actor@example.test" },
+				ResolveBusinessAccount:      func(context.Context, string, string, string) (string, error) { return "acct-default", nil },
+				ResolveCreditCallerScenario: func(context.Context, string) (string, error) { return "web-console", nil },
+				WriteJSONError:              writeTestError, Log: func(string, map[string]interface{}) {}, LogError: func(string, map[string]interface{}) {},
+			})
+			body := []byte(`{"role":"author.generator","messages":[{"role":"user","content":"synthetic"}],"metadata":{"gateway_root_operation_id":"` + rootOperationID + `"}}`)
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/ai/inference", bytes.NewReader(body))
+			request.Header.Set(lpbsidentity.CreditCallerAuthorizationHeader, "Bearer signed-synthetic-principal")
+			response := httptest.NewRecorder()
+			handler.Inference()(response, request)
+			var envelope map[string]json.RawMessage
+			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+				t.Fatalf("decode error response: %v", err)
+			}
+			if response.Code != test.status || response.Header().Get("X-Vrooli-Root-Operation-ID") != test.root ||
+				string(envelope["error_type"]) != `"`+test.code+`"` || !service.called {
+				t.Fatalf("status=%d root=%q body=%s serviceCalled=%t", response.Code, response.Header().Get("X-Vrooli-Root-Operation-ID"), response.Body.String(), service.called)
+			}
+			for _, field := range []string{"content", "tool_calls", "credits_charged", "actual_cost_micros", "accounting_status"} {
+				if _, exists := envelope[field]; exists {
+					t.Fatalf("error response exposed %q: body=%s", field, response.Body.String())
+				}
+			}
+		})
 	}
 }
 
 func writeTestError(w http.ResponseWriter, status int, message, errorType string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message, "type": errorType})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message, "error_type": errorType})
 }
 
 type connectMeteredInferenceStub struct {

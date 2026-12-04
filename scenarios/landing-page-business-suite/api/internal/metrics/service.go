@@ -380,6 +380,11 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 		return nil, fmt.Errorf("read commerce acquisition: %w", err)
 	}
 	commerceFunnels = append(commerceFunnels, acquisition...)
+	artifactPreviews, err := s.aquilaTutorialAcquisition(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read Aquila tutorial acquisition: %w", err)
+	}
+	commerceFunnels = append(commerceFunnels, artifactPreviews...)
 	creditCheckouts, err := s.creditCheckoutRefunds(start, end)
 	if err != nil {
 		return nil, fmt.Errorf("read credit checkout refunds: %w", err)
@@ -793,6 +798,12 @@ func ValidateEvent(event Event) error {
 
 func GenerateEventIDAt(event Event, now time.Time) string {
 	input := fmt.Sprintf("%s:%s:%s:%d", event.SessionID, event.EventType, event.VariantSlug, now.Unix())
+	if event.EventType == "click" && event.EventData["element_type"] == "artifact_preview" {
+		input += fmt.Sprintf(":artifact_preview:%s:%v:%v:%v", event.VisitorID, event.EventData["route"], event.EventData["revision"], event.EventData["artifact_id"])
+	}
+	if event.EventType == "page_view" && event.EventData["presentation_ready"] == true {
+		input += fmt.Sprintf(":presentation_ready:%s:%v:%v:%v", event.VisitorID, event.EventData["route"], event.EventData["revision"], event.EventData["weight_fingerprint"])
+	}
 	hash := sha256.Sum256([]byte(input))
 	return hex.EncodeToString(hash[:16])
 }

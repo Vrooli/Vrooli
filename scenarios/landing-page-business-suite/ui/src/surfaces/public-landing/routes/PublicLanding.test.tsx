@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from '@vrooli/api-base/testing';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { PublicLanding, PRESENTATION_READY_TIMEOUT_MS } from './PublicLanding';
 import { publicConfig } from '../presentation/publicTestFixtures';
 import { LandingVariantContext, type LandingVariantContextType } from '../../../app/providers/LandingVariantContext';
@@ -34,12 +34,22 @@ function installFonts(statuses: FontFaceLoadStatus[] = ['loaded'], ready: Promis
 }
 vi.unmock('../../../app/providers/useLandingVariant');
 const metrics = vi.hoisted(() => ({ track: vi.fn(), mounted: vi.fn() }));
-vi.mock('../../../shared/hooks/useMetricsHook', () => ({ useMetrics: () => { metrics.mounted(); return { trackCTAClick: metrics.track }; } }));
+vi.mock('../../../shared/hooks/useMetricsHook', () => ({ useMetrics: (pageView: unknown) => { metrics.mounted(pageView); return { trackCTAClick: metrics.track }; } }));
 function mount(config: LandingConfigResponse | null = publicConfig(), path = '/', overrides: Partial<LandingVariantContextType> = {}) {
-  const value: LandingVariantContextType = { config, variant: config?.presentation.diagnostics ? { slug: config.presentation.diagnostics.resolvedVariant } : null, loading: false, error: null, resolution: 'api_select', statusNote: null, lastUpdated: null, refresh: vi.fn(), request: { route: path, locale: '', variant: '' }, ...overrides };
-  return render(<MemoryRouter basename="/proxy" initialEntries={['/proxy' + path]}><LandingVariantContext.Provider value={value}><PublicLanding /></LandingVariantContext.Provider></MemoryRouter>, { withoutRouter: true });
+  const tree = (nextConfig: LandingConfigResponse | null, nextOverrides: Partial<LandingVariantContextType>) => {
+    const value: LandingVariantContextType = { config: nextConfig, variant: nextConfig?.presentation.diagnostics ? { slug: nextConfig.presentation.diagnostics.resolvedVariant } : null, loading: false, error: null, resolution: 'api_select', statusNote: null, lastUpdated: null, refresh: vi.fn(), request: { route: path, locale: '', variant: '' }, ...nextOverrides };
+    return <MemoryRouter basename="/proxy" initialEntries={['/proxy' + path]}><LandingVariantContext.Provider value={value}><PublicLanding /></LandingVariantContext.Provider></MemoryRouter>;
+  };
+  const mounted = render(tree(config, overrides), { withoutRouter: true });
+  return { ...mounted, update: (nextConfig: LandingConfigResponse, nextOverrides = overrides) => mounted.rerender(tree(nextConfig, nextOverrides)) };
 }
-beforeEach(() => { metrics.mounted.mockClear(); metrics.track.mockClear(); vi.mocked(recordPresentationExposure).mockClear(); });
+function tagTutorialVisit(overrides: Record<string, string> = {}) {
+  sessionStorage.setItem('metrics_campaign', JSON.stringify({
+    landing_path: '/apps/aquila', utm_source: 'vrooli-blog', utm_medium: 'owned', utm_campaign: 'aquila-launch-2026-09-17',
+    ...overrides,
+  }));
+}
+beforeEach(() => { sessionStorage.removeItem('metrics_campaign'); metrics.mounted.mockClear(); metrics.track.mockClear(); vi.mocked(recordPresentationExposure).mockClear(); });
 afterEach(() => { cleanup(); document.head.querySelector('meta[name="presentation-canonical-base"]')?.remove(); vi.restoreAllMocks(); vi.useRealTimers(); if (fontDescriptor) Object.defineProperty(document, 'fonts', fontDescriptor); else Reflect.deleteProperty(document, 'fonts'); });
 describe('canonical public landing integration', () => {
   it('retains explicit locale/variant on configured detail links without modifying checkout', async () => {
@@ -60,6 +70,57 @@ describe('canonical public landing integration', () => {
     d.assetReleaseRefs = ['release'];
     return config;
   }
+  it('preserves ordinary public CTA tracking without registering an artifact preview', async () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(100);
+    mount(qualifiedArt());
+    await waitFor(() => { expect(document.documentElement.dataset.captureReady).toBe('true'); });
+    const tabs = screen.getAllByRole('tab').filter(tab => tab.closest('[data-block="artifact-explorer"]'));
+    const initial = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+    expect(initial).toBeGreaterThanOrEqual(0);
+    const current = tabs[initial]!;
+    const next = tabs[(initial + 1) % tabs.length]!;
+    const following = tabs[(initial + 2) % tabs.length]!;
+    fireEvent.click(next);
+    expect(metrics.track).toHaveBeenCalledTimes(1);
+    expect(metrics.track).toHaveBeenLastCalledWith('artifacts', { route: '/', revision: expect.any(String) });
+    expect(current).toHaveAttribute('aria-selected', 'false');
+    fireEvent.keyDown(next, { key: 'ArrowRight' });
+    expect(following).toHaveAttribute('aria-selected', 'true');
+    expect(metrics.track).toHaveBeenCalledTimes(1);
+  });
+  it.each([true, false])('only measures the code artifact on an eligible Aquila campaign visit (%s)', async tagged => {
+    const route = '/apps/aquila';
+    tagTutorialVisit(tagged ? {} : { utm_campaign: 'another-campaign' });
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(100);
+    const config = qualifiedArt();
+    const presentation = config.presentation;
+    Object.assign(presentation, { mode: 'app_detail', scope: 'app', appKey: 'web-console' });
+    Object.assign(presentation.diagnostics!, { requestedRoute: route, resolvedRoute: route, assignmentSource: 'weighted_visitor', weightFingerprint: 'weights' });
+    const content = presentation.page?.blocks.find(block => block.id === 'artifacts')?.content?.value;
+    if (content?.case !== 'artifactExplorer') throw new Error('Missing artifact explorer');
+    const code = content.value.examples.at(-1);
+    if (!code) throw new Error('Missing artifact fixture');
+    code.id = 'code';
+    code.label = 'The code';
+    mount(config, route, { visitorId: 'server_visitor' });
+    await waitFor(() => { expect(document.documentElement.dataset.captureReady).toBe('true'); });
+    fireEvent.click(screen.getByRole('tab', { name: /screenshot/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /the code/i }));
+    expect(screen.getByRole('tab', { name: /the code/i })).toHaveAttribute('aria-selected', 'true');
+    if (tagged) {
+      expect(metrics.track).toHaveBeenCalledExactlyOnceWith('artifacts', {
+        route, revision: expect.any(String), element_type: 'artifact_preview', artifact_id: 'code',
+      });
+    } else {
+      expect(metrics.mounted).toHaveBeenLastCalledWith(undefined);
+      expect(metrics.track.mock.calls).toEqual([
+        ['artifacts', { route, revision: expect.any(String) }],
+        ['artifacts', { route, revision: expect.any(String) }],
+      ]);
+    }
+  });
   it('clears global capture readiness immediately on a late lazy image failure', async () => {
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
     vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(100);
@@ -139,6 +200,80 @@ describe('canonical public landing integration', () => {
     expect(recordPresentationExposure).not.toHaveBeenCalled();
     await waitFor(() => { expect(recordPresentationExposure).toHaveBeenCalledTimes(1); });
     expect(recordPresentationExposure).toHaveBeenCalledWith(expect.objectContaining({ visitorId: 'server_visitor', weightFingerprint: 'weights', revision: 'revision-1' }));
+  });
+  it.each([true, false])('qualifies Aquila views only after an exposure check succeeds (%s)', async verified => {
+    tagTutorialVisit();
+    const route = '/apps/aquila';
+    const config = publicConfig(route);
+    const d = config.presentation.diagnostics!;
+    d.assignmentSource = 'weighted_visitor';
+    d.weightFingerprint = 'weights';
+    // A successful duplicate check still validates this presentation. A failed
+    // check records only the ordinary page view when the presentation renders.
+    const exposure = vi.mocked(recordPresentationExposure);
+    if (verified) exposure.mockResolvedValueOnce({ $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse', recorded: false });
+    else exposure.mockRejectedValueOnce(new Error('revision changed'));
+    mount(config, route, { visitorId: 'server_visitor' });
+    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
+    await waitFor(() => expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({
+      ready: true,
+      data: verified ? { presentation_ready: true, route, revision: 'revision-1', weight_fingerprint: 'weights' } : {},
+    })));
+  });
+  it('revalidates a new visitor and revision even when their weights are identical', async () => {
+    tagTutorialVisit();
+    const route = '/apps/aquila';
+    const config = (revision: string) => {
+      const candidate = publicConfig(route);
+      Object.assign(candidate.presentation.diagnostics!, { assignmentSource: 'weighted_visitor', weightFingerprint: 'same-weights', resolvedRevision: revision });
+      return candidate;
+    };
+    const response = { $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse' as const, recorded: true };
+    const exposure = vi.mocked(recordPresentationExposure);
+    let finishOldVisitor = () => {};
+    let finishNewRevision = () => {};
+    exposure.mockResolvedValueOnce(response)
+      .mockImplementationOnce(() => new Promise(resolve => { finishOldVisitor = () => resolve(response); }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishNewRevision = () => resolve(response); }));
+    const first = config('revision-1');
+    const page = mount(first, route, { visitorId: 'first_visitor' });
+    await waitFor(() => expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true })));
+    page.update(first, { visitorId: 'second_visitor' });
+    await waitFor(() => expect(exposure).toHaveBeenCalledTimes(2));
+    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
+
+    page.update(config('revision-2'), { visitorId: 'second_visitor' });
+    await waitFor(() => expect(exposure).toHaveBeenCalledTimes(3));
+    await act(async () => finishOldVisitor());
+    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
+    await act(async () => finishNewRevision());
+    expect(metrics.mounted).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true, data: expect.objectContaining({ revision: 'revision-2' }) }));
+  });
+  it('discards a late Aquila exposure after virtual navigation while keeping the destination CTA', async () => {
+    tagTutorialVisit();
+    const route = '/apps/aquila';
+    const finish = vi.mocked(recordPresentationExposure);
+    let finishPreviousRoute = () => {};
+    finish.mockImplementationOnce(() => new Promise(resolve => {
+      finishPreviousRoute = () => resolve({ $typeName: 'landing_page_business_suite.v1.RecordPresentationExposureResponse', recorded: true });
+    }));
+    function ConfiguredPage() {
+      const { pathname } = useLocation();
+      const config = publicConfig(pathname);
+      if (pathname === route) Object.assign(config.presentation.diagnostics!, { assignmentSource: 'weighted_visitor', weightFingerprint: 'weights' });
+      const value: LandingVariantContextType = { config, variant: { slug: 'control' }, visitorId: 'visitor', loading: false, error: null, resolution: 'api_select', statusNote: null, lastUpdated: null, refresh: vi.fn(), request: { route: pathname, locale: '', variant: '' } };
+      return <LandingVariantContext.Provider value={value}><PublicLanding /></LandingVariantContext.Provider>;
+    }
+    const router = createMemoryRouter([{ path: '*', element: <ConfiguredPage /> }], { initialEntries: [route] });
+    render(<RouterProvider router={router} />, { withoutRouter: true });
+    await waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
+    await act(async () => { await router.navigate('/apps/example'); });
+    await act(async () => finishPreviousRoute());
+    expect(metrics.mounted).toHaveBeenLastCalledWith(undefined);
+    const detail = screen.getByRole('link', { name: 'Configured detail' });
+    detail.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(detail);
+    expect(metrics.track).toHaveBeenLastCalledWith(expect.any(String), { route: '/apps/example', revision: 'revision-1' });
   });
   it.each(['unavailable', 'unsafe-href', 'detail-download'])('keeps the page visible and actions disabled for %s', async failure => {
     const config = publicConfig('/apps/example'); const p = config.presentation;

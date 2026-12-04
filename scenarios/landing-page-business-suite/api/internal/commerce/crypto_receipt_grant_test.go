@@ -3,7 +3,9 @@ package commerce
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	neturl "net/url"
+	"os"
 	"testing"
 	"time"
 
@@ -23,6 +25,31 @@ func (r cryptoGrantPlanReader) GetBundleProduct() (*BundleProduct, error) {
 }
 
 func TestAcceptedCryptoReceiptCreatesAndReplaysActualCreditLot(t *testing.T) {
+	fixtureBytes, err := os.ReadFile("testdata/cf9/crypto-no-chargeback.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		Receipt struct {
+			ID                  string `json:"id"`
+			PostingID           string `json:"posting_id"`
+			AcceptedBy          string `json:"accepted_by"`
+			AtomicDelta         string `json:"atomic_delta"`
+			ValuationDeltaMinor int64  `json:"valuation_delta_minor"`
+			ValuationCurrency   string `json:"valuation_currency"`
+			Network             string `json:"network"`
+			AssetID             string `json:"asset_id"`
+			PayerIdentity       string `json:"payer_identity"`
+			PayerAddress        string `json:"payer_address"`
+			NoChargeback        bool   `json:"no_chargeback"`
+		} `json:"accepted_receipt"`
+	}
+	if err := json.Unmarshal(fixtureBytes, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if !fixture.Receipt.NoChargeback || fixture.Receipt.ID == "" || fixture.Receipt.AtomicDelta == "" {
+		t.Fatal("CF9 crypto fixture must identify an accepted no-chargeback receipt")
+	}
 	ctx := context.Background()
 	container, err := postgres.Run(ctx, "postgres:16-alpine", postgres.WithDatabase("commerce"), postgres.WithUsername("commerce"), postgres.WithPassword("commerce"))
 	if err != nil {
@@ -76,7 +103,10 @@ func TestAcceptedCryptoReceiptCreatesAndReplaysActualCreditLot(t *testing.T) {
 		if _, err := testDB.ExecContext(ctx, `INSERT INTO business_accounts(id,display_name,billing_email) VALUES('acct-crypto','Crypto test','buyer@example.test')`); err != nil {
 			return err
 		}
-		_, err := testDB.ExecContext(ctx, `INSERT INTO crypto_payer_customer_bindings(payer_identity,payer_address,business_account_id,customer_email) VALUES($1,$2,$3,$4)`, "customer:cf2-local", "0xabc", "acct-crypto", "buyer@example.test")
+		if _, err := testDB.ExecContext(ctx, `INSERT INTO crypto_payer_customer_bindings(payer_identity,payer_address,business_account_id,customer_email) VALUES($1,$2,$3,$4)`, fixture.Receipt.PayerIdentity, fixture.Receipt.PayerAddress, "acct-crypto", "buyer@example.test"); err != nil {
+			return err
+		}
+		_, err := testDB.ExecContext(ctx, `INSERT INTO funding_source_policies(id,provider,source_kind,young_account_seconds,young_hold_seconds,young_cap_credits,mature_cap_credits) VALUES('cf9-test-crypto-policy','money-ledger','crypto_topup',3600,3600,1000,10000)`)
 		return err
 	})
 	if err := routed.InstallTestPool(ctx, testURL.String(), "crypto-receipt-lease", 10*time.Minute); err != nil {
@@ -86,11 +116,11 @@ func TestAcceptedCryptoReceiptCreatesAndReplaysActualCreditLot(t *testing.T) {
 	testCtx := database.WithTestMode(ctx)
 	grant := &CryptoReceiptGrantService{DB: routed, Plans: cryptoGrantPlanReader{rate: 1000}, Wallet: NewCreditWalletService(routed)}
 	receipt := &ingestpb.AcceptedCryptoReceipt{
-		Id: "ledger-receipt-cf2", PostingId: "posting-cf2", AcceptedBy: "treasury", AcceptedAt: timestamppb.Now(), Action: ingestpb.CryptoReceiptAction_CRYPTO_RECEIPT_ACTION_ORIGINAL,
-		Source: &ingestpb.TreasuryReceiptLink{OperatorIdentity: "operator"}, AtomicDelta: "2500000", NoChargeback: true,
-		Observation: &ingestpb.PreviewCryptoObservationRequest{Network: "eip155:8453", AssetId: "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", AtomicAmount: "2500000", Decimals: 6, State: ingestpb.CryptoObservationState_CRYPTO_OBSERVATION_STATE_FINALIZED},
-		Valuation:   &ingestpb.CryptoValuation{AmountMinor: 250, Currency: "USD", Basis: sharedpb.Basis_BASIS_OPERATOR_ASSERTED, BasisReference: "test-explicit-valuation", ValuedAt: timestamppb.Now()},
-		Attribution: &ingestpb.CryptoPayerAttribution{PayerAddress: "0xABC", PayerIdentity: "customer:cf2-local"},
+		Id: fixture.Receipt.ID, PostingId: fixture.Receipt.PostingID, AcceptedBy: fixture.Receipt.AcceptedBy, AcceptedAt: timestamppb.Now(), Action: ingestpb.CryptoReceiptAction_CRYPTO_RECEIPT_ACTION_ORIGINAL,
+		Source: &ingestpb.TreasuryReceiptLink{OperatorIdentity: "operator"}, AtomicDelta: fixture.Receipt.AtomicDelta, NoChargeback: fixture.Receipt.NoChargeback,
+		Observation: &ingestpb.PreviewCryptoObservationRequest{Network: fixture.Receipt.Network, AssetId: fixture.Receipt.AssetID, AtomicAmount: fixture.Receipt.AtomicDelta, Decimals: 6, State: ingestpb.CryptoObservationState_CRYPTO_OBSERVATION_STATE_FINALIZED},
+		Valuation:   &ingestpb.CryptoValuation{AmountMinor: fixture.Receipt.ValuationDeltaMinor, Currency: fixture.Receipt.ValuationCurrency, Basis: sharedpb.Basis_BASIS_OPERATOR_ASSERTED, BasisReference: "test-explicit-valuation", ValuedAt: timestamppb.Now()},
+		Attribution: &ingestpb.CryptoPayerAttribution{PayerAddress: fixture.Receipt.PayerAddress, PayerIdentity: fixture.Receipt.PayerIdentity},
 	}
 	lot, err := grant.GrantAcceptedReceipt(testCtx, receipt)
 	if err != nil {
@@ -105,8 +135,37 @@ func TestAcceptedCryptoReceiptCreatesAndReplaysActualCreditLot(t *testing.T) {
 	if err := routed.QueryRowContext(testCtx, `SELECT crypto_network,crypto_asset_id,crypto_atomic_amount::text,crypto_payer_address,crypto_payer_identity,money_ledger_receipt_id,crypto_no_chargeback,granted,paid_amount_minor FROM credit_funding_lots WHERE id=$1`, lot.ID).Scan(&network, &asset, &atomicAmount, &payerAddress, &payerIdentity, &receiptID, &noChargeback, &granted, &paidMinor); err != nil {
 		t.Fatal(err)
 	}
-	if network != receipt.Observation.Network || asset != receipt.Observation.AssetId || atomicAmount != "2500000" || payerAddress != "0xabc" || payerIdentity != "customer:cf2-local" || receiptID != receipt.Id || !noChargeback || granted != 2500 || paidMinor != 250 {
+	if network != receipt.Observation.Network || asset != receipt.Observation.AssetId || atomicAmount != fixture.Receipt.AtomicDelta || payerAddress != fixture.Receipt.PayerAddress || payerIdentity != fixture.Receipt.PayerIdentity || receiptID != receipt.Id || !noChargeback || granted != 2500 || paidMinor != fixture.Receipt.ValuationDeltaMinor {
 		t.Fatalf("LPBS lot receipt attribution network=%s asset=%s atoms=%s payer=%s identity=%s receipt=%s no_chargeback=%t granted=%d paid_minor=%d", network, asset, atomicAmount, payerAddress, payerIdentity, receiptID, noChargeback, granted, paidMinor)
+	}
+	// No-chargeback must not bypass the independently configured local hold.
+	var spendableAfter sql.NullTime
+	if err := routed.QueryRowContext(testCtx, `SELECT spendable_after FROM credit_funding_lots WHERE id=$1`, lot.ID).Scan(&spendableAfter); err != nil || !spendableAfter.Valid {
+		t.Fatalf("crypto lot hold missing: value=%v error=%v", spendableAfter, err)
+	}
+	live := false
+	usage := NewBusinessAccountUsageService(BusinessAccountUsageOptions{DB: routed, Limits: fixedAccountLimits{value: 10000}, Dialect: "postgres", LiveMode: &live})
+	if _, err := usage.ReserveCredits(testCtx, lot.BusinessAccountID, lot.CustomerEmail, "pro", "ai_credits", 10); err == nil {
+		t.Fatal("crypto no-chargeback lot bypassed its separate hold")
+	}
+	if _, err := routed.ExecContext(testCtx, `UPDATE credit_funding_lots SET spendable_after=NOW()-INTERVAL '1 second' WHERE id=$1`, lot.ID); err != nil {
+		t.Fatal(err)
+	}
+	reservation, err := usage.ReserveCredits(testCtx, lot.BusinessAccountID, lot.CustomerEmail, "pro", "ai_credits", 10)
+	if err != nil {
+		t.Fatalf("reserve after local hold expires: %v", err)
+	}
+	if err := usage.FinalizeReservationWithCost(testCtx, lot.BusinessAccountID, reservation, 10, "fixture", "model", 12345, 1, 1, "fixture"); err != nil {
+		t.Fatalf("settle crypto lot spend: %v", err)
+	}
+	var allocatedLot string
+	var spendCost int64
+	if err := routed.QueryRowContext(testCtx, `SELECT lot_id,cost_micros FROM credit_lot_allocations WHERE operation_id=$1`, reservation).Scan(&allocatedLot, &spendCost); err != nil || allocatedLot != lot.ID || spendCost != 12345 {
+		t.Fatalf("crypto lot spend exposure lot=%s cost=%d error=%v", allocatedLot, spendCost, err)
+	}
+	var stripeMatches int
+	if err := routed.QueryRowContext(testCtx, `SELECT COUNT(*) FROM credit_funding_lots WHERE provider='stripe' AND livemode=FALSE AND provider_ref=$1`, receipt.Id).Scan(&stripeMatches); err != nil || stripeMatches != 0 {
+		t.Fatalf("crypto receipt was attributed as Stripe recourse: matches=%d error=%v", stripeMatches, err)
 	}
 	replay, err := grant.GrantAcceptedReceipt(testCtx, receipt)
 	if err != nil || replay.ID != lot.ID {

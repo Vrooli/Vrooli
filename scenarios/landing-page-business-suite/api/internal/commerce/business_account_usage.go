@@ -14,6 +14,10 @@ import (
 	reservationstate "landing-page-business-suite-api/internal/commerce/reservation/flow/generated"
 )
 
+// ErrReservationAmountMismatch reports a changed estimate after matching the
+// reservation's account, actor, funding mode, limit and app.
+var ErrReservationAmountMismatch = errors.New("reservation operation was replayed with a different amount")
+
 // BusinessAccountUsageService keeps the billed audience (the selected
 // business account) separate from the human actor who initiated each request.
 // It intentionally owns its tables instead of encoding account IDs in
@@ -282,8 +286,11 @@ func (s *BusinessAccountUsageService) reserveCreditsInTransaction(ctx context.Co
 		if err := reservationFundingMode(oldMode, s.liveMode); err != nil {
 			return "", false, err
 		}
-		if oldAccount != accountID || oldActor != actor || oldKey != limitKey || oldAmount != amount || oldApp.String != app {
-			return "", false, errors.New("reservation operation was replayed with different account, actor, or amount")
+		if oldAccount != accountID || oldActor != actor || oldKey != limitKey || oldApp.String != app {
+			return "", false, errors.New("reservation operation was replayed with a different billing scope")
+		}
+		if oldAmount != amount {
+			return "", false, ErrReservationAmountMismatch
 		}
 		return id, false, nil
 	}
@@ -372,13 +379,20 @@ func (s *BusinessAccountUsageService) reserveCreditsInTransaction(ctx context.Co
 // FinalizeReservationWithCost settles exactly once. A replay with identical
 // measured usage succeeds; conflicting settlement data is rejected.
 func (s *BusinessAccountUsageService) FinalizeReservationWithCost(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string) error {
-	return s.FinalizeReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, 0, 0, 0, "", "", "")
+	_, err := s.FinalizeReservationWithDebit(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider)
+	return err
+}
+
+// FinalizeReservationWithDebit returns the credit debit committed to the wallet.
+func (s *BusinessAccountUsageService) FinalizeReservationWithDebit(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string) (int64, error) {
+	return s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, "", 0, 0, 0, "", "", "", "")
 }
 
 // FinalizeReservationWithBrowserUsage stores browser workload beside the model
 // usage in the same account receipt and reservation settlement.
 func (s *BusinessAccountUsageService) FinalizeReservationWithBrowserUsage(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint string) error {
-	return s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, "", sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, "")
+	_, err := s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, "", sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, "")
+	return err
 }
 
 // FinalizeBrowserSessionAggregate reconciles one closed BAS session onto its
@@ -392,47 +406,48 @@ func (s *BusinessAccountUsageService) FinalizeBrowserSessionAggregate(ctx contex
 	if aggregate.Credits < 0 || aggregate.CostMicros < 0 || aggregate.PromptTokens < 0 || aggregate.CompletionTokens < 0 || aggregate.PromptTokens > math.MaxInt || aggregate.CompletionTokens > math.MaxInt {
 		return errors.New("browser Gateway aggregate is outside supported settlement bounds")
 	}
-	return s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, aggregate.Credits, appBundleKey, "multiple", aggregate.CostMicros, int(aggregate.PromptTokens), int(aggregate.CompletionTokens), "ai-gateway-session", "", sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, grantFingerprint)
+	_, err := s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, aggregate.Credits, appBundleKey, "multiple", aggregate.CostMicros, int(aggregate.PromptTokens), int(aggregate.CompletionTokens), "ai-gateway-session", "", sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, grantFingerprint)
+	return err
 }
 
 // FinalizeFeatureReservationWithCost retains the server-selected feature with
 // the immutable settlement. A replay cannot change that attribution.
 func (s *BusinessAccountUsageService) FinalizeFeatureReservationWithCost(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider, feature string) error {
-	return s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, feature, 0, 0, 0, "", "", "", "")
+	_, err := s.finalizeFeatureReservationWithBrowserUsage(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, feature, 0, 0, 0, "", "", "", "")
+	return err
 }
 
-func (s *BusinessAccountUsageService) finalizeFeatureReservationWithBrowserUsage(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider, feature string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint, browserGrantFingerprint string) error {
+func (s *BusinessAccountUsageService) finalizeFeatureReservationWithBrowserUsage(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider, feature string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint, browserGrantFingerprint string) (int64, error) {
 	if sessionMinutes < 0 || actions < 0 || bytes < 0 {
-		return errors.New("browser usage counters must be non-negative")
+		return 0, errors.New("browser usage counters must be non-negative")
 	}
 	if (sessionMinutes > 0 || actions > 0 || bytes > 0) && (strings.TrimSpace(runID) == "" || strings.TrimSpace(sessionID) == "" || len(evidenceFingerprint) != 64) {
-		return errors.New("browser usage settlement requires BAS run/session identity and evidence fingerprint")
+		return 0, errors.New("browser usage settlement requires BAS run/session identity and evidence fingerprint")
 	}
 	if evidenceFingerprint != "" {
 		if len(evidenceFingerprint) != 64 {
-			return errors.New("browser evidence fingerprint must be a SHA-256 digest")
+			return 0, errors.New("browser evidence fingerprint must be a SHA-256 digest")
 		}
 		if _, err := hex.DecodeString(evidenceFingerprint); err != nil {
-			return errors.New("browser evidence fingerprint must be a SHA-256 digest")
+			return 0, errors.New("browser evidence fingerprint must be a SHA-256 digest")
 		}
 	}
-	var err error
 	for attempt := 0; attempt < 4; attempt++ {
-		err = s.finalizeReservationOnce(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, feature, sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, browserGrantFingerprint)
+		charged, err := s.finalizeReservationOnce(ctx, accountID, reservationID, actualAmount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider, feature, sessionMinutes, actions, bytes, runID, sessionID, evidenceFingerprint, browserGrantFingerprint)
 		if err == nil || !retryableCommerceTransaction(err) || attempt == 3 {
-			return err
+			return charged, err
 		}
 		if err := waitCommerceRetry(ctx, attempt); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return errors.New("settlement retry budget exhausted")
+	return 0, errors.New("settlement retry budget exhausted")
 }
 
-func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider, feature string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint, browserGrantFingerprint string) error {
+func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Context, accountID, reservationID string, actualAmount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider, feature string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint, browserGrantFingerprint string) (int64, error) {
 	accountID, reservationID = strings.TrimSpace(accountID), strings.TrimSpace(reservationID)
 	if s.db == nil || accountID == "" || reservationID == "" || actualAmount < 0 || costMicros < 0 || promptTokens < 0 || completionTokens < 0 || sessionMinutes < 0 || actions < 0 || bytes < 0 {
-		return errors.New("business_account_id, reservation_id, and non-negative actual amount are required")
+		return 0, errors.New("business_account_id, reservation_id, and non-negative actual amount are required")
 	}
 	appBundleKey = strings.ToLower(strings.TrimSpace(appBundleKey))
 	if appBundleKey == "" {
@@ -441,11 +456,11 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 	model, provider = firstNonEmpty(model, defaultUsageEventModel), firstNonEmpty(provider, "openrouter")
 	tx, finish, err := s.beginAccountTransaction(ctx, accountID)
 	if err != nil {
-		return fmt.Errorf("begin business-account settlement: %w", err)
+		return 0, fmt.Errorf("begin business-account settlement: %w", err)
 	}
 	defer finish()
 	if err := checkSettlementFeature(ctx, tx, s.dialect, accountID, reservationID, feature); err != nil {
-		return err
+		return 0, err
 	}
 	var actor, period, limitKey, status, existingApp, existingModel, existingProvider string
 	var reservedAmount int64
@@ -461,11 +476,11 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 	var existingBrowserMinutes, existingBrowserActions, existingBrowserBytes int64
 	var existingRunID, existingSessionID, existingGrantFingerprint, existingEvidenceFingerprint string
 	if err := tx.QueryRowContext(ctx, selectReservation, reservationID, accountID).Scan(&actor, &period, &limitKey, &status, &reservedAmount, &existing, &existingCharged, &existingOverrun, &existingCost, &existingPrompt, &existingCompletion, &existingApp, &existingModel, &existingProvider, &existingMode, &existingBrowserMinutes, &existingBrowserActions, &existingBrowserBytes, &existingRunID, &existingSessionID, &existingGrantFingerprint, &existingEvidenceFingerprint); err != nil {
-		return fmt.Errorf("load business-account reservation: %w", err)
+		return 0, fmt.Errorf("load business-account reservation: %w", err)
 	}
 	if browserGrantFingerprint != "" {
 		if existingRunID != runID || existingSessionID != sessionID || strings.TrimSpace(existingGrantFingerprint) != browserGrantFingerprint || evidenceFingerprint == "" {
-			return errors.New("closed-session proof does not match the pre-dispatch account, run, grant and BAS session binding")
+			return 0, errors.New("closed-session proof does not match the pre-dispatch account, run, grant and BAS session binding")
 		}
 		var count, pending int64
 		var credits, childCost, childPrompt, childCompletion int64
@@ -474,14 +489,14 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 			children = `SELECT COUNT(*),COUNT(*) FILTER (WHERE state<>'settled'),COALESCE(SUM(credits),0),COALESCE(SUM(cost_micros),0),COALESCE(SUM(prompt_tokens),0),COALESCE(SUM(completion_tokens),0) FROM business_account_browser_gateway_receipts WHERE reservation_id=$1 AND business_account_id=$2 AND actor_identity=$3`
 		}
 		if err := tx.QueryRowContext(ctx, children, reservationID, accountID, actor).Scan(&count, &pending, &credits, &childCost, &childPrompt, &childCompletion); err != nil {
-			return fmt.Errorf("aggregate browser Gateway child receipts: %w", err)
+			return 0, fmt.Errorf("aggregate browser Gateway child receipts: %w", err)
 		}
 		if count == 0 || pending != 0 || credits != actualAmount || childCost != costMicros || childPrompt != int64(promptTokens) || childCompletion != int64(completionTokens) {
-			return errors.New("closed browser session settlement must equal all settled Gateway child receipts")
+			return 0, errors.New("closed browser session settlement must equal all settled Gateway child receipts")
 		}
 	}
 	if err := reservationFundingMode(existingMode, s.liveMode); err != nil {
-		return err
+		return 0, err
 	}
 	if browserGrantFingerprint != "" {
 		// The app attribution was bound when the session hold was reserved. A
@@ -489,7 +504,7 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 		appBundleKey = existingApp
 	}
 	if evidenceFingerprint != "" && actualAmount > reservedAmount {
-		return errors.New("browser receipt settlement exceeds its LPBS reservation")
+		return 0, errors.New("browser receipt settlement exceeds its LPBS reservation")
 	}
 	chargedAmount := actualAmount
 	if chargedAmount > reservedAmount {
@@ -504,17 +519,17 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 	}
 	if status == string(reservationstate.ReservationFinalized) || status == string(reservationstate.ReservationOverrun) {
 		if status == string(terminalStatus) && existing.Valid && existing.Int64 == actualAmount && existingCharged.Valid && existingCharged.Int64 == chargedAmount && existingOverrun.Valid && existingOverrun.Int64 == overrunAmount && existingCost.Valid && existingCost.Int64 == costMicros && existingPrompt.Valid && existingPrompt.Int64 == int64(promptTokens) && existingCompletion.Valid && existingCompletion.Int64 == int64(completionTokens) && existingApp == appBundleKey && existingModel == model && existingProvider == provider && existingBrowserMinutes == sessionMinutes && existingBrowserActions == actions && existingBrowserBytes == bytes && existingRunID == runID && existingSessionID == sessionID && strings.TrimSpace(existingEvidenceFingerprint) == evidenceFingerprint {
-			return nil
+			return existingCharged.Int64, nil
 		}
-		return errors.New("business-account reservation was already settled with different usage")
+		return 0, errors.New("business-account reservation was already settled with different usage")
 	}
 	nextStatus, err := reservationflow.TransitionReservation(reservationstate.ReservationStatus(status), event)
 	if err != nil {
-		return fmt.Errorf("transition business-account reservation: %w", err)
+		return 0, fmt.Errorf("transition business-account reservation: %w", err)
 	}
 	if chargedAmount > 0 {
 		if err := allocateFundingLots(ctx, tx, s.dialect, accountID, reservationID, chargedAmount, costMicros, s.liveMode, s.now(), true); err != nil {
-			return fmt.Errorf("allocate settled usage across funding lots: %w", err)
+			return 0, fmt.Errorf("allocate settled usage across funding lots: %w", err)
 		}
 	}
 	upsert := `INSERT INTO business_account_usage_records (business_account_id,actor_identity,billing_period,limit_key,usage_amount,app_bundle_key,last_operation_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?, ?,?) ON CONFLICT (business_account_id,billing_period,limit_key,app_bundle_key) DO UPDATE SET actor_identity=excluded.actor_identity,usage_amount=business_account_usage_records.usage_amount+excluded.usage_amount,last_operation_at=excluded.last_operation_at,updated_at=excluded.updated_at`
@@ -526,10 +541,10 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 		upsertArgs = []any{accountID, actor, period, limitKey, actualAmount, appBundleKey}
 	}
 	if _, err := tx.ExecContext(ctx, upsert, upsertArgs...); err != nil {
-		return fmt.Errorf("record business-account usage: %w", err)
+		return 0, fmt.Errorf("record business-account usage: %w", err)
 	}
 	if err := s.writeSettlementEvent(ctx, tx, reservationID, businessAccountUsageEvent{accountID: accountID, actor: actor, appKey: appBundleKey, model: model, credits: chargedAmount, costMicros: costMicros, promptTokens: int64(promptTokens), completionTokens: int64(completionTokens), provider: provider, browserSessionMinutes: sessionMinutes, browserActions: actions, browserBytes: bytes, browserRunID: runID, browserSessionID: sessionID, browserEvidenceFingerprint: evidenceFingerprint}, feature); err != nil {
-		return fmt.Errorf("write business-account usage event: %w", err)
+		return 0, fmt.Errorf("write business-account usage event: %w", err)
 	}
 	update := `UPDATE business_account_credit_reservations SET status=?,actual_amount=?,charged_amount=?,overrun_amount=?,settled_at=?,app_bundle_key=?,model=?,cost_micros=?,prompt_tokens=?,completion_tokens=?,provider=?,browser_session_minutes=?,browser_actions=?,browser_bytes=?,browser_run_id=?,browser_session_id=?,browser_evidence_fingerprint=? WHERE id=? AND business_account_id=? AND status=?`
 	if s.dialect != "sqlite" {
@@ -541,15 +556,18 @@ func (s *BusinessAccountUsageService) finalizeReservationOnce(ctx context.Contex
 	}
 	result, err := tx.ExecContext(ctx, update, updateArgs...)
 	if err != nil {
-		return fmt.Errorf("finalize business-account reservation: %w", err)
+		return 0, fmt.Errorf("finalize business-account reservation: %w", err)
 	}
 	if affected, err := result.RowsAffected(); err != nil || affected != 1 {
 		if err != nil {
-			return fmt.Errorf("verify business-account reservation settlement: %w", err)
+			return 0, fmt.Errorf("verify business-account reservation settlement: %w", err)
 		}
-		return errors.New("business-account reservation was not finalized")
+		return 0, errors.New("business-account reservation was not finalized")
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return chargedAmount, nil
 }
 
 func (s *BusinessAccountUsageService) ReleaseReservation(ctx context.Context, accountID, reservationID string) error {

@@ -166,6 +166,7 @@ type BusinessAccountUsageServicer interface {
 	ReserveBusinessAccountInferenceCreditsWithID(context.Context, string, string, string, string, int64, string) (string, bool, error)
 	BindBusinessAccountBrowserEvidence(context.Context, string, string, string, string, string) error
 	FinalizeBusinessAccountReservationWithCost(context.Context, string, string, string, int64, string, string, int64, int, int, string) error
+	FinalizeBusinessAccountReservationWithDebit(context.Context, string, string, string, int64, string, string, int64, int, int, string) (int64, error)
 	FinalizeBusinessAccountReservationWithBrowserUsage(context.Context, string, string, string, int64, string, string, int64, int, int, string, int64, int64, int64, string, string, string) error
 	ReleaseBusinessAccountReservation(context.Context, string, string, string) error
 	RetainUncertainBusinessAccountReservation(context.Context, string, string, string) error

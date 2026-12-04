@@ -793,7 +793,6 @@ func usageHTTPDependencies() billinghttp.UsageDependencies {
 
 func registerAIRoutes(s *Server) {
 	registerAccountCreditLifecycleRoutes(s)
-	registerAIDoor(s)
 	intelligencehandler.RegisterConnectRoutes(s.router, s.meteredInferenceDeps, s.requireUserAuth)
 
 	// AI MeteredInferenceProvider endpoints
@@ -806,6 +805,10 @@ func registerAIRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/ai/inference-stream", s.requireUserAuth(s.meteredInferenceHandler.InferenceStream())).Methods("POST")
 	s.router.HandleFunc("/api/v1/ai/stream", s.requireUserAuth(s.meteredInferenceHandler.Stream())).Methods("POST")
 	s.router.HandleFunc("/api/v1/ai/usage", s.requireUserAuth(s.meteredInferenceHandler.Usage())).Methods("GET")
+
+	// The coding door's POST prefix also matches the exact consumer inference
+	// paths above. Register it last so each path uses its own authenticator.
+	registerAIDoor(s)
 }
 
 func registerDocsRoutes(s *Server) {

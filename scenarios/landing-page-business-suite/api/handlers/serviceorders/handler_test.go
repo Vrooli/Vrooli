@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,10 +20,18 @@ type runtimeStub struct {
 	getID, verifyID, reconcileID              string
 	getErr, beginErr, verifyErr, reconcileErr error
 	order                                     *commerce.ServiceOrder
+	refundID                                  string
 }
 
 func (*runtimeStub) RecordResultIssued(context.Context, string, string) error { return nil }
-func (*runtimeStub) SupportsOffer(string, int) bool                           { return true }
+
+func (*runtimeStub) AcceptResult(context.Context, string, string, string) (*commerce.ServiceOrderResultAcceptance, error) {
+	return nil, errors.New("result acceptance was not expected")
+}
+func (*runtimeStub) SupportsOffer(string, int) bool { return true }
+func (*runtimeStub) AuthorizeOrder(context.Context, string, string) (bool, error) {
+	return false, nil
+}
 
 func (s *runtimeStub) BeginFromOffer(_ context.Context, _ commerce.ServiceOrderOfferSource, r commerce.ServiceOrderOfferRequest) (*commerce.ServiceOrder, error) {
 	s.beginCalls++
@@ -55,6 +64,11 @@ func (s *runtimeStub) VerifyAndCapture(_ context.Context, id string) (*commerce.
 func (s *runtimeStub) Reconcile(_ context.Context, id string) (*commerce.ServiceOrder, error) {
 	s.reconcileID = id
 	return &commerce.ServiceOrder{ID: id, State: commerce.ServiceOrderReconciled}, s.reconcileErr
+}
+
+func (s *runtimeStub) Refund(_ context.Context, id string) (*commerce.ServiceOrder, error) {
+	s.refundID = id
+	return &commerce.ServiceOrder{ID: id, State: commerce.ServiceOrderRefunded}, nil
 }
 
 type offerStub struct{}
@@ -178,13 +192,14 @@ func TestRoutesReadVerifyCaptureAndReconcileStableOrderID(t *testing.T) {
 		{http.MethodGet, "/api/v1/service-orders/order-abc", "get"},
 		{http.MethodPost, "/api/v1/service-orders/order-abc/verify-capture", "verify"},
 		{http.MethodPost, "/api/v1/service-orders/order-abc/reconcile", "reconcile"},
+		{http.MethodPost, "/api/v1/service-orders/order-abc/refund", "refund"},
 	} {
 		rec := request(t, router, tc.method, tc.path, "", "127.0.0.1:45000")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: status %d: %s", tc.path, rec.Code, rec.Body.String())
 		}
 	}
-	if rt.getID != "order-abc" || rt.verifyID != "order-abc" || rt.reconcileID != "order-abc" {
+	if rt.getID != "order-abc" || rt.verifyID != "order-abc" || rt.reconcileID != "order-abc" || rt.refundID != "order-abc" {
 		t.Fatalf("order identity changed: %+v", rt)
 	}
 }
@@ -220,7 +235,13 @@ func TestTransportEnforcesLoopbackAndEmptyActionBodies(t *testing.T) {
 	if rec := request(t, h, http.MethodPost, "/api/v1/service-orders/order-1/verify-capture", `{"capture":true}`, "127.0.0.1:45000"); rec.Code != http.StatusBadRequest {
 		t.Fatalf("action body status = %d", rec.Code)
 	}
-	if rt.beginCalls != 0 || rt.verifyID != "" {
+	if rec := request(t, h, http.MethodPost, "/api/v1/service-orders/order-1/refund", "", "192.0.2.10:45000"); rec.Code != http.StatusForbidden {
+		t.Fatalf("non-loopback refund status = %d", rec.Code)
+	}
+	if rec := request(t, h, http.MethodPost, "/api/v1/service-orders/order-1/refund", `{"amount_minor":5}`, "127.0.0.1:45000"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("refund body status = %d", rec.Code)
+	}
+	if rt.beginCalls != 0 || rt.verifyID != "" || rt.refundID != "" {
 		t.Fatalf("unsafe request reached runtime: %+v", rt)
 	}
 }

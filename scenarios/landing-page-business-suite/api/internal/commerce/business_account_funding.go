@@ -199,7 +199,7 @@ func allocateFundingLots(ctx context.Context, tx *sql.Tx, dialect, accountID, op
 			return fmt.Errorf("insert funding allocation: %w", err)
 		}
 		if lot.restricted {
-			if err := refreshFundingLoss(ctx, tx, lot.id, accountID); err != nil {
+			if err := refreshFundingLoss(ctx, tx, lot.id, accountID, operationID, "lpbs.spend_allocation"); err != nil {
 				return err
 			}
 		}

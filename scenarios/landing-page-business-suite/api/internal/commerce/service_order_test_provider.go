@@ -50,6 +50,16 @@ func (p *LocalTestServiceOrderProvider) Void(_ context.Context, request ServiceO
 	}, nil
 }
 
+func (p *LocalTestServiceOrderProvider) Refund(_ context.Context, request ServiceOrderRefundRequest) (ServiceOrderRefundReceipt, error) {
+	key := serviceOrderProviderKey(request.OrderID, "refund")
+	capture := "local-test-capture:" + stableTestOrderIdentity("capture", serviceOrderProviderKey(request.OrderID, "capture"))
+	if p == nil || !localTestDoor(request.Door) || request.OrderID == "" || request.JobID == "" || request.IdempotencyKey != key || request.CaptureID != capture || request.AmountMinor <= 0 || request.Currency != "USD" {
+		return ServiceOrderRefundReceipt{}, errors.New("local test refund requires the order's full USD capture and matching idempotency key")
+	}
+	identity := stableTestOrderIdentity("refund", key)
+	return ServiceOrderRefundReceipt{EventID: "local-test-refund-event:" + identity, RefundID: "local-test-refund:" + identity, Sandbox: true, Refunded: true}, nil
+}
+
 type ServiceOrderProviderRouter struct {
 	LocalTest ServiceOrderSandboxProvider
 	Treasury  ServiceOrderSandboxProvider

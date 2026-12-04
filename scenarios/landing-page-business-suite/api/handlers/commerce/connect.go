@@ -40,6 +40,19 @@ type AccountScopedPayments interface {
 	CreateCheckoutSessionForBusinessAccountWithAttribution(string, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
 }
 
+type ContextCheckoutPayments interface {
+	CreateCheckoutSessionContext(context.Context, string, string, string, string) (*lpbsv1.CheckoutSession, error)
+}
+
+type ContextAttributedPayments interface {
+	CreateCheckoutSessionWithAttributionContext(context.Context, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
+}
+
+type ContextAccountScopedPayments interface {
+	CreateCheckoutSessionForBusinessAccountContext(context.Context, string, string, string, string, string) (*lpbsv1.CheckoutSession, error)
+	CreateCheckoutSessionForBusinessAccountWithAttributionContext(context.Context, string, string, string, string, string, commerce.Attribution) (*lpbsv1.CheckoutSession, error)
+}
+
 type ConnectDependencies struct {
 	Payments               Payments
 	ValidateEmail          func(string) (string, error)
@@ -113,11 +126,31 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 		if !ok {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("account-scoped checkout unavailable"))
 		}
-		session, err = attributed.CreateCheckoutSessionForBusinessAccountWithAttribution(priceID, successURL, cancelURL, email, businessAccountID, commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()})
+		attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
+		if contextual, ok := h.deps.Payments.(ContextAccountScopedPayments); ok {
+			session, err = contextual.CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx, priceID, successURL, cancelURL, email, businessAccountID, attribution)
+		} else {
+			session, err = attributed.CreateCheckoutSessionForBusinessAccountWithAttribution(priceID, successURL, cancelURL, email, businessAccountID, attribution)
+		}
 	} else if attributed, ok := h.deps.Payments.(AttributedPayments); ok {
-		session, err = attributed.CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, email, commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()})
+		attribution := commerce.Attribution{VisitorID: input.GetVisitorId(), SessionID: input.GetSessionId(), VariantSlug: input.GetVariantSlug(), LandingPath: input.GetLandingPath(), DeviceClass: input.GetDeviceClass(), UTMSource: input.GetUtmSource(), UTMMedium: input.GetUtmMedium(), UTMCampaign: input.GetUtmCampaign()}
+		if _, ok := h.deps.Payments.(ContextCheckoutPayments); ok {
+			if contextAttributed, ok := h.deps.Payments.(ContextAttributedPayments); ok {
+				session, err = contextAttributed.CreateCheckoutSessionWithAttributionContext(ctx, priceID, successURL, cancelURL, email, attribution)
+			} else {
+				// Preserve attribution when an older provider only implements the
+				// context-free attributed capability.
+				session, err = attributed.CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, email, attribution)
+			}
+		} else {
+			session, err = attributed.CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, email, attribution)
+		}
 	} else {
-		session, err = h.deps.Payments.CreateCheckoutSession(priceID, successURL, cancelURL, email)
+		if contextual, ok := h.deps.Payments.(ContextCheckoutPayments); ok {
+			session, err = contextual.CreateCheckoutSessionContext(ctx, priceID, successURL, cancelURL, email)
+		} else {
+			session, err = h.deps.Payments.CreateCheckoutSession(priceID, successURL, cancelURL, email)
+		}
 	}
 	if err != nil {
 		return nil, internal("create checkout session", err)

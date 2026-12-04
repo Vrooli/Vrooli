@@ -126,7 +126,7 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 	if link != nil {
 		runID, outcome = link.RunID, link.Outcome
 	}
-	result, err := s.db.Exec(`
+	result, err := s.db.ExecContext(ctx, `
 		INSERT INTO stripe_webhook_events
 			(stripe_event_id,livemode,event_type,stripe_object_id,payload_sha256,py1_test_run_id,py1_test_outcome,status,attempts)
 		VALUES ($1,$2,$3,$4,$5,NULLIF($6,''),NULLIF($7,''),'received',0)
@@ -164,7 +164,7 @@ func (s *StripeWebhookService) beginWebhookReceipt(ctx context.Context, eventID,
 			}
 		}
 	}
-	claimed, err := s.db.Exec(`
+	claimed, err := s.db.ExecContext(ctx, `
 		UPDATE stripe_webhook_events
 		SET status='processing', claim_token=$3, attempts=attempts+1, last_seen_at=CURRENT_TIMESTAMP, failure_code=NULL
 		WHERE stripe_event_id=$1 AND payload_sha256=$2 AND status IN ('received','retryable_failed')
@@ -232,7 +232,7 @@ func (s *StripeWebhookService) recordStripeTestEconomicReceipt(ctx context.Conte
 		return errors.New("paid test checkout has no payment intent or subscription identity")
 	}
 	externalID := "lpbs-py1-checkout:" + sessionID
-	_, err := s.db.Exec(`
+	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO py1_test_economic_receipts
 			(stripe_event_id,checkout_session_id,payment_intent_id,subscription_id,run_id,outcome,amount_minor,currency,payment_status,money_ledger_external_id)
 		VALUES ($1,$2,NULLIF($3,''),NULLIF($4,''),$5,$6,$7,$8,'paid',$9)

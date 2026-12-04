@@ -70,7 +70,7 @@ func supplierOwners(t *testing.T) map[string]string {
 }
 func TestJ3_EveryWiredSupplierAndOperatorRouterHasARecord(t *testing.T) {
 	owners := supplierOwners(t)
-	for _, supplier := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "pii-detector", "ollaya", "nanogpt", "router-one", "kilo", "inferray", "indierouter", "apmix", "allgate", "nexusapi", "kovar", "apinex", "relaymodels", "uuapi", "opengonka", "llm-api", "featherless", "groq", "openai", "anthropic"} {
+	for _, supplier := range []string{"ollama", "openrouter", "orcarouter", "abliteration", "subq", "pii-detector", "ollaya", "nanogpt", "router-one", "kilo", "inferray", "indierouter", "apmix", "allgate", "nexusapi", "kovar", "apinex", "relaymodels", "uuapi", "opengonka", "llm-api", "featherless", "groq", "openai", "anthropic"} {
 		if owners[supplier] == "" {
 			t.Errorf("missing supplier record: %s", supplier)
 		}

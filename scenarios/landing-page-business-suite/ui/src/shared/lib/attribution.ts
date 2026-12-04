@@ -46,7 +46,7 @@ export function getAttributionContext(variantSlug: string | null | undefined, pr
   if (!store || typeof window === 'undefined') return empty;
   try {
     const prior = store.getItem(CAMPAIGN_KEY);
-    if (prior) return { ...empty, ...JSON.parse(prior) as Partial<AttributionContext>, variant_slug: variantSlug ?? '' };
+    if (prior) return { ...empty, ...JSON.parse(prior) as Partial<AttributionContext>, visitor_id: empty.visitor_id, variant_slug: variantSlug ?? '' };
     const params = new URLSearchParams(window.location.search);
     const first: AttributionContext = { ...empty, utm_source: params.get('utm_source') ?? '', utm_medium: params.get('utm_medium') ?? '', utm_campaign: params.get('utm_campaign') ?? '', referrer: document.referrer };
     store.setItem(CAMPAIGN_KEY, JSON.stringify(first));

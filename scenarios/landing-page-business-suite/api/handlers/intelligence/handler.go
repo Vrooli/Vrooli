@@ -14,6 +14,8 @@ import (
 	"landing-page-business-suite-api/internal/intelligence"
 )
 
+const rootOperationHeader = "X-Vrooli-Root-Operation-ID"
+
 // Limiter is the narrow rate-limit policy required at the HTTP boundary.
 // seam: Limiter lets handler tests exercise rejection paths without global rate state.
 type Limiter interface {
@@ -170,23 +172,34 @@ func (h *Handler) Inference() http.HandlerFunc {
 		if !callerOK {
 			return
 		}
+		commandGeneration := strings.TrimSpace(req.Role) == "author.generator"
 		response, err := service.ExecuteInferenceForCaller(r.Context(), identity, callerScenario, req)
 		if err != nil {
+			if commandGeneration && errors.Is(err, intelligence.ErrInferenceOperationReplay) {
+				w.Header().Set(rootOperationHeader, req.Metadata.GatewayRootOperationID)
+				deps.WriteJSONError(w, http.StatusConflict, "An inference reservation already exists for this root operation ID", "operation_replayed")
+				return
+			}
 			if errors.Is(err, intelligence.ErrInferenceOutcomeUncertain) || errors.Is(err, intelligence.ErrInferenceReservationCleanupFailed) {
-				w.Header().Set("X-Vrooli-Root-Operation-ID", req.Metadata.GatewayRootOperationID)
+				w.Header().Set(rootOperationHeader, req.Metadata.GatewayRootOperationID)
 			}
 			WriteError(deps, w, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		// Do not expose the policy-resolved provider model to consumers.
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		payload := map[string]any{
 			"id": response.ID, "role": req.Role, "content": response.Content,
 			"tool_calls":    response.ToolCalls,
 			"prompt_tokens": response.PromptTokens, "completion_tokens": response.CompletionTokens,
 			"total_tokens": response.TotalTokens, "credits_charged": response.CreditsCharged,
 			"finish_reason": response.FinishReason, "spend_authorization": response.SpendAuthorization, "accounting_status": response.AccountingStatus, "actual_cost_micros": response.ActualCostMicros,
-		})
+		}
+		if commandGeneration && response.RootOperationID != "" {
+			w.Header().Set(rootOperationHeader, response.RootOperationID)
+			payload["root_operation_id"] = response.RootOperationID
+		}
+		_ = json.NewEncoder(w).Encode(payload)
 	}
 }
 
@@ -237,7 +250,7 @@ func (h *Handler) InferenceStream() http.HandlerFunc {
 		if err := service.ExecuteInferenceStreamForCaller(r.Context(), identity, callerScenario, req, w); err != nil {
 			if w.Header().Get("Content-Type") != "text/event-stream" {
 				if errors.Is(err, intelligence.ErrInferenceOutcomeUncertain) || errors.Is(err, intelligence.ErrInferenceReservationCleanupFailed) {
-					w.Header().Set("X-Vrooli-Root-Operation-ID", req.Metadata.GatewayRootOperationID)
+					w.Header().Set(rootOperationHeader, req.Metadata.GatewayRootOperationID)
 				}
 				WriteError(deps, w, err)
 				return

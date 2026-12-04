@@ -28,7 +28,6 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
-	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/nodereach"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
@@ -367,7 +366,8 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 		Log:            logx.Info,
 		LogError:       logx.Error,
 	})
-	stripeService := NewStripeServiceWithSettings(db, planService, paymentSettings)
+	stripeStore := commerce.NewRequestRoutedStripeStore(db, routedDB)
+	stripeService := NewStripeServiceWithSettings(stripeStore, planService, paymentSettings)
 	stripeService.SetPaymentAnomaly(paymentAnomaly)
 	assetsService := NewAssetsService(db)
 	fileRoots := filerouting.New(runtimeStoragePaths(variantsDir, assetsService.GetUploadDir()))
@@ -553,7 +553,7 @@ func NewServerWithHostedSpeech(dependencies HostedSpeechBatchDependencies) (*Ser
 	})
 	// Rate limiter: 5 requests per 15 minutes per email for magic link
 	magicLinkLimiter := NewRateLimiter(5, 15*time.Minute)
-	servicePrincipalVerifier := lpbsidentity.GatewayCreditInference.NewVerifier()
+	servicePrincipalVerifier := lpbsServicePrincipalVerifier()
 	creditFeatureOwners, creditFeatureRegistryErr := monetization.EmbeddedCreditFeatureRegistry()
 	if creditFeatureRegistryErr != nil {
 		logx.Error("credit_feature_registry_unavailable", map[string]interface{}{"error": creditFeatureRegistryErr.Error()})
@@ -753,14 +753,21 @@ func resolveConsumerSigningKey() (string, error) {
 // logging policy needed to start the process.
 func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsServicer, dialect string) *commerce.UsageService {
 	liveMode := isProductionEnvironment()
+	var storeContexts func(context.Context) ([]context.Context, error)
+	if routed, ok := db.(*database.RoutedDB); ok {
+		storeContexts = runtimeFundingLedgerStoreContexts(routed)
+	}
+	fundingSink := runtimeFundingLedgerSinkConfig()
 	return commerce.NewUsageServiceWithOptions(commerce.UsageServiceOptions{
-		DB:                  db,
-		LimitsService:       limitsSvc,
-		Dialect:             dialect,
-		Log:                 logx.Info,
-		InsufficientCredits: intelligence.ErrInsufficientCredits,
-		LiveMode:            &liveMode,
-		FundingLedger:       runtimeFundingLedgerConnection,
+		DB:                         db,
+		LimitsService:              limitsSvc,
+		Dialect:                    dialect,
+		Log:                        logx.Info,
+		InsufficientCredits:        intelligence.ErrInsufficientCredits,
+		LiveMode:                   &liveMode,
+		FundingLedger:              runtimeFundingLedgerConnection,
+		FundingLedgerSink:          fundingSink,
+		FundingLedgerStoreContexts: storeContexts,
 		// The status endpoint must report what the request gate actually
 		// checks: whether the shared service secret resolves from the
 		// authority. A missing secret is the only real "disabled" state.
@@ -769,6 +776,44 @@ func newRuntimeUsageService(db commerce.UsageStore, limitsSvc commerce.LimitsSer
 			return err == nil && binding.Scope == "service:lpbs-bootstrap" && strings.TrimSpace(binding.Value) != ""
 		},
 	})
+}
+
+// runtimeFundingLedgerSinkConfig reads non-secret chart/routing identifiers.
+// Empty configuration leaves operator-provisioned durable sinks in control;
+// partial configuration is retained so the worker fails closed on use.
+func runtimeFundingLedgerSinkConfig() *commerce.FundingLedgerSinkConfig {
+	config := &commerce.FundingLedgerSinkConfig{
+		AdapterID:       envx.Get("LPBS_FUNDING_LEDGER_ADAPTER_ID"),
+		BookID:          envx.Get("LPBS_FUNDING_LEDGER_BOOK_ID"),
+		LossAccountID:   envx.Get("LPBS_FUNDING_LEDGER_LOSS_ACCOUNT_ID"),
+		RefundAccountID: envx.Get("LPBS_FUNDING_LEDGER_REFUND_ACCOUNT_ID"),
+		FeeAccountID:    envx.Get("LPBS_FUNDING_LEDGER_FEE_ACCOUNT_ID"),
+	}
+	if strings.TrimSpace(config.AdapterID+config.BookID+config.LossAccountID+config.RefundAccountID+config.FeeAccountID) == "" {
+		return nil
+	}
+	return config
+}
+
+// runtimeFundingLedgerStoreContexts keeps the ledger dispatcher on the same
+// supported storage routes as its outbox. A normal worker tick always checks
+// primary and, when present, pins the active test lease. A worker already
+// carrying test-mode context stays on that one request store.
+func runtimeFundingLedgerStoreContexts(routed *database.RoutedDB) func(context.Context) ([]context.Context, error) {
+	return func(ctx context.Context) ([]context.Context, error) {
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		contexts := []context.Context{ctx}
+		if routed == nil || database.IsTestMode(ctx) || !routed.HasTestPool() {
+			return contexts, nil
+		}
+		pinned, err := routed.PinTestPool(ctx, routed.ActiveLeaseID())
+		if err != nil {
+			return nil, err
+		}
+		return append(contexts, pinned), nil
+	}
 }
 
 func runtimeFundingLedgerConnection(ctx context.Context) (string, commerce.MoneyLedgerServiceOrderTokenSource, error) {

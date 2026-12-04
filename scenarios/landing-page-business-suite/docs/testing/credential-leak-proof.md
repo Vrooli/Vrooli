@@ -1,5 +1,7 @@
 # Paid credential leak proof
 
+Test Genie selects this phase for the landing-page-business-suite target, identified by its owner phase descriptor. The provider rejects requests for other scenario targets before invoking any suite. Cross-scenario consumer tests run as part of the LPBS proof.
+
 This LPBS-owned Test Genie phase exercises owner tests with deterministic synthetic canaries derived from credential identity metadata. It never reads credential authority values, and its provider response contains identity, field, scope, version-safe test result metadata, counts and scan findings only.
 
 The runner starts fixed Go test commands with an allowlisted environment (`PATH`, Go cache/toolchain settings and no application credential variables), captures at most 32 KiB per command, scans the complete captured buffer, and refuses a result if output truncates or exceeds scanner limits. It does not retain command output. The scanner recognizes raw, Base64, URL, hex, JSON and HTML representations, line wrapping, punctuation normalization, and 20-byte fragments so truncated output still fails closed. Synthetic leak injection is tested for every inventory family before consumer suites run.

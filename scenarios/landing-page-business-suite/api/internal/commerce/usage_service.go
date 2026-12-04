@@ -18,6 +18,11 @@ type UsageService struct {
 	insufficientCredits error
 	liveMode            bool
 	fundingLedger       FundingLedgerConnection
+	fundingLedgerSink   *FundingLedgerSinkConfig
+	// fundingLedgerStoreContexts is composition-owned because request-storage
+	// routing is an api-core concern. A worker may need to visit primary and an
+	// active leased request pool while the ledger dispatcher remains generic.
+	fundingLedgerStoreContexts func(context.Context) ([]context.Context, error)
 	// serviceAuthConfigured reports whether the service-to-service credential
 	// the request gate actually checks (the shared LPBS service secret) resolves.
 	// It is a composition-owned seam so this package does not read credentials.
@@ -27,14 +32,16 @@ type UsageService struct {
 // NewUsageService creates a new usage service.
 // UsageServiceOptions provides full configurability for testing.
 type UsageServiceOptions struct {
-	DB                    UsageStore
-	LimitsService         LimitsServicer
-	Dialect               string
-	Log                   func(string, map[string]interface{})
-	InsufficientCredits   error
-	LiveMode              *bool
-	FundingLedger         FundingLedgerConnection
-	ServiceAuthConfigured func() bool
+	DB                         UsageStore
+	LimitsService              LimitsServicer
+	Dialect                    string
+	Log                        func(string, map[string]interface{})
+	InsufficientCredits        error
+	LiveMode                   *bool
+	FundingLedger              FundingLedgerConnection
+	FundingLedgerSink          *FundingLedgerSinkConfig
+	FundingLedgerStoreContexts func(context.Context) ([]context.Context, error)
+	ServiceAuthConfigured      func() bool
 }
 
 // NewUsageServiceWithOptions creates a usage service with explicit configuration.
@@ -44,14 +51,16 @@ func NewUsageServiceWithOptions(opts UsageServiceOptions) *UsageService {
 		liveMode = *opts.LiveMode
 	}
 	return &UsageService{
-		db:                    opts.DB,
-		limitsSvc:             opts.LimitsService,
-		dialect:               opts.Dialect,
-		logf:                  opts.Log,
-		insufficientCredits:   opts.InsufficientCredits,
-		liveMode:              liveMode,
-		fundingLedger:         opts.FundingLedger,
-		serviceAuthConfigured: opts.ServiceAuthConfigured,
+		db:                         opts.DB,
+		limitsSvc:                  opts.LimitsService,
+		dialect:                    opts.Dialect,
+		logf:                       opts.Log,
+		insufficientCredits:        opts.InsufficientCredits,
+		liveMode:                   liveMode,
+		fundingLedger:              opts.FundingLedger,
+		fundingLedgerSink:          opts.FundingLedgerSink,
+		fundingLedgerStoreContexts: opts.FundingLedgerStoreContexts,
+		serviceAuthConfigured:      opts.ServiceAuthConfigured,
 	}
 }
 
@@ -176,6 +185,14 @@ func (s *UsageService) FinalizeBusinessAccountReservationWithCost(ctx context.Co
 	return s.FinalizeBusinessAccountReservationWithBrowserUsage(ctx, account, actor, id, amount, app, model, cost, prompt, completion, provider, 0, 0, 0, "", "", "")
 }
 
+func (s *UsageService) FinalizeBusinessAccountReservationWithDebit(ctx context.Context, account, actor, id string, amount int64, app, model string, cost int64, prompt, completion int, provider string) (int64, error) {
+	owner := s.businessAccountUsageService()
+	if err := owner.VerifyActor(ctx, account, actor, id); err != nil {
+		return 0, err
+	}
+	return owner.FinalizeReservationWithDebit(ctx, account, id, amount, app, model, cost, prompt, completion, provider)
+}
+
 // FinalizeBusinessAccountReservationWithBrowserUsage verifies the actor against
 // the original hold, then settles browser and model usage as one LPBS receipt.
 func (s *UsageService) FinalizeBusinessAccountReservationWithBrowserUsage(ctx context.Context, account, actor, id string, amount int64, app, model string, cost int64, prompt, completion int, provider string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint string) error {
@@ -291,6 +308,49 @@ func (s *UsageService) CleanupExpiredReservations(ctx context.Context) (int, err
 	return int(quota + credit), err
 }
 
+// DispatchFundingLedger drains the committed commerce outbox through the
+// configured Money Ledger binding. A caller may supply a request context so
+// test-mode callbacks read and acknowledge the matching isolated pool.
+func (s *UsageService) DispatchFundingLedger(ctx context.Context) (int, error) {
+	if s == nil || s.db == nil {
+		return 0, errors.New("funding ledger store is unavailable")
+	}
+	contexts := []context.Context{ctx}
+	if s.fundingLedgerStoreContexts != nil {
+		resolved, err := s.fundingLedgerStoreContexts(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("resolve funding ledger store contexts: %w", err)
+		}
+		if len(resolved) > 0 {
+			contexts = resolved
+		}
+	}
+	var sent int
+	for index, storeCtx := range contexts {
+		if storeCtx == nil {
+			return sent, errors.New("funding ledger store context is nil")
+		}
+		if s.fundingLedgerSink != nil {
+			if s.fundingLedger == nil {
+				return sent, errors.New("funding Ledger connection is unavailable for sink provisioning")
+			}
+			endpoint, _, err := s.fundingLedger(storeCtx)
+			if err != nil {
+				return sent, fmt.Errorf("resolve funding Ledger sink endpoint: %w", err)
+			}
+			if err := EnsureFundingLedgerSink(storeCtx, s.db, s.liveMode, endpoint, *s.fundingLedgerSink); err != nil {
+				return sent, fmt.Errorf("ensure funding Ledger sink in store %d: %w", index, err)
+			}
+		}
+		count, err := dispatchFundingLedger(storeCtx, s.db, s.liveMode, s.fundingLedger)
+		sent += count
+		if err != nil {
+			return sent, fmt.Errorf("dispatch funding ledger store %d: %w", index, err)
+		}
+	}
+	return sent, nil
+}
+
 func (s *UsageService) StartReservationCleanup(interval time.Duration) func() {
 	if interval <= 0 {
 		interval = time.Minute
@@ -305,7 +365,7 @@ func (s *UsageService) StartReservationCleanup(interval time.Duration) func() {
 			select {
 			case <-ticker.C:
 				if s.dialect != "sqlite" {
-					if _, err := dispatchFundingLedger(ctx, s.db, s.liveMode, s.fundingLedger); err != nil {
+					if _, err := s.DispatchFundingLedger(ctx); err != nil {
 						s.log("funding_ledger_dispatch_failed", map[string]interface{}{"error": err.Error()})
 					}
 				}

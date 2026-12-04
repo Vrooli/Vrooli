@@ -21,6 +21,7 @@ var ErrBillingAccountRequired = errors.New("Select a business account with autho
 var ErrBillingScopeUnavailable = errors.New("Verified app billing scope is unavailable; contact the app operator to complete LPBS billing setup")
 
 const reservationCleanupTimeout = 5 * time.Second
+const commandGenerationFeature = "web-console.command-generation"
 
 func requireBillingScope(accountID string, ownerVerified bool) error {
 	if strings.TrimSpace(accountID) == "" {
@@ -325,8 +326,12 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 
 	// Reserve credits before the provider call; the reservation has an explicit
 	// release path so provider failure cannot commit the estimate.
+	commandGeneration := req.Metadata.Operation == commandGenerationFeature
 	reservationID, err := s.reserveCredits(ctx, userIdentity, req.BusinessAccountID, tier, req.Metadata.AppBundleKey, estimatedCost, req.Metadata.BrowserEvidence, req.Metadata.GatewayRootOperationID)
 	if err != nil {
+		if commandGeneration && errors.Is(err, commerce.ErrReservationAmountMismatch) {
+			return nil, ErrInferenceOperationReplay
+		}
 		if errors.Is(err, ErrInsufficientCredits) || strings.Contains(err.Error(), "insufficient") {
 			return nil, ErrInsufficientCredits
 		}
@@ -355,12 +360,20 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 	}
 
 	// Execute the chat request
-	orResp, err := client.Chat(ctx, OpenRouterChatRequest{
+	providerRequest := OpenRouterChatRequest{
 		Model:      req.Model,
 		Messages:   orMessages,
 		Tools:      req.Tools,
 		ToolChoice: req.ToolChoice,
-	})
+	}
+	if commandGeneration {
+		providerRequest.MaxTokens = req.MaxTokens
+		if providerRequest.MaxTokens == 0 {
+			providerRequest.MaxTokens = defaultCompletionTokens
+		}
+		providerRequest.Provider = &OpenRouterProviderPolicy{AllowFallbacks: false, RequireParameters: true}
+	}
+	orResp, err := client.Chat(ctx, providerRequest)
 	if err != nil {
 		if errors.Is(err, ErrProviderRequestRejected) {
 			if releaseErr := s.releaseReservation(ctx, userIdentity, req.BusinessAccountID, reservationID); releaseErr != nil {
@@ -372,6 +385,12 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 		return nil, errors.Join(fmt.Errorf("openrouter request may have completed: %w", err), uncertainErr)
 	}
 
+	if commandGeneration && (orResp == nil || !orResp.Usage.UsageReported || !orResp.Usage.CostReported ||
+		orResp.Usage.PromptTokens < 0 || orResp.Usage.CompletionTokens < 0 || orResp.Usage.TotalTokens < 0 || orResp.Usage.CostMicros < 0) {
+		uncertainErr := s.markInferenceOutcomeUncertain(userIdentity, req.BusinessAccountID, reservationID, req.Metadata.GatewayRootOperationID)
+		return nil, errors.Join(errors.New("openrouter did not report complete usage and cost"), uncertainErr)
+	}
+
 	// Calculate actual cost based on real token usage
 	actualCost := s.calculateCost(req.Model, orResp.Usage.PromptTokens, orResp.Usage.CompletionTokens)
 	browserUsage, err := s.resolveBrowserUsage(ctx, req.Metadata.BrowserEvidence, reservationID)
@@ -380,7 +399,19 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 		return nil, errors.Join(fmt.Errorf("browser evidence unavailable; reservation retained: %w", err), uncertainErr)
 	}
 
-	if err := s.finalizeReservationWithCost(ctx, userIdentity, req.BusinessAccountID, reservationID, actualCost, req.Metadata.AppBundleKey, req.Model, orResp.Usage.CostMicros, orResp.Usage.PromptTokens, orResp.Usage.CompletionTokens, "openrouter", browserUsage); err != nil {
+	creditsCharged := actualCost
+	accountingStatus := ""
+	totalTokens := orResp.Usage.TotalTokens
+	if commandGeneration {
+		creditsCharged, err = s.usageService.FinalizeBusinessAccountReservationWithDebit(ctx, req.BusinessAccountID, userIdentity, reservationID, actualCost, req.Metadata.AppBundleKey, req.Model, orResp.Usage.CostMicros, orResp.Usage.PromptTokens, orResp.Usage.CompletionTokens, "openrouter")
+		accountingStatus = "settled"
+		if totalTokens == 0 {
+			totalTokens = orResp.Usage.PromptTokens + orResp.Usage.CompletionTokens
+		}
+	} else {
+		err = s.finalizeReservationWithCost(ctx, userIdentity, req.BusinessAccountID, reservationID, actualCost, req.Metadata.AppBundleKey, req.Model, orResp.Usage.CostMicros, orResp.Usage.PromptTokens, orResp.Usage.CompletionTokens, "openrouter", browserUsage)
+	}
+	if err != nil {
 		uncertainErr := s.markInferenceOutcomeUncertain(userIdentity, req.BusinessAccountID, reservationID, req.Metadata.GatewayRootOperationID)
 		return nil, errors.Join(fmt.Errorf("finalize credit reservation: %w", err), uncertainErr)
 	}
@@ -391,7 +422,7 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 		"model":             req.Model,
 		"prompt_tokens":     orResp.Usage.PromptTokens,
 		"completion_tokens": orResp.Usage.CompletionTokens,
-		"credits_charged":   actualCost,
+		"credits_charged":   creditsCharged,
 	})
 
 	return &AIResponse{
@@ -403,8 +434,9 @@ func (s *MeteredInferenceService) ExecuteChat(ctx context.Context, userIdentity 
 		ToolCalls:         orResp.ToolCalls,
 		PromptTokens:      orResp.Usage.PromptTokens,
 		CompletionTokens:  orResp.Usage.CompletionTokens,
-		TotalTokens:       orResp.Usage.TotalTokens,
-		CreditsCharged:    actualCost,
+		TotalTokens:       totalTokens,
+		CreditsCharged:    creditsCharged,
+		AccountingStatus:  accountingStatus,
 		FinishReason:      orResp.FinishReason,
 		BrowserUsage:      browserUsage,
 	}, nil

@@ -225,7 +225,7 @@ func capProviderPolicy(endpoints []OpenRouterEndpointMetadata, output, images in
 	if !active[3] {
 		imageWire = 0
 	}
-	return OpenRouterProviderPolicy{Only: providers, AllowFallbacks: false, RequireParameters: true, MaxPrice: OpenRouterMaxPrice{Prompt: promptWire, Completion: completionWire, Request: requestWire, Image: imageWire}}, contextBound, nil
+	return OpenRouterProviderPolicy{Only: providers, AllowFallbacks: false, RequireParameters: true, MaxPrice: &OpenRouterMaxPrice{Prompt: promptWire, Completion: completionWire, Request: requestWire, Image: imageWire}}, contextBound, nil
 }
 
 func ceilSafeFloorPerUnit(micros, units int64) (int64, error) {

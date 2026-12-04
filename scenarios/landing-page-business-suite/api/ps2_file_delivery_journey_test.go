@@ -46,7 +46,7 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	ctx := t.Context()
 	db := setupTestDB(t)
 	root := t.TempDir()
-	verifier, err := newPS2RehearsalFileVerifier(root)
+	verifier, err := serviceorders.NewRehearsalFileVerifier(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 			t.Fatalf("frozen reference %s lacks its distinct expected finding: %v", sample.filename, err)
 		}
 		report := fmt.Sprintf("# Filing research rehearsal\n\n## Scope\nOrder-specific brief for %s. Source evidence is frozen for this local run.\n\n## Not checked\nNew filings, competitor data, and information outside the frozen source.\n\n%s", sample.subject, frozen)
-		artifact := ps2DeliveryArtifact{JobID: order.JobID, OfferID: sample.offerID, OfferVersion: 1, JobInput: input, Report: report}
+		artifact := serviceorders.FileDeliveryManifest{JobID: order.JobID, OfferID: sample.offerID, OfferVersion: 1, JobInput: input, Report: report}
 		encoded, err := json.Marshal(artifact)
 		if err != nil {
 			t.Fatal(err)
@@ -150,7 +150,7 @@ func TestPS2InputSpecificResultsSurviveReaderRestart(t *testing.T) {
 	if ledger.captures != 3 || sha256.Sum256(orders[0].body) == sha256.Sum256(orders[1].body) || orders[2].order.AmountMinor != 3300 {
 		t.Fatal("expected separate input-specific results and distinct second offer pricing")
 	}
-	restarted, err := newPS2RehearsalFileVerifier(root)
+	restarted, err := serviceorders.NewRehearsalFileVerifier(root)
 	if err != nil {
 		t.Fatal(err)
 	}

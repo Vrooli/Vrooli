@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/vrooli/vrooli/packages/monetization-go"
@@ -489,6 +490,7 @@ type MockUsageService struct {
 	RetainBusinessAccountFn        func(ctx context.Context, accountID, actor, reservationID string) error
 	ReleaseBusinessAccountFn       func(ctx context.Context, accountID, actor, reservationID string) error
 	FinalizeBusinessAccountFn      func(ctx context.Context, accountID, actor, reservationID string, amount int64) error
+	FinalizedDebit                 *int64
 	AdjustUsageFn                  func(ctx context.Context, userIdentity, limitKey string, adjustment int64, reason string) error
 	RecordUsageFn                  func(ctx context.Context, req UsageReport) error
 	Calls                          map[string][]interface{}
@@ -580,6 +582,16 @@ func (m *MockUsageService) FinalizeBusinessAccountReservationWithCost(ctx contex
 		return m.FinalizeBusinessAccountFn(ctx, accountID, actor, reservationID, amount)
 	}
 	return nil
+}
+
+func (m *MockUsageService) FinalizeBusinessAccountReservationWithDebit(ctx context.Context, accountID, actor, reservationID string, amount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string) (int64, error) {
+	if err := m.FinalizeBusinessAccountReservationWithCost(ctx, accountID, actor, reservationID, amount, appBundleKey, model, costMicros, promptTokens, completionTokens, provider); err != nil {
+		return 0, err
+	}
+	if m.FinalizedDebit != nil {
+		return *m.FinalizedDebit, nil
+	}
+	return amount, nil
 }
 
 func (m *MockUsageService) FinalizeBusinessAccountReservationWithBrowserUsage(ctx context.Context, accountID, actor, reservationID string, amount int64, appBundleKey, model string, costMicros int64, promptTokens, completionTokens int, provider string, sessionMinutes, actions, bytes int64, runID, sessionID, evidenceFingerprint string) error {
@@ -1063,7 +1075,7 @@ func newOwnedInferenceFixture(t *testing.T) *ownedInferenceFixture {
 		usage: NewMockUsageService(),
 		providerResponse: OpenRouterChatResponse{
 			ID: "inference-fixture", Content: "measured response",
-			Usage: OpenRouterUsage{PromptTokens: 10, CompletionTokens: 20, TotalTokens: 30, CostMicros: 1234},
+			Usage: OpenRouterUsage{PromptTokens: 10, CompletionTokens: 20, TotalTokens: 30, CostMicros: 1234, UsageReported: true, CostReported: true},
 		},
 		streamUsage: &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 3, TotalTokens: 13},
 		request: InferenceRequest{
@@ -1145,11 +1157,12 @@ func TestExecuteInferenceForCallerBillingLifecycle(t *testing.T) {
 		wantRetentionFailure           bool
 		wantCleanupFailure             bool
 		wantCost                       int64
+		wantDebit                      int64
 	}{
 		{name: "settles default measured usage", promptTokens: 10, completionTokens: 20, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 13_500},
 		{name: "insufficient credits stop before provider", reservationErr: ErrInsufficientCredits, wantErr: ErrInsufficientCredits, wantReserve: 1},
 		{name: "under estimate settles lower measured charge", promptTokens: 5, completionTokens: 2, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 1_950},
-		{name: "over estimate settles measured charge", promptTokens: 500, completionTokens: 5000, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 3_075_000},
+		{name: "over estimate reports the wallet's capped debit", promptTokens: 500, completionTokens: 5000, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 3_075_000, wantDebit: 900_900},
 		{name: "account tier failure fails closed", accountErr: errors.New("subscription authority unavailable"), wantErrText: "failed to get user tier"},
 		{name: "provider ambiguity retains reservation", providerErr: context.DeadlineExceeded, wantErr: ErrInferenceOutcomeUncertain, wantErrText: "openrouter", wantReserve: 1, wantProvider: 1, wantRetain: 1},
 		{name: "retention failure remains explicit", providerErr: context.DeadlineExceeded, retainErr: errors.New("retention unavailable"), wantErr: ErrInferenceOutcomeUncertain, wantErrText: "could not be retained", wantReserve: 1, wantProvider: 1, wantRetain: 1, wantRetentionFailure: true},
@@ -1177,6 +1190,11 @@ func TestExecuteInferenceForCallerBillingLifecycle(t *testing.T) {
 			}
 			fixture.usage.RetainBusinessAccountFn = func(context.Context, string, string, string) error { return tc.retainErr }
 			fixture.usage.ReleaseBusinessAccountFn = func(context.Context, string, string, string) error { return tc.releaseErr }
+			wantDebit := tc.wantCost
+			if tc.wantDebit > 0 {
+				wantDebit = tc.wantDebit
+				fixture.usage.FinalizedDebit = &wantDebit
+			}
 
 			response, err := fixture.service.ExecuteInferenceForCaller(context.Background(), "actor@example.com", "web-console", fixture.request)
 			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
@@ -1207,8 +1225,8 @@ func TestExecuteInferenceForCallerBillingLifecycle(t *testing.T) {
 				if settlement[0] != "acct-test" || settlement[1] != "actor@example.com" || settlement[3] != tc.wantCost || settlement[4] != "web-console" || settlement[5] != "openai/gpt-4o-mini" || settlement[6] != int64(1234) || settlement[7] != tc.promptTokens || settlement[8] != tc.completionTokens || settlement[9] != "openrouter" {
 					t.Fatalf("settlement = %#v, want independently specified account, actor, app, price and measured usage", settlement)
 				}
-				if response == nil || response.CreditsCharged != tc.wantCost || response.BusinessAccountID != "acct-test" {
-					t.Fatalf("response = %#v, want account acct-test charged %d", response, tc.wantCost)
+				if response == nil || response.CreditsCharged != wantDebit || response.BusinessAccountID != "acct-test" || response.AccountingStatus != "settled" {
+					t.Fatalf("response = %#v, want account acct-test charged %d", response, wantDebit)
 				}
 			}
 			if tc.wantReserve == 1 {
@@ -1358,7 +1376,7 @@ func TestExecuteInference_CodeRoleForwardsToolHistoryAndReturnsToolCall(t *testi
 			return &OpenRouterChatResponse{
 				ID: "chatcmpl-fixture", Model: request.Model,
 				ToolCalls: []OpenRouterToolCall{{ID: "call_2", Type: "function", Function: OpenRouterToolFunction{Name: "read_file", Arguments: `{"path":"go.mod"}`}}},
-				Usage:     OpenRouterUsage{PromptTokens: 32, CompletionTokens: 6, TotalTokens: 38},
+				Usage:     OpenRouterUsage{PromptTokens: 32, CompletionTokens: 6, TotalTokens: 38, UsageReported: true, CostReported: true},
 			}, nil
 		},
 	}
@@ -1423,28 +1441,118 @@ func TestExecuteInferenceForCallerRefusesRepeatedOperationBeforeProvider(t *test
 	}
 	usage := NewMockUsageService()
 	created := false
+	var reservedAmount int64
 	usage.ReserveBusinessAccountWithIDFn = func(_ context.Context, accountID, actor, tier, limitKey string, amount int64, operationID string) (string, bool, error) {
 		if created {
+			if amount != reservedAmount {
+				return "", false, commerce.ErrReservationAmountMismatch
+			}
 			return "account-test-reservation-id", false, nil
 		}
 		created = true
+		reservedAmount = amount
 		return "account-test-reservation-id", true, nil
 	}
 	providerCalls := 0
 	provider := &MockOpenRouterClient{ChatFn: func(_ context.Context, request OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
 		providerCalls++
-		return &OpenRouterChatResponse{ID: "synthetic", Model: request.Model, Content: "ok", Usage: OpenRouterUsage{PromptTokens: 2, CompletionTokens: 1}}, nil
+		return &OpenRouterChatResponse{ID: "synthetic", Model: request.Model, Content: "ok", Usage: OpenRouterUsage{PromptTokens: 2, CompletionTokens: 1, UsageReported: true, CostReported: true}}, nil
 	}}
 	service := NewMeteredInferenceService(MeteredInferenceServiceOptions{UsageService: usage, AccountService: &MockAccountService{}, OpenRouterClient: provider, CreditFeatureOwners: owners})
 	req := InferenceRequest{Role: "author.generator", BusinessAccountID: "acct", Messages: []AIMessage{{Role: "user", Content: "synthetic"}}, Metadata: AIMetadata{GatewayRootOperationID: strings.Repeat("d", 32)}}
 	if _, err := service.ExecuteInferenceForCaller(context.Background(), "actor@example.test", "web-console", req); err != nil {
 		t.Fatalf("first operation: %v", err)
 	}
-	if _, err := service.ExecuteInferenceForCaller(context.Background(), "actor@example.test", "web-console", req); !errors.Is(err, ErrInferenceOperationReplay) {
-		t.Fatalf("replay error = %v, want %v", err, ErrInferenceOperationReplay)
+	if result, err := service.ExecuteInferenceForCaller(context.Background(), "actor@example.test", "web-console", req); result != nil || !errors.Is(err, ErrInferenceOperationReplay) {
+		t.Fatalf("replay result = %+v, error = %v", result, err)
 	}
-	if providerCalls != 1 {
-		t.Fatalf("provider calls = %d, want exactly one", providerCalls)
+	req.Messages[0].Content = strings.Repeat("different input ", 100)
+	if result, err := service.ExecuteInferenceForCaller(context.Background(), "actor@example.test", "web-console", req); result != nil || !errors.Is(err, ErrInferenceOperationReplay) {
+		t.Fatalf("changed-input replay result = %+v, error = %v", result, err)
+	}
+	if finalizations := len(usage.Calls["FinalizeBusinessAccountReservationWithCost"]); providerCalls != 1 || finalizations != 1 {
+		t.Fatalf("provider calls = %d, settlements = %d, want exactly one of each", providerCalls, finalizations)
+	}
+}
+
+func TestCommandGenerationSendsBoundedSupplierRequest(t *testing.T) {
+	owners, err := monetization.EmbeddedCreditFeatureRegistry()
+	if err != nil {
+		t.Fatalf("EmbeddedCreditFeatureRegistry: %v", err)
+	}
+	for _, test := range []struct {
+		name             string
+		requested, limit int
+	}{
+		{"caller limit", 192, 192},
+		{"bounded default", 0, defaultCompletionTokens},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var calls atomic.Int32
+			supplier := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				var request struct {
+					MaxTokens int                        `json:"max_tokens"`
+					Provider  map[string]json.RawMessage `json:"provider"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					t.Errorf("decode supplier request: %v", err)
+				}
+				if r.Method != http.MethodPost || r.URL.Path != "/api/v1/chat/completions" || request.MaxTokens != test.limit ||
+					string(request.Provider["allow_fallbacks"]) != "false" || string(request.Provider["require_parameters"]) != "true" || len(request.Provider) != 2 {
+					t.Errorf("supplier request %s %s: %+v", r.Method, r.URL.Path, request)
+				}
+				_, _ = w.Write([]byte(`{"id":"loopback","model":"openai/gpt-4o-mini","choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":2,"completion_tokens":1,"cost":0.000003}}`))
+			}))
+			defer supplier.Close()
+			usage := NewMockUsageService()
+			service := NewMeteredInferenceService(MeteredInferenceServiceOptions{
+				UsageService: usage, AccountService: &MockAccountService{}, CreditFeatureOwners: owners,
+				OpenRouterClient: NewOpenRouterClient(OpenRouterClientOptions{APIKey: "test-only", BaseURL: supplier.URL, HTTPClient: supplier.Client()}),
+			})
+			rootOperationID := strings.Repeat("f", 32)
+			response, err := service.ExecuteInferenceForCaller(t.Context(), "actor@example.test", "web-console", InferenceRequest{
+				Role: "author.generator", BusinessAccountID: "acct-fixture", MaxTokens: test.requested,
+				Messages: []AIMessage{{Role: "user", Content: "synthetic"}}, Metadata: AIMetadata{GatewayRootOperationID: rootOperationID},
+			})
+			if err != nil || response == nil || response.RootOperationID != rootOperationID || response.Content != "ok" || response.TotalTokens != 3 {
+				t.Fatalf("response = %+v, error = %v", response, err)
+			}
+			if finalizations := len(usage.Calls["FinalizeBusinessAccountReservationWithCost"]); calls.Load() != 1 || finalizations != 1 {
+				t.Fatalf("supplier calls = %d, settlements = %d, want exactly one of each", calls.Load(), finalizations)
+			}
+		})
+	}
+}
+
+func TestCommandGenerationRetainsUnmeasuredSupplierResult(t *testing.T) {
+	for _, test := range []struct{ name, usage string }{
+		{"missing usage", "null"},
+		{"missing completion tokens", `{"prompt_tokens":2,"cost":0.000003}`},
+		{"missing cost", `{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}`},
+		{"negative cost", `{"prompt_tokens":2,"completion_tokens":1,"cost":-0.000003}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newOwnedInferenceFixture(t)
+			var calls atomic.Int32
+			supplier := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				_, _ = w.Write([]byte(`{"id":"loopback","choices":[{"message":{"content":"unmeasured output"}}],"usage":` + test.usage + `}`))
+			}))
+			defer supplier.Close()
+			fixture.service.openRouterClient = NewOpenRouterClient(OpenRouterClientOptions{
+				APIKey: "test-only", BaseURL: supplier.URL, HTTPClient: supplier.Client(),
+			})
+
+			response, err := fixture.service.ExecuteInferenceForCaller(t.Context(), "actor@example.com", "web-console", fixture.request)
+			if response != nil || !errors.Is(err, ErrInferenceOutcomeUncertain) {
+				t.Fatalf("response = %+v, error = %v, want uncertain", response, err)
+			}
+			if calls.Load() != 1 || len(fixture.usage.Calls["RetainUncertainBusinessAccountReservation"]) != 1 ||
+				len(fixture.usage.Calls["FinalizeBusinessAccountReservationWithCost"]) != 0 || len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]) != 0 {
+				t.Fatalf("supplier calls=%d, wallet calls=%v", calls.Load(), fixture.usage.Calls)
+			}
+		})
 	}
 }
 

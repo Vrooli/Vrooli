@@ -213,6 +213,10 @@ func TestJ16_LedgerRollupMatchesLots(t *testing.T) {
 	}
 	sums := map[string]int64{}
 	for _, posting := range postings.Msg.Postings {
+		transition := posting.Event.GetCreditLotTransition()
+		if transition == nil || transition.GetRail().String() != "CREDIT_LOT_RAIL_STRIPE" || transition.GetRecourse().String() != "CREDIT_LOT_RECOURSE_CHARGEBACK" || transition.GetCreditLotId() == "" || transition.GetOriginPaymentId() != "pi_fixture" || transition.GetSourceEventId() == "" || transition.GetTransitionId() != posting.Event.GetExternalId() || transition.GetLivemode() {
+			t.Fatalf("Ledger posting lost source lot transition attribution: %+v", transition)
+		}
 		sums[posting.Event.Category] += posting.Event.AmountMinor
 	}
 	var cost, refund, fee int64

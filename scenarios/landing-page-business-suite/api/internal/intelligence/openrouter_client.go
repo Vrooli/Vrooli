@@ -98,9 +98,9 @@ func (c *httpOpenRouterClient) Chat(ctx context.Context, req OpenRouterChatReque
 			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage struct {
-			PromptTokens     int      `json:"prompt_tokens"`
-			CompletionTokens int      `json:"completion_tokens"`
-			TotalTokens      int      `json:"total_tokens"`
+			PromptTokens     *int     `json:"prompt_tokens"`
+			CompletionTokens *int     `json:"completion_tokens"`
+			TotalTokens      *int     `json:"total_tokens"`
 			Cost             *float64 `json:"cost"`
 			CostDetails      struct {
 				UpstreamInferenceCost *float64 `json:"upstream_inference_cost"`
@@ -122,19 +122,28 @@ func (c *httpOpenRouterClient) Chat(ctx context.Context, req OpenRouterChatReque
 		finishReason = rawResp.Choices[0].FinishReason
 	}
 
+	usage := OpenRouterUsage{
+		UsageReported: rawResp.Usage.PromptTokens != nil && rawResp.Usage.CompletionTokens != nil,
+		CostReported:  rawResp.Usage.Cost != nil || rawResp.Usage.CostDetails.UpstreamInferenceCost != nil,
+		CostMicros:    reportedCostMicros(rawResp.Usage.Cost, rawResp.Usage.CostDetails.UpstreamInferenceCost),
+	}
+	if rawResp.Usage.PromptTokens != nil {
+		usage.PromptTokens = *rawResp.Usage.PromptTokens
+	}
+	if rawResp.Usage.CompletionTokens != nil {
+		usage.CompletionTokens = *rawResp.Usage.CompletionTokens
+	}
+	if rawResp.Usage.TotalTokens != nil {
+		usage.TotalTokens = *rawResp.Usage.TotalTokens
+	}
+
 	return &OpenRouterChatResponse{
 		ID:           rawResp.ID,
 		Model:        rawResp.Model,
 		Content:      content,
 		ToolCalls:    toolCalls,
 		FinishReason: finishReason,
-		Usage: OpenRouterUsage{
-			PromptTokens:     rawResp.Usage.PromptTokens,
-			CompletionTokens: rawResp.Usage.CompletionTokens,
-			TotalTokens:      rawResp.Usage.TotalTokens,
-			CostMicros:       reportedCostMicros(rawResp.Usage.Cost, rawResp.Usage.CostDetails.UpstreamInferenceCost),
-			CostReported:     rawResp.Usage.Cost != nil || rawResp.Usage.CostDetails.UpstreamInferenceCost != nil,
-		},
+		Usage:        usage,
 	}, nil
 }
 

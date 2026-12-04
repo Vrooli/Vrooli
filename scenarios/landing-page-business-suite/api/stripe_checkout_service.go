@@ -66,8 +66,18 @@ func (s *StripeService) CreateCheckoutSession(priceID, successURL, cancelURL, cu
 	return s.checkoutService().Create(context.Background(), priceID, successURL, cancelURL, customerEmail)
 }
 
+// CreateCheckoutSessionContext preserves request-scoped storage routing for
+// the public checkout path. Background callers use CreateCheckoutSession.
+func (s *StripeService) CreateCheckoutSessionContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail string) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().Create(ctx, priceID, successURL, cancelURL, customerEmail)
+}
+
 func (s *StripeService) CreateCheckoutSessionWithAttribution(priceID, successURL, cancelURL, customerEmail string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
 	return s.checkoutService().CreateWithAttribution(context.Background(), priceID, successURL, cancelURL, customerEmail, attribution)
+}
+
+func (s *StripeService) CreateCheckoutSessionWithAttributionContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().CreateWithAttribution(ctx, priceID, successURL, cancelURL, customerEmail, attribution)
 }
 
 // CreateTestOutcomeCheckoutSession is an internal-only path for the Test Genie
@@ -93,6 +103,16 @@ func (s *StripeService) CreateCheckoutSessionForBusinessAccount(priceID, success
 	return s.checkoutService().CreateForBusinessAccount(context.Background(), priceID, successURL, cancelURL, customerEmail, businessAccountID)
 }
 
+// CreateCheckoutSessionForBusinessAccountContext is the request-scoped variant
+// used by authenticated billing calls, including explicit test-mode requests.
+func (s *StripeService) CreateCheckoutSessionForBusinessAccountContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().CreateForBusinessAccount(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID)
+}
+
 func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttribution(priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
 	return s.checkoutService().CreateForBusinessAccountWithAttribution(context.Background(), priceID, successURL, cancelURL, customerEmail, businessAccountID, attribution)
+}
+
+func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx context.Context, priceID, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
+	return s.checkoutService().CreateForBusinessAccountWithAttribution(ctx, priceID, successURL, cancelURL, customerEmail, businessAccountID, attribution)
 }

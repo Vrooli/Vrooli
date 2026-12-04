@@ -27,10 +27,13 @@ const maxRequestBytes = 64 << 10
 type Runtime interface {
 	SupportsOffer(string, int) bool
 	BeginFromOffer(context.Context, commerce.ServiceOrderOfferSource, commerce.ServiceOrderOfferRequest) (*commerce.ServiceOrder, error)
+	AuthorizeOrder(context.Context, string, string) (bool, error)
 	GetOrder(context.Context, string) (*commerce.ServiceOrder, error)
 	VerifyAndCapture(context.Context, string) (*commerce.ServiceOrder, error)
 	Reconcile(context.Context, string) (*commerce.ServiceOrder, error)
+	Refund(context.Context, string) (*commerce.ServiceOrder, error)
 	RecordResultIssued(context.Context, string, string) error
+	AcceptResult(context.Context, string, string, string) (*commerce.ServiceOrderResultAcceptance, error)
 }
 
 type DeliveryResult struct {
@@ -66,8 +69,10 @@ func (h *Handler) RegisterRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/service-orders", h.begin).Methods(http.MethodPost)
 	router.HandleFunc("/api/v1/service-orders/{order_id}", h.get).Methods(http.MethodGet)
 	router.HandleFunc("/api/v1/service-orders/{order_id}/result", h.result).Methods(http.MethodGet)
+	router.HandleFunc("/api/v1/service-orders/{order_id}/accept", h.accept).Methods(http.MethodPost)
 	router.HandleFunc("/api/v1/service-orders/{order_id}/verify-capture", h.verifyCapture).Methods(http.MethodPost)
 	router.HandleFunc("/api/v1/service-orders/{order_id}/reconcile", h.reconcile).Methods(http.MethodPost)
+	router.HandleFunc("/api/v1/service-orders/{order_id}/refund", h.refund).Methods(http.MethodPost)
 }
 
 type offerResponse struct {
@@ -138,6 +143,7 @@ func (h *Handler) begin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request beginRequest
+	w.Header().Set("Cache-Control", "no-store")
 	if err := decodeStrict(w, r, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -151,6 +157,7 @@ func (h *Handler) begin(w http.ResponseWriter, r *http.Request) {
 		AgentManagerRunID: request.AgentManagerRunID,
 		IdempotencyKey:    request.IdempotencyKey, JobInput: request.JobInput, PaymentSignature: request.PaymentSignature,
 		AcquisitionSite: request.AcquisitionSite, AcquisitionVisit: request.AcquisitionVisit,
+		PrivateResultToken: buyerBearer(r),
 	})
 	if err != nil {
 		writeServiceError(w, err)
@@ -164,7 +171,11 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
 		return
 	}
-	order, err := h.deps.Runtime.GetOrder(r.Context(), mux.Vars(r)["order_id"])
+	orderID := mux.Vars(r)["order_id"]
+	if _, ok := h.authorizeOrder(w, r, orderID); !ok {
+		return
+	}
+	order, err := h.deps.Runtime.GetOrder(r.Context(), orderID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -177,7 +188,12 @@ func (h *Handler) result(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
 		return
 	}
-	order, err := h.deps.Runtime.GetOrder(r.Context(), mux.Vars(r)["order_id"])
+	orderID := mux.Vars(r)["order_id"]
+	private, ok := h.authorizeOrder(w, r, orderID)
+	if !ok {
+		return
+	}
+	order, err := h.deps.Runtime.GetOrder(r.Context(), orderID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -195,23 +211,68 @@ func (h *Handler) result(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "verified test delivery result is unavailable")
 		return
 	}
-	if result.Format != "markdown" || len(result.Body) == 0 {
-		writeError(w, http.StatusBadGateway, "test delivery result must be nonempty Markdown")
+	var extension, contentType string
+	switch {
+	case result.Format == "markdown":
+		extension, contentType = "md", "text/markdown; charset=utf-8"
+	case result.Format == "xlsx" && private:
+		extension, contentType = "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	case result.Format == "zip" && private:
+		extension, contentType = "zip", "application/zip"
+	}
+	if extension == "" || len(result.Body) == 0 {
+		writeError(w, http.StatusBadGateway, "test delivery result has an unsupported format or empty content")
 		return
 	}
 	digest := sha256.Sum256(result.Body)
 	digestHex := hex.EncodeToString(digest[:])
 	if err := h.deps.Runtime.RecordResultIssued(r.Context(), order.ID, digestHex); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "verified result receipt could not be recorded")
+		switch {
+		case errors.Is(err, commerce.ErrServiceOrderResultDigest):
+			writeError(w, http.StatusUnprocessableEntity, "verified test delivery result does not match")
+		case errors.Is(err, commerce.ErrServiceOrderResultRefunded):
+			writeError(w, http.StatusConflict, err.Error())
+		default:
+			writeError(w, http.StatusServiceUnavailable, "verified result receipt could not be recorded")
+		}
 		return
 	}
-	filename := fmt.Sprintf("%s-%s.md", url.PathEscape(order.OfferID), order.JobID)
-	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	filename := fmt.Sprintf("%s-%s.%s", url.PathEscape(order.OfferID), order.JobID, extension)
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	w.Header().Set("X-Content-SHA256", digestHex)
-	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(result.Body)
+}
+
+func (h *Handler) accept(w http.ResponseWriter, r *http.Request) {
+	if !isLoopbackRequest(r) {
+		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
+		return
+	}
+	orderID := mux.Vars(r)["order_id"]
+	private, ok := h.authorizeOrder(w, r, orderID)
+	if !ok {
+		return
+	}
+	if !private {
+		writeError(w, http.StatusNotFound, "result acceptance requires a buyer-bound order")
+		return
+	}
+	var request struct {
+		ResultSHA256 string `json:"result_sha256"`
+	}
+	if err := decodeStrict(w, r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	receipt, err := h.deps.Runtime.AcceptResult(r.Context(), orderID, buyerBearer(r), request.ResultSHA256)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, receipt)
 }
 
 func (h *Handler) verifyCapture(w http.ResponseWriter, r *http.Request) {
@@ -219,11 +280,15 @@ func (h *Handler) verifyCapture(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
 		return
 	}
+	orderID := mux.Vars(r)["order_id"]
+	if _, ok := h.authorizeOrder(w, r, orderID); !ok {
+		return
+	}
 	if err := requireEmptyBody(w, r); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	order, err := h.deps.Runtime.VerifyAndCapture(r.Context(), mux.Vars(r)["order_id"])
+	order, err := h.deps.Runtime.VerifyAndCapture(r.Context(), orderID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -236,11 +301,62 @@ func (h *Handler) reconcile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
 		return
 	}
+	orderID := mux.Vars(r)["order_id"]
+	if _, ok := h.authorizeOrder(w, r, orderID); !ok {
+		return
+	}
 	if err := requireEmptyBody(w, r); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	order, err := h.deps.Runtime.Reconcile(r.Context(), mux.Vars(r)["order_id"])
+	order, err := h.deps.Runtime.Reconcile(r.Context(), orderID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, order)
+}
+
+func (h *Handler) authorizeOrder(w http.ResponseWriter, r *http.Request, orderID string) (bool, bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	private, err := h.deps.Runtime.AuthorizeOrder(r.Context(), orderID, buyerBearer(r))
+	if err != nil {
+		if errors.Is(err, commerce.ErrServiceOrderBuyerProof) || errors.Is(err, sql.ErrNoRows) {
+			writeServiceError(w, err)
+		} else {
+			writeError(w, http.StatusServiceUnavailable, "test service-order access check is unavailable")
+		}
+		return false, false
+	}
+	return private, true
+}
+
+func buyerBearer(r *http.Request) string {
+	values := r.Header.Values("Authorization")
+	if len(values) != 1 {
+		return ""
+	}
+	scheme, proof, valid := strings.Cut(values[0], " ")
+	if !valid || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return proof
+}
+
+func (h *Handler) refund(w http.ResponseWriter, r *http.Request) {
+	if !isLoopbackRequest(r) {
+		writeError(w, http.StatusForbidden, "test service-order transport requires a loopback client")
+		return
+	}
+	if err := requireEmptyBody(w, r); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	orderID := mux.Vars(r)["order_id"]
+	if _, ok := h.authorizeOrder(w, r, orderID); !ok {
+		return
+	}
+	order, err := h.deps.Runtime.Refund(r.Context(), orderID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -295,8 +411,16 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		status = http.StatusNotFound
 	}
-	if errors.Is(err, commerce.ErrServiceOrderIdempotencyConflict) {
+	if errors.Is(err, commerce.ErrServiceOrderIdempotencyConflict) || errors.Is(err, commerce.ErrServiceOrderRefundConflict) ||
+		errors.Is(err, commerce.ErrServiceOrderResultNotIssued) || errors.Is(err, commerce.ErrServiceOrderResultRefunded) ||
+		errors.Is(err, commerce.ErrServiceOrderBuyerBindingConflict) {
 		status = http.StatusConflict
+	}
+	if errors.Is(err, commerce.ErrServiceOrderRefundPending) {
+		status = http.StatusServiceUnavailable
+	}
+	if errors.Is(err, commerce.ErrServiceOrderBuyerProof) {
+		status = http.StatusForbidden
 	}
 	writeError(w, status, err.Error())
 }

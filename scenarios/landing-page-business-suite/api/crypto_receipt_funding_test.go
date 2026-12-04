@@ -2,9 +2,16 @@ package main
 
 import (
 	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/authn"
@@ -46,6 +53,59 @@ func TestAcceptedReceiptGateAcceptsOnlyItsScopedServicePrincipal(t *testing.T) {
 	invalid := base
 	invalid.Verified = false
 	require.Equal(t, http.StatusUnauthorized, call(invalid).Code)
+}
+
+func TestAcceptedReceiptGateUsesConfiguredLocalIssuerJWKS(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 1024)
+	require.NoError(t, err)
+	requestedPaths := 0
+	issuer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/.well-known/jwks.json" {
+			http.NotFound(w, r)
+			return
+		}
+		requestedPaths++
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{
+			"kid": "cf2-local", "kty": "RSA", "alg": "RS256",
+			"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
+			"e": base64.RawURLEncoding.EncodeToString([]byte{1, 0, 1}),
+		}}})
+	}))
+	defer issuer.Close()
+	t.Setenv("VROOLI_AUTH_SCENARIO_JWKS_URL", issuer.URL+"/.well-known/jwks.json")
+
+	role := lpbsidentity.TreasuryAcceptedReceiptCredit
+	claims := map[string]any{
+		"user_id": role.Principal("treasury"), "actor_kind": "service", "scope": []string{role.Scope},
+		"iss": "scenario-authenticator", "aud": []string{role.Audience}, "exp": time.Now().UTC().Add(time.Minute).Unix(),
+	}
+	server := &Server{servicePrincipalVerifier: lpbsServicePrincipalVerifier()}
+	handler := server.requireTreasuryReceiptService(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/internal/crypto-funding/accepted-receipts", nil)
+	request.Header.Set("Authorization", "Bearer "+signCF9ServiceToken(t, key, "cf2-local", claims))
+	response := httptest.NewRecorder()
+	handler(response, request)
+	require.Equal(t, http.StatusNoContent, response.Code)
+	require.Equal(t, 1, requestedPaths, "the LPBS role verifier must fetch the configured issuer's exact JWKS route")
+
+	request.Header.Set("Authorization", "Bearer "+signCF9ServiceToken(t, key, "unknown-local-key", claims))
+	response = httptest.NewRecorder()
+	handler(response, request)
+	require.Equal(t, http.StatusUnauthorized, response.Code, "a token whose key ID is absent from the configured issuer JWKS must fail closed")
+}
+
+func signCF9ServiceToken(t *testing.T, key *rsa.PrivateKey, kid string, claims map[string]any) string {
+	t.Helper()
+	header, err := json.Marshal(map[string]string{"alg": "RS256", "kid": kid, "typ": "JWT"})
+	require.NoError(t, err)
+	payload, err := json.Marshal(claims)
+	require.NoError(t, err)
+	unsigned := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
+	digest := sha256.Sum256([]byte(unsigned))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+	require.NoError(t, err)
+	return unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)
 }
 
 func TestBrowserSessionSettlementRouteRequiresItsExactAgentManagerRole(t *testing.T) {

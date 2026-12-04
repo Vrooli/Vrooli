@@ -57,13 +57,82 @@ describe('useMetrics storage fallbacks [REQ:METRIC-RESILIENCE]', () => {
     useLandingVariantMock.mockReturnValue({ ...current, visitorId: 'server_visitor' });
     localStorage.setItem('metrics_visitor_id', 'legacy_local');
     document.cookie = 'metrics_visitor_id=old_cookie; Path=/';
+    const previousCampaign = sessionStorage.getItem('metrics_campaign');
+    sessionStorage.setItem('metrics_campaign', JSON.stringify({ visitor_id: 'old_session_visitor', utm_campaign: 'first_touch_campaign' }));
     trackMetricMock.mockResolvedValue({ success: true });
     const { result } = renderHook(() => useMetrics());
     result.current.trackCTAClick('configured');
-    await waitFor(() => { expect(trackMetricMock).toHaveBeenCalledWith(expect.objectContaining({ visitor_id: 'server_visitor' })); });
+    await waitFor(() => { expect(trackMetricMock).toHaveBeenCalledWith(expect.objectContaining({ visitor_id: 'server_visitor', utm_campaign: 'first_touch_campaign' })); });
     expect(localStorage.getItem('metrics_visitor_id')).toBe('server_visitor');
     document.cookie = 'metrics_visitor_id=; Path=/; Max-Age=0';
     localStorage.removeItem('metrics_visitor_id');
+    if (previousCampaign === null) sessionStorage.removeItem('metrics_campaign');
+    else sessionStorage.setItem('metrics_campaign', previousCampaign);
+  });
+
+  it('sends a deliberate Aquila preview only after its delayed page view finishes saving', async () => {
+    let finishPageView!: () => void;
+    const pageViewSaved = new Promise<{ success: boolean }>(resolve => {
+      finishPageView = () => resolve({ success: true });
+    });
+    trackMetricMock.mockImplementation(event => event.event_type === 'page_view' ? pageViewSaved : Promise.resolve({ success: true }));
+    const data = { route: '/apps/aquila', revision: 'revision', presentation_ready: true, weight_fingerprint: 'weights' };
+    const { result, rerender } = renderHook(({ ready }) => useMetrics({ scopeKey: 'aquila-1', ready, data }), { initialProps: { ready: false } });
+    const preview = { element_type: 'artifact_preview', route: data.route, revision: data.revision, artifact_id: 'code' };
+    act(() => result.current.trackCTAClick('artifacts', preview));
+    expect(trackMetricMock).not.toHaveBeenCalled();
+
+    rerender({ ready: true });
+    expect(trackMetricMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ event_type: 'page_view', event_data: expect.objectContaining(data) }));
+    expect(trackMetricMock.mock.calls[0]?.[0].event_data).not.toHaveProperty('referrer');
+    await act(async () => finishPageView());
+    expect(trackMetricMock).toHaveBeenCalledTimes(2);
+    expect(trackMetricMock).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: 'click', event_data: expect.objectContaining(preview) }));
+  });
+
+  it.each([
+    { qualified: true, saved: false },
+    { qualified: false, saved: true },
+  ])('discards queued and later previews when the scoped view lacks qualification or persistence ($qualified/$saved)', async ({ qualified, saved }) => {
+    let finishPageView!: () => void;
+    const pageViewSaved = new Promise<{ success: boolean }>(resolve => {
+      finishPageView = () => resolve({ success: saved });
+    });
+    trackMetricMock.mockImplementation(event => event.event_type === 'page_view' ? pageViewSaved : Promise.resolve({ success: true }));
+    const preview = { element_type: 'artifact_preview', route: '/apps/aquila', revision: 'revision', artifact_id: 'code' };
+    const data = qualified ? { presentation_ready: true, route: preview.route, revision: preview.revision } : {};
+    const { result, rerender } = renderHook(({ ready }) => useMetrics({ scopeKey: 'aquila-blocked', ready, data }), { initialProps: { ready: false } });
+    act(() => result.current.trackCTAClick('artifacts', preview));
+    rerender({ ready: true });
+    await act(async () => finishPageView());
+    await act(async () => result.current.trackCTAClick('artifacts', preview));
+    expect(trackMetricMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ event_type: 'page_view' }));
+  });
+
+  it('discards old preview writes across revisions and routes while an ordinary CTA still sends', async () => {
+    const pendingViews = new Map<string, () => void>();
+    trackMetricMock.mockImplementation(event => {
+      const revision = event.event_data?.revision;
+      if (event.event_type !== 'page_view' || typeof revision !== 'string') return Promise.resolve({ success: true });
+      return new Promise(resolve => pendingViews.set(revision, () => resolve({ success: true })));
+    });
+    const view = (revision: string, ready: boolean) => ({ scopeKey: revision, ready, data: { route: '/apps/aquila', revision, presentation_ready: true } });
+    const { result, rerender } = renderHook(({ page }) => useMetrics(page), { initialProps: { page: view('old', true) as ReturnType<typeof view> | undefined } });
+    const select = (revision: string) => result.current.trackCTAClick('artifacts', { element_type: 'artifact_preview', artifact_id: 'code', route: '/apps/aquila', revision });
+    act(() => select('old'));
+    rerender({ page: undefined });
+    act(() => result.current.trackCTAClick('ordinary-destination'));
+    expect(trackMetricMock).toHaveBeenLastCalledWith(expect.objectContaining({ event_type: 'click', event_data: { element_id: 'ordinary-destination', element_type: 'cta' } }));
+
+    rerender({ page: view('new', false) });
+    act(() => select('new'));
+    await act(async () => pendingViews.get('old')?.());
+    const previews = () => trackMetricMock.mock.calls.map(([event]) => event).filter(event => event.event_data?.element_type === 'artifact_preview');
+    expect(previews()).toEqual([]);
+    rerender({ page: view('new', true) });
+    expect(previews()).toEqual([]);
+    await act(async () => pendingViews.get('new')?.());
+    expect(previews()).toEqual([expect.objectContaining({ event_data: expect.objectContaining({ artifact_id: 'code', revision: 'new' }) })]);
   });
 
   it('falls back to in-memory identifiers when storage is blocked', async () => {

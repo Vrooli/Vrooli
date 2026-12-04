@@ -261,7 +261,7 @@ func TestFundingLotsPostgresSpendOrderAndIsolation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := applyFundingReversal(ctx, tx, pendingLot, account, "radar.early_fraud_warning.created", map[string]interface{}{"id": "warning-pending"}); err != nil {
+		if err := applyFundingReversal(ctx, tx, pendingLot, account, "evt-warning-pending", "radar.early_fraud_warning.created", map[string]interface{}{"id": "warning-pending"}); err != nil {
 			_ = tx.Rollback()
 			t.Fatalf("freeze unsettled lot through reversal owner: %v", err)
 		}

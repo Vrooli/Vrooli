@@ -139,6 +139,11 @@ CREATE TABLE IF NOT EXISTS service_orders (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS service_orders_treasury_external_id ON service_orders(treasury_external_id) WHERE treasury_external_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS service_orders_state_created ON service_orders(state, created_at);
+CREATE TABLE IF NOT EXISTS service_order_private_results (
+  order_id UUID PRIMARY KEY REFERENCES service_orders(id),
+  buyer_token_sha256 CHAR(64) NOT NULL UNIQUE,
+  verified_result_sha256 CHAR(64)
+);
 CREATE TABLE IF NOT EXISTS service_order_acquisition (
   order_id UUID PRIMARY KEY REFERENCES service_orders(id),
   site_key TEXT NOT NULL,
@@ -173,6 +178,22 @@ CREATE TABLE IF NOT EXISTS service_order_ledger_outbox (
   duplicate BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX IF NOT EXISTS service_order_ledger_pending ON service_order_ledger_outbox(delivered_at, occurred_at);
+
+-- The full sandbox refund uses the captured order's immutable Ledger routing.
+-- Each order has one refund intent and retains the original capture receipts.
+CREATE TABLE IF NOT EXISTS service_order_refunds (
+  order_id UUID PRIMARY KEY REFERENCES service_order_ledger_outbox(order_id),
+  requested_at TIMESTAMP NOT NULL,
+  refund_id TEXT UNIQUE,
+  refunded_at TIMESTAMP,
+  refund_ledger_posting_id TEXT,
+  refund_ledger_receipt_id TEXT,
+  reconciled_at TIMESTAMP,
+  CHECK ((refund_id IS NULL) = (refunded_at IS NULL)),
+  CHECK ((refund_ledger_posting_id IS NULL) = (refund_ledger_receipt_id IS NULL)),
+  CHECK ((refund_ledger_posting_id IS NULL) = (reconciled_at IS NULL)),
+  CHECK (reconciled_at IS NULL OR refunded_at IS NOT NULL)
+);
 -- Null means the funding mode was not recorded. Never infer it from an
 -- account's current lots; active unknown-mode holds fail closed.
 CREATE TABLE IF NOT EXISTS credit_funding_lots (
@@ -338,6 +359,8 @@ CREATE TABLE IF NOT EXISTS funding_ledger_outbox (
   category TEXT NOT NULL,
   amount_minor BIGINT NOT NULL CHECK(amount_minor<>0),
   currency TEXT NOT NULL,
+  source_event_id TEXT NOT NULL DEFAULT '',
+  source_event_type TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   delivered_at TIMESTAMP
 );

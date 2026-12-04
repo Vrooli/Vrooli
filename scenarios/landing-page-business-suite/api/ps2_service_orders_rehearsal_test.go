@@ -3,28 +3,33 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
 func TestPS2RehearsalFileVerifierBindsDurableJobAndOffer(t *testing.T) {
 	root := t.TempDir()
-	verifier, err := newPS2RehearsalFileVerifier(root)
+	verifier, err := serviceorders.NewRehearsalFileVerifier(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	input := json.RawMessage(`{"sector":"Apple FY2026 public filings"}`)
-	artifact := ps2DeliveryArtifact{
+	artifact := serviceorders.FileDeliveryManifest{
 		JobID: "job-1", OfferID: "company-market-scan", OfferVersion: 1,
 		JobInput: input,
 		Report:   "# Test Scan\n\n## Scope\nApple FY2026 public filings. This test report summarizes a company filing and identifies the bounds of the supplied evidence.\n\n## Source\nhttps://www.sec.gov/Archives/edgar/data/example/filing.htm\n\n## Not checked\nCompetitor filings, forward estimates, market share, and analyst interpretation.\n",
 	}
-	write := func(value ps2DeliveryArtifact) {
+	write := func(value serviceorders.FileDeliveryManifest) {
 		t.Helper()
 		raw, marshalErr := json.Marshal(value)
 		if marshalErr != nil {
@@ -60,7 +65,7 @@ func TestPS2RehearsalFileVerifierBindsDurableJobAndOffer(t *testing.T) {
 
 func TestPS2RehearsalFileVerifierRejectsSymlinks(t *testing.T) {
 	root := t.TempDir()
-	verifier, err := newPS2RehearsalFileVerifier(root)
+	verifier, err := serviceorders.NewRehearsalFileVerifier(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,5 +78,53 @@ func TestPS2RehearsalFileVerifierRejectsSymlinks(t *testing.T) {
 	}
 	if _, err := verifier.Verify(context.Background(), commerce.ServiceOrder{JobID: "job-1"}); err == nil {
 		t.Fatal("symlink delivery artifact was accepted")
+	}
+}
+
+func TestPS2RehearsalFileVerifierBindsWorkbookBytesToManifest(t *testing.T) {
+	root := t.TempDir()
+	verifier, err := serviceorders.NewRehearsalFileVerifier(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body bytes.Buffer
+	archive := zip.NewWriter(&body)
+	for _, part := range []string{"[Content_Types].xml", "xl/workbook.xml"} {
+		if _, err := archive.Create(part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	order := commerce.ServiceOrder{ID: "order-1", JobID: "job-1", OfferID: "private-test-offer", OfferVersion: 1, JobInput: json.RawMessage(`{"file":"sample.csv"}`)}
+	digest := fmt.Sprintf("%x", sha256.Sum256(body.Bytes()))
+	manifest, err := json.Marshal(serviceorders.FileDeliveryManifest{
+		JobID: order.JobID, OfferID: order.OfferID, OfferVersion: order.OfferVersion, JobInput: order.JobInput, WorkbookSHA256: digest,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, order.JobID+".json"), manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workbookPath := filepath.Join(root, order.JobID+".xlsx")
+	if err := os.WriteFile(workbookPath, body.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	verified, err := verifier.Verify(t.Context(), order)
+	if err != nil || !verified.Passed || verified.ResultSHA256 != digest || verified.ReceiptID == "" {
+		t.Fatalf("verified workbook = %+v, %v", verified, err)
+	}
+	order.State, order.VerificationID = commerce.ServiceOrderReconciled, verified.ReceiptID
+	result, err := verifier.ReadResult(t.Context(), order)
+	if err != nil || result.Format != "xlsx" || !bytes.Equal(result.Body, body.Bytes()) {
+		t.Fatalf("verified workbook delivery = %s format, %d bytes, error %v", result.Format, len(result.Body), err)
+	}
+	if err := os.WriteFile(workbookPath, append(body.Bytes(), 0), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := verifier.ReadResult(t.Context(), order); err == nil || len(result.Body) != 0 {
+		t.Fatalf("changed workbook remained deliverable: %d bytes, error %v", len(result.Body), err)
 	}
 }

@@ -12,7 +12,13 @@ import { ConstellationFigure } from './ConstellationSky';
 import { constellationForMark } from './constellations';
 import type { ResolvedPricing } from './commerce';
 
-export interface RenderContext { presentation: Presentation; resources: PresentationResources; resolvedActions?: ResolvedActions; resolvedPricing?: ResolvedPricing }
+export interface RenderContext {
+  presentation: Presentation;
+  resources: PresentationResources;
+  resolvedActions?: ResolvedActions;
+  resolvedPricing?: ResolvedPricing;
+  onArtifactSelect?: (blockId: string, artifactId: string) => void;
+}
 type Registry = { [K in BlockKind]: (block: Block<K>, context: RenderContext) => ReactNode };
 function Actions({ actions, context }: { actions: Action[]; context: RenderContext }) {
   return <div className="hero-actions">{actions.map((action, index) => <ActionLink key={index} action={action} resolvedActions={context.resolvedActions} reason={context.resources.shell.unavailable_reason} className={index === 0 ? 'button-primary' : 'button-text'} />)}</div>;
@@ -78,7 +84,7 @@ export const rendererRegistry: Registry = {
   })}</section>,
   'product-story': (block, { resources }) => <section id={block.id} data-block={block.kind} className="story wrap"><Intro heading={block.content.heading} body={block.content.body} eyebrow={resources.blocks[block.id]?.eyebrow} breaks={resources.blocks[block.id]?.heading_breaks} /><div className="story-grid">{block.content.items.map((item, index) => <article key={index}><span className="item-number">{String(index + 1).padStart(2, '0')}</span><div className="story-rule" /><h3>{item.title}</h3><p>{item.description}</p>{item.visual_ref && <AssetImage assetRef={item.visual_ref} resources={resources} alt={item.alt_text} />}</article>)}</div></section>,
   'product-demo': (block, { resources, presentation }) => <ProductDemo block={block} resources={resources} revision={presentation.diagnostics.resolved_revision} variant={presentation.diagnostics.resolved_variant} preview={presentation.diagnostics.preview} />,
-  'artifact-explorer': (block, { resources }) => <ArtifactExplorer key={block.content.selected_example_id} block={block} resources={resources} />,
+  'artifact-explorer': (block, { resources, onArtifactSelect }) => <ArtifactExplorer key={block.content.selected_example_id} block={block} resources={resources} onArtifactSelect={onArtifactSelect} />,
   'voice-story': (block, { resources }) => {
     const content = block.content;
     return <section id={block.id} data-block={block.kind} className="voice-story wrap"><div className="voice-copy"><p className="eyebrow">{content.eyebrow}</p><Heading text={content.heading} breaks={resources.blocks[block.id]?.heading_breaks} /><p>{content.body}</p><dl>{content.features.map((feature, index) => <div key={index}><dt>{feature.title}</dt><dd>{feature.description}</dd></div>)}</dl><p className="voice-note">{content.note}</p>{content.provider_qualification !== content.note && <p className="voice-qualification">{content.provider_qualification}</p>}</div>

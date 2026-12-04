@@ -143,6 +143,18 @@ func TestBusinessAccountUsageReservationIsAccountScopedAndIdempotent(t *testing.
 	if _, created, err := usageAdapter.ReserveBusinessAccountInferenceCreditsWithID(ctx, "acct-beta", "buyer@example.com", "pro", "web-console", 10, "00000000-0000-4000-8000-000000000201"); err != nil || created {
 		t.Fatalf("feature-scoped operation replay created=%t err=%v; want idempotent replay", created, err)
 	}
+	if _, created, err := usageAdapter.ReserveBusinessAccountInferenceCreditsWithID(ctx, "acct-beta", "buyer@example.com", "pro", "web-console", 11, featureReservation); created || !errors.Is(err, ErrReservationAmountMismatch) {
+		t.Fatalf("same-scope operation with a changed estimate created=%t err=%v", created, err)
+	}
+	for _, scope := range []struct{ account, actor, app string }{
+		{"acct-alpha", "buyer@example.com", "web-console"},
+		{"acct-beta", "other@example.com", "web-console"},
+		{"acct-beta", "buyer@example.com", "browser-automation-studio"},
+	} {
+		if _, created, err := usageAdapter.ReserveBusinessAccountInferenceCreditsWithID(ctx, scope.account, scope.actor, "pro", scope.app, 11, featureReservation); created || err == nil || errors.Is(err, ErrReservationAmountMismatch) {
+			t.Fatalf("cross-scope operation for %+v created=%t err=%v", scope, created, err)
+		}
+	}
 	if err := usageAdapter.FinalizeBusinessAccountReservationWithBrowserUsage(ctx, "acct-alpha", "attacker@example.com", first, 27, "web-console", "openrouter/test", 1234, 11, 7, "openrouter", 12, 19, 4096, "run-17", "bas-session-1", strings.Repeat("a", 64)); err == nil {
 		t.Fatal("settlement adapter must reject a different actor")
 	}
@@ -523,8 +535,9 @@ func assertReservationOverrunCapped(t *testing.T, ctx context.Context, db *sql.D
 	if err != nil {
 		t.Fatalf("reserve overrun test credits: %v", err)
 	}
-	if err := service.FinalizeReservationWithCost(ctx, "acct-overrun", overrunID, 13, "web-console", "openrouter/test", 9876, 3, 4, "openrouter"); err != nil {
-		t.Fatalf("settle overrun reservation: %v", err)
+	committedDebit, err := service.FinalizeReservationWithDebit(ctx, "acct-overrun", overrunID, 13, "web-console", "openrouter/test", 9876, 3, 4, "openrouter")
+	if err != nil || committedDebit != 10 {
+		t.Fatalf("settle overrun reservation: committed debit=%d err=%v", committedDebit, err)
 	}
 	var overrunStatus string
 	var observed, charged, overrun, remaining, eventCredits, eventCost int64
@@ -540,8 +553,9 @@ func assertReservationOverrunCapped(t *testing.T, ctx context.Context, db *sql.D
 	if overrunStatus != string(reservationstate.ReservationOverrun) || observed != 13 || charged != 10 || overrun != 3 || remaining != 0 || eventCredits != 10 || eventCost != 9876 {
 		t.Fatalf("overrun settlement status=%s observed=%d charged=%d overrun=%d remaining=%d event credits=%d provider cost=%d", overrunStatus, observed, charged, overrun, remaining, eventCredits, eventCost)
 	}
-	if err := service.FinalizeReservationWithCost(ctx, "acct-overrun", overrunID, 13, "web-console", "openrouter/test", 9876, 3, 4, "openrouter"); err != nil {
-		t.Fatalf("replay overrun settlement: %v", err)
+	replayedDebit, err := service.FinalizeReservationWithDebit(ctx, "acct-overrun", overrunID, 13, "web-console", "openrouter/test", 9876, 3, 4, "openrouter")
+	if err != nil || replayedDebit != committedDebit {
+		t.Fatalf("replay overrun settlement: debit=%d err=%v", replayedDebit, err)
 	}
 	if err := service.FinalizeReservationWithCost(ctx, "acct-overrun", overrunID, 12, "web-console", "openrouter/test", 9876, 3, 4, "openrouter"); err == nil {
 		t.Fatal("conflicting overrun replay must fail")

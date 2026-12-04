@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/principalrole"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"landing-page-business-suite-api/internal/administration"
 )
+
+func lpbsServicePrincipalVerifier() authn.TokenVerifier {
+	return lpbsidentity.GatewayCreditInference.NewVerifierWithJWKSURL(resolveConfig("VROOLI_AUTH_SCENARIO_JWKS_URL"))
+}
 
 func (s *Server) verifiedLPBSRole(r *http.Request, roleSource string) bool {
 	if s.servicePrincipalVerifier == nil {

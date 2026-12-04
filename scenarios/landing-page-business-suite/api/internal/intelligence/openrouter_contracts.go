@@ -75,10 +75,10 @@ type OpenRouterStreamEvent struct {
 }
 
 type OpenRouterProviderPolicy struct {
-	Only              []string           `json:"only"`
-	AllowFallbacks    bool               `json:"allow_fallbacks"`
-	RequireParameters bool               `json:"require_parameters"`
-	MaxPrice          OpenRouterMaxPrice `json:"max_price"`
+	Only              []string            `json:"only,omitempty"`
+	AllowFallbacks    bool                `json:"allow_fallbacks"`
+	RequireParameters bool                `json:"require_parameters"`
+	MaxPrice          *OpenRouterMaxPrice `json:"max_price,omitempty"`
 }
 
 type OpenRouterMaxPrice struct {

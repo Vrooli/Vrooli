@@ -84,6 +84,17 @@ func isLoopbackHost(host string) bool {
 }
 
 func (w *MoneyLedgerTestFixtureWriter) IngestSandboxCapture(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
+	return w.ingestSandboxEvent(ctx, event)
+}
+
+func (w *MoneyLedgerTestFixtureWriter) IngestSandboxRefund(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
+	if err := validateSandboxRefundEvent(event); err != nil {
+		return ServiceOrderLedgerReceipt{}, err
+	}
+	return w.ingestSandboxEvent(ctx, event)
+}
+
+func (w *MoneyLedgerTestFixtureWriter) ingestSandboxEvent(ctx context.Context, event *sharedpb.MoneyEvent) (ServiceOrderLedgerReceipt, error) {
 	if w == nil || w.client == nil {
 		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger test fixture writer is unavailable")
 	}
@@ -91,8 +102,5 @@ func (w *MoneyLedgerTestFixtureWriter) IngestSandboxCapture(ctx context.Context,
 	if err != nil {
 		return ServiceOrderLedgerReceipt{}, err
 	}
-	if response.Msg.Posting == nil || response.Msg.Posting.Event == nil || response.Msg.Receipt == nil || response.Msg.Receipt.Status != "succeeded" {
-		return ServiceOrderLedgerReceipt{}, errors.New("Money Ledger did not accept the sandbox event")
-	}
-	return ServiceOrderLedgerReceipt{PostingID: response.Msg.Posting.Id, ReceiptID: response.Msg.Receipt.Id, ExternalID: response.Msg.Posting.Event.ExternalId, Duplicate: response.Msg.Duplicate}, nil
+	return acceptedSandboxOrderEvent(event, response.Msg)
 }
