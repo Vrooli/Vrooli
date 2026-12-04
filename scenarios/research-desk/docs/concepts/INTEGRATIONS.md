@@ -1,7 +1,7 @@
 # Integrations — Research Desk
 
 
-Pointer. `.vrooli/service.json` declares five optional scenario dependencies:
+Pointer. `.vrooli/service.json` declares optional scenario dependencies:
 `web-console`, `vrooli-events`, `data-backup-manager`, `agent-manager`, and
 `notification-hub`. Data Backup Manager uses `startup_policy: try_start`; the
 other four use `ignore`. The capability registry reports runtime reachability

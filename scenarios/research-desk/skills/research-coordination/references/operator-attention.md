@@ -43,7 +43,7 @@ Checked: <UTC> <the premise, verified live, and how>
 - `other`: what the operator's own words settle
 ```
 
-`needs_you.py write` refuses a decision without it and the courier holds it back, because its executor would otherwise re-derive the decision. Every item's page (`notification-hub` skill, "Make the page") sits beside its brief and is named on `Explainer:`: one card per thing asked, how long it takes, what a no costs.
+`needs_you.py write` checks the decision folder before writing. For an operational unblock, name `operational-decision.json` beside the brief on `Explainer:`. Write the cause in `situation`, one to six verified `facts` with a `label` and `value` each, and an optional `limit` on scope or evidence. The shared Hub page takes the consequences from the brief's `## On each answer`. For custom visuals or a command the operator must run, write `page.html` beside the brief using the `notification-hub` skill.
 
 ## Proposals
 

@@ -36,6 +36,9 @@ func topicList(c *activityv1.CommissionSummary) string {
 
 func stateLabel(c *activityv1.CommissionSummary) string {
 	label := stateWord(c.State)
+	if s := c.GetHistoricalSettlement(); s != nil && s.GetStatus() != "" {
+		label += " (settled " + s.GetStatus() + ")"
+	}
 	if c.Stalled {
 		label += " (stalled)"
 	}

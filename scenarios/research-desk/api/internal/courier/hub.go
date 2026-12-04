@@ -9,6 +9,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/askreader"
+	"github.com/vrooli/api-core/decisionpage"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/operatordecision"
 
@@ -45,6 +46,12 @@ type Ask struct {
 	// decision as the Hub holds it, to tell whether it is still the item's
 	// current question.
 	Question, BigPicture, TechnicalDetails, Recommended string
+	Packet                                              string
+	TemplateName                                        string
+	TemplateData                                        map[string]any
+	Revision                                            int32
+	QualityGrade, QualitySummary                        string
+	DefaultAnswer                                       string
 	Options                                             []home.Option
 	Answer                                              string
 	AnswerLabel                                         string
@@ -56,6 +63,9 @@ type Ask struct {
 	Deadline   time.Time
 	// FirstDelivered is when a device first received it; zero until then.
 	FirstDelivered time.Time
+	// Answerable is the Hub's word that the operator can still answer it
+	// there: open, defaulted, or expired with its answer window still open.
+	Answerable bool
 }
 
 // Open reports whether the ask still awaits the operator.
@@ -80,10 +90,15 @@ type AskSpec struct {
 	Deadline time.Time
 	// Default is the option key the Hub applies when the operator stays silent until Deadline (the item's
 	// `If silent:` line, R9); empty when silence applies nothing.
-	Default string
+	Default       string
+	RetainDefault bool
 	// Explainer is the decision's page, carried inline in the event; the Hub
 	// stores it as the ask's explainer. Every ask the courier raises has one.
 	Explainer string
+	// Template data is an alternative to inline HTML. The Hub validates and
+	// renders it with the shared kit before storing the ask.
+	TemplateName string
+	TemplateData map[string]any
 	// Packet is the absolute path of the item's brief, the packet a worker
 	// executes on the answer; the Hub keeps it with the ask.
 	Packet string
@@ -206,6 +221,8 @@ func askFacts(spec AskSpec) (operatordecision.Facts, error) {
 		Reversible:           spec.Default != "",
 		SubjectKey:           subjectKey(spec.Key),
 		Explainer:            spec.Explainer,
+		TemplateName:         spec.TemplateName,
+		TemplateData:         spec.TemplateData,
 		Packet:               spec.Packet,
 	}
 	for _, o := range spec.Options {
@@ -226,13 +243,49 @@ func askFacts(spec AskSpec) (operatordecision.Facts, error) {
 	return facts, nil
 }
 
+func checkOutgoingPage(ctx context.Context, checker decisionpage.Checker, spec AskSpec) error {
+	facts, err := askFacts(spec)
+	if err != nil {
+		return err
+	}
+	request := decisionpage.Request{
+		Sender: "Research Desk", Question: facts.Question, BigPicture: facts.BigPicture,
+		Recommended: facts.Recommended, RecommendationReason: facts.RecommendationReason,
+		TechnicalDetails: facts.TechnicalDetails,
+		TemplateName:     facts.TemplateName,
+		TemplateData:     facts.TemplateData,
+		Packet:           facts.Packet,
+	}
+	for _, option := range facts.Options {
+		request.Options = append(request.Options, decisionpage.Option{Key: option.Key, Label: option.Label})
+	}
+	findings, err := checker.Check(ctx, request, []byte(facts.Explainer))
+	if err != nil {
+		return err
+	}
+	var blocking []string
+	for _, finding := range findings {
+		if finding.Severity == "blocking" {
+			blocking = append(blocking, finding.Code+": "+finding.Message)
+		}
+	}
+	if len(blocking) > 0 {
+		return errors.New(strings.Join(blocking, " | "))
+	}
+	return nil
+}
+
 // askEvent is the decision request for spec.
 func askEvent(spec AskSpec) (eventbus.DomainEvent, error) {
 	facts, err := askFacts(spec)
 	if err != nil {
 		return eventbus.DomainEvent{}, err
 	}
-	return event(DecisionEvent, facts.Payload()), nil
+	payload := facts.Payload()
+	if spec.RetainDefault {
+		payload["retain_default"] = true
+	}
+	return event(DecisionEvent, payload), nil
 }
 
 // Ask publishes the decision, its page inline.
@@ -396,8 +449,12 @@ func askFromProto(a *convv1.Ask) Ask {
 	return Ask{
 		ID: a.GetId(), Key: keyOf(a.GetQuestion(), a.GetTechnicalDetails()), State: a.GetState(), RequesterRef: a.GetRequesterRef(),
 		Question: a.GetQuestion(), BigPicture: a.GetBigPicture(), TechnicalDetails: a.GetTechnicalDetails(), Recommended: a.GetRecommended(), Options: askOptions(a),
-		Answer: a.GetAnswer(), AnswerLabel: a.GetAnswerLabel(), Note: a.GetNote(), AttachmentNotes: attachmentNotes, AnsweredAt: parseTime(a.GetAnsweredAt()),
+		Packet: a.GetPacket(), TemplateName: a.GetTemplateName(), TemplateData: a.GetTemplateData().AsMap(), Revision: a.GetRevisionCount(),
+		QualityGrade: a.GetQualityGrade(), QualitySummary: a.GetQualitySummary(),
+		DefaultAnswer: a.GetDefaultAnswer(),
+		Answer:        a.GetAnswer(), AnswerLabel: a.GetAnswerLabel(), Note: a.GetNote(), AttachmentNotes: attachmentNotes, AnsweredAt: parseTime(a.GetAnsweredAt()),
 		CreatedAt: parseTime(a.GetCreatedAt()), Deadline: parseTime(a.GetDeadline()), FirstDelivered: parseTime(a.GetFirstDeliveredAt()),
+		Answerable: a.GetAnswerable(),
 	}
 }
 

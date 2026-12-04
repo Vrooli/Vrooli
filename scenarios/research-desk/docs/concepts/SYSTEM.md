@@ -11,13 +11,13 @@ session homes (`~/.vrooli/state/vrooli/web-console/sessions/codex/<session>/`), 
 skill scripts, types into Web Console sessions only on the operator's action, and carries
 decisions to and from Notification Hub. No database: a memory cache keyed by path, size and
 mtime. `api/internal/home` parses everything the desk shows and returns each derived field
-as `{value, known, source_path, observed_at}`. Three other readers each have one purpose:
+as `{value, known, source_path, observed_at}`. Other readers each have one purpose:
 `api/internal/writer` reads a file it appends to (and a charter for the Steering line),
 `api/internal/launch` reads the stance and kernel it types, and the skill scripts
 (`packet.py`, `mission_check.py`) parse packets and missions. `api/internal/writer` makes
 every desk write.
 
-The five optional scenario dependencies are `web-console`, `vrooli-events`,
+The optional scenario dependencies are `web-console`, `vrooli-events`,
 `data-backup-manager`, `agent-manager`, and `notification-hub`, declared in
 `.vrooli/service.json`. Data Backup Manager uses `startup_policy: try_start`; the
 other four use `ignore`. The capability registry reports availability for the
@@ -77,21 +77,21 @@ plus the allowance in `KERNEL.txt` or the spec).
 **Halted.** Codex marks a goal `blocked` when a goal turn ends on an error (a dropped stream,
 an overloaded model, a refused model, flagged content). The desk reads the newest turn boundary
 of the exact thread's rollout (`task_complete` with an `error`, read back from the end, at most
-16 MiB) and classifies the error with `packages/codex-rollout/turn_errors.json`: rules match
+`num[threshold]:16` MiB) and classifies the error with `packages/codex-rollout/turn_errors.json`: rules match
 `codex_error_info`, the HTTP status and message text to a class (`transient`, `capacity`,
 `output_limit`, `configuration`, `policy`, `unrecognised`), and each class names its recovery.
 The table is the one place both live; a new error shape is a rule, a policy change a field. The
 commission's `halt` carries the error, its class and the recovery plan (§6). A deliberate usage
 or budget limit stays `limited`.
 
-An optional `SETTLEMENT.json` stores a cited historical disposition (`prepared`, `closed`,
-`closed_partial` or `continued_elsewhere`) with the time through which the cited evidence
-supports it and the verified recording run.
-It is returned separately from `state` and never changes worker/session terminality, live-state
-counts, or whether a process is open. Completed records include cited activity start/end times
-used by historical overlap checks; open-window overlaps remain session-derived. Its citations
-are relative to the research home and must resolve to regular files under that home. The record
-is immutable.
+A `SETTLEMENT.json` records how a commission without a structured closeout ended — `landed`,
+`incomplete` (with its owner and next step) or `superseded` (FILE-CONTRACT.md §3a; older records
+read `closed`, `closed_partial`, `continued_elsewhere` and `prepared` in those words). A valid
+settlement ends the commission unless a window for it is still open, so an ended run never stays
+`unknown` once its disposition is recorded. Completed records include cited activity start/end
+times used by historical overlap checks; a never-launched packet superseded by a named one has
+none. Its citations are relative to the research home and must resolve to regular files under
+that home. The record is immutable.
 
 **The operator's word.** An `unknown` commission carries `never_started`: it may launch on
 the operator's word only when the packet is complete, there is no `LAUNCH.json`, and no
@@ -102,7 +102,7 @@ homes are named).
 `next_unit` (live), `after_resume` (paused, limited or halted), `at_start` (prepared or stopped), else
 `unknown`.
 
-The supervisor's status line is shown beside the state as a claim. Two commissions overlap
+The supervisor's status line is shown beside the state as a claim. When commissions overlap
 when they share a topic and their intervals intersect (start to now while a window is open,
 else to the known end, else to the last write: "stopped or ended (allowance unknown)");
 `open_overlaps` are the pairs open now. A
@@ -143,7 +143,7 @@ ended for it; the launch then stops each through its own session (a failure is s
 newest desk-built `PACKET.json` naming them, else the quoted lines of the newest started
 one's `STANCE-MESSAGE.txt`, else none and why; plus workstreams and `limits.json` defaults.
 Preflight also gives `owner_reading` and, for an existing packet, `packet_state` (its
-`STATE.md`, first 12 lines or 800 characters, verbatim); neither blocks. **Build** runs `packet.py build`. **Relaunch** (`build --relaunch-of <id>`) rebuilds
+`STATE.md`, first `num[threshold]:12` lines or `num[threshold]:800` characters, verbatim); neither blocks. **Build** runs `packet.py build`. **Relaunch** (`build --relaunch-of <id>`) rebuilds
 from the old `PACKET.json` spec with `supersedes` set and `carry_baseline_from` when the old
 commission has a `BASELINE.json`.
 

@@ -29,6 +29,7 @@ sys.path.insert(0, str(SCRIPTS))
 import mission_check as mc  # noqa: E402
 import inbox  # noqa: E402
 import needs_you  # noqa: E402
+import closeout  # noqa: E402
 
 SKILL = SCRIPTS.parent
 TEMPLATES = SKILL / "templates"
@@ -48,7 +49,7 @@ PATHS = {
 SPEC_KEYS = {
     "topics", "allowance_hours", "emphasis", "stance_quotes", "supervisor_model", "supervisor_effort",
     "owner_model_tier", "run_alongside", "read_first", "supersedes", "carry_baseline_from", "slug", "window",
-    "order", "card_notes",
+    "order", "card_notes", "landing_targets", "closeout",
 }
 
 
@@ -115,6 +116,9 @@ def normalize_spec(raw: object, home: Path, limits: dict) -> dict:
     for t in topics:
         if not NAME.fullmatch(t) or not (home / "topics" / t / "MISSION.md").is_file():
             raise bad(f"topic {t!r} has no topics/{t}/MISSION.md", "unknown_topic")
+        if (home / "topics" / t).is_symlink():
+            owner = (home / "topics" / t).resolve().relative_to((home / "topics").resolve()).parts[0]
+            raise bad(f"topics/{t} is an old name kept for records; name its owner {owner!r}", "unknown_topic")
     hours = spec["allowance_hours"]
     low, high = lim["allowance_hours_min"], lim["allowance_hours_max"]
     if not isinstance(hours, int) or isinstance(hours, bool) or not low <= hours <= high:
@@ -145,6 +149,22 @@ def normalize_spec(raw: object, home: Path, limits: dict) -> dict:
     spec["order"] = spec["order"] or {}
     if not isinstance(spec["order"], dict):
         raise bad("order must map topic to a list of workstream ids")
+    contract = spec["closeout"]
+    if contract is not None and contract != closeout.CLOSEOUT:
+        raise bad(f"closeout must be {closeout.CLOSEOUT!r} or null")
+    if contract or spec["landing_targets"] is not None:
+        try:
+            targets = closeout.validate_targets(spec["landing_targets"], topics, contracted=bool(contract))
+            if contract:
+                for target in targets.values():
+                    closeout.verifier_file(home, target)
+        except (TypeError, ValueError) as exc:
+            raise bad(str(exc)) from exc
+        if contract:
+            exact_order = {topic: [row["id"]] for topic, row in targets.items()}
+            if spec["order"] and spec["order"] != exact_order:
+                raise bad("order must match the exact closeout target for every topic")
+            spec["order"] = exact_order
     for t, ids in spec["order"].items():
         if t not in topics:
             raise bad(f"order names {t!r}, which is not a selected topic")
@@ -250,12 +270,12 @@ RETURN_HEAD = re.compile(r"^(?:## (.*\breturn\b.*)|\*\*(Return[^*]*)\*\*)", re.I
 CLAUSE_CAPS = (100, 60, 0)
 
 
-def mission_facts(rep: mc.TopicReport, text: str, chosen: list, others: dict[str, int], cap: int) -> list[str]:
+def mission_facts(rep: mc.TopicReport, text: str, chosen: list, others: dict[str, int], cap: int, *, contracted=False) -> list[str]:
     """What the mission states that the manager checks a card against, carried onto the card."""
     picked = {w.ident for w in chosen}
     later = [w for w in rep.workstreams if w.status in mc.LIVE and w.ident not in picked]
     lines = []
-    if later or rep.later:
+    if (later or rep.later) and not contracted:
         lines.append("- **Also open** (taken when the card's workstreams land or wait): "
                      + ", ".join(w.ident for w in later)
                      + (f"{'; then ' if later else ''}the mission's Later list: {', '.join(w.ident for w in rep.later)}" if rep.later else ""))
@@ -319,13 +339,14 @@ def card_workstreams(rep: mc.TopicReport, order: list[str] | None, count: int,
 
 
 ORDER_LABEL = "- **Order** (the operator's; land in this order):"
+CONTRACT_LABEL = "- **Workstream** (bound by the evidence contract):"
 PLAN_LABEL = "- **Order** (the topic's plan, `work/README.md`; start each owner from its brief, under the folder):"
 CHOICE_LABEL = "- **Workstreams** (active, approved, then open; not a priority order: choose by scorecard movement):"
 
 
 def render_card(n: int, home: Path, cid: str, topic: str, rep: mc.TopicReport, title: str, text: str,
                 others: dict[str, int], read_first: str | None, order: list[str] | None, notes: str | None,
-                count: int, cap: int) -> tuple[str, dict]:
+                count: int, cap: int, *, contracted=False) -> tuple[str, dict]:
     tdir = home / "topics" / topic
     plan = [] if order else plan_order(tdir, rep)
     briefs = dict(plan)
@@ -338,16 +359,23 @@ def render_card(n: int, home: Path, cid: str, topic: str, rep: mc.TopicReport, t
     ]
     if read_first:
         lines.append(f"- **Read first:** `{read_first}`")
-    lines.append(ORDER_LABEL if order else PLAN_LABEL if plan else CHOICE_LABEL)
-    lines += [f"  {i}. **{w.ident}** ({' '.join(w.magnitude.split())}): {' '.join(w.showcase.split())}"
-              + (f" Brief: `{briefs[w.ident]}`." if briefs.get(w.ident) else "")
-              for i, w in enumerate(chosen, 1)]
-    lines += mission_facts(rep, text, chosen, others, cap)
+    lines.append(CONTRACT_LABEL if contracted else ORDER_LABEL if order else PLAN_LABEL if plan else CHOICE_LABEL)
+    for i, workstream in enumerate(chosen, 1):
+        brief = briefs.get(workstream.ident)
+        default_brief = tdir / "work" / workstream.ident / "BRIEF.md"
+        if not brief and default_brief.is_file():
+            brief = default_brief
+        showcase = " ".join(workstream.showcase.split())
+        label = "Full mission showcase for context: " if contracted else ""
+        line = f"  {i}. **{workstream.ident}** ({' '.join(workstream.magnitude.split())}): {label}{showcase}"
+        lines.append(line + (f" Brief: `{brief}`." if brief else ""))
+    lines += mission_facts(rep, text, chosen, others, cap, contracted=contracted)
     lines.append("- **Feedback:** see `FEEDBACK.md` beside this charter; apply this topic's entries before staffing.")
     if notes:
         lines += ["", "Operator's notes for this card, verbatim:", "", notes.strip("\n")]
     card = {"topic": topic, "mode": rep.mode, "order": [w.ident for w in chosen],
-            "order_source": "operator" if order else "plan" if plan else "mission", "read_first": read_first, "clause_cap": cap}
+            "order_source": "contract" if contracted else "operator" if order else "plan" if plan else "mission",
+            "read_first": read_first, "clause_cap": cap}
     return "\n".join(lines) + "\n", card
 
 
@@ -388,11 +416,47 @@ def owner_split(workstreams: list[int]) -> list[int]:
     return split
 
 
+def closeout_instructions(spec, home, cid):
+    command = f"python3 -I {SCRIPTS / 'closeout.py'} --home {home}"
+    if not spec.get("closeout"):
+        return {"closeout_block": "", "closeout_wait": "", "closeout_review": "",
+                "closeout_finish": f"\n   Record how it ended: `{command} settle {cid} --receipt <draft.json>` with `status` landed "
+                                   "(cite the topic evidence that verifies it) or incomplete (`owner` and `next`: what the topic does next), "
+                                   "`reason`, `evidence` paths, `activity_start`, `activity_end` and `recorded_by`.\n  ",
+                "closeout_lead": " (30 minutes before allowance end)"}
+    targets = "\n".join(
+        f"- `{t['topic']}/{t['id']}` → portfolio gate `{t['portfolio_gate']}`. Owner {t['owner']}. "
+        f"Next task: {t['next_task']}. Evidence: `{t['evidence_path']}`. Landing test: {t['landing_test']}."
+        for t in spec["landing_targets"]
+    )
+    return {
+        "closeout_block": f"\n## Evidence contract\n\n{targets}\n\n"
+                          "Work on these targets only. `PACKET.json` carries their bindings. Use the verified launch "
+                          "and packet allowance for the deadline and its hard midpoint. "
+                          "Plan an evidence artifact specific to this window and retain the reviewed bytes. "
+                          "A negative finding can pass a test for adequate evidence of that finding. "
+                          "Record the outcome separately from the test and preserve any outstanding gate. "
+                          "Use step 7 before ending this commission.\n",
+        "closeout_wait": ", or the hard midpoint before it has been reviewed",
+        "closeout_lead": " (one quarter of the allowance before its end, capped at 30 minutes)",
+        "closeout_review": f" Stop new work at the hard midpoint. Within 15 minutes run `{command} midpoint {cid} --receipt <draft.json>`. "
+                           "The draft is `{\"reviews\":[{\"topic\":\"…\",\"landing_test_result\":\"passed|failed|missing|unknown\"}]}` with one row per topic. "
+                           "The writer runs the pinned verifier for tested results. Continue only targets with a passing review.",
+        "closeout_finish": f"\n   Run `{command} write {cid} --receipt <draft.json>` before pausing the goal. "
+                           "The draft is a `returns` list with one row per topic and fields `topic`, `outcome` "
+                           "(positive, negative, partial, unknown), `landing_test_result` (passed, failed, missing, unknown), "
+                           "`disposition` (accept, continue, rescope, hold, stop), `owner`, `next_date` (YYYY-MM-DD) and `reason`. "
+                           "Use `unknown` for incomplete proof. Positive outcomes require a passing midpoint. "
+                           "Use `negative` with `stop` for confirmed findings that end the inquiry.\n  ",
+    }
+
+
 def compose(home: Path, spec: dict, cid: str, cap: int, most: int | None = None) -> tuple[dict[str, str], list[dict], list[dict]]:
     """Render charter, stance and kernel. Returns texts, cards and mission errors."""
     limits = load_limits()
     errors: list[dict] = []
     cards_md, cards, titles, open_hours = [], [], [], []
+    contracted = bool(spec.get("closeout"))
     for n, topic in enumerate(spec["topics"], 1):
         rep, title, text = read_mission(home, topic)
         errors += [{"code": "mission_error", "message": f"{topic}: {e}"} for e in rep.errors]
@@ -401,7 +465,8 @@ def compose(home: Path, spec: dict, cid: str, cap: int, most: int | None = None)
         others = {t: i for i, t in enumerate(spec["topics"], 1) if t != topic}
         md, card = render_card(n, home, cid, topic, rep, title, text, others, spec["read_first"].get(topic),
                                spec["order"].get(topic), spec["card_notes"].get(topic),
-                               most or default_count(len(spec["topics"]), limits["packet"]["ordered_workstreams_max"]), cap)
+                               most or default_count(len(spec["topics"]), limits["packet"]["ordered_workstreams_max"]), cap,
+                               contracted=contracted)
         cards_md.append(md)
         cards.append(card)
         titles.append(title)
@@ -421,9 +486,9 @@ def compose(home: Path, spec: dict, cid: str, cap: int, most: int | None = None)
                for w in needs_you.waiting_answers(home / "topics" / t, [], dt.datetime.now(dt.timezone.utc))]
     values = {
         "answers_line": (f"{len(waiting)} wait at build: {', '.join(waiting)}" if waiting else "none wait at build"),
-        "setpoint": (f"land the {listed} listed showcases within {spec['allowance_hours']} h of the first owner start and move two "
+        "setpoint": (f"test the {listed} bound workstream targets within {spec['allowance_hours']} h and record the observed result."
+                     if contracted else f"land the {listed} listed showcases within {spec['allowance_hours']} h of the first owner start and move two "
                      f"scorecard dimensions per topic. Last 10 days: {recent} landed on these topics (mission status cells, `history.py`)."),
-        "order_phrase": phrase,
         "kernel_order": " in order" if ordered == len(cards) else " (in order where given)" if ordered else "",
         "title": f"Research commission {cid} — {' · '.join(titles)}",
         "commission_id": cid,
@@ -460,6 +525,13 @@ def compose(home: Path, spec: dict, cid: str, cap: int, most: int | None = None)
         "owner_model": spec["supervisor_model"] if spec["owner_model_tier"] == "inherit" else spec["owner_model_tier"],
         "watch_args": " ".join(f"--watch {home / 'topics' / t / 'runs' / cid}" for t in spec["topics"]),
         "start_date": f"{today():%Y-%m-%d}",
+        "window_destination": (
+            "Carry each bounded task to its exact evidence and disposition. Keep the full workstream open until its full mission showcase passes."
+            if contracted else f"Every card lands the showcases listed for it below, {phrase}, or a fresh challenger\n"
+            "returns `NONE` for one. When a workstream lands or must wait, its owner takes the next one on the\n"
+            "card, then the mission's next open row or Later line, never a smaller one."),
+        "waiting_workstream": ("the owner pauses that target" if contracted else "the owner takes the next workstream"),
+        **closeout_instructions(spec, home, cid),
         **{k: str(v) for k, v in PATHS.items()},
     }
     stance_t = (TEMPLATES / "stance.txt").read_text(encoding="utf-8")
@@ -712,7 +784,7 @@ def check_cards(home: Path, charter: str, topics: list[str]) -> list[dict]:
         rf = re.search(r"Read first:\*\*\s*`?([^`\s]+)", sec)
         order = None
         path = home / "topics" / topic / "MISSION.md"
-        labels = {"operator": ORDER_LABEL, "plan": PLAN_LABEL, "mission": CHOICE_LABEL}
+        labels = {"operator": ORDER_LABEL, "plan": PLAN_LABEL, "mission": CHOICE_LABEL, "contract": CONTRACT_LABEL}
         source = next((k for k, label in labels.items() if label in sec), None)
         if source:  # a card built from templates/: its list, not the notes, is the order
             listed = sec.split(labels[source], 1)[1].split("\n\n", 1)[0]
@@ -742,8 +814,20 @@ def cmd_check(home: Path, cid: str) -> dict:
     topics: list[str] = []
     if packet:
         try:
-            topics = list(json.loads(packet)["spec"]["topics"])
-        except (ValueError, KeyError, TypeError):
+            stored = json.loads(packet)
+            spec = stored["spec"]
+            topics = list(spec["topics"])
+            if spec.get("closeout") is not None:
+                if spec["closeout"] != closeout.CLOSEOUT or stored.get("commission_id") != cid:
+                    raise ValueError("closeout contract or commission identity differs")
+                targets = closeout.validate_targets(spec.get("landing_targets"), spec["topics"], contracted=True)
+                for target in targets.values():
+                    closeout.verifier_file(home, target)
+                if spec.get("order") != {topic: [target["id"]] for topic, target in targets.items()}:
+                    raise ValueError("packet order differs from the evidence contract")
+        except ValueError as exc:
+            errors.append({"code": "invalid_packet", "message": f"PACKET.json: {exc}"})
+        except (KeyError, TypeError):
             errors.append({"code": "invalid_packet", "message": "PACKET.json is not research-desk.packet/v1"})
     if not topics:
         for t in re.findall(r"topics/([a-z0-9][a-z0-9._-]*)/MISSION\.md", texts["charter"] or ""):

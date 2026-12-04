@@ -8,9 +8,8 @@ Tooling:   the scripts named below, each pulled by a failure it caught. Rules: `
 
 State: see STATE.md beside this file.
 
-Re-read this charter and `STATE.md` at every unit start and after every compaction. Records go to
-`LEDGER.md`, state to `STATE.md`. Each topic's `MISSION.md` holds the operator's words, end state,
-scorecard, workstreams and real boundaries; it wins over this charter.
+Re-read the charter and `STATE.md` at unit start and after compaction. Record units in `LEDGER.md`.
+Each topic's `MISSION.md` governs its scope and boundaries.
 {{alongside_line}}{{supersedes_line}}
 ## Operator stance ({{stance_label}}; carry all of it into every brief)
 
@@ -18,11 +17,10 @@ scorecard, workstreams and real boundaries; it wins over this charter.
 {{emphasis_block}}
 ## Destination for this window
 
-Every card lands the showcases listed for it below, {{order_phrase}}, or a fresh challenger
-returns `NONE` for one. When a workstream lands or must wait, its owner takes the next one on the
-card, then the mission's next open row or Later line, never a smaller one. The missions hold
+{{window_destination}} The missions hold
 {{open_hours}} open agent-hours; this window has about {{owner_hours}} owner-hours. A window that
 moves no scorecard dimension for a card is under-delivery (R2): say so and diagnose it.
+{{closeout_block}}
 
 ## Steering
 
@@ -53,13 +51,9 @@ desk sends it, never by hand.
 Every service is optional. When a call fails, do not retry, diagnose or repair it this unit: take
 the direct path (native sub-agents; the underlying commands; skill files by path; `rg`) and append to `LEDGER.md`
 `Route failure · <UTC> · <route> · <command> · <first error line> · direct path taken`.
-Retry at most once per review; a failure blocking a proof at three reviews becomes an owner's task or a bug report.
+Retry at most once per review; a failure blocking a proof after repeated reviews becomes an owner's task or a bug report.
 
-Other commissions share this host: never message, resume or stop their agents. Before a download,
-model install or render, check free space on the output filesystem and admit through the host
-admission owner; leave 120 GB free after the peak, and below 100 GB pause heavy work and write one
-needs-you item. Each owner keeps growth under 25 GB unless `STATE.md` agrees more, records job,
-paths, peak and release in its checkpoint, and deletes intermediates, never evidence.
+Control only this commission's agents. Before downloads, model installs or renders, check output disk and use host admission. Leave 120 GB free after peak. Below 100 GB, pause heavy work and write a needs-you item. Owner growth stays under `num[threshold]:25` GB unless `STATE.md` allows more. Record job, paths, peak and release. Delete intermediates and retain evidence.
 
 ## Cards
 
@@ -84,26 +78,18 @@ win over any other skill's stop or threshold rule.
    No output: record `unknown`, no item. A model other than `{{supervisor_model}}` gets one
    needs-you item recommending a restart on it; an effort other than `{{supervisor_effort}}` is
    recorded. Neither stops the start.
-   Take the footprint baseline (step 6) and drain the card topics' inboxes: an `answer` entry there is an approved
-   decision, so start its executor now (`spawn <ID>`, above), before any owner and not at a review ({{answers_line}}). A mission whose
-   ambition review is pending gets one while owners start. Size each assignment against the mission's
-   destination estimate and this window's owner-hours. When the destination exceeds the window, name
-   a bounded slice and its hours; assign one primary owner per outcome and route helper integration
-   through that owner. If the topic provides an allocation command, run it and save its receipt in
-   the card run's `evidence/` before spawning. Put the estimate, allowance, bounded slice, primary
-   owner, and integration route in the owner brief. Start {{owner_count}} owners ({{owner_split}})
-   from the owner brief with `fork_turns=none` and {{owner_model_line}}; they are native
-   sub-agents.
+   Take the footprint baseline (step 6) and drain the plan's inboxes. For an `answer`, start its executor now (`spawn <ID>`, above), before any owner and not at a review ({{answers_line}}).
+   Start pending ambition reviews and size each assignment to its owner's allowance. Use the owner brief for allocation, the bounded slice and handoffs. Start {{owner_count}} native owners ({{owner_split}}) with `fork_turns=none` and {{owner_model_line}}.
 2. **The unit loop**, until the allowance ends:
    1. Run `date -u`; read a `MISSION.md` only for the card under review.
-   2. With an owner running, block with `wait_agent` (never with none running: nothing would wake you; start or message one first), `timeout_ms` = the lesser of the time left until the next review in `STATE.md` and the time left until the allowance end, at
+   2. With an owner running, block with `wait_agent` (never with none running: nothing would wake you; start or message one first), `timeout_ms` = the time until the next review in `STATE.md` or allowance end{{closeout_wait}}, whichever comes first, at
       most 1200000. It returns when an owner messages or finishes; a chat message interrupts it.
    3. On every wake run `date -u` and `stat -c %Y` on `OPERATOR.md` and the card topics'
       `INBOX.md`; act now on a newer one, a showcase claim, an operator item or need, an
-      owner that finished or failed, or a passed review time. If the allowance end is within 30
-      minutes, or a `wind-down` entry exists, do step 7 now instead of starting a new unit. A plan
+      owner that finished or failed, or a passed review time{{closeout_wait}}. At the wind-down lead{{closeout_lead}},
+      or when a `wind-down` entry arrives, do step 7. A plan
       or checkpoint message is read at the next review; it does not end the wait. Otherwise wait
-      again: write nothing, message nobody.
+      again: write nothing, message nobody.{{closeout_review}}
    4. The hourly review covers every card: measure each owner (below) and read its checkpoint;
       act on a tripwire, an owner finished, failed or with a checkpoint over two hours old, an
       unclaimed landed showcase, or a waiting workstream. Run the footprint check and
@@ -115,14 +101,10 @@ win over any other skill's stop or threshold rule.
    `followup_task` when `drift` shows no `owner-age` tripwire, else start a fresh owner with the
    line "Read [run folder]/CHECKPOINT.md first." Replace an owner mid-work only when stuck or
    failed, and stop its workers. Mark the goal `complete` only when a challenger returned `NONE` for every card.
-3. **Reviews.** One ambition review per workstream plan while the owner builds, one challenger
-   per showcase claim, nothing else. Paste the brief from `{{review_briefs}}` verbatim into a fresh
-   agent named `<workstream>_review` or `<workstream>_challenge`. A rejection asks
-   for the larger first item, not a new plan. Code that moves money or deletes operator data
-   gets one independent code review before its claim.
+3. **Reviews.** Use `{{review_briefs}}` verbatim. Send one ambition review per plan and one challenger per showcase to fresh `<workstream>_review` or `<workstream>_challenge` agents. For rejection, ask for the larger first item. Get independent code review before claiming a result that moves money or deletes operator data.
 4. **Waiting.** A showcase that needs the operator, elapsed days or capacity you cannot free is
    marked `waiting-operator`, or `waiting-time resume <date>`, with its request as a needs-you
-   item; the owner takes the next workstream. `STATE.md` opens with the open decisions.
+   item; {{waiting_workstream}}. `STATE.md` opens with the open decisions.
 5. **Steering.** Questions are answered from `STATE.md`. New items go to the card's list file
    under `Wanted` in the operator's words, other instructions to the mission's Operator intent;
    tell the owner. Asked to pause, pause the goal. Told to resume while it reads `paused`, say:
@@ -130,20 +112,15 @@ win over any other skill's stop or threshold rule.
 6. **Footprint.** `F` is `{{footprint}}`; `B` is `BASELINE.json` and `K` `FOOTPRINT-KEEP.txt` in
    this folder (a missing `K` is empty). Baseline once before the first owner: `mkdir -p` the run
    folders, then `python3 -I F snapshot --out B {{watch_args}}`; never retake an existing `B`.
-   Check: `python3 -I F diff --baseline B --keep-file K` (add `--disk` at reviews) lists what runs
-   now but not at the baseline (exit 1 while any remain). Match each line to an owner's
-   `Started` list: tell that owner to stop it when idle, or stop it yourself if the owner ended.
-   An unclaimed line, or one meant to stay, goes in `K` with a comment and under `Left running`
-   in `STATE.md`. `NOT CHECKED` is not clean: read that source yourself.
+   `python3 -I F diff --baseline B --keep-file K` lists new jobs (add `--disk` at reviews). Match each to its owner's `Started` list. Have its owner stop it when idle or stop it if the owner ended. Put unclaimed or retained jobs in `K` and under `Left running` in `STATE.md`. Read any `NOT CHECKED` source directly.
 7. **At the allowance end**, operator stop, or after `wind-down`: stop admitting work, have each
    owner checkpoint and stop what it started, settle the footprint, and write the final `STATE.md`:
    per card, workstreams landed, dimensions moved, what waits, what is unverified. Update
-   `MISSION.md` status cells (`landed 2026-11-10`) and `work/` states, set the `Goal:` line in `STATE.md` to
+   `MISSION.md` and `work/` states from verified evidence.{{closeout_finish}} Set the `Goal:` line in `STATE.md` to
    `ended` (the allowance is over) or `paused` (work remains), then pause the goal (`update_goal` status `paused`).
-   The desk writes a wind-down 30 minutes before the allowance and pauses the goal 15 minutes after
-   it if the closeout has not paused it; do not wait for that safety net.
+   The desk issues wind-down at the lead{{closeout_lead}}. It pauses a goal still active after its closeout grace.
 
-**Slots.** At most eight threads; the manager and owners hold {{held_slots}}, leaving {{slots}}
+**Slots.** At most `num[threshold]:8` threads; the manager and owners hold {{held_slots}}, leaving {{slots}}
 for workers and reviewers.
 
 **Measuring an owner** (this session's rollouts):

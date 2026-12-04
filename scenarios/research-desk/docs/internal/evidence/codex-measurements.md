@@ -21,9 +21,9 @@ upgrade with `research-desk launch-test`.
   ends (session 3).
 - **Re-sending the stance takes a kept slot.** Retention looks budget-based, not "the newest
   eight": one real session (2cf9ccfd-8dbf-408e-bd7d-9cb046589f6c) kept all 24 typed operator
-  messages across seven compactions. The charter's stance limit is unchanged.
+  messages across repeated compactions. The charter's stance limit is unchanged.
 - **Both commands apply to a goal in any state.** Resuming a completed goal starts it again.
   So the desk pauses only an active goal and resumes only a paused one.
 - **A goal that never completes loops.** In the design probe, a goal whose work was already
-  done started about 90 tasks in two minutes. The launch test therefore uses a kernel that
+  done started about a hundred tasks in a short burst. The launch test therefore uses a kernel that
   completes at once.

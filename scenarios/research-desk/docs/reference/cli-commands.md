@@ -7,8 +7,8 @@
   global flags and built-ins (`status`, `configure`) come from `cli-core`.
 - `research-desk --help` on the installed CLI.
 
-Every domain group is flat: commands dispatch at the top level (`research-desk now`). This
-file does not restate them.
+Every domain group is flat: commands dispatch at the top level (`research-desk now`). The
+command list lives only in that manifest.
 
 ## Cross-References
 

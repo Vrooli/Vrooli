@@ -132,6 +132,7 @@ func newWiring(getenv func(string) string) *wiring {
 	resolver := capabilities.DefaultResolver()
 	w.resolver = resolver
 	w.registry = w.loadRegistry(resolver)
+	pageWriter := newPageWriter(w.registry, resolver)
 	w.courier = &courier.Courier{
 		Reader: w.reader,
 		Writer: w.writer,
@@ -141,9 +142,10 @@ func newWiring(getenv func(string) string) *wiring {
 			// Notification Hub shows the desk its own asks to its ask-reader service identity only.
 			AskReader: askreader.NewTokens(courier.Source, askReaderCredential),
 		},
-		PageWriter: newPageWriter(w.registry, resolver),
-		Clock:      deps.Clock,
-		Logger:     log.Default(),
+		PageWriter:  pageWriter,
+		PageChecker: pageWriter.Checker,
+		Clock:       deps.Clock,
+		Logger:      log.Default(),
 	}
 	w.webConsole = &peer.Peer{Name: "web-console", BaseURL: capabilities.Reach(w.registry, resolver, "web-console"), Credential: webConsoleAuthorization(newWebConsoleTokens(authorityWebConsoleCredential))}
 	w.launch = &launch.Service{

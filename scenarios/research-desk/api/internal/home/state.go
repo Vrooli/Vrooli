@@ -39,8 +39,11 @@ type stateInput struct {
 	Now time.Time
 	// Unlisted is why the commission folder cannot be listed; its state is
 	// then unknown whatever else is found.
-	Unlisted       string
-	Discarded      bool
+	Unlisted  string
+	Discarded bool
+	// Settled is the rule text when SETTLEMENT.json or CLOSURE.json records
+	// how the commission ended; empty otherwise.
+	Settled        string
 	PacketComplete bool
 	HasLaunch      bool
 	HasRelated     bool
@@ -77,6 +80,9 @@ func deriveState(in stateInput) (State, string) {
 		return StateEnded, "discarded in LAUNCH.json"
 	case exact != nil && exact.GoalStatus == "complete":
 		return StateEnded, "goal marked complete"
+	case in.Settled != "" && (exact == nil || (in.ProcsKnown && !in.WindowOpen)):
+		// A recorded disposition ends a commission no open window contradicts.
+		return StateEnded, in.Settled
 	case exact != nil && in.AllowanceEnd.Known && in.Now.After(in.AllowanceEnd.Value) && in.ProcsKnown && !in.WindowOpen:
 		return StateEnded, "allowance ended and no manager window is open"
 	case exact == nil && in.PacketComplete && !in.HasRelated && !in.HasLaunch && in.NotStarted.Known:

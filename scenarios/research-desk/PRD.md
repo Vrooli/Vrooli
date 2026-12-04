@@ -9,7 +9,7 @@
 
 - **Purpose**: Give the operator one place, usable from a phone, to configure, launch, watch, steer and review supervised research commissions, while the research itself keeps running exactly as it does today when this scenario is stopped, broken or absent. The desk is a launcher, a lens and a courier; it is never in the loop.
 - **Primary users/verticals**: The Vrooli operator who commissions long supervised research windows (Codex supervisor sessions in Web Console driving lower-powered owner agents over `~/.vrooli/research` topics); secondarily, agents that build commission packets or run operator review sessions through the research skills this scenario owns.
-- **Deployment surfaces**: Go API (read-mostly projection of the research home plus three narrow writers), `research-desk` CLI with the same operations, phone-first React UI on the tunnel hostname, and the scenario-owned research skills (`research-coordination`, `adaptive-research`, `local-experimentation`, `research-review`).
+- **Deployment surfaces**: Go API (read-mostly projection of the research home plus narrow writers), `research-desk` CLI with the same operations, phone-first React UI on the tunnel hostname, and the scenario-owned research skills (`research-coordination`, `adaptive-research`, `local-experimentation`, `research-review`).
 - **Value promise**: Launching a commission drops from about five minutes of agent conversation to one action with the best-known setup every time; the operator can answer 'what research is moving, when was this topic last active, which supervisors are running' at a glance; decisions reach the operator and answers get back without a single message entering a supervisor's conversation; and nothing about research becomes more fragile.
 
 ## 🎯 Operational Targets
@@ -18,7 +18,7 @@
 
 ### 🔴 P0 – Must ship for viability
 
-- [ ] OT-P0-001 | One-action launch | Choose topics, allowance and emphasis and receive a complete packet (charter, stance message, goal kernel) with size gates, launched into a Web Console Codex session automatically or shown as two messages to paste.
+- [ ] OT-P0-001 | One-action launch | Choose topics, allowance and emphasis and receive a complete packet (charter, stance message, goal kernel) with size gates, launched into a Web Console Codex session automatically or shown as messages to paste.
 - [ ] OT-P0-002 | Clean-start verdict | Before launch, state per selected topic whether an earlier commission touches it, its observed state (live, paused, limited, stopped, ended, prepared, unknown), and what this launch does about it; refuse to double-supervise a live topic unless the operator explicitly runs alongside.
 - [ ] OT-P0-003 | Discard and relaunch | A bad start is stopped (never deleted), verified inactive, marked discarded with the operator's reason, and relaunched as a new commission rebuilt from the same packet inputs, superseding the old one.
 - [ ] OT-P0-004 | Activity projection | Show active research, last activity per topic, running supervisors, the topics each supervises and commissions overlapping in time, derived only from research-home files and harness session records, with unknown where a value cannot be derived; allow evidence-backed historical dispositions to persist separately from current worker/session state.
@@ -57,7 +57,7 @@
 - Required resources: None. No database or shared resource is required.
 - Scenario dependencies: All optional lenses: web-console (automatic launch and control; manual launch works without it), notification-hub (decision courier; the UI answers directly when it is down), prompt-manager (skill registry projection of the owned skills; direct file paths always work). Agent Manager, Program Runtime and Search Hub are not used.
 - Operational risks: Codex session-home layout changes (mitigated by one reader module and unknown fallbacks); a desk bug writing a supervisor-owned file (mitigated by a single write allow-list checked in tests); duplicate skill IDs during the skills move taking the registry offline (mitigated by an atomic move with a compatibility path that the registry skips); session delete in Web Console destroying transcripts (the desk never deletes sessions).
-- Launch sequencing: 1) design and file contract; 2) API and CLI proven read-only against the real research home and the 25 existing commissions; 3) packet builder and manual launch; 4) automatic launch proven on one throwaway session; 5) courier; 6) phone UI; 7) skills move and research-review (a second owner may run this in parallel from step 1); 8) stop test during a real commission.
+- Launch sequencing: 1) design and file contract; 2) API and CLI proven read-only against the real research home and the existing commissions; 3) packet builder and manual launch; 4) automatic launch proven on one throwaway session; 5) courier; 6) phone UI; then skills move and research-review (a second owner may run this in parallel from step 1); finally the stop test during a real commission.
 
 ## 🎨 UX & Branding
 

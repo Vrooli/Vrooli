@@ -27,7 +27,7 @@ Use this document to answer:
 
 ## Known Constraints
 
-- Vite production builds may process thousands of modules and take
+- Vite production builds may process the full module graph and take
   several minutes.
 - Performance budgets for real product workflows must be defined after
   domains and UX flows are known.

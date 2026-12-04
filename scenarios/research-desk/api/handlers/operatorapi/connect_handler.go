@@ -431,8 +431,8 @@ func (h *handler) SettleHistoricalState(ctx context.Context, req *connect.Reques
 		return nil, h.fail("settle historical state", home.Cause(home.ErrInvalid, errors.New("as_of must be a valid timestamp")))
 	}
 	status := home.HistoricalStatus(msg.Status)
-	if !status.Valid() {
-		return nil, h.fail("settle historical state", home.Cause(home.ErrInvalid, errors.New("status must be prepared, closed, closed_partial or continued_elsewhere")))
+	if !status.Valid() || status == home.SettledLanded || status == home.SettledIncomplete || status == home.SettledSuperseded {
+		return nil, h.fail("settle historical state", home.Cause(home.ErrInvalid, errors.New("status must be prepared, closed, closed_partial or continued_elsewhere; landed, incomplete and superseded are recorded with closeout.py settle")))
 	}
 	snap, err := h.snapshot(ctx)
 	if err != nil {

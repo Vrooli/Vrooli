@@ -75,7 +75,7 @@ func TestListNeedsYouIncludesObservationTime(t *testing.T) {
 	}
 }
 
-func TestSettleHistoricalStatePersistsCitationsWithoutEndingWorkerState(t *testing.T) {
+func TestSettleHistoricalStatePersistsCitationsAndEndsAQuietCommission(t *testing.T) {
 	h, research := newHandler(t)
 	at := time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC)
 	activityStart, activityEnd := at.Add(-time.Hour), at.Add(-time.Minute)
@@ -93,8 +93,8 @@ func TestSettleHistoricalStatePersistsCitationsWithoutEndingWorkerState(t *testi
 		t.Fatal(err)
 	}
 	c, err := snap.Find(commission)
-	if err != nil || c.State != home.StateUnknown || c.HistoricalSettlement == nil || c.HistoricalSettlement.Evidence[0] != "cohorts/"+commission+"/README.md" {
-		t.Fatalf("historical record persists without changing derived worker state: %+v %v", c, err)
+	if err != nil || c.State != home.StateEnded || !strings.Contains(c.StateRule, "records it as landed") || c.HistoricalSettlement == nil || c.HistoricalSettlement.Evidence[0] != "cohorts/"+commission+"/README.md" {
+		t.Fatalf("a recorded disposition ends a commission with no open window and keeps its citations: %+v %v", c, err)
 	}
 	if _, err := os.Stat(filepath.Join(research, "cohorts", commission, home.SettlementFile)); err != nil {
 		t.Fatalf("durable record missing: %v", err)

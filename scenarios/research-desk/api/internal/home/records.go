@@ -21,6 +21,7 @@ const (
 	LedgerFile     = "LEDGER.md"
 	BaselineFile   = "BASELINE.json"
 	SettlementFile = "SETTLEMENT.json"
+	CloseoutFile   = "CLOSEOUT.json"
 	// ClosureFile is the free-form closure record cohorts wrote before
 	// SETTLEMENT.json existed.
 	ClosureFile = "CLOSURE.json"
@@ -46,11 +47,23 @@ type HistoricalSettlement struct {
 	RecordedBy    string     `json:"recorded_by"`
 	Reason        string     `json:"reason"`
 	Evidence      []string   `json:"evidence"`
+	// Owner and Next say who acts and what the topic does next; an
+	// incomplete disposition needs both (FILE-CONTRACT.md §3a).
+	Owner        string `json:"owner,omitempty"`
+	Next         string `json:"next,omitempty"`
+	SupersededBy string `json:"superseded_by,omitempty"`
 }
 
 type HistoricalStatus string
 
+// Settlement statuses. landed, incomplete and superseded are the
+// dispositions closeout.py settle writes; the older four keep their recorded
+// meaning (closed reads as landed, closed_partial as incomplete,
+// continued_elsewhere as superseded, prepared as never started).
 const (
+	SettledLanded                HistoricalStatus = "landed"
+	SettledIncomplete            HistoricalStatus = "incomplete"
+	SettledSuperseded            HistoricalStatus = "superseded"
 	HistoricalPrepared           HistoricalStatus = "prepared"
 	HistoricalClosed             HistoricalStatus = "closed"
 	HistoricalClosedPartial      HistoricalStatus = "closed_partial"
@@ -59,10 +72,28 @@ const (
 
 func (s HistoricalStatus) Valid() bool {
 	switch s {
-	case HistoricalPrepared, HistoricalClosed, HistoricalClosedPartial, HistoricalContinuedElsewhere:
+	case SettledLanded, SettledIncomplete, SettledSuperseded,
+		HistoricalPrepared, HistoricalClosed, HistoricalClosedPartial, HistoricalContinuedElsewhere:
 		return true
 	default:
 		return false
+	}
+}
+
+// Disposition is the status in the shared words: landed, incomplete,
+// superseded or not-started.
+func (s HistoricalStatus) Disposition() string {
+	switch s {
+	case HistoricalClosed:
+		return string(SettledLanded)
+	case HistoricalClosedPartial:
+		return string(SettledIncomplete)
+	case HistoricalContinuedElsewhere:
+		return string(SettledSuperseded)
+	case HistoricalPrepared:
+		return "not-started"
+	default:
+		return string(s)
 	}
 }
 
@@ -81,8 +112,14 @@ func ReadHistoricalSettlement(path string) (*HistoricalSettlement, error) {
 	if (record.ActivityStart == nil) != (record.ActivityEnd == nil) || (record.ActivityStart != nil && record.ActivityEnd.Before(*record.ActivityStart)) {
 		return nil, fmt.Errorf("%s has an incomplete or reversed activity interval", path)
 	}
-	if record.Status != string(HistoricalPrepared) && record.ActivityStart == nil {
+	// A packet that never ran has no interval: a legacy prepared settlement,
+	// or a superseded one that names the packet replacing it.
+	unrun := record.Status == string(HistoricalPrepared) || (record.Status == string(SettledSuperseded) && strings.TrimSpace(record.SupersededBy) != "")
+	if !unrun && record.ActivityStart == nil {
 		return nil, fmt.Errorf("%s needs a cited activity interval for a completed disposition", path)
+	}
+	if record.Status == string(SettledIncomplete) && (strings.TrimSpace(record.Owner) == "" || strings.TrimSpace(record.Next) == "") {
+		return nil, fmt.Errorf("%s records an incomplete disposition without its owner and next step", path)
 	}
 	return &record, nil
 }
@@ -211,6 +248,7 @@ type PacketRecord struct {
 // PacketRecord.Spec.
 type PacketSpec struct {
 	Topics           []string `json:"topics"`
+	Closeout         string   `json:"closeout"`
 	StanceQuotes     []string `json:"stance_quotes"`
 	AllowanceHours   int      `json:"allowance_hours"`
 	SupervisorModel  string   `json:"supervisor_model"`

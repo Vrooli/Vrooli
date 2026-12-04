@@ -83,7 +83,9 @@ func deskAsk(id string) *convv1.Ask {
 }
 
 func TestTheDeskReadsItsAsksBackAsItsAskReaderService(t *testing.T) {
-	stub := &hubStub{askReaderOK: "desk-token", asks: []*convv1.Ask{deskAsk("a1")}}
+	input := deskAsk("a1")
+	input.QualityGrade, input.QualitySummary = "needs_work", "The explainer repeats the decision cover."
+	stub := &hubStub{askReaderOK: "desk-token", asks: []*convv1.Ask{input}}
 	hub := deskHub(t, stub, deskTokens(func(context.Context) (string, error) { return "issued-credential", nil }))
 	asks, err := hub.Asks(context.Background(), AskPrefix)
 	if err != nil {
@@ -91,6 +93,9 @@ func TestTheDeskReadsItsAsksBackAsItsAskReaderService(t *testing.T) {
 	}
 	if len(asks) != 1 || asks[0].ID != "a1" || asks[0].Key != testSpec.Key {
 		t.Fatalf("asks read back = %+v", asks)
+	}
+	if asks[0].QualityGrade != input.QualityGrade || asks[0].QualitySummary != input.QualitySummary {
+		t.Fatalf("the Hub readiness should reach the source owner: %+v", asks[0])
 	}
 	if got := asks[0].AttachmentNotes; len(got) != 1 || got[0] != (AttachmentNote{Attachment: "redesign", Path: "regions/nav-main.json", Note: "Keep this navigation visible on a phone."}) {
 		t.Fatalf("the packet region path and operator text must survive the Hub read: %+v", got)

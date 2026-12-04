@@ -115,7 +115,7 @@ func TestAnItemWithAnExplainerGoesOutWithItsPage(t *testing.T) {
 		t.Fatalf("the ask carries the page the item names: %+v", r.hub.raised)
 	}
 	spec := r.hub.raised[0]
-	if !strings.Contains(spec.TechnicalDetails, "Explainer: "+path+" (sha256 ") {
+	if !strings.Contains(spec.TechnicalDetails, "Explainer: sha256 ") {
 		t.Fatalf("the technical details name the page and its hash:\n%s", spec.TechnicalDetails)
 	}
 	if strings.Contains(spec.BigPicture, "page.html") {

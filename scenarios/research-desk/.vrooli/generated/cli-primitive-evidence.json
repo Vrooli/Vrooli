@@ -9,150 +9,175 @@
     {
       "path": "answer",
       "command": "answer",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.Answer",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "build",
       "command": "build",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.Build",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "changes",
       "command": "changes",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetChanges",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "commission",
       "command": "commission",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetCommission",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "commissions",
       "command": "commissions",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.ListCommissions",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "control",
       "command": "control",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.Control",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "courier",
       "command": "courier",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.SetCourier",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "courier-test",
       "command": "courier-test",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.TestCourier",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "enable-steering",
       "command": "enable-steering",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.EnableSteering",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "feedback",
       "command": "feedback",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.AddStewardFinding",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch",
       "command": "launch",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.Launch",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch-messages",
       "command": "launch-messages",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch-options",
       "command": "launch-options",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch-status",
       "command": "launch-status",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.GetLaunch",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch-test",
       "command": "launch-test",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.TestLaunch",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "launch-test-status",
       "command": "launch-test-status",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "mark-seen",
       "command": "mark-seen",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.MarkSeen",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "needs-you",
       "command": "needs-you",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.ListNeedsYou",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "now",
       "command": "now",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.GetOverview",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "preflight",
       "command": "preflight",
+      "binding": "vrooli.research_desk.v1.launch.LaunchService.Preflight",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "reviews",
       "command": "reviews",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.ListReviews",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "say",
       "command": "say",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.AddEntry",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "settle-historical-state",
       "command": "settle-historical-state",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.SettleHistoricalState",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "topics",
       "command": "topics",
+      "binding": "vrooli.research_desk.v1.activity.ActivityService.ListTopics",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
       "path": "verdict",
       "command": "verdict",
+      "binding": "vrooli.research_desk.v1.operator.OperatorService.AddVerdict",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     }

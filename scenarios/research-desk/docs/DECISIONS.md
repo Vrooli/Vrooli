@@ -31,7 +31,7 @@ CLIs that rebuild mid-launch. Switch: medium; the terminal seam.
 **Control by `/goal pause|resume` and quitting; sessions are never deleted.** Alternatives:
 ask the supervisor in chat (it takes a kept message slot and depends on obedience), the
 managed-session goal API (not available for a TUI session), deleting the session (removes the
-Codex home and transcripts). The two slash commands act during a turn and take no kept slot
+Codex home and transcripts). Both slash commands act during a turn and take no kept slot
 ([measurements](internal/evidence/codex-measurements.md)). The desk writes the existing wind-down
 control 30 minutes before the allowance and pauses a goal that ignores it 15 minutes after, so a
 manager that runs past its clock is stopped at a safe boundary rather than left open for days.
@@ -72,7 +72,7 @@ Alternatives: a stall threshold in `limits.json` or per commission, a launch wiz
 rarely runs past an hour, and one screen keeps the manual copy beside the Launch button.
 Switch: low; the constant `home.StallAfter`.
 
-**One RPC per goal and verb (23).** Alternative: about twelve RPCs with modes. Each RPC maps
+**One RPC per goal and verb (23).** Alternative: fewer RPCs with modes. Each RPC maps
 to one CLI verb, and the UI calls each. Switch: medium.
 
 **One Build RPC; relaunch is a source.** Alternative: a `Relaunch` RPC. Same script, same
@@ -98,7 +98,7 @@ low; `wire.ResearchOperation`.
 
 **The courier sends every decision as an event that carries its page; off until chosen.**
 Alternatives: the supervisor delivers (fragile), Agent Manager decisions, the desk's own
-verified Hub sender (the route before 2026-11-15: a second credential, two routes while it was
+verified Hub sender (the route before 2026-11-15: a second credential, parallel routes while it was
 not issued, and an authenticator outage stopped all sending), an owner-scoped Hub grant (it
 would make the desk the recipient). Notification Hub now stores an event's inline page as the
 ask's explainer (`operatordecision.Facts.Explainer`), the route every scenario producer uses;
@@ -110,14 +110,14 @@ because older files hold items that must never page the operator. Switch: low;
 
 **A decision belongs to its level, and every answer lands in that level's inbox.**
 Alternatives: keep items with the commission and relay late answers to a live successor (the
-2026-11-14 fix; it stranded three answers once the successors ended too), or copy items up into
+2026-11-14 fix; it stranded answers once the successors ended too), or copy items up into
 `ATTENTION.md` (a second source). A topic's `DECISIONS.md` and the supervisor's `ATTENTION.md`
 outlive every commission, and the level's `INBOX.md` is the channel its next agent drains, so no
 successor logic and no copies (`docs/agent-system/LEVELS.md`). The supervisor's decisions are
 on by default, because the courier is the one route. Switch: medium; `levels.go` in `api/internal/home`,
 `afterlife.go` in `api/internal/courier`.
 
-**One first-sightings record for the courier.** Alternative: a per-switch item list plus
+**A single first-sightings record for the courier.** Alternative: a per-switch item list plus
 separate first-seen and first-held files (three records of one fact). Present-before-switch,
 the two-hour wait and reused IDs all follow from when an item was first found. Switch: low;
 `internal/courier`.

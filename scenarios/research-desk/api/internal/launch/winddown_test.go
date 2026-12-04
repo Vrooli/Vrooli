@@ -2,6 +2,7 @@ package launch
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"research-desk/internal/home"
+	"research-desk/internal/skillscripts"
 )
 
 // The charter already tells a manager to wind down at the allowance end. These
@@ -113,5 +115,89 @@ func TestWindDownLeavesAPausedOrDistantCommissionAlone(t *testing.T) {
 	r.reader.states[handRun] = home.StateLive
 	if acts := r.service.WindDown(ctx); len(acts) != 1 || len(r.codex.typed()) != 0 {
 		t.Fatalf("a live commission past its allowance should get one wind-down: %q %q", acts, r.codex.typed())
+	}
+}
+
+func TestMissedExactMidpointTriggersWindDownBeforeAllowanceEnd(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	clock := r.service.Clock.(*schedule.Fake)
+	start := clock.Now()
+	writeCloseoutPacket(t, r, handRun, "local-model-performance", 4)
+	r.service.Packets = skillscripts.Packets{Paths: skillscripts.Paths{Skills: "../../../skills"}, Runner: skillscripts.NewPython(), ResearchDir: r.research}
+	r.reader.states[handRun], r.reader.sessions[handRun] = home.StateLive, "sess-1"
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		c.Started = home.Time{Value: start, Evidence: home.Evidence{Known: true}}
+		c.Allowance = 4 * time.Hour
+		c.AllowanceEnd = home.Time{Value: start.Add(c.Allowance), Evidence: home.Evidence{Known: true}}
+	}
+	clock.Advance(2*time.Hour + 14*time.Minute)
+	if acts := r.service.WindDown(ctx); len(acts) != 0 {
+		t.Fatalf("acted during the midpoint review window: %q", acts)
+	}
+	clock.Advance(time.Minute)
+	if acts := r.service.WindDown(ctx); len(acts) != 1 || !strings.Contains(acts[0], "exact midpoint did not pass") {
+		t.Fatalf("wind-down missing at the midpoint: %q", acts)
+	}
+	clock.Advance(WindDownGrace)
+	if acts := r.service.WindDown(ctx); len(acts) != 1 || !strings.Contains(acts[0], "auto-pause") {
+		t.Fatalf("expected pause while the allowance is still open: %q", acts)
+	}
+	if got := r.codex.typed(); !slices.Equal(got, []string{"type:/goal pause", "key:Enter"}) {
+		t.Fatalf("typed = %q, want /goal pause", got)
+	}
+}
+
+func TestDeskDirectLaunchHonorsPriorExactCloseoutHold(t *testing.T) {
+	r := newRig(t)
+	start := r.service.Clock.Now().Add(-3 * time.Hour)
+	writeCloseoutPacket(t, r, handRun, "niche-book-production", 2)
+	r.reader.states[handRun] = home.StateEnded
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		c.Started = home.Time{Value: start, Evidence: home.Evidence{Known: true}}
+	}
+	r.service.Packets = skillscripts.Packets{Paths: skillscripts.Paths{Skills: "../../../skills"}, Runner: skillscripts.NewPython(), ResearchDir: r.research}
+	p, err := r.service.Build(context.Background(), []byte(`{"topics":["niche-book-production"],"allowance_hours":2,"stance_quotes":["Keep evidence private."]}`), nil)
+	if err != nil || p.Packet == nil || !p.Packet.OK {
+		t.Fatalf("prepare test packet = %+v, %v", p.Packet, err)
+	}
+	r.reader.states[p.Packet.CommissionID] = home.StatePrepared
+	_, err = r.service.Launch(context.Background(), p.Packet.CommissionID, Choices{Resolutions: map[string]Resolution{handRun: RunAlongside}})
+	if err == nil || !strings.Contains(err.Error(), handRun+" niche-book-production: overdue at W1") {
+		t.Fatalf("direct launch error = %v, want closeout refusal before launch", err)
+	}
+	if got := r.codex.typed(); len(got) != 0 {
+		t.Fatalf("refused launch typed %q", got)
+	}
+}
+
+// A contracted commission that ended without its closeout is closed by the
+// sweep from what its test observes, once, and reads as incomplete.
+func TestEndedContractedCommissionWithoutCloseoutIsSweptOnce(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	start := r.service.Clock.Now().Add(-3 * time.Hour)
+	writeCloseoutPacket(t, r, handRun, "niche-book-production", 2)
+	r.service.Packets = skillscripts.Packets{Paths: skillscripts.Paths{Skills: "../../../skills"}, Runner: skillscripts.NewPython(), ResearchDir: r.research}
+	r.reader.states[handRun] = home.StateEnded
+	r.reader.tweaks[handRun] = func(c *home.Commission) {
+		c.Started = home.Time{Value: start, Evidence: home.Evidence{Known: true}}
+	}
+	acts := r.service.WindDown(ctx)
+	if len(acts) != 1 || !strings.Contains(acts[0], handRun+": closeout sweep: closed as niche-book-production unknown (test missing)") {
+		t.Fatalf("sweep = %q", acts)
+	}
+	data, err := os.ReadFile(filepath.Join(r.research, "cohorts", handRun, home.CloseoutFile))
+	if err != nil || !strings.Contains(string(data), `"disposition": "hold"`) || !strings.Contains(string(data), "Closeout sweep") {
+		t.Fatalf("CLOSEOUT.json = %s, %v", data, err)
+	}
+}
+
+func writeCloseoutPacket(t *testing.T, r *rig, id, topic string, hours int) {
+	t.Helper()
+	data := fmt.Sprintf(`{"schema":"research-desk.packet/v1","commission_id":%q,"spec":{"closeout":"research-desk.closeout/v1","topics":[%q],"allowance_hours":%d,"landing_targets":[{"topic":%q,"id":"W1","portfolio_gate":"gate-one","destination":"Prove an outcome","next_task":"Read exact evidence","owner":"owner-one","evidence_path":%q,"landing_test":"Verify exactly","midpoint":"half-allowance"}]}}`, id, topic, hours, topic, "topics/"+topic+"/work/W1/result.md")
+	path := filepath.Join(r.research, "cohorts", id, home.PacketFile)
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
 	}
 }

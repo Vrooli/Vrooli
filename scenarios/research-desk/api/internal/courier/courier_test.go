@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/decisionpage"
 	"github.com/vrooli/api-core/operatordecision"
 	"github.com/vrooli/api-core/schedule"
 
@@ -72,6 +73,9 @@ func (h *fakeHub) Ask(_ context.Context, spec AskSpec) error {
 	if open := h.asks[spec.Key]; open != nil && open.Open() && !h.unkeyed[open.ID] {
 		// One open decision per subject: the Hub updates it in place.
 		open.RequesterRef = ref
+		open.Packet = spec.Packet
+		open.TemplateName, open.TemplateData = spec.TemplateName, spec.TemplateData
+		open.Revision++
 		open.Question, open.BigPicture, open.TechnicalDetails, open.Recommended, open.Options = spec.Question, spec.BigPicture, spec.TechnicalDetails, spec.Recommended, spec.Options
 		return nil
 	} else if open != nil && open.Open() {
@@ -80,11 +84,15 @@ func (h *fakeHub) Ask(_ context.Context, spec AskSpec) error {
 	h.asks[spec.Key] = &Ask{
 		ID: "ask-" + spec.Key + "-" + ref, Key: spec.Key, State: "pending", RequesterRef: ref, CreatedAt: h.clock.Now(), Deadline: spec.Deadline,
 		Question: spec.Question, BigPicture: spec.BigPicture, TechnicalDetails: spec.TechnicalDetails, Recommended: spec.Recommended, Options: spec.Options,
+		Packet: spec.Packet, TemplateName: spec.TemplateName, TemplateData: spec.TemplateData, DefaultAnswer: spec.Default,
 	}
 	return nil
 }
 
 func (h *fakeHub) RequestRef(spec AskSpec) string {
+	if spec.TemplateName != "" {
+		return (&EventHub{}).RequestRef(spec)
+	}
 	ref := "ref:" + spec.Key + "|" + spec.Question + "|" + spec.BigPicture + "|" + spec.TechnicalDetails + "|" + spec.Recommended
 	for _, o := range spec.Options {
 		ref += "|" + o.Key + "=" + o.Label
@@ -290,8 +298,8 @@ func TestDeskLaunchedCommissionAsksAndReadsTheAnswerBack(t *testing.T) {
 	if len(r.hub.sent) != 1 || !strings.HasSuffix(r.hub.sent[0].Key, commission+"/AV5") {
 		t.Fatalf("AV5 has no Recommended: line, so it goes as a notice: %+v", r.hub.sent)
 	}
-	if !r.hub.raised[0].Deadline.IsZero() {
-		t.Fatal("an item's ask carries no deadline of its own, so an unchanged item is the same event")
+	if want := r.clock.Now().Add(openAskWindow); !r.hub.raised[0].Deadline.Equal(want) {
+		t.Fatalf("an item without a silence day waits %v from when it appeared, not the Hub's one-day default: %v, want %v", openAskWindow, r.hub.raised[0].Deadline, want)
 	}
 
 	// A second pass sends nothing new: the ask and the notice exist.
@@ -411,6 +419,46 @@ func TestAnItemListingOtherIsCourieredWithoutIt(t *testing.T) {
 
 // An item's "If silent: <key> on <date>" is the Hub ask's default answer and deadline, so silence applies it,
 // and the page says so (R9). A bright line says none, and a day the Hub cannot apply sends no default.
+func TestRefreshRequestsRetentionOfAnElapsedDefault(t *testing.T) {
+	r := newRig(t, "desk")
+	key := AskPrefix + commission + "/AV4"
+	withDefault := strings.Replace(items, "Packet: decisions/AV4/BRIEF.md", "If silent: keep on 2026-11-12\nPacket: decisions/AV4/BRIEF.md", 1)
+	r.setItems(t, withDefault)
+	r.pass(t)
+	r.hub.asks[key].DefaultAnswer = "keep"
+	r.clock.Advance(16 * time.Hour)
+	r.setItems(t, strings.Replace(withDefault, "Keep or propose.", "The evidence changed. Keep or propose.", 1))
+	step := r.step(r.pass(t), key)
+	if step.Action != ActRefreshAsk || !step.Done {
+		t.Fatalf("expected a content refresh: %+v", step)
+	}
+	spec := r.hub.raised[len(r.hub.raised)-1]
+	event, err := askEvent(spec)
+	if err != nil || event.Payload["retain_default"] != true || !spec.Deadline.IsZero() || spec.Default != "" {
+		t.Fatalf("refresh must preserve the elapsed default without submitting another deadline: %+v %v", spec, err)
+	}
+}
+
+func TestMatchingHubDefaultIsRecordedWithItsAttribution(t *testing.T) {
+	r := newRig(t, "desk")
+	key := AskPrefix + commission + "/AV4"
+	r.setItems(t, strings.Replace(items, "Packet: decisions/AV4/BRIEF.md", "If silent: keep on 2026-12-01\nPacket: decisions/AV4/BRIEF.md", 1))
+	r.pass(t)
+	a := r.hub.asks[key]
+	a.State, a.Answer = "defaulted", "propose"
+	r.pass(t)
+	if entries := r.operatorFile(t); len(entries) != 0 {
+		t.Fatalf("a default that differs from the source choice must not be copied: %+v", entries)
+	}
+	a.Answer = "keep"
+	r.pass(t)
+	r.pass(t)
+	entries := r.operatorFile(t)
+	if len(entries) != 1 || entries[0].Via != home.ViaHub || !strings.Contains(entries[0].Body, "Notification Hub applied the recorded default.") {
+		t.Fatalf("the default should be attributed and recorded once: %+v", entries)
+	}
+}
+
 func TestAnItemsSilenceDefaultReachesTheHubAsk(t *testing.T) {
 	cases := []struct {
 		name, line, want string
@@ -418,10 +466,13 @@ func TestAnItemsSilenceDefaultReachesTheHubAsk(t *testing.T) {
 	}{
 		{"a default on a date", "If silent: keep on 2026-12-01\n", "keep", time.Date(2026, 12, 1, 23, 59, 59, 0, time.UTC)},
 		{"a trailing reason", "If silent: propose on 2026-12-01 — the proposal costs nothing\n", "propose", time.Date(2026, 12, 1, 23, 59, 59, 0, time.UTC)},
-		{"a bright line says none", "If silent: none — silence never approves\n", "", time.Time{}},
-		{"no line", "", "", time.Time{}},
-		{"a key the item does not offer", "If silent: drop on 2026-12-01\n", "", time.Time{}},
-		{"a day that has passed", "If silent: keep on 2026-11-11\n", "", time.Time{}},
+		// With nothing applied on silence the ask stays open a full window from when the item appeared
+		// (the rig's clock, 2026-11-12 09:00), never the Hub's one-day default.
+		{"a bright line says none", "If silent: none — silence never approves\n", "", time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)},
+		{"no line", "", "", time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)},
+		// A stated day holds the ask open until then even when the Hub cannot apply its default.
+		{"a key the item does not offer", "If silent: drop on 2026-12-01\n", "", time.Date(2026, 12, 1, 23, 59, 59, 0, time.UTC)},
+		{"a day that has passed", "If silent: keep on 2026-11-11\n", "", time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -456,6 +507,52 @@ func TestThePageSaysWhatSilenceDoes(t *testing.T) {
 
 // An item whose text changed while its ask was open updates that ask: the Hub
 // keeps one open decision for it. A closed ask is never raised again.
+type pageCheckFunc func(context.Context, decisionpage.Request, []byte) ([]decisionpage.Finding, error)
+
+func (f pageCheckFunc) Check(ctx context.Context, request decisionpage.Request, html []byte) ([]decisionpage.Finding, error) {
+	return f(ctx, request, html)
+}
+
+func TestCourierHoldsABlockedPageBeforePublishing(t *testing.T) {
+	r := newRig(t, "desk")
+	key := AskPrefix + commission + "/AV4"
+	r.courier.PageChecker = pageCheckFunc(func(_ context.Context, request decisionpage.Request, html []byte) ([]decisionpage.Finding, error) {
+		if strings.Contains(request.Question, "yt-dlp") && !strings.Contains(string(html), "Recorded verification") {
+			if len(html) == 0 {
+				t.Fatal("the check must receive the outgoing HTML")
+			}
+			return []decisionpage.Finding{{Code: "explainer_restates", Severity: "blocking", Message: "The page repeats the cover."}}, nil
+		}
+		return nil, nil
+	})
+
+	step := r.step(r.pass(t), key)
+	if step.Action != ActNone || step.Reason != home.ReasonPacketNotReady || !strings.Contains(step.Why, "explainer_restates") || r.hub.open(key) != 0 {
+		t.Fatalf("the blocked page must reach the source owner's plan without publishing: %+v", step)
+	}
+
+	r.withExplainer(t, "decisions/AV4/page.html", "<!doctype html><html><body><p>Recorded verification: the maintained target is still unavailable.</p></body></html>")
+	r.clock.Advance(time.Minute)
+	step = r.step(r.pass(t), key)
+	if step.Action != ActAsk || !step.Done || r.hub.open(key) != 1 {
+		t.Fatalf("the corrected page should publish exactly one open ask: %+v", step)
+	}
+}
+
+func TestAnOpenAskReturnsReadinessFeedbackBeforeTheNextRefresh(t *testing.T) {
+	r := newRig(t, "desk")
+	key := AskPrefix + commission + "/AV4"
+	r.pass(t)
+	ask := r.hub.asks[key]
+	ask.QualityGrade = "needs_work"
+	ask.QualitySummary = "The explainer repeats the decision cover."
+
+	step := r.step(r.pass(t), key)
+	if step.Action != ActNone || !strings.Contains(step.Why, ask.QualitySummary) || len(r.hub.raised) != 1 {
+		t.Fatalf("the source owner should see the finding without another ask: %+v", step)
+	}
+}
+
 func TestAChangedItemUpdatesItsOpenAsk(t *testing.T) {
 	r := newRig(t, "desk")
 	key := AskPrefix + commission + "/AV4"
@@ -759,7 +856,7 @@ func TestKeysReadBackFromTheDeskKeyLine(t *testing.T) {
 }
 
 // The operator reads an ask cold: the question is the item's title and the
-// big picture its prose; the desk's key, IDs and paths are technical details.
+// big picture its prose; the desk's key and IDs are technical details.
 func TestAnAskSpeaksPlainlyAndKeepsIDsInTechnicalDetails(t *testing.T) {
 	text := `
 ## Needs you
@@ -774,7 +871,7 @@ Details: plan F12; evidence runs/r1
 Delivered: hub 2026-11-13T00:00:00Z
 `
 	items, _ := home.ParseNeedsYou(text, "Needs you", "/home/x/STATE.md")
-	spec := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now())
+	spec := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now(), time.Now(), nil)
 	if spec.Question != "Choose where off-site backups are kept" || spec.Subject != spec.Question {
 		t.Fatalf("the question is the title alone: %q / %q", spec.Question, spec.Subject)
 	}
@@ -787,10 +884,13 @@ Delivered: hub 2026-11-13T00:00:00Z
 	if facts, err := askFacts(spec); err != nil || len(operatordecision.CoverProblems(facts)) > 0 {
 		t.Fatalf("a cold reader cannot parse the cover: %v %v", err, operatordecision.CoverProblems(facts))
 	}
-	for _, want := range []string{"Desk key: " + AskPrefix + "steward-x/DB1-SINK", "Research commission: steward-x", "Needs-you item: DB1-SINK", "Item file: /home/x/STATE.md", "Packet: /home/x/work/DB1-SINK/BRIEF.md", "Details: plan F12; evidence runs/r1"} {
+	for _, want := range []string{"Desk key: " + AskPrefix + "steward-x/DB1-SINK", "Research commission: steward-x", "Needs-you item: DB1-SINK", "Details: plan F12; evidence runs/r1"} {
 		if !strings.Contains(spec.TechnicalDetails, want) {
 			t.Errorf("technical details lack %q:\n%s", want, spec.TechnicalDetails)
 		}
+	}
+	if strings.Contains(spec.TechnicalDetails, "/home/x/") {
+		t.Errorf("technical details expose unreachable host paths: %s", spec.TechnicalDetails)
 	}
 	if keyOf(spec.Question, spec.TechnicalDetails) != spec.Key {
 		t.Fatal("the desk finds the ask again by its technical details")
@@ -799,7 +899,7 @@ Delivered: hub 2026-11-13T00:00:00Z
 		t.Fatalf("the Hub keeps the packet with the ask, as every producer's: %q", facts.Packet)
 	}
 	items[0].Reason = ""
-	if got := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now()).Reason; got != "Use the storage account you already have." {
+	if got := askSpec(&home.FeedItem{Item: items[0], CommissionID: "steward-x"}, AskPrefix+"steward-x/DB1-SINK", Pages{}, time.Now(), time.Now(), nil).Reason; got != "Use the storage account you already have." {
 		t.Fatalf("without a Reason: line the recommended label explains: %q", got)
 	}
 }
@@ -996,5 +1096,85 @@ func TestAnItemWaitsUntilAnswered(t *testing.T) {
 		if got := tc.step.Waiting(); got != tc.want {
 			t.Errorf("%s: waiting = %v", tc.name, got)
 		}
+	}
+}
+
+func TestExpiredAskExplainsTheNextRouteWhileRecordingDelivery(t *testing.T) {
+	now := time.Now().UTC()
+	feed := home.Feed{Items: []home.FeedItem{{
+		Item: home.NeedsYouItem{ID: "AV4"}, CommissionID: commission, Commission: &home.Commission{ID: commission},
+	}}}
+	for _, c := range []struct {
+		answerable bool
+		why        string
+	}{
+		{true, "Hub ask expired; it still takes your answer in Notification Hub, or answer it in the desk"},
+		{false, "Hub ask expired; answer it in the desk"},
+	} {
+		asks := []Ask{{Key: AskPrefix + commission + "/AV4", State: "expired", Answerable: c.answerable, FirstDelivered: now.Add(-time.Hour)}}
+		steps := decide(nil, feed, Switches{}, asks, nil, nil, Sightings{}, Pages{}, Owners{}, now)
+		if len(steps) != 1 {
+			t.Fatalf("expected one step, got %+v", steps)
+		}
+		step := steps[0]
+		if step.Action != ActRecordDelivered || step.Reason != home.ReasonInHub || step.Why != c.why || !step.Waiting() {
+			t.Fatalf("answerable=%v: expected to preserve the receipt and say where the expired item is answered, got %+v", c.answerable, step)
+		}
+	}
+}
+
+// The operator answers an item's Hub ask after it expired (SC1-FIRST-OFFER-SCOPE,
+// 2026-12-01): the late answer is the item's own and is recorded like any other.
+func TestALateHubAnswerToAnExpiredAskIsRecorded(t *testing.T) {
+	r := newRig(t, "desk")
+	r.setItems(t, "\n## Needs you\n")
+	r.pass(t)
+	r.clock.Advance(time.Hour)
+	r.setItems(t, items)
+	r.pass(t)
+	key := AskPrefix + commission + "/AV4"
+	a := r.hub.asks[key]
+	if a == nil || len(r.hub.raised) != 1 {
+		t.Fatalf("the item that appeared is asked: %+v", r.hub.raised)
+	}
+
+	a.State, a.Answerable = "expired", true
+	r.clock.Advance(48 * time.Hour)
+	if s := r.step(r.pass(t), key); s.Reused || s.Action != ActNone || !s.Waiting() || !strings.Contains(s.Why, "still takes your answer in Notification Hub") {
+		t.Fatalf("an expired ask leaves the item waiting and says the Hub still takes the answer: %+v", s)
+	}
+	if len(r.hub.raised) != 1 {
+		t.Fatalf("an expired ask is not raised again: %d", len(r.hub.raised))
+	}
+
+	a.State, a.Answer, a.Answerable, a.AnsweredAt = "answered", "keep", false, r.clock.Now()
+	r.clock.Advance(time.Minute)
+	if s := r.step(r.pass(t), key); s.Reused || s.Action != ActRecordAnswer || !s.Done {
+		t.Fatalf("the late answer is recorded as the item's own: %+v", s)
+	}
+	entries := r.operatorFile(t)
+	if len(entries) != 1 || entries[0].Kind != home.EntryAnswer || entries[0].Via != home.ViaHub || !strings.HasPrefix(entries[0].Body, "keep") {
+		t.Fatalf("OPERATOR.md records the late Hub answer: %+v", entries)
+	}
+}
+
+// The deadline of an item with no usable silence day is fixed by when its ask
+// window opened, so every pass sends the same one; it rolls on in whole windows
+// rather than fall within the Hub's minimum lead.
+func TestAnOpenItemsHubDeadlineIsStableAndAlwaysAhead(t *testing.T) {
+	opened := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
+	item := home.NeedsYouItem{ID: "SC1"}
+	for _, now := range []time.Time{opened, opened.Add(time.Hour), opened.Add(openAskWindow - minSilenceLead - time.Minute)} {
+		if got := hubDeadline(item, opened, now); !got.Equal(opened.Add(openAskWindow)) {
+			t.Fatalf("at %v the deadline is %v, want one window after it opened", now, got)
+		}
+	}
+	late := opened.Add(openAskWindow - time.Hour)
+	if got := hubDeadline(item, opened, late); !got.Equal(opened.Add(2 * openAskWindow)) {
+		t.Fatalf("a deadline inside the Hub's lead rolls a whole window on: %v", got)
+	}
+	item.IfSilent = &home.Silence{Key: "hold", On: time.Date(2026, 12, 7, 23, 59, 59, 0, time.UTC)}
+	if got := hubDeadline(item, opened, opened); !got.Equal(item.IfSilent.On) {
+		t.Fatalf("a stated silence day is the deadline: %v", got)
 	}
 }

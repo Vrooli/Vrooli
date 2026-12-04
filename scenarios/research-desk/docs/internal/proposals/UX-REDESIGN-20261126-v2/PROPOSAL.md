@@ -16,7 +16,7 @@ This study resets the visual language completely. The product model is still the
 
 ## 1. What the references actually say
 
-Three different products, one design language:
+Different products, one design language:
 
 | Reference | What it contributes |
 |---|---|
@@ -33,8 +33,8 @@ Three different products, one design language:
 5. **Black pill actions.** Primary actions are black (or white on blue), short, and confident.
 6. **Soft grey tiles for icons.** 36–48 px rounded squares with one thin line icon; colour is reserved for state and the hero.
 7. **Big numbers, small labels.** 40–56 px numbers with 11–13 px labels; no dense mono captions.
-8. **Air.** 16–24 px card padding, 12–16 px gaps, 20 px phone margins.
-9. **One accent beyond the hero.** Acid lime for a highlight, one pastel for a secondary block; not five status colours competing.
+8. **Air.** 16–24 px card padding, 12–16 px gaps, comfortable phone margins.
+9. **One accent beyond the hero.** Acid lime for a highlight, one pastel for a secondary block; not a wall of status colours competing.
 10. **Friendly, simple iconography.** Thin rounded strokes, circular icon buttons, no technical ornament.
 
 **What this means for Research Desk**
@@ -43,7 +43,7 @@ Three different products, one design language:
 - The blue block is the **needs-you hero**, because that is the one thing the operator must act on.
 - The recurring data shape is a **ring or a rounded bar**, not a sparkline lane or a flight strip.
 - Topic identity comes from **soft icon tiles**, not monogram chips or mono IDs.
-- The operator's 19 decisions become a **focus deck**, not a 19-row scroll.
+- The operator's decisions become a **focus deck**, not a long scroll.
 - IDs, paths and evidence stay available, but they are **secondary**, not the visual language.
 
 ---
@@ -68,7 +68,7 @@ Three different products, one design language:
 | Peach | `#FFE9D9` | After-end / attention tiles |
 | Mint | `#E6F7EE` | Landed tiles |
 
-Rules: blue is a **block**, not a border. Amber/red/green appear as **dots, rings and words**. Lime is used at most once per screen. Pastels are for **icon tiles and one secondary card**, never for status.
+Rules: blue is a **block**, not a border. Amber/red/green appear as **dots, rings and words**. Lime gets one moment per screen at most. Pastels decorate **icon tiles and one secondary card**, never status.
 
 ### Type
 
@@ -96,11 +96,11 @@ Rules: blue is a **block**, not a border. Amber/red/green appear as **dots, ring
 - **Icon tile** — a 36–48 px soft-grey or pastel rounded square with one line icon; a state dot in the corner.
 - **Segmented pills** — a grey track with a white or black active pill.
 - **Stat pill / stat card** — a big number with a small label, always in a white card.
-- **Decision card** — a white card with an icon tile, a question, a recommendation strip, and two large buttons.
+- **Decision card** — a white card with an icon tile, a question, a recommendation strip, and large buttons.
 - **Focus card** — a blue decision card with `3 of 19`, one question, a recommendation and a white `Use this` pill.
 - **Topic card** — a white card with a pastel icon tile, title, meta and a 7-day mini bar row.
-- **Week strip** — seven day circles with activity dots and a blue active day.
-- **Action sheet / bottom bar** — a white sheet with a black primary pill and a grey secondary; one row of actions.
+- **Week strip** — day circles with activity dots and a blue active day.
+- **Action sheet / bottom bar** — a white sheet with a black primary pill and a grey secondary; a row of actions.
 
 ### Motion
 
@@ -112,16 +112,16 @@ Rules: blue is a **block**, not a border. Amber/red/green appear as **dots, ring
 
 - Dark terminal, mono type as the main voice, hairline grids, neon on black.
 - Editorial serif, warm paper, "flight strips", "constellations".
-- Five status colours as pills on every row.
-- Card-in-card nesting and 1 px borders everywhere.
-- Decorative charts with no reading, or charts that cannot be read as a table.
+- A pill for every status colour on every row.
+- Card-in-card nesting and hairline borders everywhere.
+- Decoration that pretends to be a chart, or a chart with no table behind it.
 
 ---
 
-## 3. Three structural models, one visual language
+## 3. Structural models, one visual language
 
 The references fix the look. The remaining product question is structure: how should the desk
-organise the day? Three answers, all in the same system.
+organise the day? Alternative answers, all in the same system.
 
 ### A · Daylight — recommended
 
@@ -132,22 +132,22 @@ organise the day? Three answers, all in the same system.
 **Home (phone).** Header with date, `Good morning.`, `2 running · 19 waiting`, and a round bell.
 Then a **blue hero**: `19` waiting, `+3 new`, the single most important question, a white
 `Answer` pill and `5 older lists`. Then **Live now** (two rows with icon tiles, state dots and
-allowance rings), **This week** (a seven-day strip, rounded activity bars and two digest rows),
+allowance rings), **This week** (a seven-day strip, rounded activity bars and digest rows),
 **Since yesterday** (three pastel-tiled sentences with one black `Catch up`), and four soft
 **quick-action tiles** (Launch, Topics, Runs, Reviews). Bottom nav: Home, Inbox (19), Topics, Runs.
 
 **Home (desktop).** A top pill-nav, then a bento: the blue hero on the left (4 columns), Live
-now in the middle (5), three white stat pills on the right (3), This week below the middle,
+now in the middle (5), white stat pills on the right (3), This week below the middle,
 Since on the right, and a Topics-to-watch card under the stats. It is the Insuriva composition,
 translated to research.
 
 **Inbox.** A **focus deck**: one decision at a time in a blue card — `3 of 19`, the question, the
 recommendation, `Use this` / `In my words`, a thin progress bar, `Skip`. Below it, `Up next` with
-three white cards, an `Older lists` row, a courier row and `Answered today` with read
-receipts. A `Focus / List` segmented control switches to the full list. This is how 19 decisions stop feeling like a wall.
+white cards, an `Older lists` row, a courier row and `Answered today` with read
+receipts. A `Focus / List` segmented control switches to the full list. This is how the decisions stop feeling like a wall.
 
-**Commission.** A white hero with a large **allowance ring** (`13h left`), three small stats
-(`Last write 9h`, `187 changes`, `24h window`), a state pill, and four segmented tabs:
+**Commission.** A white hero with a large **allowance ring** (`13h left`), small stats
+(`Last write 9h`, `187 changes`, `24h window`), a state pill, and segmented tabs:
 Overview / Steer / Reading / Files. Overview is a clean stint timeline and a `Changes` card.
 Steer is a message composer with a black send pill, then big pill controls (Pause, Wind down)
 and a `More` sheet for Stop/Discard. Reading is a read-set ring with a segmented budget bar.
@@ -157,10 +157,10 @@ Files is a two-column grid of white file cards with pastel icon tiles.
 Scope is a two-column grid of selectable topic cards (icon tile, last write, state dot, check
 circle), with a sticky white summary bar (`3 topics · 24h · luna`) and a black
 `Review & launch`. Words uses quote cards on lavender. Window uses big duration pills. Check is
-three large status cards (clear / resolve / blocked) and a final blue `Ready to launch` card.
+large status cards (clear / resolve / blocked) and a final blue `Ready to launch` card.
 The confirmation is a white sheet with the exact text in a soft-grey block and one black button.
 
-**Topics.** A search bar, three filter pills (`All`, `Needs attention`, `Quiet`), a wide lavender
+**Topics.** A search bar, filter pills (`All`, `Needs attention`, `Quiet`), a wide lavender
 `Needs attention` card, then a two-column grid of topic cards with pastel icon tiles, a title,
 `3 open · 4 runs`, a seven-day mini bar row and a state dot. This is the fashion reference,
 applied to research.
@@ -187,7 +187,7 @@ optimistic identity without a themed metaphor.
 > tiles, and a topic grid that looks like a well-made shopping app.
 
 **Home.** A white / grey feed: a lavender hero `19 decisions waiting` with a black `Start` pill;
-a row of four category tiles; a horizontal `Live now` row of two cards; a `Since last look`
+a row of category tiles; a horizontal `Live now` row of cards; a `Since last look`
 list; a `Topics` two-column preview. No blue block, no bento. More air, fewer numbers.
 
 **Topics.** The full two-column grid is the centrepiece. A `Needs attention` lavender card at
@@ -229,7 +229,7 @@ decisions quickly.
 |---|---|---|---|
 | Five-second "does anything need me?" | **5/5** — blue hero | 4/5 — lavender hero | 3/5 — decisions are a strip |
 | Five-second "what is moving?" | **5/5** — live rings + week strip | 4/5 — live row | **5/5** — blocks on time |
-| Speed to answer 19 decisions | **5/5** — focus deck | 4/5 — list | 3/5 — decisions are secondary |
+| Speed to answer decisions | **5/5** — focus deck | 4/5 — list | 3/5 — decisions are secondary |
 | Reading long research | 4/5 | **5/5** | 3/5 |
 | Phone | **5/5** | **5/5** | 3/5 |
 | Desktop | **5/5** — bento | 4/5 — feed | **5/5** — board |
@@ -245,7 +245,7 @@ into it, and add **C's week board** as an optional `Week` view after the core is
 
 ## 5. Feature parity
 
-The 34 feature groups from `UX-REDESIGN-20261126/PROPOSAL.md §9` remain the baseline. The new
+The feature groups from `UX-REDESIGN-20261126/PROPOSAL.md §9` remain the baseline. The new
 homes:
 
 | Surface | Everything preserved |
@@ -257,7 +257,7 @@ homes:
 | Launch | prepared/unknown, topics max, workstream order, notes, emphasis, quotes + source, allowance, models + cost hint, slug, form persistence, preflight, blockers + recommendation, quiet folded, read-first, existing packet STATE/read set, confirmation, progress, failed start discard/relaunch, manual messages |
 | Reviews / Review | list, REVIEW.md/HTML/media, verdict per topic, unparsed headings |
 | Desk | capabilities, sources, start, Web Console access, courier state, auto-launch, self-tests, theme |
-| Cross-cutting | 30 s / 60 s reads, focus refresh, stale, non-optimistic writes, dry run, pending, retry, 44 px targets, status words + shape, unknown, reduced motion, locale direction, no command-line text |
+| Cross-cutting | Reads at 30 and 60 seconds, focus refresh, stale, non-optimistic writes, dry run, pending, retry, `num[target]:44` px targets, status words + shape, unknown, reduced motion, locale direction, no command-line text |
 
 Nothing is dropped. Each implementation phase diffs the served inventory against the 34-group
 baseline; a lost feature becomes a keep/drop card.
@@ -266,7 +266,7 @@ baseline; a lost feature becomes a keep/drop card.
 
 ## 6. Build
 
-**Phase 0 — Baseline (1–2 days).** EX9 capture of the current 12 routes at 390/1440, light/dark;
+**Phase 0 — Baseline (1–2 days).** EX9 capture of the current routes at 390/1440, light/dark;
 EX8 inventory; 5-second test; time-to-answer and time-to-launch baselines.
 
 **Phase 1 — System (1 week).** Tokens: canvas, ink, blue, lime, pastels, radii, type, shadow.
@@ -288,7 +288,7 @@ clearance cards, ready card, confirmation sheet, progress. Manual/unknown paths.
 Week board.
 
 **Phase 6 — Proof (1 week).** EX1 critic at 390/1440 light/dark; `--phases experience`; served
-journeys at 320–1440; parity diff; two operator reviews through Notification Hub.
+journeys at 320–1440; parity diff; operator reviews through Notification Hub.
 
 The same experience-engineering capabilities apply: EX9 baseline, EX8 inventory, EX11
 compositing, EX12 region feedback, EX1 critic, EX7 contracts, EX3 studio, EX2/EX6 gate. The
@@ -313,7 +313,7 @@ No answer is a real answer: the current desk keeps working and no commission is 
 
 ## 8. Provenance
 
-- References: the three images the operator supplied on 2026-11-26.
+- References: the images the operator supplied on 2026-11-26.
 - Current state: `../UX-REDESIGN-20261126/assets/captured-*.png` (`captured`).
 - Feature baseline: `../UX-REDESIGN-20261126/PROPOSAL.md §9` (34 groups).
 - Product contract: `scenarios/research-desk/experience/`, `docs/concepts/EXPERIENCE.md`,

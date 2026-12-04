@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"time"
 )
 
 // PacketSchema is packet.py's result schema (FILE-CONTRACT.md §2).
@@ -78,6 +80,59 @@ func (p Packets) Build(ctx context.Context, spec []byte) (*PacketResult, error) 
 // Check gates an existing commission folder and writes nothing.
 func (p Packets) Check(ctx context.Context, commissionID string) (*PacketResult, error) {
 	return p.run(ctx, []string{"check", "--home", p.ResearchDir, commissionID}, nil)
+}
+
+type CloseoutCommission struct {
+	ID       string     `json:"id"`
+	State    string     `json:"state"`
+	Topics   []string   `json:"topics"`
+	Launched *time.Time `json:"launched_at,omitempty"`
+	Ended    *time.Time `json:"ended_at,omitempty"`
+}
+
+type CloseoutCandidate struct {
+	ID      string          `json:"id"`
+	Topics  []string        `json:"topics"`
+	Targets json.RawMessage `json:"targets"`
+}
+
+type CloseoutCheck struct {
+	Now         time.Time            `json:"now"`
+	Commissions []CloseoutCommission `json:"commissions"`
+	Candidate   *CloseoutCandidate   `json:"candidate,omitempty"`
+	Midpoint    bool                 `json:"midpoint,omitempty"`
+	// Sweep asks closeout.py to close every ended contracted commission that
+	// left no CLOSEOUT.json; each returned line says what it recorded.
+	Sweep bool `json:"sweep,omitempty"`
+}
+
+type CloseoutHold struct {
+	CommissionID string `json:"commission_id"`
+	Message      string `json:"message"`
+}
+
+// CheckCloseouts asks the receipt owner for admission or midpoint holds without running a verifier.
+func (p Packets) CheckCloseouts(ctx context.Context, check CloseoutCheck) ([]CloseoutHold, error) {
+	if len(check.Commissions) == 0 {
+		return nil, nil
+	}
+	input, err := json.Marshal(check)
+	if err != nil {
+		return nil, err
+	}
+	script := filepath.Join(p.Paths.Coordination(), "scripts", "closeout.py")
+	result, err := p.Runner.Run(ctx, script, []string{"--home", p.ResearchDir, "lifecycle"}, input)
+	if err != nil {
+		return nil, err
+	}
+	if result.ExitCode != 0 {
+		return nil, fmt.Errorf("closeout.py exited %d: %s", result.ExitCode, firstLine(result.Stderr))
+	}
+	var holds []CloseoutHold
+	if err := json.Unmarshal(result.Stdout, &holds); err != nil {
+		return nil, fmt.Errorf("closeout.py returned invalid lifecycle results: %w", err)
+	}
+	return holds, nil
 }
 
 func (p Packets) run(ctx context.Context, args []string, stdin []byte) (*PacketResult, error) {

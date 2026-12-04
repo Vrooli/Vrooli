@@ -62,9 +62,9 @@ failures, so they still mean something.
 
 ## Layout
 
-- **Phone.** One column, 20 px page margins. The home is a vertical stack: the
-  greeting, the blue needs-you block, live work, the week, since yesterday,
-  topics to watch and four quick actions. The bottom bar holds Home, Inbox
+- **Phone.** One column with a comfortable page margin. The home is a vertical
+  stack: the greeting, the blue needs-you block, live work, the week, since
+  yesterday, topics to watch and the quick actions. The bottom bar holds Home, Inbox
   (with its count), Topics and Runs; Launch, Reviews and Desk stay in the menu.
 - **Desktop.** The same surfaces in a bento: the blue hero on the left, live
   work in the middle, the open-state counts on the right, then the week,
@@ -73,7 +73,7 @@ failures, so they still mean something.
   than a full-height sidebar.
 - Nothing scrolls sideways at 390 px or in landscape. Long ids and paths wrap
   anywhere; wide content (tables, code, file text) scrolls inside its own box.
-- Facts sit label over value on a phone and in two columns from 48rem.
+- Facts sit label over value on a phone and in paired columns from 48rem.
 - A card frames a repeated record or a region with its own heading. There is
   no card inside a card: a region inside a card uses tone and dividers.
 
@@ -87,7 +87,7 @@ The palette and its roles live in `theme/daylight.css`:
 | Surface | `--rd-surface` (`#FFFFFF`) | Every card and sheet |
 | Ink | `--rd-ink` (`#0F1115`) | Primary text and black pill actions |
 | Muted | `--rd-muted` (`#5F6774`) | Labels and metadata |
-| Blue | `--rd-blue` (`#1B6BFF`) | The one hero block, rings, active day, key links |
+| Blue | `--rd-blue` (`#1B6BFF`) | The hero block, rings, active day, key links |
 | Lime | `--rd-lime` (`#D8F84C`) | A new item or one positive highlight |
 | Success | `--rd-green` (`#16A34A`) | Live dot and landed work |
 | Warning | `--rd-amber` (`#F59E0B`) | Waiting, over allowance or limited |
@@ -109,6 +109,9 @@ Rules:
   secondary card, never for status.
 - Dark mode is a lower-glare translation of the same roles, not an inverted
   screenshot. Every role keeps a contrast floor of 4.5:1 for text.
+- The hero gradient has its own stops (`--rd-hero-from`, `--rd-hero-mid`,
+  `--rd-hero-to`). It never interpolates through `--rd-blue`, because that role
+  becomes a light text-blue in dark mode and would wash the block out.
 
 ## Typography
 
@@ -176,7 +179,7 @@ Surface grammar:
 - **Stat pill** — a big number and a small label in a white card; zero states
   are shown quietly, not hidden.
 - **Decision card / focus deck** — a blue card with progress, the question,
-  the recommendation and two large buttons; the full list is one tap away.
+  the recommendation and large buttons; the full list is one tap away.
 - **Topic card** — a white card with a pastel icon tile, title, open/runs
   metadata, a seven-day pulse and the evidence for its last write.
 - **Rows** — icon tile, title, one meta line, a state word and a trailing
@@ -186,8 +189,8 @@ Surface grammar:
 
 - Dark terminal, mono type as the main voice, hairline grids, neon on black.
 - Editorial serif, warm paper, “flight strips”, “constellations”.
-- Five status colours as pills on every row.
-- Card-in-card nesting and 1 px borders everywhere.
+- A pill for every status colour on every row.
+- Card-in-card nesting and hairline borders everywhere.
 - Decorative charts with no reading, or charts that cannot be read as a table.
 - A blue outline on every card; blue is a block.
 
@@ -260,7 +263,7 @@ safe, and offers retry.
 ## Accessibility
 
 Visible focus on every control, readable contrast in light and dark, status
-never by colour alone, and 44 px targets. Live counts and refusals are announced
+never by colour alone, and `num[target]:44` px targets. Live counts and refusals are announced
 through `status` and `alert` roles. Hero text is solid white on blue and on the
 darker translucent question panel, not a low-opacity white that would fall
 below 4.5:1. The white pill on blue is a fixed white surface with ink text in

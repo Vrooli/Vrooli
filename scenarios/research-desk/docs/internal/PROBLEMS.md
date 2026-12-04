@@ -66,7 +66,7 @@ Use this shape so entries are scannable. Append newest at the bottom.
   status `usage_limited`, `budget_limited` or `blocked`), never before a launch. Real fix: a
   quota read from the owner of usage data, shown in preflight. Owner: unassigned.
 - **Seen live once, on the operator's debt-crypto-models-20261112 launch (2026-11-12
-  06:01Z).** Automatic launch (goal verified in 26 s), delivery of two needs-you items as Hub
+  06:01Z).** Automatic launch (goal verified in 26 s), delivery of needs-you items as Hub
   notices (06:05:16Z, read by the supervisor), and a supersede stop: programme-four-20261110
   derives `ended` with no Codex window left for its session. Launches since then record each
   stop's outcome in `LAUNCH.json` `controls` ("window stopped" or "no window found").
@@ -81,7 +81,7 @@ Use this shape so entries are scannable. Append newest at the bottom.
   ask state from Notification Hub, shown on the item. Owner: unassigned.
 - **Stop test: passed (2026-11-12, 07:09:26Z to 07:10:52Z).** Stopping the desk changed
   nothing for the running debt-crypto-models-20261112 commission. While it was stopped, all
-  five skills were read through `prompt-manager` and by path, `packet.py preview` and `check`
+  the skills were read through `prompt-manager` and by path, `packet.py preview` and `check`
   and `mission_check.py` ran, the supervisor stayed alive, and an owner wrote its checkpoint
   (07:10:23Z). Log: [`evidence/stop-test.txt`](evidence/stop-test.txt).
 - **Storage check misreads a foreign read-only database.** `codex.go` in the API's `home` package opens Codex's own `state_5.sqlite` with `mode=ro`; storage reports `RAW_SQL_OPEN` and `ROUTED_SEAMS_UNWIRED`
@@ -92,7 +92,7 @@ Use this shape so entries are scannable. Append newest at the bottom.
   the research home.
 - **Old skill paths still linked.** `scenarios/prompt-manager/store/skills/packs/core/` holds
   links for `research-coordination`, `adaptive-research` and `local-experimentation` because
-  launched charters name the old paths. Real fix: delete the three links when `research-desk
+  launched charters name the old paths. Real fix: delete the old links when `research-desk
   commissions` shows no `live`, `paused` or `limited` commission whose charter names an old
   path.
 
@@ -124,7 +124,7 @@ dependencies did not complete before its 15m0s deadline" (run 20261111-212302-cd
 
 ### Resolved 2026-11-24 — unused UI dependencies
 
-SDA preview and apply removed four unreferenced template packages from the UI manifest and
+SDA preview and apply removed unreferenced template packages from the UI manifest and
 lockfile; approved dependency validation passed. See `evidence/PT5-research-desk-unused-ui-dependencies-2026-11-24.json`.
 
 ## Architecture Drift
@@ -155,7 +155,7 @@ a migration handoff with a planned retirement path back into
 
 - Rung: W3
 - Evidence: before repair, `research-desk now --json` showed `vrooli-events` as `not evaluated: deadline reached` and a failed courier pass; after targeted dependency resolution and restart, both `vrooli-events` and `notification-hub` were healthy and the courier last pass succeeded. The needs-you validator rejected malformed recommendation keys with a fix hint; corrected live `STATE.md` validates.
-- Blocker: Test Genie unit remains red only for three UI navigation tests failing on cross-realm `AbortSignal`; bug `knw-1794539667732355246`.
+- Blocker: Test Genie unit remains red only for UI navigation tests failing on cross-realm `AbortSignal`; bug `knw-1794539667732355246`.
 - Measured: 2026-11-13
 
 ### 2026-11-14 — decisions carried no explainer page without the sender credential (fixed 2026-11-15)
@@ -167,7 +167,7 @@ decision carries a page (its own, or a summary built from the item). Refs:
 
 ### 2026-11-14 — answers given after a commission ended reached no commission (fixed)
 
-**Symptom:** Three Hub answers (`CF3-SECOND-NODE-001`, `ELEMENTS-RECONNECT`, `DB1-OFFHOST-SINK`)
+**Symptom:** Hub answers (`CF3-SECOND-NODE-001`, `ELEMENTS-RECONNECT`, `DB1-OFFHOST-SINK`)
 sat in Notification Hub with nothing in any `OPERATOR.md`, while the superseding commissions asked
 the operator the same question again.
 
@@ -176,13 +176,13 @@ operator answered after the commission ended and was superseded, so the item had
 and the answered ask had no step.
 
 **Fix (2026-11-15, replaces the relay-only fix of 2026-11-14):** the relay reached only a *live*
-successor, so all three answers were stranded again once the successors ended too. Now an answered
+successor, so all the answers were stranded again once the successors ended too. Now an answered
 ask whose item is in no file is written once into the asking commission's own `OPERATOR.md` and,
 when that commission ended, relayed to a live successor or appended to the topic's `INBOX.md`,
 which the next commission drains at start. The Hub is read every pass.
 **Model fix (2026-11-15, O7):** decisions now live with their level (`topics/<t>/DECISIONS.md`,
 `ATTENTION.md`) and every answer lands in that level's `INBOX.md`, so there is no successor to find
-(FILE-CONTRACT §5 "Every answer lands"). The three answers are in
+(FILE-CONTRACT §5 "Every answer lands"). Those answers are in
 `topics/crypto-foundations/INBOX.md` and `topics/data-backup-manager-recovery/INBOX.md`.
 
 ## Work ladder

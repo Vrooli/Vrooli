@@ -23,7 +23,7 @@ Rules: [RULES.md](../../../../docs/agent-system/RULES.md). You own a direction a
 
 ### Your target
 
-Your workstream's destination, magnitude, showcase and scorecard dimensions in `MISSION.md` are your target; the operator's verbatim words are the bar. You may enlarge it; shrinking it needs the ambition reviewer. Think in whole APIs and scenarios; ask what the 10x version is. You are re-tasked while productive. Re-read your brief and mission at each checkpoint and after compaction. One finished check or failed route does not end a direction; a fresh challenger decides closure (`research-coordination/templates/review-briefs.md`).
+Use the destination, magnitude, showcase and scorecard in `MISSION.md` and the operator's words. Enlarge the work if justified. Ask the ambition reviewer before shrinking it. Re-read the brief and mission at checkpoints and after compaction. A fresh challenger decides closure (`research-coordination/templates/review-briefs.md`).
 
 ### Start
 
@@ -41,7 +41,7 @@ Your workstream's destination, magnitude, showcase and scorecard dimensions in `
 
 ### Buyer-task evidence qualification
 
-For captured buyer-task observations that could be confused with adjacent products or jobs, use [`scripts/buyer_task_evidence.py`](scripts/buyer_task_evidence.py) as a read-only reducer. Its JSON input keeps frozen candidate work/edition/task identity separate from each capture's source URL/family, date, author, firsthand-use, purchase, independence, outcome and mismatch fields. Supply `--a196 <capture.md>` to import the A196 route table, exact-ISBN Archive no-result screen, and Google Books crosswalk/no-result screen directly; other captured sources remain separate JSON observations. The command validates candidate/observation references and duplicate IDs, then emits accepted (`C`), near-match (`X`), task/context-only (`T`) or unknown (`U`) admission codes with observation-level gaps and row-level unmet candidate fields. Contradictions stay as separate observations and are flagged only when captures identify the same work, edition and claim axis with opposing polarity. It does not score niches or infer demand from no-result records.
+Use the read-only [`buyer_task_evidence.py`](scripts/buyer_task_evidence.py) reducer when captures may refer to adjacent products or tasks. Keep candidate work, edition and task identity apart from capture provenance and observations. `--a196 <capture.md>` imports the A196 route table, exact-ISBN Archive no-results, and Google Books crosswalk and no-results. Supply other captures as JSON observations. The reducer validates identities and duplicate IDs, then gives accepted (`C`), near-match (`X`), task/context-only (`T`) or unknown (`U`) codes and gaps. It keeps opposing captures separate and flags contradictions on the same work, edition and claim axis. Treat no-result records as discovery evidence.
 
 ```bash
 python3 scripts/buyer_task_evidence.py input.json --a196 capture.md -o qualified.json
@@ -51,7 +51,7 @@ python3 scripts/buyer_task_evidence.py input.json --a196 capture.md -o qualified
 
 - **Optional services fail fast.** Take the direct path (native sub-agents, the command itself, the skill file by path, `rg`) and add `Route failure · <UTC> · <route> · <command> · <first error line> · direct path taken` to your checkpoint. Retry at most once per checkpoint.
 - **A real blocker in your scope**: find its owner and the failure; repair, work around or take an independent piece. An engineering contract or an uncommitted file is not an approval gate.
-- **Only the operator can decide it** (a bright line or a direction): message the manager with an ID, two plain sentences, your recommendation and the path of a ready-to-run brief. Keep working.
+- **Only the operator can decide it** (a bright line or a direction): message the manager with an ID, a couple of plain sentences, your recommendation and the path of a ready-to-run brief. Keep working.
 - **The showcase can only wait** for the operator, elapsed days or capacity: say so in one message, mark it `waiting-operator` or `waiting-time resume <date>`, take the next workstream.
 - **A check keeps returning the same answer**: test what separates causes, repair, work around or pivot.
 

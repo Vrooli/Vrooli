@@ -4,7 +4,7 @@
 Usage:
   mission_check.py <research-home> [--topic NAME] [--json] [--markdown] [--write-readme]
 
-Checks every real topic folder (symlinked aliases are skipped) for a MISSION.md that
+Checks every real topic folder (a named symlink selects its owning topic) for a MISSION.md that
 follows references/mission.md, and its README for the front-page shape. Prints the
 portfolio table. Exit 0 when no errors, 1 when any topic has errors, 2 on bad usage.
 An error is a defect that would make a window fail (no Mode, a missing section, nothing to staff) and
@@ -332,16 +332,22 @@ def topics(home: Path, only: str | None) -> list[Path]:
     root = home / "topics"
     if not root.is_dir():
         raise SystemExit(f"no topics/ under {home}")
-    out = []
-    for p in sorted(root.iterdir()):
-        if p.is_symlink() or not p.is_dir():
-            continue
-        if only and p.name != only:
-            continue
-        out.append(p)
-    if only and not out:
-        raise SystemExit(f"topic {only!r} not found (aliases are skipped)")
-    return out
+    entries = {p.name: p for p in sorted(root.iterdir())}
+    canonical = {name: p for name, p in entries.items() if not p.is_symlink() and p.is_dir()}
+    if not only:
+        return list(canonical.values())
+    if only in canonical:
+        return [canonical[only]]
+    alias = entries.get(only)
+    if alias and alias.is_symlink():
+        try:
+            target = alias.resolve(strict=True)
+            relative = target.relative_to(root.resolve(strict=True))
+            if target.is_dir() and relative.parts and relative.parts[0] in canonical:
+                return [canonical[relative.parts[0]]]
+        except (OSError, RuntimeError, ValueError):
+            pass
+    raise SystemExit(f"topic {only!r} not found")
 
 
 def waits_expired(r: TopicReport, today: dt.date) -> int:

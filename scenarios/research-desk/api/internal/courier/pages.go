@@ -53,8 +53,9 @@ type Page struct {
 // Pages are the item pages of the feed, read once a pass so that every
 // decision about an item sees the same page.
 type Pages struct {
-	byKey    map[string]*Page
-	problems map[string]string
+	byKey       map[string]*Page
+	problems    map[string]string
+	operational map[string]*operationalPage
 	// effects are what executes on each answer, by item key and option key,
 	// read from the item's packet for its summary page.
 	effects map[string]map[string]string
@@ -76,8 +77,8 @@ type folder struct {
 	problem string
 	// noPage is set when the page its `Explainer:` line names does not exist:
 	// the decision-page writer makes it.
-	noPage bool
-	brief  []byte
+	noPage             bool
+	brief, operational []byte
 }
 
 // folderProblem says why a decision's folder, work/<ID>/, is not ready for a
@@ -103,9 +104,17 @@ func folderProblem(f *home.FeedItem, research string, now time.Time) folder {
 		return folder{problem: "the research home cannot be read: " + err.Error()}
 	}
 	var out folder
-	if _, _, err := readHomeFile(f.Item.ExplainerPath(), root, maxPageBytes); errors.Is(err, fs.ErrNotExist) {
+	pageLimit := maxPageBytes
+	if f.Item.UsesOperationalPage() {
+		pageLimit = maxOperationalPageBytes
+	}
+	if _, content, err := readHomeFile(f.Item.ExplainerPath(), root, pageLimit); err == nil {
+		if f.Item.UsesOperationalPage() {
+			out.operational = content
+		}
+	} else if errors.Is(err, fs.ErrNotExist) && !f.Item.UsesOperationalPage() {
 		out.noPage = true
-	} else if err != nil {
+	} else {
 		problems = append(problems, "its page "+err.Error())
 	}
 	keys := []string{}
@@ -130,7 +139,8 @@ func folderProblem(f *home.FeedItem, research string, now time.Time) folder {
 func readPages(feed home.Feed, research string, now time.Time) Pages {
 	pages := Pages{
 		byKey: map[string]*Page{}, problems: map[string]string{}, effects: map[string]map[string]string{}, unready: map[string]string{},
-		wanted: map[string]decisionpage.Request{}, jobs: map[string]*pageJob{}, now: now,
+		operational: map[string]*operationalPage{},
+		wanted:      map[string]decisionpage.Request{}, jobs: map[string]*pageJob{}, now: now,
 	}
 	for i := range feed.Items {
 		f := &feed.Items[i]
@@ -138,8 +148,19 @@ func readPages(feed home.Feed, research string, now time.Time) Pages {
 		if dir.problem != "" {
 			pages.unready[f.Key()] = dir.problem
 		}
-		if effects := readEffects(f, research); len(effects) > 0 {
+		if effects := readEffects(f, dir.brief); len(effects) > 0 {
 			pages.effects[f.Key()] = effects
+		}
+		if f.Item.UsesOperationalPage() {
+			if dir.problem == "" {
+				page, err := readOperationalPage(dir.operational, dir.brief)
+				if err != nil {
+					pages.unready[f.Key()] = err.Error()
+				} else {
+					pages.operational[f.Key()] = page
+				}
+			}
+			continue
 		}
 		if dir.noPage {
 			if dir.problem == "" {
@@ -191,14 +212,8 @@ const maxPacketBytes = 256 << 10
 // key, and any section whose heading names exactly one offered key in
 // backticks ("## If `hold` is chosen"). Nil when the packet says none of it
 // or cannot be read inside the research home.
-func readEffects(f *home.FeedItem, research string) map[string]string {
-	path := f.Item.PacketPath()
-	root, err := filepath.EvalSymlinks(research)
-	if path == "" || err != nil {
-		return nil
-	}
-	_, content, err := readHomeFile(path, root, maxPacketBytes)
-	if err != nil {
+func readEffects(f *home.FeedItem, content []byte) map[string]string {
+	if len(content) == 0 {
 		return nil
 	}
 	effects := map[string]string{}
@@ -212,9 +227,12 @@ func readEffects(f *home.FeedItem, research string) map[string]string {
 		heading, body, _ := strings.Cut(section, "\n")
 		lines := strings.Split(body, "\n")
 		if m := answerHeading.FindStringSubmatch(heading); m != nil {
+			if f.Item.UsesOperationalPage() && !strings.EqualFold(m[1], "each answer") {
+				continue
+			}
 			key, keyed, current := "", false, []string(nil)
 			for _, line := range lines {
-				if b := home.AnswerBullet.FindStringSubmatch(line); b != nil && offered(b[1]) {
+				if b := home.AnswerBullet.FindStringSubmatch(strings.TrimSpace(line)); b != nil && offered(b[1]) {
 					put(key, current)
 					key, keyed, current = b[1], true, []string{b[2]}
 					continue
@@ -232,7 +250,7 @@ func readEffects(f *home.FeedItem, research string) map[string]string {
 			}
 			continue
 		}
-		if keys := backticked.FindAllStringSubmatch(heading, -1); len(keys) == 1 && offered(keys[0][1]) {
+		if keys := backticked.FindAllStringSubmatch(heading, -1); !f.Item.UsesOperationalPage() && len(keys) == 1 && offered(keys[0][1]) {
 			put(keys[0][1], lines)
 		}
 	}

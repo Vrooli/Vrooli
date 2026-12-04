@@ -23,6 +23,11 @@ export function Markdown({ content, baseDir, className }: { content: string; bas
     if (/^https?:\/\//.test(href)) return { to: href, external: true };
     let path = href.split("#")[0] ?? "";
     if (!path) return null;
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Research notes can also contain literal filesystem paths with percent signs.
+    }
     if (!path.startsWith("/") && baseDir) path = normalise(`${baseDir}/${path}`);
     const to = filePageHref(path, home);
     return to ? { to, external: false } : null;

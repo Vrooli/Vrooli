@@ -11,7 +11,7 @@ the common contract and its implementation references.
 
 - `api/`: one small client module per API domain (`activity.ts`, `launch.ts`,
   `operator.ts`, `desk.ts`) over one shared Connect transport (`client.ts`). Every RPC the
-  UI calls is named in exactly one of these files, so renaming or moving an RPC between
+  UI calls is named in a single file from this set, so renaming or moving an RPC between
   domains costs one edit. `api/requests.test.ts` asserts the exact wire request for every
   write.
 - `pages/`: one file per route (`app/routes.tsx`); the commission and launch pages keep

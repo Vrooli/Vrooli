@@ -20,7 +20,7 @@ metadata:
 ## Local experimentation
 
 Use a controlled comparison when a choice is expensive to reverse: a default model, a runtime, a
-storage format, a production technique. For a choice you can make by reading two outputs, decide
+storage format, a production technique. For a choice you can make by reading both outputs, decide
 by inspection and build. The goal is a decision you can reproduce, with failures and untested
 routes kept, not a pile of metrics.
 

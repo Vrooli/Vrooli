@@ -135,7 +135,7 @@ directory. Workspace isolation does not replace dependency governance.
 
 ### UI build is slow (5–10 minutes)
 
-`vite build` processes 4400+ modules in the production bundle. This
+`vite build` processes the full module graph in the production bundle. This
 is expected. Use `pnpm dev` (via `make start`) for the fast iteration
 loop and reserve `pnpm build` for verification.
 
@@ -150,7 +150,7 @@ git add src/consts/strings.generated.ts
 ```
 
 Commit `en.json`, the locale files, **and** `strings.generated.ts`
-together — never one without the others.
+together — never a subset without the rest.
 
 ## Tests
 

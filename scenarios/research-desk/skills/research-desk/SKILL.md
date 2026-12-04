@@ -22,11 +22,13 @@ for the recurring inbox and topic summaries:
 | Operator inbox | `program-runtime library run research-desk.operator-overview --input view=needs-you` |
 | Research topics | `program-runtime library run research-desk.operator-overview --input view=topics` |
 
-Read `status` and `signals.result`: `needs-you` is a counts/time/redaction summary (no decision text, answers, options or paths); `topics` is at most eight slugs with numeric mission/commission counts. Treat `partial` or `truncated` as incomplete and `failed`, `refused` or `unavailable` as no summary. Use the owner CLI only for a deliberate detail review; keep private detail out of evidence. Leave caller/provenance unset; the verified session harness supplies identity. For other work:
+Read `status` and `signals.result`: `needs-you` is a counts/time/redaction summary (no decision text, answers, options or paths); `topics` is a bounded slug list with numeric mission/commission counts. Treat `partial` or `truncated` as incomplete and `failed`, `refused` or `unavailable` as no summary. Use the owner CLI only for a deliberate detail review; keep private detail out of evidence. Leave caller/provenance unset; the verified session harness supplies identity. For other work:
 
 - Activity: `research-desk now`, `commissions [--state]`, `commission <id>`, `changes <commission\|topic> <id> [--since]`.
 - Packets and supervision: `preflight`, `build`, `launch`, `launch-messages`, `control`, `say`; use `--help` for exact arguments.
 - Operator decisions: `answer`, `verdict`; reviews: `reviews`. Answers and verdicts remain operator decisions. A fixed wind-down may be delegated only with an approved `research-wind-down` grant for the exact commission; freeform directions remain operator-only.
+- Math and physics draft reviews use `research-desk.claim-review-evidence` with the claim ID, target SHA-256 and draft SHA-256. Inspect evidence-kind dispositions, review IDs and finding counts for one exact version at a time. [Peer-review workflow](../../../math-research/docs/peer-review.md)
+- For prior-work review, discovery and active-claim watch receipts, run `research-desk.claim-search-evidence` with the exact claim ID. Open the dated Markdown in the Desk file viewer. [Claim search evidence](../../docs/reference/FILE-CONTRACT.md#claim-search-evidence)
 
 Use `OPERATOR.md` to steer; never message a manager's chat. Unknown fields stay unknown. Launch
 and control use `research-management` authorization. A delegated wind-down uses the separate,

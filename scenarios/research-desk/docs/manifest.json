@@ -327,7 +327,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -368,7 +367,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Cross-References"
             ],
@@ -414,7 +412,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -480,7 +477,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "The Comparison",
               "The Primary Surface",
               "Shell Configuration",
@@ -712,7 +708,6 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Ejections",
               "Missing Assets",
               "Cross-References"
@@ -764,6 +759,150 @@
       "purpose": "Preserve engineering memory that keeps future changes testable, maintainable, and aligned with the template.",
       "extensionPolicy": "Add internal docs for durable developer/agent memory: seams, tests, errors, decisions, problems, progress, audits, and skill-specific findings. Do not place user-facing procedures here.",
       "documents": [
+        {
+          "path": "internal/PT3-DEPENDENCY-REGISTRY.md",
+          "docType": "dependency-registry",
+          "title": "PT3 Dependency Registry",
+          "aliases": [
+            "pt3",
+            "problem-triage",
+            "fallback-matrix"
+          ],
+          "description": "Dependency and fallback matrix for unattended problem-triage windows, including recovery evidence and the fallback-removal probe",
+          "audience": [
+            "developers",
+            "operators",
+            "agents"
+          ],
+          "canonicalFor": [
+            "pt3-dependencies",
+            "dependency-fallbacks",
+            "unattended-recovery"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "supplemental"
+        },
+        {
+          "path": "internal/evidence/codex-measurements.md",
+          "docType": "measurement-evidence",
+          "title": "Codex Measurements",
+          "aliases": [
+            "codex-measurements",
+            "launch-evidence",
+            "web-console-measurements"
+          ],
+          "description": "Measured Codex launch and control behavior behind the desk's launcher and the re-measure procedure",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "codex-launch-evidence",
+            "launcher-measurements"
+          ],
+          "maturity": "draft",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "supplemental"
+        },
+        {
+          "path": "internal/proposals/UX-REDESIGN-20261126/README.md",
+          "docType": "redesign-study-01",
+          "title": "UX Redesign Study 01 (Superseded)",
+          "aliases": [
+            "redesign-01",
+            "ux-redesign-v1"
+          ],
+          "description": "Superseded first UX redesign study, retained for its current-state captures and feature inventory",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "ux-redesign-01-study"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "superseded"
+        },
+        {
+          "path": "internal/proposals/UX-REDESIGN-20261126/PROPOSAL.md",
+          "docType": "redesign-proposal-01",
+          "title": "UX Redesign 01 — Proposal",
+          "aliases": [
+            "redesign-01-proposal"
+          ],
+          "description": "Superseded first UX redesign proposal: diagnosis, three directions, parity map and pipeline",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "ux-redesign-01-proposal"
+          ],
+          "maturity": "retired",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "superseded"
+        },
+        {
+          "path": "internal/proposals/UX-REDESIGN-20261126-v2/README.md",
+          "docType": "redesign-study-02",
+          "title": "UX Redesign Study 02",
+          "aliases": [
+            "redesign-02",
+            "ux-redesign-v2",
+            "daylight"
+          ],
+          "description": "Implemented Daylight redesign study: the visual references, the three structures and the status of each surface",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "daylight-design-study"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "accepted"
+        },
+        {
+          "path": "internal/proposals/UX-REDESIGN-20261126-v2/PROPOSAL.md",
+          "docType": "redesign-proposal-02",
+          "title": "UX Redesign 02 — Proposal",
+          "aliases": [
+            "redesign-02-proposal",
+            "daylight-proposal"
+          ],
+          "description": "Implemented Daylight proposal: token system, three structural models, feature parity and build decisions",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "daylight-proposal"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "knowledgeStatus": "accepted"
+        },
         {
           "path": "internal/SEAMS.md",
           "docType": "seams",
@@ -904,7 +1043,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -949,7 +1087,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",

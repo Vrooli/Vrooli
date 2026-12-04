@@ -129,7 +129,7 @@ func (c *Commission) LaunchedBy() string {
 // with a live goal still counts as running whatever it says.
 func (c *Commission) Closed() (bool, string) {
 	if s := c.HistoricalSettlement; s != nil {
-		return true, SettlementFile + " records it as " + s.Status + " as of " + s.AsOf.UTC().Format("2006-01-02 15:04Z")
+		return true, SettlementFile + " records it as " + HistoricalStatus(s.Status).Disposition() + " as of " + s.AsOf.UTC().Format("2006-01-02 15:04Z")
 	}
 	if f, ok := c.File(ClosureFile); ok {
 		return true, ClosureFile + " written " + f.Modified.UTC().Format("2006-01-02 15:04Z")
@@ -243,6 +243,9 @@ func commissionTopics(c *Commission, topicOf func(string) (string, bool)) ([]Top
 	}
 	if c.Spec != nil {
 		for _, topic := range c.Spec.Topics {
+			if slug, ok := topicOf(topic); ok {
+				topic = slug
+			}
 			add(topic, "packet", filepath.Join(c.Dir, PacketFile))
 		}
 	}
@@ -349,6 +352,9 @@ func (c *Commission) derive(env deriveEnv) {
 		ProcsKnown:     env.procsKnown,
 		ProcsReason:    env.procsReason,
 		AllowanceEnd:   c.AllowanceEnd,
+	}
+	if closed, why := c.Closed(); closed {
+		in.Settled = why
 	}
 	for _, e := range c.Unreadable {
 		if e.Source == c.Dir {

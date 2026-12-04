@@ -6,7 +6,7 @@ Read when you run or take over a commission. The charter carries the unit loop.
 
 `cohorts/<id>/` holds the charter (`README.md`, stable, about 25 KB at most), `STATE.md` (one page, overwritten each review: `Manager:` line, commission and session IDs, `Goal: <status>`, `Needs you` first, then per card status, owner, last measured change, waits, next review), `LEDGER.md` (append-only, one entry per unit, read by section) and `OPERATOR.md` (the operator's steering and the desk's delivery records; written only by them). Owners never read the folder; their brief carries their card. One writer per file.
 
-A window flagged is one that is dead (an hour in, nothing written past its first 15 minutes), has no `STATE.md` an hour in, or whose `STATE.md` says active while the goal is paused or blocked: a `FLAG` line in `research-desk now`, and `flags` in `now --json` and `commissions --json`. The `Goal:` line is read only from the header; the last step sets it to `ended` or `paused`, so a clean wind-down is unflagged, and a past-allowance window is not flagged for a missing STATE.md, but a dead one stays flagged while its goal is open: stop or relaunch it. At the edge the desk writes `wind-down`, then pauses 15 minutes later unless step 7 did. A `halted` window (a model turn ended on an error) is resumed by the desk itself when the error class allows; it is flagged only once the desk escalates (class never resumed, cap reached, error stale, allowance ended), and then the steward decides (Research Desk SYSTEM §6).
+`research-desk now` and `commissions --json` flag an open window with no `STATE.md` after an hour, no writes after its first 15 minutes, or `Goal: active` while paused or blocked. Follow the charter at wind-down and set the `Goal:` header to `ended` or `paused`. The desk issues wind-down after an unproved hard midpoint or near allowance end. It pauses goals that stay active through the closeout grace. It retries eligible model errors and escalates the rest to the steward (Research Desk SYSTEM §6).
 
 ## States
 
@@ -25,7 +25,7 @@ Health says a service answers, not that its feature works; friction says agents 
 | Need | Tool | Direct path |
 |---|---|---|
 | Tools down or `unknown`, who is affected, the fallback | `python3 -I scripts/topic_health.py [--topic T --friction]` | `TOOLS.md`; `vrooli scenario status <s> --json` |
-| Health of one selected Search Hub owner could change the next action | `search-hub federation provider-status <provider_id>`; then exercise the actual owner operation for task success | Query only the selected owner's declared status/operation. If Search Hub is unavailable and the task is repository/topic discovery, use `rg` over approved paths and keep Search Hub coverage `unknown`; if no direct owner operation is documented, keep that capability `unknown` too. The broad `topic_health.py` report is not selected-owner readiness. |
+| Selected Search Hub owner's readiness | `search-hub federation provider-status <provider_id>` and the actual owner operation | Follow the Search Hub route in the coordination skill. |
 | Plans that stopped steering | `research/plan-health` | `work/README.md` |
 | Throughput: landed, stalled, hours | `python3 -I ../research-review/scripts/history.py portfolio` | Ledgers, `MISSION.md` status cells |
 | Live owner runs, event gaps | `program-runtime.research-supervision-read`; `effort_anatomy.py drift` | Owner checkpoints |

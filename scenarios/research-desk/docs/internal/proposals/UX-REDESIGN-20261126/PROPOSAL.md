@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-26
 **Author:** design study for the operator
-**Scope:** the whole `research-desk` UI (12 routes, 6 journeys), same features, new experience
+**Scope:** the whole `research-desk` UI (12 routes, `num[decision]:6` journeys), same features, new experience
 **Method:** current UI captured from the running scenario; feature inventory read from
 `experience/` and `docs/concepts/EXPERIENCE.md`; proposal built against the capabilities in
 `research/experience-engineering` (EX1, EX3, EX7, EX8, EX9, EX11, EX12, EX2/EX6)
@@ -15,7 +15,7 @@
 The desk has excellent *data* and an honest *contract*, but its UI reads like a generated admin
 report: every fact has the same visual weight, every collection is a bordered card list, and the
 five-second question — *does anything need me, is anything moving, what changed* — is answered
-by reading three sections and counting badges.
+by reading `num[decision]:three` sections and counting badges.
 
 The redesign must make the system **legible before it is readable**: the shape of the screen
 answers the question, then the words confirm it.
@@ -41,12 +41,12 @@ Captured 2026-11-26 at 390×844 and 1440×1200 from the running scenario. Images
 
 | # | Defect | Where it shows | Why it matters |
 |---|---|---|---|
-| 1 | **No system shape.** Now is a vertical stack of five equal sections (status, needs-you, supervisors, since, overlaps, packets, counts). | `/` | The operator must read to learn whether anything is wrong. There is no "instrument" that shows the state of the system. |
+| 1 | **No system shape.** Now is a vertical stack of `num[decision]:five` equal sections (status, needs-you, supervisors, since, overlaps, packets, counts). | `/` | The operator must read to learn whether anything is wrong. There is no "instrument" that shows the state of the system. |
 | 2 | **State is a badge, not a material.** `live`, `limited`, `prepared` are all the same pill with a dot and a hue. | everywhere | Colour and a dot are doing the work that shape, position, motion and words should do. At a glance, limited and live look alike. |
-| 3 | **The commission row is a paragraph, not a strip.** Three lines of title (`Research commission … — Topic — Topic`), then three badges, then a topic chip, then three lines of facts. | Now, Commissions | The one record the operator acts on most is the hardest to scan. IDs and titles repeat what the route already says. |
-| 4 | **"What changed" is a list of nouns, not a briefing.** Eight topics, each with `N changes in the last 24 hours (no look recorded)`. | Now | It reports *volume* but not *meaning*. The operator still has to open each topic to learn what happened. |
-| 5 | **Decisions have no triage.** 19 items and 5 older lists, all the same size, each with a `Sending` badge, title, topic and a one-line recommendation. | Needs you | A decision feed must rank by consequence and age, and make the recommended answer one tap. Delivery state is louder than the decision. |
-| 6 | **Launch is a long form, not a flight plan.** All five sections expanded at once; 51 topics in one list; the "map" at the top is four anchor links. | Launch | The most consequential action is presented as paperwork. The operator cannot see the packet they are about to send. |
+| 3 | **The commission row is a paragraph, not a strip.** `num[decision]:three` lines of title (`Research commission … — Topic — Topic`), then `num[decision]:three` badges, then a topic chip, then `num[decision]:three` lines of facts. | Now, Commissions | The one record the operator acts on most is the hardest to scan. IDs and titles repeat what the route already says. |
+| 4 | **"What changed" is a list of nouns, not a briefing.** A topic list, each row with `N changes in the last 24 hours (no look recorded)`. | Now | It reports *volume* but not *meaning*. The operator still has to open each topic to learn what happened. |
+| 5 | **Decisions have no triage.** `num[decision]:19` items and `num[decision]:5` older lists, all the same size, each with a `Sending` badge, title, topic and a one-line recommendation. | Needs you | A decision feed must rank by consequence and age, and make the recommended answer one tap. Delivery state is louder than the decision. |
+| 6 | **Launch is a long form, not a flight plan.** All `num[decision]:five` sections expanded at once; `num[decision]:51` topics in one list; the "map" at the top is `num[decision]:four` anchor links. | Launch | The most consequential action is presented as paperwork. The operator cannot see the packet they are about to send. |
 | 7 | **Desktop is a phone column.** `max-inline-size: 60rem`, one column at 1440. | all pages | Wide screens show empty margins while lists that could be side-by-side stay stacked. |
 | 8 | **Trust is hidden behind a tiny `Why?` link.** | Topics, Commission | The desk's best idea — evidence for every derived value — is the least visible thing on the page. |
 | 9 | **Type hierarchy is flat.** Row titles are large and bold; labels are small; headings are compact. | all pages | Large repeated titles create noise. Data, labels, prose and controls need distinct voices. |
@@ -66,7 +66,7 @@ The desk is a place the operator visits for 20 seconds between other work. It sh
 a well-made instrument panel: one glance gives the reading, one touch gives the detail, and the
 instrument never pretends to know something it does not.
 
-Five rules govern every screen:
+These rules govern every screen:
 
 1. **Answer before detail.** Each surface opens with its answer in a sentence and a shape; the
    records that prove it come after.
@@ -89,7 +89,7 @@ evidence of work. The line is the product's promise: *one system, honestly obser
 
 ### Voice
 
-Plain, factual, short. The UI speaks in three registers, visibly different:
+Plain, factual, short. The UI speaks in `num[decision]:three` registers, visibly different:
 
 - **Instrument** (labels, numbers): terse, mono, tabular.
 - **Briefing** (what changed): complete sentences, no jargon, grouped by meaning.
@@ -97,9 +97,9 @@ Plain, factual, short. The UI speaks in three registers, visibly different:
 
 ---
 
-## 4. Three complete directions
+## 4. Complete directions
 
-Each direction covers all 12 routes and preserves every feature. They differ in what the desk
+Each direction covers all `num[decision]:12` routes and preserves every feature. They differ in what the desk
 *is*: an instrument, a publication, or a map.
 
 ### Direction A — **The Bridge** (recommended)
@@ -114,17 +114,17 @@ well-set data table. Not sci-fi; no glowing gradients.
 
 | Element | What it is | Replaces |
 |---|---|---|
-| **Pulse ribbon** | 24 h / 7 d activity lanes, one per open commission, with ticks for research writes, a live sweep, a now line, allowance caps and quiet gaps. | The status sentence and the separate supervisor groups. |
+| **Pulse ribbon** | Daily activity lanes, one per open commission, with ticks for research writes, a live sweep, a now line, allowance caps and quiet gaps. | The status sentence and the separate supervisor groups. |
 | **Flight strip** | A commission as a horizontal ticket: state material on the left edge, human title, mono id, route chips, allowance meter, last write, change count. | The tall commission card. |
-| **Decision ticket** | A needs-you item as a boarding-pass-like slip: consequence line, age, recommendation, two large answers, courier stamp. | The collapsed `<details>` row. |
+| **Decision ticket** | A needs-you item as a boarding-pass-like slip: consequence line, age, recommendation, `num[decision]:two` large answers, courier stamp. | The collapsed `<details>` row. |
 | **Read-set gauge** | Segmented budget bar (charter / state / ledger / mission / operator) against ceilings, with growth since last unit. | The `22 KB (about 5,387 tokens)` sentence. |
 | **Evidence sheet** | Bottom sheet with the source path, rule, observed time, raw value and "open file". | The `Why?` link and inline evidence list. |
 
 **Navigation**
 
-- Phone: four tabs — **Now**, **Needs you** (count), **Topics**, **Commissions** — plus a
+- Phone: `num[decision]:four` tabs — **Now**, **Needs you** (count), **Topics**, **Commissions** — plus a
   persistent **Launch** action in the top bar and a **⌘K** search sheet. Reviews and Desk live in
-  the overflow, as today. The tab bar is 56 px, labels always whole, safe-area aware.
+  the overflow, as today. The tab bar is `num[target]:56` px, labels always whole, safe-area aware.
 - Desktop: a 224 px left rail with a live duty summary (needs-you count, live count, freshness),
   then the same destinations, Reviews and Desk, and a bottom primary Launch. Content is a
   12-column grid, max 1440 px, with list/detail two-pane views.
@@ -176,7 +176,7 @@ well-set data table. Not sci-fi; no glowing gradients.
 - The **pulse ribbon** is the hero. It answers "what is moving, what is quiet, what overlaps"
   in one shape. Quiet gaps are drawn as dotted lanes, not blanks, so "no signal" is not "no
   work". The legend says so.
-- The **duty line** is a sentence plus three chips, not a row of counts. The sentence is
+- The **duty line** is a sentence plus `num[decision]:three` chips, not a row of counts. The sentence is
   generated from the same data; tapping a clause highlights the matching lanes.
 - **Needs you** shows the top 2–3 tickets by consequence and age, not the first 3 in file order.
   Consequence is honest: "blocks this commission's next unit" when the supervisor is paused, or
@@ -196,7 +196,7 @@ well-set data table. Not sci-fi; no glowing gradients.
 - Header: `19 waiting · 5 older lists`, courier chip, filter chips: **All / Blocking / Questions
   / Notices / Older / Answered**.
 - Grouped by commission, with a sticky group header showing the commission state. This makes
-  "five questions from one stalled commission" visible as one cluster.
+  "a cluster of questions from one stalled commission" visible as one cluster.
 - Each **decision ticket** shows: title; `asked 6h ago · delivered · not read`; the body when
   opened; the recommendation as a filled block with its reason; options as full-width rows with
   a radio state; "answer in my own words" as a secondary expander; the exact dispatch preview on
@@ -216,7 +216,7 @@ well-set data table. Not sci-fi; no glowing gradients.
   waiting decisions), *Quiet* (no write in 7 days).
 - Phone: dense two-line rows with the sparkline at the right, flags as words under the title.
 - Topic page: a **dossier** with sticky header (title, mode, last write, `Commission` button) and
-  four tabs: **Brief** (research write, mission edit, last review as three dated markers, each
+  `num[decision]:four` tabs: **Brief** (research write, mission edit, last review as `num[decision]:three` dated markers, each
   with source), **Workstreams** (open/active/landed, each with its status and order), **Runs**
   (commissions over time as a mini timeline), **Changes** (since last look).
 - Read set appears as a **gauge** with `21 KB / 32 KB` and the largest file named; over ceiling
@@ -271,9 +271,9 @@ not a form.
    what is superseded and the Web Console access in plain words.
 
 Prepared packets are **ready-to-fly strips** at the top: Launch as is / Inspect packet. An
-`unknown` packet shows the never-started assertion in place; the two manual messages stay hidden
+`unknown` packet shows the never-started assertion in place; the `num[decision]:two` manual messages stay hidden
 until it is made. If automatic launch is unavailable, the same screen ends with the manual card:
-two messages, copy buttons, and a plain-language reason.
+`num[decision]:two` messages, copy buttons, and a plain-language reason.
 
 Launch progress becomes a **mission timeline** (not a generic stepper): each step has a time, a
 log line on tap, and the manual fallback. A failed step offers Discard (reason required) and
@@ -311,7 +311,7 @@ Relaunch as a new commission.
 
 **Accessibility & platform**
 
-- WCAG 2.2 AA; 44 px targets at phone width; visible focus; 16 px phone fields.
+- WCAG 2.2 AA; `num[target]:44` px targets at phone width; visible focus; `num[target]:16` px phone fields.
 - Status always word + shape + colour; charts have an "as list" alternative with the same data.
 - Reduced motion freezes the pulse and disables number rolls; no information is motion-only.
 - Light/dark first-class; 320, 360, 390, 768, 1024, 1440 tested; landscape; safe areas.
@@ -332,12 +332,12 @@ in the morning and wants the story, not the telemetry.
 
 **Now — the front page**
 
-- **Masthead**: `RESEARCH DESK · Thursday 26 November`; a one-line edition summary: "Two windows
+- **Masthead**: `RESEARCH DESK · Thursday 26 November`; a one-line edition summary: "Windows
   open · nothing halted · nineteen decisions waiting."
-- **Lead**: the most consequential change or blocker as two sentences, with a `Read the evidence`
+- **Lead**: the most consequential change or blocker as `num[decision]:two` sentences, with a `Read the evidence`
   footnote and an inline action. Not a hero image; a hero *thought*.
 - **Waiting on you**: a stack of **reply slips** — perforated edge, the question, the
-  recommendation printed like a reply, two reply buttons. The recommendation is one tap.
+  recommendation printed like a reply, `num[decision]:two` reply buttons. The recommendation is one tap.
 - **The fleet**: a compact **ledger** with state words, last write, allowance meter and a
   one-line note; live rows have a small moving rule.
 - **Since your last visit**: a three-column digest on desktop, one column on phone, grouped by
@@ -394,7 +394,7 @@ is drifting" question that lists answer poorly.
 
 - Nodes = topics. Size = open workstreams; brightness = recency of research writes; ring =
   a live commission; dashed halo = stalled/quiet; amber beacon = needs you; red fracture = halted;
-  dotted = unknown. Edges = commissions that cover more than one topic, so overlaps become visible
+  dotted = unknown. Edges = commissions that cover more than a single topic, so overlaps become visible
   geometry rather than a separate section.
 - A **time scrubber** at the bottom replays the last 7 days; pressing play shows waves of activity,
   making stalls and bursts obvious.
@@ -407,7 +407,7 @@ is drifting" question that lists answer poorly.
 **Why it is strong:** the most memorable and the best at portfolio-level relationships, overlap
 and drift. It makes the research system feel like a living thing, which it is.
 
-**Why it is not the default:** precision and speed for 19 decisions are worse; mobile real estate
+**Why it is not the default:** precision and speed for `num[decision]:19` decisions are worse; mobile real estate
 is hostile to a map; accessibility needs a complete non-spatial equivalent (which is the real
 cost); it is a new interaction model to learn. It is a superb **optional Map view** for desktop,
 not the front door.
@@ -441,7 +441,7 @@ needs-you markers on the map.
 |---|---|---|---|
 | Five-second "does anything need me?" | **5/5** — duty line + beacon tickets | 4/5 — masthead + reply slips | 3/5 — beacons require reading the map |
 | Five-second "is anything moving?" | **5/5** — pulse ribbon | 4/5 — fleet ledger + live rules | **5/5** — brightness and orbits |
-| Speed to answer 19 decisions | **5/5** — ranked queue, one-tap recommendation | 3/5 — reply slips are rich but slower | 3/5 — beacons are scattered |
+| Speed to answer `num[decision]:19` decisions | **5/5** — ranked queue, one-tap recommendation | 3/5 — reply slips are rich but slower | 3/5 — beacons are scattered |
 | Reading long research | 4/5 — dossier tabs, good prose | **5/5** — editorial reading room | 3/5 — map is not a reader |
 | Phone ergonomics | **5/5** | **5/5** | 2/5 |
 | Desktop use of space | **5/5** — rail + two-pane + wall | 4/5 — two-column editorial | **5/5** — full-bleed map |
@@ -463,12 +463,12 @@ This proposal is not a picture of a redesign; it is the first customer of the EE
 
 | Capability | Use in this redesign | Artifact / label |
 |---|---|---|
-| **EX9 capture kernel** | Capture today's 12 routes at 390/1440, light/dark, plus the six journey states, into one `ux-capture.v1` bundle. The captures in `assets/` are the interim baseline; the bundle replaces them. | `captured` |
+| **EX9 capture kernel** | Capture today's `num[decision]:12` routes at 390/1440, light/dark, plus the `num[decision]:six` journey states, into one `ux-capture.v1` bundle. The captures in `assets/` are the interim baseline; the bundle replaces them. | `captured` |
 | **EX8 feature inventory** | Before any implementation, take the served inventory of every route, action and component; after each phase, diff it; every lost feature becomes a keep/drop card. This is the guarantee behind "same features". | inventory + decision cards |
 | **EX11 redesign round trip** | Edit the frozen page's outline into the Bridge layouts, compositing unchanged regions and rendering changed regions from real RCL components fed the captured data. The output is the implementer's spec. | `composited` |
 | **EX12 region feedback** | The operator reviews the proposal on a phone, taps a region, writes one sentence; the comment binds to the outline node and routes to the owning implementation task. The same component powers in-app point-and-correct after launch. | region IDs + corrections |
-| **EX1 UX critic** | Score every built screen at 390 and 1440, light/dark. The critic's first job is the defects in §2: stacked drawer actions, phone overflow, contrast, 44 px targets, crowded nav, oversized type. | ranked findings with screenshots |
-| **EX7 usage contracts** | New components ship with contracts: BottomNav max 4; DecisionTicket max 2 options + own words; PulseRibbon max 6 lanes then "show all"; FlightStrip label budgets; every overlay uses the shared action bar (one row, one primary). | dev warnings, stories, static call-site check |
+| **EX1 UX critic** | Score every built screen at 390 and 1440, light/dark. The critic's first job is the defects in §2: stacked drawer actions, phone overflow, contrast, `num[target]:44` px targets, crowded nav, oversized type. | ranked findings with screenshots |
+| **EX7 usage contracts** | New components ship with contracts: BottomNav max 4; DecisionTicket max `num[decision]:2` options + own words; PulseRibbon max `num[decision]:6` lanes then "show all"; FlightStrip label budgets; every overlay uses the shared action bar (one row, one primary). | dev warnings, stories, static call-site check |
 | **EX3 studio** | Build the new primitives in the RCL studio; the studio revises a page from this capture bundle. No local one-off copies of tabs, dropdowns, nav or action bars. | RCL assets + adoption report |
 | **EX2/EX6 experience phase** | `vrooli scenario test research-desk --phases experience` becomes the redesign gate. `not-evaluated` never passes; false-pass/false-fail measured on the journey corpus. | one verdict with evidence |
 | **present-ux-decisions** | This study follows the method: decision first, today beside the proposal, one card per option, what approval does, no answer as a real choice, fidelity labels and provenance at the bottom. | decision page |
@@ -478,9 +478,9 @@ This proposal is not a picture of a redesign; it is the first customer of the EE
 | Asset | Contract sketch |
 |---|---|
 | `PulseRibbon` | 1–6 lanes, then "show all"; each lane has state, ticks, allowance cap and quiet gap; an `asList` prop renders the accessible table; no motion under reduced motion. |
-| `StateSeal` | Word + shape + colour; 8 states; sizes sm/md; never icon-only. |
-| `FlightStrip` | Title ≤ 2 lines, mono id optional, route chips ≤ 4 + overflow, one meter, one primary action; whole strip is one link; no nested interactive targets. |
-| `DecisionTicket` | One question, ≤ 2 offered options + own words, one recommendation with reason, delivery stamp; the answer action is never one tap (confirmation). |
+| `StateSeal` | Word + shape + colour; `num[decision]:8` states; sizes sm/md; never icon-only. |
+| `FlightStrip` | Title ≤ `num[decision]:2` lines, mono id optional, route chips ≤ 4 + overflow, one meter, one primary action; whole strip is one link; no nested interactive targets. |
+| `DecisionTicket` | One question, ≤ `num[decision]:2` offered options + own words, one recommendation with reason, delivery stamp; the answer action is never one tap (confirmation). |
 | `ReadSetGauge` | 2–6 segments, each with label, bytes, ceiling; over-ceiling is a word + pattern, not only colour. |
 | `EvidenceSheet` | Source path, rule, observed time, raw value, open-file; one sheet per value. |
 | `BriefingDigest` | 1–5 groups, each a sentence + count + expandable records; never a raw change list. |
@@ -523,7 +523,7 @@ nothing new is required of a supervisor — with a richer evidence surface where
 Assumes the API changes are read-only projections; no new authoritative state.
 
 **Phase 0 — Evidence and baseline (1–2 days)**
-- EX9 capture bundle of the current 12 routes and six journeys.
+- EX9 capture bundle of the current `num[decision]:12` routes and `num[decision]:six` journeys.
 - EX8 inventory of routes, actions, components, states.
 - Baseline measures: 5-second test, time to answer, time to launch with defaults, operator-caught
   defects in the last review, accessibility/axe, 320/390/1440 overflow.
@@ -566,13 +566,13 @@ Assumes the API changes are read-only projections; no new authoritative state.
 - Served journeys at 320/390/768/1024/1440, light/dark, reduced motion, keyboard, screen reader
   spot checks.
 - EX8 after-diff: zero unexplained features lost.
-- Two operator batch reviews through Notification Hub with EX12 region comments, bound to exact
+- Operator batch reviews through Notification Hub with EX12 region comments, bound to exact
   versions.
 - Performance: first meaningful paint under 1.5 s on the tunnel; no layout shift when numbers roll.
 
 **Sequencing constraints**
 
-- EX9/EX11/EX12 are ideal but not blockers for the first two phases: use the interim captures and
+- EX9/EX11/EX12 are ideal but not blockers for the first `num[decision]:two` phases: use the interim captures and
   CSS/RCL sketches, label them honestly, and replace them with composited bundles as they land.
 - Do not start implementation until the operator picks a direction and the feature inventory is
   signed off. Taste calls are cheap here; rework is not.
@@ -587,9 +587,9 @@ Assumes the API changes are read-only projections; no new authoritative state.
 | Five-second test: "what is working?" | not measured | 5/5 |
 | Five-second test: "what changed?" | not measured | ≥ 4/5 |
 | Median time to answer one needs-you item | not measured | < 30 s from opening the app |
-| Median time to launch 3 topics with defaults | not measured | < 60 s |
+| Median time to launch `num[decision]:3` topics with defaults | not measured | < 60 s |
 | Operator-caught UX defects per review | baseline from EE corpus | ≤ 2, then trending to 0 |
-| Feature parity | 12 routes / 6 journeys | 100% of the EX8 inventory, or a keep/drop card for each difference |
+| Feature parity | `num[decision]:12` routes / `num[decision]:6` journeys | 100% of the EX8 inventory, or a keep/drop card for each difference |
 | Critic | not run | no unexplained findings at 390/1440, light/dark |
 | Accessibility | AA claimed | AA verified by axe + manual keyboard/reader spot checks |
 | Overflow | 390 only | no horizontal overflow at 320/360/390/768/1024/1440 |
@@ -632,8 +632,8 @@ surface; the Desk and Constellation keep the same data with different presentati
 | 27 | Reviews list; REVIEW.md/HTML + media; verdict per topic; unparsed headings | Reviews ledger + reading room + verdict stamps | yes |
 | 28 | File viewer: markdown, sandboxed HTML, images, text; outside-home paths copyable | File ledger + preview | yes |
 | 29 | Desk: capabilities, sources, Web Console access, courier state, auto-launch, self-tests, theme | Systems board | yes |
-| 30 | Request lifecycle: 30 s / 60 s polls, focus refresh, stale, non-optimistic writes, dry run, pending, retry | Same, with freshness arc and dispatch sheet | yes |
-| 31 | Accessibility: 44 px, status words, unknown, reduced motion, locale direction | Same, plus chart alternatives and surface IDs | yes |
+| 30 | Request lifecycle: polls at 30 and 60 seconds, focus refresh, stale, non-optimistic writes, dry run, pending, retry | Same, with freshness arc and dispatch sheet | yes |
+| 31 | Accessibility: `num[target]:44` px, status words, unknown, reduced motion, locale direction | Same, plus chart alternatives and surface IDs | yes |
 | 32 | No command-line text; API sentences as sent | Same; provenance sheets show paths as data, not instructions | yes |
 | 33 | Topics index: filter, newest-write sort, mode, open workstreams, runs, read size and bloat, written-while-paused, source file on tap | Library table/list + saved views | yes |
 | 34 | Topic dossier: research write, mission edit and last review apart, workstreams, commissions over time, changes since last look | Topic dossier tabs | yes |

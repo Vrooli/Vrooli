@@ -19,6 +19,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { kb, toDate, tokens } from "../lib/format";
+import { filePageHref } from "../lib/paths";
 import { miniWeek } from "../lib/week";
 
 /** The topic's own pulse: mode, four workstream counts, last write and the week. */
@@ -71,7 +72,7 @@ export function TopicPage() {
           const reviewAt = toDate(review?.file?.modified);
           const related = (commissions.data?.commissions ?? []).filter((c) => topic.commissionIds.includes(c.id));
           const workspace = topic.workspaceFiles;
-          const currentUrl = workspace?.currentView?.file ? homeFileUrl(workspace.currentView.file.path, query.data?.researchHome) : null;
+          const currentHref = workspace?.currentView?.file ? filePageHref(workspace.currentView.file.path, query.data?.researchHome) : null;
           const toolsUrl = workspace?.tools?.file ? homeFileUrl(workspace.tools.file.path, query.data?.researchHome) : null;
           return (
             <>
@@ -148,7 +149,7 @@ export function TopicPage() {
                   <li className="rd-row">
                     <span className="font-semibold">{t(strings.topics.currentView)}</span>
                     {workspace?.currentView?.file ? (
-                      currentUrl ? <a href={currentUrl}>{workspace.currentView.file.name}</a> : <PathText path={workspace.currentView.file.path} />
+                      currentHref ? <Link to={currentHref}>{workspace.currentView.file.name}</Link> : <PathText path={workspace.currentView.file.path} />
                     ) : (
                       <span className="text-body-sm text-app-muted-foreground">
                         {workspace?.currentView?.evidence?.known ? t(strings.topics.noOptionalFile) : workspace?.currentView?.evidence?.reason || t(strings.common.unknown)}

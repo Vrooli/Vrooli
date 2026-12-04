@@ -61,6 +61,28 @@
   "dependencies": {
     "resources": {},
     "scenarios": {
+      "math-research": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Owns the exact claim, search and draft peer-review records read by the Research Desk evidence programs.",
+        "degraded_behavior": "Evidence programs report unavailable owner evidence. Topic and commission operations remain available.",
+        "uses": [
+          {
+            "id": "claim-search-evidence",
+            "name": "Claim search evidence",
+            "description": "Inspect reviewed prior work, dated discovery and monitoring for one exact claim",
+            "group": "evidence"
+          },
+          {
+            "id": "claim-review-evidence",
+            "name": "Draft evidence review",
+            "description": "Read the evidence dispositions and findings counts for a selected claim and draft",
+            "group": "evidence"
+          }
+        ]
+      },
       "web-console": {
         "type": "scenario",
         "enabled": true,

@@ -18,7 +18,7 @@ that ignores it, leaving the session intact for a closeout.
    supervisor or owner step calls it.
 2. **Files are the state.** The research home and Codex session records are
    authoritative; the desk keeps no database.
-3. **Manual always works.** A packet folder launches by pasting two messages; the desk
+3. **Manual always works.** A packet folder launches by pasting messages; the desk
    recognises commissions it did not launch.
 4. **One writer per file.** The desk never writes `STATE.md`, `LEDGER.md`, checkpoints or
    `MISSION.md`.

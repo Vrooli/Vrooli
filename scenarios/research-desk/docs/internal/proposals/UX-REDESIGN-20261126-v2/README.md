@@ -1,19 +1,19 @@
 # Research Desk — Redesign 02
 
-Built from the three reference images the operator supplied on 2026-11-26: the Insuriva
+Built from the reference images the operator supplied on 2026-11-26: the Insuriva
 tablet dashboard, the fashion shopping phone, and the nutrition tracking phone.
 
 - **[index.html](index.html)** — the visual study. Light canvas, white cards, electric blue,
   lime signal, black pills, big numbers, soft grey tiles. Phone-readable; the desktop previews
   scroll horizontally on a phone.
 - **[PROPOSAL.md](PROPOSAL.md)** — the written study: what the references say, the token system,
-  three structural models (Daylight, Index, Week), feature parity, build plan and the decisions.
+  structural models (Daylight, Index, Week), feature parity, build plan and the decisions.
 
-## The three structures
+## The structures
 
 | | What it is | Best for |
 |---|---|---|
-| **A · Daylight** | Blue hero, live rings, week strip, bento desktop, focus-deck inbox. | The recommended default: the fastest five-second answer and the fastest 19 decisions. |
+| **A · Daylight** | Blue hero, live rings, week strip, bento desktop, focus-deck inbox. | The recommended default: the fastest five-second answer and the fastest decisions. |
 | **B · Index** | White feed, pastel hero, black pills, two-column topic grid. | The quietest, most premium version; best for reading and browsing. |
 | **C · Week** | Seven-day strip, Gantt-like commission blocks, now line. | An optional Week view for overlap and drift. |
 
@@ -21,7 +21,7 @@ tablet dashboard, the fashion shopping phone, and the nutrition tracking phone.
 
 The first study (`../UX-REDESIGN-20261126/`) used a dark instrument / editorial serif / space-map
 language. The operator rejected it as AI slop. This study keeps the product model and the 34
-feature groups, and replaces the entire visual language with the one in the references.
+feature groups, and replaces the entire visual language with the language in the references.
 
 ## Honesty labels
 

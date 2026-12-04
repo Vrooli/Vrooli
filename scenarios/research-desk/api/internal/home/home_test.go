@@ -373,16 +373,31 @@ func TestDeskRecordsAreRead(t *testing.T) {
 
 func TestTopics(t *testing.T) {
 	f := newFixture(t)
-	if err := os.Symlink("niche-book-production", filepath.Join(f.research, "topics", "alias")); err != nil {
-		t.Fatal(err)
+	topicsDir := filepath.Join(f.research, "topics")
+	writeFile(t, filepath.Join(topicsDir, "niche-book-production", "background", "old", "README.md"), "# Archived study\n")
+	writeFile(t, filepath.Join(f.research, "outside", "MISSION.md"), "# Outside topics\n")
+	for alias, target := range map[string]string{
+		"alias": "niche-book-production", "old": "alias/background/old",
+		"outside": "../outside", "dangling": "missing", "self": "self",
+		"file-alias": "niche-book-production/background/old/README.md",
+	} {
+		if err := os.Symlink(target, filepath.Join(topicsDir, alias)); err != nil {
+			t.Fatal(err)
+		}
 	}
+	const commissionID = "local-models-w1-20261111"
+	writeFile(t, filepath.Join(f.research, "cohorts", commissionID, PacketFile), `{"schema":"research-desk.packet/v1","commission_id":"`+commissionID+`","built_at":"2026-11-11T16:26:00Z","template_version":"1","spec":{"topics":["old","niche-book-production"]}}`)
 	f.touch(t, "topics/ai-video-production-and-funnels/runs/programme-three-20261111/CHECKPOINT.md", base.Add(time.Hour))
 	snap := f.snapshot(t, Options{})
-	if alias := snap.Topic("alias"); alias == nil || alias.Slug != "niche-book-production" || !slices.Equal(alias.Aliases, []string{"alias"}) {
-		t.Errorf("a link to a sibling topic is that topic's alias, listed once: %+v", alias)
+	if alias := snap.Topic("old"); alias == nil || alias.Slug != "niche-book-production" || !slices.Equal(alias.Aliases, []string{"alias", "old"}) {
+		t.Errorf("a nested link resolves to its owning topic: %+v", alias)
 	}
 	if len(snap.Topics) != 5 {
 		t.Errorf("want 5 topics, got %d", len(snap.Topics))
+	}
+	c := snap.Commission(commissionID)
+	if refs := c.Topics; len(refs) == 0 || refs[0].Topic != "niche-book-production" || refs[0].Basis != "packet" || slices.Contains(topicNames(refs), "old") {
+		t.Errorf("packet alias should retain packet evidence under its canonical topic, got %+v", refs)
 	}
 	first := snap.Topics[0]
 	if first.Slug != "ai-video-production-and-funnels" || !strings.HasSuffix(first.LastResearchWrite.Source, "CHECKPOINT.md") || first.LastResearchWrite.CommissionID != "programme-three-20261111" {
@@ -596,8 +611,52 @@ func TestHistoricalSettlementsPositionUnknownCommissionsInPastOverlaps(t *testin
 	if got := snap.Overlaps(); len(got) != 1 || strings.Join(got[0].CommissionIDs, " ") != "historical-a historical-b" {
 		t.Fatalf("cited historical intervals make overlap checks usable while live state stays unknown: %+v", got)
 	}
-	if got := snap.OpenOverlaps(); len(got) != 0 || snap.Commissions[0].State != StateUnknown {
-		t.Fatalf("historical settlements do not claim current terminality or open windows: %+v", got)
+	if got := snap.OpenOverlaps(); len(got) != 0 {
+		t.Fatalf("historical settlements do not claim open windows: %+v", got)
+	}
+}
+
+// A recorded disposition ends a commission no open window contradicts, so a
+// settled folder reads as what it is rather than unknown; an incomplete
+// disposition without its owner and next step is not a disposition.
+func TestSettlementEndsACommissionWithNoOpenWindow(t *testing.T) {
+	const id = "local-models-w1-20261111"
+	f := newFixture(t)
+	f.touch(t, "cohorts/"+id+"/"+LedgerFile, base.Add(time.Minute))
+	settle := func(status, extra string) *Commission {
+		t.Helper()
+		writeFile(t, filepath.Join(f.research, "cohorts", id, SettlementFile), `{"schema":"`+SettlementSchema+`","commission_id":"`+id+
+			`","status":"`+status+`","as_of":"2026-11-12T00:00:00Z","activity_start":"2026-11-11T00:00:00Z","activity_end":"2026-11-12T00:00:00Z",`+
+			`"recorded_at":"2026-11-13T00:00:00Z","recorded_by":"test","reason":"ran; nothing verifiable landed",`+
+			`"evidence":["cohorts/`+id+`/README.md"]`+extra+`}`)
+		return f.snapshot(t, Options{}).Commission(id)
+	}
+	if c := settle("incomplete", `,"owner":"topic owner","next":"write the landing contract"`); c.State != StateEnded ||
+		!strings.Contains(c.StateRule, "records it as incomplete") {
+		t.Fatalf("a settled commission with no session is ended with its disposition: %s (%s)", c.State, c.StateRule)
+	}
+	if c := settle("closed_partial", ""); !strings.Contains(c.StateRule, "records it as incomplete") {
+		t.Fatalf("an older status reads in the shared words: %s", c.StateRule)
+	}
+	if c := settle("incomplete", ""); c.State == StateEnded || len(c.RecordErrors) == 0 {
+		t.Fatalf("an incomplete disposition needs its owner and next step: %s %v", c.State, c.RecordErrors)
+	}
+}
+
+func TestAnUnlaunchedDraftSupersededByANamedPacketNeedsNoInterval(t *testing.T) {
+	path := filepath.Join(t.TempDir(), SettlementFile)
+	record := func(extra string) string {
+		return `{"schema":"` + SettlementSchema + `","commission_id":"draft-r1","status":"superseded","as_of":"2026-11-12T00:00:00Z",` +
+			`"recorded_at":"2026-11-13T00:00:00Z","recorded_by":"test","reason":"a later revision replaced this draft",` +
+			`"evidence":["cohorts/draft-r2/PACKET.json"]` + extra + `}`
+	}
+	writeFile(t, path, record(`,"superseded_by":"draft-r2"`))
+	if got, err := ReadHistoricalSettlement(path); err != nil || got.SupersededBy != "draft-r2" {
+		t.Fatalf("a never-run draft replaced by a named packet settles without an interval: %v %v", got, err)
+	}
+	writeFile(t, path, record(""))
+	if _, err := ReadHistoricalSettlement(path); err == nil {
+		t.Fatal("a superseded record with no interval must name the packet that replaced it")
 	}
 }
 

@@ -27,7 +27,7 @@ export function FilePage() {
   const { t } = useTranslation();
   const rel = useParams()["*"] ?? "";
   const home = useResearchHome();
-  const path = home ? `${home}/${rel.split("/").map(decodeURIComponent).join("/")}` : "";
+  const path = home ? `${home}/${rel}` : "";
   const url = home ? homeFileUrl(path, home) : null;
   const isHtml = /\.html?$/i.test(path);
   const isImage = IMAGE.test(path);

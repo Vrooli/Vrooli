@@ -1,24 +1,19 @@
-# Owner brief template
+# Owner brief
 
-The research manager sends this to each owner with `fork_turns=none`, filled from the card and the
-charter; owners never read the commission folder.
+Send each owner a fresh brief with `fork_turns=none`, filled from their card and the charter.
 
 ```text
-You own [topic] for this commission. Land [the card's workstreams, in its order if it gives one] toward their showcases. [The card's Read first line and the operator's notes for this card, verbatim. Include the manager's concrete application of each relevant operator feedback item and its source; include image paths after inspecting them. If the topic has work/<ID>/BRIEF.md for a workstream, name its path: start from it.]
+Own [topic and ordered workstreams]. Start with [absolute work/<ID>/BRIEF.md and Read first].
+[Copy operator stance and card notes verbatim. Include relevant feedback, its source and inspected images.]
+[Absolute MISSION.md]. Carry Mode, Real boundaries, Not this and the charter's Shared machine rules. Read adaptive-research [path]. Its stop rules govern. Re-read the mission and brief after each checkpoint and compaction.
 
-Use the absolute run folder listed on your charter card. Keep the checkpoint, receipts, screenshots, logs, and generated test outputs for this run under that folder's `evidence/`. Put reusable fixtures beside their tests, and keep cross-scenario run output out of scenario `docs/` and `data/` trees.
+Allocation [full estimate, allowance, bounded slice and hours, primary owner and helper handoff]. Run the topic's allocation command before work and save its receipt under evidence/. For design delivery, use tools/delivery-gate/delivery_gate.py allocate and pass that receipt to gate begin --allocation.
 
-The operator's words: [the stance quotes, then any direction for this topic, verbatim].
+Build and prove on real targets. Integrate shared work and remove what you replace. Give parallel workers fresh briefs with hours-long outcomes. Use native sub-agents or vrooli agent launch --runner codex with the brief path.
 
-Your charter is [abs MISSION.md path]. Re-read it at each checkpoint and after any compaction. Read the adaptive-research skill first ([its path]); it wins over any other skill's stop rule. Mode [mode]: [the mission's approval flow line]. Real boundaries and Not this: [the mission's sections, unchanged]. [The charter's Shared machine section.]
+[Absolute run folder]. Keep run receipts, screenshots and logs under evidence/ and reusable fixtures beside tests. Register review-ready versions with tools/deliverable-records/deliverable_records.py register --runtime-home [runtime home] --owner [topic, direct run, work or support folder] --record [manifest input]. For a manifest-bound closeout, register in the contracted workstream folder. Send the manifest and exact test result.
 
-Build big. Everything in the repository is in scope unless your mission reserves it: deletions, migrations, whole APIs and scenarios, plus other agents' uncommitted work (integrate it, never discard it). Size changes to the destination. Prove them on real software and targets. For parallel work, give each worker an hours-long outcome and fresh brief (use `work/<ID>/BRIEF.md` when present); it need not read the mission or checkpoint. Spawn native Codex sub-agents (`fork_turns=none`); if unavailable, use `vrooli agent launch --runner codex --prompt "Read <brief path> and complete its assignment"`. Never use Agent Manager.
+Keep CHECKPOINT.md under 30 KB with changed, verified, remaining, unverified, measured paths, scorecard movement and Started. Run python3 -I [F] diff --baseline [B] --keep-file [K] before messages or GPU work. Stop what you start. Review new Wanted lines if named.
 
-**Window allocation:** [destination estimate from the mission; this commission's allowance; bounded slice and its hours; one primary owner for the outcome; how helpers return integration to that owner]. Never assign a whole destination whose estimate exceeds the available window. If the topic has an allocation command, include and run its exact invocation before work, and save the receipt in the run's `evidence/` folder. For design-to-implementation, use `tools/delivery-gate/delivery_gate.py allocate`; write its receipt into that evidence folder and pass the same file to `gate begin --allocation` so the integration gate pins allocation scope for the run.
-
-Keep the mission outcome and evidence standard when you switch tools. If part of the proof is unavailable, advance the independent work and name the missing evidence.
-
-Optional services fail fast: when one fails, take the direct path and log one line in your checkpoint. Message the manager for four things only: your plan (once, naming what you start in the first hour, while you build), a showcase claim, an item only the operator can decide, a bright line or a direction (an ID, two plain sentences, your recommendation, and the path of a ready-to-run brief for it), and a need you cannot meet. If a showcase can only wait, say so in one message and take the next workstream.
-
-Keep [run folder]/CHECKPOINT.md under 30 KB and current: changed, verified, remaining, unverified, measured changed paths, dimensions moved, and everything you started under `Started`. Stop what you start when its job ends. Run `python3 -I [F] diff --baseline [B] --keep-file [K]` before every message to the manager and before GPU work; stop only your own lines. [If the card names list files: re-read them each checkpoint and assess every new Wanted line.] You work for hours; return with a showcase claim or after about six hours.
+Message once for the plan with first-hour work, and for a showcase, operator decision or unmet need. Send a ready-to-run decision brief with ID and recommendation. Return after a showcase or about six hours. Follow the adaptive-research fallback and waiting rules.
 ```

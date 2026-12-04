@@ -6,15 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
 // Topic is everything the desk derives about one topic folder.
 type Topic struct {
 	Slug string
-	// Aliases are other names under topics/ that link to this topic's
-	// folder (fraud-ppp → public-data-fraud); a link through one names this
-	// topic.
+	// Aliases are names under topics/ that resolve to this topic or one of
+	// its subdirectories. A link through one names this topic.
 	Aliases []string
 	Dir     string
 	Title   Text
@@ -129,9 +129,9 @@ func (x topicIndex) of(name string) (string, bool) {
 	return slug, ok
 }
 
-// readTopics lists every folder under topics/ whose name follows NamePattern,
-// and their run folders keyed by folder name. A symbolic link
-// to another listed topic folder is that topic's alias, not a second topic.
+// readTopics lists the real topic folders whose names follow NamePattern,
+// and their run folders keyed by folder name. A symbolic link into a listed
+// topic, including archived background, names its owning topic.
 // Run folders are walked later, once their owner's interval end is known.
 func readTopics(researchDir string) (topicIndex, map[string][]RunFolder, error) {
 	topicsDir := filepath.Join(researchDir, "topics")
@@ -148,15 +148,14 @@ func readTopics(researchDir string) (topicIndex, map[string][]RunFolder, error) 
 			continue
 		}
 		path := filepath.Join(topicsDir, entry.Name())
-		if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		if entry.Type()&os.ModeSymlink != 0 {
+			if slug, ok := topicAliasOwner(realTopics, path); ok {
+				aliases[entry.Name()] = slug
+			}
 			continue
 		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			// A link to a sibling folder that is itself listed is an alias.
-			if target, err := filepath.EvalSymlinks(path); err == nil && filepath.Dir(target) == realTopics && FolderID.MatchString(filepath.Base(target)) {
-				aliases[entry.Name()] = filepath.Base(target)
-				continue
-			}
+		if !entry.IsDir() {
+			continue
 		}
 		t := &Topic{Slug: entry.Name(), Dir: path}
 		t.Documents = readTopicDocuments(path, researchDir)
@@ -189,16 +188,32 @@ func readTopics(researchDir string) (topicIndex, map[string][]RunFolder, error) 
 			runs[runEntry.Name()] = append(runs[runEntry.Name()], run)
 		}
 	}
-	for alias, slug := range aliases {
-		index.names[alias] = slug
-		for _, t := range index.topics {
+	for _, t := range index.topics {
+		for alias, slug := range aliases {
 			if t.Slug == slug {
+				index.names[alias] = slug
 				t.Aliases = append(t.Aliases, alias)
-				sort.Strings(t.Aliases)
 			}
 		}
+		sort.Strings(t.Aliases)
 	}
 	return index, runs, nil
+}
+
+func topicAliasOwner(topicsDir, path string) (string, bool) {
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil || topicsDir == "" || !pathWithin(topicsDir, target) {
+		return "", false
+	}
+	if info, err := os.Stat(target); err != nil || !info.IsDir() {
+		return "", false
+	}
+	rel, err := filepath.Rel(topicsDir, target)
+	if err != nil {
+		return "", false
+	}
+	slug, _, _ := strings.Cut(rel, string(filepath.Separator))
+	return slug, FolderID.MatchString(slug)
 }
 
 // applyMissionCheck attaches mission_check.py's per-topic summary.

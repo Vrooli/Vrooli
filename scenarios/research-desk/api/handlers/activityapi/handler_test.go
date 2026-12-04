@@ -178,7 +178,7 @@ func TestTheWireCarriesAssertionReadingAndResearchWrites(t *testing.T) {
 	}
 }
 
-func TestHistoricalSettlementDoesNotChangeObservedUnknownState(t *testing.T) {
+func TestHistoricalSettlementEndsAQuietUnknownCommission(t *testing.T) {
 	h, research, _ := newHandler(t)
 	statePath := filepath.Join(research, "cohorts", commission, home.StateFile)
 	later := testutil.Base.Add(time.Hour)
@@ -207,8 +207,8 @@ func TestHistoricalSettlementDoesNotChangeObservedUnknownState(t *testing.T) {
 		if got.Id != commission {
 			continue
 		}
-		if got.State != activityv1.CommissionState_COMMISSION_STATE_UNKNOWN {
-			t.Fatalf("historical disposition changed current observed state to %s", got.State)
+		if got.State != activityv1.CommissionState_COMMISSION_STATE_ENDED || !strings.Contains(got.StateRule, "records it as landed") {
+			t.Fatalf("a recorded disposition with no open window reads as ended with its disposition: %s (%s)", got.State, got.StateRule)
 		}
 		if s := got.HistoricalSettlement; s == nil || s.Status != string(home.HistoricalClosed) || len(s.EvidencePaths) != 1 || s.RecordedBy != "run-42" {
 			t.Fatalf("historical disposition and citation are surfaced separately: %+v", s)

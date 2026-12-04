@@ -90,6 +90,7 @@ type specChoices struct {
 	Topics       []string
 	RunAlongside []string
 	Supersedes   []string
+	Targets      json.RawMessage
 }
 
 // readSpec parses a spec once: its fields, kept raw so the rest passes
@@ -106,6 +107,7 @@ func readSpec(spec []byte) (map[string]json.RawMessage, specChoices) {
 	_ = json.Unmarshal(fields["run_alongside"], &sc.RunAlongside)
 	_ = json.Unmarshal(fields["supersedes"], &supersedes)
 	sc.Supersedes = supersedes
+	sc.Targets = fields["landing_targets"]
 	return fields, sc
 }
 
@@ -138,7 +140,7 @@ func (s *Service) PreflightSpec(ctx context.Context, spec []byte, ch Choices) (P
 		return Preflight{}, err
 	}
 	_, sc := readSpec(spec)
-	return judge(snap, result, sc, ch.Resolutions, ""), nil
+	return s.judgeLaunch(ctx, snap, result, sc, ch.Resolutions, ""), nil
 }
 
 // PreflightCommission gates a commission folder and judges its topics. A
@@ -160,13 +162,17 @@ func (s *Service) preflightCommission(ctx context.Context, snap *home.Snapshot, 
 		return Preflight{}, home.Cause(home.ErrUnavailable, err)
 	}
 	sc := specChoices{}
+	if c.Packet != nil {
+		_, sc = readSpec(c.Packet.Spec)
+	}
+	sc.Topics = nil
 	for _, t := range c.Topics {
 		sc.Topics = append(sc.Topics, t.Topic)
 	}
 	if c.Spec != nil {
 		sc.RunAlongside, sc.Supersedes = c.Spec.RunAlongside, c.Spec.Supersedes
 	}
-	p := judge(snap, result, sc, ch.Resolutions, id)
+	p := s.judgeLaunch(ctx, snap, result, sc, ch.Resolutions, id)
 	switch c.State {
 	case home.StatePrepared:
 		p.PacketState = stateExcerpt(c)
@@ -185,6 +191,56 @@ func (s *Service) preflightCommission(ctx context.Context, snap *home.Snapshot, 
 		p.Blockers = append(p.Blockers, id+" is "+string(c.State)+", not prepared; relaunch it as a new commission")
 	}
 	return p, nil
+}
+
+func (s *Service) judgeLaunch(ctx context.Context, snap *home.Snapshot, result *skillscripts.PacketResult, sc specChoices, req map[string]Resolution, id string) Preflight {
+	p := judge(snap, result, sc, req, id)
+	if result == nil || !result.OK {
+		return p
+	}
+	check := skillscripts.CloseoutCheck{Now: snap.Now, Candidate: &skillscripts.CloseoutCandidate{ID: id, Topics: sc.Topics, Targets: sc.Targets}}
+	for _, previous := range snap.Commissions {
+		if previous.ID != id && previous.Spec != nil && previous.Spec.Closeout != "" {
+			check.Commissions = append(check.Commissions, closeoutCommission(previous))
+		}
+	}
+	holds, err := s.checkCloseouts(ctx, check)
+	if err != nil {
+		p.Blockers = append(p.Blockers, "closeout admission unavailable: "+err.Error())
+	}
+	for _, hold := range holds {
+		p.Blockers = append(p.Blockers, hold.CommissionID+" "+hold.Message)
+	}
+	return p
+}
+
+func closeoutCommission(c *home.Commission) skillscripts.CloseoutCommission {
+	row := skillscripts.CloseoutCommission{ID: c.ID, State: string(c.State)}
+	if c.Launch != nil && c.Launch.Discarded != nil && !c.Started.Known {
+		row.State = "discarded"
+	}
+	for _, topic := range c.Topics {
+		row.Topics = append(row.Topics, topic.Topic)
+	}
+	if c.Started.Known {
+		row.Launched = &c.Started.Value
+	}
+	if c.Ended.Known {
+		row.Ended = &c.Ended.Value
+	}
+	return row
+}
+
+func (s *Service) checkCloseouts(ctx context.Context, request skillscripts.CloseoutCheck) ([]skillscripts.CloseoutHold, error) {
+	if len(request.Commissions) == 0 {
+		return nil, nil
+	}
+	if checker, ok := s.Packets.(interface {
+		CheckCloseouts(context.Context, skillscripts.CloseoutCheck) ([]skillscripts.CloseoutHold, error)
+	}); ok {
+		return checker.CheckCloseouts(ctx, request)
+	}
+	return nil, errors.New("closeout reader is unavailable")
 }
 
 // judge gives a packet result its topic verdicts and blockers; self is the
@@ -240,7 +296,7 @@ func (s *Service) Build(ctx context.Context, spec []byte, req map[string]Resolut
 	if err != nil {
 		return Preflight{}, err
 	}
-	return judge(snap, result, sc, nil, result.CommissionID), nil
+	return s.judgeLaunch(ctx, snap, result, sc, nil, result.CommissionID), nil
 }
 
 // withChoices writes the request's choices into a spec: run_alongside

@@ -1,20 +1,20 @@
-> **Superseded by [`../UX-REDESIGN-20261126-v2/`](../UX-REDESIGN-20261126-v2/README.md).** The operator rejected this study's dark instrument / editorial serif / space-map language as AI slop. It is kept for its current-state captures and the 34-group feature inventory.
+> **SUPERSEDED — historical provenance only (2026-11-26).** Superseded by [`../UX-REDESIGN-20261126-v2/`](../UX-REDESIGN-20261126-v2/README.md). The operator rejected this study's dark instrument / editorial serif / space-map language as AI slop. It is kept for its current-state captures and the 34-group feature inventory.
 
 # Research Desk UX redesign study — 2026-11-26
 
-Three complete redesign directions for `research-desk`, a recommendation, a 34-group feature
+Complete redesign directions for `research-desk`, a recommendation, a feature-group
 parity map, and the path through the experience-engineering pipeline.
 
 - **[index.html](index.html)** — the visual study. Open it in a browser; it is self-contained
-  apart from the five `captured` PNGs in `assets/`. Designed to be read on a phone.
-- **[PROPOSAL.md](PROPOSAL.md)** — the canonical written study: diagnosis, the three directions,
+  apart from the captured PNGs in `assets/`. Designed to be read on a phone.
+- **[PROPOSAL.md](PROPOSAL.md)** — the canonical written study: diagnosis, the directions,
   screen-by-screen treatment, parity, proof plan, acceptance measures and decisions needed.
 
 ## What is in the room
 
 | File | What it is |
 |---|---|
-| `index.html` | The comparison page. Decision first, today captured beside three proposals, one card per direction, parity summary, pipeline. |
+| `index.html` | The comparison page. Decision first, today captured beside the proposal cards, one card per direction, parity summary, pipeline. |
 | `PROPOSAL.md` | The full study. Read §2 for the diagnosis, §4 for the directions, §9 for every feature. |
 | `assets/captured-now-390.png` | Current Now screen, 390×844, dark. `captured`. |
 | `assets/captured-now-light-390.png` | The same screen in the light default. `captured`. |

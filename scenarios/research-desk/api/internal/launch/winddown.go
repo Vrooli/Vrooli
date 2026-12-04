@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"research-desk/internal/home"
+	"research-desk/internal/skillscripts"
 )
 
 // Automatic wind-down is the control side of the charter's allowance end
@@ -58,24 +59,79 @@ func (s *Service) WindDown(ctx context.Context) []string {
 		return []string{"pass skipped: " + err.Error()}
 	}
 	var out []string
+	check := skillscripts.CloseoutCheck{Now: snap.Now, Midpoint: true}
 	for _, c := range snap.Commissions {
-		if c.State != home.StateLive || !c.AllowanceEnd.Known {
+		if c.State == home.StateLive && c.Spec != nil && c.Spec.Closeout != "" {
+			check.Commissions = append(check.Commissions, closeoutCommission(c))
+		}
+	}
+	holds, checkErr := s.checkCloseouts(ctx, check)
+	if checkErr != nil {
+		out = append(out, "midpoint check unavailable: "+checkErr.Error())
+	}
+	byID := make(map[string]string, len(holds))
+	for _, hold := range holds {
+		byID[hold.CommissionID] = hold.Message
+	}
+	for _, c := range snap.Commissions {
+		if c.State != home.StateLive {
 			continue
 		}
-		if snap.Now.Before(c.AllowanceEnd.Value.Add(-WindDownLead)) {
+		midpoint := byID[c.ID]
+		if checkErr != nil && c.Spec != nil && c.Spec.Closeout != "" && c.Started.Known && c.Allowance > 0 &&
+			!snap.Now.Before(c.Started.Value.Add(c.Allowance/2+WindDownGrace)) {
+			midpoint = "exact midpoint receipt could not be checked"
+		}
+		if midpoint == "" && !windDownDue(c, snap.Now) {
 			continue
 		}
-		if line := s.windDownOne(ctx, c.ID); line != "" {
+		if line := s.windDownOne(ctx, c.ID, midpoint); line != "" {
 			out = append(out, line)
 		}
 	}
+	return append(out, s.sweepCloseouts(ctx, snap)...)
+}
+
+// sweepCloseouts is the safety net after the allowance: a contracted
+// commission that ended without its structured closeout gets one written by
+// closeout.py from what its pinned test observes now, so it reads as landed
+// or incomplete instead of silently undisposed (FILE-CONTRACT.md, bounded
+// evidence and closeout). The script is the rule; the desk only calls it.
+func (s *Service) sweepCloseouts(ctx context.Context, snap *home.Snapshot) []string {
+	check := skillscripts.CloseoutCheck{Now: snap.Now, Sweep: true}
+	for _, c := range snap.Commissions {
+		_, closed := c.File(home.CloseoutFile)
+		_, settled := c.File(home.SettlementFile)
+		if c.Spec != nil && c.Spec.Closeout != "" && (c.State == home.StateEnded || c.State == home.StateStopped) && !closed && !settled {
+			check.Commissions = append(check.Commissions, closeoutCommission(c))
+		}
+	}
+	lines, err := s.checkCloseouts(ctx, check)
+	if err != nil {
+		return []string{"closeout sweep unavailable: " + err.Error()}
+	}
+	var out []string
+	for _, line := range lines {
+		out = append(out, fmt.Sprintf("%s: closeout sweep: %s", line.CommissionID, line.Message))
+	}
 	return out
+}
+
+func windDownDue(c *home.Commission, now time.Time) bool {
+	if !c.AllowanceEnd.Known {
+		return false
+	}
+	lead := WindDownLead
+	if c.Spec != nil && c.Spec.Closeout != "" && c.Allowance > 0 {
+		lead = min(lead, c.Allowance/4)
+	}
+	return !now.Before(c.AllowanceEnd.Value.Add(-lead))
 }
 
 // windDownOne re-reads one commission under its claim before writing the
 // wind-down or pausing, so a manager that stopped in the meantime is not
 // touched.
-func (s *Service) windDownOne(ctx context.Context, id string) string {
+func (s *Service) windDownOne(ctx context.Context, id, midpoint string) string {
 	if !s.claim(id) {
 		return ""
 	}
@@ -86,22 +142,29 @@ func (s *Service) windDownOne(ctx context.Context, id string) string {
 	if err != nil {
 		return id + ": not re-read: " + err.Error()
 	}
-	if c.State != home.StateLive || !c.AllowanceEnd.Known {
+	if c.State != home.StateLive {
 		return ""
 	}
 	now := s.Clock.Now().UTC()
-	if now.Before(c.AllowanceEnd.Value.Add(-WindDownLead)) {
+	if midpoint == "" && !windDownDue(c, now) {
 		return ""
 	}
 	windDown := c.Operator.Newest(home.EntryWindDown, "")
 	if windDown == nil || (c.Started.Known && windDown.At.Before(c.Started.Value)) {
-		entry := home.Entry{At: now, Kind: home.EntryWindDown, Via: home.ViaDesk, Body: home.WindDownText}
+		body := home.WindDownText
+		if midpoint != "" {
+			body = "Stop new work and file the structured closeout. " + midpoint + "."
+		}
+		entry := home.Entry{At: now, Kind: home.EntryWindDown, Via: home.ViaDesk, Body: body}
 		if _, err := s.Writer.AppendOperator(id, entry); err != nil {
 			return fmt.Sprintf("%s: wind-down not written: %v", id, err)
 		}
+		if midpoint != "" {
+			return fmt.Sprintf("%s: wind-down written (%s)", id, midpoint)
+		}
 		return fmt.Sprintf("%s: wind-down written (allowance ended %s)", id, c.AllowanceEnd.Value.UTC().Format("2006-01-02 15:04Z"))
 	}
-	if now.Before(c.AllowanceEnd.Value.Add(WindDownGrace)) || now.Before(windDown.At.Add(WindDownGrace)) || pausedAfter(c, windDown.At, now) {
+	if (midpoint == "" && now.Before(c.AllowanceEnd.Value.Add(WindDownGrace))) || now.Before(windDown.At.Add(WindDownGrace)) || pausedAfter(c, windDown.At, now) {
 		return ""
 	}
 	status, pauseErr := s.Launcher.Pause(ctx, targetOf(c))

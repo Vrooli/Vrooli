@@ -186,10 +186,20 @@ class MissionCheckTest(unittest.TestCase):
         self.topic("bare")
         self.assertEqual(self.run_check(), 1)
 
-    def test_symlinked_alias_is_skipped(self):
+    def test_symlinked_alias_selects_owner_without_adding_portfolio_rows(self):
         self.topic("real", mission())
-        (self.home / "topics" / "alias").symlink_to(self.home / "topics" / "real")
-        self.assertEqual([p.name for p in mc.topics(self.home, None)], ["real"])
+        topics = self.home / "topics"
+        (topics / "real" / "background").mkdir()
+        (topics / "alias").symlink_to("real")
+        (topics / "nested").symlink_to("alias/background")
+        (topics / "outside").symlink_to("..")
+        (topics / "dangling").symlink_to("missing")
+        self.assertEqual(mc.topics(self.home, None), [topics / "real"])
+        self.assertEqual(mc.topics(self.home, "alias"), [topics / "real"])
+        self.assertEqual(mc.topics(self.home, "nested"), [topics / "real"])
+        for name in ("outside", "dangling"):
+            with self.assertRaises(SystemExit):
+                mc.topics(self.home, name)
 
     def test_paraphrased_intent_without_quote_warns(self):
         self.topic("para", mission(intent="The operator wants a good foundation."))

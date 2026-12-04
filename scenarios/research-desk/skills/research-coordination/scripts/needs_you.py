@@ -5,6 +5,8 @@
   needs_you.py write    --file DRAFT --section "Needs you" --target topics/<t>/DECISIONS.md
   needs_you.py open [--json] [--research DIR] [--portfolio DIR]
   needs_you.py spawn <ID>     the standard message that starts an answered decision's executor
+  needs_you.py archive-answered [--apply] [--research DIR]
+                              move settled items out of the open lists into their level's history file
 
 A decision is refused unless its folder, work/<ID>/, holds the brief and the page it names, and the brief
 says what was checked live (a dated `Checked:` line) and what each answer settles, `other` included.
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -34,6 +37,7 @@ HEADING = re.compile(r"### ([A-Z0-9][A-Z0-9_-]{0,127}) — (.+?)\s*")
 OPTION = re.compile(r"([a-z0-9-]{1,32}) — (.+)")
 DEFAULT_KEYS = ["accept", "hold"]
 BRIEF = "BRIEF.md"
+OPERATIONAL_PAGE = "operational-decision.json"
 
 
 def parse(text: str, section: str, full: bool = False) -> tuple[list[dict], list[str]]:
@@ -122,8 +126,8 @@ def parse(text: str, section: str, full: bool = False) -> tuple[list[dict], list
                 item["options"].append(match[1])
         elif name == "Explainer":
             item["explainer"] = value
-            if not value.lower().endswith((".html", ".htm")):
-                problem(f"{where}: Explainer: must name an .html page, a path inside the research home.")
+            if not value.lower().endswith((".html", ".htm")) and Path(value).name != OPERATIONAL_PAGE:
+                problem(f"{where}: Explainer: must name an .html page or {OPERATIONAL_PAGE} inside the research home.")
         elif name == "Packet":
             item["packet"] = value
         elif name == "Recommended":
@@ -192,10 +196,40 @@ def packet_problems(item: dict, base: Path, now: dt.datetime | None = None) -> l
     page = base / Path(item["explainer"]).expanduser() if item.get("explainer") else None
     problems = [f"{item['id']}: {what} {path} does not exist" for what, path in (("brief", packet), ("page", page))
                 if path is not None and not path.is_file()]
+    if page is not None and page.name == OPERATIONAL_PAGE and page.is_file():
+        if problem := operational_evidence_problem(page):
+            problems.append(f"{item['id']}: {page}: {problem}")
     if packet is not None and packet.is_file():
         keys = DEFAULT_KEYS if item.get("options") is None else item["options"]
         problems += [f"{item['id']}: {packet}: {p}" for p in brief_problems(read(packet), keys, now)]
     return problems
+
+
+def operational_evidence_problem(page: Path) -> str | None:
+    def bounded_text(value: object, limit: int) -> bool:
+        return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
+
+    try:
+        with page.open("rb") as stream:
+            content = stream.read((32 << 10) + 1)
+        if len(content) > 32 << 10:
+            return "evidence data exceeds 32 KiB"
+        data = json.loads(content.decode("utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as err:
+        return f"could not read evidence data: {err}"
+    if not isinstance(data, dict) or set(data) - {"situation", "facts", "limit"}:
+        return "provide a JSON object with situation, facts and optional limit"
+    if not bounded_text(data.get("situation"), 480):
+        return "situation must be nonempty and at most 480 characters"
+    facts = data.get("facts")
+    if not isinstance(facts, list) or not 1 <= len(facts) <= 6:
+        return "provide one to six evidence facts"
+    if any(not isinstance(fact, dict) or set(fact) != {"label", "value"} or
+           not bounded_text(fact["label"], 60) or not bounded_text(fact["value"], 280) for fact in facts):
+        return "every evidence fact needs a label up to 60 characters and a value up to 280"
+    if "limit" in data and not bounded_text(data["limit"], 320):
+        return "limit must be nonempty and at most 320 characters when supplied"
+    return None
 
 
 def write_atomically(target: Path, content: str) -> None:
@@ -358,7 +392,8 @@ def waiting_answers(folder: Path, readers: list[str], now: dt.datetime) -> list[
             continue
         ident = re.search(r"(?m)^([A-Z0-9][A-Z0-9_-]{0,127}): ([a-z0-9-]{1,32})\b", body) or re.search(r"item ([A-Z0-9][A-Z0-9_-]{0,127}) of", body)
         key = ident.group(2) if ident and ident.re.groups == 2 else (re.search(r"(?m)^([a-z0-9-]{1,32}) — ", body) or [None, None])[1]
-        packet = (re.search(r"(?m)^Packet: (\S+)", body) or [None, None])[1]
+        packet = (re.search(r"(?m)^Packet: (.+)$", body) or [None, ""])[1].strip() or None
+        proof = (re.search(r"\nHub decision revision: \d+\nReviewed packet SHA-256: (\S+)\s*\Z", body) or [None, None])[1]
         at = utc(m.group(1))
         item = {"id": ident.group(1) if ident else None, "answer": key, "stamp": m.group(1), "packet": packet,
                 "hours": round((now - at).total_seconds() / 3600, 1) if at else None,
@@ -368,7 +403,7 @@ def waiting_answers(folder: Path, readers: list[str], now: dt.datetime) -> list[
                 packet_path = Path(packet).expanduser()
                 if not packet_path.is_absolute():
                     packet_path = folder / packet_path
-                item["spawn"], item["problems"] = spawn_message(packet_path, item["id"], key, now)
+                item["spawn"], item["problems"] = spawn_message(packet_path, item["id"], key, now, proof)
             else:
                 item["spawn"] = None
                 item["problems"] = [f"answer names no packet; add `Packet: work/{item['id']}/{BRIEF}` to the answer and provide that brief"]
@@ -379,14 +414,24 @@ def waiting_answers(folder: Path, readers: list[str], now: dt.datetime) -> list[
 RECHECK_HOURS = 24
 
 
-def spawn_message(packet: Path, item_id: str, key: str, now: dt.datetime) -> tuple[str | None, list[str]]:
+def spawn_message(packet: Path, item_id: str, key: str, now: dt.datetime,
+                  reviewed_sha256: str | None = None) -> tuple[str | None, list[str]]:
     """The executor's standard message (LEVELS.md): its one line, a re-check line when the brief's premise is over a
     day old or its page changed after it, then the operator's stance verbatim: the brief's `## Stance`, else its
     topic's `## Operator intent (verbatim)`. No message while the brief cannot be executed cold, so nobody hand-types
     one (O7(f): two of three hand-made spawns dropped the stance or ran on a stale packet)."""
     if packet.name != BRIEF or packet.parent.name != item_id or not packet.is_file():
         return None, [f"no brief at work/{item_id}/{BRIEF} ({packet})"]
-    text = read(packet)
+    if reviewed_sha256 is None:
+        text = read(packet)
+    else:
+        try:
+            content = packet.read_bytes()
+            if hashlib.sha256(content).hexdigest() != reviewed_sha256:
+                return None, ["the execution brief differs from the Hub revision the operator answered; recover that brief or seek a new decision"]
+            text = content.decode("utf-8")
+        except (OSError, UnicodeError) as err:
+            return None, [f"could not verify the reviewed execution brief: {err}"]
     problems = brief_problems(text, [key])
     stance = re.search(r"(?ms)^## Stance[^\n]*\n(.*?)(?=^## |\Z)", text)
     # Workstreams may nest decisions below work/<stream>/<decision>/; walk to
@@ -401,6 +446,8 @@ def spawn_message(packet: Path, item_id: str, key: str, now: dt.datetime) -> tup
     if problems:
         return None, problems
     line = f"Execute the approved decision `{item_id}`. Read `{packet}`; the answer is `{key}`."
+    if reviewed_sha256 is not None:
+        line += f" Verify the brief's SHA-256 is `{reviewed_sha256}` before acting."
     checked = utc(CHECKED.search(text)[0].split()[1]) if CHECKED.search(text) else None
     page_newer = any(p.stat().st_mtime > packet.stat().st_mtime for p in packet.parent.glob("*.htm*"))
     if checked and (now - checked).total_seconds() > RECHECK_HOURS * 3600 or page_newer:
@@ -467,6 +514,13 @@ def entry(item: dict, source: Path, **extra) -> dict:
     out = {"id": item["id"], "title": item["title"], "recommended": fields.get("Recommended"),
            "packet": path(item["packet"]), "page": path(item["explainer"]), "source": str(source),
            "delivered": fields.get("Delivered"), "problems": item["problems"] + packet_problems(item, base)}
+    silence = fields.get("If silent", "")
+    if SILENCE.fullmatch(silence):
+        timing = silence.split(" — ", 1)[0]
+        if timing != "none":
+            out["silence_key"], out["silence_date"] = timing.split(" on ", 1)
+    if item.get("recommended"):
+        out["recommended_key"] = item["recommended"]
     out.update(extra)
     return out
 
@@ -581,6 +635,105 @@ def open_decisions(research: Path, portfolio: Path, now: dt.datetime) -> dict:
             "levels": levels, "not_counted": sorted(set(not_counted))}
 
 
+def answer_receipts(folder: Path) -> dict[str, tuple[str, str]]:
+    """{item ID: (stamp, answer key)} from the drained `answer` entries in a level's history/INBOX.md.
+
+    An answer still in INBOX.md is waiting for its owner (`open` lists it as waiting); the item stays
+    until the owner drains it."""
+    out = {}
+    for path in (folder / "history" / "INBOX.md",):
+        for raw in re.split(r"(?m)^(?=### )", read(path))[1:]:
+            head, _, body = raw.partition("\n")
+            m = re.match(r"^### (\S+) · from \S+ · answer\s*$", head)
+            if not m:
+                continue
+            for ident, key in re.findall(r"(?m)^([A-Z0-9][A-Z0-9_-]{0,127}): ([a-z0-9-]{1,32})\b", body):
+                out[ident] = (m.group(1), key)
+            older = re.search(r"\bitem ([A-Z0-9][A-Z0-9_-]{0,127}) of", body)
+            if older and older.group(1) not in out:
+                out[older.group(1)] = (m.group(1), "answered")
+    return out
+
+
+def _item_blocks(text: str, section: str) -> dict[str, tuple[int, int]]:
+    """Character span of each `### <ID> — ` item inside `## <section>` (to the next item, bullet or heading)."""
+    blocks = {}
+    for start, end in section_spans(text, section):
+        offset, current = start, None
+        for line in text[start:end].splitlines(keepends=True):
+            bare = line.rstrip("\n")
+            if bare.startswith(("### ", "- ", "## ", "# ")) and current:
+                blocks[current[0]] = (current[1], offset)
+                current = None
+            match = HEADING.fullmatch(bare.strip()) if bare.startswith("### ") else None
+            if match:
+                current = (match[1], offset)
+            offset += len(line)
+        if current:
+            blocks[current[0]] = (current[1], end)
+    return blocks
+
+
+def settled_items(research: Path, now: dt.datetime) -> list[dict]:
+    """Items still written in an open list that the contract says are settled.
+
+    A topic's `DECISIONS.md` § Needs you item is settled once its owner drained an `answer` naming it
+    (history/INBOX.md) or a related commission's OPERATOR.md holds the receipt. A supervisor `ATTENTION.md` § Actionable
+    now item is settled once answered, or once the commission it names has ended."""
+    commissions = {f.name: Commission(f, research) for f in sorted((research / "cohorts").glob("*")) if f.is_dir()}
+    found = []
+    levels = [(folder, folder / "DECISIONS.md", "Needs you", folder / "history" / "DECISIONS.md")
+              for folder in sorted((research / "topics").glob("*")) if folder.is_dir() and not folder.is_symlink()]
+    levels.append((research, research / "ATTENTION.md", "Actionable now", research / "history" / "ATTENTION-HISTORY.md"))
+    for folder, source, section, history in levels:
+        text = read(source)
+        if not text:
+            continue
+        receipts = answer_receipts(folder)
+        related = [c for c in commissions.values() if folder.name in c.topics]
+        items, _ = parse(text, section, full=True)
+        for item in items:
+            stamp, key = receipts.get(item["id"], (None, None))
+            reason = f"answered `{key}` ({stamp})" if stamp else None
+            receipt = next((c for c in related if item["id"] in c.answers), None)
+            if not reason and receipt:
+                reason = f"answered through commission {receipt.id}"
+            owner = commissions.get(item["fields"].get("Commission") or "")
+            if not reason and section == "Actionable now" and owner and owner.live(now) is False:
+                reason = f"its commission {owner.id} ended without an answer"
+            if reason:
+                found.append({"id": item["id"], "title": item["title"], "source": source, "section": section,
+                              "history": history, "reason": reason})
+    return found
+
+
+def archive_settled(items: list[dict], now: dt.datetime) -> None:
+    """Move each settled item verbatim into its level's history file, then out of its open list."""
+    day = now.strftime("%Y-%m-%d")
+    for source in sorted({i["source"] for i in items}):
+        mine = [i for i in items if i["source"] == source]
+        text = read(source)
+        blocks = _item_blocks(text, mine[0]["section"])
+        moved = [(i, blocks[i["id"]]) for i in mine if i["id"] in blocks]
+        if not moved:
+            continue
+        history = mine[0]["history"]
+        record = read(history) or ("# Answered decisions\n" if history.name == "DECISIONS.md" else "# Research attention — history\n")
+        for item, (start, end) in moved:
+            record = (record.rstrip("\n") + f"\n\n## {item['id']} — settled {day}\n\n{item['reason'][:1].upper() + item['reason'][1:]}. "
+                      f"Moved verbatim from `{source.name}` § {item['section']} by `needs_you.py archive-answered`.\n\n"
+                      + text[start:end].rstrip("\n") + "\n")
+        write_atomically(history, record)
+        for start, end in sorted((span for _, span in moved), reverse=True):
+            text = text[:start] + text[end:]
+        if not parse(text, mine[0]["section"])[0]:
+            for start, end in reversed(section_spans(text, mine[0]["section"])):
+                body = text[start:end].split("\n", 1)
+                if not (body[1] if len(body) > 1 else "").strip():
+                    text = text[:start] + f"## {mine[0]['section']}\n\nNone open.\n\n" + text[end:]
+        write_atomically(source, text)
+
+
 def print_open(report: dict) -> None:
     counts = ", ".join(f"{l['level']} {len(l['items'])}" for l in report["levels"])
     print(f"Open decisions, from files only ({report['generated_at']}): {report['open']} ({counts}); "
@@ -614,7 +767,8 @@ def print_open(report: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["validate", "write", "open", "spawn"])
+    parser.add_argument("action", choices=["validate", "write", "open", "spawn", "archive-answered"])
+    parser.add_argument("--apply", action="store_true", help="archive-answered: move the items (default lists them)")
     parser.add_argument("id", nargs="?", help="spawn: the answered decision's ID")
     parser.add_argument("--file", type=Path, help="Draft markdown file")
     parser.add_argument("--section", help='Section heading, for example "Needs you"')
@@ -634,6 +788,20 @@ def main() -> int:
             print(f"{args.id} cannot be executed cold:\n" + "\n".join(f"- {p}" for p in problems), file=sys.stderr)
             return 1
         print(hits[-1]["spawn"], end="")
+        return 0
+    if args.action == "archive-answered":
+        now = dt.datetime.now(dt.timezone.utc)
+        items = settled_items(args.research.expanduser(), now)
+        if args.apply:
+            archive_settled(items, now)
+        if args.json:
+            print(json.dumps({"applied": args.apply, "settled": [{key: item[key] for key in ("source", "id", "title", "reason")}
+                                                                 for item in items]}, default=str))
+            return 0
+        for item in items:
+            print(f"{item['source']} · {item['id']} — {item['title']} · {item['reason']}")
+        print(f"moved {len(items)} settled items into their history files" if args.apply
+              else f"{len(items)} settled items; rerun with --apply to move them")
         return 0
     if args.action == "open":
         report = open_decisions(args.research.expanduser(), args.portfolio.expanduser(), dt.datetime.now(dt.timezone.utc))

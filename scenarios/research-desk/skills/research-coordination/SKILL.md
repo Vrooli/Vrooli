@@ -38,15 +38,19 @@ A tidy folder, a long ledger or a report is not progress (R2).
 ### Commission a window
 
 1. Start from the missions, not the last checkpoint. Small workstreams, a stale architect pass or a pending ambition review get the architect pass first (`templates/review-briefs.md`).
-2. Build the packet: `research-desk build <spec>` or `python3 -I scripts/packet.py preview|build --home ~/.vrooli/research --spec <spec.json>`. It renders the charter, `STANCE-MESSAGE.txt` and `KERNEL.txt`. `stance_chars` and `kernel_chars` are hard gates (Codex drops a goal over about 700 characters); a `charter_bytes` overflow only warns and the build goes ahead. `mission_check` errors refuse only a defect that would make the window fail (no Mode, a missing section, nothing to staff). Read ceilings (`mission_bytes`, `skill_bytes`, the start sets) only flag, in the preflight and `research-desk now`: cut text, never raise a ceiling.
+2. Build the packet: `research-desk build <spec>` or `python3 -I scripts/packet.py preview|build --home ~/.vrooli/research --spec <spec.json>`. It renders the charter, `STANCE-MESSAGE.txt` and `KERNEL.txt`. `stance_chars` and `kernel_chars` are hard gates (Codex drops a goal over about `num[threshold]:700` characters); a `charter_bytes` overflow only warns and the build goes ahead. `mission_check` errors refuse only a defect that would make the window fail (no Mode, a missing section, nothing to staff). Read ceilings (`mission_bytes`, `skill_bytes`, the start sets) only flag, in the preflight and `research-desk now`: cut text, never raise a ceiling.
 3. Launch: `research-desk launch <id>`, or in a fresh Codex session send `STANCE-MESSAGE.txt`, wait for "ready", then `KERNEL.txt` as the `/goal`.
 4. Asked only to prepare? Build the packet and stop; say the exact action that commissions it.
+
+For a bounded commission, stop new work at the hard midpoint and file `MIDPOINT.json` with the pinned verifier; file `CLOSEOUT.json` before ending, negative and partial findings too. Without a contract, `closeout.py settle` records how it ended. `landing.py write` makes a workstream bindable. See the [closeout contract](../../docs/reference/FILE-CONTRACT.md#bounded-evidence-and-closeout).
 
 One owner per workstream, re-tasked while productive; rotate owners between workstreams, never shrink them into minute-long workers. An idle slot while a workstream has a next step is a defect, and polling status is not work. Never wait on an agent when no worker is running.
 
 ### Judge by what landed (R2)
 
 Measure topics with `python3 -I ../research-review/scripts/history.py topic <t>`. A workstream lands when its showcase runs; lines changed are not landing. Diagnose under-delivery (`effort-diagnosis`) and say so. A study ends early only when a fresh challenger returns `NONE`. A showcase that waits is `waiting-operator` or `waiting-time resume <date>`; its owner takes the next workstream. Owners stop what they start.
+
+For the retained SW23 historical scorecard and caller-supplied line receipts, use the local, file-only command in [scorecard.md](references/scorecard.md). Missing current measurements stay unknown.
 
 ### Routes fail (R4)
 

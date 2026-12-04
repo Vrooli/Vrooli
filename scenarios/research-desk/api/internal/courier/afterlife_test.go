@@ -140,7 +140,7 @@ func TestAFreshDecisionWhoseCommissionEndsBeforeTheAnswerReachesTheNextCommissio
 	r.pass(t)
 	key := AskPrefix + commission + "/FRESH-1"
 	ask := r.hub.asks[key]
-	if ask == nil || !strings.Contains(ask.TechnicalDetails, "Packet: "+packet) || !strings.Contains(ask.TechnicalDetails, "Answer lands in: "+filepath.Join(r.topicDir(topic), home.InboxFile)) {
+	if ask == nil || ask.Packet != packet || !strings.Contains(ask.TechnicalDetails, "Your answer goes to the research inbox.") {
 		t.Fatalf("the fresh decision is sent with its packet and where its answer lands: %+v", ask)
 	}
 

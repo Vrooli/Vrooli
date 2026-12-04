@@ -3,6 +3,9 @@
 The contract between the desk and the research skills, usable with a text editor and no desk.
 Research home: `$VROOLI_RESEARCH_HOME`, else `~/.vrooli/research` (the shared
 `api-core/researchhome` resolver; Prompt Manager and Program Runtime read the same).
+Where each file and folder belongs is defined once in the
+[topic-folder standard](../../skills/research-coordination/references/topic-folder.md);
+this contract says who writes them and in what format.
 
 ## 1. Writers
 
@@ -15,6 +18,7 @@ Research home: `$VROOLI_RESEARCH_HOME`, else `~/.vrooli/research` (the shared
 | `topics/<t>/MISSION.md`, `topics/<t>/DECISIONS.md`, `ATTENTION.md` | managers, the level's agents and the operator; never the desk |
 | `topics/<t>/INBOX.md`, `INBOX.md` (the research home's) | anyone appends (the desk: every answer to a decision, §5); the level's next agent drains it to `history/INBOX.md` |
 | `topics/<t>/runs/<cohort>/CHECKPOINT.md` | the owner |
+| `navigation/{RUNS.md,COMMISSIONS.md}`, the README mission table | their generators (`research_navigation.py`, `mission_check.py --write-readme`), run by `research_hygiene.py apply` from the steward's collection; never by hand |
 | `reviews/<id>/{REVIEW.md,REVIEW.html,proposals/}` | the `research-review` agent (`REVIEW.html` is optional, for work judged by looking; verdicts are recorded from the Hub answer or `OPERATOR.md`, never from the page) |
 
 Only the live instance writes, holding an exclusive `flock` on
@@ -47,6 +51,32 @@ service is down. `ListTopics` reports each topic's and the home's skills and pro
 their files and what stops each resolving (no `SKILL.md`, a bad name, a name mismatch, no
 `.py`, an orphan `.py`); it only reports and is never on the path. Topic folders own them.
 
+### Claim search evidence
+
+Use the read-only `research-desk.claim-search-evidence` program for a dated view of one
+exact Math Research claim. The view shows the owner's reviewed disposition, freshness
+and coverage gaps. It also accepts explicitly selected discovery and watch receipts.
+
+```bash
+program-runtime library run research-desk.claim-search-evidence \
+  --input "claim_id=$claim_id" \
+  --input "research_home=${VROOLI_RESEARCH_HOME:-$HOME/.vrooli/research}" \
+  --input "watch_artifact_path=$watch_artifact_path" --json \
+  | jq -er 'select(.terminal == true) | .program.stdout | fromjson | .signals.markdown | strings'
+```
+
+Set `watch_artifact_path` to the scheduler receipt's path relative to the research home.
+Use `collection_artifact_path` for the saved `discovery-run.json`. To inspect a retained
+execution directly when you have access to it, supply `watch_program_id` or
+`collection_program_id`. Omit receipt inputs for the reviewed evidence alone. The Markdown
+records the evidence source, links and identities. `max_age_hours` defaults to 48.
+
+Save the Markdown under an existing topic run folder if you want to retain it. Open that
+path in the Desk's `/files/` view or link it from the topic's `CURRENT.md`. Refresh the
+report before making a decision based on its freshness. Math Research owns the claim,
+search dispositions and watch receipts. [Priority workflow](../../../math-research/docs/priority-workflow.md) ·
+[Active claim watch](../../../math-research/docs/active-claim-watch.md)
+
 ## 2. `packet.py`
 
 `skills/research-coordination/scripts/packet.py` (stdlib Python) renders
@@ -71,6 +101,26 @@ status `open`, `active` or `approved`, in the operator's order, else the topic's
 up to `max(2, min(4, 12 // topics))`. A mission with a `Retired:` line is refused. Commission id: `<slug>-<YYYYMMDD>` (local date),
 then `-2`, `-3`.
 
+### Bounded evidence and closeout
+
+Set `closeout` to `research-desk.closeout/v1` to bind a timed commission to exact portfolio evidence. Supply one `landing_targets` row per topic with `topic`, workstream `id`, `portfolio_gate`, `destination`, `next_task`, `owner`, `evidence_path`, `landing_test`, `verification` and `midpoint`. The packet uses the target as the card's order. Set `midpoint` to `half-allowance`. For Desk launches the verified clock starts at `goal_sent` once `LAUNCH.json` confirms `goal_verified`.
+
+The workstream owner publishes prospective input in `topics/<topic>/work/<id>/LANDING.json` with schema `research-desk.landing-target/v1` and the same fields except `workstream_id` replaces `id` and the mission supplies `destination`. `source` can cite the owning brief. The evidence and verifier paths are relative to the research home under that workstream directory. In `verification`, put the owner's prelaunch Python verifier in `path` and its SHA-256 in `sha256`. The steward validates the declaration during planning and before launch. Launch authority still comes from the existing approval path.
+
+At the hard midpoint, stop new work and run `python3 -I skills/research-coordination/scripts/closeout.py --home DIR midpoint COMMISSION_ID --receipt DRAFT.json` within 15 minutes. The draft's `reviews` list contains one row per topic with `topic` and `landing_test_result`. For `passed` or `failed`, the writer runs the pinned verifier with `python3 -I`, the absolute evidence path as its only argument, the verifier's directory as its working directory and a minimal environment. Its stdout and exit code must agree on `passed` (0) or `failed` (1). The writer fingerprints the regular, nonempty post-launch artifact before and after the run. Use `missing` or `unknown` when the test cannot run. `MIDPOINT.json` preserves the dated, exact test receipt and supports an identical retry. Only passing targets can continue. If any target lacks a passing receipt after the review window, the desk sends the manager a wind-down and pauses a goal still active 15 minutes later.
+
+`landing.py write <topic> <id> --receipt SPEC.json` (same folder) is the one step that publishes the prospective contract: it renders `verify_landing.py` from `templates/landing_verifier.py` with the spec's required checks (each a retained log and the pattern it must show, or a named pattern such as `go-test`) and artifact roles, pins its SHA-256 in `LANDING.json` with the receipt at `work/<id>/evidence/landing-receipt.json`, and proves the verifier answers `failed` (exit 1) on absent evidence. A pinned verifier is never rewritten; a changed test is a new file. `landing.py check` reruns the proof for every contract. Name the capability the workstream matures (GRAPH `matured_by`) as `portfolio_gate`, or the objective milestone when the work serves only that objective: a window for an objective binds any contract on a capability it requires.
+
+Before pausing or ending the commission, use `write` in place of `midpoint`. The draft's `returns` list contains one row per topic with `topic`, `outcome` (`positive`, `negative`, `partial`, `unknown`), `landing_test_result` (`passed`, `failed`, `missing`, `unknown`), `disposition` (`accept`, `continue`, `rescope`, `hold`, `stop`), `owner`, `next_date` (`YYYY-MM-DD`) and `reason`. The writer reruns the verifier for every tested result. Positive closeout requires a passing midpoint and final test. `negative` with `stop` and a passing final test settles a decisive finding, including before midpoint. Record uncertain or incomplete outcomes with their observed test and follow-up. Portfolio movement and effect authority have their own approval paths.
+
+A `stop` resolution may be recorded without a passing test: the observed result (`failed`, or `missing`/`unknown` when the test cannot run) is preserved, so a run with no evidence frees its scope and stays visibly incomplete. The desk's wind-down pass writes the closeout for an ended contracted commission whose manager never did (`closeout.py sweep`): `positive`/`accept` only with a passing midpoint and final test, `partial`/`continue` for any other tested result, and `unknown`/`hold` when the evidence is missing.
+
+The writer creates one `CLOSEOUT.json` with the exact bindings, verified launch, allowance deadline, recorded timestamp and the evidence fingerprint for each tested result. An identical retry returns the existing record. Keep reviewed evidence at the recorded path with the same bytes. `check` prints the current verification rows, including overdue, missing, invalid and unverified results. A manually launched commission needs its exact recognized session start passed as `--launched-at <RFC3339>` if the Desk launch receipt is absent. Existing paper closeouts and `SETTLEMENT.json` retain their historical meaning. Missing structured closeout exceptions apply only to packets that opted in.
+
+For a manifest-bound landing target, use `topics/<topic>/work/<id>/.deliverables/<deliverable-id>/<version>/manifest.json`. The [deliverable record verifier](../../../../tools/deliverable-records/README.md) confirms the exact retained version and its registered bytes. A workstream can also return its directly contracted evidence file.
+
+The desk and steward hold an allowance for the same workstream, gate or evidence path when its exact midpoint or closeout is unresolved. An unscoped direct launch is held on the affected topic until its scope is explicit. For an unresolved closeout, use `resolve` with a draft containing `topic`, `disposition` (`continue` or `stop`), `owner`, `next_date` and `reason`. Cite the new decision and run the original verifier against the exact evidence. `RESOLUTION.<topic>.json` pins the prior closeout and preserves the original result with the dated decision. An independent workstream can proceed against its own gate and dependencies.
+
 Gates, in order, with limits from `limits.json`: `charter_bytes`, `stance_chars` (code
 points), `stance_ending` (`Reply "ready" and wait for it.`), `kernel_chars`, `paths_exist`
 (every absolute path under the home, the repository or the user's home, except ones
@@ -85,7 +135,7 @@ Result, one JSON object on stdout: `{"schema": "research-packet-result/v1", "ok"
 "commission_id", "folder", "written", "gates": [{"name", "value", "limit", "ok"}], "cards":
 [{"topic", "mode", "order", "order_source", "read_first"}], "texts": {"charter", "stance",
 "kernel"} | null, "errors": [{"code", "message"}]}`; `texts` only for `preview`;
-`order_source` is `operator`, `mission` or `null`. Error codes: `invalid_spec`,
+`order_source` is `operator`, `plan`, `mission`, `contract` or `null`. Error codes: `invalid_spec`,
 `gate_overflow`, `unknown_topic`, `mission_error`, `unknown_placeholder`,
 `unfilled_placeholder`, `missing_path`, `missing_file`, `invalid_packet`, `filesystem`,
 `folder_exists`, `not_found`. Exit `0` success, `1` a gate failed (nothing written), `2` bad
@@ -94,7 +144,7 @@ spec, topic or mission, `3` filesystem or folder exists. `PACKET.json` is `{"sch
 after defaults, so a relaunch rebuilds from it.
 
 The charter carries the stance quotes, `State: see STATE.md beside this file.`, the manager
-procedure, and two sentences the desk searches literally, each on one line. Steering: "Read
+procedure, and sentences the desk searches literally, each on one line. Steering: "Read
 entries of `OPERATOR.md` beside this file that are newer than the last one you acted on, at
 every unit start; they are the operator's words and win over this charter." Decisions: "Write
 each decision as a needs-you item in `STATE.md` (grammar in the research-coordination skill);
@@ -105,21 +155,28 @@ no `delivered <ID>` entry by the second review after it was written, adding `Del
 
 ## 3a. `SETTLEMENT.json`
 
-An optional immutable record of an evidence-backed historical commission disposition, distinct
-from the desk's live worker/session state. `research-desk settle-historical-state` creates it
-for a commission currently observed as unknown; a later read still derives `state` from session,
-goal and process evidence. The record is `{"schema":"research-desk.settlement/v1",
-"commission_id":"<id>", "status":"prepared"|"closed"|"closed_partial"|
-"continued_elsewhere", "as_of":"<RFC3339>", "activity_start":"<RFC3339>",
-"activity_end":"<RFC3339>", "recorded_at":"<RFC3339>",
-"recorded_by":"<verified run id>", "reason":"<qualified explanation>", "evidence":
-["cohorts/<id>/STATUS.md"]}`. Each evidence path is a clean research-home-relative path to a
-regular file within the research home. Completed dispositions need both activity times; the
-prepared disposition has neither. The cited interval positions historical overlap checks while
-worker state and open-window checks remain session-derived. Records are immutable; a correction
-needs a new explicit workflow and never overwrites the cited history.
-Writing this record is metadata, not research activity: it does not refresh the commission's
-`last_write` signal or create a touched-after-end event.
+The immutable, evidence-backed record of how a commission without a structured closeout ended:
+its disposition. `python3 -I skills/research-coordination/scripts/closeout.py --home DIR settle
+<id> --receipt DRAFT.json` writes it; an identical retry returns the existing record and a
+different one is refused. The record is `{"schema":"research-desk.settlement/v1",
+"commission_id":"<id>", "status":"landed"|"incomplete"|"superseded", "as_of":"<RFC3339>",
+"activity_start":"<RFC3339>", "activity_end":"<RFC3339>", "recorded_at":"<RFC3339>",
+"recorded_by":"<run>", "reason":"<what the evidence shows>", "evidence":["cohorts/<id>/STATE.md",
+...], "owner", "next", "superseded_by"}`. `landed` cites the `topics/...` file that verifies the
+result; `incomplete` names the `owner` and the topic's `next` step; `superseded` names the
+replacement in `superseded_by` when there is one. A packet that never launched (no `LAUNCH.json`)
+settles only as `superseded` by a named commission folder and carries no activity interval;
+every other record cites its activity start and end. Older records keep their words, read as
+dispositions: `closed` → landed, `closed_partial` → incomplete, `continued_elsewhere` →
+superseded, `prepared` → not-started (no interval). Each evidence path is a clean
+research-home-relative regular file.
+
+A valid settlement ends the commission (`ended`, rule "records it as <disposition>") unless a
+window for it is still open; it is metadata, not research activity, so it does not refresh
+`last_write`. `closeout.py disposition [<id>]` answers for one commission or all, in this order:
+a complete `CLOSEOUT.json`, then `SETTLEMENT.json`, then `LAUNCH.json` `superseded_by` or
+`discarded`; otherwise an ended commission is `undisposed`, with the step that settles it.
+`research-desk settle-historical-state` remains for the older four words only.
 
 ## 3. `LAUNCH.json`
 
@@ -229,6 +286,12 @@ Delivered: hub 2026-11-12T14:00:00Z
   day (UTC) as its deadline, and the page says so. A bright line has `If silent: none`. A day
   the Hub cannot apply (past, or under 13 hours away) sends no default. `needs_you.py write`
   asks for the line only on items it adds, never on those already in the target.
+- **An ask never closes before its silence day.** The Hub deadline is the stated silence day
+  whenever it is at least 13 hours away, even when its option cannot be the Hub's default. An
+  item with no line, `none`, or a day already passed stays open 30 days from when it first
+  appeared (rolled on in whole 30-day windows), never the Hub's one-day default. An ask that
+  expires anyway still takes the operator's one late answer in the Hub; the courier records it
+  in `OPERATOR.md` like any other Hub answer.
 - **A decision is a packet.** An item with `Recommended:` is a decision and must name its
   `Packet:`, the brief a worker executes on the answer: `work/<ID>/BRIEF.md` beside the
   level's decisions file, written by whoever raises it (research-coordination `topic-folder.md`).
@@ -239,7 +302,16 @@ Delivered: hub 2026-11-12T14:00:00Z
   label) the recommendation reason, the option labels the answers. No IDs, run names or
   paths there; write by the `notification-hub` skill. The desk puts its key, the owner, the
   item file, the packet, where the answer lands and `Details:` in the technical details.
-- **Every decision arrives as a page.** `Explainer:` names a self-contained `.html` page
+- **Every decision arrives as a page.** For an operational unblock, set `Explainer:`
+  to `work/<ID>/operational-decision.json` beside the brief. The JSON contains `situation`
+  (what stopped work), `facts` (one to six `{"label":"…","value":"…"}` observations),
+  and optional `limit` (the scope of the decision or what the evidence cannot establish).
+  Research Desk supplies the original choices, recommendation and silence rule, and reads
+  each choice’s effect from `## On each answer` in the brief. Notification Hub validates and
+  renders the structured page. Changes to the evidence or brief revise the open decision
+  under its existing subject. The answer entry records the Hub revision and brief SHA-256.
+  The executor launch check requires the same brief bytes.
+- For a custom comparison, media or an operator-run command, `Explainer:` names a self-contained `.html` page
   inside the research home (at most 2 MiB; with the images it names inlined it must fit
   720 KiB as JSON encodes it, else the images that do not fit are named on the plan row),
   absolute or relative to the item's file, written by the `notification-hub` skill's
@@ -256,7 +328,7 @@ Delivered: hub 2026-11-12T14:00:00Z
   sent without a page; an outage is retried after 30 minutes. A page of the raiser's that
   cannot travel goes as a summary page: the title, the prose, who asks, each option with what executes on it (from
   the packet's `## On each answer` bullets that start with an option key, an `## On approval`
-  section for the recommended key, or a section whose heading names one key in backticks), the
+  section for the recommended key, or a section whose heading names a key in backticks), the
   recommendation and its reason, and what happens without an answer. A writer that gave up is
   a page miss: recorded in `page-misses.json`, named on the plan row and in the courier's
   health line. The desk reads the page and packet each pass, so a revision replaces the Hub's
@@ -269,7 +341,9 @@ Delivered: hub 2026-11-12T14:00:00Z
   `Source: hub ask <id>`). An item is answered when such an entry names it in `INBOX.md` or
   `history/INBOX.md` (or, written the older way, its commission's `OPERATOR.md` holds
   `answer <ID>`). The level's next agent drains it, adds the answer to the packet and starts
-  a worker (LEVELS.md); it then moves the item to `history/DECISIONS.md`.
+  a worker (LEVELS.md). `needs_you.py archive-answered --apply` then moves every item whose
+  answer is drained (or, in `ATTENTION.md`, whose commission ended) verbatim into
+  `history/DECISIONS.md` (`history/ATTENTION-HISTORY.md` for the research home).
 - Copies are one item: a topic's copy of a live commission's item on that topic, and a
   research home's copy of a topic's item. Text in the section that is not an item is one
   feed row per file, shown with where to act, never sent or answerable.
@@ -284,7 +358,7 @@ The courier (`api/internal/courier`) is the one route by which items leave the f
   `first-sightings.json` records when each item was first found; an item already there when
   its switch (or the record) began is never sent, and an item that leaves is forgotten. An
   item with `Delivered:` or an answer is not sent. An item with `Recommended:` goes as a
-  decision ask with its options and the Hub's default deadline (a commission's only if its
+  decision ask with its options and the deadline above (a commission's only if its
   charter has the Steering sentence); every other item as a notice pointing at it. A
   commission whose charter lacks the Decisions sentence delivers by itself: its items go
   only if still undelivered two hours after their first sighting.
@@ -306,7 +380,7 @@ The courier (`api/internal/courier`) is the one route by which items leave the f
   Hub updates its one open decision per subject key); an open ask for an item with
   `Delivered:` → kept; a commission's ask that reached a device → `delivered <ID> · via desk`
   in its `OPERATOR.md`; any other ask → shown with its state (an expired, dismissed or
-  withdrawn one leaves the item answerable in the desk); otherwise send. An open ask whose
+  withdrawn leaves the item answerable in the desk); otherwise send. An open ask whose
   item left the files is withdrawn, unless its files cannot be read. A topic's item keeps an
   ask a commission on the topic raised for the same ID, so moving it never asks twice.
 - **One route.** Decisions go as `research_desk.needs_you.decision_requested.v1` events

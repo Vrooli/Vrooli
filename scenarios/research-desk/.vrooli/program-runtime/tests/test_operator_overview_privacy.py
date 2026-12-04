@@ -1,7 +1,11 @@
 import contextlib
 import io
 import json
+from pathlib import Path
 import runpy
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "operator-overview.py"
 
 
 class FakeHandle:
@@ -52,7 +56,7 @@ program = FakeProgram()
 stdout = io.StringIO()
 with contextlib.redirect_stdout(stdout):
     runpy.run_path(
-        "scenarios/research-desk/.vrooli/program-runtime/operator-overview.py",
+        str(SOURCE),
         init_globals={"program": program, "research_desk": FakeResearchDesk},
     )
 
@@ -90,7 +94,7 @@ error_program = ErrorProgram()
 error_stdout = io.StringIO()
 with contextlib.redirect_stdout(error_stdout):
     runpy.run_path(
-        "scenarios/research-desk/.vrooli/program-runtime/operator-overview.py",
+        str(SOURCE),
         init_globals={"program": error_program, "research_desk": BrokenResearchDesk},
     )
 error_raw = error_stdout.getvalue()
@@ -131,7 +135,7 @@ class FakeTopicResearchDesk:
 topic_stdout = io.StringIO()
 with contextlib.redirect_stdout(topic_stdout):
     runpy.run_path(
-        "scenarios/research-desk/.vrooli/program-runtime/operator-overview.py",
+        str(SOURCE),
         init_globals={"program": TopicProgram(), "research_desk": FakeTopicResearchDesk},
     )
 topic_raw = topic_stdout.getvalue()

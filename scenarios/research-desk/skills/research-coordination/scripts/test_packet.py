@@ -264,6 +264,10 @@ class PacketTest(unittest.TestCase):
         for code_name, over in cases.items():
             code, res = self.build(**over)
             self.assertEqual((code, res["errors"][0]["code"]), (2, code_name))
+        (self.home / "topics" / "alpha-old-20261101").symlink_to("alpha")
+        code, res = self.build(topics=["alpha-old-20261101"])
+        self.assertEqual((code, res["errors"][0]["code"]), (2, "unknown_topic"))
+        self.assertIn("name its owner 'alpha'", res["errors"][0]["message"])
         outside = str(Path(__file__).resolve())
         for over in ({"stance_quotes": []}, {"colour": "red"}, {"read_first": {"alpha": "/no/such/file"}},
                      {"read_first": {"alpha": outside}}, {"read_first": {"alpha": str(self.home / "topics")}},

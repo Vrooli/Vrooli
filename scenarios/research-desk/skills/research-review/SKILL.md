@@ -35,7 +35,7 @@ A review settles every question inside a topic's scope itself (a split, a merge,
 | The mission shrank | Intent paraphrased; End state hedged; workstreams under 20 hours; a dimension no workstream moves; a cold owner's first scope smaller than before |
 | Entry files a newcomer must wade through | `audit.py measure T`: MISSION over 20 KB (the launch limit), README a log, many top-level files |
 | Knowledge organised by run | Findings only in checkpoints and the ledger; no page says what is true now |
-| Stale current claims | Two pages disagree; `active` with nobody on it; a `waiting-time` row past its `resume` date |
+| Stale current claims | Pages disagree; `active` with nobody on it; a `waiting-time` row past its `resume` date |
 | Lost operator concerns | Said twice, no feedback record shows the recurrence |
 | Words put in the operator's mouth | An agent-written verdict or "operator stance" used to narrow the mission |
 | Idle behind asks | `waiting-operator` rows the mode already authorizes, or asks already answered |

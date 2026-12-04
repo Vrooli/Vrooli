@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/decisionpage"
 	"github.com/vrooli/api-core/operatordecision"
 	"github.com/vrooli/api-core/schedule"
 
@@ -87,6 +88,20 @@ func (s Sightings) at(f *home.FeedItem) (time.Time, bool) {
 func (s Sightings) before(f *home.FeedItem, t time.Time) bool {
 	first, ok := s.at(f)
 	return ok && !first.After(t)
+}
+
+// openedAt is when an item's ask window opened: its first sighting, else
+// (an item already there when sightings began) the creation of its Hub ask,
+// else now, the pass that raises it. It anchors the Hub deadline of an item
+// with no silence day, so every pass describes the same ask.
+func (s Sightings) openedAt(f *home.FeedItem, prior *Ask, now time.Time) time.Time {
+	if first, ok := s.at(f); ok && !first.IsZero() {
+		return first
+	}
+	if prior != nil && !prior.CreatedAt.IsZero() {
+		return prior.CreatedAt
+	}
+	return now
 }
 
 // graceEnd is when the courier stops waiting for an item's own scheduler;
@@ -270,9 +285,10 @@ type Courier struct {
 	Hub    Hub
 	// PageWriter makes the page of a decision whose raiser left it out; nil
 	// leaves such a decision unsent.
-	PageWriter PageWriter
-	Clock      schedule.NowSource
-	Logger     *log.Logger
+	PageWriter  PageWriter
+	PageChecker decisionpage.Checker
+	Clock       schedule.NowSource
+	Logger      *log.Logger
 
 	mu          sync.Mutex
 	lastProblem string
@@ -497,6 +513,21 @@ func (c *Courier) Plan(ctx context.Context) (Plan, *home.Snapshot, error) {
 		return Plan{}, nil, fmt.Errorf("%w; the courier sends nothing until it can read which decisions went without a written page", err)
 	}
 	plan.Steps = decide(c.Hub, feed, sw, asks, notices, plan.HubRead, plan.sightings, plan.pages, ownersOf(snap), snap.Now)
+	if c.PageChecker != nil {
+		checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		for i := range plan.Steps {
+			step := &plan.Steps[i]
+			if step.Action != ActAsk && step.Action != ActRefreshAsk {
+				continue
+			}
+			opened := plan.sightings.openedAt(step.Item, step.Ask, plan.At)
+			if err := checkOutgoingPage(checkCtx, c.PageChecker, askSpec(step.Item, step.Key, plan.pages, plan.At, opened, step.Ask)); err != nil {
+				step.Action, step.Reason = ActNone, home.ReasonPacketNotReady
+				step.Why = "Held for source review: " + err.Error()
+			}
+		}
+	}
 	return plan, snap, nil
 }
 
@@ -572,18 +603,25 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 			s.Reused, s.Reason, s.Why = true, home.ReasonIDReused, reusedWhy
 		case a != nil && a.State == "answered" && f.Answer == nil && answerable:
 			s.Action, s.Reason, s.Why, s.Inboxes = ActRecordAnswer, home.ReasonHubAnswered, "answered in Notification Hub; recorded in "+answerRecord(f), f.Inboxes
+		case a != nil && a.State == "defaulted" && f.Answer == nil && answerable &&
+			f.Item.IfSilent != nil && a.Answer != "" && a.Answer == f.Item.IfSilent.Key:
+			s.Action, s.Reason, s.Why, s.Inboxes = ActRecordAnswer, home.ReasonHubAnswered, "default applied in Notification Hub; recorded in "+answerRecord(f), f.Inboxes
 		case a != nil && a.Open() && f.Answer != nil:
 			s.Action, s.Reason, s.Why = ActWithdraw, home.ReasonAnswered, withdrawAnswered
-		case a != nil && a.Open() && s.On && hubErr == nil && askStale(hub, a, f, pages, now):
+		case a != nil && a.Open() && s.On && hubErr == nil && askStale(hub, a, f, pages, sightings.openedAt(f, a, now), now):
 			s.Action, s.Reason, s.Why = ActRefreshAsk, home.ReasonInHub, "the Hub ask is not the item's current question; raised again so the Hub updates or replaces it"
 		case a != nil && a.Open() && f.Item.Delivered != "":
 			s.Reason, s.Why = home.ReasonInHub, "delivered by its scheduler; the Hub ask stays open until it is answered or the item leaves the files"
 		case a != nil && !a.FirstDelivered.IsZero() && f.Commission != nil && f.Delivered == nil && f.Answer == nil:
-			s.Action, s.Reason, s.Why = ActRecordDelivered, home.ReasonHubDelivered, "the Hub delivered the ask"
+			s.Action = ActRecordDelivered
+			s.Reason, s.Why = home.ReasonHubDelivered, "the Hub delivered the ask"
+			if !a.Open() && a.State != "answered" {
+				s.Reason, s.Why = home.ReasonInHub, "Hub ask "+a.State+"; "+whereToAnswer(a)
+			}
 		case a != nil:
 			s.Reason, s.Why = home.ReasonInHub, "Hub ask "+a.State
 			if !a.Open() && a.State != "answered" && f.Answer == nil {
-				s.Why += "; answer it in the desk"
+				s.Why += "; " + whereToAnswer(a)
 			}
 		case s.Delivery == home.DeliverNone:
 		case present:
@@ -643,6 +681,9 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 			// A withdrawal's reason is the operator's to read; the grammar note is the agent's.
 			s.Why = joinWhy(s.Why, "the item breaks the grammar ("+strings.Join(grammar, "; ")+"); check it with needs_you.py validate")
 		}
+		if a := s.Ask; a != nil && a.Open() && s.Action == ActNone && (a.QualityGrade == "needs_work" || a.QualityGrade == "refused") && a.QualitySummary != "" {
+			s.Why = joinWhy(s.Why, "Notification Hub review: "+a.QualitySummary+" Update the source decision and its evidence so the courier can refresh the ask.")
+		}
 		steps = append(steps, s)
 	}
 	for _, a := range byKey {
@@ -681,6 +722,16 @@ func decide(hub Hub, feed home.Feed, sw Switches, asks []Ask, notices map[string
 		return steps[n+i].Ask.ID < steps[n+j].Ask.ID
 	})
 	return steps
+}
+
+// whereToAnswer says where the operator answers an item whose Hub ask closed
+// without an answer: in the Hub while it still takes a late answer, which the
+// courier records like any other, else in the desk.
+func whereToAnswer(a *Ask) string {
+	if a.Answerable {
+		return "it still takes your answer in Notification Hub, or answer it in the desk"
+	}
+	return "answer it in the desk"
 }
 
 // joinWhy adds a note to a step's sentence.
@@ -742,7 +793,7 @@ func (c *Courier) recordSightings(plan Plan) error {
 
 // Reasons shown to the operator on a closed Hub decision, in plain words.
 const (
-	withdrawAnswered  = "You answered this in the research desk."
+	withdrawAnswered  = "A choice was recorded in Research Desk."
 	withdrawOrphaned  = "This item is no longer in the research desk's files, so it no longer needs you."
 	withdrawDuplicate = "Replaced by an updated copy of this decision."
 )
@@ -759,8 +810,8 @@ func commissionOf(key string) string {
 // before asks carried a subject key, and still saying what the item says, is
 // left as it is (raising it again would page the operator twice for nothing);
 // it is withdrawn by its request id when the item is answered or leaves.
-func askStale(hub Hub, a *Ask, f *home.FeedItem, pages Pages, now time.Time) bool {
-	spec := askSpec(f, a.Key, pages, now)
+func askStale(hub Hub, a *Ask, f *home.FeedItem, pages Pages, opened, now time.Time) bool {
+	spec := askSpec(f, a.Key, pages, now, opened, a)
 	ref := hub.RequestRef(spec)
 	return ref != "" && a.RequesterRef != ref && !a.says(spec)
 }
@@ -768,7 +819,7 @@ func askStale(hub Hub, a *Ask, f *home.FeedItem, pages Pages, now time.Time) boo
 // says reports whether the Hub holds the decision spec describes.
 func (a Ask) says(spec AskSpec) bool {
 	same := strings.TrimSpace
-	if same(a.Question) != same(spec.Question) || same(a.BigPicture) != same(spec.BigPicture) || same(a.TechnicalDetails) != same(spec.TechnicalDetails) || a.Recommended != spec.Recommended || len(a.Options) != len(spec.Options) {
+	if same(a.Question) != same(spec.Question) || same(a.BigPicture) != same(spec.BigPicture) || same(a.TechnicalDetails) != same(spec.TechnicalDetails) || a.Packet != spec.Packet || a.Recommended != spec.Recommended || len(a.Options) != len(spec.Options) {
 		return false
 	}
 	for i, o := range spec.Options {
@@ -776,7 +827,7 @@ func (a Ask) says(spec AskSpec) bool {
 			return false
 		}
 	}
-	return true
+	return a.TemplateName == spec.TemplateName && (a.TemplateName == "" || sameTemplateData(a.TemplateData, spec.TemplateData))
 }
 
 // Pass computes a plan and carries it out. Only the lock holder sends.
@@ -810,7 +861,7 @@ func (c *Courier) act(ctx context.Context, s *Step, now time.Time, plan Plan) er
 	f := s.Item
 	switch s.Action {
 	case ActAsk, ActRefreshAsk:
-		return c.Hub.Ask(ctx, askSpec(f, s.Key, plan.pages, now))
+		return c.Hub.Ask(ctx, askSpec(f, s.Key, plan.pages, plan.At, plan.sightings.openedAt(f, s.Ask, plan.At), s.Ask))
 	case ActWritePage:
 		_, err := c.PageWriter.Advance(ctx, plan.pages.job(f).request)
 		return err
@@ -840,14 +891,16 @@ func (c *Courier) record(f *home.FeedItem, kind string, at time.Time, body strin
 	return err
 }
 
-// askSpec is a function of the item and its key, so an unchanged item is the
-// same event on every pass (the one exception is its silence default, which is
-// dropped once its day is too near for the Hub to apply). The operator reads
+// askSpec is a function of the item, its key and when its ask window opened, so
+// an unchanged item is the same event on every pass (the one exception is its
+// silence default, which is dropped once its day is too near for the Hub to
+// apply). Its deadline never precedes the item's stated silence day: see
+// hubDeadline. The operator reads
 // the question and big picture cold on a phone, so they hold only the item's
 // title and prose; the desk's key, the commission, the packet and any
 // `Details:` line go to the technical details for the agent that acts on the
 // answer (FILE-CONTRACT.md §5).
-func askSpec(f *home.FeedItem, key string, pages Pages, now time.Time) AskSpec {
+func askSpec(f *home.FeedItem, key string, pages Pages, now, opened time.Time, prior *Ask) AskSpec {
 	page := pages.of(f)
 	reason := f.Item.Reason
 	if reason == "" && f.Item.Recommended != nil {
@@ -862,11 +915,23 @@ func askSpec(f *home.FeedItem, key string, pages Pages, now time.Time) AskSpec {
 		Options:          f.Item.Choices(),
 		Recommended:      f.Item.Recommended.Key,
 		Reason:           operatordecision.Clip(reason, operatordecision.MaxReason),
-		Explainer:        pages.explainer(f),
 		Packet:           packetPath(f),
 	}
+	spec.Deadline = hubDeadline(f.Item, opened, now)
 	if silence := silenceFor(f.Item, now); silence != nil {
-		spec.Default, spec.Deadline = silence.Key, silence.On
+		spec.Default = silence.Key
+	}
+	spec.RetainDefault = prior != nil && prior.Open() && spec.Default == "" && f.Item.IfSilent != nil &&
+		prior.DefaultAnswer != "" && f.Item.IfSilent.Key == prior.DefaultAnswer
+	if spec.RetainDefault {
+		// The open ask keeps its own elapsed deadline with its default; the Hub
+		// takes no new one alongside a retained default.
+		spec.Deadline = time.Time{}
+	}
+	if operational := pages.operational[f.Key()]; operational != nil {
+		operational.apply(&spec, pages.effects[f.Key()], prior)
+	} else {
+		spec.Explainer = pages.explainer(f)
 	}
 	return spec
 }
@@ -874,6 +939,28 @@ func askSpec(f *home.FeedItem, key string, pages Pages, now time.Time) AskSpec {
 // minSilenceLead is how far ahead a silence day must be: the Hub applies a default no earlier than 12 hours
 // after delivery and refuses a deadline that has passed.
 const minSilenceLead = 13 * time.Hour
+
+// openAskWindow is how long the Hub keeps the ask of an item without a usable silence day before it expires.
+// Such an item has no due date in the desk (silence applies nothing, FILE-CONTRACT.md), so the Hub's own
+// 24-hour default would take it out of the operator's queue a day after it arrived (SC1-FIRST-OFFER-SCOPE,
+// 2026-12-01). An expired ask still takes the operator's late answer, and the courier records it.
+const openAskWindow = 30 * 24 * time.Hour
+
+// hubDeadline is the Hub deadline of an item's ask. An item that names a silence day far enough ahead keeps
+// it, whether or not the Hub can apply its default, so the ask never expires before the day its producer
+// stated. Any other item waits openAskWindow from when its ask window opened, rolled forward in whole windows
+// so the deadline is always far enough ahead and the same on every pass.
+func hubDeadline(it home.NeedsYouItem, opened, now time.Time) time.Time {
+	earliest := now.Add(minSilenceLead)
+	if it.IfSilent != nil && it.IfSilent.On.After(earliest) {
+		return it.IfSilent.On
+	}
+	deadline := opened.Add(openAskWindow)
+	for !deadline.After(earliest) {
+		deadline = deadline.Add(openAskWindow)
+	}
+	return deadline
+}
 
 // silenceFor is the item's `If silent: <key> on <date>` as the Hub's default answer and deadline, so silence
 // applies it (R9). Nothing is passed for an item without the line, with `none`, naming an option it does not
@@ -897,7 +984,8 @@ func packetPath(f *home.FeedItem) string {
 	return f.Item.PacketPath()
 }
 
-// technicalDetails says where the item lives and what the next agent needs.
+// technicalDetails identifies the item without presenting internal host
+// paths as evidence the operator can open.
 // The hash of the item's own page, or of the packet text its summary page
 // shows, is in it, so a page that changed makes the item a changed request
 // and the Hub's page is replaced.
@@ -912,25 +1000,20 @@ func technicalDetails(f *home.FeedItem, key string, page *Page, effects map[stri
 		lines = append(lines, "Raised by: the research manager")
 	}
 	lines = append(lines, "Needs-you item: "+f.Item.ID)
-	if src := f.Item.Source; src != "" {
-		lines = append(lines, "Item file: "+src)
-	}
 	if f.Item.Packet != "" {
-		line := "Packet: " + f.Item.PacketPath()
 		if page == nil && len(effects) > 0 {
 			sum := sha256.Sum256([]byte(fmt.Sprint(effects)))
-			line += " (on each answer: sha256 " + hex.EncodeToString(sum[:8]) + ")"
+			lines = append(lines, "Answer instructions: sha256 "+hex.EncodeToString(sum[:8]))
 		}
-		lines = append(lines, line)
 	}
 	if len(f.Inboxes) > 0 {
-		lines = append(lines, "Answer lands in: "+filepath.Join(f.Inboxes[0].Dir, home.InboxFile))
+		lines = append(lines, "Your answer goes to the research inbox.")
 	}
 	switch {
 	case page != nil && page.Written != "":
 		lines = append(lines, "Page: made by the decision-page writer, "+page.Written+" (sha256 "+page.SHA256[:16]+")")
 	case page != nil:
-		lines = append(lines, "Explainer: "+f.Item.ExplainerPath()+" (sha256 "+page.SHA256[:16]+")")
+		lines = append(lines, "Explainer: sha256 "+page.SHA256[:16])
 	}
 	if silence := f.Item.IfSilent; silence != nil {
 		lines = append(lines, "If silent: "+silence.Key+" on "+silence.On.Format("2006-01-02"))

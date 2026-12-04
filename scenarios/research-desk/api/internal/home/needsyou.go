@@ -43,10 +43,8 @@ type NeedsYouItem struct {
 	// Packet is the brief a worker executes on the answer: work/<ID>/BRIEF.md
 	// of the level that raised the item. Every decision carries one.
 	Packet string
-	// Explainer is the optional `Explainer:` line: a self-contained HTML page
-	// that shows the decision (a comparison, a plan, a schedule) and goes with
-	// the Hub decision as its explainer. An absolute path, or one relative to
-	// the folder of the file holding the item; see ExplainerPath.
+	// Explainer is a self-contained HTML page or the operational decision data
+	// file. An absolute path, or one relative to the folder of the item.
 	Explainer string
 	Secret    string
 	// Reason is the optional `Reason:` line: one plain sentence on why the
@@ -231,8 +229,8 @@ func (it *NeedsYouItem) field(line string) {
 		it.Packet = value
 	case "Explainer":
 		it.Explainer = value
-		if ext := strings.ToLower(filepath.Ext(value)); ext != ".html" && ext != ".htm" {
-			it.Problems = append(it.Problems, "Explainer: must name an .html page, a path inside the research home")
+		if ext := strings.ToLower(filepath.Ext(value)); ext != ".html" && ext != ".htm" && !it.UsesOperationalPage() {
+			it.Problems = append(it.Problems, "Explainer: must name an .html page or operational-decision.json inside the research home")
 		}
 	case "If silent":
 		if m := ifSilent.FindStringSubmatch(value); m != nil {
@@ -255,6 +253,14 @@ func (it *NeedsYouItem) field(line string) {
 
 // BriefFile is the name of a decision's packet: the brief a worker gets.
 const BriefFile = "BRIEF.md"
+
+// OperationalPageFile identifies the optional Hub kit input beside the brief.
+const OperationalPageFile = "operational-decision.json"
+
+// UsesOperationalPage reports whether the item opts into the shared Hub kit.
+func (it NeedsYouItem) UsesOperationalPage() bool {
+	return filepath.Base(it.Explainer) == OperationalPageFile
+}
 
 // packetProblems say why a decision's `Packet:` and `Explainer:` lines do not
 // name its own folder, work/<ID>/, holding its brief and its page; none when

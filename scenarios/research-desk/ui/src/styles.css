@@ -307,7 +307,7 @@ body [data-rcl-page-section] > * + * {
   border-radius: var(--radius-card-lg);
   background:
     radial-gradient(circle at 88% -12%, rgba(255, 255, 255, 0.2) 0 1px, transparent 1.5px),
-    linear-gradient(145deg, var(--rd-hero-from), var(--rd-blue) 46%, var(--rd-hero-to));
+    linear-gradient(145deg, var(--rd-hero-from), var(--rd-hero-mid) 46%, var(--rd-hero-to));
   color: var(--rd-hero-ink);
   box-shadow: var(--rd-shadow-hero);
 }
@@ -431,7 +431,7 @@ a.rd-hero-question:hover { background: color-mix(in srgb, var(--rd-hero-ink) 16%
 .rd-hero .rd-pill-white:hover,
 .rd-pill-white:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  box-shadow: var(--elev-floating);
 }
 
 .rd-hero .rd-quiet {
@@ -789,7 +789,7 @@ body [data-rcl-status-badge-indicator] { inline-size: 6px; block-size: 6px; box-
   overflow: hidden;
   padding: var(--rd-card-padding-lg);
   border-radius: var(--radius-card-lg);
-  background: linear-gradient(145deg, var(--rd-hero-from), var(--rd-blue) 55%, var(--rd-hero-to));
+  background: linear-gradient(145deg, var(--rd-hero-from), var(--rd-hero-mid) 55%, var(--rd-hero-to));
   color: var(--rd-hero-ink);
   box-shadow: var(--rd-shadow-hero);
 }

@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 import socket
@@ -83,6 +84,42 @@ class Write(unittest.TestCase):
             result = self.write_cli(source, target)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(target.read_text(), draft)
+
+    def test_operational_evidence_is_checked_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ready_packets(directory)
+            source, target = Path(directory, "draft.md"), Path(directory, "DECISIONS.md")
+            draft = READY.replace("page.html", needs_you.OPERATIONAL_PAGE)
+            source.write_text(draft)
+            evidence = Path(directory, "work/AV4", needs_you.OPERATIONAL_PAGE)
+            evidence.write_text('{"situation":"A check stopped.","facts":[{}]}')
+            result = self.write_cli(source, target)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("every evidence fact needs a label", result.stderr)
+            self.assertFalse(target.exists())
+            evidence.write_text('{"situation":"A check stopped.","facts":[{"label":"Attempts","value":"3 retries failed"}]}')
+            result = self.write_cli(source, target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(target.read_text(), draft)
+
+    def test_answered_revision_needs_the_reviewed_brief_to_spawn(self):
+        with tempfile.TemporaryDirectory(prefix="review packet ") as directory:
+            ready_packets(directory)
+            packet = Path(directory, "work/AV4/BRIEF.md")
+            packet.write_text(packet.read_text() + "\n## Stance\nWork only on the verified scope.\n")
+            digest = hashlib.sha256(packet.read_bytes()).hexdigest()
+            Path(directory, "INBOX.md").write_text(
+                "### 2026-11-30T09:00:00Z · from operator · answer\n"
+                f"AV4: keep — Keep\nPacket: {packet}\nSource: hub ask abc\n"
+                f"Hub decision revision: 2\nReviewed packet SHA-256: {digest}\n"
+            )
+            now = dt.datetime.now(dt.timezone.utc)
+            waiting, = needs_you.waiting_answers(Path(directory), [], now)
+            self.assertIn(digest, waiting["spawn"])
+            packet.write_text(packet.read_text() + "\nDifferent execution scope.\n")
+            waiting, = needs_you.waiting_answers(Path(directory), [], now)
+            self.assertIsNone(waiting["spawn"])
+            self.assertIn("differs from the Hub revision", waiting["problems"][0])
 
     def test_failed_atomic_replace_keeps_the_previous_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -413,6 +450,53 @@ class Spawn(unittest.TestCase):
             self.assertEqual(problems, [])
             self.assertIn('> "keep this resilient"', message)
 
+
+
+class ArchiveAnswered(unittest.TestCase):
+    """Settled items leave the open lists for their level's history file, verbatim."""
+
+    def test_drained_answers_and_ended_commissions_move_and_waiting_answers_stay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            research = Path(tmp)
+            topic = research / "topics" / "demo"
+            (topic / "history").mkdir(parents=True)
+            item = ("### {id} — Question {id}?\nWhy it matters.\nRecommended: go — Go ahead.\n"
+                    "Options: go — Go ahead; wait — Wait.\nIf silent: wait on 2026-12-09\n"
+                    "Packet: work/{id}/BRIEF.md\nExplainer: work/{id}/page.html\n")
+            (topic / "DECISIONS.md").write_text("# Decisions\n\n## Needs you\n\n" + item.format(id="D1") + "\n"
+                                                + item.format(id="D2") + "\n## Notes\n\nKept.\n")
+            (topic / "history" / "INBOX.md").write_text("### 2026-12-01T10:00:00Z · from operator · answer\nD1: go — Go ahead.\n")
+            (topic / "INBOX.md").write_text("### 2026-12-01T11:00:00Z · from operator · answer\nD2: wait — Wait.\n")
+            cohort = research / "cohorts" / "c-ended"
+            cohort.mkdir(parents=True)
+            (cohort / "STATE.md").write_text("Allowance ends: 2026-11-20T00:00Z\n")
+            (research / "ATTENTION.md").write_text("# Request\n\n## Actionable now\n\n"
+                                                   + item.format(id="A1") + "Commission: c-ended\n")
+            now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+
+            settled = needs_you.settled_items(research, now)
+            self.assertEqual(sorted(i["id"] for i in settled), ["A1", "D1"])
+            needs_you.archive_settled(settled, now)
+
+            decisions = (topic / "DECISIONS.md").read_text()
+            self.assertNotIn("### D1", decisions)
+            self.assertIn("### D2", decisions)
+            self.assertIn("## Notes\n\nKept.", decisions)
+            history = (topic / "history" / "DECISIONS.md").read_text()
+            self.assertIn("## D1 — settled 2026-12-01", history)
+            self.assertIn(item.format(id="D1").rstrip("\n"), history)
+            self.assertIn("None open.", (research / "ATTENTION.md").read_text())
+            self.assertIn("Its commission c-ended ended without an answer",
+                          (research / "history" / "ATTENTION-HISTORY.md").read_text())
+            self.assertEqual(needs_you.settled_items(research, now), [])
+
+    def test_the_command_reports_what_it_moved_as_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            research = Path(tmp)
+            (research / "ATTENTION.md").write_text("# Request\n\n## Actionable now\n\nNone open.\n")
+            proc = subprocess.run([sys.executable, "-I", str(Path(needs_you.__file__)), "archive-answered", "--apply", "--json",
+                                   "--research", str(research)], capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(proc.stdout), {"applied": True, "settled": []})
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ the desk's design is in [`SYSTEM.md`](SYSTEM.md). Evidence: the research home an
 measurements of 2026-11-11 and 2026-11-12
 ([measurements](../internal/evidence/codex-measurements.md)).
 
-## The method in five lines
+## The method in brief
 
 The operator picks topics and a time allowance. One supervisor session (the scheduler) runs
 for that window. It starts one owner per topic and keeps them supplied; it does none of the
@@ -16,8 +16,8 @@ Everything worth keeping is a file in `~/.vrooli/research`.
 ## Why it works
 
 1. **The push survives compaction.** A long session compacts many times, and each compaction
-   keeps only a goal objective of 600 characters or fewer and a limited number of the
-   operator's typed messages. So the start is three things: one stance message in the
+   keeps only a goal objective of `num[threshold]:600` characters or fewer and a limited number of the
+   operator's typed messages. So the start is a short set: a stance message in the
    operator's own words (3,500 characters or fewer), the reply "ready", and a short goal that
    points at a charter file. Nothing else is typed. Hours later the session still holds the
    operator's push and the path to its instructions. An ordinary session loses both.
@@ -26,7 +26,7 @@ Everything worth keeping is a file in `~/.vrooli/research`.
    them and continues. Nothing depends on what an agent remembers.
 3. **One small entry point.** Each role is told exactly what to read to start, and that
    reading has a ceiling (`limits.json`). An agent with a small, clear start acts; an agent
-   with a large or vague one reads until its context is spent.
+   with a large or vague objective reads until its context is spent.
 4. **The supervisor schedules and does not work.** Its context stays free for judgment:
    which owner is stalled, what the operator must decide, what to staff next. Owners keep
    one outcome for hours, so no work is cut to fit a short-lived worker.

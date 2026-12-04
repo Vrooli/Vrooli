@@ -77,8 +77,11 @@
   --rd-mint: #e6f7ee;
   --rd-mint-ink: #137a3b;
 
-  /* The one saturated block on a screen. */
+  /* The one saturated block on a screen. `mid` is its own role so the
+     gradient never borrows `--rd-blue`, which flips to a light text-blue in
+     dark mode and would wash the block out. */
   --rd-hero-from: #2a7bff;
+  --rd-hero-mid: #1b6bff;
   --rd-hero-to: #0c59e8;
   --rd-hero-ink: #ffffff;
   --rd-on-hero-pill: #ffffff;
@@ -240,8 +243,9 @@
   --rd-mint: #14251c;
   --rd-mint-ink: #7fe3ac;
 
-  --rd-hero-from: #1d5fd6;
-  --rd-hero-to: #0a3fa8;
+  --rd-hero-from: #1a53bd;
+  --rd-hero-mid: #123f92;
+  --rd-hero-to: #0a2c68;
   --rd-hero-ink: #ffffff;
   --rd-on-hero-pill: #ffffff;
   --rd-on-hero-pill-ink: #0f1115;
@@ -320,8 +324,9 @@
     --rd-mint: #14251c;
     --rd-mint-ink: #7fe3ac;
 
-    --rd-hero-from: #1d5fd6;
-    --rd-hero-to: #0a3fa8;
+    --rd-hero-from: #1a53bd;
+    --rd-hero-mid: #123f92;
+    --rd-hero-to: #0a2c68;
 
     --color-background: var(--rd-canvas);
     --color-shell: var(--rd-canvas);

@@ -172,14 +172,22 @@ func (c *Courier) recordAnswer(s *Step, now time.Time) error {
 			commission = s.Item.CommissionID
 		}
 	}
-	operatorBody := home.AnswerBody(s.Ask.Answer, s.Ask.AnswerLabel, s.Ask.Note) + attachmentNotesSuffix(s.Ask.AttachmentNotes)
-	if len(s.Ask.AttachmentNotes) > 0 {
+	from := "operator"
+	if s.Ask.State == "defaulted" {
+		from = "notification-hub"
+	}
+	proof := operationalAnswerProof(s.Ask)
+	operatorBody := home.AnswerBody(s.Ask.Answer, s.Ask.AnswerLabel, answerRecordNote(s.Ask)) + attachmentNotesSuffix(s.Ask.AttachmentNotes) + proof
+	if len(s.Ask.AttachmentNotes) > 0 || proof != "" {
 		if c.Writer.FitEntry(body) != body || (commission != "" && !home.IsLevelOwner(commission) && c.Writer.FitEntry(operatorBody) != operatorBody) {
-			return fmt.Errorf("exact Hub attachment notes exceed the research desk entry limit; answer was not truncated or recorded")
+			if proof == "" {
+				return fmt.Errorf("exact Hub attachment notes exceed the research desk entry limit; answer was not truncated or recorded")
+			}
+			return fmt.Errorf("exact Hub revision or attachment evidence exceeds the research desk entry limit; answer was not truncated or recorded")
 		}
 	}
 	for _, l := range s.Inboxes {
-		if _, _, err := c.Writer.AppendInbox(l.Topic, s.Ask.ID, now, "operator", home.EntryAnswer, body); err != nil {
+		if _, _, err := c.Writer.AppendInbox(l.Topic, s.Ask.ID, now, from, home.EntryAnswer, body); err != nil {
 			return err
 		}
 	}
@@ -190,18 +198,30 @@ func (c *Courier) recordAnswer(s *Step, now time.Time) error {
 	return err
 }
 
-// inboxAnswer is the inbox entry body. The packet is read from the ask's
-// technical details, which the desk wrote, so it is known even after the item
-// left the files.
+// inboxAnswer carries the packet locator even after the item leaves the files.
+// Older asks may have stored it only in their technical details.
 func inboxAnswer(id string, a *Ask) string {
-	packet := ""
-	for _, line := range strings.Split(a.TechnicalDetails, "\n") {
-		if p, ok := strings.CutPrefix(strings.TrimSpace(line), "Packet: "); ok {
-			packet, _, _ = strings.Cut(p, " (on each answer")
-			break
+	packet := a.Packet
+	if packet == "" {
+		for _, line := range strings.Split(a.TechnicalDetails, "\n") {
+			if p, ok := strings.CutPrefix(strings.TrimSpace(line), "Packet: "); ok {
+				packet, _, _ = strings.Cut(p, " (on each answer")
+				break
+			}
 		}
 	}
-	return home.InboxAnswerBody(id, a.Answer, a.AnswerLabel, a.Note, packet, "hub ask "+a.ID) + attachmentNotesSuffix(a.AttachmentNotes)
+	return home.InboxAnswerBody(id, a.Answer, a.AnswerLabel, answerRecordNote(a), packet, "hub ask "+a.ID) + attachmentNotesSuffix(a.AttachmentNotes) + operationalAnswerProof(a)
+}
+
+func answerRecordNote(a *Ask) string {
+	if a.State != "defaulted" {
+		return a.Note
+	}
+	note := "Notification Hub applied the recorded default."
+	if a.Note != "" {
+		note += " " + a.Note
+	}
+	return note
 }
 
 // attachmentNotesSuffix carries Hub's exact attachment path and text into the
