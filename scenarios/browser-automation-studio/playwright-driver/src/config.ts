@@ -518,6 +518,7 @@ export function loadConfig(): Config {
       // current site-specific effects are unqualified.
       args: [
         '--headless=new',
+        ...(process.platform === 'linux' ? ['--ozone-platform=headless'] : []),
         '--disable-blink-features=AutomationControlled',
         ...(process.env.BROWSER_ARGS
           ? process.env.BROWSER_ARGS.split(',')

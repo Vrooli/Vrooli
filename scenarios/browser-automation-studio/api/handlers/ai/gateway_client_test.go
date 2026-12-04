@@ -398,12 +398,7 @@ func TestBASMonetizationDeclarationKeepsAIFeatureAndSharedMeter(t *testing.T) {
 			require.Contains(t, meter.EnforcementPath, "api/handlers/vision_navigation/connect_handler.go")
 			require.NotContains(t, meter.EnforcementPath, "api/services/credits/service.go")
 		}
-		if meter.LimitKey == "workflow_executions" {
-			require.Contains(t, meter.EnforcementPath, "api/services/workflow/executions.go")
-			require.Contains(t, meter.EnforcementPath, "api/services/workflow/adhoc_execution.go")
-			require.Contains(t, meter.EnforcementPath, "api/services/scheduler/scheduler.go")
-			require.NotContains(t, meter.EnforcementPath, "api/services/credits/monetization_transport.go")
-		}
+		require.NotEqual(t, "workflow_executions", meter.LimitKey, "ordinary workflow runs are free")
 	}
 	require.True(t, aiFeature, "BAS must retain the declared AI feature")
 	require.True(t, aiCreditsMeter, "BAS must retain the shared ai_credits meter")

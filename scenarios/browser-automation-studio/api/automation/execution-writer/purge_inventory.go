@@ -230,15 +230,15 @@ func (r *FileWriter) purgeArtifactBindings(ctx context.Context, executionID uuid
 			if artifact.PurgeStoragePath == "" {
 				return nil, fmt.Errorf("disk-backed evidence artifact %s has no writer path", artifact.ArtifactID)
 			}
-			path, isExecutionFile, pathErr := classifyPurgeStoragePath(root, dir, executionID, artifact.PurgeStoragePath)
+			relativePath, isExecutionFile, pathErr := classifyPurgeStoragePath(root, dir, executionID, artifact.PurgeStoragePath)
 			if pathErr != nil {
 				return nil, fmt.Errorf("evidence artifact %s has an unsupported storage path: %w", artifact.ArtifactID, pathErr)
 			}
 			if !isExecutionFile {
 				class = "external"
-				path = ""
+			} else {
+				path = filepath.ToSlash(relativePath)
 			}
-			path = filepath.ToSlash(path)
 		} else if class == "external" && artifact.PurgeStoragePath != "" {
 			return nil, fmt.Errorf("external evidence artifact %s has an ambiguous local path", artifact.ArtifactID)
 		} else if class != "inline" && class != "external" {

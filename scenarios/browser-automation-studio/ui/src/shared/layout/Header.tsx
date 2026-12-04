@@ -838,7 +838,7 @@ function Header({
               <SubscriptionBadge
                 plan={entitlement.tier}
                 status={entitlement.status}
-                credits={entitlement.monthly_remaining}
+                credits={entitlement.ai_credits_remaining}
                 onClick={onOpenSettings}
               />
             ) : null}

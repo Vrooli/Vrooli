@@ -39,6 +39,11 @@ type captureServiceAdmissionFixture struct {
 	limit     bool
 }
 
+type retryableCaptureLimit struct{}
+
+func (retryableCaptureLimit) Error() string             { return "capture rate limited" }
+func (retryableCaptureLimit) RetryAfter() time.Duration { return 2200 * time.Millisecond }
+
 func (a *captureServiceAdmissionFixture) Admit(context.Context, http.Header) (apiidentity.Principal, func(), error) {
 	a.calls++
 	return a.principal, func() {}, a.err
@@ -106,6 +111,18 @@ func TestCaptureServiceMapsBoundedLaneExhaustionToResourceExhausted(t *testing.T
 	require.Error(t, err)
 	require.Equal(t, connect.CodeResourceExhausted, connect.CodeOf(err))
 	require.Zero(t, exec.Calls)
+}
+
+func TestCaptureServiceReturnsRetryAfterForBoundedLane(t *testing.T) {
+	admission := &captureServiceAdmissionFixture{err: retryableCaptureLimit{}, limit: true}
+	client, _ := newTestServer(t, Deps{Executor: &fakeExecutor{}, ServiceAdmission: admission})
+	req := connect.NewRequest(&capturev1.CaptureRequest{Url: "https://example.com"})
+	req.Header().Set("Authorization", "Bearer service-token")
+	_, err := client.Capture(context.Background(), req)
+	var connectErr *connect.Error
+	require.ErrorAs(t, err, &connectErr)
+	require.Equal(t, connect.CodeResourceExhausted, connectErr.Code())
+	require.Equal(t, "3", connectErr.Meta().Get("Retry-After"))
 }
 
 func TestCaptureServiceAdmitsVerifiedServiceAndRunsCapture(t *testing.T) {

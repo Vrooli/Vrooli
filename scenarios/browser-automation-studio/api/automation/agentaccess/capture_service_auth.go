@@ -18,6 +18,15 @@ var (
 	ErrCaptureRateLimited = errors.New("BAS system capture request rate exceeded")
 )
 
+type captureLimitError struct {
+	cause error
+	after time.Duration
+}
+
+func (e captureLimitError) Error() string             { return e.cause.Error() }
+func (e captureLimitError) Unwrap() error             { return e.cause }
+func (e captureLimitError) RetryAfter() time.Duration { return e.after }
+
 const (
 	CaptureServicePrincipal = "experience-manager-bas-capture"
 	CaptureServiceAudience  = "scenario-authenticator:browser-automation-studio"
@@ -138,17 +147,17 @@ func (a *CaptureServiceAdmission) Admit(ctx context.Context, headers http.Header
 	}
 	select {
 	case a.slots <- struct{}{}:
-		if !a.allowRate(a.now()) {
+		if allowed, retryAfter := a.allowRate(a.now()); !allowed {
 			<-a.slots
-			return apiidentity.Principal{}, nil, ErrCaptureRateLimited
+			return apiidentity.Principal{}, nil, captureLimitError{cause: ErrCaptureRateLimited, after: retryAfter}
 		}
 		return principal, func() { <-a.slots }, nil
 	default:
-		return apiidentity.Principal{}, nil, ErrCaptureLaneFull
+		return apiidentity.Principal{}, nil, captureLimitError{cause: ErrCaptureLaneFull, after: time.Second}
 	}
 }
 
-func (a *CaptureServiceAdmission) allowRate(now time.Time) bool {
+func (a *CaptureServiceAdmission) allowRate(now time.Time) (bool, time.Duration) {
 	a.rateMu.Lock()
 	defer a.rateMu.Unlock()
 	if a.rateAt.IsZero() || now.Sub(a.rateAt) >= a.rateSpan || now.Before(a.rateAt) {
@@ -156,8 +165,8 @@ func (a *CaptureServiceAdmission) allowRate(now time.Time) bool {
 		a.rateUsed = 0
 	}
 	if a.rateUsed >= a.rateMax {
-		return false
+		return false, a.rateSpan - now.Sub(a.rateAt)
 	}
 	a.rateUsed++
-	return true
+	return true, 0
 }

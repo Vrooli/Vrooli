@@ -20,7 +20,7 @@ func TestLoadConfigUsesLifecycleAssignedDriverPort(t *testing.T) {
 func TestLoadConfigUsesLifecycleSelectedVariantDriverArtifact(t *testing.T) {
 	t.Setenv("PLAYWRIGHT_DRIVER_SCRIPT", "dist/mb3-shadow/server.js")
 
-	cfg := LoadConfig(nil)
+	cfg := LoadConfig(map[string]any{"sidecar_driver_script": "dist/server.js"})
 	if cfg.DriverScript != "dist/mb3-shadow/server.js" {
 		t.Fatalf("DriverScript = %q, want lifecycle-selected variant artifact", cfg.DriverScript)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -83,65 +82,6 @@ func TestGetEntitlementBindsAuthorityQueryAndResponseIdentity(t *testing.T) {
 	}
 	if ent.UserIdentity != "alice@example.com" || ent.Tier != "pro" || ent.Credits != 41 {
 		t.Fatalf("entitlement = %#v", ent)
-	}
-}
-
-func TestReserveWorkflowExecutionUsesAuthenticatedLPBSUsageAndSignedLimit(t *testing.T) {
-	lease, jwks := signedLeaseFixture(t, "alice@example.com", "pro")
-	used := int64(9)
-	pending := int64(0)
-	server := testutil.StartHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/.well-known/jwks.json":
-			w.Write(jwks)
-		case "/api/v1/entitlements":
-			if r.URL.Query().Get("user") != "alice@example.com" || r.Header.Get("Authorization") != "Bearer opaque-access" {
-				t.Fatalf("entitlement request identity/token mismatch: %s", r.URL.String())
-			}
-			w.Write([]byte(`{"lease":"` + lease + `"}`))
-		case "/api/v1/usage/reservations":
-			if r.Header.Get("Authorization") != "Bearer opaque-access" {
-				t.Fatalf("reservation request token mismatch: %s", r.URL.String())
-			}
-			var body struct {
-				LimitKey string `json:"limit_key"`
-				Amount   int64  `json:"amount"`
-			}
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.LimitKey != "workflow_executions" || body.Amount != 1 {
-				t.Fatalf("reservation request = %+v, err=%v", body, err)
-			}
-			if used+pending+body.Amount > 10 {
-				http.Error(w, "quota limit exceeded", http.StatusPaymentRequired)
-				return
-			}
-			pending += body.Amount
-			_, _ = w.Write([]byte(`{"reservation_id":"hold-1"}`))
-		case "/api/v1/usage/reservations/hold-1/finalize":
-			pending--
-			used++
-			w.WriteHeader(http.StatusNoContent)
-		case "/api/v1/usage/reservations/hold-1/release":
-			pending--
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			t.Errorf("unexpected request path %s", r.URL.Path)
-			http.NotFound(w, r)
-		}
-	}))
-	svc := createTestService(t)
-	svc.cfg.ServiceURL = server.URL
-	svc.httpClient = server.Client()
-	ctx := monetization.WithAccessToken(context.Background(), "opaque-access")
-	hold, err := svc.ReserveWorkflowExecution(ctx, "alice@example.com")
-	if err != nil {
-		t.Fatalf("reserve below limit: %v", err)
-	}
-	if err := hold.Commit(ctx, 1); err != nil {
-		t.Fatalf("commit accepted execution: %v", err)
-	}
-	used = 10
-	if _, err := svc.ReserveWorkflowExecution(ctx, "alice@example.com"); err == nil {
-		t.Fatal("execution at signed limit was admitted")
 	}
 }
 

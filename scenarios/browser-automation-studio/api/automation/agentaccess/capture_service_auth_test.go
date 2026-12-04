@@ -111,10 +111,16 @@ func TestCaptureServiceAdmissionAppliesFiniteRequestRate(t *testing.T) {
 		t.Fatal(err)
 	}
 	release()
+	now = now.Add(20 * time.Second)
 	if _, _, err := admission.Admit(context.Background(), headers); !errors.Is(err, ErrCaptureRateLimited) {
 		t.Fatalf("second request error = %v, want finite rate limit", err)
+	} else {
+		var retry interface{ RetryAfter() time.Duration }
+		if !errors.As(err, &retry) || retry.RetryAfter() != 40*time.Second {
+			t.Fatalf("retry delay = %v", err)
+		}
 	}
-	now = now.Add(time.Minute)
+	now = now.Add(40 * time.Second)
 	_, release, err = admission.Admit(context.Background(), headers)
 	if err != nil {
 		t.Fatalf("request after rate window: %v", err)

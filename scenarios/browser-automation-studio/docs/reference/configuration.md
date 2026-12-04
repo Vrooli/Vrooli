@@ -56,3 +56,7 @@ routing lease first. This flag does not create a lease or route BAS's own captur
 records. Verify primary-versus-leased effects and clean up target fixtures before
 clearing the lease. WebM video artifacts are published as `video/webm`, independent
 of the host MIME database.
+
+## Workflow execution
+
+All distributions, including desktop bundles, run ordinary workflows without an LPBS account or subscription quota. Browser sessions, concurrency limits and target access are managed by the runner. AI usage and subscription features retain their own billing paths.

@@ -88,7 +88,6 @@ export function SubscriptionTab() {
         onComparePlans={() => openHostedAccount('/pricing')}
       />
 
-      {/* Unified Usage - shows both AI credits and executions */}
       {status && <UnifiedUsageSection />}
 
       {/* Usage History - banking-style period navigation */}

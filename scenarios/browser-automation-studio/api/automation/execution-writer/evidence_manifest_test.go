@@ -100,6 +100,21 @@ func TestWriteEvidenceManifestRejectsArtifactWithoutByteDigest(t *testing.T) {
 	}
 }
 
+func TestPurgeBindingRetainsExecutionRelativePath(t *testing.T) {
+	root := t.TempDir()
+	writer := NewFileWriter(nil, nil, nil, NewStaticRoot(root))
+	executionID := uuid.New()
+	size := int64(1)
+	result := &ExecutionResultData{Artifacts: []ArtifactData{{
+		ArtifactID: uuid.NewString(), ArtifactType: "screenshot", SizeBytes: &size, SHA256: strings.Repeat("a", 64),
+		PurgeStorageClass: "execution_file", PurgeStoragePath: filepath.Join(root, executionID.String(), "artifacts", "frame.png"),
+	}}}
+	bindings, err := writer.purgeArtifactBindings(context.Background(), executionID, result)
+	if err != nil || len(bindings) != 1 || bindings[0].Path != "artifacts/frame.png" {
+		t.Fatalf("execution file binding = %+v, err = %v", bindings, err)
+	}
+}
+
 func TestPurgeBindingsRejectMissingWriterStorageClass(t *testing.T) {
 	writer := NewFileWriter(nil, nil, nil, NewStaticRoot(t.TempDir()))
 	size := int64(1)

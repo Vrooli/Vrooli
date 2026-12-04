@@ -614,6 +614,7 @@ func loadFromEnv(reader envx.Reader) *Config {
 			RetryJitterFactor: parseFloat("BAS_DB_RETRY_JITTER_FACTOR", 0.25),
 		},
 		Execution: ExecutionConfig{
+
 			MaxConcurrentExecutions: parseInt("BAS_EXECUTION_MAX_CONCURRENT", DefaultMaxConcurrentExecutions),
 			BaseTimeout:             parseDurationMs("BAS_EXECUTION_BASE_TIMEOUT_MS", 30000),
 			PerStepTimeout:          parseDurationMs("BAS_EXECUTION_PER_STEP_TIMEOUT_MS", 10000),

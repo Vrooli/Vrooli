@@ -34,6 +34,8 @@ workflow replay across tabs/frames in a fresh context remains unqualified.
 
 SQLite is routed through the scenario database layer; artifact storage and process lifecycle are scenario-managed. Test Genie owns scenario-suite execution. Rehabilitation setpoint evidence uses the root control plane's typed scenario-status and lifecycle-freshness bindings; BAS does not duplicate the artifact fingerprint algorithm. Evidence cannot qualify against a managed candidate whose lifecycle artifacts are stale or whose freshness verdict is missing.
 
+The React entry initializes the shared iframe-bridge spatial navigator before selecting the authoring or export route. Its default focus ring supports D-pad/gamepad focus; physical-TV traversal remains unverified.
+
 ## Extension Rules
 
 Add a capability end-to-end: typed proto action, compiler validation, driver handler, UI authoring, then behavior-focused tests. Never add a parallel JSON instruction dialect.

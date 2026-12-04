@@ -262,13 +262,6 @@ export const useIsEntitlementsEnabled = (): boolean => {
   return status?.entitlements_enabled ?? false;
 };
 
-export const useCanExecuteWorkflow = (): boolean => {
-  const status = useEntitlementStore((state) => state.status);
-  if (!status?.entitlements_enabled) return true;
-  if (status.monthly_limit === -1) return true;
-  return status.monthly_remaining > 0;
-};
-
 export const useCanUseAI = (): boolean => {
   const status = useEntitlementStore((state) => state.status);
   if (!status?.entitlements_enabled) return true;

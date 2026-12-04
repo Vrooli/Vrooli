@@ -14,7 +14,6 @@ import (
 	"github.com/vrooli/browser-automation-studio/database"
 	"github.com/vrooli/browser-automation-studio/internal/enums"
 	"github.com/vrooli/browser-automation-studio/services/readiness"
-	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
 	basexecution "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/execution"
@@ -67,12 +66,11 @@ func (s *WorkflowService) ExecuteAdhocWorkflowAPI(ctx context.Context, req *base
 // ExecuteAdhocWorkflowAPIWithOptions executes a provided workflow definition without persisting it as a workflow index.
 // Artifacts are still recorded to disk using the standard recorder.
 func (s *WorkflowService) ExecuteAdhocWorkflowAPIWithOptions(ctx context.Context, req *basexecution.ExecuteAdhocRequest, opts *ExecuteOptions) (*basexecution.ExecuteAdhocResponse, error) {
-	return s.executeAdhocWorkflowAPIWithOptions(ctx, req, opts, false)
+	return s.executeAdhocWorkflow(ctx, req, opts)
 }
 
-// ExecuteSystemCaptureAdhocWorkflowAPIWithOptions is the accountless entry
-// reserved for CaptureService after its exact service principal has been
-// authenticated. The ordinary adhoc route never receives this admission flag.
+// ExecuteSystemCaptureAdhocWorkflowAPIWithOptions authenticates CaptureService
+// before dispatching its generated workflow to the shared executor.
 func (s *WorkflowService) ExecuteSystemCaptureAdhocWorkflowAPIWithOptions(ctx context.Context, req *basexecution.ExecuteAdhocRequest, opts *ExecuteOptions) (*basexecution.ExecuteAdhocResponse, error) {
 	principal, ok := apiidentity.PrincipalFromContext(ctx)
 	if !ok || !principal.Verified || principal.Kind != apiidentity.ActorService ||
@@ -81,10 +79,10 @@ func (s *WorkflowService) ExecuteSystemCaptureAdhocWorkflowAPIWithOptions(ctx co
 		len(principal.Scopes) != 1 || principal.Scopes[0] != "browser-automation-studio:capture" {
 		return nil, errors.New("verified BAS capture service principal is required")
 	}
-	return s.executeAdhocWorkflowAPIWithOptions(ctx, req, opts, true)
+	return s.executeAdhocWorkflow(ctx, req, opts)
 }
 
-func (s *WorkflowService) executeAdhocWorkflowAPIWithOptions(ctx context.Context, req *basexecution.ExecuteAdhocRequest, opts *ExecuteOptions, systemCapture bool) (*basexecution.ExecuteAdhocResponse, error) {
+func (s *WorkflowService) executeAdhocWorkflow(ctx context.Context, req *basexecution.ExecuteAdhocRequest, opts *ExecuteOptions) (*basexecution.ExecuteAdhocResponse, error) {
 	if req == nil {
 		return nil, errors.New("request is nil")
 	}
@@ -175,14 +173,6 @@ func (s *WorkflowService) executeAdhocWorkflowAPIWithOptions(ctx context.Context
 			releaseSlot()
 		}
 	}()
-	var hold *monetization.QuotaHold
-	if !systemCapture {
-		hold, err = s.reserveExecution(ctx)
-		if err != nil {
-			return nil, err
-		}
-	}
-
 	execIndex := &database.ExecutionIndex{
 		ID:          executionID,
 		WorkflowID:  workflowID,
@@ -197,11 +187,7 @@ func (s *WorkflowService) executeAdhocWorkflowAPIWithOptions(ctx context.Context
 		TriggerType:     basbase.TriggerType_TRIGGER_TYPE_API,
 		Parameters:      req.Parameters,
 	}); err != nil {
-		s.releaseExecutionHold(ctx, hold)
 		return nil, fmt.Errorf("create execution: %w", err)
-	}
-	if err := s.commitExecutionHold(ctx, hold, executionID); err != nil {
-		return nil, fmt.Errorf("commit workflow execution quota: %w", err)
 	}
 
 	// Use the standard async runner so status polling, stop requests, and result indexing work.

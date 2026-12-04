@@ -16,7 +16,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/connectx"
@@ -901,32 +900,10 @@ func main() {
 				}
 				return user, nil
 			}
-			fetchJourneyUsage := func(ctx context.Context, token string) (int64, error) {
-				if lpbsURL == "" || strings.TrimSpace(token) == "" {
-					return 0, fmt.Errorf("LPBS authority and access token are required for usage reconciliation")
-				}
-				request, err := http.NewRequestWithContext(ctx, http.MethodGet, lpbsURL+"/api/v1/usage/summary", nil)
-				if err != nil {
-					return 0, err
-				}
-				request.Header.Set("Authorization", "Bearer "+token)
-				response, err := apihttp.NewTestModeClient(&http.Client{Timeout: 20 * time.Second}).Do(request) // #nosec G704 -- LPBS URL is operator-configured.
-				if err != nil {
-					return 0, fmt.Errorf("fetch LPBS usage summary: %w", err)
-				}
-				defer response.Body.Close()
-				if response.StatusCode != http.StatusOK {
-					return 0, fmt.Errorf("LPBS usage summary returned HTTP %d", response.StatusCode)
-				}
-				var summary struct {
-					Usage map[string]int64 `json:"usage"`
-				}
-				if err := json.NewDecoder(response.Body).Decode(&summary); err != nil {
-					return 0, fmt.Errorf("decode LPBS usage summary: %w", err)
-				}
-				return summary.Usage["workflow_executions"], nil
-			}
 			switch operation {
+			case "capabilities":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string][]string{"operations": {"signin_shared_session", "second_app_resolves", "tampered_class_a", "class_b_local", "offline_class_b", "offline_gate_degrades", "expired_lease_falls_back"}})
 			case "signin_shared_session":
 				if subscriptionResolver == nil {
 					http.Error(w, "shared subscription resolver unavailable", http.StatusServiceUnavailable)
@@ -1010,44 +987,25 @@ func main() {
 					return
 				}
 				http.Error(w, fmt.Sprintf("LPBS Class A probe returned unexpected HTTP %d", response.StatusCode), http.StatusBadGateway)
-			case "class_b_local":
-				// The loopback smoke journey has no browser Authorization header.
-				// Its fixture identity is explicit process configuration, never
-				// caller-controlled request data. Prefer it over a persisted BAS
-				// UI identity so the access token and lease identity stay paired.
-				user, err := resolveJourneyUser(journeyCtx)
-				if err != nil {
-					http.Error(w, "resolve Class B consumer identity: "+err.Error(), http.StatusServiceUnavailable)
-					return
-				}
-				token, err := resolveJourneyAccess(journeyCtx)
-				if err != nil {
-					http.Error(w, "resolve Class B usage session: "+err.Error(), http.StatusServiceUnavailable)
-					return
-				}
-				admissionCtx := monetization.WithAccessToken(journeyCtx, token)
-				admissionCtx = monetization.WithUserIdentity(admissionCtx, user)
-				// Probe the same signed lease and LPBS quota path as real execution,
-				// then release the hold so this smoke check consumes no allowance.
-				if err := entitlementSvc.ProbeWorkflowExecution(admissionCtx, user); err == nil {
-					respond(map[string]string{"observed": "class_b=allowed", "route": "lpbs-usage-and-signed-lease"})
-					return
-				}
-				respond(map[string]string{"observed": "class_b=refused", "route": "lpbs-usage-and-signed-lease"})
-			case "offline_class_b":
+			case "class_b_local", "offline_class_b":
 				user, err := resolveJourneyUser(journeyCtx)
 				if err != nil {
 					http.Error(w, err.Error(), http.StatusServiceUnavailable)
 					return
 				}
-				if _, err := entitlementSvc.GetEntitlement(journeyCtx, user); err != nil {
-					http.Error(w, "seed verified lease cache: "+err.Error(), http.StatusServiceUnavailable)
-					return
+				key, route := "class_b", "recording-entitlement"
+				var allowed bool
+				if operation == "offline_class_b" {
+					key, route = "offline_class_b", "cached-recording-entitlement"
+					allowed = entitlementSvc.CanUseFeatureOffline(user, entitlement.FeatureRecording, 0)
+				} else {
+					allowed = entitlementSvc.CanUseRecording(journeyCtx, user)
 				}
-				// A cached signed limit is not enough to authorize a capped meter
-				// without its current use count. Do not fabricate zero when the
-				// LPBS usage authority is unavailable.
-				respond(map[string]string{"observed": "offline_class_b=unsupported", "reason": "workflow execution usage count is not cached", "route": "cached-lease"})
+				observed := key + "=refused"
+				if allowed {
+					observed = key + "=allowed"
+				}
+				respond(map[string]string{"observed": observed, "route": route})
 			case "offline_gate_degrades":
 				user, err := resolveJourneyUser(journeyCtx)
 				if err != nil {
@@ -1064,50 +1022,7 @@ func main() {
 				}
 				respond(map[string]string{"observed": "cached_lease=allowed", "route": "entitlement-cache"})
 			case "outbox_drains_once":
-				user, err := resolveJourneyUser(journeyCtx)
-				if err != nil {
-					http.Error(w, err.Error(), http.StatusServiceUnavailable)
-					return
-				}
-				token := monetization.AccessTokenFromContext(journeyCtx)
-				if token == "" && subscriptionResolver != nil {
-					access, resolveErr := subscriptionResolver.ResolveAt(journeyCtx, lpbsURL)
-					if resolveErr != nil {
-						http.Error(w, "resolve usage session: "+resolveErr.Error(), http.StatusServiceUnavailable)
-						return
-					}
-					token = access.AccessToken
-				}
-				before, err := fetchJourneyUsage(journeyCtx, token)
-				if err != nil {
-					http.Error(w, err.Error(), http.StatusBadGateway)
-					return
-				}
-				opID := uuid.NewString()
-				usage, err := creditService.EnqueueJourneyUsage(journeyCtx, user, opID)
-				if err != nil {
-					http.Error(w, "enqueue Class B usage: "+err.Error(), http.StatusServiceUnavailable)
-					return
-				}
-				delivered, drainErr := creditService.DrainOutbox(journeyCtx, 1)
-				if drainErr != nil || delivered != 1 {
-					http.Error(w, fmt.Sprintf("drain Class B outbox: delivered=%d err=%v", delivered, drainErr), http.StatusBadGateway)
-					return
-				}
-				if err := creditService.ReplayJourneyUsage(journeyCtx, usage); err != nil {
-					http.Error(w, "replay Class B usage: "+err.Error(), http.StatusBadGateway)
-					return
-				}
-				after, err := fetchJourneyUsage(journeyCtx, token)
-				if err != nil {
-					http.Error(w, err.Error(), http.StatusBadGateway)
-					return
-				}
-				if after-before != usage.Units {
-					http.Error(w, fmt.Sprintf("LPBS ledger delta=%d, want exactly %d", after-before, usage.Units), http.StatusBadGateway)
-					return
-				}
-				respond(map[string]string{"observed": "outbox=exactly_once", "route": "lpbs-ledger"})
+				respond(map[string]string{"observed": "outbox=unsupported", "reason": "BAS has no local usage meter"})
 			case "expired_lease_falls_back":
 				user, err := resolveJourneyUser(journeyCtx)
 				if err != nil {
@@ -1119,11 +1034,15 @@ func main() {
 					http.Error(w, "seed lease expiry proof: "+err.Error(), http.StatusServiceUnavailable)
 					return
 				}
-				if entitlementSvc.CanExecuteWorkflowAt(user, 0, ent.ExpiresAt) {
+				if !entitlementSvc.CanUseFeatureOffline(user, entitlement.FeatureRecording, 0) {
+					http.Error(w, "fixture requires an active recording entitlement before expiry", http.StatusPreconditionFailed)
+					return
+				}
+				if entitlementSvc.CanUseFeatureOfflineAt(user, entitlement.FeatureRecording, 0, ent.ExpiresAt) {
 					http.Error(w, "expired signed lease still allowed Class B work", http.StatusBadGateway)
 					return
 				}
-				respond(map[string]string{"observed": "expired_lease=denied", "route": "lease-expiry"})
+				respond(map[string]string{"observed": "expired_lease=free", "route": "lease-expiry"})
 			default:
 				http.Error(w, "unknown monetization journey operation", http.StatusBadRequest)
 			}

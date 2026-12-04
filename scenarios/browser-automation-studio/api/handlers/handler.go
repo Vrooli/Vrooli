@@ -268,7 +268,6 @@ func InitDefaultDepsWithOptions(repo database.Repository, wsHub *wsHub.Hub, log 
 		ProjectRoot:             opts.ProjectRoot,
 		AIClient:                aiClient,
 		SessionProfileService:   sessionProfileSvc,
-		ExecutionAdmission:      opts.EntitlementService,
 	})
 	// Declared-readiness settling for the opening navigation. Optional by
 	// design: if Experience Manager is unavailable every run falls back to

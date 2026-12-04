@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -62,6 +63,10 @@ func removeAbandonedArtifactTempFiles(root string, executionID uuid.UUID) (int, 
 	_ = dir.Close()
 	if err != nil {
 		return 0, fmt.Errorf("list execution artifact directory: %w", err)
+	}
+	// Inventory admission is required only when a temp could be removed.
+	if !slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return strings.HasPrefix(entry.Name(), ".tmp-") }) {
+		return 0, nil
 	}
 	referenced, err := executionwriter.ReadPurgeInventoryArtifactPaths(executionRoot, executionID)
 	if err != nil {

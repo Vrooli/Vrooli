@@ -1,7 +1,7 @@
 # BAS monetization integration
 
 This guide records the current Browser Automation Studio (BAS) boundaries for
-sign-in, subscription features, AI metering, and workflow quota admission.
+sign-in, subscription features, and AI metering.
 
 ## Identity and entitlement
 
@@ -31,18 +31,9 @@ BAS selects one of three AI sources:
 
 BAS does not calculate a local fixed cost or report AI usage directly to LPBS.
 
-## Workflow execution quota
+## Workflow execution
 
-Workflow admission is a Class B count-based meter owned by LPBS. BAS reserves
-`workflow_executions` before accepting a manual, API, adhoc, or scheduled run.
-It persists the execution row before committing the reservation. A failed row
-write releases the hold; an uncertain commit fails closed and marks the run
-failed. Offline execution is denied because the current-period quota cannot be
-reserved.
-
-`monetization-go.QuotaReservationClient` uses the shared HTTPS/loopback-only
-LPBS transport and rejects redirects. BAS does not send a duplicate post-run
-usage report after reservation commit.
+Manual, API, ad hoc and scheduled workflow runs are free across all distributions, including desktop. Ordinary execution works offline and requires no LPBS identity, lease or usage reservation. Target access and browser runner requirements still apply.
 
 ## Remaining local read surfaces
 
@@ -53,30 +44,8 @@ these local reads are not the authoritative current Gateway or LPBS accounting
 record. The subscription UI still consumes parts of this legacy read surface;
 replacing it with an LPBS-backed view remains open work.
 
-The BAS durable `monetization_usage_outbox` remains for the governed desktop
-monetization journey probe. It is not the production AI usage path. Generic
-outbox support remains in `monetization-go` for actual consumers.
-
-## Verification
-
-Focused local proof for the remaining outbox adapter:
-
-```sh
-cd scenarios/browser-automation-studio/api
-go test ./services/credits -run TestUsageOutboxSurvivesServiceRestart -count=1
-```
-
-The test queues an immutable event, constructs a fresh BAS service instance,
-and verifies that the event is delivered once through the shared LPBS transport.
-It uses a local fake authority and does not claim a customer billing event or
-live LPBS proof. Gateway and LPBS owner tests cover their respective metering
-contracts.
-
 ## Troubleshooting
 
-- **Workflow admission fails:** check that LPBS is configured and that the
-  authenticated session can reserve `workflow_executions`. BAS does not fall back
-  to local admission when LPBS is unavailable.
 - **Vrooli-credit AI is denied:** verify the signed BAS `features.ai` lease, the
   authenticated consumer session, Gateway availability, and any required
   source-scoped consent receipt.

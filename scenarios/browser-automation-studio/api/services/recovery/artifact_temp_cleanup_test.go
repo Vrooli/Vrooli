@@ -31,3 +31,19 @@ func TestArtifactTempCleanupPreservesTempsWhenWriterInventoryIsUntrusted(t *test
 		t.Fatalf("uncertain temp was removed: %v", err)
 	}
 }
+
+func TestArtifactTempCleanupNeedsNoInventoryWhenThereAreNoTemps(t *testing.T) {
+	root := t.TempDir()
+	executionID := uuid.New()
+	runDir := filepath.Join(root, executionID.String())
+	if err := os.MkdirAll(runDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(runDir, "purge-inventory.v1.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := removeAbandonedArtifactTempFiles(root, executionID)
+	if removed != 0 || err != nil {
+		t.Fatalf("cleanup with no candidates = %d, %v", removed, err)
+	}
+}

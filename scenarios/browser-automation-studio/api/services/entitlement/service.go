@@ -146,63 +146,15 @@ func (s *Service) GetEntitlement(ctx context.Context, userIdentity string) (*Ent
 	return ent, nil
 }
 
-// ReserveWorkflowExecution creates one atomic Class B quota hold through LPBS.
-// The caller commits it after persisting its accepted execution record, or
-// releases it if that local write fails.
-func (s *Service) ReserveWorkflowExecution(ctx context.Context, userIdentity string) (*monetization.QuotaHold, error) {
-	userIdentity = strings.ToLower(strings.TrimSpace(userIdentity))
-	if userIdentity == "" {
-		return nil, fmt.Errorf("workflow execution requires an authenticated account")
-	}
-	lease, err := s.GetEntitlement(ctx, userIdentity)
-	if err != nil {
-		return nil, fmt.Errorf("workflow execution entitlement unavailable: %w", err)
-	}
-	if !lease.IsActive() || !lease.ExpiresAt.After(time.Now()) || !s.CanExecuteWorkflowAt(userIdentity, 0, time.Now()) {
-		return nil, fmt.Errorf("workflow execution is not allowed by the signed lease")
-	}
-	token, err := s.ResolveAccessToken(ctx, strings.TrimSpace(s.cfg.ServiceURL))
-	if err != nil {
-		return nil, fmt.Errorf("workflow execution session unavailable: %w", err)
-	}
-	quota := monetization.QuotaReservationClient{BaseURL: s.cfg.ServiceURL, HTTPClient: s.httpClient}
-	hold, err := quota.Begin(ctx, token, "workflow_executions", 1, 0)
-	if err != nil {
-		return nil, fmt.Errorf("workflow execution quota reservation failed: %w", err)
-	}
-	return hold, nil
-}
-
-// ProbeWorkflowExecution briefly reserves and releases one count unit. It is
-// used by local conformance probes that must exercise LPBS admission without
-// consuming a real execution allowance.
-func (s *Service) ProbeWorkflowExecution(ctx context.Context, userIdentity string) error {
-	hold, err := s.ReserveWorkflowExecution(ctx, userIdentity)
-	if err != nil {
-		return err
-	}
-	return hold.Release(context.WithoutCancel(ctx))
-}
-
 // CanUseFeatureOffline evaluates a feature from the verified lease cache and
 // never contacts LPBS. It is intended for local Class B capability checks.
 func (s *Service) CanUseFeatureOffline(userIdentity, feature string, minPlanRank int32) bool {
 	return s.gate.CachedFeature(userIdentity, feature, minPlanRank).Allowed
 }
 
-// CanExecuteWorkflowAt evaluates the cached lease at an explicit instant.
-// The method makes the signed expiry boundary testable without changing the
-// process clock or mutating production state.
-func (s *Service) CanExecuteWorkflowAt(userIdentity string, currentMonthCount int, now time.Time) bool {
-	decision := s.gate.CachedMeterAt(userIdentity, "workflow_executions", now)
-	return decisionAllowsCount(decision, currentMonthCount)
-}
-
-func decisionAllowsCount(decision monetization.Decision, currentMonthCount int) bool {
-	if !decision.Allowed || !decision.LimitFound {
-		return false
-	}
-	return decision.Limit < 0 || int64(currentMonthCount) < decision.Limit
+// CanUseFeatureOfflineAt evaluates a cached feature at the supplied time.
+func (s *Service) CanUseFeatureOfflineAt(userIdentity, feature string, minPlanRank int32, now time.Time) bool {
+	return s.gate.CachedFeatureAt(userIdentity, feature, minPlanRank, now).Allowed
 }
 
 // RequiresWatermark returns true if exports for this user should be watermarked.

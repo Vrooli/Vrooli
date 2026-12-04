@@ -32,6 +32,7 @@ import path from 'node:path';
 import { logger, scopedLog, LogContext } from '../utils';
 import { createCDPSession, detachCDPSession } from '../session/cdp-session';
 import { assertPhoneTouch, isMobileViewport } from '../session/phone-emulation';
+import { captureCollectionLayouts, captureNavigationPaths } from './collection-layout';
 
 /** Canonical artifact filename the Go side reads back. */
 export const ACCESSIBILITY_SNAPSHOT_FILE = 'accessibility.json';
@@ -174,6 +175,8 @@ export interface AccessibilitySnapshot {
   truncated: boolean;
   root: NormalizedAXNode;
   meta: { frames: string; source: string };
+  collectionLayouts?: import('./collection-layout').CollectionLayoutObservation[];
+  navigationDiscovery?: import('./collection-layout').NavigationDiscovery;
 }
 
 /** Metadata threaded into the normalizer (all page-derived). */
@@ -629,6 +632,22 @@ export class AccessibilitySnapshotter {
         viewport: await safeViewport(page),
         capturedAt: new Date().toISOString(),
       });
+
+      try {
+        snapshot.collectionLayouts = await captureCollectionLayouts(page);
+      } catch (error) {
+        logger.warn(scopedLog(LogContext.TELEMETRY, 'collection layout observation unavailable'), {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+
+      try {
+        snapshot.navigationDiscovery = await captureNavigationPaths(page);
+      } catch (error) {
+        logger.warn(scopedLog(LogContext.TELEMETRY, 'navigation discovery unavailable'), {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
 
       await mkdir(this.outDir, { recursive: true });
       await writeFile(

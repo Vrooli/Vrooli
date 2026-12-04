@@ -15,15 +15,12 @@ adapters and presentation.
 - [`entitlementclient-go`](../../../packages/entitlementclient-go/README.md)
   verifies the signed lease. BAS persists the token and authority JWKS in its
   private app data directory and re-verifies them after restart.
-- [`monetization-go`](../../../packages/monetization-go/README.md) owns the
-  shared usage primitives; BAS persists events through its scenario-owned
-  storage adapter.
 - The shared subscription session module clears the process lease cache and
   its disk records on explicit sign-out after credential authority deletes the
   refresh credential.
 - `api/middleware/entitlement.go` is the boundary for protected BAS routes.
   Class A operations require a valid server lease. Class B operations may use
-  the signed local lease while offline and enqueue usage for reconciliation.
+  the signed local lease while offline.
 - The subscription settings surface adapts the shared
   `MonetizationAccount` component; it does not define a second plan catalog or
   entitlement ladder.
@@ -43,7 +40,6 @@ It declares these meters:
 | Limit key | Class | Reporting |
 |---|---|---|
 | `ai_credits` | A | AI Gateway inference; server-authoritative |
-| `workflow_executions` | B | shared monetization outbox |
 
 Limit values and plan membership are never read from BAS configuration or an
 environment variable. They come from the verified LPBS lease and the LPBS

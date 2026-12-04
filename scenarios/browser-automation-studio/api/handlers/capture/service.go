@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"buf.build/go/protovalidate"
 	"connectrpc.com/connect"
@@ -94,7 +95,13 @@ func (s *service) Capture(
 			principal, release, authErr := s.deps.ServiceAdmission.Admit(ctx, req.Header())
 			if authErr != nil {
 				if s.deps.ServiceAdmission.IsLimitError(authErr) {
-					return nil, connect.NewError(connect.CodeResourceExhausted, authErr)
+					limited := connect.NewError(connect.CodeResourceExhausted, authErr)
+					var retry interface{ RetryAfter() time.Duration }
+					if errors.As(authErr, &retry) && retry.RetryAfter() > 0 {
+						seconds := (retry.RetryAfter() + time.Second - 1) / time.Second
+						limited.Meta().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+					}
+					return nil, limited
 				}
 				return nil, connect.NewError(connect.CodeUnauthenticated, authErr)
 			}

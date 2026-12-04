@@ -53,10 +53,6 @@ func (s *WorkflowService) ExecuteWorkflow(ctx context.Context, workflowID uuid.U
 	if getResp == nil || getResp.Workflow == nil {
 		return nil, fmt.Errorf("workflow %s not found", workflowID)
 	}
-	hold, err := s.reserveExecution(ctx)
-	if err != nil {
-		return nil, err
-	}
 
 	now := time.Now().UTC()
 	exec := &database.ExecutionIndex{
@@ -74,11 +70,7 @@ func (s *WorkflowService) ExecuteWorkflow(ctx context.Context, workflowID uuid.U
 		TriggerType:     basbase.TriggerType_TRIGGER_TYPE_MANUAL,
 		Parameters:      &basexecution.ExecutionParameters{InitialStore: convertParamsToProto(parameters)},
 	}); err != nil {
-		s.releaseExecutionHold(ctx, hold)
 		return nil, err
-	}
-	if err := s.commitExecutionHold(ctx, hold, exec.ID); err != nil {
-		return nil, fmt.Errorf("commit workflow execution quota: %w", err)
 	}
 
 	// Manual flat parameters remain in @store/; other execution options use defaults.
@@ -220,10 +212,6 @@ func (s *WorkflowService) ExecuteWorkflowAPIWithOptions(ctx context.Context, req
 			releaseSlot()
 		}
 	}()
-	hold, err := s.reserveExecution(ctx)
-	if err != nil {
-		return nil, err
-	}
 
 	now := time.Now().UTC()
 	exec := &database.ExecutionIndex{
@@ -246,11 +234,7 @@ func (s *WorkflowService) ExecuteWorkflowAPIWithOptions(ctx context.Context, req
 		TriggerType:     trigger,
 		Parameters:      req.Parameters,
 	}); err != nil {
-		s.releaseExecutionHold(ctx, hold)
 		return nil, err
-	}
-	if err := s.commitExecutionHold(ctx, hold, exec.ID); err != nil {
-		return nil, fmt.Errorf("commit workflow execution quota: %w", err)
 	}
 
 	completion := s.startExecutionRunnerWithOptions(ctx, workflowSummary, exec.ID, initialStore, initialParams, env, artifactCfg, sessionProfile.browserProfile, sessionProfile.storageState, sessionProfile.sessionProfileVersion, opts, projectRoot, startURL, saveSessionProfileID, restoreTabs, sessionProfile.openTabs, navigationWaitUntil, continueOnError, releaseSlot)

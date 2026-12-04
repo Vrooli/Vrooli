@@ -452,14 +452,13 @@ type CreditService interface {
 - Entitlement limit providers keep the local read model testable.
 
 **Billing ownership:**
-- AI inference authorization and usage are owned by AI Gateway; workflow quota admission and reservations are owned by LPBS.
+- AI Gateway owns authorization and usage for credit-backed inference. Ordinary workflow runs are unmetered.
 - The BAS fixed-cost `Charge` path and its local credit/operation writers were removed after production caller search found no callers. The legacy usage reads and schema remain until the UI is migrated to authoritative LPBS-backed usage.
-- The shared monetization outbox remains for the governed desktop usage journey.
 
 **Status:** Strong
 - Read-only interface for BAS's legacy local usage surfaces
-- `EntitlementProvider` isolates limit reads; the shared outbox is tested against a fake LPBS authority
-- AI billing and workflow reservations do not pass through this service
+- `EntitlementProvider` isolates limit reads
+- AI Gateway owns credit-backed inference accounting
 - Compile-time enforcement via `var _ CreditService = (*Service)(nil)`
 
 **Architecture:**
@@ -467,7 +466,6 @@ type CreditService interface {
 ```
 CreditService read methods ──▶ legacy BAS usage tables
 EntitlementProvider ─────────▶ current signed lease limit
-BAS desktop usage journey ───▶ monetization-go durable outbox ──▶ LPBS
 ```
 
 **Testing Example:**
@@ -540,18 +538,6 @@ mock := &credits.MockEntitlementProvider{
 
 ---
 
-### 26. LPBS Usage Outbox (Strong)
-
-**Location:** `api/services/credits/monetization_transport.go` and `packages/monetization-go`
-
-**Status:** Strong
-- BAS retains the durable outbox for its governed desktop monetization journey.
-- The local fixed-cost Charge/report path is removed; no production BAS path creates AI usage events.
-- AI Gateway owns AI usage, while LPBS owns workflow reservation admission.
-
-**Proof:** `TestUsageOutboxSurvivesServiceRestart` exercises the durable BAS outbox with a local fake LPBS HTTP authority.
-
----
 
 ### Recording Journal and Delivery Seam (Current)
 

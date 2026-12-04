@@ -33,8 +33,7 @@ The capture manifest also identifies the frozen HTML and structural outline.
 For a running scenario page, use `git-control-tower ux-capture --scenario
 <slug> --path /<route>`. Use `--wait-selector` when the target view needs time
 to load. For page-load video, console logs, or other execution artifacts, use
-`browser-automation-studio capture --help`. That workflow execution route
-requires a BAS account or an authorized capture service identity. For access to
+`browser-automation-studio capture --help`. Ordinary workflow execution is free across all distributions. For access to
 an existing browser tab, read `prompt-manager skill read browser-agent-access`
 and follow the consent and grant requirements there.
 

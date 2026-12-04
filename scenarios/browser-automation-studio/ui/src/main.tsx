@@ -7,6 +7,7 @@ import { initIframeBridgeChild } from '@vrooli/iframe-bridge';
 import { mountApp } from './renderApp';
 import { onProfilerRender } from './lib/profiler';
 import { logger } from './utils/logger';
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 
 // ╔══════════════════════════════════════════════════════════════╗
 // ║  INTEROP-CRITICAL: Iframe bridge initialization              ║
@@ -48,6 +49,9 @@ if (
 // gone, so a tab opened before the deploy would crash on its next
 // navigation. This guard reloads once (rate-limited) instead.
 installChunkReloadGuard();
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 const container = document.getElementById('root');
 

@@ -20,7 +20,6 @@ import (
 	"github.com/vrooli/browser-automation-studio/services/readiness"
 	sessionprofile "github.com/vrooli/browser-automation-studio/services/session-profile"
 	wsHub "github.com/vrooli/browser-automation-studio/websocket"
-	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	exportsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/exports"
 )
 
@@ -79,14 +78,7 @@ type WorkflowService struct {
 	// readinessResolver settles a run's opening navigation on the target
 	// scenario's declared surfaces instead of on navigation timing alone. It is
 	// optional: nil keeps every run on generic navigation.
-	readinessResolver  readiness.Resolver
-	executionAdmission WorkflowExecutionAdmission
-}
-
-// WorkflowExecutionAdmission checks account identity, signed Class B limits,
-// and authoritative usage before a workflow execution is created.
-type WorkflowExecutionAdmission interface {
-	ReserveWorkflowExecution(context.Context, string) (*monetization.QuotaHold, error)
+	readinessResolver readiness.Resolver
 }
 
 type executionControl struct {
@@ -162,7 +154,6 @@ type WorkflowServiceOptions struct {
 	// SessionProfileService provides access to session profiles for authenticated execution.
 	// When set, workflows can use session_profile_id to inject storage state (cookies, localStorage).
 	SessionProfileService *sessionprofile.Service
-	ExecutionAdmission    WorkflowExecutionAdmission
 }
 
 // NewWorkflowServiceWithDeps creates a workflow service with explicit dependencies.
@@ -189,41 +180,10 @@ func NewWorkflowServiceWithDeps(repo database.Repository, wsHub wsHub.HubInterfa
 		executionDataRoot:       strings.TrimSpace(opts.ExecutionDataRoot),
 		projectRoot:             opts.ProjectRoot,
 		sessionProfileService:   opts.SessionProfileService,
-		executionAdmission:      opts.ExecutionAdmission,
 		maxConcurrentExecutions: opts.MaxConcurrentExecutions,
 	}
 
 	return svc
-}
-
-func (s *WorkflowService) reserveExecution(ctx context.Context) (*monetization.QuotaHold, error) {
-	if s == nil || s.executionAdmission == nil {
-		return nil, nil
-	}
-	return s.executionAdmission.ReserveWorkflowExecution(ctx, monetization.UserIdentityFromContext(ctx))
-}
-
-func (s *WorkflowService) releaseExecutionHold(ctx context.Context, hold *monetization.QuotaHold) {
-	if hold == nil {
-		return
-	}
-	if err := hold.Release(context.WithoutCancel(ctx)); err != nil && s.log != nil {
-		s.log.WithError(err).Warn("Failed to release unaccepted workflow quota hold")
-	}
-}
-
-func (s *WorkflowService) commitExecutionHold(ctx context.Context, hold *monetization.QuotaHold, executionID uuid.UUID) error {
-	if hold == nil {
-		return nil
-	}
-	if err := hold.Commit(ctx, 1); err != nil {
-		s.releaseExecutionHold(ctx, hold)
-		message := "workflow quota could not be committed; execution was not started"
-		completedAt := time.Now().UTC()
-		_ = s.UpdateExecutionStatus(context.WithoutCancel(ctx), executionID, database.ExecutionStatusFailed, &message, &completedAt, completedAt)
-		return err
-	}
-	return nil
 }
 
 // newEventSink constructs an event sink for automation lifecycle notifications.
