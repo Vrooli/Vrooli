@@ -2,7 +2,7 @@
  * @libraryId react-component-library:Button
  * @displayName Button
  * @description The primary action control: a labelled, token-bound button that acknowledges activation immediately, expresses intent through semantic variants, and keeps stable dimensions while it moves through pending, success, and failure.
- * @version 2.2.17-draft.1
+ * @version 2.2.17
  * @tags []
  * @warning Managed by React Component Library. Preserve this header when editing adopted copies.
  */
@@ -21,8 +21,70 @@ import { Icon, type IconName, type IconSize } from "@vrooli/react-component-libr
 import { useLibraryStyleSheet } from "@vrooli/react-component-library/StyleSheet/1";
 
 const buttonStyles = `
-[data-rcl-button]:focus-visible { box-shadow: var(--focus-ring); }
-[data-rcl-button-content] { display: inline-flex; align-items: center; gap: var(--space-xs); min-inline-size: 0; max-inline-size: 100%; }
+[data-rcl-button][data-rcl-button-layout] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-width: var(--border-thin);
+  border-style: solid;
+  font-weight: 600;
+}
+[data-rcl-button][data-rcl-button-layout]:where(:is([data-control-size="md"], [data-control-size="default"])) {
+  padding-inline: var(--space-xs);
+}
+[data-rcl-button][data-rcl-button-layout]:where([data-control-variant="secondary"]) {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+[data-rcl-button][data-rcl-button-layout]:hover:not(:disabled):not(:active) {
+  box-shadow: none;
+  transform: none;
+}
+[data-rcl-button]:where([data-rcl-button-layout]):focus-visible {
+  outline: var(--border-strong) solid var(--color-primary);
+  outline-offset: var(--space-3xs);
+  box-shadow: none;
+}
+[data-rcl-button]:where([data-rcl-button-layout][data-rcl-button-pending-label]:not([data-control-size="icon"])) [data-rcl-pressable-content] {
+  display: inline-grid;
+  align-items: center;
+}
+[data-rcl-button]:where([data-rcl-button-layout][data-rcl-button-pending-label]:not([data-control-size="icon"])) :is([data-rcl-pressable-label], [data-rcl-pressable-pending]) {
+  grid-area: 1 / 1;
+}
+[data-rcl-button]:where([data-rcl-button-layout][data-rcl-button-pending-label]:not([data-control-size="icon"])) [data-rcl-pressable-pending] {
+  position: static;
+  gap: var(--space-2xs);
+}
+[data-rcl-button]:where([data-rcl-button-layout][data-rcl-button-pending-label]:not([data-control-size="icon"])) [data-rcl-pressable-pending] > .rcl-visually-hidden {
+  position: static !important;
+  inline-size: auto !important;
+  block-size: auto !important;
+  margin: 0 !important;
+  clip-path: none !important;
+  text-overflow: ellipsis;
+}
+[data-rcl-button]:where([data-rcl-button-layout]:not([data-rcl-button-pending-label])) [data-rcl-pressable-pending] > .rcl-visually-hidden,
+[data-rcl-button]:where([data-rcl-button-layout][data-control-size="icon"]) [data-rcl-pressable-pending] > .rcl-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-rcl-button][data-rcl-button-layout][data-rcl-pending="true"]:disabled {
+  cursor: progress;
+  opacity: 1;
+}
+[data-rcl-button]:where([data-rcl-button-layout])[data-rcl-pending="true"] [data-rcl-pressable-content] {
+  min-block-size: var(--space-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-rcl-button]:where([data-rcl-button-layout]) [data-rcl-pressable-spinner] { animation: none; }
+}
+[data-rcl-button]:where([data-rcl-button-layout]) [data-rcl-button-content] { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); min-inline-size: 0; max-inline-size: 100%; }
+[data-rcl-button]:where([data-rcl-button-layout])[data-control-density="compact"] [data-rcl-button-content] { gap: var(--space-2xs); }
+[data-rcl-button]:where([data-rcl-button-layout]) [data-rcl-button-content] > [data-control-slot="label"]:empty { display: none; }
 [data-rcl-button-content] > [data-control-slot="icon"] { display: inline-flex; flex: 0 0 auto; color: currentColor; }
 [data-rcl-button-content] > [data-control-slot="label"] { display: block; min-inline-size: 0; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-rcl-button-content] > [data-control-slot="label"] > svg { vertical-align: middle; }
@@ -31,18 +93,6 @@ const buttonStyles = `
 export const BUTTON_VARIANTS = ["primary", "secondary", "ghost", "danger"] as const;
 export const BUTTON_SIZES = ["xs", "sm", "md", "lg", "xl", "icon"] as const;
 export const BUTTON_DENSITIES = ["comfortable", "compact"] as const;
-/**
- * The two shapes a button may take.
- *
- * `pill` is `--radius-pill` (a full stadium); `square` is `--radius-control`
- * (a 6px rounded rectangle — "square" names the corner family, not a 0 radius).
- *
- * `IconButton` expresses the same decision with a different vocabulary:
- * its `circle` is this `pill`, and its `rounded` is this `square`. They are the
- * same two shapes under three names, which is a known wart. When a Button and
- * an IconButton sit in the same row, pair `pill`/`circle` or `square`/`rounded`
- * — never one of each.
- */
 export const BUTTON_SHAPES = ["square", "pill"] as const;
 
 export type ButtonVariant = ControlVariant;
@@ -60,48 +110,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
    */
   denseTapTarget?: ControlBaseProps["denseTapTarget"];
   /**
-   * ── Choosing a shape ──────────────────────────────────────────────────────
-   *
-   *     Pill is for controls that ACT. Square is for controls that REPEAT.
-   *
-   * Square is the exception, and it has exactly three cases:
-   *
-   *   S1  keypad   Identical controls tiled in a strip or grid, sized by the
-   *                grid rather than by their own label — a key row, an arrow
-   *                cluster, a segmented track drawn as adjacent keys. Curves
-   *                fight a grid, and pills spend horizontal budget the keys
-   *                need.
-   *
-   *   S2  column   One control repeated once per row down a list or table —
-   *                a `Fix` per drift row, a `Delete` per profile. A column of
-   *                pills reads as a stack of lozenges and the eye starts
-   *                tracking the repeated curve instead of the labels.
-   *
-   *   S3  welded   The control shares a border with a field: an `InputGroup`
-   *                trailing action, a Send attached to a `Textarea`. It is
-   *                part of the field's rectangle, not a button beside one.
-   *
-   * Everything else is a pill: dialog and form footers, card action rows,
-   * full-width CTAs, empty-state CTAs, filter and choice chips, and lone icon
-   * buttons. One corollary — never mix shapes inside a single action row.
-   * Different regions of a panel may differ; one row may not.
-   *
-   * Two rules that are NOT the doctrine, and have been tried:
-   *
-   *   - "Square when other geometry is nearby." Proximity is true almost
-   *     everywhere, so this collapses to "square, always." Repetition is the
-   *     axis that actually discriminates.
-   *   - "Square whenever a text field is on screen." Wrong. Material 3 ships
-   *     fully rounded buttons inside dialogs and forms; only S3 (welded to the
-   *     field) is about fields at all.
-   *
-   * The default is `pill`: most buttons in a product surface are actions. Pass
-   * `shape="square"` only for the explicit S1/S2/S3 exceptions above.
-   *
-   * Shape supplies the library default through zero-specificity CSS. Consumer
-   * classes can override it; explicit inline styles retain normal precedence.
-   *
-   * @default "pill"
+   * Use the default pill for standalone actions. Use square (token-rounded
+   * corners) for repeated controls in a grid or table, or a control joined
+   * to a field. Keep shapes consistent within each action row.
    */
   shape?: ControlShape;
   /** Preferred path for icons from the governed library registry. */
@@ -109,6 +120,7 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   /** Compatibility path for custom icon content not present in the registry. */
   icon?: ReactNode;
   pending?: boolean;
+  /** Optional visible progress label. Its width is reserved before activation. */
   pendingLabel?: ReactNode;
 }
 
@@ -126,7 +138,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   ref,
 ) {
-  useLibraryStyleSheet("react-component-library:Button", "2.2.17-draft.1", buttonStyles);
+  useLibraryStyleSheet("react-component-library:Button", "2.2.17", buttonStyles);
   const testId = (
     props as ButtonHTMLAttributes<HTMLButtonElement> & {
       "data-testid"?: string;
@@ -137,6 +149,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...props}
       ref={ref}
       data-rcl-button="true"
+      data-rcl-button-layout=""
+      data-rcl-button-pending-label={pendingLabel != null ? "" : undefined}
       data-testid={testId ?? "controls.button"}
       tone={variant}
       size={size}

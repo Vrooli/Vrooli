@@ -69,6 +69,8 @@ export const strings = {
     collectionTitle: "meals.collectionTitle",
     collectionHelp: "meals.collectionHelp",
     exploreMeals: "meals.exploreMeals",
+    tools: "meals.tools",
+    recipeTools: "meals.recipeTools",
     addMeal: "meals.addMeal",
     libraryEyebrow: "meals.libraryEyebrow",
     savedMeals: "meals.savedMeals",
@@ -922,6 +924,10 @@ export const strings = {
     restoredShopping: "swapUndo.restoredShopping",
   },
   week: {
+    planTools: "week.planTools",
+    backToPlanTools: "week.backToPlanTools",
+    weekOverview: "week.weekOverview",
+    singleDay: "week.singleDay",
     checkoutBudget: {
       heading: "week.checkoutBudget.heading",
       help: "week.checkoutBudget.help",
@@ -2735,6 +2741,8 @@ export const strings = {
     openTransfer: "dataHealth.openTransfer",
   },
   mealCalendar: {
+    reviewActivePrep: "mealCalendar.reviewActivePrep",
+    reviewRemovedPrep: "mealCalendar.reviewRemovedPrep",
     scheduleCooking: "mealCalendar.scheduleCooking",
     schedulePrep: "mealCalendar.schedulePrep",
   },

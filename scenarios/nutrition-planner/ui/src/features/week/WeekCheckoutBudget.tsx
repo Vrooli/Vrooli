@@ -5,15 +5,15 @@ import { useTranslation } from "../../i18n";
 
 const copy = strings.week.checkoutBudget;
 
-export function WeekCheckoutBudget({ busy, onDraft }: {
+export function WeekCheckoutBudget({ busy, onDraft, expanded }: {
   busy: boolean;
+  expanded?: boolean;
   onDraft: (budget: CheckoutBudget) => void;
 }) {
   const { t } = useTranslation();
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("");
-  return <details className="rounded-lg border bg-app-surface p-4">
-    <summary className="cursor-pointer font-semibold">{t(copy.heading)}</summary>
+  const body = <>
     <p className="my-2 text-sm text-app-muted-foreground">{t(copy.help)}</p>
     <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
       event.preventDefault();
@@ -29,6 +29,10 @@ export function WeekCheckoutBudget({ busy, onDraft }: {
       </label>
       <button className="week-primary-button" type="submit" disabled={busy}>{t(copy.draft)}</button>
     </form>
+  </>;
+  return expanded ? body : <details className="rounded-lg border bg-app-surface p-4">
+    <summary className="cursor-pointer font-semibold">{t(copy.heading)}</summary>
+    {body}
   </details>;
 }
 

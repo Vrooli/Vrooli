@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
+import { IconButton } from "@vrooli/react-component-library/IconButton/3";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { useQueryClient } from "@tanstack/react-query";
 import { dismissWeeklyDraft, weeklyDraftQueryKey, type WeeklyDraftProposal } from "../../api/weeklyDrafts";
+import { WeekPlanTools } from "./WeekPlanTools";
 import { WeeklyDraftControls } from "./WeeklyDraftControls";
 import { SwapUndo } from "./SwapUndo";
 import { getCurrentLocale, getLocaleConfig, i18n, useTranslation } from "../../i18n";
@@ -32,7 +37,7 @@ import { scopeDescriptions } from "../nutrition/nutrients";
 import { PlanNutritionReview } from "../nutrition/PlanNutritionReview";
 import { useCoverage } from "../nutrition/useCoverage";
 import { listSupplementSchedules, scheduleAppliesOnLocalDate, type SupplementSchedule } from "../../api/supplement";
-import { ArrowDownRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CookingPot, Download, Info, ShoppingBasket } from "lucide-react";
+import { ArrowDownRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CookingPot, Info, ShoppingBasket } from "lucide-react";
 import { MealMediaFrame } from "../media/mealMedia";
 import { WeekPrep } from "./WeekPrep";
 import { WeekCheckoutBudget, WeekCheckoutBudgetReview } from "./WeekCheckoutBudget";
@@ -44,9 +49,10 @@ import { PreparedShortfall } from "./PreparedShortfall";
 import "./weekPhoneMeals.css";
 import "./weekAllocations.css";
 import "./weekEvidence.css";
+import "./weekWorkspace.css";
 import { sameMealSlot, weekBatchAllocations, weekDayPath, weekMealId, type WeekBatchAllocation } from "./weekAllocations";
 import {
-  describeWeekChanges, evidenceGap, fitReasonMessage, formatDay, formatLongDate, formatShortDate, formatWeekday,
+  describeWeekChanges, evidenceGap, fitReasonMessage, formatDay, formatDateHeading, formatLongDate, formatShortDate, formatWeekday,
   mealSlotLabel, operationError, reviewDate, shoppingFacts, slotOrder, supplementContribution, unresolvedMessage, userControlledSlotLabel, type WeekChange,
 } from "./weekCopy";
 
@@ -180,7 +186,7 @@ export function WeekPage() {
   const [draft, setDraft] = useState<PlanDraft>();
   const [savedDraft, setSavedDraft] = useState<PlanDraft>();
   const [latestSwapUndoId, setLatestSwapUndoId] = useState<string>();
-  const weekHeading = useRef<HTMLHeadingElement>(null);
+  const weekHeading = useRef<HTMLDivElement>(null);
   const [hasPlan, setHasPlan] = useState(false);
   const [savedMealEligibility, setSavedMealEligibility] = useState<SavedMealEligibility>();
   const [recipes, setRecipes] = useState<{ id: string; name: string }[]>([]);
@@ -191,7 +197,8 @@ export function WeekPage() {
   const [nutritionScope, setNutritionScope] = useState<"planned" | "recorded" | "expected">(initialNutritionScope);
   const [agenda, setAgenda] = useState<"all" | "day">(initialAgenda);
   const [selectedDate, setSelectedDate] = useState(searchParams.get("date") ?? "");
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [reload, setReload] = useState(0);
+  const [load, setLoad] = useState<{ dates: string[]; reload: number; status: "ready" | "error" }>();
   const [error, setError] = useState("");
   const [mealMove, setMealMove] = useState<{ source: PrepSlot; destination?: PrepSlot }>();
   const [mealMoveSaved, setMealMoveSaved] = useState(false);
@@ -279,6 +286,7 @@ export function WeekPage() {
     if (appliedReview?.changes.length) appliedTitle.current?.focus();
   }, [appliedReview]);
   const dates = useMemo(() => datesFrom(start), [start]);
+  const state = load?.dates === dates && load.reload === reload ? load.status : "loading";
   const activeDate = dates.includes(selectedDate) ? selectedDate : (dates[0] ?? "");
   const visibleDates = agenda === "all" ? dates : dates.filter((date) => date === activeDate);
   const coverage = useCoverage(workspaceId, dates[0] ?? "", dates[6] ?? "", draft, 0, state === "ready" && view === "nutrition");
@@ -288,6 +296,7 @@ export function WeekPage() {
 
   function changeWeek(direction: number) {
     setSwapFeedback(undefined);
+    setAppliedReview(undefined);
     const next = new Date(start.getFullYear(), start.getMonth(), start.getDate() + direction * 7);
     setSearchParams((current) => {
       const updated = new URLSearchParams(current);
@@ -362,20 +371,20 @@ export function WeekPage() {
 
   useEffect(() => {
     let mounted = true;
-    setState("loading");
+    setError("");
     setScheduledPeriod("");
     void ensureWorkspace().then(async (workspace) => {
       const [saved, available, schedules, catalogRevisions] = await Promise.all([getPlan({ workspaceId: workspace.id, fromDate: dates[0] ?? "", toDate: dates[6] ?? "" }), listRecipes(workspace.id), listSupplementSchedules(workspace.id), listCatalogRevisions(workspace.id).catch(() => [])]);
-      if (mounted) { setWorkspaceId(workspace.id); setDraft(saved.draft); setSavedDraft(saved.draft); setLatestSwapUndoId(saved.latestUndo?.id); setSavedMealEligibility(saved.savedMealEligibility); setPrepNeedsRefresh(false); setHasPlan(saved.hasPlan); setRecipes(available.map((recipe) => ({ id: recipe.id, name: recipe.name }))); setSupplements(schedules); setCatalog(catalogRevisions); setSelectedDate((current) => dates.includes(current) ? current : (dates[0] ?? "")); setState("ready");
+      if (mounted) { setWorkspaceId(workspace.id); setDraft(saved.draft); setSavedDraft(saved.draft); setLatestSwapUndoId(saved.latestUndo?.id); setSavedMealEligibility(saved.savedMealEligibility); setPrepNeedsRefresh(false); setHasPlan(saved.hasPlan); setRecipes(available.map((recipe) => ({ id: recipe.id, name: recipe.name }))); setSupplements(schedules); setCatalog(catalogRevisions); setSelectedDate((current) => dates.includes(current) ? current : (dates[0] ?? "")); setLoad({ dates, reload, status: "ready" });
         const pending = pendingScheduledDraft.current;
         if (pending && pending.fromDate === dates[0]) {
           pendingScheduledDraft.current = undefined;
           loadScheduledDraft(pending, saved.draft.currentRevision);
         }
       }
-    }).catch((err: unknown) => { if (mounted) { setError(operationError(err, copy.loadFailed)); setState("error"); } });
+    }).catch((err: unknown) => { if (mounted) { setError(operationError(err, copy.loadFailed)); setLoad({ dates, reload, status: "error" }); } });
     return () => { mounted = false; };
-  }, [dates, loadScheduledDraft]);
+  }, [dates, loadScheduledDraft, reload]);
 
   function reviewScheduledDraft(proposal: WeeklyDraftProposal) {
     if (proposal.fromDate === dates[0] && savedDraft) {
@@ -660,7 +669,10 @@ export function WeekPage() {
     setAppliedReview(undefined);
     setSwapFeedback(undefined);
     setError("");
-    requestAnimationFrame(() => weekHeading.current?.focus());
+    requestAnimationFrame(() => {
+      const heading = weekHeading.current?.querySelector<HTMLElement>("#week-heading");
+      if (heading) { heading.tabIndex = -1; heading.focus(); }
+    });
   }
 
   async function saveWeek() {
@@ -692,14 +704,9 @@ export function WeekPage() {
     }
   }
 
-  async function downloadPDF(pageSize: "A4" | "LETTER", trigger: HTMLButtonElement) {
+  async function downloadPDF(pageSize: "A4" | "LETTER") {
     const fromDate = dates[0], toDate = dates.at(-1);
     if (!draft || !workspaceId || !fromDate || !toDate) return;
-    const picker = trigger.closest("details");
-    if (picker) {
-      picker.open = false;
-      picker.querySelector("summary")?.focus();
-    }
     setExporting(true);
     try {
       const result = await exportWeeklyPDF({ workspaceId, expectedRevision: draft.currentRevision, fromDate, toDate, pageSize });
@@ -786,25 +793,10 @@ export function WeekPage() {
     setReplacementId("");
     setSwapPreview(undefined);
   };
-  const previousWeek = <button aria-label={t(copy.previousWeek)} className="week-round-button" type="button" onClick={() => changeWeek(-1)}><Previous aria-hidden="true" /></button>;
-  const nextWeek = <button aria-label={t(copy.nextWeek)} className="week-round-button" type="button" onClick={() => changeWeek(1)}><Next aria-hidden="true" /></button>;
-  const replan = hasPlan && <button type="button" className={phoneMeals || boardMeals ? "week-primary-button" : "week-quiet-button"} data-testid={selectors.weekActions.replan} disabled={generating || saving} onClick={() => void makeWeekDraft()}>{t(copy.replan)}</button>;
-  const downloadLabel = t(exporting ? copy.exporting : copy.download);
-  const iconDownload = phone || boardMeals;
-  const download = hasPlan && <div className="week-download-button">
-    <details className="week-pdf-picker">
-      <summary className="week-quiet-button" aria-label={iconDownload ? downloadLabel : undefined} title={iconDownload ? downloadLabel : undefined}>
-        {iconDownload ? <Download aria-hidden="true" /> : downloadLabel}
-      </summary>
-      <div className="week-pdf-options">
-        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("A4", event.currentTarget)}>{t(strings.recipe.a4)}</button>
-        <button type="button" disabled={exporting || !draft} onClick={(event) => void downloadPDF("LETTER", event.currentTarget)}>{t(strings.recipe.letter)}</button>
-      </div>
-    </details>
-  </div>;
-  const save = draftNeedsSave && <button type="button" className="week-primary-button week-save-button" data-testid={selectors.weekActions.save} onClick={() => void saveWeek()} disabled={generating || saving || staleConflict || Boolean(staleSwapIntent) || !draft || requiredNutritionConflict || requiredBudgetConflict}>{t(saving ? copy.saving : copy.save)}</button>;
+  const previousWeek = <IconButton aria-label={t(copy.previousWeek)} shape="rounded" surface="ghost" onClick={() => changeWeek(-1)}><Previous aria-hidden="true" /></IconButton>;
+  const nextWeek = <IconButton aria-label={t(copy.nextWeek)} shape="rounded" surface="ghost" onClick={() => changeWeek(1)}><Next aria-hidden="true" /></IconButton>;
+  const save = draftNeedsSave && <Button type="button" size="lg" data-testid={selectors.weekActions.save} onClick={() => void saveWeek()} disabled={generating || saving || staleConflict || Boolean(staleSwapIntent) || !draft || requiredNutritionConflict || requiredBudgetConflict}>{t(saving ? copy.saving : copy.save)}</Button>;
   const staleSwapAlert = staleSwapIntent && staleSwapError && <p role="alert" ref={staleSwapAlertRef} tabIndex={-1} className="rounded-md border border-app-danger bg-app-surface-muted p-3 text-sm text-app-danger">{staleSwapError}</p>;
-  const scheduledDrafts = workspaceId && <WeeklyDraftControls workspaceId={workspaceId} preventReview={draftNeedsSave || state !== "ready"} onReview={reviewScheduledDraft} />;
   const summary = <div className="week-summary" aria-label={t(copy.summary)}>
     <span><Trans t={t} i18nKey={copy.assignedMeals} count={occurrenceCount} values={{ countText: formatNumber(occurrenceCount) }} components={{ count: <strong /> }} /></span>
     <span><Trans t={t} i18nKey={copy.intentionallyOpen} count={openCount} values={{ countText: formatNumber(openCount) }} components={{ count: <strong /> }} /></span>
@@ -812,14 +804,35 @@ export function WeekPage() {
     <span><Trans t={t} i18nKey={copy.lockedCount} values={{ countText: formatNumber(lockedCount) }} components={{ count: <strong /> }} /></span>
     <Link to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
   </div>;
-  const dateStrip = <nav aria-label={t(copy.chooseDay)} className={`week-date-strip${view !== "meals" ? " is-visible" : ""}`}>
-    {dates.map((date) => <button key={date} type="button" aria-label={phoneMeals ? formatLongDate(date) : undefined} aria-pressed={activeDate === date} onClick={() => updateSelectedDate(date)}>
-      <span>{formatWeekday(date)}</span><strong>{formatDay(date)}</strong>
-      {view === "nutrition" && coverage.state === "ready" &&
-        coverage.days.find((day) => day.date === date)?.[nutritionScope]?.nutrients.some((nutrient) => !nutrient.complete) &&
-        <small>{t(strings.nutritionPage.incompleteEvidence)}</small>}
-    </button>)}
-  </nav>;
+  const selectCalendarDate = (date: string) => {
+    setSelectedDate(date);
+    setAgenda("day");
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current);
+      updated.set("date", date);
+      updated.set("range", "day");
+      return updated;
+    });
+  };
+  const calendar = <section className="week-calendar" aria-label={t(copy.chooseDay)}>
+    <div className="week-period">
+      <div className="week-period-copy" aria-live="polite">
+        <strong>{rangeLabel}</strong>
+      </div>
+      <div className="week-stepper">{previousWeek}{nextWeek}</div>
+    </div>
+    <div className="week-calendar-dates" role="group" aria-label={t(copy.selectedDay)}>
+      {dates.map((date) => {
+        const incomplete = view === "nutrition" && coverage.state === "ready" &&
+          coverage.days.find((day) => day.date === date)?.[nutritionScope]?.nutrients.some((nutrient) => !nutrient.complete);
+        return <button key={date} type="button" aria-label={incomplete ? `${formatLongDate(date)} · ${t(strings.nutritionPage.incompleteEvidence)}` : formatLongDate(date)}
+          aria-pressed={activeDate === date && (agenda === "day" || view === "nutrition")} onClick={() => selectCalendarDate(date)}>
+          <span>{formatWeekday(date)}</span><strong>{formatDay(date)}</strong>
+          {incomplete && <span className="week-calendar-evidence" aria-hidden="true" />}
+        </button>;
+      })}
+    </div>
+  </section>;
 
   const staleReview = staleConflict && <section className={`week-stale-review${staleSwapIntent ? " has-swap" : ""}`} aria-label={t(copy.staleRegion)}>
       <header><h1 id="week-review-heading" tabIndex={-1} ref={staleTitle}>{t(copy.draftRetained)}</h1>
@@ -891,184 +904,165 @@ export function WeekPage() {
       </aside>
     </section>;
   const leadReview = state === "ready" && (staleReview || appliedReceipt);
-  const WeekHeading = leadReview ? "h2" : "h1";
 
   return (
     <section data-testid={selectors.pages.week} aria-labelledby={leadReview ? "week-review-heading" : "week-heading"} className={`week-page flex flex-col gap-6${phoneMeals ? " is-phone-meals" : phone ? " is-phone-evidence" : ""}${boardMeals ? " is-board-meals" : desktopWeek ? " is-desktop-evidence" : ""}`}>
       {leadReview}
-      <header className="week-page-heading">
-        <div className="week-heading-title">
-          <WeekHeading id="week-heading" ref={weekHeading} tabIndex={-1}>{t(copy.heading)}</WeekHeading>
-          <p aria-live={phone ? "polite" : undefined}>
-            {rangeLabel}{state === "ready" && ` · ${t(hasPlan ? copy.savedPlan : copy.draftWeek)}`}
-          </p>
-        </div>
-        {phone ? <>
-          <div className="week-phone-stepper">{previousWeek}{nextWeek}</div>
-          {save}
-        </> : <div className="week-heading-actions">
-          {previousWeek}
-          <span className="week-range-label" aria-live="polite">{rangeLabel}</span>
-          {nextWeek}{replan}{download}{save}{desktopWeek && scheduledDrafts}
-        </div>}
-      </header>
-      {state === "ready" && hasPlan && savedDraft && <PreparedShortfall
-        key={workspaceId + ":" + (dates[0] ?? "")} workspaceId={workspaceId} fromDate={dates[0] ?? ""} toDate={dates[6] ?? ""}
-        draft={savedDraft} disabled={reviewingDraft || staleConflict || Boolean(swapDate)}
-        onRefresh={refreshAfterSwapUndo} onSelectMeal={({ date }) => { if (dates.includes(date)) updateSelectedDate(date); }} />}
-      {!phone && !desktopWeek && scheduledDrafts}
-      {state === "loading" && <p role="status" className="rounded border bg-app-surface p-5 text-app-muted-foreground">{t(copy.loading)}</p>}
-      {state === "error" && <p role="alert" className="rounded border border-app-danger bg-app-surface-muted p-5 text-app-danger">{error}</p>}
-      {state === "ready" && !hasPlan && draft?.occurrences.length === 0 && draft.unresolved.length === 0 && (
-        <article className="week-empty">
-          <h2>{t(copy.noSavedMealsHeading)}</h2>
-          <p>{t(copy.emptyHelp)}</p>
-          <button type="button" className="week-primary-button" disabled={generating} onClick={() => void makeWeekDraft()}>{t(copy.planMyWeek)}</button>
-        </article>
-      )}
-      {state === "ready" && draft && (
-        <>
-          {!phone && view === "meals" && summary}
-          {reviewingDraft && <WeekReview draft={draft} saved={savedDraft} />}
-          {view !== "nutrition" && !phoneMeals && <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />}
-          {checkoutBudget && <WeekCheckoutBudgetReview review={checkoutBudget} stale={checkoutBudgetStale}
-            busy={generating || saving} onRetry={() => void makeWeekDraft()} onUsePreference={() => void makeWeekDraft(savedDraft, null)} />}
-          {reviewingDraft && draft.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{evidenceGap(gap)}</p>)}
-          {reviewingDraft && draft.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
-          {!appliedReview?.changes.length && swapUndo}
-          {swapFeedback && <SwapFeedback key={`${swapFeedback.date}:${swapFeedback.slotName}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
-          {staleSwapIntent && !staleConflict && <section className="week-stale-review" aria-label={t(copy.swapNeedsReview)}>
-            <h2>{t(copy.refreshSwapHeading)}</h2>
-            <p>{t(copy.refreshSwapHelp)}</p>
-            {staleSwapAlert}
-            <div className="week-stale-actions"><button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewStaleSwapAgain()}>{t(copy.refreshSwap)}</button><button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={() => { if (savedDraft) setDraft(savedDraft); setStaleSwapIntent(undefined); }}>{t(copy.discardLocal)}</button></div>
-          </section>}
-          <nav aria-label={t(copy.views)} className="week-view-toolbar">
-            <div className="week-view-tabs" role="group" aria-label={t(copy.planView)}>
-              {(["meals", "nutrition", "time-cost"] as const).map((item) => (
-                <button key={item} type="button" aria-pressed={view === item} onClick={() => updateView(item)}>
-                  {t(item === "time-cost" ? copy.timeCost : item === "meals" ? copy.mealsView : copy.nutritionView)}
-                </button>
-              ))}
-            </div>
-            {phoneMeals && dateStrip}
-            <div className="week-range-tabs" role="group" aria-label={t(copy.rangeView)}>
-              <button type="button" aria-pressed={agenda === "day"} onClick={() => updateAgenda("day")}>{t(copy.day)}</button>
-              <button type="button" aria-pressed={agenda === "all"} onClick={() => updateAgenda("all")}>{t(copy.allWeek)}</button>
-            </div>
-            {!phoneMeals && (view !== "time-cost" || agenda === "day") && <>
-              <label className="sr-only" htmlFor="week-selected-date">{t(copy.selectedDay)}</label>
-              <select id="week-selected-date" className="week-selected-date" aria-label={t(copy.selectedDay)} value={activeDate} onChange={(event) => updateSelectedDate(event.target.value)}>
-                {dates.map((date) => <option key={date} value={date}>{formatLongDate(date)}</option>)}
-              </select>
-            </>}
-          </nav>
-          {view === "nutrition" && desktopWeek && <NutritionScopeTabs scope={nutritionScope} onChange={updateNutritionScope} />}
-          {!phoneMeals && (view !== "time-cost" || agenda === "day") && dateStrip}
-          {view === "nutrition" && !desktopWeek && <NutritionScopeTabs scope={nutritionScope} onChange={updateNutritionScope} />}
-          {view === "meals" && (
-            <>
-              {displayedEligibility?.unavailable && <p role="status">{t(strings.setupPlanImpact.evidenceNeeded)}</p>}
-              {!compact && <WeekBoard
-                workspaceId={workspaceId}
-                mealContext={mealContext}
-                allowPriorities={hasPlan && !draftNeedsSave}
-                dates={dates}
-                slotNames={slotNames}
-                occurrences={draft.occurrences}
-                savedMealEligibility={displayedEligibility}
-                unresolved={draft.unresolved}
-                selectedDate={activeDate}
-                planRevision={draft.currentRevision}
-                onSelectDate={updateSelectedDate}
-                onSwap={openSwap}
-                onMove={openMealMove}
-                onToggleLock={toggleLock}
-                onSkip={skipOccurrence}
-              />}
-              {compact && <WeekAgenda
-                phone={phoneMeals}
-                workspaceId={workspaceId}
-                mealContext={mealContext}
-                allowPriorities={hasPlan && !draftNeedsSave}
-                dates={visibleDates}
-                occurrences={draft.occurrences}
-                savedMealEligibility={displayedEligibility}
-                unresolved={draft.unresolved}
-                selectedDate={activeDate}
-                planRevision={draft.currentRevision}
-                supplements={supplements}
-                catalog={catalog}
-                onSwap={openSwap}
-                onMove={openMealMove}
-                onToggleLock={toggleLock}
-                onSkip={skipOccurrence}
-              />}
-              {phoneMeals && summary}
-              {phoneMeals && <>
-                <div className="week-phone-tools">{replan}{download}{scheduledDrafts}</div>
-                <WeekCheckoutBudget key={dates[0]} busy={generating || saving} onDraft={(budget) => void makeWeekDraft(savedDraft, budget)} />
-              </>}
-            </>
-          )}
-          {view === "nutrition" && (
-            <>
-              {nutritionGlance && <section className="week-nutrition-glance" aria-labelledby="week-nutrition-glance-heading">
-                <h2 id="week-nutrition-glance-heading">{t(strings.weekNutritionDay.knownSoFar)}</h2>
-                <dl className="coverage-grid"><CoverageNutrientRow item={nutritionGlance} /></dl>
+      <div ref={weekHeading}>
+        <PageHeader className="week-route-header" density="compact" headingId="week-heading" level={leadReview ? 2 : 1} title={t(copy.heading)}
+          actions={state === "ready" && draft && <WeekPlanTools phone={phone} workspaceId={workspaceId} hasPlan={hasPlan}
+            replanDisabled={generating || saving} exportDisabled={exporting || !draft} exporting={exporting}
+            onReplan={() => void makeWeekDraft()} onExport={(format) => void downloadPDF(format)}
+            drafts={(dismiss) => <WeeklyDraftControls workspaceId={workspaceId} preventReview={draftNeedsSave} expanded
+              onReview={(proposal) => { dismiss(); reviewScheduledDraft(proposal); }} />}
+            budget={(dismiss) => <WeekCheckoutBudget key={dates[0]} busy={generating || saving} expanded
+              onDraft={(budget) => { dismiss(); void makeWeekDraft(savedDraft, budget); }} />} />}
+        />
+      </div>
+      <Tabs variant="underline" ariaLabel={t(copy.planView)} active={view}
+        items={[{ id: "meals", label: t(copy.mealsView) }, { id: "nutrition", label: t(copy.nutritionView) }, { id: "time-cost", label: t(copy.timeCost) }]}
+        onChange={(item) => { if (item === "meals" || item === "nutrition" || item === "time-cost") updateView(item); }}
+        panels={{ [view]: <div className={`week-workspace${desktopWeek ? " has-calendar-rail" : ""}`}>
+          {calendar}
+          <div className="week-agenda-content">
+            {state === "loading" && <p role="status" className="rounded border bg-app-surface p-5 text-app-muted-foreground">{t(copy.loading)}</p>}
+            {state === "error" && <div className="rounded border border-app-danger bg-app-surface-muted p-5">
+              <p role="alert" className="text-app-danger">{error}</p>
+              <Button type="button" onClick={() => setReload((attempt) => attempt + 1)}>{t(strings.errorBoundary.retry)}</Button>
+            </div>}
+            {state === "ready" && draft && <>
+              <p className="text-sm text-app-muted-foreground">{t(hasPlan ? copy.savedPlan : copy.draftWeek)}</p>
+              {save && <div className="week-save-row">{save}</div>}
+              {hasPlan && savedDraft && <PreparedShortfall
+                key={workspaceId + ":" + (dates[0] ?? "")} workspaceId={workspaceId} fromDate={dates[0] ?? ""} toDate={dates[6] ?? ""}
+                draft={savedDraft} disabled={reviewingDraft || staleConflict || Boolean(swapDate)}
+                onRefresh={refreshAfterSwapUndo} onSelectMeal={({ date }) => { if (dates.includes(date)) updateSelectedDate(date); }} />}
+              {!hasPlan && draft.occurrences.length === 0 && draft.unresolved.length === 0 && (
+                <article className="week-empty">
+                  <h2>{t(copy.noSavedMealsHeading)}</h2>
+                  <p>{t(copy.emptyHelp)}</p>
+                  <Button type="button" size="lg" disabled={generating} onClick={() => void makeWeekDraft()}>{t(copy.planMyWeek)}</Button>
+                </article>
+              )}
+              {reviewingDraft && <WeekReview draft={draft} saved={savedDraft} />}
+              {checkoutBudget && <WeekCheckoutBudgetReview review={checkoutBudget} stale={checkoutBudgetStale}
+                busy={generating || saving} onRetry={() => void makeWeekDraft()} onUsePreference={() => void makeWeekDraft(savedDraft, null)} />}
+              {reviewingDraft && draft.evaluation?.evidenceGaps?.map((gap) => <p key={gap} className="text-sm text-app-muted">{evidenceGap(gap)}</p>)}
+              {reviewingDraft && draft.nutritionFit && <PlanNutritionReview days={draft.nutritionFit} />}
+              {!appliedReview?.changes.length && swapUndo}
+              {swapFeedback && <SwapFeedback key={`${swapFeedback.date}:${swapFeedback.slotName}:${swapFeedback.recipeId}`} workspaceId={workspaceId} meal={swapFeedback} onDismiss={() => setSwapFeedback(undefined)} />}
+              {staleSwapIntent && !staleConflict && <section className="week-stale-review" aria-label={t(copy.swapNeedsReview)}>
+                <h2>{t(copy.refreshSwapHeading)}</h2>
+                <p>{t(copy.refreshSwapHelp)}</p>
+                {staleSwapAlert}
+                <div className="week-stale-actions"><button type="button" className="week-primary-button" disabled={refreshingConflict} onClick={() => void reviewStaleSwapAgain()}>{t(copy.refreshSwap)}</button><button type="button" className="week-quiet-button" disabled={refreshingConflict} onClick={() => { if (savedDraft) setDraft(savedDraft); setStaleSwapIntent(undefined); }}>{t(copy.discardLocal)}</button></div>
               </section>}
-              <div className="week-nutrition-layout">
-              <section className="week-nutrition-chronology" aria-labelledby="week-nutrition-date">
-                <h2 id="week-nutrition-date">{t(strings.weekNutritionDay.fullDay, { date: formatLongDate(activeDate) })}</h2>
-                <WeekNutritionDay
-                  meals={draft.occurrences.filter((meal) => meal.date === activeDate)}
-                  intakes={selectedCoverage?.mealIntakes ?? []}
-                  evidenceReady={coverage.state === "ready"}
-                  showRemaining={nutritionScope === "expected" && activeDate >= localDateString()}
-                  schedules={supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, activeDate))}
-                  catalog={catalog}
-                  batches={batches}
-                  addSnackPath={exploreSlotPath(activeDate, "snack", draft.currentRevision, "", workspaceId)}
-                  workspaceId={workspaceId}
-                />
-              </section>
-              <aside className="week-context-summary week-nutrition-rail" aria-labelledby="week-nutrition-bounds">
-                {nutritionScope !== "recorded" && selectedCoverage?.recorded &&
-                  !selectedCoverage.recorded.contributions.length && !selectedCoverage.mealIntakes.length &&
-                  <section className={`week-nutrition-status${nutritionScope === "planned" ? " is-planned" : ""}`} aria-labelledby={nutritionScope === "planned" ? "week-nutrition-status-heading" : undefined}>
-                    {nutritionScope === "planned" && <h2 id="week-nutrition-status-heading">{t(strings.weekNutritionDay.noIntakeHeading)}</h2>}
-                    <p>{t(strings.weekNutritionDay.noIntake)}</p>
+              <header className="week-agenda-heading">
+                <h2>{agenda === "all" ? t(copy.weekOverview) : formatDateHeading(activeDate)}</h2>
+                <button className="week-scope-link" type="button" onClick={() => updateAgenda(agenda === "day" ? "all" : "day")}>
+                  {t(agenda === "day" ? copy.allWeek : copy.singleDay)} <Next aria-hidden="true" />
+                </button>
+              </header>
+              {view === "nutrition" && <NutritionScopeTabs scope={nutritionScope} onChange={updateNutritionScope} />}
+              {view === "meals" && (
+                <>
+                  {displayedEligibility?.unavailable && <p role="status">{t(strings.setupPlanImpact.evidenceNeeded)}</p>}
+                  {!compact && agenda === "all" && <WeekBoard
+                    workspaceId={workspaceId}
+                    mealContext={mealContext}
+                    allowPriorities={hasPlan && !draftNeedsSave}
+                    dates={dates}
+                    slotNames={slotNames}
+                    occurrences={draft.occurrences}
+                    savedMealEligibility={displayedEligibility}
+                    unresolved={draft.unresolved}
+                    planRevision={draft.currentRevision}
+                    onSwap={openSwap}
+                    onMove={openMealMove}
+                    onToggleLock={toggleLock}
+                    onSkip={skipOccurrence}
+                  />}
+                  {(compact || agenda === "day") && <WeekAgenda
+                    phone={phoneMeals}
+                    showDate={agenda === "all"}
+                    workspaceId={workspaceId}
+                    mealContext={mealContext}
+                    allowPriorities={hasPlan && !draftNeedsSave}
+                    dates={visibleDates}
+                    occurrences={draft.occurrences}
+                    savedMealEligibility={displayedEligibility}
+                    unresolved={draft.unresolved}
+                    selectedDate={activeDate}
+                    planRevision={draft.currentRevision}
+                    supplements={supplements}
+                    catalog={catalog}
+                    onSwap={openSwap}
+                    onMove={openMealMove}
+                    onToggleLock={toggleLock}
+                    onSkip={skipOccurrence}
+                  />}
+                  {summary}
+                </>
+              )}
+              {view === "nutrition" && (
+                <>
+                  {nutritionGlance && <section className="week-nutrition-glance" aria-labelledby="week-nutrition-glance-heading">
+                    <h2 id="week-nutrition-glance-heading">{t(strings.weekNutritionDay.knownSoFar)}</h2>
+                    <dl className="coverage-grid"><CoverageNutrientRow item={nutritionGlance} /></dl>
                   </section>}
-                <h2 id="week-nutrition-bounds">{t(strings.weekNutritionDay.bounds)}</h2>
-                <p>{t(scopeDescriptions[nutritionScope])}</p>
-                {coverage.state === "loading" && <p role="status">{t(copy.checkingEvidence)}</p>}
-                {coverage.state === "error" && <p role="status">{t(copy.coverageUnavailable)}</p>}
-                {selectedScope && <CoverageTable coverage={selectedScope} omitNutrientId={nutritionGlance?.nutrientId} />}
-                {agenda === "all" && coverage.state === "ready" && <details className="week-other-nutrition">
-                  <summary>{t(copy.dailyScopes)}</summary>
-                  {visibleDates.filter((date) => date !== activeDate).map((date) => {
-                    const day = coverage.days.find((item) => item.date === date)?.[nutritionScope];
-                    return day && <details key={date}>
-                      <summary>{formatLongDate(date)}</summary>
-                      <CoverageTable coverage={day} />
-                    </details>;
-                  })}
-                </details>}
-                <Link to="/nutrition">{t(copy.manageGoals)} <Next aria-hidden="true" /></Link>
-              </aside>
-              </div>
-            </>
-          )}
-          {view === "time-cost" && <WeekPrep
-            draft={draft} dates={visibleDates} workspaceId={workspaceId}
-            returnPath={"/week?" + new URLSearchParams({ workspace: workspaceId, view: "time-cost", range: agenda, date: activeDate, start: dates[0] ?? "" }).toString()}
-            pending={prepNeedsRefresh} saved={!reviewingDraft && hasPlan}
-            onReuse={changePortionSource}
-          />}
-          {phone && !phoneMeals && <div className="week-phone-tools">{replan}{download}{scheduledDrafts}</div>}
-          {view !== "meals" && summary}
-        </>
-      )}
+                  <div className="week-nutrition-layout">
+                  <section className="week-nutrition-chronology" aria-labelledby="week-nutrition-date">
+                    <h2 id="week-nutrition-date">{t(strings.weekNutritionDay.fullDay, { date: formatLongDate(activeDate) })}</h2>
+                    <WeekNutritionDay
+                      meals={draft.occurrences.filter((meal) => meal.date === activeDate)}
+                      intakes={selectedCoverage?.mealIntakes ?? []}
+                      evidenceReady={coverage.state === "ready"}
+                      showRemaining={nutritionScope === "expected" && activeDate >= localDateString()}
+                      schedules={supplements.filter((schedule) => scheduleAppliesOnLocalDate(schedule, activeDate))}
+                      catalog={catalog}
+                      batches={batches}
+                      addSnackPath={exploreSlotPath(activeDate, "snack", draft.currentRevision, "", workspaceId)}
+                      workspaceId={workspaceId}
+                    />
+                  </section>
+                  <aside className="week-context-summary week-nutrition-rail" aria-labelledby="week-nutrition-bounds">
+                    {nutritionScope !== "recorded" && selectedCoverage?.recorded &&
+                      !selectedCoverage.recorded.contributions.length && !selectedCoverage.mealIntakes.length &&
+                      <section className={`week-nutrition-status${nutritionScope === "planned" ? " is-planned" : ""}`} aria-labelledby={nutritionScope === "planned" ? "week-nutrition-status-heading" : undefined}>
+                        {nutritionScope === "planned" && <h2 id="week-nutrition-status-heading">{t(strings.weekNutritionDay.noIntakeHeading)}</h2>}
+                        <p>{t(strings.weekNutritionDay.noIntake)}</p>
+                      </section>}
+                    <h2 id="week-nutrition-bounds">{t(strings.weekNutritionDay.bounds)}</h2>
+                    <p>{t(scopeDescriptions[nutritionScope])}</p>
+                    {coverage.state === "loading" && <p role="status">{t(copy.checkingEvidence)}</p>}
+                    {coverage.state === "error" && <p role="status">{t(copy.coverageUnavailable)}</p>}
+                    {selectedScope && <CoverageTable coverage={selectedScope} omitNutrientId={nutritionGlance?.nutrientId} />}
+                    {agenda === "all" && coverage.state === "ready" && <details className="week-other-nutrition">
+                      <summary>{t(copy.dailyScopes)}</summary>
+                      {visibleDates.filter((date) => date !== activeDate).map((date) => {
+                        const day = coverage.days.find((item) => item.date === date)?.[nutritionScope];
+                        return day && <details key={date}>
+                          <summary>{formatLongDate(date)}</summary>
+                          <CoverageTable coverage={day} />
+                        </details>;
+                      })}
+                    </details>}
+                    <Link to="/nutrition">{t(copy.manageGoals)} <Next aria-hidden="true" /></Link>
+                  </aside>
+                  </div>
+                </>
+              )}
+              {view === "time-cost" && <WeekPrep
+                draft={draft} dates={visibleDates} workspaceId={workspaceId}
+                returnPath={"/week?" + new URLSearchParams({ workspace: workspaceId, view: "time-cost", range: agenda, date: activeDate, start: dates[0] ?? "" }).toString()}
+                pending={prepNeedsRefresh} saved={!reviewingDraft && (hasPlan || Boolean(draft.prepHandoff?.withdrawn?.length))}
+                onReuse={changePortionSource}
+              />}
+              {view !== "meals" && summary}
+            </>}
+          </div>
+        </div> }}
+      />
       {mealMoveSaved && <p role="status" className="sr-only">{t(strings.mealMove.saved)}</p>}
       {mealMove && savedDraft && <MealMoveDialog
         workspaceId={workspaceId} saved={savedDraft} source={mealMove.source} initialDestination={mealMove.destination}
@@ -1123,8 +1117,8 @@ interface WeekOccurrenceActions {
   onSkip: (date: string, slotName: string) => void;
 }
 
-function WeekMealArt({ workspaceId, item, className, featured = false }: { workspaceId: string; item?: PlanDraft["occurrences"][number]; className: string; featured?: boolean }) {
-  return <MealMediaFrame workspaceId={workspaceId} recipeId={item?.recipeId} recipeRevision={item?.recipeRevision} className={className} label={item?.recipeName ?? ""} fallbackText="" thumbnailOnly={!featured} decorative />;
+function WeekMealArt({ workspaceId, item, className }: { workspaceId: string; item?: PlanDraft["occurrences"][number]; className: string }) {
+  return <MealMediaFrame workspaceId={workspaceId} recipeId={item?.recipeId} recipeRevision={item?.recipeRevision} className={className} label={item?.recipeName ?? ""} fallbackText="" thumbnailOnly decorative />;
 }
 
 function MealOccurrence({ item, unresolved, planRevision, phone = false, board = false, onDragMeal, onDragEnd, ...actions }: {
@@ -1162,7 +1156,6 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
     day: formatWeekday(target.date), slot: mealSlotLabel(target.slotName),
   });
   const portions = (amount: string) => t(Number(amount) === 1 ? copy.portionOne : copy.portionOther, { amount });
-  const featured = phone && slotName.toLowerCase() === "dinner" && Boolean(item.recipeId);
   const description = <>
     <span className="week-meal-slot">{mealSlotLabel(slotName)}</span>
     <strong>{item.recipeName || t(controlledLabel ?? copy.recipeUnselected)}</strong>
@@ -1216,8 +1209,8 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
     {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
     <article id={id} tabIndex={-1} draggable={canMove && Boolean(onDragMeal)}
       onDragStart={canMove && onDragMeal ? (event) => onDragMeal(event, mealSlot) : undefined} onDragEnd={onDragEnd}
-      className={`week-meal-card${item.locked ? " is-locked" : ""}${featured ? " is-featured" : ""}${batch ? " has-batch-allocation" : ""}`} data-week-occurrence="">
-      {(!board || item.recipeId) && <WeekMealArt workspaceId={actions.workspaceId} item={item} className="week-meal-art" featured={featured} />}
+      className={`week-meal-card${item.locked ? " is-locked" : ""}${batch ? " has-batch-allocation" : ""}`} data-week-occurrence="">
+      {(!board || item.recipeId) && <WeekMealArt workspaceId={actions.workspaceId} item={item} className="week-meal-art" />}
       {phone || board ? <details className="week-meal-disclosure">
         <summary><span className="week-meal-copy">{description}</span><ChevronDown aria-hidden="true" /></summary>
         {mealActions}
@@ -1231,14 +1224,12 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
   </>;
 }
 
-function WeekBoard({ dates, slotNames, occurrences, unresolved, selectedDate, onSelectDate, ...actions }: {
+function WeekBoard({ dates, slotNames, occurrences, unresolved, ...actions }: {
   dates: string[];
   slotNames: string[];
   occurrences: PlanDraft["occurrences"];
   unresolved: PlanDraft["unresolved"];
-  selectedDate: string;
   planRevision: bigint;
-  onSelectDate: (date: string) => void;
 } & WeekOccurrenceActions) {
   const { t } = useTranslation();
   const [dragSource, setDragSource] = useState<PrepSlot>();
@@ -1255,17 +1246,18 @@ function WeekBoard({ dates, slotNames, occurrences, unresolved, selectedDate, on
   };
   const slots = slotNames.length ? slotNames : ["dinner"];
   return (
-    <div className="week-board-wrap">
-      <table className="week-board" aria-label={t(copy.board)}>
-        <thead><tr><th scope="col">{t(copy.mealColumn)}</th>{dates.map((date) => <th key={date} scope="col"><button type="button" aria-pressed={selectedDate === date} onClick={() => onSelectDate(date)}><span>{formatWeekday(date)}</span><strong>{formatDay(date)}</strong></button></th>)}</tr></thead>
-        <tbody>{slots.map((slot) => <tr key={slot}>
-          <th scope="row">{mealSlotLabel(slot)}</th>
-          {dates.map((date) => {
+    <ol className="week-board" aria-label={t(copy.board)}>
+      {dates.map((date) => <li key={date} className="week-board-day">
+        <h3><time dateTime={date}>{formatDateHeading(date)}</time></h3>
+        <div className="week-board-meals">
+          {slots.map((slot) => {
             const item = occurrences.find((occurrence) => occurrence.date === date && (occurrence.slotName ?? "meal") === slot);
             const unresolvedItem = unresolved.find((entry) => entry.date === date && (entry.slotName ? entry.slotName === slot : item ? entry.candidateIds?.includes(item.recipeId) : slot === slots[0]));
             const destination = { date, slotName: slot };
             const dropReady = dragSource && !sameMealSlot(dragSource, destination) && !item?.locked && date >= localDateString();
-            return <td key={date}
+            // The Move meal action supplies the keyboard and touch path.
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            return <div key={slot} className="week-board-slot"
               data-meal-drop-ready={dropReady && dragDestination && sameMealSlot(dragDestination, destination) || undefined}
               onDragOver={dropReady ? (event) => {
                 event.preventDefault();
@@ -1278,15 +1270,15 @@ function WeekBoard({ dates, slotNames, occurrences, unresolved, selectedDate, on
                 actions.onMove?.(dragSource, destination);
                 endDrag();
               } : undefined}
-            >{item ? <MealOccurrence item={item} unresolved={unresolvedItem} board onDragMeal={startDrag} onDragEnd={endDrag} {...actions} /> : <div className="week-no-occurrence"><span>{unresolvedItem ? unresolvedMessage(unresolvedItem) : t(copy.noMealChosen)}</span><Link to={exploreSlotPath(date, slot, actions.planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></div>}</td>;
+            >{item ? <MealOccurrence item={item} unresolved={unresolvedItem} board onDragMeal={startDrag} onDragEnd={endDrag} {...actions} /> : <div className="week-no-occurrence"><strong>{mealSlotLabel(slot)}</strong><span>{unresolvedItem ? unresolvedMessage(unresolvedItem) : t(copy.noMealChosen)}</span><Link to={exploreSlotPath(date, slot, actions.planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></div>}</div>;
           })}
-        </tr>)}</tbody>
-      </table>
-    </div>
+        </div>
+      </li>)}
+    </ol>
   );
 }
 
-function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements, catalog, planRevision, phone, ...actions }: {
+function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements, catalog, planRevision, phone, showDate, ...actions }: {
   dates: string[];
   occurrences: PlanDraft["occurrences"];
   unresolved: PlanDraft["unresolved"];
@@ -1295,6 +1287,7 @@ function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements,
   catalog: CatalogRevision[];
   planRevision: bigint;
   phone: boolean;
+  showDate: boolean;
 } & WeekOccurrenceActions) {
   const { t } = useTranslation();
   return (
@@ -1310,13 +1303,13 @@ function WeekAgenda({ dates, occurrences, unresolved, selectedDate, supplements,
         const toChooseCount = items.length - assignedCount - openCount - socialCount;
         const scheduled = supplements.filter((item) => scheduleAppliesOnLocalDate(item, date));
         return <li key={date} className={selectedDate === date ? "is-selected" : ""}>
-          <header><time dateTime={date}>{formatLongDate(date)}</time><div className="week-day-heading-meta"><span className={`week-day-count${assignedCount === items.length && assignedCount ? " is-assigned-only" : ""}`}>{items.length ? [
+          <header className={showDate ? undefined : "week-agenda-day-meta"}>{showDate && <time dateTime={date}>{formatLongDate(date)}</time>}<div className="week-day-heading-meta"><span className={`week-day-count${assignedCount === items.length && assignedCount ? " is-assigned-only" : ""}`}>{items.length ? [
             t(copy.dayAssigned, { countText: formatNumber(assignedCount) }),
             openCount && t(copy.dayOpen, { countText: formatNumber(openCount) }),
             socialCount && t(copy.daySocial, { count: socialCount, countText: formatNumber(socialCount) }),
             toChooseCount && t(copy.dayToChoose, { countText: formatNumber(toChooseCount) }),
-          ].filter(Boolean).join(" · ") : t(unresolvedItem ? copy.needsChoice : copy.noSavedMeals)}</span><span className="week-day-full-day">{t(copy.fullDay)}</span></div></header>
-          {items.length ? items.map((item) => <MealOccurrence key={`${date}-${item.slotName}`} item={item} unresolved={unresolvedItems.find((entry) => entry.slotName ? entry.slotName === (item.slotName ?? "meal") : entry.candidateIds?.includes(item.recipeId))} planRevision={planRevision} phone={phone} {...actions} />) : unresolvedItems.length ? <div className="week-unresolved-day-list">{unresolvedItems.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`}>{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsChoice), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}</div> : <p>{t(copy.noMealForDate)} <Link to={exploreSlotPath(date, "dinner", planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel("dinner") })}</Link></p>}
+          ].filter(Boolean).join(" · ") : t(unresolvedItem ? copy.needsChoice : copy.noSavedMeals)}</span><span className={showDate ? "week-day-full-day" : "sr-only"}>{t(copy.fullDay)}</span></div></header>
+          {items.length ? <div className="week-agenda-meals">{items.map((item) => <MealOccurrence key={`${date}-${item.slotName}`} item={item} unresolved={unresolvedItems.find((entry) => entry.slotName ? entry.slotName === (item.slotName ?? "meal") : entry.candidateIds?.includes(item.recipeId))} planRevision={planRevision} phone={phone} {...actions} />)}</div> : unresolvedItems.length ? <div className="week-unresolved-day-list">{unresolvedItems.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`}>{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsChoice), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}</div> : <p>{t(copy.noMealForDate)} <Link to={exploreSlotPath(date, "dinner", planRevision, "")}>{t(copy.exploreSlot, { slot: mealSlotLabel("dinner") })}</Link></p>}
           {items.length > 0 && unassignedWarnings.map((entry) => { const slot = entry.slotName || "dinner"; return <p key={`${entry.date}-${slot}-${entry.code}`} className="week-unresolved-day-warning">{t(copy.warningLine, { subject: entry.slotName ? mealSlotLabel(entry.slotName) : t(copy.needsReview), message: unresolvedMessage(entry) })} <Link to={exploreSlotPath(date, slot, planRevision, entry.candidateIds?.[0] ?? "")}>{t(copy.exploreSlot, { slot: mealSlotLabel(slot) })}</Link></p>; })}
           {(!phone || scheduled.length > 0) && <section className="week-agenda-supplements" aria-label={t(copy.supplementSchedule, { date: formatLongDate(date) })}>
             <header><strong>{t(copy.supplements)}</strong><span>{t(copy.optional)}</span></header>

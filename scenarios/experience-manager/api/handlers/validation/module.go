@@ -54,7 +54,12 @@ func WithDatabase(db *apidb.RoutedDB) Option {
 
 // NewEngine builds the validation engine seam.
 func NewEngine(repoRoot string, deps ...checks.RegistryDeps) *checks.Engine {
-	return checks.New(repoRoot, checks.Registry(deps...)...)
+	var d checks.RegistryDeps
+	if len(deps) > 0 {
+		d = deps[0]
+	}
+	d.RepoRoot = repoRoot
+	return checks.New(repoRoot, checks.Registry(d)...)
 }
 
 // Module wires the validation domain. Native and shared service surfaces use

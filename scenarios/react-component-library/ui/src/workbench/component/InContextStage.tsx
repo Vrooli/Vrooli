@@ -104,6 +104,7 @@ export function InContextStage({
   environment,
 }: InContextStageProps) {
   const { t } = useTranslation();
+  const dockToBottom = asset.libraryId === "react-component-library:BottomNav";
   // The environment's theme repaints the page template's neutrals, so the page
   // and the specimen on it change together; everything below reads this one.
   const template = useMemo(
@@ -267,9 +268,13 @@ export function InContextStage({
     );
     // Component fit comes from the harness verdicts, the same rows the
     // Fixtures tab shows. The page instruments above only draw overlays.
-    return [...buildFitRows(fixtureChecks, translate, environment.value), ...contextRows];
+    return [
+      ...buildFitRows(fixtureChecks, translate, environment.value),
+      ...contextRows.filter((row) => !dockToBottom || row.id !== "slot"),
+    ];
   }, [
     chosen,
+    dockToBottom,
     fixtureChecks,
     environment.value,
     instruments.guides,
@@ -312,33 +317,37 @@ export function InContextStage({
         environment={environment}
       />
 
-      <p
-        className="rcl-visually-hidden"
-        role="status"
-        aria-live="polite"
-        data-testid="in-context-announce"
-      >
-        {chosen.chosen
-          ? t("workbench.component.ctxAnnounce", {
-              defaultValue: "Placed in {{slot}}, {{score}}% affinity",
-              slot: chosen.chosen.label,
-              score: chosen.chosen.score,
-            })
-          : t("workbench.component.ctxAnnounceNone", {
-              defaultValue:
-                "No slot to place this component. Choose a page template with a component slot.",
-            })}
-      </p>
+      {!dockToBottom ? (
+        <p
+          className="rcl-visually-hidden"
+          role="status"
+          aria-live="polite"
+          data-testid="in-context-announce"
+        >
+          {chosen.chosen
+            ? t("workbench.component.ctxAnnounce", {
+                defaultValue: "Placed in {{slot}}, {{score}}% affinity",
+                slot: chosen.chosen.label,
+                score: chosen.chosen.score,
+              })
+            : t("workbench.component.ctxAnnounceNone", {
+                defaultValue:
+                  "No slot to place this component. Choose a page template with a component slot.",
+              })}
+        </p>
+      ) : null}
 
-      <div className="ic-body">
-        <InContextPlacementPanel
-          decision={chosen}
-          slotHeight={slotHeight}
-          componentSize={
-            paint ? { w: Math.round(paint.width), h: Math.round(paint.height) } : undefined
-          }
-          onSlotChoice={onSlotChoice}
-        />
+      <div className="ic-body" data-device-dock={dockToBottom ? "bottom" : undefined}>
+        {!dockToBottom ? (
+          <InContextPlacementPanel
+            decision={chosen}
+            slotHeight={slotHeight}
+            componentSize={
+              paint ? { w: Math.round(paint.width), h: Math.round(paint.height) } : undefined
+            }
+            onSlotChoice={onSlotChoice}
+          />
+        ) : null}
 
         <InContextCanvas
           asset={asset}
@@ -347,6 +356,7 @@ export function InContextStage({
           template={template}
           renderSpec={renderSpec}
           activeSlotId={chosen.chosen?.slotId}
+          dockToBottom={dockToBottom}
           decision={chosen}
           device={device}
           viewport={viewport}

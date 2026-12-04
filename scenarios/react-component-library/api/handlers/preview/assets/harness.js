@@ -246,7 +246,16 @@ const captureTheme = captureParams.get("theme");
 const captureMotion = captureParams.get("motion");
 const captureSeed = captureParams.get("seed");
 const captureMode = captureParams.get("runner") === "1" ? "isolated" : "workbench";
-const captureSheet = captureParams.get("sheet") === "1";
+const deviceDock = captureParams.get("deviceDock") === "bottom";
+const captureSheet = deviceDock || captureParams.get("sheet") === "1";
+if (deviceDock) {
+  const root = document.documentElement;
+  const bottom = Math.min(100, Math.max(0, Number(captureParams.get("safeBottom")) || 0));
+  root.dataset.rclDeviceDock = "bottom";
+  root.style.setProperty("--rcl-safe-bottom", `${bottom}px`);
+  root.style.setProperty("--rcl-preview-device-safe-bottom", `${bottom}px`);
+  root.style.setProperty("--rcl-preview-device-safe-inline", "0px");
+}
 const captureFixtureShape = captureParams.get("fixtureShape") || (String(previewStory.name || "").toLowerCase().includes("failure") ? "failure" : "typical");
 document.documentElement.dataset.rclCaptureMode = captureMode;
 // Environment axes (see applyEnvironment in fixture-checks.js). `motion=reduce`

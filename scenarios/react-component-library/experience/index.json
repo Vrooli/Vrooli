@@ -456,10 +456,22 @@
       "path": "components/preview-popout-page.json",
       "title": "Preview popout",
       "status": "draft"
+    },
+    {
+      "id": "button-group",
+      "path": "components/button-group.json",
+      "title": "ButtonGroup",
+      "status": "draft"
+    },
+    {
+      "id": "overlay-action-bar",
+      "path": "components/overlay-action-bar.json",
+      "title": "OverlayActionBar",
+      "status": "draft"
     }
   ],
   "x-redesign": {
-    "direction": "D \u00b7 Nocturne",
+    "direction": "D · Nocturne",
     "status": "planned",
     "plan": "docs/concepts/WORKBENCH-REDESIGN.md",
     "operator_experiment": "~/.vrooli/research/topics/experience-engineering/operator-experiments/rcl-workbench-redesign-20261118",

@@ -23,7 +23,7 @@ import (
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
 	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
-	h := NewConnectHandler(workspace.NewService(workspace.NewSQLiteRepository(db, clock)), recipes, profile.NewService(profile.NewSQLiteRepository(db, clock)), internal.NewSQLiteRepository(db, clock), shopping.NewSQLiteRepository(db, clock), feedback.NewSQLiteRepository(db, clock), logger, shopping.Evidence{Inventory: inventory.NewSQLiteRepository(db), Costs: cost.NewSQLiteRepository(db), Now: clock.Now})
+	h := NewConnectHandler(workspace.NewService(workspace.NewSQLiteRepository(db, clock)), recipes, profile.NewService(profile.NewSQLiteRepository(db, clock)), internal.NewSQLiteHandoffRepository(db, clock), shopping.NewSQLiteRepository(db, clock), feedback.NewSQLiteRepository(db, clock), logger, shopping.Evidence{Inventory: inventory.NewSQLiteRepository(db), Costs: cost.NewSQLiteRepository(db), Now: clock.Now})
 	return h.WithPlanFacts(db).ModuleWithCoverage(nutrition.NewSQLiteCoverageService(db, clock, recipes))
 }
 

@@ -47,6 +47,20 @@ Use this shape so entries are scannable. Append newest at the bottom.
 ```
 
 ## Entries
+### 2026-12-03 — Meal media and generation provenance are not fully portable
+
+**Symptom:** Generated artwork and captured recipe-source images are stored as SQLite BLOBs, while structured workspace exports explicitly omit artwork/attachments. The generation prompt is composed in code without a stored prompt-template version, and the media records do not yet provide the complete provenance described by the data contract. The local workspace owner check also does not establish multi-user isolation for a shared deployment.
+
+**Root cause:** `artwork_jobs.content` and `meal_capture_imports.source_image` hold image bytes in domain tables; the portability manifest lists artwork as omitted; `artwork.buildPrompt` has hard-coded composition/lighting strings; the local runtime uses `LocalOwnerSubject` without a declared authenticated principal.
+
+**Workaround:** Keep the existing SQLite database intact. Treat its workspace export as structured-data portability with explicit media omissions; do not treat workspace IDs as an access-control boundary on a shared instance. Image generation remains an optional Image Tools capability routed through ai-gateway, with credentials owned outside Nooch.
+
+**Real fix:** Keep curated public assets versioned and bundled; move private originals and generated renditions behind the scenario's media/blob-store domain using `api-core/storage` filesystem storage for local installs and a compatible blob backend where deployment needs it. Store ownership, content hash, media metadata, recipe revision, theme/scene version, prompt version and exact rendered prompt in domain-owned metadata/job records. Define versioned structured prompt templates and bounded theme values; archive selected private media with hash-checked staged restore. Establish the authentication profile before claiming shared multi-user privacy. Refresh the stale DATA/SEAMS snapshots against current code.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `api/internal/artwork/schema.sql`, `api/internal/artwork/service.go`, `api/internal/assistance/schema.sql`, `api/internal/portability/history.go`, `api/internal/portability/export.go`, `docs/concepts/DATA.md`, `docs/internal/SEAMS.md`, `docs/internal/SECURITY.md`, `.vrooli/service.json`.
+
 ### 2026-09-18 — PRD was authored directly, not through the business-health wizard
 
 > **Status 2026-09-22:** still accurate; direct authoring was repeated for the v2.0 redesign (D-025).

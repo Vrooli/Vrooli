@@ -55,11 +55,10 @@ describe("Tabs", () => {
       />,
     );
 
-    expect(screen.getByTestId("tab-two")).toHaveAttribute(
-      "aria-controls",
-      "rcl-tab-panel-1",
-    );
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Two panel");
+    const panel = screen.getByRole("tabpanel");
+    expect(panel.id).not.toBe("");
+    expect(screen.getByTestId("tab-two")).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveTextContent("Two panel");
     screen.getByTestId("tab-two").focus();
     await user.keyboard("{Home}");
     expect(screen.getByTestId("tab-one")).toHaveFocus();

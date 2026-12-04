@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -51,12 +52,15 @@ var ErrCaptureUnavailable = errors.New("accessibility capture unavailable")
 
 // Check runs structure reconciliation as a checks.Check.
 type Check struct {
-	Capturer           Capturer
-	GeometryEvaluator  GeometryEvaluator
-	Repository         EvidenceRepository
-	Now                func() time.Time
-	CaptureProfiles    []CaptureProfile
-	CaptureConcurrency int
+	RepoRoot                string
+	Capturer                Capturer
+	GeometryEvaluator       GeometryEvaluator
+	Repository              EvidenceRepository
+	Now                     func() time.Time
+	CaptureProfiles         []CaptureProfile
+	CaptureConcurrency      int
+	collectionContract      *collectionExperienceContract
+	collectionContractError string
 }
 
 type captureResult struct {
@@ -102,7 +106,7 @@ func (c Check) captureAll(ctx context.Context, capturer Capturer, targets []Capt
 }
 
 func captureTargetKey(target CaptureTarget) string {
-	return strings.Join([]string{target.DocumentKind, target.PageID, target.ComponentID, target.Route, target.ExampleName, target.StateID, target.ViewportID, target.ColorScheme, target.Locale, target.Orientation, target.Pointer, target.MotionPreference, target.InteractionState}, "\x00")
+	return strings.Join([]string{target.Scenario, target.DocumentKind, target.PageID, target.ComponentID, target.Route, target.ExampleName, target.StateID, target.ViewportID, strings.Join(target.ViewportAliases, "\x1f"), strconv.Itoa(target.ViewportWidth), strconv.Itoa(target.ViewportHeight), target.ColorScheme, target.Locale, target.Direction, target.Orientation, target.Pointer, target.MotionPreference, target.InteractionState, strconv.Itoa(target.SettleMs)}, "\x00")
 }
 
 func (c Check) captureMatrix(ctx context.Context, capturer Capturer, targets []CaptureTarget) map[string]captureResult {

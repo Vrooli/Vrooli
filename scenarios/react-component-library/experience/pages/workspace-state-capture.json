@@ -23,7 +23,7 @@
       "required": true,
       "purpose": "Render the exact selected workspace state for screenshot and accessibility capture.",
       "component": { "local": "workspace-capture-page" },
-      "lifecycle": { "kind": "async", "states": ["loading", "ready", "stale", "error"] }
+      "lifecycle": { "kind": "async", "states": ["loading", "ready", "error"] }
     }
   ],
   "bindings": {

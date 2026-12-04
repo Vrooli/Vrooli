@@ -3,6 +3,7 @@ package eventbus
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -113,6 +114,49 @@ func TestDiscoveredPublisherRecoversEndpointAndRetainsExactEventIntent(t *testin
 	}
 	if receivedIDs[0] != expectedID {
 		t.Fatalf("recovered event identity=%q want %q", receivedIDs[0], expectedID)
+	}
+}
+
+func TestPublishDomainEventDoesNotSilentlySucceedWhenDiscoveryIsUnavailable(t *testing.T) {
+	var gotIDs []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/events" {
+			http.Error(w, "unsupported route", http.StatusNotFound)
+			return
+		}
+		var envelope struct {
+			EventID string `json:"eventId"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&envelope); err != nil {
+			t.Errorf("decode event: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		gotIDs = append(gotIDs, envelope.EventID)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+
+	resolved := ""
+	resolveCalls := 0
+	client := newDiscoveredClient("", func() string {
+		resolveCalls++
+		return resolved
+	})
+	event := DomainEvent{Source: "system-monitor", EventType: "system_monitor.alert.notification.v1", Payload: map[string]any{"alert_id": "alert-1"}}
+	if err := client.PublishDomainEvent(context.Background(), event); !errors.Is(err, ErrEventsEndpointUnavailable) {
+		t.Fatalf("unresolved endpoint error = %v, want ErrEventsEndpointUnavailable", err)
+	}
+	if resolveCalls != 1 || len(gotIDs) != 0 {
+		t.Fatalf("unavailable publication attempts=%d delivered=%v", resolveCalls, gotIDs)
+	}
+
+	resolved = server.URL
+	if err := client.PublishDomainEvent(context.Background(), event); err != nil {
+		t.Fatalf("publication after discovery recovery: %v", err)
+	}
+	if resolveCalls != 2 || len(gotIDs) != 1 || gotIDs[0] == "" {
+		t.Fatalf("recovered publication resolutions=%d delivered=%v", resolveCalls, gotIDs)
 	}
 }
 

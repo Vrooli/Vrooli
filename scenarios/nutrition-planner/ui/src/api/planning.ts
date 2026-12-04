@@ -43,7 +43,7 @@ export type CheckoutBudgetReview = CheckoutBudget & {
   unknownItems?: string[];
   unknownSlots?: number;
 };
-export type PlanDraft = { occurrences: PlanOccurrence[]; unresolved: { date: string; slotName?: string; code: string; message: string; candidateIds?: string[]; quantity?: string; householdQuantity?: string }[]; inputReferences: string[]; runId: string; seed: number; currentRevision: bigint; prep?: PrepWorkload; nutritionFit?: PlanDayNutritionFit[]; evaluation?: { complete: boolean; evidenceGaps?: string[] }; checkoutBudget?: CheckoutBudgetReview };
+export type PlanDraft = { occurrences: PlanOccurrence[]; unresolved: { date: string; slotName?: string; code: string; message: string; candidateIds?: string[]; quantity?: string; householdQuantity?: string }[]; inputReferences: string[]; runId: string; seed: number; currentRevision: bigint; prep?: PrepWorkload; prepHandoff?: PrepHandoff; nutritionFit?: PlanDayNutritionFit[]; evaluation?: { complete: boolean; evidenceGaps?: string[] }; checkoutBudget?: CheckoutBudgetReview };
 
 type DraftArrayKey = "occurrences" | "unresolved" | "inputReferences";
 type WireDraft = Omit<PlanDraft, DraftArrayKey | "currentRevision"> & {
@@ -98,12 +98,22 @@ function isPrepSlotArray(value: unknown): value is PrepSlot[] {
   return Array.isArray(value) && value.every(isPrepSlot);
 }
 
+function isPrepHandoff(value: unknown): value is PrepHandoff {
+  return isRecord(value) && isString(value.revision) && isNumber(value.sequence) &&
+    isString(value.validatedAt) && isString(value.validUntil) && Array.isArray(value.meals) &&
+    value.meals.every((meal) => isRecord(meal) && isString(meal.date) && isString(meal.slotName) &&
+      isString(meal.objectId) && isNumber(meal.activeMinutes)) &&
+    (value.withdrawn === undefined || (Array.isArray(value.withdrawn) && value.withdrawn.every((meal) =>
+      isRecord(meal) && isString(meal.date) && isString(meal.slotName) && isString(meal.objectId) &&
+      isString(meal.revision) && isNumber(meal.sequence))));
+}
+
 function isWireDraft(value: unknown): value is WireDraft {
   return isRecord(value) && (value.occurrences === undefined || value.occurrences === null || (Array.isArray(value.occurrences) && value.occurrences.every(isPlanOccurrence))) &&
     (value.unresolved === undefined || value.unresolved === null || (Array.isArray(value.unresolved) && value.unresolved.every(isPlanUnresolved))) &&
     (value.inputReferences === undefined || value.inputReferences === null || isStringArray(value.inputReferences)) &&
     isString(value.runId) && isNumber(value.seed) && isOptionalFields(value, {
-      prep: isPrepWorkload, nutritionFit: isNutritionFit,
+      prep: isPrepWorkload, prepHandoff: isPrepHandoff, nutritionFit: isNutritionFit,
       evaluation: (evaluation) => isRecord(evaluation) && isBoolean(evaluation.complete) && isOptionalFields(evaluation, { evidenceGaps: isStringArray }),
       checkoutBudget: (budget) => isRecord(budget) && isString(budget.amount) && isString(budget.currency) && isString(budget.fromDate) &&
         isString(budget.toDate) && (budget.status === "within_budget" || budget.status === "over_budget" || budget.status === "incomplete") &&
@@ -206,6 +216,12 @@ export type PrepTask = { slotName: string; label: string; startMinute: number; a
 export type PrepMeal = { slotName: string; recipeName: string; recipeId: string; revision: number; portions?: string; householdPortions?: string; batchYield?: string; servingUnit?: string; methodId?: string; methodName?: string; preparationMode?: string; leftoverFrom?: PrepSlot; laterUses?: PrepSlot[]; reuseOptions?: PrepSlot[]; unknown?: string };
 export type PrepDay = { date: string; activeMinutes: number; elapsedMinutes: number; separateActiveMinutes: number; meals: PrepMeal[]; tasks?: PrepTask[] };
 export type PrepWorkload = { days: PrepDay[]; activeMinutes: number; elapsedMinutes: number; separateActiveMinutes: number; savingsMinutes: number; unknownMeals: number };
+export type PrepHandoffMeal = PrepSlot & { objectId: string; activeMinutes: number };
+export type PrepWithdrawal = PrepSlot & { objectId: string; revision: string; sequence: number };
+export type PrepHandoff = {
+  revision: string; sequence: number; validatedAt: string; validUntil: string;
+  meals: PrepHandoffMeal[]; withdrawn?: PrepWithdrawal[];
+};
 export type PrepTiming = { activeMinutes: number; elapsedMinutes: number; unknownMeals: number };
 export type DayPrepImpact = { date: string; before: PrepTiming; after: PrepTiming };
 export type LeftoverChange = { meal: PrepSlot; formerSource: PrepSlot; freshCooking: boolean; disposition?: "replacement" | "unresolved"; quantity?: string; locked?: boolean; repairable?: boolean };
@@ -235,7 +251,7 @@ export async function getPlan(input: { workspaceId: string; fromDate: string; to
 }
 
 export async function applyPlan(input: { workspaceId: string; expectedRevision: bigint; draft: PlanDraft }): Promise<{ revision: bigint; inputReferences?: string[]; undoId?: string }> {
-  const { currentRevision: _, prep: _prep, nutritionFit: _nutritionFit, ...draft } = input.draft;
+  const { currentRevision: _, prep: _prep, prepHandoff: _prepHandoff, nutritionFit: _nutritionFit, ...draft } = input.draft;
   const response = await client.applyPlan({ workspaceId: input.workspaceId, expectedRevision: input.expectedRevision, draftJson: JSON.stringify(draft) });
   const result = { revision: response.revision, ...(response.undoId && { undoId: response.undoId }) };
   try {

@@ -181,6 +181,12 @@ function validateContract(asset, contract) {
         errors.push(`${asset.name}.${shape.prop}: ${key} must be a non-negative integer`);
     if (positive(entry.typicalCount) && positive(max) && entry.typicalCount > max)
       errors.push(`${asset.name}.${shape.prop}: typicalCount exceeds maximumCount`);
+    if (shape.kind !== "children" && entry.minimumCount !== undefined) {
+      if (!positive(entry.minimumCount))
+        errors.push(`${asset.name}.${shape.prop}: minimumCount must be a non-negative integer`);
+      else if (positive(entry.typicalCount) && entry.minimumCount > entry.typicalCount)
+        errors.push(`${asset.name}.${shape.prop}: minimumCount exceeds typicalCount`);
+    }
     if (shape.kind === "children") {
       const allowed = entry.allowedChildComponents ?? entry.allowedChildren;
       if (!Array.isArray(allowed) || allowed.some((child) => !string(child)))

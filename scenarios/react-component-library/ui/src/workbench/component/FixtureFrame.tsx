@@ -27,6 +27,8 @@ interface FixtureFrameProps {
   /** Explicit harness viewport. Omit to fill the host element. */
   frameWidth?: number;
   frameHeight?: number;
+  /** Mount real viewport-positioned specimens with the host device inset. */
+  deviceBottomInset?: number;
   /** Page tokens applied through the harness theme bridge, so the specimen
    * inherits the page's surface, ink and accents instead of a white box. */
   theme?: HarnessTheme;
@@ -70,6 +72,7 @@ export function FixtureFrame({
   height = 150,
   frameWidth,
   frameHeight,
+  deviceBottomInset,
   theme,
   environment,
   onStatus,
@@ -107,6 +110,10 @@ export function FixtureFrame({
     next.searchParams.set("story", storyId);
     next.searchParams.set("version", version);
     next.searchParams.set("kit", "vrooli-default");
+    if (deviceBottomInset !== undefined) {
+      next.searchParams.set("deviceDock", "bottom");
+      next.searchParams.set("safeBottom", String(deviceBottomInset));
+    }
     // Read at the moment a frame is created, not tracked: a change to the
     // environment is posted to the live frame instead of reloading it.
     const initial = environmentRef.current;
@@ -118,7 +125,7 @@ export function FixtureFrame({
       if (initial.textScale !== 1) next.searchParams.set("textScale", String(initial.textScale));
     }
     return next.toString();
-  }, [assetId, environmentRef, reloadKey, sourceRevision, storyId, version]);
+  }, [assetId, deviceBottomInset, environmentRef, reloadKey, sourceRevision, storyId, version]);
   const urlRef = useLatest(url);
 
   const transition = useCallback(

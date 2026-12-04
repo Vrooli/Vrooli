@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -16,40 +17,113 @@ func (c Check) Name() string { return "reconcile.structure" }
 
 // Run implements checks.Check.
 func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
-	if report.Spec == nil {
-		return nil
+	// A component-only check without a scenario path has no application route to
+	// discover. Normal scenario validation always supplies its target path.
+	withoutSpec := report.Spec == nil || (len(report.Spec.Pages) == 0 && (len(report.Spec.Components) == 0 || report.TargetPath != ""))
+	if withoutSpec {
+		// A scenario without an experience index still has a running home page.
+		// The synthetic page is used only for capture, never persisted as a spec.
+		var temporary spec.ScenarioSpec
+		if report.Spec != nil {
+			temporary = *report.Spec
+		}
+		temporary.Index.Pages = append(append([]spec.DocumentRef(nil), temporary.Index.Pages...), spec.DocumentRef{ID: "runtime-home", Status: "draft"})
+		temporary.Pages = map[string]spec.PageDocument{"runtime-home": {
+			Kind: "experience-page", Page: spec.PageIdentity{ID: "runtime-home", Routes: []string{"/"}},
+		}}
+		report.Spec = &temporary
 	}
 	var findings []spec.Finding
+	repoRoot := strings.TrimSpace(c.RepoRoot)
+	if repoRoot == "" && report.TargetPath != "" {
+		repoRoot = filepath.Dir(filepath.Dir(filepath.Clean(report.TargetPath)))
+	}
+	if repoRoot != "" {
+		contract, err := loadCollectionExperienceContract(repoRoot)
+		if err != nil {
+			c.collectionContractError = err.Error()
+		} else {
+			c.collectionContract = &contract
+		}
+	}
+	discovered := map[string]bool{}
+	declared := map[string]bool{}
+	navigationUnavailable := false
+	navigationTruncated := false
+	navigationObserved := false
 	capturer := c.Capturer
 	if capturer == nil {
 		capturer = BASCapturer{}
 	}
 	profiles := c.captureProfiles(report.TargetPath)
 	statusByPage := spec.IndexPageStatuses(report.Spec.Index.Pages)
-	for pageID, page := range report.Spec.Pages {
-		status := statusByPage[pageID]
-		loc := "experience/pages/" + pageID + ".json"
-		if status == "draft" {
-			findings = append(findings, expectedDraftFindings(loc, page)...)
+	pageIDs := make([]string, 0, len(report.Spec.Pages))
+	for pageID := range report.Spec.Pages {
+		pageIDs = append(pageIDs, pageID)
+	}
+	sort.Strings(pageIDs)
+	for _, pageID := range pageIDs {
+		page := report.Spec.Pages[pageID]
+		if statusByPage[pageID] != "active" && statusByPage[pageID] != "draft" {
 			continue
 		}
-		findings = append(findings, floorWaiverFindings(loc, page.FloorOptOuts)...)
-		if status != "active" || !hasMachineClaim(page) {
+		for _, route := range page.Page.Routes {
+			if parsed, err := url.Parse(route); err == nil {
+				declared[parsed.Path] = true
+			}
+		}
+	}
+	for _, pageID := range pageIDs {
+		page := report.Spec.Pages[pageID]
+		status := statusByPage[pageID]
+		loc := "experience/pages/" + pageID + ".json"
+		if withoutSpec {
+			loc = "runtime navigation /"
+		}
+		if status == "draft" {
+			findings = append(findings, expectedDraftFindings(loc, page)...)
+			// Draft page claims remain advisory, but shared collection checks
+			// still need an actual capture of the running page.
+			page.Claims = nil
+		}
+		if status != "active" && status != "draft" {
 			continue
+		}
+		if status == "active" {
+			findings = append(findings, floorWaiverFindings(loc, page.FloorOptOuts)...)
 		}
 		targetsByProfile := make(map[string][]CaptureTarget, len(profiles))
 		var matrixTargets []CaptureTarget
 		for _, profile := range profiles {
 			targets := captureTargetsForProfile(report.Scenario, page, profile)
+			if len(targets) == 0 && !hasMachineClaim(page) {
+				targets = append(targets, defaultPageTarget(report.Scenario, page, profile))
+			}
 			targetsByProfile[profileKey(profile)] = targets
 			matrixTargets = append(matrixTargets, targets...)
 		}
 		captures := c.captureMatrix(ctx, capturer, matrixTargets)
+		for _, captured := range captures {
+			if captured.err != nil {
+				continue
+			}
+			if captured.snapshot.NavigationDiscovery == nil {
+				navigationUnavailable = true
+				continue
+			}
+			navigationObserved = true
+			navigationTruncated = navigationTruncated || captured.snapshot.NavigationDiscovery.Truncated
+			for _, route := range captured.snapshot.NavigationDiscovery.Paths {
+				if safeDiscoveredRoute(route) && !declared[route] {
+					discovered[route] = true
+				}
+			}
+		}
 		findings = append(findings, c.reconcileCaptures(ctx, report.Scenario, loc, page, profiles, targetsByProfile, captures, func(target CaptureTarget) spec.Finding {
 			return spec.Finding{
 				Code:       spec.CodeCaptureUnavailable,
 				Severity:   spec.SeverityInfo,
-				Message:    fmt.Sprintf("accessibility capture unavailable for active page %q state %q at viewport %q", page.Page.ID, target.StateID, target.ViewportID),
+				Message:    fmt.Sprintf("accessibility capture unavailable for %s page %q state %q at viewport %q", status, page.Page.ID, target.StateID, target.ViewportID),
 				Locations:  []string{loc},
 				Suggestion: "Start browser-automation-studio and the target UI, then rerun the experience phase.",
 			}
@@ -57,8 +131,50 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 		findings = append(findings, unverifiableOutOfMatrixFindings(loc, page, profiles)...)
 		findings = append(findings, unverifiableStateSetupFindings(loc, page)...)
 	}
+	var extraRoutes []string
+	for route := range discovered {
+		extraRoutes = append(extraRoutes, route)
+	}
+	sort.Strings(extraRoutes)
+	if len(extraRoutes) > 24 {
+		extraRoutes = extraRoutes[:24]
+		navigationTruncated = true
+	}
+	for _, route := range extraRoutes {
+		page := spec.PageDocument{Kind: "experience-page", Page: spec.PageIdentity{ID: "runtime:" + route, Routes: []string{route}}}
+		loc := "runtime navigation " + route
+		targetsByProfile := make(map[string][]CaptureTarget, len(profiles))
+		var targets []CaptureTarget
+		for _, profile := range profiles {
+			target := defaultPageTarget(report.Scenario, page, profile)
+			targetsByProfile[profileKey(profile)] = []CaptureTarget{target}
+			targets = append(targets, target)
+		}
+		captures := c.captureMatrix(ctx, capturer, targets)
+		findings = append(findings, c.reconcileCaptures(ctx, report.Scenario, loc, page, profiles, targetsByProfile, captures, func(target CaptureTarget) spec.Finding {
+			return spec.Finding{Code: spec.CodeCaptureUnavailable, Severity: spec.SeverityInfo,
+				Message:   fmt.Sprintf("navigation-discovered route %q could not be captured at viewport %q", route, target.ViewportID),
+				Locations: []string{loc}, Suggestion: "Start the target UI and Browser Automation Studio, then rerun validation."}
+		})...)
+	}
+	if navigationUnavailable || navigationTruncated {
+		findings = append(findings, spec.Finding{Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
+			Message:   "navigation discovery was unavailable or reached its route limit; additional routes may be unreviewed",
+			Locations: []string{"runtime navigation"}, Suggestion: "Use a current BAS driver and review additional routes through the scenario experience index."})
+	}
+	if navigationObserved && (withoutSpec || len(extraRoutes) > 0) {
+		findings = append(findings, spec.Finding{Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
+			Message:   "runtime discovery covers visible navigation links from captured pages; hidden, parameterized, and unlinked routes may be unreviewed",
+			Locations: []string{"runtime navigation"}, Suggestion: "Declare additional routes and state setups in the scenario experience index for repeatable coverage."})
+	}
 	statusByComponent := spec.IndexPageStatuses(report.Spec.Index.Components)
-	for componentID, component := range report.Spec.Components {
+	componentIDs := make([]string, 0, len(report.Spec.Components))
+	for componentID := range report.Spec.Components {
+		componentIDs = append(componentIDs, componentID)
+	}
+	sort.Strings(componentIDs)
+	for _, componentID := range componentIDs {
+		component := report.Spec.Components[componentID]
 		status := statusByComponent[componentID]
 		loc := "experience/components/" + componentID + ".json"
 		if status != "active" {
@@ -93,6 +209,31 @@ func (c Check) Run(ctx context.Context, report spec.Report) []spec.Finding {
 	return findings
 }
 
+func safeDiscoveredRoute(route string) bool {
+	if route == "" || !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") ||
+		len(route) > 512 || strings.ContainsAny(route, "?#%\\\r\n") || path.Clean(route) != route {
+		return false
+	}
+	for _, segment := range strings.Split(strings.ToLower(route), "/") {
+		switch segment {
+		case "api", "logout", "log-out", "signout", "sign-out", "delete", "remove", "destroy", "reset":
+			return false
+		}
+	}
+	return true
+}
+
+func defaultPageTarget(scenario string, page spec.PageDocument, profile CaptureProfile) CaptureTarget {
+	state := pageState(page, "default")
+	return CaptureTarget{
+		Scenario: scenario, Route: routeForState(page, state), DocumentKind: "page", PageID: page.Page.ID,
+		StateID: "default", ViewportID: profile.ID, ViewportAliases: append([]string(nil), profile.Aliases...),
+		ViewportWidth: profile.Width, ViewportHeight: profile.Height, ColorScheme: profile.ColorScheme,
+		Locale: profile.Locale, Direction: profile.Direction, Orientation: profile.Orientation, Pointer: profile.Pointer,
+		MotionPreference: profile.MotionPreference, InteractionState: profile.InteractionState, SettleMs: settleMsForState(state),
+	}
+}
+
 func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page spec.PageDocument, profiles []CaptureProfile, targetsByProfile map[string][]CaptureTarget, captures map[string]captureResult, captureUnavailable func(CaptureTarget) spec.Finding) []spec.Finding {
 	var findings []spec.Finding
 	for _, profile := range profiles {
@@ -103,8 +244,17 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 			captured := captures[captureTargetKey(target)]
 			snapshot, err := captured.snapshot, captured.err
 			if err != nil || snapshot.Contract != snapshotContract || len(snapshot.Flatten()) == 0 {
-				findings = append(findings, captureUnavailable(target))
+				finding := captureUnavailable(target)
+				finding.Message += ": " + captureFailureReason(err)
+				findings = append(findings, finding)
 				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, skippedEvidence(page, target, "capture unavailable"))...)
+				continue
+			}
+			if page.Kind == "experience-page" && pageState(page, target.StateID).Setup.SettleMs > 0 {
+				// A capture can still inform the advisory collection review, but
+				// cannot prove claims requiring a delay BAS did not apply.
+				findings = append(findings, collectionLayoutFindingsWithContract(loc, target, snapshot, c.collectionContract, c.collectionContractError)...)
+				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, snapshot, skippedEvidence(page, target, "declared settle delay was not applied"))...)
 				continue
 			}
 			snapshots[target.StateID] = snapshot
@@ -139,6 +289,9 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 				}}
 			}
 			result := reconcileActivePageWithGeometry(loc, page, target, snapshot, sharedGeometry, snapshots)
+			if page.Kind == "experience-page" {
+				findings = append(findings, collectionLayoutFindingsWithContract(loc, target, snapshot, c.collectionContract, c.collectionContractError)...)
+			}
 			findings = append(findings, result.Findings...)
 			if page.Kind == "experience-component" && c.GeometryEvaluator != nil {
 				findings = append(findings, sharedGeometry...)
@@ -147,6 +300,33 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 		}
 	}
 	return findings
+}
+
+func captureFailureReason(err error) string {
+	if err == nil {
+		return "capture returned no usable accessibility snapshot"
+	}
+	message := err.Error()
+	switch {
+	case strings.Contains(message, "service identity"):
+		return "BAS capture service identity is unavailable"
+	case strings.Contains(message, "resolve BAS endpoint"):
+		return "BAS endpoint could not be resolved"
+	case strings.Contains(message, "BAS CaptureService returned HTTP 429"):
+		return "BAS capture capacity remained limited after retries"
+	case strings.Contains(message, "BAS CaptureService response exceeds"):
+		return "BAS capture evidence exceeded the response size limit"
+	case strings.Contains(message, "BAS CaptureService returned HTTP 401"), strings.Contains(message, "BAS CaptureService returned HTTP 403"):
+		return "BAS rejected the capture service's authorization"
+	case strings.Contains(message, "BAS CaptureService returned HTTP 500"), strings.Contains(message, "BAS CaptureService returned HTTP 502"), strings.Contains(message, "BAS CaptureService returned HTTP 503"), strings.Contains(message, "BAS CaptureService returned HTTP 504"):
+		return "BAS could not complete the capture; inspect its logs for browser readiness, route, or authentication errors"
+	case strings.Contains(message, "BAS CaptureService returned HTTP"):
+		return "BAS rejected the capture request"
+	case strings.Contains(message, "call BAS CaptureService"):
+		return "BAS capture service could not be reached"
+	default:
+		return "BAS did not provide capture evidence"
+	}
 }
 
 func filterOptedOutGeometry(findings []spec.Finding, optOuts []spec.FloorOptOut) []spec.Finding {
@@ -201,10 +381,7 @@ func (c Check) captureProfiles(scenarioDir string) []CaptureProfile {
 }
 
 func profileKey(profile CaptureProfile) string {
-	if strings.TrimSpace(profile.MatrixID) != "" {
-		return profile.MatrixID
-	}
-	return profile.ID + "-" + profile.ColorScheme + "-" + profile.Locale + "-" + profile.MotionPreference + "-" + profile.InteractionState
+	return fmt.Sprintf("%s|%s|%s|%dx%d|%s|%s|%s|%s|%s|%s|%s", profile.MatrixID, profile.ID, strings.Join(profile.Aliases, "\x1f"), profile.Width, profile.Height, profile.ColorScheme, profile.Locale, profile.Direction, profile.Orientation, profile.Pointer, profile.MotionPreference, profile.InteractionState)
 }
 
 func captureTargetsForProfile(scenario string, page spec.PageDocument, profile CaptureProfile) []CaptureTarget {
@@ -328,8 +505,7 @@ func pageState(page spec.PageDocument, stateID string) spec.State {
 func hasStateSetup(state spec.State) bool {
 	return strings.TrimSpace(state.Setup.Route) != "" ||
 		len(state.Setup.Query) > 0 ||
-		strings.TrimSpace(state.Setup.Hash) != "" ||
-		state.Setup.SettleMs > 0
+		strings.TrimSpace(state.Setup.Hash) != ""
 }
 
 func routeForState(page spec.PageDocument, state spec.State) string {

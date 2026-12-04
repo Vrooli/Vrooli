@@ -135,3 +135,17 @@ html[data-rcl-viewport-width] .rcl-preview-stage { padding: 0; }
 html[data-rcl-viewport-width] .rcl-preview-well { width: 100%; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 #preview-importmap-diagnostics,
 #preview-error { padding: 16px; font-family: ui-monospace, SFMono-Regular, monospace; color: #ff8c8c; white-space: pre-wrap; }
+
+/* The device frame supplies the page behind a viewport-positioned specimen. */
+html[data-rcl-device-dock="bottom"],
+html[data-rcl-device-dock="bottom"] body,
+html[data-rcl-device-dock="bottom"] #root,
+html[data-rcl-device-dock="bottom"] [data-preview-sheet] {
+  background: transparent !important;
+}
+html[data-rcl-device-dock="bottom"] #root {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100dvh;
+}

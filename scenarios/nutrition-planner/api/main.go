@@ -114,7 +114,7 @@ func main() {
 	artworkService := internalArtwork.NewService(internalArtwork.NewSQLite(db), internalArtwork.NewImageTools(), schedule.System())
 	profileService := internalProfile.NewService(internalProfile.NewSQLiteRepository(db, schedule.System()))
 	clock := schedule.System()
-	planRepo := internalPlanning.NewSQLiteRepository(db, clock)
+	planRepo := internalPlanning.NewSQLiteHandoffRepository(db, clock)
 	shoppingRepo := internalShopping.NewSQLiteRepository(db, clock)
 	costRepo := internalCost.NewSQLiteRepository(db)
 	planningHandler := planningH.NewConnectHandler(workspaceService, recipeService, profileService, planRepo, shoppingRepo, internalFeedback.NewSQLiteRepository(db, clock), log.Default(), internalShopping.Evidence{

@@ -367,6 +367,11 @@
               "bind": {
                 "field": "include_closure"
               }
+            },
+            {
+              "name": "fresh",
+              "bool": true,
+              "description": "Rerun a reusable report to capture fresh browser evidence"
             }
           ],
           "binding": {
@@ -732,6 +737,32 @@
           },
           "architecture": {
             "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "draft-publish-batch",
+          "description": "Publish explicitly pinned drafts and report each release independently",
+          "positionals": [
+            {
+              "name": "draft",
+              "required": true,
+              "repeated": true,
+              "description": "One or more library IDs or UUIDs with an exact @draft-version"
+            }
+          ],
+          "flags": [
+            {
+              "name": "changelog",
+              "description": "Optional changelog text shared by the selected releases"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["network:internal", "filesystem:write"]
           }
         },
         {

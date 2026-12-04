@@ -145,6 +145,13 @@ Append one entry per completed slice.
 - Remaining: comprehensive status is 23/30 passed, four failed, one skipped and two not evaluated. BAS account is missing for seven workflows; the preserved pinned snapshot has 30 Gitleaks findings; channel-conformance and launch-video media providers are unavailable. The exact selected visual matrix, reviewed production artwork, configured optional providers, and personal timed baseline remain open.
 - Unverified: comprehensive BAS runtime journey, credential-leak proof, two consecutive empty hostile passes, and public serving of the candidate. No Nooch restart/deployment or database change occurred.
 
+### 2026-12-02 — Week agenda and plan management
+
+- Decision `week-agenda-first-20261202`, approved by the operator after reviewing the interactive comparison. The phone opens on the selected day, the desktop presents dates as cards in a week overview, and plan management sits under Plan tools. First-plan and unsaved-draft actions remain visible when applicable.
+- The desktop overview preserves dragging into reviewed move, with the Move action available to keyboard and touch users. Nutrition, prep, export, weekly drafts, checkout budget, meal disclosures and URL scope use the existing scenario operations.
+- Verified with scoped Week tests, scenario unit validation, and the saved demo at 320, 393 and 1280 CSS pixels in light and dark. The comparison and receipts live in the Experience Engineering experiment `nooch-week-review-20261202`. Native phone chrome is outside this verification.
+- The week strip remains scenario-owned until a second interactive consumer establishes a common contract. RCL planner fixtures teach the saved, empty, unsaved, and translated-label tab compositions.
+
 ## Evidence index
 
 Commands, run ids, capture sets, and asset-manifest validations referenced by the

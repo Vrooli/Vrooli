@@ -91,7 +91,7 @@ func (h *connectHandler) PreviewMealPortions(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	items, devices, err := h.prepRecipes(ctx, msg.WorkspaceId, []internal.Occurrence{after}, slot.Date, slot.Date)
+	items, kitchen, err := h.prepRecipes(ctx, msg.WorkspaceId, []internal.Occurrence{after}, slot.Date, slot.Date)
 	if err != nil {
 		return nil, scopeEvidenceError(err)
 	}
@@ -99,7 +99,7 @@ func (h *connectHandler) PreviewMealPortions(ctx context.Context, req *connect.R
 	if err := validatePortionScale(item, amount); err != nil {
 		return nil, portionReviewUnavailable(err.Error())
 	}
-	prep := internal.BuildPrepWorkload([]internal.Occurrence{after}, items, devices, slot.Date, slot.Date)
+	prep := internal.BuildPrepWorkload([]internal.Occurrence{after}, items, kitchen.KitchenDevices, slot.Date, slot.Date)
 	if len(prep.Days) != 1 || len(prep.Days[0].Meals) != 1 || prep.Days[0].Meals[0].MethodID != msg.MethodId {
 		return nil, portionReviewUnavailable("The planner cannot prepare this amount with the displayed method. Review the current kitchen or choose a smaller scale.")
 	}

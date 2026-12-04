@@ -39,6 +39,7 @@ interface InContextCanvasProps {
   template: Template;
   renderSpec: Template["spec"];
   activeSlotId?: string;
+  dockToBottom: boolean;
   decision: PlacementDecision;
   device: DeviceKind;
   viewport: ViewportPreset;
@@ -77,6 +78,7 @@ export function InContextCanvas({
   template,
   renderSpec,
   activeSlotId,
+  dockToBottom,
   decision,
   device,
   viewport,
@@ -104,6 +106,8 @@ export function InContextCanvas({
   onReload,
 }: InContextCanvasProps) {
   const { t } = useTranslation();
+  const dockTop = paint && paint.height > 0 ? Math.max(0, paint.y - 16) : viewport.height;
+  const dockReserve = dockToBottom ? viewport.height - dockTop : 0;
 
   return (
     <div className="ic-canvas" ref={canvasRef}>
@@ -121,6 +125,7 @@ export function InContextCanvas({
         url={`app.vrooli.local/${template.id}`}
         guides={instruments.guides}
         statusBar={device !== "desktop"}
+        colorScheme={theme.resolved}
       >
         <div
           className="ic-page"
@@ -128,20 +133,21 @@ export function InContextCanvas({
           ref={pageRef}
           style={{
             paddingTop: safeTop,
-            paddingBottom: safeBottom,
+            paddingBottom: Math.max(safeBottom, dockReserve),
             background: template.palette.bg,
             filter: filter || undefined,
           }}
           data-testid="in-context-page"
+          data-device-dock={dockToBottom ? "bottom" : undefined}
         >
           <div className="ic-page-inner">
             <TemplateRenderer
               template={template}
               spec={renderSpec}
-              activeSlotId={activeSlotId}
+              activeSlotId={dockToBottom ? undefined : activeSlotId}
               mode="preview"
               slot={
-                story ? (
+                dockToBottom ? undefined : story ? (
                   <div
                     className="ic-slot-body"
                     ref={slotWrapRef}
@@ -219,23 +225,54 @@ export function InContextCanvas({
             ) : null}
           </div>
         </div>
+        {dockToBottom && story ? (
+          <div
+            className="ic-device-dock"
+            data-testid="in-context-device-dock"
+            style={{ clipPath: `inset(${dockTop}px 0 0)` }}
+          >
+            <FixtureFrame
+              assetId={asset.id}
+              storyId={story.id}
+              version={version}
+              reloadKey={reloadKey}
+              frameWidth={viewport.width}
+              frameHeight={viewport.height}
+              deviceBottomInset={safeBottom}
+              theme={theme}
+              environment={environment}
+              title={story.name || story.id}
+              onStatus={onStatus}
+              onMeasure={onMeasure}
+              onChecks={onChecks}
+              onRetry={onReload}
+            />
+          </div>
+        ) : null}
       </DeviceFrame>
 
       <p className="ic-caption">
-        {decision.chosen
-          ? t("workbench.component.ctxCaption", {
-              defaultValue:
-                "{{template}} · placed in {{slot}} · {{width}} × {{height}} at {{scale}}% scale",
-              template: template.name,
-              slot: decision.chosen.label,
+        {dockToBottom
+          ? t("workbench.component.ctxBottomDock", {
+              defaultValue: "Viewport bottom · {{width}} × {{height}} · {{inset}}px bottom inset",
               width: viewport.width,
               height: viewport.height,
-              scale: Math.round(scale * 100),
+              inset: safeBottom,
             })
-          : t("workbench.component.ctxCaptionEmpty", {
-              defaultValue: "{{template}} · no slot declared",
-              template: template.name,
-            })}
+          : decision.chosen
+            ? t("workbench.component.ctxCaption", {
+                defaultValue:
+                  "{{template}} · placed in {{slot}} · {{width}} × {{height}} at {{scale}}% scale",
+                template: template.name,
+                slot: decision.chosen.label,
+                width: viewport.width,
+                height: viewport.height,
+                scale: Math.round(scale * 100),
+              })
+            : t("workbench.component.ctxCaptionEmpty", {
+                defaultValue: "{{template}} · no slot declared",
+                template: template.name,
+              })}
       </p>
 
       {status === "error" ? (

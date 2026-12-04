@@ -4,6 +4,7 @@ package checks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,7 +41,15 @@ func (e *Engine) ValidateScenario(ctx context.Context, scenario, path string) (s
 	}
 	report, err := spec.ParseScenario(dir)
 	if err != nil {
-		return spec.Report{}, err
+		if _, statErr := os.Stat(filepath.Join(dir, "experience")); !errors.Is(statErr, os.ErrNotExist) {
+			return spec.Report{}, err
+		}
+		report.DegradedReason = "experience specification is absent; only runtime discovery is available"
+		report.Findings = append(report.Findings, spec.Finding{
+			Code: spec.CodeSchemaInvalid, Severity: spec.SeverityError,
+			Message:   "scenario experience specification is missing",
+			Locations: []string{"experience/"}, Suggestion: "Add an experience index to declare intended routes, states, and claims.",
+		})
 	}
 	if scenario != "" {
 		report.Scenario = scenario

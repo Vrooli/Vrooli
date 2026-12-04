@@ -133,6 +133,11 @@ describe("plan generation and persistence", () => {
     const draft = {
       ...wireDraft, currentRevision: revision, nutritionFit: [],
       prep: { days: [], activeMinutes: 12, elapsedMinutes: 15, separateActiveMinutes: 12, savingsMinutes: 0, unknownMeals: 0 },
+      prepHandoff: {
+        revision: "workspace-1.plan-1.profile-2", sequence: 4194306,
+        validatedAt: "2026-09-20T12:00:00Z", validUntil: "2026-10-20T12:00:00Z",
+        meals: [{ ...dinner, objectId: "prep-test", activeMinutes: 12 }],
+      },
     };
     await expect(applyPlan({ workspaceId, expectedRevision: revision, draft })).resolves.toEqual({
       revision: revision + 1n, inputReferences, undoId: "saved-swap",

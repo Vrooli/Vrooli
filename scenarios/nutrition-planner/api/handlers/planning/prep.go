@@ -17,6 +17,7 @@ import (
 type draftWithPrep struct {
 	internal.Draft
 	Prep         internal.PrepWorkload  `json:"prep"`
+	PrepHandoff  *prepHandoffSnapshot   `json:"prepHandoff,omitempty"`
 	NutritionFit []nutrition.PlanDayFit `json:"nutritionFit,omitempty"`
 }
 
@@ -35,21 +36,21 @@ func prepRecipe(active eligibility.Profile, item recipe.Recipe) internal.PrepRec
 	return result
 }
 
-func (h *connectHandler) prepRecipes(ctx context.Context, workspaceID string, occurrences []internal.Occurrence, from, to string) (map[internal.RecipeVersion]internal.PrepRecipe, []profile.KitchenDevice, error) {
+func (h *connectHandler) prepRecipes(ctx context.Context, workspaceID string, occurrences []internal.Occurrence, from, to string) (map[internal.RecipeVersion]internal.PrepRecipe, profile.Snapshot, error) {
 	items := make(map[internal.RecipeVersion]internal.PrepRecipe)
+	var saved profile.Snapshot
 	if len(occurrences) == 0 {
-		return items, nil, nil
+		return items, saved, nil
 	}
-	var saved profile.Profile
 	if h.profiles != nil {
 		var err error
-		saved, err = h.profiles.Get(ctx, workspaceID)
+		saved, err = h.profiles.GetSnapshot(ctx, workspaceID)
 		var notFound profile.ErrNotFound
 		if err != nil && !errors.As(err, &notFound) {
-			return nil, nil, err
+			return nil, saved, err
 		}
 	}
-	active := eligibilityProfile(saved)
+	active := eligibilityProfile(saved.Profile)
 	for _, meal := range occurrences {
 		if meal.Date < from || meal.Date > to || meal.RecipeID == "" || meal.RecipeRevision <= 0 {
 			continue
@@ -60,22 +61,22 @@ func (h *connectHandler) prepRecipes(ctx context.Context, workspaceID string, oc
 		}
 		item, err := h.recipes.GetRevision(ctx, key.ID, workspaceID, key.Revision)
 		if err != nil {
-			return nil, nil, err
+			return nil, saved, err
 		}
 		items[key] = prepRecipe(active, item)
 	}
-	return items, saved.KitchenDevices, nil
+	return items, saved, nil
 }
 
 // ProjectPreparation keeps the Week view and its print export on the same
 // saved-recipe and kitchen projection. Keep the complete occurrence slice
 // here so a date range can still explain a linked batch.
 func (h *connectHandler) ProjectPreparation(ctx context.Context, workspaceID string, occurrences []internal.Occurrence, from, to string) (internal.PrepWorkload, error) {
-	items, devices, err := h.prepRecipes(ctx, workspaceID, occurrences, from, to)
+	items, saved, err := h.prepRecipes(ctx, workspaceID, occurrences, from, to)
 	if err != nil {
 		return internal.PrepWorkload{}, err
 	}
-	return internal.BuildPrepWorkload(occurrences, items, devices, from, to), nil
+	return internal.BuildPrepWorkload(occurrences, items, saved.KitchenDevices, from, to), nil
 }
 
 // validateNewBatches applies current kitchen and capacity requirements only
@@ -226,13 +227,13 @@ func (h *connectHandler) prepImpact(ctx context.Context, workspaceID string, bef
 			}
 		}
 	}
-	recipes, devices, err := h.prepRecipes(ctx, workspaceID, affected, "", "9999-12-31")
+	recipes, saved, err := h.prepRecipes(ctx, workspaceID, affected, "", "9999-12-31")
 	if err != nil {
 		return nil, err
 	}
 	timing := func(meals []internal.Occurrence) map[string]prepTiming {
 		result := make(map[string]prepTiming)
-		for _, day := range internal.BuildPrepWorkload(meals, recipes, devices, "", "9999-12-31").Days {
+		for _, day := range internal.BuildPrepWorkload(meals, recipes, saved.KitchenDevices, "", "9999-12-31").Days {
 			if !dates[day.Date] {
 				continue
 			}

@@ -148,6 +148,16 @@
         "runtime_only_rationale": "The API constructs an ai-gateway Connect client only when configured; otherwise assisted extraction is unavailable while manual meal entry and the core planning loop remain usable.",
         "startup_policy": "ignore",
         "type": "scenario"
+      },
+      "personal-planner": {
+        "degraded_behavior": "Keep preparation and cooking tasks available without calendar times.",
+        "description": "Optional destination for scheduling meal preparation and cooking.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Nooch discovers a running Planner when it prepares a calendar handoff.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     },
     "resources": {}

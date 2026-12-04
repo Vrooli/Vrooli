@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/schedule"
@@ -117,6 +119,9 @@ func TestScaledBatchUsesReviewedMethodCapacity(t *testing.T) {
 			if len(draft.Occurrences) != 2 || (draft.Occurrences[1].LeftoverSourceDate == source) != tc.wantBatch {
 				t.Fatalf("generated plan linked without the right method evidence: %+v", draft)
 			}
+			if draft.PrepHandoff != nil {
+				t.Fatal("an unsaved draft must not offer a Planner handoff")
+			}
 			raw := generated.Msg.DraftJson
 			if !tc.wantBatch {
 				if len(draft.Prep.Days[1].Meals[0].ReuseOptions) != 0 {
@@ -156,6 +161,41 @@ func TestScaledBatchUsesReviewedMethodCapacity(t *testing.T) {
 				lunch.Meals[0].LeftoverFrom == nil || lunch.Meals[0].LeftoverFrom.Date != source || lunch.Meals[0].MethodID != "stovetop" ||
 				len(dinner.Tasks) != 6 || dinner.ActiveMinutes != 18 || lunch.ActiveMinutes != 2 {
 				t.Fatalf("saved plan lost its reservations or treated the scale as extra runs: %+v", saved)
+			}
+			handoff := saved.PrepHandoff
+			if handoff == nil || handoff.Sequence < 1 || handoff.Revision != "workspace-1.plan-1.profile-1" ||
+				handoff.ValidatedAt.IsZero() || handoff.ValidUntil.Sub(handoff.ValidatedAt) != 30*24*time.Hour ||
+				len(handoff.Meals) != 1 || handoff.Meals[0].Date != source || handoff.Meals[0].ActiveMinutes != 18 ||
+				handoff.Meals[0].SlotName != "dinner" || !strings.HasPrefix(handoff.Meals[0].ObjectID, "prep-") {
+				t.Fatalf("saved batch lost its active-only Planner handoff: %+v", handoff)
+			}
+			reread, err := planner.GetPlan(ctx, connect.NewRequest(&v1.GetPlanRequest{WorkspaceId: owner.ID, FromDate: source, ToDate: source}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var same draftWithPrep
+			if err := json.Unmarshal([]byte(reread.Msg.DraftJson), &same); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(handoff, same.PrepHandoff) {
+				t.Fatalf("same saved revision changed across reads: %+v / %+v", handoff, same.PrepHandoff)
+			}
+			if _, err := profiles.Apply(ctx, kitchen); err != nil {
+				t.Fatal(err)
+			}
+			reread, err = planner.GetPlan(ctx, connect.NewRequest(&v1.GetPlanRequest{WorkspaceId: owner.ID, FromDate: source, ToDate: source}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var revised draftWithPrep
+			if err := json.Unmarshal([]byte(reread.Msg.DraftJson), &revised); err != nil {
+				t.Fatal(err)
+			}
+			next := revised.PrepHandoff
+			if next == nil || next.Sequence != handoff.Sequence+1 || next.Revision != "workspace-1.plan-1.profile-2" ||
+				handoff.Meals[0] != next.Meals[0] || next.ValidatedAt.Before(handoff.ValidatedAt) ||
+				reread.Msg.CurrentRevision != 1 {
+				t.Fatalf("profile edit failed to advance the existing handoff: %+v", next)
 			}
 			shopping, err := planner.GetShoppingPreview(ctx, connect.NewRequest(&v1.GetShoppingPreviewRequest{WorkspaceId: owner.ID, ExpectedRevision: 1, FromDate: source, ToDate: source}))
 			if err != nil {
@@ -238,6 +278,20 @@ func TestPrepPlanPersistsAndShopsForLeftoversOnTheSourceDate(t *testing.T) {
 	if len(saved.Occurrences) != 1 || saved.Occurrences[0].RecipeID != item.ID || saved.Prep.Days[0].Meals[0].LeftoverFrom.Date != source {
 		t.Fatalf("saved read lost the cross-range source: %+v", saved)
 	}
+	if saved.PrepHandoff != nil {
+		t.Fatal("a serving of already planned leftovers must not create a fresh preparation handoff")
+	}
+	read, err = h.GetPlan(ctx, connect.NewRequest(&v1.GetPlanRequest{WorkspaceId: owner.ID, FromDate: source, ToDate: source}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var beforeSwap draftWithPrep
+	if err := json.Unmarshal([]byte(read.Msg.DraftJson), &beforeSwap); err != nil {
+		t.Fatal(err)
+	}
+	if beforeSwap.PrepHandoff == nil || len(beforeSwap.PrepHandoff.Meals) != 1 {
+		t.Fatalf("source meal should supply one prep handoff: %+v", beforeSwap.PrepHandoff)
+	}
 	for _, date := range []string{source, consumer} {
 		lines, err := h.GetShoppingPreview(ctx, connect.NewRequest(&v1.GetShoppingPreviewRequest{WorkspaceId: owner.ID, ExpectedRevision: 1, FromDate: date, ToDate: date}))
 		if err != nil {
@@ -291,5 +345,14 @@ func TestPrepPlanPersistsAndShopsForLeftoversOnTheSourceDate(t *testing.T) {
 	if err != nil || strings.Contains(after.Msg.DraftJson, "prep-impact:") {
 		t.Fatalf("reopened plan retained obsolete preview inputs: %v, %v", after, err)
 	}
-
+	var afterSwap draftWithPrep
+	if err := json.Unmarshal([]byte(after.Msg.DraftJson), &afterSwap); err != nil {
+		t.Fatal(err)
+	}
+	oldSnap, newSnap := beforeSwap.PrepHandoff, afterSwap.PrepHandoff
+	if newSnap == nil || len(newSnap.Meals) != 2 || newSnap.Sequence <= oldSnap.Sequence || newSnap.Revision == oldSnap.Revision ||
+		newSnap.Meals[0].ObjectID != oldSnap.Meals[0].ObjectID ||
+		oldSnap.Meals[0].ActiveMinutes != 10 || newSnap.Meals[0].ActiveMinutes != 3 {
+		t.Fatalf("saved swap should change the prep estimate without changing its occurrence identity: %+v -> %+v", oldSnap, newSnap)
+	}
 }

@@ -36,7 +36,7 @@ const config = [{
   files: ["**/*.{ts,tsx}"],
   languageOptions: { parser, parserOptions: { ecmaVersion: 2022, sourceType: "module", ecmaFeatures: { jsx: true } } },
   plugins: { "rcl-usage-contracts": { rules: { "usage-contract": usageContracts } } },
-  rules: { "rcl-usage-contracts/usage-contract": "error" },
+  rules: { "rcl-usage-contracts/usage-contract": ["error", { draftContracts: args.includes("--draft-contracts") }] },
 }];
 const findings = [];
 let checkedFiles = 0;

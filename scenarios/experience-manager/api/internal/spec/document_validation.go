@@ -42,7 +42,7 @@ func checkDocRefs(report *Report, loc, kind string, refs []DocumentRef) {
 			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("duplicate %s ref id %q", kind, ref.ID), loc, "Make each ref id unique.")
 		}
 		seenIDs[ref.ID] = true
-		if !strings.HasPrefix(ref.Path, prefix) || !strings.HasSuffix(ref.Path, ".json") {
+		if !validDocumentRefPath(kind, ref.Path) {
 			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("%s ref path %q must live under %s", kind, ref.Path, prefix), loc, "Point refs at pages/*.json, journeys/*.json, or components/*.json.")
 		}
 		if seenPaths[ref.Path] {
@@ -65,6 +65,9 @@ func checkDirParity(report *Report, spec *ScenarioSpec, dir string, refs []Docum
 	listed := map[string]bool{}
 	for _, ref := range refs {
 		listed[ref.Path] = true
+		if !validDocumentRefPath(strings.TrimSuffix(dir, "s"), ref.Path) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(spec.ExperienceDir, filepath.FromSlash(ref.Path))); err != nil {
 			report.add(CodeIndexParity, SeverityError, fmt.Sprintf("listed %s document %q is missing", dir, ref.Path), "experience/index.json", "Create the file or remove the stale index entry.")
 		}

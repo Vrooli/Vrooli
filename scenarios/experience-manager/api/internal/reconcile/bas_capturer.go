@@ -18,10 +18,26 @@ import (
 )
 
 type BASCapturer struct {
-	Resolve       func(ctx context.Context) (string, error)
-	ResolveTarget func(ctx context.Context, target CaptureTarget) (string, error)
-	HTTPClient    *http.Client
-	Tokens        *servicetoken.Tokens
+	Resolve    func(ctx context.Context) (string, error)
+	HTTPClient *http.Client
+	Tokens     *servicetoken.Tokens
+	// RetryWait is a test seam; production waits with the caller's context.
+	RetryWait func(context.Context, time.Duration) error
+}
+
+// Accessibility JSON can include a large tree and style evidence, but should
+// never let a malformed or runaway capture exhaust the validator process.
+const maxCaptureResponseBytes int64 = 32 << 20
+
+func readCaptureResponse(body io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: read BAS CaptureService response: %v", ErrCaptureUnavailable, err)
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%w: BAS CaptureService response exceeds %d bytes", ErrCaptureUnavailable, limit)
+	}
+	return data, nil
 }
 
 // CaptureAccessibility implements Capturer.
@@ -38,9 +54,6 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 	// profile and wait for a terminal ExperienceSurface state.
 	targetURL := "scenario=" + target.Scenario + ",path=" + firstRoute([]string{target.Route})
 
-	type waitForPayload struct {
-		TimeoutMs int `json:"timeout_ms"`
-	}
 	type dimensionsPayload struct {
 		Width  int `json:"width,omitempty"`
 		Height int `json:"height,omitempty"`
@@ -62,11 +75,10 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 		InlineAccessibility bool                   `json:"inlineAccessibility"`
 		Label               string                 `json:"label"`
 		Dimensions          dimensionsPayload      `json:"dimensions,omitempty"`
-		WaitFor             *waitForPayload        `json:"wait_for,omitempty"`
-		InteractionFlowJSON string                 `json:"interaction_flow_json,omitempty"`
 		InlineComputedStyle bool                   `json:"inlineComputedStyle,omitempty"`
 		BrowserProfile      *browserProfilePayload `json:"browserProfile,omitempty"`
 		InteractionState    string                 `json:"interactionState,omitempty"`
+		Direction           string                 `json:"direction,omitempty"`
 	}
 	payload := captureRequestPayload{
 		URL:                 targetURL,
@@ -89,6 +101,7 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 		InteractionState: target.InteractionState,
 	}
 	payload.InteractionState = target.InteractionState
+	payload.Direction = target.Direction
 	if target.ViewportWidth > 0 && target.ViewportHeight > 0 {
 		payload.Dimensions = dimensionsPayload{Width: target.ViewportWidth, Height: target.ViewportHeight}
 	}
@@ -114,22 +127,17 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 	if c.Tokens == nil {
 		return Snapshot{}, fmt.Errorf("%w: BAS capture service identity is unavailable", ErrCaptureUnavailable)
 	}
-	token, err := c.Tokens.Token(ctx)
-	if err != nil || strings.TrimSpace(token) == "" {
-		return Snapshot{}, fmt.Errorf("%w: BAS capture service identity is unavailable", ErrCaptureUnavailable)
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := c.captureHTTPClient().Do(req)
+	resp, err := c.captureWithRetry(ctx, req)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("%w: call BAS CaptureService: %v", ErrCaptureUnavailable, err)
+		return Snapshot{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return Snapshot{}, fmt.Errorf("%w: BAS CaptureService returned HTTP %d", ErrCaptureUnavailable, resp.StatusCode)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := readCaptureResponse(resp.Body, maxCaptureResponseBytes)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("%w: read BAS CaptureService response: %v", ErrCaptureUnavailable, err)
+		return Snapshot{}, err
 	}
 	var decoded struct {
 		AccessibilityJSON      string `json:"accessibility_json"`
@@ -180,6 +188,66 @@ func (c BASCapturer) CaptureAccessibility(ctx context.Context, target CaptureTar
 		Outcome:                   decoded.Readiness.Outcome,
 	}
 	return snapshot, nil
+}
+
+// A scenario matrix can legitimately exceed BAS's bounded capture rate. A
+// 429 is safe to retry because admission rejects it before starting a capture.
+func (c BASCapturer) captureWithRetry(ctx context.Context, request *http.Request) (*http.Response, error) {
+	for attempt := 0; attempt < 15; attempt++ {
+		token, err := c.Tokens.Token(ctx)
+		if err != nil || strings.TrimSpace(token) == "" {
+			return nil, fmt.Errorf("%w: BAS capture service identity is unavailable", ErrCaptureUnavailable)
+		}
+		current := request.Clone(ctx)
+		current.Header.Set("Authorization", "Bearer "+token)
+		if request.GetBody != nil {
+			current.Body, err = request.GetBody()
+			if err != nil {
+				return nil, fmt.Errorf("%w: recreate BAS capture request", ErrCaptureUnavailable)
+			}
+		}
+		response, err := c.captureHTTPClient().Do(current)
+		if err != nil {
+			return nil, fmt.Errorf("%w: call BAS CaptureService: %v", ErrCaptureUnavailable, err)
+		}
+		if response.StatusCode != http.StatusTooManyRequests || attempt == 14 {
+			return response, nil
+		}
+		delay := captureRetryDelay(response.Header.Get("Retry-After"))
+		response.Body.Close()
+		if c.RetryWait != nil {
+			if err := c.RetryWait(ctx, delay); err != nil {
+				return nil, fmt.Errorf("%w: BAS capture retry interrupted: %w", ErrCaptureUnavailable, err)
+			}
+		} else {
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
+				return nil, fmt.Errorf("%w: BAS capture retry interrupted: %w", ErrCaptureUnavailable, ctx.Err())
+			case <-timer.C:
+			}
+		}
+	}
+	return nil, fmt.Errorf("%w: BAS capture retries exhausted", ErrCaptureUnavailable)
+}
+
+func captureRetryDelay(value string) time.Duration {
+	if seconds, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && seconds > 0 {
+		return time.Duration(min(seconds, 60)) * time.Second
+	}
+	if retryAt, err := http.ParseTime(value); err == nil {
+		delay := time.Until(retryAt)
+		if delay > 0 {
+			return min(delay, 60*time.Second)
+		}
+	}
+	return 5 * time.Second
 }
 
 // parseCaptureMilliseconds accepts standard JSON numbers and the quoted int64

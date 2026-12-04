@@ -22,6 +22,8 @@ type VersionProof struct {
 	ReportID string
 	// Reused reports that a current persisted report answered, with no run.
 	Reused bool
+	// VerifyCurrent rechecks the measured inputs immediately before freezing the draft.
+	VerifyCurrent func(context.Context) error
 	// Failures names each result that did not pass, as "stage subject: message".
 	Failures []string
 }

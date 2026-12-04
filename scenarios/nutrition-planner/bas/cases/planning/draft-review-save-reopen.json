@@ -53,6 +53,18 @@
       }
     },
     {
+      "id": "open-plan-tools",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/weekActions.tools"
+        },
+        "metadata": {
+          "label": "Open plan tools"
+        }
+      }
+    },
+    {
       "id": "draft",
       "action": {
         "type": "ACTION_TYPE_CLICK",

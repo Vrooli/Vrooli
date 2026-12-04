@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ScheduleMealLink } from "./ScheduleMealLink";
-import { mealBlockURL, mealCalendarTargetFromConfig } from "./mealCalendar";
+import { mealBlockURL, mealCalendarTargetFromConfig, prepHandoffURL } from "./mealCalendar";
 import { renderWithProviders, requireValue } from "../../test-utils";
 import { strings } from "../../consts/strings";
 
@@ -48,5 +48,25 @@ describe("ScheduleMealLink", () => {
     renderWithProviders(<ScheduleMealLink calendarURL="https://planner.example.test" {...meal} kind="prep" />);
     const link = screen.getByRole("link", { name: strings.mealCalendar.schedulePrep });
     expect(new URL(requireValue(link.getAttribute("href"), "prep schedule link href")).hash).toContain("kind=prep");
+  });
+
+  it("replays the same active prep delivery from a browser in another timezone", () => {
+    const slot = { date: meal.date, slotName: "dinner", objectId: "saved-prep", activeMinutes: 10 };
+    const snapshot = {
+      revision: "plan-1", sequence: 1, validatedAt: "2026-11-04T00:00:00Z",
+      validUntil: "2026-11-14T00:00:00Z", meals: [slot],
+    };
+    const settings = new Intl.DateTimeFormat().resolvedOptions();
+    const timezone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
+    try {
+      timezone.mockReturnValue({ ...settings, timeZone: "America/Los_Angeles" });
+      const first = requireValue(prepHandoffURL("https://planner.example.test", snapshot, slot), "active prep link");
+      timezone.mockReturnValue({ ...settings, timeZone: "Asia/Tokyo" });
+      expect(prepHandoffURL("https://planner.example.test", snapshot, slot)).toBe(first);
+      const delivery = new URLSearchParams(new URL(first).hash.slice(1)).get("source-intent");
+      expect(JSON.parse(requireValue(delivery, "active prep delivery")).intent.timing).toEqual({ preferredLocalDate: meal.date });
+    } finally {
+      timezone.mockRestore();
+    }
   });
 });

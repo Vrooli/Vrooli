@@ -85,6 +85,28 @@ const expectationFailure = (document, queries, expectation, env) => {
         return "expected visible children to remain on one row";
       }
     }
+    if (expectation.contentSelector || expectation.minInset !== undefined || expectation.centered) {
+      const content = expectation.contentSelector && node.querySelector(expectation.contentSelector);
+      if (!content || !visible(content, document)) return "expected visible layout content";
+      const inner = content.getBoundingClientRect();
+      const insets = [
+        inner.left - rect.left, rect.right - inner.right,
+        inner.top - rect.top, rect.bottom - inner.bottom,
+      ];
+      if (expectation.minInset !== undefined && insets.some((inset) => inset < expectation.minInset - 0.5)) {
+        return `expected at least ${expectation.minInset}px of inset on every edge; measured ${insets.join(", ")}px (left, right, top, bottom)`;
+      }
+      if (expectation.centered && (Math.abs(insets[0] - insets[1]) > 2 || Math.abs(insets[2] - insets[3]) > 2)) {
+        return "expected layout content to be centered on both axes";
+      }
+    }
+    if (expectation.ellipsized) {
+      const style = document.defaultView.getComputedStyle(node);
+      if (style.whiteSpace !== "nowrap" || style.overflowX !== "hidden" || style.textOverflow !== "ellipsis" ||
+          node.clientWidth === 0 || node.scrollWidth <= node.clientWidth + 1) {
+        return "expected a constrained single-line label with ellipsis";
+      }
+    }
     if (expectation.noOverflow && node.scrollWidth > node.clientWidth + 1) return "expected layout target not to overflow horizontally";
     return "";
   }

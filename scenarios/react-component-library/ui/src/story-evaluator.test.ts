@@ -77,4 +77,46 @@ describe("shared preview story evaluator", () => {
     expect(result.passed).toBe(true);
     expect(result.failures).toEqual([]);
   });
+
+  it.each([
+    { left: 10, right: 90, failure: undefined },
+    { left: 4, right: 84, failure: "expected layout content to be centered on both axes" },
+    { left: 0, right: 100, failure: "expected at least 3px of inset" },
+  ])("checks centered content with inset ($left to $right)", async ({ left, right, failure }) => {
+    document.body.innerHTML = '<button><span>Save</span></button>';
+    const button = document.querySelector("button")!;
+    button.getBoundingClientRect = () => DOMRect.fromRect({ width: 100, height: 40 });
+    button.firstElementChild!.getBoundingClientRect = () =>
+      DOMRect.fromRect({ x: left, y: 10, width: right - left, height: 20 });
+
+    const result = await runStory(
+      {
+        kind: "component",
+        interactions: [],
+        expect: [{ kind: "layout", selector: "button", contentSelector: "span", minInset: 3, centered: true }],
+      },
+      { document, window },
+      { ...jsdomEnv, skipKinds: new Set(), queries: testingLibraryDOM },
+    );
+
+    expect(result.passed).toBe(failure === undefined);
+    if (failure) expect(result.failures[0]?.message).toContain(failure);
+  });
+
+  it.each([80, 180])("requires real truncation for an ellipsized label (%dpx)", async (scrollWidth) => {
+    document.body.innerHTML = '<span style="overflow-x: hidden; white-space: nowrap; text-overflow: ellipsis">Save changes</span>';
+    const label = document.querySelector("span")!;
+    Object.defineProperties(label, {
+      clientWidth: { value: 80 },
+      scrollWidth: { value: scrollWidth },
+    });
+
+    const result = await runStory(
+      { kind: "component", interactions: [], expect: [{ kind: "layout", selector: "span", ellipsized: true }] },
+      { document, window },
+      { ...jsdomEnv, skipKinds: new Set(), queries: testingLibraryDOM },
+    );
+
+    expect(result.passed).toBe(scrollWidth > 80);
+  });
 });

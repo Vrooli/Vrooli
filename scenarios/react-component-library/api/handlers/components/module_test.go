@@ -176,6 +176,7 @@ func setupIngestModule(t *testing.T, reader internalcomponents.ScenarioSourceRea
 // proverRecorder answers each component-test request from its scripted
 // outcomes and records which versions were proven, in order.
 type proverRecorder struct {
+	verify  func(context.Context) error
 	failing map[string][]string
 	proven  []string
 }
@@ -183,7 +184,7 @@ type proverRecorder struct {
 func (p *proverRecorder) ProveVersion(_ context.Context, libraryID, version string) (internalcomponents.VersionProof, error) {
 	p.proven = append(p.proven, libraryID+"@"+version)
 	failures := p.failing[version]
-	return internalcomponents.VersionProof{Passed: len(failures) == 0, ReportID: "ctr_" + version, Failures: failures}, nil
+	return internalcomponents.VersionProof{Passed: len(failures) == 0, ReportID: "ctr_" + version, Failures: failures, VerifyCurrent: p.verify}, nil
 }
 
 func TestModule_AuthoringWorkflowUsesLibraryIDAndPublishesOnlyAfterCheck(t *testing.T) {
@@ -222,6 +223,20 @@ func TestModule_AuthoringWorkflowUsesLibraryIDAndPublishesOnlyAfterCheck(t *test
 	require.Contains(t, rw.Body.String(), "declared_behavior Opens: expected role button")
 	require.NoDirExists(t, filepath.Join(root, "components", "Button", "versions", "1.1.0"))
 	require.Equal(t, []string{"react-component-library:Button@1.1.0-draft.1"}, prover.proven)
+
+	prover.failing = nil
+	prover.proven = nil
+	prover.verify = func(context.Context) error {
+		return internalcomponents.ErrDraftProofFailed{LibraryID: "react-component-library:Button", Version: "1.1.0-draft.1",
+			ReportID: "ctr_1.1.0-draft.1", Failures: []string{"draft or browser validation inputs changed before publication"}}
+	}
+	rw = callConnect(r, authoringconnect.ComponentAuthoringServicePublishComponentVersionProcedure,
+		`{"component":"react-component-library:Button"}`)
+	require.Equal(t, http.StatusBadRequest, rw.Code, rw.Body.String())
+	require.Contains(t, rw.Body.String(), "changed before publication")
+	require.NoDirExists(t, filepath.Join(root, "components", "Button", "versions", "1.1.0"))
+	require.Len(t, prover.proven, 1)
+	prover.verify = nil
 
 	prover.failing = nil
 	prover.proven = nil

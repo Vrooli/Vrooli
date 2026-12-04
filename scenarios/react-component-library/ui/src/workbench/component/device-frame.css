@@ -204,3 +204,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+.df[data-device-color-scheme="light"] .df-home {
+  background: rgba(15, 23, 42, 0.65);
+}

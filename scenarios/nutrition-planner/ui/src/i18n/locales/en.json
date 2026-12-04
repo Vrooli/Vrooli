@@ -57,6 +57,8 @@
     "collectionTitle": "Your meals",
     "collectionHelp": "Keep the recipes and rough notes you want close.",
     "exploreMeals": "Explore meals",
+    "tools": "Meal tools",
+    "recipeTools": "Actions for {{name}}",
     "addMeal": "Add a meal",
     "libraryEyebrow": "YOUR LIBRARY",
     "savedMeals": "Saved meals",
@@ -910,6 +912,10 @@
     "restoredShopping": "After undo · {{facts}}"
   },
   "week": {
+    "planTools": "Plan tools",
+    "backToPlanTools": "Back to plan tools",
+    "weekOverview": "Week overview",
+    "singleDay": "Single day",
     "checkoutBudget": {
       "heading": "Required checkout budget",
       "help": "Set a cap for this week’s draft. Nooch checks the estimated cost of grocery packages for these dates using recorded prices and stock.",
@@ -2723,6 +2729,8 @@
     "openTransfer": "Open backup and restore"
   },
   "mealCalendar": {
+    "reviewActivePrep": "Review active prep in Personal Planner",
+    "reviewRemovedPrep": "Review removed prep in Personal Planner",
     "scheduleCooking": "Schedule cooking in Personal Planner",
     "schedulePrep": "Schedule prep in Personal Planner"
   },

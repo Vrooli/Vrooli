@@ -133,6 +133,20 @@ afterEach(() => {
 });
 
 describe("InContextStage measurements", () => {
+  it("mounts BottomNav at the phone viewport edge and forwards the device inset", async () => {
+    renderStage({
+      asset: { ...asset, libraryId: "react-component-library:BottomNav", displayName: "BottomNav" },
+      device: "phone",
+    });
+
+    const dock = screen.getByTestId("in-context-device-dock");
+    const frame = await within(dock).findByTestId("fixture-iframe");
+    const url = new URL(frame.getAttribute("src")!);
+    expect(url.searchParams.get("deviceDock")).toBe("bottom");
+    expect(url.searchParams.get("safeBottom")).toBe("22");
+    expect(screen.getByTestId("in-context-page")).not.toContainElement(frame);
+  });
+
   it("announces the placement and reports measured rows", async () => {
     restores.push(stubProbeLayout());
     const { onReport } = renderStage();

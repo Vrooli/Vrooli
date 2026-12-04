@@ -36,6 +36,18 @@ func TestDescribePlaceNamesThePositionOfTheCallersOwnRun(t *testing.T) {
 	}
 }
 
+func TestPublishQueueNamesBothBrowserRuns(t *testing.T) {
+	for _, version := range []string{"1.1.0-draft.1", "1.1.0"} {
+		label := "rcl:Button@" + version
+		read := func(context.Context) (*componenttestsv1.GetComponentTestQueueResponse, error) {
+			return &componenttestsv1.GetComponentTestQueueResponse{Limit: 2, Entries: []*componenttestsv1.ComponentTestQueueEntry{entry(label, true, 0, true)}}, nil
+		}
+		if got, want := describeQueuePlace(context.Background(), read, true), "Publishing: browser checks running for "+label+"."; got != want {
+			t.Fatalf("running: %q, want %q", got, want)
+		}
+	}
+}
+
 // The line is written when the place changes, stays silent while it does not,
 // and a run that starts at once says nothing at all.
 func TestWatchQueuePrintsOnlyChangesAndStaysQuietWhenItStartsAtOnce(t *testing.T) {

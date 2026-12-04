@@ -5,7 +5,7 @@
  * correctly.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -44,13 +44,22 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.settingsPage.localeOption({ code: "ar" }))).toBeInTheDocument();
   });
 
-  it("renders the canonical nav links in both sidebar and bottom nav", async () => {
+  it("keeps every destination reachable and limits phone tabs to the primary destinations", async () => {
     renderShell();
     await screen.findByTestId(selectors.layout.sidebarLink({ key: "fleet" }));
     for (const { key } of NAV_ITEMS) {
       expect(screen.getByTestId(selectors.layout.sidebarLink({ key }))).toBeInTheDocument();
+    }
+    for (const key of ["fleet", "explorer", "evidence", "studio"] as const) {
       expect(screen.getByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).toBeInTheDocument();
     }
+    for (const key of ["findings", "settings"] as const) {
+      expect(screen.queryByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).not.toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByTestId(`${selectors.layout.shell}-menu`));
+    const menu = screen.getByTestId(`${selectors.layout.shell}-menu-panel`);
+    expect(within(menu).getByTestId(selectors.layout.sidebarLink({ key: "findings" }))).toHaveAttribute("href", "/findings");
+    expect(within(menu).getByTestId(selectors.layout.sidebarLink({ key: "settings" }))).toHaveAttribute("href", "/settings");
   });
 });
 

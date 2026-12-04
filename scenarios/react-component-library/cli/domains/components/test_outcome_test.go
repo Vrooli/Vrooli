@@ -20,8 +20,43 @@ import (
 
 type componentTestService struct {
 	componenttestsconnect.UnimplementedComponentTestsServiceHandler
-	response *componenttestsv1.RunComponentTestResponse
-	err      error
+	response    *componenttestsv1.RunComponentTestResponse
+	err         error
+	rerunCount  int
+	rerunReport *componenttestsv1.ComponentTestReport
+}
+
+func (s *componentTestService) RerunComponentTest(_ context.Context, req *connect.Request[componenttestsv1.RerunComponentTestRequest]) (*connect.Response[componenttestsv1.RerunComponentTestResponse], error) {
+	s.rerunCount++
+	if req.Msg.GetReportId() != "report-123" {
+		return nil, errors.New("unexpected report ID")
+	}
+	return connect.NewResponse(&componenttestsv1.RerunComponentTestResponse{Report: s.rerunReport}), nil
+}
+
+func TestComponentsTestFreshRerunsOnlyReusedEvidence(t *testing.T) {
+	for _, reused := range []bool{true, false} {
+		response := componentTestResponse("failed")
+		response.Reused = reused
+		svc := &componentTestService{response: response, rerunReport: componentTestResponse("passed").Report}
+		command, core := componentTestCommandHandler(t, svc)
+		ctx, out := cliapptest.NewCapturedRunContext(core, command.Args, cliapptest.TestRunContextOptions{
+			Positionals: map[string]string{"component-id": "templates.collection-page"},
+			Flags:       map[string]string{"version": "1.7.3", "fresh": "true"}, JSON: true,
+		})
+		err := command.RunCtx(ctx)
+		if reused {
+			require.NoError(t, err)
+			require.Equal(t, 1, svc.rerunCount)
+			var decoded componenttestsv1.RunComponentTestResponse
+			require.NoError(t, protojson.Unmarshal(out.Bytes(), &decoded))
+			require.Equal(t, "passed", decoded.GetReport().GetVerdict())
+			require.False(t, decoded.GetReused())
+		} else {
+			require.ErrorContains(t, err, "component test failed")
+			require.Zero(t, svc.rerunCount)
+		}
+	}
 }
 
 func (s *componentTestService) RunComponentTest(context.Context, *connect.Request[componenttestsv1.RunComponentTestRequest]) (*connect.Response[componenttestsv1.RunComponentTestResponse], error) {
@@ -66,7 +101,7 @@ func componentTestResponse(verdict string) *componenttestsv1.RunComponentTestRes
 			Id: "report-123", RootLibraryId: "templates.collection-page", RootVersion: "1.7.3",
 			Verdict: verdict, SourceRevision: "source-sha", Results: []*componenttestsv1.ComponentTestResult{{
 				Stage: "experience_evidence", AssetLibraryId: "templates.collection-page", Version: "1.7.3",
-				Verdict: verdict, Message: "story evidence retained", Remediation: "inspect the story result",
+				Subject: "service-catalog", Verdict: verdict, Message: "story evidence retained", Remediation: "inspect the story result",
 			}}, Artifacts: []*componenttestsv1.ComponentTestArtifact{{
 				Kind: "screenshot", Label: "desktop", StoryId: "service-catalog", AssetLibraryId: "templates.collection-page", Version: "1.7.3", Reference: "artifact://report-123/desktop.png",
 			}},
@@ -131,8 +166,13 @@ func TestComponentsTestCommandExitFollowsDurableReportAfterRendering(t *testing.
 				return
 			}
 			require.Contains(t, out, "Component test reused revision source-s since report report-123 ("+tc.verdict+").")
-			require.Contains(t, out, "experience_evidence")
-			require.Contains(t, out, "templates.collection-page@1.7.3")
+			require.NotContains(t, out, "components test-show")
+			if tc.verdict == "passed" {
+				require.Contains(t, out, "1 of 1 checks passed.")
+			} else {
+				require.Contains(t, out, "experience_evidence templates.collection-page@1.7.3 [service-catalog]")
+				require.Contains(t, out, "story evidence retained")
+			}
 		})
 	}
 }

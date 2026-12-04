@@ -1496,3 +1496,20 @@ is retained at
 reported 63 long files versus baseline 41 is therefore not re-certified for the
 current checkout. The measurable result here is one fewer >500-line production
 file among these edits; a fresh whole-scenario metric is still unavailable.
+
+## Work ladder — Button browser contract (2026-12-02)
+
+The PRD already calls for real-browser preview sweeps and component experience reconciliation. The draft had story obligations for long labels and icon layout, but the long-label assertion measured only the button's scroll width. This was an evidence gap. The new shared story assertions exposed actual alignment regressions in the browser.
+
+- Browser report `ctr_e1241ca855b968f0_95f0a542cd9e78067771740b` recorded off-center content for `size-icon`, `density-compact`, `start-icon`, and `overflow`. In the live harness, block-level flex on Button's content removed the extra line-box space.
+- The canonical Button experience spec pinned `2.2.15` and bound the action to an ID that neither release renders. The spec now points to release `2.2.16` and binds `controls.button`. Experience Manager reconciliation follows the exact story version in the canonical spec.
+- The final draft report `ctr_51ca99a7a7bbb653_95f0a542cd9e78067771740b` passed 272 checks. Chromium also passed the 37 story assertions at 390px and 1280px in both color schemes.
+- Experience Manager's pinned source walk now follows dependencies across asset roots, including Button's `VisualRecipes` foundation. Live validation no longer reports a Button source-graph warning. It still reports unavailable accessibility captures for Button and 10 errors on other experience specs.
+
+## Work ladder — grouped actions (2026-12-02)
+
+`ButtonGroup` supplies layout for caller-owned controls. `OverlayActionBar` owns action priority, a one-row footer, and overflow. Its visible actions previously duplicated Button styling. The overlay draft now uses published Button `2.2.17` for visible actions and the overflow trigger. Menu items retain their own role and treatment.
+
+- `ButtonGroup@1.2.2-draft.1` passed 25 checks in `ctr_b848e20bf48c1c69_95f0a542cd9e78067771740b`. `OverlayActionBar@1.0.4-draft.1` passed 61 in `ctr_8faf4dd5ebcaa31a_95f0a542cd9e78067771740b`.
+- A composite sheet has one active frame at a time. An assertion that queried the focused menu item was unreliable there. The sheet checks menu state. An isolated Chromium run checked keyboard navigation and focus return at 320 and 1280px in both themes.
+- Both group experience specs are draft. Released drawer versions and consumers using custom footer markup still use their existing action treatment. Scenario-wide Experience Manager validation reports 10 errors outside the two group specs.

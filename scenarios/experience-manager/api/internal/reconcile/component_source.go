@@ -157,12 +157,18 @@ func readComponentSourceGraph(report spec.Report, component spec.ComponentDocume
 	return strings.Join(parts, "\n"), nil
 }
 
-// versionEntrySource returns a catalog release's component source: its one
-// non-story TSX file.
+// versionEntrySource prefers the entry named for the asset. Older fixtures
+// may provide a single TSX file with a different name.
 func versionEntrySource(versionDir string) (string, error) {
 	entries, err := os.ReadDir(versionDir)
 	if err != nil {
 		return "", fmt.Errorf("read catalog version: %w", err)
+	}
+	assetName := filepath.Base(filepath.Dir(filepath.Dir(versionDir)))
+	for _, item := range entries {
+		if !item.IsDir() && (item.Name() == assetName+".tsx" || item.Name() == assetName+".ts") {
+			return filepath.Join(versionDir, item.Name()), nil
+		}
 	}
 	for _, item := range entries {
 		if item.IsDir() || item.Name() == "story.tsx" || !strings.HasSuffix(item.Name(), ".tsx") {
@@ -199,8 +205,31 @@ func resolveLibraryImport(versionDir, name, major string) (string, bool, error) 
 		if pin.LibraryID != "react-component-library:"+name || fmt.Sprint(pin.Major) != major || pin.Observed == "" {
 			continue
 		}
-		componentsDir := filepath.Dir(filepath.Dir(filepath.Dir(versionDir)))
-		entry, err := versionEntrySource(filepath.Join(componentsDir, name, "versions", pin.Observed))
+		root := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(versionDir))))
+		assetDirs, err := os.ReadDir(root)
+		if err != nil {
+			return "", false, fmt.Errorf("read catalog asset roots: %w", err)
+		}
+		var resolved string
+		for _, assetDir := range assetDirs {
+			if !assetDir.IsDir() {
+				continue
+			}
+			candidate := filepath.Join(root, assetDir.Name(), name, "versions", pin.Observed)
+			if _, err := os.Stat(candidate); os.IsNotExist(err) {
+				continue
+			} else if err != nil {
+				return "", false, fmt.Errorf("locate %s/%s: %w", name, pin.Observed, err)
+			}
+			if resolved != "" {
+				return "", false, fmt.Errorf("resolve %s/%s: pinned version %s occurs in multiple asset roots", name, major, pin.Observed)
+			}
+			resolved = candidate
+		}
+		if resolved == "" {
+			return "", false, fmt.Errorf("resolve %s/%s: pinned version %s was not found", name, major, pin.Observed)
+		}
+		entry, err := versionEntrySource(resolved)
 		if err != nil {
 			return "", false, fmt.Errorf("resolve %s/%s: %w", name, major, err)
 		}

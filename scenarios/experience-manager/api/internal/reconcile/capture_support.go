@@ -140,17 +140,26 @@ func unverifiableOutOfMatrixFindings(loc string, page spec.PageDocument, profile
 
 func unverifiableStateSetupFindings(loc string, page spec.PageDocument) []spec.Finding {
 	setups := map[string]bool{"default": true}
+	var findings []spec.Finding
 	for _, state := range page.States {
 		if state.ID != "" && hasStateSetup(state) {
 			setups[state.ID] = true
 		}
+		if state.Setup.SettleMs > 0 && hasMachineClaimForState(page, state.ID) {
+			findings = append(findings, spec.Finding{
+				Code: spec.CodeClaimUnverifiable, Severity: spec.SeverityInfo,
+				Message:   fmt.Sprintf("state %q declares a settle delay that the capture service does not apply after readiness", state.ID),
+				Locations: []string{loc}, Suggestion: "Use semantic readiness to establish the intended state; verify any additional timing requirement separately.",
+			})
+		}
 	}
-	var findings []spec.Finding
 	for _, claim := range page.Claims {
 		if claim.Tier != "machine" || len(claim.States) == 0 || isBaselineFloorType(claim.Type) {
 			continue
 		}
-		if claimTargetsState(claim, "default") {
+		// The distinct-state evaluator already reports its missing comparison
+		// when the default state is captured; avoid a duplicate finding.
+		if claim.Type == "state-distinct" && claimTargetsState(claim, "default") {
 			continue
 		}
 		var missing []string

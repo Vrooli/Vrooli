@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { CollectionPage } from "@vrooli/react-component-library/CollectionPage/1";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
+import { Ellipsis } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { createRecipe, listRecipes, setRecipeArchived, updateRecipe } from "../../api/recipes";
@@ -62,6 +65,7 @@ export function MealsPage() {
   const captureRoute = { pathname, search, hash: "#meal-name" };
   const [searchParams, setSearchParams] = useSearchParams();
   const composing = searchParams.get("compose") === "1";
+  const capturingRoutine = searchParams.get("routine") === "1";
   const query = searchParams.get("q") ?? "";
   const requestedFilter = searchParams.get("status");
   const selectedId = searchParams.get("selected");
@@ -73,6 +77,7 @@ export function MealsPage() {
   const recipeContext = recipeParams.size ? `?${recipeParams}` : "";
   const collectionParams = new URLSearchParams(searchParams);
   collectionParams.delete("compose");
+  collectionParams.delete("routine");
   const collectionRoute = { pathname, search: collectionParams.size ? `?${collectionParams}` : "" };
   const composerParams = new URLSearchParams(collectionParams);
   composerParams.set("compose", "1");
@@ -436,20 +441,31 @@ export function MealsPage() {
     }} />;
   }
 
-  return <section aria-labelledby={focusedCapture ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
-    {!focusedCapture && <>
-    <header className="meals-heading">
-      <div><p>{t(strings.meals.collectionEyebrow)}</p><h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1><span>{t(strings.meals.collectionHelp)}</span></div>
-      <div className="meals-collection-actions flex flex-wrap gap-2">
-        <Link to="/meals/explore" className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.meals.exploreMeals)}</Link>
-        <Link to={composerRoute} className="inline-flex min-h-11 items-center rounded border border-app-border bg-app-surface px-4 py-2 text-app-foreground hover:bg-app-surface-muted focus-visible:outline-app-focus">{t(strings.mealComposition.title)}</Link>
+  return <section aria-labelledby={focusedCapture || capturingRoutine ? undefined : "meals-heading"} className="meals-page" data-capture-selection={Boolean(savedRecipe)}>
+    {!focusedCapture && !capturingRoutine && <CollectionPage regions={{
+      header: <header className="meals-heading">
+      <h1 id="meals-heading" ref={collectionHeading} tabIndex={-1}>{t(strings.meals.collectionTitle)}</h1>
+      <div className="meals-collection-actions">
+        <Menu>
+          <MenuTrigger aria-label={t(strings.meals.tools)}><Ellipsis aria-hidden="true" /></MenuTrigger>
+          <MenuContent>
+            <MenuItem onSelect={() => navigate("/meals/explore")}>{t(strings.meals.exploreMeals)}</MenuItem>
+            <MenuItem onSelect={() => navigate(composerRoute)}>{t(strings.mealComposition.title)}</MenuItem>
+            <MenuItem onSelect={() => { const next = new URLSearchParams(collectionParams); next.set("routine", "1"); navigate({ pathname, search: `?${next}` }); }}>{t(strings.meals.routineTitle)}</MenuItem>
+          </MenuContent>
+        </Menu>
         <Link to={captureRoute} className="meals-add-link">{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link>
       </div>
-    </header>
-
-    <section className="meals-collection" aria-labelledby="saved-meals-heading">
+    </header>,
+      filters: <div className="meals-tools">
+        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">{t(strings.meals.searchLabel)}</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder={t(strings.meals.searchHint)} /></label>
+        <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
+          {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
+        </div>
+      </div>,
+      collection: <section className="meals-collection" aria-labelledby="saved-meals-heading">
       <div className="meals-collection-heading">
-        <div className={savedRecipe ? "sr-only" : undefined}><p className="meals-eyebrow">{t(strings.meals.libraryEyebrow)}</p><h2 id="saved-meals-heading">{t(strings.meals.savedMeals)}</h2></div>
+        <h2 id="saved-meals-heading" className="sr-only">{t(strings.meals.savedMeals)}</h2>
         <span className="meals-count" aria-live="polite">{state === "loading" ? t(strings.meals.loading) : t(strings.meals.savedCount, { shown: filteredRecipes.length, saved: recipes.length })}</span>
       </div>
       {savedRecipe && <div className="capture-notice capture-notice-saved" ref={savedNotice} tabIndex={-1}>
@@ -463,12 +479,6 @@ export function MealsPage() {
           ? <button type="button" onClick={() => openEditor(savedRecipe)}>{t(strings.meals.editRecipe, { name: savedRecipe.name })}</button>
           : <Link to={`/recipes/${encodeURIComponent(savedRecipe.id)}/revisions/${savedRecipe.revision}${recipeContext}`}>{t(strings.capture.openRecipe)}</Link>)}
       </div>}
-      <div className="meals-tools">
-        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">{t(strings.meals.searchLabel)}</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder={t(strings.meals.searchHint)} /></label>
-        <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
-          {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
-        </div>
-      </div>
       {state === "loading" && <p role="status" className="meals-empty">{t(strings.meals.loadingCollection)}</p>}
       {error && <p role="alert" className="meals-empty">{error}</p>}
       {archiveError && <p role="alert" className="capture-notice capture-notice-error">{archiveError}</p>}
@@ -497,26 +507,28 @@ export function MealsPage() {
           {recipe.sourceUrl && <p className="meal-card-source">{t(strings.meals.sourceSaved)} <span aria-hidden="true">↗</span></p>}
           <div className="meal-card-actions">
             {recipe.revision > 0n && <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}${recipeContext}`}>{t(strings.meals.openRecipe)} <span aria-hidden="true">→</span></Link>}
-            {!recipe.archived && <button type="button" aria-label={t(strings.meals.editRecipe, { name: recipe.name })} onClick={() => openEditor(recipe)}>{t(recipe.revision === 0n ? strings.capture.editDetails : strings.meals.edit)}</button>}
-            {recipe.revision > 0n && <button type="button" aria-label={t(strings.meals.downloadRecipePdf, { name: recipe.name })} onClick={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? t(strings.meals.exporting) : t(strings.meals.pdf)}</button>}
-            <button type="button" aria-label={t(recipe.archived ? strings.meals.restoreRecipe : strings.meals.archiveRecipe, { name: recipe.name })}
-              disabled={Boolean(changingArchiveId)} onClick={() => void changeArchive(recipe)}>
-              {t(recipe.archived ? strings.meals.restore : strings.meals.archive)}
-            </button>
+            <Menu>
+              <MenuTrigger aria-label={t(strings.meals.recipeTools, { name: recipe.name })}><Ellipsis aria-hidden="true" /></MenuTrigger>
+              <MenuContent>
+                {!recipe.archived && <MenuItem onSelect={() => openEditor(recipe)}>{t(strings.meals.editRecipe, { name: recipe.name })}</MenuItem>}
+                {recipe.revision > 0n && <MenuItem onSelect={() => void downloadPDF(recipe)} disabled={exportingId === recipe.id}>{exportingId === recipe.id ? t(strings.meals.exporting) : t(strings.meals.downloadRecipePdf, { name: recipe.name })}</MenuItem>}
+                <MenuItem disabled={Boolean(changingArchiveId)} onSelect={() => void changeArchive(recipe)}>
+                  {t(recipe.archived ? strings.meals.restoreRecipe : strings.meals.archiveRecipe, { name: recipe.name })}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </div>
         </div>
       </li>)}</ul>
-    </section>
-    </>}
+    </section>,
+    }} />}
 
-    {(focusedCapture || !savedRecipe || (savedRecipe.revision > 0n && savedRecipe.status !== "ready")) && <section className="meals-capture capture-workspace" data-review={Boolean(editingRecipe)} data-draft-review={editingDraft} aria-labelledby="capture-heading">
+    {focusedCapture && !capturingRoutine && <section className="meals-capture capture-workspace" data-review={Boolean(editingRecipe)} data-draft-review={editingDraft} aria-labelledby="capture-heading">
       <header className="capture-heading">
-        {focusedCapture
-          ? <h1 id="capture-heading" tabIndex={-1} ref={captureHeading}>{t(editingRecipe ? strings.capture.reviewRecipe : strings.capture.keepRecipe)}</h1>
-          : <h2 id="capture-heading">{t(strings.meals.quickCapture)}</h2>}
+        <h1 id="capture-heading" tabIndex={-1} ref={captureHeading}>{t(editingRecipe ? strings.capture.reviewRecipe : strings.capture.keepRecipe)}</h1>
         <p>{editingRecipe
           ? <>{editingRecipe.name} · {editingDraft ? t(strings.meals.draftStatus) : t(strings.recipe.revision, { revision: editingRecipe.revision.toString() })}</>
-          : query && focusedCapture ? t(strings.capture.returnSearch, { query }) : t(strings.meals.quickCaptureHelp)}</p>
+          : query ? t(strings.capture.returnSearch, { query }) : t(strings.meals.quickCaptureHelp)}</p>
       </header>
       {failedExtraction?.message && <div role="alert" className="capture-notice capture-notice-error capture-extraction-notice">
         <strong>{t(strings.capture.extractionFailed)}</strong>
@@ -565,10 +577,12 @@ export function MealsPage() {
       </form>
     </section>}
 
-    <FoodSourceCapture key={workspaceId} workspaceId={workspaceId} available={capabilities.nutrition}
+    {focusedCapture && <FoodSourceCapture key={workspaceId} workspaceId={workspaceId} available={capabilities.nutrition}
       onSave={(food) => setCatalog((current) => [food, ...current.filter((item) => item.id !== food.id || item.revision !== food.revision)])} />
+    }
 
-    {!focusedCapture && <section className="meals-capture" aria-labelledby="routine-capture-heading">
+    {capturingRoutine && <section className="meals-capture" aria-labelledby="routine-capture-heading">
+      <Link to={collectionRoute}>{t(strings.actions.cancel)}</Link>
       <h2 id="routine-capture-heading">{t(strings.meals.routineTitle)}</h2>
       <p>{t(strings.meals.routineHelp)}</p>
       <label htmlFor="routine-source">{t(strings.meals.routineInput)}</label>

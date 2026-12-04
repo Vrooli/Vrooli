@@ -64,13 +64,23 @@ func TestCreateVersionStampsTheStylesheetKeyVersion(t *testing.T) {
 	require.Equal(t, "1.5.1", literals[0].Version)
 }
 
-func TestStampStyleSheetVersionsCoversCompanionIdentities(t *testing.T) {
+func TestStampAssetIdentityVersionsCoversCompanionIdentities(t *testing.T) {
 	source := `/**
  * @libraryId react-component-library:code-block
  */
 export const CodeBlock = () => <StyleSheet libraryId="react-component-library:code-block" version="0.4.0" css={styles} />;`
-	got := StampStyleSheetVersions(source, "react-component-library:markdown-renderer", "0.5.1")
+	got := StampAssetIdentityVersions(source, "react-component-library:markdown-renderer", "0.5.1")
 	literals := SelfStyleSheetVersions(got, "react-component-library:code-block")
 	require.Len(t, literals, 1)
 	require.Equal(t, "0.5.1", literals[0].Version)
+}
+
+func TestStampAssetIdentityVersionsUpdatesOnlyTheOwningRuntimeIdentity(t *testing.T) {
+	source := `<div data-rcl-library-id="react-component-library:CollectionPage" data-rcl-library-version="1.7.5" />
+<div data-rcl-library-id="react-component-library:Other" data-rcl-library-version="2.0.0" />`
+	got := StampAssetIdentityVersions(source, "react-component-library:CollectionPage", "1.7.6")
+	require.Contains(t, got, `data-rcl-library-id="react-component-library:CollectionPage" data-rcl-library-version="1.7.6"`)
+	require.Contains(t, got, `data-rcl-library-id="react-component-library:Other" data-rcl-library-version="2.0.0"`)
+	require.Empty(t, runtimeIdentityProblem(got, "react-component-library:CollectionPage", "1.7.6"))
+	require.NotEmpty(t, runtimeIdentityProblem(got, "react-component-library:CollectionPage", "1.7.7"))
 }

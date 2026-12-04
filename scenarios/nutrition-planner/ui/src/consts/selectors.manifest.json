@@ -93,6 +93,10 @@
       "testId": "page-transfer",
       "selector": "[data-testid=\"page-transfer\"]"
     },
+    "weekActions.tools": {
+      "testId": "week-plan-tools",
+      "selector": "[data-testid=\"week-plan-tools\"]"
+    },
     "weekActions.replan": {
       "testId": "week-replan",
       "selector": "[data-testid=\"week-replan\"]"
@@ -164,6 +168,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "b705a1e46b69b11229086dab4a7f16dc219d56980f6a34d874f4e15cf1bdbdbd"
+    "ui/src/consts/selectors.ts": "4dd8d3a32751071e25369986c6a569f80a7f13ae470cf7ec88cf04e87f9df00f"
   }
 }

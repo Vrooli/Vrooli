@@ -462,7 +462,7 @@ func (s *FSContentStore) InitializeComponent(_ context.Context, in InitializeCom
 			}
 		}
 		if isSourceFile(file.Path) {
-			body = StampStyleSheetVersions(body, libraryID, version)
+			body = StampAssetIdentityVersions(body, libraryID, version)
 		}
 		path := filepath.Join(filepath.Dir(sourceAbs), file.Path)
 		if err := s.writeAtomic(path, []byte(body), 0o600); err != nil {
@@ -620,7 +620,7 @@ func (s *FSContentStore) CreateVersion(_ context.Context, c Component, in Create
 		if isSourceFile(file.Path) {
 			// The stylesheet key literal is part of the version's identity,
 			// like the header (stylesheet_identity.go).
-			body = StampStyleSheetVersions(body, c.LibraryID, version)
+			body = StampAssetIdentityVersions(body, c.LibraryID, version)
 		}
 		if file.IsEntry {
 			body = strings.TrimSpace(body)

@@ -250,6 +250,7 @@ func (h *authoringConnectHandler) PublishComponentVersion(ctx context.Context, r
 		return nil, connect.NewError(connect.CodeFailedPrecondition, components.ErrDraftProofFailed{LibraryID: checked.Component.LibraryID, Version: checked.Version, ReportID: draftProof.ReportID, Failures: draftProof.Failures})
 	}
 	request.DraftVersion = checked.Version
+	request.VerifyDraftProof = draftProof.VerifyCurrent
 	out, err := h.deps.Authoring.PublishComponentVersion(ctx, request)
 	if err != nil {
 		return nil, components.ToConnectError(err)

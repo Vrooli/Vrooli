@@ -48,6 +48,15 @@ func (p *VersionProver) ProveVersion(ctx context.Context, libraryID, version str
 		}
 	}
 	proof := components.VersionProof{Passed: report.Verdict == domain.VerdictPassed, ReportID: report.ID, Reused: reused}
+	proof.VerifyCurrent = func(ctx context.Context) error {
+		if p.handler.service.Currency(ctx)(report).Current {
+			return nil
+		}
+		return components.ErrDraftProofFailed{
+			LibraryID: libraryID, Version: version, ReportID: report.ID,
+			Failures: []string{"draft or browser validation inputs changed before publication"},
+		}
+	}
 	for _, result := range report.Results {
 		if result.Verdict == domain.VerdictPassed {
 			continue

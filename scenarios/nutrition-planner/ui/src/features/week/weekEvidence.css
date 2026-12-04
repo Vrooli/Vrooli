@@ -125,7 +125,6 @@
 }
 
 .week-other-nutrition > details { padding-inline-start: .65rem; }
-.week-date-strip button small { color: var(--color-muted-foreground); font-size: .7rem; }
 
 .week-prep .week-prep-meal-overview > summary {
   display: list-item;
@@ -140,93 +139,18 @@
 .week-prep-meal-overview > summary small { color: var(--color-muted-foreground); font-size: .75rem; }
 .week-prep-meal-expanded { display: grid; gap: .375rem; padding: .7rem .5rem .4rem; }
 
-.is-desktop-evidence .week-heading-actions > details {
-  min-block-size: 44px;
-  padding: 0;
-}
-
-.is-desktop-evidence .week-heading-actions > details > summary {
-  min-block-size: 42px;
-  padding: 0 .75rem;
-  align-content: center;
-}
-
 @media (max-width: 900px) {
   .week-nutrition-layout { grid-template-columns: minmax(0, 1fr); }
-  .week-date-strip button small { display: none; }
 }
 
 @media (max-width: 639px) {
   .app-page-frame:has(.is-phone-evidence) { padding-block-start: .75rem; }
   .week-page.is-phone-evidence { gap: .65rem; }
-  .is-phone-evidence .week-page-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: .5rem;
-  }
-  .is-phone-evidence .week-heading-title :is(h1,h2) { font-size: clamp(1.55rem, 7vw, 2rem); }
-  .is-phone-evidence .week-save-button { grid-column: 1 / -1; }
-  .is-phone-evidence .week-selected-date { display: none; }
-  .is-phone-evidence :is(.week-view-tabs, .week-range-tabs) { padding: 0; }
-  .is-phone-evidence :is(.week-view-tabs, .week-range-tabs, .week-date-strip, .week-scope-tabs) button { min-height: 44px; }
+  .is-phone-evidence .week-scope-tabs button { min-height: 44px; }
   .is-phone-evidence .week-prep-meal:has(> .week-prep-meal-overview) { padding-block: .3rem; }
   .is-phone-evidence .week-prep > .week-evidence-list > li { padding-block: .65rem; }
   .is-phone-evidence .week-prep > .week-evidence-list > li:first-child { padding-block-start: 0; }
   .is-phone-evidence .week-nutrition-status { margin-block-end: .65rem; padding: .65rem .75rem; }
   .is-phone-evidence .week-nutrition-rail .week-nutrition-status h2 { font-size: 1.2rem; }
   .is-phone-evidence .week-nutrition-day > ol > li { padding-block: .4rem; }
-}
-.week-pdf-picker {
-  position: relative;
-}
-
-.week-pdf-picker > summary {
-  display: grid;
-  justify-items: center;
-  align-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.week-pdf-picker > summary::-webkit-details-marker {
-  display: none;
-}
-
-.week-phone-tools .week-pdf-picker > summary,
-.is-board-meals .week-pdf-picker > summary {
-  inline-size: 44px;
-  padding-inline: 0;
-}
-
-.week-pdf-options {
-  position: absolute;
-  z-index: 5;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-end: 0;
-  display: grid;
-  inline-size: max-content;
-  min-inline-size: 120px;
-  max-inline-size: min(200px, 55vw);
-  padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
-}
-
-.week-pdf-options button {
-  min-block-size: 44px;
-  padding: 8px 10px;
-  text-align: start;
-}
-
-.week-pdf-options button:hover {
-  background: var(--color-surface-muted);
-}
-
-.week-phone-tools .week-pdf-options {
-  inset-inline-start: 0;
-  inset-inline-end: auto;
 }

@@ -64,6 +64,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "pill"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "primary",
@@ -362,6 +369,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "icon"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "size-icon",
@@ -400,6 +414,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "compact"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "density-compact",
@@ -437,6 +458,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "square"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "shape-square",
@@ -479,6 +507,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "lg"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "start-icon",
@@ -518,6 +553,26 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "true"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-pressable-pending]",
+          "centered": true,
+          "minInset": 3,
+          "noOverflow": true
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-pressable-pending] > span:last-child",
+          "noOverflow": true,
+          "minWidth": 2
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-pressable-spinner]",
+          "minWidth": 8,
+          "minHeight": 8
         }
       ],
       "id": "pending",
@@ -559,6 +614,13 @@
           "kind": "attribute",
           "selector": "[data-rcl-button]",
           "value": "true"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
         }
       ],
       "id": "disabled",
@@ -613,18 +675,35 @@
         "density": "comfortable",
         "shape": "pill",
         "size": "md",
-        "variant": "primary"
+        "variant": "primary",
+        "style": {
+          "inlineSize": "12rem"
+        },
+        "iconName": "arrowEnd"
       },
       "description": "A label longer than the control stays on one line and is cut with an ellipsis instead of spilling or breaking.",
       "expect": [
         {
           "kind": "role",
-          "role": "button"
+          "role": "button",
+          "name": "Review and apply all pending workspace configuration changes to /var/lib/workspace/configuration/pending/changes-2026-11-26.json"
         },
         {
           "kind": "layout",
           "noOverflow": true,
           "selector": "[data-rcl-button]"
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-rcl-button]",
+          "contentSelector": "[data-rcl-button-content]",
+          "minInset": 3,
+          "centered": true
+        },
+        {
+          "kind": "layout",
+          "selector": "[data-control-slot=\"label\"]",
+          "ellipsized": true
         }
       ],
       "id": "overflow",
@@ -1452,7 +1531,7 @@
           "module": "./story.tsx"
         }
       },
-      "description": "An icon button with an absolutely positioned unread count in its corner: the count stays whole on one line and is not clipped by the label slot.",
+      "description": "An icon action with an unread count overlaid on its icon. The accessible button name includes the count.",
       "expect": [
         {
           "kind": "role",

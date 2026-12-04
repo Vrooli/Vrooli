@@ -9,6 +9,7 @@ import (
 
 // RegistryDeps wires runtime seams needed by checks.
 type RegistryDeps struct {
+	RepoRoot               string
 	EvidenceRepository     reconcile.EvidenceRepository
 	Capturer               reconcile.Capturer
 	GeometryEvaluator      reconcile.GeometryEvaluator
@@ -27,6 +28,6 @@ func Registry(deps ...RegistryDeps) []Check {
 		StateCoverageCheck{},
 		OracleCoverageCheck{},
 		attestation.Check{Repository: d.AttestationRepository, Now: d.AttestationCurrentTime},
-		reconcile.Check{Capturer: d.Capturer, Repository: d.EvidenceRepository, GeometryEvaluator: d.GeometryEvaluator},
+		reconcile.Check{RepoRoot: d.RepoRoot, Capturer: d.Capturer, Repository: d.EvidenceRepository, GeometryEvaluator: d.GeometryEvaluator},
 	}
 }

@@ -1,12 +1,12 @@
 {
-  "$schema": "../../../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
   "kind": "experience-component",
   "schemaVersion": "1.1.0",
   "component": {
     "id": "button",
     "title": "Button",
     "purpose": "Provide a token-bound action control whose accessible name, spacing, state treatment, and size remain consistent across reuse.",
-    "storyRef": "../../library/components/Button/versions/2.2.15/story.json"
+    "storyRef": "../../library/components/Button/versions/2.2.17/story.json"
   },
   "states": [
     {
@@ -105,7 +105,7 @@
   "bindings": {
     "elements": {
       "action": {
-        "testid": "button-action"
+        "testid": "controls.button"
       },
       "icon": {
         "testid": "button-icon"

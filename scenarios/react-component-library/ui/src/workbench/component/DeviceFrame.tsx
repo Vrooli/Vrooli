@@ -23,6 +23,7 @@ export interface DeviceFrameProps {
   selected?: boolean;
   /** Draw the safe-area and thumb-zone instruments over the viewport. */
   guides?: boolean;
+  colorScheme?: "light" | "dark";
   /** Show the device status bar inside the frame. Defaults to true off desktop. */
   statusBar?: boolean;
   /** Show the hardware island. Defaults to true on phones. */
@@ -53,6 +54,7 @@ export function DeviceFrame({
   url = "app.vrooli.local",
   selected = false,
   guides = false,
+  colorScheme,
   statusBar = DEFAULT_STATUS_BAR[device],
   island = device === "phone",
   onSelect,
@@ -79,6 +81,7 @@ export function DeviceFrame({
     <div
       className={`df df--${device}${selected ? " is-selected" : ""}`}
       data-device={device}
+      data-device-color-scheme={colorScheme}
       data-testid="device-frame"
       style={style}
     >

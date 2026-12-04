@@ -2,11 +2,32 @@ package reconcile
 
 // Snapshot is the normalized BAS accessibility snapshot contract.
 type Snapshot struct {
-	Contract      string        `json:"contract"`
-	URL           string        `json:"url"`
-	ScreenshotRef string        `json:"-"`
-	Timing        CaptureTiming `json:"-"`
-	Root          AXNode        `json:"root"`
+	Contract            string                         `json:"contract"`
+	URL                 string                         `json:"url"`
+	ScreenshotRef       string                         `json:"-"`
+	Timing              CaptureTiming                  `json:"-"`
+	Root                AXNode                         `json:"root"`
+	CollectionLayouts   *[]CollectionLayoutObservation `json:"collectionLayouts,omitempty"`
+	NavigationDiscovery *NavigationDiscovery           `json:"navigationDiscovery,omitempty"`
+}
+
+type NavigationDiscovery struct {
+	Paths     []string `json:"paths"`
+	Truncated bool     `json:"truncated"`
+}
+
+// CollectionLayoutObservation is geometry captured independently of the AX
+// tree, whose ignored nodes do not preserve RCL collection boundaries.
+type CollectionLayoutObservation struct {
+	ComponentID            string   `json:"componentId,omitempty"`
+	ComponentVersion       string   `json:"componentVersion,omitempty"`
+	ResultTop              *float64 `json:"resultTop,omitempty"`
+	ResultBottom           *float64 `json:"resultBottom,omitempty"`
+	ViewportTop            float64  `json:"viewportTop"`
+	ViewportBottom         float64  `json:"viewportBottom"`
+	AtScrollStart          bool     `json:"atScrollStart"`
+	TrailingForms          int      `json:"trailingForms"`
+	TrailingActionSections *int     `json:"trailingActionSections"`
 }
 
 // CaptureTiming is the timing reported by Browser Automation Studio for one

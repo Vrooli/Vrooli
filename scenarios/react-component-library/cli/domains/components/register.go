@@ -29,7 +29,8 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"ComponentTestsService.RunComponentTest": cliapp.ProtoMutationOutcome(h.testCall, h.testReport, func(_ cliapp.OperationContext, resp *componenttestsv1.RunComponentTestResponse) error {
 			return testOutcome(resp)
 		}),
-		"index": {Run: h.index},
+		"index":               {Run: h.index},
+		"draft-publish-batch": {Run: h.versionPublishBatch},
 		"ComponentTestsService.SweepComponentTests": cliapp.ProtoListOutcome(h.sweepCall, func(_ cliapp.OperationContext, msg *componenttestsv1.SweepComponentTestsResponse) cliapp.ListReport {
 			return sweepListReport(msg.GetSweep(), msg.GetJoined())
 		}, func(resp *componenttestsv1.SweepComponentTestsResponse) error { return sweepOutcome(resp.GetSweep()) }),

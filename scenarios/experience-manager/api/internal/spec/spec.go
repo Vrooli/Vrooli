@@ -93,6 +93,23 @@ func IsFindingCode(code string) bool {
 	return false
 }
 
+// ValidationStatus preserves uncertainty when runtime evidence is unavailable.
+func ValidationStatus(findings []Finding) string {
+	degraded := false
+	for _, finding := range findings {
+		if finding.Severity == SeverityError {
+			return "FAILED"
+		}
+		if finding.Code == CodeCaptureUnavailable || finding.Code == CodeClaimUnverifiable {
+			degraded = true
+		}
+	}
+	if degraded {
+		return "DEGRADED"
+	}
+	return "PASSED"
+}
+
 // Report is the parser-facing contract result for one scenario.
 type Report struct {
 	Scenario        string
@@ -465,9 +482,6 @@ func ParseScenario(scenarioDir string) (Report, error) {
 	for id, page := range spec.Pages {
 		report.PageDepths[id] = ComputeDepth(page, spec)
 	}
-	for id, component := range spec.Components {
-		report.ComponentDepths[id] = ComputeComponentDepth(component)
-	}
 	SortFindings(report.Findings)
 	return report, nil
 }
@@ -575,8 +589,7 @@ func parseIndex(report *Report, path string) IndexDocument {
 func parseListedDocuments(report *Report, spec *ScenarioSpec) {
 	for _, ref := range spec.Index.Pages {
 		var page PageDocument
-		path := filepath.Join(spec.ExperienceDir, filepath.FromSlash(ref.Path))
-		if !decodeDoc(report, path, &page) {
+		if !decodeReferencedDoc(report, spec.ExperienceDir, "page", ref.Path, &page) {
 			continue
 		}
 		if page.Page.ID != "" {
@@ -585,8 +598,7 @@ func parseListedDocuments(report *Report, spec *ScenarioSpec) {
 	}
 	for _, ref := range spec.Index.Journeys {
 		var journey JourneyDocument
-		path := filepath.Join(spec.ExperienceDir, filepath.FromSlash(ref.Path))
-		if !decodeDoc(report, path, &journey) {
+		if !decodeReferencedDoc(report, spec.ExperienceDir, "journey", ref.Path, &journey) {
 			continue
 		}
 		if journey.Journey.ID != "" {
@@ -595,14 +607,61 @@ func parseListedDocuments(report *Report, spec *ScenarioSpec) {
 	}
 	for _, ref := range spec.Index.Components {
 		var component ComponentDocument
-		path := filepath.Join(spec.ExperienceDir, filepath.FromSlash(ref.Path))
-		if !decodeDoc(report, path, &component) {
+		if !decodeReferencedDoc(report, spec.ExperienceDir, "component", ref.Path, &component) {
 			continue
 		}
 		if component.Component.ID != "" {
 			spec.Components[component.Component.ID] = component
 		}
 	}
+}
+
+func decodeReferencedDoc(report *Report, experienceDir, kind, ref string, out any) bool {
+	if !validDocumentRefPath(kind, ref) {
+		return false // checkDocRefs reports the invalid index entry.
+	}
+	path, ok := resolvedDocumentPath(report, experienceDir, kind, ref)
+	return ok && decodeDoc(report, path, out)
+}
+
+// Match the index schema before touching a referenced document. Keeping this
+// check shared with index validation avoids accepting traversal-shaped paths.
+func validDocumentRefPath(kind, ref string) bool {
+	prefix := kind + "s/"
+	if !strings.HasPrefix(ref, prefix) || !strings.HasSuffix(ref, ".json") {
+		return false
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(ref, prefix), ".json")
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// Follow ordinary in-tree symlinks but do not interpret documents redirected
+// outside their declared experience directory. Missing files are left to the
+// normal document reader so its diagnostic remains specific.
+func resolvedDocumentPath(report *Report, experienceDir, kind, ref string) (string, bool) {
+	path := filepath.Join(experienceDir, filepath.FromSlash(ref))
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path, true
+	}
+	root, err := filepath.EvalSymlinks(experienceDir)
+	if err != nil {
+		return path, true
+	}
+	relative, err := filepath.Rel(root, resolved)
+	if err != nil || !strings.HasPrefix(filepath.ToSlash(relative), kind+"s/") {
+		report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("%s document %q resolves outside its experience directory", kind, ref), "experience/index.json", "Keep the referenced document within its declared experience directory.")
+		return "", false
+	}
+	return path, true
 }
 
 func decodeDoc(report *Report, path string, out any) bool {

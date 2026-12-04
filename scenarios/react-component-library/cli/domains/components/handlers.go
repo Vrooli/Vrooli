@@ -65,6 +65,19 @@ func (h *handlers) testCall(ctx cliapp.OperationContext) (*componenttestsv1.RunC
 	if resp == nil || resp.Msg == nil {
 		return nil, fmt.Errorf("server returned no component test response")
 	}
+	if ctx.BoolFlag("fresh") && resp.Msg.GetReused() {
+		if resp.Msg.GetReport() == nil || resp.Msg.GetReport().GetId() == "" {
+			return nil, fmt.Errorf("server returned a reusable component test without a report ID")
+		}
+		rerun, err := h.testClient.RerunComponentTest(context.Background(), connect.NewRequest(&componenttestsv1.RerunComponentTestRequest{ReportId: resp.Msg.GetReport().GetId()}))
+		if err != nil {
+			return nil, cliapp.WrapAPIError("rerun component test", err, nil)
+		}
+		if rerun == nil || rerun.Msg == nil || rerun.Msg.GetReport() == nil {
+			return nil, fmt.Errorf("server returned no rerun component test report")
+		}
+		return &componenttestsv1.RunComponentTestResponse{Report: rerun.Msg.GetReport(), SourceRevision: rerun.Msg.GetReport().GetSourceRevision()}, nil
+	}
 	return resp.Msg, nil
 }
 
@@ -77,15 +90,29 @@ func (h *handlers) testReport(_ cliapp.OperationContext, msg *componenttestsv1.R
 	if msg.Reused {
 		label = fmt.Sprintf("Component test reused revision %s since report %s (%s).", shortRevision(msg.SourceRevision), report.GetId(), report.GetVerdict())
 	}
-	changes := make([]string, 0, len(report.Results))
+	summary := []string{label}
+	if report.GetId() != "" && !msg.Reused {
+		summary = append(summary, "Report "+report.GetId()+".")
+	}
+	var findings []string
+	passed := 0
 	for _, result := range report.Results {
-		changes = append(changes, fmt.Sprintf("%s\t%s@%s\t%s", result.Stage, result.AssetLibraryId, result.Version, result.Verdict))
+		if result.GetVerdict() == "passed" {
+			passed++
+			continue
+		}
+		finding := fmt.Sprintf("%s %s@%s", result.GetStage(), result.GetAssetLibraryId(), result.GetVersion())
+		if result.GetSubject() != "" {
+			finding += " [" + result.GetSubject() + "]"
+		}
+		finding += " " + result.GetVerdict()
+		if result.GetMessage() != "" {
+			finding += " — " + result.GetMessage()
+		}
+		findings = append(findings, finding)
 	}
-	reportView := cliapp.MutationReport{Result: []string{label}, Changes: changes}
-	if report.GetId() != "" {
-		reportView.NextCommand = []string{"`components test-show " + report.GetId() + "` — retrieve this durable report"}
-	}
-	return reportView
+	summary = append(summary, fmt.Sprintf("%d of %d checks passed.", passed, len(report.Results)))
+	return cliapp.MutationReport{Result: append(summary, findings...)}
 }
 
 func testOutcome(msg *componenttestsv1.RunComponentTestResponse) error {
@@ -474,14 +501,20 @@ func versionCheckOutcome(msg *componentsv1.CheckComponentVersionResponse) error 
 }
 
 func (h *handlers) versionPublishCall(ctx cliapp.OperationContext) (*componentsv1.PublishComponentVersionResponse, error) {
-	defer h.reportQueue(ctx.Positional("component"), ctx.Flag("draft-version"))()
-	resp, err := h.publishClient.PublishComponentVersion(context.Background(), connect.NewRequest(&componentsv1.PublishComponentVersionRequest{
+	component := ctx.Positional("component")
+	fmt.Fprintf(os.Stderr, "Publishing %s: checking the draft and its browser evidence.\n", component)
+	defer h.reportPublishQueue(component)()
+	return h.publishVersion(&componentsv1.PublishComponentVersionRequest{
 		Component:               ctx.Positional("component"),
 		DraftVersion:            ctx.Flag("draft-version"),
 		Version:                 ctx.Flag("version"),
 		ChangelogMd:             ctx.Flag("changelog"),
 		AcknowledgeParityWaiver: ctx.Flag("acknowledge-parity-waiver") != "",
-	}))
+	})
+}
+
+func (h *handlers) publishVersion(request *componentsv1.PublishComponentVersionRequest) (*componentsv1.PublishComponentVersionResponse, error) {
+	resp, err := h.publishClient.PublishComponentVersion(context.Background(), connect.NewRequest(request))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("publish component version", err, nil)
 	}

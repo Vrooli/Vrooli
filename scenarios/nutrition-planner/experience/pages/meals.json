@@ -448,6 +448,18 @@
         "meal-grid",
         "add-meal-action"
       ]
+    },
+    {
+      "id": "collection-focus",
+      "type": "manual-review",
+      "statement": "The collection opens with one heading, search, filters, a result count and a primary add action. The first meal is visible on a typical phone viewport when results exist.",
+      "tier": "manual"
+    },
+    {
+      "id": "capture-outside-collection",
+      "type": "manual-review",
+      "statement": "Meal capture and routine capture open as explicit tasks and are not placed after the growing meal collection. Returning preserves the search and filters.",
+      "tier": "manual"
     }
   ],
   "bindings": {

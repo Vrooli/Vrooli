@@ -912,6 +912,13 @@ func (s *service) CheckComponentVersion(ctx context.Context, componentID, versio
 	} else {
 		add("source", "passed", "version entry source is present", "")
 	}
+	if strings.Contains(v.Content, "data-rcl-library-id") {
+		if problem := runtimeIdentityProblem(v.Content, c.LibraryID, version); problem != "" {
+			add("runtime-identity", "failed", problem, "stamp the rendered identity with this asset's exact version")
+		} else {
+			add("runtime-identity", "passed", "rendered component identity matches this version", "")
+		}
+	}
 	shapeProblems, shapeErr := ValidateLibraryVersionShape(s.source.Root(), filepath.Dir(v.SourcePath), c.Slug)
 	if shapeErr != nil {
 		add("version-shape", "failed", shapeErr.Error(), "repair the version directory before publishing")
@@ -1063,13 +1070,6 @@ func (s *service) PublishComponentVersion(ctx context.Context, in PublishCompone
 	if draftVersion == "" || !strings.Contains(draftVersion, "-") {
 		return AuthoringVersionResult{}, ErrInvalidHeader{SourcePath: c.ManifestPath, Field: "draft", Reason: "an active prerelease draft is required"}
 	}
-	check, err := s.CheckComponentVersion(ctx, c.ID, draftVersion)
-	if err != nil {
-		return AuthoringVersionResult{}, err
-	}
-	if !check.Passed {
-		return AuthoringVersionResult{}, ErrVersionCheckFailed{LibraryID: c.LibraryID, Version: draftVersion, Checks: check.Checks}
-	}
 	releaseVersion := firstNonEmpty(strings.TrimSpace(in.Version), strings.SplitN(draftVersion, "-", 2)[0])
 	created, err := s.CreateComponentVersion(ctx, CreateComponentVersionInput{
 		ComponentID:             c.ID,
@@ -1078,6 +1078,7 @@ func (s *service) PublishComponentVersion(ctx context.Context, in PublishCompone
 		Intent:                  VersionIntentRelease,
 		ChangelogMD:             in.ChangelogMD,
 		AcknowledgeParityWaiver: in.AcknowledgeParityWaiver,
+		verifyReleaseProof:      in.VerifyDraftProof,
 	})
 	if err != nil {
 		return AuthoringVersionResult{}, err
@@ -1241,6 +1242,11 @@ func (s *service) CreateComponentVersion(ctx context.Context, in CreateComponent
 				report.Acknowledged = in.AcknowledgeParityWaiver
 				in.ParityReport = &report
 			}
+		}
+	}
+	if in.verifyReleaseProof != nil {
+		if err := in.verifyReleaseProof(ctx); err != nil {
+			return CreateComponentVersionResult{}, err
 		}
 	}
 	previous := c

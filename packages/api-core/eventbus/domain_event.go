@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -17,6 +18,11 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+// ErrEventsEndpointUnavailable reports that no Vrooli Events endpoint could be
+// resolved for a domain event publication. Callers must not treat an unresolved
+// endpoint as a successful publish; a later call may retry discovery.
+var ErrEventsEndpointUnavailable = errors.New("Vrooli Events endpoint is unavailable")
+
 type DomainEvent struct {
 	Source    string
 	EventType string
@@ -27,7 +33,7 @@ type DomainEvent struct {
 func (c Client) PublishDomainEvent(ctx context.Context, event DomainEvent) error {
 	baseURL := c.baseURL()
 	if baseURL == "" {
-		return nil
+		return ErrEventsEndpointUnavailable
 	}
 	payload, err := structpb.NewStruct(event.Payload)
 	if err != nil {

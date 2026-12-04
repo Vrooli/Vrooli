@@ -294,8 +294,11 @@ serves, and what exists today.
   never records eating; a cross-day move previews plan implications (R24.3).
 - **Targets**: OT-P1-008. **Today**: the calendar handoff preserves plan, recipe, method, slot,
   and browser time-zone pins and supports explicit time/fold selection, unscheduling, and
-  recovery in disposable Personal Planner journeys. The managed Personal Planner is stopped
-  and the running Nooch calendar target is empty; live account acceptance is unverified.
+  recovery in managed instances with disposable data. Nooch discovered Planner
+  through lifecycle, retained its saved plan after restart, and kept prep work available
+  when Planner stopped. Restoring and canceling a cooking block changed Planner's
+  fixed busy time by the block's duration. A handoff using an operator's workspace
+  remains unverified.
 
 #### Ownership Boundary With personal-planner
 

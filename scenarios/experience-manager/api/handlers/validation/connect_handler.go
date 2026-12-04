@@ -329,12 +329,7 @@ func (h *connectHandler) validateNative(ctx context.Context, scenario, path stri
 }
 
 func nativeStatus(findings []spec.Finding) string {
-	for _, finding := range findings {
-		if finding.Severity == spec.SeverityError {
-			return "FAILED"
-		}
-	}
-	return "PASSED"
+	return spec.ValidationStatus(findings)
 }
 
 func nativeReport(report spec.Report) *contractv1.ExperienceContractReport {
@@ -370,15 +365,6 @@ func (h *connectHandler) sharedStatus(findings []spec.Finding) scenariovalidatio
 	// downstream operators from seeing a failed experience contract. Consumers
 	// may classify this failure as advisory/non-gating, but they must not rewrite
 	// the provider's underlying truth.
-	notEvaluated := false
-	hasFailure := false
-	for _, finding := range findings {
-		if finding.Severity == spec.SeverityError {
-			hasFailure = true
-		}
-		if finding.Code == spec.CodeCaptureUnavailable {
-			notEvaluated = true
-		}
-	}
-	return maturity.ObservedValidationStatus(hasFailure, notEvaluated)
+	status := spec.ValidationStatus(findings)
+	return maturity.ObservedValidationStatus(status == "FAILED", status == "DEGRADED")
 }

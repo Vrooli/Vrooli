@@ -6,10 +6,11 @@
  */
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { cleanup } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
 
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { setLocale } from "../i18n";
-import { TestAppRouter } from "../app/routes";
+import { AppShell } from "./AppShell";
 
 describe("AppShell accessibility", () => {
   beforeEach(async () => {
@@ -22,8 +23,7 @@ describe("AppShell accessibility", () => {
 
   it("renders the shell without axe violations in English", async () => {
     const { container } = renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
-      { withoutRouter: true },
+      <Routes><Route element={<AppShell />}><Route path="/" element={<p>Content</p>} /></Route></Routes>,
     );
     expect(container.querySelector("main")).not.toBeNull();
     await expectNoA11yViolations(container);

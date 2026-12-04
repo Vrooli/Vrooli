@@ -105,6 +105,23 @@ func TestSharedValidateScenarioReportsNotEvaluatedWhenCaptureIsUnavailable(t *te
 	}
 }
 
+func TestNativeStatusReportsUnverifiedEvidence(t *testing.T) {
+	for _, code := range []string{spec.CodeCaptureUnavailable, spec.CodeClaimUnverifiable} {
+		findings := []spec.Finding{{Code: code, Severity: spec.SeverityInfo}}
+		if got := nativeStatus(findings); got != "DEGRADED" {
+			t.Fatalf("%s status = %q", code, got)
+		}
+		h := NewConnectHandler(Deps{})
+		if got := h.sharedStatus(findings); got != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_NOT_EVALUATED {
+			t.Fatalf("%s shared status = %v", code, got)
+		}
+		findings = append(findings, spec.Finding{Code: spec.CodeSchemaInvalid, Severity: spec.SeverityError})
+		if got := nativeStatus(findings); got != "FAILED" {
+			t.Fatalf("error plus %s status = %q", code, got)
+		}
+	}
+}
+
 func TestNativeValidateScenarioReturnsStatusFromFindings(t *testing.T) {
 	h := NewConnectHandler(Deps{Engine: fakeEngine{report: spec.Report{
 		Scenario:   "demo",

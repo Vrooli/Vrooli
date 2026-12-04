@@ -72,6 +72,21 @@ func TestVersionProverProvesAPassingVersionAndReusesItsReport(t *testing.T) {
 	require.Equal(t, proof.ReportID, again.ReportID)
 }
 
+func TestVersionProverRejectsDraftEditsAfterBrowserProof(t *testing.T) {
+	ctx := context.Background()
+	prover, root := proverFixture(t, passingExecutor{})
+	version := "1.0.1-draft.1"
+	proof, err := prover.ProveVersion(ctx, "rcl:Button", version)
+	require.NoError(t, err)
+	require.True(t, proof.Passed, "failures: %v", proof.Failures)
+	require.NoError(t, proof.VerifyCurrent(ctx))
+	path := filepath.Join(root, "components", "Button", "versions", version, "Button.tsx")
+	source, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, append(source, []byte("\n// changed after proof\n")...), 0o644))
+	require.ErrorContains(t, proof.VerifyCurrent(ctx), "changed before publication")
+}
+
 func TestVersionProverNamesTheFailingResultsOfADraft(t *testing.T) {
 	prover, _ := proverFixture(t, failingStoryExecutor{})
 	proof, err := prover.ProveVersion(context.Background(), "rcl:Button", "1.0.1-draft.1")

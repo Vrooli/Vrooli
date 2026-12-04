@@ -25,6 +25,8 @@ type Repository interface {
 	Apply(context.Context, string, int64, string) (int64, error)
 	AppliedRevision(context.Context, string, int64, string) (int64, bool, error)
 	Get(context.Context, string) (int64, string, error)
+	// GetSnapshot reads the saved plan and date-scoped prep history together.
+	GetSnapshot(context.Context, string, string, string) (SavedPlanSnapshot, error)
 	ShoppingPlan(context.Context, string) (int64, Draft, *Draft, error)
 }
 
@@ -36,12 +38,19 @@ type GuardedApplyRepository interface {
 }
 
 type sqliteRepository struct {
-	db    SQLExecutor
-	clock schedule.Clock
+	db           SQLExecutor
+	clock        schedule.Clock
+	prepHandoffs bool
 }
 
 func NewSQLiteRepository(db SQLExecutor, clock schedule.Clock) Repository {
 	return &sqliteRepository{db: db, clock: clock}
+}
+
+// NewSQLiteHandoffRepository uses the recipe and workspace repositories to
+// retain prep withdrawals in the transaction that edits a saved plan.
+func NewSQLiteHandoffRepository(db SQLExecutor, clock schedule.Clock) Repository {
+	return &sqliteRepository{db: db, clock: clock, prepHandoffs: true}
 }
 
 type ErrStaleInputs struct {
@@ -54,20 +63,43 @@ func (e ErrStaleInputs) Error() string {
 }
 
 func (r *sqliteRepository) Get(ctx context.Context, id string) (int64, string, error) {
+	snapshot, err := r.GetSnapshot(ctx, id, "", "")
+	return snapshot.Revision, snapshot.Raw, err
+}
+
+type SavedPlanSnapshot struct {
+	Revision    int64
+	Raw         string
+	UpdatedAt   time.Time
+	Withdrawals []PrepWithdrawal
+}
+
+func (r *sqliteRepository) GetSnapshot(ctx context.Context, id, from, to string) (SavedPlanSnapshot, error) {
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return 0, "", err
+		return SavedPlanSnapshot{}, err
 	}
 	defer tx.Rollback()
-	draft, revision, err := readDraft(ctx, tx, id)
-	if err != nil || revision == 0 {
-		return revision, "", err
-	}
-	encoded, err := json.Marshal(draft)
+	var stored string
+	draft, revision, err := readDraftSnapshot(ctx, tx, id, &stored)
 	if err != nil {
-		return 0, "", err
+		return SavedPlanSnapshot{}, err
 	}
-	return revision, string(encoded), nil
+	snapshot := SavedPlanSnapshot{Revision: revision}
+	if revision != 0 {
+		encoded, err := json.Marshal(draft)
+		if err != nil {
+			return SavedPlanSnapshot{}, err
+		}
+		snapshot.Raw = string(encoded)
+		// Older imports can carry an unparseable timestamp. Reading the
+		// meals still works, but such a snapshot cannot back a handoff.
+		snapshot.UpdatedAt, _ = time.Parse(time.RFC3339Nano, stored)
+	}
+	if from != "" {
+		snapshot.Withdrawals, err = readPrepWithdrawals(ctx, tx, id, from, to)
+	}
+	return snapshot, err
 }
 
 func (r *sqliteRepository) Apply(ctx context.Context, id string, expected int64, raw string) (int64, error) {
@@ -184,6 +216,11 @@ func (r *sqliteRepository) writePlanChange(ctx context.Context, tx *sql.Tx, id s
 			return err
 		}
 	}
+	if r.prepHandoffs {
+		if err := writePrepWithdrawals(ctx, tx, id, next, before, change); err != nil {
+			return err
+		}
+	}
 	occurrences := make([]Occurrence, 0, len(change.changed))
 	for _, key := range change.changed {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM plan_leftover_links WHERE workspace_id=? AND date=? AND slot_name=?`, id, key.Date, key.Slot); err != nil {
@@ -284,9 +321,14 @@ type rowQuerier interface {
 }
 
 func readDraft(ctx context.Context, q rowQuerier, id string) (Draft, int64, error) {
+	var ignored string
+	return readDraftSnapshot(ctx, q, id, &ignored)
+}
+
+func readDraftSnapshot(ctx context.Context, q rowQuerier, id string, updatedAt *string) (Draft, int64, error) {
 	var revision int64
 	var metadataJSON, unresolvedJSON string
-	err := q.QueryRowContext(ctx, `SELECT revision,metadata_json,unresolved_json FROM plan_state WHERE workspace_id=?`, id).Scan(&revision, &metadataJSON, &unresolvedJSON)
+	err := q.QueryRowContext(ctx, `SELECT revision,metadata_json,unresolved_json,updated_at FROM plan_state WHERE workspace_id=?`, id).Scan(&revision, &metadataJSON, &unresolvedJSON, updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Draft{}, 0, nil
 	}

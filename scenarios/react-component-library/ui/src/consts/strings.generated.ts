@@ -232,6 +232,7 @@ export const strings = {
       ctxAnnounce: "workbench.component.ctxAnnounce",
       ctxAnnounceNone: "workbench.component.ctxAnnounceNone",
       ctxAuto: "workbench.component.ctxAuto",
+      ctxBottomDock: "workbench.component.ctxBottomDock",
       ctxCaption: "workbench.component.ctxCaption",
       ctxCaptionEmpty: "workbench.component.ctxCaptionEmpty",
       ctxCheckOverflow: "workbench.component.ctxCheckOverflow",

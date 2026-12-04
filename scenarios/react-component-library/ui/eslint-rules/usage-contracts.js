@@ -6,26 +6,24 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const overlayNames = new Set(["Dialog", "BottomSheet", "FullPageDrawer", "DrawerShell"]);
 const sharedBar = "OverlayActionBar";
 const libraryRoot = path.join(repo, "scenarios/react-component-library/library/components");
-const contractsByComponent = new Map();
+const releasedContracts = new Map();
+const draftContracts = new Map();
 for (const name of fs.readdirSync(libraryRoot)) {
   const componentDir = path.join(libraryRoot, name);
   const metadataPath = path.join(componentDir, "component.json");
   if (!fs.existsSync(metadataPath)) continue;
   try {
     const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
-    const contractPath = path.join(
-      componentDir,
-      "versions",
-      metadata.latest,
-      "usage-contract.json",
-    );
-    if (fs.existsSync(contractPath))
-      contractsByComponent.set(name, JSON.parse(fs.readFileSync(contractPath, "utf8")));
+    for (const [version, contracts] of [[metadata.latest, releasedContracts], [metadata.draft, draftContracts]]) {
+      if (!version) continue;
+      const contractPath = path.join(componentDir, "versions", version, "usage-contract.json");
+      if (fs.existsSync(contractPath))
+        contracts.set(name, JSON.parse(fs.readFileSync(contractPath, "utf8")));
+    }
   } catch {
     /* The catalog checker reports malformed declarations with component context. */
   }
 }
-const actionBarContract = contractsByComponent.get(sharedBar);
 const elements = (node) => {
   const found = [];
   const visit = (child) => {
@@ -269,7 +267,7 @@ function arrayFromExpression(expression, declarations, seen = new WeakSet()) {
         continue;
       }
       elements.push(...spread.elements);
-      uncertain ||= spread.uncertain;
+      uncertain ||= spread.uncertain || spread.branches.length > 1;
     }
     return { node: expression, elements, branches: [elements], count: elements.length, uncertain };
   }
@@ -329,8 +327,9 @@ export default {
     docs: {
       description: "enforce RCL usage contracts and shared overlay parts in scenario UI call sites",
     },
-    schema: [],
+    schema: [{ type: "object", additionalProperties: false, properties: { draftContracts: { type: "boolean" } } }],
     messages: {
+      tooFew: "{{component}} has {{count}} items; contract minimum is {{minimum}}.",
       tooMany: "{{component}} has {{count}} actions; contract maximum is {{maximum}}.",
       missingField: "{{component}} action {{index}} must include required field '{{field}}'.",
       invalidFieldType: "{{component}} action {{index}} field '{{field}}' must be a {{type}}.",
@@ -352,6 +351,10 @@ export default {
     },
   },
   create(context) {
+    const contractsByComponent = context.options[0]?.draftContracts
+      ? new Map([...releasedContracts, ...draftContracts])
+      : releasedContracts;
+    const actionBarContract = contractsByComponent.get(sharedBar);
     const declarations = new Map();
     const componentDefinitions = new Map();
     const importedComponents = new Map();
@@ -398,6 +401,11 @@ export default {
       const array = arrayFromExpression(expression, declarations);
       if (!array) return;
       const actions = array.elements.filter(Boolean);
+      if (Number.isInteger(contract.minimumCount) && !array.uncertain) {
+        const count = Math.min(...array.branches.map((branch) => branch.length));
+        if (count < contract.minimumCount)
+          report(array.node, "tooFew", { component, count, minimum: contract.minimumCount });
+      }
       if (array.count > contract.maximumCount)
         report(array.node, "tooMany", {
           component,

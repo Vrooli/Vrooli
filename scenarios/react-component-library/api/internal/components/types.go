@@ -562,6 +562,7 @@ type CreateComponentVersionInput struct {
 	// ExperienceContract is the canonical JSON document written alongside this
 	// immutable version's source and examples.
 	ExperienceContract string
+	verifyReleaseProof func(context.Context) error
 }
 
 type CreateComponentVersionResult struct {
@@ -591,6 +592,7 @@ type CheckComponentVersionResult struct {
 }
 
 type PublishComponentVersionInput struct {
+	VerifyDraftProof        func(context.Context) error
 	Component               string
 	DraftVersion            string
 	Version                 string

@@ -16,12 +16,15 @@ import (
 // rewrites it whenever it writes a version.
 
 var (
-	styleSheetElementRE   = regexp.MustCompile(`(?s)<StyleSheet\b.*?/>`)
-	styleSheetLibraryIDRE = regexp.MustCompile(`\slibraryId\s*=\s*\{?\s*["']([^"']+)["']`)
-	styleSheetVersionRE   = regexp.MustCompile(`(\sversion\s*=\s*\{?\s*["'])([^"']*)(["'])`)
-	styleSheetHookRE      = regexp.MustCompile(`(useLibraryStyleSheet\s*\(\s*["']([^"']+)["']\s*,\s*["'])([^"']*)(["'])`)
-	styleSheetCSSAttrRE   = regexp.MustCompile(`\scss\s*=\s*\{\s*([A-Za-z_$][\w$]*)\s*\}`)
-	styleSheetHookCSSRE   = regexp.MustCompile(`^\s*,\s*([A-Za-z_$][\w$]*)\s*[,)]`)
+	styleSheetElementRE      = regexp.MustCompile(`(?s)<StyleSheet\b.*?/>`)
+	styleSheetLibraryIDRE    = regexp.MustCompile(`\slibraryId\s*=\s*\{?\s*["']([^"']+)["']`)
+	styleSheetVersionRE      = regexp.MustCompile(`(\sversion\s*=\s*\{?\s*["'])([^"']*)(["'])`)
+	styleSheetHookRE         = regexp.MustCompile(`(useLibraryStyleSheet\s*\(\s*["']([^"']+)["']\s*,\s*["'])([^"']*)(["'])`)
+	styleSheetCSSAttrRE      = regexp.MustCompile(`\scss\s*=\s*\{\s*([A-Za-z_$][\w$]*)\s*\}`)
+	styleSheetHookCSSRE      = regexp.MustCompile(`^\s*,\s*([A-Za-z_$][\w$]*)\s*[,)]`)
+	runtimeIdentityElementRE = regexp.MustCompile(`(?s)<[A-Za-z][^<>]*\sdata-rcl-library-id\s*=\s*["'][^"']+["'][^<>]*>`)
+	runtimeIdentityIDRE      = regexp.MustCompile(`\sdata-rcl-library-id\s*=\s*["']([^"']+)["']`)
+	runtimeIdentityVersionRE = regexp.MustCompile(`(\sdata-rcl-library-version\s*=\s*["'])([^"']*)(["'])`)
 )
 
 // StyleSheetVersionLiteral is one literal version a source passes for its own
@@ -144,14 +147,57 @@ func leadingStringLiteral(rest string) (string, bool) {
 
 var fileLibraryIDRE = regexp.MustCompile(`@libraryId\s+([^\s*]+)`)
 
-// StampStyleSheetVersions stamps version into every stylesheet identity a
+// StampAssetIdentityVersions stamps version into every runtime and stylesheet identity a
 // source file owns: the asset's own library id, and the file's @libraryId
 // header when a companion module declares its own identity (markdown-renderer's
 // CodeBlock is react-component-library:code-block).
-func StampStyleSheetVersions(source, assetLibraryID, version string) string {
+func StampAssetIdentityVersions(source, assetLibraryID, version string) string {
 	source = SyncStyleSheetVersion(source, assetLibraryID, version)
+	source = syncRuntimeIdentityVersion(source, assetLibraryID, version)
 	if header := fileLibraryIDRE.FindStringSubmatch(source); len(header) > 1 && header[1] != assetLibraryID {
 		source = SyncStyleSheetVersion(source, header[1], version)
+		source = syncRuntimeIdentityVersion(source, header[1], version)
 	}
 	return source
+}
+
+func syncRuntimeIdentityVersion(source, libraryID, version string) string {
+	if strings.TrimSpace(libraryID) == "" || strings.TrimSpace(version) == "" {
+		return source
+	}
+	return runtimeIdentityElementRE.ReplaceAllStringFunc(source, func(element string) string {
+		id := runtimeIdentityIDRE.FindStringSubmatch(element)
+		if len(id) < 2 || id[1] != libraryID {
+			return element
+		}
+		return runtimeIdentityVersionRE.ReplaceAllString(element, "${1}"+version+"${3}")
+	})
+}
+
+func runtimeIdentityProblem(source, libraryID, version string) string {
+	declared := 0
+	for _, id := range runtimeIdentityIDRE.FindAllStringSubmatch(source, -1) {
+		if len(id) > 1 && id[1] == libraryID {
+			declared++
+		}
+	}
+	checked := 0
+	for _, element := range runtimeIdentityElementRE.FindAllString(source, -1) {
+		id := runtimeIdentityIDRE.FindStringSubmatch(element)
+		if len(id) < 2 || id[1] != libraryID {
+			continue
+		}
+		checked++
+		literal := runtimeIdentityVersionRE.FindStringSubmatch(element)
+		if len(literal) < 3 {
+			return "runtime component identity has no literal version"
+		}
+		if literal[2] != version {
+			return "runtime component identity version does not match the asset version"
+		}
+	}
+	if checked != declared {
+		return "runtime component identity could not be verified"
+	}
+	return ""
 }

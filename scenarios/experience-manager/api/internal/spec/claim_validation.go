@@ -54,17 +54,39 @@ func checkJourneys(report *Report, spec *ScenarioSpec, prdRefs map[string]bool) 
 }
 
 func checkComponents(report *Report, spec *ScenarioSpec, prdRefs map[string]bool) {
-	indexByID := map[string]DocumentRef{}
-	for _, ref := range spec.Index.Components {
-		indexByID[ref.ID] = ref
-	}
+	indexByID := IndexPageRefsByID(spec.Index.Components)
 	for id, component := range spec.Components {
 		loc := "experience/" + indexByID[id].Path
 		path := filepath.Join(spec.ExperienceDir, filepath.FromSlash(indexByID[id].Path))
 		checkComponentShape(report, loc, component, indexByID[id])
 		checkPRDRefs(report, loc, "component", component.Component.PRDRefs, prdRefs)
-		checkComponentReferences(report, loc, path, filepath.Dir(spec.ExperienceDir), component)
+		evidence := assessComponentSpecimens(filepath.Dir(path), component.Component)
+		checkComponentReferences(report, loc, filepath.Dir(spec.ExperienceDir), component, indexByID[id].Status, evidence)
+		depth := ComputeComponentDepth(component)
+		if depth == 3 {
+			for _, state := range component.States {
+				if evidence.unrelatedAsset != "" || state.Example == "" || !evidence.names[state.Example] {
+					component.States = nil
+					depth = ComputeComponentDepth(component)
+					break
+				}
+			}
+		}
+		report.ComponentDepths[id] = depth
 	}
+}
+
+type componentSpecimenEvidence struct {
+	names          map[string]bool
+	unrelatedAsset string
+}
+
+func assessComponentSpecimens(baseDir string, identity ComponentIdentity) componentSpecimenEvidence {
+	evidence := componentSpecimenEvidence{names: componentSpecimens(baseDir, identity.StoryRef, identity.ExamplesRef)}
+	if asset, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		evidence.unrelatedAsset = asset
+	}
+	return evidence
 }
 
 func checkComponentShape(report *Report, loc string, component ComponentDocument, ref DocumentRef) {
@@ -77,8 +99,16 @@ func checkComponentShape(report *Report, loc string, component ComponentDocument
 	if component.Component.ID != ref.ID {
 		report.add(CodeIndexParity, SeverityError, fmt.Sprintf("component id %q does not match index id %q", component.Component.ID, ref.ID), loc, "Keep index and component ids identical.")
 	}
-	if component.Component.Title == "" || len(component.Component.Purpose) < 15 || (strings.TrimSpace(component.Component.ExamplesRef) == "" && strings.TrimSpace(component.Component.StoryRef) == "") {
-		report.add(CodeSchemaInvalid, SeverityError, "component identity must include title, purpose, and a catalog story or examples reference", loc, "Fill component.title, component.purpose, and component.storyRef (or examplesRef for a legacy catalog).")
+	if component.Component.Title == "" || len(component.Component.Purpose) < 15 {
+		report.add(CodeSchemaInvalid, SeverityError, "component identity must include title and purpose", loc, "Fill component.title and component.purpose.")
+	}
+	hasSpecimens := strings.TrimSpace(component.Component.ExamplesRef) != "" || strings.TrimSpace(component.Component.StoryRef) != ""
+	if !hasSpecimens {
+		if ref.Status == "draft" {
+			report.add(CodeClaimUnverifiable, SeverityInfo, "draft component has no specimen source; its states and claims have not been verified", loc, "Add a real storyRef or examplesRef and anchor each state before promoting the component to active.")
+		} else {
+			report.add(CodeSchemaInvalid, SeverityError, "non-draft component identity requires a story or examples reference", loc, "Provide a real specimen source or mark the component draft.")
+		}
 	}
 	if component.Component.Extends != nil {
 		if !idPattern.MatchString(component.Component.Extends.Component) || !schemaVersionPattern.MatchString(component.Component.Extends.Version) {
@@ -93,6 +123,9 @@ func checkComponentShape(report *Report, loc string, component ComponentDocument
 	checkUniqueIDs(report, loc, "claim", claimIDs(component.Claims))
 	checkFloorOptOuts(report, loc, component.FloorOptOuts)
 	for _, state := range component.States {
+		if state.Example == "" && ref.Status == "draft" && !hasSpecimens {
+			continue
+		}
 		if !idPattern.MatchString(state.Example) {
 			report.add(CodeSchemaInvalid, SeverityError, fmt.Sprintf("component state %q has invalid example %q", state.ID, state.Example), loc, "Anchor each component state to a kebab-case example name.")
 		}
@@ -124,10 +157,14 @@ func checkFloorOptOuts(report *Report, loc string, optOuts []FloorOptOut) {
 	}
 }
 
-func checkComponentReferences(report *Report, loc, path, scenarioDir string, component ComponentDocument) {
+func checkComponentReferences(report *Report, loc, scenarioDir string, component ComponentDocument, status string, evidence componentSpecimenEvidence) {
 	elementSet := stringSet(elementIDs(component.Elements))
 	stateSet := stringSet(componentStateIDs(component.States))
-	specimenSet := componentSpecimens(filepath.Dir(path), component.Component.StoryRef, component.Component.ExamplesRef)
+	specimenSet := evidence.names
+	unanchoredDraft := status == "draft" && strings.TrimSpace(component.Component.StoryRef) == "" && strings.TrimSpace(component.Component.ExamplesRef) == ""
+	if evidence.unrelatedAsset != "" {
+		report.add(CodeClaimUnverifiable, SeverityInfo, fmt.Sprintf("component %q references specimen asset %q without declaring a wrapper", component.Component.ID, evidence.unrelatedAsset), loc, "Use a specimen for this component or explicitly declare a valid canonical extension.")
+	}
 	for _, claim := range component.Claims {
 		for _, el := range claim.Elements {
 			if !elementSet[el] {
@@ -169,10 +206,19 @@ func checkComponentReferences(report *Report, loc, path, scenarioDir string, com
 			report.add(CodeBindingOrphan, SeverityError, fmt.Sprintf("element %q has no binding", el.ID), loc, "Bind each element to a testid or selector.")
 		}
 	}
+	ref := firstNonEmpty(component.Component.StoryRef, component.Component.ExamplesRef)
+	if ref != "" && len(specimenSet) == 0 {
+		report.add(CodeRefUnresolved, SeverityError, fmt.Sprintf("component catalog reference %q has no readable specimens", ref), loc, "Point storyRef at a readable catalog story.json file (or examplesRef at a legacy catalog file).")
+	}
 	for _, state := range component.States {
+		if unanchoredDraft && state.Example == "" {
+			continue
+		}
+		if ref == "" && state.Example != "" {
+			report.add(CodeRefUnresolved, SeverityError, fmt.Sprintf("component state %q declares a specimen without a source", state.ID), loc, "Add the story or examples source, or omit the example while the component is a draft.")
+			continue
+		}
 		if len(specimenSet) == 0 {
-			ref := firstNonEmpty(component.Component.StoryRef, component.Component.ExamplesRef)
-			report.add(CodeRefUnresolved, SeverityError, fmt.Sprintf("component catalog reference %q has no readable specimens", ref), loc, "Point storyRef at a readable catalog story.json file (or examplesRef at a legacy catalog file).")
 			break
 		}
 		if !specimenSet[state.Example] {
@@ -180,6 +226,34 @@ func checkComponentReferences(report *Report, loc, path, scenarioDir string, com
 		}
 	}
 	checkWrapperExtension(report, loc, scenarioDir, component)
+}
+
+// A same-named story is a useful default, but named wrappers are valid when
+// they explicitly extend the referenced canonical component. A filename match
+// alone never proves that a different component's behavior was exercised.
+func unrelatedCatalogSpecimen(identity ComponentIdentity) (string, bool) {
+	ref := filepath.ToSlash(firstNonEmpty(identity.StoryRef, identity.ExamplesRef))
+	parts := strings.Split(ref, "/")
+	asset, version := "", ""
+	for i := 0; i+4 < len(parts); i++ {
+		if parts[i] == "library" && (parts[i+1] == "components" || parts[i+1] == "hooks" || parts[i+1] == "primitives") && parts[i+3] == "versions" {
+			asset = parts[i+2]
+			version = parts[i+4]
+			break
+		}
+	}
+	if asset == "" {
+		return "", false
+	}
+	normalize := func(value string) string { return strings.ToLower(strings.ReplaceAll(value, "-", "")) }
+	idName, assetName := normalize(identity.ID), normalize(asset)
+	// Catalog IDs can carry a category prefix (navigation-tabs), or use the
+	// common short name of an asset (drawer / FullPageDrawer).
+	nameMatches := idName == assetName || (len(idName) >= 4 && len(assetName) >= 4 && (strings.HasSuffix(idName, assetName) || strings.HasSuffix(assetName, idName)))
+	if nameMatches || (identity.Extends != nil && normalize(identity.Extends.Component) == assetName && identity.Extends.Version == version) {
+		return asset, false
+	}
+	return asset, true
 }
 
 // checkWrapperExtension makes local extension ownership explicit. Canonical

@@ -219,6 +219,7 @@
       "ctxAnnounce": "Placed in {{slot}}, {{score}}% affinity",
       "ctxAnnounceNone": "No slot to place this component. Choose a page template with a component slot.",
       "ctxAuto": "auto",
+      "ctxBottomDock": "Viewport bottom · {{width}} × {{height}} · {{inset}}px bottom inset",
       "ctxCaption": "{{template}} · placed in {{slot}} · {{width}} × {{height}} at {{scale}}% scale",
       "ctxCaptionEmpty": "{{template}} · no slot declared",
       "ctxCheckOverflow": "No horizontal overflow",

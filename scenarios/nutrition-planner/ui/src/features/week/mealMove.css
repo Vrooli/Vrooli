@@ -118,7 +118,7 @@
   cursor: not-allowed;
 }
 
-.week-board td[data-meal-drop-ready] {
+.week-board-slot[data-meal-drop-ready] {
   outline: 2px dashed var(--color-accent);
   outline-offset: -3px;
 }

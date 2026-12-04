@@ -2,13 +2,13 @@ package checks
 
 import (
 	"context"
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"experience-manager/internal/spec"
-	"experience-manager/internal/testutil"
 )
 
 func TestRegistryContainsPhaseEightChecks(t *testing.T) {
@@ -56,7 +56,7 @@ func TestStateCoverageCheckEmitsMissingDesignState(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "scenarios", "demo")
 	writeMinimalPageExperience(t, target, []string{"default"})
-	testutil.WriteFile(t, filepath.Join(target, "DESIGN.md"), `# Demo Design
+	repocontracttest.WriteFile(t, filepath.Join(target, "DESIGN.md"), `# Demo Design
 
 ## UX-State Contract
 
@@ -108,6 +108,26 @@ func TestValidateScenarioResolvesSlugUnderRepoRoot(t *testing.T) {
 	}
 }
 
+type missingSpecProbe struct{ called *bool }
+
+func (p missingSpecProbe) Name() string { return "missing-spec-probe" }
+func (p missingSpecProbe) Run(_ context.Context, report spec.Report) []spec.Finding {
+	*p.called = report.Spec == nil && report.Scenario == "demo"
+	return nil
+}
+
+func TestMissingExperienceStillRunsRuntimeChecks(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "scenarios", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	called := false
+	report, err := New(root, missingSpecProbe{called: &called}).ValidateScenario(context.Background(), "demo", "")
+	if err != nil || !called || len(report.Findings) != 1 || report.Findings[0].Code != spec.CodeSchemaInvalid {
+		t.Fatalf("report=%+v called=%t err=%v", report, called, err)
+	}
+}
+
 func TestCapSeverityDowngradesBlockerToError(t *testing.T) {
 	findings := CapSeverity([]spec.Finding{
 		{Code: "experience.claim_failed", Severity: "SEVERITY_BLOCKER"},
@@ -137,12 +157,12 @@ func writeMinimalExperience(t *testing.T, scenarioDir string) {
 
 func writeMinimalPageExperience(t *testing.T, scenarioDir string, states []string) {
 	t.Helper()
-	testutil.WriteFile(t, filepath.Join(scenarioDir, "PRD.md"), "## Operational Targets\n- [ ] OT-P0-001 | Demo | Demo target\n")
+	repocontracttest.WriteFile(t, filepath.Join(scenarioDir, "PRD.md"), "## Operational Targets\n- [ ] OT-P0-001 | Demo | Demo target\n")
 	stateDocs := make([]string, 0, len(states))
 	for _, state := range states {
 		stateDocs = append(stateDocs, `{"id":"`+state+`","description":"`+state+` state."}`)
 	}
-	testutil.WriteFile(t, filepath.Join(scenarioDir, "experience", "index.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenarioDir, "experience", "index.json"), `{
   "kind": "experience-index",
   "contract": {"kind": "scenario-experience", "schema": "scenario-experience-spec/v1"},
   "schemaVersion": "1.0.0",
@@ -150,7 +170,7 @@ func writeMinimalPageExperience(t *testing.T, scenarioDir string, states []strin
   "pages": [{"id":"home","path":"pages/home.json","status":"active"}],
   "journeys": []
 }`)
-	testutil.WriteFile(t, filepath.Join(scenarioDir, "experience", "pages", "home.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenarioDir, "experience", "pages", "home.json"), `{
   "kind": "experience-page",
   "schemaVersion": "1.0.0",
   "page": {"id":"home","title":"Home","routes":["/"],"purpose":"A sufficiently long purpose."},

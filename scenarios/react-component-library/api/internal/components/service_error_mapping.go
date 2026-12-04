@@ -21,6 +21,7 @@ var serviceErrorMappings = [...]serviceErrorMapping{
 	{code: connect.CodeFailedPrecondition, match: typedServiceErrorTarget[ErrParityWaiverRequired]},
 	{code: connect.CodeFailedPrecondition, match: typedServiceErrorTarget[ErrHarvestBehaviorLoss]},
 	{code: connect.CodeFailedPrecondition, match: typedServiceErrorTarget[ErrVersionCheckFailed]},
+	{code: connect.CodeFailedPrecondition, match: typedServiceErrorTarget[ErrDraftProofFailed]},
 }
 
 func typedServiceErrorTarget[T error](err error) (error, bool) {

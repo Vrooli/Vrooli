@@ -84,6 +84,8 @@
     "captureFirst": "سجّل وجبتك الأولى",
     "noQueryResults": "لا توجد وجبات محفوظة تطابق «{{query}}». جرّب بحثًا آخر أو اعرض جميع الوجبات.",
     "noFilterResults": "لا توجد وجبات محفوظة تطابق هذا الفلتر. جرّب بحثًا آخر أو اعرض جميع الوجبات.",
+    "tools": "أدوات الوجبات",
+    "recipeTools": "إجراءات {{name}}",
     "recipeDetails": "تفاصيل الوصفة",
     "ingredientCount": "المكونات: {{amount}}",
     "noIngredients": "لم تُضف مكونات",
@@ -914,6 +916,10 @@
     "restoredShopping": "بعد التراجع · {{facts}}"
   },
   "week": {
+    "planTools": "أدوات الخطة",
+    "backToPlanTools": "العودة إلى أدوات الخطة",
+    "weekOverview": "نظرة عامة على الأسبوع",
+    "singleDay": "يوم واحد",
     "checkoutBudget": {
       "heading": "ميزانية شراء إلزامية",
       "help": "حدّد سقفًا لمسودة هذا الأسبوع. يتحقق التطبيق من تكلفة عبوات البقالة المقدّرة لهذه التواريخ باستخدام الأسعار والمخزون المسجّلين.",
@@ -2735,6 +2741,8 @@
     "openTransfer": "افتح النسخ الاحتياطي والاستعادة"
   },
   "mealCalendar": {
+    "reviewActivePrep": "راجع التحضير اليدوي في Personal Planner",
+    "reviewRemovedPrep": "راجع التحضير المحذوف في Personal Planner",
     "scheduleCooking": "جدول الطهي في Personal Planner",
     "schedulePrep": "جدول التحضير في Personal Planner"
   },

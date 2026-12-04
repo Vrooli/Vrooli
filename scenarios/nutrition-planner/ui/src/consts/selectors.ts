@@ -44,6 +44,7 @@ const literalSelectors = {
     transfer: "page-transfer",
   },
   weekActions: {
+    tools: "week-plan-tools",
     replan: "week-replan",
     save: "week-save",
     review: "week-review",

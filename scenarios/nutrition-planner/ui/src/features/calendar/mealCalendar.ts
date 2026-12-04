@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { buildApiUrl } from "@vrooli/api-base";
 import { REST_API_BASE } from "../../api/client";
+import type { PrepHandoff, PrepHandoffMeal, PrepWithdrawal } from "../../api/planning";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,14 +43,8 @@ export type MealBlock = {
 };
 
 export function mealBlockURL(base: string, input: MealBlock): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(base.endsWith("/") ? base : base + "/");
-  } catch {
-    return;
-  }
-  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) return;
-  url = new URL("plan/meal-block", url);
+  const url = plannerURL(base, "plan/meal-block");
+  if (!url) return;
   const params = new URLSearchParams({
     workspace: input.workspaceId,
     date: input.date,
@@ -66,5 +61,65 @@ export function mealBlockURL(base: string, input: MealBlock): string | undefined
     params.set("minutes", String(Math.min(720, Math.ceil(input.minutes))));
   }
   url.hash = params.toString();
+  return url.toString();
+}
+
+function plannerURL(base: string, path: string): URL | undefined {
+  let url: URL;
+  try {
+    url = new URL(base.endsWith("/") ? base : base + "/");
+  } catch {
+    return;
+  }
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) return;
+  return new URL(path, url);
+}
+
+export function prepHandoffURL(base: string, snapshot: PrepHandoff, meal: PrepHandoffMeal): string | undefined {
+  const appId = "nutrition-planner";
+  const delivery = {
+    idempotencyKey: `${meal.objectId}:${snapshot.revision}`,
+    intent: {
+      schemaVersion: 1,
+      source: { appId, objectType: "meal_prep", objectId: meal.objectId, sourceRevision: snapshot.revision, sequence: snapshot.sequence },
+      title: "Meal preparation",
+      kind: "human_work",
+      attention: "exclusive",
+      effort: {
+        originalEstimateMinutes: meal.activeMinutes,
+        remaining: { centralMinutes: meal.activeMinutes },
+        basis: "source",
+      },
+      timing: { preferredLocalDate: meal.date },
+      constraints: {
+        version: snapshot.revision,
+        validatedAt: snapshot.validatedAt,
+        validUntil: snapshot.validUntil,
+        allowedActions: ["reserve_prep"],
+      },
+    },
+  };
+  return prepIntentURL(base, delivery);
+}
+
+export function prepWithdrawalURL(base: string, withdrawn: PrepWithdrawal): string | undefined {
+  return prepIntentURL(base, {
+    idempotencyKey: `${withdrawn.objectId}:${withdrawn.revision}`,
+    intent: {
+      schemaVersion: 1,
+      source: {
+        appId: "nutrition-planner", objectType: "meal_prep", objectId: withdrawn.objectId,
+        sourceRevision: withdrawn.revision, sequence: withdrawn.sequence,
+      },
+      removed: true,
+    },
+  });
+}
+
+function prepIntentURL(base: string, delivery: object): string | undefined {
+  const url = plannerURL(base, "plan/source-intents");
+  if (!url) return;
+  url.searchParams.set("source", "nutrition-planner");
+  url.hash = new URLSearchParams({ "source-intent": JSON.stringify(delivery) }).toString();
   return url.toString();
 }

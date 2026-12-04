@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { PlanDraft } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
@@ -30,6 +30,84 @@ const draft: PlanDraft = {
     }],
   },
 };
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("opens the discovered Planner source view with saved active prep and a private payload", async () => {
+  await setLocale("en");
+  const target = "https://planner.example.test/nested/";
+  const requestURL = (input: RequestInfo | URL) => typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const network = vi.fn((input: RequestInfo | URL) => {
+    const url = requestURL(input);
+    if (url.endsWith("/calendar-target")) {
+      return Promise.resolve(Response.json({ url: target }));
+    }
+    return Promise.resolve(new Response(null, { status: 503 }));
+  });
+  vi.stubGlobal("fetch", network);
+  const objectId = "prep-8d75dd7fd00df91561577e0ab21482461e3ef2707a0a476222e55543cb624069f";
+  const snapshot = {
+    revision: "workspace-1.plan-1.profile-1", sequence: 4194305, validatedAt: "2026-10-21T12:00:00Z", validUntil: "2026-11-20T12:00:00Z",
+    meals: [{ ...source, objectId, activeMinutes: 4 }],
+  };
+  const { rerender } = renderWithProviders(<WeekPrep draft={{ ...draft, prepHandoff: snapshot }} dates={[date]}
+    returnPath="/week" pending={false} saved workspaceId="private-workspace" onReuse={vi.fn()} />);
+  const link = await screen.findByRole("link", { name: i18n.t(strings.mealCalendar.reviewActivePrep) });
+  expect(link).toHaveAttribute("rel", "noreferrer");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("link", { name: i18n.t(strings.mealCalendar.schedulePrep) })).toBeInTheDocument();
+  const url = new URL(requireValue(link.getAttribute("href"), "saved prep handoff URL"));
+  expect(url.origin + url.pathname + url.search).toBe(target + "plan/source-intents?source=nutrition-planner");
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const delivery = requireValue(fragment.get("source-intent"), "saved prep delivery");
+  expect(JSON.parse(delivery)).toEqual({
+    idempotencyKey: objectId + ":" + snapshot.revision,
+    intent: {
+      schemaVersion: 1,
+      source: { appId: "nutrition-planner", objectType: "meal_prep", objectId, sourceRevision: snapshot.revision, sequence: snapshot.sequence },
+      title: "Meal preparation",
+      kind: "human_work",
+      attention: "exclusive",
+      effort: { originalEstimateMinutes: 4, remaining: { centralMinutes: 4 }, basis: "source" },
+      timing: { preferredLocalDate: date },
+      constraints: {
+        version: snapshot.revision, validatedAt: snapshot.validatedAt, validUntil: snapshot.validUntil, allowedActions: ["reserve_prep"],
+      },
+    },
+  });
+  expect(network.mock.calls.every(([input]) => !requestURL(input).startsWith(target))).toBe(true);
+
+  rerender(<WeekPrep draft={{ ...draft, prepHandoff: snapshot }} dates={[date]}
+    returnPath="/week" pending={true} saved workspaceId="private-workspace" onReuse={vi.fn()} />);
+  expect(screen.queryByRole("link", { name: i18n.t(strings.mealCalendar.reviewActivePrep) })).toBeNull();
+});
+
+it("offers an explicit withdrawal from a saved day with no active prep", async () => {
+  await setLocale("en");
+  const target = "https://planner.example.test/nested/";
+  const network = vi.fn().mockResolvedValue(Response.json({ url: target }));
+  vi.stubGlobal("fetch", network);
+  const withdrawn = { ...source, objectId: "retired-slot", revision: "retired-2", sequence: 2 };
+  const saved = {
+    ...draft, occurrences: [], prep: undefined,
+    prepHandoff: { revision: "plan-2", sequence: 2, validatedAt: "2026-10-21T12:00:00Z", validUntil: "2026-11-20T12:00:00Z", meals: [], withdrawn: [withdrawn] },
+  };
+  renderWithProviders(<WeekPrep draft={saved} dates={[date]}
+    returnPath="/week" pending={false} saved workspaceId="private-workspace" onReuse={vi.fn()} />);
+  const link = await screen.findByRole("link", { name: i18n.t(strings.mealCalendar.reviewRemovedPrep) });
+  const url = new URL(requireValue(link.getAttribute("href"), "saved withdrawal URL"));
+  expect(url.origin + url.pathname + url.search).toBe(target + "plan/source-intents?source=nutrition-planner");
+  const delivery = requireValue(new URLSearchParams(url.hash.slice(1)).get("source-intent"), "saved prep withdrawal");
+  expect(JSON.parse(delivery)).toEqual({
+    idempotencyKey: "retired-slot:retired-2",
+    intent: {
+      schemaVersion: 1, removed: true,
+      source: { appId: "nutrition-planner", objectType: "meal_prep", objectId: "retired-slot", sourceRevision: "retired-2", sequence: 2 },
+    },
+  });
+  expect(link).toHaveAttribute("rel", "noreferrer");
+  expect(screen.queryByRole("link", { name: i18n.t(strings.mealCalendar.reviewActivePrep) })).toBeNull();
+});
 
 it("keeps both prep links actionable within Arabic copy and translates generated task labels", async () => {
   await setLocale("ar");

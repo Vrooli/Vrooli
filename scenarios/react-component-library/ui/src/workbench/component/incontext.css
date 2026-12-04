@@ -737,3 +737,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.ic-device-dock {
+  position: absolute;
+  inset: 0;
+}
+
+.ic-page[data-device-dock="bottom"] .tpl-slot.is-empty {
+  display: none;
+}
+
+.ic-body[data-device-dock="bottom"] {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -19,7 +19,7 @@ func TestDraftPublishRewritesUsageContractToReleaseVersion(t *testing.T) {
 	svc := components.NewServiceWithContent(mocks.NewFakeRepository(), components.NewFSContentStore(root))
 	created, err := svc.InitializeComponent(ctx, components.InitializeComponentInput{
 		LibraryID: "react-component-library:ContractedPanel", Slug: "ContractedPanel", DisplayName: "Contracted Panel",
-		InitialVersion: "1.0.0", InitialSource: `export function ContractedPanel() { return <div />; }`, ScaffoldExamples: true,
+		InitialVersion: "1.0.0", InitialSource: `export function ContractedPanel() { return <div data-rcl-library-id="react-component-library:ContractedPanel" data-rcl-library-version="1.0.0" />; }`, ScaffoldExamples: true,
 	})
 	require.NoError(t, err)
 	latestContract := filepath.Join(root, "components", "ContractedPanel", "versions", "1.0.0", "usage-contract.json")
@@ -39,6 +39,9 @@ func TestDraftPublishRewritesUsageContractToReleaseVersion(t *testing.T) {
 	require.NoError(t, json.Unmarshal(draftContractBytes, &draftContract))
 	require.Equal(t, created.Component.LibraryID, draftContract.ComponentID)
 	require.Equal(t, draft.Version.Version, draftContract.Version, "draft-begin must re-version the inherited contract")
+	draftSource, err := os.ReadFile(filepath.Join(root, "components", "ContractedPanel", "versions", draft.Version.Version, "ContractedPanel.tsx"))
+	require.NoError(t, err)
+	require.Contains(t, string(draftSource), `data-rcl-library-version="1.0.1-draft.1"`)
 
 	published, err := authoring.PublishComponentVersion(ctx, components.PublishComponentVersionInput{Component: created.Component.LibraryID})
 	require.NoError(t, err)
@@ -53,6 +56,9 @@ func TestDraftPublishRewritesUsageContractToReleaseVersion(t *testing.T) {
 	require.NoError(t, json.Unmarshal(contractBytes, &contract))
 	require.Equal(t, created.Component.LibraryID, contract.ComponentID)
 	require.Equal(t, published.Version.Version, contract.Version)
+	releaseSource, err := os.ReadFile(filepath.Join(root, "components", "ContractedPanel", "versions", published.Version.Version, "ContractedPanel.tsx"))
+	require.NoError(t, err)
+	require.Contains(t, string(releaseSource), `data-rcl-library-version="1.0.1"`)
 }
 
 func TestDraftCheckValidatesContractIntroducedByLegacyAsset(t *testing.T) {

@@ -84,6 +84,8 @@
     "captureFirst": "最初の料理を記録",
     "noQueryResults": "「{{query}}」に一致する保存済みの料理はありません。別の語句で検索するか、すべての料理を表示してください。",
     "noFilterResults": "この条件に一致する保存済みの料理はありません。別の語句で検索するか、すべての料理を表示してください。",
+    "tools": "食事ツール",
+    "recipeTools": "{{name}}の操作",
     "recipeDetails": "レシピの詳細",
     "ingredientCount": "食材{{amount}}点",
     "noIngredients": "食材は未登録",
@@ -906,6 +908,10 @@
     "restoredShopping": "元に戻した後 · {{facts}}"
   },
   "week": {
+    "planTools": "計画ツール",
+    "backToPlanTools": "計画ツールに戻る",
+    "weekOverview": "週間の概要",
+    "singleDay": "1 日",
     "checkoutBudget": {
       "heading": "必須の買い物予算",
       "help": "今週の下書きに上限を設定します。記録済みの価格と在庫を使い、この期間に購入する商品の見積額を確認します。",
@@ -2708,6 +2714,8 @@
     "openTransfer": "バックアップと復元を開く"
   },
   "mealCalendar": {
+    "reviewActivePrep": "Personal Planner で手を動かす準備時間を確認",
+    "reviewRemovedPrep": "Personal Planner で削除した準備予定を確認",
     "scheduleCooking": "Personal Planner で調理を予定に追加",
     "schedulePrep": "Personal Planner で下ごしらえを予定に追加"
   },

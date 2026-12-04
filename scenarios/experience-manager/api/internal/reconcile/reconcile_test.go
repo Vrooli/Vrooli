@@ -62,6 +62,17 @@ func TestBASCaptureFailsClosedWithoutExactServiceIdentity(t *testing.T) {
 	}
 }
 
+func TestCaptureResponseSizeLimit(t *testing.T) {
+	body, err := readCaptureResponse(strings.NewReader("12345"), 5)
+	if err != nil || string(body) != "12345" {
+		t.Fatalf("at limit: body=%q err=%v", body, err)
+	}
+	_, err = readCaptureResponse(strings.NewReader("123456"), 5)
+	if !errors.Is(err, ErrCaptureUnavailable) || !strings.Contains(captureFailureReason(err), "size limit") {
+		t.Fatalf("over limit: %v", err)
+	}
+}
+
 func TestBASCapturerLiveCaptureContract(t *testing.T) {
 	baseURL := strings.TrimSpace(os.Getenv("EXPERIENCE_BAS_INTEGRATION_URL"))
 	if baseURL == "" {
@@ -849,7 +860,8 @@ func TestAffordancePresentChecksExpectedControls(t *testing.T) {
 	report.Spec.Pages["home"] = page
 
 	snapshot := Snapshot{
-		Contract: snapshotContract,
+		Contract:            snapshotContract,
+		NavigationDiscovery: &NavigationDiscovery{},
 		Root: AXNode{Role: "WebArea", Children: []AXNode{
 			{Role: "table", Name: "Debt table", Bounds: &Bounds{X: 0, Y: 100, Width: 500, Height: 300}, DOM: DOMNode{TestID: "debt-table"}},
 			{Role: "textbox", Name: "Search debt", Bounds: &Bounds{X: 0, Y: 40, Width: 180, Height: 40}, DOM: DOMNode{TestID: "debt-search"}},
@@ -864,7 +876,8 @@ func TestAffordancePresentChecksExpectedControls(t *testing.T) {
 	}
 
 	localizedSnapshot := Snapshot{
-		Contract: snapshotContract,
+		Contract:            snapshotContract,
+		NavigationDiscovery: &NavigationDiscovery{},
 		Root: AXNode{Role: "WebArea", Bounds: &Bounds{Width: 1280, Height: 720}, Children: []AXNode{
 			{Role: "table", Name: "دين التجربة", Bounds: &Bounds{X: 0, Y: 100, Width: 500, Height: 300}, DOM: DOMNode{TestID: "debt-table"}, Children: []AXNode{
 				{Role: "columnheader", Name: "فرز حسب السيناريو", DOM: DOMNode{Attributes: map[string]string{"aria-sort": "ascending"}}, Children: []AXNode{{Role: "button", Name: "فرز حسب السيناريو"}}},
@@ -1095,6 +1108,7 @@ func TestNonDefaultStateClaimReportsSingleCaptureLimitation(t *testing.T) {
 func TestNonDefaultStateSetupCapturesStateRoute(t *testing.T) { // [REQ:EXPERIEN-P0-003]
 	report := activeReport("primary", spec.Binding{TestID: "primary-action"})
 	page := report.Spec.Pages["home"]
+	page.Kind = "experience-page"
 	page.States = []spec.State{
 		{ID: "default"},
 		{ID: "empty", Setup: spec.Setup{
@@ -1128,8 +1142,8 @@ func TestNonDefaultStateSetupCapturesStateRoute(t *testing.T) { // [REQ:EXPERIEN
 		},
 		CaptureProfiles: testProfiles(),
 	}.Run(context.Background(), report)
-	if len(findings) != 0 {
-		t.Fatalf("expected non-default state setup to reconcile green, got %+v", findings)
+	if len(findings) != 1 || findings[0].Code != spec.CodeClaimUnverifiable || !strings.Contains(findings[0].Message, "settle delay") {
+		t.Fatalf("expected unsupported settle delay to be reported, got %+v", findings)
 	}
 	var target CaptureTarget
 	for _, candidate := range targets {
@@ -1145,8 +1159,19 @@ func TestNonDefaultStateSetupCapturesStateRoute(t *testing.T) { // [REQ:EXPERIEN
 	if err != nil {
 		t.Fatalf("ListEvidence: %v", err)
 	}
-	if len(rows) != 1 || rows[0].StateID != "empty" || rows[0].Verdict != "passed" {
-		t.Fatalf("evidence rows = %+v, want passed empty-state evidence", rows)
+	if len(rows) != 1 || rows[0].StateID != "empty" || rows[0].Verdict != "skipped" || !strings.Contains(rows[0].Message, "settle delay") {
+		t.Fatalf("evidence rows = %+v, want skipped evidence for unsupported delay", rows)
+	}
+}
+
+func TestDelayAloneCannotProveDistinctState(t *testing.T) {
+	page := spec.PageDocument{States: []spec.State{{ID: "late", Setup: spec.Setup{SettleMs: 1200}}}, Claims: []spec.Claim{{ID: "late-visible", Tier: "machine", States: []string{"default", "late"}}}}
+	if got := capturableStateIDs(page); len(got) != 1 || got[0] != "default" {
+		t.Fatalf("an unapplied delay must not make a state capturable: %v", got)
+	}
+	findings := unverifiableStateSetupFindings("page", page)
+	if len(findings) != 2 || findings[0].Code != spec.CodeClaimUnverifiable || findings[1].Code != spec.CodeClaimUnverifiable {
+		t.Fatalf("missing delay and state setup limitations: %+v", findings)
 	}
 }
 
@@ -1260,6 +1285,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 			InlineAccessibility bool   `json:"inlineAccessibility"`
 			InlineComputedStyle bool   `json:"inlineComputedStyle"`
 			InteractionState    string `json:"interactionState"`
+			Direction           string `json:"direction"`
 			BrowserProfile      struct {
 				Fingerprint struct {
 					Locale      string `json:"locale"`
@@ -1289,7 +1315,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		if !req.InlineComputedStyle {
 			t.Fatal("inlineComputedStyle = false, want true")
 		}
-		if req.InteractionState != "hover" || req.BrowserProfile.InteractionState != "hover" || req.BrowserProfile.MotionPreference != "reduce" || req.BrowserProfile.Fingerprint.Locale != "ar" || req.BrowserProfile.Fingerprint.ColorScheme != "dark" {
+		if req.InteractionState != "hover" || req.Direction != "rtl" || req.BrowserProfile.InteractionState != "hover" || req.BrowserProfile.MotionPreference != "reduce" || req.BrowserProfile.Fingerprint.Locale != "ar" || req.BrowserProfile.Fingerprint.ColorScheme != "dark" {
 			t.Fatalf("capture axes were not transmitted: %+v", req)
 		}
 		if req.Dimensions.Width != 390 || req.Dimensions.Height != 844 {
@@ -1301,7 +1327,9 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		if req.InteractionFlowJSON != "" {
 			t.Fatalf("interactionFlowJson = %q, want semantic readiness", req.InteractionFlowJSON)
 		}
-		snapshot, err := json.Marshal(passingSnapshot())
+		captured := passingSnapshot()
+		captured.CollectionLayouts = &[]CollectionLayoutObservation{{TrailingForms: 1}}
+		snapshot, err := json.Marshal(captured)
 		if err != nil {
 			t.Fatalf("Marshal snapshot: %v", err)
 		}
@@ -1345,9 +1373,6 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		Resolve: func(context.Context) (string, error) {
 			return server.URL, nil
 		},
-		ResolveTarget: func(_ context.Context, target CaptureTarget) (string, error) {
-			return "http://localhost:21233" + target.Route, nil
-		},
 		HTTPClient: server.Client(),
 		Tokens:     testBASCaptureTokens(),
 	}
@@ -1361,6 +1386,7 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 		SettleMs:         defaultSettleMs,
 		ColorScheme:      "dark",
 		Locale:           "ar",
+		Direction:        "rtl",
 		MotionPreference: "reduce",
 		InteractionState: "hover",
 	})
@@ -1375,6 +1401,56 @@ func TestBASCapturerPreservesScenarioTargetForDeclaredReadiness(t *testing.T) {
 	}
 	if snapshot.Timing.TotalMilliseconds != 210 || snapshot.Timing.ReadinessWaitMilliseconds != 150 || snapshot.Timing.Strategy != "declared-surface" {
 		t.Fatalf("Timing = %+v, want BAS readiness diagnostics", snapshot.Timing)
+	}
+	if snapshot.CollectionLayouts == nil || len(*snapshot.CollectionLayouts) != 1 || (*snapshot.CollectionLayouts)[0].TrailingForms != 1 {
+		t.Fatalf("collection layout observations lost in BAS response: %+v", snapshot.CollectionLayouts)
+	}
+}
+
+func TestBASCapturerRetriesRateLimit(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["url"] == "" {
+			t.Errorf("retry lost capture request: %v", err)
+		}
+		if attempts < 3 {
+			w.Header().Set("Retry-After", "2")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		snapshot, _ := json.Marshal(passingSnapshot())
+		_ = json.NewEncoder(w).Encode(map[string]any{"accessibilityJson": string(snapshot)})
+	}))
+	defer server.Close()
+	var waits []time.Duration
+	capturer := BASCapturer{Resolve: func(context.Context) (string, error) { return server.URL, nil }, HTTPClient: server.Client(), Tokens: testBASCaptureTokens(),
+		RetryWait: func(_ context.Context, delay time.Duration) error { waits = append(waits, delay); return nil }}
+	_, err := capturer.CaptureAccessibility(context.Background(), CaptureTarget{Scenario: "demo", Route: "/"})
+	if err != nil || attempts != 3 || len(waits) != 2 || waits[0] != 2*time.Second {
+		t.Fatalf("capture err=%v attempts=%d waits=%v", err, attempts, waits)
+	}
+
+	capturer.RetryWait = func(context.Context, time.Duration) error { return context.Canceled }
+	attempts = 0
+	_, err = capturer.CaptureAccessibility(context.Background(), CaptureTarget{Scenario: "demo", Route: "/"})
+	if err == nil || attempts != 1 {
+		t.Fatalf("cancelled retry err=%v attempts=%d", err, attempts)
+	}
+}
+
+func TestBASCapturerStopsRetryingPersistentRateLimit(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	capturer := BASCapturer{Resolve: func(context.Context) (string, error) { return server.URL, nil }, HTTPClient: server.Client(), Tokens: testBASCaptureTokens(), RetryWait: func(context.Context, time.Duration) error { return nil }}
+	_, err := capturer.CaptureAccessibility(context.Background(), CaptureTarget{Scenario: "demo", Route: "/"})
+	if err == nil || !strings.Contains(err.Error(), "HTTP 429") || attempts != 15 {
+		t.Fatalf("capture err=%v attempts=%d", err, attempts)
 	}
 }
 
@@ -1488,7 +1564,9 @@ func activeComponentReport(elementID string, binding spec.Binding) spec.Report {
 
 func passingSnapshot() Snapshot {
 	return Snapshot{
-		Contract: snapshotContract,
+		Contract:            snapshotContract,
+		CollectionLayouts:   &[]CollectionLayoutObservation{},
+		NavigationDiscovery: &NavigationDiscovery{},
 		Root: AXNode{Role: "WebArea", Children: []AXNode{
 			{Role: "status", Bounds: &Bounds{X: 0, Y: 24, Width: 320, Height: 24}, DOM: DOMNode{TestID: "summary"}},
 			{Role: "button", States: []string{"focusable"}, Bounds: &Bounds{X: 24, Y: 80, Width: 120, Height: 48}, DOM: DOMNode{TestID: "primary-action"}},

@@ -90,78 +90,6 @@
   gap: 14px;
 }
 
-.is-board-meals .week-heading-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.is-board-meals .week-heading-actions > details {
-  padding: 0;
-}
-
-.is-board-meals .week-heading-actions > details[open] {
-  flex-basis: 100%;
-}
-
-.is-board-meals .week-heading-actions > details > summary {
-  min-block-size: 42px;
-  padding-inline: 14px;
-  align-content: center;
-  font-size: 14px;
-}
-
-.is-board-meals .week-heading-actions > details > div {
-  margin: 0;
-  padding: 14px;
-  border-block-start: 1px solid var(--color-border);
-}
-
-.is-board-meals .week-download-button {
-  display: grid;
-  inline-size: 44px;
-  padding-inline: 0;
-  place-items: center;
-}
-
-.week-board td {
-  block-size: 1px;
-}
-
-.week-board .week-meal-card,
-.week-board .week-no-occurrence {
-  min-block-size: 154px;
-  block-size: 100%;
-}
-
-.week-board .week-meal-art {
-  min-block-size: 0;
-  block-size: 76px;
-}
-
-.week-board .week-meal-disclosure > summary {
-  min-block-size: 44px;
-  padding: 2px 1px;
-}
-
-.week-board .week-meal-disclosure .week-meal-copy {
-  min-block-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.week-board .week-meal-disclosure > summary svg {
-  inline-size: 14px;
-  block-size: 14px;
-}
-
-.week-board .week-meal-actions {
-  padding-block-start: 6px;
-}
-
-.week-board .week-allocation-handoffs {
-  margin-block-start: auto;
-  border-block-start: 1px solid var(--color-border);
-}
-
 .week-page:not(.is-phone-meals) .week-phone-agenda .week-allocation-handoffs {
   grid-column: 2;
 }
@@ -173,10 +101,6 @@
 .is-phone-meals .week-allocation-links a,
 .is-phone-meals .week-more-allocations > summary {
   min-block-size: 32px;
-}
-
-.is-phone-meals .week-phone-agenda .is-featured.has-batch-allocation .week-meal-art.has-eligible-media {
-  block-size: clamp(72px, 22vw, 120px);
 }
 
 .is-phone-meals .week-allocation-handoffs {

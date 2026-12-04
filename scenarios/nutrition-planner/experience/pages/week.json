@@ -23,6 +23,9 @@
   },
   "priorities": [
     {
+      "statement": "Keep the plan tabs, week arrows, and day selector in place when changing weeks. Loading, empty, and failed reads appear in the selected view below the controls. A failed read offers a retry for the same date range."
+    },
+    {
       "statement": "Each day's planned meals by slot are readable at a glance; empty slots offer Add and intentionally open slots say so."
     },
     {
@@ -217,13 +220,13 @@
       "id": "week-heading",
       "role": "heading",
       "name": "Your week",
-      "description": "Your week with the local date range."
+      "description": "The page title. The date range sits with the week stepper."
     },
     {
       "id": "week-range-nav",
-      "role": "group",
-      "name": "Week",
-      "description": "Previous week, next week, and this week controls."
+      "role": "region",
+      "name": "Choose a day",
+      "description": "The local week range, Previous week and Next week controls, and seven dates."
     },
     {
       "id": "week-summary",
@@ -245,14 +248,20 @@
     {
       "id": "view-selector",
       "role": "tablist",
-      "name": "Week view",
+      "name": "Plan view",
       "description": "Meals, Nutrition, and Time & cost lenses over the same week."
     },
     {
+      "id": "plan-tools",
+      "role": "button",
+      "name": "Plan tools",
+      "description": "A named overflow icon. The phone sheet uses full-width action rows, with chevrons for actions that open another step. Escape returns focus to the trigger."
+    },
+    {
       "id": "week-board",
-      "role": "table",
-      "name": "Week board",
-      "description": "Seven local-date columns and configured slot rows, including snacks, custom slots, and routine rows."
+      "role": "list",
+      "name": "Meals planned across the week",
+      "description": "Seven local-date groups with the configured meal slots and desktop move drop targets."
     },
     {
       "id": "slot-card",
@@ -305,15 +314,14 @@
     },
     {
       "id": "day-selector",
-      "role": "tablist",
-      "name": "Days",
-      "description": "The seven days on phones; the selected day is marked by more than colour."
+      "role": "group",
+      "name": "Selected day",
+      "description": "Seven date buttons with full-date names and pressed state. Selecting a date opens its agenda."
     },
     {
       "id": "display-toggle",
-      "role": "radiogroup",
-      "name": "Display",
-      "description": "Day or All week on phones."
+      "role": "button",
+      "description": "All week opens the overview. Single day returns to the selected date."
     },
     {
       "id": "day-agenda",
@@ -373,7 +381,7 @@
     {
       "id": "phone-uses-agenda",
       "type": "element-present",
-      "statement": "On phones the week is a day selector, a Day or All week toggle, and stacked slot cards, never seven narrow columns.",
+      "statement": "On phones the date strip and the All week or Single day action lead to a stacked meal agenda.",
       "tier": "aspirational",
       "elements": [
         "day-selector",
@@ -536,6 +544,9 @@
       },
       "view-selector": {
         "testid": "week-view-selector"
+      },
+      "plan-tools": {
+        "testid": "week-plan-tools"
       },
       "week-board": {
         "testid": "week-week-board"

@@ -60,7 +60,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:AppShell@2.1.10-draft.1": {
+  "react-component-library:AppShell@2.1.10": {
     maximumChildren: 1,
     maximumItems: 30,
     maximumLabelCharacters: 16,
@@ -108,7 +108,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:ApprovalPrompt@1.2.5-draft.1": {
+  "react-component-library:ApprovalPrompt@1.2.5": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -132,7 +132,19 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:AssetDetailShell@1.1.7-draft.1": {
+  "react-component-library:ArrayField@1.0.7": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:AssetDetailShell@1.1.7": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -193,6 +205,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:AsyncBoundary@1.0.15": {
+    maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:AsyncBoundary@1.0.16": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -317,6 +341,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:AttachmentPreview@1.0.6": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:AuditTrail@1.0.10": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -517,6 +553,30 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:BottomNav@1.5.10": {
+    maximumChildren: null,
+    maximumItems: 5,
+    maximumLabelCharacters: 16,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["id", "label"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "id",
+    collectionLimits: [],
+  },
+  "react-component-library:BottomNav@1.5.11": {
+    maximumChildren: null,
+    maximumItems: 5,
+    maximumLabelCharacters: 16,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["id", "label"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "id",
+    collectionLimits: [],
+  },
   "react-component-library:BottomNav@1.5.7": {
     maximumChildren: null,
     maximumItems: 5,
@@ -553,7 +613,19 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:BottomSheet@1.3.10-draft.1": {
+  "react-component-library:BottomSheet@1.3.10": {
+    maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:BottomSheet@1.3.11": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -601,6 +673,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:BudgetBar@1.0.16": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:BulkActionBar@1.0.14": {
     maximumChildren: null,
     maximumItems: null,
@@ -613,7 +697,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:BulkActionBar@1.0.15-draft.1": {
+  "react-component-library:BulkActionBar@1.0.15": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -663,6 +747,30 @@ export const usageContractLimits = {
   },
   "react-component-library:Button@2.2.16": {
     maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:Button@2.2.17": {
+    maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:ButtonGroup@1.2.2": {
+    maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
     primaryCount: null,
@@ -805,6 +913,30 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:CardGrid@1.0.7": {
+    maximumChildren: 8,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:CardGrid@1.0.8": {
+    maximumChildren: 8,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:CardShell@1.0.11": {
     maximumChildren: 2,
     maximumItems: null,
@@ -829,7 +961,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:CardShell@1.1.1-draft.1": {
+  "react-component-library:CardShell@1.1.1": {
     maximumChildren: 2,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -860,7 +992,7 @@ export const usageContractLimits = {
       },
     ],
   },
-  "react-component-library:CartesianCharts@1.0.8-draft.1": {
+  "react-component-library:CartesianCharts@1.0.8": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -879,7 +1011,7 @@ export const usageContractLimits = {
       },
     ],
   },
-  "react-component-library:CharacterCount@0.1.1": {
+  "react-component-library:CharacterCount@0.1.2": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -910,7 +1042,26 @@ export const usageContractLimits = {
       },
     ],
   },
-  "react-component-library:Chart@1.0.14-draft.1": {
+  "react-component-library:Chart@1.0.14": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "data",
+        maximumCount: 40,
+        maximumLabelCharacters: 32,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
+  "react-component-library:Chart@1.0.15": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -941,8 +1092,8 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:Chip@1.0.10-draft.1": {
-    maximumChildren: 1,
+  "react-component-library:Checkbox@1.0.9": {
+    maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
     primaryCount: null,
@@ -1001,7 +1152,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:CollectionList@1.3.7": {
+  "react-component-library:CollectionList@1.3.8": {
     maximumChildren: null,
     maximumItems: 500,
     maximumLabelCharacters: 64,
@@ -1013,7 +1164,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:CollectionList@1.3.8-draft.1": {
+  "react-component-library:CollectionList@1.3.9": {
     maximumChildren: null,
     maximumItems: 500,
     maximumLabelCharacters: 64,
@@ -1026,6 +1177,30 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:CollectionPage@1.7.4": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:CollectionPage@1.7.5": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:CollectionPage@1.7.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1133,7 +1308,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:CommandButton@1.0.11-draft.1": {
+  "react-component-library:CommandButton@1.0.11": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1207,7 +1382,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:CommandPalette@1.1.14-draft.1": {
+  "react-component-library:CommandPalette@1.1.14": {
     maximumChildren: null,
     maximumItems: 40,
     maximumLabelCharacters: 48,
@@ -1310,6 +1485,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:ConditionalField@1.0.8-draft.1": {
+    maximumChildren: 3,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:ConflictResolutionFlow@1.0.12": {
     maximumChildren: null,
     maximumItems: null,
@@ -1330,6 +1517,25 @@ export const usageContractLimits = {
     ],
   },
   "react-component-library:ConflictResolutionFlow@1.0.13": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "fields",
+        maximumCount: 8,
+        maximumLabelCharacters: 48,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
+  "react-component-library:ConflictResolutionFlow@1.0.14": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1374,6 +1580,25 @@ export const usageContractLimits = {
     ],
   },
   "react-component-library:ContextMenu@1.3.8": {
+    maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "items",
+        maximumCount: 8,
+        maximumLabelCharacters: 24,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
+  "react-component-library:ContextMenu@1.3.9": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1476,7 +1701,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:DataTable@1.4.10-draft.1": {
+  "react-component-library:DataTable@1.4.10": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1649,6 +1874,37 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:DataToolbar@1.0.16": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "filterOptions",
+        maximumCount: 8,
+        maximumLabelCharacters: 24,
+        requiredFields: ["id", "label"],
+      },
+      {
+        property: "views",
+        maximumCount: 8,
+        maximumLabelCharacters: 24,
+        requiredFields: ["id", "label"],
+      },
+      {
+        property: "sortOptions",
+        maximumCount: 8,
+        maximumLabelCharacters: 24,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
   "react-component-library:DescriptionList@1.1.1": {
     maximumChildren: null,
     maximumItems: null,
@@ -1661,7 +1917,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:DescriptionList@1.1.2-draft.1": {
+  "react-component-library:DescriptionList@1.1.2": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1721,7 +1977,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:DiffViewer@1.0.8-draft.1": {
+  "react-component-library:DiffViewer@1.0.8": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1769,6 +2025,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:DirtyStateGuard@1.0.13": {
+    maximumChildren: 6,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:Draggable@1.1.3": {
     maximumChildren: 1,
     maximumItems: null,
@@ -1781,7 +2049,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:DrawerShell@1.1.10-draft.1": {
+  "react-component-library:DrawerShell@1.1.10": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1855,6 +2123,31 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:EditableResource@1.0.14": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "entries",
+        maximumCount: 12,
+        maximumLabelCharacters: 40,
+        requiredFields: ["id", "label"],
+      },
+      {
+        property: "conflictFields",
+        maximumCount: 12,
+        maximumLabelCharacters: 40,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
   "react-component-library:EntitlementErrorCard@1.0.7": {
     maximumChildren: 3,
     maximumItems: null,
@@ -1868,6 +2161,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:EntitlementErrorCard@1.0.8": {
+    maximumChildren: 3,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:EntitlementErrorCard@1.0.9": {
     maximumChildren: 3,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1927,7 +2232,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:ErrorState@1.1.5-draft.1": {
+  "react-component-library:ErrorState@1.1.5": {
     maximumChildren: 3,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -1987,7 +2292,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:FilePath@1.0.7-draft.1": {
+  "react-component-library:FilePath@1.0.7": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2011,7 +2316,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:FilePreview@1.0.6-draft.1": {
+  "react-component-library:FilePreview@1.0.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2047,7 +2352,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:FilterBar@1.3.4-draft.1": {
+  "react-component-library:FilterBar@1.3.4": {
     maximumChildren: null,
     maximumItems: 8,
     maximumLabelCharacters: 40,
@@ -2179,7 +2484,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:FormSection@1.0.10-draft.1": {
+  "react-component-library:FormSection@1.0.10": {
     maximumChildren: 8,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2272,6 +2577,25 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:FormWizard@1.1.7": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "steps",
+        maximumCount: 8,
+        maximumLabelCharacters: 32,
+        requiredFields: ["id", "title"],
+      },
+    ],
+  },
   "react-component-library:FreshnessArc@0.1.4": {
     maximumChildren: null,
     maximumItems: null,
@@ -2285,6 +2609,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:FreshnessArc@0.1.5": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:FreshnessArc@0.1.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2358,7 +2694,44 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:GeneratedForm@1.0.14": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "fields",
+        maximumCount: 24,
+        maximumLabelCharacters: 32,
+        requiredFields: ["name", "label"],
+      },
+      {
+        property: "sections",
+        maximumCount: 10,
+        maximumLabelCharacters: 32,
+        requiredFields: ["id", "title"],
+      },
+    ],
+  },
   "react-component-library:GlobalCommandSystem@1.0.8": {
+    maximumChildren: 1,
+    maximumItems: 30,
+    maximumLabelCharacters: 48,
+    primaryCount: null,
+    itemsProperty: "commands",
+    requiredFields: ["id", "label"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "id",
+    collectionLimits: [],
+  },
+  "react-component-library:GlobalCommandSystem@1.0.9": {
     maximumChildren: 1,
     maximumItems: 30,
     maximumLabelCharacters: 48,
@@ -2442,7 +2815,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:InspectorLayout@1.1.6-draft.1": {
+  "react-component-library:InspectorLayout@1.1.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2455,31 +2828,6 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:IntegrationsOverview@1.1.3": {
-    maximumChildren: null,
-    maximumItems: null,
-    maximumLabelCharacters: null,
-    primaryCount: null,
-    itemsProperty: null,
-    requiredFields: [],
-    requiredFieldTypes: {},
-    optionalFieldEnums: {},
-    stableIdField: null,
-    collectionLimits: [
-      {
-        property: "groups",
-        maximumCount: 8,
-        maximumLabelCharacters: 32,
-        requiredFields: ["id", "label"],
-      },
-      {
-        property: "dependencies",
-        maximumCount: 24,
-        maximumLabelCharacters: 48,
-        requiredFields: ["id", "name"],
-      },
-    ],
-  },
-  "react-component-library:IntegrationsOverview@1.1.4": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2577,7 +2925,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:List@1.2.2-draft.1": {
+  "react-component-library:List@1.2.2": {
     maximumChildren: null,
     maximumItems: 40,
     maximumLabelCharacters: 64,
@@ -2614,6 +2962,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:MasterDetail@1.0.11": {
+    maximumChildren: null,
+    maximumItems: 20,
+    maximumLabelCharacters: 48,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["id", "title"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "id",
+    collectionLimits: [],
+  },
+  "react-component-library:MasterDetail@1.0.12": {
     maximumChildren: null,
     maximumItems: 20,
     maximumLabelCharacters: 48,
@@ -2723,7 +3083,7 @@ export const usageContractLimits = {
       },
     ],
   },
-  "react-component-library:MessageList@1.1.7": {
+  "react-component-library:Message@1.2.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2735,45 +3095,26 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [
       {
-        property: "messages",
-        maximumCount: 30,
-        maximumLabelCharacters: 48,
-        requiredFields: ["id"],
+        property: "attachments",
+        maximumCount: 5,
+        maximumLabelCharacters: 32,
+        requiredFields: ["id", "name"],
       },
       {
-        property: "branches",
-        maximumCount: 6,
-        maximumLabelCharacters: 24,
+        property: "citations",
+        maximumCount: 8,
+        maximumLabelCharacters: 36,
+        requiredFields: ["id", "label"],
+      },
+      {
+        property: "actions",
+        maximumCount: 3,
+        maximumLabelCharacters: 20,
         requiredFields: ["id", "label"],
       },
     ],
   },
-  "react-component-library:MessageList@1.1.8": {
-    maximumChildren: null,
-    maximumItems: null,
-    maximumLabelCharacters: null,
-    primaryCount: null,
-    itemsProperty: null,
-    requiredFields: [],
-    requiredFieldTypes: {},
-    optionalFieldEnums: {},
-    stableIdField: null,
-    collectionLimits: [
-      {
-        property: "messages",
-        maximumCount: 30,
-        maximumLabelCharacters: 48,
-        requiredFields: ["id"],
-      },
-      {
-        property: "branches",
-        maximumCount: 6,
-        maximumLabelCharacters: 24,
-        requiredFields: ["id", "label"],
-      },
-    ],
-  },
-  "react-component-library:MessageList@1.1.9-draft.1": {
+  "react-component-library:MessageList@1.1.9": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -2906,6 +3247,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:NumberField@1.0.7": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:ObjectField@1.0.10": {
     maximumChildren: 1,
     maximumItems: null,
@@ -2930,7 +3283,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:ObjectField@1.0.12-draft.1": {
+  "react-component-library:ObjectField@1.0.12": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3002,6 +3355,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:OverlayActionBar@1.0.4": {
+    maximumChildren: 1,
+    maximumItems: 4,
+    maximumLabelCharacters: 28,
+    primaryCount: 1,
+    itemsProperty: "actions",
+    requiredFields: ["id", "label", "onSelect"],
+    requiredFieldTypes: { id: "string", label: "string", onSelect: "function" },
+    optionalFieldEnums: { tone: ["default", "destructive"] },
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:PageHeader@2.0.2": {
     maximumChildren: 3,
     maximumItems: null,
@@ -3014,7 +3379,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:PageHeader@2.0.3-draft.1": {
+  "react-component-library:PageHeader@2.0.3": {
     maximumChildren: 3,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3051,6 +3416,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:PendingSyncBadge@1.0.6": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:PendingSyncBadge@1.0.7": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3207,13 +3584,13 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:PromptComposer@1.0.5": {
+  "react-component-library:ProgressLadder@1.0.11": {
     maximumChildren: null,
-    maximumItems: 6,
-    maximumLabelCharacters: 40,
+    maximumItems: 8,
+    maximumLabelCharacters: 32,
     primaryCount: null,
-    itemsProperty: "attachments",
-    requiredFields: ["id", "name"],
+    itemsProperty: "rungs",
+    requiredFields: ["id", "label"],
     requiredFieldTypes: {},
     optionalFieldEnums: {},
     stableIdField: "id",
@@ -3256,6 +3633,30 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:ProvenanceInk@0.1.5": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:ProvenanceInk@0.1.6": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:ProvenanceInk@0.1.7": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3560,6 +3961,31 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:ResourceDetail@1.0.12-draft.1": {
+    maximumChildren: 1,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "entries",
+        maximumCount: 24,
+        maximumLabelCharacters: 48,
+        requiredFields: ["term"],
+      },
+      {
+        property: "history",
+        maximumCount: 20,
+        maximumLabelCharacters: 48,
+        requiredFields: ["action"],
+      },
+    ],
+  },
   "react-component-library:ResponsiveDialog@1.3.10": {
     maximumChildren: 1,
     maximumItems: null,
@@ -3632,7 +4058,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:RunLadder@0.1.5": {
+  "react-component-library:RunLadder@0.1.6": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3693,7 +4119,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:ScrollableTabs@1.1.6-draft.1": {
+  "react-component-library:ScrollableTabs@1.1.6": {
     maximumChildren: null,
     maximumItems: 8,
     maximumLabelCharacters: 24,
@@ -3789,6 +4215,18 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:SearchResults@1.0.13": {
+    maximumChildren: null,
+    maximumItems: 40,
+    maximumLabelCharacters: 64,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["item"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "item",
+    collectionLimits: [],
+  },
   "react-component-library:SearchResults@1.0.9": {
     maximumChildren: null,
     maximumItems: 40,
@@ -3849,8 +4287,8 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:SetupTask@0.2.3": {
-    maximumChildren: 1,
+  "react-component-library:SettingsList@1.3.6": {
+    maximumChildren: 32,
     maximumItems: null,
     maximumLabelCharacters: null,
     primaryCount: null,
@@ -3861,7 +4299,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:SetupTask@0.2.4-draft.1": {
+  "react-component-library:SetupTask@0.2.4": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -3921,7 +4359,7 @@ export const usageContractLimits = {
     stableIdField: "value",
     collectionLimits: [],
   },
-  "react-component-library:Slider@1.2.9-draft.1": {
+  "react-component-library:Slider@1.2.9": {
     maximumChildren: null,
     maximumItems: 10,
     maximumLabelCharacters: 32,
@@ -3957,7 +4395,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:Sortable@1.1.4-draft.1": {
+  "react-component-library:Sortable@1.1.4": {
     maximumChildren: null,
     maximumItems: 20,
     maximumLabelCharacters: 48,
@@ -3981,7 +4419,31 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
+  "react-component-library:SplitPane@2.0.7": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
   "react-component-library:SplitView@1.0.5": {
+    maximumChildren: 2,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:SplitView@1.0.6": {
     maximumChildren: 2,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4149,7 +4611,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:SwipeActions@1.4.4-draft.1": {
+  "react-component-library:SwipeActions@1.4.4": {
     maximumChildren: 1,
     maximumItems: 3,
     maximumLabelCharacters: 20,
@@ -4173,7 +4635,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:Switch@1.0.15-draft.1": {
+  "react-component-library:Switch@1.0.15": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4209,7 +4671,7 @@ export const usageContractLimits = {
     stableIdField: "row.id",
     collectionLimits: [],
   },
-  "react-component-library:Table@1.0.9-draft.1": {
+  "react-component-library:Table@1.0.9": {
     maximumChildren: 1,
     maximumItems: 100,
     maximumLabelCharacters: 64,
@@ -4246,6 +4708,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:Tabs@1.3.8": {
+    maximumChildren: null,
+    maximumItems: 8,
+    maximumLabelCharacters: 24,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["id", "label"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "id",
+    collectionLimits: [],
+  },
+  "react-component-library:Tabs@1.3.9": {
     maximumChildren: null,
     maximumItems: 8,
     maximumLabelCharacters: 24,
@@ -4306,6 +4780,18 @@ export const usageContractLimits = {
     collectionLimits: [],
   },
   "react-component-library:Timeline@1.0.11": {
+    maximumChildren: null,
+    maximumItems: 40,
+    maximumLabelCharacters: 64,
+    primaryCount: null,
+    itemsProperty: "events",
+    requiredFields: ["label"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "label",
+    collectionLimits: [],
+  },
+  "react-component-library:Timeline@1.0.12": {
     maximumChildren: null,
     maximumItems: 40,
     maximumLabelCharacters: 64,
@@ -4401,7 +4887,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:Toggle@1.0.9-draft.1": {
+  "react-component-library:Toggle@1.0.9": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4449,7 +4935,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:Toolbar@1.0.14-draft.1": {
+  "react-component-library:Toolbar@1.0.14": {
     maximumChildren: null,
     maximumItems: 8,
     maximumLabelCharacters: 24,
@@ -4461,7 +4947,7 @@ export const usageContractLimits = {
     stableIdField: "id",
     collectionLimits: [],
   },
-  "react-component-library:Tooltip@1.0.10-draft.1": {
+  "react-component-library:Tooltip@1.0.10": {
     maximumChildren: 2,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4497,7 +4983,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:TreeView@1.0.10-draft.1": {
+  "react-component-library:TreeView@1.0.10": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4583,7 +5069,7 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:UndoableDestructiveAction@1.0.13-draft.1": {
+  "react-component-library:UndoableDestructiveAction@1.0.13": {
     maximumChildren: 1,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4650,7 +5136,38 @@ export const usageContractLimits = {
       },
     ],
   },
+  "react-component-library:ValidationAdapter@1.0.6": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [
+      {
+        property: "inputs",
+        maximumCount: 8,
+        maximumLabelCharacters: 48,
+        requiredFields: ["id", "label"],
+      },
+    ],
+  },
   "react-component-library:ValidationSummary@1.0.10": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:ValidationSummary@1.0.11": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4693,7 +5210,7 @@ export const usageContractLimits = {
       },
     ],
   },
-  "react-component-library:VersionRow@1.0.11-draft.1": {
+  "react-component-library:VersionRow@1.0.11": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4723,6 +5240,18 @@ export const usageContractLimits = {
         requiredFields: ["scenario"],
       },
     ],
+  },
+  "react-component-library:VirtualList@1.3.10": {
+    maximumChildren: null,
+    maximumItems: 10000,
+    maximumLabelCharacters: 96,
+    primaryCount: null,
+    itemsProperty: "items",
+    requiredFields: ["title"],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: "getItemKey(item, index)",
+    collectionLimits: [],
   },
   "react-component-library:VirtualList@1.3.8": {
     maximumChildren: null,
@@ -4796,7 +5325,19 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:code-block@0.3.6-draft.1": {
+  "react-component-library:code-block@0.3.6": {
+    maximumChildren: null,
+    maximumItems: null,
+    maximumLabelCharacters: null,
+    primaryCount: null,
+    itemsProperty: null,
+    requiredFields: [],
+    requiredFieldTypes: {},
+    optionalFieldEnums: {},
+    stableIdField: null,
+    collectionLimits: [],
+  },
+  "react-component-library:code-block@0.3.7": {
     maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
@@ -4820,32 +5361,8 @@ export const usageContractLimits = {
     stableIdField: null,
     collectionLimits: [],
   },
-  "react-component-library:markdown-renderer@0.5.5": {
-    maximumChildren: 1,
-    maximumItems: null,
-    maximumLabelCharacters: null,
-    primaryCount: null,
-    itemsProperty: null,
-    requiredFields: [],
-    requiredFieldTypes: {},
-    optionalFieldEnums: {},
-    stableIdField: null,
-    collectionLimits: [],
-  },
   "react-component-library:markdown-renderer@0.5.6": {
     maximumChildren: 1,
-    maximumItems: null,
-    maximumLabelCharacters: null,
-    primaryCount: null,
-    itemsProperty: null,
-    requiredFields: [],
-    requiredFieldTypes: {},
-    optionalFieldEnums: {},
-    stableIdField: null,
-    collectionLimits: [],
-  },
-  "react-component-library:mermaid-diagram@0.3.4": {
-    maximumChildren: null,
     maximumItems: null,
     maximumLabelCharacters: null,
     primaryCount: null,

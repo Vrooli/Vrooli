@@ -41,9 +41,10 @@ function ScheduleForm({ schedule, onSave, pending }: {
   </form>;
 }
 
-export function WeeklyDraftControls({ workspaceId, preventReview, onReview }: {
+export function WeeklyDraftControls({ workspaceId, preventReview, onReview, expanded }: {
   workspaceId: string;
   preventReview: boolean;
+  expanded?: boolean;
   onReview: (proposal: WeeklyDraftProposal) => void;
 }) {
   const { t } = useTranslation();
@@ -54,12 +55,7 @@ export function WeeklyDraftControls({ workspaceId, preventReview, onReview }: {
   const dismiss = useMutation({ mutationFn: (period: string) => dismissWeeklyDraft(workspaceId, period), onSuccess: (response) => { cache.setQueryData(key, response); } });
   const schedule = status.data?.schedule;
   const notice = status.data?.latestDraft;
-  return <details className="rounded-lg border border-app-border bg-app-surface p-4" open={notice ? true : undefined}>
-    <summary className="cursor-pointer">
-      <span className="inline-flex items-center gap-2"><CalendarClock size={17} aria-hidden="true" /> {t(copy.title)}</span>
-      {notice && <span className="ms-2 rounded-full bg-app-surface-muted px-2 py-1 text-sm" role="status">{t(copy.ready)}</span>}
-    </summary>
-    <div className="mt-4 space-y-3">
+  const body = <div className="space-y-3">
       {status.isPending && <p role="status">{t(copy.loading)}</p>}
       {status.isError && <p role="status">{t(copy.unavailable)}</p>}
       {notice && <section className="space-y-2" aria-label={t(copy.scheduledDraftReady)}>
@@ -79,6 +75,13 @@ export function WeeklyDraftControls({ workspaceId, preventReview, onReview }: {
         {save.isSuccess && <p role="status">{t(copy.scheduleSaved)}</p>}
         {save.isError && <p role="alert">{t(copy.saveError, { timezone: "America/New_York" })}</p>}
       </>}
-    </div>
+    </div>;
+  if (expanded) return body;
+  return <details className="rounded-lg border border-app-border bg-app-surface p-4" open={notice ? true : undefined}>
+    <summary className="cursor-pointer">
+      <span className="inline-flex items-center gap-2"><CalendarClock size={17} aria-hidden="true" /> {t(copy.title)}</span>
+      {notice && <span className="ms-2 rounded-full bg-app-surface-muted px-2 py-1 text-sm" role="status">{t(copy.ready)}</span>}
+    </summary>
+    <div className="mt-4">{body}</div>
   </details>;
 }

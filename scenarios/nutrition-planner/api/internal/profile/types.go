@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 var ErrStaleRevision = errors.New("profile changed; reload it before saving")
@@ -20,6 +21,10 @@ type (
 		TemporaryPriorities                                                 *TemporaryPriorities
 		DraftJSON                                                           string
 		HouseholdServings                                                   int32
+	}
+	Snapshot struct {
+		Profile
+		UpdatedAt time.Time
 	}
 	KitchenDevice struct {
 		ID, Type, Capacity string
@@ -39,6 +44,7 @@ type (
 	}
 	Repository interface {
 		Get(context.Context, string) (Profile, error)
+		GetSnapshot(context.Context, string) (Snapshot, error)
 		SaveDraft(context.Context, string, string, *int64) (Profile, error)
 		Apply(context.Context, ApplyInput) (Profile, error)
 		SetTemporaryPriorities(context.Context, string, int64, *TemporaryPriorities) (Profile, error)

@@ -124,6 +124,7 @@ export function formatWeekday(date: string) {
 }
 export function formatDay(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { day: "numeric", timeZone: "UTC" }); }
 export function formatLongDate(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }); }
+export function formatDateHeading(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }); }
 export function formatShortDate(date: string) { return formatDate(new Date(`${date}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }); }
 
 export function describeWeekChanges(before: PlanDraft | undefined, after: PlanDraft | undefined, dateLabel = reviewDate): WeekChange[] {

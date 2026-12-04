@@ -10,6 +10,8 @@ From the scenario root, run token and route checks with `node ui/scripts/design-
 
 Use `react-component-library components test page:CoveragePage --version workspace --json` for application-page behavior, or the exact library ID/version for asset stories. BAS owns browser execution; the shared evaluator interprets interactions and expectations. No second ad hoc browser runner is required.
 
+Component tests reuse evidence for unchanged source and execution policy. After repairing a transient browser or preview problem, add `--fresh` to run the same component and version again; the command reruns reusable evidence and preserves the usual verdict and exit status.
+
 ## Behavior claim register
 
 Only the specific current-behavior claims mapped below are asserted as checked. Other documentation prose is explicitly **design intent** or a **dated observation**, not evidence that the current corpus implements it. A test names its enforcement boundary; consult its result before claiming readiness. Paths below are scenario-relative unless prefixed `packages/`.

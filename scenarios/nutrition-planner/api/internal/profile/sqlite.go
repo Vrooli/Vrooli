@@ -71,15 +71,20 @@ func (r *sqliteRepository) ensureOptionalColumns(ctx context.Context) error {
 }
 
 func (r *sqliteRepository) Get(ctx context.Context, id string) (Profile, error) {
+	snapshot, err := r.GetSnapshot(ctx, id)
+	return snapshot.Profile, err
+}
+
+func (r *sqliteRepository) GetSnapshot(ctx context.Context, id string) (Snapshot, error) {
 	if r.initErr != nil {
-		return Profile{}, r.initErr
+		return Snapshot{}, r.initErr
 	}
-	row := r.db.QueryRowContext(ctx, `SELECT workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,temporary_priorities_json,household_servings FROM profiles WHERE workspace_id=?`, id)
-	profile, err := scan(row)
+	row := r.db.QueryRowContext(ctx, `SELECT workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,temporary_priorities_json,household_servings,updated_at FROM profiles WHERE workspace_id=?`, id)
+	snapshot, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Profile{}, ErrNotFound{WorkspaceID: id}
+		return Snapshot{}, ErrNotFound{WorkspaceID: id}
 	}
-	return profile, err
+	return snapshot, err
 }
 
 func (r *sqliteRepository) SaveDraft(ctx context.Context, id, draft string, expected *int64) (Profile, error) {
@@ -243,18 +248,18 @@ func (r *sqliteRepository) write(ctx context.Context, p Profile) error {
 	return err
 }
 
-func scan(s interface{ Scan(...any) error }) (Profile, error) {
+func scan(s interface{ Scan(...any) error }) (Snapshot, error) {
 	var p Profile
-	var a, b, c, d, cookware, tools, devices, ew, vw, cw, priorities string
-	err := s.Scan(&p.WorkspaceID, &p.Revision, &p.Preset, &p.PresetVersion, &a, &b, &c, &d, &cookware, &tools, &devices, &cw, &ew, &vw, &p.DraftJSON, &priorities, &p.HouseholdServings)
+	var a, b, c, d, cookware, tools, devices, ew, vw, cw, priorities, updatedAt string
+	err := s.Scan(&p.WorkspaceID, &p.Revision, &p.Preset, &p.PresetVersion, &a, &b, &c, &d, &cookware, &tools, &devices, &cw, &ew, &vw, &p.DraftJSON, &priorities, &p.HouseholdServings, &updatedAt)
 	if err != nil {
-		return Profile{}, err
+		return Snapshot{}, err
 	}
 	if err = json.Unmarshal([]byte(devices), &p.KitchenDevices); err != nil {
-		return Profile{}, fmt.Errorf("decode profile kitchen devices: %w", err)
+		return Snapshot{}, fmt.Errorf("decode profile kitchen devices: %w", err)
 	}
 	if err = json.Unmarshal([]byte(priorities), &p.TemporaryPriorities); err != nil {
-		return Profile{}, fmt.Errorf("decode temporary priorities: %w", err)
+		return Snapshot{}, fmt.Errorf("decode temporary priorities: %w", err)
 	}
 	for _, item := range []struct {
 		raw string
@@ -268,11 +273,12 @@ func scan(s interface{ Scan(...any) error }) (Profile, error) {
 		{tools, &p.Tools},
 	} {
 		if err = json.Unmarshal([]byte(item.raw), item.out); err != nil {
-			return Profile{}, fmt.Errorf("decode profile list: %w", err)
+			return Snapshot{}, fmt.Errorf("decode profile list: %w", err)
 		}
 	}
 	p.CostWeight, _ = strconv.ParseFloat(cw, 64)
 	p.EffortWeight, _ = strconv.ParseFloat(ew, 64)
 	p.VarietyWeight, _ = strconv.ParseFloat(vw, 64)
-	return p, nil
+	savedAt, _ := time.Parse(time.RFC3339Nano, updatedAt)
+	return Snapshot{Profile: p, UpdatedAt: savedAt}, nil
 }

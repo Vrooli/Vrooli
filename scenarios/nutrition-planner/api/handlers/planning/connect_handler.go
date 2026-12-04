@@ -536,13 +536,15 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 	if fromErr != nil || toErr != nil || to.Before(from) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("from_date and to_date must be valid ordered YYYY-MM-DD dates"))
 	}
-	if _, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject); err != nil {
+	ownerWorkspace, err := h.workspaces.Get(ctx, req.Msg.WorkspaceId, ownerSubject)
+	if err != nil {
 		return nil, planningWorkspaceError(err)
 	}
-	revision, raw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
+	plan, err := h.plans.GetSnapshot(ctx, req.Msg.WorkspaceId, req.Msg.FromDate, req.Msg.ToDate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	revision, raw := plan.Revision, plan.Raw
 	draft := internal.Draft{Occurrences: []internal.Occurrence{}, Unresolved: []internal.Unresolved{}}
 	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &draft); err != nil {
@@ -555,13 +557,23 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}
-	prep, err := h.ProjectPreparation(ctx, req.Msg.WorkspaceId, draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
+	items, kitchen, err := h.prepRecipes(ctx, req.Msg.WorkspaceId, draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	prep := internal.BuildPrepWorkload(draft.Occurrences, items, kitchen.KitchenDevices, req.Msg.FromDate, req.Msg.ToDate)
+	handoff := savedPrepHandoff(ownerWorkspace, plan, kitchen, prep)
+	if handoff != nil {
+		// A restore can replace the saved plan and rebase the profile
+		// revision. Suppress the handoff if it crossed that boundary.
+		latestWorkspace, err := h.workspaces.Get(ctx, ownerWorkspace.ID, ownerSubject)
+		if err != nil || latestWorkspace.Revision != ownerWorkspace.Revision {
+			handoff = nil
+		}
+	}
 	draft.Occurrences = filterOccurrences(draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
 	draft.Unresolved = filterUnresolved(draft.Unresolved, req.Msg.FromDate, req.Msg.ToDate)
-	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep})
+	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep, PrepHandoff: handoff})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

@@ -3,7 +3,7 @@ import parser from "@typescript-eslint/parser";
 import { describe, expect, it } from "vitest";
 import usageContractRule, { hasInvalidOptionalEnumValue } from "../../eslint-rules/usage-contracts.js";
 
-function check(source: string) {
+function check(source: string, draftContracts = false) {
   const linter = new Linter({ configType: "flat" });
   return linter
     .verify(
@@ -16,7 +16,7 @@ function check(source: string) {
             parserOptions: { ecmaVersion: 2022, sourceType: "module", ecmaFeatures: { jsx: true } },
           },
           plugins: { "rcl-usage-contracts": { rules: { "usage-contract": usageContractRule } } },
-          rules: { "rcl-usage-contracts/usage-contract": "error" },
+          rules: { "rcl-usage-contracts/usage-contract": ["error", { draftContracts }] },
         },
       ],
       { filename: "fixture.tsx" },
@@ -25,6 +25,20 @@ function check(source: string) {
 }
 
 describe("RCL usage-contract ESLint rule", () => {
+  it("checks the BottomNav count on consumer JSX using the selected contract", () => {
+    const view = (items: string) => `
+      import { BottomNav } from "@vrooli/react-component-library/BottomNav/1";
+      const view = <BottomNav label="Primary" items={${items}} />;
+    `;
+    const destinations = ["home", "tasks", "search", "team", "settings", "files"]
+      .map((id) => `{ id: "${id}", label: "${id}", icon: null }`);
+    expect(check(view("[]"), true)).toEqual(["tooFew"]);
+    expect(check(view(`[${destinations}]`), true)).toEqual(["tooMany"]);
+    expect(check(view(`ready ? [${destinations[0]}] : []`), true)).toEqual(["tooFew"]);
+    expect(check(view(`[${destinations.slice(0, 5)}]`), true)).toEqual([]);
+    expect(check(view("[...dynamicRoutes]"), true)).toEqual([]);
+  });
+
   it("flags excessive actions, unstable ids, long labels, and missing primary action", () => {
     const findings = check(`
       const actions = [

@@ -3,6 +3,8 @@ package spec
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,7 +41,7 @@ func TestReportCarriesParserContractFields(t *testing.T) {
 	}
 }
 
-func TestParseScenarioFixturesContractGreen(t *testing.T) { // [REQ:EXPERIEN-P0-001]
+func TestParseScenarioFixturesReportsContractAndDraftDebt(t *testing.T) { // [REQ:EXPERIEN-P0-001]
 	root := testutil.RepoRoot(t)
 	for _, scenario := range []string{"experience-manager", "business-health", "web-console", "react-component-library"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -47,7 +49,16 @@ func TestParseScenarioFixturesContractGreen(t *testing.T) { // [REQ:EXPERIEN-P0-
 			if err != nil {
 				t.Fatalf("ParseScenario: %v", err)
 			}
-			if scenario != "react-component-library" && len(report.Findings) > 0 {
+			if scenario == "web-console" {
+				if len(report.Findings) != 6 {
+					t.Fatalf("expected six honest draft specimen gaps, got %+v", report.Findings)
+				}
+				for _, finding := range report.Findings {
+					if finding.Code != CodeClaimUnverifiable || finding.Severity != SeverityInfo {
+						t.Fatalf("unexpected Web Console finding: %+v", finding)
+					}
+				}
+			} else if scenario != "react-component-library" && len(report.Findings) > 0 {
 				t.Fatalf("expected contract-green fixture, got findings: %+v", report.Findings)
 			}
 			if scenario == "react-component-library" {
@@ -92,6 +103,87 @@ func TestPortableExperienceReferenceDelegatesToCanonicalSpec(t *testing.T) {
 	checkPortableContract(report, scenarioDir, contractPath, nil)
 	if !hasCode(report.Findings, CodeRefUnresolved) {
 		t.Fatalf("missing canonical target did not produce ref finding: %+v", report.Findings)
+	}
+}
+
+func TestDraftComponentWithoutSpecimensIsHonestButCannotBePromoted(t *testing.T) {
+	component := ComponentDocument{Kind: "experience-component", SchemaVersion: "1.1.0", Component: ComponentIdentity{ID: "example", Title: "Example", Purpose: "Describe the intended component experience."}, States: []ComponentState{{ID: "ready"}}}
+	check := func(component ComponentDocument, status string) Report {
+		var report Report
+		checkComponentShape(&report, "component.json", component, DocumentRef{ID: "example", Status: status})
+		evidence := assessComponentSpecimens(t.TempDir(), component.Component)
+		checkComponentReferences(&report, "component.json", t.TempDir(), component, status, evidence)
+		return report
+	}
+	draft := check(component, "draft")
+	if len(draft.Findings) != 1 || draft.Findings[0].Code != CodeClaimUnverifiable || ValidationStatus(draft.Findings) != "DEGRADED" {
+		t.Fatalf("unanchored draft must be visibly unverified: %+v", draft.Findings)
+	}
+	active := check(component, "active")
+	if !hasCode(active.Findings, CodeSchemaInvalid) || ValidationStatus(active.Findings) != "FAILED" {
+		t.Fatalf("unanchored active component must fail: %+v", active.Findings)
+	}
+	component.States[0].Example = "ready"
+	if dangling := check(component, "draft"); !hasCode(dangling.Findings, CodeRefUnresolved) {
+		t.Fatalf("a draft cannot claim a named specimen without a source: %+v", dangling.Findings)
+	}
+	component.Component.StoryRef = "missing/story.json"
+	broken := check(component, "draft")
+	if !hasCode(broken.Findings, CodeRefUnresolved) || ValidationStatus(broken.Findings) != "FAILED" {
+		t.Fatalf("a declared but missing story must not be excused by draft status: %+v", broken.Findings)
+	}
+	component.States[0].Example = ""
+	if anchored := check(component, "active"); !hasCode(anchored.Findings, CodeSchemaInvalid) {
+		t.Fatalf("active state without an example must fail even when a source is declared: %+v", anchored.Findings)
+	}
+	component.States = nil
+	if noStates := check(component, "draft"); !hasCode(noStates.Findings, CodeRefUnresolved) {
+		t.Fatalf("a declared missing source must fail even without states: %+v", noStates.Findings)
+	}
+}
+
+func TestUnrelatedCatalogSpecimenDoesNotProveComponent(t *testing.T) {
+	identity := ComponentIdentity{ID: "import-panel", StoryRef: "../../library/components/TreeView/versions/1.2.3/story.json"}
+	if asset, mismatch := unrelatedCatalogSpecimen(identity); !mismatch || asset != "TreeView" {
+		t.Fatalf("mismatch = %q, %v", asset, mismatch)
+	}
+	identity.Extends = &LibraryComponentRef{Component: "tree-view", Version: "1.2.2"}
+	if _, mismatch := unrelatedCatalogSpecimen(identity); !mismatch {
+		t.Fatal("a different canonical version must not justify the specimen")
+	}
+	identity.Extends.Version = "1.2.3"
+	if _, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		t.Fatal("an explicit exact-version extension should be accepted")
+	}
+	identity = ComponentIdentity{ID: "tree-view", StoryRef: "../../library/components/TreeView/versions/1.2.3/story.json"}
+	if _, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		t.Fatal("the component's own specimen should be accepted")
+	}
+	identity.ID = "data-display-tree-view"
+	if _, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		t.Fatal("a category prefix must not be treated as an unrelated specimen")
+	}
+	identity = ComponentIdentity{ID: "drawer", StoryRef: "../../library/components/FullPageDrawer/versions/1.2.3/story.json"}
+	if _, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		t.Fatal("a conventional short name must not be treated as unrelated")
+	}
+	identity.StoryRef = "../../ui/src/example/Local.story.json"
+	if _, mismatch := unrelatedCatalogSpecimen(identity); mismatch {
+		t.Fatal("a local story is not a catalog identity assertion")
+	}
+}
+
+func TestParseScenarioRejectsFalseSpecimenDepth(t *testing.T) {
+	root := t.TempDir()
+	repocontracttest.WriteFile(t, filepath.Join(root, "experience", "index.json"), `{"kind":"experience-index","contract":{"kind":"scenario-experience","schema":"scenario-experience-spec/v1"},"schemaVersion":"1.0.0","scenario":"demo","pages":[],"components":[{"id":"import-panel","path":"components/import-panel.json","status":"draft"}]}`)
+	repocontracttest.WriteFile(t, filepath.Join(root, "experience", "components", "import-panel.json"), `{"kind":"experience-component","schemaVersion":"1.1.0","component":{"id":"import-panel","title":"Import","purpose":"Describe the import panel experience.","storyRef":"../../library/components/TreeView/versions/1.2.3/story.json"},"states":[{"id":"ready","example":"default"}],"elements":[],"claims":[],"bindings":{}}`)
+	repocontracttest.WriteFile(t, filepath.Join(root, "library", "components", "TreeView", "versions", "1.2.3", "story.json"), `{"stories":[{"id":"default"}]}`)
+	report, err := ParseScenario(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasCode(report.Findings, CodeClaimUnverifiable) || report.ComponentDepths["import-panel"] >= 3 {
+		t.Fatalf("unrelated but readable story must not establish L3: findings=%+v depth=%d", report.Findings, report.ComponentDepths["import-panel"])
 	}
 }
 
@@ -205,6 +297,40 @@ func TestParseScenarioComputesDepths(t *testing.T) {
 	}
 }
 
+func TestInvalidIndexedPathsCannotLoadOutsideDocuments(t *testing.T) {
+	for _, tc := range []struct {
+		name, ref string
+		symlink   bool
+	}{
+		{name: "traversal", ref: "pages/../../outside.json"},
+		{name: "symlink", ref: "pages/outside.json", symlink: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			experience := filepath.Join(root, "experience")
+			testutilPath := filepath.Join(root, "outside.json")
+			repocontracttest.WriteFile(t, testutilPath, `{"kind":"experience-page","schemaVersion":"1.0.0","page":{"id":"outside","title":"Outside","routes":["/"],"purpose":"A page outside the experience directory."}}`)
+			index := fmt.Sprintf(`{"kind":"experience-index","contract":{"kind":"scenario-experience","schema":"scenario-experience-spec/v1"},"schemaVersion":"1.0.0","scenario":"demo","pages":[{"id":"outside","path":%q,"status":"draft"}]}`, tc.ref)
+			repocontracttest.WriteFile(t, filepath.Join(experience, "index.json"), index)
+			if tc.symlink {
+				if err := os.MkdirAll(filepath.Join(experience, "pages"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(testutilPath, filepath.Join(experience, "pages", "outside.json")); err != nil {
+					t.Skipf("symlink unavailable: %v", err)
+				}
+			}
+			report, err := ParseScenario(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !hasCode(report.Findings, CodeSchemaInvalid) || len(report.Spec.Pages) != 0 {
+				t.Fatalf("invalid path loaded a page: findings=%+v pages=%+v", report.Findings, report.Spec.Pages)
+			}
+		})
+	}
+}
+
 func TestParseScenarioParsesComponentDocuments(t *testing.T) {
 	report, err := ParseScenario(filepath.Join(testutil.RepoRoot(t), "scenarios", "react-component-library"))
 	if err != nil {
@@ -228,7 +354,7 @@ func TestParseScenarioParsesComponentDocuments(t *testing.T) {
 func TestPortableLibraryContractsIgnoreRetiredBackups(t *testing.T) {
 	root := t.TempDir()
 	retired := filepath.Join(root, "library", ".retired", "archive", "experience-contract.json")
-	testutil.WriteFile(t, retired, `{"claims":[]}`)
+	repocontracttest.WriteFile(t, retired, `{"claims":[]}`)
 
 	var report Report
 	checkPortableLibraryContracts(&report, root)
@@ -240,8 +366,8 @@ func TestPortableLibraryContractsIgnoreRetiredBackups(t *testing.T) {
 func TestParseScenarioFindsContractViolations(t *testing.T) { // [REQ:EXPERIEN-P0-001]
 	root := t.TempDir()
 	scenario := filepath.Join(root, "demo")
-	testutil.WriteFile(t, filepath.Join(scenario, "PRD.md"), "## Operational Targets\n- [ ] OT-P0-001 | Demo | Demo target\n")
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "index.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "PRD.md"), "## Operational Targets\n- [ ] OT-P0-001 | Demo | Demo target\n")
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "index.json"), `{
   "kind": "experience-index",
   "contract": {"kind": "scenario-experience", "schema": "scenario-experience-spec/v1"},
   "schemaVersion": "1.0.0",
@@ -250,7 +376,7 @@ func TestParseScenarioFindsContractViolations(t *testing.T) { // [REQ:EXPERIEN-P
   "journeys": [{"id":"journey","path":"journeys/journey.json","status":"active"}],
   "components": [{"id":"button","path":"components/button.json","status":"active"}]
 }`)
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "pages", "home.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "pages", "home.json"), `{
   "kind": "experience-page",
   "schemaVersion": "1.0.0",
   "page": {"id":"home","title":"Home","routes":["/"],"purpose":"A sufficiently long purpose.","prd_refs":["OT-P9-999"]},
@@ -262,13 +388,13 @@ func TestParseScenarioFindsContractViolations(t *testing.T) { // [REQ:EXPERIEN-P
   ],
   "bindings": {"elements": {"ghost-binding": {"testid":"ghost"}}}
 }`)
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "journeys", "journey.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "journeys", "journey.json"), `{
   "kind": "experience-journey",
   "schemaVersion": "1.0.0",
   "journey": {"id":"journey","title":"Journey","purpose":"A sufficiently long journey purpose."},
   "steps": [{"page":"home","state":"missing","intent":"A sufficiently long step intent."}]
 }`)
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "components", "button.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "components", "button.json"), `{
   "kind": "experience-component",
   "schemaVersion": "1.1.0",
   "component": {"id":"button","title":"Button","purpose":"A sufficiently long component purpose.","examplesRef":"../../library/components/Button/versions/1.2.0/examples.json"},
@@ -288,6 +414,9 @@ func TestParseScenarioFindsContractViolations(t *testing.T) { // [REQ:EXPERIEN-P
 		if !hasCode(report.Findings, code) {
 			t.Fatalf("missing %s in findings: %+v", code, report.Findings)
 		}
+	}
+	if report.ComponentDepths["button"] >= 3 {
+		t.Fatalf("missing specimen cannot establish L3 component depth: %+v", report.ComponentDepths)
 	}
 }
 
@@ -472,7 +601,7 @@ func TestWrapperExtensionMustRemainAdditiveToCanonicalContract(t *testing.T) {
 func TestIndexParityFindingHasGoldenAssertion(t *testing.T) {
 	root := t.TempDir()
 	scenario := filepath.Join(root, "demo")
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "index.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "index.json"), `{
   "kind": "experience-index",
   "contract": {"kind": "scenario-experience", "schema": "scenario-experience-spec/v1"},
   "schemaVersion": "1.0.0",
@@ -480,7 +609,7 @@ func TestIndexParityFindingHasGoldenAssertion(t *testing.T) {
   "pages": [],
   "journeys": []
 }`)
-	testutil.WriteFile(t, filepath.Join(scenario, "experience", "pages", "home.json"), `{
+	repocontracttest.WriteFile(t, filepath.Join(scenario, "experience", "pages", "home.json"), `{
   "kind": "experience-page",
   "schemaVersion": "1.0.0",
   "page": {"id":"home","title":"Home","routes":["/"],"purpose":"Home page."},

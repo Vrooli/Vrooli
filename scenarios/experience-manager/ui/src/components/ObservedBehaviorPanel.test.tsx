@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 
+import { renderWithProviders } from "../test-utils";
 import { ObservedBehaviorPanel } from "./ObservedBehaviorPanel";
 
 function canonical(value: unknown): string {
@@ -54,7 +55,7 @@ describe("ObservedBehaviorPanel", () => {
 
   it("renders digest-bound findings as advisory with optional packet context", async () => {
     const files = await fixtureFiles();
-    render(<ObservedBehaviorPanel scenario="demo" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle(files);
     expect(await screen.findByRole("region", { name: "Evaluated advisory evidence" })).toBeInTheDocument();
     expect(screen.getByText("Repeated control")).toBeInTheDocument();
@@ -67,7 +68,7 @@ describe("ObservedBehaviorPanel", () => {
 
   it("fails closed on a missing build identity", async () => {
     const files = await fixtureFiles();
-    render(<ObservedBehaviorPanel scenario="demo" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle({ ...files, build: "sha256:other" });
     expect(await screen.findByRole("status")).toHaveTextContent("Not evaluated");
     expect(screen.queryByRole("region", { name: "Evaluated advisory evidence" })).not.toBeInTheDocument();
@@ -75,7 +76,7 @@ describe("ObservedBehaviorPanel", () => {
 
   it("fails closed when the report scenario differs", async () => {
     const files = await fixtureFiles();
-    render(<ObservedBehaviorPanel scenario="other-scenario" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="other-scenario" />);
     await selectBundle(files);
     expect(await screen.findByRole("status")).toHaveTextContent("scenario does not match");
   });
@@ -84,7 +85,7 @@ describe("ObservedBehaviorPanel", () => {
     const files = await bundleWithEnvelopeChange((envelope) => {
       (envelope.sessions as Array<Record<string, unknown>>)[0]!.id = "other-session";
     });
-    render(<ObservedBehaviorPanel scenario="demo" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle(files);
     expect(await screen.findByRole("status")).toHaveTextContent("Session identity");
   });
@@ -93,7 +94,7 @@ describe("ObservedBehaviorPanel", () => {
     const files = await fixtureFiles();
     const report = JSON.parse(files.report) as Record<string, unknown>;
     report.scenario = "tampered";
-    render(<ObservedBehaviorPanel scenario="demo" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle({ ...files, report: JSON.stringify(report) });
     expect(await screen.findByRole("status")).toHaveTextContent("digest does not match");
   });
@@ -103,7 +104,7 @@ describe("ObservedBehaviorPanel", () => {
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:review") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    render(<ObservedBehaviorPanel scenario="demo" />);
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle(files);
     await userEvent.selectOptions(await screen.findByLabelText("Review decision cand-1"), "decline");
     await userEvent.type(screen.getByLabelText("Review reason cand-1"), "Repeated action alone does not establish an interface defect.");

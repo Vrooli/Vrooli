@@ -317,18 +317,22 @@ type StoryInteraction struct {
 }
 
 type StoryExpectation struct {
-	Kind       string `json:"kind"`
-	Role       string `json:"role,omitempty"`
-	Name       string `json:"name,omitempty"`
-	Value      string `json:"value,omitempty"`
-	Selector   string `json:"selector,omitempty"`
-	Attribute  string `json:"attribute,omitempty"`
-	MinWidth   *int   `json:"minWidth,omitempty"`
-	MinHeight  *int   `json:"minHeight,omitempty"`
-	MaxWidth   *int   `json:"maxWidth,omitempty"`
-	MaxHeight  *int   `json:"maxHeight,omitempty"`
-	SameRow    bool   `json:"sameRow,omitempty"`
-	NoOverflow bool   `json:"noOverflow,omitempty"`
+	Kind            string `json:"kind"`
+	Role            string `json:"role,omitempty"`
+	Name            string `json:"name,omitempty"`
+	Value           string `json:"value,omitempty"`
+	Selector        string `json:"selector,omitempty"`
+	Attribute       string `json:"attribute,omitempty"`
+	MinWidth        *int   `json:"minWidth,omitempty"`
+	MinHeight       *int   `json:"minHeight,omitempty"`
+	MaxWidth        *int   `json:"maxWidth,omitempty"`
+	MaxHeight       *int   `json:"maxHeight,omitempty"`
+	SameRow         bool   `json:"sameRow,omitempty"`
+	NoOverflow      bool   `json:"noOverflow,omitempty"`
+	ContentSelector string `json:"contentSelector,omitempty"`
+	MinInset        *int   `json:"minInset,omitempty"`
+	Centered        bool   `json:"centered,omitempty"`
+	Ellipsized      bool   `json:"ellipsized,omitempty"`
 }
 
 type StoryDiagnostic struct {

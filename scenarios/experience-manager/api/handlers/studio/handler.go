@@ -305,10 +305,5 @@ func protoFindings(findings []spec.Finding) []*contractv1.ExperienceFinding {
 }
 
 func status(findings []spec.Finding) string {
-	for _, f := range findings {
-		if f.Severity == spec.SeverityError {
-			return "FAILED"
-		}
-	}
-	return "PASSED"
+	return spec.ValidationStatus(findings)
 }

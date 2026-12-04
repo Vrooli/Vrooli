@@ -110,6 +110,24 @@ func TestParseStoryContractAcceptsSameRowLayoutExpectation(t *testing.T) {
 	}
 }
 
+func TestParseStoryContractRetainsContentLayoutExpectations(t *testing.T) {
+	contract, diagnostics := ParseStoryContract([]byte(`{
+  "schemaVersion": 5,
+  "kind": "component",
+  "stories": [{"id":"long-label","name":"Long label","role":"boundary","expect":[
+    {"kind":"layout","selector":"button","contentSelector":"span","centered":true,"minInset":3},
+    {"kind":"layout","selector":"span","ellipsized":true}
+  ]}]
+}`))
+	if len(diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %v", diagnostics)
+	}
+	layout, label := contract.Stories[0].Expect[0], contract.Stories[0].Expect[1]
+	if layout.ContentSelector != "span" || !layout.Centered || layout.MinInset == nil || *layout.MinInset != 3 || !label.Ellipsized {
+		t.Fatalf("layout expectations were not retained: %#v, %#v", layout, label)
+	}
+}
+
 func TestParseStoryContractDefaultsOmittedStoryArgs(t *testing.T) {
 	contract, diagnostics := ParseStoryContract([]byte(`{
   "schemaVersion": 5,
