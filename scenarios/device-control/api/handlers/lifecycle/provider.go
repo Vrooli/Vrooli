@@ -304,6 +304,10 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 	if p.componentStopBegun {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("component quiescence requires replacement before admission may reopen"))
 	}
+	standing := p.standing()
+	if !standing.GetDrained() || standing.GetQuiescencePending() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("lifecycle fence cannot resume before owner work and admitted requests drain"))
+	}
 	next := p.revision + 1
 	res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=0,operation_id='',fence_token='',revision=?,updated_at=? WHERE singleton=1 AND revision=? AND fence_token=?`, next, time.Now().UTC().Format(time.RFC3339Nano), p.revision, p.token)
 	if err != nil {

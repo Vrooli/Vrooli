@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"device-control/internal/androidartifact"
+	executiondomain "device-control/internal/execution"
 	"device-control/strategy"
 )
 
@@ -24,16 +25,20 @@ type InstallAppRequest struct {
 }
 
 type InstallAppResult struct {
-	Status            string   `json:"status"` // installed_verified | failed
-	DeviceID          string   `json:"device_id"`
-	Package           string   `json:"package,omitempty"`
-	VersionName       string   `json:"version_name,omitempty"`
-	VersionCode       int64    `json:"version_code,omitempty"`
-	Detail            string   `json:"detail,omitempty"`
-	LaunchStatus      string   `json:"launch_status,omitempty"`
-	ForegroundPackage string   `json:"foreground_package,omitempty"`
-	EvidenceIDs       []string `json:"evidence_ids,omitempty"`
-	NextActions       []string `json:"next_actions,omitempty"`
+	Status              string           `json:"status"` // installed_verified | failed
+	DeviceID            string           `json:"device_id"`
+	Package             string           `json:"package,omitempty"`
+	VersionName         string           `json:"version_name,omitempty"`
+	VersionCode         int64            `json:"version_code,omitempty"`
+	ObservedPackage     string           `json:"observed_package,omitempty"`
+	ObservedVersionName string           `json:"observed_version_name,omitempty"`
+	ObservedVersionCode int64            `json:"observed_version_code,omitempty"`
+	Detail              string           `json:"detail,omitempty"`
+	LaunchStatus        string           `json:"launch_status,omitempty"`
+	ForegroundPackage   string           `json:"foreground_package,omitempty"`
+	EvidenceIDs         []string         `json:"evidence_ids,omitempty"`
+	NextActions         []string         `json:"next_actions,omitempty"`
+	Outcome             OperationOutcome `json:"outcome"`
 }
 
 const maxInstallAPKBytes = 300 << 20
@@ -67,7 +72,7 @@ func validateAPKPath(path string) error {
 // InstallApp installs, verifies, and optionally opens and screenshots. Failures
 // are results with next actions, not errors, so a caller always sees the cause.
 func (s *Service) InstallApp(ctx context.Context, request InstallAppRequest) (InstallAppResult, error) {
-	result := InstallAppResult{Status: "failed"}
+	result := InstallAppResult{Status: "failed", Outcome: executiondomain.NewOperationOutcome("install")}
 	if err := validateAPKPath(request.APK); err != nil {
 		result.Detail = err.Error()
 		return result, err
@@ -84,8 +89,18 @@ func (s *Service) InstallApp(ctx context.Context, request InstallAppRequest) (In
 		return result, nil
 	}
 	result.Package, result.VersionName, result.VersionCode = identity.PackageName, identity.VersionName, identity.VersionCode
+	if identity.VersionCode <= 0 {
+		result.Detail = "APK identity did not provide a positive version code; refusing install because the installed package version could not be verified"
+		result.NextActions = []string{"Provide an APK with a readable positive Android version code"}
+		return result, nil
+	}
 	actor := firstNonEmpty(strings.TrimSpace(request.Actor), "app-install")
-	s.prepareScreen(ctx, device, CaptureRequest{Device: device.ID, Actor: actor})
+	// A plain install does not need an awake or unlocked display. Only the
+	// caller's explicit follow-up request to open or screenshot needs the
+	// screen-preparation path; otherwise installing must not wake household UI.
+	if request.Open || request.Screenshot {
+		s.prepareScreen(ctx, device, CaptureRequest{Device: device.ID, Actor: actor})
+	}
 	if installErr := s.installAndVerify(ctx, device, actor, request.APK, identity, &result); installErr != nil {
 		result.Detail = installErr.Error()
 		result.NextActions = s.launchGapNextActions(ctx, device)
@@ -113,6 +128,9 @@ func (s *Service) InstallApp(ctx context.Context, request InstallAppRequest) (In
 // installAndVerify runs install and package-state under one lease. The device
 // transport that declares app lifecycle also performs the install.
 func (s *Service) installAndVerify(ctx context.Context, device Device, actor, apk string, identity androidartifact.APKIdentity, result *InstallAppResult) (err error) {
+	if identity.VersionCode <= 0 {
+		return fmt.Errorf("APK identity did not provide a positive version code; cannot verify installed package version")
+	}
 	lease, err := s.AcquireContext(ctx, device.ID, actor, 5*time.Minute)
 	if err != nil {
 		return err
@@ -136,15 +154,48 @@ func (s *Service) installAndVerify(ctx context.Context, device Device, actor, ap
 		return err
 	}
 	installErr := actuator.Actuate(ctx, strategy.Actuation{Action: "install", Package: identity.PackageName, Value: apk})
-	state, stateErr := s.runLifecycle(ctx, target, AppLifecycleOperation{Actor: actor, LeaseToken: lease.LeaseToken, Confirmed: true, AppLifecycleRequest: strategy.AppLifecycleRequest{Operation: "package-state", Package: identity.PackageName}})
 	if installErr != nil {
-		return fmt.Errorf("install failed: %w", installErr)
+		result.Outcome.DispatchStatus = "adapter_error"
+	} else {
+		result.Outcome.DispatchStatus = "acknowledged"
 	}
-	if stateErr != nil || !state.Result.Installed {
+	state, stateErr := s.runLifecycle(ctx, target, AppLifecycleOperation{Actor: actor, LeaseToken: lease.LeaseToken, Confirmed: true, AppLifecycleRequest: strategy.AppLifecycleRequest{Operation: "package-state", Package: identity.PackageName}})
+	if stateErr != nil {
+		result.Outcome.ObservationStatus = "unavailable"
+		result.Outcome.PostconditionStatus = "unavailable"
+	} else {
+		result.ObservedPackage = state.Result.Package
+		result.ObservedVersionName = state.Result.Version
+		result.ObservedVersionCode = state.Result.VersionCode
+		result.Outcome.ObservationSource = "AppLifecycle.package-state"
+		result.Outcome.ObservedState = state.Result.Package + "@" + state.Result.Version
+		result.Outcome.ObservationStatus = "mismatching"
+		result.Outcome.PostconditionStatus = "failed"
+		if state.Result.Installed && state.Result.Package == identity.PackageName && state.Result.VersionCode > 0 && state.Result.VersionCode == identity.VersionCode && (identity.VersionName == "" || state.Result.Version == identity.VersionName) {
+			result.Outcome.ObservationStatus = "matching"
+			result.Outcome.PostconditionStatus = "verified"
+		}
+	}
+	if installErr != nil {
+		return fmt.Errorf("install dispatch failed (%w); acceptance is uncertain; package readback is %s", installErr, result.Outcome.ObservationStatus)
+	}
+	if stateErr != nil {
+		return fmt.Errorf("install was accepted but package-state readback is unavailable: %w", stateErr)
+	}
+	if !state.Result.Installed {
 		return fmt.Errorf("install was accepted but package-state does not show %s installed", identity.PackageName)
 	}
-	if identity.VersionCode > 0 && state.Result.VersionCode > 0 && state.Result.VersionCode != identity.VersionCode {
+	if state.Result.Package != identity.PackageName {
+		return fmt.Errorf("package-state reports %q installed; expected %q", state.Result.Package, identity.PackageName)
+	}
+	if state.Result.VersionCode <= 0 {
+		return fmt.Errorf("package-state shows %s installed but does not report its version code; cannot verify APK version code %d", identity.PackageName, identity.VersionCode)
+	}
+	if state.Result.VersionCode != identity.VersionCode {
 		return fmt.Errorf("installed version code %d differs from the APK's %d", state.Result.VersionCode, identity.VersionCode)
+	}
+	if identity.VersionName != "" && state.Result.Version != identity.VersionName {
+		return fmt.Errorf("installed version name %q differs from the APK's %q", state.Result.Version, identity.VersionName)
 	}
 	return nil
 }

@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -55,6 +56,7 @@ type Assessment struct {
 // contains visible content. Status-bar and navigation bands are excluded.
 type VideoContentAssessment struct {
 	SampledFrames int     `json:"sampled_frames"`
+	VisibleFrames int     `json:"visible_frames"`
 	AverageLuma   float64 `json:"average_luma"`
 	MaximumLuma   float64 `json:"maximum_luma"`
 	Verified      bool    `json:"verified"`
@@ -78,6 +80,12 @@ func AssessVideoContent(stats VideoContentAssessment) VideoContentAssessment {
 	if stats.AverageLuma <= 18 && stats.MaximumLuma <= 32 {
 		stats.Verified = false
 		stats.Reason = fmt.Sprintf("video body is uniformly near black (average luma %.2f, maximum luma %.2f)", stats.AverageLuma, stats.MaximumLuma)
+		return stats
+	}
+	minimumVisibleFrames := (stats.SampledFrames + 3) / 4
+	if stats.VisibleFrames < minimumVisibleFrames {
+		stats.Verified = false
+		stats.Reason = fmt.Sprintf("visible content appears in %d of %d sampled frames; at least %d are required", stats.VisibleFrames, stats.SampledFrames, minimumVisibleFrames)
 		return stats
 	}
 	stats.Verified = true
@@ -108,7 +116,20 @@ func ValidateVideoContent(raw []byte) (VideoContentAssessment, error) {
 	if err := file.Close(); err != nil {
 		return VideoContentAssessment{}, fmt.Errorf("close content measurement input: %w", err)
 	}
-	output, err := exec.Command("ffmpeg", "-v", "error", "-i", path, "-vf", "crop=iw:ih*0.8:0:ih*0.1,signalstats,metadata=print:file=-", "-frames:v", "12", "-f", "null", "-").CombinedOutput()
+	durationOutput, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path).Output()
+	if err != nil {
+		return VideoContentAssessment{}, fmt.Errorf("measure video content sampling duration: %w", err)
+	}
+	durationSeconds, err := strconv.ParseFloat(strings.TrimSpace(string(durationOutput)), 64)
+	if err != nil || durationSeconds <= 0 || math.IsNaN(durationSeconds) || math.IsInf(durationSeconds, 0) {
+		return VideoContentAssessment{}, fmt.Errorf("measure video content sampling duration: invalid duration %q", strings.TrimSpace(string(durationOutput)))
+	}
+	// Sample across the full artifact. Reading only the first twelve decoded
+	// frames makes transient projection startup black look like a blank clip,
+	// even when the rest of a 60-second recording contains the requested scene.
+	sampleFPS := 12 / durationSeconds
+	filter := fmt.Sprintf("fps=%.9f,crop=iw:ih*0.8:0:ih*0.1,signalstats,metadata=print:file=-", sampleFPS)
+	output, err := exec.Command("ffmpeg", "-v", "error", "-i", path, "-vf", filter, "-frames:v", "12", "-f", "null", "-").CombinedOutput()
 	if err != nil {
 		return VideoContentAssessment{}, fmt.Errorf("decode video content: %w (%s)", err, strings.TrimSpace(string(output)))
 	}
@@ -123,6 +144,9 @@ func ValidateVideoContent(raw []byte) (VideoContentAssessment, error) {
 		}
 		stats.SampledFrames++
 		stats.AverageLuma += average
+		if average > 18 {
+			stats.VisibleFrames++
+		}
 		if maximum > stats.MaximumLuma {
 			stats.MaximumLuma = maximum
 		}
@@ -171,6 +195,46 @@ func MeasureVideo(raw []byte) (frameCount int, duration time.Duration, effective
 	}
 	duration = time.Duration(durationSeconds * float64(time.Second))
 	return frameCount, duration, float64(frameCount) / durationSeconds, nil
+}
+
+// InspectVideoDimensions reads the first encoded video stream's coded frame
+// dimensions. It describes the MP4 raster only; it does not establish that the
+// image fills that raster or that the source display had the same geometry.
+func InspectVideoDimensions(raw []byte) (width, height int, err error) {
+	file, err := os.CreateTemp("", "device-control-dimensions-*.mp4")
+	if err != nil {
+		return 0, 0, fmt.Errorf("create dimensions input: %w", err)
+	}
+	path := file.Name()
+	defer os.Remove(path)
+	if err := file.Chmod(0o600); err != nil {
+		_ = file.Close()
+		return 0, 0, fmt.Errorf("protect dimensions input: %w", err)
+	}
+	if _, err := file.Write(raw); err != nil {
+		_ = file.Close()
+		return 0, 0, fmt.Errorf("write dimensions input: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return 0, 0, fmt.Errorf("close dimensions input: %w", err)
+	}
+	output, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", path).Output()
+	if err != nil {
+		return 0, 0, fmt.Errorf("inspect video dimensions: %w", err)
+	}
+	var decoded struct {
+		Streams []struct {
+			Width  int `json:"width"`
+			Height int `json:"height"`
+		} `json:"streams"`
+	}
+	if err := json.Unmarshal(output, &decoded); err != nil {
+		return 0, 0, fmt.Errorf("decode video dimensions: %w", err)
+	}
+	if len(decoded.Streams) == 0 || decoded.Streams[0].Width <= 0 || decoded.Streams[0].Height <= 0 {
+		return 0, 0, fmt.Errorf("video has no valid primary stream dimensions")
+	}
+	return decoded.Streams[0].Width, decoded.Streams[0].Height, nil
 }
 
 // InspectAudioTrack checks stream presence only; an audio stream can be silent

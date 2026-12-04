@@ -51,13 +51,13 @@ func (r *residencyRunner) Run(_ context.Context, command Command) (Result, error
 }
 
 func TestAcquireResidencyLeaseUsesOwnerCommandAndCallerCannotSupplyIdentity(t *testing.T) {
-	runner := &residencyRunner{response: `{"status":"acquired","lease_id":"opaque","resource_role":"decide.local.accurate","model":"laya","digest":"sha256:abc","expires_at_unix_ms":2000,"declared_vram_bytes":4096}`}
+	runner := &residencyRunner{response: `{"status":"acquired","lease_id":"opaque","resource_role":"decide.local.accurate","model":"laya","digest":"sha256:abc","expires_at_unix_ms":2000,"declared_vram_bytes":4096,"resident_before_acquire":false,"memory_observed":true,"ensure_resident_ms":1350,"observed_vram_bytes":3072}`}
 	adapter := Adapter{Provider: ProviderOllaya, CommandName: "resource-ollaya", Locality: "local", Runner: runner}
 	lease, err := adapter.AcquireResidencyLease(context.Background(), "device-control", "decide.local.accurate", 2*time.Minute, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lease.LeaseID != "opaque" || lease.Model != "laya" || lease.Digest != "sha256:abc" {
+	if lease.LeaseID != "opaque" || lease.Model != "laya" || lease.Digest != "sha256:abc" || lease.ResidentBeforeAcquire || !lease.MemoryObserved || lease.EnsureResidentMS != 1350 || lease.ObservedVRAMBytes != 3072 {
 		t.Fatalf("lease=%+v", lease)
 	}
 	if !strings.Contains(runner.command.String(), "gateway lease-acquire") || strings.Contains(runner.command.Stdin, "digest") || strings.Contains(runner.command.Stdin, "vram") || !strings.Contains(runner.command.Stdin, `"owner":"device-control"`) {

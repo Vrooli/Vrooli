@@ -49,8 +49,9 @@ func DefaultWithEnvironment(env environment.Reader) *Registry {
 	}
 	return New(
 		androidadb.NewWithConfig(androidadb.Config{
-			Serial:               strings.TrimSpace(environment.Value(env, "ANDROID_SERIAL")),
-			RequireDefaultServer: hasADBServerOverride(env),
+			Serial:                 strings.TrimSpace(environment.Value(env, "ANDROID_SERIAL")),
+			RequireDefaultServer:   hasADBServerOverride(env),
+			CompressedSemanticDump: strings.EqualFold(strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED")), "true"),
 		}),
 		configuredAndroidTVRemote(env), configuredGoogleCast(env),
 		homeassistant.NewWithEnvironment(env),
@@ -124,6 +125,23 @@ func configuredGoogleCast(env environment.Reader) strategy.Strategy {
 	return googlecast.New(googlecast.WithDevices(device))
 }
 func (r *Registry) Get(id string) (strategy.Strategy, bool) { s, ok := r.items[id]; return s, ok }
+
+// Strategies returns the registered strategy instances in deterministic ID
+// order. Lifecycle owners use it to close optional resources held by base
+// strategy instances as well as by per-device transport scopes.
+func (r *Registry) Strategies() []strategy.Strategy {
+	ids := make([]string, 0, len(r.items))
+	for id := range r.items {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]strategy.Strategy, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, r.items[id])
+	}
+	return out
+}
+
 func (r *Registry) List(ctx context.Context) []strategy.Declaration {
 	ids := make([]string, 0, len(r.items))
 	for id := range r.items {

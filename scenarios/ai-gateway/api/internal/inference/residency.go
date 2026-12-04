@@ -16,6 +16,10 @@ type gatewayResidencyLease struct {
 	ExpiresAt                          time.Time
 	Adapter                            providers.Adapter
 	DeclaredVRAMBytes                  int64
+	ResidentBeforeAcquire              bool
+	MemoryObserved                     bool
+	EnsureResidentMS                   int64
+	ObservedVRAMBytes                  int64
 	Released                           bool
 }
 
@@ -80,13 +84,17 @@ func (r *ResourceRepository) AcquireResidencyLease(ctx context.Context, owner, r
 		response.Reason = "owner_returned_invalid_lease"
 		return response
 	}
-	record := gatewayResidencyLease{Owner: owner, ResourceRole: resourceRole, Model: lease.Model, Digest: lease.Digest, ExpiresAt: time.UnixMilli(lease.ExpiresAtUnixMS), Adapter: adapter, DeclaredVRAMBytes: lease.DeclaredVRAMBytes}
+	record := gatewayResidencyLease{Owner: owner, ResourceRole: resourceRole, Model: lease.Model, Digest: lease.Digest, ExpiresAt: time.UnixMilli(lease.ExpiresAtUnixMS), Adapter: adapter, DeclaredVRAMBytes: lease.DeclaredVRAMBytes, ResidentBeforeAcquire: lease.ResidentBeforeAcquire, MemoryObserved: lease.MemoryObserved, EnsureResidentMS: lease.EnsureResidentMS, ObservedVRAMBytes: lease.ObservedVRAMBytes}
 	r.leaseMu.Lock()
 	r.leases[lease.LeaseID] = record
 	r.leaseMu.Unlock()
 	response.Status = inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_ACQUIRED
 	response.LeaseId, response.Model, response.Digest = lease.LeaseID, lease.Model, lease.Digest
 	response.ExpiresAtUnixMs, response.DeclaredVramBytes = lease.ExpiresAtUnixMS, lease.DeclaredVRAMBytes
+	response.ResidentBeforeAcquire = lease.ResidentBeforeAcquire
+	response.ResidencyMemoryObserved = lease.MemoryObserved
+	response.EnsureResidentMs = lease.EnsureResidentMS
+	response.ObservedVramBytes = lease.ObservedVRAMBytes
 	return response
 }
 

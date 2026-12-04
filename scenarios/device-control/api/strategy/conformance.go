@@ -17,10 +17,82 @@ type ConformanceReport struct {
 	MinimumUsefulFPS    float64  `json:"minimum_useful_fps"`
 }
 
-// Verify is the fixed strategy grading suite. It is transport-agnostic: a new
-// adapter only implements the floor and declares what its probes prove.
+// ExecutableStepKinds returns only declaration-backed steps whose executor
+// interfaces are present on the selected adapter. Unlike StepKinds, it is
+// safe for runtime route selection and never calls Describe or an operation.
+func ExecutableStepKinds(s Strategy, d Declaration) []string {
+	if s == nil || d.Status != StatusAvailable || d.StrategyID != s.ID() || len(verifyDeclaredInterfaces(s, d)) != 0 {
+		return []string{}
+	}
+	available := func(capability string) bool { return d.Capabilities[capability].Status == StatusAvailable }
+	if available(CapScreenshot) {
+		if _, ok := s.(Observer); !ok {
+			return []string{}
+		}
+	}
+	if available(CapInput) || available(CapMultiTouch) || available(CapOrientation) || available(CapNetworkControl) || available(CapClipboard) {
+		if _, ok := s.(InputActuator); !ok {
+			return []string{}
+		}
+	}
+	if available(CapScreenControl) {
+		if _, ok := s.(ScreenController); !ok {
+			return []string{}
+		}
+		if _, ok := s.(StateReader); !ok {
+			return []string{}
+		}
+	}
+	if available(CapProperty) {
+		if _, ok := s.(PropertyActuator); !ok {
+			return []string{}
+		}
+		if _, ok := s.(StateReader); !ok {
+			return []string{}
+		}
+		if len(d.Properties) == 0 {
+			return []string{}
+		}
+		for _, descriptor := range d.Properties {
+			if descriptor.Name == "" || descriptor.ValueType == "" {
+				return []string{}
+			}
+		}
+	}
+	if available(CapSensor) {
+		if _, ok := s.(SensorReader); !ok {
+			return []string{}
+		}
+	}
+	if available(CapMedia) {
+		if _, ok := s.(MediaController); !ok {
+			return []string{}
+		}
+	}
+	if available(CapPairing) {
+		if _, ok := s.(Pairer); !ok {
+			return []string{}
+		}
+	}
+	observationMode := d.StateObservation.Mode
+	if observationMode == "" {
+		observationMode = d.ObservationMode
+	}
+	if observationMode == "push" {
+		if _, ok := s.(StateObserver); !ok {
+			return []string{}
+		}
+	}
+	return StepKinds(d)
+}
+
+// Verify checks declaration and interface conformance. It does not call
+// Observe or Actuate; live behavior belongs to a separately authorized,
+// lease-scoped task. Describe may still perform adapter-specific probes.
 func Verify(ctx context.Context, s Strategy) ConformanceReport {
+	conformanceFixture := false
 	if fixture, ok := s.(ConformanceTarget); ok {
+		conformanceFixture = true
 		s = fixture.ConformanceTarget()
 	}
 	d, err := s.Describe(ctx)
@@ -30,38 +102,39 @@ func Verify(ctx context.Context, s Strategy) ConformanceReport {
 		r.Failed = append(r.Failed, "describe: "+err.Error())
 		return r
 	}
+	if d.StrategyID != s.ID() {
+		r.Failed = append(r.Failed, "identity: declaration strategy_id does not match selected strategy")
+	}
 	r.Status, r.Tiers, r.ExecutableStepKinds, r.NextActions, r.Promotable, r.EvidenceClass, r.MinimumUsefulFPS = d.Status, Tiers(d), StepKinds(d), append([]string{}, d.NextActions...), d.Promotable, d.EvidenceClass, d.MinimumUsefulFPS
+	if conformanceFixture {
+		// A synthetic or transport-isolated target can prove only structural
+		// compatibility. Do not forward a release-grade evidence class or a
+		// promotable claim from the live adapter's declaration.
+		r.Promotable = false
+		r.EvidenceClass = "structural-only"
+	}
 	if d.Status != StatusAvailable {
 		r.Passed = append(r.Passed, "transcript-replay", "unavailable-disposition")
 		return r
 	}
+	r.Failed = append(r.Failed, verifyDeclaredInterfaces(s, d)...)
 	if d.Capabilities[CapScreenshot].Status == StatusAvailable {
-		observer, ok := s.(Observer)
-		if !ok {
+		if _, ok := s.(Observer); !ok {
 			r.Failed = append(r.Failed, "observe: declared screenshot capability without Observer")
-		} else if _, err := observer.Observe(ctx); err != nil {
-			r.Failed = append(r.Failed, "observe: "+err.Error())
 		} else {
-			r.Passed = append(r.Passed, "observe")
+			// Verification is also exposed by a read-like GET endpoint. Keep it
+			// declarative: observing here can capture private content or open a
+			// platform permission flow. Runtime capture belongs to a leased task.
+			r.Passed = append(r.Passed, "observe-interface")
 		}
 	}
 	if d.Capabilities[CapInput].Status == StatusAvailable {
-		actuator, ok := s.(InputActuator)
-		if !ok {
+		if _, ok := s.(InputActuator); !ok {
 			r.Failed = append(r.Failed, "actuate: declared input capability without InputActuator")
 		} else {
-			// A screen-bearing adapter is probed with a neutral pointer event;
-			// a frameless adapter may legitimately expose only key input (for
-			// example Android TV Remote), so its conformance probe uses ENTER.
-			probe := Actuation{Pointer: &PointerEvent{Kind: "move", X: 0, Y: 0}}
-			if d.Capabilities[CapScreenshot].Status != StatusAvailable {
-				probe = Actuation{Key: &KeyEvent{Kind: "press", Key: "ENTER"}}
-			}
-			if err := actuator.Actuate(ctx, probe); err != nil {
-				r.Failed = append(r.Failed, "actuate: "+err.Error())
-			} else {
-				r.Passed = append(r.Passed, "actuate")
-			}
+			// Never inject a "neutral" input during verification. Even pointer
+			// moves and ENTER can alter the active UI or launch content.
+			r.Passed = append(r.Passed, "actuate-interface")
 		}
 	} else {
 		if _, ok := s.(Observer); !ok {
@@ -140,7 +213,11 @@ func Verify(ctx context.Context, s Strategy) ConformanceReport {
 	}
 	if len(r.Failed) > 0 {
 		r.Status = StatusDegraded
+		// ExecutableStepKinds is consumed as a route-selection hint. Once any
+		// structural contract check fails, the declaration is not a safe basis
+		// for advertising an executable route, even if unrelated steps might
+		// happen to work. Keep the failure details, but fail the hint closed.
+		r.ExecutableStepKinds = []string{}
 	}
 	return r
 }
-

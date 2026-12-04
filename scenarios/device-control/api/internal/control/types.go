@@ -88,17 +88,18 @@ type (
 )
 
 type (
-	Session    = sessionsdomain.Session
-	Audit      = auditdomain.Record
-	Step       = executiondomain.Step
-	Flow       = executiondomain.Flow
-	GapReport  = executiondomain.GapReport
-	Chapter    = executiondomain.Chapter
-	Resolution = executiondomain.Resolution
-	Condition  = executiondomain.Condition
-	RunBinding = executiondomain.RunBinding
-	RunResult  = executiondomain.RunResult
-	AgentRun   struct {
+	Session          = sessionsdomain.Session
+	Audit            = auditdomain.Record
+	Step             = executiondomain.Step
+	Flow             = executiondomain.Flow
+	GapReport        = executiondomain.GapReport
+	Chapter          = executiondomain.Chapter
+	Resolution       = executiondomain.Resolution
+	Condition        = executiondomain.Condition
+	OperationOutcome = executiondomain.OperationOutcome
+	RunBinding       = executiondomain.RunBinding
+	RunResult        = executiondomain.RunResult
+	AgentRun         struct {
 		ID, Goal, DeviceID, Actor, State, Skill string
 		Result                                  RunResult                              `json:"result"`
 		CreatedAt                               time.Time                              `json:"created_at"`
@@ -110,8 +111,14 @@ type (
 		InferenceCalls                          []internalflows.AgentInferenceEvidence `json:"inference_calls,omitempty"`
 		DryRun                                  bool                                   `json:"dry_run,omitempty"`
 		GoalVerified                            bool                                   `json:"goal_verified"`
+		ExpectedSelectedControl                 string                                 `json:"-"`
 		ExpectedForegroundPackage               string                                 `json:"expected_foreground_package,omitempty"`
+		ExpectedScreenState                     string                                 `json:"expected_screen_state,omitempty"`
 		PlanningRole                            string                                 `json:"planning_role,omitempty"`
+		PlanningMode                            AgentPlanningMode                      `json:"planning_mode,omitempty"`
+		StageMetrics                            AgentStageMetrics                      `json:"stage_metrics"`
+		SemanticCalibrationCaptureStatus        string                                 `json:"semantic_calibration_capture_status,omitempty"`
+		SemanticCalibrationRecordsWritten       int                                    `json:"semantic_calibration_records_written,omitempty"`
 		PromptHash                              string                                 `json:"prompt_hash,omitempty"`
 		PolicyHash                              string                                 `json:"policy_hash,omitempty"`
 		PlanHashes                              []string                               `json:"plan_hashes,omitempty"`
@@ -122,5 +129,44 @@ type (
 	AgentProposedStep struct {
 		Kind   string `json:"kind"`
 		Target string `json:"target,omitempty"`
+	}
+	AgentStageMetrics struct {
+		ObservationMS                          int64    `json:"observation_ms"`
+		ObservationFreshnessMS                 int64    `json:"observation_freshness_ms"`
+		StateObservationMS                     int64    `json:"state_observation_ms"`
+		StateObservationReads                  int      `json:"state_observation_reads"`
+		StateObservationSource                 string   `json:"state_observation_source,omitempty"`
+		StateObservationPath                   string   `json:"state_observation_path,omitempty"`
+		StateObservationStatus                 string   `json:"state_observation_status,omitempty"`
+		StateObservationFields                 []string `json:"state_observation_fields,omitempty"`
+		DecisionMS                             int64    `json:"decision_ms"`
+		DecisionCalls                          int      `json:"decision_calls"`
+		SemanticDecisionMS                     int64    `json:"semantic_decision_ms"`
+		SemanticObservationCalls               int      `json:"semantic_observation_calls"`
+		SemanticEventChannelCalls              int      `json:"semantic_event_channel_calls"`
+		SemanticDumpFallbackCalls              int      `json:"semantic_dump_fallback_calls"`
+		SemanticUIAutomatorStandardCalls       int      `json:"semantic_uiautomator_standard_calls"`
+		SemanticUIAutomatorCompressedCalls     int      `json:"semantic_uiautomator_compressed_calls"`
+		SemanticOtherSourceCalls               int      `json:"semantic_other_source_calls"`
+		SemanticEventChannelObserveUS          int64    `json:"semantic_event_channel_observe_us"`
+		SemanticUIAutomatorStandardObserveUS   int64    `json:"semantic_uiautomator_standard_observe_us"`
+		SemanticUIAutomatorCompressedObserveUS int64    `json:"semantic_uiautomator_compressed_observe_us"`
+		SemanticOtherSourceObserveUS           int64    `json:"semantic_other_source_observe_us"`
+		SemanticSnapshotFlowReuses             int      `json:"semantic_snapshot_flow_reuses"`
+		SemanticSnapshotCacheReuses            int      `json:"semantic_snapshot_cache_reuses"`
+		FallbackPlannerMS                      int64    `json:"fallback_planner_ms"`
+		FallbackDeadlineMS                     int64    `json:"fallback_deadline_ms,omitempty"`
+		FallbackOutcome                        string   `json:"fallback_outcome,omitempty"`
+		DirectRouteSteps                       int      `json:"direct_route_steps"`
+		DirectTypedRouteAttempts               int      `json:"direct_typed_route_attempts"`
+		DirectHomeNavigationAttempts           int      `json:"direct_home_navigation_attempts"`
+		DirectSemanticLabelMatches             int      `json:"direct_semantic_label_matches"`
+		NavigationMemoryReplayAttempts         int      `json:"navigation_memory_replay_attempts"`
+		ActionMS                               int64    `json:"action_ms"`
+		VerificationMS                         int64    `json:"verification_ms"`
+		SemanticSource                         string   `json:"semantic_source,omitempty"`
+		NavigationMemoryHit                    bool     `json:"navigation_memory_hit"`
+		NavigationPathLength                   int      `json:"navigation_path_length"`
+		NavigationMemoryUS                     int64    `json:"navigation_memory_us"`
 	}
 )

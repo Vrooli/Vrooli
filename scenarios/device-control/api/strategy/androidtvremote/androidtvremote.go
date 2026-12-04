@@ -6,10 +6,12 @@ package androidtvremote
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"device-control/internal/discovery"
@@ -32,6 +34,16 @@ type Device struct {
 type Client interface {
 	Key(context.Context, string) error
 	Media(context.Context, strategy.MediaCommand) error
+}
+
+// DirectionalKeyClient supports the Android TV Remote protocol's explicit
+// long-press start/end messages. Ordinary Client.Key remains a short press.
+type DirectionalKeyClient interface {
+	KeyDirection(context.Context, string, string) error
+}
+
+type controllerDisconnectClient interface {
+	WaitDisconnect(context.Context) error
 }
 
 type conformanceClient struct{}
@@ -77,13 +89,22 @@ type Discovery interface {
 }
 
 type Strategy struct {
-	devices  []Device
-	serial   string
-	endpoint string
-	client   Client
-	pairing  PairingClient
-	pairings CertificateStore
-	discover Discovery
+	devices         []Device
+	serial          string
+	endpoint        string
+	observedTarget  bool
+	client          Client
+	pairing         PairingClient
+	pairings        CertificateStore
+	discover        Discovery
+	controllerState *controllerStateTracker
+}
+
+var _ strategy.TVHardwareInspector = (*Strategy)(nil)
+
+type controllerStateTracker struct {
+	mu      sync.Mutex
+	pressed map[string]string
 }
 
 type Option func(*Strategy)
@@ -105,7 +126,7 @@ func WithDiscovery(discovery Discovery) Option {
 }
 
 func New(options ...Option) *Strategy {
-	s := &Strategy{}
+	s := &Strategy{controllerState: &controllerStateTracker{pressed: map[string]string{}}}
 	for _, option := range options {
 		option(s)
 	}
@@ -114,12 +135,60 @@ func New(options ...Option) *Strategy {
 
 func (s *Strategy) ID() string { return "android-tv-remote" }
 
+// InspectTVHardware reports only identity fields supplied by the current
+// Android TV Remote discovery result. The Remote protocol does not expose TV
+// input inventory, CEC state, vendor services, or screen pixels; these remain
+// explicitly unsupported through this transport rather than inferred from
+// the device name or model.
+func (s *Strategy) InspectTVHardware(ctx context.Context) (strategy.TVHardwareInspection, error) {
+	target, err := s.targetDevice(ctx)
+	if err != nil {
+		return strategy.TVHardwareInspection{}, err
+	}
+	now := time.Now().UTC()
+	inspection := strategy.TVHardwareInspection{
+		ObservedAt:   now,
+		FriendlyName: remoteIdentityFact(target.Name, "android-tv-remote discovery name"),
+		Brand: strategy.HardwareFact{Status: strategy.HardwareFactUnknown,
+			EvidenceSource: "android-tv-remote discovery", Reason: "Remote discovery name is a friendly label and does not establish manufacturer"},
+		Model:  remoteIdentityFact(target.Model, "android-tv-remote discovery model"),
+		Device: remoteIdentityFact(target.Serial, "android-tv-remote discovery serial"),
+		AndroidRelease: strategy.HardwareFact{Status: strategy.HardwareFactUnknown,
+			EvidenceSource: "android-tv-remote discovery", Reason: "protocol does not report Android release"},
+		Firmware: strategy.HardwareFact{Status: strategy.HardwareFactUnknown,
+			EvidenceSource: "android-tv-remote discovery", Reason: "protocol does not report firmware"},
+		InputEnumeration: remoteUnsupportedFact("Android TV Remote does not enumerate TV inputs"),
+		CurrentInput:     remoteUnsupportedFact("Android TV Remote does not report the active TV input"),
+		ActiveSource:     remoteUnsupportedFact("Android TV Remote does not report HDMI active-source state"),
+		CEC:              remoteUnsupportedFact("Android TV Remote does not expose CEC controls or state"),
+		VendorServices:   remoteUnsupportedFact("Android TV Remote does not enumerate system or vendor services"),
+		CapturePaths: []strategy.HardwareFact{
+			remoteUnsupportedFact("Android TV Remote does not expose Android display capture"),
+			remoteUnsupportedFact("Android TV Remote does not expose external HDMI source pixels"),
+		},
+	}
+	return inspection, nil
+}
+
+func remoteIdentityFact(value, source string) strategy.HardwareFact {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return strategy.HardwareFact{Status: strategy.HardwareFactUnknown, EvidenceSource: source, Reason: "discovery did not provide this identity field"}
+	}
+	return strategy.HardwareFact{Status: strategy.HardwareFactObserved, Value: value, EvidenceSource: source}
+}
+
+func remoteUnsupportedFact(reason string) strategy.HardwareFact {
+	return strategy.HardwareFact{Status: strategy.HardwareFactUnsupported, EvidenceSource: "android-tv-remote protocol", Reason: reason}
+}
+
 // ConformanceTarget prevents the generic contract suite from sending a key
 // to an unbound production strategy. Live actuation always uses a device-
 // scoped strategy and never calls this fixture seam.
 func (s *Strategy) ConformanceTarget() strategy.Strategy {
 	clone := *s
 	clone.client = conformanceClient{}
+	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
 	return &clone
 }
 
@@ -144,11 +213,12 @@ func (s *Strategy) Describe(context.Context) (strategy.Declaration, error) {
 		Operations:      []string{"volume-up", "volume-down", "mute"},
 		SupportedHostOS: []string{"linux", "macos", "windows"}, Promotable: true, EvidenceClass: "transport-fixture",
 		Capabilities: map[string]strategy.Capability{
-			strategy.CapInput:        {Name: strategy.CapInput, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
-			strategy.CapMedia:        {Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote media transport"},
-			strategy.CapPairing:      {Name: strategy.CapPairing, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote pairing-code/certificate exchange"},
-			strategy.CapScreenshot:   {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Reason: "Android TV Remote does not expose a screen capture modality"},
-			strategy.CapSemanticTree: {Name: strategy.CapSemanticTree, Status: strategy.StatusUnavailable, Reason: "Android TV Remote does not expose a view hierarchy"},
+			strategy.CapInput:           {Name: strategy.CapInput, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote key transport"},
+			strategy.CapControllerState: {Name: strategy.CapControllerState, Status: strategy.StatusAvailable, Reason: "digital D-pad and navigation buttons support explicit press/release; analog axes are unsupported", NextAction: "Use an authorized bridge for analog axes", ProbeEvidence: "Android TV Remote v2 RemoteKeyInject START_LONG/END_LONG directions", ControllerProfile: controllerProfile()},
+			strategy.CapMedia:           {Name: strategy.CapMedia, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote media transport"},
+			strategy.CapPairing:         {Name: strategy.CapPairing, Status: strategy.StatusAvailable, StateClass: strategy.EventBearing, ProbeEvidence: "Android TV Remote pairing-code/certificate exchange"},
+			strategy.CapScreenshot:      {Name: strategy.CapScreenshot, Status: strategy.StatusUnavailable, Reason: "Android TV Remote does not expose a screen capture modality"},
+			strategy.CapSemanticTree:    {Name: strategy.CapSemanticTree, Status: strategy.StatusUnavailable, Reason: "Android TV Remote does not expose a view hierarchy"},
 		},
 		Properties: []strategy.PropertyDescriptor{
 			{Name: "volume", ValueType: "number", Writable: false, Minimum: &zero, Maximum: &one, StateClass: strategy.StateBearing, StateDomain: "physical_output"},
@@ -182,6 +252,8 @@ func (s *Strategy) discoveredDevices(ctx context.Context) ([]Device, error) {
 func (s *Strategy) ForDevice(serial string) strategy.Strategy {
 	clone := *s
 	clone.serial = strings.TrimSpace(serial)
+	clone.observedTarget = false
+	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
 	return &clone
 }
 
@@ -190,6 +262,20 @@ func (s *Strategy) ForDevice(serial string) strategy.Strategy {
 func (s *Strategy) ForEndpoint(endpoint string) strategy.Strategy {
 	clone := *s
 	clone.endpoint = strings.TrimSpace(endpoint)
+	clone.observedTarget = false
+	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
+	return &clone
+}
+
+// ForObservedDevice binds a Remote identity and endpoint from the same
+// current Device Control observation. Only a pairing with a verified peer
+// key can use that endpoint without another discovery.
+func (s *Strategy) ForObservedDevice(serial, endpoint string) strategy.Strategy {
+	clone := *s
+	clone.serial = strings.TrimSpace(serial)
+	clone.endpoint = strings.TrimSpace(endpoint)
+	clone.observedTarget = clone.serial != "" && clone.endpoint != ""
+	clone.controllerState = &controllerStateTracker{pressed: map[string]string{}}
 	return &clone
 }
 
@@ -211,6 +297,149 @@ func (s *Strategy) Actuate(ctx context.Context, event strategy.Actuation) error 
 	return client.Key(ctx, event.Key.Key)
 }
 
+// SetControllerState replaces the remote's currently held digital buttons.
+// Android TV Remote v2 exposes key start/end directions, but no analog axes;
+// unsupported controls fail before any remote message is sent.
+func (s *Strategy) SetControllerState(ctx context.Context, state strategy.ControllerState) error {
+	if len(state.Axes) > 0 {
+		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: "Android TV Remote does not expose analog axes"}
+	}
+	desired := make(map[string]string, len(state.Buttons))
+	for _, button := range state.Buttons {
+		key, ok := controllerButtonKey(button)
+		if !ok {
+			return &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: fmt.Sprintf("Android TV Remote controller button %q is unavailable", button)}
+		}
+		if _, duplicate := desired[key]; duplicate {
+			return fmt.Errorf("controller buttons contain duplicate key %q", key)
+		}
+		desired[key] = key
+	}
+	if s.controllerState == nil {
+		s.controllerState = &controllerStateTracker{pressed: map[string]string{}}
+	}
+	tracker := s.controllerState
+	tracker.mu.Lock()
+	defer tracker.mu.Unlock()
+	client, err := s.ensureClient(ctx)
+	if err != nil {
+		return err
+	}
+	directional, ok := client.(DirectionalKeyClient)
+	if !ok {
+		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: "Android TV Remote client does not support explicit key start/end"}
+	}
+	if tracker.pressed == nil {
+		tracker.pressed = map[string]string{}
+	}
+	for _, key := range sortedControllerKeys(tracker.pressed) {
+		if _, keep := desired[key]; keep {
+			continue
+		}
+		if err := directional.KeyDirection(ctx, key, "END_LONG"); err != nil {
+			return s.releaseControllerKeys(ctx, directional, err)
+		}
+		delete(tracker.pressed, key)
+	}
+	for _, key := range sortedControllerKeys(desired) {
+		if _, alreadyPressed := tracker.pressed[key]; alreadyPressed {
+			continue
+		}
+		// Record before dispatch: the remote may have applied the start event
+		// even when the transport reports a lost acknowledgement.
+		tracker.pressed[key] = key
+		if err := directional.KeyDirection(ctx, key, "START_LONG"); err != nil {
+			return s.releaseControllerKeys(ctx, directional, err)
+		}
+	}
+	return nil
+}
+
+// ControllerProfile describes the concrete Android TV Remote v2 controls.
+// It deliberately publishes no axes: this transport has only digital keys.
+func (s *Strategy) ControllerProfile() strategy.ControllerProfile {
+	return *controllerProfile()
+}
+
+func controllerProfile() *strategy.ControllerProfile {
+	return &strategy.ControllerProfile{
+		Buttons: []strategy.ControllerButtonProfile{
+			{Name: "DPAD_UP", Aliases: []string{"UP", "KEYCODE_UP", "KEYCODE_DPAD_UP"}},
+			{Name: "DPAD_DOWN", Aliases: []string{"DOWN", "KEYCODE_DOWN", "KEYCODE_DPAD_DOWN"}},
+			{Name: "DPAD_LEFT", Aliases: []string{"LEFT", "KEYCODE_LEFT", "KEYCODE_DPAD_LEFT"}},
+			{Name: "DPAD_RIGHT", Aliases: []string{"RIGHT", "KEYCODE_RIGHT", "KEYCODE_DPAD_RIGHT"}},
+			{Name: "DPAD_CENTER", Aliases: []string{"CENTER", "OK", "ENTER", "KEYCODE_CENTER", "KEYCODE_DPAD_CENTER", "KEYCODE_OK", "KEYCODE_ENTER"}},
+			{Name: "BACK", Aliases: []string{"KEYCODE_BACK"}},
+			{Name: "HOME", Aliases: []string{"KEYCODE_HOME"}},
+			{Name: "MENU", Aliases: []string{"KEYCODE_MENU"}},
+		},
+		SimultaneousButtons:    true,
+		MaxSimultaneousButtons: 8,
+	}
+}
+
+func (s *Strategy) WaitControllerDisconnect(ctx context.Context) error {
+	client, err := s.ensureClient(ctx)
+	if err != nil {
+		return err
+	}
+	watcher, ok := client.(controllerDisconnectClient)
+	if !ok {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return watcher.WaitDisconnect(ctx)
+}
+
+func (s *Strategy) releaseControllerKeys(ctx context.Context, client DirectionalKeyClient, cause error) error {
+	var releaseErrors []string
+	for _, key := range sortedControllerKeys(s.controllerState.pressed) {
+		if err := client.KeyDirection(ctx, key, "END_LONG"); err != nil {
+			releaseErrors = append(releaseErrors, key+": "+err.Error())
+		} else {
+			delete(s.controllerState.pressed, key)
+		}
+	}
+	if len(releaseErrors) > 0 {
+		return fmt.Errorf("controller transition failed: %v; neutral release incomplete: %s", cause, strings.Join(releaseErrors, "; "))
+	}
+	return cause
+}
+
+func sortedControllerKeys(keys map[string]string) []string {
+	out := make([]string, 0, len(keys))
+	for key := range keys {
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func controllerButtonKey(button string) (string, bool) {
+	key := strings.ToUpper(strings.TrimSpace(button))
+	key = strings.TrimPrefix(key, "KEYCODE_")
+	switch key {
+	case "UP", "DPAD_UP":
+		return "DPAD_UP", true
+	case "DOWN", "DPAD_DOWN":
+		return "DPAD_DOWN", true
+	case "LEFT", "DPAD_LEFT":
+		return "DPAD_LEFT", true
+	case "RIGHT", "DPAD_RIGHT":
+		return "DPAD_RIGHT", true
+	case "CENTER", "DPAD_CENTER", "OK", "ENTER":
+		return "DPAD_CENTER", true
+	case "BACK":
+		return "BACK", true
+	case "HOME":
+		return "HOME", true
+	case "MENU":
+		return "MENU", true
+	default:
+		return "", false
+	}
+}
+
 func (s *Strategy) ControlMedia(ctx context.Context, command strategy.MediaCommand) error {
 	client, err := s.ensureClient(ctx)
 	if err != nil {
@@ -221,10 +450,21 @@ func (s *Strategy) ControlMedia(ctx context.Context, command strategy.MediaComma
 
 // Close releases the connection created by this scoped wire transport.
 func (s *Strategy) Close() error {
-	if client, ok := s.client.(*wireClient); ok {
-		return client.close()
+	var releaseErr error
+	if s.controllerState != nil {
+		s.controllerState.mu.Lock()
+		hasPressed := len(s.controllerState.pressed) > 0
+		s.controllerState.mu.Unlock()
+		if hasPressed {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			releaseErr = s.SetControllerState(ctx, strategy.ControllerState{})
+			cancel()
+		}
 	}
-	return nil
+	if client, ok := s.client.(*wireClient); ok {
+		return errors.Join(releaseErr, client.close())
+	}
+	return releaseErr
 }
 
 func (s *Strategy) ensureClient(ctx context.Context) (Client, error) {
@@ -238,24 +478,47 @@ func (s *Strategy) ensureClient(ctx context.Context) (Client, error) {
 	if !ok {
 		return nil, &strategy.AvailabilityError{Reason: "Android TV Remote certificate loader is unavailable", NextAction: "Configure the device-control credential authority for Android TV Remote certificates."}
 	}
-	target, err := s.targetDevice(ctx)
+	endpoint, bundle, err := s.pairedTarget(ctx, loader)
 	if err != nil {
 		return nil, err
 	}
-	encoded, err := loader.LoadPairingCertificate(ctx, target.Serial)
-	if err != nil {
-		return nil, &strategy.AvailabilityError{Reason: "Android TV Remote is not paired", NextAction: "Pair the Google TV transport and retain its certificate."}
-	}
-	bundle, err := decodeCertificateBundle(encoded)
-	if err != nil {
-		return nil, fmt.Errorf("decode Android TV Remote certificate: %w", err)
-	}
-	client, err := newWireClient(target.Endpoint, bundle)
+	client, err := newWireClient(endpoint, bundle)
 	if err != nil {
 		return nil, fmt.Errorf("prepare Android TV Remote transport: %w", err)
 	}
 	s.client = client
 	return client, nil
+}
+
+func (s *Strategy) pairedTarget(ctx context.Context, loader CertificateLoader) (string, certificateBundle, error) {
+	var bundle certificateBundle
+	if s.observedTarget {
+		var err error
+		bundle, err = loadPairingBundle(ctx, loader, s.serial)
+		if err != nil || bundle.PeerKeySHA256 != "" {
+			return s.endpoint, bundle, err
+		}
+	}
+	target, err := s.targetDevice(ctx)
+	if err != nil {
+		return "", certificateBundle{}, err
+	}
+	if !s.observedTarget {
+		bundle, err = loadPairingBundle(ctx, loader, target.Serial)
+	}
+	return target.Endpoint, bundle, err
+}
+
+func loadPairingBundle(ctx context.Context, loader CertificateLoader, serial string) (certificateBundle, error) {
+	encoded, err := loader.LoadPairingCertificate(ctx, serial)
+	if err != nil {
+		return certificateBundle{}, &strategy.AvailabilityError{Reason: "Android TV Remote is not paired", NextAction: "Pair the Google TV transport and retain its certificate."}
+	}
+	bundle, err := decodeCertificateBundle(encoded)
+	if err != nil {
+		return certificateBundle{}, fmt.Errorf("decode Android TV Remote certificate: %w", err)
+	}
+	return bundle, nil
 }
 
 func (s *Strategy) targetDevice(ctx context.Context) (Device, error) {
@@ -268,10 +531,18 @@ func (s *Strategy) targetDevice(ctx context.Context) (Device, error) {
 		if strings.TrimSpace(device.Endpoint) == "" {
 			continue
 		}
+		deviceSerial := strings.TrimSpace(device.Serial)
+		serialMatches := s.serial != "" && deviceSerial == s.serial
+		if s.observedTarget {
+			serialMatches = strings.EqualFold(deviceSerial, s.serial)
+			if !serialMatches {
+				continue
+			}
+		}
 		if s.endpoint != "" && strings.TrimSpace(device.Endpoint) == s.endpoint {
 			return device, nil
 		}
-		if s.serial != "" && strings.TrimSpace(device.Serial) == s.serial && serialMatch == nil {
+		if serialMatches && serialMatch == nil {
 			candidate := device
 			serialMatch = &candidate
 		}
@@ -432,8 +703,9 @@ func (s *Strategy) PairCertificate(ctx context.Context, serial string, certifica
 }
 
 type certificateBundle struct {
-	Certificate string `json:"certificate"`
-	PrivateKey  string `json:"private_key"`
+	Certificate   string `json:"certificate"`
+	PrivateKey    string `json:"private_key"`
+	PeerKeySHA256 string `json:"peer_key_sha256,omitempty"`
 }
 
 func encodeCertificateBundle(bundle certificateBundle) ([]byte, error) {

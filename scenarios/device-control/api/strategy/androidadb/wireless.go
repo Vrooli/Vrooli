@@ -318,6 +318,9 @@ func (a *Adapter) ConnectNetwork(ctx context.Context, endpoint string) (strategy
 	a.serial = serial
 	a.identitySerial = serial
 	a.transport = "wireless"
+	if a.semanticChannels != nil {
+		a.semanticChannel = a.semanticChannels.forIdentity(a.semanticIdentityKey())
+	}
 	devices, err := a.Enumerate(ctx)
 	if err != nil {
 		return strategy.Device{}, fmt.Errorf("enumerate onboarded endpoint %q: %w", endpoint, err)

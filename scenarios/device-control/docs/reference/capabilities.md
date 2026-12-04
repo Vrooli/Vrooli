@@ -509,8 +509,8 @@ labels for recognizable combinations, and carry no authority:
 
 A strategy may match several profiles, or none. **Matching no profile is not
 a failure** — it means the capability set is unusual, and the set is what
-`strategy verify` reports. A profile is a summary of probe results and never
-a claim in its own right.
+`strategy verify` reports. A profile summarizes the declared capability set;
+it does not carry authority of its own.
 
 `manager` is called out separately from `driver` because it is the profile
 the delivery ramps actually need: the mobile conformance chapters
@@ -574,11 +574,19 @@ Notes on the non-obvious cells:
 |---|---|
 | Identity/declaration conformance | Pass or fail. The only mandatory gate. |
 | Declared capabilities | What `describe()` claimed. |
-| Probed capabilities | What verification proved. |
-| Delta | Declared-but-unprovable, reported per capability with the missing prerequisite. |
+| Interface conformance | Whether each declared modality has its matching strategy interface. `observe-interface` and `actuate-interface` are structural checks; verification does not call `Observe` or dispatch input. |
+| Delta | Declared-but-unimplemented interfaces, reported per capability with the missing prerequisite. |
 | Executable step kinds | Derived from the step tables above. |
 | Available resolution rungs | Derived from the rung table. |
 | Matched profiles | Zero or more. Informational. |
+
+`strategy verify` may call `Describe`, which can perform adapter-specific
+capability probes. It never captures through `Observe` or dispatches through
+`Actuate`: the earlier “neutral” pointer and `ENTER` probes were not neutral
+across transports and could change the active screen. Verify reports the
+adapter's declared capabilities and implemented interfaces, not proof that a
+live target can currently perform those actions. Use an explicitly authorized,
+lease-scoped task for live behavior evidence.
 
 A non-empty delta is the finding the suite exists to produce. The realistic
 cause is not malice: an adapter author copies a richer strategy's declaration

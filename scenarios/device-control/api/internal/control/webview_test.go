@@ -25,6 +25,18 @@ func (f *webViewAuditFixture) AttachWebView(context.Context, string) (strategy.W
 	return strategy.WebViewEndpoint{}, f.attachErr
 }
 
+func (f *webViewAuditFixture) PrepareWebViewAttach(ctx context.Context, packageName string) (strategy.WebViewEndpoint, error) {
+	return strategy.WebViewEndpoint{}, f.attachErr
+}
+
+func (*webViewAuditFixture) ActivateWebViewAttach(context.Context, strategy.WebViewEndpoint) (strategy.WebViewEndpoint, error) {
+	return strategy.WebViewEndpoint{}, errors.New("unexpected activation after prepare failure")
+}
+
+func (*webViewAuditFixture) DetachWebView(context.Context, strategy.WebViewEndpoint) error {
+	return nil
+}
+
 func TestWebViewAttachAuditRetainsResolvedTransportAndSanitizedFailureStage(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:webview-audit-"+t.Name()+"?mode=memory&cache=shared")
 	require.NoError(t, err)

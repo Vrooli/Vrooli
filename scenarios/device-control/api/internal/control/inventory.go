@@ -24,16 +24,30 @@ func (s *Service) CachedDevices() []Device {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]Device, 0)
-	for _, item := range s.devices.ListActionable(time.Now().UTC(), 15*time.Minute) {
+	now := time.Now().UTC()
+	const maxAge = 15 * time.Minute
+	for _, item := range s.devices.ListActionable(now, maxAge) {
 		// Restored rows are intentionally marked unreachable until a fresh
 		// transport probe completes. Do not present those historical rows as
 		// live inventory during the dashboard's first paint.
-		if item.Status != strategy.StatusAvailable && item.Health != strategy.StatusAvailable {
+		if item.Status != strategy.StatusAvailable && item.Health != strategy.StatusAvailable && !hasFreshAvailableTransport(item, now, maxAge) {
 			continue
 		}
 		out = append(out, deviceFromRecord(item))
 	}
 	return out
+}
+
+func hasFreshAvailableTransport(record devicedomain.Record, now time.Time, maxAge time.Duration) bool {
+	for _, transport := range record.Transports {
+		if transport.Health != strategy.StatusAvailable {
+			continue
+		}
+		if transport.ObservedAt.IsZero() || now.Sub(transport.ObservedAt) <= maxAge {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) Verify(ctx context.Context, id string) (strategy.ConformanceReport, error) {

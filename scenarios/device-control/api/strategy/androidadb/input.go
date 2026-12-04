@@ -80,12 +80,18 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 			}
 			args = append(args, parts...)
 		case "scroll-to":
+			startYFraction, endYFraction := .8, .2
+			if event.Direction == "up" {
+				startYFraction, endYFraction = endYFraction, startYFraction
+			} else if event.Direction != "" && event.Direction != "down" {
+				return fmt.Errorf("scroll direction must be up or down")
+			}
 			display, err := a.readInputDisplay(ctx)
 			if err != nil {
 				return err
 			}
-			startX, startY, _ := display.normalizedPixels(.5, .8)
-			endX, endY, _ := display.normalizedPixels(.5, .2)
+			startX, startY, _ := display.normalizedPixels(.5, startYFraction)
+			endX, endY, _ := display.normalizedPixels(.5, endYFraction)
 			args = append(args, "shell", "input", "swipe", strconv.Itoa(startX), strconv.Itoa(startY), strconv.Itoa(endX), strconv.Itoa(endY), "400")
 		case "pinch":
 			return &strategy.AvailabilityError{Reason: "multi-touch is unavailable on this ADB adapter", NextAction: "Use a strategy that declares multi-touch."}
@@ -99,6 +105,12 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 				*event.Output = output
 			}
 			return err
+		case "settings-open":
+			action, ok := androidSettingsAction(fmt.Sprint(event.Value))
+			if !ok {
+				return fmt.Errorf("settings-open requires a supported Android settings route")
+			}
+			args = append(args, "shell", "am", "start", "-a", action)
 		case "stop":
 			args = append(args, "shell", "am", "force-stop", event.Package)
 		case "uninstall":
@@ -381,6 +393,21 @@ func maxInt(value, fallback int) int {
 		return value
 	}
 	return fallback
+}
+
+func androidSettingsAction(route string) (string, bool) {
+	switch strings.TrimSpace(route) {
+	case "wifi":
+		return "android.settings.WIFI_SETTINGS", true
+	case "network":
+		return "android.settings.WIFI_SETTINGS", true
+	case "display":
+		return "android.settings.DISPLAY_SETTINGS", true
+	case "accessibility":
+		return "android.settings.ACCESSIBILITY_SETTINGS", true
+	default:
+		return "", false
+	}
 }
 
 func parsePointerEnd(value string) (float64, float64, error) {

@@ -21,6 +21,7 @@ var ErrInsufficientCredits = errors.New("insufficient credits")
 const CodeOutcomeUncertain = "outcome_uncertain"
 
 const CreditCallerAuthorizationHeader = lpbsidentity.CreditCallerAuthorizationHeader
+const WebConsoleCreditRole = "author.generator"
 
 type (
 	accessTokenContextKey               struct{}
@@ -42,12 +43,22 @@ func accessToken(ctx context.Context) string {
 // signed service-principal bearer to LPBS. It never replaces the user's
 // Authorization token and is only useful when LPBS verifies it independently.
 func WithCreditCallerAuthorization(ctx context.Context, token string) context.Context {
+	token = strings.TrimSpace(token)
+	token = strings.TrimPrefix(token, "Bearer ")
 	return context.WithValue(ctx, creditCallerAuthorizationContextKey{}, strings.TrimSpace(token))
 }
 
 func creditCallerAuthorization(ctx context.Context) string {
 	token, _ := ctx.Value(creditCallerAuthorizationContextKey{}).(string)
 	return strings.TrimSpace(token)
+}
+
+// HasCreditCallerTokens checks that both bearers were supplied. LPBS verifies
+// the consumer and the scenario principal independently.
+func HasCreditCallerTokens(ctx context.Context) bool {
+	token := accessToken(ctx)
+	return strings.HasPrefix(token, "Bearer ") && strings.TrimSpace(strings.TrimPrefix(token, "Bearer ")) != "" &&
+		creditCallerAuthorization(ctx) != ""
 }
 
 type MeteredEgressRecorder interface {
@@ -140,10 +151,14 @@ func NewMeteredClient(opts MeteredClientOptions) *MeteredClient {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
+	// Neither the wallet bearer nor the separate scenario bearer should be sent
+	// to a redirect destination, including a different endpoint on the same host.
+	safeClient := *client
+	safeClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &MeteredClient{
 		baseURL:      strings.TrimRight(strings.TrimSpace(opts.BaseURL), "/"),
 		profileURLs:  opts.ProfileURLs,
-		httpClient:   client,
+		httpClient:   &safeClient,
 		egress:       opts.Egress,
 		failureLimit: limit,
 		cooldown:     cooldown,
@@ -293,6 +308,17 @@ func (c *MeteredClient) httpFailure(request MeteredRequest, response *http.Respo
 		return &CommandError{
 			Code: CodeInsufficientCredits, Command: ProviderMetered, ExitCode: -1,
 			HTTPStatus: response.StatusCode, RetryAfter: retryAfter, Err: fmt.Errorf("%w: %s", ErrInsufficientCredits, detail),
+		}
+	}
+	if response.StatusCode == http.StatusConflict && request.Role == WebConsoleCreditRole && request.RootOperationID != "" {
+		var failure struct {
+			Type string `json:"error_type"`
+		}
+		if json.Unmarshal(body, &failure) == nil && failure.Type == "operation_replayed" {
+			return &CommandError{
+				Code: CodeOutcomeUncertain, Command: ProviderMetered, ExitCode: -1, HTTPStatus: response.StatusCode,
+				Err: errors.New("the original paid command already has a reservation; its output was not recovered"),
+			}
 		}
 	}
 	if response.StatusCode >= http.StatusInternalServerError && request.RootOperationID != "" {

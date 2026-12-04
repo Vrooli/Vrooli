@@ -37,13 +37,14 @@ func testService(t *testing.T) (*Service, *sql.DB) {
 
 type semanticSnapshotFixture struct {
 	*fakes.Strategy
-	calls    int
-	selected *bool
+	calls        int
+	selected     *bool
+	notClickable bool
 }
 
 func (f *semanticSnapshotFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
 	f.calls++
-	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Settings", Clickable: true, Enabled: true, Selected: f.selected}}, ObservedAt: time.Now()}, nil
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Settings", Clickable: !f.notClickable, Enabled: true, Selected: f.selected}}, Source: "fixture_semantic_snapshot", ObservedAt: time.Now()}, nil
 }
 
 func TestSemanticObservationOwnsOrValidatesLease(t *testing.T) {
@@ -421,8 +422,10 @@ type dismissScreenFixture struct {
 
 type homeScreenFixture struct {
 	*semanticScreenFixture
-	observed string
-	calls    int
+	observed       string
+	calls          int
+	homeErr        error
+	applyHomeError bool
 }
 
 func (s *homeScreenFixture) Inspect(context.Context) (strategy.DeviceInspection, error) {
@@ -431,8 +434,10 @@ func (s *homeScreenFixture) Inspect(context.Context) (strategy.DeviceInspection,
 
 func (s *homeScreenFixture) GoHome(context.Context) error {
 	s.calls++
-	s.state.ForegroundPackage = s.observed
-	return nil
+	if s.homeErr == nil || s.applyHomeError {
+		s.state.ForegroundPackage = s.observed
+	}
+	return s.homeErr
 }
 
 func (s *dismissScreenFixture) DismissKeyguard(context.Context) error {
@@ -585,29 +590,39 @@ func (f *verifiedArtifactResolverFixture) Resolve(_ context.Context, ref, packag
 
 type verifiedArtifactStrategyFixture struct {
 	*fakes.Strategy
-	installedPath   string
-	installedBytes  []byte
-	version         string
-	versionCode     int64
-	signer          string
-	existingInstall bool
+	installedPath       string
+	installedBytes      []byte
+	version             string
+	versionCode         int64
+	signer              string
+	existingInstall     bool
+	actuationErr        error
+	applyBeforeError    bool
+	packageStateMissing bool
+	actuationCalls      int
+	packageStateCalls   int
+	signerStateCalls    int
 }
 
 func (f *verifiedArtifactStrategyFixture) Actuate(_ context.Context, event strategy.Actuation) error {
+	f.actuationCalls++
 	if event.Action != "install" {
 		return fmt.Errorf("unexpected actuation %q", event.Action)
 	}
-	f.installedPath = event.Value
-	data, err := os.ReadFile(event.Value)
-	if err != nil {
-		return err
+	if f.actuationErr == nil || f.applyBeforeError {
+		f.installedPath = event.Value
+		data, err := os.ReadFile(event.Value)
+		if err != nil {
+			return err
+		}
+		f.installedBytes = data
 	}
-	f.installedBytes = data
-	return nil
+	return f.actuationErr
 }
 
 func (f *verifiedArtifactStrategyFixture) AppLifecycle(_ context.Context, request strategy.AppLifecycleRequest) (strategy.AppLifecycleResult, error) {
 	if request.Operation == "package-signing-state" {
+		f.signerStateCalls++
 		signer := f.signer
 		if signer == "" {
 			signer = strings.Repeat("a", 64)
@@ -616,6 +631,10 @@ func (f *verifiedArtifactStrategyFixture) AppLifecycle(_ context.Context, reques
 	}
 	if request.Operation != "package-state" {
 		return strategy.AppLifecycleResult{}, fmt.Errorf("unexpected lifecycle operation %q", request.Operation)
+	}
+	f.packageStateCalls++
+	if f.packageStateMissing {
+		return strategy.AppLifecycleResult{Operation: request.Operation, Package: request.Package, Status: strategy.StatusAvailable, Installed: false}, nil
 	}
 	version := f.version
 	if version == "" {
@@ -647,6 +666,75 @@ func TestVerifiedArtifactInstallRefusesDifferentInstalledSignerBeforeInstall(t *
 	require.False(t, result.Chapters[0].ArtifactInstall.InstallAccepted)
 	require.Equal(t, strings.Repeat("b", 64), result.Chapters[0].ArtifactInstall.InstalledSigningCertificateSHA256)
 	require.Contains(t, result.Chapters[0].Message, "refusing update")
+}
+
+func TestVerifiedArtifactInstallReadsBackAfterAdapterErrorWithoutReplaying(t *testing.T) {
+	apkPath := filepath.Join(t.TempDir(), "verified.apk")
+	require.NoError(t, os.WriteFile(apkPath, []byte("verified apk"), 0o600))
+	adapter := &verifiedArtifactStrategyFixture{
+		Strategy:     fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle),
+		actuationErr: errors.New("transport disconnected after command"), applyBeforeError: true,
+	}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "phone", StrategyID: "android-adb", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
+	descriptor := androidartifact.Descriptor{ImmutableRef: "android-debug:" + strings.Repeat("f", 64), Checksum: "sha256:" + strings.Repeat("f", 64), APKChecksum: "sha256:" + strings.Repeat("e", 64), PackageName: "com.example.portal", VersionName: "1.4.0", VersionCode: 14}
+	svc.SetAndroidArtifactResolver(&verifiedArtifactResolverFixture{descriptor: descriptor, path: apkPath})
+	lease, err := svc.Acquire("phone", "operator", time.Minute)
+	require.NoError(t, err)
+	flow := Flow{Steps: []Step{{ID: "install", Kind: "install-artifact", RequiredCapabilities: []string{strategy.CapAppLifecycle}, Arguments: map[string]any{"artifact_ref": descriptor.ImmutableRef, "package": descriptor.PackageName, "version_name": descriptor.VersionName}}}}
+	retryFlow := flow
+	retryFlow.RetryBudget = 1
+	require.ErrorContains(t, validateFlowContract(retryFlow), "cannot be retried automatically")
+
+	result, err := svc.RunWithLeaseConfirmed(context.Background(), flow, "phone", "operator", lease.LeaseToken, true)
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition, "a transport error remains a failed action even when state matches afterward")
+	proof := result.Chapters[0].ArtifactInstall
+	require.NotNil(t, proof)
+	require.False(t, proof.InstallAccepted, "adapter rejection must not be rewritten as acceptance")
+	require.True(t, proof.Installed, "the typed package readback should expose the observed current state")
+	require.EqualValues(t, descriptor.VersionCode, proof.InstalledVersionCode)
+	require.Equal(t, "matching", proof.PostErrorReadbackStatus)
+	require.False(t, proof.PostInstallVerified, "post-error state cannot prove this request caused installation")
+	require.NotNil(t, proof.Outcome)
+	require.Equal(t, "adapter_error", proof.Outcome.DispatchStatus)
+	require.Equal(t, "matching", proof.Outcome.ObservationStatus)
+	require.Equal(t, "verified", proof.Outcome.PostconditionStatus)
+	require.Equal(t, "unproven", proof.Outcome.CausalityStatus)
+	require.Equal(t, 1, adapter.actuationCalls, "install must never be replayed after an adapter error")
+	require.Equal(t, 1, adapter.packageStateCalls)
+	require.Equal(t, 2, adapter.signerStateCalls, "preflight and post-error signing readbacks are read-only")
+	require.Contains(t, result.Chapters[0].Message, "transport disconnected after command")
+	require.Contains(t, result.Chapters[0].Message, "adapter acceptance is unknown")
+}
+
+func TestVerifiedArtifactInstallReportsMissingPostErrorStateWithoutReplay(t *testing.T) {
+	apkPath := filepath.Join(t.TempDir(), "verified.apk")
+	require.NoError(t, os.WriteFile(apkPath, []byte("verified apk"), 0o600))
+	adapter := &verifiedArtifactStrategyFixture{
+		Strategy:     fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle),
+		actuationErr: errors.New("transport disconnected before install"), packageStateMissing: true,
+	}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "phone", StrategyID: "android-adb", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
+	descriptor := androidartifact.Descriptor{ImmutableRef: "android-debug:" + strings.Repeat("c", 64), Checksum: "sha256:" + strings.Repeat("d", 64), APKChecksum: "sha256:" + strings.Repeat("e", 64), PackageName: "com.example.portal", VersionName: "1.4.0", VersionCode: 14}
+	svc.SetAndroidArtifactResolver(&verifiedArtifactResolverFixture{descriptor: descriptor, path: apkPath})
+	lease, err := svc.Acquire("phone", "operator", time.Minute)
+	require.NoError(t, err)
+	flow := Flow{Steps: []Step{{ID: "install", Kind: "install-artifact", RequiredCapabilities: []string{strategy.CapAppLifecycle}, Arguments: map[string]any{"artifact_ref": descriptor.ImmutableRef, "package": descriptor.PackageName, "version_name": descriptor.VersionName}}}}
+
+	result, err := svc.RunWithLeaseConfirmed(context.Background(), flow, "phone", "operator", lease.LeaseToken, true)
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition)
+	proof := result.Chapters[0].ArtifactInstall
+	require.NotNil(t, proof)
+	require.False(t, proof.InstallAccepted)
+	require.False(t, proof.Installed)
+	require.Equal(t, "mismatch", proof.PostErrorReadbackStatus)
+	require.False(t, proof.PostInstallVerified)
+	require.Equal(t, 1, adapter.actuationCalls, "install must never be replayed after an adapter error")
+	require.Equal(t, 1, adapter.packageStateCalls)
+	require.Contains(t, result.Chapters[0].Message, "transport disconnected before install")
 }
 
 func TestVerifiedArtifactInstallFailsWhenInstalledVersionDoesNotMatch(t *testing.T) {
@@ -728,6 +816,10 @@ func TestVerifiedArtifactInstallRequiresConfirmationAndRecordsPostInstallProof(t
 	require.True(t, proof.InstallAccepted)
 	require.True(t, proof.Installed)
 	require.True(t, proof.PostInstallVerified)
+	require.NotNil(t, proof.Outcome)
+	require.Equal(t, "acknowledged", proof.Outcome.DispatchStatus)
+	require.Equal(t, "matching", proof.Outcome.ObservationStatus)
+	require.Equal(t, "verified", proof.Outcome.PostconditionStatus)
 	require.Equal(t, descriptor.ImmutableRef, proof.ImmutableRef)
 	require.Equal(t, descriptor.Checksum, proof.ArtifactChecksum)
 	require.Equal(t, descriptor.APKChecksum, proof.APKChecksum)
@@ -1067,7 +1159,6 @@ func (s *persistentWirelessStrategy) PromoteWireless(context.Context) error {
 }
 
 func (s *persistentWirelessStrategy) WirelessEndpoint() string { return s.endpoint }
-
 
 func (s *persistentWirelessStrategy) ReconnectWireless(context.Context) error {
 	if s.reconnectErr != nil {

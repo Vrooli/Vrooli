@@ -1,4 +1,5 @@
 import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
+import { distDirForVariant } from './dist-path.js'
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -24,7 +25,7 @@ const connectRpcPath = /^\/vrooli\.device_control\.v1\./
 startScenarioServer({
   uiPort,
   apiPort,
-  distDir: './dist',
+  distDir: distDirForVariant(process.env.VROOLI_VARIANT),
   serviceName: 'device-control',
   setupRoutes(app) {
     app.use((req, res, next) => {

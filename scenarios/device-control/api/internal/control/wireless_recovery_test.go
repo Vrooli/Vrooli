@@ -30,6 +30,51 @@ func TestVerifiedReconnectRefreshesReachabilityAndCapabilities(t *testing.T) {
 	require.NotEmpty(t, device.Capabilities)
 }
 
+type failedWirelessReconnectFixture struct {
+	*fakes.Strategy
+	reconnects int
+}
+
+func (f *failedWirelessReconnectFixture) ReconnectWireless(context.Context) error {
+	f.reconnects++
+	return errors.New("wireless endpoint unreachable")
+}
+
+func (f *failedWirelessReconnectFixture) WirelessEndpoint() string { return "192.0.2.12:5555" }
+
+func TestFailedWirelessRecoveryWithdrawsStaleRouteWithoutActuation(t *testing.T) {
+	fixture := &failedWirelessReconnectFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput)}
+	svc := New(strategyregistry.New(fixture))
+	now := time.Now().UTC()
+	svc.devices.UpsertIdentity(devicedomain.Record{
+		ID: "wireless-device", Kind: "physical", Serial: "serial-1", StrategyID: fixture.ID(), Transport: "wireless",
+		Endpoint: fixture.WirelessEndpoint(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, ObservedAt: now,
+		Capabilities: []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusAvailable}},
+		Transports:   []strategy.DeviceTransport{{Name: "wireless", StrategyID: fixture.ID(), Endpoint: fixture.WirelessEndpoint(), Health: strategy.StatusAvailable, ObservedAt: now, Capabilities: map[string]strategy.Capability{strategy.CapInput: {Name: strategy.CapInput, Status: strategy.StatusAvailable}}}},
+	})
+	svc.transportStrategies["wireless-device"] = fixture
+
+	_, err := svc.ReconnectWireless(context.Background(), "wireless-device")
+	require.ErrorContains(t, err, "wireless endpoint unreachable")
+	require.Equal(t, 1, fixture.reconnects, "one failed recovery request must not be replayed")
+
+	current, ok := svc.devices.Get("wireless-device")
+	require.True(t, ok, "transport failure must preserve the physical identity")
+	require.Equal(t, strategy.StatusUnavailable, current.Status)
+	require.Equal(t, "degraded", current.Health)
+	require.Contains(t, current.HealthReason, "wireless endpoint unreachable")
+	require.Len(t, current.Transports, 1)
+	require.Equal(t, strategy.StatusUnavailable, current.Transports[0].Health)
+	require.Contains(t, current.Transports[0].HealthReason, "wireless endpoint unreachable")
+	require.Empty(t, svc.CachedDevices(), "a failed current route must not stay in the live first-paint inventory")
+
+	flow := Flow{Transport: "wireless", Steps: []Step{{ID: "home", Kind: "key", Target: "HOME", RequiredCapabilities: []string{strategy.CapInput}}}}
+	require.False(t, svc.Validate(context.Background(), flow, "wireless-device").Runnable)
+	_, err = svc.Run(context.Background(), flow, "wireless-device", "test")
+	require.ErrorContains(t, err, "no current actionable transport observation")
+	require.Empty(t, fixture.Calls(), "a failed recovery must not dispatch a later command through the stale route")
+}
+
 func TestWirelessReconnectRepromotesThroughKnownSerialBoundUSB(t *testing.T) {
 	adapter := newPersistentWirelessStrategy()
 	adapter.reconnectErr = errors.New("legacy TCP listener stopped after reboot")
@@ -257,6 +302,35 @@ func TestIdentityMergeSplitPreservesClaimsAndAuditReachability(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, reloaded.AuditForDevice(context.Background(), "tv-canonical"), 1)
 	require.Len(t, reloaded.AuditForDevice(context.Background(), "tv-member"), 1)
+}
+
+func TestIdentityMergePersistenceFailureLeavesBothViewsUnmerged(t *testing.T) {
+	svc, db := testService(t)
+	claimA := identitydomain.IdentityClaim{Kind: identitydomain.CastID, Value: "cast-a", StrategyID: "google-cast", Evidence: "observed"}
+	claimB := identitydomain.IdentityClaim{Kind: identitydomain.CastID, Value: "cast-b", StrategyID: "google-cast", Evidence: "observed"}
+	svc.devices.UpsertIdentity(devicedomain.Record{ID: "tv-canonical", Kind: "physical", Claims: []identitydomain.IdentityClaim{claimA}, IdentityKey: "cast-a", StrategyID: "google-cast", Transport: "cast"})
+	svc.devices.UpsertIdentity(devicedomain.Record{ID: "tv-member", Kind: "physical", Claims: []identitydomain.IdentityClaim{claimB}, IdentityKey: "cast-b", StrategyID: "google-cast", Transport: "cast"})
+	_, err := db.Exec(`CREATE TRIGGER reject_identity_alias BEFORE INSERT ON device_control_identity_aliases BEGIN SELECT RAISE(ABORT, 'injected alias write failure'); END`)
+	require.NoError(t, err)
+
+	_, err = svc.MergeDevices(context.Background(), "tv-canonical", "tv-member", "cast-id=cast-a")
+	require.ErrorContains(t, err, "persist device identity alias")
+
+	canonical, found := svc.devices.Get("tv-canonical")
+	require.True(t, found)
+	require.Len(t, canonical.Claims, 1, "the in-memory canonical must not publish a merge that did not persist")
+	member, found := svc.devices.Get("tv-member")
+	require.True(t, found, "failed persistence must retain the member identity in memory")
+	require.Equal(t, "cast-b", member.Claims[0].Value)
+	_, found = svc.devices.MergeSnapshot("tv-canonical")
+	require.False(t, found, "failed persistence must not publish merge history")
+
+	for _, table := range []string{"device_control_identity_merges", "device_control_identity_aliases", "device_control_identity_claims"} {
+		var count int
+		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM `+table).Scan(&count))
+		require.Zero(t, count, "transaction left partial rows in %s", table)
+	}
+	require.NotContains(t, svc.auditIDs(context.Background(), "tv-canonical"), "tv-member", "failed persistence must not publish an audit alias")
 }
 
 func TestFlowsAndAuditsSelectBothGenericTransportProfiles(t *testing.T) {

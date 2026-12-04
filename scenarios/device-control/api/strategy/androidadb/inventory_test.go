@@ -100,6 +100,25 @@ func TestDescribeUsesConnectivityFallbackForNetworkControl(t *testing.T) {
 	require.Contains(t, runner.calls, "adb -s emulator-5554 shell cmd connectivity airplane-mode")
 }
 
+func TestAndroidADBDoesNotPromoteDiscreteKeyEventsToStatefulController(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\nserial device\n"),
+	}}
+	declaration, err := NewWithRunner(runner, "serial").Describe(context.Background())
+	require.NoError(t, err)
+	capability := declaration.Capabilities[strategy.CapControllerState]
+	require.Equal(t, strategy.StatusUnsupported, capability.Status)
+	require.Contains(t, capability.Reason, "cannot hold/release simultaneous buttons")
+	require.Contains(t, capability.Reason, "analog axes")
+	require.Contains(t, capability.NextAction, "authorized controller bridge")
+	require.NotContains(t, runner.calls, "adb -s serial shell sendevent")
+
+	disconnected, err := NewWithRunner(&scriptedRunner{}, "serial").Describe(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, strategy.StatusUnsupported, disconnected.Capabilities[strategy.CapControllerState].Status,
+		"an unrelated authorization/connectivity failure must not make the adapter seem controller-capable")
+}
+
 func TestCapabilityProbeKeepsIndependentCapabilitiesAfterScreenshotDecodeFailure(t *testing.T) { // [REQ:DVC-P0-011]
 	// A device whose screencap returns non-image bytes must report screenshot
 	// unavailable while every independently-probed capability stays available.

@@ -25,6 +25,23 @@ func TestLoadCatalogRepositoryFixture(t *testing.T) {
 	}
 }
 
+// TestWriteHumanDefaultsToProse keeps the human-voice lane's first candidate
+// aligned with the provider decision: Prose is the writing model the role was
+// added for, while the general hosted and local prose rungs remain fallbacks.
+func TestWriteHumanDefaultsToProse(t *testing.T) {
+	catalog := mustLoadRepositoryRoleCatalog(t)
+	role, ok := catalog["write.human"]
+	if !ok {
+		t.Fatal("write.human role is missing")
+	}
+	if len(role.Candidates) == 0 || role.Candidates[0].Provider != "prose" {
+		t.Fatalf("write.human first candidate = %+v, want provider prose", role.Candidates)
+	}
+	if role.Candidates[0].ResourceRole != "write.human" {
+		t.Fatalf("write.human first resource role = %q", role.Candidates[0].ResourceRole)
+	}
+}
+
 // TestOllamaCandidatesReferenceResourcePolicyRoles keeps the gateway's local
 // routing contract aligned with role names owned by the Ollama resource. It
 // checks static declarations only; installed tags and live serving state are

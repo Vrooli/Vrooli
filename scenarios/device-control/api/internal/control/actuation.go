@@ -8,6 +8,7 @@ import (
 	"time"
 
 	authdomain "device-control/internal/auth"
+	"device-control/internal/execution"
 	"device-control/strategy"
 
 	"github.com/google/uuid"
@@ -28,12 +29,6 @@ type DirectActuation struct {
 
 const maxDirectActuationRepeat = 10
 
-const (
-	screenSettlePollInterval      = 500 * time.Millisecond
-	screenSettlePollAttempts      = 5
-	screenSleepSettlePollAttempts = 11
-)
-
 // ScreenRequest describes explicit outcomes, never a power toggle. Ready means
 // awake and unlocked; it does not navigate away from the current application.
 type ScreenRequest struct {
@@ -45,13 +40,14 @@ type ScreenRequest struct {
 }
 
 type ScreenResult struct {
-	DeviceID  string               `json:"device_id"`
-	Transport string               `json:"transport,omitempty"`
-	Operation string               `json:"operation"`
-	Status    string               `json:"status"`
-	Before    strategy.DeviceState `json:"before"`
-	After     strategy.DeviceState `json:"after"`
-	Detail    string               `json:"detail,omitempty"`
+	DeviceID  string                       `json:"device_id"`
+	Transport string                       `json:"transport,omitempty"`
+	Operation string                       `json:"operation"`
+	Status    string                       `json:"status"`
+	Outcomes  []execution.OperationOutcome `json:"outcomes,omitempty"`
+	Before    strategy.DeviceState         `json:"before"`
+	After     strategy.DeviceState         `json:"after"`
+	Detail    string                       `json:"detail,omitempty"`
 }
 
 func (s *Service) resolveExactOrUniqueDevice(ctx context.Context, selector string) (Device, error) {
@@ -154,8 +150,46 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 
 // applyScreenOperation implements the same verified screen transition for
 // local Screen callers and the workspace's exact, leased Android route.
-func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, result ScreenResult, lease Session, selected strategy.Strategy, workspacePrepare bool) (_ ScreenResult, err error) {
+func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, result ScreenResult, lease Session, selected strategy.Strategy, workspacePrepare bool) (out ScreenResult, err error) {
 	deviceID, op, actor := lease.DeviceID, result.Operation, lease.Actor
+	screenOutcome := execution.NewOperationOutcome("screen-" + op)
+	var readyOutcome *execution.OperationOutcome
+	if op == "ready" {
+		readyOutcome = ptrOperationOutcome(execution.NewOperationOutcome("ready"))
+	}
+	var homeOutcome *execution.OperationOutcome
+	defer func() {
+		if screenOutcome.PostconditionStatus == "not_requested" {
+			switch {
+			case screenOutcome.ObservationStatus == "unavailable":
+				screenOutcome.PostconditionStatus = "unavailable"
+			case screenOutcome.ObservationStatus == "matching":
+				screenOutcome.PostconditionStatus = "verified"
+			case screenOutcome.ObservationStatus == "mismatching":
+				screenOutcome.PostconditionStatus = "failed"
+			}
+		}
+		out.Outcomes = append(out.Outcomes, screenOutcome)
+		if readyOutcome != nil {
+			readyOutcome.ObservationSource = "StateReader"
+			readyOutcome.ObservedState = "screen=" + result.After.ScreenState + ";lock=" + result.After.LockState
+			switch {
+			case result.After.ScreenState == "" || result.After.LockState == "":
+				readyOutcome.ObservationStatus = "unavailable"
+				readyOutcome.PostconditionStatus = "unavailable"
+			case result.After.ScreenState == "on" && result.After.LockState == "unlocked":
+				readyOutcome.ObservationStatus = "matching"
+				readyOutcome.PostconditionStatus = "verified"
+			default:
+				readyOutcome.ObservationStatus = "mismatching"
+				readyOutcome.PostconditionStatus = "failed"
+			}
+			out.Outcomes = append(out.Outcomes, *readyOutcome)
+		}
+		if homeOutcome != nil {
+			out.Outcomes = append(out.Outcomes, *homeOutcome)
+		}
+	}()
 	controller := selected.(strategy.ScreenController)
 	read := selected.(strategy.StateReader).ReadState
 	validate := func() error { return s.ValidateLease(ctx, deviceID, lease.LeaseToken) }
@@ -174,39 +208,31 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 	if op == "sleep" {
 		want = "off"
 	}
+	var commandErr error
 	if result.Before.ScreenState != want {
 		if err = validate(); err != nil {
 			return result, err
 		}
-		err = controller.SetScreenState(ctx, want)
+		commandErr = controller.SetScreenState(ctx, want)
+		if commandErr != nil {
+			screenOutcome.DispatchStatus = "adapter_error"
+		} else {
+			screenOutcome.DispatchStatus = "acknowledged"
+		}
 		audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: deviceID, Transport: result.Transport, LeaseID: lease.ID, Verb: "screen-" + op, Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
-		if err != nil {
+		if commandErr != nil {
 			audit.Outcome = "failed"
 		}
 		s.persistDirectAudit(ctx, audit)
-		if err != nil {
-			return result, fmt.Errorf("screen command failed: %w", err)
-		}
 	}
-	// Sleep may take longer than wake to appear in state while Android enters
-	// Doze. Allow eleven state-read attempts, without repeating the effect.
-	settleAttempts := screenSettlePollAttempts
-	if op == "sleep" {
-		settleAttempts = screenSleepSettlePollAttempts
-	}
-	for attempt := 0; attempt < settleAttempts; attempt++ {
-		result.After, err = read(ctx)
-		if err == nil && result.After.ScreenState == want {
-			break
+	var verifyErr error
+	result.After, err, verifyErr = waitForScreenState(ctx, read, want)
+	recordScreenObservation(&screenOutcome, result.After, want, err, "StateReader")
+	if verifyErr != nil {
+		if commandErr != nil {
+			return result, fmt.Errorf("screen command failed and screen %s was not verified: %w", want, commandErr)
 		}
-		if attempt == settleAttempts-1 {
-			return result, fmt.Errorf("screen %s was not verified", want)
-		}
-		select {
-		case <-ctx.Done():
-			return result, ctx.Err()
-		case <-time.After(screenSettlePollInterval):
-		}
+		return result, verifyErr
 	}
 	if op == "ready" {
 		if result.After.LockState == "locked" && req.AuthProfileID == "" && !workspacePrepare {
@@ -281,6 +307,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 			return result, fmt.Errorf("ready requires a verified awake and unlocked device; screen=%q lock=%q", result.After.ScreenState, result.After.LockState)
 		}
 		if req.Home {
+			homeOutcome = ptrOperationOutcome(execution.NewOperationOutcome("home"))
 			navigator, supported := selected.(strategy.HomeNavigator)
 			if !supported {
 				return result, fmt.Errorf("selected transport does not support the Home action")
@@ -295,25 +322,52 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 				return result, err
 			}
 			err = navigator.GoHome(ctx)
+			homeErr := err
+			if homeErr != nil {
+				homeOutcome.DispatchStatus = "adapter_error"
+			} else {
+				homeOutcome.DispatchStatus = "acknowledged"
+			}
+			homeOutcome.ObservationStatus = "unavailable"
 			audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: deviceID, Transport: result.Transport, LeaseID: lease.ID, Verb: "navigate-home", Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
-			if err != nil {
+			if homeErr != nil {
 				audit.Outcome = "failed"
 			}
 			s.persistDirectAudit(ctx, audit)
-			if err != nil {
-				return result, fmt.Errorf("home action failed: %w", err)
-			}
 			for attempt := 0; attempt < 5; attempt++ {
 				result.After, err = read(ctx)
+				homeOutcome.ObservationSource = "StateReader"
+				homeOutcome.ObservedState = result.After.ForegroundPackage
 				if err != nil {
+					homeOutcome.ObservationStatus = "unavailable"
+					homeOutcome.PostconditionStatus = "unavailable"
 					return result, err
 				}
+				homeOutcome.ObservationStatus = "mismatching"
+				homeOutcome.PostconditionStatus = "failed"
 				if expected != "" && result.After.ForegroundPackage == expected && result.After.ScreenState == "on" && result.After.LockState == "unlocked" {
+					homeOutcome.ObservationStatus = "matching"
+					homeOutcome.PostconditionStatus = "verified"
+					if homeErr != nil {
+						result.Status = "verified"
+						result.Detail = fmt.Sprintf("Home foreground is currently verified, but command acceptance is uncertain because the adapter returned: %v", homeErr)
+						return result, nil
+					}
 					break
 				}
 				if attempt == 4 {
+					homeOutcome.ObservationStatus = "mismatching"
+					if expected == "" {
+						homeOutcome.ObservationStatus = "unavailable"
+						homeOutcome.PostconditionStatus = "unavailable"
+					} else {
+						homeOutcome.PostconditionStatus = "failed"
+					}
 					result.Status = "unverified"
 					result.Detail = "Home was requested, but the default Home foreground was not verified; an override may be active."
+					if homeErr != nil {
+						result.Detail = fmt.Sprintf("%s Adapter acceptance is uncertain: %v", result.Detail, homeErr)
+					}
 					return result, nil
 				}
 				select {
@@ -326,7 +380,24 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 	}
 	result.Status = "verified"
 	result.Detail = "Device-reported screen state verified; physical panel output may require independent confirmation."
+	if commandErr != nil {
+		result.Detail = fmt.Sprintf("%s The adapter reported a command error, but a fresh device-state read verified the requested screen state: %v.", result.Detail, commandErr)
+	}
 	return result, nil
+}
+
+func ptrOperationOutcome(outcome execution.OperationOutcome) *execution.OperationOutcome {
+	return &outcome
+}
+
+func screenReadbackOutcome(state, want string, readErr error) string {
+	if readErr != nil || (state != "on" && state != "off") {
+		return "unavailable"
+	}
+	if state == want {
+		return "matching"
+	}
+	return "mismatching"
 }
 
 func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken string, request DirectActuation) (Audit, error) {
@@ -365,7 +436,7 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 			return Audit{}, fmt.Errorf("transport %q does not currently prove capability %q for device %q", request.Transport, directActuationCapability(request), deviceID)
 		}
 	}
-	adapter, ok := s.strategyForFlow(deviceID, request.Transport)
+	adapter, ok := s.strategyForEffect(deviceID, request.Transport)
 	if !ok {
 		return Audit{}, fmt.Errorf("transport %q is unavailable for device %q", request.Transport, deviceID)
 	}

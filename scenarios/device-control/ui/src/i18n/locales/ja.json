@@ -137,7 +137,11 @@
     "refresh": "再読み込み",
     "refreshCount": "{{count}} 回更新しました",
     "serviceLabel": "サービス:",
-    "timestampLabel": "タイムスタンプ:"
+    "timestampLabel": "タイムスタンプ:",
+    "identityTitle": "ビルド識別情報",
+    "selectedBuildIdentity": "ライフサイクルが選択したビルド識別情報:",
+    "artifactBuildIdentity": "APIに埋め込まれたソース識別情報:",
+    "identityUnavailable": "利用できません"
   },
   "notifications": {
     "summary": "{{count}} 件の通知"

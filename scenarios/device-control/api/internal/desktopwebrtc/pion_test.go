@@ -165,7 +165,9 @@ func TestPionPeerAnswersBrowserOffer(t *testing.T) {
 }
 
 func TestPionPeerDispatchesDataMessages(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// This test performs a real local ICE and SCTP handshake. Keep the timeout
+	// aligned with the manager-level data-channel integration test below.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	received := make(chan string, 1)
 	companion, err := NewPionPeerWithDataHandler(ctx, webrtc.Configuration{}, func(label string, payload []byte) {

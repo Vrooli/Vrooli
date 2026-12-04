@@ -37,7 +37,19 @@ const (
 	CapSensor            = "sensor"
 	CapMedia             = "media"
 	CapPairing           = "pairing"
+	CapControllerState   = "controller-state"
 )
+
+func AllAgentStateFields() []string {
+	return []string{
+		AgentStateFieldForegroundPackage,
+		AgentStateFieldScreenState,
+		AgentStateFieldDisplayMetrics,
+		AgentStateFieldOrientation,
+		AgentStateFieldDreamState,
+		AgentStateFieldLockState,
+	}
+}
 
 const (
 	StatusAvailable    = "available"
@@ -64,17 +76,20 @@ type KeyEvent struct {
 }
 
 type Actuation struct {
-	Pointer     *PointerEvent `json:"pointer,omitempty"`
-	Key         *KeyEvent     `json:"key,omitempty"`
-	Text        string        `json:"text,omitempty"`
-	Action      string        `json:"action,omitempty"`
-	Package     string        `json:"package,omitempty"`
-	Component   string        `json:"component,omitempty"`
-	LogTag      string        `json:"log_tag,omitempty"`
-	LogPriority string        `json:"log_priority,omitempty"`
-	Permission  string        `json:"permission,omitempty"`
-	Value       string        `json:"value,omitempty"`
-	Expected    string        `json:"expected,omitempty"`
+	Pointer *PointerEvent `json:"pointer,omitempty"`
+	Key     *KeyEvent     `json:"key,omitempty"`
+	Text    string        `json:"text,omitempty"`
+	Action  string        `json:"action,omitempty"`
+	// Direction is used by directional input actions such as scroll-to. Empty
+	// preserves the adapter's default direction for existing callers.
+	Direction   string `json:"direction,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Component   string `json:"component,omitempty"`
+	LogTag      string `json:"log_tag,omitempty"`
+	LogPriority string `json:"log_priority,omitempty"`
+	Permission  string `json:"permission,omitempty"`
+	Value       string `json:"value,omitempty"`
+	Expected    string `json:"expected,omitempty"`
 	// CausationID links an operator request, the transport actuation, and any
 	// state transition it produces. It is generated at the control boundary
 	// when a caller does not provide one.
@@ -108,6 +123,43 @@ type RecordingArtifact struct {
 	FrameCount   int           `json:"frame_count"`
 	Duration     time.Duration `json:"duration"`
 	EffectiveFPS float64       `json:"effective_fps"`
+	// AudioPreRollMS measures how far the audio's first sample precedes video
+	// start. Nil means the producer did not measure an audio/video alignment.
+	AudioPreRollMS *int64 `json:"audio_pre_roll_ms,omitempty"`
+	// AudioMetricsStatus describes source-measured PCM level telemetry. Nil
+	// values mean the producer did not expose the measurement.
+	AudioMetricsStatus string   `json:"audio_metrics_status,omitempty"`
+	AudioMetricsReason string   `json:"audio_metrics_reason,omitempty"`
+	AudioRMSDBFS       *float64 `json:"audio_rms_dbfs,omitempty"`
+	AudioPeakSample    *int     `json:"audio_peak_sample,omitempty"`
+	// PrimaryDropCounterSource and Scope identify a producer-measured count
+	// from the primary video path. SourceFrames counts frames submitted at that
+	// primary path's input boundary; DroppedFrames counts those source frames
+	// omitted before final encoded output. The fields must never be populated
+	// from encoded PTS intervals or the separate auxiliary screenshot sampler.
+	PrimaryDropCounterSource string `json:"primary_drop_counter_source,omitempty"`
+	PrimaryDropCounterScope  string `json:"primary_drop_counter_scope,omitempty"`
+	SourceFrames             *int   `json:"source_frames,omitempty"`
+	DroppedFrames            *int   `json:"dropped_frames,omitempty"`
+	// AuxiliarySamplerCounters describe a separate capture sampler, not frames
+	// delivered by the primary video encoder. Nil means unsupported/unmeasured.
+	AuxiliarySamplerCounters *SamplerCounters `json:"auxiliary_sampler_counters,omitempty"`
+}
+
+// SamplerCounters account for one bounded auxiliary frame-sampling window.
+// Source identifies the producer and Scope prevents confusing sampler drops
+// with primary video encoder/source-frame drops.
+type SamplerCounters struct {
+	Source          string    `json:"source"`
+	Scope           string    `json:"scope"`
+	WindowStartedAt time.Time `json:"window_started_at"`
+	WindowEndedAt   time.Time `json:"window_ended_at"`
+	Attempts        int       `json:"attempts"`
+	CommandFailures int       `json:"command_failures"`
+	RejectedFrames  int       `json:"rejected_frames"`
+	AcceptedFrames  int       `json:"accepted_frames"`
+	ThinnedFrames   int       `json:"thinned_frames"`
+	RetainedFrames  int       `json:"retained_frames"`
 }
 
 // SessionRecorder is optional: strategies that cannot record declare that
@@ -185,6 +237,59 @@ type InputActuator interface {
 	Actuate(context.Context, Actuation) error
 }
 
+// ControllerState replaces the complete controller state. Buttons may be
+// held simultaneously; axes are normalized to [-1, 1]. An empty state releases
+// every button and returns every axis to neutral.
+type ControllerState struct {
+	Buttons []string         `json:"buttons,omitempty"`
+	Axes    []ControllerAxis `json:"axes,omitempty"`
+}
+
+type ControllerAxis struct {
+	Name  string  `json:"name"`
+	Value float64 `json:"value"`
+}
+
+// ControllerProfile publishes adapter-specific controls before actuation.
+// Button aliases map caller labels to one canonical transport button; axes
+// declare their accepted range. An absent axis is unsupported, not inferred.
+type ControllerProfile struct {
+	Buttons                []ControllerButtonProfile `json:"buttons,omitempty"`
+	Axes                   []ControllerAxisProfile   `json:"axes,omitempty"`
+	SimultaneousButtons    bool                      `json:"simultaneous_buttons"`
+	MaxSimultaneousButtons int                       `json:"max_simultaneous_buttons,omitempty"`
+}
+
+type ControllerButtonProfile struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+}
+
+type ControllerAxisProfile struct {
+	Name    string  `json:"name"`
+	Minimum float64 `json:"minimum"`
+	Maximum float64 `json:"maximum"`
+}
+
+// ControllerProfileProvider lets a stateful strategy publish its exact
+// supported controls to clients and lets the owner reject unsupported state
+// before dispatch.
+type ControllerProfileProvider interface {
+	ControllerProfile() ControllerProfile
+}
+
+// StatefulController must treat every call as a complete state replacement.
+// Calling SetControllerState with an empty state must be idempotent.
+type StatefulController interface {
+	SetControllerState(context.Context, ControllerState) error
+}
+
+// ControllerDisconnectWatcher is optional. Wait returns when the transport
+// disconnects; implementations must honor context cancellation.
+type ControllerDisconnectWatcher interface {
+	WaitControllerDisconnect(context.Context) error
+}
+
 // DeviceRestarter requests one restart of the exact bound device. Acceptance
 // does not prove that a boot completed; reconnect and inspect independently.
 type DeviceRestarter interface {
@@ -217,6 +322,7 @@ type AppLifecycleResult struct {
 	Version                  string        `json:"version,omitempty"`
 	VersionCode              int64         `json:"version_code,omitempty"`
 	SigningCertificateSHA256 string        `json:"signing_certificate_sha256,omitempty"`
+	InstalledBaseAPKSHA256   string        `json:"installed_base_apk_sha256,omitempty"`
 	NetworkState             *NetworkState `json:"network_state,omitempty"`
 	// Outcome separates a command acknowledgement from a live foreground
 	// observation. Neither proves a rendered frame or application readiness.
@@ -396,9 +502,11 @@ type SemanticElement struct {
 }
 
 type SemanticSnapshot struct {
-	Elements   []SemanticElement `json:"elements"`
-	Truncated  bool              `json:"truncated"`
-	ObservedAt time.Time         `json:"observed_at"`
+	Elements    []SemanticElement `json:"elements"`
+	Truncated   bool              `json:"truncated"`
+	ObservedAt  time.Time         `json:"observed_at"`
+	Source      string            `json:"source,omitempty"`
+	FreshnessMS int64             `json:"freshness_ms,omitempty"`
 }
 
 // WebViewAttacher exposes the device-owned debugging socket and port-forward
@@ -409,12 +517,41 @@ type WebViewAttacher interface {
 	AttachWebView(context.Context, string) (WebViewEndpoint, error)
 }
 
+// WebViewTransactionalAttacher separates device-owned socket discovery and
+// local-port selection from forward activation. Control can durably journal
+// the exact endpoint between these steps before a forward exists.
+type WebViewTransactionalAttacher interface {
+	PrepareWebViewAttach(context.Context, string) (WebViewEndpoint, error)
+	ActivateWebViewAttach(context.Context, WebViewEndpoint) (WebViewEndpoint, error)
+}
+
+// WebViewDetacher releases the local forward created for a successful attach.
+// The caller must use the endpoint returned by the same adapter operation.
+type WebViewDetacher interface {
+	DetachWebView(context.Context, WebViewEndpoint) error
+}
+
+// WebViewForwardInspector performs a read-only check used to reconcile a
+// journal left at the activation boundary after a process restart.
+type WebViewForwardInspector interface {
+	InspectWebViewForward(context.Context, WebViewEndpoint) (WebViewForwardInspection, error)
+}
+
+type WebViewForwardInspection string
+
+const (
+	WebViewForwardAbsent  WebViewForwardInspection = "absent"
+	WebViewForwardMatches WebViewForwardInspection = "matches"
+	WebViewForwardReused  WebViewForwardInspection = "reused"
+)
+
 const (
 	WebViewStageRequestValidation = "request_validation"
 	WebViewStageProcessLookup     = "process_lookup"
 	WebViewStageSocketTableRead   = "socket_table_read"
 	WebViewStageSocketDiscovery   = "socket_discovery"
 	WebViewStagePortForward       = "port_forward"
+	WebViewStageForwardPreflight  = "forward_preflight"
 	WebViewStageForwardReadback   = "forward_readback"
 	WebViewStageRendererDiscovery = "renderer_discovery"
 	WebViewStageRendererIdentity  = "renderer_identity"
@@ -442,12 +579,13 @@ func (e *WebViewAttachFailure) Unwrap() error {
 }
 
 type WebViewEndpoint struct {
-	Package     string `json:"package"`
-	Socket      string `json:"socket"`
-	CDPEndpoint string `json:"cdp_endpoint"`
-	RendererID  string `json:"renderer_id"`
-	RendererURL string `json:"renderer_url"`
-	Transport   string `json:"transport"`
+	AttachmentID string `json:"attachment_id,omitempty"`
+	Package      string `json:"package"`
+	Socket       string `json:"socket"`
+	CDPEndpoint  string `json:"cdp_endpoint"`
+	RendererID   string `json:"renderer_id"`
+	RendererURL  string `json:"renderer_url"`
+	Transport    string `json:"transport"`
 }
 
 type SemanticResult struct {
@@ -541,6 +679,29 @@ type StateReader interface {
 	ReadState(context.Context) (DeviceState, error)
 }
 
+// AgentStateReader reports only the bounded fields needed to plan and verify
+// an active device-control turn. Diagnostic callers must continue using
+// StateReader so specialized fields remain available.
+type AgentStateReader interface {
+	ReadAgentState(context.Context) (DeviceState, error)
+}
+
+const (
+	AgentStateFieldForegroundPackage = "foreground_package"
+	AgentStateFieldScreenState       = "screen_state"
+	AgentStateFieldDisplayMetrics    = "display_metrics"
+	AgentStateFieldOrientation       = "orientation"
+	AgentStateFieldDreamState        = "dream_state"
+	AgentStateFieldLockState         = "lock_state"
+)
+
+// AgentStateFieldsReader is an optional narrower hot-path contract. It lets
+// an agent request only the fields needed for a typed terminal or direct route
+// while diagnostic StateReader callers retain the full observation.
+type AgentStateFieldsReader interface {
+	ReadAgentStateFields(context.Context, []string) (DeviceState, error)
+}
+
 // ScreenController changes the display's requested state without toggling it.
 // StateReader is separately required to verify the result.
 type ScreenController interface {
@@ -618,8 +779,9 @@ type StateObserver interface {
 }
 
 // ConformanceTarget lets a transport provide a deterministic, non-network
-// target for the contract suite. It is used only by strategy verification;
-// device-control's live paths continue to use the real scoped adapter.
+// fixture for structural verification. Implementations must avoid reading
+// private content or dispatching device input; live paths continue to use the
+// real scoped adapter.
 type ConformanceTarget interface {
 	ConformanceTarget() Strategy
 }
@@ -681,6 +843,9 @@ type Capability struct {
 	// It is optional for existing capabilities and required for new modality
 	// declarations by the conformance helpers.
 	StateClass string `json:"state_class,omitempty"`
+	// ControllerProfile provides structured button/axis support when this is
+	// the controller-state capability. Free-text reasons remain explanatory.
+	ControllerProfile *ControllerProfile `json:"controller_profile,omitempty"`
 }
 
 const (
@@ -965,7 +1130,7 @@ func StepKinds(d Declaration) []string {
 	if d.Capabilities[CapAppLifecycle].Status == StatusAvailable {
 		steps = append(steps, "install", "launch", "focus", "close", "minimize", "restore", "stop", "uninstall", "clear-data", "package-state")
 		if d.StrategyID == "android-adb" {
-			steps = append(steps, "install-artifact")
+			steps = append(steps, "install-artifact", "settings-open")
 		}
 	}
 	if d.Capabilities[CapPermissions].Status == StatusAvailable {

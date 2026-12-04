@@ -37,6 +37,18 @@
       "testId": "health-timestamp-value",
       "selector": "[data-testid=\"health-timestamp-value\"]"
     },
+    "health.identity": {
+      "testId": "health-build-identity",
+      "selector": "[data-testid=\"health-build-identity\"]"
+    },
+    "health.selectedBuildIdentityValue": {
+      "testId": "health-selected-build-identity",
+      "selector": "[data-testid=\"health-selected-build-identity\"]"
+    },
+    "health.artifactBuildIdentityValue": {
+      "testId": "health-artifact-build-identity",
+      "selector": "[data-testid=\"health-artifact-build-identity\"]"
+    },
     "health.refreshButton": {
       "testId": "health-refresh-button",
       "selector": "[data-testid=\"health-refresh-button\"]"
@@ -396,7 +408,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "0317e60f9b44f46ba791f33d24ad9c624fb630defca459a591a1ccf4482bcebc",
-    "ui/src/consts/selectors.ts": "1d3d33c58004a7983431d49484bc7a440536b397e02c87e110cea310afc0e35e",
+    "ui/src/consts/selectors.ts": "dabfaae00e73ed40c72551c741374b69caf2df31445503b183225db9e43c2df8",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

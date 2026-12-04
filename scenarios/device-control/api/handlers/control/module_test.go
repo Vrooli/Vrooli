@@ -28,6 +28,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
+	devicesv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices/devices_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/shared"
 	"google.golang.org/protobuf/types/known/structpb"
 	_ "modernc.org/sqlite"
@@ -63,6 +64,70 @@ func TestInspectSystemInventoryHandlerReturnsBoundedInventoryAndAuditReceipt(t *
 	require.Equal(t, []string{"com.example.app"}, response.Msg.InstalledPackages)
 	require.True(t, response.Msg.PackagesTruncated)
 	require.NotEmpty(t, response.Msg.AuditId)
+}
+
+type captureAudioCapabilityFixture struct {
+	*fakes.Strategy
+	starts int
+	stops  int
+}
+
+func (f *captureAudioCapabilityFixture) Enumerate(context.Context) ([]strategy.Device, error) {
+	return []strategy.Device{{ID: "audio-gate-target", Name: "Audio gate fixture", StrategyID: f.ID(), Transport: "usb", Health: strategy.StatusAvailable}}, nil
+}
+
+func (f *captureAudioCapabilityFixture) StartRecording(context.Context, strategy.ClaimClass) (strategy.RecordingHandle, error) {
+	f.starts++
+	return strategy.RecordingHandle{ID: "audio-gate-recording"}, nil
+}
+
+func (f *captureAudioCapabilityFixture) StopRecording(context.Context, strategy.RecordingHandle) (strategy.RecordingArtifact, error) {
+	f.stops++
+	return strategy.RecordingArtifact{}, nil
+}
+
+func TestTypedCaptureRequiresAudioAndRefusesVideoOnlyRouteBeforeStart(t *testing.T) {
+	fixture := &captureAudioCapabilityFixture{Strategy: fakes.New("audio-gate", strategy.StatusAvailable, strategy.CapScreenRecording)}
+	service := internal.New(strategyregistry.New(fixture))
+	devices := service.Devices(context.Background())
+	require.Len(t, devices, 1)
+	router := mux.NewRouter()
+	registerConnectServices(router, &handler{service: service})
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+	client := devicesv1connect.NewDeviceServiceClient(server.Client(), server.URL)
+	response, err := client.CaptureDevice(context.Background(), connect.NewRequest(&devicesv1.CaptureDeviceRequest{
+		Device: devices[0].ID, Actor: "operator", Kind: "recording", Seconds: 5, RequireAudio: true,
+	}))
+	require.NoError(t, err)
+	require.Equal(t, "capability_gap", response.Msg.Disposition)
+	require.Equal(t, devices[0].ID, response.Msg.DeviceId)
+	require.NotEmpty(t, response.Msg.NextAction)
+	require.Zero(t, fixture.starts, "typed `require_audio` must reach the serving capture owner before recording starts")
+	require.Zero(t, fixture.stops)
+}
+
+func TestHTTPCapturePassesSixtySecondRequiredAudioRequestToOwner(t *testing.T) {
+	fixture := &captureAudioCapabilityFixture{Strategy: fakes.New("audio-gate", strategy.StatusAvailable, strategy.CapScreenRecording)}
+	service := internal.New(strategyregistry.New(fixture))
+	router := mux.NewRouter()
+	Module(service).Mount(router)
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/devices/audio-gate-target/capture", strings.NewReader(`{"kind":"recording","seconds":60,"require_audio":true}`))
+	require.NoError(t, err)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := server.Client().Do(request)
+	require.NoError(t, err)
+	defer response.Body.Close()
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	var result internal.RunResult
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&result))
+	require.Equal(t, "capability_gap", result.Disposition, "60-second request must reach strategy capability preflight")
+	require.Equal(t, "audio-gate-target", result.Binding.DeviceID)
+	require.Contains(t, result.Chapters[0].Message, "recording with audio")
+	require.Zero(t, fixture.starts, "unsupported audio refuses before recorder dispatch")
+	require.Zero(t, fixture.stops)
 }
 
 type failingRemoteDiscovery struct{}
@@ -137,7 +202,7 @@ func TestFlowProtoCarriesReliabilityContract(t *testing.T) {
 }
 
 func TestRunResultProtoCarriesDisconnectMetadata(t *testing.T) {
-	got := runResultProto(internal.RunResult{RunID: "run-1", Disposition: "device_disconnected", Incomplete: true, DisconnectReason: "ADB endpoint disappeared", DisconnectStep: "actuate", Binding: internal.RunBinding{DeviceID: "phone-1", Transport: "usb", LeaseID: "lease-1", LeaseEpoch: 4, ApplicationID: "app", ApplicationRevision: "rev", SavedFlowID: "flow-7", SavedFlowVersion: 3, ContextKey: "settings:v1"}, Chapters: []internal.Chapter{{ID: "actuate", Attempts: 2, FailureClass: "transport", EvidenceIDs: []string{"e1"}}}})
+	got := runResultProto(internal.RunResult{RunID: "run-1", Disposition: "device_disconnected", Incomplete: true, DisconnectReason: "ADB endpoint disappeared", DisconnectStep: "actuate", Binding: internal.RunBinding{DeviceID: "phone-1", Transport: "usb", LeaseID: "lease-1", LeaseEpoch: 4, ApplicationID: "app", ApplicationRevision: "rev", SavedFlowID: "flow-7", SavedFlowVersion: 3, ContextKey: "settings:v1"}, Chapters: []internal.Chapter{{ID: "actuate", Attempts: 2, FailureClass: "transport", EvidenceIDs: []string{"e1"}, Outcome: &internal.OperationOutcome{Action: "launch", DispatchStatus: "adapter_error", ObservationStatus: "matching", PostconditionStatus: "verified", CausalityStatus: "unproven"}}}})
 	require.Equal(t, "run-1", got.RunId)
 	require.Equal(t, "device_disconnected", got.Disposition)
 	require.True(t, got.Incomplete)
@@ -151,12 +216,17 @@ func TestRunResultProtoCarriesDisconnectMetadata(t *testing.T) {
 	require.Equal(t, int32(2), got.Chapters[0].Attempts)
 	require.Equal(t, "transport", got.Chapters[0].FailureClass)
 	require.Equal(t, []string{"e1"}, got.Chapters[0].EvidenceIds)
+	require.Equal(t, "launch", got.Chapters[0].Outcome.Action)
+	require.Equal(t, "adapter_error", got.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "matching", got.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "unproven", got.Chapters[0].Outcome.CausalityStatus)
 }
 
 func TestRunResultProtoCarriesArtifactInstallSigner(t *testing.T) {
 	digest := strings.Repeat("a", 64)
-	got := runResultProto(internal.RunResult{Chapters: []internal.Chapter{{ArtifactInstall: &execution.ArtifactInstallProof{SigningCertificateSHA256: digest}}}})
+	got := runResultProto(internal.RunResult{Chapters: []internal.Chapter{{ArtifactInstall: &execution.ArtifactInstallProof{SigningCertificateSHA256: digest, Outcome: &execution.OperationOutcome{Action: "install-artifact", DispatchStatus: "acknowledged", ObservationStatus: "matching", PostconditionStatus: "verified"}}}}})
 	require.Equal(t, digest, got.Chapters[0].ArtifactInstall.SigningCertificateSha256)
+	require.Equal(t, "install-artifact", got.Chapters[0].ArtifactInstall.Outcome.Action)
 }
 
 func TestUnknownDeviceIsBadRequestAndPreservesMessage(t *testing.T) {

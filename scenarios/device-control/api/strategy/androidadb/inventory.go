@@ -160,6 +160,10 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 		return strategy.WithSupportedHostOS(unavailable(next), "linux", "darwin", "windows"), nil
 	}
 	caps := map[string]strategy.Capability{}
+	// AndroidADB's public `input keyevent` command emits a complete key event
+	// pair. It does not expose persistent key-down/up state or analog axes, so
+	// CapInput must not be promoted to the stronger stateful controller claim.
+	caps[strategy.CapControllerState] = unsupportedControllerStateCapability()
 	probes := []struct {
 		name string
 		args []string
@@ -236,7 +240,18 @@ func (a *Adapter) probeNetworkControl(ctx context.Context) (bool, string) {
 }
 
 func unavailable(next string) strategy.Declaration {
-	return strategy.UnavailableDeclaration("android-adb", "Android ADB strategy", []strategy.Capability{{Name: strategy.CapInput, Prerequisite: next, NextAction: next}, {Name: strategy.CapScreenshot, Prerequisite: next, NextAction: next}}, next)
+	declaration := strategy.UnavailableDeclaration("android-adb", "Android ADB strategy", []strategy.Capability{{Name: strategy.CapInput, Prerequisite: next, NextAction: next}, {Name: strategy.CapScreenshot, Prerequisite: next, NextAction: next}, unsupportedControllerStateCapability()}, next)
+	return declaration
+}
+
+func unsupportedControllerStateCapability() strategy.Capability {
+	return strategy.Capability{
+		Name:          strategy.CapControllerState,
+		Status:        strategy.StatusUnsupported,
+		Reason:        "ADB input keyevent provides discrete key presses; this adapter cannot hold/release simultaneous buttons or inject analog axes",
+		NextAction:    "Use an authorized controller bridge that exposes persistent button state, neutral release, and axes",
+		ProbeEvidence: "Android shell input keyevent contract; no persistent key-down/up or axis operation is implemented by this adapter",
+	}
 }
 
 func (a *Adapter) RestartDevice(ctx context.Context) error {

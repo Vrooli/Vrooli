@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -131,6 +132,58 @@ func TestQuiesceObserversPreservesBlockerOnIncompleteJob(t *testing.T) {
 	if admitted {
 		t.Fatal("observer started after lifecycle quiescence began")
 	}
+}
+
+func TestQuiesceObserversCancelsValidWorkersWhenAnotherOwnerIsMalformed(t *testing.T) {
+	s := newService(nil, nil)
+	observerCtx, cancelObserver := context.WithCancel(context.Background())
+	valid := &observerJob{cancel: cancelObserver, done: make(chan struct{})}
+	go func() {
+		<-observerCtx.Done()
+		s.mu.Lock()
+		if s.observerCancels["valid-device"] == valid {
+			delete(s.observerCancels, "valid-device")
+		}
+		s.mu.Unlock()
+		close(valid.done)
+	}()
+	malformedCancelCalled := make(chan struct{})
+	s.mu.Lock()
+	s.observerCancels["valid-device"] = valid
+	s.observerCancels["malformed-device"] = &observerJob{cancel: func() { close(malformedCancelCalled) }}
+	s.observerCancels["missing-cancel-device"] = &observerJob{done: make(chan struct{})}
+	s.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	err := s.QuiesceObservers(ctx)
+	if err == nil || !strings.Contains(err.Error(), "missing cancellation or completion ownership") {
+		t.Fatalf("quiesce error=%v, want explicit incomplete-owner error", err)
+	}
+	select {
+	case <-observerCtx.Done():
+	default:
+		t.Fatal("valid sibling observer was not cancelled")
+	}
+	select {
+	case <-valid.done:
+	default:
+		t.Fatal("quiesce returned before the valid sibling exit receipt")
+	}
+	select {
+	case <-malformedCancelCalled:
+	default:
+		t.Fatal("cancellable malformed observer was not cancelled")
+	}
+	work, blockers, complete := s.LifecycleInventory(context.Background())
+	if !complete || len(blockers) < 2 || lifecyclePairingStatus(work, "observer/malformed-device") != "stopping" || lifecyclePairingStatus(work, "observer/missing-cancel-device") != "stopping" {
+		t.Fatalf("malformed owner must remain a visible lifecycle blocker: work=%+v blockers=%+v complete=%v", work, blockers, complete)
+	}
+	s.mu.Lock()
+	if !s.observerAdmissionClosed {
+		t.Fatal("observer admission reopened after incomplete quiescence")
+	}
+	s.mu.Unlock()
 }
 
 func TestLeaseFinishRetainsActiveOwnerUntilOperationCleanup(t *testing.T) {

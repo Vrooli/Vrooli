@@ -313,6 +313,7 @@ func TestNewDefaultAdaptersAreExecutableResourceCommands(t *testing.T) { // [REQ
 		ProviderOllama: "resource-ollama", ProviderOpenRouter: "resource-openrouter",
 		ProviderOrcaRouter: "resource-orcarouter", ProviderAbliteration: "resource-abliteration",
 		ProviderSubQ: "resource-subq", ProviderPiiDetector: "resource-pii-detector", ProviderOllaya: "resource-ollaya",
+		ProviderProse: "resource-prose",
 	}
 	for _, adapter := range NewDefaultAdapters(nil) {
 		if want[adapter.Provider] != adapter.CommandName {

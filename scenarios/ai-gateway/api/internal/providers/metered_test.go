@@ -80,6 +80,64 @@ func TestMeteredClientRequiresToken(t *testing.T) {
 	}
 }
 
+func TestMeteredCommandReplayIsNotAProviderFailure(t *testing.T) {
+	root := strings.Repeat("q", 64)
+	fresh := strings.Repeat("r", 64)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req MeteredRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if req.Metadata["gateway_root_operation_id"] == root {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error_type":"operation_replayed"}`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(MeteredResponse{RootOperationID: fresh, Content: `"printf hello"`})
+	}))
+	defer server.Close()
+	client := NewMeteredClient(MeteredClientOptions{BaseURL: server.URL, FailureLimit: 1})
+	ctx := WithCreditCallerAuthorization(WithAccessToken(context.Background(), "Bearer fixture"), "Bearer app")
+	req := MeteredRequest{Role: WebConsoleCreditRole, RootOperationID: root, Messages: []MeteredMessage{{Role: "user", Content: "greet"}}}
+	for i := 0; i < 2; i++ {
+		req.Metadata = nil
+		_, err := client.Run(ctx, req)
+		var commandErr *CommandError
+		if !errors.As(err, &commandErr) || commandErr.Code != CodeOutcomeUncertain {
+			t.Fatalf("replay error=%v, want typed outcome uncertainty", err)
+		}
+	}
+	req.RootOperationID = fresh
+	req.Metadata = nil
+	if result, err := client.Run(ctx, req); err != nil || result.RootOperationID != fresh {
+		t.Fatalf("fresh request after replay=(%+v, %v)", result, err)
+	}
+}
+
+func TestMeteredBearerTransportDoesNotFollowRedirects(t *testing.T) {
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("metered transport followed a redirect")
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer destination.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destination.URL, http.StatusTemporaryRedirect)
+	}))
+	defer origin.Close()
+	client := NewMeteredClient(MeteredClientOptions{BaseURL: origin.URL})
+	ctx := WithCreditCallerAuthorization(WithAccessToken(context.Background(), "Bearer fixture"), "Bearer app")
+	_, err := client.Run(ctx, MeteredRequest{
+		Role: WebConsoleCreditRole, RootOperationID: strings.Repeat("s", 64),
+		Messages: []MeteredMessage{{Role: "user", Content: "greet"}},
+	})
+	var commandErr *CommandError
+	if !errors.As(err, &commandErr) || commandErr.HTTPStatus != http.StatusTemporaryRedirect {
+		t.Fatalf("redirect error=%v, want original status", err)
+	}
+}
+
 func TestMeteredBrowserClientBindsLPBSReservationToRootOperation(t *testing.T) {
 	rootOperationID := strings.Repeat("a", 64)
 	var gotRootOperationID string

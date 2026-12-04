@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -25,6 +26,27 @@ func TestHostDesktopStrategyCapabilityTier(t *testing.T) { // [REQ:DVC-P1-004]
 	require.Contains(t, declaration.SupportedHostOS, "darwin")
 	require.Contains(t, declaration.SupportedHostOS, "windows")
 	require.NotEqual(t, strategy.StatusUnsupported, declaration.Status)
+}
+
+func TestHostDesktopConformanceVerificationDoesNotCaptureConfiguredDesktop(t *testing.T) {
+	old := strategy.HostOS
+	t.Cleanup(func() { strategy.HostOS = old })
+	strategy.HostOS = "linux"
+	a := NewWithConfig(Config{Display: ":test", SessionType: "x11"})
+	productionCaptures := 0
+	a.capture = func(context.Context) (strategy.Frame, error) {
+		productionCaptures++
+		return strategy.Frame{}, errors.New("production capture must not run during conformance verification")
+	}
+
+	report := strategy.Verify(context.Background(), a)
+
+	require.Zero(t, productionCaptures, "structural conformance must use its synthetic capture fixture")
+	require.Equal(t, strategy.StatusAvailable, report.Status)
+	require.Empty(t, report.Failed)
+	require.Contains(t, report.Passed, "observe-interface")
+	require.Equal(t, "structural-only", report.EvidenceClass)
+	require.False(t, report.Promotable, "synthetic conformance cannot promote live capture readiness")
 }
 
 func TestHostDesktopEnumeratesCapturedLocalTarget(t *testing.T) { // [REQ:DEVICECONTROL-EVERYWHERE-NAT-01]

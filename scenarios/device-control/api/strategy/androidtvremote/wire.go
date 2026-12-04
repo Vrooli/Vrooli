@@ -32,6 +32,9 @@ const (
 	// clients: ping, key, power, volume, and app-link. Optional IME/voice
 	// features are not needed for device-control volume operations.
 	androidTVActiveFeatures = 611
+	// RemoteStart can arrive while Android is still registering the newly
+	// opened virtual input device. Remote v2 has no input-ready event.
+	androidTVInputRegistrationDelay = 250 * time.Millisecond
 )
 
 // wirePairingClient is the production Android TV Remote v2 pairing exchange.
@@ -64,7 +67,7 @@ func (wirePairingClient) Begin(ctx context.Context, device Device) (PairingSessi
 	if targetPort != androidTVRemotePort {
 		pairingPort = targetPort
 	}
-	conn, err := dialTLS(ctx, net.JoinHostPort(host, strconv.Itoa(pairingPort)), clientCertificate)
+	conn, err := dialTLS(ctx, net.JoinHostPort(host, strconv.Itoa(pairingPort)), clientCertificate, "")
 	if err != nil {
 		return nil, fmt.Errorf("connect Android TV Remote pairing endpoint: %w", err)
 	}
@@ -112,7 +115,8 @@ func (s *wirePairingSession) Complete(ctx context.Context, pin string) ([]byte, 
 	}
 	conn := s.conn
 	s.mu.Unlock()
-	secret, err := pairingSecret(s.clientCertificate, conn.ConnectionState(), pin)
+	state := conn.ConnectionState()
+	secret, err := pairingSecret(s.clientCertificate, state, pin)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +126,12 @@ func (s *wirePairingSession) Complete(ctx context.Context, pin string) ([]byte, 
 	if _, err := expectFrame(ctx, conn, 41); err != nil {
 		return nil, fmt.Errorf("receive Android TV Remote pairing secret acknowledgement: %w", err)
 	}
-	return encodeCertificateBundle(s.bundle)
+	bundle := s.bundle
+	bundle.PeerKeySHA256, err = remotePeerKeySHA256(state)
+	if err != nil {
+		return nil, err
+	}
+	return encodeCertificateBundle(bundle)
 }
 
 func (s *wirePairingSession) Close() error {
@@ -139,7 +148,9 @@ type wireClient struct {
 	endpoint    string
 	bundle      certificateBundle
 	mu          sync.Mutex
-	conn        *tls.Conn
+	readMu      sync.Mutex
+	conn        net.Conn
+	inputReady  time.Time
 	volume      *remoteVolumeStatus
 	volumeStale bool
 }
@@ -169,7 +180,30 @@ func (c *wireClient) Key(ctx context.Context, key string) error {
 	if !ok {
 		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapInput, Operation: fmt.Sprintf("Android TV Remote key %q is unavailable", key)}
 	}
-	if err := c.send(ctx, remoteKeyMessage(code)); err != nil {
+	if err := c.send(ctx, remoteKeyMessage(code), true); err != nil {
+		return err
+	}
+	if isVolumeKeyCode(code) {
+		c.markVolumeStateStale()
+	}
+	return nil
+}
+
+func (c *wireClient) KeyDirection(ctx context.Context, key, direction string) error {
+	code, ok := remoteKeyCode(key)
+	if !ok {
+		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: fmt.Sprintf("Android TV Remote key %q is unavailable", key)}
+	}
+	var directionCode uint64
+	switch strings.ToUpper(strings.TrimSpace(direction)) {
+	case "START_LONG":
+		directionCode = 1
+	case "END_LONG":
+		directionCode = 2
+	default:
+		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapControllerState, Operation: fmt.Sprintf("Android TV Remote key direction %q is unavailable", direction)}
+	}
+	if err := c.send(ctx, remoteKeyMessageWithDirection(code, directionCode), true); err != nil {
 		return err
 	}
 	if isVolumeKeyCode(code) {
@@ -179,7 +213,7 @@ func (c *wireClient) Key(ctx context.Context, key string) error {
 }
 
 func (c *wireClient) Text(ctx context.Context, value string) error {
-	return c.send(ctx, remoteTextMessage(value))
+	return c.send(ctx, remoteTextMessage(value), false)
 }
 
 func (c *wireClient) Media(ctx context.Context, command strategy.MediaCommand) error {
@@ -187,7 +221,7 @@ func (c *wireClient) Media(ctx context.Context, command strategy.MediaCommand) e
 	if !ok {
 		return &strategy.UnsupportedCapabilityError{Capability: strategy.CapMedia, Operation: fmt.Sprintf("Android TV Remote media action %q is unavailable", command.Action)}
 	}
-	if err := c.send(ctx, remoteKeyMessage(code)); err != nil {
+	if err := c.send(ctx, remoteKeyMessage(code), true); err != nil {
 		return err
 	}
 	if isVolumeAction(command.Action) {
@@ -196,10 +230,22 @@ func (c *wireClient) Media(ctx context.Context, command strategy.MediaCommand) e
 	return nil
 }
 
-func (c *wireClient) send(ctx context.Context, payload []byte) error {
+func (c *wireClient) send(ctx context.Context, payload []byte, usesVirtualInput bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.ensureConnected(ctx); err != nil {
+		return err
+	}
+	if remaining := time.Until(c.inputReady); usesVirtualInput && remaining > 0 {
+		timer := time.NewTimer(remaining)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := writeFrame(ctx, c.conn, payload); err != nil {
@@ -208,6 +254,60 @@ func (c *wireClient) send(ctx context.Context, payload []byte) error {
 		return fmt.Errorf("send Android TV Remote command: %w", err)
 	}
 	return nil
+}
+
+// WaitDisconnect consumes remote notifications while a key is held and
+// returns when the socket closes or reports a protocol read failure. The
+// caller cancels ctx on normal completion; the read deadline is moved forward
+// then so the watcher cannot delay the neutral release operation.
+func (c *wireClient) WaitDisconnect(ctx context.Context) error {
+	c.mu.Lock()
+	conn := c.conn
+	if conn == nil {
+		c.mu.Unlock()
+		return fmt.Errorf("Android TV Remote is not connected")
+	}
+	c.readMu.Lock()
+	cancelReadDone := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()); close(cancelReadDone) })
+	var disconnected error
+	for {
+		frame, err := readFrame(ctx, conn)
+		if err != nil {
+			if ctx.Err() != nil {
+				break
+			}
+			disconnected = fmt.Errorf("Android TV Remote connection lost while controller state was held: %w", err)
+			if c.conn == conn {
+				c.conn = nil
+				_ = conn.Close()
+			}
+			break
+		}
+		if response, ok := remotePingResponse(frame); ok {
+			if err := writeFrame(ctx, conn, response); err != nil {
+				disconnected = fmt.Errorf("Android TV Remote ping response failed while controller state was held: %w", err)
+				if c.conn == conn {
+					c.conn = nil
+					_ = conn.Close()
+				}
+				break
+			}
+		}
+		if volume, ok := parseRemoteVolumeStatus(frame); ok {
+			c.volume = &volume
+		}
+	}
+	if !stop() {
+		<-cancelReadDone
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	c.readMu.Unlock()
+	c.mu.Unlock()
+	if disconnected != nil {
+		return disconnected
+	}
+	return ctx.Err()
 }
 
 func isVolumeAction(action string) bool {
@@ -244,10 +344,12 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("parse Android TV Remote certificate: %w", err)
 	}
-	conn, err := dialTLS(ctx, c.endpoint, keyPair)
+	conn, err := dialTLS(ctx, c.endpoint, keyPair, c.bundle.PeerKeySHA256)
 	if err != nil {
 		return fmt.Errorf("connect Android TV Remote endpoint: %w", err)
 	}
+	c.readMu.Lock()
+	defer c.readMu.Unlock()
 	configure, err := expectFrame(ctx, conn, 1)
 	if err != nil {
 		_ = conn.Close()
@@ -278,6 +380,7 @@ func (c *wireClient) ensureConnected(ctx context.Context) error {
 			}
 		case hasBytesField(frame, 40):
 			c.conn = conn
+			c.inputReady = time.Now().Add(androidTVInputRegistrationDelay)
 			return nil
 		case hasBytesField(frame, 8):
 			if response, ok := remotePingResponse(frame); ok {
@@ -309,6 +412,8 @@ func (c *wireClient) ReadRemoteVolumeState(ctx context.Context) (strategy.Device
 	if err := c.ensureConnected(ctx); err != nil {
 		return strategy.DeviceState{}, err
 	}
+	c.readMu.Lock()
+	defer c.readMu.Unlock()
 	for c.volume == nil {
 		frame, err := readFrame(ctx, c.conn)
 		if err != nil {
@@ -384,22 +489,39 @@ func newCertificateBundle() (certificateBundle, tls.Certificate, error) {
 	return certificateBundle{Certificate: string(certPEM), PrivateKey: string(keyPEM)}, pair, nil
 }
 
-func dialTLS(ctx context.Context, endpoint string, certificate tls.Certificate) (*tls.Conn, error) {
+func dialTLS(ctx context.Context, endpoint string, certificate tls.Certificate, peerKeySHA256 string) (*tls.Conn, error) {
+	host, _, _ := net.SplitHostPort(endpoint)
+	config := &tls.Config{
+		Certificates: []tls.Certificate{certificate},
+		// TVs use self-signed certificates. The initial PIN exchange
+		// authenticates the peer key and pairs created by this client retain
+		// it. Legacy pairings had no durable peer key.
+		InsecureSkipVerify: true, // #nosec G402 -- paired peer verification is applied below when available.
+		MinVersion:         tls.VersionTLS12,
+		ServerName:         host,
+	}
+	if peerKeySHA256 != "" {
+		digest, err := hex.DecodeString(peerKeySHA256)
+		if err != nil || len(digest) != sha256.Size {
+			return nil, fmt.Errorf("Android TV Remote pairing contains an invalid peer key fingerprint")
+		}
+		config.VerifyConnection = func(state tls.ConnectionState) error {
+			observed, err := remotePeerKeySHA256(state)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(observed, peerKeySHA256) {
+				return fmt.Errorf("Android TV Remote peer key changed; refresh inventory and verify the television before pairing again")
+			}
+			return nil
+		}
+	}
 	dialer := &net.Dialer{}
 	raw, err := dialer.DialContext(ctx, "tcp", endpoint)
 	if err != nil {
 		return nil, err
 	}
-	host, _, _ := net.SplitHostPort(endpoint)
-	// Android TV Remote presents a self-signed device certificate. Trust is
-	// established by the pairing protocol secret, so certificate-chain
-	// verification is intentionally disabled for this connection.
-	conn := tls.Client(raw, &tls.Config{
-		Certificates:       []tls.Certificate{certificate},
-		InsecureSkipVerify: true, // #nosec G402 -- trust is established by the pairing secret.
-		MinVersion:         tls.VersionTLS12,
-		ServerName:         host,
-	})
+	conn := tls.Client(raw, config)
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
@@ -409,6 +531,14 @@ func dialTLS(ctx context.Context, endpoint string, certificate tls.Certificate) 
 	}
 	_ = conn.SetDeadline(time.Time{})
 	return conn, nil
+}
+
+func remotePeerKeySHA256(state tls.ConnectionState) (string, error) {
+	if len(state.PeerCertificates) == 0 {
+		return "", fmt.Errorf("Android TV Remote server certificate is missing")
+	}
+	digest := sha256.Sum256(state.PeerCertificates[0].RawSubjectPublicKeyInfo)
+	return hex.EncodeToString(digest[:]), nil
 }
 
 func endpointHostPort(endpoint string, defaultPort int) (string, int, error) {
@@ -664,8 +794,12 @@ func parseRemoteVolumeStatus(payload []byte) (remoteVolumeStatus, bool) {
 }
 
 func remoteKeyMessage(code uint64) []byte {
+	return remoteKeyMessageWithDirection(code, 3)
+}
+
+func remoteKeyMessageWithDirection(code, direction uint64) []byte {
 	key := appendVarint(nil, 1, code)
-	key = appendVarint(key, 2, 3)
+	key = appendVarint(key, 2, direction)
 	return appendBytes(nil, 10, key)
 }
 

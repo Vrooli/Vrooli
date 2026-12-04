@@ -10,6 +10,7 @@ import (
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 
+	gatewayidentity "ai-gateway/internal/identity"
 	"ai-gateway/internal/providers"
 	"ai-gateway/internal/rolecatalog"
 )
@@ -130,6 +131,9 @@ func (r *ResourceRepository) Run(ctx context.Context, request ProviderRequest) (
 			return result, err
 		}
 	}
+	if state.calls == 0 && !state.samplingRefused && r.isWebConsoleCreditsRequest(ctx, request.Role) {
+		return ProviderResult{}, ErrNoEligibleRoute
+	}
 	return finishCandidateRun(request, state.failures, state.calls, state.samplingRefused, state.rootRequired)
 }
 
@@ -156,6 +160,9 @@ func (r *ResourceRepository) processCandidate(ctx context.Context, request Provi
 	disposition, err := candidateSourceDisposition(source, candidate.Provider)
 	if err != nil || disposition == candidateSkipped {
 		return disposition, ProviderResult{}, err
+	}
+	if r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered {
+		candidate.ResourceRole = providers.WebConsoleCreditRole
 	}
 	plan, skip, err := r.prepareCandidate(ctx, request, definition, candidate, state.calls, &state.failures, &state.samplingRefused)
 	if err != nil {
@@ -211,6 +218,10 @@ type attemptStart struct {
 func (r *ResourceRepository) dispatchCandidate(ctx context.Context, request ProviderRequest, definition rolecatalog.InferenceRole, candidate rolecatalog.Candidate, plan candidatePlan, start attemptStart, calls *int32, usageIncomplete *bool, failures *[]string) (bool, ProviderResult, error) {
 	*calls++
 	meteredRootOperationID := browserRootOperationID(request)
+	isConsumerCommand := r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered
+	if isConsumerCommand {
+		meteredRootOperationID = request.RootOperationID
+	}
 	execution, err := executeTraced(ctx, plan.adapter, plan.resolved, candidateExecutionRequest(request, definition, candidate, plan, start, meteredRootOperationID))
 	if plan.adapter.Door != nil && err == nil && execution.Recovery != nil {
 		receipt := execution.Recovery
@@ -228,6 +239,9 @@ func (r *ResourceRepository) dispatchCandidate(ctx context.Context, request Prov
 	if request.SpendLimit != nil && !spendAuthorizationMatches(request, execution.SpendAuthorization) {
 		if plan.adapter.Door != nil {
 			return false, ProviderResult{Recovery: recoveryReceipt(start.attempt, inferencev1.RecoveryReceiptState_RECOVERY_RECEIPT_STATE_OUTPUT_UNAVAILABLE), ProviderCallsMade: *calls}, nil
+		}
+		if isConsumerCommand {
+			return false, ProviderResult{ProviderCallsMade: *calls}, ErrOutcomeUncertain
 		}
 		*usageIncomplete = true
 		*failures = append(*failures, candidate.Provider+": provider owner did not return matching spend-cap authorization")
@@ -270,6 +284,11 @@ func (r *ResourceRepository) handleDispatchError(ctx context.Context, request Pr
 	var commandErr *providers.CommandError
 	if errors.As(err, &commandErr) && commandErr.Code == providers.CodeOutcomeUncertain {
 		return false, ProviderResult{ProviderCallsMade: *calls}, fmt.Errorf("%w: %v", ErrOutcomeUncertain, err)
+	}
+	if r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered {
+		// An account refusal or transport error belongs to this wallet.
+		// Do not walk the candidate list or try schema repair.
+		return false, ProviderResult{ProviderCallsMade: *calls}, err
 	}
 	if adapter.Door != nil {
 		if errors.Is(err, providers.ErrDeviceKeyGenerationChanged) {
@@ -395,6 +414,10 @@ func (r *ResourceRepository) prepareCandidate(ctx context.Context, request Provi
 
 func (r *ResourceRepository) resolveCandidateRole(ctx context.Context, request ProviderRequest, candidate rolecatalog.Candidate, failures *[]string) (providers.Adapter, providers.ResolvedRole, bool) {
 	adapter, ok := r.adapters[strings.ToLower(strings.TrimSpace(candidate.Provider))]
+	if r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered {
+		adapter = providers.Adapter{Provider: providers.ProviderMetered, Locality: "remote", Metered: r.webConsoleCredits}
+		ok = true
+	}
 	if ok && !r.admitsRequest(ctx, request, candidate.Provider, adapter.Locality) {
 		return providers.Adapter{}, providers.ResolvedRole{}, true
 	}
@@ -494,8 +517,36 @@ func (r *ResourceRepository) prepareRun(ctx context.Context, request *ProviderRe
 	if request.RequestDigest == "" {
 		request.RequestDigest = canonicalRequestDigest(*request)
 	}
+	if webConsoleCreditsRequest(ctx, request.Role) {
+		if r.webConsoleCredits == nil {
+			return definition, ProviderResult{}, true, ErrNoEligibleRoute
+		}
+		if !validRootOperationID(request.RootOperationID) {
+			return definition, ProviderResult{}, true, ErrRootRequired
+		}
+		if !providers.HasCreditCallerTokens(ctx) {
+			return definition, ProviderResult{}, true, ErrNoEligibleRoute
+		}
+		// LPBS binds the reservation to the authenticated account and app.
+		// Hosted coding recovery uses a separate device-key ledger.
+		return definition, ProviderResult{}, false, nil
+	}
 	result, done, err := r.recoverRun(ctx, *request)
 	return definition, result, done, err
+}
+
+const webConsoleCommandOutputCap = 512
+
+func webConsoleCreditsRequest(ctx context.Context, role string) bool {
+	// A verified LPBS caller assertion is already bound to a coding-door
+	// operation. It uses the hosted ledger even when both rails are configured.
+	_, managed := gatewayidentity.RunCallerFromContext(ctx)
+	return !managed && strings.TrimSpace(role) == providers.WebConsoleCreditRole &&
+		strings.EqualFold(strings.TrimSpace(providers.Source(ctx)), "vrooli-credits")
+}
+
+func (r *ResourceRepository) isWebConsoleCreditsRequest(ctx context.Context, role string) bool {
+	return r.webConsoleCredits != nil && webConsoleCreditsRequest(ctx, role)
 }
 
 func (r *ResourceRepository) recoverRun(ctx context.Context, request ProviderRequest) (ProviderResult, bool, error) {

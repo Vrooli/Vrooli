@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"device-control/strategy"
 	"github.com/stretchr/testify/require"
 )
 
@@ -39,6 +40,29 @@ func TestAndroidStateObservationHonorsDeadline(t *testing.T) {
 	defer cancel()
 	_, err := NewWithRunner(blockedStateRunner{}, "serial-1").ReadState(ctx)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
+
+func TestReadAgentStateFieldsRunsOnlyRequestedADBProbe(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb -s serial-1 shell dumpsys activity activities": []byte("mResumedActivity: ActivityRecord{u0 com.example.reader/.MainActivity t42}"),
+	}}
+	state, err := NewWithRunner(runner, "serial-1").ReadAgentStateFields(context.Background(), []string{strategy.AgentStateFieldForegroundPackage})
+	require.NoError(t, err)
+	require.Equal(t, "com.example.reader", state.ForegroundPackage)
+	runner.mu.Lock()
+	calls := append([]string(nil), runner.calls...)
+	runner.mu.Unlock()
+	require.Equal(t, []string{"adb -s serial-1 shell dumpsys activity activities"}, calls, "an exact foreground assertion should not query power, display, dream, orientation or keyguard state")
+}
+
+func TestReadAgentStateFieldsEmptyRequestDoesNotTouchADB(t *testing.T) {
+	runner := &scriptedRunner{}
+	state, err := NewWithRunner(runner, "serial-1").ReadAgentStateFields(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, state.Unavailable)
+	runner.mu.Lock()
+	defer runner.mu.Unlock()
+	require.Empty(t, runner.calls)
 }
 
 func TestUnlockDisplayReadyUsesDefaultDisplayPolicyWithModernPowerDump(t *testing.T) {
@@ -97,7 +121,7 @@ func TestReadStateParsesRecordedAndroidProbes(t *testing.T) {
 		"adb -s serial-1 shell getprop service.adb.tcp.port":               []byte("-1"),
 		"adb -s serial-1 shell dumpsys activity activities":                []byte("mResumedActivity: ActivityRecord{u0 com.example.hello/.MainActivity t42}"),
 		"adb -s serial-1 shell dumpsys power":                              []byte("mWakefulness=Awake\nDisplay Power: state=ON"),
-		"adb -s serial-1 shell dumpsys window":                             []byte("mShowingLockscreen=false isStatusBarKeyguard=false"),
+		"adb -s serial-1 shell dumpsys window":                             []byte("mShowingLockscreen=false isStatusBarKeyguard=false\nInsetsSource: {mType=statusBars, mFrame=[0,0][1080,84], mVisible=true}\nInsetsSource: {mType=navigationBars, mFrame=[0,2328][1080,2400], mVisible=true}\nInsetsSource: {mType=ime, mFrame=[0,2400][1080,2400], mVisible=false}\nmDisplayCutout=null"),
 		"adb -s serial-1 shell dumpsys dreams":                             []byte("mCurrentDreamToken=null"),
 		"adb -s serial-1 shell dumpsys input":                              []byte("mCurrentRotation=3"),
 		"adb -s serial-1 shell settings get system user_rotation":          []byte("3"),

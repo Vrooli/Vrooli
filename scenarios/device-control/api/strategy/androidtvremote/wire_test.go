@@ -1,6 +1,7 @@
 package androidtvremote
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -12,6 +13,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"net"
 	"testing"
 	"time"
 
@@ -20,6 +22,58 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protowire"
 )
+
+func TestControllerDisconnectWatcherRespondsToPingAndReportsSocketClose(t *testing.T) {
+	clientConn, serverConn := net.Pipe()
+	client := &wireClient{conn: clientConn}
+	result := make(chan error, 1)
+	go func() { result <- client.WaitDisconnect(context.Background()) }()
+	pingRequest := appendBytes(nil, 8, appendVarint(nil, 1, 42))
+	writeDone := make(chan error, 1)
+	go func() { writeDone <- writeFrame(context.Background(), serverConn, pingRequest) }()
+	readCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	response, err := readFrame(readCtx, serverConn)
+	require.NoError(t, err)
+	require.NoError(t, <-writeDone)
+	responseValue, ok := bytesField(response, 9)
+	require.True(t, ok)
+	value, ok := varintField(responseValue, 1)
+	require.True(t, ok)
+	require.Equal(t, uint64(42), value)
+	require.NoError(t, serverConn.Close())
+	require.ErrorContains(t, <-result, "connection lost")
+	require.Nil(t, client.conn)
+}
+
+func TestControllerDisconnectWatcherReturnsOnContextCancellation(t *testing.T) {
+	clientConn, serverConn := net.Pipe()
+	defer serverConn.Close()
+	client := &wireClient{conn: clientConn}
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- client.WaitDisconnect(ctx) }()
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+	require.ErrorIs(t, <-result, context.Canceled)
+}
+
+func TestRemoteKeyDirectionsEncodeShortStartAndEnd(t *testing.T) {
+	for _, tc := range []struct {
+		direction uint64
+		want      uint64
+	}{{1, 1}, {2, 2}, {3, 3}} {
+		payload := remoteKeyMessageWithDirection(19, tc.direction)
+		nested, ok := bytesField(payload, 10)
+		require.True(t, ok)
+		code, ok := varintField(nested, 1)
+		require.True(t, ok)
+		require.Equal(t, uint64(19), code)
+		direction, ok := varintField(nested, 2)
+		require.True(t, ok)
+		require.Equal(t, tc.want, direction)
+	}
+}
 
 func testServerCertificate(t *testing.T) tls.Certificate {
 	t.Helper()
@@ -48,7 +102,12 @@ func testServerCertificate(t *testing.T) tls.Certificate {
 func TestRemoteWireClientCompletesTLSConfigurationAndSendsKey(t *testing.T) {
 	bundle, _ /* client cert */, err := newCertificateBundle()
 	require.NoError(t, err)
-	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{testServerCertificate(t)}, ClientAuth: tls.RequireAnyClientCert})
+	serverCertificate := testServerCertificate(t)
+	peer, err := x509.ParseCertificate(serverCertificate.Certificate[0])
+	require.NoError(t, err)
+	pin := sha256.Sum256(peer.RawSubjectPublicKeyInfo)
+	bundle.PeerKeySHA256 = hex.EncodeToString(pin[:])
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{serverCertificate}, ClientAuth: tls.RequireAnyClientCert})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = listener.Close() })
 
@@ -84,13 +143,20 @@ func TestRemoteWireClientCompletesTLSConfigurationAndSendsKey(t *testing.T) {
 			serverDone <- fmt.Errorf("second client frame was not remote activation: %v", readErr)
 			return
 		}
+		// The TV can announce RemoteStart before Android adds the input
+		// device. A key received in that gap is silently dropped.
+		started := time.Now()
 		if err := writeFrame(ctx, tlsConn, remoteStartMessage(true)); err != nil {
 			serverDone <- err
 			return
 		}
 		frame, readErr = readFrame(ctx, tlsConn)
-		if readErr != nil || !hasBytesField(frame, 10) {
+		if readErr != nil || !bytes.Equal(frame, []byte{0x52, 0x04, 0x08, 0x17, 0x10, 0x03}) {
 			serverDone <- fmt.Errorf("third client frame was not key injection: %v", readErr)
+			return
+		}
+		if elapsed := time.Since(started); elapsed < 120*time.Millisecond {
+			serverDone <- fmt.Errorf("first DPAD_CENTER arrived before input registration (%s after RemoteStart)", elapsed)
 			return
 		}
 		serverDone <- nil
@@ -102,6 +168,38 @@ func TestRemoteWireClientCompletesTLSConfigurationAndSendsKey(t *testing.T) {
 	defer cancel()
 	require.NoError(t, client.Key(ctx, "DPAD_CENTER"))
 	require.NoError(t, <-serverDone)
+}
+
+func TestPinnedRemoteRejectsReplacedPeerBeforeSendingAKey(t *testing.T) {
+	bundle, _, err := newCertificateBundle()
+	require.NoError(t, err)
+	original, err := x509.ParseCertificate(testServerCertificate(t).Certificate[0])
+	require.NoError(t, err)
+	pin := sha256.Sum256(original.RawSubjectPublicKeyInfo)
+	bundle.PeerKeySHA256 = hex.EncodeToString(pin[:])
+
+	replacement := testServerCertificate(t)
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{replacement}, ClientAuth: tls.RequireAnyClientCert})
+	require.NoError(t, err)
+	defer listener.Close()
+	serverDone := make(chan error, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			serverDone <- err
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+		serverDone <- conn.(*tls.Conn).Handshake()
+	}()
+
+	client, err := newWireClient(listener.Addr().String(), bundle)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	require.ErrorContains(t, client.Key(ctx, "DPAD_CENTER"), "peer key changed")
+	require.Error(t, <-serverDone, "a different peer must fail the TLS handshake")
 }
 
 func TestMediaKeyCodeMapsRemoteActionsAndVolumeChanges(t *testing.T) {
@@ -483,6 +581,8 @@ func TestPairingWireClientCompletesFixtureExchangeAndReturnsBundle(t *testing.T)
 	require.NoError(t, err)
 	bundle, err := decodeCertificateBundle(bundleBytes)
 	require.NoError(t, err)
+	pin := sha256.Sum256(serverCertificate.RawSubjectPublicKeyInfo)
+	require.Equal(t, hex.EncodeToString(pin[:]), bundle.PeerKeySHA256)
 	_, err = tls.X509KeyPair([]byte(bundle.Certificate), []byte(bundle.PrivateKey))
 	require.NoError(t, err)
 	require.NoError(t, <-serverDone)

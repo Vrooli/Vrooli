@@ -29,6 +29,10 @@ func Module(s *internal.Service) module.Module {
 		r.HandleFunc("/api/v1/devices/{id}", h.describeDevice).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/{id}", h.forgetDevice).Methods(http.MethodDelete)
 		r.HandleFunc("/api/v1/devices/{id}/state", h.deviceState).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/controller/hold", h.holdControllerState).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/controller/clear", h.clearControllerState).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/tv-hardware", h.tvHardware).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/devices/{id}/tv-input/select", h.selectTVInput).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/semantics", h.deviceSemantics).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/pair/start", h.startPairDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/pair/complete", h.completePairDevice).Methods(http.MethodPost)
@@ -44,6 +48,9 @@ func Module(s *internal.Service) module.Module {
 		r.HandleFunc("/api/v1/devices/{id}/split", h.splitDevice).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/devices/{id}/events", h.deviceEvents).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/{id}/webview/attach", h.attachWebView).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/webview/detach", h.detachWebView).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/webview/recoveries", h.listWebViewAttachmentRecoveries).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/devices/{id}/webview/recoveries/forget", h.forgetWebViewOwnershipConflict).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/auth/profiles", h.listAuthProfiles).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/auth/profiles", h.createAuthProfile).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/auth/profiles/{id}", h.getAuthProfile).Methods(http.MethodGet)
@@ -120,8 +127,12 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "devices_pair_complete", Path: "/api/v1/devices/{id}/pair/complete", Method: "POST", Summary: "Complete an owner-present Android TV Remote pairing handshake", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_pair", Path: "/api/v1/devices/{id}/pair", Method: "POST", Summary: "Pair a Google TV Android TV Remote transport", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_actuate", Path: "/api/v1/devices/{id}/actuate", Method: "POST", Summary: "Send one lease-owned direct device command", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_controller_hold", Path: "/api/v1/devices/{id}/controller/hold", Method: "POST", Summary: "Hold a complete button/axis state for a bounded interval under an exclusive lease, then release to neutral", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_controller_clear", Path: "/api/v1/devices/{id}/controller/clear", Method: "POST", Summary: "Release all stateful controller buttons and axes under the current exclusive lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_screen", Path: "/api/v1/devices/{id}/screen", Method: "POST", Summary: "Wake, sleep or prepare a device with verified state", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_capture", Path: "/api/v1/devices/{id}/capture", Method: "POST", Summary: "Capture a still or bounded recording through the flow owner", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "devices_tv_hardware", Path: "/api/v1/devices/{id}/tv-hardware", Method: "GET", Summary: "Read source-attributed Android TV input, CEC, firmware and capture-path facts", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "devices_tv_input_select", Path: "/api/v1/devices/{id}/tv-input/select", Method: "POST", Summary: "Select one freshly enumerated TV input under a lease and verify current-input readback", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_install", Path: "/api/v1/devices/{id}/install", Method: "POST", Summary: "Install a local APK, verify it, and optionally open and screenshot it", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_launch", Path: "/api/v1/devices/{id}/launch", Method: "POST", Summary: "Open an app by name or package and verify it reached the foreground", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_relations_confirm", Path: "/api/v1/devices/relations/confirm", Method: "POST", Summary: "Confirm a same-host transport candidate as one physical device", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -130,6 +141,9 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "devices_split", Path: "/api/v1/devices/{id}/split", Method: "POST", Summary: "Split a previously merged identity", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "devices_events", Path: "/api/v1/devices/{id}/events", Method: "GET", Summary: "Stream device state changes over SSE", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "webview_attach", Path: "/api/v1/devices/{id}/webview/attach", Method: "POST", Summary: "Attach to an application WebView under a device lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "webview_detach", Path: "/api/v1/devices/{id}/webview/detach", Method: "POST", Summary: "Release a local forward created by an owned WebView attachment", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "webview_recoveries", Path: "/api/v1/devices/{id}/webview/recoveries", Method: "POST", Summary: "List attachment cleanup handles using the original active lease token", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "webview_recoveries_forget", Path: "/api/v1/devices/{id}/webview/recoveries/forget", Method: "POST", Summary: "Forget an ownership-conflict journal without touching its forward", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "auth_profiles_list", Path: "/api/v1/auth/profiles", Method: "GET", Summary: "List authentication profiles", Category: "auth", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "auth_profile_create", Path: "/api/v1/auth/profiles", Method: "POST", Summary: "Create a reference-only authentication profile", Category: "auth", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "auth_profile_get", Path: "/api/v1/auth/profiles/{id}", Method: "GET", Summary: "Inspect an authentication profile", Category: "auth", RESTException: module.ThirdPartyJSONREST("GET")},

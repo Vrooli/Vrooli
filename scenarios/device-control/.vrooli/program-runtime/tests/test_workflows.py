@@ -42,6 +42,10 @@ class Learn:
 class Program:
     def __init__(self, inputs, outputs=None): self._inputs = inputs; self._child_helper = ProgramHelper("2", outputs or {})
     def inputs(self): return self._inputs
+    def envelope(self, program, version="1", *, phase="validate", inputs=None):
+        return self._child_helper.envelope(program, version, phase=phase, inputs=self._inputs if inputs is None else inputs)
+    def report(self, envelope=None):
+        return self._child_helper.report(envelope)
     def child_envelope(self, handle, **kwargs):
         rows = handle.head(1)
         if rows and isinstance(rows[0], dict):
@@ -54,17 +58,13 @@ class Program:
             contract = json.loads((ROOT / (child + ".json")).read_text())["outputs"]
             handle = NS(head=lambda n: [row][:n], count=lambda: 1, meta=lambda: {"output_contract": contract})
         return self._child_helper.child_envelope(handle, **kwargs)
-    def fail(self, status, klass, detail, where):
-        import inspect
-        envelope = inspect.currentframe().f_back.f_globals.get('envelope')
-        if isinstance(envelope, dict):
-            envelope['status'] = status
-            envelope['errors'].append({'class': klass, 'detail': str(detail), 'where': where})
-        return 'report'
-    def classify(self, exc): return ('partial', 'binding_error') if 'scenario_not_running' in str(exc) else ('failed', 'binding_error')
-    def run(self, states, state):
-        while state:
-            state = states[state]()
+    def fail(self, status, klass, detail, where, detail_limit=160):
+        return self._child_helper.fail(status, klass, detail, where, detail_limit=detail_limit)
+    def fail_exception(self, exc, where, detail_limit=160):
+        return self._child_helper.fail_exception(exc, where, detail_limit=detail_limit)
+    def classify(self, exc): return self._child_helper.classify(exc)
+    def run(self, states, state, detail_limit=160):
+        return self._child_helper.run(states, state, detail_limit=detail_limit)
 
 class Programs(unittest.TestCase):
     def run_program(self, name, inputs, api, library=None, runtime=None):

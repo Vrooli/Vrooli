@@ -34,6 +34,23 @@ func TestActuateTapTextAndLifecycleUseADBVerbs(t *testing.T) { // [REQ:DVC-P0-01
 	require.Contains(t, runner.calls[2], "shell am force-stop com.example.app")
 }
 
+func TestSettingsOpenAllowsOnlyExplicitWifiNetworkDisplayAndAccessibilityIntents(t *testing.T) {
+	runner := &scriptedRunner{}
+	adapter := NewWithRunner(runner, "serial-1")
+	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "wifi"}))
+	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "network"}))
+	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "display"}))
+	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "accessibility"}))
+	require.Equal(t, []string{
+		"adb -s serial-1 shell am start -a android.settings.WIFI_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.WIFI_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.DISPLAY_SETTINGS",
+		"adb -s serial-1 shell am start -a android.settings.ACCESSIBILITY_SETTINGS",
+	}, runner.calls)
+	require.Error(t, adapter.Actuate(context.Background(), strategy.Actuation{Action: "settings-open", Value: "accounts"}))
+	require.Len(t, runner.calls, 4, "unsupported settings routes must not reach ADB")
+}
+
 func TestADBActuatesNativePixelSwipeAndAndroidNavigationKeys(t *testing.T) {
 	runner := &scriptedRunner{}
 	adapter := NewWithRunner(runner, "serial")
@@ -60,12 +77,17 @@ func TestADBNormalizedSwipeUsesOneEffectiveDisplaySize(t *testing.T) {
 		Pointer: &strategy.PointerEvent{Kind: "swipe", X: .5, Y: .25, Button: "1,1", Normalized: true},
 	}))
 	require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{Action: "scroll-to"}))
+	require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{Action: "scroll-to", Direction: "up"}))
 	require.Equal(t, []string{
 		sizeCommand,
 		"adb -s serial shell input swipe 360 378 719 1512 300",
 		sizeCommand,
 		"adb -s serial shell input swipe 360 1210 360 302 400",
+		sizeCommand,
+		"adb -s serial shell input swipe 360 302 360 1210 400",
 	}, runner.calls)
+	require.ErrorContains(t, adapter.Actuate(t.Context(), strategy.Actuation{Action: "scroll-to", Direction: "left"}), "scroll direction must be up or down")
+	require.Len(t, runner.calls, 6, "invalid direction must fail before device I/O")
 
 	runner.calls = nil
 	err := adapter.Actuate(t.Context(), strategy.Actuation{

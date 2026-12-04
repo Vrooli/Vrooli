@@ -78,5 +78,6 @@ func executePinch(ctx context.Context, dispatch func(context.Context, strategy.A
 func executeScrollTo(ctx context.Context, dispatch func(context.Context, strategy.Actuation) error, step Step) error {
 	// Target re-resolution is owned by the flow layer; this bounded adapter
 	// action only performs one scroll attempt.
-	return dispatch(ctx, strategy.Actuation{Action: "scroll-to", Value: step.Target})
+	direction, _ := step.Arguments["direction"].(string)
+	return dispatch(ctx, strategy.Actuation{Action: "scroll-to", Value: step.Target, Direction: direction})
 }

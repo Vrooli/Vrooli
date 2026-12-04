@@ -199,6 +199,18 @@
         ],
         "startup_policy": "try_start"
       },
+      "prose": {
+        "type": "prose",
+        "enabled": true,
+        "required": false,
+        "description": "Hosted Slashy Prose writing model for human-voice short-form prose; explicit candidates only, never a reasoning or extraction default",
+        "model_roles": [
+          "write.human",
+          "write.default",
+          "write.diverse"
+        ],
+        "startup_policy": "try_start"
+      },
       "abliteration": {
         "type": "abliteration",
         "enabled": true,
@@ -244,6 +256,16 @@
         "required": false,
         "provisioning": "operator",
         "obtain_url": "https://www.orcarouter.ai"
+      },
+      {
+        "logical_id": "vrooli/prose",
+        "field": "api-key",
+        "env": "PROSE_API_KEY",
+        "label": "Prose API key for human-voice prose",
+        "description": "Process-scoped credential consumed only by the resource-prose command invoked behind AI Gateway's write.human role.",
+        "required": false,
+        "provisioning": "operator",
+        "obtain_url": "https://labs.slashy.com/keys"
       },
       {
         "logical_id": "vrooli/abliteration",

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	authdomain "device-control/internal/auth"
+	"device-control/internal/conformance"
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
 	"device-control/strategy/androidtvremote"
@@ -31,6 +32,123 @@ func TestSemanticReadyUsesVerifiedAuthenticationProfile(t *testing.T) {
 	require.Equal(t, "unlocked", result.After.LockState)
 	require.NotContains(t, string(mustJSON(t, result)), "1234")
 	require.Empty(t, svc.ListLiveSessions())
+}
+
+func TestReadyConformanceFlowRequiresCallerProfileAndRestoresSafetyState(t *testing.T) {
+	adapter := &flowAuthStrategy{
+		Strategy:    fakes.New("ready-flow", strategy.StatusAvailable, strategy.CapScreenControl, strategy.CapInput),
+		locked:      true,
+		screenState: "off",
+	}
+	service := New(strategyregistry.New(adapter))
+	service.devices.Upsert(devicedomain.Record{ID: "ready-flow", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	resolver := &flowAuthResolver{value: "runtime-secret-fixture"}
+	store, err := authdomain.NewStore(nil, resolver)
+	require.NoError(t, err)
+	service.auth = store
+	profile, err := store.Create(context.Background(), authdomain.Profile{
+		ID: "ready-profile", DeviceID: "ready-flow", Method: authdomain.MethodPIN,
+		CredentialIdentity: authdomain.CredentialNamespace + "ready-flow/profile", CredentialField: "unlock",
+		Verification: "fresh_lock_state_unlocked",
+	})
+	require.NoError(t, err)
+
+	var readyRoute conformance.VerbRoute
+	for _, route := range conformance.AndroidVerbRoutes() {
+		if route.Verb == "ready" {
+			readyRoute = route
+			break
+		}
+	}
+	require.True(t, readyRoute.FlowRequireUnlocked)
+	require.True(t, readyRoute.FlowAuthProfileRequired)
+	flowWithoutProfile := flowFromVerbRoute(readyRoute)
+	require.True(t, flowWithoutProfile.RequireUnlocked)
+	result, err := service.Run(context.Background(), flowWithoutProfile, "ready-flow", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "auth_failed", result.Disposition)
+	require.Equal(t, "off", adapter.screenState, "locked device without profile must fail before wake dispatch")
+	require.True(t, adapter.locked)
+
+	flow := readyRoute.FlowWithAuthProfile(profile.ID)
+	flow = Flow{ID: flow.ID, Name: flow.Name, Steps: flow.Steps, RequireUnlocked: flow.RequireUnlocked, AuthProfileID: flow.AuthProfileID}
+	require.NotContains(t, string(mustJSON(t, flow)), resolver.value)
+	result, err = service.Run(context.Background(), flow, "ready-flow", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	require.True(t, adapter.locked, "conformance flow restores the original keyguard after verifying readiness")
+	require.Equal(t, "off", adapter.screenState, "flow restores the original display state")
+	require.Len(t, result.Restoration, 1)
+	require.NotContains(t, string(mustJSON(t, result)), resolver.value)
+}
+
+func TestReadyConformanceFlowRejectsUnavailableProfileBeforeWake(t *testing.T) {
+	adapter := &flowAuthStrategy{Strategy: fakes.New("ready-no-profile", strategy.StatusAvailable, strategy.CapScreenControl, strategy.CapInput), locked: true, screenState: "off"}
+	service := New(strategyregistry.New(adapter))
+	service.devices.Upsert(devicedomain.Record{ID: "ready-no-profile", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	store, err := authdomain.NewStore(nil, &flowAuthResolver{value: "runtime-secret-fixture"})
+	require.NoError(t, err)
+	service.auth = store
+	var readyRoute conformance.VerbRoute
+	for _, route := range conformance.AndroidVerbRoutes() {
+		if route.Verb == "ready" {
+			readyRoute = route
+			break
+		}
+	}
+	flow := readyRoute.FlowWithAuthProfile("missing-profile")
+	result, err := service.Run(context.Background(), Flow{ID: flow.ID, Name: flow.Name, Steps: flow.Steps, RequireUnlocked: flow.RequireUnlocked, AuthProfileID: flow.AuthProfileID}, "ready-no-profile", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "auth_failed", result.Disposition)
+	require.Equal(t, "off", adapter.screenState)
+	require.True(t, adapter.locked)
+	require.Len(t, adapter.restoredStates, 1, "flow preserves the original keyguard/display state on failed authentication")
+	require.Equal(t, "locked", adapter.restoredStates[0].LockState)
+}
+
+type rejectingReadyAuthStrategy struct {
+	*flowAuthStrategy
+	unlockCalls int
+}
+
+func (s *rejectingReadyAuthStrategy) Unlock(_ context.Context, request strategy.UnlockRequest) (strategy.UnlockResult, error) {
+	s.unlockCalls++
+	for i := range request.Secret {
+		request.Secret[i] = 0
+	}
+	return strategy.UnlockResult{Outcome: authdomain.OutcomeWrongCredential, Attempts: 1}, errors.New("authentication rejected")
+}
+
+func TestReadyConformanceFlowRejectedCredentialNeverWakes(t *testing.T) {
+	base := &flowAuthStrategy{Strategy: fakes.New("ready-rejected-auth", strategy.StatusAvailable, strategy.CapScreenControl, strategy.CapInput), locked: true, screenState: "off"}
+	adapter := &rejectingReadyAuthStrategy{flowAuthStrategy: base}
+	service := New(strategyregistry.New(adapter))
+	service.devices.Upsert(devicedomain.Record{ID: "ready-rejected-auth", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	resolver, err := authdomain.NewStore(nil, &flowAuthResolver{value: "incorrect-runtime-secret"})
+	require.NoError(t, err)
+	service.auth = resolver
+	profile, err := resolver.Create(context.Background(), authdomain.Profile{
+		ID: "ready-rejected-profile", DeviceID: "ready-rejected-auth", Method: authdomain.MethodPIN,
+		CredentialIdentity: authdomain.CredentialNamespace + "ready-rejected-auth/profile", CredentialField: "unlock",
+		Verification: "fresh_lock_state_unlocked",
+	})
+	require.NoError(t, err)
+	var readyRoute conformance.VerbRoute
+	for _, route := range conformance.AndroidVerbRoutes() {
+		if route.Verb == "ready" {
+			readyRoute = route
+			break
+		}
+	}
+	flow := readyRoute.FlowWithAuthProfile(profile.ID)
+	result, err := service.Run(context.Background(), Flow{ID: flow.ID, Name: flow.Name, Steps: flow.Steps, RequireUnlocked: flow.RequireUnlocked, AuthProfileID: flow.AuthProfileID}, "ready-rejected-auth", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "auth_failed", result.Disposition)
+	require.Equal(t, 1, adapter.unlockCalls)
+	require.Equal(t, "off", adapter.screenState, "rejected authentication must not dispatch wake")
+	require.True(t, adapter.locked)
+	require.Len(t, adapter.restoredStates, 1)
+	require.NotContains(t, string(mustJSON(t, result)), "incorrect-runtime-secret")
 }
 
 func TestUnlockAuditRetainsSafeTransactionMetadata(t *testing.T) {

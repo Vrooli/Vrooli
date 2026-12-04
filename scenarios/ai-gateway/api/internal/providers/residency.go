@@ -12,14 +12,18 @@ import (
 // residency lease. Model identity and VRAM are returned by owner policy, never
 // accepted from a Gateway caller.
 type ResidencyLease struct {
-	Status            string `json:"status"`
-	Reason            string `json:"reason"`
-	LeaseID           string `json:"lease_id"`
-	ResourceRole      string `json:"resource_role"`
-	Model             string `json:"model"`
-	Digest            string `json:"digest"`
-	ExpiresAtUnixMS   int64  `json:"expires_at_unix_ms"`
-	DeclaredVRAMBytes int64  `json:"declared_vram_bytes"`
+	Status                string `json:"status"`
+	Reason                string `json:"reason"`
+	LeaseID               string `json:"lease_id"`
+	ResourceRole          string `json:"resource_role"`
+	Model                 string `json:"model"`
+	Digest                string `json:"digest"`
+	ExpiresAtUnixMS       int64  `json:"expires_at_unix_ms"`
+	DeclaredVRAMBytes     int64  `json:"declared_vram_bytes"`
+	ResidentBeforeAcquire bool   `json:"resident_before_acquire"`
+	MemoryObserved        bool   `json:"memory_observed"`
+	EnsureResidentMS      int64  `json:"ensure_resident_ms"`
+	ObservedVRAMBytes     int64  `json:"observed_vram_bytes"`
 }
 
 type residencyLeaseCommandRequest struct {

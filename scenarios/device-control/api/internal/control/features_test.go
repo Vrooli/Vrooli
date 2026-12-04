@@ -429,7 +429,7 @@ func (f fixedAPK) Inspect(context.Context, string) (androidartifact.APKIdentity,
 func registerInstallSteps(s *gherkin.Suite[featureWorld]) {
 	s.Step(`a phone that can install and screenshot, reporting version code (\d+) after an install`, func(t *testing.T, w *featureWorld, a []string) {
 		code, _ := strconv.ParseInt(a[0], 10, 64)
-		w.fixture = &lifecycleFixture{Strategy: fakes.New("launch-fixture", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapScreenshot), installVersion: code}
+		w.fixture = &lifecycleFixture{Strategy: fakes.New("launch-fixture", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapScreenshot), installVersion: code, installVersionName: "1.0"}
 		w.svc = New(strategyregistry.New(w.fixture))
 		w.svc.devices.Upsert(devicedomain.Record{ID: "target", Name: "moto", Kind: "physical", StrategyID: w.fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	})
@@ -455,6 +455,7 @@ func registerInstallSteps(s *gherkin.Suite[featureWorld]) {
 		require.Equal(t, a[0], w.install.Status, w.install.Detail)
 	})
 	s.Step(`the install detail contains "(.+)"`, func(t *testing.T, w *featureWorld, a []string) { require.Contains(t, w.install.Detail, a[0]) })
+	s.Step(`the install was not sent to the device`, func(t *testing.T, w *featureWorld, _ []string) { require.Zero(t, w.fixture.installs) })
 	s.Step(`the installed app is in the foreground`, func(t *testing.T, w *featureWorld, _ []string) {
 		require.Equal(t, "foreground_verified", w.install.LaunchStatus)
 		require.Equal(t, w.install.Package, w.install.ForegroundPackage)

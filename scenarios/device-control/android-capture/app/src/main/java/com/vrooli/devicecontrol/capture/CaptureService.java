@@ -38,19 +38,22 @@ public final class CaptureService extends Service {
     private static final int NOTIFICATION_ID = 7413;
     private static final int SAMPLE_RATE = 48000;
     private static final int CHANNELS = 2;
-    private static final int MAX_DURATION_SECONDS = 40;
 
     private final AtomicBoolean stopping = new AtomicBoolean(false);
     private volatile String sessionId;
     private volatile File sessionDirectory;
     private volatile MediaProjection projection;
     private volatile AudioRecord audioRecord;
+    private volatile ProjectedVideoRecorder videoRecorder;
     private volatile Thread captureThread;
     private volatile long capturedBytes;
     private volatile double sumSquares;
     private volatile long sampleCount;
     private volatile int peak;
     private volatile long firstSampleElapsedNanos;
+    private volatile long captureStartElapsedNanos;
+    private volatile double audioRmsDbfs = -120.0;
+    private volatile String audioCaptureFailure;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -104,7 +107,7 @@ public final class CaptureService extends Service {
         return START_NOT_STICKY;
     }
 
-    private void startAudioCapture() {
+    private void startAudioCapture() throws Exception {
         AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(SAMPLE_RATE)
@@ -126,15 +129,21 @@ public final class CaptureService extends Service {
         if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("Android did not initialize playback audio capture.");
         File output = new File(sessionDirectory, "playback.wav");
         long startingElapsed = SystemClock.elapsedRealtimeNanos();
+        captureStartElapsedNanos = startingElapsed;
         audioRecord.startRecording();
         if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException("Android did not start playback audio capture.");
-        writeStatus(sessionDirectory, "recording", "Playback capture is active; source applications may restrict capture.", startingElapsed, 0L, 0, 0.0);
+        File videoOutput = new File(sessionDirectory, "recording.mp4");
+        videoRecorder = new ProjectedVideoRecorder(this, projection, videoOutput);
+        videoRecorder.start();
+        writeStatus(sessionDirectory, "recording", "Playback audio and projected video capture are active; source applications may restrict audio capture.", startingElapsed, 0L, 0, 0.0);
         startForeground(NOTIFICATION_ID, notification("Recording playback audio"));
         captureThread = new Thread(() -> captureLoop(output, bufferBytes), "device-control-audio-capture");
         captureThread.start();
         new Handler(getMainLooper()).postDelayed(() -> {
-            if (!stopping.get()) stopCapture("duration_limit", "Capture reached its 40 second safety limit.");
-        }, MAX_DURATION_SECONDS * 1000L);
+            if (!stopping.get() && AudioCaptureWindow.safetyLimitReached(AudioCaptureWindow.COMPANION_SAFETY_LIMIT_MS)) {
+                stopCapture("duration_limit", "Capture reached its 65 second safety limit.");
+            }
+        }, AudioCaptureWindow.COMPANION_SAFETY_LIMIT_MS);
     }
 
     private void captureLoop(File output, int bufferBytes) {
@@ -167,9 +176,10 @@ public final class CaptureService extends Service {
             writeWaveHeader(output, capturedBytes);
             double rms = sampleCount == 0 ? 0.0 : Math.sqrt(sumSquares / sampleCount) / 32768.0;
             double dbfs = rms <= 0.0 ? -120.0 : 20.0 * Math.log10(rms);
-            writeStatus(sessionDirectory, "stopped", "Playback audio stream finalized.", startElapsed, firstSampleElapsedNanos, peak, dbfs);
+            firstSampleElapsedNanos = startElapsed;
+            audioRmsDbfs = dbfs;
         } catch (Exception error) {
-            writeStatus(sessionDirectory, "failed", safeMessage(error), startElapsed, firstSampleElapsedNanos, peak, -120.0);
+            audioCaptureFailure = safeMessage(error);
         }
     }
 
@@ -183,7 +193,25 @@ public final class CaptureService extends Service {
         if (thread != null && thread != Thread.currentThread()) {
             try { thread.join(3000L); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         }
-        if (thread == null) writeStatus(sessionDirectory, state, detail, 0L, 0L, 0, 0.0);
+        String terminalState = state;
+        String terminalDetail = detail;
+        ProjectedVideoRecorder.Result videoResult = null;
+        ProjectedVideoRecorder projectedRecorder = videoRecorder;
+        videoRecorder = null;
+        if (projectedRecorder != null) {
+            try {
+                videoResult = projectedRecorder.stop();
+            } catch (Exception error) {
+                terminalState = "failed";
+                terminalDetail = "Projected video finalization failed: " + safeMessage(error);
+            }
+        }
+        if (audioCaptureFailure != null) {
+            terminalState = "failed";
+            terminalDetail = "Playback audio capture failed: " + audioCaptureFailure;
+        }
+        writeStatus(sessionDirectory, terminalState, terminalDetail, captureStartElapsedNanos,
+                firstSampleElapsedNanos, peak, audioRmsDbfs, videoResult);
         if (recorder != null) recorder.release();
         audioRecord = null;
         MediaProjection current = projection;
@@ -215,6 +243,12 @@ public final class CaptureService extends Service {
 
     static void writeStatus(File directory, String state, String detail, long captureStartElapsedNanos,
                             long firstSampleElapsedNanos, int peak, double rmsDbfs) {
+        writeStatus(directory, state, detail, captureStartElapsedNanos, firstSampleElapsedNanos, peak, rmsDbfs, null);
+    }
+
+    static void writeStatus(File directory, String state, String detail, long captureStartElapsedNanos,
+                            long firstSampleElapsedNanos, int peak, double rmsDbfs,
+                            ProjectedVideoRecorder.Result video) {
         if (directory == null) return;
         try {
             if (!directory.exists() && !directory.mkdirs()) return;
@@ -225,6 +259,17 @@ public final class CaptureService extends Service {
             value.put("first_sample_elapsed_nanos", firstSampleElapsedNanos);
             value.put("peak", peak);
             value.put("rms_dbfs", rmsDbfs);
+            if (video != null) {
+                value.put("video_width", video.width);
+                value.put("video_height", video.height);
+                value.put("first_video_elapsed_nanos", video.firstFrameElapsedNanos);
+                value.put("primary_drop_counter_source", ProjectedVideoRecorder.COUNTER_SOURCE);
+                value.put("primary_drop_counter_scope", ProjectedVideoRecorder.COUNTER_SCOPE);
+                value.put("source_frames", video.sourceFrames);
+                value.put("submitted_frames", video.submittedFrames);
+                value.put("encoded_frames", video.encodedFrames);
+                value.put("dropped_frames", video.droppedFrames);
+            }
             File temporary = new File(directory, "status.json.tmp");
             File target = new File(directory, "status.json");
             try (FileOutputStream output = new FileOutputStream(temporary)) {

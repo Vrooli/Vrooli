@@ -29,13 +29,14 @@ var ErrUnsupportedSampling = errors.New("no candidate can honor the requested sa
 var ErrContextOverflow = errors.New("resolved model context window would be exceeded")
 
 type ResourceRepository struct {
-	catalog       rolecatalog.RoleCatalog
-	adapters      map[string]providers.Adapter
-	ledger        AttemptLedger
-	rightsContext func(context.Context) (policy.RightsContext, error)
-	consent       RemoteConsentVerifier
-	leaseMu       sync.Mutex
-	leases        map[string]gatewayResidencyLease
+	catalog           rolecatalog.RoleCatalog
+	adapters          map[string]providers.Adapter
+	ledger            AttemptLedger
+	rightsContext     func(context.Context) (policy.RightsContext, error)
+	consent           RemoteConsentVerifier
+	webConsoleCredits *providers.MeteredClient
+	leaseMu           sync.Mutex
+	leases            map[string]gatewayResidencyLease
 }
 
 // RemoteConsentVerifier is the Gateway-owned, revocation-aware consent
@@ -85,4 +86,10 @@ func (r *ResourceRepository) SetRemoteConsentVerifier(verifier RemoteConsentVeri
 	if r != nil {
 		r.consent = verifier
 	}
+}
+
+// SetWebConsoleCreditsClient enables the explicit, account-funded command
+// route. The device-key adapter continues to own hosted coding attempts.
+func (r *ResourceRepository) SetWebConsoleCreditsClient(client *providers.MeteredClient) {
+	r.webConsoleCredits = client
 }

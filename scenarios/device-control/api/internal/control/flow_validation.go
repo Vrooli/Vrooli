@@ -17,23 +17,55 @@ func (s *Service) Validate(ctx context.Context, flow Flow, strategyID string) Ga
 	// live capabilities until it is bound to the device's restored transport.
 	if strat, ok := s.strategyForFlow(strategyID, flow.Transport); ok {
 		report, transportUnavailable := validateAgainstDeclarationDetailed(ctx, flow, strat)
-		_, fallbackReport, fallback := s.preflightUSBForImplicitWireless(ctx, strategyID, flow, report)
+		fallbackStrategy, fallbackReport, fallback := s.preflightUSBForImplicitWireless(ctx, strategyID, flow, report)
 		if fallback {
-			return fallbackReport
+			return s.validateServiceRouteDependencies(flow, fallbackStrategy, fallbackReport)
 		}
 		if transportUnavailable && !report.Runnable && strings.TrimSpace(flow.Transport) == "" && s.recoverWirelessBeforeUse(ctx, strategyID) {
 			if recovered, ok := s.strategyForFlow(strategyID, "wireless"); ok {
 				recoveredReport, _ := validateAgainstDeclarationDetailed(ctx, flow, recovered)
-				return recoveredReport
+				return s.validateServiceRouteDependencies(flow, recovered, recoveredReport)
 			}
 		}
-		return report
+		return s.validateServiceRouteDependencies(flow, strat, report)
+	}
+	if record, exists := s.devices.Get(strategyID); exists {
+		requested := strings.TrimSpace(flow.Transport)
+		if requested == "" {
+			requested = strings.TrimSpace(record.Transport)
+		}
+		if requested != "" {
+			if profile, found := transportProfile(record, requested); found && profile.Health == strategy.StatusUnavailable {
+				return GapReport{Runnable: false, Gaps: []string{fmt.Sprintf("transport %s is unavailable: %s", requested, profile.HealthReason)}}
+			}
+		}
 	}
 	d, ok := s.strategyForDevice(strategyID)
 	if !ok {
 		return GapReport{Gaps: []string{"unknown strategy " + strategyID}}
 	}
-	return validateAgainstDeclaration(ctx, flow, d)
+	return s.validateServiceRouteDependencies(flow, d, validateAgainstDeclaration(ctx, flow, d))
+}
+
+func (s *Service) validateServiceRouteDependencies(flow Flow, adapter strategy.Strategy, report GapReport) GapReport {
+	for _, step := range flow.Steps {
+		if step.Kind != "install-artifact" {
+			continue
+		}
+		if adapter.ID() != "android-adb" {
+			report.Runnable = false
+			report.Gaps = append(report.Gaps, fmt.Sprintf("step %s verified Android artifact install requires android-adb", step.ID))
+			continue
+		}
+		s.mu.Lock()
+		resolverAvailable := s.androidArtifactResolver != nil
+		s.mu.Unlock()
+		if !resolverAvailable {
+			report.Runnable = false
+			report.Gaps = append(report.Gaps, fmt.Sprintf("step %s verified Android artifact producer is unavailable", step.ID))
+		}
+	}
+	return report
 }
 
 // preflightUSBForImplicitWireless only selects the serial-bound USB strategy
@@ -107,6 +139,10 @@ func validateAgainstDeclarationDetailed(ctx context.Context, flow Flow, d strate
 		g.Gaps = append(g.Gaps, err.Error())
 	}
 	for _, step := range flow.Steps {
+		if routeGap := executableFlowRouteGap(step, d); routeGap != "" {
+			g.Runnable = false
+			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s has no executable typed route: %s", step.ID, routeGap))
+		}
 		if (step.Kind == "wireless-debugging" || step.Kind == "wireless-debugging-assert") && step.Target != "enable" && step.Target != "disable" {
 			g.Runnable = false
 			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires target enable or disable", step.ID))
@@ -163,6 +199,46 @@ func validateAgainstDeclarationDetailed(ctx context.Context, flow Flow, d strate
 		}
 	}
 	return g, decl.Status != strategy.StatusAvailable
+}
+
+func executableFlowRouteGap(step Step, adapter strategy.Strategy) string {
+	switch step.Kind {
+	case "observe", "screenshot":
+		if _, ok := adapter.(strategy.Observer); !ok {
+			return "screenshot capability is declared but the strategy has no Observer"
+		}
+	case "screen":
+		if _, screen := adapter.(strategy.ScreenController); !screen {
+			if _, input := adapter.(strategy.InputActuator); !input {
+				return "screen control needs ScreenController or InputActuator"
+			}
+		}
+		if _, ok := adapter.(strategy.StateReader); !ok {
+			return "screen control requires StateReader for typed post-command verification"
+		}
+	case "install-artifact":
+		if _, ok := adapter.(strategy.AppLifecycle); !ok {
+			return "verified install requires AppLifecycle package and signer readback"
+		}
+		if _, ok := adapter.(strategy.InputActuator); !ok {
+			return "verified install requires InputActuator"
+		}
+	case "assert-foreground":
+		if _, ok := adapter.(strategy.StateReader); !ok {
+			return "foreground assertion requires StateReader"
+		}
+	case "key":
+		if _, ok := adapter.(strategy.InputActuator); !ok {
+			return "input capability is declared but the strategy has no InputActuator"
+		}
+	default:
+		if lifecycleFlowAction(step.Kind) {
+			if _, ok := adapter.(strategy.AppLifecycle); !ok {
+				return "app-lifecycle capability is declared but the strategy has no AppLifecycle"
+			}
+		}
+	}
+	return ""
 }
 
 // Only the exact simple capture shapes use targeted preflight. Complex flows

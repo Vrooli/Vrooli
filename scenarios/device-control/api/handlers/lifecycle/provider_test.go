@@ -187,6 +187,7 @@ func TestLifecycleDurableFenceRequiresExactResumeIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setEmptyCompleteInventory(p2)
 	status, err := p2.Status(ctx, connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: "op-1", FenceToken: a.GetFenceToken(), Revision: a.GetRevision()}))
 	if err != nil {
 		t.Fatal(err)
@@ -204,6 +205,65 @@ func TestLifecycleDurableFenceRequiresExactResumeIdentity(t *testing.T) {
 	if resumed.Msg.GetStanding().GetAdmissionClosed() || resumed.Msg.GetStanding().GetRevision() != a.GetRevision()+1 {
 		t.Fatalf("unexpected resume: %+v", resumed.Msg.GetStanding())
 	}
+}
+
+func TestResumeRefusesWhilePreviouslyAdmittedRequestIsActive(t *testing.T) {
+	_, p := testProvider(t)
+	setEmptyCompleteInventory(p)
+	leave, err := p.admit(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := p.Prepare(context.Background(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "active-request", Reason: "replace"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	standing := prepared.Msg.GetStanding()
+	resume := func() error {
+		_, err := p.Resume(context.Background(), connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: standing.GetOperationId(), FenceToken: standing.GetFenceToken(), Revision: standing.GetRevision()}))
+		return err
+	}
+	if err := resume(); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("fence reopened while a request admitted before Prepare was still active: %v", err)
+	}
+	if !p.closed {
+		t.Fatal("failed resume opened the admission fence")
+	}
+	leave()
+	if err := resume(); err != nil {
+		t.Fatalf("fence did not reopen after complete owner inventory and request drain: %v", err)
+	}
+}
+
+func TestResumeRefusesIncompleteOwnerInventory(t *testing.T) {
+	_, p := testProvider(t)
+	p.SetOwnerInventory(func(context.Context) ([]*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		return nil, nil, false
+	})
+	p.SetComponentMaintenance(func(context.Context, map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		return nil, nil, nil, true
+	}, nil)
+	prepared, err := p.Prepare(context.Background(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "unknown-owner", Reason: "replace"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := prepared.Msg.GetStanding()
+	_, err = p.Resume(context.Background(), connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: s.GetOperationId(), FenceToken: s.GetFenceToken(), Revision: s.GetRevision()}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("fence reopened with incomplete owner inventory: %v", err)
+	}
+	if !p.closed {
+		t.Fatal("failed resume opened the admission fence")
+	}
+}
+
+func setEmptyCompleteInventory(p *Provider) {
+	p.SetOwnerInventory(func(context.Context) ([]*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		return nil, nil, true
+	})
+	p.SetComponentMaintenance(func(context.Context, map[string]string) ([]*commonv1.LifecycleManagedComponent, []*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool) {
+		return nil, nil, nil, true
+	}, nil)
 }
 
 func TestAdmissionMiddlewareClosesEveryIngressExceptLifecycleAndHealth(t *testing.T) {

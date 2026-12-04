@@ -48,6 +48,82 @@ func (h *handler) deviceState(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, state)
 }
 
+func (h *handler) holdControllerState(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Actor      string                   `json:"actor"`
+		LeaseToken string                   `json:"lease_token"`
+		Transport  string                   `json:"transport"`
+		State      strategy.ControllerState `json:"state"`
+		HoldMS     int64                    `json:"hold_ms"`
+		DeadlineMS int64                    `json:"deadline_ms,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "controller hold request is invalid")
+		return
+	}
+	if in.HoldMS < 1 || in.HoldMS > 10_000 || in.DeadlineMS < 0 || in.DeadlineMS > 30_000 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "hold_ms must be 1..10000 and deadline_ms must be 0..30000")
+		return
+	}
+	result, err := h.service.HoldControllerState(r.Context(), mux.Vars(r)["id"], in.Actor, in.LeaseToken, in.Transport, in.State, time.Duration(in.HoldMS)*time.Millisecond, time.Duration(in.DeadlineMS)*time.Millisecond)
+	if err != nil {
+		write(w, http.StatusConflict, map[string]any{"result": result, "error": map[string]any{"code": "controller_state_failed", "message": err.Error()}})
+		return
+	}
+	write(w, http.StatusOK, result)
+}
+
+func (h *handler) clearControllerState(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Actor      string `json:"actor"`
+		LeaseToken string `json:"lease_token"`
+		Transport  string `json:"transport"`
+		DeadlineMS int64  `json:"deadline_ms,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "controller clear request is invalid")
+		return
+	}
+	if in.DeadlineMS < 0 || in.DeadlineMS > 30_000 {
+		writeError(w, http.StatusBadRequest, "invalid_request", "deadline_ms must be 0..30000")
+		return
+	}
+	result, err := h.service.ClearControllerState(r.Context(), mux.Vars(r)["id"], in.Actor, in.LeaseToken, in.Transport, time.Duration(in.DeadlineMS)*time.Millisecond)
+	if err != nil {
+		write(w, http.StatusConflict, map[string]any{"result": result, "error": map[string]any{"code": "controller_clear_failed", "message": err.Error()}})
+		return
+	}
+	write(w, http.StatusOK, result)
+}
+
+func (h *handler) tvHardware(w http.ResponseWriter, r *http.Request) {
+	result, err := h.service.InspectTVHardware(r.Context(), mux.Vars(r)["id"], r.URL.Query().Get("transport"))
+	if err != nil {
+		write(w, http.StatusConflict, map[string]any{"status": "unavailable", "message": err.Error()})
+		return
+	}
+	write(w, http.StatusOK, result)
+}
+
+func (h *handler) selectTVInput(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Actor      string `json:"actor"`
+		LeaseToken string `json:"lease_token"`
+		Transport  string `json:"transport"`
+		InputID    string `json:"input_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "TV input selection request is invalid")
+		return
+	}
+	result, err := h.service.SelectTVInput(r.Context(), internal.TVInputSelectionRequest{DeviceID: mux.Vars(r)["id"], Actor: in.Actor, LeaseToken: in.LeaseToken, Transport: in.Transport, InputID: in.InputID})
+	if err != nil {
+		write(w, http.StatusConflict, map[string]any{"result": result, "error": map[string]any{"code": "tv_input_selection_failed", "message": err.Error()}})
+		return
+	}
+	write(w, http.StatusOK, result)
+}
+
 func (h *handler) deviceSemantics(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Actor      string `json:"actor"`
@@ -327,10 +403,47 @@ func (h *handler) attachWebView(w http.ResponseWriter, r *http.Request) {
 	}
 	endpoint, err := h.service.AttachWebView(r.Context(), mux.Vars(r)["id"], in.Actor, in.LeaseToken, in.Package, in.Transport)
 	if err != nil {
+		var recovery *internal.WebViewAttachmentRecoveryError
+		if errors.As(err, &recovery) {
+			write(w, http.StatusConflict, map[string]any{"attachment_id": recovery.AttachmentID, "error": map[string]any{"code": "webview_cleanup_pending", "message": err.Error()}})
+			return
+		}
 		writeError(w, http.StatusConflict, leaseErrorCode(err), err.Error())
 		return
 	}
 	write(w, http.StatusOK, map[string]any{"endpoint": endpoint})
+}
+
+type webViewRecoveryRequest struct {
+	LeaseToken   string `json:"lease_token"`
+	AttachmentID string `json:"attachment_id,omitempty"`
+}
+
+func (h *handler) forgetWebViewOwnershipConflict(w http.ResponseWriter, r *http.Request) {
+	var in webViewRecoveryRequest
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "WebView recovery request is invalid")
+		return
+	}
+	if err := h.service.ForgetWebViewOwnershipConflict(r.Context(), mux.Vars(r)["id"], in.LeaseToken, in.AttachmentID); err != nil {
+		writeError(w, http.StatusConflict, leaseErrorCode(err), err.Error())
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"forgotten": true, "forward_action": "none"})
+}
+
+func (h *handler) listWebViewAttachmentRecoveries(w http.ResponseWriter, r *http.Request) {
+	var in webViewRecoveryRequest
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "WebView recovery request is invalid")
+		return
+	}
+	items, err := h.service.ListWebViewAttachmentRecoveries(r.Context(), mux.Vars(r)["id"], in.LeaseToken)
+	if err != nil {
+		writeError(w, http.StatusForbidden, leaseErrorCode(err), "WebView recovery requires the original live device lease")
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"attachments": items})
 }
 
 func (h *handler) forgetDevice(w http.ResponseWriter, r *http.Request) {

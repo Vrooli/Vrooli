@@ -472,6 +472,24 @@ func TestCachedDevicesReturnsStoredInventoryWithoutReprobing(t *testing.T) {
 	require.Equal(t, "available", got[0].Health)
 }
 
+func TestCachedDevicesKeepsFreshDegradedIdentityWithAvailableTransport(t *testing.T) {
+	observedAt := time.Now().UTC()
+	svc := New(strategyregistry.New())
+	svc.devices.UpsertIdentity(devicedomain.Record{
+		ID: "living-room-tv", Kind: "physical", Name: "Living Room TV", StrategyID: "android-adb",
+		Status: "degraded", Health: "degraded",
+		HealthReason: "USB is unavailable; wireless remains connected", ObservedAt: observedAt,
+		Transports: []strategy.DeviceTransport{{
+			StrategyID: "android-adb", Name: "wireless", Health: strategy.StatusAvailable, ObservedAt: observedAt,
+		}},
+	})
+	got := svc.CachedDevices()
+	require.Len(t, got, 1)
+	require.Equal(t, "living-room-tv", got[0].ID)
+	require.Equal(t, "degraded", got[0].Health)
+	require.Contains(t, got[0].HealthReason, "USB is unavailable")
+}
+
 func TestADBInventoryClassifiesEmulatorSerialAsEmulator(t *testing.T) {
 	adapter := &enumeratingFake{
 		Strategy: fakes.New("fake-android", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot),

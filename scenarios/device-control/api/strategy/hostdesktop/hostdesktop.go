@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"os"
@@ -78,6 +79,23 @@ func NewWithConfig(config Config) *Adapter {
 	return a
 }
 func (a *Adapter) ID() string { return "host-desktop" }
+
+// ConformanceTarget keeps the generic structural verifier away from the live
+// desktop. Describe normally probes capture readiness, so the verifier uses
+// this clone with a synthetic valid frame instead of reading user pixels.
+// Runtime capture remains an explicitly requested observation task.
+func (a *Adapter) ConformanceTarget() strategy.Strategy {
+	clone := *a
+	clone.capture = func(context.Context) (strategy.Frame, error) {
+		img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+		var encoded bytes.Buffer
+		if err := png.Encode(&encoded, img); err != nil {
+			return strategy.Frame{}, err
+		}
+		return strategy.Frame{Width: 1, Height: 1, Bytes: encoded.Bytes(), Timestamp: time.Unix(0, 0).UTC()}, nil
+	}
+	return &clone
+}
 
 // Enumerate exposes the authenticated local desktop as one stable target when
 // the configured display has produced a complete capture. A desktop is a

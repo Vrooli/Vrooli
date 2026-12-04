@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -12,6 +13,27 @@ import (
 	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
 )
+
+type screenErrorAfterEffectFixture struct {
+	*semanticScreenFixture
+}
+
+func (s *screenErrorAfterEffectFixture) SetScreenState(_ context.Context, state string) error {
+	s.calls = append(s.calls, state)
+	s.state.ScreenState = state
+	return errors.New("transport closed after dispatch")
+}
+
+func outcomeFor(t *testing.T, result ScreenResult, action string) OperationOutcome {
+	t.Helper()
+	for _, outcome := range result.Outcomes {
+		if outcome.Action == action {
+			return outcome
+		}
+	}
+	t.Fatalf("missing %q outcome in %+v", action, result.Outcomes)
+	return OperationOutcome{}
+}
 
 func TestScreenOnConditionRequiresPositiveState(t *testing.T) {
 	svc := &Service{}
@@ -83,6 +105,51 @@ func TestReadyHomeIsExplicitAndRequiresForegroundEvidence(t *testing.T) {
 	}
 }
 
+func TestReadyHomeReadbackSeparatesAppliedAdapterErrorFromAcceptance(t *testing.T) {
+	base := &semanticScreenFixture{Strategy: fakes.New("home-error-fixture", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: "com.example.app"}}
+	adapter := &homeScreenFixture{semanticScreenFixture: base, observed: "com.example.home", homeErr: errors.New("transport closed after home dispatch"), applyHomeError: true}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	result, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: "ready", Home: true})
+	require.NoError(t, err)
+	require.Equal(t, "verified", result.Status)
+	home := outcomeFor(t, result, "home")
+	ready := outcomeFor(t, result, "ready")
+	require.Equal(t, "matching", ready.ObservationStatus)
+	require.Equal(t, "verified", ready.PostconditionStatus)
+	require.Equal(t, "adapter_error", home.DispatchStatus)
+	require.Equal(t, "matching", home.ObservationStatus)
+	require.Equal(t, "verified", home.PostconditionStatus)
+	require.Equal(t, "unproven", home.CausalityStatus)
+	require.Equal(t, "com.example.home", result.After.ForegroundPackage)
+	require.Contains(t, result.Detail, "acceptance is uncertain")
+	require.Equal(t, 1, adapter.calls, "Home command must not be replayed after an adapter error")
+	require.Len(t, svc.Audit(), 1)
+	require.Equal(t, "failed", svc.Audit()[0].Outcome, "audit preserves the adapter outcome separately from verified current state")
+}
+
+func TestReadyHomeAdapterErrorWithUnmatchedForegroundRemainsUnverified(t *testing.T) {
+	base := &semanticScreenFixture{Strategy: fakes.New("home-error-unapplied-fixture", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: "com.example.app"}}
+	adapter := &homeScreenFixture{semanticScreenFixture: base, observed: "com.example.home", homeErr: errors.New("transport closed before home dispatch")}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	result, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: "ready", Home: true})
+	require.NoError(t, err)
+	require.Equal(t, "unverified", result.Status)
+	home := outcomeFor(t, result, "home")
+	ready := outcomeFor(t, result, "ready")
+	require.Equal(t, "matching", ready.ObservationStatus)
+	require.Equal(t, "verified", ready.PostconditionStatus)
+	require.Equal(t, "adapter_error", home.DispatchStatus)
+	require.Equal(t, "mismatching", home.ObservationStatus)
+	require.Equal(t, "failed", home.PostconditionStatus)
+	require.Equal(t, "com.example.app", result.After.ForegroundPackage)
+	require.Contains(t, result.Detail, "acceptance is uncertain")
+	require.Equal(t, 1, adapter.calls, "Home command must not be replayed after an adapter error")
+}
+
 func TestReadyDismissesOnlyWhenVerifiedUnlocked(t *testing.T) {
 	for _, secure := range []bool{false, true} {
 		t.Run(fmt.Sprintf("secure_%v", secure), func(t *testing.T) {
@@ -130,7 +197,7 @@ func TestScreenFlowWaitsForObservedTransitionWithoutRepeatingInput(t *testing.T)
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
 	require.Equal(t, 1, fixture.calls)
-	require.Equal(t, 2, fixture.reads)
+	require.Equal(t, 2, fixture.reads, "one pre-dispatch state read plus one successful post-dispatch readback")
 }
 
 func TestSemanticScreenOperationsVerifyStateAndReleaseLease(t *testing.T) {
@@ -144,6 +211,14 @@ func TestSemanticScreenOperationsVerifyStateAndReleaseLease(t *testing.T) {
 		result, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: tc.op})
 		require.NoError(t, err)
 		require.Equal(t, "verified", result.Status)
+		screen := outcomeFor(t, result, "screen-"+tc.op)
+		if tc.op == "ready" {
+			require.Equal(t, "not_attempted", screen.DispatchStatus)
+		} else {
+			require.Equal(t, "acknowledged", screen.DispatchStatus)
+		}
+		require.Equal(t, "matching", screen.ObservationStatus)
+		require.Equal(t, "verified", screen.PostconditionStatus)
 		require.Equal(t, tc.want, result.After.ScreenState)
 		require.Len(t, adapter.calls, tc.calls)
 		require.Empty(t, svc.ListLiveSessions())
@@ -153,6 +228,127 @@ func TestSemanticScreenOperationsVerifyStateAndReleaseLease(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, "unavailable", result.Status)
 	require.Empty(t, svc.ListLiveSessions())
+}
+
+func TestSemanticScreenVerifiesStateAfterCommandReturnsErrorWithoutReplay(t *testing.T) {
+	base := &semanticScreenFixture{Strategy: fakes.New("screen-error-after-effect", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}}
+	adapter := &screenErrorAfterEffectFixture{semanticScreenFixture: base}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	result, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: "wake"})
+	require.NoError(t, err)
+	require.Equal(t, "verified", result.Status)
+	require.Equal(t, "on", result.After.ScreenState)
+	screen := outcomeFor(t, result, "screen-wake")
+	require.Equal(t, "adapter_error", screen.DispatchStatus)
+	require.Equal(t, "matching", screen.ObservationStatus)
+	require.Equal(t, "verified", screen.PostconditionStatus)
+	require.Equal(t, "unproven", screen.CausalityStatus)
+	require.Contains(t, result.Detail, "adapter reported a command error")
+	require.Equal(t, []string{"on"}, adapter.calls, "an uncertain dispatch must be verified without replaying the effect")
+	require.Len(t, svc.Audit(), 1)
+	require.Equal(t, "failed", svc.Audit()[0].Outcome, "audit records adapter command outcome separately from observed state")
+	require.Empty(t, svc.ListLiveSessions())
+}
+
+func TestScreenFlowVerifiesStateAfterCommandReturnsErrorWithoutReplay(t *testing.T) {
+	base := &semanticScreenFixture{Strategy: fakes.New("screen-flow-error-after-effect", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}}
+	adapter := &screenErrorAfterEffectFixture{semanticScreenFixture: base}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	flow := Flow{Transport: "usb", Steps: []Step{{ID: "wake", Kind: "screen", Target: "wake", Postconditions: []Condition{{Kind: "screen-on"}}}}}
+
+	result, err := svc.Run(context.Background(), flow, "target", "test")
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition, "an adapter error remains an operation failure even when later state matches")
+	require.Equal(t, "on", adapter.state.ScreenState)
+	require.Equal(t, []string{"on"}, adapter.calls, "an uncertain dispatch must be verified without replaying the effect")
+	require.Equal(t, "failed", result.Chapters[0].Disposition)
+	require.Contains(t, result.Chapters[0].Message, "acceptance is uncertain")
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "adapter_error", result.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "matching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "verified", result.Chapters[0].Outcome.PostconditionStatus)
+	require.Equal(t, "unproven", result.Chapters[0].Outcome.CausalityStatus)
+	require.Empty(t, svc.ListLiveSessions())
+}
+
+func TestScreenOutcomesUseOneVocabularyAcrossDirectAndFlowRoutes(t *testing.T) {
+	for _, route := range []string{"direct", "flow"} {
+		t.Run(route, func(t *testing.T) {
+			base := &semanticScreenFixture{Strategy: fakes.New("screen-cross-route-"+route, strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}}
+			adapter := &screenErrorAfterEffectFixture{semanticScreenFixture: base}
+			svc := New(strategyregistry.New(adapter))
+			svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+			var outcome OperationOutcome
+			if route == "direct" {
+				result, err := svc.Screen(context.Background(), ScreenRequest{Device: "target", Operation: "wake"})
+				require.NoError(t, err)
+				outcome = outcomeFor(t, result, "screen-wake")
+			} else {
+				flow := Flow{Transport: "usb", Steps: []Step{{ID: "wake", Kind: "screen", Target: "wake", Postconditions: []Condition{{Kind: "screen-on"}}}}}
+				result, err := svc.Run(context.Background(), flow, "target", "test")
+				require.NoError(t, err)
+				require.Equal(t, "failed", result.Disposition)
+				require.NotNil(t, result.Chapters[0].Outcome)
+				outcome = *result.Chapters[0].Outcome
+			}
+			require.Equal(t, "adapter_error", outcome.DispatchStatus)
+			require.Equal(t, "matching", outcome.ObservationStatus)
+			require.Equal(t, "verified", outcome.PostconditionStatus)
+			require.Equal(t, "unproven", outcome.CausalityStatus)
+			require.Equal(t, []string{"on"}, adapter.calls, "neither route may replay an effect after an uncertain adapter result")
+		})
+	}
+}
+
+func TestScreenFlowAcknowledgementWithoutObservedPostconditionDoesNotPass(t *testing.T) {
+	adapter := &semanticScreenFixture{Strategy: fakes.New("screen-ack-without-effect", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}, ignore: true}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	flow := Flow{Transport: "usb", Steps: []Step{{ID: "wake", Kind: "screen", Target: "wake", Postconditions: []Condition{{Kind: "screen-on"}}}}}
+	result, err := svc.Run(context.Background(), flow, "target", "test")
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition)
+	require.Equal(t, []string{"on"}, adapter.calls, "an acknowledged effect is never replayed merely because readback did not arrive")
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "acknowledged", result.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "mismatching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "failed", result.Chapters[0].Outcome.PostconditionStatus)
+}
+
+func TestScreenFlowWithoutDeclaredPostconditionStillRequiresReadback(t *testing.T) {
+	adapter := &semanticScreenFixture{Strategy: fakes.New("screen-no-postcondition", strategy.StatusAvailable, strategy.CapScreenControl), state: strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}, ignore: true}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	flow := Flow{Transport: "usb", Steps: []Step{{ID: "wake", Kind: "screen", Target: "wake"}}}
+	result, err := svc.Run(context.Background(), flow, "target", "test")
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition, "a screen command without an explicit condition still requires typed state readback")
+	require.Equal(t, []string{"on"}, adapter.calls, "failed readback must not replay the effect")
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "acknowledged", result.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "mismatching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "failed", result.Chapters[0].Outcome.PostconditionStatus)
+}
+
+func TestScreenFlowDelayedSleepUsesSharedBoundedVerification(t *testing.T) {
+	adapter := &delayedScreenFixture{
+		Strategy:  fakes.New("screen-flow-delayed-sleep", strategy.StatusAvailable, strategy.CapScreenControl),
+		offAtRead: 18, // More than the old flow wait window; still inside shared sleep budget.
+	}
+	svc := New(strategyregistry.New(adapter))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	flow := Flow{Transport: "usb", Steps: []Step{{ID: "sleep", Kind: "screen", Target: "sleep", Postconditions: []Condition{{Kind: "screen-off"}}}}}
+	result, err := svc.Run(context.Background(), flow, "target", "test")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	require.Equal(t, 1, adapter.calls, "delayed readback must not replay sleep")
+	require.Equal(t, 18, adapter.reads)
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "matching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "verified", result.Chapters[0].Outcome.PostconditionStatus)
 }
 
 func TestSemanticScreenRejectsUnverifiedResult(t *testing.T) {

@@ -27,6 +27,7 @@ type DiscoveredService struct {
 	Port             int               `json:"port,omitempty"`
 	TXT              map[string]string `json:"txt,omitempty"`
 	IdentityKey      string            `json:"identity_key,omitempty"`
+	IdentityKind     string            `json:"identity_kind,omitempty"`
 	Paired           bool              `json:"paired"`
 	PairingAvailable bool              `json:"pairing_available"`
 }
@@ -63,7 +64,7 @@ func (s *Service) DiscoverLAN(ctx context.Context) ([]DiscoveredService, error) 
 					if identity == "" {
 						identity = strings.TrimSpace(device.Serial)
 					}
-					services = append(services, DiscoveredService{StrategyID: id, Transport: "android-tv-remote", Service: device.Service, ID: "android-tv:" + identity, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, Paired: paired, PairingAvailable: pairingAvailable})
+					services = append(services, DiscoveredService{StrategyID: id, Transport: "android-tv-remote", Service: device.Service, ID: "android-tv:" + identity, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, Paired: paired, PairingAvailable: pairingAvailable})
 				}
 			}
 		case "google-cast":
@@ -77,7 +78,7 @@ func (s *Service) DiscoverLAN(ctx context.Context) ([]DiscoveredService, error) 
 					continue
 				}
 				for _, device := range devices {
-					services = append(services, DiscoveredService{StrategyID: id, Transport: "google-cast", Service: device.Service, ID: device.ID, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, PairingAvailable: pairingAvailable})
+					services = append(services, DiscoveredService{StrategyID: id, Transport: "google-cast", Service: device.Service, ID: device.ID, Name: device.Name, Model: device.Model, Endpoint: device.Endpoint, Address: device.Address, Port: device.Port, TXT: device.TXT, IdentityKey: device.IdentityKey, IdentityKind: device.IdentityKind, PairingAvailable: pairingAvailable})
 				}
 			}
 		}
@@ -294,7 +295,7 @@ func (s *Service) materializePairingDiscovery(ctx context.Context, deviceID stri
 		return s.devices.UpsertIdentity(devicedomain.Record{
 			ID:           service.ID,
 			IdentityKey:  service.IdentityKey,
-			IdentityKind: "bluetooth-mac",
+			IdentityKind: service.IdentityKind,
 			Name:         service.Name,
 			Kind:         "physical",
 			Serial:       serial,

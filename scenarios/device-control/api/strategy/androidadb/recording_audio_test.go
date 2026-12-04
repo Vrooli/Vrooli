@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,6 +25,134 @@ func TestAudioCaptureStatusRequiresState(t *testing.T) {
 	require.ErrorContains(t, err, "no state")
 	_, err = decodeAudioCaptureStatus([]byte(`{`))
 	require.Error(t, err)
+}
+
+func TestProjectedVideoStatusRequiresPrimaryProducerCounterConsistency(t *testing.T) {
+	status, err := decodeAudioCaptureStatus([]byte(`{"state":"stopped","first_video_elapsed_nanos":900,"video_width":1080,"video_height":1920,"primary_drop_counter_source":"android-mediaprojection-image-reader-to-mediacodec","primary_drop_counter_scope":"primary_video_encoder","source_frames":90,"submitted_frames":89,"encoded_frames":87,"dropped_frames":3}`))
+	require.NoError(t, err)
+	require.NoError(t, validateProjectedVideoCounters(status))
+
+	status.DroppedFrames = 2
+	require.ErrorContains(t, validateProjectedVideoCounters(status), "internally consistent")
+	status.DroppedFrames = 3
+	status.PrimaryCounterSource = "encoded-pts"
+	require.ErrorContains(t, validateProjectedVideoCounters(status), "internally consistent")
+
+	unknown, err := decodeAudioCaptureStatus([]byte(`{"state":"stopped","first_video_elapsed_nanos":900,"video_width":1080,"video_height":1920,"primary_drop_counter_source":"android-mediaprojection-image-reader-to-mediacodec","primary_drop_counter_scope":"primary_video_encoder","source_frames":90,"submitted_frames":89,"encoded_frames":87}`))
+	require.NoError(t, err)
+	require.False(t, unknown.PrimaryCountersAvailable, "a missing dropped counter must remain unknown rather than zero")
+	require.ErrorContains(t, validateProjectedVideoCounters(unknown), "internally consistent")
+}
+
+func TestStopProjectionCaptureCarriesPrimaryVideoAndAudioArtifacts(t *testing.T) {
+	runner := &scriptedRunner{responses: map[string][]byte{}}
+	adapter := NewWithRunner(runner, "phone")
+	sessionID := "android-recording-123"
+	status := `{"state":"stopped","capture_start_elapsed_nanos":100,"first_sample_elapsed_nanos":110,"first_video_elapsed_nanos":120,"video_width":1080,"video_height":1920,"primary_drop_counter_source":"android-mediaprojection-image-reader-to-mediacodec","primary_drop_counter_scope":"primary_video_encoder","source_frames":90,"submitted_frames":89,"encoded_frames":87,"dropped_frames":3,"peak":1,"rms_dbfs":-60}`
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/status.json"))] = []byte(status)
+	wave := append([]byte("RIFF"), make([]byte, 40)...)
+	copy(wave[8:12], []byte("WAVE"))
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/playback.wav"))] = wave
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/recording.mp4"))] = []byte("measured projected video artifact")
+
+	capture, err := adapter.stopProjectionCapture(context.Background(), sessionID)
+	require.NoError(t, err)
+	require.Equal(t, wave, capture.Audio)
+	require.Equal(t, []byte("measured projected video artifact"), capture.Video)
+	require.Equal(t, 90, capture.Status.SourceFrames)
+	require.Equal(t, 87, capture.Status.EncodedFrames)
+	require.Equal(t, 3, capture.Status.DroppedFrames)
+	require.Equal(t, "android-mediaprojection-image-reader-to-mediacodec", capture.Status.PrimaryCounterSource)
+}
+
+func TestProjectedRecordingStopReturnsCountedVideoProducerArtifact(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	require.NoError(t, err)
+	dir := t.TempDir()
+	videoPath, audioPath := filepath.Join(dir, "video.mp4"), filepath.Join(dir, "audio.wav")
+	for _, args := range [][]string{
+		{"-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=10:d=1", "-c:v", "libx264", "-y", videoPath},
+		{"-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1", "-ac", "2", "-c:a", "pcm_s16le", "-y", audioPath},
+	} {
+		output, runErr := exec.Command(ffmpeg, args...).CombinedOutput()
+		require.NoError(t, runErr, string(output))
+	}
+	video, err := os.ReadFile(videoPath)
+	require.NoError(t, err)
+	wave, err := os.ReadFile(audioPath)
+	require.NoError(t, err)
+
+	const sessionID = "android-recording-456"
+	runner := &scriptedRunner{responses: map[string][]byte{}}
+	adapter := NewWithRunner(runner, "phone")
+	status := `{"state":"stopped","first_sample_elapsed_nanos":1000000000,"first_video_elapsed_nanos":1020000000,"video_width":64,"video_height":64,"primary_drop_counter_source":"android-mediaprojection-image-reader-to-mediacodec","primary_drop_counter_scope":"primary_video_encoder","source_frames":10,"submitted_frames":10,"encoded_frames":9,"dropped_frames":1,"peak":1200,"rms_dbfs":-31.0}`
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/status.json"))] = []byte(status)
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/playback.wav"))] = wave
+	runner.responses[commandKey(adapter.args("exec-out", "cat", audioCaptureDirectory(sessionID)+"/recording.mp4"))] = video
+
+	keepAliveDone, screenshotDone := make(chan struct{}), make(chan struct{})
+	close(keepAliveDone)
+	close(screenshotDone)
+	handle := strategy.RecordingHandle{ID: sessionID, StartedAt: time.Now().Add(-time.Second), ClaimClass: strategy.ClaimTransition}
+	adapter.recordings[sessionID] = activeRecording{
+		handle: handle, path: audioCaptureDirectory(sessionID) + "/recording.mp4", projectedVideo: true,
+		audioSessionID: sessionID, priorStayAwake: "1", priorTimeout: "null",
+		keepAliveStop: make(chan struct{}), keepAliveDone: keepAliveDone,
+		screenshotStop: make(chan struct{}), screenshotDone: screenshotDone,
+		screenshots: &recordingScreenshots{windowStartedAt: time.Now().Add(-time.Second)},
+	}
+
+	artifact, err := adapter.StopRecording(context.Background(), handle)
+	require.NoError(t, err)
+	require.Equal(t, "media-projection", artifact.Method)
+	require.Equal(t, "android-mediaprojection-image-reader-to-mediacodec", artifact.PrimaryDropCounterSource)
+	require.Equal(t, "primary_video_encoder", artifact.PrimaryDropCounterScope)
+	require.NotNil(t, artifact.SourceFrames)
+	require.Equal(t, 10, *artifact.SourceFrames)
+	require.NotNil(t, artifact.DroppedFrames)
+	require.Equal(t, 1, *artifact.DroppedFrames)
+	require.NotEmpty(t, artifact.Bytes)
+	require.Zero(t, countCalls(runner, "adb -s phone shell screenrecord --bit-rate 1000000 /data/local/tmp/"+sessionID+".mp4"), "the uncounted screenrecord producer must not run for this path")
+}
+
+func commandKey(args []string) string {
+	return strings.Join(append([]string{"adb"}, args...), " ")
+}
+
+func TestAudioCaptureLevelMetricsPreserveMeasuredAndUnknownValues(t *testing.T) {
+	status, err := decodeAudioCaptureStatus([]byte(`{"state":"stopped","first_sample_elapsed_nanos":123,"peak":8192,"rms_dbfs":-18.5}`))
+	require.NoError(t, err)
+	state, reason, rms, peak := audioLevelMetrics(status)
+	require.Equal(t, "measured", state)
+	require.Empty(t, reason)
+	require.NotNil(t, rms)
+	require.Equal(t, -18.5, *rms)
+	require.NotNil(t, peak)
+	require.Equal(t, 8192, *peak)
+
+	status, err = decodeAudioCaptureStatus([]byte(`{"state":"stopped","first_sample_elapsed_nanos":123}`))
+	require.NoError(t, err)
+	state, reason, rms, peak = audioLevelMetrics(status)
+	require.Equal(t, "unknown", state)
+	require.NotEmpty(t, reason)
+	require.Nil(t, rms)
+	require.Nil(t, peak)
+
+	status, err = decodeAudioCaptureStatus([]byte(`{"state":"stopped","peak":null,"rms_dbfs":-18.5}`))
+	require.NoError(t, err)
+	state, reason, rms, peak = audioLevelMetrics(status)
+	require.Equal(t, "unknown", state)
+	require.NotEmpty(t, reason)
+	require.Nil(t, rms)
+	require.Nil(t, peak)
+
+	status, err = decodeAudioCaptureStatus([]byte(`{"state":"stopped","peak":32769,"rms_dbfs":-18.5}`))
+	require.NoError(t, err)
+	state, reason, rms, peak = audioLevelMetrics(status)
+	require.Equal(t, "unknown", state)
+	require.NotEmpty(t, reason)
+	require.Nil(t, rms)
+	require.Nil(t, peak)
 }
 
 func TestAudioCaptureConsentTimeoutExplainsTheDeviceAction(t *testing.T) {

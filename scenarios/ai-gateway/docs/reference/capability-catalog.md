@@ -78,8 +78,9 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `summarize.faithful` | typed_value | 120000 | 1 |
 | `ux.visual-critique` | typed_value | 90000 | 1 |
 | `write.default` | typed_value | 240000 | 4 |
-| `write.diverse` | typed_value | 300000 | 4 |
+| `write.diverse` | typed_value | 300000 | 5 |
 | `write.git_control_tower_release` | typed_value | 600000 | 1 |
+| `write.human` | typed_value | 240000 | 5 |
 
 ## Providers
 
@@ -91,6 +92,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `openrouter` | openai-compatible | remote | yes | yes |
 | `orcarouter` | openai-compatible | remote | yes | no |
 | `pii-detector` | pii-detector | local | no | no |
+| `prose` | openai-compatible | remote | yes | no |
 | `subq` | openai-compatible | remote | yes | no |
 
 ## Role to Candidate Matrix
@@ -190,9 +192,15 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `write.default` | `lpbs` | `write.default` | Subscription-backed metered fallback when local and operator BYOK routes are unavailable. (role `write.default`, provider `lpbs`) |
 | `write.diverse` | `openrouter` | `write.diverse` | A k-candidate response is neither short nor cheap, and diversity gain scales with model capability; this is the rung the technique is designed for. |
 | `write.diverse` | `orcarouter` | `write.default` | Hosted OrcaRouter diversity fallback at a different gateway. |
+| `write.diverse` | `prose` | `write.diverse` | Hosted Prose fallback after the diversity-tuned rung; Prose supports one choice per request, so the candidate set is enumerated inside the instruction. |
 | `write.diverse` | `lpbs` | `write.diverse` | Subscription-backed metered fallback, ordered ahead of the local rung because capability matters more than locality for this role specifically. |
 | `write.diverse` | `ollama` | `write.default` | Local last resort so a host with no credential still gets candidates rather than a failure. Expect measurably lower diversity here; the role's own description says so. |
 | `write.git_control_tower_release` | `ollama` | `write.default` | Use the local writing model for a confidential release packet; the longer CPU deadline belongs to release generation. |
+| `write.human` | `prose` | `write.human` | Prose is the writing model this role exists for; the concrete model stays a resource policy decision. |
+| `write.human` | `openrouter` | `write.default` | General hosted prose fallback when Prose has no credential, no access, or no capacity. |
+| `write.human` | `orcarouter` | `write.default` | Additional hosted prose fallback. |
+| `write.human` | `lpbs` | `write.default` | Subscription-backed metered fallback when local and operator BYOK routes are unavailable. (role `write.human`, provider `lpbs`) |
+| `write.human` | `ollama` | `write.default` | Local last resort for a host that keeps all reader-facing text on the machine. |
 
 ## Semantic Escalation Candidates (Caller Opt-In)
 

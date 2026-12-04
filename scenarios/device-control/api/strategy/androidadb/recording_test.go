@@ -27,6 +27,39 @@ func TestRecordingFallbackSamplesStayBoundedAndKeepTimeline(t *testing.T) {
 	require.Len(t, samples.frames, before, "a frame larger than the entire budget cannot be retained")
 }
 
+func TestRecordingSamplerCountersAreWindowedAndInternallyConsistent(t *testing.T) {
+	start := time.Now()
+	samples := recordingScreenshots{windowStartedAt: start}
+	for i := 0; i < 3; i++ {
+		samples.recordAttempt()
+		samples.appendSample([]byte{byte(i), 1, 2, 3}, start.Add(time.Duration(i)*time.Second), 8)
+	}
+	samples.recordAttempt()
+	samples.recordCommandFailure()
+	samples.recordAttempt()
+	samples.recordRejectedFrame()
+	samples.endWindow()
+	stats := samples.counterSnapshot()
+	require.Equal(t, "android-adb-exec-out-screencap-png", stats.Source)
+	require.Equal(t, "auxiliary_recording_sampler", stats.Scope)
+	require.Equal(t, start, stats.WindowStartedAt)
+	require.False(t, stats.WindowEndedAt.Before(stats.WindowStartedAt))
+	require.Equal(t, 5, stats.Attempts)
+	require.Equal(t, 1, stats.CommandFailures)
+	require.Equal(t, 1, stats.RejectedFrames)
+	require.Equal(t, 3, stats.AcceptedFrames)
+	require.Equal(t, 1, stats.ThinnedFrames)
+	require.Equal(t, 2, stats.RetainedFrames)
+	require.Equal(t, stats.Attempts, stats.CommandFailures+stats.RejectedFrames+stats.AcceptedFrames)
+	require.Equal(t, stats.AcceptedFrames, stats.ThinnedFrames+stats.RetainedFrames)
+
+	var nextWindow recordingScreenshots
+	reset := nextWindow.counterSnapshot()
+	require.Equal(t, 0, reset.Attempts)
+	require.Equal(t, 0, reset.RetainedFrames)
+	require.Equal(t, stats.Source, reset.Source)
+}
+
 type cancelDuringRecordingSetup struct {
 	*processRunner
 	cancel             context.CancelFunc
@@ -108,6 +141,14 @@ func TestRecordingStopReportsArtifactAndRestoreSeparately(t *testing.T) {
 			require.True(t, runner.process.signaled, "host wrapper was signaled; this alone does not prove remote encoder termination")
 			if tc.artifactAvailable {
 				require.Equal(t, []byte("ftyp-video"), artifact.Bytes)
+				require.Empty(t, artifact.PrimaryDropCounterSource, "the current Android screenrecord adapter does not expose a primary input/drop counter")
+				require.Empty(t, artifact.PrimaryDropCounterScope)
+				require.Nil(t, artifact.SourceFrames)
+				require.Nil(t, artifact.DroppedFrames)
+				require.NotNil(t, artifact.AuxiliarySamplerCounters)
+				require.Equal(t, "android-adb-exec-out-screencap-png", artifact.AuxiliarySamplerCounters.Source)
+				require.Equal(t, artifact.AuxiliarySamplerCounters.Attempts, artifact.AuxiliarySamplerCounters.CommandFailures+artifact.AuxiliarySamplerCounters.RejectedFrames+artifact.AuxiliarySamplerCounters.AcceptedFrames)
+				require.Equal(t, artifact.AuxiliarySamplerCounters.AcceptedFrames, artifact.AuxiliarySamplerCounters.ThinnedFrames+artifact.AuxiliarySamplerCounters.RetainedFrames)
 			} else {
 				require.Empty(t, artifact.Bytes)
 			}

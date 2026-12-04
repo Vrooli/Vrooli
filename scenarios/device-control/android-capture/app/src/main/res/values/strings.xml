@@ -1,0 +1,3 @@
+<resources>
+    <string name="semantic_accessibility_description">Streams redacted screen control changes to Device Control over a local-only connection. Editable and password values are omitted.</string>
+</resources>

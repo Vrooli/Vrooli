@@ -27,6 +27,7 @@ scenario starts a separate listener process.
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 | `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy uses the existing same-host Web Console human write permission. A malformed policy denies all workspace Prepare requests. |
+| `DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED` | `false` | Experimental measurement switch for compressed semantic hierarchy capture. Android may omit non-important nodes, so keep it off by default and only enable it on an isolated candidate with matched semantic-assertion coverage. Set it in the scenario manifest's lifecycle environment; caller-shell variables do not propagate to scenario processes. |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect

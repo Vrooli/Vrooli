@@ -34,6 +34,10 @@
     "refreshCount_one": "Refreshed once",
     "serviceLabel": "Service:",
     "timestampLabel": "Timestamp:",
+    "identityTitle": "Build identity",
+    "selectedBuildIdentity": "Lifecycle selected build identity:",
+    "artifactBuildIdentity": "Embedded API source identity:",
+    "identityUnavailable": "Unavailable",
     "title": "API Health"
   },
   "layout": {

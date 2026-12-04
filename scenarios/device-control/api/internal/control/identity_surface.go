@@ -28,33 +28,18 @@ func (s *Service) MergeDevices(ctx context.Context, canonicalID, memberID, claim
 	if err != nil {
 		return Device{}, err
 	}
-	merged, err := s.devices.Merge(canonicalID, memberID, claim)
+	merged, err := s.devices.MergeWithPersistence(canonicalID, memberID, claim, func(merged devicedomain.Record, snapshot devicedomain.MergeSnapshot) error {
+		return s.persistIdentityMergeTransaction(ctx, canonicalID, memberID, merged, snapshot)
+	})
 	if err != nil {
 		return Device{}, err
 	}
-	snapshot, ok := s.devices.MergeSnapshot(canonicalID)
-	if !ok {
-		return Device{}, fmt.Errorf("merge history was not retained for %q", canonicalID)
-	}
-	if err := s.persistIdentityMerge(ctx, canonicalID, snapshot); err != nil {
-		return Device{}, err
-	}
-	if err := s.persistIdentityAlias(ctx, canonicalID, memberID); err != nil {
-		return Device{}, err
-	}
-	if err := s.persistIdentityClaims(ctx, merged); err != nil {
-		return Device{}, err
-	}
+	s.addAuditAlias(canonicalID, memberID)
 	_ = s.persistObservedTransportProfiles(ctx, merged)
 	s.mu.Lock()
 	if job := s.observerCancels[memberID]; job != nil {
 		job.stopping = true
 		job.cancel()
-	}
-	if s.db != nil {
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_identity_claims WHERE device_id = ?`, memberID)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transport_profiles WHERE device_id = ?`, memberID)
-		_, _ = s.db.ExecContext(ctx, `DELETE FROM device_control_transports WHERE device_id = ?`, memberID)
 	}
 	delete(s.transportStates, memberID)
 	for key, state := range s.transportProfiles {

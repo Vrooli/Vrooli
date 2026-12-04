@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	executiondomain "device-control/internal/execution"
 	"device-control/strategy"
 )
 
@@ -22,13 +23,14 @@ type LaunchAppRequest struct {
 }
 
 type LaunchAppResult struct {
-	DeviceID          string   `json:"device_id"`
-	App               string   `json:"app"`
-	Package           string   `json:"package,omitempty"`
-	Status            string   `json:"status"` // foreground_verified | launched_unverified | not_installed | failed
-	ForegroundPackage string   `json:"foreground_package,omitempty"`
-	Detail            string   `json:"detail,omitempty"`
-	NextActions       []string `json:"next_actions,omitempty"`
+	DeviceID          string           `json:"device_id"`
+	App               string           `json:"app"`
+	Package           string           `json:"package,omitempty"`
+	Status            string           `json:"status"` // foreground_verified | launched_unverified | not_installed | failed
+	ForegroundPackage string           `json:"foreground_package,omitempty"`
+	Detail            string           `json:"detail,omitempty"`
+	NextActions       []string         `json:"next_actions,omitempty"`
+	Outcome           OperationOutcome `json:"outcome"`
 }
 
 const (
@@ -95,6 +97,7 @@ func (s *Service) LaunchApp(ctx context.Context, request LaunchAppRequest) (resu
 		return LaunchAppResult{App: request.App, Status: "failed", Detail: err.Error()}, err
 	}
 	result = LaunchAppResult{DeviceID: device.ID, App: request.App, Status: "failed"}
+	result.Outcome = executiondomain.NewOperationOutcome("launch")
 	actor := firstNonEmpty(strings.TrimSpace(request.Actor), "app-launch")
 	var prepared []Chapter
 	if request.Wake {
@@ -140,28 +143,76 @@ func (s *Service) LaunchApp(ctx context.Context, request LaunchAppRequest) (resu
 		result.NextActions = []string{"Install the app on the device, or pass the exact package with: device-control device open " + device.ID + " --app <package>"}
 		return result, nil
 	}
-	if _, launchErr := lifecycle("launch", result.Package); launchErr != nil {
-		result.Detail = launchErr.Error()
+	_, launchErr := lifecycle("launch", result.Package)
+	if launchErr == nil {
+		result.Status = "launched_unverified"
+		result.Outcome.DispatchStatus = "acknowledged"
+	} else {
+		result.Outcome.DispatchStatus = "adapter_error"
+	}
+	verifyForeground := func(waitBeforeFirstRead bool) (bool, string) {
+		lastReadError := ""
+		for attempt := 0; attempt < launchVerifyAttempts; attempt++ {
+			if waitBeforeFirstRead || attempt > 0 {
+				select {
+				case <-ctx.Done():
+					return false, ctx.Err().Error()
+				case <-time.After(launchVerifyInterval):
+				}
+			}
+			foreground, fgErr := lifecycle("foreground-state", result.Package)
+			if fgErr != nil {
+				lastReadError = fgErr.Error()
+				result.Outcome.ObservationStatus = "unavailable"
+				continue
+			}
+			result.ForegroundPackage = observedForegroundPackage(foreground.Result)
+			result.Outcome.ObservationSource = "AppLifecycle.foreground-state"
+			result.Outcome.ObservedState = result.ForegroundPackage
+			if result.ForegroundPackage == result.Package {
+				result.Outcome.ObservationStatus = "matching"
+				result.Outcome.PostconditionStatus = "verified"
+				return true, ""
+			}
+			if result.ForegroundPackage == "" {
+				result.Outcome.ObservationStatus = "unavailable"
+				result.Outcome.PostconditionStatus = "unavailable"
+			} else {
+				result.Outcome.ObservationStatus = "mismatching"
+				result.Outcome.PostconditionStatus = "failed"
+			}
+		}
+		return false, lastReadError
+	}
+	// An adapter may lose its response after Android accepted the launch.
+	// Read the current foreground state once, without replaying the effect, and
+	// keep command acceptance uncertainty in the result even when the requested
+	// terminal state is present.
+	verified, readError := verifyForeground(launchErr == nil)
+	if verified {
+		result.Status = "foreground_verified"
+		result.Outcome.CausalityStatus = "unproven"
+		if launchErr != nil {
+			result.Detail = fmt.Sprintf("launch adapter returned an error (%v), but fresh foreground state verifies %s; command acceptance remains uncertain", launchErr, result.Package)
+		} else {
+			result.Detail = ""
+		}
 		return result, nil
 	}
-	result.Status = "launched_unverified"
-	for attempt := 0; attempt < launchVerifyAttempts; attempt++ {
-		select {
-		case <-ctx.Done():
-			result.Detail = ctx.Err().Error()
-			return result, nil
-		case <-time.After(launchVerifyInterval):
+	if launchErr != nil {
+		result.Status = "failed"
+		result.Detail = fmt.Sprintf("launch adapter returned an error: %v; foreground readback did not verify %s", launchErr, result.Package)
+		if readError != "" {
+			result.Detail += ": " + readError
 		}
-		foreground, fgErr := lifecycle("foreground-state", result.Package)
-		if fgErr != nil {
-			result.Detail = fgErr.Error()
-			continue
-		}
-		result.ForegroundPackage = observedForegroundPackage(foreground.Result)
-		if result.ForegroundPackage == result.Package {
-			result.Status, result.Detail = "foreground_verified", ""
-			return result, nil
-		}
+		return result, nil
+	}
+	if result.Outcome.ObservationStatus == "unavailable" {
+		result.Outcome.PostconditionStatus = "unavailable"
+	}
+	if readError != "" {
+		result.Detail = readError
+		return result, nil
 	}
 	if result.Detail == "" {
 		result.Detail = fmt.Sprintf("launch was acknowledged but the foreground package is %q", result.ForegroundPackage)

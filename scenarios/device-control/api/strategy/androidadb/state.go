@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"device-control/strategy"
@@ -19,6 +20,203 @@ func (a *Adapter) ReadScreenState(ctx context.Context) (strategy.DeviceState, er
 		return strategy.DeviceState{}, err
 	}
 	return strategy.DeviceState{ScreenState: screenState(string(power)), LockState: a.readLockState(ctx, nil)}, nil
+}
+
+// ReadAgentState avoids the broad diagnostics used by ReadState. It reads the
+// state fields needed by an active agent turn and reports each unavailable
+// field explicitly. Callers that need battery, thermal, properties or exact
+// rotation-restoration snapshots must use ReadState instead.
+func (a *Adapter) ReadAgentState(ctx context.Context) (strategy.DeviceState, error) {
+	return a.ReadAgentStateFields(ctx, strategy.AllAgentStateFields())
+}
+
+// ReadAgentStateFields samples only the requested agent fields. Unlike
+// ReadState, it never probes battery, thermal, wireless, window metrics, or
+// any transport other than this adapter's exact ADB serial.
+func (a *Adapter) ReadAgentStateFields(ctx context.Context, fields []string) (strategy.DeviceState, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	state := strategy.DeviceState{Unavailable: map[string]string{}}
+	requested := make(map[string]bool, len(fields))
+	valid := map[string]bool{
+		strategy.AgentStateFieldForegroundPackage: true,
+		strategy.AgentStateFieldScreenState:       true,
+		strategy.AgentStateFieldDisplayMetrics:    true,
+		strategy.AgentStateFieldOrientation:       true,
+		strategy.AgentStateFieldDreamState:        true,
+		strategy.AgentStateFieldLockState:         true,
+	}
+	for _, field := range fields {
+		field = strings.TrimSpace(field)
+		if field == "" {
+			continue
+		}
+		if !valid[field] {
+			state.Unavailable[field] = "unsupported agent state field"
+			continue
+		}
+		requested[field] = true
+	}
+	if len(requested) == 0 {
+		if len(state.Unavailable) == 0 {
+			state.Unavailable = nil
+		}
+		return state, nil
+	}
+	type request struct {
+		field string
+		args  []string
+	}
+	type result struct {
+		request
+		output []byte
+		err    error
+	}
+	run := func(probeCtx context.Context, args ...string) ([]byte, error) {
+		var output []byte
+		var err error
+		if bounded, ok := a.runner.(boundedRunner); ok {
+			output, err = bounded.RunBounded(probeCtx, "adb", 2*1024*1024, a.args(args...)...)
+		} else {
+			output, err = a.runner.Run(probeCtx, "adb", a.args(args...)...)
+		}
+		return output, err
+	}
+	allCore := []request{
+		{field: "foreground_package", args: []string{"shell", "dumpsys", "activity", "activities"}},
+		{field: "screen_state", args: []string{"shell", "dumpsys", "power"}},
+		{field: "display_metrics", args: []string{"shell", "wm", "size"}},
+		{field: "orientation", args: []string{"shell", "dumpsys", "input"}},
+		{field: "dream_state", args: []string{"shell", "dumpsys", "dreams"}},
+		{field: "lock_state", args: []string{"shell", "dumpsys", "window", "policy"}},
+	}
+	core := make([]request, 0, len(allCore))
+	for _, item := range allCore {
+		if requested[item.field] {
+			core = append(core, item)
+		}
+	}
+	results := make(chan result, len(core))
+	var workers sync.WaitGroup
+	for _, item := range core {
+		item := item
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			probeCtx := ctx
+			cancelProbe := func() {}
+			if item.field == "dream_state" {
+				probeCtx, cancelProbe = context.WithTimeout(ctx, 500*time.Millisecond)
+			}
+			defer cancelProbe()
+			output, err := run(probeCtx, item.args...)
+			results <- result{request: item, output: output, err: err}
+		}()
+	}
+	workers.Wait()
+	close(results)
+	outputs := make(map[string][]byte, len(core))
+	for item := range results {
+		if item.err != nil {
+			state.Unavailable[item.field] = "adb " + strings.Join(a.args(item.args...), " ")
+			continue
+		}
+		outputs[item.field] = item.output
+	}
+	if requested[strategy.AgentStateFieldForegroundPackage] {
+		activity := string(outputs[strategy.AgentStateFieldForegroundPackage])
+		state.ForegroundPackage = foregroundPackage(activity)
+		if state.ForegroundPackage == "" && activity != "" {
+			state.Unavailable[strategy.AgentStateFieldForegroundPackage] = "Android foreground activity was not recognized"
+		}
+	}
+	if requested[strategy.AgentStateFieldScreenState] {
+		power := string(outputs[strategy.AgentStateFieldScreenState])
+		state.ScreenState = screenState(power)
+		if state.ScreenState == "" && power != "" {
+			state.Unavailable[strategy.AgentStateFieldScreenState] = "Android display power state was not recognized"
+		}
+	}
+	if requested[strategy.AgentStateFieldDisplayMetrics] {
+		state.DisplayWidth, state.DisplayHeight = displaySize(string(outputs[strategy.AgentStateFieldDisplayMetrics]))
+		if state.DisplayWidth <= 0 || state.DisplayHeight <= 0 {
+			state.Unavailable[strategy.AgentStateFieldDisplayMetrics] = "Android display dimensions were not recognized"
+		}
+	}
+	if requested[strategy.AgentStateFieldOrientation] {
+		state.Orientation = orientation(string(outputs[strategy.AgentStateFieldOrientation]))
+		if state.Orientation == "" {
+			rotation, err := run(ctx, "shell", "settings", "get", "system", "user_rotation")
+			if err != nil {
+				state.Unavailable[strategy.AgentStateFieldOrientation] = "adb " + strings.Join(a.args("shell", "settings", "get", "system", "user_rotation"), " ")
+			} else {
+				state.Orientation = orientationValue(strings.TrimSpace(string(rotation)))
+			}
+		}
+		if state.Orientation == "" {
+			state.Unavailable[strategy.AgentStateFieldOrientation] = "Android display orientation was not recognized"
+		} else {
+			delete(state.Unavailable, strategy.AgentStateFieldOrientation)
+		}
+	}
+	if dreamOutput, found := outputs[strategy.AgentStateFieldDreamState]; requested[strategy.AgentStateFieldDreamState] && found {
+		state.DreamState, state.DreamComponent = dreamState(string(dreamOutput))
+		if state.DreamState == "unknown" {
+			state.Unavailable[strategy.AgentStateFieldDreamState] = "unrecognized adb dumpsys dreams output"
+		} else {
+			delete(state.Unavailable, strategy.AgentStateFieldDreamState)
+		}
+	}
+	if lockOutput, found := outputs[strategy.AgentStateFieldLockState]; requested[strategy.AgentStateFieldLockState] && found {
+		state.LockState = lockState(string(lockOutput))
+		if state.LockState == "" {
+			state.LockState = exactBooleanLockState(string(lockOutput))
+		}
+		if state.LockState != "" {
+			delete(state.Unavailable, "lock_state")
+		} else {
+			state.Unavailable[strategy.AgentStateFieldLockState] = "Android keyguard state was not recognized"
+		}
+	}
+	if requested[strategy.AgentStateFieldLockState] && state.LockState == "" && ctx.Err() == nil {
+		for _, command := range [][]string{
+			{"shell", "dumpsys", "keyguard"},
+			{"shell", "cmd", "statusbar", "is-keyguard-showing"},
+			{"shell", "dumpsys", "window"},
+		} {
+			output, err := run(ctx, command...)
+			if err != nil {
+				state.Unavailable[strategy.AgentStateFieldLockState] = "adb " + strings.Join(a.args(command...), " ")
+				if ctx.Err() != nil {
+					break
+				}
+				continue
+			}
+			state.LockState = lockState(string(output))
+			if state.LockState == "" {
+				state.LockState = exactBooleanLockState(string(output))
+			}
+			if state.LockState != "" {
+				delete(state.Unavailable, "lock_state")
+				break
+			}
+			state.Unavailable[strategy.AgentStateFieldLockState] = "Android keyguard state was not recognized"
+		}
+	}
+	if requested[strategy.AgentStateFieldOrientation] {
+		if state.Orientation == "" {
+			state.Unavailable[strategy.AgentStateFieldOrientation] = "Android display orientation was not recognized"
+		} else {
+			delete(state.Unavailable, strategy.AgentStateFieldOrientation)
+		}
+	}
+	if len(state.Unavailable) == 0 {
+		state.Unavailable = nil
+	}
+	if err := ctx.Err(); err != nil {
+		return state, fmt.Errorf("bounded Android agent-state observation: %w", err)
+	}
+	return state, nil
 }
 
 var displayRotationLine = regexp.MustCompile(`(?m)^[\t ]*(mRotation|mCurrentRotation)=([^\s]+)`)

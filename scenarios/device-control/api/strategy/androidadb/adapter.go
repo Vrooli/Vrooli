@@ -2,8 +2,10 @@ package androidadb
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"device-control/internal/androidartifact"
 	"device-control/internal/identity"
@@ -11,26 +13,106 @@ import (
 )
 
 type Adapter struct {
-	runner           Runner
-	serial           string
-	identitySerial   string
-	endpoint         string
-	transport        string
-	recordingMu      sync.Mutex
-	recordings       map[string]activeRecording
-	rendererID       func(context.Context, string) (string, error)
-	rendererTarget   func(context.Context, string) (string, string, error)
-	signingInspector androidartifact.APKSigningInspector
-	probes           *probeCache
+	runner                 Runner
+	serial                 string
+	identitySerial         string
+	endpoint               string
+	transport              string
+	compressedSemanticDump bool
+	recordingMu            sync.Mutex
+	recordings             map[string]activeRecording
+	rendererID             func(context.Context, string) (string, error)
+	rendererTarget         func(context.Context, string) (string, string, error)
+	signingInspector       androidartifact.APKSigningInspector
+	probes                 *probeCache
+	semanticChannels       *semanticChannelRegistry
+	semanticChannel        *semanticChannelState
+}
+
+// semanticChannelState belongs to one verified Android identity and is shared
+// by every short-lived adapter scope bound to that serial. Device Control asks
+// the registry for a scoped adapter on each operation; keeping the stream on a
+// scope-local Adapter silently turned a persistent channel into one connection
+// per operation.
+type semanticChannelState struct {
+	forwardMu         sync.Mutex
+	forwardPort       string
+	forwardRemoveArgs []string
+	retryAfter        time.Time
+	streamMu          sync.Mutex
+	observeMu         sync.Mutex
+	stream            *semanticEventStream
+	streamUsed        time.Time
+}
+
+type semanticChannelRegistry struct {
+	mu     sync.Mutex
+	states map[string]*semanticChannelState
+}
+
+func newSemanticChannelRegistry() *semanticChannelRegistry {
+	return &semanticChannelRegistry{states: make(map[string]*semanticChannelState)}
+}
+
+func (r *semanticChannelRegistry) forIdentity(identity string) *semanticChannelState {
+	identity = strings.TrimSpace(identity)
+	if identity == "" {
+		return &semanticChannelState{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if state := r.states[identity]; state != nil {
+		return state
+	}
+	state := &semanticChannelState{}
+	r.states[identity] = state
+	return state
+}
+
+func (r *semanticChannelRegistry) allStates() []*semanticChannelState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	keys := make([]string, 0, len(r.states))
+	for key := range r.states {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	states := make([]*semanticChannelState, 0, len(keys))
+	for _, key := range keys {
+		states = append(states, r.states[key])
+	}
+	return states
+}
+
+func (a *Adapter) semanticIdentityKey() string {
+	if identity := strings.TrimSpace(a.identitySerial); identity != "" {
+		return "serial:" + identity
+	}
+	if serial := strings.TrimSpace(a.serial); serial != "" {
+		return "serial:" + serial
+	}
+	if endpoint := strings.TrimSpace(a.endpoint); endpoint != "" {
+		return "endpoint:" + endpoint
+	}
+	return ""
 }
 
 func newAdapter(runner Runner, serial string) *Adapter {
-	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache()}
+	channels := newSemanticChannelRegistry()
+	identity := ""
+	if strings.TrimSpace(serial) != "" {
+		identity = "serial:" + strings.TrimSpace(serial)
+	}
+	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache(), semanticChannels: channels, semanticChannel: channels.forIdentity(identity)}
 }
 
 type Config struct {
 	Serial               string
 	RequireDefaultServer bool
+	// CompressedSemanticDump opts into UIAutomator's compressed hierarchy for
+	// measurement. It remains disabled by default because Android may omit
+	// non-important nodes that a semantic controller expects.
+	CompressedSemanticDump bool
 }
 
 // New constructs an unbound ADB strategy. Production configuration is passed
@@ -38,7 +120,9 @@ type Config struct {
 func New() *Adapter { return NewWithConfig(Config{}) }
 
 func NewWithConfig(config Config) *Adapter {
-	return newAdapter(commandRunner{requireDefaultADBServer: config.RequireDefaultServer}, strings.TrimSpace(config.Serial))
+	adapter := newAdapter(commandRunner{requireDefaultADBServer: config.RequireDefaultServer}, strings.TrimSpace(config.Serial))
+	adapter.compressedSemanticDump = config.CompressedSemanticDump
+	return adapter
 }
 
 func NewWithRunner(r Runner, serial string) *Adapter {
@@ -47,16 +131,18 @@ func NewWithRunner(r Runner, serial string) *Adapter {
 
 func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 	serial = strings.TrimSpace(serial)
-	runner := a.runner
-	if scoped, ok := runner.(avdRunner); ok {
-		runner = scoped.Runner
+	adapter := a.newScope()
+	if scoped, ok := adapter.runner.(avdRunner); ok {
+		adapter.runner = scoped.Runner
 	}
-	transport := transportForSerial(serial)
+	adapter.serial, adapter.identitySerial = serial, serial
+	adapter.semanticChannel = adapter.semanticChannels.forIdentity(adapter.semanticIdentityKey())
+	adapter.transport = transportForSerial(serial)
 	if identity.IsAndroidAVD(serial) {
-		runner = avdRunner{Runner: runner, identity: serial}
-		transport = "emulator"
+		adapter.runner = avdRunner{Runner: adapter.runner, identity: serial}
+		adapter.transport = "emulator"
 	}
-	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transport, recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget, signingInspector: a.signingInspector, probes: a.probes}
+	return adapter
 }
 
 // NewNetworkTransport returns a fresh, unbound adapter that shares this
@@ -64,7 +150,7 @@ func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 // adapter to onboard a directly-addressable endpoint without mutating the shared
 // registry instance.
 func (a *Adapter) NewNetworkTransport() strategy.Strategy {
-	return &Adapter{runner: a.runner, recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget, probes: a.probes}
+	return a.newScope()
 }
 
 // RestoreWireless rebuilds an endpoint-bound adapter after the control
@@ -76,7 +162,20 @@ func (a *Adapter) RestoreWireless(endpoint string) strategy.Strategy {
 	if identity == "" {
 		identity = a.serial
 	}
-	return &Adapter{runner: a.runner, serial: identity, identitySerial: identity, endpoint: strings.TrimSpace(endpoint), transport: "wireless", recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget, probes: a.probes}
+	adapter := a.newScope()
+	adapter.serial, adapter.identitySerial = identity, identity
+	adapter.endpoint, adapter.transport = strings.TrimSpace(endpoint), "wireless"
+	adapter.semanticChannel = adapter.semanticChannels.forIdentity(adapter.semanticIdentityKey())
+	return adapter
+}
+
+func (a *Adapter) newScope() *Adapter {
+	return &Adapter{
+		runner: a.runner, compressedSemanticDump: a.compressedSemanticDump,
+		recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget,
+		signingInspector: a.signingInspector, probes: a.probes,
+		semanticChannels: a.semanticChannels, semanticChannel: a.semanticChannels.forIdentity(a.semanticIdentityKey()),
+	}
 }
 
 func (a *Adapter) ID() string { return "android-adb" }

@@ -174,11 +174,20 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	}
 	repromoted := false
 	if err := reconnector.ReconnectWireless(ctx); err != nil {
+		if ctx.Err() != nil {
+			return Device{}, err
+		}
 		usbAdapter, attempted, promoteErr := s.repromoteWirelessFromKnownUSB(ctx, record, adapter.ID())
 		if !attempted {
+			if stateErr := s.recordWirelessReconnectFailure(ctx, id, adapter.ID(), err); stateErr != nil {
+				return Device{}, fmt.Errorf("wireless reconnect failed (%v); could not record degraded route: %w", err, stateErr)
+			}
 			return Device{}, err
 		}
 		if promoteErr != nil {
+			if stateErr := s.recordWirelessReconnectFailure(ctx, id, adapter.ID(), promoteErr); stateErr != nil {
+				return Device{}, fmt.Errorf("wireless reconnect failed (%v); USB recovery failed (%v); could not record degraded route: %w", err, promoteErr, stateErr)
+			}
 			return Device{}, fmt.Errorf("wireless reconnect failed (%v); USB recovery promotion failed: %w", err, promoteErr)
 		}
 		adapter = usbAdapter
@@ -223,6 +232,90 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	updated := s.devices.UpsertIdentity(record)
 	s.mu.Unlock()
 	return deviceFromRecord(updated), nil
+}
+
+// recordWirelessReconnectFailure withdraws only the transport whose recovery
+// failed. The identity remains retained for diagnosis and later reconnect;
+// other recently observed transports remain eligible for their own route.
+func (s *Service) recordWirelessReconnectFailure(ctx context.Context, deviceID, strategyID string, cause error) error {
+	now := time.Now().UTC()
+	reason := "wireless reconnect failed: " + cause.Error()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, found := s.devices.Get(deviceID)
+	if !found {
+		return fmt.Errorf("device %q disappeared while recording reconnect failure", deviceID)
+	}
+	matched := false
+	for index := range record.Transports {
+		profile := &record.Transports[index]
+		if !strings.EqualFold(profile.Name, "wireless") || (strategyID != "" && profile.StrategyID != strategyID) {
+			continue
+		}
+		profile.Health = strategy.StatusUnavailable
+		profile.HealthReason = reason
+		profile.ObservedAt = now
+		profile.Capabilities = unavailableCapabilityMap(profile.Capabilities, reason)
+		matched = true
+	}
+	if !matched {
+		capabilities := map[string]strategy.Capability{}
+		if strings.EqualFold(record.Transport, "wireless") {
+			for _, capability := range record.Capabilities {
+				capabilities[capability.Name] = capability
+			}
+		}
+		record.Transports = append(record.Transports, strategy.DeviceTransport{
+			Name: "wireless", StrategyID: strategyID, Endpoint: record.Endpoint,
+			Health: strategy.StatusUnavailable, HealthReason: reason,
+			ObservedAt: now, Capabilities: unavailableCapabilityMap(capabilities, reason),
+		})
+	}
+	otherRouteAvailable := false
+	for _, profile := range record.Transports {
+		if strings.EqualFold(profile.Name, "wireless") || !profileAvailable(profile) {
+			continue
+		}
+		observedAt := profile.ObservedAt
+		if observedAt.IsZero() {
+			observedAt = record.ObservedAt
+		}
+		if recentRouteObservation(observedAt, now) {
+			otherRouteAvailable = true
+			break
+		}
+	}
+	record.ObservedAt = now
+	record.HealthReason = reason
+	if !otherRouteAvailable {
+		record.Status = strategy.StatusUnavailable
+		record.Health = "degraded"
+		record.Capabilities = unavailableCapabilities(record.Capabilities, reason)
+	} else {
+		// Preserve device-level readiness from another current route while
+		// making the failed wireless route visible as a degraded transport.
+		record.Status = strategy.StatusAvailable
+		record.Health = "degraded"
+	}
+	// Update the existing identity without re-merging the aggregate device
+	// health into each transport profile; UpsertIdentity would otherwise turn
+	// this failed wireless profile back into `degraded` and make it routable.
+	updated := s.devices.Upsert(record)
+	if err := s.persistObservedTransportProfiles(ctx, updated); err != nil {
+		return fmt.Errorf("persist degraded wireless transport profile: %w", err)
+	}
+	return nil
+}
+
+func unavailableCapabilityMap(capabilities map[string]strategy.Capability, reason string) map[string]strategy.Capability {
+	result := make(map[string]strategy.Capability, len(capabilities))
+	for name, capability := range capabilities {
+		capability.Status = strategy.StatusUnavailable
+		capability.Reason = reason
+		capability.NextAction = "Refresh Device Control transport inventory"
+		result[name] = capability
+	}
+	return result
 }
 
 // repromoteWirelessFromKnownUSB recovers legacy Android ADB-over-TCP after a

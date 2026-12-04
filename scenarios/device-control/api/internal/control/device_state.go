@@ -13,6 +13,17 @@ import (
 // ObserveSemantics returns a bounded, ephemeral accessibility snapshot under a
 // device lease. The snapshot is not retained as evidence or an action authority.
 func (s *Service) ObserveSemantics(ctx context.Context, deviceID, actor, leaseToken, transport string) (strategy.SemanticSnapshot, error) {
+	return s.observeSemantics(ctx, deviceID, actor, leaseToken, transport, false)
+}
+
+// ObserveSemanticsFresh is reserved for post-action verification. Adapters
+// with a request-correlated stream must return a sample requested after this
+// call began; other adapters retain their existing bounded observation path.
+func (s *Service) ObserveSemanticsFresh(ctx context.Context, deviceID, actor, leaseToken, transport string) (strategy.SemanticSnapshot, error) {
+	return s.observeSemantics(ctx, deviceID, actor, leaseToken, transport, true)
+}
+
+func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseToken, transport string, requireFreshSample bool) (strategy.SemanticSnapshot, error) {
 	if strings.TrimSpace(leaseToken) == "" {
 		if strings.TrimSpace(actor) == "" {
 			actor = "cli"
@@ -45,11 +56,137 @@ func (s *Service) ObserveSemantics(ctx context.Context, deviceID, actor, leaseTo
 	if !ok {
 		return strategy.SemanticSnapshot{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapSemanticTree, Operation: "observe"}
 	}
+	if requireFreshSample {
+		if fresh, supports := adapter.(interface {
+			ObserveSemanticsFresh(context.Context) (strategy.SemanticSnapshot, error)
+		}); supports {
+			return fresh.ObserveSemanticsFresh(probeCtx)
+		}
+	}
 	return observer.ObserveSemantics(probeCtx)
 }
 
 func (s *Service) ReadDeviceState(ctx context.Context, deviceID string) (strategy.DeviceState, error) {
 	return s.readDeviceState(ctx, deviceID, true)
+}
+
+// ReadDeviceStateOnTransport reads only the selected transport. It is for
+// latency-sensitive agent turns whose declaration already pins an authorized
+// route; broad diagnostic callers should continue to use ReadDeviceState.
+func (s *Service) ReadDeviceStateOnTransport(ctx context.Context, deviceID, transport string) (strategy.DeviceState, error) {
+	transport = strings.TrimSpace(transport)
+	if transport == "" {
+		return strategy.DeviceState{}, fmt.Errorf("an exact observed transport is required for hot-path state reads")
+	}
+	if _, found := s.devices.Get(deviceID); !found {
+		return strategy.DeviceState{}, fmt.Errorf("unknown or unavailable device %q", deviceID)
+	}
+	adapter, ok := s.strategyForFlow(deviceID, transport)
+	if !ok {
+		return strategy.DeviceState{}, fmt.Errorf("device transport %q unavailable", transport)
+	}
+	reader, ok := adapter.(strategy.StateReader)
+	if !ok {
+		return strategy.DeviceState{}, &strategy.AvailabilityError{
+			Reason:     fmt.Sprintf("selected transport %q does not expose a state reader", transport),
+			NextAction: "Use device-wide diagnostics when querying other transports is acceptable.",
+		}
+	}
+	state, err := reader.ReadState(ctx)
+	if err != nil {
+		return strategy.DeviceState{}, fmt.Errorf("read device state on selected transport %q: %w", transport, err)
+	}
+	if !hasObservedDeviceState(state) {
+		return state, &strategy.AvailabilityError{
+			Reason:     fmt.Sprintf("selected transport %q returned no usable state observation", transport),
+			NextAction: "Use device-wide diagnostics when querying other transports is acceptable.",
+		}
+	}
+	return state, nil
+}
+
+// ReadAgentStateOnTransport uses an adapter's bounded agent snapshot when it
+// is available. Other adapter types and entirely uninformative snapshots fall
+// back to the existing selected-transport/full-state behavior.
+func (s *Service) ReadAgentStateOnTransport(ctx context.Context, deviceID, transport string) (strategy.DeviceState, error) {
+	return s.ReadAgentStateFieldsOnTransport(ctx, deviceID, transport, strategy.AllAgentStateFields())
+}
+
+// ReadAgentStateFieldsOnTransport requests only a selected, typed subset from
+// the pinned route. If the adapter cannot satisfy the requested fields with
+// its bounded reader, it may use the full StateReader on that same route; it
+// never scans other device transports.
+func (s *Service) ReadAgentStateFieldsOnTransport(ctx context.Context, deviceID, transport string, fields []string) (strategy.DeviceState, error) {
+	state, _, err := s.readAgentStateFieldsOnTransport(ctx, deviceID, transport, fields)
+	return state, err
+}
+
+func (s *Service) readAgentStateFieldsOnTransport(ctx context.Context, deviceID, transport string, fields []string) (strategy.DeviceState, string, error) {
+	transport = strings.TrimSpace(transport)
+	if transport == "" {
+		return strategy.DeviceState{}, "", fmt.Errorf("an exact observed transport is required for hot-path agent-state reads")
+	}
+	if _, found := s.devices.Get(deviceID); !found {
+		return strategy.DeviceState{}, "", fmt.Errorf("unknown or unavailable device %q", deviceID)
+	}
+	adapter, ok := s.strategyForFlow(deviceID, transport)
+	if !ok {
+		return strategy.DeviceState{}, "", fmt.Errorf("device transport %q unavailable", transport)
+	}
+	if len(fields) == 0 {
+		return strategy.DeviceState{}, "not_required", nil
+	}
+	if reader, ok := adapter.(strategy.AgentStateFieldsReader); ok {
+		state, err := reader.ReadAgentStateFields(ctx, append([]string(nil), fields...))
+		if err != nil {
+			return strategy.DeviceState{}, "agent_fields", fmt.Errorf("read requested agent state fields on %q: %w", transport, err)
+		}
+		if hasObservedDeviceState(state) {
+			return state, "agent_fields", nil
+		}
+	}
+	reader, ok := adapter.(strategy.AgentStateReader)
+	if ok {
+		state, err := reader.ReadAgentState(ctx)
+		if err != nil {
+			return strategy.DeviceState{}, "agent_bounded", fmt.Errorf("read bounded agent state on selected transport %q: %w", transport, err)
+		}
+		if hasObservedDeviceState(state) {
+			return state, "agent_bounded", nil
+		}
+	}
+	// A terminal assertion that the bounded reader omitted can be checked with
+	// the exact selected route's full StateReader. Cross-transport diagnostics
+	// remain an explicit caller choice.
+	state, err := s.ReadDeviceStateOnTransport(ctx, deviceID, transport)
+	return state, "selected_transport_state", err
+}
+
+// readAgentOutcomeState keeps agent turns on the bounded state reader, paying
+// for the broader selected-transport diagnostic only when a required typed
+// terminal field is missing from that narrow observation.
+func (s *Service) readAgentOutcomeState(ctx context.Context, deviceID, transport, foregroundPackage, screenState string) (strategy.DeviceState, error) {
+	return s.readAgentOutcomeStateFields(ctx, deviceID, transport, foregroundPackage, screenState, strategy.AllAgentStateFields())
+}
+
+func (s *Service) readAgentOutcomeStateFields(ctx context.Context, deviceID, transport, foregroundPackage, screenState string, fields []string) (strategy.DeviceState, error) {
+	state, _, err := s.readAgentOutcomeStateFieldsWithPath(ctx, deviceID, transport, foregroundPackage, screenState, fields)
+	return state, err
+}
+
+func (s *Service) readAgentOutcomeStateFieldsWithPath(ctx context.Context, deviceID, transport, foregroundPackage, screenState string, fields []string) (strategy.DeviceState, string, error) {
+	state, path, err := s.readAgentStateFieldsOnTransport(ctx, deviceID, transport, fields)
+	if err != nil {
+		return state, path, err
+	}
+	needsForeground := strings.TrimSpace(foregroundPackage) != ""
+	needsScreen := strings.TrimSpace(screenState) != ""
+	if (needsForeground && (strings.TrimSpace(state.ForegroundPackage) == "" || strings.TrimSpace(state.Unavailable["foreground_package"]) != "")) ||
+		(needsScreen && (strings.TrimSpace(state.ScreenState) == "" || strings.TrimSpace(state.Unavailable["screen_state"]) != "")) {
+		state, err := s.ReadDeviceStateOnTransport(ctx, deviceID, transport)
+		return state, "selected_transport_terminal_readback", err
+	}
+	return state, path, nil
 }
 
 func (s *Service) readDeviceState(ctx context.Context, deviceID string, allowReconnect bool) (strategy.DeviceState, error) {

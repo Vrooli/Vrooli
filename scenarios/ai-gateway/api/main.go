@@ -205,6 +205,9 @@ func loadInferenceRuntime(db *database.RoutedDB, consentStore *privacyconsent.St
 			roleCatalog = rolecatalog.RoleCatalog{}
 		} else {
 			resourceRepository.SetRemoteConsentVerifier(consentStore)
+			if endpoint := strings.TrimSpace(os.Getenv("LPBS_METERED_INFERENCE_URL")); endpoint != "" {
+				resourceRepository.SetWebConsoleCreditsClient(providers.NewMeteredClient(providers.MeteredClientOptions{BaseURL: endpoint}))
+			}
 			inferenceRepository = resourceRepository
 		}
 	}

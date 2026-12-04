@@ -121,7 +121,7 @@ func (c *deviceConnect) ExecuteVolume(ctx context.Context, req *connect.Request[
 // CaptureDevice is the typed one-call capture binding. A capability gap is a
 // successful response that carries its next actions (decision D-010).
 func (c *deviceConnect) CaptureDevice(ctx context.Context, req *connect.Request[devicesv1.CaptureDeviceRequest]) (*connect.Response[devicesv1.CaptureDeviceResponse], error) {
-	result, err := c.h.service.Capture(ctx, internal.CaptureRequest{Device: req.Msg.Device, Actor: req.Msg.Actor, Kind: req.Msg.Kind, Seconds: int(req.Msg.Seconds), Package: req.Msg.Package, Wake: req.Msg.Wake, Home: req.Msg.Home})
+	result, err := c.h.service.Capture(ctx, internal.CaptureRequest{Device: req.Msg.Device, Actor: req.Msg.Actor, Kind: req.Msg.Kind, Seconds: int(req.Msg.Seconds), Package: req.Msg.Package, Wake: req.Msg.Wake, Home: req.Msg.Home, RequireAudio: req.Msg.RequireAudio})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -132,6 +132,12 @@ func (c *deviceConnect) CaptureDevice(ctx context.Context, req *connect.Request[
 	if len(result.Chapters) > 0 {
 		last := result.Chapters[len(result.Chapters)-1]
 		response.Message, response.FailureClass = last.Message, last.FailureClass
+		for i := len(result.Chapters) - 1; i >= 0; i-- {
+			if result.Chapters[i].Outcome != nil {
+				response.Outcome = flowOperationOutcomeProto(result.Chapters[i].Outcome)
+				break
+			}
+		}
 	}
 	return connect.NewResponse(response), nil
 }
@@ -141,7 +147,7 @@ func (c *deviceConnect) LaunchApp(ctx context.Context, req *connect.Request[devi
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewResponse(&devicesv1.LaunchAppResponse{Status: result.Status, DeviceId: result.DeviceID, Package: result.Package, ForegroundPackage: result.ForegroundPackage, Detail: result.Detail, NextAction: strings.Join(result.NextActions, "\n")}), nil
+	return connect.NewResponse(&devicesv1.LaunchAppResponse{Status: result.Status, DeviceId: result.DeviceID, Package: result.Package, ForegroundPackage: result.ForegroundPackage, Detail: result.Detail, NextAction: strings.Join(result.NextActions, "\n"), Outcome: deviceOperationOutcomeProto(result.Outcome)}), nil
 }
 
 func (c *deviceConnect) InstallApp(ctx context.Context, req *connect.Request[devicesv1.InstallAppRequest]) (*connect.Response[devicesv1.InstallAppResponse], error) {
@@ -149,7 +155,31 @@ func (c *deviceConnect) InstallApp(ctx context.Context, req *connect.Request[dev
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	return connect.NewResponse(&devicesv1.InstallAppResponse{Status: result.Status, DeviceId: result.DeviceID, Package: result.Package, VersionName: result.VersionName, VersionCode: result.VersionCode, Detail: result.Detail, LaunchStatus: result.LaunchStatus, ForegroundPackage: result.ForegroundPackage, NextAction: strings.Join(result.NextActions, "\n"), EvidenceIds: result.EvidenceIDs}), nil
+	return connect.NewResponse(&devicesv1.InstallAppResponse{Status: result.Status, DeviceId: result.DeviceID, Package: result.Package, VersionName: result.VersionName, VersionCode: result.VersionCode, Detail: result.Detail, LaunchStatus: result.LaunchStatus, ForegroundPackage: result.ForegroundPackage, NextAction: strings.Join(result.NextActions, "\n"), EvidenceIds: result.EvidenceIDs, InstallAccepted: result.Outcome.DispatchStatus == "acknowledged", ObservedPackage: result.ObservedPackage, ObservedVersionName: result.ObservedVersionName, ObservedVersionCode: result.ObservedVersionCode, PackageReadbackStatus: legacyPackageReadbackStatus(result.Outcome.ObservationStatus), Outcome: deviceOperationOutcomeProto(result.Outcome)}), nil
+}
+
+func legacyPackageReadbackStatus(status string) string {
+	switch status {
+	case "matching":
+		return "matching"
+	case "mismatching":
+		return "mismatch"
+	case "unavailable":
+		return "unavailable"
+	default:
+		return ""
+	}
+}
+
+func deviceOperationOutcomeProto(outcome internal.OperationOutcome) *sharedv1.OperationOutcome {
+	return &sharedv1.OperationOutcome{Action: outcome.Action, DispatchStatus: outcome.DispatchStatus, ObservationStatus: outcome.ObservationStatus, ObservationSource: outcome.ObservationSource, ObservedState: outcome.ObservedState, PostconditionStatus: outcome.PostconditionStatus, CausalityStatus: outcome.CausalityStatus}
+}
+
+func flowOperationOutcomeProto(outcome *internal.OperationOutcome) *sharedv1.OperationOutcome {
+	if outcome == nil {
+		return nil
+	}
+	return &sharedv1.OperationOutcome{Action: outcome.Action, DispatchStatus: outcome.DispatchStatus, ObservationStatus: outcome.ObservationStatus, ObservationSource: outcome.ObservationSource, ObservedState: outcome.ObservedState, PostconditionStatus: outcome.PostconditionStatus, CausalityStatus: outcome.CausalityStatus}
 }
 
 func volumeStruct(value any) *structpb.Struct {
@@ -307,13 +337,15 @@ func runResultProto(result internal.RunResult) *flowsv1.RunResult {
 		},
 	}
 	for _, ch := range result.Chapters {
-		chapter := &flowsv1.Chapter{Id: ch.ID, Title: ch.Title, Disposition: ch.Disposition, Message: ch.Message, EvidenceIds: ch.EvidenceIDs, FailureClass: ch.FailureClass, Attempts: int32(ch.Attempts)}
+		chapter := &flowsv1.Chapter{Id: ch.ID, Title: ch.Title, Disposition: ch.Disposition, Message: ch.Message, EvidenceIds: ch.EvidenceIDs, FailureClass: ch.FailureClass, Attempts: int32(ch.Attempts), Outcome: flowOperationOutcomeProto(ch.Outcome)}
 		if proof := ch.ArtifactInstall; proof != nil {
 			chapter.ArtifactInstall = &flowsv1.ArtifactInstallProof{
 				ImmutableRef: proof.ImmutableRef, ArtifactChecksum: proof.ArtifactChecksum, ApkChecksum: proof.APKChecksum,
 				PackageName: proof.PackageName, VersionName: proof.VersionName, VersionCode: proof.VersionCode,
 				InstallAccepted: proof.InstallAccepted, Installed: proof.Installed, InstalledVersion: proof.InstalledVersion,
 				PostInstallVerified: proof.PostInstallVerified, SigningCertificateSha256: proof.SigningCertificateSHA256,
+				InstalledSigningCertificateSha256: proof.InstalledSigningCertificateSHA256, InstalledVersionCode: proof.InstalledVersionCode,
+				PostErrorReadbackStatus: proof.PostErrorReadbackStatus, Outcome: flowOperationOutcomeProto(proof.Outcome),
 			}
 		}
 		out.Chapters = append(out.Chapters, chapter)

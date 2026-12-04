@@ -13,11 +13,119 @@ import (
 
 	authdomain "device-control/internal/auth"
 	"device-control/internal/evidence"
+	executiondomain "device-control/internal/execution"
 	internalflows "device-control/internal/flows"
 	sessionsdomain "device-control/internal/sessions"
 	"device-control/strategy"
 	"github.com/google/uuid"
 )
+
+func markOperationOutcomePersisted(outcome *OperationOutcome, referenceID string, satisfied bool) {
+	if outcome == nil {
+		return
+	}
+	outcome.ObservationStatus = "persisted"
+	outcome.ObservationSource = "evidence-store"
+	outcome.ObservedState = referenceID
+	outcome.CausalityStatus = "not_applicable"
+	if satisfied {
+		outcome.PostconditionStatus = "verified"
+	} else {
+		outcome.PostconditionStatus = "failed"
+	}
+}
+
+func verifyLifecycleFlowOutcome(ctx context.Context, adapter strategy.Strategy, action, packageName string, outcome *OperationOutcome, dispatchErr error) error {
+	if outcome == nil {
+		return dispatchErr
+	}
+	operation := map[string]string{"launch": "foreground-state", "install": "package-state", "home-set": "home-state"}[action]
+	if operation == "" {
+		return dispatchErr
+	}
+	if ctx.Err() != nil {
+		outcome.ObservationStatus = "unavailable"
+		outcome.PostconditionStatus = "unavailable"
+		if dispatchErr != nil {
+			return dispatchErr
+		}
+		return ctx.Err()
+	}
+	lifecycle, ok := adapter.(strategy.AppLifecycle)
+	if !ok {
+		outcome.ObservationStatus = "unavailable"
+		outcome.PostconditionStatus = "unavailable"
+		if dispatchErr != nil {
+			return dispatchErr
+		}
+		return fmt.Errorf("%s dispatch was acknowledged but the adapter cannot provide typed %s readback", action, operation)
+	}
+	state, readErr := lifecycle.AppLifecycle(ctx, strategy.AppLifecycleRequest{Operation: operation, Package: packageName})
+	outcome.ObservationSource = "AppLifecycle." + operation
+	if readErr != nil || state.Status != strategy.StatusAvailable {
+		outcome.ObservationStatus = "unavailable"
+		outcome.PostconditionStatus = "unavailable"
+		if dispatchErr != nil {
+			return fmt.Errorf("%s dispatch result is uncertain and %s readback is unavailable: %w", action, operation, dispatchErr)
+		}
+		if readErr != nil {
+			return fmt.Errorf("%s was acknowledged but %s readback failed: %w", action, operation, readErr)
+		}
+		return fmt.Errorf("%s was acknowledged but %s is unavailable: %s", action, operation, state.Reason)
+	}
+	matched := false
+	switch action {
+	case "launch":
+		observed := observedForegroundPackage(state)
+		outcome.ObservedState = observed
+		if observed == "" {
+			outcome.ObservationStatus = "unavailable"
+			outcome.PostconditionStatus = "unavailable"
+			if dispatchErr != nil {
+				return fmt.Errorf("launch dispatch result is uncertain and foreground-state readback is unavailable: %w", dispatchErr)
+			}
+			return fmt.Errorf("launch was acknowledged but foreground-state readback is unavailable")
+		}
+		matched = packageName != "" && observed == packageName
+	case "install":
+		outcome.ObservedState = state.Package
+		if state.Package == "" {
+			outcome.ObservationStatus = "unavailable"
+			outcome.PostconditionStatus = "unavailable"
+			if dispatchErr != nil {
+				return fmt.Errorf("install dispatch result is uncertain and package-state readback is unavailable: %w", dispatchErr)
+			}
+			return fmt.Errorf("install was acknowledged but package-state readback is unavailable")
+		}
+		matched = state.Installed && packageName != "" && state.Package == packageName
+	case "home-set":
+		outcome.ObservedState = state.HomeComponent
+		if state.HomeComponent == "" {
+			outcome.ObservationStatus = "unavailable"
+			outcome.PostconditionStatus = "unavailable"
+			if dispatchErr != nil {
+				return fmt.Errorf("home-set dispatch result is uncertain and home-state readback is unavailable: %w", dispatchErr)
+			}
+			return fmt.Errorf("home-set was acknowledged but home-state readback is unavailable")
+		}
+		observedPackage := strings.SplitN(state.HomeComponent, "/", 2)[0]
+		matched = packageName != "" && (state.HomeComponent == packageName || observedPackage == packageName)
+	}
+	if matched {
+		outcome.ObservationStatus = "matching"
+		outcome.PostconditionStatus = "verified"
+	} else {
+		outcome.ObservationStatus = "mismatching"
+		outcome.PostconditionStatus = "failed"
+	}
+	if dispatchErr != nil {
+		return fmt.Errorf("%s dispatch returned an error; acceptance remains uncertain after %s readback: %w", action, operation, dispatchErr)
+	}
+	if !matched {
+		return fmt.Errorf("%s was acknowledged but %s did not verify %s", action, operation, packageName)
+	}
+	return nil
+}
 
 func (s *Service) Run(ctx context.Context, flow Flow, deviceID, actor string) (RunResult, error) {
 	return s.execute(ctx, flow, deviceID, actor, Session{}, true, false)
@@ -66,7 +174,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		return RunResult{}, routeErr
 	}
 	flow.Transport = transport
-	strat, ok := s.strategyForFlow(deviceID, flow.Transport)
+	strat, ok := s.strategyForEffect(deviceID, flow.Transport)
 	if !ok {
 		if flow.Transport == "" {
 			return RunResult{}, fmt.Errorf("unknown device %q", deviceID)
@@ -194,6 +302,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 	}
 	recordingHandles := map[string]strategy.RecordingHandle{}
 	recordingAudioRequired := map[string]bool{}
+	var activeOutcome *OperationOutcome
 	recorder, hasRecorder := strat.(strategy.SessionRecorder)
 	markRecordingUncertain := func(handle strategy.RecordingHandle) {
 		if handle.ID == "" {
@@ -202,58 +311,59 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if _, exists := s.externalRecordings[handle.ID]; !exists {
-			s.externalRecordings[handle.ID] = externalRecording{DeviceID: deviceID, LeaseID: sess.ID, Actor: actor, Recorder: recorder, Handle: handle, State: stateUncertain}
+			s.externalRecordings[handle.ID] = externalRecording{DeviceID: deviceID, LeaseID: sess.ID, Actor: actor, Transport: flow.Transport, StrategyID: strat.ID(), Recorder: recorder, Handle: handle, State: stateUncertain}
 		}
 	}
-	storeRecording := func(step Step, artifact strategy.RecordingArtifact, requireAudio bool) error {
-		redacted, redactErr := evidence.CaptureWithPolicy(artifact.Bytes, "video/mp4", evidence.DefaultPolicy, flow.RedactSensitiveContent, flow.AllowUnredactedCapture, actor, nil)
-		if redactErr != nil {
-			return redactErr
+	storeRecording := func(step Step, artifact strategy.RecordingArtifact, requireAudio bool, captureStartedAt time.Time) error {
+		if !flow.RequestStartedAt.IsZero() {
+			captureStartedAt = flow.RequestStartedAt
 		}
-		frameCount, duration, effectiveFPS, measureErr := evidence.MeasureVideo(redacted.Bytes)
-		if measureErr != nil {
-			return measureErr
-		}
-		if artifact.Method == "screenshot-fallback" && artifact.EffectiveFPS > 0 && artifact.EffectiveFPS < effectiveFPS {
-			effectiveFPS = artifact.EffectiveFPS
-		}
-		artifact.FrameCount, artifact.Duration, artifact.EffectiveFPS = frameCount, duration, effectiveFPS
-		id := uuid.NewString()
 		class := evidence.ClaimClass(artifact.ClaimClass)
 		if class == "" {
 			class = evidence.ClaimClass(claimClassForStep(step))
 		}
-		ref, refErr := evidence.NewClaimedVideoReference(id, redacted.Bytes, redacted, artifact.Method, artifact.EffectiveFPS, class)
+		ref, refErr := s.persistRecordingEvidence(ctx, artifact, actor, deviceID, sess.ID, flow.Transport, strat.ID(), class, captureStartedAt, flow.RedactSensitiveContent, flow.AllowUnredactedCapture)
 		if refErr != nil {
-			return refErr
-		}
-		if refErr = s.persistRecording(ctx, id, redacted.Bytes, deviceID, sess.ID); refErr != nil {
 			return refErr
 		}
 		if requireAudio && (ref.AudioTrackPresent == nil || !*ref.AudioTrackPresent) {
 			ref.Disposition = evidence.DispositionDegraded
 			ref.DispositionReason = "requested audio track was absent or could not be verified"
 			result.Evidence = append(result.Evidence, ref)
+			markOperationOutcomePersisted(activeOutcome, ref.ID, false)
 			return &strategy.EvidenceUnavailableError{Reason: ref.DispositionReason}
 		}
 		minimumMS, _ := number(step.Arguments["minimum_duration_ms"])
+		frameCount := 0
+		duration := time.Duration(0)
+		if ref.Capture != nil {
+			if ref.Capture.FrameCount != nil {
+				frameCount = *ref.Capture.FrameCount
+			}
+			if ref.Capture.DurationMS != nil {
+				duration = time.Duration(*ref.Capture.DurationMS) * time.Millisecond
+			}
+		}
 		if class != evidence.ClaimStatic && (frameCount < 2 || minimumMS > 0 && duration < time.Duration(minimumMS)*time.Millisecond) {
 			ref.Disposition = evidence.DispositionDegraded
 			ref.DispositionReason = "recording is too short to establish the requested interval"
 			result.Evidence = append(result.Evidence, ref)
+			markOperationOutcomePersisted(activeOutcome, ref.ID, false)
 			return &strategy.EvidenceUnavailableError{Reason: fmt.Sprintf("recording contains %d frame(s) over %s; the requested interval was not observed", frameCount, duration)}
 		}
 		if ref.Disposition == evidence.DispositionDegraded {
 			result.Evidence = append(result.Evidence, ref)
+			markOperationOutcomePersisted(activeOutcome, ref.ID, false)
 			return &strategy.EvidenceUnavailableError{Reason: ref.DispositionReason}
 		}
 		result.Evidence = append(result.Evidence, ref)
+		markOperationOutcomePersisted(activeOutcome, ref.ID, true)
 		return nil
 	}
 	var previousFrame, lastFrame []byte
 	stepCausationID := ""
 	seenIdempotencyKeys := map[string]string{}
-	dispatch := func(stepctx context.Context, event strategy.Actuation) error {
+	dispatchRaw := func(stepctx context.Context, event strategy.Actuation) error {
 		if flow.SuppressActuation {
 			return nil
 		}
@@ -283,13 +393,16 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 			if !lifecycleOK {
 				return &strategy.UnsupportedCapabilityError{Capability: strategy.CapAppLifecycle, Operation: event.Action}
 			}
+			activeOutcome.DispatchStatus = "adapter_error"
 			lifecycleResult, lifecycleErr := lifecycle.AppLifecycle(stepctx, strategy.AppLifecycleRequest{Operation: event.Action, Package: event.Package, Permission: event.Permission, Value: event.Value})
 			if lifecycleErr != nil {
 				return lifecycleErr
 			}
 			if lifecycleResult.Status != strategy.StatusAvailable {
+				activeOutcome.DispatchStatus = "rejected"
 				return &strategy.AvailabilityError{Reason: lifecycleResult.Reason, NextAction: "re-probe app lifecycle capability before retrying"}
 			}
+			activeOutcome.DispatchStatus = "acknowledged"
 			return nil
 		}
 		actuator, ok := strat.(strategy.InputActuator)
@@ -302,7 +415,21 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 				event.CausationID = uuid.NewString()
 			}
 		}
-		return actuator.Actuate(stepctx, event)
+		activeOutcome.DispatchStatus = "adapter_error"
+		err := actuator.Actuate(stepctx, event)
+		if err == nil {
+			activeOutcome.DispatchStatus = "acknowledged"
+		}
+		return err
+	}
+	dispatch := func(stepctx context.Context, event strategy.Actuation) error {
+		if activeOutcome == nil {
+			activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome(event.Action))
+		}
+		if flow.SuppressActuation {
+			activeOutcome.DispatchStatus = "not_applicable"
+		}
+		return dispatchRaw(stepctx, event)
 	}
 	for _, step := range flow.Steps {
 		chapter := Chapter{ID: step.ID, Title: step.Kind, Disposition: "passed", Message: "completed"}
@@ -344,6 +471,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		stepctx, cancel := context.WithTimeout(runctx, time.Duration(step.TimeoutMS)*time.Millisecond)
 		stepCausationID = uuid.NewString()
 		var stepErr error
+		activeOutcome = nil
 		redactionVerified := false
 		noEvidence := false
 		executeAttempt := func() error {
@@ -422,31 +550,54 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					}
 					stepErr = openErr
 				case "tap":
-					x, y, e := coordinates(step)
-					if e != nil {
-						stepErr = e
-					} else {
-						stepErr = dispatch(stepctx, strategy.Actuation{Pointer: &strategy.PointerEvent{Kind: "tap", X: x, Y: y, Normalized: !pixelStep(step)}})
-					}
+					stepErr = runTapStep(stepctx, dispatch, step)
 				case "key":
-					stepErr = dispatch(stepctx, strategy.Actuation{Key: &strategy.KeyEvent{Kind: "press", Key: step.Target}})
-				case "swipe", "long-press", "double-tap", "drag", "fling":
-					stepErr = executeGesture(stepctx, dispatch, step)
+					stepErr = runKeyStep(stepctx, dispatch, step)
+				case "swipe":
+					stepErr = runSwipeStep(stepctx, dispatch, step)
+				case "long-press":
+					stepErr = runLongPressStep(stepctx, dispatch, step)
+				case "double-tap":
+					stepErr = runDoubleTapStep(stepctx, dispatch, step)
+				case "drag":
+					stepErr = runDragStep(stepctx, dispatch, step)
+				case "fling":
+					stepErr = runFlingStep(stepctx, dispatch, step)
 				case "pinch":
-					stepErr = executePinch(stepctx, dispatch, step)
+					stepErr = runPinchStep(stepctx, dispatch, step)
 				case "scroll-to":
-					stepErr = executeScrollTo(stepctx, dispatch, step)
+					stepErr = runScrollToStep(stepctx, dispatch, step)
 				case "text":
-					stepErr = dispatch(stepctx, strategy.Actuation{Text: step.Target})
+					stepErr = runTextStep(stepctx, dispatch, step)
 				case "observe":
+					activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome("observe"))
+					activeOutcome.DispatchStatus = "not_applicable"
 					observer, observerOK := strat.(strategy.Observer)
 					if !observerOK {
 						stepErr = &strategy.UnsupportedCapabilityError{Capability: strategy.CapScreenshot, Operation: "observe"}
 						break
 					}
+					captureStartedAt := time.Now().UTC()
+					if !flow.RequestStartedAt.IsZero() {
+						captureStartedAt = flow.RequestStartedAt
+					}
 					frame, e := observer.Observe(stepctx)
 					stepErr = e
+					if e != nil {
+						activeOutcome.ObservationStatus = "unavailable"
+						activeOutcome.PostconditionStatus = "unavailable"
+					} else {
+						activeOutcome.ObservationSource = "Observer"
+						activeOutcome.ObservedState = "frame"
+					}
 					if stepErr == nil {
+						imageWidth, imageHeight, dimensionsErr := evidence.VerifyImageDimensions(frame.Bytes, frame.Width, frame.Height)
+						if dimensionsErr != nil {
+							stepErr = dimensionsErr
+						}
+						if stepErr != nil {
+							break
+						}
 						redacted, re := evidence.CaptureWithPolicy(frame.Bytes, frame.MediaType, evidence.DefaultPolicy, flow.RedactSensitiveContent, flow.AllowUnredactedCapture, actor, sensitiveRegions(step))
 						if re != nil {
 							stepErr = re
@@ -461,10 +612,27 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 								stepErr = re
 								redactionVerified = false
 							} else {
+								verifiedAt := time.Now().UTC()
+								requestToVerified := verifiedAt.Sub(captureStartedAt).Milliseconds()
+								report := evidence.CaptureReport{TargetClass: captureTargetClass(s, deviceID, strat.ID()), Source: strat.ID(), Transport: flow.Transport, Width: imageWidth, Height: imageHeight, RequestToVerifiedMS: &requestToVerified, VerificationStage: "evidence_persisted", DropAccounting: "not_applicable"}
+								if !frame.Timestamp.IsZero() && !frame.Timestamp.After(verifiedAt) {
+									freshness := verifiedAt.Sub(frame.Timestamp).Milliseconds()
+									report.CaptureAt, report.FreshnessMS, report.FreshnessStatus = &frame.Timestamp, &freshness, "measured"
+								} else if frame.Timestamp.IsZero() {
+									report.FreshnessStatus, report.FreshnessReason = "unknown", "observer supplied no capture timestamp"
+								} else {
+									report.FreshnessStatus, report.FreshnessReason = "unknown", "observer timestamp is later than verification clock"
+								}
+								if err := evidence.ValidateCaptureReport(report); err != nil {
+									stepErr = err
+									break
+								}
+								ref.Capture = &report
 								previousFrame = lastFrame
 								lastFrame = append([]byte(nil), redacted.Bytes...)
 								result.Evidence = append(result.Evidence, ref)
 								redactionVerified = ref.RedactionVerified
+								markOperationOutcomePersisted(activeOutcome, ref.ID, ref.Disposition != evidence.DispositionDegraded)
 								if ref.Disposition == evidence.DispositionDegraded {
 									stepErr = &strategy.EvidenceUnavailableError{Reason: ref.DispositionReason}
 								}
@@ -606,6 +774,42 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						stepErr = fmt.Errorf("strategy does not implement deterministic semantic resolution")
 						break
 					}
+					if snapshotResolver, ok := strat.(semanticSnapshotTargetResolver); ok {
+						snapshot, available := semanticSnapshotFromContext(stepctx)
+						fromContext := available
+						semanticObservationMS := int64(0)
+						semanticObservationUS := int64(0)
+						if !available {
+							if semanticObserver, observes := strat.(strategy.SemanticObserver); observes {
+								observationStarted := time.Now()
+								observed, observeErr := semanticObserver.ObserveSemantics(stepctx)
+								observationDuration := time.Since(observationStarted)
+								semanticObservationMS = observationDuration.Milliseconds()
+								semanticObservationUS = observationDuration.Microseconds()
+								if observeErr == nil && freshSemanticSnapshot(observed, time.Now()) {
+									snapshot, available = observed, true
+								}
+							}
+						}
+						if available {
+							bounds, resolveErr := snapshotResolver.ResolveSemanticSnapshot(stepctx, step.Target, snapshot)
+							if resolveErr != nil {
+								stepErr = resolveErr
+								break
+							}
+							if bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
+								stepErr = fmt.Errorf("semantic snapshot resolver returned invalid device bounds")
+								break
+							}
+							rung := "semantic-snapshot-observation"
+							if fromContext {
+								rung = "semantic-snapshot-reuse"
+							}
+							result.Resolutions = append(result.Resolutions, Resolution{Target: step.Target, Rung: rung, Confidence: 1, Source: snapshot.Source, FreshnessMS: snapshot.FreshnessMS, ObservationMS: semanticObservationMS, ObservationUS: semanticObservationUS})
+							stepErr = dispatch(stepctx, strategy.Actuation{Pointer: &strategy.PointerEvent{Kind: "semantic-target", X: float64((bounds[0] + bounds[2]) / 2), Y: float64((bounds[1] + bounds[3]) / 2)}})
+							break
+						}
+					}
 					observer, observerOK := strat.(strategy.Observer)
 					if !observerOK {
 						stepErr = &strategy.UnsupportedCapabilityError{Capability: strategy.CapScreenshot, Operation: "semantic-target"}
@@ -674,6 +878,8 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 				case "deep-link":
 					packageName, _ := step.Arguments["package"].(string)
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Value: step.Target, Package: packageName})
+				case "settings-open":
+					stepErr = runSettingsOpenStep(stepctx, dispatch, step)
 				case "share":
 					packageName, _ := step.Arguments["package"].(string)
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Value: step.Target, Package: packageName})
@@ -681,18 +887,55 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					if flow.SuppressActuation {
 						break
 					}
-					if screen, ok := strat.(strategy.ScreenController); ok && (step.Target == "wake" || step.Target == "sleep") {
-						wanted := "on"
-						if step.Target == "sleep" {
-							wanted = "off"
+					wanted := "on"
+					if step.Target == "sleep" {
+						wanted = "off"
+					}
+					activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome("screen-" + step.Target))
+					postconditionOwnsReadback := false
+					for _, condition := range step.Postconditions {
+						if _, screenCondition := screenConditionTarget(condition.Kind); screenCondition {
+							postconditionOwnsReadback = true
+							break
 						}
-						stepErr = screen.SetScreenState(stepctx, wanted)
+					}
+					var commandErr error
+					if reader, canRead := strat.(strategy.StateReader); canRead {
+						before, readErr := reader.ReadState(stepctx)
+						if readErr == nil && before.ScreenState == wanted {
+							activeOutcome.ObservationStatus = "matching"
+							activeOutcome.ObservationSource = "StateReader"
+							activeOutcome.ObservedState = before.ScreenState
+							activeOutcome.PostconditionStatus = "verified"
+							activeOutcome.CausalityStatus = "not_applicable"
+							break
+						}
+					}
+					if screen, ok := strat.(strategy.ScreenController); ok && (step.Target == "wake" || step.Target == "sleep") {
+						commandErr = screen.SetScreenState(stepctx, wanted)
+						stepErr = commandErr
+						if commandErr != nil {
+							activeOutcome.DispatchStatus = "adapter_error"
+						} else {
+							activeOutcome.DispatchStatus = "acknowledged"
+						}
 					} else {
 						stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Value: step.Target})
+					}
+					if reader, canRead := strat.(strategy.StateReader); canRead && (!postconditionOwnsReadback || commandErr != nil) {
+						observed, readErr, verifyErr := waitForScreenState(stepctx, reader.ReadState, wanted)
+						recordScreenObservation(activeOutcome, observed, wanted, readErr, "StateReader")
+						if verifyErr != nil && stepErr == nil {
+							stepErr = verifyErr
+						}
+					}
+					if commandErr != nil {
+						stepErr = fmt.Errorf("screen command returned an error; acceptance is uncertain: %w", commandErr)
 					}
 				case "logcat-start", "clipboard-write":
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Value: step.Target})
 				case "recording-start":
+					activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome("recording-start"))
 					if !hasRecorder {
 						stepErr = fmt.Errorf("strategy does not support session-scoped recording")
 						break
@@ -710,10 +953,14 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						handle, stepErr = recorder.StartRecording(stepctx, class)
 					}
 					if stepErr == nil {
+						activeOutcome.DispatchStatus = "acknowledged"
 						recordingHandles[step.ID] = handle
 						recordingAudioRequired[step.ID] = requireAudio
+					} else {
+						activeOutcome.DispatchStatus = "adapter_error"
 					}
 				case "recording-stop":
+					activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome("recording-stop"))
 					if !hasRecorder {
 						stepErr = fmt.Errorf("strategy does not support session-scoped recording")
 						break
@@ -733,12 +980,23 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					delete(recordingAudioRequired, key)
 					var artifact strategy.RecordingArtifact
 					artifact, stepErr = recorder.StopRecording(stepctx, handle)
+					if stepErr == nil {
+						activeOutcome.DispatchStatus = "acknowledged"
+					} else {
+						activeOutcome.DispatchStatus = "adapter_error"
+					}
 					if stepErr != nil {
 						markRecordingUncertain(handle)
 						result.Incomplete = true
 					}
-					if stepErr == nil {
-						stepErr = storeRecording(step, artifact, requireAudio)
+					if stepErr == nil || len(artifact.Bytes) > 0 {
+						if evidenceErr := storeRecording(step, artifact, requireAudio, handle.StartedAt); evidenceErr != nil {
+							if stepErr == nil {
+								stepErr = evidenceErr
+							} else {
+								stepErr = errors.Join(stepErr, fmt.Errorf("persist returned recording artifact: %w", evidenceErr))
+							}
+						}
 					}
 				case "device-logs", "framework-logs", "logcat-stop", "clock-sample", "screenshot", "clipboard-read", "screenrecord":
 					var output []byte
@@ -771,6 +1029,14 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 							} else {
 								result.Evidence = append(result.Evidence, ref)
 								redactionVerified = ref.RedactionVerified
+								markOperationOutcomePersisted(activeOutcome, ref.ID, true)
+								if activeOutcome != nil {
+									activeOutcome.ObservationStatus = "persisted"
+									activeOutcome.ObservationSource = "evidence-store"
+									activeOutcome.ObservedState = ref.ID
+									activeOutcome.PostconditionStatus = "verified"
+									activeOutcome.CausalityStatus = "not_applicable"
+								}
 							}
 						}
 					}
@@ -788,6 +1054,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 							} else {
 								result.Evidence = append(result.Evidence, ref)
 								redactionVerified = ref.RedactionVerified
+								markOperationOutcomePersisted(activeOutcome, ref.ID, true)
 							}
 						}
 					}
@@ -830,8 +1097,15 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						value, _ = step.Arguments["expected"].(string)
 					}
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Package: packageName, Permission: permission, Value: value})
+					managedReadback, _ := step.Arguments["outcome_managed_by_agent"].(bool)
+					if !managedReadback && len(step.Postconditions) == 0 && (step.Kind == "install" || step.Kind == "launch" || step.Kind == "home-set") {
+						stepErr = verifyLifecycleFlowOutcome(stepctx, strat, step.Kind, packageName, activeOutcome, stepErr)
+					}
 				case "install-artifact":
 					chapter.ArtifactInstall, stepErr = s.installVerifiedAndroidArtifact(stepctx, deviceID, sess, strat, step)
+					if chapter.ArtifactInstall != nil {
+						activeOutcome = chapter.ArtifactInstall.Outcome
+					}
 					if stepErr == nil {
 						proof := chapter.ArtifactInstall
 						chapter.Message = fmt.Sprintf("installed and verified %s version %s from %s", proof.PackageName, proof.VersionName, proof.ImmutableRef)
@@ -840,14 +1114,38 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 			}
 			if stepErr == nil {
 				for _, condition := range step.Postconditions {
-					conditionErr := s.evaluateFlowCondition(stepctx, strat, condition, previousFrame, lastFrame)
 					kind := strings.ToLower(strings.TrimSpace(condition.Kind))
-					if conditionErr != nil && step.Kind == "screen" && (kind == "screen-on" || kind == "screen-off") {
-						conditionErr = s.waitForScreenPostcondition(stepctx, strat, condition, previousFrame, lastFrame, conditionErr)
+					wantedScreen, screenCondition := screenConditionTarget(kind)
+					var conditionErr error
+					if step.Kind == "screen" && screenCondition {
+						reader, canRead := strat.(strategy.StateReader)
+						if !canRead {
+							conditionErr = fmt.Errorf("strategy does not expose state")
+						} else {
+							observed, readErr, verifyErr := waitForScreenState(stepctx, reader.ReadState, wantedScreen)
+							conditionErr = verifyErr
+							recordScreenObservation(activeOutcome, observed, wantedScreen, readErr, "StateReader")
+						}
+					} else {
+						conditionErr = s.evaluateFlowCondition(stepctx, strat, condition, previousFrame, lastFrame)
 					}
 					if conditionErr != nil {
+						if activeOutcome != nil {
+							if !screenCondition {
+								activeOutcome.ObservationStatus = "mismatching"
+								activeOutcome.ObservationSource = "flow-postcondition"
+								activeOutcome.ObservedState = kind
+								activeOutcome.PostconditionStatus = "failed"
+							}
+						}
 						stepErr = fmt.Errorf("postcondition %q failed: %w", condition.Kind, conditionErr)
 						break
+					}
+					if activeOutcome != nil && !screenCondition {
+						activeOutcome.ObservationStatus = "matching"
+						activeOutcome.ObservationSource = "flow-postcondition"
+						activeOutcome.ObservedState = kind
+						activeOutcome.PostconditionStatus = "verified"
 					}
 				}
 			}
@@ -870,6 +1168,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 				stepErr = stepctx.Err()
 			}
 		}
+		chapter.Outcome = activeOutcome
 		if key := strings.TrimSpace(step.IdempotencyKey); key != "" && s.db != nil {
 			outcome := "passed"
 			if stepErr != nil {
@@ -999,6 +1298,13 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 	return result, nil
 }
 
+// runSettingsOpenStep keeps the typed settings route behind the same dispatch
+// gate as other flow actions while giving this step kind an explicit executor.
+// The strategy remains responsible for validating supported routes.
+func runSettingsOpenStep(ctx context.Context, dispatch func(context.Context, strategy.Actuation) error, step Step) error {
+	return dispatch(ctx, strategy.Actuation{Action: "settings-open", Value: step.Target})
+}
+
 func mergeRestorationSnapshot(restorationState, snapshot strategy.DeviceState) strategy.DeviceState {
 	if snapshot.LockState == "locked" {
 		restorationState.LockState = snapshot.LockState
@@ -1013,4 +1319,26 @@ func mergeRestorationSnapshot(restorationState, snapshot strategy.DeviceState) s
 		restorationState.RotationSettings = snapshot.RotationSettings
 	}
 	return restorationState
+}
+
+func captureTargetClass(s *Service, deviceID, strategyID string) string {
+	if strings.Contains(strings.ToLower(strategyID), "fixture") || strings.Contains(strings.ToLower(strategyID), "fake") {
+		return "fixture"
+	}
+	if s != nil && s.devices != nil {
+		if record, ok := s.devices.Get(deviceID); ok {
+			if record.Kind == "fixture" {
+				return "fixture"
+			}
+			switch deviceFromRecord(record).Kind {
+			case "physical":
+				return "physical_device"
+			case "emulator":
+				return "simulator"
+			case "desktop":
+				return "host"
+			}
+		}
+	}
+	return "unknown"
 }

@@ -1,0 +1,2 @@
+int string semantic_accessibility_description 0x7f010000
+int xml semantic_accessibility_service 0x7f020000

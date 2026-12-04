@@ -67,7 +67,7 @@ func (state AttemptState) CanTransition(next AttemptState) bool {
 
 var (
 	ErrRootConflict = errors.New("root operation id is bound to different request content or device key generation")
-	ErrRootRequired = errors.New("root_operation_id must be a high-entropy value of 32 to 128 characters before HostedDoor dispatch")
+	ErrRootRequired = errors.New("root_operation_id must be a high-entropy value of 32 to 128 characters before paid dispatch")
 )
 
 type AttemptRecord struct {

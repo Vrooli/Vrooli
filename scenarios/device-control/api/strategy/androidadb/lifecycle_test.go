@@ -2,6 +2,8 @@ package androidadb
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"strings"
@@ -158,28 +160,58 @@ func (r *packageSigningRunner) Run(ctx context.Context, name string, args ...str
 }
 
 func TestAppLifecyclePackageSigningStateReadsExactInstalledBaseAPK(t *testing.T) {
-	runner := &packageSigningRunner{scriptedRunner: &scriptedRunner{responses: map[string][]byte{
-		"adb -s serial-1 shell pm list packages com.example.portal": []byte("package:com.example.portal\n"),
-		"adb -s serial-1 shell dumpsys package com.example.portal":  []byte("versionName=1.4.0\n"),
-		"adb -s serial-1 shell pm path com.example.portal":          []byte("package:/data/app/com.example.portal-1/base.apk\npackage:/data/app/com.example.portal-1/split_config.arm64_v8a.apk\n"),
-	}}}
-	adapter := NewWithRunner(runner, "serial-1")
-	adapter.signingInspector = fixtureSigningInspector{digest: strings.Repeat("a", 64)}
-	result, err := adapter.AppLifecycle(context.Background(), strategy.AppLifecycleRequest{Operation: "package-signing-state", Package: "com.example.portal"})
-	require.NoError(t, err)
-	require.True(t, result.Installed)
-	require.Equal(t, strings.Repeat("a", 64), result.SigningCertificateSHA256)
-	serialized, err := json.Marshal(result)
-	require.NoError(t, err)
-	require.Contains(t, string(serialized), `"installed":true`)
-	require.Contains(t, string(serialized), `"signing_certificate_sha256":"`+strings.Repeat("a", 64)+`"`)
-	foundPull := false
-	for _, call := range runner.calls {
-		if strings.HasPrefix(call, "adb -s serial-1 pull /data/app/com.example.portal-1/base.apk ") {
-			foundPull = true
-		}
+	const endpoint = "192.0.2.21:5555"
+	for _, scope := range []struct {
+		name     string
+		selector string
+		resolve  func(*testing.T, *Adapter) *Adapter
+	}{
+		{"direct serial", "serial-1", func(_ *testing.T, base *Adapter) *Adapter {
+			return base.ForDevice("serial-1").(*Adapter)
+		}},
+		{"restored wireless", endpoint, func(_ *testing.T, base *Adapter) *Adapter {
+			return base.RestoreWireless(endpoint).(*Adapter)
+		}},
+		{"onboarded wireless", endpoint, func(t *testing.T, base *Adapter) *Adapter {
+			adapter := base.NewNetworkTransport().(*Adapter)
+			device, err := adapter.ConnectNetwork(t.Context(), endpoint)
+			require.NoError(t, err)
+			require.Equal(t, "serial-1", device.Serial)
+			return adapter
+		}},
+	} {
+		t.Run(scope.name, func(t *testing.T) {
+			prefix := "adb -s " + scope.selector
+			runner := &packageSigningRunner{scriptedRunner: &scriptedRunner{responses: map[string][]byte{
+				"adb devices -l": []byte("List of devices attached\n" + endpoint + " device model:Fixture\n"),
+				"adb -s " + endpoint + " shell getprop ro.serialno":   []byte("serial-1\n"),
+				prefix + " shell pm list packages com.example.portal": []byte("package:com.example.portal\n"),
+				prefix + " shell dumpsys package com.example.portal":  []byte("versionName=1.4.0\n"),
+				prefix + " shell pm path com.example.portal":          []byte("package:/data/app/com.example.portal-1/base.apk\npackage:/data/app/com.example.portal-1/split_config.arm64_v8a.apk\n"),
+			}}}
+			base := NewWithRunner(runner, "serial-1")
+			base.signingInspector = fixtureSigningInspector{digest: strings.Repeat("a", 64)}
+			result, err := scope.resolve(t, base).AppLifecycle(t.Context(), strategy.AppLifecycleRequest{Operation: "package-signing-state", Package: "com.example.portal"})
+			require.NoError(t, err)
+			require.True(t, result.Installed)
+			require.Equal(t, strings.Repeat("a", 64), result.SigningCertificateSHA256)
+			wantAPKDigest := sha256.Sum256([]byte("installed APK fixture"))
+			require.Equal(t, hex.EncodeToString(wantAPKDigest[:]), result.InstalledBaseAPKSHA256)
+			serialized, err := json.Marshal(result)
+			require.NoError(t, err)
+			require.Contains(t, string(serialized), `"installed":true`)
+			require.Contains(t, string(serialized), `"signing_certificate_sha256":"`+strings.Repeat("a", 64)+`"`)
+			require.Contains(t, string(serialized), `"installed_base_apk_sha256":"`+hex.EncodeToString(wantAPKDigest[:])+`"`)
+			var pulls []string
+			for _, call := range runner.calls {
+				if strings.Contains(call, " pull ") {
+					pulls = append(pulls, call)
+				}
+			}
+			require.Len(t, pulls, 1)
+			require.True(t, strings.HasPrefix(pulls[0], prefix+" pull /data/app/com.example.portal-1/base.apk "), pulls)
+		})
 	}
-	require.True(t, foundPull, "signer inspection must pull the exact base.apk, not a split APK")
 }
 
 func TestAppLifecyclePackageSigningStateRejectsUnsafeInstalledPath(t *testing.T) {

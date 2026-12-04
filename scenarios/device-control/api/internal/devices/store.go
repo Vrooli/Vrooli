@@ -332,6 +332,15 @@ func (s *Store) Forget(id string) bool {
 // are retained so split can restore both identities without losing transport
 // attribution.
 func (s *Store) Merge(canonicalID, memberID string, claim identity.IdentityClaim) (Record, error) {
+	return s.MergeWithPersistence(canonicalID, memberID, claim, nil)
+}
+
+// MergeWithPersistence prepares a merge under the store lock, invokes persist
+// before publishing the new in-memory identities, then commits the change to
+// the store. A persistence failure therefore leaves both identities readable
+// in their original form. The callback must be atomic in its own persistence
+// layer.
+func (s *Store) MergeWithPersistence(canonicalID, memberID string, claim identity.IdentityClaim, persist func(Record, MergeSnapshot) error) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := identity.ValidateClaim(claim); err != nil {
@@ -369,12 +378,18 @@ func (s *Store) Merge(canonicalID, memberID string, claim identity.IdentityClaim
 		merged.Model = member.Model
 	}
 	merged.IdentityReason = "merged-on-" + string(claim.Kind)
+	snapshot := MergeSnapshot{CanonicalBefore: canonicalBefore, Members: map[string]Record{memberID: clone(member)}, Claim: claim}
+	if persist != nil {
+		if err := persist(clone(merged), snapshot); err != nil {
+			return Record{}, err
+		}
+	}
 	s.records[canonicalID] = clone(merged)
 	delete(s.records, memberID)
 	if s.merges == nil {
 		s.merges = map[string]MergeSnapshot{}
 	}
-	s.merges[canonicalID] = MergeSnapshot{CanonicalBefore: canonicalBefore, Members: map[string]Record{memberID: clone(member)}, Claim: claim}
+	s.merges[canonicalID] = snapshot
 	return clone(merged), nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"device-control/internal/devicehistory"
 	devicedomain "device-control/internal/devices"
 	internalflows "device-control/internal/flows"
+	"device-control/internal/navigationmemory"
 	"device-control/strategy"
 	"device-control/strategy/androidtvremote"
 	strategyregistry "device-control/strategy/registry"
@@ -47,6 +48,10 @@ type Service struct {
 	devices                 *devicedomain.Store
 	artifacts               map[string]string
 	artifactKinds           map[string]string
+	webViewAttachments      map[string]ownedWebViewAttachment
+	webViewAttachLocks      map[string]*sync.Mutex
+	webViewBrokerDir        string
+	webViewBrokerDirSync    func(string) error
 	evidenceDir             string
 	activeCancels           map[string]context.CancelFunc
 	sessionDrains           map[string]chan struct{}
@@ -73,6 +78,7 @@ type Service struct {
 	actuationCauses         map[string]actuationCause
 	auditAliases            map[string]map[string]struct{}
 	agentPlanner            internalflows.AgentPlanner
+	semanticOptions         *internalflows.SemanticOptionController
 	apkInspector            androidartifact.APKInspector
 	androidArtifactResolver interface {
 		Resolve(context.Context, string, string, string) (androidartifact.StagedAPK, error)
@@ -127,13 +133,15 @@ func (s *Service) lockInventory(ctx context.Context) (func(), error) {
 }
 
 type externalRecording struct {
-	DeviceID  string
-	LeaseID   string
-	Actor     string
-	Recorder  strategy.SessionRecorder
-	Handle    strategy.RecordingHandle
-	State     closeState
-	Recovered *ExternalRecordingResult
+	DeviceID   string
+	LeaseID    string
+	Actor      string
+	Transport  string
+	StrategyID string
+	Recorder   strategy.SessionRecorder
+	Handle     strategy.RecordingHandle
+	State      closeState
+	Recovered  *ExternalRecordingResult
 }
 
 type interactivePairer interface {
@@ -159,7 +167,7 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		dir = filepath.Join(configDir, "vrooli", "device-control", "evidence")
 	}
 	authStore, _ := authdomain.NewStore(nil, nil)
-	return &Service{registry: registry, sessions: map[string]Session{}, audits: []Audit{}, agents: map[string]AgentRun{}, devices: devicedomain.NewStore(), artifacts: map[string]string{}, artifactKinds: map[string]string{}, evidenceDir: dir, activeCancels: map[string]context.CancelFunc{}, observerCancels: map[string]*observerJob{}, actuationCauses: map[string]actuationCause{}, auditAliases: map[string]map[string]struct{}{}, transportStrategies: map[string]strategy.Strategy{}, transportStates: map[string]transportState{}, transportProfiles: map[string]transportState{}, anchors: anchors, runs: map[string]RunResult{}, flowRuns: map[string]Flow{}, runDevices: map[string]string{}, externalRecordings: map[string]externalRecording{}, auth: authStore, stateEvents: strategy.NewEventBus(), observedStates: map[string]any{}, inventoryTimeout: defaultInventoryTimeout, reconnects: &reconnectGate{}, sessionQueryTimeout: 750 * time.Millisecond, pendingPairings: map[string]pendingPairing{}}
+	return &Service{registry: registry, sessions: map[string]Session{}, audits: []Audit{}, agents: map[string]AgentRun{}, devices: devicedomain.NewStore(), artifacts: map[string]string{}, artifactKinds: map[string]string{}, webViewAttachments: map[string]ownedWebViewAttachment{}, webViewAttachLocks: map[string]*sync.Mutex{}, evidenceDir: dir, activeCancels: map[string]context.CancelFunc{}, observerCancels: map[string]*observerJob{}, actuationCauses: map[string]actuationCause{}, auditAliases: map[string]map[string]struct{}{}, transportStrategies: map[string]strategy.Strategy{}, transportStates: map[string]transportState{}, transportProfiles: map[string]transportState{}, anchors: anchors, runs: map[string]RunResult{}, flowRuns: map[string]Flow{}, runDevices: map[string]string{}, externalRecordings: map[string]externalRecording{}, auth: authStore, stateEvents: strategy.NewEventBus(), observedStates: map[string]any{}, inventoryTimeout: defaultInventoryTimeout, reconnects: &reconnectGate{}, sessionQueryTimeout: 750 * time.Millisecond, pendingPairings: map[string]pendingPairing{}}
 }
 
 func NewWithAttached(registry *strategyregistry.Registry, reader AttachedReader) *Service {
@@ -172,6 +180,12 @@ func (s *Service) SetAgentPlanner(planner internalflows.AgentPlanner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.agentPlanner = planner
+}
+
+func (s *Service) SetSemanticOptionController(controller *internalflows.SemanticOptionController) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.semanticOptions = controller
 }
 
 // SetAndroidArtifactResolver wires the producer-owned immutable artifact
@@ -197,7 +211,10 @@ func NewWithDB(registry *strategyregistry.Registry, db routedDB, roots ...*filer
 		s.anchors = internalflows.NewAnchorStore()
 		return s, nil
 	}
-	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(devicehistory.Schema)); err != nil {
+	if err := database.EnsureSchemas(context.Background(), db,
+		database.SchemaProviderFunc(devicehistory.Schema),
+		database.SchemaProviderFunc(navigationmemory.Schema),
+	); err != nil {
 		return nil, err
 	}
 	anchors, err := internalflows.NewAnchorStoreWithDB(db)
@@ -266,6 +283,12 @@ CREATE TABLE IF NOT EXISTS device_control_command_receipts (
  step_kind TEXT NOT NULL, run_id TEXT NOT NULL, outcome TEXT NOT NULL,
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
  PRIMARY KEY (device_id, transport, idempotency_key)
+);
+CREATE TABLE IF NOT EXISTS device_control_webview_attachments (
+ attachment_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, actor TEXT NOT NULL,
+ lease_id TEXT NOT NULL, transport TEXT NOT NULL, strategy_id TEXT NOT NULL,
+ serial TEXT NOT NULL DEFAULT '', phase TEXT NOT NULL DEFAULT 'active',
+ endpoint_json TEXT NOT NULL, created_at TEXT NOT NULL
 );`); err != nil {
 		return nil, fmt.Errorf("initialize device-control state: %w", err)
 	}
@@ -276,6 +299,13 @@ CREATE TABLE IF NOT EXISTS device_control_command_receipts (
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_audits ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0`)
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_audits ADD COLUMN evidence_backed INTEGER NOT NULL DEFAULT 1`)
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_transport_profiles ADD COLUMN profile_json TEXT NOT NULL DEFAULT ''`)
+	if _, migrationErr := db.ExecContext(context.Background(), `ALTER TABLE device_control_webview_attachments ADD COLUMN phase TEXT NOT NULL DEFAULT 'active'`); migrationErr != nil {
+		rows, verifyErr := db.QueryContext(context.Background(), `SELECT phase FROM device_control_webview_attachments LIMIT 0`)
+		if verifyErr != nil {
+			return nil, fmt.Errorf("migrate WebView attachment phase column: %w", migrationErr)
+		}
+		_ = rows.Close() // A duplicate-column error is valid only when the column is queryable.
+	}
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_audits ADD COLUMN operation_id TEXT NOT NULL DEFAULT ''`)
 	_, _ = db.ExecContext(context.Background(), `ALTER TABLE device_control_audits ADD COLUMN details_json TEXT NOT NULL DEFAULT ''`)
 	for _, column := range []string{
@@ -329,6 +359,9 @@ CREATE INDEX IF NOT EXISTS device_control_sessions_device ON device_control_sess
 		return nil, err
 	}
 	s.restoreTransportStrategies()
+	if err := s.loadWebViewAttachments(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 

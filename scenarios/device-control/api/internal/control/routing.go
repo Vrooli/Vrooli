@@ -2,10 +2,12 @@ package control
 
 import (
 	"strings"
+	"time"
 
 	devicedomain "device-control/internal/devices"
 	identitydomain "device-control/internal/identity"
 	"device-control/strategy"
+	"device-control/strategy/androidtvremote"
 )
 
 func (s *Service) strategyForDevice(deviceID string) (strategy.Strategy, bool) {
@@ -41,6 +43,17 @@ func (s *Service) hasTransportStrategy(deviceID string) bool {
 // identity. Promotion keeps the legacy wireless endpoint-bound strategy
 // separate, while ordinary composed identities can select any named profile.
 func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy.Strategy, bool) {
+	return s.strategyForRoute(deviceID, requestedTransport, false)
+}
+
+// strategyForEffect is used after current route validation on operations
+// that execute under a Device Control lease.
+func (s *Service) strategyForEffect(deviceID, requestedTransport string) (strategy.Strategy, bool) {
+	return s.strategyForRoute(deviceID, requestedTransport, true)
+}
+
+func (s *Service) strategyForRoute(deviceID, requestedTransport string, bindObservedRemote bool) (strategy.Strategy, bool) {
+	implicitTransport := strings.TrimSpace(requestedTransport) == ""
 	requestedTransport = strings.ToLower(strings.TrimSpace(requestedTransport))
 	record, ok := s.devices.Get(deviceID)
 	if ok && legacyEmulatorRecord(record) {
@@ -69,6 +82,14 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 		}
 	}
 	if requestedTransport == "wireless" && record.Transport == "wireless" {
+		if profile, found := transportProfile(record, requestedTransport); found && profile.Health == strategy.StatusUnavailable {
+			if implicitTransport {
+				if usb, ok := s.knownSerialAndroidUSB(deviceID); ok {
+					return usb, true
+				}
+			}
+			return nil, false
+		}
 		s.mu.Lock()
 		s.restoreTransportStrategies()
 		deferred, promoted := s.transportStrategies[deviceID]
@@ -80,6 +101,15 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 		strategyID := strings.ToLower(strings.TrimSpace(profile.StrategyID))
 		if requestedTransport != name && requestedTransport != strategyID {
 			continue
+		}
+		if profile.Health == strategy.StatusUnavailable {
+			return nil, false
+		}
+		if bindObservedRemote && strategyID == "android-tv-remote" && exactRemoteObservation(record, profile) {
+			base, _ := s.registry.Get(profile.StrategyID)
+			if remote, ok := base.(*androidtvremote.Strategy); ok {
+				return remote.ForObservedDevice(record.Serial, profile.Endpoint), true
+			}
 		}
 		return s.strategyForTransportProfile(record, profile)
 	}
@@ -94,6 +124,35 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 		return scoped.ForDevice(record.Serial), true
 	}
 	return base, true
+}
+
+func transportProfile(record devicedomain.Record, transport string) (strategy.DeviceTransport, bool) {
+	for _, profile := range record.Transports {
+		if strings.EqualFold(strings.TrimSpace(profile.Name), strings.TrimSpace(transport)) {
+			return profile, true
+		}
+	}
+	return strategy.DeviceTransport{}, false
+}
+
+func exactRemoteObservation(record devicedomain.Record, profile strategy.DeviceTransport) bool {
+	// An independently observed Remote record supplies the pairing identity
+	// and endpoint together. Other records still need discovery to
+	// resolve the Remote transport's identity.
+	if record.StrategyID != "android-tv-remote" || record.Kind != "physical" ||
+		record.HostNodeID != "" || record.Transport != profile.Name ||
+		record.Endpoint == "" || record.Endpoint != profile.Endpoint {
+		return false
+	}
+	serial := strings.TrimSpace(record.Serial)
+	claim := identitydomain.IdentityClaim{Kind: identitydomain.ClaimKind(record.IdentityKind), Value: serial}
+	if claim.Kind != identitydomain.BluetoothMAC || !claim.Valid() ||
+		!strings.EqualFold(record.ID, "android-tv:"+serial) || !strings.EqualFold(record.IdentityKey, serial) {
+		return false
+	}
+	now := time.Now().UTC()
+	return strings.EqualFold(profile.Health, strategy.StatusAvailable) && recentRouteObservation(record.ObservedAt, now) &&
+		recentRouteObservation(profile.ObservedAt, now)
 }
 
 func (s *Service) strategyForTransportProfile(record devicedomain.Record, profile strategy.DeviceTransport) (strategy.Strategy, bool) {

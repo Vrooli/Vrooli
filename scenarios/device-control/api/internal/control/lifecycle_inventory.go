@@ -22,12 +22,20 @@ func (s *Service) QuiesceObservers(ctx context.Context) error {
 	// appear after this snapshot.
 	s.observerAdmissionClosed = true
 	jobs := make([]*observerJob, 0, len(s.observerCancels))
+	var ownershipErr error
 	for _, job := range s.observerCancels {
-		if job == nil || job.cancel == nil || job.done == nil {
-			s.mu.Unlock()
-			return errors.New("device observer is missing cancellation or completion ownership")
+		if job == nil {
+			ownershipErr = errors.Join(ownershipErr, errors.New("device observer is missing cancellation or completion ownership"))
+			continue
 		}
 		job.stopping = true
+		if job.cancel == nil || job.done == nil {
+			ownershipErr = errors.Join(ownershipErr, errors.New("device observer is missing cancellation or completion ownership"))
+			if job.cancel != nil {
+				job.cancel()
+			}
+			continue
+		}
 		jobs = append(jobs, job)
 	}
 	for _, job := range jobs {
@@ -49,7 +57,7 @@ func (s *Service) QuiesceObservers(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
-	return nil
+	return ownershipErr
 }
 
 // LifecycleInventory snapshots the in-process owners that Device Control can

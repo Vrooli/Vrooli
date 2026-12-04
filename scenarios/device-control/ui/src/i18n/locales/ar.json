@@ -138,7 +138,11 @@
     "refreshCount": "تم التحديث {{count}} مرات",
     "refreshCount_one": "تم التحديث مرة واحدة",
     "serviceLabel": "الخدمة:",
-    "timestampLabel": "الطابع الزمني:"
+    "timestampLabel": "الطابع الزمني:",
+    "identityTitle": "هوية البناء",
+    "selectedBuildIdentity": "هوية البناء التي اختارها مسار التشغيل:",
+    "artifactBuildIdentity": "هوية المصدر المضمّنة في API:",
+    "identityUnavailable": "غير متاح"
   },
   "notifications": {
     "summary": "{{count}} إشعارات",

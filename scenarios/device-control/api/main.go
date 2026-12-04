@@ -117,6 +117,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("device-control state initialization failed: %v", err)
 	}
+	webViewBrokerDir, err := control.DefaultWebViewBrokerDirectory()
+	if err != nil {
+		log.Fatalf("WebView owner broker path resolution failed: %v", err)
+	}
+	if err := controlService.SetWebViewBrokerDirectory(webViewBrokerDir); err != nil {
+		log.Fatalf("WebView owner broker initialization failed: %v", err)
+	}
 	controlService.SetHostNodeID(hostNodeID)
 	if err := controlService.ConfigureWorkspacePrepareOwners(environment.Value(processEnv, "DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS")); err != nil {
 		log.Printf("Android workspace Prepare is disabled: %v", err)
@@ -140,6 +147,7 @@ func main() {
 	})
 	controlService.SetEvidenceDir(environment.Value(processEnv, "DEVICE_CONTROL_EVIDENCE_DIR"))
 	controlService.SetAgentPlanner(internalflows.NewGatewayPlanner(gateway))
+	controlService.SetSemanticOptionController(internalflows.NewSemanticOptionController(gateway))
 	desktopOwnerBootstrap := environment.Value(processEnv, "DEVICE_CONTROL_DESKTOP_OWNER_CONFIG")
 	desktopCtx, stopDesktop := context.WithCancel(context.Background())
 	desktopDone := make(chan struct{})
@@ -267,6 +275,9 @@ func main() {
 			stopDesktop()
 			stopHistory()
 			if err := controlService.QuiesceObservers(ctx); err != nil {
+				return err
+			}
+			if err := controlService.CloseSemanticChannels(ctx); err != nil {
 				return err
 			}
 			if err := controlService.QuiesceDeviceTargetHistory(ctx); err != nil {

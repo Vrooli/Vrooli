@@ -2,15 +2,23 @@ package control
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
+	"time"
 
+	"connectrpc.com/connect"
 	devicedomain "device-control/internal/devices"
 	internalflows "device-control/internal/flows"
+	"device-control/internal/navigationmemory"
 	"device-control/strategy"
 	"device-control/strategy/fakes"
 	strategyregistry "device-control/strategy/registry"
 	"github.com/stretchr/testify/require"
+	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	_ "modernc.org/sqlite"
 )
 
 func TestAgentRefusesWithoutSkillAndDoesNotPromoteUnassertedRun(t *testing.T) {
@@ -27,14 +35,56 @@ func TestAgentRefusesWithoutSkillAndDoesNotPromoteUnassertedRun(t *testing.T) {
 
 func TestPromoteAgentRejectsUnverifiedModelAssertion(t *testing.T) {
 	svc, _ := testService(t)
-	svc.agents["unverified"] = AgentRun{ID: "unverified", State: "completed", PlannedSteps: []Step{{ID: "iteration-1", Kind: "assert-foreground", Target: "com.example"}}, Result: RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Message: "planner reported success"}}}}
+	svc.agents["unverified"] = AgentRun{ID: "unverified", State: "completed", ExpectedForegroundPackage: "com.example", PlannedSteps: []Step{{ID: "iteration-1", Kind: "launch", Target: "com.example"}}, Result: RunResult{Disposition: "passed"}}
 	_, err := svc.PromoteAgent("unverified")
 	require.ErrorContains(t, err, "verified flow chapter")
 	candidate := svc.agents["unverified"]
-	candidate.Result.Chapters[0].Title = "assert-foreground"
+	candidate.Result.Chapters = []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Message: "proposed=launch verdict=accepted actuation=completed"}}
 	svc.agents["unverified"] = candidate
 	_, err = svc.PromoteAgent("unverified")
 	require.ErrorContains(t, err, "independently verified goal")
+}
+
+func TestPromoteAgentAddsTypedTerminalAssertionForReplay(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		foreground string
+		selected   string
+		wantKind   string
+		wantTarget string
+	}{
+		{name: "foreground package", foreground: "com.google.android.gm", wantKind: "assert-foreground", wantTarget: "com.google.android.gm"},
+		{name: "selected control", selected: "Gmail", wantKind: "semantic-assert", wantTarget: "Gmail"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _ := testService(t)
+			id := "verified-agent"
+			svc.agents[id] = AgentRun{
+				ID: id, Goal: "Find Gmail", State: "completed", GoalVerified: true,
+				ExpectedForegroundPackage: tc.foreground, ExpectedSelectedControl: tc.selected,
+				PlannedSteps: []Step{{ID: "iteration-1", Kind: "semantic-target", Target: "Gmail"}},
+				Result:       RunResult{Disposition: "passed", Chapters: []Chapter{{ID: "iteration-1", Title: "Agent iteration-1", Disposition: "passed", Message: "proposed=semantic-target verdict=accepted actuation=completed"}}},
+			}
+			promoted, err := svc.PromoteAgent(id)
+			require.NoError(t, err)
+			require.NotEmpty(t, promoted.PromotedFlowID)
+			exported, err := svc.ExportFlow(promoted.PromotedFlowID)
+			require.NoError(t, err)
+			require.Len(t, exported.Flow.Steps, 2)
+			terminal := exported.Flow.Steps[1]
+			require.Equal(t, tc.wantKind, terminal.Kind)
+			require.Equal(t, tc.wantTarget, terminal.Target)
+			require.Equal(t, "passed", svc.runs[promoted.PromotedFlowID].Chapters[len(svc.runs[promoted.PromotedFlowID].Chapters)-1].Disposition)
+		})
+	}
+}
+
+func TestAgentSelectedTerminalExpectationStaysOutOfJSON(t *testing.T) {
+	run := AgentRun{ID: "agent-private-selected", ExpectedSelectedControl: "private visible label"}
+	encoded, err := json.Marshal(run)
+	require.NoError(t, err)
+	require.NotContains(t, string(encoded), "private visible label")
+	require.NotContains(t, string(encoded), "expected_selected_control")
 }
 
 func TestFramelessAgentUsesTypedStateAndDryRunDoesNotActuate(t *testing.T) {
@@ -53,7 +103,7 @@ func TestFramelessAgentUsesTypedStateAndDryRunDoesNotActuate(t *testing.T) {
 }
 
 func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
-	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput), notClickable: true}}
 	svc := New(strategyregistry.New(fixture))
 	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	planner := &capturingAgentPlanner{}
@@ -88,19 +138,21 @@ func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
 	require.False(t, planner.worlds[0].FrameAvailable)
 	require.Equal(t, "Settings", planner.worlds[0].Semantics.Elements[0].Text)
 	require.Len(t, planner.worlds[1].History, 1)
+	require.Equal(t, 2, run.StageMetrics.SemanticObservationCalls)
+	require.Equal(t, 1, run.StageMetrics.SemanticSnapshotCacheReuses, "the fresh post-action tree should be reused for the following decision")
 	require.Equal(t, "key", planner.worlds[1].History[0].StepKind)
 	require.Equal(t, "HOME", planner.worlds[1].History[0].Target)
 	require.Equal(t, "completed", planner.worlds[1].History[0].Outcome)
 	require.NotEmpty(t, planner.worlds[1].History[0].BeforeSnapshotHash)
 	require.Equal(t, planner.worlds[1].History[0].BeforeSnapshotHash, planner.worlds[1].History[0].AfterSnapshotHash)
-	require.Equal(t, []string{"Settings"}, planner.worlds[1].History[0].VisibleControls)
+	require.Empty(t, planner.worlds[1].History[0].VisibleControls)
 	require.NotNil(t, planner.worlds[1].History[0].SnapshotChanged)
 	require.False(t, *planner.worlds[1].History[0].SnapshotChanged)
 	require.Empty(t, svc.ListLiveSessions())
 }
 
 func TestAgentSemanticTargetRunsThroughFlowOwner(t *testing.T) {
-	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}
+	fixture := &streamSemanticAgentFixture{semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}, observationDelay: 2 * time.Millisecond}
 	svc := New(strategyregistry.New(fixture))
 	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	svc.SetAgentPlanner(&sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "semantic-target", Action: "Settings"}, {GoalMet: true}}})
@@ -111,9 +163,82 @@ func TestAgentSemanticTargetRunsThroughFlowOwner(t *testing.T) {
 	require.Len(t, fixture.Actuations, 1)
 	require.NotNil(t, fixture.Actuations[0].Pointer)
 	require.Equal(t, "semantic-target", fixture.Actuations[0].Pointer.Kind)
+	require.Equal(t, float64(50), fixture.Actuations[0].Pointer.X)
+	require.Equal(t, float64(45), fixture.Actuations[0].Pointer.Y)
+	require.Equal(t, 2, fixture.calls, "planning and post-action verification should observe semantics once each")
+	require.Equal(t, 1, fixture.snapshotResolutions, "flow actuation should resolve from the planning snapshot")
+	require.Equal(t, "accessibility_event_channel", fixture.resolvedSource)
+	require.Zero(t, fixture.frameObservations, "streamed semantic targets must not take per-step screenshots")
+	require.Zero(t, fixture.legacyResolutions, "streamed semantic targets must not perform a second tree dump")
+	require.Equal(t, "accessibility_event_channel", run.StageMetrics.SemanticSource)
+	require.Equal(t, 2, run.StageMetrics.SemanticObservationCalls)
+	require.Equal(t, 2, run.StageMetrics.SemanticEventChannelCalls)
+	require.Equal(t, 1, fixture.freshObservations, "post-action verification must request a sample newer than the pre-action cache")
+	require.GreaterOrEqual(t, run.StageMetrics.SemanticEventChannelObserveUS, int64(4_000), "both actual event-channel reads must contribute to the source latency total")
+	require.Equal(t, 1, run.StageMetrics.SemanticSnapshotFlowReuses)
 	require.Equal(t, "Settings", run.PlannedSteps[0].Target)
 	_, err = svc.PromoteAgent(run.ID)
 	require.ErrorContains(t, err, "not eligible for promotion")
+}
+
+func TestSemanticTargetFlowRejectsStalePlanningSnapshotAndObservesFreshTree(t *testing.T) {
+	fixture := &streamSemanticAgentFixture{semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-flow-stale", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	stale := strategy.SemanticSnapshot{Source: "stale_prior_screen", ObservedAt: time.Now().Add(-time.Second), Elements: []strategy.SemanticElement{{Text: "wrong screen", Bounds: [4]int{1, 1, 2, 2}}}}
+	result, err := svc.Run(withAgentSemanticSnapshot(context.Background(), stale), Flow{Steps: []Step{{ID: "target", Kind: "semantic-target", Target: "Settings"}}}, "target", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	require.Len(t, result.Resolutions, 1)
+	require.Equal(t, "semantic-snapshot-observation", result.Resolutions[0].Rung)
+	require.Equal(t, "accessibility_event_channel", result.Resolutions[0].Source)
+	require.Equal(t, 1, fixture.calls, "stale context snapshot must trigger one fresh semantic observation")
+	require.Equal(t, 1, fixture.snapshotResolutions)
+	require.Equal(t, "accessibility_event_channel", fixture.resolvedSource)
+	require.Zero(t, fixture.frameObservations)
+	require.Zero(t, fixture.legacyResolutions)
+}
+
+type streamSemanticAgentFixture struct {
+	*semanticAgentFixture
+	frameObservations   int
+	snapshotResolutions int
+	legacyResolutions   int
+	freshObservations   int
+	resolvedSource      string
+	observationDelay    time.Duration
+}
+
+func (f *streamSemanticAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	if f.observationDelay > 0 {
+		time.Sleep(f.observationDelay)
+	}
+	f.calls++
+	return strategy.SemanticSnapshot{Source: "accessibility_event_channel", ObservedAt: time.Now().UTC(), Elements: []strategy.SemanticElement{{Text: "Settings", Bounds: [4]int{10, 20, 90, 70}, Clickable: true, Enabled: true}}}, nil
+}
+
+func (f *streamSemanticAgentFixture) ObserveSemanticsFresh(ctx context.Context) (strategy.SemanticSnapshot, error) {
+	f.freshObservations++
+	return f.ObserveSemantics(ctx)
+}
+
+func (f *streamSemanticAgentFixture) Observe(context.Context) (strategy.Frame, error) {
+	f.frameObservations++
+	return strategy.Frame{}, nil
+}
+
+func (f *streamSemanticAgentFixture) ResolveSemantic(context.Context, string) (strategy.SemanticResult, error) {
+	f.legacyResolutions++
+	return strategy.SemanticResult{Bounds: []float64{0, 0, 1, 1}, Confidence: 1}, nil
+}
+
+func (f *streamSemanticAgentFixture) ResolveSemanticSnapshot(_ context.Context, target string, snapshot strategy.SemanticSnapshot) ([4]int, error) {
+	f.snapshotResolutions++
+	f.resolvedSource = snapshot.Source
+	if target != "Settings" || snapshot.Source != "accessibility_event_channel" {
+		return [4]int{}, errors.New("unexpected target or semantic source")
+	}
+	return snapshot.Elements[0].Bounds, nil
 }
 
 func TestAgentLaunchUsesTypedAppLifecycleAndVerifiesForeground(t *testing.T) {
@@ -133,6 +258,238 @@ func TestAgentLaunchUsesTypedAppLifecycleAndVerifiesForeground(t *testing.T) {
 	require.Equal(t, "launch", fixture.requests[0].Operation)
 	require.Equal(t, packageName, fixture.requests[0].Package)
 	require.Equal(t, 1, run.ActionCompletions)
+}
+
+func TestAgentUsesViableDirectAppRouteBeforePlanner(t *testing.T) {
+	const packageName = "com.example.reader"
+	fixture := &agentLifecycleStateFixture{Strategy: fakes.New("agent-direct-first", strategy.StatusAvailable, strategy.CapAppLifecycle), foregroundOnLaunch: packageName}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "key", Value: "HOME"}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), "Launch package:"+packageName, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, planner.calls, "a viable typed package route must bypass decision/provider planning")
+	require.Zero(t, run.PlannerCalls)
+	require.Zero(t, run.StageMetrics.DecisionCalls)
+	require.Empty(t, run.InferenceCalls)
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Equal(t, 1, run.ActionCompletions)
+	require.Equal(t, 1, run.StageMetrics.DirectRouteSteps)
+	require.Equal(t, []string{"launch"}, lifecycleOperations(fixture.requests))
+}
+
+type directSettingsAgentFixture struct {
+	*fakes.Strategy
+	foreground string
+	expected   string
+}
+
+func (f *directSettingsAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+
+func (f *directSettingsAgentFixture) Actuate(ctx context.Context, actuation strategy.Actuation) error {
+	if actuation.Action == "settings-open" {
+		f.foreground = f.expected
+	}
+	return f.Strategy.Actuate(ctx, actuation)
+}
+
+func TestAgentRunsFrozenSettingsGoalsAsTypedDirectRoutes(t *testing.T) {
+	for _, tc := range []struct {
+		goal, expectedPackage, route string
+	}{
+		{goal: "open_network_settings", expectedPackage: "com.android.tv.settings", route: "network"},
+		{goal: "open_display_settings", expectedPackage: "com.android.settings", route: "display"},
+		{goal: "open_accessibility", expectedPackage: "com.android.tv.settings", route: "accessibility"},
+		{goal: "open_accessibility_settings", expectedPackage: "com.android.settings", route: "accessibility"},
+	} {
+		t.Run(tc.goal, func(t *testing.T) {
+			fixture := &directSettingsAgentFixture{
+				Strategy:   fakes.New("android-adb", strategy.StatusAvailable, strategy.CapAppLifecycle),
+				foreground: "com.google.android.apps.tv.launcherx", expected: tc.expectedPackage,
+			}
+			svc := New(strategyregistry.New(fixture))
+			svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+			planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "key", Value: "KEYCODE_HOME"}}}
+			svc.SetAgentPlanner(planner)
+
+			run, err := svc.StartAgentWithAssertions(context.Background(), tc.goal, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: tc.expectedPackage})
+			require.NoError(t, err)
+			require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+			require.True(t, run.GoalVerified)
+			require.Zero(t, planner.calls, "an exact typed settings route must bypass planner/model work")
+			require.Zero(t, run.StageMetrics.DecisionCalls)
+			require.Empty(t, run.InferenceCalls)
+			require.Equal(t, 1, run.ActionAttempts)
+			require.Equal(t, 1, run.ActionCompletions)
+			require.Equal(t, 1, run.StageMetrics.DirectRouteSteps)
+			require.Equal(t, 1, run.StageMetrics.DirectTypedRouteAttempts)
+			require.Zero(t, run.StageMetrics.DirectHomeNavigationAttempts)
+			require.Zero(t, run.StageMetrics.DirectSemanticLabelMatches)
+			require.Zero(t, run.StageMetrics.NavigationMemoryReplayAttempts)
+			calls := fixture.Calls()
+			require.Len(t, calls, 1)
+			require.Equal(t, "settings-open", calls[0].Action)
+			require.Equal(t, tc.route, calls[0].Value)
+			require.Equal(t, tc.expectedPackage, fixture.foreground)
+		})
+	}
+}
+
+type selectiveAgentLifecycleFixture struct {
+	*agentLifecycleStateFixture
+	requestedFields [][]string
+}
+
+func (f *selectiveAgentLifecycleFixture) ReadAgentStateFields(_ context.Context, fields []string) (strategy.DeviceState, error) {
+	f.requestedFields = append(f.requestedFields, append([]string(nil), fields...))
+	state := strategy.DeviceState{Unavailable: map[string]string{}}
+	for _, field := range fields {
+		switch field {
+		case strategy.AgentStateFieldForegroundPackage:
+			state.ForegroundPackage = f.foreground
+		case strategy.AgentStateFieldScreenState:
+			state.ScreenState = "on"
+		default:
+			state.Unavailable[field] = "field not exposed by this fixture"
+		}
+	}
+	if len(state.Unavailable) == 0 {
+		state.Unavailable = nil
+	}
+	return state, nil
+}
+
+func TestDirectPackageRouteReadsOnlyTypedFieldAndAvoidsDuplicateReadback(t *testing.T) {
+	const packageName = "com.example.reader"
+	base := &agentLifecycleStateFixture{Strategy: fakes.New("agent-selective-state", strategy.StatusAvailable, strategy.CapAppLifecycle), foreground: "com.android.launcher3", foregroundOnLaunch: packageName}
+	fixture := &selectiveAgentLifecycleFixture{agentLifecycleStateFixture: base}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	run, err := svc.StartAgentWithAssertions(context.Background(), "launch package:"+packageName, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Len(t, fixture.requestedFields, 1, "a typed direct route needs no initial world-state read, and its verified launch readback should be reused")
+	for _, fields := range fixture.requestedFields {
+		require.Equal(t, []string{strategy.AgentStateFieldForegroundPackage}, fields, "a typed package launch must not query unrelated display, dream, orientation or lock data")
+	}
+	require.Equal(t, 1, run.StageMetrics.StateObservationReads)
+	require.Equal(t, "usb", run.StageMetrics.StateObservationSource)
+	require.Equal(t, "agent_fields", run.StageMetrics.StateObservationPath)
+	require.Equal(t, "live", run.StageMetrics.StateObservationStatus)
+	require.Equal(t, []string{strategy.AgentStateFieldForegroundPackage}, run.StageMetrics.StateObservationFields)
+}
+
+type inputAgentStateFixture struct{ *fakes.Strategy }
+
+func (*inputAgentStateFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
+}
+
+func TestAgentFallsBackToPlannerWhenTypedAppRouteIsUnavailable(t *testing.T) {
+	fixture := &inputAgentStateFixture{Strategy: fakes.New("agent-no-app-route", strategy.StatusAvailable, strategy.CapInput)}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "key", Value: "HOME"}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), "Launch package:com.example.reader", fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ScreenState: "on"})
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition)
+	require.Equal(t, 1, planner.calls, "missing app-lifecycle capability must fall through to the planner")
+	require.Equal(t, 1, run.PlannerCalls)
+	require.Equal(t, 0, run.StageMetrics.DirectRouteSteps)
+	require.Empty(t, run.InferenceCalls, "the test planner has no provider; no inference is attributed")
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Len(t, run.PlannedSteps, 1)
+	require.Equal(t, "key", run.PlannedSteps[0].Kind)
+}
+
+type lostAckLifecycleFixture struct {
+	*agentLifecycleStateFixture
+	launchCalls        int
+	reportedForeground string
+}
+
+func (f *lostAckLifecycleFixture) AppLifecycle(ctx context.Context, request strategy.AppLifecycleRequest) (strategy.AppLifecycleResult, error) {
+	if request.Operation == "launch" {
+		f.launchCalls++
+		f.agentLifecycleStateFixture.requests = append(f.agentLifecycleStateFixture.requests, request)
+		foreground := f.reportedForeground
+		if foreground == "" {
+			foreground = request.Package
+		}
+		f.agentLifecycleStateFixture.foreground = foreground
+		return strategy.AppLifecycleResult{Operation: request.Operation, Package: request.Package, Status: strategy.StatusAvailable}, errors.New("launch acknowledgement lost")
+	}
+	return f.agentLifecycleStateFixture.AppLifecycle(ctx, request)
+}
+
+func TestAgentDoesNotReplayDirectActionWhenErrorReadbackMissesTypedTerminal(t *testing.T) {
+	const packageName = "com.example.reader"
+	fixture := &lostAckLifecycleFixture{
+		agentLifecycleStateFixture: &agentLifecycleStateFixture{Strategy: fakes.New("agent-lost-launch-ack-mismatch", strategy.StatusAvailable, strategy.CapAppLifecycle)},
+		reportedForeground:         "com.example.other",
+	}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "launch", Action: packageName}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), "Launch package:"+packageName, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "failed", run.Result.Disposition)
+	require.False(t, run.GoalVerified)
+	require.Equal(t, 1, fixture.launchCalls, "a failed typed readback must not trigger an unsafe retry")
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Zero(t, run.ActionCompletions)
+	require.Zero(t, planner.calls)
+	require.Empty(t, run.InferenceCalls)
+	require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "typed readback did not verify outcome")
+}
+
+func TestAgentReadsTypedTerminalAfterDirectAdapterErrorWithoutReplaying(t *testing.T) {
+	const packageName = "com.example.reader"
+	fixture := &lostAckLifecycleFixture{agentLifecycleStateFixture: &agentLifecycleStateFixture{Strategy: fakes.New("agent-lost-launch-ack", strategy.StatusAvailable, strategy.CapAppLifecycle)}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "launch", Action: packageName}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), "Launch package:"+packageName, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, 1, fixture.launchCalls, "an ambiguous one-shot action must not be replayed")
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Equal(t, 1, run.ActionCompletions, "the independently verified terminal resolves the uncertain adapter result")
+	require.Zero(t, planner.calls)
+	require.Empty(t, run.InferenceCalls)
+	require.Equal(t, 1, run.StageMetrics.DirectRouteSteps)
+	require.Contains(t, findChapter(run.Result.Chapters, "iteration-1-readback").Message, "not replayed")
+}
+
+func lifecycleOperations(requests []strategy.AppLifecycleRequest) []string {
+	operations := make([]string, len(requests))
+	for i, request := range requests {
+		operations[i] = request.Operation
+	}
+	return operations
+}
+
+func findChapter(chapters []Chapter, id string) Chapter {
+	for _, chapter := range chapters {
+		if chapter.ID == id {
+			return chapter
+		}
+	}
+	return Chapter{}
 }
 
 func TestAgentLaunchFailsWhenForegroundPackageDoesNotMatch(t *testing.T) {
@@ -160,10 +517,33 @@ func TestAgentVerifiesOperatorForegroundPackageExpectation(t *testing.T) {
 	run, err := svc.StartAgentWithAssertions(context.Background(), "launch and verify the app", "agent-assert-foreground", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
 	require.NoError(t, err)
 	require.Equal(t, "completed", run.State)
-	require.Equal(t, "passed", run.Result.Disposition)
-	require.True(t, run.GoalVerified)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified, "run: %+v", run)
 	require.Equal(t, packageName, run.ExpectedForegroundPackage)
 	require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, packageName)
+}
+
+type foregroundFallbackAgentFixture struct {
+	*agentLifecycleStateFixture
+	fastReads int
+}
+
+func (f *foregroundFallbackAgentFixture) ReadAgentState(context.Context) (strategy.DeviceState, error) {
+	f.fastReads++
+	return strategy.DeviceState{ScreenState: "on", Unavailable: map[string]string{"foreground_package": "not included by narrow fixture"}}, nil
+}
+
+func TestAgentFallsBackToBroadStateWhenTypedForegroundAssertionNeedsIt(t *testing.T) {
+	const packageName = "com.example.verified"
+	fixture := &foregroundFallbackAgentFixture{agentLifecycleStateFixture: &agentLifecycleStateFixture{Strategy: fakes.New("agent-fast-state-fallback", strategy.StatusAvailable, strategy.CapAppLifecycle), foreground: packageName}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "agent-fast-state-fallback", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.SetAgentPlanner(&sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}})
+	run, err := svc.StartAgentWithAssertions(context.Background(), "verify current app", "agent-fast-state-fallback", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State, "%+v", run.Result.Chapters)
+	require.Equal(t, 1, fixture.fastReads)
+	require.True(t, run.GoalVerified)
 }
 
 func TestAgentFailsWhenOperatorForegroundPackageExpectationIsNotObserved(t *testing.T) {
@@ -181,16 +561,31 @@ func TestAgentFailsWhenOperatorForegroundPackageExpectationIsNotObserved(t *test
 	require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "does not match expected package")
 }
 
+func TestAgentVerifiesOperatorScreenStateExpectation(t *testing.T) {
+	fixture := &agentLifecycleStateFixture{Strategy: fakes.New("agent-assert-screen", strategy.StatusAvailable, strategy.CapScreenControl)}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "agent-assert-screen", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.SetAgentPlanner(&sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}})
+	run, err := svc.StartAgentWithAssertions(context.Background(), "keep display awake", "agent-assert-screen", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ScreenState: "on"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, "on", run.ExpectedScreenState)
+}
+
 func TestAgentRejectsInvalidOrAmbiguousOutcomeAssertions(t *testing.T) {
 	svc, _ := testService(t)
 	_, err := svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: "not a package"})
 	require.ErrorContains(t, err, "not a valid Android package identity")
 	_, err = svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Home", ForegroundPackage: "com.example.app"})
 	require.ErrorContains(t, err, "only one independently observed terminal outcome assertion")
+	_, err = svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ScreenState: "asleep"})
+	require.ErrorContains(t, err, "screen-state expectation must be on or off")
 }
 
 func TestAgentPlannerOnlyReceivesExecutableStepKinds(t *testing.T) {
-	fixture := fakes.New("agent-step-contract", strategy.StatusAvailable, strategy.CapInput, strategy.CapMedia, strategy.CapAppLifecycle, strategy.CapProperty, strategy.CapScreenshot)
+	fixture := &executableAgentKindsFixture{Strategy: fakes.New("agent-step-contract", strategy.StatusAvailable, strategy.CapInput, strategy.CapMedia, strategy.CapAppLifecycle, strategy.CapProperty, strategy.CapScreenshot)}
+	fixture.Declaration.Properties = []strategy.PropertyDescriptor{{Name: "volume", ValueType: "integer", Writable: true}}
 	svc := New(strategyregistry.New(fixture))
 	svc.devices.Upsert(devicedomain.Record{ID: "agent-step-contract", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
@@ -209,6 +604,21 @@ func TestAgentPlannerOnlyReceivesExecutableStepKinds(t *testing.T) {
 	}
 }
 
+type executableAgentKindsFixture struct{ *fakes.Strategy }
+
+func (*executableAgentKindsFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{}, nil
+}
+func (*executableAgentKindsFixture) GetProperty(context.Context, string) (any, error) {
+	return nil, nil
+}
+func (*executableAgentKindsFixture) SetProperty(context.Context, strategy.PropertySet) error {
+	return nil
+}
+func (*executableAgentKindsFixture) ControlMedia(context.Context, strategy.MediaCommand) error {
+	return nil
+}
+
 func TestAgentDryRunReturnsFirstProposalWithoutActuation(t *testing.T) {
 	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent-dry", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}
 	svc := New(strategyregistry.New(fixture))
@@ -219,7 +629,7 @@ func TestAgentDryRunReturnsFirstProposalWithoutActuation(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "planned", run.State)
 	require.False(t, run.GoalVerified)
-	require.Equal(t, 1, planner.calls)
+	require.Equal(t, 0, planner.calls, "the unambiguous direct semantic route should avoid model planning")
 	require.Equal(t, "Settings", run.ProposedStep.Target)
 	require.Empty(t, fixture.Actuations)
 	require.Empty(t, svc.ListLiveSessions())
@@ -291,6 +701,11 @@ func TestAgentSemanticTargetPolicyChecksControlLabelsWhenSelectedByID(t *testing
 	policy.RequireConfirmationFor = []string{"destructive"}
 	require.ErrorContains(t, semanticTargetPolicyViolation(policy, snapshot, "app:id/button1", false), "confirmation required")
 	require.NoError(t, semanticTargetPolicyViolation(policy, snapshot, "app:id/button1", true))
+
+	consent := &strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Allow while using app", ResourceID: "app:id/allow", Enabled: true, Clickable: true}}}
+	policy = internalflows.DefaultAgentPolicy()
+	require.ErrorContains(t, semanticTargetPolicyViolation(policy, consent, "app:id/allow", false), "confirmation required")
+	require.NoError(t, semanticTargetPolicyViolation(policy, consent, "app:id/allow", true))
 }
 
 func TestAgentUsesBoundedGoalLoopAndRecordsEachWorldModel(t *testing.T) {
@@ -420,4 +835,996 @@ func TestAgentRecoversKnownWirelessBeforePlanning(t *testing.T) {
 	require.Equal(t, "planned", run.State)
 	require.Equal(t, 1, fixture.reconnects)
 	require.Empty(t, fixture.Calls())
+}
+
+type semanticDPadAgentFixture struct {
+	*fakes.Strategy
+	agentStateReads  int
+	focused          string
+	selected         string
+	keys             []string
+	holdFocus        bool
+	reflowAfterFocus bool
+}
+
+func (f *semanticDPadAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
+}
+func (f *semanticDPadAgentFixture) ReadAgentState(context.Context) (strategy.DeviceState, error) {
+	f.agentStateReads++
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", DisplayWidth: 100, DisplayHeight: 100}, nil
+}
+func (f *semanticDPadAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	focused := f.focused
+	if focused == "" {
+		focused = "Home"
+	}
+	var selected *bool
+	if f.selected == "Settings" {
+		value := true
+		selected = &value
+	}
+	settingsBounds := [4]int{120, 0, 160, 40}
+	if f.reflowAfterFocus && focused == "Apps" {
+		settingsBounds = [4]int{60, 60, 100, 100}
+	}
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Text: "Home", Bounds: [4]int{0, 0, 40, 40}, Focusable: true, Clickable: true, Enabled: true, Focused: focused == "Home"},
+		{Text: "Apps", Bounds: [4]int{60, 0, 100, 40}, Focusable: true, Clickable: true, Enabled: true, Focused: focused == "Apps"},
+		{Text: "Settings", Bounds: settingsBounds, Focusable: true, Clickable: true, Enabled: true, Focused: focused == "Settings", Selected: selected},
+	}}, nil
+}
+
+func (f *semanticDPadAgentFixture) ResolveSemantic(_ context.Context, target string) (strategy.SemanticResult, error) {
+	if target != "Settings" {
+		return strategy.SemanticResult{}, errors.New("unknown semantic target")
+	}
+	return strategy.SemanticResult{Bounds: []float64{120, 0, 160, 40}, Confidence: 1}, nil
+}
+
+func (f *semanticDPadAgentFixture) Actuate(ctx context.Context, action strategy.Actuation) error {
+	if err := f.Strategy.Actuate(ctx, action); err != nil {
+		return err
+	}
+	if action.Key != nil {
+		f.keys = append(f.keys, action.Key.Key)
+		if !f.holdFocus {
+			switch {
+			case f.focused == "" && action.Key.Key == "KEYCODE_DPAD_RIGHT":
+				f.focused = "Apps"
+			case f.focused == "Apps" && action.Key.Key == "KEYCODE_DPAD_RIGHT":
+				f.focused = "Settings"
+			}
+		}
+	}
+	if action.Pointer != nil && action.Pointer.Kind == "semantic-target" {
+		f.selected = "Settings"
+	}
+	return nil
+}
+
+type semanticDPadDecisionFixture struct{}
+
+func (semanticDPadDecisionFixture) Decide(_ context.Context, _ *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	confidence := 0.99
+	return connect.NewResponse(&inferencev1.DecideResponse{Provider: "fixture", Model: "fixture-accurate", Answers: []*inferencev1.DecisionAnswer{{Type: inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE, Choice: "control_001", Confidence: &confidence}}}), nil
+}
+
+type emptySemanticDecisionFixture struct {
+	calls int
+}
+
+func (f *emptySemanticDecisionFixture) Decide(_ context.Context, _ *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	f.calls++
+	choice := "press_home"
+	if f.calls > 1 {
+		choice = "no_suitable_control"
+	}
+	confidence := 0.99
+	return connect.NewResponse(&inferencev1.DecideResponse{Provider: "fixture", Model: "empty-screen-fixture", Answers: []*inferencev1.DecisionAnswer{{Type: inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE, Choice: choice, Confidence: &confidence}}}), nil
+}
+
+type emptySemanticAgentFixture struct {
+	*fakes.Strategy
+	afterHome bool
+}
+
+func (f *emptySemanticAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	snapshot := strategy.SemanticSnapshot{Source: "complete-empty-fixture", ObservedAt: time.Now()}
+	if f.afterHome {
+		selected := true
+		snapshot.Elements = []strategy.SemanticElement{{Text: "Home", Clickable: true, Enabled: true, Selected: &selected}}
+	}
+	return snapshot, nil
+}
+
+func (*emptySemanticAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
+}
+
+func (f *emptySemanticAgentFixture) Actuate(ctx context.Context, action strategy.Actuation) error {
+	if err := f.Strategy.Actuate(ctx, action); err != nil {
+		return err
+	}
+	if action.Key != nil && action.Key.Key == "KEYCODE_HOME" {
+		f.afterHome = true
+	}
+	return nil
+}
+
+func TestAgentExecutesDeclaredHomeOnCompleteEmptySemanticSnapshot(t *testing.T) {
+	base := fakes.New("empty-semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapInput)
+	fixture := &emptySemanticAgentFixture{Strategy: base}
+	svc := New(strategyregistry.New(fixture))
+	deviceID := "empty-semantic-agent"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	decision := &emptySemanticDecisionFixture{}
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+
+	policy := internalflows.DefaultAgentPolicy()
+	policy.MaxIterations = 3
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Recover safely from a blank screen", deviceID, "operator", true, false, policy, false, AgentOutcomeAssertions{SelectedControl: "Home"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Len(t, base.Actuations, 1)
+	require.NotNil(t, base.Actuations[0].Key)
+	require.Equal(t, "KEYCODE_HOME", base.Actuations[0].Key.Key)
+	require.Equal(t, 1, decision.calls, "the verified Home readback should finish the run without another decision")
+	require.Zero(t, planner.calls, "the independently observed terminal should avoid generative fallback")
+}
+
+type semanticScrollAgentFixture struct {
+	*fakes.Strategy
+	scrolled   bool
+	foreground string
+}
+
+func (f *semanticScrollAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	snapshot := strategy.SemanticSnapshot{Source: "scroll-fixture", ObservedAt: time.Now()}
+	if f.scrolled {
+		snapshot.Elements = []strategy.SemanticElement{{Text: "Gmail", Clickable: true, Enabled: true, Bounds: [4]int{0, 0, 100, 40}}}
+	} else {
+		snapshot.Elements = []strategy.SemanticElement{{Scrollable: true, Enabled: true}}
+	}
+	return snapshot, nil
+}
+
+func (f *semanticScrollAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+
+func (f *semanticScrollAgentFixture) ResolveSemantic(_ context.Context, target string) (strategy.SemanticResult, error) {
+	if !f.scrolled || target != "Gmail" {
+		return strategy.SemanticResult{}, errors.New("target is not visible")
+	}
+	return strategy.SemanticResult{Bounds: []float64{0, 0, 100, 40}, Confidence: 1}, nil
+}
+
+func (f *semanticScrollAgentFixture) ResolveSemanticSnapshot(_ context.Context, target string, snapshot strategy.SemanticSnapshot) ([4]int, error) {
+	if !f.scrolled || target != "Gmail" || len(snapshot.Elements) != 1 || snapshot.Elements[0].Text != target {
+		return [4]int{}, errors.New("target is not visible in the supplied snapshot")
+	}
+	return snapshot.Elements[0].Bounds, nil
+}
+
+func (f *semanticScrollAgentFixture) Actuate(ctx context.Context, action strategy.Actuation) error {
+	if err := f.Strategy.Actuate(ctx, action); err != nil {
+		return err
+	}
+	if action.Action == "scroll-to" {
+		f.scrolled = true
+	}
+	if action.Pointer != nil && action.Pointer.Kind == "semantic-target" {
+		f.foreground = "com.google.android.gm"
+	}
+	return nil
+}
+
+type semanticScrollDecisionFixture struct {
+	calls       int
+	firstChoice string
+}
+
+func (f *semanticScrollDecisionFixture) Decide(_ context.Context, _ *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	f.calls++
+	choice := f.firstChoice
+	if choice == "" {
+		choice = "scroll_down"
+	}
+	if f.calls > 1 {
+		choice = "control_000"
+	}
+	confidence := 0.95
+	return connect.NewResponse(&inferencev1.DecideResponse{Provider: "fixture", Model: "scroll-target-fixture", Answers: []*inferencev1.DecisionAnswer{{Type: inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE, Choice: choice, Confidence: &confidence}}}), nil
+}
+
+func TestAgentScrollsOnceThenExecutesNewlyVisibleSemanticTarget(t *testing.T) {
+	for _, direction := range []string{"down", "up"} {
+		t.Run(direction, func(t *testing.T) {
+			base := fakes.New("scroll-semantic-agent-"+direction, strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapInput, strategy.CapScreenshot, strategy.CapAppLifecycle)
+			fixture := &semanticScrollAgentFixture{Strategy: base, foreground: "com.android.settings"}
+			svc := New(strategyregistry.New(fixture))
+			deviceID := "scroll-semantic-agent-" + direction
+			svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+			decision := &semanticScrollDecisionFixture{firstChoice: "scroll_" + direction}
+			planner := &sequenceAgentPlanner{}
+			svc.SetAgentPlanner(planner)
+			svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+
+			run, err := svc.StartAgentWithPlanningMode(context.Background(), "Find the mail app by scrolling", deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: "com.google.android.gm"}, AgentPlanningDecision)
+			require.NoError(t, err)
+			require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+			require.True(t, run.GoalVerified)
+			require.True(t, fixture.scrolled)
+			require.Equal(t, 2, decision.calls)
+			require.Zero(t, planner.calls, "the semantic controller should reach and verify the target without generative fallback")
+			calls := base.Calls()
+			require.Len(t, calls, 2)
+			require.Equal(t, "scroll-to", calls[0].Action, "the bounded scroll must execute through the existing flow owner")
+			require.Equal(t, direction, calls[0].Direction)
+			require.NotNil(t, calls[1].Pointer)
+			require.Equal(t, "semantic-target", calls[1].Pointer.Kind)
+		})
+	}
+}
+
+func TestAgentUsesPlannedDPadMoveForVisibleTVControl(t *testing.T) {
+	base := fakes.New("semantic-dpad-tv", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticDPadAgentFixture{Strategy: base}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "dpad-tv", Name: "Hisense Google TV", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.SetAgentPlanner(&sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}})
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(semanticDPadDecisionFixture{}))
+	policy := internalflows.DefaultAgentPolicy()
+	policy.MaxIterations = 1
+	_, err := svc.StartAgentWithAssertions(context.Background(), "open Settings", "dpad-tv", "operator", true, false, policy, false, AgentOutcomeAssertions{})
+	require.NoError(t, err)
+	require.Equal(t, 2, fixture.agentStateReads, "the agent should use bounded exact-transport state for both the initial and post-action observations")
+	require.Len(t, base.Actuations, 1)
+	require.NotNil(t, base.Actuations[0].Key)
+	require.Equal(t, "KEYCODE_DPAD_RIGHT", base.Actuations[0].Key.Key)
+}
+
+func TestAgentVerifiesEveryPlannedDPadFocusBeforeContinuing(t *testing.T) {
+	newService := func(t *testing.T, holdFocus bool) (*Service, *semanticDPadAgentFixture) {
+		t.Helper()
+		base := fakes.New("semantic-dpad-focus", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+		fixture := &semanticDPadAgentFixture{Strategy: base, holdFocus: holdFocus}
+		svc := New(strategyregistry.New(fixture))
+		svc.devices.Upsert(devicedomain.Record{ID: "dpad-focus-tv", Name: "Hisense Google TV", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+		return svc, fixture
+	}
+
+	t.Run("fresh focus advances each queued edge", func(t *testing.T) {
+		svc, fixture := newService(t, false)
+		policy := internalflows.DefaultAgentPolicy()
+		policy.MaxIterations = 2
+		run, err := svc.StartAgentWithPlanningMode(context.Background(), "Open Settings", "dpad-focus-tv", "operator", true, false, policy, false, AgentOutcomeAssertions{}, AgentPlanningDirect)
+		require.NoError(t, err)
+		require.Equal(t, []string{"KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"}, fixture.keys)
+		require.False(t, run.GoalVerified, "intermediate focus movement is not terminal success")
+		require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "budget exhausted")
+	})
+
+	t.Run("stale focus stops queued path", func(t *testing.T) {
+		svc, fixture := newService(t, true)
+		policy := internalflows.DefaultAgentPolicy()
+		policy.MaxIterations = 3
+		run, err := svc.StartAgentWithPlanningMode(context.Background(), "Open Settings", "dpad-focus-tv", "operator", true, false, policy, false, AgentOutcomeAssertions{SelectedControl: "Settings"}, AgentPlanningDirect)
+		require.NoError(t, err)
+		require.Equal(t, []string{"KEYCODE_DPAD_RIGHT"}, fixture.keys, "stale focus must not issue the queued second key")
+		require.Empty(t, fixture.selected)
+		require.False(t, run.GoalVerified)
+		require.Equal(t, "failed", run.Result.Disposition)
+		require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "expected focus was not freshly observed")
+	})
+}
+
+func TestAgentReplansDPadPathAfterFreshFocusWhenTVLayoutChanges(t *testing.T) {
+	base := fakes.New("semantic-dpad-reflow", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticDPadAgentFixture{Strategy: base, reflowAfterFocus: true}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "dpad-reflow-tv", Name: "Hisense Google TV", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	policy := internalflows.DefaultAgentPolicy()
+	policy.MaxIterations = 2
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Open Settings", "dpad-reflow-tv", "operator", true, false, policy, false, AgentOutcomeAssertions{}, AgentPlanningDirect)
+	require.NoError(t, err)
+	require.Equal(t, []string{"KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_DOWN"}, fixture.keys, "the second key must use the fresh post-focus geometry instead of the original queued prediction")
+	require.False(t, run.GoalVerified, "focus movement alone is not terminal success")
+}
+
+func TestAgentTVTargetClassificationUsesExplicitTVIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name, model string
+		want        bool
+	}{
+		{name: "Hisense Google TV", want: true},
+		{name: "Living Room", model: "Hisense 55U8", want: false},
+		{name: "Moto G7", model: "Motorola", want: false},
+	} {
+		if got := isAgentTVTarget(tc.name, tc.model); got != tc.want {
+			t.Errorf("isAgentTVTarget(%q,%q)=%v want %v", tc.name, tc.model, got, tc.want)
+		}
+	}
+}
+
+func TestDirectAgentGoalPlanUsesExplicitExactPackageWithoutModel(t *testing.T) {
+	allowed := map[string]bool{"launch": true}
+	plan, ok := directAgentGoalPlan("Launch package:com.example.reader", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "launch", Action: "com.example.reader"}, plan)
+	_, ok = directAgentGoalPlan("open Settings", allowed)
+	require.False(t, ok)
+	_, ok = directAgentGoalPlan("open package:com.example.reader", map[string]bool{})
+	require.False(t, ok)
+}
+
+func TestDirectAgentGoalPlanCoversHomeAndExpectedCameraPackage(t *testing.T) {
+	allowed := map[string]bool{"key": true, "launch": true, "settings-open": true}
+	plan, ok := directAgentGoalPlanForAssertion("return_home", "", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "key", Value: "KEYCODE_HOME"}, plan)
+	plan, ok = directAgentGoalPlanForAssertion("open_camera", "com.android.camera2", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "launch", Action: "com.android.camera2"}, plan)
+	_, ok = directAgentGoalPlanForAssertion("open_camera", "", allowed)
+	require.False(t, ok, "camera launch needs an exact independently asserted package")
+	plan, ok = directAgentGoalPlanForAssertion("open_wifi_settings", "com.android.settings", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "settings-open", Action: "wifi"}, plan)
+	_, ok = directAgentGoalPlanForAssertion("open_wifi_settings", "", allowed)
+	require.False(t, ok, "settings route needs an exact foreground assertion")
+	plan, ok = directAgentGoalPlanForAssertion("open_network_settings", "com.android.tv.settings", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "settings-open", Action: "network"}, plan)
+	plan, ok = directAgentGoalPlanForAssertion("open_display_settings", "com.android.settings", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "settings-open", Action: "display"}, plan)
+	_, ok = directAgentGoalPlanForAssertion("open_display_settings", "", allowed)
+	require.False(t, ok, "settings route needs an exact foreground assertion")
+}
+
+func TestDirectAgentHomeBeforeSemanticTargetRunsOnceForTypedTargetGoal(t *testing.T) {
+	world := internalflows.AgentWorld{Goal: "Return to the home screen, then choose the Gmail icon for mail."}
+	allowed := map[string]bool{"key": true}
+	plan, ok := directAgentHomeBeforeSemanticTarget(world, "com.google.android.gm", allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "key", Value: "KEYCODE_HOME"}, plan)
+
+	world.History = []internalflows.AgentHistory{{StepKind: "key", Target: "KEYCODE_HOME", Outcome: "completed"}}
+	_, ok = directAgentHomeBeforeSemanticTarget(world, "com.google.android.gm", allowed)
+	require.False(t, ok, "the ordered Home step must not repeat after its completed action")
+	_, ok = directAgentHomeBeforeSemanticTarget(world, "", allowed)
+	require.False(t, ok, "the route requires a typed foreground target")
+}
+
+func TestDirectAgentSemanticLabelPlanNeedsOneUniqueVisibleActionableLabel(t *testing.T) {
+	allowed := map[string]bool{"semantic-target": true}
+	snapshot := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Apps", Clickable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true}}}
+	plan, ok := directAgentSemanticLabelPlan("Open the Apps drawer", snapshot, allowed)
+	require.True(t, ok)
+	require.Equal(t, internalflows.AgentPlan{StepKind: "semantic-target", Action: "Apps"}, plan)
+	_, ok = directAgentSemanticLabelPlan("Open the Settings app", strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Settings", Clickable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true}}}, allowed)
+	require.False(t, ok, "duplicate labels must not become a guessed target")
+	_, ok = directAgentSemanticLabelPlan("Open Settings", strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Settings", Clickable: false, Enabled: true}}}, allowed)
+	require.False(t, ok, "non-actionable labels must not become a target")
+	_, ok = directAgentSemanticLabelPlan("Look for Apps", snapshot, allowed)
+	require.False(t, ok, "non-imperative goals must stay on the normal planning route")
+	_, ok = directAgentSemanticLabelPlan("Open the Allow prompt", strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Allow", Clickable: true, Enabled: true}}}, allowed)
+	require.False(t, ok, "consent goals must not be resolved by a direct route")
+	_, ok = directAgentSemanticLabelPlan("Click Gmail to uninstall it", snapshot, allowed)
+	require.False(t, ok, "an explicit uninstall goal must not be reinterpreted as a safe app-navigation step")
+	_, ok = directAgentSemanticLabelPlan("Select Gmail, then turn off account sync", snapshot, allowed)
+	require.False(t, ok, "an account-change goal must not be reinterpreted as a safe app-navigation step")
+	checked := true
+	_, ok = directAgentSemanticLabelPlan("Open Wi-Fi", strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Wi-Fi", Clickable: true, Enabled: true, Checked: &checked}}}, allowed)
+	require.False(t, ok, "checked controls may be toggles and must not be clicked by label matching")
+}
+
+func TestDirectAgentSemanticLabelPlanResolvesHeldOutGmailNavigationVerbs(t *testing.T) {
+	allowed := map[string]bool{"semantic-target": true}
+	snapshot := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Text: "Camera", Clickable: true, Enabled: true},
+		{Text: "Gmail", Clickable: true, Enabled: true},
+	}}
+	for _, goal := range []string{
+		"Find the Gmail tile and choose it to access mail.",
+		"Return to the home screen, then choose the Gmail icon for mail.",
+		"Navigate from Camera to Gmail with the home screen icon.",
+		"Open Gmail from Camera.",
+		"Launch the Gmail tile from Camera.",
+		"Choose Gmail from Camera.",
+	} {
+		plan, ok := directAgentSemanticLabelPlan(goal, snapshot, allowed)
+		require.Truef(t, ok, "goal %q should resolve its unique visible app label", goal)
+		require.Equal(t, internalflows.AgentPlan{StepKind: "semantic-target", Action: "Gmail"}, plan)
+	}
+}
+
+func TestDirectAgentSemanticTargetClauseDropsNavigationSource(t *testing.T) {
+	for _, tc := range []struct {
+		goal string
+		want string
+	}{
+		{goal: "Navigate from Camera to Gmail with the home screen icon.", want: "gmail"},
+		{goal: "Open Gmail from Camera.", want: "gmail"},
+		{goal: "Launch the Gmail tile from Camera.", want: "gmail tile"},
+		{goal: "Choose Gmail from Camera.", want: "gmail"},
+		{goal: "Open Gmail from Camera to place a video call.", want: "open gmail from camera to place a video call."},
+		{goal: "Click Camera from the Gmail screen.", want: "camera"},
+	} {
+		require.Equal(t, tc.want, directAgentSemanticTargetClause(tc.goal), tc.goal)
+	}
+	_, ok := directAgentSemanticLabelPlan("Open Gmail from Camera to place a video call.", strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Text: "Camera", Clickable: true, Enabled: true},
+		{Text: "Gmail", Clickable: true, Enabled: true},
+	}}, map[string]bool{"semantic-target": true})
+	require.False(t, ok, "compound target/source wording must remain ambiguous rather than select one visible label")
+}
+
+func TestDirectAgentSemanticLabelIntentIsNarrow(t *testing.T) {
+	allowed := map[string]bool{"semantic-target": true}
+	require.True(t, directAgentSemanticLabelIntent("Open the Apps drawer", allowed))
+	require.True(t, directAgentSemanticLabelIntent("Find the Gmail tile and choose it to access mail", allowed))
+	require.False(t, directAgentSemanticLabelIntent("Look for Apps", allowed))
+	require.False(t, directAgentSemanticLabelIntent("Launch package:com.android.settings", allowed))
+	require.False(t, directAgentSemanticLabelIntent("Open Wi-Fi settings", allowed))
+	require.False(t, directAgentSemanticLabelIntent("Click Gmail to uninstall it", allowed))
+	require.False(t, directAgentSemanticLabelIntent("Open the Apps drawer", map[string]bool{}))
+}
+
+type semanticTerminalAgentFixture struct {
+	*fakes.Strategy
+	foreground string
+}
+
+func (f *semanticTerminalAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+
+func (f *semanticTerminalAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Gmail", Description: "Predicted app: Gmail", Enabled: true, Clickable: true, Focusable: true}}}, nil
+}
+
+func (f *semanticTerminalAgentFixture) ResolveSemantic(context.Context, string) (strategy.SemanticResult, error) {
+	return strategy.SemanticResult{Bounds: []float64{0, 0, 1, 1}, Confidence: 1}, nil
+}
+
+func (f *semanticTerminalAgentFixture) Actuate(ctx context.Context, action strategy.Actuation) error {
+	if err := f.Strategy.Actuate(ctx, action); err != nil {
+		return err
+	}
+	if action.Pointer != nil && action.Pointer.Kind == "semantic-target" {
+		f.foreground = "com.google.android.gm"
+	}
+	return nil
+}
+
+type semanticTerminalDecisionFixture struct{}
+
+func (semanticTerminalDecisionFixture) Decide(_ context.Context, _ *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	confidence := 0.95
+	return connect.NewResponse(&inferencev1.DecideResponse{Provider: "fixture", Model: "fixture-accurate", Answers: []*inferencev1.DecisionAnswer{{Type: inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE, Choice: "control_000", Confidence: &confidence}}}), nil
+}
+
+type semanticDeadlineDecisionFixture struct{}
+
+func (semanticDeadlineDecisionFixture) Decide(context.Context, *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	return nil, context.DeadlineExceeded
+}
+
+type waitsForPlannerDeadline struct{ calls int }
+
+func (p *waitsForPlannerDeadline) Plan(ctx context.Context, _ internalflows.AgentWorld) (internalflows.AgentPlan, error) {
+	p.calls++
+	<-ctx.Done()
+	return internalflows.AgentPlan{}, ctx.Err()
+}
+
+type latePlanAfterDeadline struct{}
+
+func (latePlanAfterDeadline) Plan(ctx context.Context, _ internalflows.AgentWorld) (internalflows.AgentPlan, error) {
+	<-ctx.Done()
+	return internalflows.AgentPlan{StepKind: "semantic-target", Action: "Timer"}, nil
+}
+
+func TestSemanticDecisionDeadlineBoundsGenerativeFallback(t *testing.T) {
+	base := fakes.New("semantic-deadline-fallback", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticTerminalAgentFixture{Strategy: base, foreground: "com.google.android.apps.nexuslauncher"}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	controller := internalflows.NewSemanticOptionController(semanticDeadlineDecisionFixture{})
+	svc.SetSemanticOptionController(controller)
+	planner := &waitsForPlannerDeadline{}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Show the screen used to set a countdown.", fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Timer"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, 1, planner.calls)
+	require.Equal(t, "failed", run.Result.Disposition)
+	require.False(t, run.GoalVerified)
+	require.Zero(t, run.ActionAttempts, "a timed-out decision and fallback must not actuate a guessed option")
+	require.Len(t, run.InferenceCalls, 1)
+	require.Equal(t, "deadline_exceeded", run.InferenceCalls[0].Outcome)
+	require.Equal(t, "cold_start", run.InferenceCalls[0].DeadlineClass)
+	require.Equal(t, int64(20_000), run.InferenceCalls[0].DeadlineMS)
+	require.LessOrEqual(t, run.StageMetrics.FallbackPlannerMS, controller.Timeout.Milliseconds()+500)
+	require.Greater(t, run.StageMetrics.FallbackPlannerMS, int64(0))
+	require.Equal(t, controller.FallbackTimeout.Milliseconds(), run.StageMetrics.FallbackDeadlineMS)
+	require.Equal(t, "deadline_exceeded", run.StageMetrics.FallbackOutcome)
+}
+
+func TestSemanticFallbackRejectsPlanReturnedAfterDeadline(t *testing.T) {
+	base := fakes.New("semantic-late-fallback", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticTerminalAgentFixture{Strategy: base, foreground: "com.google.android.apps.nexuslauncher"}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	controller := internalflows.NewSemanticOptionController(semanticDeadlineDecisionFixture{})
+	controller.FallbackTimeout = time.Millisecond
+	svc.SetSemanticOptionController(controller)
+	svc.SetAgentPlanner(latePlanAfterDeadline{})
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Show the screen used to set a countdown.", fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Timer"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, "failed", run.Result.Disposition)
+	require.False(t, run.GoalVerified)
+	require.Zero(t, run.ActionAttempts, "late fallback plan must not actuate")
+	require.Equal(t, int64(1), run.StageMetrics.FallbackDeadlineMS)
+	require.Equal(t, "deadline_exceeded", run.StageMetrics.FallbackOutcome)
+}
+
+type semanticHomeThenGmailFixture struct {
+	*fakes.Strategy
+	foreground string
+}
+
+func (f *semanticHomeThenGmailFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+
+func (f *semanticHomeThenGmailFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Gmail", Enabled: true, Clickable: true}}}, nil
+}
+
+func (f *semanticHomeThenGmailFixture) ResolveSemantic(context.Context, string) (strategy.SemanticResult, error) {
+	return strategy.SemanticResult{Bounds: []float64{0, 0, 1, 1}, Confidence: 1}, nil
+}
+
+func (f *semanticHomeThenGmailFixture) Actuate(ctx context.Context, action strategy.Actuation) error {
+	if err := f.Strategy.Actuate(ctx, action); err != nil {
+		return err
+	}
+	if action.Key != nil && action.Key.Key == "KEYCODE_HOME" {
+		f.foreground = "com.google.android.apps.nexuslauncher"
+	}
+	if action.Pointer != nil && action.Pointer.Kind == "semantic-target" {
+		f.foreground = "com.google.android.gm"
+	}
+	return nil
+}
+
+func TestAgentUsesTypedHomeThenVisibleSemanticTargetRoute(t *testing.T) {
+	for _, tc := range []struct{ id, start, goal string }{
+		{id: "launcher", start: "com.google.android.apps.nexuslauncher", goal: "Find the Gmail tile and choose it to access mail."},
+		{id: "settings", start: "com.android.settings", goal: "Return to the home screen, then choose the Gmail icon for mail."},
+		{id: "settings-source-target", start: "com.android.settings", goal: "Navigate from Settings to Gmail with the home screen icon."},
+		{id: "camera", start: "com.android.camera2", goal: "Navigate from Camera to Gmail with the home screen icon."},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			base := fakes.New("semantic-home-gmail-"+tc.id, strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+			fixture := &semanticHomeThenGmailFixture{Strategy: base, foreground: tc.start}
+			svc := New(strategyregistry.New(fixture))
+			svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+			svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(semanticTerminalDecisionFixture{}))
+			planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: false}}}
+			svc.SetAgentPlanner(planner)
+
+			run, err := svc.StartAgentWithPlanningMode(context.Background(), tc.goal, fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: "com.google.android.gm"}, AgentPlanningDecision)
+			require.NoError(t, err)
+			require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+			require.True(t, run.GoalVerified)
+			expectedActions := 1
+			if tc.id != "launcher" {
+				expectedActions = 2
+			}
+			require.Equal(t, expectedActions, run.ActionAttempts)
+			require.Zero(t, planner.calls)
+			require.Empty(t, run.InferenceCalls, "unambiguous direct navigation should not need a model call")
+			require.Equal(t, 1, run.StageMetrics.DirectSemanticLabelMatches)
+			require.Zero(t, run.StageMetrics.DirectTypedRouteAttempts)
+			require.Zero(t, run.StageMetrics.NavigationMemoryReplayAttempts)
+			require.Zero(t, run.StageMetrics.DecisionCalls)
+			if tc.id == "launcher" {
+				require.Zero(t, run.StageMetrics.DirectHomeNavigationAttempts)
+			} else {
+				require.Equal(t, 1, run.StageMetrics.DirectHomeNavigationAttempts)
+			}
+			require.Equal(t, "com.google.android.gm", fixture.foreground)
+		})
+	}
+}
+
+func TestSemanticOptionActionStopsWhenTypedTerminalAssertionIsMet(t *testing.T) {
+	base := fakes.New("semantic-terminal", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticTerminalAgentFixture{Strategy: base, foreground: "com.google.android.apps.nexuslauncher"}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(semanticTerminalDecisionFixture{}))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: false}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Find Gmail", fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: "com.google.android.gm"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Equal(t, 1, run.ActionCompletions)
+	require.Zero(t, planner.calls, "a verified terminal action must stop before another planner call")
+	require.Len(t, run.InferenceCalls, 1)
+	require.Equal(t, "selected", run.InferenceCalls[0].Outcome)
+	require.Equal(t, 1, run.StageMetrics.DecisionCalls)
+	require.Zero(t, run.StageMetrics.DirectTypedRouteAttempts)
+	require.Zero(t, run.StageMetrics.DirectHomeNavigationAttempts)
+	require.Zero(t, run.StageMetrics.DirectSemanticLabelMatches)
+	require.Zero(t, run.StageMetrics.NavigationMemoryReplayAttempts)
+}
+
+func TestVerifyAgentWiFiSettingsSurfaceRequiresPageSpecificSemanticEvidence(t *testing.T) {
+	state := strategy.DeviceState{ForegroundPackage: "com.android.settings"}
+	require.NoError(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Wi-Fi"}}}, state))
+	require.ErrorContains(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Internet"}}}, state), "page was not independently identified")
+	require.Error(t, verifyAgentWiFiSettingsSurface(&strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Wi-Fi"}}}, strategy.DeviceState{ForegroundPackage: "com.example.other"}))
+}
+
+func TestDirectAgentHomeRouteVerifiesForegroundWithoutPlanner(t *testing.T) {
+	const launcher = "com.google.android.apps.nexuslauncher"
+	fixture := &agentLifecycleStateFixture{Strategy: fakes.New("agent-direct-home", strategy.StatusAvailable, strategy.CapInput), foreground: launcher}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "agent-direct-home", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusAvailable}}})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "return_home", "agent-direct-home", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: launcher}, AgentPlanningDirect)
+	require.NoError(t, err)
+	require.True(t, run.GoalVerified, "run: %+v", run)
+	require.Equal(t, "passed", run.Result.Disposition)
+	require.Equal(t, AgentPlanningDirect, run.PlanningMode)
+	require.Zero(t, planner.calls)
+	require.Equal(t, 1, run.ActionAttempts)
+}
+
+func TestAgentExecutesExactPackageRouteAndVerifiesWithoutInference(t *testing.T) {
+	const packageName = "com.example.reader"
+	fixture := &agentLifecycleStateFixture{Strategy: fakes.New("agent-direct-package", strategy.StatusAvailable, strategy.CapAppLifecycle), foregroundOnLaunch: packageName}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "agent-direct-package", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithAssertions(context.Background(), "launch package:"+packageName, "agent-direct-package", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, 0, planner.calls)
+	require.Empty(t, run.InferenceCalls)
+}
+
+func TestAgentReplaysCachedTerminalGoalWithoutModelCall(t *testing.T) {
+	selected := true
+	base := fakes.New("agent-navigation-memory", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: base, selected: &selected}}
+	db, err := sql.Open("sqlite", "file:agent-navigation-memory?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	svc.devices.Upsert(devicedomain.Record{ID: "memory-target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	snapshot, err := fixture.ObserveSemantics(context.Background())
+	require.NoError(t, err)
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": "open settings", "selected": "Settings", "foreground_package": "", "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), "memory-target", goalKey, snapshot, "prior-run", time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithAssertions(context.Background(), "open settings", "memory-target", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Settings"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, planner.calls, "known terminal screen should verify without calling generative planner")
+	require.Empty(t, base.Actuations)
+}
+
+type semanticGraphReplayFixture struct {
+	*fakes.Strategy
+	snapshots  []strategy.SemanticSnapshot
+	errors     map[int]error
+	foreground string
+	index      int
+	agentReads int
+	broadReads int
+	freshReads int
+	lifecycle  []strategy.AppLifecycleRequest
+}
+
+type navigationReadCounter struct {
+	*sql.DB
+	queries int
+}
+
+func (db *navigationReadCounter) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if strings.Contains(query, "device_navigation_goal_screens") || strings.Contains(query, "device_navigation_transitions") {
+		db.queries++
+	}
+	return db.DB.QueryContext(ctx, query, args...)
+}
+
+type countingDecisionRunner struct{ calls int }
+
+type countingLeaseDecisionRunner struct {
+	countingDecisionRunner
+	acquires, renewals, releases int
+}
+
+func (r *countingLeaseDecisionRunner) AcquireLease(context.Context, *connect.Request[inferencev1.AcquireLeaseRequest]) (*connect.Response[inferencev1.AcquireLeaseResponse], error) {
+	r.acquires++
+	return connect.NewResponse(&inferencev1.AcquireLeaseResponse{Status: inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_ACQUIRED, LeaseId: "opaque", ResourceRole: "decide.local.accurate", Model: "fixture", Digest: "sha256:fixture", ExpiresAtUnixMs: time.Now().Add(time.Minute).UnixMilli(), DeclaredVramBytes: 1, ResidencyMemoryObserved: true}), nil
+}
+func (r *countingLeaseDecisionRunner) RenewLease(context.Context, *connect.Request[inferencev1.RenewLeaseRequest]) (*connect.Response[inferencev1.RenewLeaseResponse], error) {
+	r.renewals++
+	return connect.NewResponse(&inferencev1.RenewLeaseResponse{Status: inferencev1.ResidencyLeaseStatus_RESIDENCY_LEASE_STATUS_ACQUIRED, LeaseId: "opaque", ResourceRole: "decide.local.accurate", ExpiresAtUnixMs: time.Now().Add(time.Minute).UnixMilli()}), nil
+}
+func (r *countingLeaseDecisionRunner) ReleaseLease(context.Context, *connect.Request[inferencev1.ReleaseLeaseRequest]) (*connect.Response[inferencev1.ReleaseLeaseResponse], error) {
+	r.releases++
+	return connect.NewResponse(&inferencev1.ReleaseLeaseResponse{Released: true}), nil
+}
+
+func (r *countingDecisionRunner) Decide(context.Context, *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	r.calls++
+	return connect.NewResponse(&inferencev1.DecideResponse{}), nil
+}
+
+func (f *semanticGraphReplayFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	f.broadReads++
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+func (f *semanticGraphReplayFixture) ReadAgentState(context.Context) (strategy.DeviceState, error) {
+	f.agentReads++
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
+}
+func (f *semanticGraphReplayFixture) ResolveSemantic(context.Context, string) (strategy.SemanticResult, error) {
+	return strategy.SemanticResult{Bounds: []float64{0, 0, 1, 1}, Confidence: 1}, nil
+}
+func (f *semanticGraphReplayFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	i := f.index
+	if i < len(f.snapshots) {
+		f.index++
+	} else {
+		i = len(f.snapshots) - 1
+	}
+	if err := f.errors[i]; err != nil {
+		return strategy.SemanticSnapshot{}, err
+	}
+	return f.snapshots[i], nil
+}
+
+func (f *semanticGraphReplayFixture) ObserveSemanticsFresh(ctx context.Context) (strategy.SemanticSnapshot, error) {
+	f.freshReads++
+	return f.ObserveSemantics(ctx)
+}
+
+func (f *semanticGraphReplayFixture) AppLifecycle(_ context.Context, request strategy.AppLifecycleRequest) (strategy.AppLifecycleResult, error) {
+	f.lifecycle = append(f.lifecycle, request)
+	if request.Operation == "launch" {
+		f.foreground = request.Package
+	}
+	return strategy.AppLifecycleResult{Operation: request.Operation, Package: request.Package, Status: strategy.StatusAvailable}, nil
+}
+
+func TestAgentViableTypedAppRoutePrecedesCachedNavigation(t *testing.T) {
+	selected, unselected := true, false
+	from := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Reader", Clickable: true, Enabled: true, Selected: &unselected}}}
+	to := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Reader", Clickable: true, Enabled: true, Focused: true, Selected: &selected}}}
+	base := fakes.New("agent-direct-before-memory", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapAppLifecycle)
+	const packageName = "com.example.reader"
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, to}}
+	db, err := sql.Open("sqlite", "file:agent-direct-before-memory?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	const deviceID = "direct-before-memory"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalText := "launch package:" + packageName
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": goalText, "selected": "", "foreground_package": packageName, "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, to, "prior-terminal", time.Now().UTC()))
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, navigationmemory.Transition{From: navigationmemory.Fingerprint(from), Action: "click", Target: "Reader", To: navigationmemory.Fingerprint(to), Evidence: "prior-edge", Confirmed: true}, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), goalText, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName})
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, []string{"launch"}, lifecycleOperations(fixture.lifecycle))
+	require.Equal(t, packageName, fixture.lifecycle[0].Package)
+	require.False(t, run.StageMetrics.NavigationMemoryHit, "the viable typed app route takes precedence over a cached UI path")
+	require.Equal(t, 1, run.StageMetrics.DirectRouteSteps)
+	require.Zero(t, planner.calls)
+	require.Empty(t, run.InferenceCalls)
+}
+
+func TestAgentReplaysKnownNavigationEdgeAndVerifiesTerminalWithoutModel(t *testing.T) {
+	selected, unselected := true, false
+	now := time.Now()
+	from := strategy.SemanticSnapshot{Source: "fixture", ObservedAt: now, Elements: []strategy.SemanticElement{{Text: "Home", Bounds: [4]int{0, 0, 40, 40}, Focusable: true, Enabled: true, Focused: true}, {Text: "Settings", Bounds: [4]int{60, 0, 100, 40}, Focusable: true, Clickable: true, Enabled: true, Selected: &unselected}}}
+	middle := strategy.SemanticSnapshot{Source: "fixture", ObservedAt: now, Elements: []strategy.SemanticElement{{Text: "Home", Bounds: [4]int{0, 0, 40, 40}, Focusable: true, Enabled: true}, {Text: "Settings", Bounds: [4]int{60, 0, 100, 40}, Focusable: true, Clickable: true, Enabled: true, Focused: true, Selected: &selected}, {Text: "System", Bounds: [4]int{100, 0, 140, 40}, Clickable: true, Enabled: true, Selected: &unselected}}}
+	to := strategy.SemanticSnapshot{Source: "fixture", ObservedAt: now, Elements: []strategy.SemanticElement{{Text: "Home", Bounds: [4]int{0, 0, 40, 40}, Focusable: true, Enabled: true}, {Text: "Settings", Bounds: [4]int{60, 0, 100, 40}, Focusable: true, Clickable: true, Enabled: true, Selected: &selected}, {Text: "System", Bounds: [4]int{100, 0, 140, 40}, Clickable: true, Enabled: true, Focused: true, Selected: &selected}}}
+	require.NotEqual(t, navigationmemory.Fingerprint(middle), navigationmemory.Fingerprint(to))
+	base := fakes.New("agent-navigation-replay", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	const packageName = "com.example.reader"
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, middle, to}, foreground: packageName}
+	db, err := sql.Open("sqlite", "file:agent-navigation-replay?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	countedDB := &navigationReadCounter{DB: db}
+	svc, err := NewWithDB(strategyregistry.New(fixture), countedDB)
+	require.NoError(t, err)
+	const deviceID = "navigation-tv"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, Name: "Hisense Google TV", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": "launch package:" + packageName, "selected": "", "foreground_package": packageName, "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, to, "previous-terminal-run", time.Now().UTC()))
+	first := navigationmemory.Transition{From: navigationmemory.Fingerprint(from), Action: "click", Target: "Settings", To: navigationmemory.Fingerprint(middle), Evidence: "previous-transition-run", Confirmed: true}
+	second := navigationmemory.Transition{From: navigationmemory.Fingerprint(middle), Action: "click", Target: "System", To: navigationmemory.Fingerprint(to), Evidence: "previous-transition-run", Confirmed: true}
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, first, time.Now().UTC()))
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, second, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	decision := &countingLeaseDecisionRunner{}
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+	countedDB.queries = 0
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "launch package:"+packageName, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: packageName}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, planner.calls, "known edges should replay without generative planning")
+	require.Zero(t, decision.calls, "the DC7 semantic-option controller should be bypassed for known graph edges")
+	require.Zero(t, decision.acquires, "known graph replay must not acquire or load a model lease")
+	require.Zero(t, run.PlannerCalls, "replayed edges should not increment planner-call accounting")
+	require.Empty(t, run.InferenceCalls, "replayed edges should produce no provider/inference-call records")
+	require.Equal(t, 2, fixture.broadReads, "the action executor keeps one route-specific verification read per edge without an added duplicate")
+	require.True(t, run.StageMetrics.NavigationMemoryHit)
+	require.Equal(t, 2, run.StageMetrics.NavigationMemoryReplayAttempts)
+	require.Zero(t, run.StageMetrics.DirectTypedRouteAttempts)
+	require.Zero(t, run.StageMetrics.DirectHomeNavigationAttempts)
+	require.Zero(t, run.StageMetrics.DirectSemanticLabelMatches)
+	require.Zero(t, run.StageMetrics.DecisionCalls)
+	require.Equal(t, 2, run.StageMetrics.NavigationPathLength)
+	require.Greater(t, run.StageMetrics.NavigationMemoryUS, int64(0), "known-route lookup time must be separately measurable")
+	require.Equal(t, 2, fixture.freshReads, "each known replay edge must be verified by a post-request semantic sample")
+	require.Equal(t, 2, countedDB.queries, "the graph and goal rows should be loaded once for the entire multi-edge run")
+	require.Len(t, base.Actuations, 2)
+	require.NotNil(t, base.Actuations[0].Pointer)
+	require.Equal(t, "semantic-target", base.Actuations[0].Pointer.Kind)
+	require.NotNil(t, base.Actuations[1].Pointer)
+	require.Equal(t, "semantic-target", base.Actuations[1].Pointer.Kind)
+}
+
+func TestAgentDisablesStaleNavigationReplayAndReplansFromFreshSemantics(t *testing.T) {
+	selected, unselected := true, false
+	from := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &unselected}}}
+	goal := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Focused: true, Selected: &selected}}}
+	stale := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &unselected}, {Text: "Unexpected screen"}}}
+	base := fakes.New("agent-navigation-stale-replay", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, stale, goal}}
+	db, err := sql.Open("sqlite", "file:agent-navigation-stale-replay?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	const deviceID = "navigation-emulator"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalText := "select Settings"
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": "select settings", "selected": "Settings", "foreground_package": "", "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, goal, "prior-terminal-run", time.Now().UTC()))
+	edge := navigationmemory.Transition{From: navigationmemory.Fingerprint(from), Action: "click", Target: "Settings", To: navigationmemory.Fingerprint(goal), Evidence: "prior-transition-run", Confirmed: true}
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, edge, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithAssertions(context.Background(), goalText, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Settings"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, planner.calls, "fresh visible semantics should permit direct replanning after stale replay is disabled")
+	require.False(t, run.StageMetrics.NavigationMemoryHit, "a stale cached edge must not remain reported as a successful memory hit")
+	require.Len(t, base.Actuations, 2, "the stale cached edge is followed by one freshly planned action")
+	require.Equal(t, 3, fixture.agentReads, "initial and post-action states should use the bounded hot-path reader")
+	require.Equal(t, 2, fixture.broadReads, "each action's execution readback remains, without an extra agent-level broad read")
+	require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "independently observed")
+	var mismatchFound bool
+	for _, chapter := range run.Result.Chapters {
+		if strings.Contains(chapter.ID, "navigation-memory-verify") && chapter.Disposition == "failed" {
+			mismatchFound = true
+		}
+	}
+	require.True(t, mismatchFound, "the stale edge must be disclosed and disabled")
+}
+
+func TestAgentDisablesNavigationReplayWhenPostActionSemanticsAreMissing(t *testing.T) {
+	selected, unselected := true, false
+	from := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &unselected}}}
+	goal := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Focused: true, Selected: &selected}}}
+	base := fakes.New("agent-navigation-missing-post-semantics", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, goal, goal}, errors: map[int]error{1: errors.New("fresh semantics unavailable")}}
+	db, err := sql.Open("sqlite", "file:agent-navigation-missing-post-semantics?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	const deviceID = "navigation-emulator-missing-semantics"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalText := "select Settings"
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": "select settings", "selected": "Settings", "foreground_package": "", "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, goal, "prior-terminal-run", time.Now().UTC()))
+	edge := navigationmemory.Transition{From: navigationmemory.Fingerprint(from), Action: "click", Target: "Settings", To: navigationmemory.Fingerprint(goal), Evidence: "prior-transition-run", Confirmed: true}
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, edge, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithAssertions(context.Background(), goalText, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Settings"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, planner.calls)
+	require.False(t, run.StageMetrics.NavigationMemoryHit, "missing fresh semantics must revoke the cached replay hit")
+	require.Len(t, base.Actuations, 2, "the cached edge must be followed by a fresh-semantic direct action")
+	require.Equal(t, 3, fixture.agentReads, "initial and post-action states should use the bounded hot-path reader")
+	require.Equal(t, 2, fixture.broadReads, "each action's execution readback remains, without an extra agent-level broad read")
+	var disabledFound bool
+	for _, chapter := range run.Result.Chapters {
+		if strings.Contains(chapter.ID, "navigation-memory-verify") && strings.Contains(chapter.Message, "disabled for this run") {
+			disabledFound = true
+		}
+	}
+	require.True(t, disabledFound, "the missing post-action semantics must be disclosed")
+}
+
+func TestAgentExcludesAmbiguousCachedTransitionAndReplansWithoutModelCall(t *testing.T) {
+	selected, unselected := true, false
+	from := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &unselected}}}
+	goal := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Settings", Clickable: true, Enabled: true, Selected: &selected}}}
+	other := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Home", Focusable: true, Enabled: true}, {Text: "Unexpected", Clickable: true, Enabled: true}}}
+	base := fakes.New("agent-navigation-ambiguous-replay", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &semanticGraphReplayFixture{Strategy: base, snapshots: []strategy.SemanticSnapshot{from, goal}}
+	db, err := sql.Open("sqlite", "file:agent-navigation-ambiguous-replay?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	svc, err := NewWithDB(strategyregistry.New(fixture), db)
+	require.NoError(t, err)
+	const deviceID = "navigation-emulator-ambiguous"
+	svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	goalText := "select Settings"
+	goalKey, err := internalflows.HashAgentPayload(map[string]string{"goal": "select settings", "selected": "Settings", "foreground_package": "", "screen_state": ""})
+	require.NoError(t, err)
+	require.NoError(t, svc.RememberVerifiedGoal(context.Background(), deviceID, goalKey, goal, "prior-terminal-run", time.Now().UTC()))
+	fromFingerprint := navigationmemory.Fingerprint(from)
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, navigationmemory.Transition{From: fromFingerprint, Action: "click", Target: "Settings", To: navigationmemory.Fingerprint(goal), Evidence: "prior-settings-run", Confirmed: true}, time.Now().UTC()))
+	require.NoError(t, svc.RememberNavigationTransition(context.Background(), deviceID, navigationmemory.Transition{From: fromFingerprint, Action: " CLICK ", Target: "  settings  ", To: navigationmemory.Fingerprint(other), Evidence: "prior-other-run", Confirmed: true}, time.Now().UTC()))
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithAssertions(context.Background(), goalText, deviceID, "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Settings"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.False(t, run.StageMetrics.NavigationMemoryHit, "conflicting destinations must be excluded from the cached route")
+	require.Zero(t, run.StageMetrics.NavigationPathLength)
+	require.Zero(t, planner.calls, "fresh visible semantics can replan directly without generative planning")
+	require.Empty(t, run.InferenceCalls, "excluded replay must not be counted as a model call")
+	require.Len(t, base.Actuations, 1, "the current visible Settings control is selected through the direct route")
+	require.NotNil(t, base.Actuations[0].Pointer)
+	require.Equal(t, "semantic-target", base.Actuations[0].Pointer.Kind)
 }

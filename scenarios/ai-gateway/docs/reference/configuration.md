@@ -25,6 +25,7 @@ scenario starts a separate listener process.
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
 | `LPBS_AI_DOOR_URL` | unset in standalone mode | Registers the hosted AI door adapter. Bundled desktop apps supply their configured LPBS URL automatically; its LPBS-issued `vrooli/ai-device:key` stays in the native credential authority. |
+| `LPBS_METERED_INFERENCE_URL` | unset | Enables account-funded Web Console commands on `vrooli-credits` through LPBS. LPBS requires both the signed-in consumer bearer and the separately signed Web Console principal. The request carries one operation ID and at most one provider call. Configure this alongside the hosted coding door when both routes are offered. |
 | `VROOLI_HOSTED_SPEECH_POLICY_PATH` | unset | Enables declared private batch speech routes using the same versioned policy file as Audio Tools and LPBS. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |

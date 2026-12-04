@@ -39,9 +39,25 @@ export function HealthCard() {
       refreshCount={refreshCount}
       refreshCountLabel={t(strings.health.refreshCount, { count: refreshCount })}
       footer={
-        <p data-testid={selectors.notifications.summary}>
-          {t(strings.notifications.summary, { count: refreshCount })}
-        </p>
+        <>
+          <dl aria-label={t(strings.health.identityTitle)} data-testid={selectors.health.identity}>
+            <div>
+              <dt>{t(strings.health.selectedBuildIdentity)}</dt>
+              <dd className="break-all font-mono text-xs" data-testid={selectors.health.selectedBuildIdentityValue}>
+                {data?.buildIdentity || t(strings.health.identityUnavailable)}
+              </dd>
+            </div>
+            <div>
+              <dt>{t(strings.health.artifactBuildIdentity)}</dt>
+              <dd className="break-all font-mono text-xs" data-testid={selectors.health.artifactBuildIdentityValue}>
+                {data?.artifactBuildIdentity || t(strings.health.identityUnavailable)}
+              </dd>
+            </div>
+          </dl>
+          <p data-testid={selectors.notifications.summary}>
+            {t(strings.notifications.summary, { count: refreshCount })}
+          </p>
+        </>
       }
       testIds={selectors.health}
     />

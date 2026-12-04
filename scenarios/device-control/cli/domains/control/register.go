@@ -19,7 +19,11 @@ import (
 )
 
 func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
-	return cliapp.SubcommandGroup{Name: "device", Description: "Inventory and onboard governed devices", NeedsAPI: true, Subcommands: append(append(inspectionCommands(core), userVerbs(core)...), []cliapp.Command{
+	return groupWithClock(core, time.Now)
+}
+
+func groupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.SubcommandGroup {
+	return cliapp.SubcommandGroup{Name: "device", Description: "Inventory and onboard governed devices", NeedsAPI: true, Subcommands: append(append(inspectionCommands(core), userVerbsWithClock(core, now)...), []cliapp.Command{
 		command("list", "List your TVs, Google TVs, phones and tablets: one short row each with the one-call verbs it supports (screenshot, record, open, wake)", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "all", Bool: true, Description: "include unreachable and retained-but-absent rows"}, {Name: "full", Bool: true, Description: "print the complete inventory with every capability probe"}}}, func(ctx cliapp.RunContext) error {
 			b, err := core.Request(http.MethodGet, "/devices", nil, nil)
 			if err != nil {
@@ -28,7 +32,7 @@ func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			if ctx.BoolFlag("full") {
 				return emit(ctx, b, "Devices")
 			}
-			compact, err := compactDevices(b, ctx.BoolFlag("all"))
+			compact, err := compactDevicesAt(b, ctx.BoolFlag("all"), now().UTC())
 			if err != nil {
 				return err
 			}
@@ -126,21 +130,8 @@ func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		command("split", "Split a previously merged device identity", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "merged canonical device id"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/split", nil, "Device identity split")
 		}),
-		command("actuate", "Send one direct lease-owned device command", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "key", Description: "key name such as DPAD_DOWN"}, {Name: "text", Description: "text input"}, {Name: "media", Description: "media action"}, {Name: "property", Description: "property name"}, {Name: "value", Description: "property or media value"}, {Name: "transport", Description: "transport profile"}, {Name: "lease", Required: true, Description: "held lease token"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "repeat", Default: "1", Description: "bounded repeat count for a key"}}}, func(ctx cliapp.RunContext) error {
-			repeat, err := strconv.Atoi(ctx.Flag("repeat"))
-			if err != nil || repeat < 1 || repeat > 10 {
-				return fmt.Errorf("repeat must be between 1 and 10")
-			}
-			body := map[string]any{"actor": ctx.Flag("actor"), "lease_token": ctx.Flag("lease")}
-			for _, key := range []string{"key", "text", "media", "property", "value", "transport"} {
-				if value := ctx.Flag(key); value != "" {
-					body[key] = value
-				}
-			}
-			body["repeat"] = repeat
-			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/actuate", body, "Device actuation")
-		}),
-		command("app", "Run one lease-owned app lifecycle operation", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "operation", Required: true, Description: "performance-state, app-status, process-state, foreground-state, accessibility-state, package-enabled-set, home-state, home-set, launch, focus, close, minimize, restore, stop, uninstall, clear-data, grant-permission, revoke-permission, or package-state"}, {Name: "package", Required: true, Description: "fully-qualified package identity"}, {Name: "permission", Description: "permission for grant or revoke"}, {Name: "value", Description: "bounded operation value"}, {Name: "expected-value", Description: "expected previous setting for package-enabled-set"}, {Name: "lease", Required: true, Description: "held lease token"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm the lifecycle side effect"}}}, func(ctx cliapp.RunContext) error {
+		actuateCommand(core),
+		command("app", "Run one lease-owned app lifecycle operation", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}, Flags: []cliapp.Flag{{Name: "operation", Required: true, Description: "performance-state, app-status, process-state, foreground-state, accessibility-state, package-enabled-set, home-state, home-set, launch, focus, close, minimize, restore, stop, uninstall, clear-data, grant-permission, revoke-permission, package-state, or read-only package-signing-state (signer and installed base APK digest)"}, {Name: "package", Required: true, Description: "fully-qualified package identity"}, {Name: "permission", Description: "permission for grant or revoke"}, {Name: "value", Description: "bounded operation value"}, {Name: "expected-value", Description: "expected previous setting for package-enabled-set"}, {Name: "lease", Required: true, Description: "held lease token"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm the lifecycle side effect"}}}, func(ctx cliapp.RunContext) error {
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/apps", map[string]any{"operation": ctx.Flag("operation"), "package": ctx.Flag("package"), "permission": ctx.Flag("permission"), "value": ctx.Flag("value"), "expected_value": ctx.Flag("expected-value"), "lease_token": ctx.Flag("lease"), "actor": ctx.Flag("actor"), "confirmed": ctx.BoolFlag("confirmed")}, "App lifecycle")
 		}),
 		command("watch", "Print state changes until interrupted", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}}}, func(ctx cliapp.RunContext) error {
@@ -172,6 +163,37 @@ func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			return post(ctx, core, "/devices/"+ctx.Positional("id")+"/reconnect", nil, "Wireless device reconnect")
 		}),
 	}...)}
+}
+
+func actuateCommand(core *cliapp.ScenarioApp) cliapp.Command {
+	cmd := command("actuate", "Send one direct lease-owned device command", cliapp.ArgSchema{
+		Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id"}},
+		Flags: []cliapp.Flag{
+			{Name: "key", Description: "key name such as DPAD_DOWN"},
+			{Name: "text", Description: "text input"},
+			{Name: "media", Description: "media action"},
+			{Name: "property", Description: "property name"},
+			{Name: "value", Description: "property or media value"},
+			{Name: "transport", Description: "transport profile"},
+			{Name: "lease", Required: true, Description: "held lease token"},
+			{Name: "actor", Default: "cli", Description: "audit actor"},
+			{Name: "repeat", Default: "1", Description: "bounded repeat count for a key"},
+		},
+	}, func(ctx cliapp.RunContext) error {
+		repeat, err := strconv.Atoi(ctx.Flag("repeat"))
+		if err != nil || repeat < 1 || repeat > 10 {
+			return fmt.Errorf("repeat must be between 1 and 10")
+		}
+		body := map[string]any{"actor": ctx.Flag("actor"), "lease_token": ctx.Flag("lease"), "repeat": repeat}
+		for _, key := range []string{"key", "text", "media", "property", "value", "transport"} {
+			if value := ctx.Flag(key); value != "" {
+				body[key] = value
+			}
+		}
+		return post(ctx, core, "/devices/"+ctx.Positional("id")+"/actuate", body, "Device actuation")
+	})
+	cmd.SkipHealthProbe = true
+	return cmd
 }
 
 func readPairingPIN(reader io.Reader, prompt io.Writer) (string, error) {
@@ -335,13 +357,17 @@ func FlowGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 }
 
 func AuditGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
+	return auditGroupWithClock(core, time.Now)
+}
+
+func auditGroupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "audit", Description: "Review device verb audit records", NeedsAPI: true, Subcommands: []cliapp.Command{command("list", "List audit records, newest first when filtered", cliapp.ArgSchema{Flags: []cliapp.Flag{
 		{Name: "device", Description: "Only records for this device id"},
 		{Name: "actor", Description: "Only records by this actor"},
 		{Name: "since", Description: "Only records created at or after this RFC 3339 time or this long ago (e.g. 15m)"},
 		{Name: "limit", Description: "Keep only the newest N matching records"},
 	}}, func(ctx cliapp.RunContext) error {
-		filter, err := parseAuditFilter(ctx.Flag("device"), ctx.Flag("actor"), ctx.Flag("since"), ctx.Flag("limit"), time.Now())
+		filter, err := parseAuditFilter(ctx.Flag("device"), ctx.Flag("actor"), ctx.Flag("since"), ctx.Flag("limit"), now())
 		if err != nil {
 			return err
 		}
@@ -360,8 +386,8 @@ func AuditGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 
 func AgentGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "agent", Description: "Operate a shared Android target or run deterministic skill-gated device agents", NeedsAPI: true, Subcommands: append(workspaceAgentCommands(core, cliutil.ResolveWorkspaceTargetCredential), []cliapp.Command{
-		command("start", "Start an agent run; refuses without the prompt-manager skill", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "goal", Required: true, Description: "goal"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "skill-available", Bool: true, Description: "confirm the prompt-manager skill is installed"}, {Name: "dry-run", Bool: true, Description: "plan without actuating"}, {Name: "expect-selected", Description: "independently verify this exact control is selected"}, {Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"}}}, func(ctx cliapp.RunContext) error {
-			return post(ctx, core, "/agents/start", map[string]any{"goal": ctx.Flag("goal"), "device_id": ctx.Flag("device"), "actor": ctx.Flag("actor"), "skill_available": ctx.BoolFlag("skill-available"), "dry_run": ctx.BoolFlag("dry-run"), "expect_selected": ctx.Flag("expect-selected"), "expect_foreground_package": ctx.Flag("expect-foreground-package")}, "Agent")
+		command("start", "Start an agent run; refuses without the prompt-manager skill", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "goal", Required: true, Description: "goal"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "skill-available", Bool: true, Description: "confirm the prompt-manager skill is installed"}, {Name: "dry-run", Bool: true, Description: "plan without actuating"}, {Name: "expect-selected", Description: "independently verify this exact control is selected"}, {Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"}, {Name: "expect-screen-state", Description: "independently verify screen power state (on or off)"}}}, func(ctx cliapp.RunContext) error {
+			return post(ctx, core, "/agents/start", map[string]any{"goal": ctx.Flag("goal"), "device_id": ctx.Flag("device"), "actor": ctx.Flag("actor"), "skill_available": ctx.BoolFlag("skill-available"), "dry_run": ctx.BoolFlag("dry-run"), "expect_selected": ctx.Flag("expect-selected"), "expect_foreground_package": ctx.Flag("expect-foreground-package"), "expect_screen_state": ctx.Flag("expect-screen-state")}, "Agent")
 		}),
 		command("abort", "Abort an active agent run", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true}}}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodPost, "/agents/"+ctx.Positional("id")+"/abort", nil, nil)

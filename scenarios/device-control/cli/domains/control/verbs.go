@@ -19,17 +19,17 @@ import (
 // screenshot, record, open an app, fetch evidence, confirm a same-device
 // relation. Each owns its preconditions (wake, evidence download) so a cold
 // caller needs no second command.
-func userVerbs(core *cliapp.ScenarioApp) []cliapp.Command {
+func userVerbsWithClock(core *cliapp.ScenarioApp, now func() time.Time) []cliapp.Command {
 	return []cliapp.Command{
 		command("screenshot", "Capture a TV, Google TV, Android phone or tablet in one call; wake and unlock when authorized, then restore the original lock and screen state", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id or unique name, for example SmartTV 4K"}}, Flags: []cliapp.Flag{{Name: "home", Bool: true, Description: "press Home first so the capture shows the home screen; may change the foreground app"}, {Name: "no-wake", Bool: true, Description: "do not wake the screen first"}, {Name: "out", Description: "file to write; default is a temp file named after the device"}, {Name: "actor", Default: "cli", Description: "audit actor"}}}, func(ctx cliapp.RunContext) error {
-			return captureVerb(ctx, core, "screenshot", 0)
+			return captureVerb(ctx, core, "screenshot", 0, now)
 		}),
 		command("record", "Record the screen of a TV, Google TV or Android phone for a few seconds, wake it first, save the MP4 and print its path", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id or unique name"}}, Flags: []cliapp.Flag{{Name: "seconds", Default: "5", Description: "duration, 1 to 30 seconds"}, {Name: "home", Bool: true, Description: "press Home first"}, {Name: "no-wake", Bool: true, Description: "do not wake the screen first"}, {Name: "out", Description: "file to write; default is a temp file named after the device"}, {Name: "actor", Default: "cli", Description: "audit actor"}}}, func(ctx cliapp.RunContext) error {
 			seconds, err := strconv.Atoi(ctx.Flag("seconds"))
 			if err != nil || seconds < 1 || seconds > 30 {
 				return fmt.Errorf("seconds must be between 1 and 30")
 			}
-			return captureVerb(ctx, core, "recording", seconds)
+			return captureVerb(ctx, core, "recording", seconds, now)
 		}),
 		command("open", "Open an app such as Netflix or YouTube on a TV, Google TV or Android phone and verify it reached the foreground", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "device id or unique name"}}, Flags: []cliapp.Flag{{Name: "app", Required: true, Description: "app name (netflix, youtube, prime video, disney+, hulu, max, plex, spotify, settings, chrome) or exact Android package"}, {Name: "no-wake", Bool: true, Description: "do not wake the screen first"}, {Name: "actor", Default: "cli", Description: "audit actor"}}}, func(ctx cliapp.RunContext) error {
 			body := map[string]any{"app": ctx.Flag("app"), "actor": ctx.Flag("actor"), "wake": !ctx.BoolFlag("no-wake")}
@@ -72,7 +72,7 @@ func userVerbs(core *cliapp.ScenarioApp) []cliapp.Command {
 			report := map[string]any{}
 			_ = json.Unmarshal(raw, &report)
 			if len(result.EvidenceIDs) > 0 {
-				path, size, dlErr := downloadEvidence(core, result.EvidenceIDs[0], ctx.Flag("out"), strings.ReplaceAll(result.Device, ":", "-"), "screenshot")
+				path, size, dlErr := downloadEvidenceWithClock(core, result.EvidenceIDs[0], ctx.Flag("out"), strings.ReplaceAll(result.Device, ":", "-"), "screenshot", now)
 				if dlErr != nil {
 					return dlErr
 				}
@@ -87,7 +87,7 @@ func userVerbs(core *cliapp.ScenarioApp) []cliapp.Command {
 			return nil
 		}),
 		command("evidence", "Save a retained screenshot, recording or log by evidence id (as printed by screenshot, record or capture)", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "evidence-id", Required: true, Description: "evidence id"}}, Flags: []cliapp.Flag{{Name: "out", Description: "file to write; default is a temp file"}}}, func(ctx cliapp.RunContext) error {
-			path, size, err := downloadEvidence(core, ctx.Positional("evidence-id"), ctx.Flag("out"), "", "")
+			path, size, err := downloadEvidenceWithClock(core, ctx.Positional("evidence-id"), ctx.Flag("out"), "", "", now)
 			if err != nil {
 				return err
 			}
@@ -102,7 +102,7 @@ func userVerbs(core *cliapp.ScenarioApp) []cliapp.Command {
 // captureVerb runs capture with wake, saves the first evidence artifact and
 // reports the saved path with the capture disposition. A capability gap or
 // failure prints its next actions and exits non-zero.
-func captureVerb(ctx cliapp.RunContext, core *cliapp.ScenarioApp, kind string, seconds int) error {
+func captureVerb(ctx cliapp.RunContext, core *cliapp.ScenarioApp, kind string, seconds int, now func() time.Time) error {
 	id := ctx.Positional("id")
 	body := map[string]any{"kind": kind, "actor": ctx.Flag("actor"), "wake": !ctx.BoolFlag("no-wake") || ctx.BoolFlag("home"), "home": ctx.BoolFlag("home")}
 	if seconds > 0 {
@@ -144,7 +144,7 @@ func captureVerb(ctx cliapp.RunContext, core *cliapp.ScenarioApp, kind string, s
 		return fmt.Errorf("no %s was captured (%s)%s", kind, result.Disposition, nextActionsSuffix(result.NextActions))
 	}
 	evidenceID := result.Evidence[0].ID
-	path, size, err := downloadEvidence(core, evidenceID, ctx.Flag("out"), strings.ReplaceAll(result.Binding.DeviceID, ":", "-"), kind)
+	path, size, err := downloadEvidenceWithClock(core, evidenceID, ctx.Flag("out"), strings.ReplaceAll(result.Binding.DeviceID, ":", "-"), kind, now)
 	if err != nil {
 		return err
 	}
@@ -152,9 +152,9 @@ func captureVerb(ctx cliapp.RunContext, core *cliapp.ScenarioApp, kind string, s
 	return emitValue(ctx, report, "Capture")
 }
 
-// downloadEvidence streams one evidence artifact to out, or to a temp file when
-// out is empty. label and kind only shape the default file name.
-func downloadEvidence(core *cliapp.ScenarioApp, evidenceID, out, label, kind string) (string, int64, error) {
+// downloadEvidenceWithClock streams one evidence artifact to out, or to a temp
+// file when out is empty. label and kind only shape the default file name.
+func downloadEvidenceWithClock(core *cliapp.ScenarioApp, evidenceID, out, label, kind string, now func() time.Time) (string, int64, error) {
 	if out == "" {
 		ext := ".bin"
 		switch kind {
@@ -169,7 +169,7 @@ func downloadEvidence(core *cliapp.ScenarioApp, evidenceID, out, label, kind str
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return "", 0, fmt.Errorf("create evidence directory: %w", err)
 		}
-		name := strings.TrimLeft(label+"-"+time.Now().UTC().Format("20060102T150405"), "-")
+		name := strings.TrimLeft(label+"-"+now().UTC().Format("20060102T150405"), "-")
 		out = filepath.Join(dir, name+ext)
 	}
 	file, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"device-control/strategy"
 
@@ -82,12 +83,15 @@ func AgentStepRisk(stepKind, action string) string {
 	// lifecycle operation; preserve the existing policy gate for clear labels.
 	if kind == "semantic-target" {
 		switch {
-		case strings.Contains(label, "password") || strings.Contains(label, "credential"):
+		case semanticLabelHasAny(label, "password", "credential"):
 			return "credential"
-		case strings.Contains(label, "permission") || strings.Contains(label, "grant access"):
+		case semanticLabelHasAny(label, "permission", "grant access", "allow", "accept", "agree", "consent", "authorize", "authorization") ||
+			(semanticLabelHasAny(label, "accessibility") && semanticLabelHasAny(label, "enable", "turn on")):
 			return "permission"
-		case strings.Contains(label, "delete") || strings.Contains(label, "uninstall") || strings.Contains(label, "clear data"):
+		case semanticLabelHasAny(label, "delete", "uninstall", "clear data"):
 			return "destructive"
+		case semanticLabelHasAny(label, "pair", "pairing"):
+			return "external"
 		}
 	}
 	switch {
@@ -104,6 +108,32 @@ func AgentStepRisk(stepKind, action string) string {
 	default:
 		return ""
 	}
+}
+
+// semanticLabelHasAny compares whole words and phrases so short consent
+// controls (for example "Allow") are caught without matching ordinary words
+// such as "Galloway" or "acceptable".
+func semanticLabelHasAny(label string, terms ...string) bool {
+	words := strings.FieldsFunc(label, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for _, term := range terms {
+		want := strings.FieldsFunc(strings.ToLower(term), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if len(want) == 0 || len(want) > len(words) {
+			continue
+		}
+		for start := 0; start+len(want) <= len(words); start++ {
+			match := true
+			for offset := range want {
+				if words[start+offset] != want[offset] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // AgentPolicyViolation checks policy using the selected operation, not model
@@ -141,6 +171,7 @@ type AgentWorld struct {
 	App                 AgentAppContext                `json:"app"`
 	Policy              AgentPolicy                    `json:"policy"`
 	Semantics           *strategy.SemanticSnapshot     `json:"semantics,omitempty"`
+	DPadNavigation      bool                           `json:"dpad_navigation,omitempty"`
 	SemanticUnavailable string                         `json:"semantic_unavailable,omitempty"`
 	History             []AgentHistory                 `json:"history,omitempty"`
 }
@@ -175,17 +206,42 @@ type AgentPlanner interface {
 // plus the caller's non-sensitive privacy source basis. Nil usage values mean
 // the gateway did not provide that measurement.
 type AgentInferenceEvidence struct {
-	Provider          string `json:"provider,omitempty"`
-	Model             string `json:"model,omitempty"`
-	PrivacyClass      string `json:"privacy_class,omitempty"`
-	PrivacyProvenance string `json:"privacy_provenance,omitempty"`
-	ProviderCallsMade int32  `json:"provider_calls_made"`
-	InputTokens       *int64 `json:"input_tokens,omitempty"`
-	OutputTokens      *int64 `json:"output_tokens,omitempty"`
-	CostMicros        *int64 `json:"cost_micros,omitempty"`
-	InputProvenance   string `json:"input_tokens_provenance,omitempty"`
-	OutputProvenance  string `json:"output_tokens_provenance,omitempty"`
-	CostProvenance    string `json:"cost_provenance,omitempty"`
+	Role                           string      `json:"role,omitempty"`
+	Outcome                        string      `json:"outcome,omitempty"`
+	OptionIDs                      []string    `json:"option_ids,omitempty"`
+	CandidateOptionID              string      `json:"candidate_option_id,omitempty"`
+	SelectedOptionID               string      `json:"selected_option_id,omitempty"`
+	CandidateConfidence            *float64    `json:"candidate_confidence,omitempty"`
+	AcceptanceThreshold            float64     `json:"acceptance_threshold,omitempty"`
+	GatewayCallAttempted           bool        `json:"gateway_call_attempted,omitempty"`
+	LatencyMS                      int64       `json:"latency_ms,omitempty"`
+	ResidencyLeaseMS               int64       `json:"residency_lease_ms,omitempty"`
+	ResidencyLeaseEvent            string      `json:"residency_lease_event,omitempty"`
+	ResidencyModel                 string      `json:"residency_model,omitempty"`
+	ResidencyDigest                string      `json:"residency_digest,omitempty"`
+	ResidencyDeclaredVRAMBytes     int64       `json:"residency_declared_vram_bytes,omitempty"`
+	ResidencyResidentBeforeAcquire bool        `json:"residency_resident_before_acquire,omitempty"`
+	ResidencyMemoryObserved        bool        `json:"residency_memory_observed,omitempty"`
+	ResidencyEnsureMS              int64       `json:"residency_ensure_ms,omitempty"`
+	ResidencyObservedVRAMBytes     int64       `json:"residency_observed_vram_bytes,omitempty"`
+	ResidencyDecisionClass         string      `json:"residency_decision_class,omitempty"`
+	GatewayDecideMS                int64       `json:"gateway_decide_ms,omitempty"`
+	DeadlineMS                     int64       `json:"decision_deadline_ms,omitempty"`
+	DeadlineClass                  string      `json:"decision_deadline_class,omitempty"`
+	Provider                       string      `json:"provider,omitempty"`
+	Model                          string      `json:"model,omitempty"`
+	PrivacyClass                   string      `json:"privacy_class,omitempty"`
+	PrivacyProvenance              string      `json:"privacy_provenance,omitempty"`
+	ProviderCallsMade              int32       `json:"provider_calls_made"`
+	InputTokens                    *int64      `json:"input_tokens,omitempty"`
+	OutputTokens                   *int64      `json:"output_tokens,omitempty"`
+	CostMicros                     *int64      `json:"cost_micros,omitempty"`
+	InputProvenance                string      `json:"input_tokens_provenance,omitempty"`
+	OutputProvenance               string      `json:"output_tokens_provenance,omitempty"`
+	CostProvenance                 string      `json:"cost_provenance,omitempty"`
+	CalibrationWorld               *AgentWorld `json:"-"`
+	CalibrationRepresentation      string      `json:"-"`
+	CalibrationScreenContext       string      `json:"-"`
 }
 
 // AgentPlannerWithEvidence is optional so local/fake planners do not invent
@@ -242,6 +298,17 @@ func ValidateAgentPlan(plan AgentPlan, declared []string) error {
 	if plan.StepKind == "semantic-target" && (strings.TrimSpace(plan.Action) == "" || plan.Value != nil) {
 		return fmt.Errorf("agent semantic-target requires an exact action label and no value")
 	}
+	if plan.StepKind == "scroll-to" {
+		if strings.TrimSpace(plan.Action) != "" {
+			return fmt.Errorf("agent scroll-to cannot include an action label")
+		}
+		if plan.Value != nil {
+			direction, ok := plan.Value.(string)
+			if !ok || direction != "up" && direction != "down" {
+				return fmt.Errorf("agent scroll-to direction must be up or down")
+			}
+		}
+	}
 	if plan.StepKind == "key" || plan.StepKind == "text" {
 		if plan.Value == nil {
 			return fmt.Errorf("agent step %q requires a value", plan.StepKind)
@@ -257,6 +324,12 @@ func ValidateAgentPlan(plan AgentPlan, declared []string) error {
 	case "install", "launch", "focus", "close", "minimize", "restore", "stop", "uninstall", "clear-data", "home-set", "package-state":
 		if strings.TrimSpace(plan.Action) == "" {
 			return fmt.Errorf("agent step %q requires an application identity", plan.StepKind)
+		}
+	case "settings-open":
+		switch strings.TrimSpace(plan.Action) {
+		case "wifi", "network", "display", "accessibility":
+		default:
+			return fmt.Errorf("agent step %q requires a supported settings route", plan.StepKind)
 		}
 	}
 	if plan.Value != nil {
@@ -362,6 +435,7 @@ func agentInferenceEvidence(response *inferencev1.RunResponse) *AgentInferenceEv
 		return nil
 	}
 	evidence := &AgentInferenceEvidence{
+		Role:     AgentPlanRole,
 		Provider: response.GetProvider(), Model: response.GetModel(), ProviderCallsMade: response.GetProviderCallsMade(),
 		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacyProvenance: agentPlanPrivacyProvenance,
 	}

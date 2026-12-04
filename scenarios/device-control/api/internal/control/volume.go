@@ -451,7 +451,7 @@ func (s *Service) executeVolumeAction(ctx context.Context, deviceID, token strin
 	if err != nil {
 		return &VolumeError{Class: "transport_unavailable", Message: err.Error()}
 	}
-	adapter, ok := s.strategyForFlow(deviceID, transport)
+	adapter, ok := s.strategyForEffect(deviceID, transport)
 	if !ok {
 		return &VolumeError{Class: "transport_unavailable", Message: "selected volume transport is unavailable"}
 	}

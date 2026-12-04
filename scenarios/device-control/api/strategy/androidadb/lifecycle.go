@@ -2,7 +2,10 @@ package androidadb
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strconv"
@@ -97,11 +100,11 @@ func (a *Adapter) AppLifecycle(ctx context.Context, request strategy.AppLifecycl
 		return result, nil
 	}
 	if operation == "package-signing-state" {
-		installed, digest, err := a.packageSigningState(ctx, request.Package)
+		installed, signingDigest, apkDigest, err := a.packageSigningState(ctx, request.Package)
 		if err != nil {
 			return strategy.AppLifecycleResult{Operation: operation, Package: request.Package, Status: strategy.StatusUnavailable, Reason: err.Error()}, err
 		}
-		result := strategy.AppLifecycleResult{Operation: operation, Package: request.Package, Status: strategy.StatusAvailable, Installed: installed, SigningCertificateSHA256: digest}
+		result := strategy.AppLifecycleResult{Operation: operation, Package: request.Package, Status: strategy.StatusAvailable, Installed: installed, SigningCertificateSHA256: signingDigest, InstalledBaseAPKSHA256: apkDigest}
 		if installed {
 			result.Reason = "installed package signing certificate was read back"
 		} else {
@@ -241,15 +244,16 @@ func (a *Adapter) packageState(ctx context.Context, pkg string) (bool, string, i
 var installedAPKPathPattern = regexp.MustCompile(`^/data/app/[A-Za-z0-9_./=~-]+/base\.apk$`)
 
 // packageSigningState reads the exact installed base APK through the bound
-// ADB strategy, then inspects its signer with the Android SDK build-tools.
-func (a *Adapter) packageSigningState(ctx context.Context, pkg string) (bool, string, error) {
+// ADB strategy, then computes its byte digest and inspects its signer with the
+// Android SDK build-tools. Split APKs are not included in the base APK digest.
+func (a *Adapter) packageSigningState(ctx context.Context, pkg string) (bool, string, string, error) {
 	installed, _, _, err := a.packageState(ctx, pkg)
 	if err != nil || !installed {
-		return installed, "", err
+		return installed, "", "", err
 	}
 	paths, err := a.runner.Run(ctx, "adb", a.args("shell", "pm", "path", pkg)...)
 	if err != nil {
-		return false, "", fmt.Errorf("query installed APK path: %w", err)
+		return false, "", "", fmt.Errorf("query installed APK path: %w", err)
 	}
 	var baseAPK string
 	for _, line := range strings.Split(string(paths), "\n") {
@@ -258,42 +262,55 @@ func (a *Adapter) packageSigningState(ctx context.Context, pkg string) (bool, st
 			continue
 		}
 		if !installedAPKPathPattern.MatchString(path) || strings.Contains(path, "..") {
-			return false, "", fmt.Errorf("installed APK path is not a safe package-manager path")
+			return false, "", "", fmt.Errorf("installed APK path is not a safe package-manager path")
 		}
 		if baseAPK != "" {
-			return false, "", fmt.Errorf("package manager returned multiple base APK paths")
+			return false, "", "", fmt.Errorf("package manager returned multiple base APK paths")
 		}
 		baseAPK = path
 	}
 	if baseAPK == "" {
-		return false, "", fmt.Errorf("package manager did not return an installed base APK path")
+		return false, "", "", fmt.Errorf("package manager did not return an installed base APK path")
 	}
 	localAPK, err := os.CreateTemp("", "device-control-installed-*.apk")
 	if err != nil {
-		return false, "", fmt.Errorf("create installed APK signer inspection file: %w", err)
+		return false, "", "", fmt.Errorf("create installed APK inspection file: %w", err)
 	}
 	localPath := localAPK.Name()
 	if err := localAPK.Close(); err != nil {
 		_ = os.Remove(localPath)
-		return false, "", fmt.Errorf("close installed APK signer inspection file: %w", err)
+		return false, "", "", fmt.Errorf("close installed APK inspection file: %w", err)
 	}
 	defer os.Remove(localPath)
 	if _, err := a.runner.Run(ctx, "adb", a.args("pull", baseAPK, localPath)...); err != nil {
-		return false, "", fmt.Errorf("read installed APK for signer inspection: %w", err)
+		return false, "", "", fmt.Errorf("read installed APK for signer inspection: %w", err)
 	}
 	info, err := os.Stat(localPath)
 	if err != nil {
-		return false, "", fmt.Errorf("stat installed APK for signer inspection: %w", err)
+		return false, "", "", fmt.Errorf("stat installed APK for signer inspection: %w", err)
 	}
 	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 1<<30 {
-		return false, "", fmt.Errorf("installed APK size or file type is outside signer inspection limits")
+		return false, "", "", fmt.Errorf("installed APK size or file type is outside inspection limits")
 	}
+	file, err := os.Open(localPath)
+	if err != nil {
+		return false, "", "", fmt.Errorf("open installed APK for digest: %w", err)
+	}
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, file); err != nil {
+		_ = file.Close()
+		return false, "", "", fmt.Errorf("hash installed base APK: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return false, "", "", fmt.Errorf("close installed APK after digest: %w", err)
+	}
+	apkDigest := hex.EncodeToString(hasher.Sum(nil))
 	if a.signingInspector == nil {
-		return false, "", fmt.Errorf("Android APK signing inspector is unavailable")
+		return false, "", "", fmt.Errorf("Android APK signing inspector is unavailable")
 	}
 	digest, err := a.signingInspector.InspectSigningCertificate(ctx, localPath)
 	if err != nil {
-		return false, "", fmt.Errorf("inspect installed APK signer: %w", err)
+		return false, "", "", fmt.Errorf("inspect installed APK signer: %w", err)
 	}
-	return true, strings.ToLower(strings.TrimSpace(digest)), nil
+	return true, strings.ToLower(strings.TrimSpace(digest)), apkDigest, nil
 }

@@ -118,6 +118,20 @@ type InferenceRunner interface {
 	Run(context.Context, *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error)
 }
 
+// DecisionRunner is the typed decision endpoint used for semantic control
+// choices before the generative planner.
+type DecisionRunner interface {
+	Decide(context.Context, *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error)
+}
+
+// ResidencyLeaseRunner is the local-only gateway lease seam used by semantic
+// control. The gateway derives caller identity and resolves the pinned role.
+type ResidencyLeaseRunner interface {
+	AcquireLease(context.Context, *connect.Request[inferencev1.AcquireLeaseRequest]) (*connect.Response[inferencev1.AcquireLeaseResponse], error)
+	RenewLease(context.Context, *connect.Request[inferencev1.RenewLeaseRequest]) (*connect.Response[inferencev1.RenewLeaseResponse], error)
+	ReleaseLease(context.Context, *connect.Request[inferencev1.ReleaseLeaseRequest]) (*connect.Response[inferencev1.ReleaseLeaseResponse], error)
+}
+
 func NewGateway(httpClient *http.Client, resolveURL func(context.Context, string) (string, error)) *Gateway {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
@@ -135,6 +149,53 @@ func (g *Gateway) Run(ctx context.Context, req *connect.Request[inferencev1.RunR
 	}
 	client := inferenceconnect.NewInferenceServiceClient(g.HTTPClient, baseURL)
 	return client.Run(ctx, req)
+}
+
+func (g *Gateway) Decide(ctx context.Context, req *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	if g == nil || g.ResolveURL == nil {
+		return nil, &UnavailableError{Reason: "ai_gateway_client_not_configured"}
+	}
+	baseURL, err := g.ResolveURL(ctx, "ai-gateway")
+	if err != nil {
+		return nil, &UnavailableError{Reason: "ai_gateway_unreachable"}
+	}
+	client := inferenceconnect.NewInferenceServiceClient(g.HTTPClient, baseURL)
+	return client.Decide(ctx, req)
+}
+
+func (g *Gateway) residencyClient(ctx context.Context) (inferenceconnect.ResidencyServiceClient, error) {
+	if g == nil || g.ResolveURL == nil {
+		return nil, &UnavailableError{Reason: "ai_gateway_client_not_configured"}
+	}
+	baseURL, err := g.ResolveURL(ctx, "ai-gateway")
+	if err != nil {
+		return nil, &UnavailableError{Reason: "ai_gateway_unreachable"}
+	}
+	return inferenceconnect.NewResidencyServiceClient(g.HTTPClient, baseURL), nil
+}
+
+func (g *Gateway) AcquireLease(ctx context.Context, req *connect.Request[inferencev1.AcquireLeaseRequest]) (*connect.Response[inferencev1.AcquireLeaseResponse], error) {
+	client, err := g.residencyClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return client.AcquireLease(ctx, req)
+}
+
+func (g *Gateway) RenewLease(ctx context.Context, req *connect.Request[inferencev1.RenewLeaseRequest]) (*connect.Response[inferencev1.RenewLeaseResponse], error) {
+	client, err := g.residencyClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return client.RenewLease(ctx, req)
+}
+
+func (g *Gateway) ReleaseLease(ctx context.Context, req *connect.Request[inferencev1.ReleaseLeaseRequest]) (*connect.Response[inferencev1.ReleaseLeaseResponse], error) {
+	client, err := g.residencyClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return client.ReleaseLease(ctx, req)
 }
 
 type Resolver struct {

@@ -15,20 +15,35 @@ func (h *handler) listAgents(w http.ResponseWriter, _ *http.Request) {
 
 func (h *handler) startAgent(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Goal                    string `json:"goal"`
-		DeviceID                string `json:"device_id"`
-		Actor                   string `json:"actor"`
-		SkillAvailable          bool   `json:"skill_available"`
-		DryRun                  bool   `json:"dry_run"`
-		Confirmed               bool   `json:"confirmed"`
-		ExpectSelected          string `json:"expect_selected"`
-		ExpectForegroundPackage string `json:"expect_foreground_package"`
+		Goal                    string                                     `json:"goal"`
+		DeviceID                string                                     `json:"device_id"`
+		Actor                   string                                     `json:"actor"`
+		SkillAvailable          bool                                       `json:"skill_available"`
+		DryRun                  bool                                       `json:"dry_run"`
+		Confirmed               bool                                       `json:"confirmed"`
+		ExpectSelected          string                                     `json:"expect_selected"`
+		ExpectForegroundPackage string                                     `json:"expect_foreground_package"`
+		ExpectScreenState       string                                     `json:"expect_screen_state"`
+		PlanningMode            string                                     `json:"planning_mode"`
+		SemanticCalibration     *internalflows.SemanticCalibrationMetadata `json:"semantic_calibration,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	a, err := h.service.StartAgentWithAssertions(r.Context(), in.Goal, in.DeviceID, in.Actor, in.SkillAvailable, in.DryRun, internalflows.DefaultAgentPolicy(), in.Confirmed, internal.AgentOutcomeAssertions{SelectedControl: in.ExpectSelected, ForegroundPackage: in.ExpectForegroundPackage})
+	ctx := r.Context()
+	if in.SemanticCalibration != nil {
+		if err := internalflows.ValidateSemanticCalibrationMetadata(*in.SemanticCalibration); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_semantic_calibration", err.Error())
+			return
+		}
+		if in.ExpectSelected == "" {
+			writeError(w, http.StatusBadRequest, "invalid_semantic_calibration", "semantic calibration requires an independently asserted selected control")
+			return
+		}
+		ctx = internalflows.WithSemanticCalibrationMetadata(ctx, *in.SemanticCalibration)
+	}
+	a, err := h.service.StartAgentWithPlanningMode(ctx, in.Goal, in.DeviceID, in.Actor, in.SkillAvailable, in.DryRun, internalflows.DefaultAgentPolicy(), in.Confirmed, internal.AgentOutcomeAssertions{SelectedControl: in.ExpectSelected, ForegroundPackage: in.ExpectForegroundPackage, ScreenState: in.ExpectScreenState}, internal.AgentPlanningMode(in.PlanningMode))
 	if err != nil {
 		writeError(w, http.StatusPreconditionFailed, "agent_unavailable", err.Error())
 		return

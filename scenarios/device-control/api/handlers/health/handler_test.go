@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"device-control/handlers/health"
+	"device-control/internal/buildidentity"
 	"device-control/internal/module"
 	"device-control/internal/server"
 
@@ -112,4 +113,59 @@ func TestHealthHandler(t *testing.T) {
 			require.Equal(t, int64(1), pinger.Calls.Load(), "Pinger.PingContext call count")
 		})
 	}
+}
+
+func TestHealthHandlerReportsLifecycleSelectedIdentity(t *testing.T) {
+	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:selected-source")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_ID", "release-17")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_OPERATION_ID", "select-23")
+	t.Setenv("VROOLI_START_OPERATION_ID", "start-31")
+	previousBuildIdentity := buildidentity.SourceIdentity
+	buildidentity.SourceIdentity = "sha256:embedded-source"
+	t.Cleanup(func() { buildidentity.SourceIdentity = previousBuildIdentity })
+	for _, tc := range []struct {
+		name      string
+		pingErr   error
+		wantCode  int
+		wantReady bool
+	}{
+		{name: "ready", wantCode: http.StatusOK, wantReady: true},
+		{name: "database-degraded", pingErr: errors.New("db unavailable"), wantCode: http.StatusServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pinger := &databasetest.FakePinger{PingErr: tc.pingErr}
+			mod := health.Module(pinger, "device-control-test", "1.0.0")
+			srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.New(io.Discard, "", 0)}, mod)
+			live := httpx.NewLiveServer(t, srv)
+			for _, path := range []string{"/health", "/api/v1/health"} {
+				resp, body := live.Do(t, http.MethodGet, path, nil)
+				apihttptest.AssertStatus(t, resp, tc.wantCode)
+				got := apihttptest.MustUnmarshalProto[healthv1.Response](t, body)
+				require.Equal(t, tc.wantReady, got.Readiness, path+" readiness")
+				require.Equal(t, "sha256:selected-source", got.BuildIdentity, path+" lifecycle-selected identity")
+				require.Equal(t, "sha256:embedded-source", got.ArtifactBuildIdentity, path+" immutable artifact identity")
+				require.Equal(t, "release-17", got.RuntimeReleaseId, path+" runtime release")
+				require.Equal(t, "select-23", got.RuntimeReleaseOperationId, path+" release operation")
+				require.Equal(t, "start-31", got.StartOperationId, path+" start operation")
+			}
+			require.Equal(t, int64(2), pinger.Calls.Load(), "both aliases must invoke the same health check once")
+		})
+	}
+}
+
+func TestHealthHandlerDoesNotInventArtifactIdentityFromLifecycleEnvironment(t *testing.T) {
+	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:spoofed-environment")
+	previousBuildIdentity := buildidentity.SourceIdentity
+	buildidentity.SourceIdentity = ""
+	t.Cleanup(func() { buildidentity.SourceIdentity = previousBuildIdentity })
+
+	pinger := &databasetest.FakePinger{}
+	mod := health.Module(pinger, "device-control-test", "1.0.0")
+	srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.New(io.Discard, "", 0)}, mod)
+	live := httpx.NewLiveServer(t, srv)
+	resp, body := live.Do(t, http.MethodGet, "/health", nil)
+	apihttptest.AssertStatus(t, resp, http.StatusOK)
+	got := apihttptest.MustUnmarshalProto[healthv1.Response](t, body)
+	require.Equal(t, "sha256:spoofed-environment", got.BuildIdentity, "lifecycle-selected identity remains a distinct response field")
+	require.Empty(t, got.ArtifactBuildIdentity, "an unstamped artifact has no immutable source identity")
 }

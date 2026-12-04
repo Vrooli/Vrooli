@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.7.3" type="incidents">
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; SDK_INT is always >= 29">
+        <fix-data conditional="true"/>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/vrooli/devicecontrol/capture/CaptureActivity.java"
+            line="106"
+            column="13"
+            startOffset="4910"
+            endLine="106"
+            endColumn="59"
+            endOffset="4956"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/vrooli/devicecontrol/capture/CaptureActivity.java"
+            line="40"
+            column="25"
+            startOffset="1539"
+            endLine="46"
+            endColumn="149"
+            endOffset="2256"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/vrooli/devicecontrol/capture/CaptureActivity.java"
+            line="41"
+            column="17"
+            startOffset="1586"
+            endLine="41"
+            endColumn="100"
+            endOffset="1669"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/vrooli/devicecontrol/capture/CaptureActivity.java"
+            line="43"
+            column="17"
+            startOffset="1787"
+            endLine="43"
+            endColumn="104"
+            endOffset="1874"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/vrooli/devicecontrol/capture/CaptureActivity.java"
+            line="46"
+            column="17"
+            startOffset="2124"
+            endLine="46"
+            endColumn="149"
+            endOffset="2256"/>
+    </incident>
+
+</incidents>

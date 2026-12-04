@@ -11,6 +11,7 @@ func TestDefaultProviderSpecsPreservesSeed(t *testing.T) {
 		{ID: ProviderOllama, CommandName: "resource-ollama", Locality: "local", Family: FamilyOllama, Text: true},
 		{ID: ProviderOpenRouter, CommandName: "resource-openrouter", Locality: "remote", Family: FamilyOpenAICompatible, Text: true, SpendCapable: true},
 		{ID: ProviderOrcaRouter, CommandName: "resource-orcarouter", Locality: "remote", Family: FamilyOpenAICompatible, Text: true},
+		{ID: ProviderProse, CommandName: "resource-prose", Locality: "remote", Family: FamilyOpenAICompatible, Text: true},
 		{ID: ProviderAbliteration, CommandName: "resource-abliteration", Locality: "remote", Family: FamilyOpenAICompatible, Text: true},
 		{ID: ProviderSubQ, CommandName: "resource-subq", Locality: "remote", Family: FamilyOpenAICompatible, Text: true},
 		{ID: ProviderPiiDetector, CommandName: "resource-pii-detector", Locality: "local", Family: FamilyPII},
@@ -137,7 +138,7 @@ func TestSpecForAndDerivedSets(t *testing.T) {
 	}
 
 	text := TextProviderIDs()
-	for _, id := range []string{ProviderOllama, ProviderOpenRouter, ProviderOrcaRouter, ProviderAbliteration, ProviderSubQ} {
+	for _, id := range []string{ProviderOllama, ProviderOpenRouter, ProviderOrcaRouter, ProviderAbliteration, ProviderSubQ, ProviderProse} {
 		if _, ok := text[id]; !ok {
 			t.Errorf("TextProviderIDs() omitted %q", id)
 		}

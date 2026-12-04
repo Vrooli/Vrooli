@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,23 @@ import (
 	"github.com/vrooli/api-core/storage"
 )
 
+type verifiedFlowLifecycle struct {
+	*fakes.Strategy
+	calls []string
+}
+
+func (f *verifiedFlowLifecycle) AppLifecycle(ctx context.Context, request strategy.AppLifecycleRequest) (strategy.AppLifecycleResult, error) {
+	if err := ctx.Err(); err != nil {
+		return strategy.AppLifecycleResult{}, err
+	}
+	f.calls = append(f.calls, request.Operation)
+	result := strategy.AppLifecycleResult{Operation: request.Operation, Package: request.Package, Status: strategy.StatusAvailable}
+	if request.Operation == "foreground-state" {
+		result.ForegroundPackage = request.Package
+	}
+	return result, nil
+}
+
 func TestFlowHTTPWriteTimeoutOutlivesBoundedFlowExecution(t *testing.T) {
 	flowBudget := time.Duration(maxFlowDurationMS) * time.Millisecond
 	require.Greater(t, FlowHTTPWriteTimeout(), flowBudget)
@@ -25,15 +43,58 @@ func TestFlowHTTPWriteTimeoutOutlivesBoundedFlowExecution(t *testing.T) {
 }
 
 func TestFlowLifecycleUsesTypedAdapterInsteadOfGenericInput(t *testing.T) {
-	fake := fakes.New("flow-lifecycle", strategy.StatusAvailable, strategy.CapAppLifecycle)
+	fake := &verifiedFlowLifecycle{Strategy: fakes.New("flow-lifecycle", strategy.StatusAvailable, strategy.CapAppLifecycle)}
 	svc := New(strategyregistry.New(fake))
 	svc.devices.Upsert(devicedomain.Record{ID: "flow-lifecycle", StrategyID: "flow-lifecycle", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
 	result, err := svc.Run(context.Background(), Flow{Steps: []Step{{ID: "launch", Kind: "launch", Target: "com.example.editor", RequiredCapabilities: []string{strategy.CapAppLifecycle}}}}, "flow-lifecycle", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
-	require.Len(t, fake.LifecycleCalls(), 1)
-	require.Equal(t, "launch", fake.LifecycleCalls()[0].Operation)
+	require.Equal(t, []string{"launch", "foreground-state"}, fake.calls)
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "acknowledged", result.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "matching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "verified", result.Chapters[0].Outcome.PostconditionStatus)
 	require.Empty(t, fake.Calls())
+}
+
+func TestFlowLifecycleAcknowledgementWithoutReadbackFailsClosed(t *testing.T) {
+	fake := fakes.New("flow-lifecycle-unverified", strategy.StatusAvailable, strategy.CapAppLifecycle)
+	svc := New(strategyregistry.New(fake))
+	svc.devices.Upsert(devicedomain.Record{ID: "flow-lifecycle-unverified", StrategyID: fake.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
+	result, err := svc.Run(context.Background(), Flow{Steps: []Step{{ID: "launch", Kind: "launch", Target: "com.example.editor", RequiredCapabilities: []string{strategy.CapAppLifecycle}}}}, "flow-lifecycle-unverified", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition)
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "unavailable", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "unavailable", result.Chapters[0].Outcome.PostconditionStatus)
+	require.True(t, strings.Contains(result.Chapters[0].Message, "foreground-state"))
+}
+
+func TestFlowInstallAcknowledgementWithoutPackageReadbackFailsClosed(t *testing.T) {
+	fake := fakes.New("flow-install-unverified", strategy.StatusAvailable, strategy.CapInput, strategy.CapAppLifecycle)
+	svc := New(strategyregistry.New(fake))
+	svc.devices.Upsert(devicedomain.Record{ID: "flow-install-unverified", StrategyID: fake.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapInput, Status: strategy.StatusAvailable}, {Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}}})
+	result, err := svc.Run(context.Background(), Flow{Steps: []Step{{ID: "install", Kind: "install", Target: "com.example.editor", RequiredCapabilities: []string{strategy.CapAppLifecycle}}}}, "flow-install-unverified", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition, "transport acknowledgement alone must not pass package installation")
+	require.Len(t, fake.Calls(), 1, "the one-shot install is not replayed to resolve uncertain state")
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "acknowledged", result.Chapters[0].Outcome.DispatchStatus)
+	require.Equal(t, "mismatching", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "failed", result.Chapters[0].Outcome.PostconditionStatus)
+}
+
+func TestSettingsOpenFlowDispatchesTypedAction(t *testing.T) {
+	fake := fakes.New("settings-open-flow", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapInput)
+	svc := New(strategyregistry.New(fake))
+	svc.devices.Upsert(devicedomain.Record{ID: "settings-open-flow", StrategyID: "settings-open-flow", Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapAppLifecycle, Status: strategy.StatusAvailable}, {Name: strategy.CapInput, Status: strategy.StatusAvailable}}})
+
+	result, err := svc.Run(context.Background(), Flow{Steps: []Step{{ID: "wifi", Kind: "settings-open", Target: "wifi", RequiredCapabilities: []string{strategy.CapAppLifecycle}}}}, "settings-open-flow", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition)
+	require.Len(t, fake.Calls(), 1)
+	require.Equal(t, "settings-open", fake.Calls()[0].Action)
+	require.Equal(t, "wifi", fake.Calls()[0].Value)
 }
 
 func TestFlowReportsWhetherStepOrRunDeadlineStoppedLifecycle(t *testing.T) {
@@ -130,6 +191,9 @@ func TestRunRetainsRedactedCaptureAndTapCoordinates(t *testing.T) { // [REQ:DVC-
 	}}, "fake", "operator")
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
+	require.NotNil(t, result.Chapters[0].Outcome)
+	require.Equal(t, "persisted", result.Chapters[0].Outcome.ObservationStatus)
+	require.Equal(t, "verified", result.Chapters[0].Outcome.PostconditionStatus)
 	require.Len(t, result.Evidence, 1)
 	require.NotEmpty(t, result.Evidence[0].SHA256)
 	require.Greater(t, result.Evidence[0].SizeBytes, int64(0))

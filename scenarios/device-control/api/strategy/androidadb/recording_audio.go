@@ -23,8 +23,25 @@ type audioCaptureStatus struct {
 	Detail                   string  `json:"detail"`
 	CaptureStartElapsedNanos int64   `json:"capture_start_elapsed_nanos"`
 	FirstSampleElapsedNanos  int64   `json:"first_sample_elapsed_nanos"`
+	FirstVideoElapsedNanos   int64   `json:"first_video_elapsed_nanos"`
+	VideoWidth               int     `json:"video_width"`
+	VideoHeight              int     `json:"video_height"`
+	PrimaryCounterSource     string  `json:"primary_drop_counter_source"`
+	PrimaryCounterScope      string  `json:"primary_drop_counter_scope"`
+	SourceFrames             int     `json:"source_frames"`
+	SubmittedFrames          int     `json:"submitted_frames"`
+	EncodedFrames            int     `json:"encoded_frames"`
+	DroppedFrames            int     `json:"dropped_frames"`
 	Peak                     int     `json:"peak"`
 	RMSDBFS                  float64 `json:"rms_dbfs"`
+	LevelMetricsAvailable    bool    `json:"-"`
+	PrimaryCountersAvailable bool    `json:"-"`
+}
+
+type projectionCaptureArtifact struct {
+	Video  []byte
+	Audio  []byte
+	Status audioCaptureStatus
 }
 
 func audioCaptureDirectory(sessionID string) string {
@@ -39,7 +56,37 @@ func decodeAudioCaptureStatus(raw []byte) (audioCaptureStatus, error) {
 	if status.State == "" {
 		return status, errors.New("Android playback capture status has no state")
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return status, fmt.Errorf("decode Android playback capture status fields: %w", err)
+	}
+	peakRaw, hasPeak := fields["peak"]
+	rmsRaw, hasRMS := fields["rms_dbfs"]
+	status.LevelMetricsAvailable = hasPeak && hasRMS && strings.TrimSpace(string(peakRaw)) != "null" && strings.TrimSpace(string(rmsRaw)) != "null"
+	_, hasSource := fields["source_frames"]
+	_, hasSubmitted := fields["submitted_frames"]
+	_, hasEncoded := fields["encoded_frames"]
+	_, hasDropped := fields["dropped_frames"]
+	status.PrimaryCountersAvailable = hasSource && hasSubmitted && hasEncoded && hasDropped && status.PrimaryCounterSource != "" && status.PrimaryCounterScope != ""
 	return status, nil
+}
+
+func audioLevelMetrics(status audioCaptureStatus) (string, string, *float64, *int) {
+	if !status.LevelMetricsAvailable {
+		return "unknown", "audio companion status did not include PCM level metrics", nil, nil
+	}
+	if status.Peak < 0 || status.Peak > 32768 || math.IsNaN(status.RMSDBFS) || math.IsInf(status.RMSDBFS, 0) || status.RMSDBFS < -120 || status.RMSDBFS > 0 {
+		return "unknown", "audio companion PCM level metrics were outside the valid range", nil, nil
+	}
+	rms, peak := status.RMSDBFS, status.Peak
+	return "measured", "", &rms, &peak
+}
+
+func validateProjectedVideoCounters(status audioCaptureStatus) error {
+	if !status.PrimaryCountersAvailable || status.PrimaryCounterSource != "android-mediaprojection-image-reader-to-mediacodec" || status.PrimaryCounterScope != "primary_video_encoder" || status.VideoWidth <= 0 || status.VideoHeight <= 0 || status.FirstVideoElapsedNanos <= 0 || status.SourceFrames <= 0 || status.SubmittedFrames < 0 || status.EncodedFrames < 0 || status.DroppedFrames < 0 || status.SubmittedFrames > status.SourceFrames || status.EncodedFrames > status.SubmittedFrames || status.DroppedFrames != status.SourceFrames-status.EncodedFrames {
+		return errors.New("Android projected video did not return complete, internally consistent primary encoder counters")
+	}
+	return nil
 }
 
 func audioTrimOffset(firstSampleElapsedNanos, videoStartElapsedNanos int64) (time.Duration, error) {
@@ -155,8 +202,13 @@ func audioCaptureConsentTimeoutError() *strategy.AvailabilityError {
 }
 
 func (a *Adapter) stopAudioCapture(ctx context.Context, sessionID string) ([]byte, audioCaptureStatus, error) {
+	capture, err := a.stopProjectionCapture(ctx, sessionID)
+	return capture.Audio, capture.Status, err
+}
+
+func (a *Adapter) stopProjectionCapture(ctx context.Context, sessionID string) (projectionCaptureArtifact, error) {
 	if !safeAudioSessionID(sessionID) {
-		return nil, audioCaptureStatus{}, errors.New("invalid Android audio capture session ID")
+		return projectionCaptureArtifact{}, errors.New("invalid Android audio capture session ID")
 	}
 	component := audioCapturePackage + "/.CaptureActivity"
 	_, stopErr := a.runner.Run(ctx, "adb", a.args("shell", "am", "start", "-W", "-n", component, "-a", "com.vrooli.devicecontrol.capture.STOP", "--es", "session_id", sessionID)...)
@@ -173,32 +225,45 @@ func (a *Adapter) stopAudioCapture(ctx context.Context, sessionID string) ([]byt
 		select {
 		case <-deadline.Done():
 			if stopErr != nil {
-				return nil, status, errors.Join(fmt.Errorf("stop Android playback capture: %w", stopErr), deadline.Err())
+				return projectionCaptureArtifact{Status: status}, errors.Join(fmt.Errorf("stop Android playback capture: %w", stopErr), deadline.Err())
 			}
-			return nil, status, fmt.Errorf("Android playback capture did not finalize: %w", deadline.Err())
+			return projectionCaptureArtifact{Status: status}, fmt.Errorf("Android playback capture did not finalize: %w", deadline.Err())
 		case <-ticker.C:
 		}
 	}
 	if status.State != "stopped" {
 		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
-		return nil, status, fmt.Errorf("Android playback capture ended as %s: %s", status.State, status.Detail)
+		return projectionCaptureArtifact{Status: status}, fmt.Errorf("Android projection capture ended as %s: %s", status.State, status.Detail)
 	}
 	if stopErr != nil {
 		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
-		return nil, status, fmt.Errorf("stop Android playback capture: %w", stopErr)
+		return projectionCaptureArtifact{Status: status}, fmt.Errorf("stop Android projection capture: %w", stopErr)
+	}
+	if err := validateProjectedVideoCounters(status); err != nil {
+		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
+		return projectionCaptureArtifact{Status: status}, err
 	}
 	wavePath := audioCaptureDirectory(sessionID) + "/playback.wav"
 	wave, err := a.runner.Run(ctx, "adb", a.args("exec-out", "cat", wavePath)...)
 	if err != nil {
 		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
-		return nil, status, fmt.Errorf("read Android playback audio: %w", err)
+		return projectionCaptureArtifact{Status: status}, fmt.Errorf("read Android playback audio: %w", err)
 	}
 	if len(wave) < 44 || string(wave[:4]) != "RIFF" || string(wave[8:12]) != "WAVE" {
 		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
-		return nil, status, errors.New("Android playback capture did not produce a valid WAV stream")
+		return projectionCaptureArtifact{Status: status}, errors.New("Android playback capture did not produce a valid WAV stream")
+	}
+	videoPath := audioCaptureDirectory(sessionID) + "/recording.mp4"
+	video, err := a.runner.Run(ctx, "adb", a.args("exec-out", "cat", videoPath)...)
+	if err != nil || len(video) == 0 {
+		_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
+		if err != nil {
+			return projectionCaptureArtifact{Status: status}, fmt.Errorf("read Android projected video: %w", err)
+		}
+		return projectionCaptureArtifact{Status: status}, errors.New("Android projected video artifact is empty")
 	}
 	_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-rf", audioCaptureDirectory(sessionID))...)
-	return wave, status, nil
+	return projectionCaptureArtifact{Video: video, Audio: wave, Status: status}, nil
 }
 
 // cleanupAudioCapture is used when video recording fails before its ordinary

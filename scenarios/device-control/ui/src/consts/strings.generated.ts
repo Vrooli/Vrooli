@@ -46,6 +46,10 @@ export const strings = {
     refreshCount_one: "health.refreshCount_one",
     serviceLabel: "health.serviceLabel",
     timestampLabel: "health.timestampLabel",
+    identityTitle: "health.identityTitle",
+    selectedBuildIdentity: "health.selectedBuildIdentity",
+    artifactBuildIdentity: "health.artifactBuildIdentity",
+    identityUnavailable: "health.identityUnavailable",
     title: "health.title",
   },
   layout: {

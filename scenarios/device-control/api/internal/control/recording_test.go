@@ -25,12 +25,23 @@ import (
 func TestCaptureUsesProbedObserverAndPreservesFullFrame(t *testing.T) {
 	adapter := fakes.New("capture-fixture", strategy.StatusAvailable, strategy.CapScreenshot)
 	svc := New(strategyregistry.New(adapter))
-	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "screenshot", Actor: "test"})
 	require.NoError(t, err)
 	require.Equal(t, "passed", result.Disposition)
 	require.Len(t, result.Evidence, 1)
 	require.Equal(t, "image", result.Evidence[0].Kind)
+	require.NotNil(t, result.Evidence[0].Capture)
+	require.Equal(t, "fixture", result.Evidence[0].Capture.TargetClass)
+	require.Equal(t, "capture-fixture", result.Evidence[0].Capture.Source)
+	require.Equal(t, "usb", result.Evidence[0].Capture.Transport)
+	require.Equal(t, 2, result.Evidence[0].Capture.Width)
+	require.Equal(t, 2, result.Evidence[0].Capture.Height)
+	require.NotNil(t, result.Evidence[0].Capture.FreshnessMS)
+	require.Equal(t, "measured", result.Evidence[0].Capture.FreshnessStatus)
+	require.NotNil(t, result.Evidence[0].Capture.RequestToVerifiedMS)
+	require.Equal(t, "evidence_persisted", result.Evidence[0].Capture.VerificationStage)
+	require.Equal(t, "not_applicable", result.Evidence[0].Capture.DropAccounting)
 	require.False(t, result.Evidence[0].RedactionVerified)
 	require.Contains(t, result.Evidence[0].AppliedRules, "redaction_not_requested")
 	require.Empty(t, svc.ListLiveSessions())
@@ -214,17 +225,32 @@ func TestDarkRecordingIsRetainedButDoesNotProveVisibleContent(t *testing.T) {
 	require.NoError(t, err)
 	fixture := &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition}}
 	svc := New(strategyregistry.New(fixture))
-	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1})
 	require.NoError(t, err)
 	require.Equal(t, "no_evidence", result.Disposition)
 	require.Len(t, result.Evidence, 1)
 	require.False(t, result.Evidence[0].ContentVerified)
+	require.NotNil(t, result.Evidence[0].Capture)
+	require.Equal(t, "fixture", result.Evidence[0].Capture.TargetClass)
+	require.NotNil(t, result.Evidence[0].Capture.FrameCount)
+	require.Equal(t, 32, result.Evidence[0].Capture.Width, "recording geometry comes from the encoded video stream")
+	require.Equal(t, 32, result.Evidence[0].Capture.Height)
+	require.NotNil(t, result.Evidence[0].Capture.EncodedTimeline)
+	require.Equal(t, "measured", result.Evidence[0].Capture.EncodedTimeline.Accounting)
+	require.Equal(t, "unknown", result.Evidence[0].Capture.DropAccounting)
+	require.Nil(t, result.Evidence[0].Capture.SourceFrames)
+	require.Nil(t, result.Evidence[0].Capture.DroppedFrames)
+	require.Nil(t, result.Evidence[0].Capture.AuxiliarySampler, "unsupported sampler counters stay absent rather than fabricated")
 	require.Equal(t, "degraded", string(result.Evidence[0].Disposition))
 	require.Contains(t, result.Evidence[0].DispositionReason, "visible content cannot be verified")
 	retained, _, err := svc.Artifact(result.Evidence[0].ID)
 	require.NoError(t, err)
 	require.Equal(t, video, retained)
+	serializedResult := string(mustJSON(t, result))
+	require.Contains(t, serializedResult, `"encoded_timeline":{"frame_count":10`)
+	require.Contains(t, serializedResult, `"drop_accounting":"unknown"`)
+	require.NotContains(t, serializedResult, `"dropped_frames":0`)
 }
 
 type flowRecordingFixture struct {
@@ -263,7 +289,8 @@ func TestCaptureRequiredAudioIsNotSilentlyDropped(t *testing.T) {
 			require.NoError(t, err, string(out))
 			video, err := os.ReadFile(path)
 			require.NoError(t, err)
-			fixture := &audioRecordingFixture{flowRecordingFixture: &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording, strategy.CapRecordingAudio), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition}}}
+			rmsDBFS, peak := -18.5, 8192
+			fixture := &audioRecordingFixture{flowRecordingFixture: &flowRecordingFixture{Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording, strategy.CapRecordingAudio), artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition, AudioMetricsStatus: "measured", AudioRMSDBFS: &rmsDBFS, AudioPeakSample: &peak}}}
 			svc := New(strategyregistry.New(fixture))
 			svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "physical", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 			result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1, RequireAudio: true})
@@ -271,6 +298,10 @@ func TestCaptureRequiredAudioIsNotSilentlyDropped(t *testing.T) {
 			require.Equal(t, 1, fixture.audioStarts)
 			if includeTrack {
 				require.Equal(t, "passed", result.Disposition)
+				require.Equal(t, "measured", result.Evidence[0].Capture.AudioMetricsStatus)
+				require.Equal(t, -18.5, *result.Evidence[0].Capture.AudioRMSDBFS)
+				require.Equal(t, 8192, *result.Evidence[0].Capture.AudioPeakSample)
+				require.Greater(t, *result.Evidence[0].Capture.RequestToVerifiedMS, int64(1000), "one-call timing includes the bounded requested-duration stage")
 			} else {
 				require.Equal(t, "no_evidence", result.Disposition)
 				require.Contains(t, result.Evidence[0].DispositionReason, "audio track")
@@ -289,6 +320,26 @@ func TestCaptureRequiredAudioRejectsVideoOnlyAdapterBeforeRecording(t *testing.T
 	require.Equal(t, "target", result.Binding.DeviceID)
 	require.Equal(t, 0, fixture.stops)
 	require.Equal(t, 0, fixture.starts)
+}
+
+func TestCaptureRecordingScheduleSupportsRequiredSixtySecondPlaybackClip(t *testing.T) {
+	start, wait, stop, flow := captureRecordingSchedule(60, true, true, true)
+	require.EqualValues(t, 65_000, start, "audio consent wait remains bounded")
+	require.EqualValues(t, 63_000, wait, "wait allows the requested 60 seconds plus settle time")
+	require.EqualValues(t, 30_000, stop)
+	require.EqualValues(t, 213_000, flow, "the flow deadline must include startup, duration, stop, wake/home, and restoration deadline")
+
+	require.EqualValues(t, 60_000, requestedCaptureDurationMS(60), "the production wait step is tied to the requested duration")
+	require.EqualValues(t, 54_000, minimumCapturedDurationMS(60))
+
+	_, _, _, flow = captureRecordingSchedule(60, false, false, false)
+	require.EqualValues(t, 133_000, flow, "video-only capture also receives a duration-aware flow deadline")
+}
+
+func TestCaptureRejectsRecordingLongerThanBoundBeforeDeviceResolution(t *testing.T) {
+	svc := New(strategyregistry.New())
+	_, err := svc.Capture(context.Background(), CaptureRequest{Device: "missing", Kind: "recording", Seconds: maxCaptureRecordingSeconds + 1})
+	require.ErrorContains(t, err, "between 1 and 60 seconds")
 }
 
 func TestFlowRequiredAudioNeedsExecutableAudioRecorder(t *testing.T) {
@@ -366,6 +417,61 @@ func TestFlowDoesNotRepeatUncertainRecordingStop(t *testing.T) {
 	require.Equal(t, 1, fixture.stops)
 	require.True(t, (svc.externalRecordings["recording-fixture"].State == stateUncertain))
 	require.True(t, result.Incomplete)
+}
+
+func TestCaptureRequiredAudioRetainsArtifactReturnedWithStopError(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg is required for video evidence")
+	}
+	path := filepath.Join(t.TempDir(), "recording-with-audio.mp4")
+	args := []string{"-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=32x32:r=10:d=1", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:v", "libx264", "-c:a", "aac", "-t", "1", path}
+	out, err := exec.Command("ffmpeg", args...).CombinedOutput()
+	require.NoError(t, err, string(out))
+	video, err := os.ReadFile(path)
+	require.NoError(t, err)
+	sourceFrames, droppedFrames := 10, 2
+
+	fixture := &audioRecordingFixture{flowRecordingFixture: &flowRecordingFixture{
+		Strategy: fakes.New("recorder", strategy.StatusAvailable, strategy.CapScreenRecording, strategy.CapRecordingAudio),
+		stopErr:  errors.New("display-state restoration failed after artifact finalization"),
+		artifact: strategy.RecordingArtifact{Bytes: video, Method: "native", ClaimClass: strategy.ClaimTransition, PrimaryDropCounterSource: "fixture-primary-encoder", PrimaryDropCounterScope: "primary_video_encoder", SourceFrames: &sourceFrames, DroppedFrames: &droppedFrames},
+	}}
+	svc := New(strategyregistry.New(fixture))
+	svc.SetEvidenceDir(t.TempDir())
+	svc.devices.Upsert(devicedomain.Record{ID: "target", Kind: "fixture", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+
+	result, err := svc.Capture(context.Background(), CaptureRequest{Device: "target", Kind: "recording", Seconds: 1, RequireAudio: true})
+	require.NoError(t, err)
+	require.Equal(t, "failed", result.Disposition, "cleanup failure remains a failed operation after artifact recovery")
+	require.True(t, result.Incomplete, "the producer-owned stop state remains uncertain")
+	require.Len(t, result.Evidence, 1, "valid bytes returned with a stop error must still be retained")
+	ref := result.Evidence[0]
+	require.Equal(t, "video", ref.Kind)
+	require.NotNil(t, ref.AudioTrackPresent)
+	require.True(t, *ref.AudioTrackPresent, "required audio must still be verified on a recovered artifact")
+	require.NotNil(t, ref.Capture)
+	require.NotNil(t, ref.Capture.EncodedTimeline)
+	require.Equal(t, "measured", ref.Capture.EncodedTimeline.Accounting)
+	require.Equal(t, "measured", ref.Capture.EncodedTimeline.AudioVideoOffsetAccounting)
+	require.NotNil(t, ref.Capture.EncodedTimeline.AudioVideoOffsetMS)
+	require.Equal(t, "measured", ref.Capture.DropAccounting)
+	require.Equal(t, "fixture-primary-encoder", ref.Capture.DropCounterSource)
+	require.Equal(t, "primary_video_encoder", ref.Capture.DropCounterScope)
+	require.Equal(t, sourceFrames, *ref.Capture.SourceFrames)
+	require.Equal(t, droppedFrames, *ref.Capture.DroppedFrames)
+	require.Greater(t, *ref.Capture.RequestToVerifiedMS, int64(1000), "one-second request timing includes duration and evidence persistence")
+	require.Equal(t, "adapter_error", result.Chapters[len(result.Chapters)-1].Outcome.DispatchStatus)
+	require.Equal(t, "persisted", result.Chapters[len(result.Chapters)-1].Outcome.ObservationStatus)
+	require.True(t, (svc.externalRecordings["recording-fixture"].State == stateUncertain), "do not clear producer cleanup uncertainty")
+	require.Equal(t, 1, fixture.stops, "never replay stop after uncertain cleanup")
+	retained, _, err := svc.Artifact(ref.ID)
+	require.NoError(t, err)
+	require.Equal(t, video, retained)
+	serializedResult := string(mustJSON(t, result))
+	require.Contains(t, serializedResult, `"drop_counter_source":"fixture-primary-encoder"`)
+	require.Contains(t, serializedResult, `"audio_video_offset_accounting":"measured"`)
+	require.Contains(t, serializedResult, `"source_frames":10`)
+	require.Contains(t, serializedResult, `"dropped_frames":2`)
 }
 
 func TestFinalizeReviewRecordingRetainsProducerOwnedReviewCopy(t *testing.T) {
@@ -638,6 +744,10 @@ func TestStopRecordingPreservesRedactedArtifactWhenRestorationFails(t *testing.T
 	require.NotEmpty(t, recovered.Reference.ID)
 	require.False(t, recovered.Reference.RedactionVerified)
 	require.Contains(t, recovered.Reference.AppliedRules, "redaction_not_requested")
+	require.NotNil(t, recovered.Reference.Capture, "external recordings need the same typed capture provenance as flow recordings")
+	require.Equal(t, "unknown", recovered.Reference.Capture.DropAccounting)
+	require.NotEmpty(t, recovered.Reference.Capture.DropReason)
+	require.Equal(t, "evidence_persisted", recovered.Reference.Capture.VerificationStage)
 	bytes, kind, err := svc.Artifact(recovered.Reference.ID)
 	require.NoError(t, err)
 	require.NotEmpty(t, bytes)

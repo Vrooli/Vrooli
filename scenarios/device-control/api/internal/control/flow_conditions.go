@@ -7,31 +7,9 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"time"
 
 	"device-control/strategy"
 )
-
-// Screen transitions can be reported shortly after the key is accepted. Retry
-// only the observation, never the input effect, within a small bounded window.
-func (s *Service) waitForScreenPostcondition(ctx context.Context, strat strategy.Strategy, condition Condition, previousFrame, lastFrame []byte, lastErr error) error {
-	waitCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	for {
-		timer := time.NewTimer(200 * time.Millisecond)
-		select {
-		case <-waitCtx.Done():
-			timer.Stop()
-			return lastErr
-		case <-timer.C:
-		}
-		if err := s.evaluateFlowCondition(waitCtx, strat, condition, previousFrame, lastFrame); err == nil {
-			return nil
-		} else {
-			lastErr = err
-		}
-	}
-}
 
 func (s *Service) evaluateFlowCondition(ctx context.Context, strat strategy.Strategy, condition Condition, previousFrame, lastFrame []byte) error {
 	switch strings.ToLower(strings.TrimSpace(condition.Kind)) {

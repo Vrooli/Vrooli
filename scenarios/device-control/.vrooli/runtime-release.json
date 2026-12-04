@@ -2,10 +2,10 @@
   "version": 1,
   "state_contract": "device-control-sqlite-evidence-v1",
   "paths": [
-    "api/device-control-api",
-    "api/device-control-desktop-helper",
-    "api/device-control-companion",
-    "ui/dist",
+    "api/device-control-api-{variant}",
+    "api/device-control-desktop-helper-{variant}",
+    "api/device-control-companion-{variant}",
+    "ui/dist-{variant}",
     "ui/server.js",
     "ui/package.json",
     "ui/node_modules"

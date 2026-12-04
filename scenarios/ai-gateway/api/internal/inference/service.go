@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ai-gateway/internal/caller"
+	"ai-gateway/internal/providers"
 	"ai-gateway/internal/rolecatalog"
 	"ai-gateway/internal/schemagate"
 
@@ -156,6 +157,17 @@ func (s *Service) runWithSchema(ctx context.Context, request ProviderRequest, sc
 	if !request.CPUOnly && s.runCodeRole(request, schema, response) {
 		return response
 	}
+	if webConsoleCreditsRequest(ctx, request.Role) {
+		// This paid request funds one shell command. A schema repair would be
+		// a different provider request and cannot use this reservation again.
+		request.MaxProviderCalls = 1
+		if request.MaxOutputTokens <= 0 {
+			request.MaxOutputTokens = webConsoleCommandOutputCap
+		}
+		if request.MaxOutputTokens > webConsoleCommandOutputCap {
+			return withError(response, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, "the paid command exceeds its output limit", "max_output_tokens")
+		}
+	}
 	return s.runProviderAttempts(ctx, request, schema, response)
 }
 
@@ -205,6 +217,10 @@ func (s *Service) runProviderAttempts(ctx context.Context, request ProviderReque
 			return response
 		}
 		if validationErr != nil {
+			if webConsoleCreditsRequest(ctx, request.Role) && result.ProviderCallsMade > 0 {
+				response.ValueJson = ""
+				return applyProviderError(response, request, ErrOutcomeUncertain)
+			}
 			continue
 		}
 		return response
@@ -311,9 +327,12 @@ func applyProviderError(response *inferencev1.RunResponse, request ProviderReque
 	if errors.Is(err, ErrOutcomeUncertain) {
 		code, construct = inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN, "root_operation_id"
 		message = fmt.Sprintf("provider outcome is uncertain; reuse root_operation_id %q for reconciliation and do not switch funding source", request.RootOperationID)
+	} else if errors.Is(err, providers.ErrInsufficientCredits) {
+		code, construct = inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_UNAVAILABLE, "account_credits"
+		message = "The account's available credits or spending limit cannot cover this command."
 	} else if errors.Is(err, ErrNoEligibleRoute) {
 		code, construct = inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE, "source_or_route_eligibility"
-		message = "no eligible route is configured for this browser source and profile; select an available source or ask the account owner to enable or upgrade an eligible route. No model inference was dispatched and funding was not changed"
+		message = "no eligible route is configured for this source and profile; select an available source or ask the account owner to enable or upgrade an eligible route. No model inference was dispatched and funding was not changed"
 	}
 	if errors.Is(err, ErrRootConflict) || errors.Is(err, ErrRootRequired) {
 		code, construct = inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, "root_operation_id"

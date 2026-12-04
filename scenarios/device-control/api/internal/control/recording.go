@@ -62,17 +62,133 @@ type CaptureRequest struct {
 	Home bool `json:"home,omitempty"`
 }
 
-func (s *Service) Capture(ctx context.Context, request CaptureRequest) (RunResult, error) {
-	return s.capture(ctx, request, true)
+const (
+	maxCaptureRecordingSeconds  = 60
+	captureRecordingStopTimeout = int64(30_000)
+	// Run restores the original state with a separate 25-second bounded context.
+	captureRecordingRunMargin = int64(25_000)
+)
+
+// captureRecordingSchedule derives each bounded step timeout from the requested
+// recording duration. The maximum includes audio consent startup, optional
+// screen preparation/restoration, and stop/finalization so a 60-second request
+// cannot be cut short by the one-call flow deadline.
+func captureRecordingSchedule(seconds int, requireAudio, prepare, home bool) (startTimeoutMS, waitTimeoutMS, stopTimeoutMS, flowTimeoutMS int64) {
+	startTimeoutMS = 15_000
+	if requireAudio {
+		// Android's MediaProjection and RECORD_AUDIO prompts are operator-owned.
+		// This is a bounded wait only; the service does not approve prompts.
+		startTimeoutMS = 65_000
+	}
+	waitTimeoutMS = int64(seconds+3) * 1000
+	stopTimeoutMS = captureRecordingStopTimeout
+	prepareTimeoutMS := int64(0)
+	if prepare {
+		prepareTimeoutMS = 15_000 // wake
+		if home {
+			prepareTimeoutMS += 15_000
+		}
+	}
+	flowTimeoutMS = startTimeoutMS + waitTimeoutMS + stopTimeoutMS + prepareTimeoutMS + captureRecordingRunMargin
+	return startTimeoutMS, waitTimeoutMS, stopTimeoutMS, flowTimeoutMS
 }
 
-func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWirelessRecovery bool) (RunResult, error) {
+func minimumCapturedDurationMS(requestedSeconds int) int64 {
+	return int64(requestedSeconds) * 900
+}
+
+func requestedCaptureDurationMS(requestedSeconds int) int64 {
+	return int64(requestedSeconds) * 1000
+}
+
+// persistRecordingEvidence is shared by one-call capture, authored flows, and
+// interleaved external recordings so every retained clip gets the same typed
+// content, timing, audio, and drop-accounting report.
+func (s *Service) persistRecordingEvidence(ctx context.Context, artifact strategy.RecordingArtifact, actor, deviceID, leaseID, transport, strategyID string, class evidence.ClaimClass, captureStartedAt time.Time, redactSensitive, allowUnredacted bool) (evidence.Reference, error) {
+	strategyID = firstNonEmpty(strategyID, "unknown")
+	if captureStartedAt.IsZero() {
+		captureStartedAt = time.Now().UTC()
+	} else {
+		captureStartedAt = captureStartedAt.UTC()
+	}
+	redacted, err := evidence.CaptureWithPolicy(artifact.Bytes, "video/mp4", evidence.DefaultPolicy, redactSensitive, allowUnredacted, actor, nil)
+	if err != nil {
+		return evidence.Reference{}, err
+	}
+	frameCount, duration, effectiveFPS, err := evidence.MeasureVideo(redacted.Bytes)
+	if err != nil {
+		return evidence.Reference{}, err
+	}
+	videoWidth, videoHeight, err := evidence.InspectVideoDimensions(redacted.Bytes)
+	if err != nil {
+		return evidence.Reference{}, err
+	}
+	if artifact.Method == "screenshot-fallback" && artifact.EffectiveFPS > 0 && artifact.EffectiveFPS < effectiveFPS {
+		effectiveFPS = artifact.EffectiveFPS
+	}
+	if class == "" {
+		class = evidence.ClaimTransition
+	}
+	id := uuid.NewString()
+	ref, err := evidence.NewClaimedVideoReference(id, redacted.Bytes, redacted, artifact.Method, effectiveFPS, class)
+	if err != nil {
+		return evidence.Reference{}, err
+	}
+	if err := s.persistRecording(ctx, id, redacted.Bytes, deviceID, leaseID); err != nil {
+		return evidence.Reference{}, err
+	}
+	verifiedAt := time.Now().UTC()
+	frameCountValue, durationMS, fpsValue := frameCount, duration.Milliseconds(), effectiveFPS
+	requestToVerified := verifiedAt.Sub(captureStartedAt).Milliseconds()
+	if requestToVerified < 0 {
+		requestToVerified = 0
+	}
+	report := evidence.CaptureReport{
+		TargetClass: captureTargetClass(s, deviceID, strategyID), Source: strategyID, Transport: transport,
+		Width: videoWidth, Height: videoHeight,
+		RequestToVerifiedMS: &requestToVerified, VerificationStage: "evidence_persisted",
+		FrameCount: &frameCountValue, DurationMS: &durationMS, EffectiveFPS: &fpsValue,
+		AudioPreRollMS: artifact.AudioPreRollMS, AudioMetricsStatus: artifact.AudioMetricsStatus,
+		AudioMetricsReason: artifact.AudioMetricsReason, AudioRMSDBFS: artifact.AudioRMSDBFS,
+		AudioPeakSample: artifact.AudioPeakSample, DropAccounting: "unknown",
+		DropReason: "encoded artifact has no source-frame counter; source drops were not measured",
+	}
+	if artifact.PrimaryDropCounterSource != "" || artifact.PrimaryDropCounterScope != "" || artifact.SourceFrames != nil || artifact.DroppedFrames != nil {
+		report.DropAccounting = "measured"
+		report.DropReason = ""
+		report.DropCounterSource = artifact.PrimaryDropCounterSource
+		report.DropCounterScope = artifact.PrimaryDropCounterScope
+		report.SourceFrames = artifact.SourceFrames
+		report.DroppedFrames = artifact.DroppedFrames
+	}
+	if counters := artifact.AuxiliarySamplerCounters; counters != nil {
+		report.AuxiliarySampler = &evidence.SamplerCounters{Source: counters.Source, Scope: counters.Scope, WindowStartedAt: counters.WindowStartedAt, WindowEndedAt: counters.WindowEndedAt, Attempts: counters.Attempts, CommandFailures: counters.CommandFailures, RejectedFrames: counters.RejectedFrames, AcceptedFrames: counters.AcceptedFrames, ThinnedFrames: counters.ThinnedFrames, RetainedFrames: counters.RetainedFrames}
+	}
+	encodedTimeline, timelineErr := evidence.MeasureVideoTimeline(redacted.Bytes)
+	if timelineErr != nil {
+		reason := "encoded presentation timestamps unavailable: " + timelineErr.Error()
+		report.EncodedTimeline = &evidence.VideoTimeline{Accounting: "unknown", Reason: reason, AudioVideoOffsetAccounting: "unknown", AudioVideoOffsetReason: reason}
+	} else {
+		report.EncodedTimeline = &encodedTimeline
+	}
+	if err := evidence.ValidateCaptureReport(report); err != nil {
+		return evidence.Reference{}, err
+	}
+	ref.Capture = &report
+	return ref, nil
+}
+
+func (s *Service) Capture(ctx context.Context, request CaptureRequest) (RunResult, error) {
+	return s.capture(ctx, request, true, time.Now().UTC())
+}
+
+func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWirelessRecovery bool, requestStartedAt time.Time) (RunResult, error) {
 	kind := strings.ToLower(strings.TrimSpace(request.Kind))
 	if kind != "screenshot" && kind != "recording" && kind != "logs" && kind != "console" && kind != "network" {
 		return RunResult{}, fmt.Errorf("capture kind must be screenshot, recording, logs, console, or network")
 	}
-	if kind == "recording" && (request.Seconds < 1 || request.Seconds > 30) {
-		return RunResult{}, fmt.Errorf("recording duration must be between 1 and 30 seconds")
+	if kind == "recording" && (request.Seconds < 1 || request.Seconds > maxCaptureRecordingSeconds) {
+		return RunResult{}, fmt.Errorf("recording duration must be between 1 and %d seconds", maxCaptureRecordingSeconds)
 	}
 	if request.RequireAudio && kind != "recording" {
 		return RunResult{}, fmt.Errorf("audio is available only for recording")
@@ -157,7 +273,7 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 	}
 	if !found {
 		if allowWirelessRecovery && wirelessRouteUnavailable && s.recoverWirelessBeforeUse(ctx, device.ID) {
-			return s.capture(ctx, request, false)
+			return s.capture(ctx, request, false, requestStartedAt)
 		}
 		message := "no available transport provides this capture"
 		if request.RequireAudio {
@@ -165,7 +281,7 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 		}
 		return RunResult{Disposition: "capability_gap", Binding: RunBinding{DeviceID: device.ID}, Chapters: []Chapter{{ID: "capture", Title: kind, Disposition: "unavailable", Message: message}}, NextActions: s.captureGapNextActions(ctx, device, kind)}, nil
 	}
-	flow := Flow{ID: "capture-" + uuid.NewString(), Name: kind + " capture", Transport: transport, RedactSensitiveContent: kind == "logs", MaxDurationMS: 65000, RestoreInitialState: prepare}
+	flow := Flow{ID: "capture-" + uuid.NewString(), Name: kind + " capture", Transport: transport, RedactSensitiveContent: kind == "logs", MaxDurationMS: 65000, RestoreInitialState: prepare, RequestStartedAt: requestStartedAt}
 	if prepare {
 		// Keep wake, optional home, capture, and restoration inside one leased
 		// flow. If Android is locked, use only the active credential profile
@@ -184,15 +300,9 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 	if kind == "screenshot" {
 		flow.Steps = append(flow.Steps, Step{ID: "capture", Kind: "observe", RequiredCapabilities: []string{strategy.CapScreenshot}, TimeoutMS: 20000})
 	} else if kind == "recording" {
-		startTimeoutMS, flowTimeoutMS := int64(15000), int64(65000)
-		if request.RequireAudio {
-			// Android's per-session projection and RECORD_AUDIO prompts are
-			// operator-owned consent boundaries and may remain visible while the
-			// service waits. Keep that bounded wait inside the capture request.
-			startTimeoutMS, flowTimeoutMS = 65000, 100000
-		}
+		startTimeoutMS, waitTimeoutMS, stopTimeoutMS, flowTimeoutMS := captureRecordingSchedule(request.Seconds, request.RequireAudio, prepare, request.Home)
 		flow.MaxDurationMS = flowTimeoutMS
-		flow.Steps = append(flow.Steps, Step{ID: "record", Kind: "recording-start", TimeoutMS: startTimeoutMS, Arguments: map[string]any{"require_audio": request.RequireAudio}}, Step{ID: "duration", Kind: "wait", TimeoutMS: int64(request.Seconds+3) * 1000, Arguments: map[string]any{"settle_ms": float64(request.Seconds * 1000)}}, Step{ID: "stop", Kind: "recording-stop", Target: "record", TimeoutMS: 30000, Arguments: map[string]any{"minimum_duration_ms": float64(request.Seconds * 500)}})
+		flow.Steps = append(flow.Steps, Step{ID: "record", Kind: "recording-start", TimeoutMS: startTimeoutMS, Arguments: map[string]any{"require_audio": request.RequireAudio}}, Step{ID: "duration", Kind: "wait", TimeoutMS: waitTimeoutMS, Arguments: map[string]any{"settle_ms": float64(requestedCaptureDurationMS(request.Seconds))}}, Step{ID: "stop", Kind: "recording-stop", Target: "record", TimeoutMS: stopTimeoutMS, Arguments: map[string]any{"minimum_duration_ms": float64(minimumCapturedDurationMS(request.Seconds))}})
 	} else {
 		flow.Steps = append(flow.Steps, Step{ID: "logs", Kind: "device-logs", RequiredCapabilities: []string{strategy.CapDeviceLogs}, TimeoutMS: 10000, Arguments: map[string]any{"package": strings.TrimSpace(request.Package)}})
 	}
@@ -208,10 +318,18 @@ func (s *Service) capture(ctx context.Context, request CaptureRequest, allowWire
 // so its original screen state is restored after evidence collection.
 func (s *Service) prepareScreen(ctx context.Context, device Device, request CaptureRequest) []Chapter {
 	result, err := s.Screen(ctx, ScreenRequest{Device: device.ID, Actor: request.Actor, Operation: "ready", Home: request.Home})
-	if err != nil {
-		return []Chapter{{ID: "prepare", Title: "wake screen", Disposition: "skipped", Message: err.Error()}}
+	var outcome *OperationOutcome
+	for i := range result.Outcomes {
+		if result.Outcomes[i].Action == "ready" {
+			copyOfOutcome := result.Outcomes[i]
+			outcome = &copyOfOutcome
+			break
+		}
 	}
-	return []Chapter{{ID: "prepare", Title: "wake screen", Disposition: "passed", Message: fmt.Sprintf("screen %s via %s", result.After.ScreenState, result.Transport)}}
+	if err != nil {
+		return []Chapter{{ID: "prepare", Title: "wake screen", Disposition: "skipped", Message: err.Error(), Outcome: outcome}}
+	}
+	return []Chapter{{ID: "prepare", Title: "wake screen", Disposition: "passed", Message: fmt.Sprintf("screen %s via %s", result.After.ScreenState, result.Transport), Outcome: outcome}}
 }
 
 func (s *Service) StartExternalRecording(ctx context.Context, deviceID, actor, leaseToken string, requestedTransport ...string) (strategy.RecordingHandle, error) {
@@ -249,7 +367,7 @@ func (s *Service) StartExternalRecording(ctx context.Context, deviceID, actor, l
 		return strategy.RecordingHandle{}, err
 	}
 	s.mu.Lock()
-	s.externalRecordings[handle.ID] = externalRecording{DeviceID: deviceID, LeaseID: session.ID, Actor: actor, Recorder: recorder, Handle: handle}
+	s.externalRecordings[handle.ID] = externalRecording{DeviceID: deviceID, LeaseID: session.ID, Actor: actor, Transport: transport, StrategyID: strat.ID(), Recorder: recorder, Handle: handle}
 	s.mu.Unlock()
 	return handle, nil
 }
@@ -308,36 +426,27 @@ func (s *Service) StopExternalRecording(ctx context.Context, deviceID, actor, le
 	}
 	// A recorder may produce an artifact and separately fail restoration. Use
 	// the normal evidence storage path before reporting both.
-	redacted, err := evidence.CaptureWithPolicy(artifact.Bytes, "video/mp4", evidence.DefaultPolicy, false, false, actor, nil)
-	if err != nil {
-		return ExternalRecordingResult{}, fmt.Errorf("redact external recording: %w", err)
-	}
-	_, duration, fps, err := evidence.MeasureVideo(redacted.Bytes)
-	if err != nil {
-		return ExternalRecordingResult{}, fmt.Errorf("measure external recording: %w", err)
-	}
 	class := evidence.ClaimClass(artifact.ClaimClass)
 	if class == "" {
 		class = evidence.ClaimTransition
 	}
-	id := uuid.NewString()
-	ref, err := evidence.NewClaimedVideoReference(id, redacted.Bytes, redacted, artifact.Method, fps, class)
+	ref, err := s.persistRecordingEvidence(ctx, artifact, actor, deviceID, recording.LeaseID, recording.Transport, recording.StrategyID, class, recording.Handle.StartedAt, false, false)
 	if err != nil {
-		return ExternalRecordingResult{}, fmt.Errorf("validate external recording: %w", err)
+		return ExternalRecordingResult{}, fmt.Errorf("persist external recording: %w", err)
 	}
 	// A successor lease may stop an abandoned handle for cleanup. Its output
 	// remains attributed to the lease that started the recording.
-	if err := s.persistRecording(ctx, id, redacted.Bytes, deviceID, recording.LeaseID); err != nil {
-		return ExternalRecordingResult{}, err
+	end := int64(0)
+	if ref.Capture != nil && ref.Capture.DurationMS != nil {
+		end = *ref.Capture.DurationMS
 	}
-	end := duration.Milliseconds()
 	if end <= 0 {
 		end = time.Since(recording.Handle.StartedAt).Milliseconds()
 	}
 	if end < 0 {
 		end = 0
 	}
-	path, err := s.artifactPath(ctx, id)
+	path, err := s.artifactPath(ctx, ref.ID)
 	if err != nil {
 		return ExternalRecordingResult{}, fmt.Errorf("resolve external recording path: %w", err)
 	}

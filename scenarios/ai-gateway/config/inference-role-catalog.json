@@ -570,6 +570,41 @@
         }
       ]
     },
+    "write.human": {
+      "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. Prose is first because it is trained for writing that reads like a person wrote it; the general hosted and local prose rungs remain fallbacks when the provider or key is unavailable. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
+      "timeout_ms": 240000,
+      "sampling": {
+        "temperature": 1.0,
+        "overridable": true
+      },
+      "candidates": [
+        {
+          "provider": "prose",
+          "resource_role": "write.human",
+          "reason": "Prose is the writing model this role exists for; the concrete model stays a resource policy decision."
+        },
+        {
+          "provider": "openrouter",
+          "resource_role": "write.default",
+          "reason": "General hosted prose fallback when Prose has no credential, no access, or no capacity."
+        },
+        {
+          "provider": "orcarouter",
+          "resource_role": "write.default",
+          "reason": "Additional hosted prose fallback."
+        },
+        {
+          "provider": "lpbs",
+          "resource_role": "write.default",
+          "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable."
+        },
+        {
+          "provider": "ollama",
+          "resource_role": "write.default",
+          "reason": "Local last resort for a host that keeps all reader-facing text on the machine."
+        }
+      ]
+    },
     "write.git_control_tower_release": {
       "description": "Draft grounded Git Control Tower release text and organize large branch comparisons on a local writing model, allowing bounded CPU prefill and structured decoding.",
       "timeout_ms": 600000,
@@ -602,6 +637,11 @@
           "provider": "orcarouter",
           "resource_role": "write.default",
           "reason": "Hosted OrcaRouter diversity fallback at a different gateway."
+        },
+        {
+          "provider": "prose",
+          "resource_role": "write.diverse",
+          "reason": "Hosted Prose fallback after the diversity-tuned rung; Prose supports one choice per request, so the candidate set is enumerated inside the instruction."
         },
         {
           "provider": "lpbs",

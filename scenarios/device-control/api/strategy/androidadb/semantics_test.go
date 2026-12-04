@@ -39,6 +39,32 @@ func TestSemanticSnapshotRetainsReportedSelectionAndCheckState(t *testing.T) {
 	require.Nil(t, snapshot.Elements[2].Checked)
 }
 
+func TestResolveSemanticSnapshotUsesOneFreshTreeWithoutRunnerIO(t *testing.T) {
+	adapter := &Adapter{}
+	snapshot := strategy.SemanticSnapshot{Source: "accessibility_event_channel", Elements: []strategy.SemanticElement{
+		{ResourceID: "com.example:id/settings", Text: "Settings", Bounds: [4]int{10, 20, 90, 70}, Enabled: true, Clickable: true},
+	}}
+	bounds, err := adapter.ResolveSemanticSnapshot(context.Background(), "Settings", snapshot)
+	require.NoError(t, err)
+	require.Equal(t, [4]int{10, 20, 90, 70}, bounds)
+}
+
+func TestResolveSemanticSnapshotFailsClosedOnAmbiguousOrInvalidBounds(t *testing.T) {
+	adapter := &Adapter{}
+	for _, tc := range []struct {
+		name     string
+		elements []strategy.SemanticElement
+	}{
+		{name: "ambiguous", elements: []strategy.SemanticElement{{Text: "Settings", Bounds: [4]int{0, 0, 10, 10}}, {Text: "Settings", Bounds: [4]int{10, 10, 20, 20}}}},
+		{name: "invalid bounds", elements: []strategy.SemanticElement{{Text: "Settings", Bounds: [4]int{10, 10, 10, 20}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := adapter.ResolveSemanticSnapshot(context.Background(), "Settings", strategy.SemanticSnapshot{Elements: tc.elements})
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestSemanticSnapshotBoundsOutputAndMarksTruncation(t *testing.T) {
 	var tree strings.Builder
 	tree.WriteString("<hierarchy>")

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"device-control/internal/desktophelper"
@@ -15,26 +16,48 @@ import (
 )
 
 type desktopCredentialStore struct {
-	value   string
+	values  map[string]string
 	failure error
 	writes  int
 }
 
-func (s *desktopCredentialStore) Get(string, string) (string, error) {
+func (s *desktopCredentialStore) Get(service, key string) (string, error) {
 	if s.failure != nil {
 		return "", s.failure
 	}
-	if s.value == "" {
+	value, ok := s.values[service+"\x00"+key]
+	if !ok {
 		return "", credentialauthority.ErrNotFound
 	}
-	return s.value, nil
+	return value, nil
 }
-func (s *desktopCredentialStore) Put(_, _, value string) error {
-	s.value = value
+func (s *desktopCredentialStore) Put(service, key, value string) error {
+	if s.values == nil {
+		s.values = map[string]string{}
+	}
+	s.values[service+"\x00"+key] = value
 	s.writes++
 	return nil
 }
-func (s *desktopCredentialStore) Delete(string, string) error { s.value = ""; return nil }
+func (s *desktopCredentialStore) Delete(service, key string) error {
+	delete(s.values, service+"\x00"+key)
+	return nil
+}
+func (s *desktopCredentialStore) generatedCredential() string {
+	for key, value := range s.values {
+		if strings.Contains(key, "\x00active-value/") {
+			return value
+		}
+	}
+	return ""
+}
+func (s *desktopCredentialStore) loseGeneratedCredential() {
+	for key := range s.values {
+		if strings.Contains(key, "\x00active-value/") {
+			delete(s.values, key)
+		}
+	}
+}
 
 func TestDesktopProvisionRetainsPinAndRefusesLostCredential(t *testing.T) {
 	if runtime.GOOS != "linux" {
@@ -51,7 +74,8 @@ func TestDesktopProvisionRetainsPinAndRefusesLostCredential(t *testing.T) {
 	owner, err := svc.provisionDesktopAdmission(authority, path, "fake", config)
 	require.NoError(t, err)
 	require.NotNil(t, owner)
-	require.Equal(t, 1, store.writes)
+	initialWrites := store.writes
+	require.Positive(t, initialWrites, "provisioning must store the signing credential")
 	provisioned, err := desktophelper.LoadConfig(path)
 	require.NoError(t, err)
 	public, err := base64.StdEncoding.DecodeString(provisioned.PublicKey)
@@ -59,19 +83,21 @@ func TestDesktopProvisionRetainsPinAndRefusesLostCredential(t *testing.T) {
 	require.Len(t, public, 32)
 	bytes, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.NotContains(t, string(bytes), store.value, "helper config must not contain private seed")
+	credential := store.generatedCredential()
+	require.NotEmpty(t, credential)
+	require.NotContains(t, string(bytes), credential, "helper config must not contain private seed")
 	_, err = svc.provisionDesktopAdmission(authority, path, "fake", config)
 	require.NoError(t, err)
-	require.Equal(t, 1, store.writes, "reprovisioning must retain the key")
-	store.value = ""
+	require.Equal(t, initialWrites, store.writes, "reprovisioning must retain the key")
+	store.loseGeneratedCredential()
 	_, err = svc.provisionDesktopAdmission(authority, path, "fake", config)
 	var refused *credentialauthority.MintRefusedError
 	require.ErrorAs(t, err, &refused)
-	require.Equal(t, 1, store.writes, "credential loss must not silently rotate a pinned key")
+	require.Equal(t, initialWrites, store.writes, "credential loss must not silently rotate a pinned key")
 	store.failure = errors.New("credential provider unavailable")
 	_, err = svc.provisionDesktopAdmission(authority, path, "fake", config)
 	require.Error(t, err)
-	require.Equal(t, 1, store.writes)
+	require.Equal(t, initialWrites, store.writes)
 	after, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, bytes, after, "failed provisioning must retain the existing public pin")

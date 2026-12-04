@@ -9,9 +9,11 @@ import (
 	"time"
 )
 
+const maxApplicationStatusRows = 64
+
 func parseApplicationStatus(data string) map[string]string {
 	lines := strings.Split(strings.TrimSpace(data), "\n")
-	if len(lines) == 0 || len(lines) > 32 {
+	if len(lines) == 0 || len(lines) > maxApplicationStatusRows {
 		return nil
 	}
 	rowPattern := regexp.MustCompile(`^Row:\s*[0-9]+\s+key=([a-z][a-z0-9_.]{0,63}), value=([A-Za-z0-9_./:$-]{1,512})\s*$`)

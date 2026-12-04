@@ -42,6 +42,26 @@ func TestInspectAudioTrackDistinguishesSilentVideoAndAudioStream(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestInspectVideoDimensionsReadsEncodedStreamRaster(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg unavailable")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe unavailable")
+	}
+	path := filepath.Join(t.TempDir(), "dimensions.mp4")
+	output, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x48:r=10:d=1", "-c:v", "libx264", "-y", path).CombinedOutput()
+	require.NoError(t, err, string(output))
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	width, height, err := InspectVideoDimensions(raw)
+	require.NoError(t, err)
+	require.Equal(t, 64, width)
+	require.Equal(t, 48, height)
+	_, _, err = InspectVideoDimensions([]byte("invalid container"))
+	require.Error(t, err)
+}
+
 func TestEncodeFramesProducesSynthesizedEvidence(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 4, 4))
 	video, err := EncodeFrames([]image.Image{frame, frame}, 5)
@@ -76,15 +96,21 @@ func TestClaimClassAssessmentReportsDegradedRates(t *testing.T) { // [REQ:DVC-P0
 }
 
 func TestAssessVideoContentRejectsUniformBlackBody(t *testing.T) {
-	assessment := AssessVideoContent(VideoContentAssessment{SampledFrames: 12, AverageLuma: 16, MaximumLuma: 16})
+	assessment := AssessVideoContent(VideoContentAssessment{SampledFrames: 12, VisibleFrames: 0, AverageLuma: 16, MaximumLuma: 16})
 	require.False(t, assessment.Verified)
 	require.Contains(t, assessment.Reason, "uniformly near black")
 }
 
 func TestAssessVideoContentAcceptsVisibleBody(t *testing.T) {
-	assessment := AssessVideoContent(VideoContentAssessment{SampledFrames: 12, AverageLuma: 42, MaximumLuma: 180})
+	assessment := AssessVideoContent(VideoContentAssessment{SampledFrames: 12, VisibleFrames: 12, AverageLuma: 42, MaximumLuma: 180})
 	require.True(t, assessment.Verified)
 	require.Empty(t, assessment.Reason)
+}
+
+func TestAssessVideoContentRejectsIsolatedVisibleFlash(t *testing.T) {
+	assessment := AssessVideoContent(VideoContentAssessment{SampledFrames: 12, VisibleFrames: 1, AverageLuma: 20, MaximumLuma: 220})
+	require.False(t, assessment.Verified)
+	require.Contains(t, assessment.Reason, "at least 3 are required")
 }
 
 func TestDarkRecordingIsRetainedAsUnverifiedEvidence(t *testing.T) {
@@ -103,4 +129,31 @@ func TestDarkRecordingIsRetainedAsUnverifiedEvidence(t *testing.T) {
 	require.False(t, ref.ContentVerified)
 	require.Equal(t, DispositionDegraded, ref.Disposition)
 	require.Contains(t, ref.DispositionReason, "near black")
+}
+
+func TestVideoContentValidationSamplesAcrossRecordingDuration(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg unavailable")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe unavailable")
+	}
+	path := filepath.Join(t.TempDir(), "startup-black-then-visible.mp4")
+	args := []string{
+		"-v", "error",
+		"-f", "lavfi", "-i", "color=c=black:s=64x64:r=10:d=1",
+		"-f", "lavfi", "-i", "color=c=red:s=64x64:r=10:d=9",
+		"-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[video]",
+		"-map", "[video]", "-c:v", "libx264", "-y", path,
+	}
+	output, err := exec.Command("ffmpeg", args...).CombinedOutput()
+	require.NoError(t, err, string(output))
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	assessment, err := ValidateVideoContent(raw)
+	require.NoError(t, err)
+	require.True(t, assessment.Verified, "visible body after startup should pass: %+v", assessment)
+	require.Greater(t, assessment.SampledFrames, 1)
+	require.Greater(t, assessment.AverageLuma, 18.0)
 }

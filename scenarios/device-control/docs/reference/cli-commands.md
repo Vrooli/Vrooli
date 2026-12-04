@@ -228,6 +228,8 @@ device-control flow export "<run-id>" --json
 device-control agent start --device <device-id> --goal 'Open settings' --skill-available --dry-run --json
 device-control agent start --device <device-id> --goal 'Open TV apps' --skill-available --expect-selected 'TV apps' --json
 device-control agent start --device <device-id> --goal 'Launch the test app' --skill-available --expect-foreground-package com.example.generated --json
+device-control agent start --device <device-id> --goal 'launch package:com.example.generated' --skill-available --expect-foreground-package com.example.generated --json
+device-control agent start --device <device-id> --goal 'Keep display awake' --skill-available --expect-screen-state on --json
 ```
 
 Screenshots and recordings preserve the full frame by default and are not
@@ -265,9 +267,10 @@ unselected or truncated observations fail verification. Without an explicit
 expectation, model-reported completion is not independently verified.
 For Android app tasks, `--expect-foreground-package` instead verifies an exact
 valid package identity against Device Control's fresh typed foreground read.
-The two expectation flags are mutually exclusive. Missing or unavailable
-foreground state, or a different package, fails the run; the expectation is
-retained in the agent record.
+`--expect-screen-state` independently verifies `on` or `off` against a fresh
+typed screen-power observation. All three expectation flags are mutually
+exclusive. Missing or unavailable observed state, or a mismatch, fails the run;
+the expectation is retained in the agent record.
 The screen operation owns and releases its lease, reads the screen before and
 after, and returns `verified` only for the device-reported requested state.
 `ready` also verifies that the device is unlocked; the authentication profile

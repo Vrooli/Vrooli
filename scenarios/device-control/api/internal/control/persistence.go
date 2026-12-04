@@ -223,10 +223,19 @@ func (s *Service) persistIdentityClaims(ctx context.Context, record devicedomain
 	return nil
 }
 
-func (s *Service) persistIdentityMerge(ctx context.Context, canonicalID string, snapshot devicedomain.MergeSnapshot) error {
+// persistIdentityMergeTransaction keeps the durable owner assertion, merge
+// snapshot, aliases, claims and member-row cleanup in one commit. The device
+// store invokes it before publishing the in-memory merge, so a failed commit
+// leaves both views on the original identities.
+func (s *Service) persistIdentityMergeTransaction(ctx context.Context, canonicalID, memberID string, merged devicedomain.Record, snapshot devicedomain.MergeSnapshot) error {
 	if s.db == nil {
 		return nil
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin identity merge transaction: %w", err)
+	}
+	defer tx.Rollback()
 	canonicalJSON, err := json.Marshal(snapshot.CanonicalBefore)
 	if err != nil {
 		return err
@@ -237,20 +246,34 @@ func (s *Service) persistIdentityMerge(ctx context.Context, canonicalID string, 
 			return marshalErr
 		}
 		claim := snapshot.Claim
-		if _, execErr := s.db.ExecContext(ctx, `INSERT INTO device_control_identity_merges (canonical_id, member_id, claim_kind, claim_value, claim_strategy_id, claim_evidence, canonical_snapshot, member_snapshot, merged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(canonical_id, member_id) DO UPDATE SET claim_kind=excluded.claim_kind, claim_value=excluded.claim_value, claim_strategy_id=excluded.claim_strategy_id, claim_evidence=excluded.claim_evidence, canonical_snapshot=excluded.canonical_snapshot, member_snapshot=excluded.member_snapshot, merged_at=excluded.merged_at`, canonicalID, memberID, claim.Kind, claim.Value, claim.StrategyID, claim.Evidence, string(canonicalJSON), string(memberJSON), time.Now().UTC().Format(time.RFC3339Nano)); execErr != nil {
-			return execErr
+		if _, execErr := tx.ExecContext(ctx, `INSERT INTO device_control_identity_merges (canonical_id, member_id, claim_kind, claim_value, claim_strategy_id, claim_evidence, canonical_snapshot, member_snapshot, merged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(canonical_id, member_id) DO UPDATE SET claim_kind=excluded.claim_kind, claim_value=excluded.claim_value, claim_strategy_id=excluded.claim_strategy_id, claim_evidence=excluded.claim_evidence, canonical_snapshot=excluded.canonical_snapshot, member_snapshot=excluded.member_snapshot, merged_at=excluded.merged_at`, canonicalID, memberID, claim.Kind, claim.Value, claim.StrategyID, claim.Evidence, string(canonicalJSON), string(memberJSON), time.Now().UTC().Format(time.RFC3339Nano)); execErr != nil {
+			return fmt.Errorf("persist identity merge snapshot: %w", execErr)
 		}
 	}
-	return nil
-}
-
-func (s *Service) persistIdentityAlias(ctx context.Context, canonicalID, aliasID string) error {
-	s.addAuditAlias(canonicalID, aliasID)
-	if s.db == nil {
-		return nil
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device_control_identity_aliases (canonical_id, alias_id, created_at) VALUES (?, ?, ?) ON CONFLICT(canonical_id, alias_id) DO NOTHING`, canonicalID, memberID, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("persist device identity alias: %w", err)
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO device_control_identity_aliases (canonical_id, alias_id, created_at) VALUES (?, ?, ?) ON CONFLICT(canonical_id, alias_id) DO NOTHING`, canonicalID, aliasID, time.Now().UTC().Format(time.RFC3339Nano))
-	return err
+	for _, claim := range merged.Claims {
+		if err := identitydomain.ValidateClaim(claim); err != nil {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO device_control_identity_claims (device_id, kind, value, strategy_id, evidence) VALUES (?, ?, ?, ?, ?) ON CONFLICT(device_id, kind, value) DO UPDATE SET strategy_id=excluded.strategy_id, evidence=excluded.evidence`, merged.ID, claim.Kind, claim.Value, claim.StrategyID, claim.Evidence); err != nil {
+			return fmt.Errorf("persist merged identity claim: %w", err)
+		}
+	}
+	for _, query := range []string{
+		`DELETE FROM device_control_identity_claims WHERE device_id = ?`,
+		`DELETE FROM device_control_transport_profiles WHERE device_id = ?`,
+		`DELETE FROM device_control_transports WHERE device_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, memberID); err != nil {
+			return fmt.Errorf("remove merged member rows: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit identity merge: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) restoreTransportStrategies() {
