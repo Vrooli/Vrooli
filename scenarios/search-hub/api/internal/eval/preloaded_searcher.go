@@ -3,6 +3,7 @@ package eval
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	aisearch "github.com/vrooli/ai-go/search"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
@@ -43,10 +44,10 @@ func (s *preloadedSuiteSearcher) Add(c *evalv1.EvalCase, hits []*routingv1.Searc
 			continue
 		}
 		id := hit.GetId()
-		if matched := matchingExpectedIdentity(c, hit); matched != "" {
-			id = matched
+		if strings.TrimSpace(c.GetExpectedIdentityField()) != "" {
+			id = matchingExpectedIdentity(c, hit)
 		}
-		results = append(results, aisearch.SearchResult{ID: id, Score: hit.GetScore()})
+		results = append(results, aisearch.SearchResult{ID: id, ProviderID: hit.GetProviderId(), Score: hit.GetScore()})
 	}
 	s.entries[key] = append(s.entries[key], cachedSearchResult{response: aisearch.SearchResponse{Results: results}, err: searchErr})
 }

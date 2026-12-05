@@ -8,7 +8,7 @@ import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { selectors } from "../consts/selectors";
 
 export function VariationPage() {
-  const [profile, setProfile] = useState("content-desk/marketing-dev-log-profile");
+  const [profile, setProfile] = useState("prose-studio/human-voice");
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Generation>();
   const [loading, setLoading] = useState(false);

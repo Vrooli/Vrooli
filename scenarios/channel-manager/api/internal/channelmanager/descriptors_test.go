@@ -33,3 +33,25 @@ func TestShippedDescriptorsAreValidAndStructurallyDifferent(t *testing.T) {
 		t.Fatal("descriptors must exercise different shapes")
 	}
 }
+
+func TestRedditSimpleTextPostIsManualHandoff(t *testing.T) {
+	platforms, _, err := LoadDescriptors(filepath.Join("..", "..", "..", "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, platform := range platforms {
+		if platform.ID != "reddit" {
+			continue
+		}
+		if !platform.ManualHandoffOnly {
+			t.Fatal("Reddit must remain manual-handoff only")
+		}
+		for _, postType := range platform.PostTypes {
+			if postType.ID == "text_post" && postType.FormatKind == "text" {
+				return
+			}
+		}
+		t.Fatal("Reddit descriptor lacks its simple text_post → text contract")
+	}
+	t.Fatal("Reddit descriptor is missing")
+}

@@ -2,13 +2,17 @@ package eval_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/connectx"
 	connectxtest "github.com/vrooli/api-core/connectxtest"
@@ -336,6 +340,101 @@ func TestRunSuiteExecutesAndPersists(t *testing.T) {
 	require.Equal(t, "cli-health.commands.primary", runner.gotSuite.GetSuiteId())
 	require.Len(t, store.appended, 1, "the run must be persisted")
 	require.Equal(t, "run-xyz", store.appended[0].GetRunId())
+}
+
+func TestReviewTemplateUsesComposedRouterSuite(t *testing.T) {
+	store := newFakeStore()
+	suite := validSuite()
+	suite.Cases[0].ExpectIds = []string{"command.run"}
+	suite.Cases[0].Scope = "scenario:cli-health"
+	suite.Cases[0].ExpectedIdentityField = "command_id"
+	suite.Cases[0].ExpectMinScore = 0.4
+	suite.Cases[0].ExpectMinMargin = 0.2
+	store.suites[suite.GetSuiteId()] = suite
+	h := handler.NewConnectHandler(handler.Deps{
+		Store: store,
+		Registry: &fakeRegistry{providers: map[string]*registryv1.ProviderDescriptor{
+			suite.GetProviderId(): {ProviderId: suite.GetProviderId()},
+		}},
+	})
+
+	request := mux.SetURLVars(httptest.NewRequest(http.MethodGet, "/eval/review-template/router.routing", nil),
+		map[string]string{"suite_id": internaleval.RouterSuiteID})
+	response := httptest.NewRecorder()
+	h.ReviewTemplate(response, request)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
+	var template internaleval.IndependentReviewTemplate
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &template))
+	require.Equal(t, internaleval.RouterSuiteID, template.SuiteID)
+	require.NotEmpty(t, template.CorpusSHA256)
+	require.Len(t, template.Cases, 1)
+	require.Equal(t, suite.GetProviderId(), template.Cases[0].ExpectedProviderID)
+	require.Equal(t, "scenario:cli-health", template.Cases[0].Scope)
+	require.Equal(t, "command_id", template.Cases[0].ExpectedIdentityField)
+	require.EqualValues(t, 3, template.Cases[0].ExpectWithinTopK)
+	require.Equal(t, 0.4, template.Cases[0].ExpectMinScore)
+	require.Equal(t, 0.2, template.Cases[0].ExpectMinMargin)
+	require.NotContains(t, response.Body.String(), `"query":`)
+}
+
+type freezeStore struct {
+	*fakeStore
+	frozen *evalv1.EvalSuite
+}
+
+func (s *freezeStore) FreezeFixedDenominator(_ context.Context, suite *evalv1.EvalSuite, reviewer, evidence string) (*evalv1.FixedDenominatorSnapshot, error) {
+	s.frozen = suite
+	return internaleval.NewFixedDenominatorSnapshot(suite, reviewer, evidence, time.Now())
+}
+
+func (*freezeStore) GetFixedDenominator(context.Context, string) (*evalv1.FixedDenominatorSnapshot, error) {
+	return nil, nil
+}
+
+type freezeVerifier func(context.Context, *evalv1.EvalSuite, string, string) error
+
+func (v freezeVerifier) VerifyIndependentDenominatorReview(ctx context.Context, suite *evalv1.EvalSuite, reviewer, evidence string) error {
+	return v(ctx, suite, reviewer, evidence)
+}
+
+func TestFreezeComposedRouterSuiteRequiresReviewOfExactComposition(t *testing.T) {
+	store := &freezeStore{fakeStore: newFakeStore()}
+	suite := validSuite()
+	suite.Cases[0].ExpectIds = []string{"command.run"}
+	store.suites[suite.GetSuiteId()] = suite
+	const reviewer = "test-reviewer"
+	const evidence = "source-ledger://entries/test-review"
+	var verified *evalv1.EvalSuite
+	reviewErr := errors.New("review does not bind current corpus")
+	h := handler.NewConnectHandler(handler.Deps{
+		Store: store,
+		Registry: &fakeRegistry{providers: map[string]*registryv1.ProviderDescriptor{
+			suite.GetProviderId(): {ProviderId: suite.GetProviderId()},
+		}},
+		DenominatorReviewReceipt: freezeVerifier(func(_ context.Context, current *evalv1.EvalSuite, who, uri string) error {
+			verified = current
+			require.Equal(t, reviewer, who)
+			require.Equal(t, evidence, uri)
+			require.Equal(t, internaleval.RouterSuiteID, current.GetSuiteId())
+			require.Len(t, current.GetCases(), 1)
+			require.Equal(t, suite.GetProviderId(), current.GetCases()[0].GetExpectedProviderId())
+			return reviewErr
+		}),
+	})
+	request := connect.NewRequest(&evalv1.FreezeFixedDenominatorRequest{
+		SuiteId: internaleval.RouterSuiteID, ReviewerId: reviewer, ReviewEvidenceUri: evidence,
+	})
+	_, err := h.FreezeFixedDenominator(context.Background(), request)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.NotNil(t, verified)
+	require.Nil(t, store.frozen)
+
+	reviewErr = nil
+	response, err := h.FreezeFixedDenominator(context.Background(), request)
+	require.NoError(t, err)
+	require.Same(t, verified, store.frozen)
+	require.Equal(t, internaleval.RouterSuiteID, response.Msg.GetSnapshot().GetSuiteId())
 }
 
 func TestRunComposedRouterSuiteDefaultsToFederatedRunner(t *testing.T) {

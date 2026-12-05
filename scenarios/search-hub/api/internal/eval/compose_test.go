@@ -73,13 +73,43 @@ func TestComposeRoutingSuite(t *testing.T) {
 	}
 }
 
+func TestComposeRoutingSuiteDeduplicatesOnlyIdenticalCases(t *testing.T) {
+	first := &evalv1.EvalSuite{ProviderId: "p", Cases: []*evalv1.EvalCase{
+		{CaseId: "shared", Query: "where is the command", ExpectIds: []string{"doc"}},
+	}}
+	second := &evalv1.EvalSuite{ProviderId: "p", Cases: []*evalv1.EvalCase{
+		{CaseId: "shared", Query: "where is the command", ExpectIds: []string{"doc"}},
+	}}
+	sources := []*evalv1.EvalSuite{first, second}
+	registered := map[string]struct{}{"p": {}}
+	composed := ComposeRoutingSuite(sources, registered)
+	if len(composed.GetCases()) != 1 {
+		t.Fatalf("expected one case, got %d", len(composed.GetCases()))
+	}
+	if _, err := BuildIndependentReviewTemplate(composed); err != nil {
+		t.Fatal(err)
+	}
+
+	second.Cases[0].ExpectIds = []string{"other"}
+	composed = ComposeRoutingSuite(sources, registered)
+	if len(composed.GetCases()) != 2 {
+		t.Fatalf("expected both conflicting cases, got %d", len(composed.GetCases()))
+	}
+	if _, err := BuildIndependentReviewTemplate(composed); err == nil || !strings.Contains(err.Error(), "duplicate suite case ID") {
+		t.Fatalf("expected duplicate identity error, got %v", err)
+	}
+}
+
 func TestComposeRoutingSuiteCarriesOwnerAndHasReservedIdentity(t *testing.T) {
-	suite := ComposeRoutingSuite([]*evalv1.EvalSuite{{ProviderId: "p", Cases: []*evalv1.EvalCase{{CaseId: "c", Query: "question", ExpectIds: []string{"id"}}}}}, map[string]struct{}{"p": {}})
+	suite := ComposeRoutingSuite([]*evalv1.EvalSuite{{ProviderId: "p", Cases: []*evalv1.EvalCase{{CaseId: "c", Query: "question", ExpectIds: []string{"id"}, ExpectedIdentityField: "run_id", ExpectMinMargin: 0.25, Scope: "scenario:owner"}}}}, map[string]struct{}{"p": {}})
 	if suite.GetSuiteId() != RouterSuiteID || suite.GetProviderId() != RouterSuiteID {
 		t.Fatalf("unexpected composed identity: %s/%s", suite.GetSuiteId(), suite.GetProviderId())
 	}
 	if suite.GetCases()[0].GetExpectedProviderId() != "p" {
 		t.Fatalf("owner=%q, want p", suite.GetCases()[0].GetExpectedProviderId())
+	}
+	if c := suite.GetCases()[0]; c.GetExpectedIdentityField() != "run_id" || c.GetExpectMinMargin() != 0.25 || c.GetScope() != "scenario:owner" {
+		t.Fatalf("composed case lost owner grading rules: %v", c)
 	}
 	if err := Validate(&evalv1.EvalSuite{SuiteId: RouterSuiteID, ProviderId: "p", Cases: suite.GetCases()}); err == nil {
 		t.Fatal("reserved suite id unexpectedly validated")

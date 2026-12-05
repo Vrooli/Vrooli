@@ -18,7 +18,8 @@ For requirements changes, use the [validation command](#validation).
 ## Generation and review smoke check
 
 Create a style, create a profile that references it, inspect the resolved
-instruction, generate through `write.default` or `write.diverse`, and verify
+instruction, generate through `write.default`, `write.diverse`, or the
+Prose-backed `write.human` lane, and verify
 that every candidate contains measurements, machine-generation disclosure, and
 full model/token provenance. Then use the same session to pin, reject, reroll,
 and commit. There is no alternate agent path: `generate` is a wrapper over the

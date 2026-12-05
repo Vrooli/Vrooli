@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
+	"google.golang.org/protobuf/proto"
 )
 
 // RouterSuiteID is a virtual suite owned by Search Hub's router. It is never
@@ -21,6 +22,7 @@ func ComposeRoutingSuite(suites []*evalv1.EvalSuite, registered map[string]struc
 	providers := make(map[string]int)
 	excluded := map[string]int{"candidate": 0, "generated": 0, "negative": 0, "degenerate": 0, "unregistered": 0}
 	cases := make([]*evalv1.EvalCase, 0)
+	byID := make(map[string][]*evalv1.EvalCase)
 	for _, suite := range suites {
 		if suite == nil || suite.GetSuiteId() == RouterSuiteID {
 			continue
@@ -48,16 +50,28 @@ func ComposeRoutingSuite(suites []*evalv1.EvalSuite, registered map[string]struc
 				excluded["degenerate"]++
 			default:
 				copyCase := &evalv1.EvalCase{
-					CaseId:             fmt.Sprintf("%s.%s", suite.GetProviderId(), c.GetCaseId()),
-					Query:              c.GetQuery(),
-					Tags:               append([]string(nil), c.GetTags()...),
-					ExpectIds:          append([]string(nil), c.GetExpectIds()...),
-					ExpectWithinTopK:   c.GetExpectWithinTopK(),
-					ExpectMinScore:     c.GetExpectMinScore(),
-					ExpectMaxScore:     c.GetExpectMaxScore(),
-					Note:               c.GetNote(),
-					ExpectedProviderId: suite.GetProviderId(),
+					CaseId:                fmt.Sprintf("%s.%s", suite.GetProviderId(), c.GetCaseId()),
+					Query:                 c.GetQuery(),
+					Scope:                 c.GetScope(),
+					Tags:                  append([]string(nil), c.GetTags()...),
+					ExpectIds:             append([]string(nil), c.GetExpectIds()...),
+					ExpectWithinTopK:      c.GetExpectWithinTopK(),
+					ExpectMinScore:        c.GetExpectMinScore(),
+					ExpectMaxScore:        c.GetExpectMaxScore(),
+					Note:                  c.GetNote(),
+					ExpectedProviderId:    suite.GetProviderId(),
+					ExpectedIdentityField: c.GetExpectedIdentityField(),
+					ExpectMinMargin:       c.GetExpectMinMargin(),
 				}
+				// Overlapping source suites can publish the same projected case.
+				// Keep conflicting versions visible so review can reject the ambiguity.
+				if slices.ContainsFunc(byID[copyCase.GetCaseId()], func(previous *evalv1.EvalCase) bool {
+					return proto.Equal(previous, copyCase)
+				}) {
+					excluded["duplicate"]++
+					continue
+				}
+				byID[copyCase.GetCaseId()] = append(byID[copyCase.GetCaseId()], copyCase)
 				cases = append(cases, copyCase)
 				providers[suite.GetProviderId()]++
 			}
@@ -73,7 +87,7 @@ func ComposeRoutingSuite(suites []*evalv1.EvalSuite, registered map[string]struc
 	for _, provider := range providerNames {
 		breakdown = append(breakdown, fmt.Sprintf("%s=%d", provider, providers[provider]))
 	}
-	description := fmt.Sprintf("Composed from registered reviewed positive corpora; cases=%d; providers=%s; excluded candidate=%d generated=%d negative=%d degenerate=%d unregistered=%d.", len(cases), strings.Join(breakdown, ","), excluded["candidate"], excluded["generated"], excluded["negative"], excluded["degenerate"], excluded["unregistered"])
+	description := fmt.Sprintf("Composed from registered reviewed positive corpora; cases=%d; providers=%s; excluded candidate=%d generated=%d negative=%d degenerate=%d unregistered=%d duplicate=%d.", len(cases), strings.Join(breakdown, ","), excluded["candidate"], excluded["generated"], excluded["negative"], excluded["degenerate"], excluded["unregistered"], excluded["duplicate"])
 	return &evalv1.EvalSuite{
 		SuiteId:     RouterSuiteID,
 		ProviderId:  RouterSuiteID,

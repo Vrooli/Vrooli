@@ -35,6 +35,21 @@ func TestFixedDenominatorSnapshotIsSealedAndIndependent(t *testing.T) {
 	require.ErrorContains(t, err, "independent")
 }
 
+func TestFixedDenominatorSnapshotBindsExpectedRoutingProvider(t *testing.T) {
+	suite := suiteWith(&evalv1.EvalCase{
+		CaseId: "routing", Query: "locate relevant document",
+		ExpectIds: []string{"doc-a"}, ExpectedProviderId: "owner.original",
+	})
+	snapshot, err := eval.NewFixedDenominatorSnapshot(suite, "reviewer-1", "https://evidence.example/review/routing", time.Now())
+	require.NoError(t, err)
+	_, err = eval.ValidateFixedDenominatorSnapshot(snapshot)
+	require.NoError(t, err)
+
+	snapshot.Cases[0].ExpectedProviderId = "owner.different"
+	_, err = eval.ValidateFixedDenominatorSnapshot(snapshot)
+	require.ErrorContains(t, err, "digest")
+}
+
 func TestRunnerUsesPersistedFixedDenominatorAndCountsOmittedTargetAsMiss(t *testing.T) {
 	suite := suiteWith(&evalv1.EvalCase{CaseId: "frozen", Query: "frozen query", ExpectIds: []string{"missing-document"}})
 	snapshot, err := eval.NewFixedDenominatorSnapshot(suite, "reviewer-1", "https://evidence.example/review/2", time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC))
@@ -75,4 +90,39 @@ func TestFederatedRunnerRestoresOmittedFrozenCaseAndScoresMissingAsMiss(t *testi
 	require.Zero(t, run.GetAggregate().GetRetrievalHits())
 	require.Equal(t, 0.0, run.GetAggregate().GetFixedDenominatorRecall())
 	require.Equal(t, snapshot.GetDenominatorSha256(), run.GetComparisonIdentity().GetDenominatorSha256())
+}
+
+func TestFederatedFixedDenominatorGradesDocumentAndProviderAtOriginalRank(t *testing.T) {
+	const owner = "owner.leaf"
+	const sibling = "sibling.leaf"
+	suite := &evalv1.EvalSuite{
+		SuiteId: eval.RouterSuiteID, ProviderId: eval.RouterSuiteID,
+		Cases: []*evalv1.EvalCase{
+			{CaseId: "wrong-owner", Query: "wrong owner", ExpectIds: []string{"shared"}, ExpectedProviderId: owner, ExpectWithinTopK: 1},
+			{CaseId: "owner-second", Query: "owner second", ExpectIds: []string{"shared"}, ExpectedProviderId: owner, ExpectWithinTopK: 1},
+			{CaseId: "owner-first", Query: "owner first", ExpectIds: []string{"shared"}, ExpectedProviderId: owner, ExpectWithinTopK: 1},
+		},
+	}
+	clk := scheduletest.New(time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC))
+	snapshot, err := eval.NewFixedDenominatorSnapshot(suite, "reviewer-1", "https://evidence.example/review/federated", clk.Now())
+	require.NoError(t, err)
+	query := fakeFederatedQuery{responses: map[string]*routingv1.QueryResponse{
+		"wrong owner":  {CorporaSearched: []string{owner, sibling}, Ranked: []*routingv1.SearchHit{federatedHit(sibling, "shared", 0.9)}},
+		"owner second": {CorporaSearched: []string{owner, sibling}, Ranked: []*routingv1.SearchHit{federatedHit(sibling, "shared", 0.9), federatedHit(owner, "shared", 0.7)}},
+		"owner first":  {CorporaSearched: []string{owner, sibling}, Ranked: []*routingv1.SearchHit{federatedHit(owner, "shared", 0.9), federatedHit(sibling, "shared", 0.7)}},
+	}}
+	runner := eval.NewFederatedRunnerWithRoutability(fakeResolver{}, query, clk, nil, nil,
+		eval.IdentityEvidenceReaders{Denominators: denominatorReader{snapshot: snapshot}})
+	run, err := runner.Run(context.Background(), suite, "provider-aware", 10)
+	require.NoError(t, err)
+	require.InDelta(t, 1.0/3, run.GetAggregate().GetFixedDenominatorRecall(), 1e-9)
+	results := map[string]*evalv1.CaseResult{}
+	for _, result := range run.GetResults() {
+		results[result.GetCaseId()] = result
+	}
+	require.Equal(t, "below_expectation", results["wrong-owner"].GetOutcome())
+	require.Zero(t, results["wrong-owner"].GetExpectedRank())
+	require.Equal(t, "below_expectation", results["owner-second"].GetOutcome())
+	require.EqualValues(t, 2, results["owner-second"].GetExpectedRank())
+	require.Equal(t, "met", results["owner-first"].GetOutcome())
 }

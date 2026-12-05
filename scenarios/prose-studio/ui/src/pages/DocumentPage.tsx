@@ -8,7 +8,7 @@ import { selectors } from "../consts/selectors";
 import { SurfaceFrame } from "./VariationPage";
 
 export function DocumentPage() {
-  const [title, setTitle] = useState(""); const [profile, setProfile] = useState("content-desk/marketing-dev-log-profile"); const [document, setDocument] = useState<Record<string, any>>(); const [error, setError] = useState<string>(); const [loading, setLoading] = useState(false);
+  const [title, setTitle] = useState(""); const [profile, setProfile] = useState("prose-studio/human-voice"); const [document, setDocument] = useState<Record<string, any>>(); const [error, setError] = useState<string>(); const [loading, setLoading] = useState(false);
   const createDocument = async () => { setLoading(true); setError(undefined); try { const result = await proseApi.createDocument(title, profile); setDocument(result.document); } catch (err) { setError(err instanceof Error ? err.message : "Document creation failed"); } finally { setLoading(false); } };
   const assemble = async () => { if (!document?.id) return; setLoading(true); try { const result = await proseApi.assemble(document.id); setDocument(result.document); } catch (err) { setError(err instanceof Error ? err.message : "Assembly failed"); } finally { setLoading(false); } };
   const outline = (document?.outline ?? []) as Array<{ intent: string; summary: string; target_words: number }>;

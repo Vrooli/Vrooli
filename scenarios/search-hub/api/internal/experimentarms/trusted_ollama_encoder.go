@@ -181,10 +181,11 @@ func (ProviderDescriptionFleetPeakEstimator) EstimateFleetStagePeakBytes(_ conte
 	if input.Dimensions <= 0 || pointCount > math.MaxInt64 {
 		return 0, errors.New("generation disk estimate has invalid dimensions or point count")
 	}
-	vectorBytesPerPoint := int64(input.Dimensions) * 4
-	if vectorBytesPerPoint > math.MaxInt64-qdrantPeakPayloadBound {
+	const maxDimensions = (math.MaxInt64/qdrantPeakSafetyFactor - qdrantPeakPayloadBound) / 4
+	if int64(input.Dimensions) > maxDimensions {
 		return 0, errors.New("generation disk estimate overflows per-point size")
 	}
+	vectorBytesPerPoint := int64(input.Dimensions) * 4
 	perPoint := (vectorBytesPerPoint + qdrantPeakPayloadBound) * qdrantPeakSafetyFactor
 	count := int64(pointCount)
 	if count > (math.MaxInt64-qdrantPeakFixedBytes)/perPoint {

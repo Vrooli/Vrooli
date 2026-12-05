@@ -49,7 +49,29 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 ## Entries
 
-_None yet._
+### 2026-12-03 — Prose access is waitlisted
+
+**Symptom:** `write.human` resolves to its general hosted fallback
+(OpenRouter) instead of Prose, because `vrooli/prose:api-key` is not
+provisioned. The human-voice profile still generates, so this is degraded
+rather than broken.
+
+**Root cause:** Slashy is rolling Prose access out in batches and the operator
+is still on the waitlist. No key can be provisioned yet.
+
+**Workaround:** Keep the Prose-first candidate order; AI Gateway skips the
+unconfigured Prose candidate and continues the walk. Run
+`evals/run-human-voice-compare.sh` to record the fallback comparison and its
+provider fields.
+
+**Real fix:** Provision `vrooli/prose:api-key` through the credential authority,
+restart AI Gateway if its process environment predates the value, then run the
+live comparison and record whether Prose wins the short-form pairs. Do not
+claim Prose is the measured default until that run exists.
+
+**Owner:** operator (access) and Prose Studio maintainer (qualification).
+
+**Refs:** `resources/prose`, ai-gateway `write.human`, `evals/human-voice.primary.json`.
 
 ## Architecture Drift
 

@@ -60,6 +60,8 @@ automatically):
 
 ```bash
 prose-studio status
+prose-studio prose generate --request-json '{"profile_key":"prose-studio/human-voice","query":"a short note asking Sam whether Thursday morning works","include_candidates":true}'
+# The long-form marketing profile remains available:
 prose-studio prose generate --request-json '{"profile_key":"content-desk/marketing-dev-log-profile","query":"a shipped subject","include_candidates":true}'
 ```
 

@@ -15,6 +15,7 @@ with the owning plan.
 |---|---|---|---|
 | 2026-11-12 | Codex | done | Exposed keep/reject/save actions on measured candidates with touch-sized controls and retry-preserved drafts; replaced the duplicate HTTP fake with api-core's shared test fake. Test Genie unit phase passes. |
 | 2026-11-12 | Codex | done | Added persistent opening intake and categorization, optional Remote OK search, a reusable evidence bank, current-resume baseline and role-specific resume drafts with hostile review, and cover-letter practice. Focused UI/API checks and the Test Genie unit phase pass; private resume import and phone visual review remain operator-side follow-ups. |
+| 2026-12-03 | Platform agent | done | Added a Prose-backed human-voice lane. Profiles may declare `privacy_class`; `prose-studio/human-voice` uses `write.human` with `INTERNAL` sensitivity and is the UI default for short-form generation. Existing profiles keep the `CONFIDENTIAL` default, and local-only/application-document paths are unchanged. Added a recorded short-form comparison harness (`evals/human-voice.primary.json`, `evals/run-human-voice-compare.sh`), which currently records the OpenRouter fallback because Prose access is waitlisted. Verified focused API/UI tests and a live default-profile generation through `write.human` → OpenRouter. |
 
 ## Entry Template
 

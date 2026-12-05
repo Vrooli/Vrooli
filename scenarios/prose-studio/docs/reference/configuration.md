@@ -32,6 +32,16 @@ The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
 RPC namespace to the API process using the lifecycle-provided `API_PORT`.
 
+### Profile privacy class
+
+A profile declaration may set `privacy_class` to `PUBLIC`, `INTERNAL`,
+`CONFIDENTIAL`, or `SECRET`. An omitted field keeps the scenario's historical
+`CONFIDENTIAL` default. `prose-studio/human-voice` declares `INTERNAL` because
+its reader-facing short-form copy is routed to an approved hosted provider via
+`write.human`; private editorial work should use a `local_only` profile. AI
+Gateway still refuses `CONFIDENTIAL` remote content without a per-user consent
+grant, so this field is a channel declaration rather than a bypass.
+
 ### Scenario-prefixed CLI variables
 
 `cli-core` derives a standard set of env vars from the scenario name.

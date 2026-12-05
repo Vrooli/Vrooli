@@ -367,6 +367,32 @@ func newTestService(t *testing.T) (*Service, *fakeGateway) {
 	return NewWithGateway(db, fake), fake
 }
 
+func TestProfilePrivacyClassReachesGatewayAndProvenance(t *testing.T) {
+	s, gateway := newTestService(t)
+	ctx := context.Background()
+	_, err := s.CreateProfile(ctx, Profile{
+		Key:          "reader-facing",
+		Locality:     "remote_only",
+		PrivacyClass: "INTERNAL",
+		Sampler:      Sampler{Kind: samplerDirect, K: 1},
+		Budget:       Budget{MaxOutputTokens: 128},
+	})
+	require.NoError(t, err)
+
+	out, err := s.Generate(ctx, GenerateRequest{ProfileKey: "reader-facing", Query: "write a short note", IncludeCandidates: true})
+	require.NoError(t, err)
+	require.NotEmpty(t, gateway.calls)
+	require.Equal(t, "INTERNAL", gateway.calls[0].PrivacyClass)
+	require.Equal(t, "INTERNAL", out.Candidates[0].Provenance.PrivacyClass)
+
+	_, err = s.CreateProfile(ctx, Profile{
+		Key:          "unknown-sensitivity",
+		PrivacyClass: "RESTRICTED",
+		Sampler:      Sampler{Kind: samplerDirect, K: 1},
+	})
+	require.ErrorIs(t, err, ErrUnknownPrivacyClass)
+}
+
 func TestPrivateEphemeralGenerationDoesNotPersistRequestOrOutput(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:prose-private-ephemeral-test?mode=memory&cache=shared")
 	require.NoError(t, err)

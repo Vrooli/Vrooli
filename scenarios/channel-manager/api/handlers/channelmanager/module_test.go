@@ -265,6 +265,61 @@ func TestConnectOverviewDoesNotExposeCredentialReference(t *testing.T) {
 	}
 }
 
+func TestGetManualHandoffRecordsIsDraftScopedAndOmitsAccountState(t *testing.T) {
+	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 10, ActionKinds: []string{"publish"}, Formats: testFormats()}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = service.CreateIdentity(core.Identity{ID: "identity-private", PlatformID: "x", Purpose: "personal", EnvironmentRef: "env-private", CredentialRef: "credential-private", LaneGrants: []string{"main"}, Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	receipt, err := service.Release("identity-private", "main", "draft-mp1", "release-mp1", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.CompleteRelease(receipt.ActionID, "post-mp1", "https://example.test/mp1", "not_requested", "", now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.RecordMetric(receipt.ID, "sample-mp1", "impressions", 0, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	other, err := service.Release("identity-private", "main", "draft-unrelated", "release-unrelated", now.Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.CompleteRelease(other.ActionID, "post-other", "https://example.test/other", "not_requested", "", now.Add(2*time.Hour+time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", "file:manual-handoff-scoped?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(core.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	Module(service, core.NewStore(db)).Mount(router)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	client := channelmanagerconnect.NewChannelManagerServiceClient(http.DefaultClient, server.URL)
+	response, err := client.GetManualHandoffRecords(t.Context(), connect.NewRequest(&channelmanagerv1.GetManualHandoffRecordsRequest{DraftIds: []string{"draft-mp1"}}))
+	if err != nil || len(response.Msg.Releases) != 1 || response.Msg.Releases[0].DraftId != "draft-mp1" || len(response.Msg.MetricSamples) != 1 || response.Msg.MetricSamples[0].Value != 0 {
+		t.Fatalf("scoped response=%v err=%v", response, err)
+	}
+	encoded, err := json.Marshal(response.Msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "identity-private") || strings.Contains(string(encoded), "credential-private") || strings.Contains(string(encoded), "draft-unrelated") {
+		t.Fatalf("scoped response leaked account or unrelated draft state: %s", encoded)
+	}
+	if _, err = client.GetManualHandoffRecords(t.Context(), connect.NewRequest(&channelmanagerv1.GetManualHandoffRecordsRequest{})); err == nil {
+		t.Fatal("empty scope must not return global account records")
+	}
+}
+
 func TestRESTOverviewDoesNotExposeCredentialReference(t *testing.T) {
 	service, err := core.New([]core.Platform{{ID: "x", DailyCeiling: 2, ActionKinds: []string{"engage"}, Formats: testFormats()}}, nil)
 	if err != nil {

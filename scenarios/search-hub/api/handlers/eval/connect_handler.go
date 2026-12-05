@@ -166,7 +166,7 @@ func (h *connectHandler) FreezeFixedDenominator(ctx context.Context, req *connec
 	if suiteID == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("suite_id is required"))
 	}
-	suite, err := h.deps.Store.GetSuite(ctx, suiteID)
+	suite, err := h.getSuite(ctx, suiteID)
 	if err != nil {
 		return nil, h.logged("eval.FreezeFixedDenominator.getSuite", suiteID, err)
 	}
@@ -197,7 +197,7 @@ func (h *connectHandler) ReviewTemplate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "suite_id is required", http.StatusBadRequest)
 		return
 	}
-	suite, err := h.deps.Store.GetSuite(r.Context(), suiteID)
+	suite, err := h.getSuite(r.Context(), suiteID)
 	if err != nil {
 		var notFound internaleval.ErrSuiteNotFound
 		if errors.As(err, &notFound) {

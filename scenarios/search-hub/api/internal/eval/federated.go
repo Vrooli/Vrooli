@@ -337,7 +337,7 @@ func (r *FederatedRunner) runFederatedCase(ctx context.Context, suite *evalv1.Ev
 	caseCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	runQuery := r.query.Query
-	routingResponse, err := runQuery(caseCtx, &routingv1.QueryRequest{Query: c.GetQuery(), Limit: limit, StrategyName: strategyName})
+	routingResponse, err := runQuery(caseCtx, &routingv1.QueryRequest{Query: c.GetQuery(), Scope: c.GetScope(), Limit: limit, StrategyName: strategyName})
 	latency := r.clock.Now().Sub(start).Milliseconds()
 	expectedProvider := c.GetExpectedProviderId()
 	if expectedProvider == "" {
@@ -373,7 +373,11 @@ func (r *FederatedRunner) runFederatedCase(ctx context.Context, suite *evalv1.Ev
 	// Keep the exact returned ranked hits for shared fixed-denominator grading.
 	// The grader consumes the same retrieval response the evaluator observed.
 	cr.Top = toScoredHits(top)
-	cr.ExpectedRank = expectedRankForHits(c, top)
+	rankProvider := ""
+	if cr.ProviderRouted {
+		rankProvider = c.GetExpectedProviderId()
+	}
+	cr.ExpectedRank = expectedRankForHits(c, top, rankProvider)
 	if len(top) > 0 {
 		cr.ObservedTopScore = top[0].GetScore()
 		cr.Margin = margin(top)
@@ -529,9 +533,9 @@ func applyFixedDenominatorGradeFederated(results []*evalv1.CaseResult, grade ais
 	}
 }
 
-func expectedRankForHits(c *evalv1.EvalCase, hits []*routingv1.SearchHit) int32 {
+func expectedRankForHits(c *evalv1.EvalCase, hits []*routingv1.SearchHit, providerID string) int32 {
 	for i, hit := range hits {
-		if matchingExpectedIdentity(c, hit) != "" {
+		if (providerID == "" || hit.GetProviderId() == providerID) && matchingExpectedIdentity(c, hit) != "" {
 			return int32(i + 1)
 		}
 	}
@@ -542,9 +546,13 @@ func matchingExpectedIdentity(c *evalv1.EvalCase, hit *routingv1.SearchHit) stri
 	if c == nil || hit == nil {
 		return ""
 	}
+	field := strings.TrimSpace(c.GetExpectedIdentityField())
 	for _, want := range c.GetExpectIds() {
-		metadata := hit.GetMetadata()
-		if hit.GetId() == want || (metadata != nil && metadataIdentityEquals(metadata.AsMap(), c.GetExpectedIdentityField(), want)) {
+		if field == "" {
+			if hit.GetId() == want {
+				return want
+			}
+		} else if metadata := hit.GetMetadata(); metadata != nil && metadataIdentityEquals(metadata.AsMap(), field, want) {
 			return want
 		}
 	}

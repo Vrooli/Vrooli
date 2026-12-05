@@ -48,12 +48,20 @@ type Profile struct {
 	// gateway's Profile vocabulary without the PROFILE_ prefix. The write roles
 	// are local-first by catalog order, so a profile that needs frontier prose
 	// quality says so here rather than by reordering the catalog for everyone.
-	Locality    string    `json:"locality,omitempty"`
-	Authority   string    `json:"authority"`
-	SourcePath  string    `json:"source_path,omitempty"`
-	ContentHash string    `json:"content_hash,omitempty"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
+	Locality string `json:"locality,omitempty"`
+	// PrivacyClass declares the content sensitivity of this profile's channel:
+	// PUBLIC, INTERNAL, CONFIDENTIAL, or SECRET. Empty keeps the historical
+	// CONFIDENTIAL default. A remote-only profile with CONFIDENTIAL content is
+	// still refused by AI Gateway without a per-user consent grant, so a
+	// reader-facing channel whose content is safe to send to an approved
+	// provider declares INTERNAL here rather than silently weakening the
+	// scenario-wide default.
+	PrivacyClass string    `json:"privacy_class,omitempty"`
+	Authority    string    `json:"authority"`
+	SourcePath   string    `json:"source_path,omitempty"`
+	ContentHash  string    `json:"content_hash,omitempty"`
+	Status       string    `json:"status"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type Sampler struct {

@@ -401,7 +401,7 @@ func labelCase(c *evalv1.EvalCase, top []*evalv1.ScoredHit, hits []*routingv1.Se
 	}
 	results := scoredToSearchResults(top)
 	tc := protoCaseToSearchCase(c)
-	expectedRank = expectedRankForHits(c, hits)
+	expectedRank = expectedRankForHits(c, hits, "")
 	if expectedRank > 0 && int(expectedRank) <= len(results) {
 		// Preserve the stable hit ID in stored evidence, but grade against the
 		// durable entity identity declared by a provider in mapped metadata.
@@ -437,6 +437,7 @@ func protoCaseToSearchCase(c *evalv1.EvalCase) aisearch.TestCase {
 		Tags:                  append([]string(nil), c.GetTags()...),
 		ExpectIDs:             append([]string(nil), c.GetExpectIds()...),
 		ExpectedIdentityField: c.GetExpectedIdentityField(),
+		ExpectedProviderID:    c.GetExpectedProviderId(),
 		ExpectWithinTopK:      int(c.GetExpectWithinTopK()),
 		ExpectMinScore:        c.GetExpectMinScore(),
 		ExpectMaxScore:        c.GetExpectMaxScore(),

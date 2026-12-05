@@ -52,10 +52,16 @@ type IndependentReviewTemplate struct {
 }
 
 type IndependentReviewTemplateCase struct {
-	CaseID      string                      `json:"case_id"`
-	QuerySHA256 string                      `json:"query_sha256"`
-	ExpectedIDs []string                    `json:"expected_ids"`
-	Sources     []IndependentReviewIDSource `json:"sources"`
+	CaseID                string                      `json:"case_id"`
+	QuerySHA256           string                      `json:"query_sha256"`
+	ExpectedIDs           []string                    `json:"expected_ids"`
+	ExpectedProviderID    string                      `json:"expected_provider_id,omitempty"`
+	Scope                 string                      `json:"scope,omitempty"`
+	ExpectedIdentityField string                      `json:"expected_identity_field,omitempty"`
+	ExpectWithinTopK      int32                       `json:"expect_within_top_k,omitempty"`
+	ExpectMinScore        float64                     `json:"expect_min_score,omitempty"`
+	ExpectMinMargin       float64                     `json:"expect_min_margin,omitempty"`
+	Sources               []IndependentReviewIDSource `json:"sources"`
 }
 
 // BuildIndependentReviewTemplate emits only the metadata needed to bind a
@@ -68,6 +74,9 @@ func BuildIndependentReviewTemplate(suite *evalv1.EvalSuite) (*IndependentReview
 	byID := make(map[string]*evalv1.EvalCase, len(suite.GetCases()))
 	for _, c := range suite.GetCases() {
 		if c != nil {
+			if _, exists := byID[c.GetCaseId()]; exists {
+				return nil, fmt.Errorf("duplicate suite case ID %q", c.GetCaseId())
+			}
 			byID[c.GetCaseId()] = c
 		}
 	}
@@ -84,8 +93,14 @@ func BuildIndependentReviewTemplate(suite *evalv1.EvalSuite) (*IndependentReview
 		queryDigest := sha256.Sum256([]byte(c.GetQuery()))
 		template.Cases = append(template.Cases, IndependentReviewTemplateCase{
 			CaseID: id, QuerySHA256: hex.EncodeToString(queryDigest[:]),
-			ExpectedIDs: append([]string(nil), c.GetExpectIds()...),
-			Sources:     reviewSourcePlaceholders(c.GetExpectIds()),
+			ExpectedIDs:           append([]string(nil), c.GetExpectIds()...),
+			ExpectedProviderID:    c.GetExpectedProviderId(),
+			Scope:                 c.GetScope(),
+			ExpectedIdentityField: c.GetExpectedIdentityField(),
+			ExpectWithinTopK:      c.GetExpectWithinTopK(),
+			ExpectMinScore:        c.GetExpectMinScore(),
+			ExpectMinMargin:       c.GetExpectMinMargin(),
+			Sources:               reviewSourcePlaceholders(c.GetExpectIds()),
 		})
 	}
 	return template, nil

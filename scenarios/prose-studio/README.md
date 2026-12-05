@@ -7,6 +7,9 @@ be converged into a section-composed document.
 
 The core rules are intentional:
 
+- reader-facing short-form prose defaults to the `write.human` lane, where
+  Slashy's Prose model is the first candidate; long-form, non-English, and
+  candidate-set work keep their existing routes;
 - quality constraints are deterministic eligibility gates, not taste rankings;
 - agent mode chooses by rarity above the floor, while human mode shows a spread;
 - verbalized ordering hints are stored as uncalibrated round-local ordinals and
@@ -27,6 +30,9 @@ The core rules are intentional:
 Start with [`docs/START-HERE.md`](docs/START-HERE.md), then read [`PRD.md`](PRD.md)
 and [`DESIGN.md`](DESIGN.md). SQLite is the default persistence layer; all model
 inference is delegated to ai-gateway and no model credential is stored here.
+Prose is reached through ai-gateway's `write.human` role; its key lives in the
+credential authority as `vrooli/prose:api-key` and is never read by this
+scenario.
 
 ```bash
 make setup

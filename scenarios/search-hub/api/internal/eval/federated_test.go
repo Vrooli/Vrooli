@@ -24,6 +24,7 @@ type fakeFederatedQuery struct {
 	errors    map[string]error
 	snapshot  *evalv1.ConfigSnapshot
 	calls     *int
+	requests  chan<- *routingv1.QueryRequest
 }
 
 type fakeRoutability struct {
@@ -35,6 +36,9 @@ func (f fakeRoutability) Status(context.Context) (*routingv1.StatusResponse, err
 }
 
 func (f fakeFederatedQuery) Query(_ context.Context, req *routingv1.QueryRequest) (*routingv1.QueryResponse, error) {
+	if f.requests != nil {
+		f.requests <- req
+	}
 	if f.calls != nil {
 		*f.calls++
 	}
@@ -145,6 +149,24 @@ func TestFederatedRunnerGradesMappedEntityIdentityWithoutReplacingStableHitID(t 
 	require.Equal(t, "met", run.GetResults()[0].GetOutcome())
 	require.EqualValues(t, 1, run.GetResults()[0].GetExpectedRank())
 	require.Equal(t, "stable-chunk-id", run.GetResults()[0].GetTop()[0].GetId())
+}
+
+func TestFederatedRunnerRejectsRawIDForMappedEntity(t *testing.T) {
+	metadata, err := structpb.NewStruct(map[string]any{"run_id": "another-run"})
+	require.NoError(t, err)
+	run, err := newFederatedRunner(fakeFederatedQuery{responses: map[string]*routingv1.QueryResponse{
+		"prior discussion": {
+			CorporaSearched: []string{"owner.leaf"},
+			Ranked:          []*routingv1.SearchHit{{ProviderId: "owner.leaf", Id: "expected-run", Score: 0.9, Metadata: metadata}},
+		},
+	}}).Run(context.Background(), federatedSuite(&evalv1.EvalCase{
+		CaseId: "collision", Query: "prior discussion", ExpectIds: []string{"expected-run"}, ExpectWithinTopK: 1,
+		ExpectedIdentityField: "run_id",
+	}), "baseline", 10)
+	require.NoError(t, err)
+	require.Equal(t, "below_expectation", run.GetResults()[0].GetOutcome())
+	require.Zero(t, run.GetResults()[0].GetExpectedRank())
+	require.Zero(t, run.GetAggregate().GetFixedDenominatorRecall())
 }
 
 func TestFederatedRunnerBindsSearchHubWorkloadIdentityToEvaluatedQueryPath(t *testing.T) {
@@ -373,4 +395,26 @@ func TestFederatedRunnerUsesDefaultMarginAndRejectsUnknownProvider(t *testing.T)
 	unknown := eval.NewFederatedRunner(fakeResolver{err: errors.New("provider is not registered")}, fakeFederatedQuery{}, scheduletest.New(time.Now()), nil)
 	_, err = unknown.Run(context.Background(), federatedSuite(), "t", 10)
 	require.Error(t, err)
+}
+
+func TestFederatedRunnerForwardsScopeWithoutSelectingProvider(t *testing.T) {
+	requests := make(chan *routingv1.QueryRequest, 1)
+	query := fakeFederatedQuery{
+		requests: requests,
+		responses: map[string]*routingv1.QueryResponse{"scoped": {
+			CorporaSearched: []string{"owner.leaf"},
+			Ranked:          []*routingv1.SearchHit{federatedHit("owner.leaf", "wanted", 0.9)},
+		}},
+	}
+	suite := federatedSuite(&evalv1.EvalCase{
+		CaseId: "scoped", Query: "scoped", Scope: "path:docs/concepts", ExpectIds: []string{"wanted"},
+	})
+	_, err := newFederatedRunner(query).Run(context.Background(), suite, "scope", 10)
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	req := <-requests
+	require.Equal(t, "path:docs/concepts", req.GetScope())
+	require.Empty(t, req.GetTypes())
+	require.False(t, req.GetAll())
+	require.Empty(t, req.GetGroup())
 }

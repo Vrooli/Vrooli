@@ -1,49 +1,57 @@
 # Security — Prose Studio
 
 This document records the scenario's security and privacy posture.
-Update it before adding auth, user data, external APIs, payment flows,
-secrets, or sensitive business data.
-
-
-Use this document to answer:
-
-- What sensitive data exists?
-- How is access controlled?
-- Where do secrets come from?
-- Which threats are known and how are they mitigated?
 
 ## Data Sensitivity
 
 | Data | Sensitivity | Owner | Details |
 |---|---|---|---|
-| _(your product data)_ | classify per PRD | owning domain | Replace with real scenario data classification. |
+| Prompts, source artifacts, and generated prose | `INTERNAL` or `CONFIDENTIAL`, declared per profile | The consumer that supplies the brief and the operator who runs the profile | Profiles that omit `privacy_class` keep the historical `CONFIDENTIAL` default. `prose-studio/human-voice` declares `INTERNAL` because its reader-facing short-form copy is routed to an approved hosted provider. Book and video profiles are `local_only`. |
+| Application-document inputs and generated sentences | `CONFIDENTIAL` | The consuming scenario (for example Career Desk) | `GenerateApplicationDocument` is `private_ephemeral`, requires a `local_only` profile, and persists neither prompt, sources, nor generated text. |
+| Consumer declarations (styles, profiles, axis spaces) | `INTERNAL` | The consuming scenario | Files under the consumer's `.vrooli/prose-studio/` are authoritative; content hashes and provenance are retained. |
+| Session, candidate, round, and document records | `INTERNAL` | Prose Studio | Scenario-local SQLite. The database contains generated text for persistent profiles and never provider credentials. |
 
 ## Auth And Authorization
 
-The generated template does not include an auth provider. Add auth only
-when product requirements identify protected data or user-specific
-behavior. UI and CLI must not enforce business authorization locally;
-authorization belongs at the API/service layer.
+The scenario has no product auth provider. It is an operator tool on the local
+host, and its API and UI are protected by the lifecycle boundary rather than a
+multi-user identity model. Authorization decisions that belong to a consumer
+(which claims are supported, whether a draft may be published) stay with that
+consumer. Do not add user accounts or multi-tenant access without revisiting
+this document.
 
 ## Secrets
 
 | Secret | Source | Required? | Details |
 |---|---|---|---|
-| None by default | n/a | no | Add entries when resources or third-party APIs require secrets. |
+| None | n/a | no | Prose Studio holds no provider credential. The Prose key is `vrooli/prose:api-key` in the credential authority, resolved by `resource-prose` behind AI Gateway. |
+
+## Remote Egress
+
+Remote generation is decided by AI Gateway, not this scenario. A `remote_only`
+profile with `CONFIDENTIAL` content is refused unless AI Gateway has a
+per-user consent grant for the selected source; `prose-studio/human-voice`
+declares `INTERNAL` for its reader-facing channel, and local-only profiles keep
+confidential work on the host. The scenario never reads the Prose key or speaks
+the provider protocol.
 
 ## Threat Model
 
 | Risk | Impact | Mitigation | Status |
 |---|---|---|---|
-| Unsafe file upload handling | Malicious or oversized upload could affect storage. | Multipart handler validates metadata and BlobStore seam isolates bytes. | template-reference |
-| Missing auth for product data | User/customer data could be exposed if added without access control. | Add API-layer auth before storing protected data. | deferred |
+| Confidential draft sent to a hosted provider | Content disclosure beyond the intended boundary | AI Gateway's own-key/consent gate; local-only profiles for private editorial work; profile-level privacy class | implemented in AI Gateway, exercised by prose-studio profiles |
+| Provider credential copied into scenario storage | Credential exposure and recovery failure | Credential descriptor lives with `resources/prose`; no key in Prose Studio config, database, prompts, or logs | implemented |
+| Consumer declaration path traversal | Reading or writing outside the declared root | Reindex walks the declared `.vrooli/prose-studio` subtree; paths are compared under the resolved root | implemented |
+| Fabricated claim presented as supported | Editorial and legal risk | Application documents require confirmed source literals and sentence-level source references; Prose Studio never decides claim truth | implemented |
+| Machine-generated text published without disclosure | Reader trust and policy risk | Every candidate carries `machine_generated` and `disclosure` at birth; no interface frames this as detector evasion | implemented |
 
 ## Security Gaps
 
 | Gap | Severity | Revisit Trigger |
 |---|---|---|
-| No product-specific data classification | medium | Fill after PRD/domain map defines real data. |
-| No auth model | conditional | Required before protected or multi-user data. |
+| No product auth or multi-user isolation | medium | A hosted or shared deployment exposes the API to more than one operator. |
+| No UI control for per-request privacy class | low | Operators need to change channel sensitivity without editing a declaration. |
+| Prose access is waitlisted | low | The key is provisioned; run the human-voice comparison before claiming Prose is the measured default. |
 
 ## Cross-References
 

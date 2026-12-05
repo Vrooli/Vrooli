@@ -39,6 +39,7 @@ var (
 	ErrContextInfeasible        = errors.New("context_window_infeasible")
 	ErrEmptyQuery               = errors.New("query_is_required")
 	ErrUnknownLocality          = errors.New("unknown_locality")
+	ErrUnknownPrivacyClass      = errors.New("unknown_privacy_class")
 	ErrUnknownTemperature       = errors.New("unknown_temperature_stance")
 	ErrMalformedCandidateSet    = errors.New("malformed_candidate_set")
 	ErrMalformedOutline         = errors.New("malformed_outline")
@@ -529,6 +530,20 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 	return out, nil
 }
 
+// profilePrivacyClass resolves the channel sensitivity a profile declares.
+// Empty keeps the scenario's historical CONFIDENTIAL default; an unknown value
+// is a request defect rather than a silent downgrade.
+func profilePrivacyClass(profile Profile) (string, error) {
+	name := strings.TrimSpace(profile.PrivacyClass)
+	if name == "" {
+		name = prosePrivacyClass
+	}
+	if _, err := localityPrivacyClass(name); err != nil {
+		return "", err
+	}
+	return strings.ToUpper(name), nil
+}
+
 func localityPrivacyClass(name string) (sharedv1.PrivacyClass, error) {
 	switch strings.ToUpper(strings.TrimSpace(name)) {
 	case "PUBLIC":
@@ -540,7 +555,7 @@ func localityPrivacyClass(name string) (sharedv1.PrivacyClass, error) {
 	case "SECRET":
 		return sharedv1.PrivacyClass_PRIVACY_CLASS_SECRET, nil
 	default:
-		return sharedv1.PrivacyClass_PRIVACY_CLASS_UNSPECIFIED, errors.New("Prose Studio inference requires a recognized privacy classification")
+		return sharedv1.PrivacyClass_PRIVACY_CLASS_UNSPECIFIED, fmt.Errorf("%w: %q", ErrUnknownPrivacyClass, name)
 	}
 }
 
@@ -700,6 +715,9 @@ func (s *Service) CreateProfile(ctx context.Context, profile Profile) (Profile, 
 		return Profile{}, err
 	}
 	if _, err := samplingControls(profile.Sampler.TemperatureStance); err != nil {
+		return Profile{}, err
+	}
+	if _, err := profilePrivacyClass(profile); err != nil {
 		return Profile{}, err
 	}
 	if err := s.validateStaticFeasibility(profile); err != nil {
@@ -881,6 +899,7 @@ func (s *Service) generateWithProfile(ctx context.Context, req GenerateRequest, 
 	resolved.Profile.SelectionParams = profile.SelectionParams
 	resolved.Profile.Budget = profile.Budget
 	resolved.Profile.Composition = profile.Composition
+	resolved.Profile.PrivacyClass = profile.PrivacyClass
 	if profile.Constraints.MinWords > 0 || profile.Constraints.MaxWords > 0 || profile.Constraints.MaxCodePoints > 0 || profile.Constraints.RequiredFormat != "" || profile.Constraints.RequireArtifacts || profile.Constraints.MinArtifacts > 0 || profile.Constraints.RequireExactClaimPhrases {
 		resolved.InstructionText += fmt.Sprintf(
 			"\nHARD OUTPUT CONSTRAINTS: minimum %d words, maximum %d words, maximum %d Unicode code points, required format %q, source artifacts required %t, minimum quoted artifacts %d. Stay within these bounds; do not explain the constraints.",
@@ -956,7 +975,11 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 	if resolved.Profile.Constraints.RequireExactClaimPhrases {
 		instruction += "\nSTRICT SUPPORTED-CLAIM MODE: Output only complete sentences that match one of these supported claim phrases exactly, allowing only case, whitespace and final punctuation changes. Do not paraphrase, strengthen, add a number, add a result or add transition text. If the supplied phrases cannot answer the request, return no candidate. Supported claim phrases: " + strings.Join(req.SupportedClaimPhrases, " | ")
 	}
-	gwReq := GatewayRequest{CPUOnly: req.CPUOnly, Role: resolved.Profile.GatewayRole, Instruction: instruction, Query: req.Query, SchemaJSON: req.SchemaJSON, Strategy: resolved.Profile.Sampler.Kind, K: resolved.Profile.Sampler.K, Tau: resolved.Profile.Sampler.Tau, MaxOutputTokens: effectiveCap, TemperatureStance: resolved.Profile.Sampler.TemperatureStance, Locality: resolved.Profile.Locality, PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, Negative: req.Negative}
+	privacyClass, err := profilePrivacyClass(resolved.Profile)
+	if err != nil {
+		return GenerateResponse{}, err
+	}
+	gwReq := GatewayRequest{CPUOnly: req.CPUOnly, Role: resolved.Profile.GatewayRole, Instruction: instruction, Query: req.Query, SchemaJSON: req.SchemaJSON, Strategy: resolved.Profile.Sampler.Kind, K: resolved.Profile.Sampler.K, Tau: resolved.Profile.Sampler.Tau, MaxOutputTokens: effectiveCap, TemperatureStance: resolved.Profile.Sampler.TemperatureStance, Locality: resolved.Profile.Locality, PrivacyClass: privacyClass, PrivacySource: prosePrivacySource, Negative: req.Negative}
 	promptSHA256 := generationPromptSHA256(gwReq)
 	responses, err := s.gateway.Generate(ctx, gwReq)
 	if err != nil {
@@ -1033,7 +1056,7 @@ func (s *Service) generateResolved(ctx context.Context, req GenerateRequest, res
 		if capValue == 0 && capSource == "" {
 			capValue, capSource = effectiveCap, "profile"
 		}
-		candidate := Candidate{ID: id, RoundID: round.ID, Text: response.Text, SetIndex: i, Measurements: measurements[i], SetMeasurements: setMeasurements, Eligibility: gate(measurements[i], resolved.Profile.Constraints, response.Text, gateInputs{Selection: req.Selection, Artifacts: req.Artifacts, SupportedClaimPhrases: req.SupportedClaimPhrases}), Provenance: Provenance{CPUWorker: response.CPUWorker, ProfileVersion: fmt.Sprintf("%s@%d", resolved.Profile.Key, resolved.Profile.Version), Locality: transformLocality(resolved.Profile.Locality), PrivacyClass: prosePrivacyClass, PrivacySource: prosePrivacySource, StyleVersions: styleVersions(resolved.Styles), Strategy: resolved.Profile.Sampler.Kind, StrategyParameters: resolved.Profile.Sampler, Provider: response.Provider, ResolvedModelRef: response.Model, PromptSHA256: promptSHA256, GatewayRole: resolved.Profile.GatewayRole, TemperatureSent: response.Temperature, TemperatureSupport: response.TemperatureSupport, MaxOutputTokensEffective: capValue, MaxOutputTokensSource: capSource, InputTokens: response.InputTokens, OutputTokens: response.OutputTokens, CostMicros: cost, MachineGenerated: true, Disclosure: "machine_generated", ContextSnapshot: &ContextSnapshot{EstimatedTokens: estimateContextTokens(req.Query)}}}
+		candidate := Candidate{ID: id, RoundID: round.ID, Text: response.Text, SetIndex: i, Measurements: measurements[i], SetMeasurements: setMeasurements, Eligibility: gate(measurements[i], resolved.Profile.Constraints, response.Text, gateInputs{Selection: req.Selection, Artifacts: req.Artifacts, SupportedClaimPhrases: req.SupportedClaimPhrases}), Provenance: Provenance{CPUWorker: response.CPUWorker, ProfileVersion: fmt.Sprintf("%s@%d", resolved.Profile.Key, resolved.Profile.Version), Locality: transformLocality(resolved.Profile.Locality), PrivacyClass: privacyClass, PrivacySource: prosePrivacySource, StyleVersions: styleVersions(resolved.Styles), Strategy: resolved.Profile.Sampler.Kind, StrategyParameters: resolved.Profile.Sampler, Provider: response.Provider, ResolvedModelRef: response.Model, PromptSHA256: promptSHA256, GatewayRole: resolved.Profile.GatewayRole, TemperatureSent: response.Temperature, TemperatureSupport: response.TemperatureSupport, MaxOutputTokensEffective: capValue, MaxOutputTokensSource: capSource, InputTokens: response.InputTokens, OutputTokens: response.OutputTokens, CostMicros: cost, MachineGenerated: true, Disclosure: "machine_generated", ContextSnapshot: &ContextSnapshot{EstimatedTokens: estimateContextTokens(req.Query)}}}
 		if resolved.Profile.Sampler.Kind == samplerVSStandard {
 			candidate.VerbalizedHint = &VerbalizedHint{Ordinal: response.HintOrdinal, Calibrated: false}
 		}

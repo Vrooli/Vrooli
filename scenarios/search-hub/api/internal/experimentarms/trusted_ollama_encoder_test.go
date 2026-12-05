@@ -154,6 +154,20 @@ func TestProviderDescriptionFleetPeakEstimatorUsesRecipeAndOwnerPointCount(t *te
 	if _, err := estimator.EstimateFleetStagePeakBytes(context.Background(), "arm", aisearch.EmbeddingRecipe{}, 1); err == nil {
 		t.Fatal("uninitialized recipe was accepted")
 	}
+	if int64(math.MaxInt) == math.MaxInt64 {
+		input, err := recipe.Input()
+		if err != nil {
+			t.Fatal(err)
+		}
+		input.Dimensions = math.MaxInt / 4
+		overflowingRecipe, err := aisearch.NewEmbeddingRecipe(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := estimator.EstimateFleetStagePeakBytes(context.Background(), "arm", overflowingRecipe, 1); err == nil {
+			t.Fatal("overflowing per-point size was accepted")
+		}
+	}
 }
 
 func trustedNomicRole() ollamapolicy.ResolvedRole {

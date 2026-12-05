@@ -3,6 +3,7 @@ package eval
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	aisearch "github.com/vrooli/ai-go/search"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/eval"
@@ -116,8 +117,8 @@ func (v *Validator) validateCase(ctx context.Context, desc *registryv1.ProviderD
 func classifyHits(hits []*routingv1.SearchHit, c *evalv1.EvalCase, policy aisearch.ScoringPolicy) (evalv1.ReferentialOutcome, int) {
 	results := searchHitsToResults(hits)
 	for index, hit := range hits {
-		if matched := matchingExpectedIdentity(c, hit); matched != "" {
-			results[index].ID = matched
+		if strings.TrimSpace(c.GetExpectedIdentityField()) != "" {
+			results[index].ID = matchingExpectedIdentity(c, hit)
 		}
 	}
 	tc := protoCaseToSearchCase(c)
@@ -137,7 +138,7 @@ func classifyHits(hits []*routingv1.SearchHit, c *evalv1.EvalCase, policy aisear
 func searchHitsToResults(hits []*routingv1.SearchHit) []aisearch.SearchResult {
 	out := make([]aisearch.SearchResult, 0, len(hits))
 	for _, h := range hits {
-		out = append(out, aisearch.SearchResult{ID: h.GetId(), Score: h.GetScore()})
+		out = append(out, aisearch.SearchResult{ID: h.GetId(), ProviderID: h.GetProviderId(), Score: h.GetScore()})
 	}
 	return out
 }

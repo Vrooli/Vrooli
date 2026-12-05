@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -190,6 +192,50 @@ func (h *api) GetOverview(_ context.Context, _ *connect.Request[channelmanagerv1
 	return connect.NewResponse(response), nil
 }
 
+// GetManualHandoffRecords exposes only release receipts and samples associated
+// with an explicit, bounded draft scope. Identity and account records are never
+// copied into this reporting surface.
+func (h *api) GetManualHandoffRecords(_ context.Context, request *connect.Request[channelmanagerv1.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanagerv1.GetManualHandoffRecordsResponse], error) {
+	ids := make([]string, 0, len(request.Msg.DraftIds))
+	wanted := make(map[string]struct{}, len(request.Msg.DraftIds))
+	for _, raw := range request.Msg.DraftIds {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("draft_ids cannot contain an empty ID"))
+		}
+		if _, ok := wanted[id]; ok {
+			continue
+		}
+		wanted[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 || len(ids) > 100 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("draft_ids must contain between 1 and 100 unique IDs"))
+	}
+	response := &channelmanagerv1.GetManualHandoffRecordsResponse{DraftIds: ids}
+	h.mu.Lock()
+	for _, release := range h.service.Releases {
+		if _, ok := wanted[release.DraftID]; !ok {
+			continue
+		}
+		completedAt := ""
+		if !release.CompletedAt.IsZero() {
+			completedAt = release.CompletedAt.UTC().Format(time.RFC3339Nano)
+		}
+		response.Releases = append(response.Releases, &channelmanagerv1.ManualReleaseRecord{Id: release.ID, DraftId: release.DraftID, Status: release.Status, PlatformPostId: release.PlatformPostID, PublishedUrl: release.PublishedURL, CompletedAt: completedAt})
+	}
+	for _, sample := range h.service.MetricSamples {
+		if _, ok := wanted[sample.DraftID]; !ok {
+			continue
+		}
+		response.MetricSamples = append(response.MetricSamples, &channelmanagerv1.ManualMetricSample{Id: sample.ID, ReleaseId: sample.ReleaseID, DraftId: sample.DraftID, Metric: sample.Metric, Value: sample.Value, ObservedAt: sample.ObservedAt.UTC().Format(time.RFC3339Nano), DeliveryStatus: sample.DeliveryStatus})
+	}
+	h.mu.Unlock()
+	sort.Slice(response.Releases, func(i, j int) bool { return response.Releases[i].Id < response.Releases[j].Id })
+	sort.Slice(response.MetricSamples, func(i, j int) bool { return response.MetricSamples[i].Id < response.MetricSamples[j].Id })
+	return connect.NewResponse(response), nil
+}
+
 func (h *api) GetEligibility(_ context.Context, request *connect.Request[channelmanagerv1.GetEligibilityRequest]) (*connect.Response[channelmanagerv1.GetEligibilityResponse], error) {
 	if request.Msg.IdentityId == "" || request.Msg.Lane == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("identity_id and lane are required"))
@@ -336,6 +382,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Get channel manager overview", Description: "Returns identity and queued-action references without credential values.", Category: "channel-manager",
 		Response: &module.Schema{Type: "object", Properties: map[string]string{"identities": "array<Identity>", "actions": "array<Action>"}},
 	},
+	{ID: "channel_manager_manual_handoff_records", Path: channelmanagerconnect.ChannelManagerServiceGetManualHandoffRecordsProcedure, Method: http.MethodPost, Summary: "Read release and metric records for explicit draft IDs only; excludes account identities", Category: "channel-manager"},
 	{ID: "channel_manager_eligibility", Path: channelmanagerconnect.ChannelManagerServiceGetEligibilityProcedure, Method: http.MethodPost, Summary: "Get identity lane eligibility", Category: "channel-manager"},
 	{ID: "channel_manager_submit_release", Path: channelmanagerconnect.ChannelManagerServiceSubmitReleaseProcedure, Method: http.MethodPost, Summary: "Submit idempotent release", Category: "channel-manager"},
 	{ID: "channel_manager_deliver_release", Path: channelmanagerconnect.ChannelManagerServiceDeliverReleaseOutcomeProcedure, Method: http.MethodPost, Summary: "Deliver completed release outcome to Content Desk", Category: "channel-manager"},
