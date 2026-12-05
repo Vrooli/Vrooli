@@ -1,31 +1,44 @@
 package artwork
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/blobstore"
 	"github.com/vrooli/api-core/schedule"
 )
 
 type Service struct {
-	store    *SQLite
-	provider Provider
-	clock    schedule.Clock
-	mu       sync.Mutex
-	busy     map[string]struct{}
+	store            *SQLite
+	blobs            blobstore.BlobStore
+	provider         Provider
+	clock            schedule.Clock
+	promptConfigPath string
+	mu               sync.Mutex
+	busy             map[string]struct{}
 }
 
-func NewService(store *SQLite, provider Provider, clock schedule.Clock) *Service {
-	return &Service{store: store, provider: provider, clock: clock, busy: make(map[string]struct{})}
+func NewService(store *SQLite, provider Provider, clock schedule.Clock, blobs ...blobstore.BlobStore) *Service {
+	var blobStore blobstore.BlobStore
+	if len(blobs) > 0 {
+		blobStore = blobs[0]
+	}
+	return &Service{store: store, blobs: blobStore, provider: provider, clock: clock, busy: make(map[string]struct{})}
 }
+
+// SetPromptConfigPath enables local JSON theme customization. Call during
+// composition before serving requests.
+func (s *Service) SetPromptConfigPath(path string) { s.promptConfigPath = path }
 
 func (s *Service) Status(ctx context.Context, ws string) (Settings, error) {
 	enabled, err := s.store.permission(ctx, ws)
@@ -68,7 +81,12 @@ func (s *Service) Active(ctx context.Context, ws string) ([]Job, error) {
 }
 
 func (s *Service) Image(ctx context.Context, ws, id string) (Image, error) {
-	return s.store.Image(ctx, ws, id)
+	return s.store.Image(ctx, ws, id, s.blobs)
+}
+
+// MigrateLegacyImages moves prior SQLite image payloads to private content-addressed files.
+func (s *Service) MigrateLegacyImages(ctx context.Context) error {
+	return s.store.MigrateLegacyImages(ctx, s.blobs)
 }
 
 func (s *Service) Quote(ctx context.Context, ws string, target Target, summary, variation string) (Job, error) {
@@ -94,28 +112,21 @@ func (s *Service) Quote(ctx context.Context, ws string, target Target, summary, 
 	if err != nil {
 		return Job{}, err
 	}
-	prompt := buildPrompt(target, summary)
+	config, configSnapshot, err := loadPromptConfigFile(s.promptConfigPath)
+	if err != nil {
+		return Job{}, err
+	}
+	prompt := config.build(target, summary)
 	// The exact downstream request, recipe revision and visual treatment are
 	// pinned to the quote. An explicit variation creates a separate attempt.
-	fingerprintInput, _ := json.Marshal([]any{target, revisionCreatedAt, prompt, model.ID, model.URL, variation, "text_to_image/local_only/v1"})
+	fingerprintInput, _ := json.Marshal([]any{target, revisionCreatedAt, prompt, config.Version, configSnapshot, model.ID, model.URL, variation, "text_to_image/local_only/v1"})
 	fingerprint := sha256.Sum256(fingerprintInput)
 	now := s.clock.Now()
 	return s.store.quote(ctx, Job{ID: uuid.NewString(), WorkspaceID: ws, Target: target,
-		RecipeName: recipeName, revisionCreatedAt: revisionCreatedAt, Prompt: prompt, ModelID: model.ID, providerURL: model.URL, State: Quoted,
+		RecipeName: recipeName, revisionCreatedAt: revisionCreatedAt, Prompt: prompt, PromptConfigVersion: config.Version, PromptConfigSnapshot: configSnapshot,
+		ModelID: model.ID, providerURL: model.URL, State: Quoted,
 		Expires: now.Add(15 * time.Minute).Unix(), MaximumProviderChargeCents: 0},
 		hex.EncodeToString(fingerprint[:]), now.Unix())
-}
-
-func buildPrompt(target Target, summary string) string {
-	composition := "Editorial food photograph with the plated meal centered in frame."
-	if target.Kind == "scene" {
-		composition = "Wide editorial food photograph of the plated meal in a home kitchen, with clean counter space around the plate."
-	}
-	lighting := "Soft natural daylight."
-	if target.Appearance == "evening" {
-		lighting = "Warm, soft evening kitchen light."
-	}
-	return strings.Join([]string{composition, lighting, "Realistic food and textures. No people, lettering, logos, or interface elements.", summary}, " ")
 }
 
 type Action string
@@ -215,7 +226,7 @@ func (s *Service) resume(ctx context.Context, j Job) error {
 			if err != nil {
 				return err
 			}
-			return s.store.change(ctx, j, AwaitingReview, "", remote, art)
+			return s.changeWithImage(ctx, j, AwaitingReview, "", remote, art)
 		case Failed:
 			return s.store.change(ctx, j, Failed, "Image Tools could not complete this generation.", remote, Image{})
 		case Canceled:
@@ -228,6 +239,22 @@ func (s *Service) resume(ctx context.Context, j Job) error {
 	default:
 		return nil
 	}
+}
+
+func (s *Service) changeWithImage(ctx context.Context, j Job, state State, detail string, remote RemoteJob, art Image) error {
+	if len(art.Bytes) == 0 {
+		return s.store.change(ctx, j, state, detail, remote, art)
+	}
+	if s.blobs == nil {
+		return errors.New("artwork blob store is required")
+	}
+	if !validArtworkHash(art.Bytes, art.Hash) {
+		return ErrBadOutput
+	}
+	if err := s.blobs.Put(ctx, artworkBlobPrefix+art.Hash, bytes.NewReader(art.Bytes), art.ContentType); err != nil {
+		return fmt.Errorf("store generated artwork: %w", err)
+	}
+	return s.store.change(ctx, j, state, detail, remote, art)
 }
 
 func (s *Service) submit(ctx context.Context, j Job) error {

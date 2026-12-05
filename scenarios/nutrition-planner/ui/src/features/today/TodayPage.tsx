@@ -540,10 +540,10 @@ export function TodayPage() {
   async function openRecipe(target = occurrence) {
     if (!workspaceId || !target?.recipeId) return;
     if (target.recipeRevision && target.recipeRevision > 0) {
-      navigate(pinnedRecipePath(target, target.recipeRevision));
+      void navigate(pinnedRecipePath(target, target.recipeRevision));
       return;
     }
-    try { setError(undefined); const recipe = await getRecipe(workspaceId, target.recipeId); navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`); }
+    try { setError(undefined); const recipe = await getRecipe(workspaceId, target.recipeId); void navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`); }
     catch (err) { setError(todayError(err, strings.today.errors.loadRecipe)); }
   }
 
@@ -554,7 +554,7 @@ export function TodayPage() {
       return;
     }
     setError(undefined);
-    navigate(pinnedRecipePath(target, target.recipeRevision));
+    void navigate(pinnedRecipePath(target, target.recipeRevision));
   }
 
   return (

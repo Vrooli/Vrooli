@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { webcrypto } from "node:crypto";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
@@ -25,12 +26,13 @@ const stageMealImport = vi.hoisted(() => vi.fn());
 const getMealImport = vi.hoisted(() => vi.fn());
 const runMealImport = vi.hoisted(() => vi.fn());
 const cancelMealImport = vi.hoisted(() => vi.fn());
+const ensureWorkspace = vi.hoisted(() => vi.fn().mockResolvedValue({ id: "w1" }));
 vi.mock("../../api/capture", () => ({ getCaptureCapabilities, extractMeal, searchFoods, reviewFood, saveFood, stageMealImport, getMealImport, runMealImport, cancelMealImport }));
 vi.mock("../../api/catalog", () => ({ listCatalogRevisions: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/recipes", () => ({ listRecipes, createRecipe, updateRecipe, getRecipeRevision, setRecipeArchived }));
 vi.mock("../../api/cooking", () => ({ listCookingSessions: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../api/portability", () => ({ exportRecipePDF }));
-vi.mock("../../api/workspace", () => ({ ensureWorkspace: vi.fn().mockResolvedValue({ id: "w1" }) }));
+vi.mock("../../api/workspace", () => ({ ensureWorkspace }));
 import { MealsPage } from "./MealsPage";
 import { RecipeDetailPage } from "../recipe/RecipeDetailPage";
 
@@ -43,7 +45,7 @@ const openCardMenu = async (user: ReturnType<typeof userEvent.setup>, name: stri
 beforeEach(async () => { await i18n.changeLanguage("en"); });
 
 describe("MealsPage", () => {
-  beforeEach(() => { vi.clearAllMocks(); listRecipes.mockResolvedValue([]); });
+  beforeEach(() => { vi.clearAllMocks(); ensureWorkspace.mockResolvedValue({ id: "w1" }); listRecipes.mockResolvedValue([]); });
   it("marks only the recipes supplied with the starter collection", async () => {
     listRecipes.mockResolvedValue([
       create(RecipeSchema, { id: "sample", name: "Lemon salmon plate", sourceType: "starter", revision: 1n }),
@@ -63,6 +65,7 @@ describe("MealsPage", () => {
     await user.click(screen.getByRole("menuitem", { name: i18n.t(strings.meals.routineTitle) }));
     expect(screen.getByLabelText(i18n.t(strings.meals.routineInput))).toBeVisible();
     await user.click(screen.getByRole("link", { name: i18n.t(strings.actions.cancel) }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: i18n.t(strings.meals.collectionTitle) })).toHaveFocus());
     await user.click(screen.getByRole("link", { name: i18n.t(strings.meals.addMeal) }));
     expect(await screen.findByRole("form", { name: i18n.t(strings.meals.captureForm) })).toBeVisible();
   });
@@ -323,6 +326,67 @@ describe("MealsPage", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: i18n.t(strings.meals.routineDraftRevision, { name: "My smoothie", revision: "1" }) })).toBeInTheDocument());
     expect(createRecipe).toHaveBeenNthCalledWith(1, expect.objectContaining({ name: "My smoothie", originalText: source, notes: source }));
     expect(createRecipe).toHaveBeenNthCalledWith(2, expect.objectContaining({ name: "tofu meal", originalText: source, notes: source }));
+  });
+  it("shows a routine save failure and reuses keys when retrying a partially saved routine", async () => {
+    const user = userEvent.setup();
+    const breakfast = create(RecipeSchema, { id: "breakfast", name: "smoothie", revision: 1n });
+    const lunch = create(RecipeSchema, { id: "lunch", name: "tofu", revision: 1n });
+    createRecipe.mockResolvedValueOnce(breakfast).mockRejectedValueOnce(new Error("Connection lost"))
+      .mockResolvedValueOnce(breakfast).mockResolvedValueOnce(lunch);
+    listRecipes.mockResolvedValueOnce([]).mockResolvedValueOnce([breakfast, lunch]);
+    renderMeals("/meals?routine=1");
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.routineInput)), "Breakfast: smoothie\nLunch: tofu");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineReviewAction) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineSave) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineSave) }));
+    await waitFor(() => expect(createRecipe).toHaveBeenCalledTimes(4));
+    expect(requireArrayItem(createRecipe.mock.calls, 0, "first save")[0].idempotencyKey).toBe(requireArrayItem(createRecipe.mock.calls, 2, "first retry")[0].idempotencyKey);
+    expect(requireArrayItem(createRecipe.mock.calls, 1, "second save")[0].idempotencyKey).toBe(requireArrayItem(createRecipe.mock.calls, 3, "second retry")[0].idempotencyKey);
+    expect(await screen.findByRole("link", { name: i18n.t(strings.meals.routineDraftRevision, { name: "tofu", revision: "1" }) })).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+  it("waits for the workspace before allowing a routine save", async () => {
+    const user = userEvent.setup();
+    let finishWorkspace!: (workspace: { id: string }) => void;
+    ensureWorkspace.mockReturnValueOnce(new Promise((resolve) => { finishWorkspace = resolve; }));
+    renderMeals("/meals?routine=1");
+    await user.type(screen.getByLabelText(i18n.t(strings.meals.routineInput)), "Breakfast: smoothie");
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineReviewAction) }));
+    const save = screen.getByRole("button", { name: i18n.t(strings.meals.routineSave) });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(i18n.t(strings.meals.workspaceLoading));
+    act(() => { finishWorkspace({ id: "w1" }); });
+    await waitFor(() => expect(save).toBeEnabled());
+  });
+  it("retains retry keys across a page remount in the same browser session", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    sessionStorage.clear();
+    try {
+      const user = userEvent.setup();
+      const breakfast = create(RecipeSchema, { id: "breakfast", name: "smoothie", revision: 1n });
+      const lunch = create(RecipeSchema, { id: "lunch", name: "tofu", revision: 1n });
+      createRecipe.mockResolvedValueOnce(breakfast).mockRejectedValueOnce(new Error("Connection lost"))
+        .mockResolvedValueOnce(breakfast).mockResolvedValueOnce(lunch);
+      listRecipes.mockResolvedValue([]);
+      const first = renderMeals("/meals?routine=1");
+      const enterRoutine = async () => {
+        await user.type(screen.getByLabelText(i18n.t(strings.meals.routineInput)), "Breakfast: smoothie\nLunch: tofu");
+        await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineReviewAction) }));
+        await user.click(screen.getByRole("button", { name: i18n.t(strings.meals.routineSave) }));
+      };
+      await enterRoutine();
+      await screen.findByRole("alert");
+      first.unmount();
+      renderMeals("/meals?routine=1");
+      await enterRoutine();
+      await waitFor(() => expect(createRecipe).toHaveBeenCalledTimes(4));
+      expect(requireArrayItem(createRecipe.mock.calls, 0, "first save")[0].idempotencyKey).toBe(requireArrayItem(createRecipe.mock.calls, 2, "first retry")[0].idempotencyKey);
+      expect(requireArrayItem(createRecipe.mock.calls, 1, "second save")[0].idempotencyKey).toBe(requireArrayItem(createRecipe.mock.calls, 3, "second retry")[0].idempotencyKey);
+    } finally {
+      sessionStorage.clear();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

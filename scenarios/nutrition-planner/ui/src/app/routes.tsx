@@ -18,27 +18,28 @@ import { ThemeProvider } from "../theme/ThemeProvider";
 
 function LegacyTodayRoute() {
   const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: "/", search, hash }} replace />;
+  const params = new URLSearchParams(search);
+  params.delete("workspace");
+  const localSearch = params.toString();
+  return <Navigate to={{ pathname: "/", search: localSearch ? `?${localSearch}` : "", hash }} replace />;
+}
+
+function RouteUnavailable() {
+  const { t } = useTranslation();
+  const online = useOnline();
+  return <section className="app-route-error" aria-labelledby="route-error-title">
+    <h1 id="route-error-title">{t(strings.layout.pageUnavailable)}</h1>
+    <p>{t(online ? strings.errorBoundary.message : strings.layout.pageUnavailableOffline)}</p>
+    <button type="button" onClick={() => window.location.reload()}>{t(strings.errorBoundary.retry)}</button>
+    <Link to="/">
+      {t(strings.layout.nav.today)}
+    </Link>
+  </section>;
 }
 
 function RouteLoading() {
   const { t } = useTranslation();
   return <p className="app-route-loading" role="status">{t(strings.layout.loadingPage)}</p>;
-}
-
-function RouteUnavailable() {
-  const { t } = useTranslation();
-  const { search } = useLocation();
-  const online = useOnline();
-  const selected = new URLSearchParams(search).get("workspace");
-  return <section className="app-route-error" aria-labelledby="route-error-title">
-    <h1 id="route-error-title">{t(strings.layout.pageUnavailable)}</h1>
-    <p>{t(online ? strings.errorBoundary.message : strings.layout.pageUnavailableOffline)}</p>
-    <button type="button" onClick={() => window.location.reload()}>{t(strings.errorBoundary.retry)}</button>
-    <Link to={{ pathname: "/", search: selected ? new URLSearchParams({ workspace: selected }).toString() : "" }}>
-      {t(strings.layout.nav.today)}
-    </Link>
-  </section>;
 }
 
 /**
@@ -65,16 +66,9 @@ const pages: RouteObject[] = [
 const routes: RouteObject[] = [{
   path: "/",
   element: <AppShell />,
+  hydrateFallbackElement: <RouteLoading />,
   children: [{ errorElement: <RouteUnavailable />, children: pages }],
 }];
-
-// Opt in before React Router v7 makes these behaviors the defaults. Data
-// routers own both flags; RouterProvider owns transition scheduling only.
-const dataRouterFuture = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-const routerProviderFuture = { v7_startTransition: true };
 
 /**
  * Production router (uses real browser history). Built lazily so module load
@@ -85,12 +79,11 @@ export function AppRouter() {
   // Re-create per mount so HMR / re-mounts pick up updated routes during dev
   // and so tests that manipulate `window.history` see fresh routing each time.
   const router = createBrowserRouter(routes, {
-    future: dataRouterFuture,
     // The same routes serve direct URLs and a host gateway. Asset base tags
     // alone do not give React Router the application mount path.
     basename: getProxyInfo()?.primary.path || "/",
   });
-  return <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<RouteLoading />} />;
+  return <RouterProvider router={router} />;
 }
 
 /**
@@ -98,10 +91,10 @@ export function AppRouter() {
  * specific starting URL. Only used by `routes.test.tsx`.
  */
 export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) {
-  const router = createMemoryRouter(routes, { initialEntries, future: dataRouterFuture });
+  const router = createMemoryRouter(routes, { initialEntries });
   return (
     <ThemeProvider>
-      <RouterProvider router={router} future={routerProviderFuture} fallbackElement={<RouteLoading />} />
+      <RouterProvider router={router} />
     </ThemeProvider>
   );
 }

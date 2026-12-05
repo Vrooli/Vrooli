@@ -11,13 +11,13 @@ if [[ "$test_root" == / || "$test_db" != "$test_root/"* ]]; then
   printf '%s\n' 'The SQLite target must be inside the isolated storage root.' >&2
   exit 1
 fi
+export PLAYBOOKS_SQLITE_PATH="$test_db"
 cd -- "${TEST_GENIE_SCENARIO_DIR:?}/api"
-go run ./cmd/seed-demo --db-path "$test_db"
+go run ./cmd/seed-test-demo --db-path "$test_db"
 
-# A browser routed to the serving database must fail this fixture assertion,
-# even if an ordinary Nooch demo has also been installed there.
+# A browser routed to the personal database must fail this fixture assertion.
 sqlite3 -batch -bail "$test_db" <<'SQL'
 UPDATE recipe_revisions
 SET name = 'Crispy tofu bowls (routed test fixture)'
-WHERE workspace_id = 'nooch-demo' AND recipe_id = 'nooch-starter-nooch-demo-crispy-tofu-bowls' AND revision = 1;
+WHERE workspace_id = 'nooch-daily' AND recipe_id = 'nooch-starter-nooch-daily-crispy-tofu-bowls' AND revision = 1;
 SQL

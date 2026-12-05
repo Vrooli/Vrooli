@@ -100,7 +100,7 @@
       "prd_ref": "OT-P0-017",
       "category": "contract",
       "criticality": "P0",
-      "description": "Every media asset shall record type, owner or scope, immutable content hash, dimensions, encoded format, source and rights, generation provenance, approval state, recipe revision compatibility, scene version, appearance, composition, focal point, safe text rectangles, and crop bounds in normalized validated coordinates, with stable manifest ids separate from filenames and private media access-controlled per workspace.",
+      "description": "Every media asset shall record type, dataset scope where needed for integrity, immutable content hash, dimensions, encoded format, source and rights, generation provenance, approval state, recipe revision compatibility, scene version, appearance, composition, focal point, safe text rectangles, and crop bounds in normalized validated coordinates, with stable manifest ids separate from filenames. The single-person product has no cross-workspace privacy boundary.",
       "tags": [
         "media",
         "manifest",
@@ -118,7 +118,7 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: private media requested from another workspace is denied without leaking metadata (AT-044)."
+          "notes": "Planned: media references resolve only within the configured local dataset and invalid references fail without corrupting data. Cross-workspace privacy is not a product requirement (D-046)."
         }
       ]
     },

@@ -9,3 +9,22 @@ const commitmentsClient = createClient(CommitmentsService, transport);
 export async function fetchCommitments(): Promise<Commitment[]> { const response = await commitmentsClient.listCommitments({}); return response.commitments; }
 export async function createCommitment(input: { result: string; definitionOfDone?: string; promisedBoundary: string; timezone?: string; beneficiary?: string; assumptions?: string; scopeExclusions?: string; state?: string }): Promise<Commitment> { const response = await commitmentsClient.createCommitment({ ...input, definitionOfDone: input.definitionOfDone ?? "", timezone: input.timezone ?? "", beneficiary: input.beneficiary ?? "", assumptions: input.assumptions ?? "", scopeExclusions: input.scopeExclusions ?? "", state: input.state ?? "proposed" }); if (!response.commitment) throw new Error("The server returned no commitment"); return response.commitment; }
 export async function updateCommitmentState(commitment: Commitment, state: string): Promise<Commitment> { const response = await commitmentsClient.updateCommitmentState({ id: commitment.id, state, expectedRevision: commitment.revision }); if (!response.commitment) throw new Error("The server returned no commitment"); return response.commitment; }
+
+export async function fetchCommitmentRevisions(commitmentId: string, signal: AbortSignal) {
+  const { revisions } = await commitmentsClient.listCommitmentRevisions({ commitmentId }, { signal });
+  return revisions;
+}
+
+export async function reviseCommitment(commitment: Commitment, { promisedBoundary, reason, acknowledgmentStatus }: { promisedBoundary: string; reason: string; acknowledgmentStatus: string }): Promise<Commitment> {
+  const response = await commitmentsClient.reviseCommitment({
+    promisedBoundary,
+    reason,
+    acknowledgmentStatus,
+    id: commitment.id,
+    expectedRevision: commitment.revision,
+    assumptions: commitment.assumptions,
+    scopeExclusions: commitment.scopeExclusions,
+  });
+  if (!response.commitment) throw new Error("The server returned no revised commitment");
+  return response.commitment;
+}

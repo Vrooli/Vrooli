@@ -24,7 +24,19 @@ export function useDialogFocusTrap(
     const previous = document.activeElement;
     const previousTabIndex = dialog.getAttribute("tabindex");
     if (previousTabIndex === null) dialog.tabIndex = -1;
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(isTabbable);
+    const focusable = () => {
+      const elements = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(isTabbable);
+      // Action bars can render their visual primary action after secondary actions.
+      // Keep keyboard order aligned with the primary-first action contract.
+      const actions = elements.filter((element) => element.closest("[data-rcl-overlay-action-bar]"));
+      const orderedActions = actions.slice().sort((a, b) =>
+        Number(b.getAttribute("data-primary") === "true") - Number(a.getAttribute("data-primary") === "true"),
+      );
+      let actionIndex = 0;
+      return elements.map((element) =>
+        element.closest("[data-rcl-overlay-action-bar]") ? orderedActions[actionIndex++] : element,
+      );
+    };
     const preferred = dialog.querySelector<HTMLElement>("[data-dialog-initial-focus]");
     (preferred && isTabbable(preferred) ? preferred : focusable()[0] ?? dialog).focus();
 
@@ -43,11 +55,15 @@ export function useDialogFocusTrap(
       const first = elements[0];
       const last = elements.at(-1);
       const active = document.activeElement;
-      const edge = event.shiftKey ? first : last;
-      if (!edge || active === edge || !dialog.contains(active) || active === dialog) {
+      const activeIndex = elements.indexOf(active as HTMLElement);
+      if (!elements.length || activeIndex < 0) {
         event.preventDefault();
         (event.shiftKey ? last ?? dialog : first ?? dialog).focus();
+        return;
       }
+      const nextIndex = activeIndex + (event.shiftKey ? -1 : 1);
+      event.preventDefault();
+      elements[(nextIndex + elements.length) % elements.length]?.focus();
     };
 
     document.addEventListener("keydown", onKeyDown);

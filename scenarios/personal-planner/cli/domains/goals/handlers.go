@@ -23,8 +23,8 @@ type handlers struct {
 }
 
 func newHandlers(c *cliapp.ScenarioApp) *handlers {
-	httpClient, base := cliapp.NewConnectHTTPClient(c)
-	return &handlers{client: gc.NewGoalsServiceClient(httpClient, base), httpClient: httpClient, baseURL: base}
+	httpClient := cliapp.NewRelativeConnectHTTPClient(c)
+	return &handlers{client: gc.NewGoalsServiceClient(httpClient, ""), httpClient: httpClient}
 }
 
 type goalDTO struct {

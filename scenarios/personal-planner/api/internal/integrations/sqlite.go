@@ -3,10 +3,12 @@ package integrations
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 )
@@ -38,7 +40,7 @@ func (r *SQLiteRepository) List(ctx context.Context) ([]Connection, error) {
 }
 
 func (r *SQLiteRepository) CreateFixture(ctx context.Context, name string) (Connection, error) {
-	id := fmt.Sprintf("fixture-%d", r.clock.Now().UnixNano())
+	id := "fixture-" + uuid.NewString()
 	_, err := r.db.ExecContext(ctx, `INSERT INTO provider_connections (id,provider,display_name,source_kind,status,health_message,read_only,revision) VALUES (?,?,?,?,?,?,?,?)`, id, "fixture", name, "fixture", "connected", "Synthetic read-only adapter; no provider account is connected.", 1, 1)
 	if err != nil {
 		return Connection{}, err
@@ -46,16 +48,22 @@ func (r *SQLiteRepository) CreateFixture(ctx context.Context, name string) (Conn
 	return r.get(ctx, id)
 }
 
-func (r *SQLiteRepository) Sync(ctx context.Context, in SyncInput) (Connection, error) {
+func (r *SQLiteRepository) SyncFixture(ctx context.Context, in SyncInput) (Connection, error) {
 	now := r.clock.Now().UTC()
-	result, err := r.db.ExecContext(ctx, `UPDATE provider_connections SET status='synced', health_message='Fixture data refreshed; live provider credentials are not configured.', calendar_count=1, imported_event_count=3, busy_minutes=120, revision=revision+1, last_sync_at=? WHERE id=? AND revision=?`, now.Format(time.RFC3339Nano), in.ID, in.ExpectedRevision)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Connection{}, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE provider_connections SET status='synced', health_message='Synthetic calendar refreshed.', calendar_count=1, imported_event_count=3, busy_minutes=120, revision=revision+1, last_sync_at=? WHERE id=? AND revision=? AND source_kind='fixture' AND status<>'disconnected'`, now.Format(time.RFC3339Nano), in.ID, in.ExpectedRevision)
 	if err != nil {
 		return Connection{}, err
 	}
 	if n, _ := result.RowsAffected(); n == 0 {
+		_ = tx.Rollback()
 		return Connection{}, r.conflictOrNotFound(ctx, in.ID)
 	}
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM imported_events WHERE connection_id=?`, in.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM imported_events WHERE connection_id=?`, in.ID); err != nil {
 		return Connection{}, err
 	}
 	day := now.Format("2006-01-02")
@@ -64,31 +72,73 @@ func (r *SQLiteRepository) Sync(ctx context.Context, in SyncInput) (Connection, 
 		start, duration int
 		title           string
 	}{{day, 600, 60, "Sample team sync"}, {day, 720, 30, "Sample appointment"}, {now.AddDate(0, 0, 1).Format("2006-01-02"), 900, 30, "Sample planning block"}} {
-		if _, err := r.db.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`, fmt.Sprintf("%s-event-%d", in.ID, i+1), in.ID, fmt.Sprintf("sample-%d", i+1), event.date, event.start, event.duration, event.title, 1, "active", now.Format(time.RFC3339Nano)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO imported_events (id,connection_id,remote_event_id,local_date,start_minutes,duration_minutes,title,busy,status,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`, fmt.Sprintf("%s-event-%d", in.ID, i+1), in.ID, fmt.Sprintf("sample-%d", i+1), event.date, event.start, event.duration, event.title, 1, "active", now.Format(time.RFC3339Nano)); err != nil {
 			return Connection{}, err
 		}
 	}
-	return r.get(ctx, in.ID)
+	return commitConnection(ctx, tx, in.ID)
 }
 
-func (r *SQLiteRepository) Disconnect(ctx context.Context, in SyncInput) (Connection, error) {
-	result, err := r.db.ExecContext(ctx, `UPDATE provider_connections SET status='disconnected', health_message='Disconnected; imported facts are no longer included in capacity.', revision=revision+1 WHERE id=? AND revision=?`, in.ID, in.ExpectedRevision)
+func (r *SQLiteRepository) Disconnect(ctx context.Context, in SyncInput, configuredProvider bool) (Connection, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Connection{}, err
 	}
-	if n, _ := result.RowsAffected(); n == 0 {
+	defer tx.Rollback()
+	if configuredProvider {
+		// The configured row can be listed before its first refresh persists it.
+		if err := ensureProviderConnection(ctx, tx); err != nil {
+			return Connection{}, err
+		}
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE provider_connections SET status='disconnected', health_message='Disconnected. Last-known busy time is excluded from capacity.', revision=revision+1 WHERE id=? AND revision=? AND status<>'disconnected'`, in.ID, in.ExpectedRevision)
+	if err != nil {
+		return Connection{}, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return Connection{}, err
+	}
+	if n == 0 {
+		if configuredProvider {
+			return Connection{}, ErrConflict{in.ID}
+		}
+		_ = tx.Rollback()
 		return Connection{}, r.conflictOrNotFound(ctx, in.ID)
 	}
-	return r.get(ctx, in.ID)
+	if in.ID == googleConnectionID {
+		// An in-flight response cannot publish, and a later reconnect can claim immediately.
+		if _, err := tx.ExecContext(ctx, `UPDATE provider_refresh_clock SET lease_until=0,lease_token='' WHERE id=?`, in.ID); err != nil {
+			return Connection{}, err
+		}
+	}
+	return commitConnection(ctx, tx, in.ID)
 }
 
-func (r *SQLiteRepository) get(ctx context.Context, id string) (Connection, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT id,provider,display_name,source_kind,status,health_message,read_only,calendar_count,imported_event_count,busy_minutes,revision,last_sync_at FROM provider_connections WHERE id=?`, id)
+func getConnection(ctx context.Context, db database.SQLExecutor, id string) (Connection, error) {
+	row := db.QueryRowContext(ctx, `SELECT id,provider,display_name,source_kind,status,health_message,read_only,calendar_count,imported_event_count,busy_minutes,revision,last_sync_at FROM provider_connections WHERE id=?`, id)
 	item, err := scanConnection(row)
 	if err == sql.ErrNoRows {
 		return Connection{}, ErrNotFound{id}
 	}
 	return item, err
+}
+
+func (r *SQLiteRepository) get(ctx context.Context, id string) (Connection, error) {
+	return getConnection(ctx, r.db, id)
+}
+
+func commitConnection(ctx context.Context, tx *sql.Tx, id string) (Connection, error) {
+	// Provider facts and freshness participate in the same proposal revision as
+	// native allocations, so an apply cannot race an accepted sync batch.
+	if _, err := tx.ExecContext(ctx, `UPDATE calendar_schedule_state SET revision=revision+1 WHERE id='default'`); err != nil {
+		return Connection{}, err
+	}
+	item, err := getConnection(ctx, tx, id)
+	if err != nil {
+		return Connection{}, err
+	}
+	return item, tx.Commit()
 }
 
 func (r *SQLiteRepository) conflictOrNotFound(ctx context.Context, id string) error {
@@ -118,6 +168,7 @@ func scanConnection(row scanner) (Connection, error) {
 	return c, nil
 }
 
-func Schema() string { return schema }
+//go:embed schema.sql
+var schema string
 
-const schema = `CREATE TABLE IF NOT EXISTS provider_connections (id TEXT PRIMARY KEY, provider TEXT NOT NULL, display_name TEXT NOT NULL, source_kind TEXT NOT NULL, status TEXT NOT NULL, health_message TEXT NOT NULL DEFAULT '', read_only INTEGER NOT NULL DEFAULT 1, calendar_count INTEGER NOT NULL DEFAULT 0, imported_event_count INTEGER NOT NULL DEFAULT 0, busy_minutes INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1, last_sync_at TEXT NOT NULL DEFAULT ''); CREATE INDEX IF NOT EXISTS idx_provider_connections_status ON provider_connections(status); CREATE TABLE IF NOT EXISTS imported_events (id TEXT PRIMARY KEY, connection_id TEXT NOT NULL, remote_event_id TEXT NOT NULL, local_date TEXT NOT NULL, start_minutes INTEGER NOT NULL, duration_minutes INTEGER NOT NULL, title TEXT NOT NULL, busy INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'active', updated_at TEXT NOT NULL, UNIQUE(connection_id, remote_event_id)); CREATE INDEX IF NOT EXISTS idx_imported_events_date ON imported_events(local_date, status, busy);`
+func Schema() string { return schema }

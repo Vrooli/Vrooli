@@ -74,7 +74,7 @@
           "ref": "api/internal/feedback/preferences_test.go::TestPreferenceResetAndRetriesSurviveRepositoryReopen",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Preference reset returns learned state to baseline while preserving other workspaces and retry history; missing feedback scoring remains untested."
+          "notes": "Preference reset returns learned state to baseline while preserving local retry history; missing feedback scoring remains untested. The product has one local dataset (D-046)."
         }
       ]
     }

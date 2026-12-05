@@ -57,6 +57,29 @@ ports, hostnames, tokens, or user identities.
   latest-safe-stopping-time cues, and material deadline-risk notices with
   quiet hours and receipts (`startup_policy: try_start`). When absent,
   notices remain visible **in-app only**; the product stays fully usable.
+  Set `PERSONAL_PLANNER_NOTIFICATION_URL` to the Planner browser base URL
+  for links from the Hub. Planner declares a sender service principal in
+  `.vrooli/service-principals.json`. Use Scenario Authenticator’s normal
+  principal activation and credential authority to provision it. The
+  canonical Planner owner binding and the configured Hub recipient must
+  agree. Enable individual reminder types in Planner under Settings →
+  Reminders. Channel permissions and delivery receipts are managed by
+  Notification Hub. Leaving the URL unset keeps the background dispatcher
+  disabled.
+
+  Preview the sender grant with `scenario-authenticator service-principals sync --only personal-planner-notification-hub`.
+  Use `notification-hub recipients get` to check the Hub recipient and
+  `notification-hub channels status` to inspect enrolled channels without sending a notice.
+  For a paired or standalone app, check its enrollment in the Hub’s device settings.
+  Planner reuses the existing Vrooli workspace. Bind its canonical owner to the same Hub
+  recipient before enabling delivery. Changing the canonical binding selects a different
+  workspace key, so preserve an existing workspace when making that deployment change.
+  A linked owner can change reminder choices while sender setup is pending
+  or the credential authority is unavailable. Planner pauses new delivery
+  attempts during either state and observes a newly provisioned sender
+  credential on the next eligible pass.
+  Planner’s acceptance status means the Hub stored the reminder. Read the channel outcome
+  and receipt in the Hub’s delivery timeline or with `notification-hub notifications get <id>`.
 - **External-calendar credentials (optional feature)** — read-only
   provider tokens (Google first) held by the credential owner, never in
   logs, bundles, exports, or docs. Absence only disables the optional

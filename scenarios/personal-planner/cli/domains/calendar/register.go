@@ -11,15 +11,22 @@ const GroupName = "calendar"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]cliapp.PrimitiveHandler{
+		"CalendarService.ListTodayAllocations":        cliapp.ProtoList(h.todayCall, h.todayReport),
 		"CalendarService.ListEvents":                  cliapp.ProtoList(h.listEventsCall, h.listEventsReport),
 		"CalendarService.GetEvent":                    cliapp.ProtoList(h.getEventCall, h.eventReport),
-		"event-status":                                cliapp.Action(h.eventStatusCall, h.eventStatusReport),
+		"CalendarService.GetEventCommandStatus":       cliapp.ProtoList(h.eventStatusCall, h.eventStatusReport),
 		"CalendarService.CreateEvent":                 cliapp.ProtoMutation(h.createEventCall, h.createEventReport),
 		"CalendarService.UpdateEvent":                 cliapp.ProtoMutation(h.updateEventCall, h.updateEventReport),
+		"CalendarService.CreateAllocation":            cliapp.ProtoMutation(h.assignDayCall, h.assignDayReport),
+		"CalendarService.ChangeAllocation":            cliapp.ProtoMutation(h.changeAllocationCall, h.changeAllocationReport),
+		"CalendarService.UndoProposal":                cliapp.ProtoMutation(h.undoProposalCall, h.undoProposalReport),
 		"CalendarService.CarryForwardAllocation":      cliapp.ProtoMutation(h.carryForwardCall, h.carryForwardReport),
 		"CalendarService.PreviewAllocation":           cliapp.ProtoList(h.previewPlacementCall, h.previewPlacementReport),
 		"CalendarService.ApplyAllocationProposal":     cliapp.ProtoMutation(h.applyPlacementCall, h.applyPlacementReport),
 		"CalendarService.PreviewSchedule":             cliapp.ProtoList(h.previewScheduleCall, h.previewScheduleReport),
+		"CalendarService.StartSchedulePreview":        cliapp.ProtoMutation(h.startSchedulePreviewCall, h.schedulePreviewMutationReport),
+		"CalendarService.GetSchedulePreviewJob":       cliapp.ProtoList(h.getSchedulePreviewJobCall, h.schedulePreviewJobReport),
+		"CalendarService.CancelSchedulePreviewJob":    cliapp.ProtoMutation(h.cancelSchedulePreviewJobCall, h.schedulePreviewMutationReport),
 		"CalendarService.ApplyScheduleProposal":       cliapp.ProtoMutation(h.applyScheduleCall, h.applyScheduleReport),
 		"CalendarService.ListRoutines":                cliapp.ProtoList(h.listRoutinesCall, h.listRoutinesReport),
 		"CalendarService.CreateRoutine":               cliapp.ProtoMutation(h.createRoutineCall, h.createRoutineReport),

@@ -60,18 +60,11 @@ not the scenario.
 
 ### API starts but every request is unauthorized / no workspace
 
-Personal Planner binds each private workspace to an authenticated subject
-supplied by the **scenario-authenticator** dependency (required). If that
-dependency is not running, the API can boot and answer `/health` but real
-product calls have no subject to scope to.
-
-```bash
-vrooli scenario status scenario-authenticator
-make restart   # the lifecycle brings the required dependency up with the scenario
-```
-
-`notification-hub` is optional — only the `notifications` domain needs it,
-and its absence must degrade gracefully rather than block planning.
+Open Planner from **Private browser sessions** in Vrooli Desktop or from
+the direct managed HTTPS application route. An anonymous UI or API request
+can check health but has no private workspace. When an API client presents
+an existing native Vrooli credential and its verifier is unavailable, check
+`vrooli scenario status scenario-authenticator`.
 
 ### CLI: "API not available at http://localhost:..."
 

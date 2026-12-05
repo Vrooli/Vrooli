@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -16,12 +17,23 @@ import (
 type handlers struct{ client workconnect.WorkServiceClient }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	return &handlers{client: workconnect.NewWorkServiceClient(httpClient, baseURL)}
+	httpClient := cliapp.NewRelativeConnectHTTPClient(core)
+	return &handlers{client: workconnect.NewWorkServiceClient(httpClient, "")}
 }
 
-func (h *handlers) listCall(_ cliapp.OperationContext) (*workv1.ListWorkItemsResponse, error) {
-	resp, err := h.client.ListWorkItems(context.Background(), connect.NewRequest(&workv1.ListWorkItemsRequest{}))
+func (h *handlers) listCall(op cliapp.OperationContext) (*workv1.ListWorkItemsResponse, error) {
+	var scope workv1.WorkItemListScope
+	switch op.Flag("scope") {
+	case "", "all":
+		scope = workv1.WorkItemListScope_WORK_ITEM_LIST_SCOPE_UNSPECIFIED
+	case "active":
+		scope = workv1.WorkItemListScope_WORK_ITEM_LIST_SCOPE_ACTIVE
+	case "completed":
+		scope = workv1.WorkItemListScope_WORK_ITEM_LIST_SCOPE_COMPLETED
+	default:
+		return nil, fmt.Errorf("scope must be active, completed, or all")
+	}
+	resp, err := h.client.ListWorkItems(context.Background(), connect.NewRequest(&workv1.ListWorkItemsRequest{Scope: scope}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("list work items", err, nil)
 	}
@@ -40,11 +52,18 @@ func (h *handlers) listReport(_ cliapp.OperationContext, msg *workv1.ListWorkIte
 }
 
 func (h *handlers) createCall(ctx cliapp.OperationContext) (*workv1.CreateWorkItemResponse, error) {
-	minutes, err := strconv.ParseInt(ctx.Flag("remaining-minutes"), 10, 32)
-	if err != nil {
-		return nil, fmt.Errorf("remaining-minutes must be an integer: %w", err)
+	var minutes int64
+	if value := ctx.Flag("remaining-minutes"); value != "" {
+		var err error
+		minutes, err = strconv.ParseInt(value, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("remaining-minutes must be an integer: %w", err)
+		}
 	}
-	resp, err := h.client.CreateWorkItem(context.Background(), connect.NewRequest(&workv1.CreateWorkItemRequest{Title: ctx.Flag("title"), Description: ctx.Flag("description"), RemainingMinutes: int32(minutes), SourceLabel: ctx.Flag("source-label")}))
+	resp, err := h.client.CreateWorkItem(context.Background(), connect.NewRequest(&workv1.CreateWorkItemRequest{
+		Title: ctx.Flag("title"), Description: ctx.Flag("description"), RemainingMinutes: int32(minutes),
+		SourceLabel: ctx.Flag("source-label"), IdempotencyKey: ctx.Flag("idempotency-key"),
+	}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("create work item", err, nil)
 	}
@@ -100,5 +119,6 @@ func formatItem(item *workv1.WorkItem) string {
 	if item.CreatedAt != nil {
 		created = item.CreatedAt.AsTime().Format(time.RFC3339)
 	}
-	return fmt.Sprintf("%s — %s [%d min remaining, source=%s, created=%s]", item.Id, item.Title, item.RemainingMinutes, item.SourceLabel, created)
+	status := strings.ToLower(strings.TrimPrefix(item.Status.String(), "WORK_ITEM_STATUS_"))
+	return fmt.Sprintf("%s — %s [%s, %d min remaining, source=%s, created=%s]", item.Id, item.Title, status, item.RemainingMinutes, item.SourceLabel, created)
 }

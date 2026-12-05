@@ -8,16 +8,46 @@
   "requirements": [
     {
       "criticality": "P0",
-      "description": "An individual user gets an isolated, identity-scoped workspace whose native tasks, events, and settings survive service and browser restart; a second identity cannot read them (plan REQ-01/REQ-21, INV-01).",
+      "description": "An individual opens an isolated workspace through an existing Vrooli connection without a separate Planner sign-in. Tasks, events and settings survive service and browser restart. Another identity cannot read them.",
       "id": "PLAN-P0-001",
       "prd_ref": "OT-P0-001",
       "status": "planned",
       "title": "Private persistent workspace",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-001] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "notes": "Production Go middleware resolves verified upstream subjects and refuses ambient credentials relayed from a sibling Portal app.",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceReusesExistingUpstreamAccess",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The established Desktop browser uses its kernel-attested owner proof and an ordinary HTTP request cannot forge the local role.",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceUsesKernelVerifiedLocalBrowser",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Two disposable subjects keep separate work and settings, stale workspace pins fail, and data survives restart.",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceProductionRoutesAcrossRestart",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "SQLite keeps planning profiles and availability separate across verified owners and leaves legacy rows unowned.",
+          "ref": "api/internal/workspace/sqlite_test.go::TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Signed searches expose literal titles and destinations only in the current private workspace, including its visible source intents.",
+          "ref": "api/search_runtime_test.go::TestWorkspaceSearchTitlesAndVisibility",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
         }
       ]
     },
@@ -30,9 +60,10 @@
       "title": "Correct time semantics",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-002] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "notes": "Signed F12/T23 replay publishes a resolved DST routine instant and separates the same session's elapsed work across the saved workspace's civil midnight.",
+          "ref": "api/temporal_runtime_test.go::TestF12TemporalReviewAndRoutinesOnProductionWorkspace",
+          "status": "implemented",
+          "type": "test"
         }
       ]
     },
@@ -45,9 +76,18 @@
       "title": "Hybrid planning without double-counting",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-003] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "notes": "F02 / T04. Convert 90 dated minutes to 60 dated and 30 timed, charge five setup minutes, move to Wednesday, cancel, and verify receipt rollback and replay.",
+          "ref": "api/internal/calendar/schedule_integrity_test.go::TestScheduleDatedDemandSplitMoveCancelConservesEffort",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "F02 / T04. The production workspace routes conserve accepted effort across a dated split and reopen both records after restart.",
+          "ref": "api/schedule_runtime_test.go::TestAcceptedScheduleCommandsOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
         }
       ]
     },
@@ -60,9 +100,60 @@
       "title": "Truthful interval-aware capacity",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-004] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "notes": "F01 / T03. Production Calendar proves interval union, reserve, physical room versus safe spare, overlapping transitions, and a configured cap.",
+          "ref": "api/capacity_runtime_test.go::TestF01CapacityOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "T03. The remaining-day projection debits 120 earlier accepted minutes from the same cap and preserves the reserve once.",
+          "ref": "api/internal/calendar/capacity_today_test.go::TestF01RemainingTodayDebitsEarlierAcceptedOccupancy",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "F03 / T05. Six 15-minute gaps distinguish an indivisible task, useful 15-minute chunks and a blocked 25-minute minimum. Setup affects occupancy independently of work effort.",
+          "ref": "api/internal/calendar/schedule_chunks_test.go::TestScheduleF03SixGapsHonorChunkAndSetupPolicies",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Saved Work session rules are default Calendar inputs after restart. Editing an item's rules invalidates older previews for that item before any allocation can be accepted.",
+          "ref": "api/session_policy_runtime_test.go::TestSavedWorkSessionRulesDriveCalendarAcrossRestart",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "T07. Single, interactive and background proposals preserve fixed, protected, source-managed and explicitly locked reservations on the same day.",
+          "ref": "api/schedule_runtime_test.go::TestSignedScheduleConstraintsAcrossProposalModes",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Overlapping accepted and imported intervals consume their union.",
+          "ref": "api/internal/calendar/sqlite_test.go::TestSQLiteListTodaySubtractsExternalBusyUnionWithoutDoubleCountingOverlap",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Unknown effort and stale provider coverage limit the Outlook fit claim.",
+          "ref": "api/internal/forecasts/forecast_integration_test.go::TestForecastStaleCalendarAndUnknownWorkPreventFalseConfidence",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "F07 / T06 / T13. A signed workspace exercises native and passive prerequisite release and a stale source review. Stale source work preserves booked capacity and loses forecast effort credit and finish dates.",
+          "ref": "api/dependencies_runtime_test.go::TestMixedPrerequisiteAndStaleSourceReleaseOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
         }
       ]
     },
@@ -75,7 +166,14 @@
       "title": "Honest Today experience",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-005] tag) once the behavior exists.",
+          "notes": "Today renders actionable work and its remaining capacity, and gives an empty workspace a persisted manual capture route.",
+          "ref": "ui/src/pages/DashboardPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The comparative first-use journey is tracked separately from these Today component checks.",
           "status": "planned",
           "type": "manual"
         }
@@ -90,7 +188,21 @@
       "title": "Observatory day/night experience",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-006] tag) once the behavior exists.",
+          "notes": "Checks explicit Day and Night, the local night boundary in Auto, and saved appearance across provider remount.",
+          "ref": "ui/src/theme/ThemeProvider.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Checks responsive scene composition and alignment with the resolved Night appearance.",
+          "ref": "ui/src/components/ObservatoryScene.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The visual release gate uses painted geometry, accessibility and device measurements from the Observatory experience matrix.",
           "status": "planned",
           "type": "manual"
         }
@@ -105,9 +217,18 @@
       "title": "One authoritative command surface",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P0-007] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "notes": "T07. Signed Calendar lock commands enforce optimistic revision and replay, deny moves and cancellation until explicit unlock, and prevent partial apply from selecting the locked reservation.",
+          "ref": "api/schedule_runtime_test.go::TestSignedScheduleConstraintsAcrossProposalModes",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "T08. Background discard revokes a ready proposal atomically and persists the canceled receipt even if queue publication is interrupted.",
+          "ref": "api/internal/calendar/schedule_preview_jobs_test.go::TestBackgroundScheduleProposalDiscardRevokesReadyDraftAndSurvivesPublicationLoss",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
         }
       ]
     }

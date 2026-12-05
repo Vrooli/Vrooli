@@ -49,12 +49,12 @@ describe("AppRouter", () => {
     expect(screen.queryByRole("heading", { name: strings.meals.quickCapture })).not.toBeInTheDocument();
   });
 
-  it("redirects the legacy Today URL and preserves its demo workspace", async () => {
+  it("redirects the legacy Today URL without carrying a workspace selector", async () => {
     window.history.replaceState({}, "", "/today?workspace=nooch-demo");
     renderWithProviders(<AppRouter />, { withoutRouter: true });
     expect(await screen.findByTestId(selectors.pages.today)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.layout.navLink({ key: "today" }))).toHaveAttribute("aria-current", "page");
-    expect(window.location.pathname + window.location.search).toBe("/?workspace=nooch-demo");
+    expect(window.location.pathname + window.location.search).toBe("/");
   });
 
   it("routes the selected Meals destination", async () => {

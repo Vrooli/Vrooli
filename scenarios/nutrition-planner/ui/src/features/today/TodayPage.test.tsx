@@ -575,7 +575,7 @@ it("[REQ:SYS-006] recognizes a recorded portion after a connection drops before 
     await waitFor(() => expect(screen.getByRole("button", { name: i18n.t(strings.today.intake.ateThis) })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: i18n.t(strings.today.intake.ateThis) }));
     const panel = await screen.findByRole("region", { name: "Portion drafts" });
-    expect(within(panel).getByText(/Review the workspace to see which entries were recorded/)).toBeInTheDocument();
+    expect(within(panel).getByText(i18n.t(strings.actualDrafts.receiptUnconfirmed))).toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Review draft" }));
     expect(await within(panel).findByText(i18n.t(strings.actualDrafts.portionRecorded))).toBeInTheDocument();
     expect(setMealIntake).toHaveBeenCalledTimes(1);
@@ -766,7 +766,7 @@ it("opens a saved recipe map with the actual planned slot and household portions
   ] } });
   renderToday();
   await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.day.seeRecipeMap) }));
-  expect(screen.getByTestId("current-path")).toHaveTextContent(`/recipes/r1/revisions/7?return=%2Ftoday&workspace=w1&sourceDate=${date}&sourceSlot=dinner&yield=2`);
+  expect(screen.getByTestId("current-path")).toHaveTextContent(`/recipes/r1/revisions/7?return=%2Ftoday&sourceDate=${date}&sourceSlot=dinner&yield=2`);
   expect(getRecipe).not.toHaveBeenCalled();
 });
 it("uses a safe fallback for unknown recipe failures", async () => { generatePlan.mockResolvedValue({ occurrences: [{ date: "2026-09-21", slotName: "dinner", recipeId: "r1", recipeName: "Bowl", locked: false, reason: "Known fit" }], unresolved: [] }); getRecipe.mockRejectedValue("unavailable"); renderToday(); await waitFor(() => expect(screen.getByRole("heading", { name: "Bowl" })).toBeInTheDocument()); await userEvent.click(screen.getByRole("button", { name: i18n.t(strings.today.day.seeRecipeMap) })); await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Unable to load this recipe.")); });

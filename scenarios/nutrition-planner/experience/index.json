@@ -72,8 +72,8 @@
     {
       "id": "nutrition",
       "path": "pages/nutrition.json",
-      "title": "Nutrition (retired)",
-      "status": "deprecated"
+      "title": "Targets and supplements",
+      "status": "draft"
     },
     {
       "id": "data",

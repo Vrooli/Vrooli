@@ -254,7 +254,7 @@ function RecipeDetail() {
     setStarting(true); setError("");
     try {
       const session = await startCookingSession({ workspaceId, sessionId: hasPlannedSource ? plannedCookSessionID(sourceDate, sourceSlot) : crypto.randomUUID(), recipeId: pinned.id, recipeRevision: pinned.revision, methodId: method.id, scale: displayYield || "1" });
-      navigate(cookPath(session.id), { state: session.version === 1n ? { newCookingSessionId: session.id } : undefined });
+      await navigate(cookPath(session.id), { state: session.version === 1n ? { newCookingSessionId: session.id } : undefined });
     } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : t(strings.recipe.startError)); }
     finally { setStarting(false); }
   }

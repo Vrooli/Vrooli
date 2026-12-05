@@ -31,6 +31,7 @@ import (
 	internalPlanning "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/starter"
 	supplementDomain "nutrition-planner/internal/supplement"
+	internalWorkspace "nutrition-planner/internal/workspace"
 
 	capsH "nutrition-planner/handlers/capabilities"
 	captureH "nutrition-planner/handlers/capture"
@@ -74,7 +75,7 @@ import (
 
 // NativeSchemaVersion is the version exposed by SQLite PRAGMA user_version.
 // Advance it only when the shared startup schema and data migrations succeed.
-const NativeSchemaVersion = 3
+const NativeSchemaVersion = 4
 
 // InitializeDatabase is the single native bootstrap path used by API startup
 // and populated-predecessor tests. The version receipt is committed only
@@ -82,6 +83,9 @@ const NativeSchemaVersion = 3
 func InitializeDatabase(ctx context.Context, db apidb.SQLTxExecutor) error {
 	if err := apidb.ApplySchemas(ctx, db, AllSchemas()...); err != nil {
 		return fmt.Errorf("apply native schemas: %w", err)
+	}
+	if err := internalWorkspace.MigrateLegacyOwners(ctx, db); err != nil {
+		return fmt.Errorf("migrate legacy workspace owners: %w", err)
 	}
 	if err := internalPlanning.MigrateLegacyPlans(ctx, db); err != nil {
 		return fmt.Errorf("migrate legacy plans: %w", err)

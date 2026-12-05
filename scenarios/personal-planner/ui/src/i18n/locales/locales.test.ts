@@ -56,17 +56,18 @@ const stripPluralSuffix = (key: string) => key.replace(PLURAL_SUFFIX, "");
 const isSentinelKey = (key: string) => key.startsWith("_");
 
 const flatten = (
-  obj: Record<string, unknown>,
+  obj: object,
   prefix = "",
 ): Record<string, string> => {
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(obj)) {
+  const entries: [string, unknown][] = Object.entries(obj);
+  for (const [k, v] of entries) {
     if (isSentinelKey(k)) continue;
     const path = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") {
       out[path] = v;
-    } else if (v && typeof v === "object") {
-      Object.assign(out, flatten(v as Record<string, unknown>, path));
+    } else if (v && typeof v === "object" && !Array.isArray(v)) {
+      Object.assign(out, flatten(v, path));
     }
   }
   return out;
@@ -89,7 +90,8 @@ const tokensPerBase = (catalog: Record<string, unknown>): Map<string, Set<string
     const base = stripPluralSuffix(key);
     const tokens = byBase.get(base) ?? new Set<string>();
     for (const match of value.matchAll(TOKEN_RE)) {
-      tokens.add(match[1] as string);
+      const [, token] = match;
+      if (token !== undefined) tokens.add(token);
     }
     byBase.set(base, tokens);
   }

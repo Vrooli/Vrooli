@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const MOBILE_QUERY = "(max-width: 42rem)";
 const SHORT_LANDSCAPE_QUERY = "(max-width: 60rem) and (max-height: 42rem)";
 
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
 
   useEffect(() => {

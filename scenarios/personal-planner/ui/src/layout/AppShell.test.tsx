@@ -70,8 +70,11 @@ describe("AppShell structure (cimode)", () => {
     renderShell("/settings");
     await waitFor(() => expect(screen.getByTestId(selectors.layout.shell)).toHaveClass("appearance-night"));
     expect(screen.getByTestId("planner-status-fill")).toBeInTheDocument();
-    expect(document.documentElement.style.getPropertyValue("--rcl-status-fill")).toBe("rgb(23 22 52)");
-    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe("rgb(23 22 52)");
+    const nightBackdrop = getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim() || "rgb(23 22 52)";
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue("--rcl-status-fill")).toBe(nightBackdrop);
+      expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(nightBackdrop);
+    });
   });
 
   it("starts the rendered shell in the URL-requested Night appearance", async () => {
@@ -82,9 +85,19 @@ describe("AppShell structure (cimode)", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("night");
   });
 
+  it("keeps the desktop sidebar action off the mobile menu target", () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media, matches: media === "(max-width: 47.999rem)" || media === "(max-width: 42rem)",
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    renderShell();
+    expect(screen.getByTestId(`${selectors.layout.shell}-menu`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Collapse sidebar" })).not.toBeInTheDocument();
+  });
+
   it("keeps four everyday destinations on the phone bar and the full list in the menu", () => {
     renderShell("/settings");
-    for (const key of ["dashboard", "plan", "goals", "focus", "review", "settings"] as const) {
+    for (const key of ["dashboard", "plan", "goals", "focus", "review", "search", "settings"] as const) {
       expect(screen.getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
     }
     for (const key of ["dashboard", "plan", "focus", "review"] as const) {
@@ -161,11 +174,11 @@ describe("AppShell structure (cimode)", () => {
     try {
       renderShell("/goals");
       const routeScroller = document.querySelector<HTMLElement>(".planner-route-scroll");
-      expect(routeScroller).not.toBeNull();
-      routeScroller!.scrollTop = 96;
+      if (!routeScroller) throw new Error("Planner route scroller is missing");
+      routeScroller.scrollTop = 96;
       act(() => { vi.advanceTimersByTime(1_100); });
 
-      expect(routeScroller!.scrollTop).toBe(96);
+      expect(routeScroller.scrollTop).toBe(96);
     } finally {
       vi.useRealTimers();
     }
@@ -174,23 +187,23 @@ describe("AppShell structure (cimode)", () => {
   it("keeps a new route at the top while lazy content settles", async () => {
     renderShell("/goals");
     const routeScroller = document.querySelector<HTMLElement>(".planner-route-scroll");
-    expect(routeScroller).not.toBeNull();
-    routeScroller!.scrollTop = 96;
-    routeScroller!.appendChild(document.createElement("span"));
+    if (!routeScroller) throw new Error("Planner route scroller is missing");
+    routeScroller.scrollTop = 96;
+    routeScroller.appendChild(document.createElement("span"));
 
-    await waitFor(() => expect(routeScroller!.scrollTop).toBe(0));
+    await waitFor(() => expect(routeScroller.scrollTop).toBe(0));
   });
 
   it("stops settling the route as soon as the user begins to scroll", async () => {
     renderShell("/goals");
     const routeScroller = document.querySelector<HTMLElement>(".planner-route-scroll");
-    expect(routeScroller).not.toBeNull();
-    routeScroller!.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
-    routeScroller!.scrollTop = 96;
-    routeScroller!.appendChild(document.createElement("span"));
+    if (!routeScroller) throw new Error("Planner route scroller is missing");
+    routeScroller.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+    routeScroller.scrollTop = 96;
+    routeScroller.appendChild(document.createElement("span"));
     await Promise.resolve();
 
-    expect(routeScroller!.scrollTop).toBe(96);
+    expect(routeScroller.scrollTop).toBe(96);
   });
 
   it("supports an icon-only collapse state and tracks the resizable shell", async () => {

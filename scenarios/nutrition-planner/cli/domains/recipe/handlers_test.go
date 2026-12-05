@@ -3,6 +3,7 @@ package recipe
 import (
 	"context"
 	"errors"
+	"net/http"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,12 +13,19 @@ import (
 	"github.com/vrooli/cli-core/cliapptest"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
 	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe/recipe_v1connect"
+	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace"
+	workspacerpc "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace/workspace_v1connect"
 )
 
 type recipeServer struct {
 	rpc.UnimplementedRecipeServiceHandler
+	workspacerpc.UnimplementedWorkspaceServiceHandler
 	listed  chan *v1.ListRecipesRequest
 	created chan *v1.CreateRecipeRequest
+}
+
+func (recipeServer) ListWorkspaces(context.Context, *connect.Request[workspacev1.ListWorkspacesRequest]) (*connect.Response[workspacev1.ListWorkspacesResponse], error) {
+	return connect.NewResponse(&workspacev1.ListWorkspacesResponse{Workspaces: []*workspacev1.Workspace{{Id: "local-dataset", Name: "My Nooch workspace"}}}), nil
 }
 
 func (s recipeServer) ListRecipes(_ context.Context, req *connect.Request[v1.ListRecipesRequest]) (*connect.Response[v1.ListRecipesResponse], error) {
@@ -41,8 +49,15 @@ func (s recipeServer) CreateRecipe(_ context.Context, req *connect.Request[v1.Cr
 
 func TestRegisteredRecipeCommandsScopeAndRenderConnectResponses(t *testing.T) {
 	fixture := recipeServer{listed: make(chan *v1.ListRecipesRequest, 3), created: make(chan *v1.CreateRecipeRequest, 5)}
-	_, handler := rpc.NewRecipeServiceHandler(fixture)
-	core := cliapptest.NewTestApp(t, handler)
+	_, recipeHandler := rpc.NewRecipeServiceHandler(fixture)
+	_, workspaceHandler := workspacerpc.NewWorkspaceServiceHandler(fixture)
+	core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "WorkspaceService") {
+			workspaceHandler.ServeHTTP(w, r)
+			return
+		}
+		recipeHandler.ServeHTTP(w, r)
+	}))
 	group, err := Register(core, cliapptest.ReadManifest(t))
 	if err != nil {
 		t.Fatal(err)
@@ -51,24 +66,20 @@ func TestRegisteredRecipeCommandsScopeAndRenderConnectResponses(t *testing.T) {
 	list := cliapptest.FindCommand(t, groups, "recipe", "list")
 	create := cliapptest.FindCommand(t, groups, "recipe", "create")
 
-	out, err := cliapptest.RunCommand(t, list, core, "--workspace-id", "home")
+	out, err := cliapptest.RunCommand(t, list, core)
 	if err != nil || !strings.Contains(out, "lentils-1 — Lemon lentils [revision=3 status=published]") {
 		t.Fatalf("recipe list = %q, %v", out, err)
 	}
-	if scope := (<-fixture.listed).GetWorkspaceId(); scope != "home" {
+	if scope := (<-fixture.listed).GetWorkspaceId(); scope != "local-dataset" {
 		t.Fatalf("list scoped to %q", scope)
 	}
-	if _, err := cliapptest.RunCommand(t, list, core, "--workspace-id", "missing"); err == nil || !strings.Contains(err.Error(), "workspace not found") {
-		t.Fatalf("missing workspace error = %v", err)
-	}
-
-	args := []string{"--workspace-id", "home", "--name", "Roast squash", "--notes", "Finish with lemon", "--source-url", "https://example.org/squash"}
+	args := []string{"--name", "Roast squash", "--notes", "Finish with lemon", "--source-url", "https://example.org/squash"}
 	out, err = cliapptest.RunCommand(t, create, core, args...)
 	if err != nil || !strings.Contains(out, "meal-2 — Roast squash [revision=1]") {
 		t.Fatalf("recipe create = %q, %v", out, err)
 	}
 	first := <-fixture.created
-	if first.GetWorkspaceId() != "home" || first.GetName() != "Roast squash" || first.GetNotes() != "Finish with lemon" || first.GetSourceType() != "manual" || first.GetSourceUrl() != "https://example.org/squash" {
+	if first.GetWorkspaceId() != "local-dataset" || first.GetName() != "Roast squash" || first.GetNotes() != "Finish with lemon" || first.GetSourceType() != "manual" || first.GetSourceUrl() != "https://example.org/squash" {
 		t.Fatalf("unexpected create request: %v", first)
 	}
 	out, err = cliapptest.RunCommand(t, create, core, append(args, "--json")...)
@@ -83,7 +94,7 @@ func TestRegisteredRecipeCommandsScopeAndRenderConnectResponses(t *testing.T) {
 		{"Provider failure", "storage temporarily unavailable"},
 		{"Invalid response", "server returned no recipe"},
 	} {
-		if _, err := cliapptest.RunCommand(t, create, core, "--workspace-id", "home", "--name", item.name); err == nil || !strings.Contains(err.Error(), item.want) {
+		if _, err := cliapptest.RunCommand(t, create, core, "--name", item.name); err == nil || !strings.Contains(err.Error(), item.want) {
 			t.Errorf("%s: create error = %v, want %q", item.name, err, item.want)
 		}
 	}

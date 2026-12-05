@@ -6,9 +6,10 @@
     "id": "settings",
     "title": "Settings",
     "routes": [
-      "/settings"
+      "/settings",
+      "/transfer"
     ],
-    "purpose": "Change what applies everywhere — appearance, meal artwork, generation permission and usage, integrations, notifications, units and time, data and exports, and account — with an honest capability state for each.",
+    "purpose": "Change local preferences, review integrations, manage meal artwork, and export or restore saved data with clear capability and recovery status.",
     "prd_refs": [
       "OT-P0-016",
       "OT-P0-017",
@@ -88,7 +89,7 @@
     },
     {
       "id": "request-error",
-      "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
       "setup": {
         "route": "/settings",
         "query": {
@@ -338,12 +339,6 @@
       "role": "region",
       "name": "Data health",
       "description": "Actionable findings from diagnostics."
-    },
-    {
-      "id": "account",
-      "role": "region",
-      "name": "Account",
-      "description": "Account and workspace details."
     }
   ],
   "claims": [
@@ -567,9 +562,6 @@
       },
       "data-health": {
         "testid": "settings-data-health"
-      },
-      "account": {
-        "testid": "settings-account"
       }
     }
   }

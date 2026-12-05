@@ -3,17 +3,26 @@ package calendar
 import (
 	"fmt"
 	"time"
+
+	"personal-planner/internal/workdeps"
 )
 
 type Allocation struct {
 	ID, WorkItemID, Title, SourceLabel, LocalDate, State, CarriedFromID string
 	StartMinutes, DurationMinutes                                       int
+	SetupMinutes                                                        int
+	Dated                                                               bool
+	WorkCompleted                                                       bool
+	Locked                                                              bool
+	Revision                                                            int64
+	ParentAllocationID                                                  string
 	CreatedAt                                                           time.Time
 }
 
 type CreateInput struct {
-	WorkItemID, LocalDate         string
-	StartMinutes, DurationMinutes int
+	WorkItemID, LocalDate, IdempotencyKey string
+	StartMinutes, DurationMinutes         int
+	Dated                                 bool
 }
 
 type PreviewInput struct {
@@ -25,6 +34,7 @@ type PlacementProposal struct {
 	ID, WorkItemID, LocalDate, State, Reason string
 	StartMinutes, DurationMinutes            int
 	BaseRevision                             int64
+	SetupMinutes                             int
 }
 
 type ApplyProposalInput struct {
@@ -36,23 +46,31 @@ type SchedulePreviewInput struct {
 	LocalDate    string
 	StartMinutes int
 	WorkItemIDs  []string
+	HorizonDays  int
+	WorkPolicies []ScheduleWorkPolicy `json:",omitempty"`
+}
+
+type ScheduleWorkPolicy struct {
+	WorkItemID                        string
+	MinimumChunkMinutes, SetupMinutes int
 }
 
 type ProposedPlacement struct {
 	WorkItemID, Title, LocalDate, State, Reason string
-	StartMinutes, DurationMinutes               int
+	StartMinutes, DurationMinutes, SetupMinutes int
 }
 
 type ScheduleProposal struct {
-	ID, LocalDate, State, Reason string
-	StartMinutes                 int
-	BaseRevision                 int64
-	Placements                   []ProposedPlacement
+	ID, LocalDate, HorizonEnd, State, Reason string
+	StartMinutes                             int
+	BaseRevision                             int64
+	Placements                               []ProposedPlacement
 }
 
 type ApplyScheduleProposalInput struct {
 	ProposalID, IdempotencyKey string
 	ExpectedRevision           int64
+	SelectedWorkItemIDs        []string
 }
 
 type CarryForwardInput struct {
@@ -70,9 +88,29 @@ const (
 
 type Today struct {
 	Allocations                                                                 []Allocation
+	WorkReadiness                                                               map[string]workdeps.Readiness
+	Holds                                                                       []DayHold
+	LocalDate, Timezone                                                         string
 	PlannedMinutes, AvailableMinutes, BreathingRoomMinutes, ExternalBusyMinutes int
+	TimedOccupancyMinutes, DatedDemandMinutes                                   int
 	ExternalEventCount                                                          int
 	ExternalFreshness                                                           string
+	WholeDay                                                                    CapacityTotals
+	RemainingToday                                                              *CapacityTotals
+}
+
+type DayHold struct {
+	ID, Title, Kind string
+	Start, End      int
+	AllDay          bool
+}
+
+type CapacityTotals struct {
+	AvailabilityMinutes, ProtectedMinutes, FixedBusyMinutes            int
+	PotentialCapacityMinutes, ReserveMinutes, AllocatableBudgetMinutes int
+	PlannedOccupancyMinutes, SafeSpareMinutes, UnallocatedRoomMinutes  int
+	TimedOccupancyMinutes, DatedDemandMinutes, ElapsedOccupancyMinutes int
+	DailyCapMinutes                                                    int
 }
 
 type DateRange struct{ Allocations []Allocation }
@@ -89,6 +127,8 @@ type RoutineOccurrence struct {
 	RoutineID, Title, LocalDate, Kind string
 	StartMinute, DurationMinutes      int
 	Generated                         bool
+	StartAt                           time.Time
+	TemporalAdjustment                string
 }
 
 type ErrRoutineNotFound struct{ ID string }
@@ -111,6 +151,12 @@ type ErrInvalidAllocation struct{ Field, Reason string }
 
 func (e ErrInvalidAllocation) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Reason) }
 
+type ErrInvalidCalendarData struct{ Field string }
+
+func (e ErrInvalidCalendarData) Error() string {
+	return fmt.Sprintf("stored calendar data has an invalid %s", e.Field)
+}
+
 type ErrWorkItemNotFound struct{ ID string }
 
 func (e ErrWorkItemNotFound) Error() string { return fmt.Sprintf("work item %q not found", e.ID) }
@@ -132,6 +178,12 @@ type ErrAllocationNotFound struct{ ID string }
 func (e ErrAllocationNotFound) Error() string { return fmt.Sprintf("allocation %q not found", e.ID) }
 
 type ErrAllocationAlreadyCarried struct{ ID string }
+
+type ErrCompletedWorkPlacement struct{ WorkItemID string }
+
+func (e ErrCompletedWorkPlacement) Error() string {
+	return fmt.Sprintf("work item %q is complete", e.WorkItemID)
+}
 
 func (e ErrAllocationAlreadyCarried) Error() string {
 	return fmt.Sprintf("allocation %q was already carried forward", e.ID)
@@ -159,4 +211,16 @@ type ErrProposalAlreadyApplied struct{ ID string }
 
 func (e ErrProposalAlreadyApplied) Error() string {
 	return fmt.Sprintf("placement proposal %q was already applied", e.ID)
+}
+
+type ErrStaleProposalDemand struct{ WorkItemID string }
+
+func (e ErrStaleProposalDemand) Error() string {
+	return fmt.Sprintf("remaining effort for work item %q changed; refresh the proposal", e.WorkItemID)
+}
+
+type ErrStaleProposalConstraints struct{ LocalDate string }
+
+func (e ErrStaleProposalConstraints) Error() string {
+	return fmt.Sprintf("schedule constraints for %s changed; refresh the proposal", e.LocalDate)
 }

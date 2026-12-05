@@ -5,6 +5,7 @@ import {
   Timer,
   LineChart,
   Settings,
+  Search,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -26,6 +27,7 @@ export interface NavItem {
     | "goals"
     | "focus"
     | "review"
+    | "search"
     | "settings";
   /** Router path. */
   path: string;
@@ -43,6 +45,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "goals", path: "/goals", labelKey: strings.layout.nav.goals, icon: <Target aria-hidden="true" /> },
   { key: "focus", path: "/focus", labelKey: strings.layout.nav.focus, icon: <Timer aria-hidden="true" /> },
   { key: "review", path: "/review", labelKey: strings.layout.nav.review, icon: <LineChart aria-hidden="true" /> },
+  { key: "search", path: "/search", labelKey: strings.layout.nav.search, icon: <Search aria-hidden="true" /> },
   { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings, icon: <Settings aria-hidden="true" /> },
 ];
 

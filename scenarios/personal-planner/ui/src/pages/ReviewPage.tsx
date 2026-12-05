@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BookOpenCheck } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
@@ -9,153 +9,399 @@ import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { DataTable } from "@vrooli/react-component-library/DataTable/1.4.8";
 import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Select } from "@vrooli/react-component-library/Select/1";
+import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 
 import { fetchCalibration, fetchDailyReview, fetchReflection, fetchWeeklyReview, fetchWin, saveReflection, saveWin } from "../api/review";
 import { fetchPauseReasons, fetchSessionNotes } from "../api/focus";
-import { carryForwardAllocation, fetchAllocations, fetchTodayAllocations, type Allocation } from "../api/calendar";
+import { fetchPlanningProfile } from "../api/workspace";
+import { carryForwardAllocation, fetchAllocations, fetchTodayAllocations } from "../api/calendar";
 import { selectors } from "../consts/selectors";
 import { EvidenceInsight } from "../components/EvidenceInsight";
 import { CalibrationCard } from "../components/CalibrationCard";
+import { ReviewLearning } from "../components/ReviewLearning";
 import { ObservatoryScene } from "../components/ObservatoryScene";
 import { useBreakpoint } from "../hooks/useBreakpoint";
+import { strings } from "../consts/strings";
+import { useTranslation } from "../i18n";
+import { formatDate, formatNumber } from "../i18n/format";
+import { scheduleDateLabel, scheduleEndDate } from "../lib/scheduleRange";
+
+const copy = strings.review;
+
+const carryReasons = [
+  { value: "interrupted", label: strings.focusGuidance.interrupted },
+  { value: "underestimated", label: copy.carry.underestimated },
+  { value: "blocked", label: strings.focusGuidance.blocked },
+  { value: "deprioritized", label: copy.carry.deprioritized },
+  { value: "external", label: copy.carry.external },
+] as const;
+
+type CarryAttempt = { sourceDate: string; input: Parameters<typeof carryForwardAllocation>[0] };
 
 export function ReviewPage() {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { isMobile } = useBreakpoint();
-  const [localDate, setLocalDate] = useState(() => formatLocalDate(new Date()));
   const [view, setView] = useState<"day" | "week">("day");
-  const [carryTargetDate, setCarryTargetDate] = useState(() => addDays(localDate, 1));
-  const [carryReason, setCarryReason] = useState<"interrupted" | "underestimated" | "blocked" | "deprioritized" | "external">("deprioritized");
-  const [reflectionText, setReflectionText] = useState("");
-  const [winText, setWinText] = useState("");
-  const weekStart = mondayLocalDate(localDate);
-  const daily = useQuery({ enabled: view === "day", queryKey: ["review", "daily", localDate], queryFn: () => fetchDailyReview(localDate) });
-  const weekly = useQuery({ enabled: view === "week", queryKey: ["review", "weekly", weekStart], queryFn: () => fetchWeeklyReview(weekStart) });
-  const reflection = useQuery({ enabled: view === "day", queryKey: ["review", "reflection", localDate], queryFn: () => fetchReflection(localDate) });
-  const win = useQuery({ enabled: view === "day", queryKey: ["review", "win", localDate], queryFn: () => fetchWin(localDate) });
-  const calibration = useQuery({ enabled: view === "day", queryKey: ["review", "calibration", "all_time"], queryFn: () => fetchCalibration("all_time") });
-  const sessionNotes = useQuery({ enabled: view === "day", queryKey: ["review", "session-notes", localDate], queryFn: () => fetchSessionNotes(localDate) });
-  const pauseReasons = useQuery({ enabled: view === "day", queryKey: ["review", "pause-reasons", localDate], queryFn: () => fetchPauseReasons(localDate) });
-  const carryCandidates = useQuery({ enabled: view === "day", queryKey: ["review", "carry-candidates", localDate], queryFn: () => fetchAllocations(localDate, localDate) });
-  const carryTarget = useQuery({ enabled: view === "day" && Boolean(carryTargetDate), queryKey: ["review", "carry-target", carryTargetDate], queryFn: () => fetchTodayAllocations(carryTargetDate) });
-  const [carryMessage, setCarryMessage] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
+  const [carryTargetOverride, setCarryTargetOverride] = useState<string | null>(null);
+  const [carryReason, setCarryReason] = useState<(typeof carryReasons)[number]["value"]>("deprioritized");
+  const daily = useQuery({
+    enabled: view === "day" || selectedDate === "",
+    queryKey: ["review", "daily", selectedDate],
+    queryFn: () => fetchDailyReview(selectedDate),
+  });
+  const localDate = selectedDate || scheduleEndDate(daily.data?.localDate ?? "", 1);
+  const profile = useQuery({ enabled: view === "week", queryKey: ["planning-profile"], queryFn: fetchPlanningProfile });
+  const weekStart = profile.data ? reviewWeekStart(localDate, profile.data.weekStart === "sunday") : "";
+  const navigationDate = view === "day" ? localDate : weekStart;
+  const carryTargetDate = carryTargetOverride ?? scheduleEndDate(localDate, 2);
+  const dayReady = view === "day" && localDate !== "";
+  const weekly = useQuery({ enabled: view === "week" && weekStart !== "", queryKey: ["review", "weekly", weekStart], queryFn: () => fetchWeeklyReview(weekStart) });
+  const calibration = useQuery({ enabled: dayReady, queryKey: ["review", "calibration", "all_time"], queryFn: () => fetchCalibration("all_time") });
+  const sessionNotes = useQuery({ enabled: dayReady, queryKey: ["review", "session-notes", localDate], queryFn: () => fetchSessionNotes(localDate) });
+  const pauseReasons = useQuery({ enabled: dayReady, queryKey: ["review", "pause-reasons", localDate], queryFn: () => fetchPauseReasons(localDate) });
+  const carryCandidates = useQuery({ enabled: dayReady, queryKey: ["review", "carry-candidates", localDate], queryFn: () => fetchAllocations(localDate, localDate) });
+  const carryTarget = useQuery({ enabled: dayReady && Boolean(carryTargetDate), queryKey: ["review", "carry-target", carryTargetDate], queryFn: () => fetchTodayAllocations(carryTargetDate) });
+  const [carryFeedback, setCarryFeedback] = useState<{ localDate: string; message: typeof copy.carry.saved | typeof copy.carry.failed } | null>(null);
   const carryMutation = useMutation({
-    mutationFn: (allocation: Allocation) => carryForwardAllocation({ allocationId: allocation.id, targetLocalDate: carryTargetDate, startMinutes: Number(allocation.startMinutes), reasonCode: carryReason }),
-    onSuccess: async () => {
-      setCarryMessage("Carried forward once; the original placement remains visible in history.");
+    mutationFn: ({ input }: CarryAttempt) => carryForwardAllocation(input),
+    onSuccess: async (_saved, { sourceDate, input }) => {
+      setCarryFeedback({ localDate: sourceDate, message: copy.carry.saved });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["review", "daily", localDate] }),
-        queryClient.invalidateQueries({ queryKey: ["review", "carry-candidates", localDate] }),
-        queryClient.invalidateQueries({ queryKey: ["review", "carry-target", carryTargetDate] }),
+        queryClient.invalidateQueries({ queryKey: ["review", "daily"] }),
+        queryClient.invalidateQueries({ queryKey: ["review", "weekly"] }),
+        queryClient.invalidateQueries({ queryKey: ["review", "carry-candidates", sourceDate] }),
+        queryClient.invalidateQueries({ queryKey: ["review", "carry-target", input.targetLocalDate] }),
         queryClient.invalidateQueries({ queryKey: ["today-allocations"] }),
         queryClient.invalidateQueries({ queryKey: ["calendar-range"] }),
       ]);
     },
-    onError: () => setCarryMessage("That placement could not move. The original schedule is unchanged."),
+    onError: (_error, { sourceDate }) => setCarryFeedback({
+      localDate: sourceDate,
+      message: copy.carry.failed,
+    }),
   });
-  const reflectionMutation = useMutation({
-    mutationFn: () => saveReflection({ localDate, text: reflectionText }),
-    onSuccess: async (saved) => { setReflectionText(saved.text); await queryClient.invalidateQueries({ queryKey: ["review", "reflection", localDate] }); },
-  });
-  useEffect(() => { if (reflection.data) setReflectionText(reflection.data.text); }, [reflection.data]);
-  useEffect(() => { if (win.data) setWinText(win.data.text); }, [win.data]);
-  const winMutation = useMutation({ mutationFn: () => saveWin({ localDate, text: winText }), onSuccess: async (saved) => { setWinText(saved.text); await queryClient.invalidateQueries({ queryKey: ["review", "win", localDate] }); } });
-  const review = view === "day" ? daily : weekly;
+  const review = view === "day" || !localDate ? daily : weekly;
+  const loadingProfile = view === "week" && profile.isLoading;
+  const profileUnavailable = view === "week" && profile.isError;
   const sessionNoteItems = Array.isArray(sessionNotes.data) ? sessionNotes.data : [];
   const pauseReasonItems = Array.isArray(pauseReasons.data) ? pauseReasons.data : [];
-  const carryAllocations = carryCandidates.data?.allocations ?? [];
-  const shiftDate = (days: number) => {
-    const next = new Date(`${localDate}T12:00:00`);
-    next.setDate(next.getDate() + days);
-    const nextLocalDate = formatLocalDate(next);
-    setLocalDate(nextLocalDate);
-    setCarryTargetDate(addDays(nextLocalDate, 1));
+  const carryAllocations = carryCandidates.data?.allocations.filter((allocation) => !allocation.workCompleted) ?? [];
+  const selectDate = (date: string) => {
+    if (!scheduleEndDate(date, 1)) return;
+    setSelectedDate(date);
+    setCarryTargetOverride(null);
   };
-  return <ObservatoryScene kind="review"><section className="planner-surface review-surface" data-testid={selectors.pages.review} aria-labelledby="review-heading">
-    <AdaptivePageHeader className="planner-page-header" headingId="review-heading" eyebrow="A truthful look back" title="Review" description="Notice what happened without turning missing data into a story." leading={<span className="planner-page-mark" aria-hidden="true"><BookOpenCheck size={21} /></span>} />
-    <div className="review-view-switcher" role="tablist" aria-label="Review period">
-      <Button type="button" variant={view === "day" ? "primary" : "secondary"} role="tab" aria-selected={view === "day"} onClick={() => setView("day")}>Day</Button>
-      <Button type="button" variant={view === "week" ? "primary" : "secondary"} role="tab" aria-selected={view === "week"} onClick={() => setView("week")}>Week</Button>
-    </div>
-    <div className="review-date-controls" aria-label={view === "day" ? "Review date" : "Review week"}>
-      <Button type="button" className="quiet-action" variant="secondary" onClick={() => shiftDate(view === "day" ? -1 : -7)} aria-label={view === "day" ? "Previous day" : "Previous week"}>←</Button>
-      <FormField required label={view === "day" ? "Day" : "Week starting"} control={<Input required aria-label={view === "day" ? "Day" : "Week starting"} type="date" value={view === "day" ? localDate : weekStart} onChange={(event) => { setLocalDate(event.target.value); setCarryTargetDate(addDays(event.target.value, 1)); }} />} />
-      <Button type="button" className="quiet-action" variant="secondary" onClick={() => shiftDate(view === "day" ? 1 : 7)} aria-label={view === "day" ? "Next day" : "Next week"}>→</Button>
-    </div>
-    <div className="review-compass"><div><span className="card-kicker">{view === "day" ? "ONE DAY, CLEARLY" : "A WEEK IN VIEW"}</span><h2>{view === "day" ? "Notice what the day is telling you." : "Look for a pattern, not a verdict."}</h2><p>{view === "day" ? "Measured activity, accepted plans, and one small observation are enough. Missing data stays visibly missing." : "Compare planned and recorded time across the week without turning the difference into a diagnosis."}</p></div><span className="review-compass-mark" aria-hidden="true">{view === "day" ? "01" : "07"}</span></div>
-    {review.isLoading && <p role="status">Preparing this review…</p>}
-    {review.isError && <p role="alert">Review data is unavailable right now.</p>}
-    {view === "day" && daily.data && <>
-      <div className="review-summary-grid"><article className="review-summary-recorded"><span className="card-kicker">RECORDED ACTIVE TIME</span><strong>{Number(daily.data.recordedActiveMinutes)} min</strong><p>Focus sessions and manual actuals.</p></article><article className="review-summary-sessions"><span className="card-kicker">FOCUS SESSIONS</span><strong>{Number(daily.data.focusSessionCount)}</strong><p>Sessions with a recorded start.</p></article><article className="review-summary-goals"><span className="card-kicker">ACTIVE GOALS</span><strong>{Number(daily.data.activeGoalCount)}</strong><p>Outcome direction, not achievement.</p></article></div>
-      <div className="review-honesty-card"><div className="review-honesty-heading"><span className="card-kicker">COVERAGE</span><span className="review-evidence-dot" aria-hidden="true" /></div><p>{daily.data.coverageNote}</p><p className="review-unknown">Planned: {Number(daily.data.plannedMinutes)} min · Unrecorded: unknown</p></div>
-      <EvidenceInsight planned={Number(daily.data.plannedMinutes)} recorded={Number(daily.data.recordedActiveMinutes)} />
-      <CalibrationCard calibration={calibration.data} isLoading={calibration.isLoading} />
-      {sessionNoteItems.length > 0 && <section className="review-session-notes" aria-labelledby="review-session-notes-heading"><span className="card-kicker">FOCUS NOTES</span><h2 id="review-session-notes-heading">What your sessions left behind</h2>{sessionNoteItems.map((item) => <article key={item.sessionId}><span>{item.localDate}</span><p>{item.note}</p></article>)}</section>}
-      {pauseReasonItems.length > 0 && <section className="review-session-notes review-pause-reasons" aria-labelledby="review-pause-heading"><span className="card-kicker">PAUSE PATTERNS</span><h2 id="review-pause-heading">What interrupted the window</h2>{pauseReasonItems.map((item) => <article key={item.id}><span>{item.reason}</span><p>Recorded during a focus session.</p></article>)}</section>}
-      <section className="review-carry-card" aria-labelledby="review-carry-heading">
-        <div className="review-carry-heading"><div><span className="card-kicker">SELECTIVE CARRY-FORWARD</span><h2 id="review-carry-heading">Choose what still deserves tomorrow</h2><p>Nothing is assumed unfinished. Select an accepted placement only when it remains a promise you want to keep.</p></div><FormField required label="Carry to" control={<Input required aria-label="Carry to" type="date" value={carryTargetDate} onChange={(event) => setCarryTargetDate(event.target.value)} />} /><FormField required label="Why move it?" control={<Select aria-label="Why move it?" value={carryReason} onChange={(event) => setCarryReason(event.target.value as typeof carryReason)} options={[{ value: "interrupted", label: "Interrupted" }, { value: "underestimated", label: "Underestimated" }, { value: "blocked", label: "Blocked" }, { value: "deprioritized", label: "Deprioritized" }, { value: "external", label: "External change" }]} />} /></div>
-        {carryTarget.data && <p className="review-carry-preview">Target capacity preview: {Number(carryTarget.data.availableMinutes)} min available · {Number(carryTarget.data.breathingRoomMinutes)} min breathing room before this move.</p>}
-        {carryCandidates.isLoading && <p role="status">Loading accepted placements…</p>}
-        {carryCandidates.isError && <p role="alert">Accepted placements are unavailable for carry-forward.</p>}
-        {carryAllocations.length === 0 && <EmptyState className="planner-empty-state" title="No accepted placements need a decision for this day." />}
-        {carryAllocations.length > 0 && <div className="review-carry-list">{carryAllocations.map((allocation) => <article key={allocation.id}><div><strong>{allocation.title}</strong><span>{clock(Number(allocation.startMinutes))} · {Number(allocation.durationMinutes)} min</span></div><Button type="button" className="quiet-action" variant="secondary" onClick={() => carryMutation.mutate(allocation)} disabled={carryMutation.isPending} pending={carryMutation.isPending} pendingLabel="Moving…">Carry this</Button></article>)}</div>}
-        {carryMessage && <p role="status" className="review-carry-message">{carryMessage}</p>}
+  const shiftDate = (direction: number) => {
+    const days = view === "day" ? direction : direction * 7;
+    selectDate(scheduleEndDate(localDate, days + 1));
+  };
+  const dateLabel = view === "day" ? copy.day : copy.weekStarting;
+  const previousDate = view === "day" ? copy.previousDay : copy.previousWeek;
+  const nextDate = view === "day" ? copy.nextDay : copy.nextWeek;
+  const reviewPeriod = view === "day" ? copy.reviewDate : copy.reviewWeek;
+  const dateFormatter = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
+  const date = (value: string) => scheduleDateLabel(value, dateFormatter);
+  const minutes = (value: number | bigint) => t(strings.capacityAccounting.minutes, { minutes: formatNumber(value) });
+  const daySummary = daily.data;
+  const weekSummary = weekly.data;
+  const coverage = daySummary?.coverage;
+  const coverageText = coverage
+    ? [
+      t(copy.dailyCoverage),
+      coverage.unconfirmedSecondsOnDay > 0n
+        ? t(copy.onDayUnconfirmed, { minutes: formatNumber(coverage.unconfirmedSecondsOnDay / 60n) })
+        : "",
+      coverage.unconfirmedSecondsFromSessionsStartedOnDay > 0n
+        && coverage.unconfirmedSecondsFromSessionsStartedOnDay !== coverage.unconfirmedSecondsOnDay
+        ? t(copy.sessionsUnconfirmed, { minutes: formatNumber(coverage.unconfirmedSecondsFromSessionsStartedOnDay / 60n) })
+        : "",
+    ].filter(Boolean).join(" ")
+    : daySummary?.coverageNote || t(copy.dailyCoverage);
+
+  return (
+    <ObservatoryScene kind="review">
+      <section className="planner-surface review-surface" data-testid={selectors.pages.review} aria-labelledby="review-heading">
+        <AdaptivePageHeader
+          className="planner-page-header"
+          headingId="review-heading"
+          eyebrow={t(copy.eyebrow)}
+          title={t(strings.layout.nav.review)}
+          description={t(copy.description)}
+          leading={<span className="planner-page-mark" aria-hidden="true"><BookOpenCheck size={21} /></span>}
+        />
+        <div className="review-view-switcher" role="tablist" aria-label={t(copy.period)}>
+          <Button type="button" variant={view === "day" ? "primary" : "secondary"} role="tab" aria-selected={view === "day"} onClick={() => setView("day")}>{t(copy.day)}</Button>
+          <Button type="button" variant={view === "week" ? "primary" : "secondary"} role="tab" aria-selected={view === "week"} onClick={() => setView("week")}>{t(copy.week)}</Button>
+        </div>
+        <div className="review-date-controls" role="group" aria-label={t(reviewPeriod)}>
+          <Button type="button" className="quiet-action" variant="secondary" disabled={!navigationDate}
+            onClick={() => shiftDate(-1)} aria-label={t(previousDate)}><span aria-hidden="true">←</span></Button>
+          <FormField required label={t(dateLabel)} control={<Input required aria-label={t(dateLabel)}
+            type="date" value={navigationDate} onChange={(event) => selectDate(event.target.value)} />} />
+          <Button type="button" className="quiet-action" variant="secondary" disabled={!navigationDate}
+            onClick={() => shiftDate(1)} aria-label={t(nextDate)}><span aria-hidden="true">→</span></Button>
+        </div>
+        <div className="review-compass">
+          <div>
+            <span className="card-kicker">{t(view === "day" ? copy.dayKicker : copy.weekKicker)}</span>
+            <h2>{t(view === "day" ? copy.dayHeading : copy.weekHeading)}</h2>
+            <p>{t(view === "day" ? copy.dayIntro : copy.weekIntro)}</p>
+          </div>
+          <span className="review-compass-mark" aria-hidden="true">{formatNumber(view === "day" ? 1 : 7, { minimumIntegerDigits: 2 })}</span>
+        </div>
+        {(review.isLoading || loadingProfile) && <p role="status">{t(copy.loading)}</p>}
+        {(review.isError || profileUnavailable) && <p role="alert">{t(copy.unavailable)}</p>}
+        {dayReady && daySummary && <>
+          <div className="review-summary-grid">
+            <article className="review-summary-recorded">
+              <span className="card-kicker">{t(copy.recordedTime)}</span>
+              <strong>{minutes(daySummary.recordedActiveMinutes)}</strong>
+              <p>{t(copy.recordedIntro)}</p>
+            </article>
+            <article className="review-summary-sessions">
+              <span className="card-kicker">{t(copy.focusSessions)}</span>
+              <strong>{formatNumber(daySummary.focusSessionCount)}</strong>
+              <p>{t(copy.focusIntro)}</p>
+            </article>
+            <article className="review-summary-goals">
+              <span className="card-kicker">{t(copy.activeGoals)}</span>
+              <strong>{formatNumber(daySummary.activeGoalCount)}</strong>
+              <p>{t(copy.goalsIntro)}</p>
+            </article>
+          </div>
+          <div className="review-honesty-card">
+            <div className="review-honesty-heading">
+              <span className="card-kicker">{t(copy.coverage)}</span>
+              <span className="review-evidence-dot" aria-hidden="true" />
+            </div>
+            <p>{coverageText}</p>
+            <p className="review-unknown">{t(copy.dailyUnknown, { planned: minutes(daySummary.plannedMinutes) })}</p>
+          </div>
+          <EvidenceInsight planned={daySummary.plannedMinutes} recorded={daySummary.recordedActiveMinutes} />
+          <CalibrationCard calibration={calibration.data} isLoading={calibration.isLoading} unavailable={calibration.isError} />
+          {sessionNoteItems.length > 0 && (
+            <section className="review-session-notes" aria-labelledby="review-session-notes-heading">
+              <span className="card-kicker">{t(copy.focusNotes)}</span>
+              <h2 id="review-session-notes-heading">{t(copy.focusNotesHeading)}</h2>
+              {sessionNoteItems.map((item) => <article key={item.sessionId}><time dateTime={item.localDate}>{date(item.localDate)}</time><p dir="auto">{item.note}</p></article>)}
+            </section>
+          )}
+          {pauseReasonItems.length > 0 && (
+            <section className="review-session-notes review-pause-reasons" aria-labelledby="review-pause-heading">
+              <span className="card-kicker">{t(copy.pausePatterns)}</span>
+              <h2 id="review-pause-heading">{t(copy.pauseHeading)}</h2>
+              {pauseReasonItems.map((item) => <article key={item.id}><span>{t(strings.focusGuidance[item.reason])}</span><p>{t(copy.pauseDetail)}</p></article>)}
+            </section>
+          )}
+          <section className="review-carry-card" aria-labelledby="review-carry-heading">
+            <div className="review-carry-heading">
+              <div>
+                <span className="card-kicker">{t(copy.carry.kicker)}</span>
+                <h2 id="review-carry-heading">{t(copy.carry.heading)}</h2>
+                <p>{t(copy.carry.description)}</p>
+              </div>
+              <FormField required label={t(copy.carry.target)} control={<Input required aria-label={t(copy.carry.target)}
+                type="date" value={carryTargetDate} onChange={(event) => setCarryTargetOverride(event.target.value)} />} />
+              <FormField required label={t(copy.carry.reason)} control={<Select aria-label={t(copy.carry.reason)} value={carryReason} onChange={(event) => {
+                const option = carryReasons.find(({ value }) => value === event.currentTarget.value);
+                if (option) setCarryReason(option.value);
+              }} options={carryReasons.map(({ value, label }) => ({ value, label: t(label) }))} />} />
+            </div>
+            {carryTarget.data && <p className="review-carry-preview">{t(copy.carry.capacity, {
+              available: minutes(carryTarget.data.availableMinutes),
+              reserve: minutes(carryTarget.data.breathingRoomMinutes),
+            })}</p>}
+            {carryCandidates.isLoading && <p role="status">{t(copy.carry.loading)}</p>}
+            {carryCandidates.isError && <p role="alert">{t(copy.carry.unavailable)}</p>}
+            {carryCandidates.isSuccess && carryAllocations.length === 0 && <EmptyState className="planner-empty-state" title={t(copy.carry.empty)} />}
+            {carryAllocations.length > 0 && <div className="review-carry-list">{carryAllocations.map((allocation) => (
+              <article key={allocation.id}>
+                <div>
+                  <strong id={`review-carry-title-${allocation.id}`} dir="auto">{allocation.title}</strong>
+                  <span><bdi>{allocation.dated ? t(strings.schedulePlanning.withoutStart) : clock(allocation.startMinutes)}</bdi> · {minutes(allocation.durationMinutes)}</span>
+                </div>
+                {allocation.locked ? <span>{t(strings.schedulePlanning.locked)}</span> : (
+                  <Button
+                    type="button" className="quiet-action" variant="secondary"
+                    aria-describedby={`review-carry-title-${allocation.id}`}
+                    onClick={() => carryMutation.mutate({ sourceDate: localDate, input: {
+                      allocationId: allocation.id, targetLocalDate: carryTargetDate,
+                      startMinutes: allocation.startMinutes, reasonCode: carryReason,
+                    } })}
+                    disabled={carryMutation.isPending || !carryTargetDate} pending={carryMutation.isPending} pendingLabel={t(copy.carry.moving)}
+                  >{t(copy.carry.move)}</Button>
+                )}
+              </article>
+            ))}</div>}
+            {carryFeedback?.localDate === localDate && <p role="status" className="review-carry-message">{t(carryFeedback.message)}</p>}
+          </section>
+        </>}
+        {localDate && <ReviewDayNotes key={localDate} localDate={localDate} visible={dayReady && Boolean(daySummary)} />}
+        {view === "week" && weekSummary && <>
+          <div className="review-summary-grid">
+            <article className="review-summary-planned">
+              <span className="card-kicker">{t(copy.plannedTime)}</span>
+              <strong>{minutes(weekSummary.plannedMinutes)}</strong>
+              <p>{t(copy.plannedIntro)}</p>
+            </article>
+            <article className="review-summary-recorded">
+              <span className="card-kicker">{t(copy.recordedTime)}</span>
+              <strong>{minutes(weekSummary.recordedActiveMinutes)}</strong>
+              <p>{t(copy.recordedIntro)}</p>
+            </article>
+            <article className="review-summary-sessions">
+              <span className="card-kicker">{t(copy.focusSessions)}</span>
+              <strong>{formatNumber(weekSummary.focusSessionCount)}</strong>
+              <p>{t(copy.focusIntro)}</p>
+            </article>
+          </div>
+          {!isMobile && <LibraryStringsProvider translate={(key, fallback) =>
+            key === "data-display.data-table.data-table-content" ? t(copy.tableContent) : fallback
+          }>
+            <DataTable
+              className="review-week-table"
+              rows={weekSummary.days}
+              columns={[
+                { id: "day", header: t(copy.day), accessor: (day) => date(day.localDate), sortValue: (day) => day.localDate },
+                { id: "planned", header: t(copy.planned), accessor: (day) => minutes(day.plannedMinutes), sortValue: (day) => Number(day.plannedMinutes) },
+                { id: "recorded", header: t(copy.recorded), accessor: (day) => minutes(day.recordedActiveMinutes), sortValue: (day) => Number(day.recordedActiveMinutes) },
+                { id: "sessions", header: t(copy.sessions), accessor: (day) => formatNumber(day.focusSessionCount), sortValue: (day) => Number(day.focusSessionCount) },
+              ]}
+              getRowKey={(day) => day.localDate}
+              caption={t(copy.activityByDay)}
+              sortLabel={(column) => t(copy.sortBy, { column })}
+              emptyMessage={t(copy.emptyWeek)}
+              emptyDetail=""
+              hideQueryControls
+              hideDensityControl
+              density="compact"
+              tableTestId="review-week-table"
+            />
+          </LibraryStringsProvider>}
+          {isMobile && <div className="review-week-cards" role="group" aria-label={t(copy.activityByDay)}>
+            {weekSummary.days.map((day) => {
+              const delta = day.recordedActiveMinutes - day.plannedMinutes;
+              const formattedDelta = formatNumber(delta, { signDisplay: "always" });
+              return (
+                <article key={day.localDate}>
+                  <div><strong>{date(day.localDate)}</strong><span>{t(copy.sessionCount, { count: formatNumber(day.focusSessionCount) })}</span></div>
+                  <dl>
+                    <div><dt>{t(copy.planned)}</dt><dd>{minutes(day.plannedMinutes)}</dd></div>
+                    <div><dt>{t(copy.recorded)}</dt><dd>{minutes(day.recordedActiveMinutes)}</dd></div>
+                    <div><dt>{t(copy.delta)}</dt><dd className={delta >= 0n ? "variance-positive" : "variance-unknown"}>
+                      {t(strings.capacityAccounting.minutes, { minutes: formattedDelta })}
+                    </dd></div>
+                  </dl>
+                </article>
+              );
+            })}
+            {weekSummary.days.length === 0 && <p>{t(copy.emptyWeek)}</p>}
+          </div>}
+          <div className="review-honesty-card">
+            <span className="card-kicker">{t(copy.coverage)}</span>
+            <p>{t(copy.weeklyCoverage)}</p>
+            <p className="review-unknown">{t(copy.weeklyUnknown, { goals: formatNumber(weekSummary.activeGoalCount) })}</p>
+          </div>
+          <EvidenceInsight planned={weekSummary.plannedMinutes} recorded={weekSummary.recordedActiveMinutes} />
+        </>}
+        <ReviewLearning />
       </section>
-      <section className="review-reflection-card" aria-labelledby="review-reflection-heading">
-        <div><span className="card-kicker">OPTIONAL REFLECTION</span><h2 id="review-reflection-heading">What did you learn?</h2><p>Keep the observation, not a forced conclusion. This note is saved for {localDate}.</p></div>
-      <div className="reflection-prompts" aria-label="Guided reflection prompts"><span>What felt easier than expected?</span><span>Where did the plan ask too much?</span><span>What will you protect tomorrow?</span></div><Textarea aria-label="Daily reflection" value={reflectionText} onChange={(event) => setReflectionText(event.target.value)} maxLength={4000} placeholder="A small observation about energy, focus, or what to try next…" />
-        <div className="review-reflection-footer"><span>{reflectionText.length}/4000</span><Button type="button" onClick={() => reflectionMutation.mutate()} disabled={reflectionMutation.isPending || reflectionText.trim() === ""} pending={reflectionMutation.isPending} pendingLabel="Saving…">Save reflection</Button></div>
-        {reflectionMutation.isSuccess && <p role="status">Reflection saved.</p>}
-        {reflectionMutation.isError && <p role="alert">Reflection could not be saved.</p>}
-      </section>
-      <section className="review-win-card" aria-labelledby="review-win-heading">
-        <div><span className="card-kicker">POSITIVE SIGNAL</span><h2 id="review-win-heading">What deserves to be remembered?</h2><p>A small win or gratitude line keeps the review connected to what worked.</p></div>
-        <Input aria-label="Daily win" value={winText} onChange={(event) => setWinText(event.target.value)} maxLength={500} placeholder="A moment, choice, or result worth carrying forward…" />
-        <div className="review-reflection-footer"><span>{winText.length}/500</span><Button type="button" onClick={() => winMutation.mutate()} disabled={winMutation.isPending || winText.trim() === ""} pending={winMutation.isPending} pendingLabel="Saving…">Save win</Button></div>
-        {winMutation.isSuccess && <p role="status">Win saved.</p>}
-        {winMutation.isError && <p role="alert">Win could not be saved.</p>}
-      </section>
-    </>}
-    {view === "week" && weekly.data && <>
-      <div className="review-summary-grid"><article className="review-summary-planned"><span className="card-kicker">PLANNED TIME</span><strong>{Number(weekly.data.plannedMinutes)} min</strong><p>Accepted calendar allocations.</p></article><article className="review-summary-recorded"><span className="card-kicker">RECORDED ACTIVE TIME</span><strong>{Number(weekly.data.recordedActiveMinutes)} min</strong><p>Focus sessions and manual actuals.</p></article><article className="review-summary-sessions"><span className="card-kicker">FOCUS SESSIONS</span><strong>{Number(weekly.data.focusSessionCount)}</strong><p>Sessions with a recorded start.</p></article></div>
-      {!isMobile && <DataTable
-        className="review-week-table"
-        rows={weekly.data.days}
-        columns={[
-          { id: "day", header: "Day", accessor: (day) => day.localDate, sortValue: (day) => day.localDate },
-          { id: "planned", header: "Planned", accessor: (day) => `${Number(day.plannedMinutes)} min`, sortValue: (day) => Number(day.plannedMinutes) },
-          { id: "recorded", header: "Recorded", accessor: (day) => `${Number(day.recordedActiveMinutes)} min`, sortValue: (day) => Number(day.recordedActiveMinutes) },
-          { id: "sessions", header: "Sessions", accessor: (day) => Number(day.focusSessionCount), sortValue: (day) => Number(day.focusSessionCount) },
-        ]}
-        getRowKey={(day) => day.localDate}
-        caption="Planned and recorded activity by day"
-        hideQueryControls
-        hideDensityControl
-        density="compact"
-        tableTestId="review-week-table"
-      />}
-      {isMobile && <div className="review-week-cards" aria-label="Planned and recorded activity by day">{weekly.data.days.map((day) => { const delta = Number(day.recordedActiveMinutes) - Number(day.plannedMinutes); return <article key={day.localDate}><div><strong>{day.localDate}</strong><span>{Number(day.focusSessionCount)} sessions</span></div><dl><div><dt>Planned</dt><dd>{Number(day.plannedMinutes)} min</dd></div><div><dt>Recorded</dt><dd>{Number(day.recordedActiveMinutes)} min</dd></div><div><dt>Δ</dt><dd className={delta >= 0 ? "variance-positive" : "variance-unknown"}>{delta >= 0 ? "+" : ""}{delta} min</dd></div></dl></article>; })}</div>}
-      <div className="review-honesty-card"><span className="card-kicker">COVERAGE</span><p>{weekly.data.coverageNote}</p><p className="review-unknown">Active goals: {Number(weekly.data.activeGoalCount)} · Unrecorded time: unknown</p></div>
-      <EvidenceInsight planned={Number(weekly.data.plannedMinutes)} recorded={Number(weekly.data.recordedActiveMinutes)} />
-    </>}
-  </section></ObservatoryScene>;
+    </ObservatoryScene>
+  );
 }
 
-function clock(minutes: number): string { return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`; }
+type ReviewNoteInput = { localDate: string; text: string };
 
-function addDays(localDate: string, days: number): string {
-  const date = new Date(`${localDate}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return formatLocalDate(date);
+function useReviewNote<Note extends { text: string }>(
+  kind: "reflection" | "win",
+  localDate: string,
+  enabled: boolean,
+  fetchNote: (date: string) => Promise<Note>,
+  saveNote: (input: ReviewNoteInput) => Promise<Note>,
+) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<string | null>(null);
+  const queryKey = ["review", kind, localDate];
+  const note = useQuery({ enabled, queryKey, queryFn: () => fetchNote(localDate) });
+  const mutation = useMutation({
+    mutationFn: saveNote,
+    onSuccess: async (saved, submitted) => {
+      const submittedKey = ["review", kind, submitted.localDate];
+      await queryClient.cancelQueries({ queryKey: submittedKey, exact: true });
+      queryClient.setQueryData(submittedKey, saved);
+      setDraft((current) => current === submitted.text ? null : current);
+    },
+  });
+  const text = draft ?? note.data?.text ?? "";
+  return {
+    text,
+    setDraft,
+    save: () => mutation.mutate({ localDate, text }),
+    pending: mutation.isPending,
+    saved: mutation.isSuccess && draft === null,
+    failed: mutation.isError,
+  };
 }
 
-function mondayLocalDate(localDate: string): string {
-  const date = new Date(`${localDate}T12:00:00`);
-  const offset = (date.getDay() + 6) % 7;
-  date.setDate(date.getDate() - offset);
-  return formatLocalDate(date);
+function ReviewDayNotes({ localDate, visible }: { localDate: string; visible: boolean }) {
+  const { t, i18n } = useTranslation();
+  const reflection = useReviewNote("reflection", localDate, visible, fetchReflection, saveReflection);
+  const win = useReviewNote("win", localDate, visible, fetchWin, saveWin);
+  if (!visible) return null;
+
+  const date = scheduleDateLabel(localDate, new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" }));
+  const reflectionLimit = 4000;
+  const winLimit = 500;
+  return <>
+    <section className="review-reflection-card" aria-labelledby="review-reflection-heading">
+      <div>
+        <span className="card-kicker">{t(copy.reflection.kicker)}</span>
+        <h2 id="review-reflection-heading">{t(copy.reflection.heading)}</h2>
+        <p>{t(copy.reflection.description, { date })}</p>
+      </div>
+      <div className="reflection-prompts" role="group" aria-label={t(copy.reflection.prompts)}>
+        <span>{t(copy.reflection.easier)}</span>
+        <span>{t(copy.reflection.tooMuch)}</span>
+        <span>{t(copy.reflection.protect)}</span>
+      </div>
+      <Textarea dir="auto" aria-label={t(copy.reflection.label)} value={reflection.text}
+        onChange={(event) => reflection.setDraft(event.target.value)} maxLength={reflectionLimit} placeholder={t(copy.reflection.placeholder)} />
+      <div className="review-reflection-footer">
+        <span>{t(copy.noteLength, { length: formatNumber(reflection.text.length), limit: formatNumber(reflectionLimit, { useGrouping: false }) })}</span>
+        <Button type="button" onClick={reflection.save} disabled={reflection.pending || reflection.text.trim() === ""}
+          pending={reflection.pending} pendingLabel={t(copy.saving)}>{t(copy.reflection.save)}</Button>
+      </div>
+      {reflection.saved && <p role="status">{t(copy.reflection.saved)}</p>}
+      {reflection.failed && <p role="alert">{t(copy.reflection.failed)}</p>}
+    </section>
+    <section className="review-win-card" aria-labelledby="review-win-heading">
+      <div>
+        <span className="card-kicker">{t(copy.win.kicker)}</span>
+        <h2 id="review-win-heading">{t(copy.win.heading)}</h2>
+        <p>{t(copy.win.description)}</p>
+      </div>
+      <Input dir="auto" aria-label={t(copy.win.label)} value={win.text} onChange={(event) => win.setDraft(event.target.value)}
+        maxLength={winLimit} placeholder={t(copy.win.placeholder)} />
+      <div className="review-reflection-footer">
+        <span>{t(copy.noteLength, { length: formatNumber(win.text.length), limit: formatNumber(winLimit) })}</span>
+        <Button type="button" onClick={win.save} disabled={win.pending || win.text.trim() === ""}
+          pending={win.pending} pendingLabel={t(copy.saving)}>{t(copy.win.save)}</Button>
+      </div>
+      {win.saved && <p role="status">{t(copy.win.saved)}</p>}
+      {win.failed && <p role="alert">{t(copy.win.failed)}</p>}
+    </section>
+  </>;
 }
 
-function formatLocalDate(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function clock(minutes: number): string {
+  return formatDate(minutes * 60_000, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+}
+
+function reviewWeekStart(localDate: string, startsSunday: boolean): string {
+  if (!localDate) return "";
+  const day = new Date(`${localDate}T00:00:00Z`).getUTCDay();
+  const daysSinceStart = startsSunday ? day : (day + 6) % 7;
+  return scheduleEndDate(localDate, 1 - daysSinceStart);
 }

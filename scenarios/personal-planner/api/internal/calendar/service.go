@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -15,6 +16,8 @@ type Service interface {
 	PreviewSchedule(context.Context, SchedulePreviewInput) (ScheduleProposal, error)
 	ApplyScheduleProposal(context.Context, ApplyScheduleProposalInput) ([]Allocation, error)
 	CarryForward(context.Context, CarryForwardInput) (Allocation, error)
+	ChangeAllocation(context.Context, ChangeAllocationInput) ([]Allocation, error)
+	UndoProposal(context.Context, UndoProposalInput) (UndoProposalResult, error)
 	ListRoutines(context.Context) ([]Routine, error)
 	CreateRoutine(context.Context, CreateRoutineInput) (Routine, error)
 	ListRoutineOccurrences(context.Context, string, string) ([]RoutineOccurrence, error)
@@ -56,10 +59,10 @@ func (s *service) CreateRoutine(ctx context.Context, in CreateRoutineInput) (Rou
 		}
 		seen[day] = true
 	}
-	if in.StartMinute < 0 || in.StartMinute >= 1440 {
+	if !validRoutineStartMinute(int64(in.StartMinute)) {
 		return Routine{}, ErrInvalidAllocation{"start_minute", "must be within the day"}
 	}
-	if in.DurationMinutes <= 0 || in.StartMinute+in.DurationMinutes > 1440 {
+	if in.DurationMinutes <= 0 || in.DurationMinutes > 1440-in.StartMinute {
 		return Routine{}, ErrInvalidAllocation{"duration_minutes", "must fit within the day"}
 	}
 	if in.Kind == "flexible" && (in.FrequencyPerWeek < 1 || in.FrequencyPerWeek > len(in.Weekdays)) {
@@ -104,13 +107,17 @@ func (s *service) RescheduleRoutineOccurrence(ctx context.Context, routineID, lo
 	if _, err := time.Parse("2006-01-02", localDate); err != nil {
 		return ErrInvalidAllocation{"local_date", "must be YYYY-MM-DD"}
 	}
-	if startMinute < 0 || startMinute > 1439 {
+	if !validRoutineStartMinute(startMinute) {
 		return ErrInvalidAllocation{"start_minute", "must be within the day"}
 	}
 	if expectedRevision <= 0 {
 		return ErrInvalidAllocation{"expected_revision", "must be positive"}
 	}
 	return s.repo.RescheduleRoutineOccurrence(ctx, routineID, localDate, int(startMinute), expectedRevision)
+}
+
+func validRoutineStartMinute(minute int64) bool {
+	return minute >= 0 && minute < 1440
 }
 
 type service struct{ repo Repository }
@@ -131,11 +138,11 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Allocation, error
 	if strings.TrimSpace(in.WorkItemID) == "" {
 		return Allocation{}, ErrInvalidAllocation{"work_item_id", "required"}
 	}
-	if len(in.LocalDate) != 10 {
+	if _, err := time.Parse("2006-01-02", in.LocalDate); err != nil {
 		return Allocation{}, ErrInvalidAllocation{"local_date", "must be YYYY-MM-DD"}
 	}
-	if in.StartMinutes < 0 || in.StartMinutes >= 1440 {
-		return Allocation{}, ErrInvalidAllocation{"start_minutes", "must be within the day"}
+	if in.StartMinutes < 0 || in.StartMinutes >= 1440 || in.Dated && in.StartMinutes != 0 {
+		return Allocation{}, ErrInvalidAllocation{"start_minutes", "timed work must begin within the day; dated work has no start time"}
 	}
 	if in.DurationMinutes <= 0 || in.DurationMinutes > 480 {
 		return Allocation{}, ErrInvalidAllocation{"duration_minutes", "must be between 1 and 480"}
@@ -143,12 +150,7 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Allocation, error
 	if in.StartMinutes+in.DurationMinutes > 1440 {
 		return Allocation{}, ErrInvalidAllocation{"duration_minutes", "must fit within the day"}
 	}
-	a, err := s.repo.WorkItem(ctx, in.WorkItemID)
-	if err != nil {
-		return Allocation{}, err
-	}
-	a.LocalDate, a.StartMinutes, a.DurationMinutes = in.LocalDate, in.StartMinutes, in.DurationMinutes
-	return s.repo.Create(ctx, a)
+	return s.repo.Create(ctx, in)
 }
 
 func (s *service) Preview(ctx context.Context, in PreviewInput) (PlacementProposal, error) {
@@ -184,23 +186,39 @@ func (s *service) ApplyProposal(ctx context.Context, in ApplyProposalInput) (All
 }
 
 func (s *service) PreviewSchedule(ctx context.Context, in SchedulePreviewInput) (ScheduleProposal, error) {
+	if err := validateSchedulePreview(in, 200, 28); err != nil {
+		return ScheduleProposal{}, err
+	}
+	return s.repo.PreviewSchedule(ctx, in)
+}
+
+func validateSchedulePreview(in SchedulePreviewInput, itemLimit, dayLimit int) error {
 	if _, err := time.Parse("2006-01-02", in.LocalDate); err != nil {
-		return ScheduleProposal{}, ErrInvalidAllocation{"local_date", "must be YYYY-MM-DD"}
+		return ErrInvalidAllocation{"local_date", "must be YYYY-MM-DD"}
 	}
 	if in.StartMinutes < 0 || in.StartMinutes >= 1440 {
-		return ScheduleProposal{}, ErrInvalidAllocation{"start_minutes", "must be within the day"}
+		return ErrInvalidAllocation{"start_minutes", "must be within the day"}
 	}
-	if len(in.WorkItemIDs) == 0 || len(in.WorkItemIDs) > 20 {
-		return ScheduleProposal{}, ErrInvalidAllocation{"work_item_ids", "must contain between 1 and 20 items"}
+	if in.HorizonDays < 0 || in.HorizonDays > dayLimit {
+		return ErrInvalidAllocation{"horizon_days", fmt.Sprintf("must be between 1 and %d days", dayLimit)}
 	}
-	seen := map[string]bool{}
+	if len(in.WorkItemIDs) == 0 || len(in.WorkItemIDs) > itemLimit {
+		return ErrInvalidAllocation{"work_item_ids", fmt.Sprintf("must contain between 1 and %d items", itemLimit)}
+	}
+	seen := make(map[string]bool, len(in.WorkItemIDs))
 	for _, id := range in.WorkItemIDs {
 		if strings.TrimSpace(id) == "" || seen[id] {
-			return ScheduleProposal{}, ErrInvalidAllocation{"work_item_ids", "must contain unique non-empty ids"}
+			return ErrInvalidAllocation{"work_item_ids", "must contain unique non-empty ids"}
 		}
 		seen[id] = true
 	}
-	return s.repo.PreviewSchedule(ctx, in)
+	for _, policy := range in.WorkPolicies {
+		if !seen[policy.WorkItemID] || policy.MinimumChunkMinutes < 0 || policy.MinimumChunkMinutes > 480 || policy.SetupMinutes < 0 || policy.SetupMinutes > 120 {
+			return ErrInvalidAllocation{"work_policies", "each policy must name a distinct requested item, with minimum chunk 0–480 and setup 0–120 minutes"}
+		}
+		delete(seen, policy.WorkItemID)
+	}
+	return nil
 }
 
 func (s *service) ApplyScheduleProposal(ctx context.Context, in ApplyScheduleProposalInput) ([]Allocation, error) {

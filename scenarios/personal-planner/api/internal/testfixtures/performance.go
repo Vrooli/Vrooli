@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/identity"
 )
 
 func Enabled(development, forceTest bool) bool { return development || forceTest }
@@ -78,6 +79,11 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 			http.Error(w, "test lease changed during request setup", http.StatusConflict)
 			return
 		}
+		owner, _ := identity.PrincipalFromContext(r.Context())
+		if !owner.IsHuman() {
+			http.Error(w, "the test workspace requires a verified owner", http.StatusForbidden)
+			return
+		}
 		var request referenceScaleRequest
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 256))
 		decoder.DisallowUnknownFields()
@@ -104,7 +110,7 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 			http.Error(w, "test lease changed during transaction setup", http.StatusConflict)
 			return
 		}
-		counts, fingerprint, err := seedReferenceScale(r.Context(), tx, anchor)
+		counts, fingerprint, err := seedReferenceScale(r.Context(), tx, anchor, owner.Subject)
 		if err != nil {
 			_ = tx.Rollback()
 			http.Error(w, "reference fixture setup failed", http.StatusInternalServerError)
@@ -132,7 +138,7 @@ func ReferenceScaleHandler(routed *database.RoutedDB) http.Handler {
 	})
 }
 
-func seedReferenceScale(ctx context.Context, tx *sql.Tx, anchor time.Time) (referenceScaleCounts, string, error) {
+func seedReferenceScale(ctx context.Context, tx *sql.Tx, anchor time.Time, ownerSubject string) (referenceScaleCounts, string, error) {
 	const (
 		workCount       = 1000
 		eventCount      = 10000
@@ -144,7 +150,9 @@ func seedReferenceScale(ctx context.Context, tx *sql.Tx, anchor time.Time) (refe
 	for _, statement := range []string{
 		`DELETE FROM manual_actuals WHERE id LIKE 'p1-reference-scale-v1-actual-%'`,
 		`DELETE FROM calendar_allocations WHERE id LIKE 'p1-reference-scale-v1-allocation-%'`,
+		`DELETE FROM calendar_event_owners WHERE event_id LIKE 'p1-reference-scale-v1-event-%'`,
 		`DELETE FROM calendar_events WHERE id LIKE 'p1-reference-scale-v1-event-%'`,
+		`DELETE FROM goal_owners WHERE goal_id = 'p1-reference-scale-v1-goal'`,
 		`DELETE FROM goals WHERE id = 'p1-reference-scale-v1-goal'`,
 		`DELETE FROM work_items WHERE id LIKE 'p1-reference-scale-v1-work-%'`,
 	} {
@@ -159,10 +167,16 @@ func seedReferenceScale(ctx context.Context, tx *sql.Tx, anchor time.Time) (refe
 	if err := seedEvents(ctx, tx, h, anchor); err != nil {
 		return counts, "", err
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO calendar_event_owners (event_id,owner_subject) SELECT id,? FROM calendar_events WHERE id LIKE ?`, ownerSubject, prefix+"event-%"); err != nil {
+		return counts, "", err
+	}
 	if err := seedAllocationsAndActuals(ctx, tx, h, anchor); err != nil {
 		return counts, "", err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO goals (id,title,purpose,status,progress_method,progress_basis_points,target_basis_points,target_date,completed_date,created_at,updated_at,revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, prefix+"goal", "P1 Reference outcome", "Fixed test fixture", "active", "manual", 0, 10000, nil, nil, anchor.Unix(), anchor.Unix(), 1); err != nil {
+		return counts, "", err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO goal_owners (goal_id,owner_subject) VALUES (?,?)`, prefix+"goal", ownerSubject); err != nil {
 		return counts, "", err
 	}
 	writeFingerprint(h, "goal", prefix+"goal", "P1 Reference outcome", "Fixed test fixture", "active", "manual", "0", "10000", anchor.Format("2006-01-02"))

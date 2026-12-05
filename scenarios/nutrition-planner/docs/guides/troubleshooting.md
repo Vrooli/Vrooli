@@ -88,14 +88,14 @@ non-API command, force a rebuild:
 make setup   # rebuilds CLI from sources
 ```
 
-### The registered hostname prompts for sign-in
+### The local UI cannot reach its API
 
-Nooch serves its workspaces without sign-in. Compare a fresh browser session at
-the local UI with the registered hostname. Run `nutrition-planner workspace list`
-to verify the local API reads the existing workspace. If the result only fails
-at the hostname, check that its route points to the current Nooch UI and review
-the Nooch-specific edge configuration. See the
-[deployment access contract](../operations/DEPLOYMENT.md).
+Nooch is a local-only app and does not provide sign-in or remote access control.
+Open it through the scenario lifecycle's local URL and check both UI and API
+health. Do not expose the listener through a public hostname. Run
+`nutrition-planner status` for the local API health and
+`nutrition-planner recipe list` to confirm the local dataset is available. See
+the [local deployment boundary](../operations/DEPLOYMENT.md).
 
 ### Settings "data health" shows a parse error
 

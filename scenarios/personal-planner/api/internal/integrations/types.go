@@ -8,7 +8,8 @@ import (
 type Connection struct {
 	ID, Provider, DisplayName, SourceKind, Status, HealthMessage string
 	ReadOnly                                                     bool
-	CalendarCount, ImportedEventCount, BusyMinutes               int
+	CalendarCount, ImportedEventCount                            int32
+	BusyMinutes                                                  int64
 	Revision                                                     int64
 	LastSyncAt                                                   time.Time
 }

@@ -37,7 +37,7 @@ func TestGoogleAdapterListsCalendarsAndNormalizesEvents(t *testing.T) {
 	if err != nil || len(calendars) != 2 {
 		t.Fatalf("calendars=%#v err=%v", calendars, err)
 	}
-	page, err := adapter.ListEvents(context.Background(), "work", "")
+	page, err := adapter.ListEvents(context.Background(), "work", "", CalendarWindow{})
 	if err != nil || page.NextSyncToken != "cursor-1" || len(page.Events) != 3 {
 		t.Fatalf("page=%#v err=%v", page, err)
 	}
@@ -54,7 +54,7 @@ func TestGoogleAdapterTreatsGoneAsFullReset(t *testing.T) {
 	defer server.Close()
 	adapter := NewGoogleAdapter(server.Client(), "token")
 	adapter.baseURL = server.URL
-	page, err := adapter.ListEvents(context.Background(), "work", "expired")
+	page, err := adapter.ListEvents(context.Background(), "work", "expired", CalendarWindow{})
 	if !strings.Contains(err.Error(), "full resync") || !page.ResetRequired {
 		t.Fatalf("page=%#v err=%v", page, err)
 	}

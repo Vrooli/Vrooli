@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS artwork_jobs (
   UNIQUE (workspace_id, fingerprint)
 );
 
+CREATE TABLE IF NOT EXISTS artwork_job_prompt_configs (
+  job_id TEXT PRIMARY KEY REFERENCES artwork_jobs(id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  snapshot TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_artwork_jobs_workspace ON artwork_jobs(workspace_id, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_artwork_active_target
   ON artwork_jobs(workspace_id, recipe_id, recipe_revision, kind, appearance)

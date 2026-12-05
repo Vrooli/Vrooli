@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CollectionPage } from "@vrooli/react-component-library/CollectionPage/1";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { Ellipsis } from "lucide-react";
 import { strings } from "../../consts/strings";
@@ -100,6 +101,7 @@ export function MealsPage() {
   const [routineReview, setRoutineReview] = useState<RoutineCaptureReview>();
   const [routineSaving, setRoutineSaving] = useState(false);
   const [routineSaved, setRoutineSaved] = useState<Recipe[]>([]);
+  const [routineError, setRoutineError] = useState("");
   const [ingredients, setIngredients] = useState<Recipe["ingredients"]>([]);
   const [canonicalYield, setCanonicalYield] = useState("");
   const [catalog, setCatalog] = useState<CatalogRevision[]>([]);
@@ -111,9 +113,13 @@ export function MealsPage() {
   const [importedSource, setImportedSource] = useState<SelectedImport>();
   const [captureVersion, setCaptureVersion] = useState(0);
   const draftSaveKey = useRef<string>();
+  const routineSaveKeys = useRef(new Map<string, { key: string; storageKey?: string }>());
+  const routineSaveInFlight = useRef(false);
   const captureHeading = useRef<HTMLHeadingElement>(null);
   const collectionHeading = useRef<HTMLHeadingElement>(null);
   const returnToCollection = useRef(false);
+  const routineWasOpen = useRef(capturingRoutine);
+  const collectionScrollBeforeRoutine = useRef<number>();
   const notesInput = useRef<HTMLTextAreaElement>(null);
   const savedNotice = useRef<HTMLDivElement>(null);
   const savedCardHeading = useRef<HTMLHeadingElement>(null);
@@ -136,6 +142,22 @@ export function MealsPage() {
   useEffect(() => {
     if (correctingSource) notesInput.current?.focus();
   }, [correctingSource]);
+
+  useEffect(() => {
+    const wasOpen = routineWasOpen.current;
+    routineWasOpen.current = capturingRoutine;
+    if (!wasOpen || capturingRoutine) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = collectionHeading.current;
+      const scrollRegion = heading?.closest("main");
+      if (scrollRegion && collectionScrollBeforeRoutine.current !== undefined) {
+        scrollRegion.scrollTop = collectionScrollBeforeRoutine.current;
+      }
+      heading?.focus({ preventScroll: true });
+      collectionScrollBeforeRoutine.current = undefined;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [capturingRoutine]);
 
   useEffect(() => {
     if (focusedCapture) return;
@@ -292,7 +314,7 @@ export function MealsPage() {
   function cancelCapture() {
     returnToCollection.current = true;
     closeCapture();
-    if (hash === "#meal-name") navigate({ pathname, search }, { replace: true });
+    if (hash === "#meal-name") void navigate({ pathname, search }, { replace: true });
   }
 
   async function save(publishDraft = false) {
@@ -353,7 +375,7 @@ export function MealsPage() {
       focusedSelection.current = undefined;
       const returned = new URLSearchParams(search);
       returned.set("selected", recipe.id);
-      navigate({ pathname, search: `?${returned}` }, { replace: true, flushSync: true });
+      void navigate({ pathname, search: `?${returned}` }, { replace: true, flushSync: true });
       setState("saved");
     } catch (err: unknown) {
       setCaptureError(err instanceof Error ? err.message : t(strings.meals.saveFailed));
@@ -373,27 +395,52 @@ export function MealsPage() {
   }
 
   async function saveRoutineDrafts() {
-    if (!routineReview || !workspaceId || !routineReview.meals.length) return;
-    setRoutineSaving(true); setError(""); setRoutineSaved([]);
+    if (!routineReview || !workspaceId || !routineReview.meals.length || routineSaveInFlight.current) return;
+    routineSaveInFlight.current = true;
+    setRoutineSaving(true); setRoutineError(""); setRoutineSaved([]);
     try {
       const created: Recipe[] = [];
       for (const meal of routineReview.meals) {
+        const request = JSON.stringify([workspaceId, meal.id, meal.name, routineReview.sourceText]);
+        let savedKey = routineSaveKeys.current.get(request);
+        if (!savedKey) {
+          let storageKey: string | undefined;
+          let storedKey: string | null = null;
+          try {
+            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(request));
+            storageKey = `nooch:routine-save:${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+            storedKey = sessionStorage.getItem(storageKey);
+          } catch {
+            // Storage or Web Crypto may be unavailable; retries still work while this page is open.
+          }
+          savedKey = { key: storedKey || crypto.randomUUID(), storageKey };
+          routineSaveKeys.current.set(request, savedKey);
+          if (storageKey) {
+            try { sessionStorage.setItem(storageKey, savedKey.key); } catch { /* Storage is optional. */ }
+          }
+        }
         created.push(await createRecipe({
           workspaceId,
           name: meal.name,
           notes: routineReview.sourceText,
           originalText: routineReview.sourceText,
           sourceType: "manual",
+          idempotencyKey: savedKey.key,
         }));
       }
       const refreshed = await listRecipes(workspaceId);
       setRecipes(refreshed);
       setRoutineSaved(created);
+      for (const savedKey of routineSaveKeys.current.values()) {
+        if (savedKey.storageKey) {
+          try { sessionStorage.removeItem(savedKey.storageKey); } catch { /* Storage is optional. */ }
+        }
+      }
+      routineSaveKeys.current.clear();
       setState("saved");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t(strings.meals.routineSaveFailed));
-      setState("error");
-    } finally { setRoutineSaving(false); }
+      setRoutineError(err instanceof Error ? err.message : t(strings.meals.routineSaveFailed));
+    } finally { routineSaveInFlight.current = false; setRoutineSaving(false); }
   }
 
   const originalSource = editingRecipe?.originalText || importedSource?.source.originalText || failedExtractionSource || assistedSource;
@@ -437,7 +484,7 @@ export function MealsPage() {
     return <ComposeMeal recipes={recipes} workspaceId={workspaceId} back={collectionRoute} onSaved={(recipe) => {
       setRecipes((current) => [recipe, ...current.filter((item) => item.id !== recipe.id)]);
       const context = new URLSearchParams({ workspace: workspaceId, return: collectionRoute.pathname + collectionRoute.search });
-      navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision}?${context}`, { replace: true });
+      void navigate(`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision}?${context}`, { replace: true });
     }} />;
   }
 
@@ -449,16 +496,16 @@ export function MealsPage() {
         <Menu>
           <MenuTrigger aria-label={t(strings.meals.tools)}><Ellipsis aria-hidden="true" /></MenuTrigger>
           <MenuContent>
-            <MenuItem onSelect={() => navigate("/meals/explore")}>{t(strings.meals.exploreMeals)}</MenuItem>
-            <MenuItem onSelect={() => navigate(composerRoute)}>{t(strings.mealComposition.title)}</MenuItem>
-            <MenuItem onSelect={() => { const next = new URLSearchParams(collectionParams); next.set("routine", "1"); navigate({ pathname, search: `?${next}` }); }}>{t(strings.meals.routineTitle)}</MenuItem>
+            <MenuItem onSelect={() => { void navigate("/meals/explore"); }}>{t(strings.meals.exploreMeals)}</MenuItem>
+            <MenuItem onSelect={() => { void navigate(composerRoute); }}>{t(strings.mealComposition.title)}</MenuItem>
+            <MenuItem onSelect={() => { collectionScrollBeforeRoutine.current = collectionHeading.current?.closest("main")?.scrollTop; const next = new URLSearchParams(collectionParams); next.set("routine", "1"); void navigate({ pathname, search: `?${next}` }); }}>{t(strings.meals.routineTitle)}</MenuItem>
           </MenuContent>
         </Menu>
         <Link to={captureRoute} className="meals-add-link">{t(strings.meals.addMeal)} <span aria-hidden="true">＋</span></Link>
       </div>
     </header>,
       filters: <div className="meals-tools">
-        <label className="meals-search" htmlFor="meal-search"><span aria-hidden="true">⌕</span><span className="sr-only">{t(strings.meals.searchLabel)}</span><input id="meal-search" type="search" value={query} onChange={(event) => updateCollectionParameter("q", event.target.value)} placeholder={t(strings.meals.searchHint)} /></label>
+        <SearchInput className="meals-search" id="meal-search" appearance="toolbar" shape="rounded" aria-label={t(strings.meals.searchLabel)} value={query} onValueChange={(value) => updateCollectionParameter("q", value)} placeholder={t(strings.meals.searchHint)} />
         <div className="meals-filters" role="group" aria-label={t(strings.meals.filterLabel)}>
           {mealFilters.map(([value, label]) => <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => updateCollectionParameter("status", value === "all" ? "" : value)}>{t(label)}</button>)}
         </div>
@@ -585,9 +632,11 @@ export function MealsPage() {
       <Link to={collectionRoute}>{t(strings.actions.cancel)}</Link>
       <h2 id="routine-capture-heading">{t(strings.meals.routineTitle)}</h2>
       <p>{t(strings.meals.routineHelp)}</p>
+      {(routineError || error) && <p role="alert" className="capture-notice capture-notice-error">{routineError || error}</p>}
+      {!workspaceId && state === "loading" && <p role="status">{t(strings.meals.workspaceLoading)}</p>}
       <label htmlFor="routine-source">{t(strings.meals.routineInput)}</label>
-      <textarea id="routine-source" value={routineText} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); }} placeholder={t(strings.meals.routineExample)} />
-      <button type="button" onClick={() => { setError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={!routineText.trim()}>{t(strings.meals.routineReviewAction)}</button>
+      <textarea id="routine-source" value={routineText} disabled={routineSaving} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); setRoutineError(""); }} placeholder={t(strings.meals.routineExample)} />
+      <button type="button" onClick={() => { setRoutineError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={routineSaving || !routineText.trim()}>{t(strings.meals.routineReviewAction)}</button>
       {routineReview && <div className="mt-4 space-y-3" aria-label={t(strings.meals.routineReviewRegion)}>
         <h3>{t(strings.meals.routineReviewTitle)}</h3>
         <p><strong>{t(strings.meals.routineOriginal)}</strong></p><pre className="whitespace-pre-wrap" data-testid="routine-source-preserved">{routineReview.sourceText}</pre>
@@ -597,14 +646,14 @@ export function MealsPage() {
               slot: mealSlotLabel(t, meal.slot, true),
               recurrence: meal.recurrence || t(strings.meals.routineRecurrenceMissing),
             })}</label>
-            <input id={`routine-meal-${meal.id}`} value={meal.name} onChange={(event) => setRoutineReview((current) => current ? ({ ...current, meals: current.meals.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) }) : current)} />
+            <input id={`routine-meal-${meal.id}`} value={meal.name} disabled={routineSaving} onChange={(event) => { setRoutineSaved([]); setRoutineReview((current) => current ? ({ ...current, meals: current.meals.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item) }) : current); }} />
             <p>{t(strings.meals.routineFoods, { foods: meal.foods.length ? meal.foods.join(", ") : t(strings.meals.routineNoFoods) })}</p>
           </li>)}
         </ul>
         {routineReview.supplements.length > 0 && <div><h4>{t(strings.meals.routineSupplements)}</h4><ul>{routineReview.supplements.map((item, index) => <li key={`${item}-${index}`}>{item} <span>{t(strings.meals.routineSupplementUnknown)}</span></li>)}</ul></div>}
         {routineReview.questions.length > 0 && <div><h4>{t(strings.meals.routineQuestions)}</h4><ul>{routineReview.questions.map((question, index) => <li key={index}>{routineQuestion(t, question)}</li>)}</ul></div>}
         <p>{t(strings.meals.routineSaveHelp)}</p>
-        <button type="button" onClick={() => void saveRoutineDrafts()} disabled={routineSaving || routineReview.meals.length === 0}>{routineSaving ? t(strings.meals.routineSaving) : t(strings.meals.routineSave)}</button>
+        <button type="button" onClick={() => void saveRoutineDrafts()} disabled={!workspaceId || routineSaving || routineSaved.length > 0 || routineReview.meals.length === 0}>{routineSaving ? t(strings.meals.routineSaving) : t(strings.meals.routineSave)}</button>
       </div>}
       {routineSaved.length > 0 && <div role="status" aria-label={t(strings.meals.routineSaved)}>
         <h3>{t(strings.meals.routineSavedTitle)}</h3>

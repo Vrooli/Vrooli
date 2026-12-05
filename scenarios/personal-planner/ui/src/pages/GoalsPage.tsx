@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Target } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -21,6 +22,11 @@ import { strings } from "../consts/strings";
 
 export function GoalsPage() {
   const { t } = useTranslation();
+  const { key: locationKey } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const goalId = searchParams.get("goal");
+  const milestoneId = searchParams.get("milestone");
+  const hasSelection = goalId !== null || milestoneId !== null;
   const queryClient = useQueryClient();
   const { isMobile } = useBreakpoint();
   const goals = useQuery({ queryKey: ["goals"], queryFn: fetchGoals });
@@ -39,7 +45,21 @@ export function GoalsPage() {
   const activeGoals = goals.data?.filter((goal) => goal.status === "active").length ?? 0;
   const completedGoals = goals.data?.filter((goal) => goal.status === "complete").length ?? 0;
   const milestoneDrivenGoals = goals.data?.filter((goal) => goal.progressMethod === "milestones").length ?? 0;
-  const visibleGoals = goals.data?.filter((goal) => filter === "all" || (filter === "completed" ? goal.status === "complete" : goal.status !== "complete")) ?? [];
+  const selectedGoal = goals.data?.find((goal) => goal.id === goalId);
+  const filteredGoals = goals.data?.filter((goal) => goal !== selectedGoal && (filter === "all" || (filter === "completed" ? goal.status === "complete" : goal.status !== "complete"))) ?? [];
+  const visibleGoals = selectedGoal ? [selectedGoal, ...filteredGoals] : filteredGoals;
+
+  function selectFilter(next: typeof filter) {
+    setFilter(next);
+    if (hasSelection) {
+      setSearchParams((current) => {
+        const params = new URLSearchParams(current);
+        params.delete("goal");
+        params.delete("milestone");
+        return params;
+      });
+    }
+  }
 
   return <ObservatoryScene kind="goals"><section className="planner-surface goals-surface" data-testid={selectors.pages.goals} aria-labelledby="goals-heading">
     <AdaptivePageHeader className="planner-page-header" headingId="goals-heading" eyebrow="Outcomes" title="Goals" description="Name the outcome. Record progress explicitly; time spent is evidence, not achievement." leading={<span className="planner-page-mark" aria-hidden="true"><Target size={21} /></span>} />
@@ -48,7 +68,7 @@ export function GoalsPage() {
       <div className="goal-overview-copy"><span className="card-kicker">A SMALL SET OF TRUE NORTHS</span><h2>Give the week a direction.</h2><p>Goals hold the result you care about. Milestones make the next proof visible; neither turns hours into a promise of achievement.</p></div>
       <dl className="goal-overview-stats"><div><dt>Active</dt><dd>{activeGoals}</dd></div><div><dt>Complete</dt><dd>{completedGoals}</dd></div><div><dt>Milestone-led</dt><dd>{milestoneDrivenGoals}</dd></div></dl>
     </div>
-    <div className="goal-toolbar"><div className="goal-filter" role="tablist" aria-label="Goal status"><Button type="button" variant={filter === "active" ? "primary" : "secondary"} role="tab" aria-selected={filter === "active"} onClick={() => setFilter("active")}>Active</Button><Button type="button" variant={filter === "all" ? "primary" : "secondary"} role="tab" aria-selected={filter === "all"} onClick={() => setFilter("all")}>All</Button><Button type="button" variant={filter === "completed" ? "primary" : "secondary"} role="tab" aria-selected={filter === "completed"} onClick={() => setFilter("completed")}>Completed</Button></div><Button type="button" className="goal-new-action primary-action" onClick={() => setCreateOpen(true)}>+ New goal</Button></div>
+    <div className="goal-toolbar"><div className="goal-filter" role="tablist" aria-label="Goal status"><Button type="button" variant={filter === "active" ? "primary" : "secondary"} role="tab" aria-selected={filter === "active"} onClick={() => selectFilter("active")}>Active</Button><Button type="button" variant={filter === "all" ? "primary" : "secondary"} role="tab" aria-selected={filter === "all"} onClick={() => selectFilter("all")}>All</Button><Button type="button" variant={filter === "completed" ? "primary" : "secondary"} role="tab" aria-selected={filter === "completed"} onClick={() => selectFilter("completed")}>Completed</Button></div><Button type="button" className="goal-new-action primary-action" onClick={() => setCreateOpen(true)}>+ New goal</Button></div>
     <Dialog open={createOpen} title="Chart a new goal" description="Name the result first. Purpose and progress method can stay simple." onClose={() => setCreateOpen(false)} closeLabel="Close new goal" contentClassName="goal-create-dialog" actions={overlayActions({ id: "create-goal", label: mutation.isPending ? t(strings.overlay.creating) : t(strings.overlay.createGoal), onSelect: submitForm("goal-create-form"), primary: true, disabled: mutation.isPending || title.trim() === "", testId: "goal-create-submit" })}>
       <form id="goal-create-form" className="goal-create-card" onSubmit={(event) => { event.preventDefault(); mutation.mutate({ title, purpose, progressMethod, targetBasisPoints: 10000n, targetDate, measure: measureKind === "none" ? undefined : { unit: "currency", targetAmountMinor: Math.round(Number(targetAmount) * 100), currencyCode: "USD", basis: "after_costs_before_tax", recurrence: measureKind === "monthly" ? "recurring" : "one_time", period: measureKind === "monthly" ? "month" : "once" } }); }}>
         <div className="goal-create-heading"><div><span className="card-kicker">NEW OUTCOME</span><h2>What should become true?</h2></div><span className="goal-create-note">Start with a name. Detail can come later.</span></div>
@@ -61,7 +81,16 @@ export function GoalsPage() {
       </form>
     </Dialog>
     {goals.isLoading && <p role="status">Loading goals…</p>}
-    <div className="goal-list">{visibleGoals.map((goal) => <GoalCard key={goal.id} goal={goal} variance={variances.data?.find((item) => item.goalId === goal.id)} drift={drifts.data?.find((item) => item.goalId === goal.id)} mobile={isMobile} progressMutation={progressMutation} />)}</div>
+    {hasSelection && goals.isSuccess && !selectedGoal && <p role="alert">{t(milestoneId === null ? strings.goalMilestone.goalUnavailable : strings.goalMilestone.milestoneUnavailable)}</p>}
+    <div className="goal-list">{visibleGoals.map((goal) => <GoalCard
+      key={goal.id}
+      goal={goal}
+      variance={variances.data?.find((item) => item.goalId === goal.id)}
+      drift={drifts.data?.find((item) => item.goalId === goal.id)}
+      mobile={isMobile}
+      progressMutation={progressMutation}
+      selection={goal === selectedGoal ? { locationKey, milestoneId } : undefined}
+    />)}</div>
     {!goals.isLoading && !goals.isError && visibleGoals.length === 0 && <EmptyState title={filter === "completed" ? "No completed goals yet" : "No goals yet"} description="Create one outcome to give your work a direction." />}
   </section></ObservatoryScene>;
 }

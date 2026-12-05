@@ -2,12 +2,14 @@ package capture
 
 import (
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/blobstore"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
@@ -22,8 +24,9 @@ import (
 )
 
 type Config struct {
-	FoodDataAPIKey string
-	AIGatewayURL   string
+	FoodDataAPIKey   string
+	AIGatewayURL     string
+	ImportImageBlobs blobstore.BlobStore
 }
 
 func Module(db *database.RoutedDB, clock schedule.Clock, workspaces workspace.Service, config Config) module.Module {
@@ -42,7 +45,7 @@ func Module(db *database.RoutedDB, clock schedule.Clock, workspaces workspace.Se
 		extractor = assistance.GatewayExtractor{Client: gateway.NewInferenceServiceClient(client, base, connect.WithReadMaxBytes(64<<10))}
 	}
 	handler := newHandler(workspaces, catalog.NewSQLiteRepository(db, clock), nutrition, extractor, clock)
-	handler.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db), providers.NewURLFetcher(assistance.MaxRecipeFetchBytes, 4, 10*time.Second), assistance.NewImageToolsOCR(), clock, extractor)
+	handler.imports = assistance.NewImportService(assistance.NewSQLiteImportRepository(db, config.ImportImageBlobs), providers.NewURLFetcher(assistance.MaxRecipeFetchBytes, 4, 10*time.Second), assistance.NewImageToolsOCR(), clock, extractor)
 	path, service := rpc.NewCaptureServiceHandler(handler, connect.WithReadMaxBytes(3<<20))
 	return module.Module{Name: "capture", Mount: func(r *mux.Router) {
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: service})
@@ -53,8 +56,30 @@ func Schema() string { return assistance.Schema() }
 
 func usableGatewayURL(base string) bool {
 	u, err := url.Parse(base)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" &&
-		u.User == nil && u.RawQuery == "" && u.Fragment == ""
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	return isLocalGatewayHost(host)
+}
+
+func isLocalGatewayHost(host string) bool {
+	if address, err := netip.ParseAddr(host); err == nil {
+		return address.IsLoopback() || address.IsPrivate()
+	}
+	// The optional gateway is a trusted local service. Accept loopback names,
+	// local service-discovery names (including single-label container names),
+	// and explicit private local-network names; reject public DNS hosts.
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return true
+	}
+	for _, suffix := range []string{".localhost", ".local", ".internal", ".vrooli"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 var Endpoints = []module.EndpointDescriptor{

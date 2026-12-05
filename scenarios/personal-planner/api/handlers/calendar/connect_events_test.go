@@ -124,7 +124,7 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 
 	logger := log.New(io.Discard, "", 0)
 	router := mux.NewRouter()
-	calendarModule := Module(routed, schedule.System(), logger)
+	calendarModule := Module(routed, schedule.System(), logger, nil)
 	workspaceModule := workspaceHandler.Module(routed, schedule.System(), logger)
 	healthModule := healthHandler.Module(routed, "personal-planner-api", "test")
 	calendarModule.Mount(router)
@@ -137,7 +137,8 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 
 	// The UI's event client uses the REST surface. Its test-mode header must
 	// route this write to the installed temporary pool.
-	createReq, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/calendar/events", strings.NewReader(`{"title":"Synthetic routed event","subject":"fixture owner","availability":"busy","timezone":"America/New_York","all_day":true,"start_date":"2099-11-01","end_date_exclusive":"2099-11-03","idempotency_key":"routed-connect-parity"}`))
+	const createKey = "routed-connect-parity/create"
+	createReq, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/calendar/events", strings.NewReader(`{"title":"Synthetic routed event","subject":"fixture owner","availability":"busy","timezone":"America/New_York","all_day":true,"start_date":"2099-11-01","end_date_exclusive":"2099-11-03","idempotency_key":"`+createKey+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,6 +232,10 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 		response.Body.Close()
 	}
 	connectB := vc.NewCalendarServiceClient(testModeConnectHTTPClient{HTTPClient: server.Client(), authorization: "Bearer synthetic-planner-owner-b"}, server.URL)
+	_, err = connectB.GetEventCommandStatus(ctx, connect.NewRequest(&v.GetEventCommandStatusRequest{IdempotencyKey: createKey}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("owner B event recovery code=%s err=%v, want NOT_FOUND", connect.CodeOf(err), err)
+	}
 	connectBList, err := connectB.ListEvents(ctx, connect.NewRequest(&v.ListEventsRequest{StartLocalDate: "2099-11-01", EndLocalDate: "2099-11-02"}))
 	if err != nil || len(connectBList.Msg.Events) != 0 {
 		t.Fatalf("owner B Connect list=%#v err=%v, want empty", connectBList, err)
@@ -298,6 +303,10 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 	cliReadback := runPlannerCLI(t, cliBinary, cliEnv, append(append([]string{}, cliBaseArgs...), "calendar", "get-event", "--event-id", created.ID)...)
 	if !strings.Contains(cliReadback, created.ID) || !strings.Contains(cliReadback, "revision 3") {
 		t.Fatalf("CLI readback did not observe Connect revision 3: %s", cliReadback)
+	}
+	cliStatus := runPlannerCLI(t, cliBinary, cliEnv, append(append([]string{}, cliBaseArgs...), "calendar", "event-status", "--idempotency-key", createKey)...)
+	if !strings.Contains(cliStatus, created.ID) || !strings.Contains(cliStatus, "revision 3") {
+		t.Fatalf("CLI recovery did not observe the original event at revision 3: %s", cliStatus)
 	}
 
 	// UI and CLI workspace clients both use this same WorkspaceService Connect
@@ -401,7 +410,7 @@ func TestCalendarRESTConnectAndWorkspaceShareRoutedTestPoolIdentityAndRevisions(
 func runPlannerUITypescriptParity(t *testing.T, apiBase, eventID, cliBinary string) {
 	t.Helper()
 	uiRoot := filepath.Join("..", "..", "..", "ui")
-	command := exec.Command("pnpm", "exec", "vitest", "run", "src/api/parity.integration.test.ts", "--reporter=verbose", "--maxWorkers=1", "--minWorkers=1")
+	command := exec.Command("pnpm", "exec", "vitest", "run", "src/api/parity.integration.test.ts", "--reporter=verbose", "--maxWorkers=1")
 	command.Dir = uiRoot
 	command.Env = withoutEnv(os.Environ(), "PLANNER_PARITY_API_BASE", "PLANNER_PARITY_EVENT_ID", "PLANNER_PARITY_CLI", "PLANNER_PARITY_ACTOR_TOKEN", "PERSONAL_PLANNER_API_BASE", "PERSONAL_PLANNER_API_URL", "PERSONAL_PLANNER_API_PORT", "PERSONAL_PLANNER_API_TOKEN", "PERSONAL_PLANNER_CONFIG_DIR", "VROOLI_CLI_CONFIG_DIR", "API_BASE_URL", "VITE_API_BASE_URL", "PERSONAL_PLANNER_TEST_MODE", "VROOLI_API_TOKEN", "VROOLI_AGENT_IDENTITY_TOKEN")
 	command.Env = append(command.Env,

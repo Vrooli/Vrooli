@@ -3,11 +3,14 @@ package domains
 import (
 	"personal-planner/cli/domains/calendar"
 	"personal-planner/cli/domains/commitments"
-	"personal-planner/cli/domains/forecasts"
 	"personal-planner/cli/domains/focus"
+	"personal-planner/cli/domains/forecasts"
 	"personal-planner/cli/domains/goals"
 	"personal-planner/cli/domains/integrations"
+	"personal-planner/cli/domains/portability"
 	"personal-planner/cli/domains/review"
+	"personal-planner/cli/domains/sharing"
+	"personal-planner/cli/domains/sourceintake"
 	"personal-planner/cli/domains/work"
 	"personal-planner/cli/domains/workspace"
 
@@ -75,6 +78,11 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, integrationsGroup)
+	portabilityGroup, err := portability.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, portabilityGroup)
 	reviewGroup, err := review.Register(core, manifest)
 	if err != nil {
 		return nil, err
@@ -90,5 +98,14 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, workGroup)
-	return groups, nil
+	sharingGroup, err := sharing.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, sharingGroup)
+	sourceGroup, err := sourceintake.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return append(groups, sourceGroup), nil
 }

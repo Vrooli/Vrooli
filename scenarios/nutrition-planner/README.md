@@ -2,7 +2,7 @@
 
 ## Current delivery contract
 
-The [operative selection](docs/reference/product-specification.md#operative-selection--2026-10-03) records the approved product and exact visuals. See the [progress log](docs/internal/PROGRESS.md) for implementation and validation evidence.
+The [historical accepted specification](docs/reference/product-specification.md) records the approved product and exact visuals; D-046 now governs the single-person local product boundary. See the [progress log](docs/internal/PROGRESS.md) for implementation and validation evidence.
 
 
 > Working product name **Nooch** — decide what to eat, plan a realistic week, shop, use your kitchen, and cook, around your own nutrition goals, dietary rules, effort, variety, and budget. The whole day's food and supplements, not just dinner.
@@ -24,7 +24,9 @@ Week, Meals, Groceries, Kitchen), photorealistic food, an editorial serif, and
 Light and Evening appearances composed separately for desktop and phone. The
 approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mockups/README.md).
 
-The public demo supports the plan-to-cook journey. See the
+The [shared read-only demo](https://nutrition-planner.itsagitime.com/) shows the
+plan-to-cook journey; it is separate from your local data and does not accept
+edits. See the
 [progress log](docs/internal/PROGRESS.md) for the verified serving build and
 journey evidence, and the [problems log](docs/internal/PROBLEMS.md) for open
 issues. The [redesign plan](docs/internal/REDESIGN_PLAN.md) and
@@ -90,27 +92,31 @@ make setup   # wraps `vrooli scenario setup`
 # Start API + UI in the background
 make start   # wraps `vrooli scenario start`
 
-# Load a saved week, stock, and intake in a separate workspace
-make demo
-
 # Machine-readable initialization gates
 make orient
 ```
 
-The first-run library includes six example meals. Choose **Nooch demo** under
-**Settings → Active workspace**, or add `?workspace=nooch-demo` to the Today URL.
-The sample week starts on the day the demo is first created. Running `make demo`
-again preserves the saved week and subsequent edits. Ingredient composition uses
-the [USDA FoodData Central SR Legacy release](https://fdc.nal.usda.gov/download-datasets/).
-Demo targets are illustrative.
+The local install opens the one personal dataset and does not seed demo plans,
+intake, stock, or targets. It includes bundled starter recipes for exploration.
+To inspect a populated example plan, use the
+[shared read-only demo](https://nutrition-planner.itsagitime.com/). Changes made
+there are not part of your local dataset. Ingredient composition in the bundled
+starter recipes uses the [USDA FoodData Central SR Legacy
+release](https://fdc.nal.usda.gov/download-datasets/); example targets in the
+shared demo are illustrative.
 
 Run tests with `make test` (which wraps `vrooli scenario test`), or use
 `vrooli scenario test nutrition-planner --phases <relevant-phases>` for scoped
 validation. Requirements are validated with
 `vrooli scenario requirements validate nutrition-planner --json`.
 
-Nooch opens without sign-in. Anyone who can reach the instance can access its
-served workspaces. See [deployment access](docs/operations/DEPLOYMENT.md).
+Nooch opens without sign-in. Anyone who can reach the local instance can read
+and change its single local dataset. See [deployment guidance](docs/operations/DEPLOYMENT.md).
+The Transfer page's JSON file is a structured data export with declared
+omissions, not a complete backup of generated or retained image bytes and
+operator prompt edits. Use the stopped-service full backup in the
+[runbook](docs/operations/RUNBOOK.md#backup-and-restore) for complete local
+recovery; its ZIP is unencrypted and must be stored securely.
 
 ## Customize Safely
 
@@ -135,8 +141,10 @@ Keep these seams:
   once, per-medium composition, i18n for every string, and the
   `react-component-library` where it fits.
 - **Artwork is data.** Images are manifest-tracked assets with provenance and
-  rights; generation goes through image-tools and ai-gateway under an explicit
-  policy, never per view.
+  rights. Optional in-app generation is Off by default and currently uses the
+  local-only Image Tools route; it is never invoked per view. See
+  [`docs/concepts/MEDIA.md`](docs/concepts/MEDIA.md) for the prompt, storage,
+  and portability contract.
 - **Dependencies flow through Scenario Dependency Analyzer** — never raw package
   managers or hand-edited governance JSON.
 

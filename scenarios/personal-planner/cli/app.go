@@ -24,7 +24,9 @@ type App struct {
 	core *cliapp.ScenarioApp
 }
 
-func NewApp() (*App, error) {
+func NewApp() (*App, error) { return newApp(os.Getenv) }
+
+func newApp(getenv func(string) string) (*App, error) {
 	app := &App{}
 	subcommandGroups := func(core *cliapp.ScenarioApp) []cliapp.SubcommandGroup {
 		groups, err := domains.SubcommandGroups(core, manifestBytes)
@@ -54,10 +56,13 @@ func NewApp() (*App, error) {
 		return nil, err
 	}
 	core.HTTPClient.SetHeaderSource(func() map[string]string {
-		if os.Getenv("PERSONAL_PLANNER_TEST_MODE") != "1" {
+		if getenv("PERSONAL_PLANNER_TEST_MODE") != "1" {
 			return nil
 		}
-		return map[string]string{"X-Vrooli-Test-Mode": "1"}
+		return map[string]string{
+			"X-Vrooli-Test-Mode":     "1",
+			"X-Vrooli-Test-Lease-ID": getenv("PERSONAL_PLANNER_TEST_LEASE_ID"),
+		}
 	})
 	app.core = core
 	return app, nil

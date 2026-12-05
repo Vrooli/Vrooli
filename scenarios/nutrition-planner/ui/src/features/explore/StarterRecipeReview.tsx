@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { Bookmark } from "lucide-react";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { strings } from "../../consts/strings";
@@ -26,11 +26,9 @@ export function StarterRecipeReview({ open, title, state, trigger, onClose, onSa
   return <ResponsiveDialog open={open} title={<span ref={heading} tabIndex={-1}>{title}</span>}
     ariaLabel={title} initialFocusRef={heading} returnFocusRef={trigger} onClose={() => { if (!state.busy) onClose(); }}
     closeLabel={t(strings.actions.cancel)} size="lg" contentPadding="comfortable"
-    footer={recipe && <div className="explore-starter-actions">
-      <button type="button" className="explore-primary-action" onClick={onSave} disabled={state.busy}>
-        <Bookmark size={16} aria-hidden="true" />{t(state.busy ? copy.saving : copy.save)}
-      </button>
-    </div>}>
+    footer={recipe && <OverlayActionBar className="explore-starter-actions" actions={[
+      { id: "save-recipe", label: t(state.busy ? copy.saving : copy.save), onSelect: onSave, disabled: state.busy, primary: true },
+    ]} />}>
     {state.loading && <p role="status">{t(copy.loading)}</p>}
     {state.error && <p className="explore-starter-error" role="alert">{state.error} {!recipe && <button type="button" onClick={onRetry}>{t(strings.explore.retry)}</button>}</p>}
     {recipe && source && <div className="explore-starter-review">

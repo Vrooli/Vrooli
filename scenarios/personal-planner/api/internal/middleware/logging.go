@@ -23,7 +23,7 @@ func NewLoggingMiddleware(clk schedule.Clock, logger *log.Logger) func(http.Hand
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := clk.Now()
 			next.ServeHTTP(w, r)
-			logger.Printf("[%s] %s %s", r.Method, r.RequestURI, clk.Now().Sub(start))
+			logger.Printf("[%s] %s %s", r.Method, r.URL.EscapedPath(), clk.Now().Sub(start))
 		})
 	}
 }

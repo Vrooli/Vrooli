@@ -3,27 +3,42 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 
+	"personal-planner/internal/calendar"
+	"personal-planner/internal/middleware"
+	"personal-planner/internal/module"
 	"personal-planner/internal/modules"
+	"personal-planner/internal/portability"
+	"personal-planner/internal/review"
 	"personal-planner/internal/server"
+	"personal-planner/internal/workspaceaccess"
 
 	"github.com/vrooli/api-core/schedule"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/browsersession"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/projectmeta"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	accessH "personal-planner/handlers/access"
 	calendarH "personal-planner/handlers/calendar"
 	commitmentsH "personal-planner/handlers/commitments"
 	focusH "personal-planner/handlers/focus"
@@ -31,7 +46,11 @@ import (
 	goalsH "personal-planner/handlers/goals"
 	healthH "personal-planner/handlers/health"
 	integrationsH "personal-planner/handlers/integrations"
+	portabilityH "personal-planner/handlers/portability"
 	reviewH "personal-planner/handlers/review"
+	searchH "personal-planner/handlers/search"
+	sharingH "personal-planner/handlers/sharing"
+	sourceintakeH "personal-planner/handlers/sourceintake"
 	workH "personal-planner/handlers/work"
 	workspaceH "personal-planner/handlers/workspace"
 	testfixtures "personal-planner/internal/testfixtures"
@@ -62,73 +81,205 @@ func main() {
 		return
 	}
 
-	db, err := database.Open(context.Background(), database.Config{
-		Driver:       database.DriverSQLite,
-		Scenario:     "personal-planner",
-		MaxOpenConns: 1,
-		MaxIdleConns: 1,
-	})
+	mode, authConfig, err := plannerAccessConfiguration(os.Getenv)
 	if err != nil {
-		log.Fatalf("Database connection failed: %v", err)
+		log.Fatalf("authentication configuration failed: %v", err)
 	}
-
-	if err := database.EnsureSchemas(context.Background(), db.Primary(), modules.AllSchemas()...); err != nil {
-		log.Fatalf("schema initialization failed: %v", err)
+	// Resolve the historical database path without opening it. Only an explicit
+	// offline adoption can place legacy records in a private workspace.
+	legacyPath, err := workspaceaccess.LegacyDatabasePath()
+	if err != nil {
+		log.Fatalf("workspace storage configuration failed: %v", err)
 	}
-	// A routed Test Genie pool is a fresh SQLite database. Initialize it with
-	// the same scenario-owned schemas before the lease can receive requests.
-	db.SetTestPoolInitializer(func(ctx context.Context, testDB *sql.DB) error {
-		return database.EnsureSchemas(ctx, testDB, modules.AllSchemas()...)
-	})
 	primaryFileRoots, err := scenarioStorageRoots()
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
-	fileRoots := filerouting.New(primaryFileRoots)
-
-	srv := server.New(
-		server.Deps{Clock: schedule.System(), Logger: log.Default()},
-		healthH.Module(db, "personal-planner-api", "1.0.0"),
-		focusH.Module(db, schedule.System(), log.Default()),
-		calendarH.Module(db, schedule.System(), log.Default()),
-		commitmentsH.Module(db, schedule.System(), log.Default()),
-		forecastsH.Module(db, schedule.System(), log.Default()),
-		goalsH.Module(db, schedule.System(), log.Default()),
-		integrationsH.Module(db, schedule.System(), log.Default()),
-		reviewH.Module(db, schedule.System(), log.Default()),
-		workH.Module(db, schedule.System(), log.Default()),
-		workspaceH.Module(db, schedule.System(), log.Default()),
-	)
-
-	// Top-level mux that mounts the API handler plus, when in development
-	// mode, the dev-only RoutingService used by test-genie to install a
-	// runtime test DB pool without restarting this scenario.
-	rootMux := http.NewServeMux()
-	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
-	if testfixtures.Enabled(projectmeta.IsDevelopment(), os.Getenv(apihttp.TestModeForceEnableEnv) == "1") {
-		rootMux.Handle(testfixtures.ReferenceScaleV1Path, testfixtures.ReferenceScaleHandler(db))
-	}
-
-	rootMux.Handle("/", srv.Handler())
-	authConfig, err := authn.FromEnvironment(os.Getenv)
+	handler, cleanup, err := plannerRuntime(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(),
+		accessH.ModuleForMode(workspaceaccess.OwnerKey, mode))
 	if err != nil {
-		log.Fatalf("authentication configuration failed: %v", err)
+		log.Fatalf("workspace runtime failed: %v", err)
 	}
-	var sharedAuth *authn.Config
-	if authConfig.Enabled() {
-		sharedAuth = &authConfig
+	serverConfig := plannerServerConfiguration(mode, authConfig, handler)
+	serverConfig.Cleanup = func(context.Context) error { return cleanup() }
+	if localhttp.Supported {
+		serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace(workspaceaccess.Resource)
 	}
-
-	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
-	// request context so *database.RoutedDB routes the call to the
-	// installed test pool. Self-disables in production mode.
-	handler := apihttp.TestModeMiddleware(rootMux)
-
-	if err := apiserver.Run(apiserver.Config{
-		Handler:        handler,
-		Authentication: sharedAuth,
-		Cleanup:        func(ctx context.Context) error { return db.Close() },
-	}); err != nil {
+	if err := apiserver.Run(serverConfig); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+const personalLocalMode = "personal_local"
+
+func plannerServerConfiguration(mode string, authConfig authn.Config, handler http.Handler) apiserver.Config {
+	out := apiserver.Config{Authentication: &authConfig}
+	if mode == personalLocalMode {
+		out.BindAddress = "127.0.0.1"
+		out.Handler = workspaceaccess.PersonalWorkspace(authConfig.OwnerBindings, handler)
+	} else {
+		out.Handler = workspaceaccess.LocalWorkspace(authConfig.OwnerBindings, handler)
+	}
+	return out
+}
+
+func plannerAccessConfiguration(getenv func(string) string) (string, authn.Config, error) {
+	mode := strings.TrimSpace(getenv("VROOLI_AUTH_MODE"))
+	switch mode {
+	case personalLocalMode:
+		// Retain the installation's owner binding without constructing
+		// identity providers in local mode.
+		config, err := authn.FromEnvironment(func(key string) string {
+			switch key {
+			case "HOME", "VROOLI_AUTH_OWNER_BINDINGS", "VROOLI_AUTH_OWNER_BINDINGS_FILE", "VROOLI_SCENARIO", "SCENARIO_NAME":
+				return getenv(key)
+			}
+			return ""
+		})
+		return mode, config, err
+	case "", "remote_vrooli", "local_multi_user":
+		if mode == "" {
+			mode = "remote_vrooli"
+		}
+		config, err := plannerAuthentication(getenv)
+		return mode, config, err
+	default:
+		return "", authn.Config{}, fmt.Errorf("unsupported Planner authentication mode %q", mode)
+	}
+}
+
+func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.Paths, logger *log.Logger, sessionModules ...module.Module) (http.Handler, func() error, error) {
+	if err := workspaceaccess.PrepareRoot(root); err != nil {
+		return nil, nil, err
+	}
+	dsn, err := storage.SQLiteDSNAt(filepath.Join(root, "routing.db"), storage.SQLiteTuning{})
+	if err != nil {
+		return nil, nil, err
+	}
+	db, err := database.Open(ctx, database.Config{Driver: database.DriverSQLite, DSN: dsn, MaxOpenConns: 1, MaxIdleConns: 1})
+	if err != nil {
+		return nil, nil, err
+	}
+	schemas := modules.AllSchemas()
+	// Test Genie installs a fresh SQLite database through the normal lease.
+	db.SetTestPoolInitializer(func(ctx context.Context, testDB *sql.DB) error {
+		return database.EnsureSchemas(ctx, testDB, schemas...)
+	})
+	clock := schedule.System()
+	noticeSender := plannerNoticeSender(os.Getenv("PERSONAL_PLANNER_NOTIFICATION_URL"), logger)
+	var noticeSetup func() review.DeliverySetup
+	if noticeSender != nil {
+		noticeSetup = plannerNoticeSetup(credentialauthority.Default)
+	}
+	googleCalendar := integrationsH.LoadGoogleCalendar(os.Getenv)
+	deps := server.Deps{Clock: clock, Logger: logger}
+	var transfers *portability.TransferJobs
+	var previews *calendar.SchedulePreviewJobs
+	mountDomains := func(workspaceDB *database.RoutedDB) http.Handler {
+		return server.New(deps,
+			focusH.Module(workspaceDB, clock, logger), calendarH.Module(workspaceDB, clock, logger, previews),
+			commitmentsH.Module(workspaceDB, clock, logger), forecastsH.Module(workspaceDB, clock, logger),
+			goalsH.Module(workspaceDB, clock, logger), integrationsH.Module(workspaceDB, clock, logger, googleCalendar),
+			reviewH.Module(workspaceDB, clock, logger, noticeSetup), workH.Module(workspaceDB, clock, logger),
+			workspaceH.Module(workspaceDB, clock, logger), portabilityH.Module(workspaceDB, clock, transfers), sourceintakeH.Module(workspaceDB, clock), sharingH.OwnerModule(workspaceDB, clock, logger),
+			searchH.Module(workspaceDB, clock, logger),
+		).Handler()
+	}
+	testMux := http.NewServeMux()
+	if testfixtures.Enabled(projectmeta.IsDevelopment(), os.Getenv(apihttp.TestModeForceEnableEnv) == "1") {
+		testMux.Handle(testfixtures.ReferenceScaleV1Path, testfixtures.ReferenceScaleHandler(db))
+	}
+	testMux.Handle("/", mountDomains(db))
+	private, err := workspaceaccess.NewStore(root, schemas, mountDomains, testMux, logger)
+	if err != nil {
+		return nil, nil, errors.Join(err, db.Close())
+	}
+	transfers, err = portability.NewTransferJobs(ctx, db.Primary(), private, primaryFileRoots.CacheDir, clock, logger)
+	if err != nil {
+		logger.Printf("Planner background workspace transfers unavailable: %v", err)
+	}
+	previews, err = calendar.NewSchedulePreviewJobs(ctx, db.Primary(), private, clock, logger)
+	if err != nil {
+		logger.Print("Planner background schedule previews unavailable")
+	}
+	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, noticeSetup, logger)
+	stopCalendarRefresh := startCalendarRefresh(ctx, private, clock, logger, googleCalendar)
+
+	// The routing control plane is host-local. It accepts SQL storage leases
+	// from Test Genie directly, never through a browser or the UI proxy.
+	rootMux := localRoutingMux{http.NewServeMux()}
+	fileRoots := filerouting.New(primaryFileRoots)
+	routing := devrouting.NewService(db, fileRoots)
+	devrouting.RegisterWithFileRootsService(rootMux, db, fileRoots, routing)
+	public := server.New(deps, append([]module.Module{healthH.Module(db, "personal-planner-api", "1.0.0"), sharingH.ViewerModule(private, clock, logger)}, sessionModules...)...).Handler()
+	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/health", "/api/v1/health", accessH.StatusPath, sharingH.ViewPath:
+			public.ServeHTTP(w, r)
+		default:
+			private.ServeHTTP(w, r)
+		}
+	})
+	rootMux.ServeMux.Handle("/", workspaceaccess.BrowserBoundary(routing.PinnedTestModeMiddleware(workspaceaccess.TestWorkspace(db, app))))
+	return middleware.NewSecurityHeadersMiddleware()(rootMux), func() error {
+		stopCalendarRefresh()
+		stopReminders()
+		if previews != nil {
+			previews.Close()
+		}
+		var transferErr error
+		if transfers != nil {
+			transferErr = transfers.Close()
+		}
+		return errors.Join(transferErr, private.Close(), db.Close())
+	}, nil
+}
+
+type localRoutingMux struct{ *http.ServeMux }
+
+func (m localRoutingMux) Handle(pattern string, handler http.Handler) {
+	m.ServeMux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if !net.ParseIP(host).IsLoopback() || r.Header.Get("Forwarded") != "" || r.Header.Get("X-Forwarded-Host") != "" ||
+			r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
+			http.NotFound(w, r)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
+}
+
+func plannerAuthentication(getenv func(string) string) (authn.Config, error) {
+	providers := strings.Split(getenv("VROOLI_AUTH_PROVIDERS"), ",")
+	if !slices.ContainsFunc(providers, func(value string) bool { return strings.EqualFold(strings.TrimSpace(value), "scenario_authenticator") }) {
+		providers = append(providers, "scenario_authenticator")
+	}
+	authConfig, err := authn.FromEnvironment(func(key string) string {
+		switch key {
+		case "VROOLI_AUTH_PROVIDERS":
+			return strings.Join(providers, ",")
+		case "VROOLI_AUTH_SCENARIO_COOKIE":
+			return browsersession.ScopedAccessCookie(workspaceaccess.Resource)
+		}
+		if value := getenv(key); value != "" {
+			return value
+		}
+		switch key {
+		case "VROOLI_AUTH_SCENARIO_AUDIENCE":
+			return "scenario-authenticator:" + workspaceaccess.Resource
+		}
+		return ""
+	})
+	if err != nil {
+		return authn.Config{}, err
+	}
+	authConfig = authConfig.WithManagedCloudflare(workspaceaccess.Resource)
+	for i, left := range authConfig.OwnerBindings {
+		for _, right := range authConfig.OwnerBindings[i+1:] {
+			if left.CanonicalSubject == right.CanonicalSubject && left.Source != right.Source {
+				authConfig.IdentityMappings = append(authConfig.IdentityMappings, authn.IdentityMapping{LeftSource: left.Source, LeftSubject: left.Subject, RightSource: right.Source, RightSubject: right.Subject})
+			}
+		}
+	}
+	return authConfig, nil
 }

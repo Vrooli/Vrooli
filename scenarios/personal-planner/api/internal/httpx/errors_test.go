@@ -47,6 +47,15 @@ func TestWriteError(t *testing.T) {
 			wantMessage: "note 7 not found",
 		},
 		{
+			name:        "invalid UTF-8 in user-facing message",
+			status:      http.StatusBadRequest,
+			code:        httpx.CodeInvalidRequest,
+			message:     "invalid label \xff",
+			wantStatus:  http.StatusBadRequest,
+			wantCode:    "invalid_request",
+			wantMessage: "invalid label \uFFFD",
+		},
+		{
 			name:        "unauthenticated",
 			status:      http.StatusUnauthorized,
 			code:        httpx.CodeUnauthenticated,

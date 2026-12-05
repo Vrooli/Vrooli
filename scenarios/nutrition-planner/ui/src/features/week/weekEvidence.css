@@ -44,6 +44,9 @@
 .week-nutrition-action {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  flex-shrink: 0;
   min-block-size: 2.75rem;
   padding-inline: .3rem;
   color: var(--color-primary);
@@ -117,8 +120,9 @@
 }
 
 .week-nutrition-rail .coverage-nutrient a {
-  display: inline;
-  min-height: 0;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   border: 0;
   border-radius: 0;
   font-weight: inherit;

@@ -82,10 +82,9 @@ func TestGeneratedConnectClientsRouteTestModeHeaderForGoalsWorkAndFocus(t *testi
 		{name: "default off"},
 	} {
 		t.Run(testMode.name, func(t *testing.T) {
+			env := map[string]string{"PERSONAL_PLANNER_TEST_LEASE_ID": "synthetic-lease"}
 			if testMode.enable {
-				t.Setenv("PERSONAL_PLANNER_TEST_MODE", "1")
-			} else {
-				t.Setenv("PERSONAL_PLANNER_TEST_MODE", "")
+				env["PERSONAL_PLANNER_TEST_MODE"] = "1"
 			}
 			var mu sync.Mutex
 			received := map[string]http.Header{}
@@ -98,7 +97,7 @@ func TestGeneratedConnectClientsRouteTestModeHeaderForGoalsWorkAndFocus(t *testi
 			defer server.Close()
 
 			t.Setenv("PERSONAL_PLANNER_API_BASE", server.URL)
-			app, err := NewApp()
+			app, err := newApp(func(key string) string { return env[key] })
 			if err != nil {
 				t.Fatalf("NewApp() error: %v", err)
 			}
@@ -132,12 +131,15 @@ func TestGeneratedConnectClientsRouteTestModeHeaderForGoalsWorkAndFocus(t *testi
 				if headers == nil {
 					t.Fatalf("server did not receive %s; received paths: %v", path, received)
 				}
-				wantTestMode := ""
+				wantTestMode, wantLease := "", ""
 				if testMode.enable {
-					wantTestMode = "1"
+					wantTestMode, wantLease = "1", "synthetic-lease"
 				}
 				if got := headers.Get("X-Vrooli-Test-Mode"); got != wantTestMode {
 					t.Errorf("%s test-mode header = %q, want %q", gotPath, got, wantTestMode)
+				}
+				if got := headers.Get("X-Vrooli-Test-Lease-ID"); got != wantLease {
+					t.Errorf("%s test lease header = %q, want %q", gotPath, got, wantLease)
 				}
 				if got := headers.Get(cliutil.HeaderAgentIdentityToken); got != identity {
 					t.Errorf("%s identity header = %q, want preserved request value", gotPath, got)

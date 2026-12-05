@@ -5,10 +5,12 @@ import { FormField } from "@vrooli/react-component-library/FormField/1";
 import { Input } from "@vrooli/react-component-library/Input/1";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { Textarea } from "@vrooli/react-component-library/Textarea/1";
-import { createCalendarEvent, fetchCalendarEvent, fetchCalendarEvents, lookupCalendarEventByIdempotencyKey, updateCalendarEvent, type CalendarEvent, type CalendarEventInput } from "../api/calendar";
+import { strings } from "../consts/strings";
+import { useTranslation } from "../i18n";
+import { CalendarEventRequestError, createCalendarEvent, fetchCalendarEvent, fetchCalendarEvents, lookupCalendarEventByIdempotencyKey, updateCalendarEvent, type CalendarEvent, type CalendarEventInput } from "../api/calendar";
 
 type Draft = Omit<CalendarEventInput, "created_at" | "updated_at">;
-const EMPTY_DRAFT: Draft = { title: "", subject: "", notes: "", availability: "busy", timezone: "America/New_York", all_day: true, start_date: "", end_date_exclusive: "", start_at: "", end_at: "" };
+const EMPTY_DRAFT: Draft = { title: "", subject: "", notes: "", availability: "busy", timezone: "", all_day: true, start_date: "", end_date_exclusive: "", start_at: "", end_at: "" };
 
 function dateString(date: Date) { return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`; }
 function shiftDate(value: string, days: number) {
@@ -37,7 +39,7 @@ function eventTouchesDate(event: CalendarEvent, date: string) {
 }
 function dateLabel(value: string) {
   const [year = 0, month = 1, day = 1] = value.split("-").map(Number);
-  return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day, 12)));
 }
 function monthLabel(value: string) {
   const [year = 0, month = 1] = value.split("-").map(Number);
@@ -47,18 +49,21 @@ function makeIdempotencyKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `calendar-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 function isOwnerRequired(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const responseError = error as { status?: unknown; code?: unknown };
-  return responseError.status === 401 && responseError.code === "unauthenticated";
+  return error !== null && typeof error === "object"
+    && "status" in error && error.status === 401
+    && "code" in error && error.code === "unauthenticated";
 }
 
-export function CalendarMonth({ initialDate }: { initialDate?: string | null } = {}) {
+export function CalendarMonth({ workspaceDate, timezone, initialDate, eventId }: {
+  workspaceDate: string;
+  timezone: string;
+  initialDate?: string;
+  eventId?: string | null;
+}) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [month, setMonth] = useState(() => {
-    if (initialDate && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(initialDate)) return initialDate.slice(0, 7);
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  });
+  const [selectedMonth, setMonth] = useState<string | null>(() => initialDate?.slice(0, 7) || null);
+  const month = selectedMonth ?? workspaceDate.slice(0, 7);
   const rangeStart = dateFromMonth(month);
   const [year = 0, monthNumber = 1] = month.split("-").map(Number);
   const rangeEnd = dateFromMonth(month, new Date(Date.UTC(year, monthNumber, 0)).getUTCDate());
@@ -72,6 +77,12 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
   const [message, setMessage] = useState("");
   const editingQuery = useQuery({ queryKey: ["calendar-event", editingID], queryFn: () => fetchCalendarEvent(editingID), enabled: Boolean(editingID) });
   const editingEvent = editingQuery.data;
+  const linkedEvent = useQuery({
+    queryKey: ["calendar-event", eventId],
+    queryFn: () => fetchCalendarEvent(eventId ?? ""),
+    enabled: Boolean(eventId),
+    retry: false,
+  });
 
   const days = useMemo(() => {
     const firstWeekday = new Date(Date.UTC(year, monthNumber - 1, 1, 12)).getUTCDay();
@@ -102,7 +113,7 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
     onError: (error) => {
       if (isOwnerRequired(error)) {
         setUncertainCreate(false);
-        setMessage("Sign in or switch to a workspace with calendar access before creating this event.");
+        setMessage(t(strings.workspaceAccess.calendarWorkspace));
         return;
       }
       setUncertainCreate(true);
@@ -122,9 +133,10 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
   });
 
   function startNewEvent(date: string) {
+    if (!timezone) return;
     setSelectedDate(date);
     setEditingID("");
-    setDraft({ ...EMPTY_DRAFT, start_date: date, end_date_exclusive: shiftDate(date, 1) });
+    setDraft({ ...EMPTY_DRAFT, timezone, start_date: date, end_date_exclusive: shiftDate(date, 1) });
     pendingCreateKeyRef.current = "";
     setUncertainCreate(false);
     setMessage("");
@@ -137,14 +149,13 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
     setUncertainCreate(false);
     setMessage("");
   }
-  function changeDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
+  function changeDraft<K extends keyof Omit<Draft, "all_day">>(key: K, value: Draft[K]) {
     pendingCreateKeyRef.current = "";
-    if (key === "all_day") {
-      const allDay = value as boolean;
-      setDraft((current) => ({ ...current, all_day: allDay, start_date: allDay ? current.start_date : "", end_date_exclusive: allDay ? current.end_date_exclusive : "", start_at: allDay ? "" : current.start_at, end_at: allDay ? "" : current.end_at }));
-      return;
-    }
     setDraft((current) => ({ ...current, [key]: value }));
+  }
+  function changeAllDay(allDay: boolean) {
+    pendingCreateKeyRef.current = "";
+    setDraft((current) => ({ ...current, all_day: allDay, start_date: allDay ? current.start_date : "", end_date_exclusive: allDay ? current.end_date_exclusive : "", start_at: allDay ? "" : current.start_at, end_at: allDay ? "" : current.end_at }));
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,15 +192,26 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
   const events = eventsQuery.data ?? [];
   const active = editingID ? editingEvent : null;
   const pending = createMutation.isPending || updateMutation.isPending;
+  const selectedMissing = linkedEvent.data?.canceled || (linkedEvent.error instanceof CalendarEventRequestError && linkedEvent.error.status === 404);
   return <section className="calendar-month" aria-label="Native calendar month">
     <header className="calendar-month-header">
       <div><span className="card-kicker">PERSONAL CALENDAR</span><h2>{monthLabel(month)}</h2></div>
       <nav aria-label="Calendar month navigation">
-        <Button type="button" variant="secondary" onClick={() => setMonth((value) => addMonths(value, -1))} aria-label="Previous month" data-testid="calendar-month-previous">‹</Button>
-        <Button type="button" variant="secondary" onClick={() => setMonth(addMonths(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`, 0))}>Today</Button>
-        <Button type="button" variant="secondary" onClick={() => setMonth((value) => addMonths(value, 1))} aria-label="Next month" data-testid="calendar-month-next">›</Button>
+        <Button type="button" variant="secondary" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month" data-testid="calendar-month-previous">‹</Button>
+        <Button type="button" variant="secondary" onClick={() => setMonth(null)}>Today</Button>
+        <Button type="button" variant="secondary" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month" data-testid="calendar-month-next">›</Button>
       </nav>
     </header>
+    {eventId && linkedEvent.isLoading && <p role="status">{t(strings.plannerSearch.detailLoading)}</p>}
+    {eventId && selectedMissing && <p role="status">{t(strings.plannerSearch.detailMissing)}</p>}
+    {eventId && linkedEvent.isError && !selectedMissing && <div>
+      <p role="alert">{t(strings.plannerSearch.detailUnavailable)}</p>
+      <Button type="button" variant="secondary" onClick={() => void linkedEvent.refetch()}>{t(strings.plannerSearch.retry)}</Button>
+    </div>}
+    {linkedEvent.data && !linkedEvent.data.canceled && <div className="calendar-linked-event">
+      <h3>{linkedEvent.data.title}</h3>
+      <Button type="button" variant="secondary" onClick={() => { if (linkedEvent.data) openEvent(linkedEvent.data); }}>{t(strings.plannerSearch.editEvent)}</Button>
+    </div>}
     {eventsQuery.isLoading && <p role="status">Loading events for {monthLabel(month)}…</p>}
     {eventsQuery.isError && <p role="alert">Events for this month are unavailable. The month grid remains available while you retry.</p>}
     <div className="calendar-month-weekdays" aria-hidden="true">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}</div>
@@ -197,7 +219,7 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
       {days.map(({ date, inMonth }) => {
         const dayEvents = events.filter((event) => eventTouchesDate(event, date));
         return <section key={date} className={`calendar-day${inMonth ? "" : " outside-month"}${dayEvents.length ? " has-events" : ""}`} aria-label={dateLabel(date)}>
-          <header><time dateTime={date}>{Number(date.slice(-2))}</time><Button type="button" variant="ghost" size="icon" shape="pill" onClick={() => startNewEvent(date)} aria-label={`Add event on ${dateLabel(date)}`} data-testid={date === rangeStart ? "calendar-add-first-in-month" : undefined}>+</Button></header>
+          <header><time dateTime={date}>{Number(date.slice(-2))}</time><Button type="button" variant="ghost" size="icon" shape="pill" disabled={!timezone} onClick={() => startNewEvent(date)} aria-label={`Add event on ${dateLabel(date)}`} data-testid={date === rangeStart ? "calendar-add-first-in-month" : undefined}>+</Button></header>
           {dayEvents.map((event) => <button type="button" className={`calendar-event ${event.availability}`} data-testid={event.all_day ? "calendar-event" : "calendar-timed-event"} data-event-title={event.title} key={event.id} onClick={() => openEvent(event)} aria-label={`Edit ${event.title}, event ${event.id}, ${event.subject || "no subject"}, revision ${event.revision}`}>
             <strong>{event.title}</strong><small>{event.subject || event.availability}{event.all_day ? " · all day" : ` · ${event.timezone}`}</small>{event.provider_event_id && <small>Source {event.provider_event_id}</small>}
           </button>)}
@@ -212,9 +234,12 @@ export function CalendarMonth({ initialDate }: { initialDate?: string | null } =
       {editingQuery.isError && <p role="alert">Could not reopen this event. Try opening it again from the month grid.</p>}
       <FormField label="Title" control={<Input aria-label="Event title" data-testid="calendar-event-title" required disabled={uncertainCreate} value={draft.title} onChange={(event) => changeDraft("title", event.target.value)} />} />
       <FormField label="Context subject" control={<Input aria-label="Context subject" data-testid="calendar-event-subject" disabled={uncertainCreate} value={draft.subject} onChange={(event) => changeDraft("subject", event.target.value)} />} /><small>For example, owner, girlfriend awareness, or family awareness.</small>
-      <FormField label="Availability" control={<Select aria-label="Event availability" disabled={uncertainCreate} value={draft.availability} onChange={(event) => changeDraft("availability", event.target.value as Draft["availability"])} options={[{ value: "busy", label: "Busy — reserves attention" }, { value: "free", label: "Free — awareness only" }]} />} />
+      <FormField label="Availability" control={<Select aria-label="Event availability" disabled={uncertainCreate} value={draft.availability} onChange={(event) => {
+        const availability = event.currentTarget.value;
+        if (availability === "busy" || availability === "free") changeDraft("availability", availability);
+      }} options={[{ value: "busy", label: "Busy — reserves attention" }, { value: "free", label: "Free — awareness only" }]} />} />
       <FormField label="Timezone" control={<Input aria-label="Event timezone" required disabled={uncertainCreate} value={draft.timezone} onChange={(event) => changeDraft("timezone", event.target.value)} />} />
-      <label className="calendar-all-day"><input type="checkbox" data-testid="calendar-event-all-day" disabled={uncertainCreate} checked={draft.all_day} onChange={(event) => changeDraft("all_day", event.target.checked)} /> All day, using civil dates</label>
+      <label className="calendar-all-day"><input type="checkbox" data-testid="calendar-event-all-day" disabled={uncertainCreate} checked={draft.all_day} onChange={(event) => changeAllDay(event.currentTarget.checked)} /> All day, using civil dates</label>
       {draft.all_day ? <div className="calendar-event-dates"><FormField label="Start date" control={<Input aria-label="Event start date" required disabled={uncertainCreate} value={draft.start_date} onChange={(event) => changeDraft("start_date", event.target.value)} />} /><div><FormField label="End date, exclusive" control={<Input aria-label="Exclusive event end date" data-testid="calendar-event-end-exclusive" type="date" required disabled={uncertainCreate} value={draft.end_date_exclusive} onChange={(event) => changeDraft("end_date_exclusive", event.target.value)} />} /><small>The event includes dates before this day.</small></div></div> : <div className="calendar-event-dates"><div><FormField label="Start instant" control={<Input aria-label="Event start instant" data-testid="calendar-event-start-instant" required disabled={uncertainCreate} placeholder="2026-11-01T01:30:00-04:00" value={draft.start_at} onChange={(event) => changeDraft("start_at", event.target.value)} />} /><small>Use RFC3339 with an explicit offset to distinguish repeated DST times.</small></div><FormField label="End instant" control={<Input aria-label="Event end instant" data-testid="calendar-event-end-instant" required disabled={uncertainCreate} placeholder="2026-11-01T01:30:00-05:00" value={draft.end_at} onChange={(event) => changeDraft("end_at", event.target.value)} />} /></div>}
       <FormField label="Private notes" control={<Textarea aria-label="Event notes" rows={2} disabled={uncertainCreate} value={draft.notes} onChange={(event) => changeDraft("notes", event.target.value)} />} />
       {message && <p role="status" className="calendar-event-message" data-testid="calendar-event-message">{message}</p>}

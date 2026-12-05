@@ -1,0 +1,53 @@
+.review-learning {
+  min-inline-size: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .7rem;
+  background: var(--color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.review-learning summary {
+  min-block-size: 2.5rem;
+  align-content: center;
+  cursor: pointer;
+  color: var(--color-foreground);
+  font-weight: 650;
+}
+
+.review-learning-content, .review-learning-candidate {
+  display: grid;
+  gap: .65rem;
+  min-inline-size: 0;
+}
+
+.review-learning-content > [data-rcl-form-field] { max-inline-size: 16rem; }
+.review-learning p, .review-learning dl, .review-learning dd, .review-learning h3 { margin: 0; }
+.review-learning p, .review-learning dt { color: var(--color-muted-foreground); }
+.review-learning [role="alert"] { color: var(--color-danger); }
+
+.review-learning-coverage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .75rem;
+}
+
+.review-learning-coverage dd { color: var(--color-foreground); text-align: end; font-variant-numeric: tabular-nums; }
+.review-learning :is(.review-learning-group, .review-learning-offer, .review-learning-candidate) {
+  padding: .65rem .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+}
+
+.review-learning-group ul {
+  margin: .4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-learning-group li { padding-block: .55rem; border-block-start: 1px solid var(--color-border); }
+.review-learning-offer { display: grid; gap: .55rem; background: var(--color-surface-muted); }
+.review-learning-offer h3 { color: var(--color-foreground); font-weight: 650; }
+.review-learning-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.review-learning-candidate { margin-block-start: .6rem; }
+.review-learning button { min-block-size: 2.75rem; }

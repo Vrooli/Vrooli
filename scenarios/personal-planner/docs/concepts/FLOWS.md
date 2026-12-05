@@ -133,12 +133,25 @@ last-known busy state with a visible freshness warning (fixture F09).
 
 ### Sharing & notifications (plan §17–18)
 
-Sharing builds server-side DTOs from an allowlist bound to a recipient
-identity; revocation applies on the next authorized fetch. Notifications
-emit an intent (recipient scope, dedup key, relevance/expiry, deep link,
-minimum safe content) through notification-hub; retries are idempotent and
-never send duplicate human-facing messages, and a private reason never
-reaches a shared viewer.
+The recipient signs in and copies their recipient code from **Settings →
+Sharing**. The owner opens **Manage shares** in the same section and uses
+that code to select a recipient, an expiration, specific commitments and
+fields. The owner enters any wording that will be shared publicly, previews
+the recipient page, then selects **Grant read-only access**. Copy the link
+from **Issued shares** and give it to the intended recipient through the
+channel of your choice. The recipient opens it while signed in to the
+account that supplied the code.
+
+The preview and viewer use the same typed field allowlist. A material
+change to the displayed projection requires a fresh preview before
+granting. A retry with the same preview opens the same grant. The current
+promise and permitted forecast can change later as the owner plans.
+**Revoke access** takes effect on the next viewer request. Earlier copies
+and screenshots remain with the person who took them.
+
+Notifications emit an intent (recipient scope, dedup key, relevance/expiry,
+deep link, minimum safe content) through notification-hub. Delivery
+retries are idempotent.
 
 ## State Machines
 

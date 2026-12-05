@@ -20,7 +20,7 @@ its contracts; a shared database is never the integration API (plan §15).
 | Dependency | Kind | Required | Startup policy | Purpose |
 |---|---|---|---|---|
 | SQLite (in-process) | Storage substrate | Yes | n/a (embedded) | Authoritative per-domain persistence. |
-| scenario-authenticator | Scenario | Yes | must_start | User identity, private-workspace isolation, recipient-bound viewer identity for sharing. |
+| scenario-authenticator | Scenario | Conditional | optional | Upstream verifier for configured native Vrooli identities and selective-sharing recipients. |
 | notification-hub | Scenario | No | try_start | Reminder + risk-notice delivery with quiet hours and receipts. |
 | Shared event transport | Platform | No | reuse | Domain event envelope + receipts for outbox delivery. |
 | Credential storage owner | Platform | Conditional | reuse | Read-only external-calendar provider tokens; never in logs/exports. |
@@ -50,20 +50,14 @@ through the Scenario Dependency Analyzer.
 
 ## Scenario Dependencies
 
-### scenario-authenticator (required)
+### Vrooli identity
 
-- **Why:** Personal Planner is multi-user with strictly private
-  workspaces (D03); every read/write/job/projection/cache is scoped to
-  the authenticated subject (INV-01). It also supplies the recipient-bound
-  viewer identity that selective sharing needs — if guest identity is
-  unavailable, the sharing gate stays explicitly blocked rather than
-  silently downgrading to a public link (plan §17.2).
-- **Contract:** resolve subject/workspace/capabilities from authenticated
-  context; never trust a payload-supplied tenant. The API uses the passive
-  shared authentication seam; a Cloudflare Access profile can be layered
-  in `.vrooli/service.json` without changing domain code.
-- **Degraded behavior:** the scenario refuses to start without an identity
-  provider — a workspace cannot be scoped to a subject.
+Planner opens with the existing Vrooli Desktop owner connection or verified
+managed Access on its own origin. A configured scenario-authenticator
+verifies native Vrooli identity proof for API and CLI callers. The verified
+subject selects one private workspace. Verified recipient identity is
+required for selective shares. Identity supplied in a business payload has
+no authority.
 
 ### notification-hub (optional)
 
@@ -79,16 +73,17 @@ through the Scenario Dependency Analyzer.
 - **Degraded behavior:** notices remain visible in-app only; no external
   channel delivery. The product stays fully usable.
 
-### Daily / Cadence / agent work (consumers, not upstream deps)
+### Nooch (formerly Daily), Cadence, and agent work
 
-These scenarios *consume* Personal Planner's shared scheduling contracts;
-Personal Planner does not depend on them. Three surfaces are provided
-(plan §15.1): a source registration/capability contract, a work/constraint
-projection contract, and a schedule command/query contract. A source
-submits a normalized `SchedulingIntent` (human_work / fixed_event /
-marker / passive_wait, with effort ranges, timing windows, attention, and
-split policy); the planner owns availability and reservations, while each
-source owns its content, eligibility, and authoritative completion state.
+These scenarios consume Planner's scheduling contracts. Planner owns
+availability and reservations, while each source owns content, eligibility,
+and domain completion. The [source-intake workflow](../operations/SOURCE-INTAKE.md)
+accepts human review observations exported from Agent Manager task records.
+Nooch's saved meal plan can hand off active prep to the filtered Planner
+source view. The owner records the observed revision and explicitly reserves
+time through the same Calendar constraints used by native work.
+The separate Agent work fixture exercises passive run milestones. The full
+normalized contract design and remaining kinds are in plan §15.1–15.3.
 
 Where a consumer scenario is absent or lacks an API, ship the **exact
 contract + a fixture adapter** and keep that live-integration gate
@@ -97,9 +92,9 @@ unrelated substitute source (plan §15.8, §21.4). Examples:
 
 | Source | Submits | Planner response | Source stays responsible for |
 |---|---|---|---|
-| Daily | Meal-prep effort, meal window, batch prerequisites | Accepted prep allocation or alternatives | Recipe, dietary rules, ingredients, consumption status. |
+| Nooch (nutrition-planner) | Active prep from a saved meal plan and its civil date | Preview and explicitly accepted prep time | Recipe, effort evidence, meal date, and consumption status. |
 | Cadence | Draft/review work, content milestone, publication marker | Human work sessions + conflict/forecast info | Draft body, channel versions, publication status. |
-| Agent work | Review/check-in tasks + passive run milestones | Human attention reservations + nonblocking run markers | Agent execution, run results, artifacts. |
+| Agent Manager | Owner-exported task review observations and withdrawals | Human attention reservations | Task status, execution, run results, artifacts. |
 
 A dinner with 10 minutes active prep and 30 minutes unattended cooking is
 **not** 40 minutes of exclusive attention; a publish-at-09:00 automation
@@ -129,19 +124,36 @@ adapter supplies that distinction explicitly.
 - **ICS** import/export is a separate manual fallback (see
   [`DATA.md`](DATA.md)).
 
-The first provider adapter seam now exists in
-`api/internal/integrations/google.go`. It is read-only, accepts a credential
-from the credential owner, paginates calendar and event reads, normalizes
-timed/all-day/transparent events, captures the final incremental sync token,
-and reports HTTP 410 token invalidation as a scoped full-reset signal. The
-adapter is covered by HTTP fixtures; it is not yet wired to OAuth, durable
-cursor storage, or a live provider account.
+Google Calendar is available for an installation-provisioned grant bound to
+one verified Planner workspace. The runtime uses the platform credential
+authority for the refresh credential, obtains a short-lived access token,
+and requires Google to attest the exact `calendar.readonly` scope. Open
+Settings → Integrations and select **Sync calendar**. The primary calendar
+is selected by default. An installation can select a different calendar by ID.
+
+The first refresh imports expanded occurrences from the previous month through
+the end of the same month next year in the planning timezone. Later refreshes
+apply changes and deletions against the stored cursor. A new month, a change
+of timezone or calendar, or an expired cursor triggers a complete replacement.
+An incomplete refresh keeps the previous snapshot. Planner reserves last-known
+busy time and marks coverage stale after a failed refresh, after 30 minutes
+without a successful refresh, or outside the imported date window. Transparent
+events and working locations consume no capacity. Busy all-day events keep
+their dates across timezone changes.
+
+**Disconnect** retains the imported snapshot and excludes it from capacity.
+**Reconnect** refreshes it before including it again. If Google revoked or
+expired the grant, renew it through the installation's credential authority
+before synchronizing. Provider sync currently runs on demand in Planner.
+
+The [operator setup and evidence gate](../operations/GOOGLE-CALENDAR.md)
+documents the configuration and consent prerequisite.
 
 ## Failure Modes
 
 | Dependency | Failure | Behavior |
 |---|---|---|
-| scenario-authenticator | Unavailable | Scenario does not start; no workspace can be scoped. |
+| scenario-authenticator | Unavailable | Vrooli Desktop and configured managed Access can still open their workspaces. Native identity verification is unavailable. |
 | notification-hub | Unavailable/degraded | Notices remain in-app; delivery retried idempotently; no duplicate messages. |
 | Credential owner | Token expired/revoked | `PROVIDER_REAUTH_REQUIRED`; last-known busy facts retained with a reconnect path. |
 | External provider | Outage / rate limit | Bounded exponential backoff with jitter; retain stale busy intervals with a freshness warning; feasibility marked uncertain. Never treat provider failure as new free time. |

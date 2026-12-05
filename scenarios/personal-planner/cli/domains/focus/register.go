@@ -15,6 +15,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"FocusService.StartFocus":            cliapp.ProtoMutation(h.startCall, h.startReport),
 		"FocusService.PauseFocus":            cliapp.ProtoMutation(h.pauseCall, h.transitionReport),
 		"FocusService.ResumeFocus":           cliapp.ProtoMutation(h.resumeCall, h.transitionReport),
+		"FocusService.StartBreak":            cliapp.ProtoMutation(h.startBreakCall, h.transitionReport),
 		"FocusService.EndFocus":              cliapp.ProtoMutation(h.endCall, h.endReport),
 		"FocusService.RecordManualActual":    cliapp.ProtoMutation(h.recordActualCall, h.recordActualReport),
 		"FocusService.ListActuals":           cliapp.ProtoList(h.listActualsCall, h.listActualsReport),

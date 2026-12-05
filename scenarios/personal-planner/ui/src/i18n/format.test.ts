@@ -25,11 +25,10 @@ describe("locale-aware Intl formatters", () => {
   });
 
   it("returns a missing key rather than silently rendering an empty label", async () => {
-    await i18n.changeLanguage("en");
-    // Deliberately bypass typed valid-key input to exercise missing-key policy.
-    const missing = "testing.intentionallyMissing" as typeof strings.health.refresh;
-    expect(i18n.exists(missing)).toBe(false);
-    expect(i18n.t(missing)).toBe("testing.intentionallyMissing");
+    const withoutCatalog = i18n.createInstance();
+    await withoutCatalog.init({ ...i18n.options, lng: "zz", fallbackLng: false, resources: { zz: { translation: {} } } });
+    expect(withoutCatalog.exists(strings.health.refresh)).toBe(false);
+    expect(withoutCatalog.t(strings.health.refresh)).toBe(strings.health.refresh);
   });
 
   afterEach(async () => {

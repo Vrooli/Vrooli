@@ -1,10 +1,43 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "personal-planner",
+    "default_mode": "personal_local",
+    "supported_modes": ["personal_local", "local_multi_user", "remote_vrooli"],
+    "human_sign_in": "optional",
+    "scenario_audience": "scenario-authenticator:personal-planner",
+    "requires_authenticator": false,
+    "public_routes": ["/health", "/api/v1/health", "/api/v1/access/status"],
+    "protected_routes": ["/api/v1/", "/vrooli.personal_planner.v1."]
+  },
   "branding": {
     "brand": "personal-planner",
     "targets": [
       "web-public-v1"
+    ]
+  },
+  "credentials": {
+    "consumers": [
+      {
+        "address_pattern": "vrooli/personal-planner/google-calendar/{workspace}:refresh-token",
+        "kind": "dynamic",
+        "consumer": "Personal Planner Google Calendar refresh",
+        "source_ref": "api/handlers/integrations/provider.go",
+        "required": false,
+        "reason": "Read-only offline grant for an explicitly configured private workspace."
+      },
+      {
+        "address_pattern": "vrooli/personal-planner/google-calendar/{workspace}:client-secret",
+        "kind": "dynamic",
+        "consumer": "Personal Planner Google Calendar OAuth client",
+        "source_ref": "api/handlers/integrations/provider.go",
+        "required": false,
+        "reason": "Some Google OAuth clients require a client secret at refresh."
+      }
     ]
   },
   "storage": {
@@ -14,7 +47,8 @@
         "kind": "dir",
         "class": "data",
         "regenerable": false,
-        "rationale": "Personal Planner's durable local workspace data.",
+        "sensitive": true,
+        "rationale": "Personal Planner's private workspace databases and quarantined legacy data.",
         "budget": {
           "max_bytes": "1GiB",
           "rationale": "Planner records are bounded by the local workspace budget."
@@ -175,10 +209,10 @@
       "scenario-authenticator": {
         "type": "scenario",
         "enabled": true,
-        "required": true,
-        "description": "Authoritative user identity and private-workspace isolation; also supplies the recipient-bound viewer identity used by selective commitment sharing.",
-        "degraded_behavior": "Personal Planner refuses to start without an identity provider; a workspace cannot be scoped to a subject.",
-        "startup_policy": "must_start"
+      "required": false,
+      "description": "Verifies existing native Vrooli sessions and recipient identities used by selective commitment sharing.",
+      "degraded_behavior": "The OS-owned Desktop workspace and configured managed Access remain available. Native account verification requires the authenticator.",
+      "startup_policy": "ignore"
       },
       "notification-hub": {
         "type": "scenario",

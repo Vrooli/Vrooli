@@ -1,3 +1,5 @@
+import { WorkItemSchema, type WorkItem } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
+import { create } from "@bufbuild/protobuf";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 
@@ -28,10 +30,11 @@ describe("PlanningSurfacePage", () => {
   });
 
   it("announces loading and errors", async () => {
-    let resolve!: (items: never[]) => void;
+    let resolve: ((items: WorkItem[]) => void) | undefined;
     vi.mocked(fetchWorkItems).mockReturnValue(new Promise((res) => { resolve = res; }));
     renderWithProviders(<PlanningSurfacePage surface="plan" />);
     expect(screen.getByRole("status")).toHaveTextContent("Loading work items");
+    if (!resolve) throw new Error("Work request did not start");
     resolve([]);
 
     vi.mocked(fetchWorkItems).mockRejectedValueOnce(new Error("offline"));
@@ -41,8 +44,8 @@ describe("PlanningSurfacePage", () => {
 
   it("renders connected work with its source and remaining time", async () => {
     vi.mocked(fetchWorkItems).mockResolvedValue([
-      { id: "work-1", title: "Draft the launch story", description: "Keep it useful.", remainingMinutes: 45, sourceLabel: "Cadence" },
-    ] as never);
+      create(WorkItemSchema, { id: "work-1", title: "Draft the launch story", description: "Keep it useful.", remainingMinutes: 45, sourceLabel: "Cadence" }),
+    ]);
 
     renderWithProviders(<PlanningSurfacePage surface="plan" />);
 

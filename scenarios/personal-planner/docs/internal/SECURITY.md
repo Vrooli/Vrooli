@@ -14,14 +14,11 @@ to answer, for reviewers and future agents:
 - Which threats are known, and which of the mitigations are actually
   built versus only designed?
 
-**Maturity note (read first):** Product domains now exist through real
-proto/API/SQLite/CLI/UI paths. The API uses the shared `api-core` auth
-boundary when authentication is configured, and the central router applies
-baseline security headers. The current local workspace storage is not yet
-subject-scoped on every domain query, and provider/share secrets are not yet
-implemented; those gaps remain explicit below. Security Health currently
-passes the scenario with no ERROR finding; advisory dependency/toolchain
-intelligence remains visible in the validation receipt.
+The Planner API verifies the existing Vrooli identity and selects a private
+database before dispatching a product request. The CLI presents a credential
+for the Planner resource audience. Deployment bindings can link verified
+provider subjects to the same account. Offline adoption preserves the
+original database.
 
 ## Data Sensitivity
 
@@ -46,44 +43,48 @@ through a share.
 
 ## Auth And Authorization
 
-**Partially implemented.** The shared API boundary and baseline transport
-hardening are implemented, but local records are not yet subject/workspace
-scoped on every domain query. The intended authorization model is:
-
-- **Identity comes from scenario-authenticator** (a required dependency —
-  see [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md)).
-  Subject, workspace, and capabilities are resolved from authenticated
-  context. A payload-supplied tenant or owner is never trusted; there is
-  no client-supplied owner reassignment.
-- **Per-record authorization on every path (INV-01).** Every lookup,
-  every nested relationship traversal, every export, every background
-  job, and every notification subscription re-checks that the record
-  belongs to the authorized workspace and subject. Authorization is
-  enforced at the API/service layer inside the one authoritative command
-  surface — never in the UI or CLI, which must not enforce business
-  authorization locally. A second identity cannot read the first's
-  workspace, and a nested read (e.g. a commitment's linked private event)
-  cannot bypass the parent check.
-- **Sharing uses a recipient-bound viewer identity.** Selective sharing
-  does not mint a public link; it grants a view to a specific
-  scenario-authenticator viewer identity. If that guest identity is
-  unavailable, the sharing feature stays explicitly blocked rather than
-  silently downgrading to a public URL.
-- **No-leak sharing (INV-12) is a server-side construction, not a UI
-  concern.** Shared views are built server-side as DTOs from an explicit
-  field allowlist bound to the recipient. Fields are never merely hidden
-  in CSS or filtered on the client. Nested data and derived explanations
-  obey the same mask: a private event that delays a shared commitment
-  yields **"Available time changed,"** never its title, attendees, or
-  location. Revocation applies on the next authorized fetch.
+- **Verified owner context.** The API accepts the kernel-verified Desktop
+  owner and human identities verified by scenario-authenticator or the
+  configured Cloudflare Access application. Provider, issuer, and verified
+  subject select a private SQLite database. Explicit host bindings can
+  link those identities to one canonical workspace. A request-supplied
+  owner has no access effect.
+- **Workspace isolation (INV-01).** The server mounts all current domain
+  repositories over the selected database, so lookups and cross-domain
+  joins operate on the same owner's rows. Calendar and Goals retain their
+  existing verified owner predicates. Future jobs, exports, and share
+  routes need verified authority and the same workspace binding.
+- **Browser sessions.** Vrooli Desktop opens a private loopback browser
+  through its existing OS-bound bridge. Managed browsers reach Planner on
+  its separate HTTPS origin with the existing Access proof. Browser status
+  reports the current workspace and issues no credentials. A workspace pin
+  prevents stale tabs from crossing owners. Browser requests from sibling
+  Portal apps and anonymous LAN clients cannot open a private workspace.
+- **Development leases.** The host-local routing service installs isolated
+  Test Genie leases. Synthetic requests must present the exact active
+  lease and are pinned to it. A missing or ended lease cannot fall through
+  to an owner's database.
+- **Sharing requires a verified, bound recipient.** The viewer is the
+  independently authenticated account whose opaque Planner code was
+  entered during grant creation. The share locator sits in a browser
+  fragment. The viewer RPC uses the same private workspace pin check
+  as owner requests, then reads the selected owner's grant and records
+  through a read-only SQLite connection.
+- **Sharing emits dedicated viewer DTOs (INV-12).** The server projects
+  explicitly listed commitments and selected fields. Text comes from
+  public wording supplied for that grant. The forecast contributes only
+  a coarse current date. Promise history contributes only revised
+  boundaries and dates. Viewer fetches are non-cacheable and recheck
+  expiry and revocation. Invalid, expired, revoked and mismatched grants
+  produce the same unavailable response.
 - **Bounded requests.** Import, recurrence expansion, and request sizes
   are bounded so a single caller cannot exhaust the process (see
   "Threat Model").
 
 ## Secrets
 
-**Design-stage; no secrets are handled by code yet.** The intended rules,
-which are hard constraints:
+Browser sessions are owned by the Vrooli runtime or upstream provider.
+The following credential rules also apply to provider and sharing work:
 
 | Secret | Source | Required? | Details |
 |---|---|---|---|
@@ -103,16 +104,15 @@ Governing rules for all secrets:
 
 ## Threat Model
 
-All mitigations below are **designed, not built** (design stage). Status
-reflects design intent, not verified enforcement.
+Status describes current enforcement and remaining design work.
 
 | Risk | Impact | Intended mitigation | Status |
 |---|---|---|---|
-| Cross-workspace read (second identity reads another's plan) | High — full disclosure of private planning data | Per-record workspace/subject check on every lookup, nested traversal, export, job, and subscription (INV-01) | designed |
+| Cross-workspace read (second identity reads another's plan) | High — full disclosure of private planning data | Verified owner database selected before every current product route. Future jobs and recipients must bind the same authority (INV-01). | HTTP isolation covered by the two-subject runtime test |
 | Private cause leaks through a share (INV-12) | High — a viewer infers private events/attendees from a delayed commitment | Server-side DTOs from a recipient-bound allowlist; nested data and explanations masked; "Available time changed" copy; never CSS-hidden fields | designed |
 | Secret exposure (provider tokens / share secrets in logs, bundles, exports) | High — account or share takeover | Secrets only in credential owner; query-param redaction; exports exclude secrets | designed |
 | Prompt/markup injection via imported calendar text or task titles | Medium — untrusted text treated as instructions or rendered as active markup | Treat imported descriptions and titles as untrusted; sanitize or render as plain text; never interpret as instructions | designed |
-| CSRF / cross-origin state change | Medium — a mutation triggered from another origin | Origin/CSRF checks at the command surface; mutations require authenticated context, not ambient cookies alone | designed |
+| CSRF / cross-origin state change | Medium — a mutation triggered from another origin | Server checks browser fetch origin, and the private API verifies owner context before dispatch. | implemented |
 | Malicious or forged provider callback | Medium — token bound to the wrong account, or an unsolicited callback | Provider callback bound to the initiating connection/state; only the initiating flow can complete a connection | designed |
 | Over-broad provider scope (write/delete granted) | High — a bug or compromise could mutate a user's real calendar | Request read-only scopes; enforce read-only in the adapter as well; no provider mutation path exists in R1 | designed |
 | Resource exhaustion via unbounded import/recurrence/request | Medium — denial of service or memory blowup | Bounded import size, bounded recurrence expansion, paginated history, bounded request sizes | designed |
@@ -121,22 +121,17 @@ reflects design intent, not verified enforcement.
 
 ## Security Gaps
 
-The shared auth boundary is real, but the product is not yet safe to treat as
-a multi-subject hosted workspace. The gaps below separate verified
-enforcement from design intent so a passing security-health scan is not
-mistaken for complete authorization coverage.
+Remaining privacy work includes real provider and cross-scenario account
+bindings and recovery qualification.
 
 | Gap | Severity | Revisit Trigger |
 |---|---|---|
-| Auth boundary is configured, but subject/workspace ownership is not yet enforced in every domain query and mutation | High | Before multi-subject or hosted workspace data is enabled (P01–P02). |
-| Local domain records are not yet proven by cross-workspace authorization regression tests | High | Alongside subject-scoped storage and the first hosted deployment path. |
-| No-leak sharing DTOs / field masks (INV-12) not implemented | High | With the sharing feature (P09). |
 | Secret handling (credential owner, redaction) not implemented | High | With external-calendar integration and sharing (P08–P09). |
 | Untrusted-text sanitization for imported events not implemented | Medium | With provider/ICS import (P08). |
-| CSRF/origin and provider-callback binding not implemented | Medium | With the command surface and provider connect flow (P07-ish, P08). |
+| Provider callback and account binding remain unqualified on live infrastructure | Medium | With the provider connect flow (P08). |
 | Read-only provider scope enforcement not implemented | High | With the first real provider adapter (P08). |
 | Bounded import/recurrence/request limits not implemented | Medium | With import, recurrence expansion, and history endpoints (P08, P10). |
-| No security regression tests yet prove cross-workspace no-leak behavior | High | Alongside subject-scoped storage and sharing; no-leak tests are a release gate. |
+| Live recipient sharing, notification and restore authorization remain unqualified | High | When exercising the protected recipient and restore journeys. |
 
 ## Cross-References
 

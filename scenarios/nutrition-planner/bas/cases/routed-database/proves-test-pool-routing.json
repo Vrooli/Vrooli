@@ -1,13 +1,14 @@
 {
   "metadata": {
-    "name": "nooch-demo-routed-storage",
+    "name": "nooch-local-routed-storage",
     "description": "Open the seeded demo plan and verify a recipe title that only exists in the routed test database.",
     "requirement": "WS-003",
     "version": "1",
     "labels": {
       "reset": "none",
       "purpose": "routed-test-db-proof",
-      "routed_isolation": "true"
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
     },
     "execution_mode": "observer"
   },
@@ -23,12 +24,12 @@
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "nutrition-planner",
-          "scenario_path": "/week?workspace=nooch-demo",
+          "scenario_path": "/week",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
         "metadata": {
-          "label": "Open demo Week in the isolated browser"
+          "label": "Open the isolated fixture Week"
         }
       }
     },
@@ -72,7 +73,7 @@
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "nutrition-planner",
-          "scenario_path": "/recipes/nooch-starter-nooch-demo-crispy-tofu-bowls/revisions/1",
+          "scenario_path": "/recipes/nooch-starter-nooch-daily-crispy-tofu-bowls/revisions/1",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },

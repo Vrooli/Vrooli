@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS work_items (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_work_items_created_at ON work_items(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_work_items_completed_at ON work_items(completed_at, id)
+  WHERE status='complete' AND completed_at<>'';
+
+CREATE TABLE IF NOT EXISTS work_item_create_receipts (
+  idempotency_key TEXT PRIMARY KEY NOT NULL,
+  result_json TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS work_item_estimation_changes (
   id TEXT PRIMARY KEY,
@@ -42,3 +49,20 @@ CREATE TABLE IF NOT EXISTS work_item_snoozes (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_work_item_snoozes_item ON work_item_snoozes(work_item_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS work_item_archives (
+  work_item_id TEXT PRIMARY KEY REFERENCES work_items(id),
+  previous_status TEXT NOT NULL,
+  archived_at TEXT NOT NULL,
+  revision TEXT NOT NULL
+);
+
+-- Content-free receipts prevent an old create or delete retry from restoring
+-- personal data after its explicit removal.
+CREATE TABLE IF NOT EXISTS deleted_work_create_keys (
+  key_digest TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS work_item_deletion_receipts (
+  id_digest TEXT PRIMARY KEY,
+  preview_digest TEXT NOT NULL
+);

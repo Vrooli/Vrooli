@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { OverlayActionBar, type OverlayActionList, type OverlayPrimaryAction } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { ArrowRight, Check, Info, Undo2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -93,6 +94,28 @@ function SwapUndoReview({ workspaceId, undoId, onUndone, onReviewLatest }: SwapU
   const issue = state.kind === "issue" ? state.reason : undefined;
   const latest = issue && onReviewLatest && (issue === "conflict" || issue === "stale" || issue === "applyFailed") ? onReviewLatest : undefined;
   const preview = state.kind === "review" || state.kind === "applying" ? state.review.preview : undefined;
+  const hasConfirm = state.kind === "review" || state.kind === "applying";
+  const canRefresh = Boolean(issue && (issue !== "conflict" || !latest));
+  const confirmToken = hasConfirm ? state.review.reviewToken : undefined;
+  const primaryAction: OverlayPrimaryAction = confirmToken !== undefined
+    ? { id: "confirm-undo", label: t(applying ? strings.actions.applying : copy.confirm), onSelect: () => { void apply(confirmToken); }, disabled: applying, primary: true }
+    : canRefresh
+      ? { id: "refresh-preview", label: t(copy.refreshPreview), onSelect: () => { void loadPreview(); }, primary: true }
+      : latest
+        ? { id: "review-latest", label: t(copy.reviewLatest), onSelect: () => { close(); latest(); }, primary: true }
+        : { id: "keep-plan", label: t(strings.actions.keepPlan), onSelect: close, disabled: applying, primary: true };
+  const actions = [
+    primaryAction,
+    ...(primaryAction.id !== "keep-plan" ? [
+      { id: "keep-plan", label: t(strings.actions.keepPlan), onSelect: close, disabled: applying },
+    ] : []),
+    ...(latest && primaryAction.id !== "review-latest" ? [
+      { id: "review-latest", label: t(copy.reviewLatest), onSelect: () => { close(); latest(); } },
+    ] : []),
+    ...(canRefresh && primaryAction.id !== "refresh-preview" ? [
+      { id: "refresh-preview", label: t(copy.refreshPreview), onSelect: () => { void loadPreview(); } },
+    ] : []),
+  ] as unknown as OverlayActionList;
 
   return <>
     {finished
@@ -114,14 +137,7 @@ function SwapUndoReview({ workspaceId, undoId, onUndone, onReviewLatest }: SwapU
       size="lg"
       contentPadding="comfortable"
       panelClassName="swap-undo-dialog"
-      footer={<div className="swap-undo-actions">
-        <button type="button" className="week-quiet-button" aria-disabled={applying} onClick={close}>{t(strings.actions.keepPlan)}</button>
-        {latest && <button type="button" className="week-quiet-button" onClick={() => { close(); latest(); }}>{t(copy.reviewLatest)}</button>}
-        {issue && (issue !== "conflict" || !latest) && <button type="button" className="week-primary-button" onClick={() => void loadPreview()}>{t(copy.refreshPreview)}</button>}
-        {(state.kind === "review" || state.kind === "applying") && <button type="button" className="week-primary-button" aria-disabled={applying} onClick={() => void apply(state.review.reviewToken)}>
-          {t(applying ? strings.actions.applying : copy.confirm)}
-        </button>}
-      </div>}
+      footer={<OverlayActionBar className="swap-undo-actions" label={t(copy.title)} actions={actions} />}
     >
       {state.kind === "loading" && <p role="status" className="swap-undo-description">{t(copy.loading)}</p>}
       {issue && <div className="swap-undo-issue" role="alert"><Info aria-hidden="true" /><p>{t(copy[issue])}</p></div>}

@@ -27,7 +27,7 @@
   font-size: 13px;
 }
 
-.prepared-shortfall a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; font-size: 13px; font-weight: 700; }
+.prepared-shortfall a { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; min-inline-size:44px; flex-shrink:0; font-size: 13px; font-weight: 700; }
 .prepared-shortfall-rows { margin: 0; padding: 0; list-style: none; }
 .prepared-shortfall-rows > li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; padding-block: 8px; }
 .prepared-shortfall-rows > li + li { border-block-start: 1px solid var(--color-border); }

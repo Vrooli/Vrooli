@@ -3,12 +3,13 @@ import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocal
 import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { i18n } from "./i18n";
+import { onProfilerRender } from "./lib/profiler";
 import "./styles.css";
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
@@ -19,7 +20,16 @@ if (window.parent !== window) {
 
 // INTEROP-CRITICAL: Spatial navigation is initialized at startup for embedded
 // keyboard/gamepad control flows.
-const spatialNav = initSpatialNav();
+// The installed Hisense launcher predates the native Portal TV marker.
+const portalTVVersion = Number(/\bVrooliPortalTV\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0);
+const isPortalTV = portalTVVersion > 0 || /\bAndroid [^;]+; SmartTV 4K Build\/[^;]+; wv\b/.test(navigator.userAgent);
+if (isPortalTV) document.documentElement.setAttribute("data-planner-tv", "");
+const spatialNav = initSpatialNav({
+  directionalKeys: isPortalTV,
+  onUnhandledBack: portalTVVersion >= 2 && window.parent === window
+    ? () => window.location.assign("/.well-known/vrooli-portal/gamepad-back")
+    : undefined,
+});
 if (import.meta.hot) import.meta.hot.dispose(() => spatialNav.dispose());
 
 // Code-split routes use lazy(); after a rebuild the old hashed chunks are
@@ -29,7 +39,7 @@ installChunkReloadGuard();
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((error: unknown) => {
+    navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch((error: unknown) => {
       console.warn("Service worker registration failed", error);
     });
   });
@@ -39,44 +49,19 @@ const rootEl = document.getElementById("root");
 if (!rootEl) {
   throw new Error("Missing #root element in index.html");
 }
-const appRoot = rootEl;
-
-const queryClient = new QueryClient();
-
-async function bootstrap() {
-  const [{ ErrorBoundary }, { onProfilerRender }] = await Promise.all([
-    import("./components/ErrorBoundary"),
-    import("./lib/profiler"),
-  ]);
-
-  ReactDOM.createRoot(appRoot).render(
-    // vrooli:library-strings-provider start
-    <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
-      <BaseStyles />
-      <React.StrictMode>
-        <SpatialNavProvider controller={spatialNav}>
-          <QueryClientProvider client={queryClient}>
-          {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
-              ./i18n side-effect init above) so the localised fallback can
-              call useTranslation. A render-time crash inside QueryClient
-              itself would escape this boundary, but that failure mode is
-              covered by react-query's own tests, not application logic. */}
-          <ErrorBoundary>
-            {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
-                the profiling hook); emits user_timing entries via onProfilerRender
-                when the perf-build channel is active. See lib/profiler.ts. Add
-                inner <Profiler> boundaries around heavy subtrees as needed; do
-                not remove this one. */}
-            <React.Profiler id="App" onRender={onProfilerRender}>
-              <App />
-            </React.Profiler>
-          </ErrorBoundary>
-          </QueryClientProvider>
-        </SpatialNavProvider>
-      </React.StrictMode>
-    </LibraryStringsProvider>
-    // vrooli:library-strings-provider end
-  );
-}
-
-void bootstrap();
+ReactDOM.createRoot(rootEl).render(
+  // vrooli:library-strings-provider start
+  <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
+    <BaseStyles />
+    <React.StrictMode>
+      <SpatialNavProvider controller={spatialNav}>
+        <ErrorBoundary>
+          <React.Profiler id="App" onRender={onProfilerRender}>
+            <App />
+          </React.Profiler>
+        </ErrorBoundary>
+      </SpatialNavProvider>
+    </React.StrictMode>
+  </LibraryStringsProvider>
+  // vrooli:library-strings-provider end
+);

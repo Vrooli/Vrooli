@@ -2,6 +2,8 @@ package artwork
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/blobstore"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/databasetest"
 	"github.com/vrooli/api-core/schedule"
@@ -42,7 +45,9 @@ func (*completedImageProvider) Inspect(context.Context, artwork.Job) (artwork.Re
 
 func (*completedImageProvider) Download(context.Context, artwork.Job, string) (artwork.Image, error) {
 	// The provider boundary validates image bytes. This route serves the reviewed result as stored.
-	return artwork.Image{Bytes: []byte("provider-verified raster"), ContentType: "image/png", Hash: "provider-digest", Width: 12, Height: 8}, nil
+	data := []byte("provider-verified raster")
+	sum := sha256.Sum256(data)
+	return artwork.Image{Bytes: data, ContentType: "image/png", Hash: hex.EncodeToString(sum[:]), Width: 12, Height: 8}, nil
 }
 
 func TestMountedArtworkKeepsReviewSeparateFromActivation(t *testing.T) {
@@ -60,7 +65,8 @@ func TestMountedArtworkKeepsReviewSeparateFromActivation(t *testing.T) {
 	require.NoError(t, err)
 	provider := &completedImageProvider{}
 	router := mux.NewRouter()
-	Module(artwork.NewService(artwork.NewSQLite(db), provider, clock), workspaces).Mount(router)
+	files := blobstore.NewFilesystemBlobStore(t.TempDir())
+	Module(artwork.NewService(artwork.NewSQLite(db), provider, clock, files), workspaces).Mount(router)
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 	client := rpc.NewArtworkServiceClient(server.Client(), server.URL)
@@ -132,7 +138,8 @@ func TestMountedArtworkKeepsReviewSeparateFromActivation(t *testing.T) {
 	update(v1.ArtworkAction_ARTWORK_ACTION_ACTIVATE, v1.ArtworkState_ARTWORK_STATE_AVAILABLE)
 	asset := active(1).GetAssets()[0]
 	require.Equal(t, jobID, asset.GetId())
-	require.Equal(t, "provider-digest", asset.GetContentSha256())
+	contentSum := sha256.Sum256([]byte("provider-verified raster"))
+	require.Equal(t, hex.EncodeToString(contentSum[:]), asset.GetContentSha256())
 	require.Equal(t, int32(12), asset.GetWidth())
 	update(v1.ArtworkAction_ARTWORK_ACTION_DEACTIVATE, v1.ArtworkState_ARTWORK_STATE_APPROVED)
 	active(0)

@@ -107,6 +107,16 @@ CREATE TABLE IF NOT EXISTS schedule_proposal_placements (
   applied_allocation_id TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_schedule_proposal_placements_proposal ON schedule_proposal_placements(proposal_id);
+CREATE TABLE IF NOT EXISTS schedule_proposal_setup (
+  placement_id TEXT PRIMARY KEY REFERENCES schedule_proposal_placements(id) ON DELETE CASCADE,
+  setup_minutes INTEGER NOT NULL CHECK (setup_minutes > 0)
+);
+CREATE TABLE IF NOT EXISTS calendar_proposal_policy_revisions (
+  proposal_id TEXT NOT NULL,
+  work_item_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  PRIMARY KEY (proposal_id, work_item_id)
+);
 
 -- A carry-forward preserves the original accepted promise as history while
 -- making exactly one new accepted placement. The source key makes retries
@@ -161,4 +171,51 @@ CREATE TABLE IF NOT EXISTS routine_occurrence_reschedules (
   revision INTEGER NOT NULL,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (routine_id, local_date)
+);
+
+-- Older allocations are timed with no setup and revision 1 until edited.
+CREATE TABLE IF NOT EXISTS calendar_allocation_details (
+  allocation_id TEXT PRIMARY KEY REFERENCES calendar_allocations(id),
+  setup_minutes INTEGER NOT NULL CHECK(setup_minutes >= 0),
+  revision INTEGER NOT NULL CHECK(revision >= 1),
+  parent_allocation_id TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS calendar_allocation_locks (
+  allocation_id TEXT PRIMARY KEY REFERENCES calendar_allocations(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS calendar_schedule_commands (
+  operation TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  request_json TEXT NOT NULL,
+  response_json TEXT NOT NULL,
+  PRIMARY KEY(operation, target_id, idempotency_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_calendar_allocations_work ON calendar_allocations(work_item_id, state);
+
+CREATE TABLE IF NOT EXISTS calendar_proposal_undos (
+  proposal_id TEXT PRIMARY KEY,
+  idempotency_key TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calendar_proposal_inputs (
+  proposal_id TEXT NOT NULL,
+  work_item_id TEXT NOT NULL,
+  available_minutes INTEGER NOT NULL,
+  demand_known INTEGER NOT NULL,
+  PRIMARY KEY(proposal_id,work_item_id)
+);
+
+CREATE TABLE IF NOT EXISTS calendar_proposal_days (
+  proposal_id TEXT PRIMARY KEY,
+  constraint_digest TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calendar_schedule_proposal_days (
+  proposal_id TEXT NOT NULL REFERENCES schedule_proposals(id) ON DELETE CASCADE,
+  local_date TEXT NOT NULL,
+  constraint_digest TEXT NOT NULL,
+  PRIMARY KEY(proposal_id, local_date)
 );

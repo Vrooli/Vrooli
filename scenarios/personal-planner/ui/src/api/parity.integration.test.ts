@@ -6,16 +6,22 @@ const eventId = process.env.PLANNER_PARITY_EVENT_ID;
 const cliBinary = process.env.PLANNER_PARITY_CLI;
 const actorToken = process.env.PLANNER_PARITY_ACTOR_TOKEN;
 
+function requireParityConfig() {
+  if (!apiBase || !eventId || !cliBinary || !actorToken) {
+    throw new Error("Planner parity requires an API base, event ID, CLI binary, and actor token");
+  }
+  return { apiBase, eventId, cliBinary, actorToken };
+}
+
 describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI and CLI parity against routed test storage", () => {
   let calendar: typeof import("./calendar");
   let workspace: typeof import("./workspace");
 
   beforeAll(async () => {
-    const host = new URL(apiBase!);
-    const windowOverride = Object.create(globalThis.window) as Window;
-    Object.defineProperty(windowOverride, "location", {
-      value: { origin: apiBase, hostname: host.hostname, pathname: "/" },
-    });
+    const { apiBase, actorToken } = requireParityConfig();
+    const host = new URL(apiBase);
+    const windowOverride = { location: { origin: apiBase, hostname: host.hostname, pathname: "/" } };
+    Object.setPrototypeOf(windowOverride, globalThis.window);
     vi.stubGlobal("window", windowOverride);
 
     const fetchImpl = globalThis.fetch.bind(globalThis);
@@ -36,13 +42,14 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
   afterAll(() => vi.unstubAllGlobals());
 
   it("shares event and profile identity/revisions through UI REST, UI Connect and the real CLI", async () => {
-    const initialEvent = await calendar.fetchCalendarEvent(eventId!);
+    const { eventId } = requireParityConfig();
+    const initialEvent = await calendar.fetchCalendarEvent(eventId);
     expect(initialEvent).toMatchObject({ id: eventId, title: "CLI updated routed event", revision: 3 });
 
-    const connectEvent = await calendar.calendarClient.getEvent({ eventId: eventId! });
+    const connectEvent = await calendar.calendarClient.getEvent({ eventId });
     expect(connectEvent.event).toMatchObject({ id: eventId, title: initialEvent.title, revision: 3n });
 
-    const uiUpdatedEvent = await calendar.updateCalendarEvent(eventId!, {
+    const uiUpdatedEvent = await calendar.updateCalendarEvent(eventId, {
       title: "UI TypeScript client event",
       subject: initialEvent.subject,
       notes: initialEvent.notes,
@@ -56,9 +63,9 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
     }, initialEvent.revision);
     expect(uiUpdatedEvent).toMatchObject({ id: eventId, title: "UI TypeScript client event", revision: 4 });
 
-    const connectReadback = await calendar.calendarClient.getEvent({ eventId: eventId! });
+    const connectReadback = await calendar.calendarClient.getEvent({ eventId });
     expect(connectReadback.event).toMatchObject({ id: eventId, title: uiUpdatedEvent.title, revision: 4n });
-    expect(runCLI("calendar", "get-event", "--event-id", eventId!)).toContain("revision 4");
+    expect(runCLI("calendar", "get-event", "--event-id", eventId)).toContain("revision 4");
 
     const initialProfile = await workspace.fetchPlanningProfile();
     expect(initialProfile).toMatchObject({ id: "default", timezone: "America/New_York", revision: 2n });
@@ -78,6 +85,7 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
 });
 
 function runCLI(...args: string[]): string {
+  const { apiBase, cliBinary, actorToken } = requireParityConfig();
   const env = { ...process.env };
   delete env.VROOLI_API_TOKEN;
   delete env.PERSONAL_PLANNER_TEST_MODE;
@@ -88,13 +96,13 @@ function runCLI(...args: string[]): string {
   delete env.VROOLI_CLI_CONFIG_DIR;
   delete env.API_BASE_URL;
   delete env.VITE_API_BASE_URL;
-  const result = spawnSync(cliBinary!, ["--api-base", apiBase!, ...args], {
+  const result = spawnSync(cliBinary, ["--api-base", apiBase, ...args], {
     encoding: "utf8",
     env: {
       ...env,
-      PERSONAL_PLANNER_API_BASE: apiBase!,
+      PERSONAL_PLANNER_API_BASE: apiBase,
       PERSONAL_PLANNER_TEST_MODE: "1",
-      VROOLI_API_TOKEN: actorToken!,
+      VROOLI_API_TOKEN: actorToken,
     },
   });
   if (result.error) throw result.error;

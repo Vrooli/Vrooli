@@ -28,17 +28,18 @@ scenario starts a separate listener process.
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 | `NUTRITION_FDC_API_KEY` | unset | Server-side FoodData Central API key for the optional food search in Meals. Supply through the deployment secret configuration. |
 | `PERSONAL_PLANNER_UI_URL` | unset | Browser-facing Personal Planner base URL for a remote deployment. Same-machine access can use lifecycle discovery. |
-| `AI_GATEWAY_URL` | unset | Optional AI Gateway HTTP(S) base URL for local-only extraction of pasted meal notes. Set to enable **Suggest from notes** in Meals. |
+| `AI_GATEWAY_URL` | unset | Optional local/private AI Gateway HTTP(S) base URL for meal-note extraction. Public DNS endpoints are rejected. The gateway must honor the local-only profile; confirm its effective route before sending personal text. |
 
-### Planned adapter configuration (redesign)
+### Current image-generation configuration
 
-None of these exists yet. Each optional adapter must degrade to a working
-fallback with an honest capability state when its configuration is absent.
-
-| Setting | Purpose | Status |
-|---|---|---|
-| image-tools base URL (resolved through the platform's scenario discovery, not a hard-coded port) | In-app scene and meal image generation, edit, and background removal; image-tools routes model execution through ai-gateway roles, so no provider key is configured here (R18.2, D-029) | planned (D7) |
-| Generation defaults (deployment default mode, allowed variants, maximum attempt cost) | Server-side bounds for R18 generation; new accounts start with generation **Off** | planned (D7) |
+Image Tools is discovered through api-core and remains optional. Nooch requires an
+available local model, submits with `local_only`, disables automatic acquisition,
+and rejects non-local tiers or nonzero reported cost. Generation is off until
+enabled in Settings. Image Tools and AI Gateway own model routing and provider
+credentials; Nutrition Planner stores neither. Meal-note extraction uses the
+configured local/private `AI_GATEWAY_URL` and degrades to manual editing when
+unavailable. See [Meals, prompts, and artwork](../concepts/MEDIA.md) and
+[Integrations](../concepts/INTEGRATIONS.md).
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect

@@ -3,14 +3,14 @@
   "created_utc": "2026-10-03T05:09:15Z",
   "commission_state": "awaiting final explicit owner visual/contract/team approval",
   "scenario": "scenarios/nutrition-planner",
-  "decision_range": "Decisions!A8:P26 = ND-007\u2013025",
-  "question_range": "Questions!A1:K17 = NQ-001\u2013016",
+  "decision_range": "Decisions!A8:P26 = ND-007–025",
+  "question_range": "Questions!A1:K17 = NQ-001–016",
   "dossier_document_id": "1G29Pv03_sJYvznHuZJ8nNtZhqT6RhFQEr3ay-hLg0lo",
   "dossier_revision": "ANLCKQlctux-1fgrXEySbxBn3sMEfXsIRXevbU-TtMSwakgDCxhjf0vbxjeozjQo1k6sf9qwZlNXkv8tYm05VyxJVqPqDrgDFJgO1TqBzg",
   "source_precedence": [
     "Exact final owner-approved contract and this manifest",
-    "Exact scoped selections ND-007\u2013025 with retained owner/delegation evidence",
-    "Retained original v2 R01\u2013R30 and Appendix A/B",
+    "Exact scoped selections ND-007–025 with retained owner/delegation evidence",
+    "Retained original v2 R01–R30 and Appendix A/B",
     "Selected exact visual references for presentation, with behavior and truthful runtime data prevailing"
   ],
   "explicit_owner_decisions": [
@@ -62,7 +62,7 @@
   "native_policy": "Established native permissions, budgets, safeguards and validation; no dot-specific copied restrictions; no Plan Manager",
   "source_application_lag": [
     "ND-015/016 actual dossier edits verified; final receipt-only cells Decisions M16:N17,P16:P17; Deliverables D5,K5,O5:P5; Workflows D5:E5 remain held after cancellation, not reapplied",
-    "ND-017\u2013025 rows verified; detailed dossier prose integration pending at snapshot. Exact selected contract explicitly supplies operative amendments if owner approves. Original narrative and visual unreviewed flags are preserved until scoped reconciliation."
+    "ND-017–025 rows verified; detailed dossier prose integration pending at snapshot. Exact selected contract explicitly supplies operative amendments if owner approves. Original narrative and visual unreviewed flags are preserved until scoped reconciliation."
   ],
   "files": [
     {
@@ -74,8 +74,9 @@
     {
       "path": "/workspace/shared/nooch-readiness/selected-dossier-native-snapshot.json",
       "relative_path": "selected-dossier-native-snapshot.json",
-      "bytes": 1356643,
-      "sha256": "be5dd405fcd7c57609e0bfd239f5f51cda5738c93a14796371f6e40ff3134255"
+      "bytes": 1351568,
+      "sha256": "9a057e622f575744c84c319b5cc6e32f51cafef7c27f4429e4344673e1c49b09",
+      "redaction": "Expired and credential-bearing image URL query parameters removed; document text and structural data retained."
     },
     {
       "path": "/workspace/shared/nooch-readiness/selected-dossier-readable.txt",

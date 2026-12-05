@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 	"personal-planner/internal/modules"
 
@@ -66,6 +67,7 @@ func TestReferenceScaleRejectsUnroutedRequestsAndExpiredLeases(t *testing.T) {
 }
 
 func TestReferenceScaleSeedsFixedDataDeterministicallyInsideLease(t *testing.T) {
+	const ownerSubject = "performance-fixture-owner"
 	routed, primary := newRoutedDB(t, "live")
 	handler := ReferenceScaleHandler(routed)
 	wrongLease := httptest.NewRequest(http.MethodPost, ReferenceScaleV1Path, strings.NewReader(`{"local_date":"2026-10-18"}`)).WithContext(database.WithTestMode(context.Background()))
@@ -75,16 +77,24 @@ func TestReferenceScaleSeedsFixedDataDeterministicallyInsideLease(t *testing.T) 
 	if wrongRecorder.Code != http.StatusConflict {
 		t.Fatalf("wrong lease status=%d, want conflict", wrongRecorder.Code)
 	}
+	unsigned := httptest.NewRequest(http.MethodPost, ReferenceScaleV1Path, strings.NewReader(`{"local_date":"2026-10-18"}`))
+	unsigned = unsigned.WithContext(database.WithTestMode(unsigned.Context()))
+	unsigned.Header.Set(leaseHeader, "fixture-lease")
+	unsignedRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(unsignedRecorder, unsigned)
+	if unsignedRecorder.Code != http.StatusForbidden {
+		t.Fatalf("unsigned request status=%d, want forbidden", unsignedRecorder.Code)
+	}
 	if _, err := routed.ExecContext(database.WithTestMode(context.Background()), `INSERT INTO work_items (id,title,description,remaining_minutes,original_estimate_minutes,status,completed_at,snoozed_until,source_label,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, "user-owned-work-keep", "User-owned task", "Must survive reference fixture setup", 30, 30, "open", "", "", "user", "2026-10-18T12:00:00Z", "2026-10-18T12:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	beforeFirst := routed.LeaseStats()
-	first := postFixture(t, handler, "fixture-lease", `{"local_date":"2026-10-18"}`)
+	first := postFixture(t, handler, "fixture-lease", ownerSubject, `{"local_date":"2026-10-18"}`)
 	afterFirst := routed.LeaseStats()
 	if afterFirst.TestPoolRequests-beforeFirst.TestPoolRequests != 1 || afterFirst.PrimaryDuringTestModeRequests != beforeFirst.PrimaryDuringTestModeRequests {
 		t.Fatalf("first fixture transaction did not route exactly once through the leased test pool: before=%+v after=%+v", beforeFirst, afterFirst)
 	}
-	second := postFixture(t, handler, "fixture-lease", `{"local_date":"2026-10-18"}`)
+	second := postFixture(t, handler, "fixture-lease", ownerSubject, `{"local_date":"2026-10-18"}`)
 	if first.Fixture != ReferenceScaleV1ID || first.LeaseID != "fixture-lease" {
 		t.Fatalf("fixture identity = %+v", first)
 	}
@@ -110,15 +120,33 @@ func TestReferenceScaleSeedsFixedDataDeterministicallyInsideLease(t *testing.T) 
 	if got := countRows(t, routed, "manual_actuals", "p1-reference-scale-v1-actual-%"); got != 10000 {
 		t.Fatalf("test pool actuals=%d, want 10000", got)
 	}
+	for _, check := range []struct {
+		query string
+		want  int
+	}{
+		{`SELECT count(*) FROM calendar_event_owners WHERE owner_subject=?`, want.CalendarEvents},
+		{`SELECT count(*) FROM goal_owners WHERE owner_subject=?`, want.Goals},
+	} {
+		var count int
+		if err := routed.QueryRowContext(database.WithTestMode(context.Background()), check.query, ownerSubject).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != check.want {
+			t.Fatalf("fixture owner query %q recorded %d rows, want %d", check.query, count, check.want)
+		}
+	}
 	assertNoFixtureRows(t, primary)
 	if stats := routed.LeaseStats(); stats.TestPoolRequests == 0 || stats.PrimaryDuringTestModeRequests != 0 {
 		t.Fatalf("fixture routing stats=%+v", stats)
 	}
 }
 
-func postFixture(t *testing.T, handler http.Handler, leaseID, body string) referenceScaleResponse {
+func postFixture(t *testing.T, handler http.Handler, leaseID, ownerSubject, body string) referenceScaleResponse {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, ReferenceScaleV1Path, strings.NewReader(body)).WithContext(database.WithTestMode(context.Background()))
+	ctx := identity.WithPrincipal(database.WithTestMode(context.Background()), identity.Principal{
+		Kind: identity.ActorHuman, Subject: ownerSubject, Verified: true,
+	})
+	req := httptest.NewRequest(http.MethodPost, ReferenceScaleV1Path, strings.NewReader(body)).WithContext(ctx)
 	req.Header.Set(leaseHeader, leaseID)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, req)

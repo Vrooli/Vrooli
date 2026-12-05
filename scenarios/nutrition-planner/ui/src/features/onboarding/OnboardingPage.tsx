@@ -234,7 +234,7 @@ export function OnboardingPage() {
       setPreview(undefined);
       setStep(destination);
       setStatus("editing");
-      if (leaveFor) navigate(leaveFor);
+      if (leaveFor) void navigate(leaveFor);
     } catch (reason) {
       failSave(reason);
     }

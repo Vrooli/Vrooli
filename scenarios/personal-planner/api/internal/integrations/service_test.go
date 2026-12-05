@@ -2,7 +2,9 @@ package integrations
 
 import (
 	"context"
+
 	"database/sql"
+	"personal-planner/internal/calendar"
 	"testing"
 	"time"
 
@@ -17,7 +19,7 @@ func TestFixtureConnectionSyncPreservesReadOnlyBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := db.Exec(Schema()); err != nil {
+	if _, err := db.Exec(Schema() + calendar.Schema()); err != nil {
 		t.Fatal(err)
 	}
 	clock := schedule.NewFake(time.Date(2026, 9, 19, 12, 0, 0, 0, time.UTC))

@@ -1,25 +1,20 @@
 # Runbook — Personal Planner
 
 
-This document is the operator's guide to running, diagnosing, recovering,
-and maintaining Personal Planner. The October 2, 2026 inspection established
-secured live access and a separate writable shadow route, with repeatable
-Browser Automation Studio flows, screenshots, recordings and storage readbacks.
-Start with the verified procedures below; runtime findings and incomplete
-journeys are recorded in [TESTING](../internal/TESTING.md) and
-[PROBLEMS](../internal/PROBLEMS.md). Access and evidence capture are established
-separately from product acceptance; Planner defects remain open.
+On the local installation, Personal Planner opens the same saved plan on
+the computer and through Portal on the home network. Find current acceptance and runtime notes in
+[TESTING](../internal/TESTING.md) and [PROBLEMS](../internal/PROBLEMS.md).
 
 Current access and evidence navigation:
 
-- **Live:** https://personal-planner.itsagitime.com through existing Cloudflare
-  Access. Cloud sign-in and live Today observation succeeded at 04:41 UTC.
-  Broader page visits must not be assumed read-only: Settings initialized a
-  default profile in shadow. Use the verified shadow for writable inspection.
-- **Writable shadow:** `http://localhost:24816` routes to API `17778`; process
-  namespaces and actual SQLite handles independently proved separation from
-  live. Recheck routing and fixture identity before further writes. A test
-  header or shadow flag alone is not isolation proof.
+- **Local access** uses `personal_local` by default. Opening Planner on
+  the computer or through Portal's Home LAN connection opens the saved plan
+  without a sign-in. Deployments explicitly configured for remote or
+  multi-user use continue to use their verified Vrooli connections.
+- **Writable shadow** uses `personal-planner@shadow`. Resolve its ports with
+  the lifecycle and verify the actual upstream and fixture workspace before
+  writing. The reference-scale browser suite uses an isolated routed Test
+  Genie lease.
 - **Procedure:** [secured access and isolation](#2026-10-02--verified-secured-access-and-isolated-ux-inspection),
   then [repeatable testing, capture and tool friction](#2026-10-02--second-sweep-procedure-and-corrected-access-status).
   Reuse healthy instances; do not restart services for documentation work.
@@ -72,17 +67,66 @@ surfaces expose `/health`.
 
 | Symptom | Checks | Response |
 |---|---|---|
-| **Scenario will not start** | `make status`, `make logs`; is scenario-authenticator running? | scenario-authenticator is **required** (`must_start`). Without an identity provider a workspace cannot be scoped to a subject, so Personal Planner refuses to start by design. Restore the authenticator, then `make restart`. This is expected fail-closed behavior, not a Personal Planner bug. |
-| **notification-hub down/degraded** | `make status` for the dependency; outbox age (see Maintenance) | Notices remain **in-app only**; no external channel delivery. The product stays fully usable. Delivery is retried idempotently on recovery and must never produce duplicate human-facing messages. No action needed beyond restoring the hub; do not disable the notifications feature. |
+| **Scenario will not start** | `make status` and `make logs`. | Check the reported lifecycle component, storage or port failure. The scenario-authenticator is optional for startup. |
+| **Planner won't open** | Check Planner's API and UI health, the Portal connection, and the running mode in `vrooli scenario status personal-planner`. | For the TV, use Portal's Home LAN connection. For an explicit hosted deployment, check the configured Vrooli access provider. The **Retry** action rechecks the connection. |
+| **notification-hub down/degraded** | Settings → Reminders reports the latest acceptance or unconfirmed attempt; check `make status` for the dependency. | In-app reminders remain available. Planner retries the same Hub key while the reminder is relevant and quiet hours permit. Notification Hub owns delivery attempts and receipts after acceptance. |
 | **External provider outage / rate limit** | integration health panel: last successful refresh, current problem, next retry, affected scope; provider freshness metric | Bounded exponential backoff with jitter runs automatically. Last-known busy intervals are **retained with a freshness warning**; feasibility is marked uncertain. **Never treat a provider failure as newly free time.** No manual action unless the outage persists past the backoff horizon. |
 | **Provider reauth required** | `PROVIDER_REAUTH_REQUIRED` surfaced in the health panel; credential owner state | Token expired/revoked. Reconnect through the provider connection flow; stale busy facts are retained meanwhile. Do not paste tokens into logs or configs — credentials live only in the credential owner. |
 | **Provider cursor invalidated** | sync failure logs; cursor state for the connection/calendar/query scope | A **scoped full resync** rebuilds a replacement snapshot and is switched in only after success; native tasks/schedules/history are untouched. A moved recurring instance keeps its stable original-instance key. |
-| **Stale forecast** | forecast age metric; whether a material input revision occurred | Forecast refresh coalesces on material input revisions and writes an immutable snapshot (no accepted-schedule mutation). If a forecast is older than expected after a relevant edit, confirm the forecast-refresh job is leased and advancing; a stale forecast is a signal, never a reason to auto-change an accepted schedule. |
+| **Stale forecast** | Open Plan → Outlook and check its refresh status and provider freshness. | Outlook requests a fresh snapshot on opening and after visible material edits. The prior result stays labeled while refresh is pending. Accepted schedule edits still require explicit review. |
 | **Stuck job lease** | job status: attempts, next retry, last error class, terminal unresolved state; pending outbox age; cursor advancement | Jobs use leases with observable statuses; a crashed worker must **not** strand a permanent active lock. If a lease is held with no progress, the recovery is lease expiry/reclaim, not a manual DB edit. Watch for tight loops on invalid credentials or unsupported source commands — those must back off, not spin. |
 | **Port conflict** | `make status`; a previous instance still holding `API_PORT`/`UI_PORT` | `make restart`. The lifecycle reallocates ports; do not pin a port by hand. |
 | **API unhealthy** | `/health` on `API_PORT`; SQLite path writable; API logs via `make logs` | `make setup` to rebuild, verify the data directory is writable. On a SQLite write failure the command returns a **failed** state and preserves user input with retry/export — it never claims saved. |
 | **UI blank or stale** | `/health` on `UI_PORT`; browser console; `ui/dist` freshness | `make setup` then `make restart` to rebuild the bundle. |
 | **CLI talks to an old API** | `personal-planner status`; resolved API base | Reinstall via `make setup` so the CLI picks up the current resolved port and token. |
+
+## Adopt the legacy database into a private workspace
+
+Run this one-time copy before the designated owner opens the new workspace.
+The operator selects the owner of the entire legacy database, including any
+records that predate ownership records. Use the same storage namespace and
+data directory as the intended Planner instance.
+
+1. Stop that Planner instance through the lifecycle and confirm its API and
+   any process using its SQLite files are stopped. Retain the legacy database
+   and its SQLite sidecars during the operation.
+2. From `scenarios/personal-planner/api`, run the command with the exact
+   subject and issuer of the owner's verified identity. The command expects
+   identity identifiers only.
+
+   ```sh
+   go run ./cmd/adopt-legacy \
+     --owner-source scenario_authenticator \
+     --owner-issuer '<verified issuer>' \
+     --owner-subject '<verified subject>'
+   ```
+
+   Use `cloudflare_access` for an unbound Cloudflare Access identity. For an
+   identity explicitly bound by Planner's auth policy, use `--owner-source
+   bound --owner-subject '<canonical subject>'` and omit the issuer. For the
+   default local installation, use `--owner-source personal_local
+   --owner-subject personal-planner:local-owner` and omit the issuer.
+3. Save the JSON receipt. Its workspace key identifies the new database
+   under `workspaces/` beside `personal-planner.db`. The counts show newly
+   assigned calendar events, goals, profiles and availability records. If
+   the command reports that it published the workspace but could not write
+   the receipt, verify the destination using the key in the error before
+   retrying. A repeat adoption will refuse the existing destination.
+4. Start Planner and verify the expected records appear. For remote and
+   multi-user deployments, also confirm a second identity sees its own data.
+
+The command stages a private copy, includes committed WAL content, and
+preserves the source database and sidecars. Existing ownership for the
+selected subject, revisions, calendar command receipts and cached provider
+records carry forward. The copy performs no provider operations. It refuses
+an existing destination or destination sidecar, any disagreeing owner record,
+and settings that exist in both the legacy and owner-scoped tables. Keep the
+original for reconciliation if the command reports one of those conflicts.
+
+To reverse a cutover, stop Planner and move the adopted workspace and its
+sidecars together to a private recovery directory. Preserve any records
+created after the cutover for reconciliation. The legacy database stays
+available for a corrected offline copy.
 
 ## Backup / Restore
 
@@ -95,11 +139,10 @@ surfaces expose `/health`.
   for actuals/estimates; native backup exports carry the selected history
   needed for restoration and label that choice. Downloadable export
   artifacts are authenticated and regenerable (24-hour default retention).
-- **Restore — validated native import into a new workspace.** Import
-  validates the whole package first (counts, conflicts, warnings, and a
-  preview) before writing, defaults to a **new private workspace**, and is
-  **idempotent** — reimporting the same package does not duplicate
-  objects.
+- **Restore — validated native import into a verified empty workspace.**
+  Review the counts and validation before confirming the digest. Large
+  restores show progress and support cancellation before commit. A replay
+  uses the stored receipt. See [Workspace portability](WORKSPACE-PORTABILITY.md).
 - **Restored state is inactive / needs-review, by design:**
   - Restored **provider connections** require reconnection (no tokens are
     in the export).
@@ -120,7 +163,7 @@ surfaces expose `/health`.
 | Task | Cadence | Procedure / What to check |
 |---|---|---|
 | Cursor health | ongoing | Confirm each provider connection/calendar/query cursor is advancing only after a batch is durably processed; a stalled cursor points at a sync failure or invalidation. |
-| Outbox / receipt age | ongoing | Watch **pending outbox age**; records are retained until safely delivered. Growing age means delivery is stuck (often notification-hub or a job lease). Replays return the prior outcome or safely resume — never a duplicate message. |
+| Reminder delivery status | ongoing | Settings → Reminders shows waiting, accepted, retrying or unresolved. Unconfirmed work expires at the relevance or quiet cutoff. Review the Hub receipt after acceptance. Planner keeps recent delivery states for seven days. |
 | Job status review | ongoing | For each job (provider sync, occurrence expansion, forecast refresh, reminder dispatch, source command retry, learning analysis, share maintenance, cleanup): check attempts, next retry, last error class, and terminal unresolved state; ensure none spin on invalid credentials or unsupported source commands. |
 | Cleanup / retention | scheduled | Cleanup preserves user-authored history and bounds transient job/log data per the retention defaults in [`../concepts/DATA.md`](../concepts/DATA.md). Source-receipt cleanup must **never** let an old replay resurrect deleted work — durable origin uniqueness/tombstones are kept. |
 | Validate tests | before handoff / release | `make test`; the R1 acceptance suite (T01–T36) is the authoritative evidence. |

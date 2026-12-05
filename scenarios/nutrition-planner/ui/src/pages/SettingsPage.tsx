@@ -9,7 +9,7 @@ import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation, type Locale } from "../i18n";
 import { useTheme, type ThemeChoice } from "../theme/themeContext";
 import { fetchDiagnostics, type DiagnosticsReport } from "../api/diagnostics";
-import { ensureWorkspace, listWorkspaces, selectWorkspace } from "../api/workspace";
+import { ensureWorkspace } from "../api/workspace";
 import { MealPreferenceSettings } from "../features/preferences/MealPreferenceSettings";
 import { ArtworkSettings } from "../features/media/ArtworkSettings";
 
@@ -37,16 +37,12 @@ export function SettingsPage() {
   const [diagnosticsError, setDiagnosticsError] = useState("");
   const [localeError, setLocaleError] = useState(false);
   const localeRequest = useRef(0);
-  const [workspaces, setWorkspaces] = useState<{ id: string; name: string }[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
 
   useEffect(() => {
     let active = true;
     void ensureWorkspace().then((workspace) => {
       if (active) setWorkspaceId(workspace.id);
-      void listWorkspaces().then((items) => {
-        if (active) setWorkspaces(items);
-      }).catch(() => { /* The current workspace stays available. */ });
       return fetchDiagnostics(workspace.id);
     }).then((report) => {
       if (active) setDiagnostics(report);
@@ -97,21 +93,6 @@ export function SettingsPage() {
             {localeError && <p role="alert">{t(strings.pages.settings.localeLoadError)}</p>}
           </SettingsList.Row>
         </SettingsList.Group>
-        {workspaces.length > 1 && <SettingsList.Group label={t(strings.pages.settings.workspaceHeading)}>
-          <SettingsList.Row label={t(strings.pages.settings.activeWorkspace)} hint={t(strings.pages.settings.workspaceHint)}>
-            <Select
-              aria-label={t(strings.pages.settings.activeWorkspace)}
-              value={workspaceId}
-              options={workspaces.map((workspace) => ({ value: workspace.id, label: workspace.name }))}
-              onChange={(event) => {
-                selectWorkspace(event.target.value);
-                const next = new URL(window.location.href);
-                next.searchParams.delete("workspace");
-                window.location.replace(next);
-              }}
-            />
-          </SettingsList.Row>
-        </SettingsList.Group>}
       </SettingsList>
       {workspaceId && <MealPreferenceSettings key={workspaceId} workspaceId={workspaceId} />}
       {workspaceId && <ArtworkSettings key={`artwork-${workspaceId}`} workspaceId={workspaceId} />}

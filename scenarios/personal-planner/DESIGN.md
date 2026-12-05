@@ -224,9 +224,9 @@ responsive constraints so dynamic content cannot shift the layout.
 
 ## Responsiveness
 
-Design mobile-first; mobile provides complete capability, not a read-only
-fallback (plan §6.7). Phone Today defaults to a **vertical agenda**, the
-next-action surface, a compact capacity line, and a commitment notice, with
+Design mobile-first; mobile provides complete capability (plan §6.7).
+Phone Today leads with the next action and a compact capacity line, followed
+by signals and the **vertical agenda**, with
 bottom navigation for the five destinations. A compressed horizontal desktop
 timeline is **not** the primary phone experience. Common transformations:
 

@@ -1,6 +1,7 @@
 package forecasts
 
 import (
+	"personal-planner/internal/calendar"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +15,7 @@ func TestNewServiceWithOptionsUsesInjectedIDGenerator(t *testing.T) {
 }
 
 func TestBuildKeepsCentralAndCautiousScenariosExplainable(t *testing.T) {
-	x, err := Build(Snapshot{StartDate: "2026-10-01", Timezone: "UTC", HorizonDays: 10, KnownWork: 600}, time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
+	x, err := Build(testSnapshot("2026-10-01", 10, 600, nil), time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestBuildKeepsCentralAndCautiousScenariosExplainable(t *testing.T) {
 }
 
 func TestBuildDoesNotInventAHealthyForecastForUnknownWork(t *testing.T) {
-	x, err := Build(Snapshot{StartDate: "2026-10-01", Timezone: "UTC", HorizonDays: 10, KnownWork: 0, UnresolvedWork: 2}, time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
+	x, err := Build(testSnapshot("2026-10-01", 10, 0, nil, WorkDemand{ID: "unknown-1"}, WorkDemand{ID: "unknown-2"}), time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestBuildDoesNotInventAHealthyForecastForUnknownWork(t *testing.T) {
 }
 
 func TestBuildReportsUnknownTimingWhenHorizonHasZeroUsableCapacity(t *testing.T) {
-	x, err := Build(Snapshot{StartDate: "2026-11-01", Timezone: "UTC", HorizonDays: 2, KnownWork: 600, OccupiedMinutes: 840, Commitments: []CommitmentInput{{ID: "c-1", Result: "Deliver report", PromisedBoundary: "2026-11-02"}}}, time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
+	x, err := Build(zeroCapacitySnapshot(), time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestBuildReportsUnknownTimingWhenHorizonHasZeroUsableCapacity(t *testing.T)
 	if x.CentralFinish != "" || x.CautiousFinish != "" {
 		t.Fatalf("zero-capacity horizon must not invent finish dates: %#v", x)
 	}
-	if x.Explanation == "" || !strings.Contains(x.Explanation, "no usable capacity") || !strings.Contains(x.Explanation, "unknown") {
+	if x.Explanation == "" || !strings.Contains(x.Explanation, "the 0 usable minutes") || !strings.Contains(x.Explanation, "unknown") {
 		t.Fatalf("expected an honest zero-capacity explanation: %q", x.Explanation)
 	}
 	if len(x.CommitmentOutlooks) != 1 || x.CommitmentOutlooks[0].RiskState != RiskUnknown || x.CommitmentOutlooks[0].ForecastFinish != "" || x.CommitmentOutlooks[0].Explanation == "" {
@@ -59,7 +60,7 @@ func TestBuildReportsUnknownTimingWhenHorizonHasZeroUsableCapacity(t *testing.T)
 }
 
 func TestBuildComparesPromiseBoundaryWithBothScenarios(t *testing.T) {
-	x, err := Build(Snapshot{StartDate: "2026-10-01", Timezone: "UTC", HorizonDays: 10, KnownWork: 700, Commitments: []CommitmentInput{{ID: "c-1", Result: "Send brief", PromisedBoundary: "2026-10-01"}, {ID: "c-2", Result: "Publish brief", PromisedBoundary: "2026-10-02"}}}, time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
+	x, err := Build(testSnapshot("2026-10-01", 10, 700, []CommitmentInput{{ID: "c-1", Result: "Send brief", PromisedBoundary: "2026-10-01"}, {ID: "c-2", Result: "Publish brief", PromisedBoundary: "2026-10-02"}}), time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,4 +70,52 @@ func TestBuildComparesPromiseBoundaryWithBothScenarios(t *testing.T) {
 	if x.CommitmentOutlooks[0].RiskState != "at_risk" || x.CommitmentOutlooks[1].RiskState != RiskElevated {
 		t.Fatalf("unexpected commitment risks: %#v", x.CommitmentOutlooks)
 	}
+}
+
+func TestCommitmentRiskRespectsDateResolutionOfTimedPromises(t *testing.T) {
+	const date = "2026-12-04"
+	const previous = "2026-12-03"
+	const later = "2026-12-05"
+	for _, tt := range []struct {
+		name, promise, draft, central, cautious, risk, explanation string
+	}{
+		{"both finish on timed promise day", date + "T09:00", "", date, date, RiskUnknown, "calculated by date"},
+		{"cautious finish on timed promise day", date + " 15:30", "", previous, date, RiskElevated, "exact promised time"},
+		{"both finish before timed promise day", date + "T19:00:00-05:00", "", previous, previous, RiskOnTrack, "Both shared workload scenarios fit"},
+		{"central finish after timed promise day", date + "T19:00:00Z", "", later, later, "at_risk", "finishes after"},
+		{"same day date-only promise", date, "", date, date, RiskOnTrack, "Both shared workload scenarios fit"},
+		{"date-only draft preserves original timed promise", date + "T08:00", date, date, date, RiskOnTrack, "Both shared workload scenarios fit"},
+		{"unparseable boundary", date + " someday", "", date, date, RiskUnknown, "not a comparable local date"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out := commitmentOutlooks([]CommitmentInput{{PromisedBoundary: tt.promise, ScenarioBoundary: tt.draft}}, tt.central, tt.cautious, true)[0]
+			if out.RiskState != tt.risk || !strings.Contains(out.Explanation, tt.explanation) {
+				t.Fatalf("got %q with %q, want %q and %q", out.RiskState, out.Explanation, tt.risk, tt.explanation)
+			}
+			if out.PromisedBoundary != tt.promise || out.ScenarioBoundary != tt.draft || out.ForecastFinish != tt.central {
+				t.Fatalf("changed boundary or finish in forecast: %#v", out)
+			}
+		})
+	}
+}
+
+func testSnapshot(date string, days int, known int64, commitments []CommitmentInput, work ...WorkDemand) Snapshot {
+	start, _ := time.Parse("2006-01-02", date)
+	snap := Snapshot{StartDate: date, Timezone: "UTC", Commitments: commitments, Work: work}
+	if known > 0 {
+		snap.Work = append(snap.Work, WorkDemand{ID: "work-a", Known: true, Remaining: known})
+	}
+	for i := 0; i < days; i++ {
+		snap.Days = append(snap.Days, calendar.ForecastDay{Date: start.AddDate(0, 0, i).Format("2006-01-02"), FreeMinutes: 420, AvailableMinutes: 420, FixedFreeMinutes: 420, ReserveMinutes: 60})
+	}
+	return snap
+}
+
+func zeroCapacitySnapshot() Snapshot {
+	snap := testSnapshot("2026-11-01", 2, 600, []CommitmentInput{{ID: "c-1", Result: "Deliver report", PromisedBoundary: "2026-11-02"}})
+	for i := range snap.Days {
+		snap.Days[i].FreeMinutes = 0
+		snap.Days[i].FixedFreeMinutes = 0
+	}
+	return snap
 }

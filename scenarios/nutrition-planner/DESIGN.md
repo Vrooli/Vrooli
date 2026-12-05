@@ -237,7 +237,7 @@ appearance, and generation permission are three separate settings.
 
 - **Light, Evening, Follow device.** Follow device is the first-run default unless
   a stored preference exists.
-- Persist an explicit choice locally (for first paint) and in the account; apply
+- Persist an explicit choice locally (for first paint) and in durable local settings; apply
   it before first paint so an evening reload never flashes light. Match native
   control colour scheme.
 - Appearance changes presentation only: never the meal, servings, date, slot, or
@@ -284,8 +284,8 @@ Support Light, Evening, and Follow device from the start, plus font scaling,
 reduced motion, RTL, and the presentation preference (Immersive, Editorial,
 Minimal). Customization is implemented through tokens and stateful preferences,
 not one-off rewrites. The Settings surface covers Appearance, Meal artwork,
-Generation & usage, Integrations, Notifications, Units/currency/timezone, Data &
-exports, and Account — governed in style by this design and in content by the
+Generation & usage, Integrations, Notifications, Units/currency/timezone, and
+Data & exports — governed in style by this design and in content by the
 product's users.
 
 ## Workflow Ergonomics
@@ -306,7 +306,7 @@ busy state, prevent harmful duplicate submission, and restore a usable state whe
 finished. "Saved" means the durable operation succeeded, not that a component
 updated. Offline indicators distinguish cached data, local pending actions, and
 server-confirmed saves. Toasts sit above the phone tab bar and safe area and never
-cover primary actions. Load failure is never presented as an empty account.
+cover primary actions. A load failure is never presented as an empty local dataset.
 
 Meal Preferences shows the evidence behind an effort tie-break and when it
 expires. Two distinct recent meal days marked “Too much work” can lower a meal

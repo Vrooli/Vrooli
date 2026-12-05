@@ -22,6 +22,7 @@ const (
 	DemoWorkspaceID     = "nooch-demo"
 	DemoWorkspaceName   = "Nooch demo"
 	defaultWorkspaceID  = "nooch-daily"
+	DefaultWorkspaceID  = defaultWorkspaceID
 	starterRecipePrefix = "nooch-starter-"
 )
 

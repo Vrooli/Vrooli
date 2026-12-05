@@ -18,9 +18,13 @@ import (
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
 	repo := internalwork.NewSQLiteRepository(db, clock)
 	service := internalwork.NewService(repo)
-	path, handler := workconnect.NewWorkServiceHandler(NewConnectHandler(Deps{Service: service, Logger: logger}))
+	path, handler := workconnect.NewWorkServiceHandler(NewConnectHandler(Deps{
+		Service: service, Dependencies: internalwork.NewDependencyCommands(db),
+		SessionPolicies: internalwork.NewSessionPolicyCommands(db), Clock: clock, Logger: logger,
+	}))
 	return module.Module{Name: "work", Mount: func(r *mux.Router) {
 		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+		mountLifecycle(r, db, clock)
 		r.HandleFunc("/api/v1/work/{id}/snooze", func(w http.ResponseWriter, req *http.Request) {
 			var body struct {
 				Until  string `json:"until"`

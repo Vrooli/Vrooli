@@ -180,6 +180,10 @@ default); never accumulate rounding error by rounding every timer tick.
 
 ## Import / Export
 
+Open **Settings → Workspace data** for the native backup, actuals CSV,
+calendar ICS and restore controls. For direct HTTP use, see
+[Workspace portability](../operations/WORKSPACE-PORTABILITY.md).
+
 - **Native versioned export (JSON):** format version, export time,
   timezone/policy metadata, stable IDs, provenance, native records,
   allocations, meaningful revisions, and actuals — enough to interpret

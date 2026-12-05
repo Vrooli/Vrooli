@@ -44,7 +44,7 @@
       "prd_ref": "OT-P0-016",
       "category": "contract",
       "criticality": "P0",
-      "description": "The scenario shall serve the R03.1 routes with harmless UI context such as week and tab in the URL, validate every id server-side, recover from invalid context without redirecting to another user's record, keep allergy lists, credentials, signed media URLs, and recipe payloads out of URLs, support browser Back through details, editors, and overlays, and restore filters, scroll, date, and slot after saving or returning from cooking.",
+      "description": "The scenario shall serve the R03.1 routes with harmless UI context such as week and tab in the URL, validate every referenced local record server-side, recover safely from invalid context, keep allergy lists, credentials, signed media URLs, and recipe payloads out of URLs, support browser Back through details, editors, and overlays, and restore filters, scroll, date, and slot after saving or returning from cooking.",
       "tags": [
         "routes",
         "context",
@@ -62,7 +62,7 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Planned: a route with another workspace's id is refused without revealing that record (R03.1, AT-044)."
+          "notes": "Planned: stale or unknown local record ids fail safely without returning unrelated records (R03.1, AT-044). There is no cross-user or cross-workspace privacy boundary (D-046)."
         }
       ]
     },

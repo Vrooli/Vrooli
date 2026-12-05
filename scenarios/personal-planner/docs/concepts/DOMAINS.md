@@ -15,15 +15,11 @@ apps own their content and authoritative domain status; external calendar
 providers own their imported events. Imported and referenced objects are
 *projections* that retain origin identity and revision.
 
-`health` is the one real infrastructure domain the scaffold ships. The
-scaffold also ships one clearly fenced worked example domain (`notes`,
-never product scope) as a copyable reference; `template-manager
-detemplate personal-planner` removes every fenced example once the first
-real domain is green. The product domains below are the target map to
-build against. Source paths are current when a vertical slice has landed;
-otherwise they describe intended structure, not files that already exist. The
-workspace profile and local availability slice are implemented; provider
-projections and broader scheduling policy remain open within that domain.
+The inventory identifies current owners. Capacity and proposal construction
+are Calendar capabilities. Forecast comparisons live in Forecasts. Review
+owns the Planner reminder projection and hands delivery to Notification Hub.
+Observatory owns presentation and input for the Planner shell, including Today
+and the surfaces that Portal opens on TV.
 
 
 Use this document to answer:
@@ -42,20 +38,22 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 
 | Domain | Responsibility | Purpose | Owns Data | Primary Archetype | Secondary Traits | Glossary | Source Paths |
 |---|---|---|---|---|---|---|---|
-| health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/personal-planner/v1/shared/health.proto` |
-| workspace | Bind the authenticated subject to one private workspace and own the planning profile, availability rules/exceptions, and appearance preferences. | Establish tenant isolation, timezone/week-start, capacity policy, and the day/night appearance model from the first session. | Workspace, planning profile, availability rule, availability exception, preference records. | service | crud, validation | Workspace, PlanningProfile, AvailabilityRule, AvailabilityException | `api/internal/workspace/`, `ui/src/features/workspace/`, `packages/proto/schemas/personal-planner/v1/workspace/` |
-| work | Own native work items, effort estimate/remaining history, definition of done, quick capture, and the unscheduled backlog. | Let users capture and edit the units of human effort that planning schedules, keeping estimate/remaining/actual distinct. | Work item, effort revision, dependency edge, capture inbox entries. | service | crud, mutation | WorkItem, EffortRevision, DependencyEdge, Backlog | `api/internal/work/`, `cli/domains/work/`, `ui/src/features/work/`, `packages/proto/schemas/personal-planner/v1/work/` |
-| calendar | Own native fixed events, routines (fixed recurrence + flexible frequency), routine occurrences/overrides, schedule allocations, and the temporal model. | Hold the authoritative accepted schedule and the hybrid fixed/timed/date-assigned/backlog placement model without double-counting demand. | Native event, routine definition, routine occurrence, occurrence override, allocation (timed + date). | service | mutation, validation | Event, Routine, RoutineOccurrence, Allocation, TemporalExtent | `api/internal/calendar/`, `cli/domains/calendar/`, `ui/src/features/calendar/`, `packages/proto/schemas/personal-planner/v1/calendar/` |
-| goals | Own goals, lightweight initiatives/references, and evidence-based milestones. | Connect time to intended outcomes and observable checkpoints without treating elapsed hours as achievement. | Goal, initiative reference, milestone. | service | crud | Goal, Initiative, Milestone | `api/internal/goals/`, `cli/domains/goals/`, `ui/src/features/goals/`, `packages/proto/schemas/personal-planner/v1/goals/` |
-| commitments | Own explicit promises, their revision/acknowledgment history, and definition-of-done/beneficiary metadata. | Preserve original and renegotiated promises so a forecast can never silently rewrite what was promised. | Commitment, commitment revision. | service | mutation, validation | Commitment, CommitmentRevision, Acknowledgment | `api/internal/commitments/`, `cli/domains/commitments/`, `ui/src/features/commitments/`, `packages/proto/schemas/personal-planner/v1/commitments/` |
-| capacity | Compute interval-aware capacity: usable intervals, union of exclusions, reserves counted once, demand, fragmentation, and unknown-effort honesty. | Answer how much usable time exists and whether work fits, using the same values the UI, text, and API display. | No product tables (derived from workspace/calendar/work). | aggregation | scoring, query | Capacity, Reserve, AllocatableBudget, Fragmentation | `api/internal/capacity/`, `ui/src/features/capacity/`, `packages/proto/schemas/personal-planner/v1/capacity/` |
-| planning | Own the deterministic scheduling kernel, immutable proposals, proposal applications, and side-effect-free what-if scenarios. | Produce explainable candidate placements and apply them atomically after revalidation, never mutating accepted records during generation. | Proposal, proposal application. | orchestration | service, validation | Proposal, ProposalApplication, WhatIf, ScheduleRevision | `api/internal/planning/`, `cli/domains/planning/`, `ui/src/features/planning/`, `packages/proto/schemas/personal-planner/v1/planning/` |
-| forecasts | Own forecast snapshots over the shared personal resource model, risk classification, and compact change explanations. | Show explainable central/cautious completion outlooks and why a forecast changed, without reserving time or altering the schedule. | Forecast snapshot, change record. | scoring | reporting | Forecast, Scenario, RiskState, ChangeRecord | `api/internal/forecasts/`, `ui/src/features/forecasts/`, `packages/proto/schemas/personal-planner/v1/forecasts/` |
-| focus | Own durable focus sessions, session segments, actual-activity records, and corrections. | Track working sessions and real elapsed effort as facts distinct from scheduled time and task completion. | Focus session, session segment, manual actual, correction history. | service | mutation | FocusSession, SessionSegment, Actual, Correction | `api/internal/focus/`, `cli/domains/focus/`, `ui/src/features/focus/`, `packages/proto/schemas/personal-planner/v1/focus/` |
-| review | Own daily/weekly review read models and conservative, evidence-linked learning insights. | Turn recorded history into descriptive review and inspectable setting suggestions the user explicitly accepts. | Review record, learning insight. | aggregation | reporting, classification | Review, LearningInsight, Coverage | `api/internal/review/`, `cli/domains/review/`, `ui/src/features/review/`, `packages/proto/schemas/personal-planner/v1/review/` |
-| integrations | Own source registration/projection contracts, read-only external calendar providers, imported events, and ICS import/export. | Bring authoritative external obligations into capacity as revisioned read-only projections with honest freshness. | Source registration, source object projection, provider connection, provider calendar, imported event. | provider | service, mutation | SourceRegistration, SchedulingIntent, ProviderConnection, ImportedEvent | `api/internal/integrations/`, `cli/domains/integrations/`, `ui/src/features/integrations/`, `packages/proto/schemas/personal-planner/v1/integrations/` |
-| sharing | Own share grants and the server-side viewer projection layer. | Let owners expose selected commitment fields to a recipient-bound viewer without leaking private data. | Share grant, viewer projection. | provider | validation, query | ShareGrant, FieldMask, ViewerProjection | `api/internal/sharing/`, `cli/domains/sharing/`, `ui/src/features/sharing/`, `packages/proto/schemas/personal-planner/v1/sharing/` |
-| notifications | Own notification intents and preferences, publishing delivery through notification-hub. | Send a small number of useful, deduplicated notices with quiet hours and safe content, never leaking private reasons. | Notification intent, notification preference. | orchestration | service | NotificationIntent, Preference, DedupKey | `api/internal/notifications/`, `ui/src/features/notifications/`, `packages/proto/schemas/personal-planner/v1/notifications/` |
+| health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `ui/src/features/health/`, `ui/src/components/HealthCard.tsx`, `packages/proto/schemas/personal-planner/v1/shared/health.proto` |
+| access | Verify the existing Vrooli identity and dispatch to its private workspace. | Keep account entry at the existing Vrooli connection and isolate workspace data and browser caches. | Workspace routing and scope bindings. | orchestration | validation | WorkspaceAccess, WorkspaceSession | `api/handlers/access/`, `api/internal/workspaceaccess/`, `api/workspace_runtime_test.go`, `ui/src/features/access/` |
+| workspace | Own planning profile, availability rules and exceptions, and planning preferences. | Provide timezone and capacity policy to the other domains. | Planning profile, availability rule, availability exception. | service | crud, validation | Workspace, PlanningProfile, AvailabilityRule, AvailabilityException | `api/internal/workspace/`, `api/handlers/workspace/`, `cli/domains/workspace/`, `packages/proto/schemas/personal-planner/v1/workspace/` |
+| work | Own native work items, effort estimates and revisions, prerequisites, session rules, and the backlog. | Keep estimates, remaining effort and actual activity distinct. | Work item, effort revision, dependency edge, session policy, lifecycle and command receipts. | service | crud, mutation | WorkItem, EffortRevision, DependencyEdge, SessionPolicy, Backlog | `api/internal/work/`, `api/internal/workdeps/`, `api/internal/sessionpolicy/`, `api/session_policy_runtime_test.go`, `api/work_lifecycle_runtime_test.go`, `api/handlers/work/`, `cli/domains/work/`, `packages/proto/schemas/personal-planner/v1/work/` |
+| calendar | Own native events, routines, interval-aware capacity, proposals, and accepted allocations. | Use the same calendar constraints for workload previews and atomic accepted-schedule changes. | Native event, routine, occurrence override, allocation, schedule proposal, proposal job and command receipts. | orchestration | mutation, validation | Event, Routine, Allocation, ScheduleProposal, Reserve, ScheduleRevision | `api/internal/calendar/`, `api/handlers/calendar/`, `api/capacity_runtime_test.go`, `api/schedule_runtime_test.go`, `api/temporal_runtime_test.go`, `cli/domains/calendar/`, `packages/proto/schemas/personal-planner/v1/calendar/`, `bas/cases/performance/p1-reference-scale-api-budget.json` |
+| goals | Own goals, lightweight initiatives/references, and evidence-based milestones. | Connect time to intended outcomes and observable checkpoints without treating elapsed hours as achievement. | Goal, initiative reference, milestone. | service | crud | Goal, Initiative, Milestone | `api/internal/goals/`, `api/handlers/goals/`, `cli/domains/goals/`, `ui/src/pages/GoalsPage.tsx`, `packages/proto/schemas/personal-planner/v1/goals/` |
+| commitments | Own explicit promises, their revision/acknowledgment history, and definition-of-done/beneficiary metadata. | Preserve original and renegotiated promises so a forecast can never silently rewrite what was promised. | Commitment, commitment revision. | service | mutation, validation | Commitment, CommitmentRevision, Acknowledgment | `api/internal/commitments/`, `api/handlers/commitments/`, `cli/domains/commitments/`, `ui/src/api/commitments.ts`, `ui/src/features/commitments/`, `api/commitment_history_runtime_test.go`, `packages/proto/schemas/personal-planner/v1/commitments/` |
+| forecasts | Own shared-workload forecast snapshots, comparisons, risk and change explanations. | Show central and cautious outlooks and what changed without reserving time. | Forecast snapshot, change record. | aggregation | scoring, reporting | Forecast, Scenario, RiskState, ChangeRecord | `api/internal/forecasts/`, `api/handlers/forecasts/`, `api/dependencies_runtime_test.go`, `cli/domains/forecasts/`, `ui/src/components/ForecastWhatIf.tsx`, `packages/proto/schemas/personal-planner/v1/forecasts/`, `bas/cases/performance/p1-reference-scale-outlook.json` |
+| focus | Own durable focus sessions, session segments, actual-activity records, and corrections. | Track working sessions and real elapsed effort as facts distinct from scheduled time and task completion. | Focus session, session segment, manual actual, correction history. | service | mutation | FocusSession, SessionSegment, Actual, Correction | `api/internal/focus/`, `api/handlers/focus/`, `api/focus_runtime_test.go`, `api/actuals_runtime_test.go`, `cli/domains/focus/`, `ui/src/pages/FocusPage.tsx`, `packages/proto/schemas/personal-planner/v1/focus/` |
+| review | Own review read models, learning insights, and the Planner reminder projection. | Turn history into descriptive review and inspectable settings suggestions, and surface reminders with safe content. | Review record, learning insight, reminder preferences and delivery receipts. | aggregation | reporting, classification | Review, LearningInsight, Coverage, Reminder | `api/internal/review/`, `api/learning_runtime_test.go`, `api/notification_runtime_test.go`, `api/handlers/review/`, `cli/domains/review/`, `ui/src/pages/ReviewPage.tsx`, `ui/src/features/notifications/`, `packages/proto/schemas/personal-planner/v1/review/` |
+| integrations | Own read-only external calendar connections and imported events. | Bring authoritative external obligations into capacity as revisioned read-only projections with honest freshness. | Provider connection, provider calendar, imported event and sync cursor. | provider | service, mutation | ProviderConnection, ImportedEvent | `api/internal/integrations/`, `api/handlers/integrations/`, `cli/domains/integrations/`, `ui/src/api/integrations.ts`, `packages/proto/schemas/personal-planner/v1/integrations/` |
+| sharing | Own share grants and the server-side viewer projection layer. | Let owners expose selected commitment fields to a recipient-bound viewer without leaking private data. | Share grant, viewer projection. | provider | validation, query | ShareGrant, FieldMask, ViewerProjection | `api/internal/sharing/`, `api/handlers/sharing/`, `api/sharing_runtime_test.go`, `cli/domains/sharing/`, `ui/src/features/sharing/`, `packages/proto/schemas/personal-planner/v1/sharing/` |
+| sourceintake | Admit, reconcile, and retire revisioned work from source scenarios. | Connect source work to Planner without changing provider-owned facts. | Source intents, tombstones, and command receipts. | orchestration | service, validation | SourceIntent, SourceRevision | `api/internal/sourceintake/`, `api/handlers/sourceintake/`, `api/source_intake_runtime_test.go`, `api/source_completion_runtime_test.go`, `api/source_intake_meal_prep_test.go`, `cli/domains/sourceintake/`, `ui/src/pages/SourceIntentsPage.tsx` |
+| search | Read visible titles and canonical destinations from the current private workspace. | Provide literal title search across Work, goals, milestones, commitments, native calendar events and visible source intents. | No mutable data. Each title and visibility rule remains with its source owner. | aggregation | query, navigation | WorkspaceSearch, SearchResult | `api/internal/search/`, `api/handlers/search/`, `api/search_runtime_test.go`, `ui/src/features/search/` |
+| portability | Validate native workspace backups, coordinate private transfers, and adopt offline legacy SQLite data. | Preserve native records across private restore, legacy adoption, actuals CSV, and calendar ICS export. | Import/export jobs, private temporary files, and restore receipts. | orchestration | service, validation | NativeBackup, RestorePreview, TransferJob | `api/internal/portability/`, `api/handlers/portability/`, `api/cmd/adopt-legacy/`, `api/portability_runtime_test.go`, `api/import_runtime_test.go`, `cli/domains/portability/`, `ui/src/features/portability/` |
+| observatory | Present actionable Today planning and consistent Day, Night and Auto appearance across Planner surfaces. | Help users see their next action and use manual entry, keyboard, remote or controller in the Planner shell. | No planning records. Browser-local appearance choices and interaction state. | orchestration | presentation, navigation | Today, NextAction, Day, Night, Auto, PortalTV | `ui/src/App.tsx`, `ui/src/App.test.tsx`, `ui/src/pages/DashboardPage.tsx`, `ui/src/pages/DashboardPage.test.tsx`, `ui/src/components/TodayControls.tsx`, `ui/src/components/TodayDraftDictation.tsx`, `ui/src/components/TodayDraftDictation.test.tsx`, `ui/src/components/ObservatoryScene.tsx`, `ui/src/components/ObservatoryScene.test.tsx`, `ui/src/theme/` |
 
 ## Domain Details
 
@@ -70,22 +68,29 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
   domain behavior.
 - API: `api/handlers/health/`.
 - CLI: built-in `status` command is provided through cli-core.
-- UI: `ui/src/features/health/HealthCard.tsx`.
+- UI: `ui/src/components/HealthCard.tsx`.
 - Storage: none; probes configured database reachability.
 - Tests: handler, module, UI feature, and accessibility tests.
 - Related docs: [`../reference/api-endpoints.md`](../reference/api-endpoints.md).
 
+### access
+
+- Uses Vrooli Desktop owner context, managed Access or an existing native
+  Vrooli credential to select a private workspace.
+- The status operation reports the verified workspace. The workspace owns
+  the private browser cache and clears it when the owner changes.
+- Related docs: [Runbook](../operations/RUNBOOK.md) and
+  [Security](../internal/SECURITY.md).
+
 ### workspace
 
-- Purpose: bind the authenticated subject to one private workspace and
-  own the planning profile, availability, and appearance preferences.
+- Purpose: own the planning profile and availability.
 - Primary archetype: service (with crud + validation traits).
-- Owns: workspace identity binding; planning profile (person/resource
+- Owns: planning profile (person/resource
   identity, capacity caps, reserve policy, focus preferences); availability
   rules (weekday/date, local intervals, timezone, effective dates,
-  priority); availability exceptions (protected/extra time); appearance
-  settings (Auto/Day/Night policy and transition hours).
-- Does not own: identity itself (owned by scenario-authenticator);
+  priority); availability exceptions (protected/extra time).
+- Does not own: workspace routing (owned by `access`);
   schedule content (owned by `calendar`).
 - Invariants enforced: INV-01 (all reads/writes scoped to the authorized
   subject); profile version changes invalidate affected proposals;
@@ -129,7 +134,7 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 - Native routines, bounded local occurrence generation, and skip-once
   occurrence overrides are implemented; edit/reschedule scopes and
   provider-owned recurrence remain open.
-- Does not own: capacity math (owned by `capacity`); imported provider
+- Does not own: imported provider
   events (owned by `integrations`, referenced here as read-only busy
   facts).
 - Build order: P02.
@@ -165,45 +170,72 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 - Build order: P03 (create/accept/revise) and P05 (risk/forecast link).
 - Related docs: [`FLOWS.md`](FLOWS.md).
 
-### capacity
+### Calendar capacity
 
 - Purpose: compute how much usable time exists and whether work fits.
 - Primary archetype: aggregation (scoring + query).
 - Owns: no product tables; derives an interval set and scalar summaries
   from workspace availability, calendar busy/allocations, and work demand
   (plan §10). Overlapping busy events subtract their *union*; reserve is
-  counted exactly once; remaining-today clips at now; unknown estimates
-  are listed separately.
+  counted exactly once. Calendar derives potential capacity, allocatable
+  budget, safe spare and unallocated room before Today and Plan render them.
+  Remaining-today clips at now and debits elapsed accepted occupancy from
+  the same daily cap. Outlook consumes Calendar's remaining capacity and
+  keeps unestimated work explicit.
+- Canonical implementation is `api/internal/calendar/schedule_constraints.go`
+  and `api/internal/calendar/forecast_capacity.go`. `CalendarService.ListTodayAllocations`
+  projects whole-day and remaining-day totals.
 - Invariants enforced: INV-07, INV-08 (unknown effort/state never silently
   becomes zero), INV-16 (UI geometry, text, and API describe the same
   values).
+- Owns the shared reference-scale Today read budget. The same workflow
+  also measures the Work command acknowledgment budget.
 - Build order: P04.
 - Related docs: [`DATA.md`](DATA.md), [`FLOWS.md`](FLOWS.md).
 
-### planning
+### Calendar proposals
 
 - Purpose: propose and apply schedule changes deterministically.
 - Primary archetype: orchestration (service + validation).
 - Owns: immutable proposals (scope, base revisions/fingerprint,
   assumptions, candidate operations, unresolved work, expiry); proposal
   applications (one per proposal, atomic local write set, undo relation);
-  the pure scheduling kernel and the five R1 what-if categories.
+  the deterministic scheduling kernel and the background preview queue.
+- Work owns saved native session rules. `api/internal/calendar/schedule_chunks.go`
+  applies them to previews. A draft can add stricter constraints. Each setup
+  consumes occupancy without adding work effort. An authoritative rule edit
+  invalidates the affected previews. `ApplyScheduleProposal` accepts all chunks
+  for a selected work item together. `ChangeAllocation` preserves a timed
+  child's dated demand lineage. Source-owned review work uses the bounded
+  source reservation contract and remains contiguous within its eligible window.
+- Owners lock and unlock accepted native placements through `ChangeAllocation`
+  at a known allocation revision. Move, split, cancellation and carry-forward
+  require an unlocked placement. An intervening lock invalidates an older
+  proposal and prevents direct undo. Native backup preserves the lock.
+- `CancelSchedulePreviewJob` cancels an in-progress search or discards an
+  unapplied ready result. Discard revokes the workspace proposal before
+  reporting cancellation. The draft cannot subsequently be accepted.
 - Invariants enforced: INV-04, INV-06 (fixed commitments/protected time/
   source constraints/locks constrain placement), INV-11 (apply
   revalidates all inputs and commits atomically), INV-15 (forecast/
   proposal allocation is hypothetical, never accepted reserved time).
-- Does not own: the accepted schedule rows it mutates (owned by
-  `calendar`); source-domain changes (routed to `integrations`).
+- Accepted rows remain under Calendar authority. Forecasts owns the five
+  side-effect-free what-if comparisons, and source owners retain their facts.
 - Build order: P05.
 - Related docs: [`FLOWS.md`](FLOWS.md).
 
 ### forecasts
 
 - Purpose: show explainable completion outlooks and why they changed.
-- Primary archetype: scoring (reporting).
+- Primary archetype: aggregation of Calendar capacity and Work demand, with scoring and reporting.
+- Owns the reference-scale refresh workflow from acknowledged capture to
+  the visible current Outlook.
 - Owns: immutable forecast snapshots (subject/scope, input fingerprint,
   model version, generated time, central/cautious scenarios, limitations)
   and compact change records between successive material forecasts.
+- Source-managed work receives forecast effort credit only from its current
+  accepted source reservation. Expired or superseded source constraints leave
+  the hold in Calendar and leave completion unresolved.
 - Invariants enforced: INV-04, INV-15; no accepted allocations created;
   R1 uses labeled scenarios, never statistical probabilities.
 - Build order: P05.
@@ -240,13 +272,9 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 
 - Purpose: bring authoritative external state in as read-only projections.
 - Primary archetype: provider (service + mutation of projections only).
-- Owns: source registrations (trusted app identity, capabilities, allowed
-  actions, credential reference); source object projections (origin
-  identity, revision, normalized kind, freshness, constraints); provider
-  connections and calendars (opaque account ID, credential reference,
+- Owns: provider connections and calendars (opaque account ID, credential reference,
   cursor/query scope, busy policy, freshness); imported events (provider/
-  series identity, occurrence identity, revision, tombstone); ICS import/
-  export jobs.
+  series identity, occurrence identity, revision, tombstone).
 - Invariants enforced: INV-02 (projections retain origin + revision),
   INV-10 (replayed events cannot create duplicate projections); external
   calendars are strictly read-only in R1; secrets live in the credential
@@ -267,7 +295,7 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 - Build order: P09.
 - Related docs: [`FLOWS.md`](FLOWS.md), [`../internal/SECURITY.md`](../internal/SECURITY.md).
 
-### notifications
+### Review notices
 
 - Purpose: send a small number of useful, deduplicated notices.
 - Primary archetype: orchestration (service).
@@ -280,6 +308,17 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 - Build order: P09.
 - Related docs: [`INTEGRATIONS.md`](INTEGRATIONS.md).
 
+### observatory
+
+- Owns the Planner shell, Today presentation, local Day/Night/Auto choices,
+  and Planner-side controller focus and title-entry fallback.
+- Reads Calendar capacity and accepted placements, Work tasks, Focus state,
+  and Review notices. User actions call the owning domain's commands.
+- Portal owns launcher routing and native device input. Access owns opening
+  the private workspace through the existing Vrooli context.
+- Component tests cover Today, appearance, simulated Gamepad Select, and the
+  title dictation handoff. Physical device acceptance is an operator gate.
+
 ## Shared Concepts
 
 | Concept | Meaning | Owner |
@@ -290,7 +329,7 @@ belong in [`DATA.md`](DATA.md). Dependency contracts belong in
 | Requirement | Implementation-facing measurement tied back to the PRD. | `requirements/`. |
 | Projection | A read-only copy of an external authoritative fact carrying origin identity + revision. | `integrations` / `sharing`. |
 | Allocation | An accepted or draft reservation of effort (timed or date-level), separate from task identity, estimate, and actuals. | `calendar`. |
-| Snapshot | An immutable derived result (forecast/proposal) computed from a fingerprinted input set. | `planning` / `forecasts`. |
+| Snapshot | An immutable derived result (forecast/proposal) computed from a fingerprinted input set. | `calendar` / `forecasts`. |
 
 ## Deferred Domains
 

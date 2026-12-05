@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarMonth } from "./CalendarMonth";
+import { strings } from "../consts/strings";
 import { renderWithProviders } from "../test-utils";
 
 const api = vi.hoisted(() => ({
@@ -11,10 +12,13 @@ const api = vi.hoisted(() => ({
   updateCalendarEvent: vi.fn(),
   lookupCalendarEventByIdempotencyKey: vi.fn(),
 }));
-vi.mock("../api/calendar", () => api);
+vi.mock("../api/calendar", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/calendar")>(),
+  ...api,
+}));
 
 function renderMonth() {
-  return renderWithProviders(<CalendarMonth />);
+  return renderWithProviders(<CalendarMonth workspaceDate="2026-10-15" timezone="America/New_York" />);
 }
 
 // The fixtures are October and November 2026 events; pin the month the
@@ -28,6 +32,19 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("CalendarMonth", () => {
+  it("preserves an explicit linked month and returns Today to the workspace month", async () => {
+    api.fetchCalendarEvents.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderWithProviders(<CalendarMonth workspaceDate="2026-12-01" timezone="Pacific/Kiritimati" initialDate="2027-01-19" />);
+    expect(await screen.findByRole("heading", { name: "January 2027" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByRole("heading", { name: "December 2026" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Add event on .*December 1$/ }));
+    expect(screen.getByLabelText("Event start date")).toHaveValue("2026-12-01");
+    expect(screen.getByLabelText("Exclusive event end date")).toHaveValue("2026-12-02");
+    expect(screen.getByLabelText("Event timezone")).toHaveValue("Pacific/Kiritimati");
+  });
+
   it("shows loading and error states while keeping navigation available", async () => {
     api.fetchCalendarEvents.mockRejectedValue(new Error("offline"));
     renderMonth();
@@ -59,10 +76,11 @@ describe("CalendarMonth", () => {
     renderMonth();
     await user.click(screen.getByRole("button", { name: "Previous month" }));
     await user.click(screen.getByRole("button", { name: "Today" }));
-    fireEvent.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     await user.type(screen.getByRole("textbox", { name: "Event title" }), "Draft details");
     await user.type(screen.getByRole("textbox", { name: "Context subject" }), "family awareness");
-    fireEvent.change(screen.getAllByLabelText("Event availability")[1]!, { target: { value: "free" } });
+    await user.click(screen.getByRole("button", { name: "Event availability" }));
+    await user.click(screen.getByRole("option", { name: "Free — awareness only" }));
     await user.clear(screen.getByLabelText("Timezone"));
     await user.type(screen.getByLabelText("Timezone"), "America/New_York");
     fireEvent.change(screen.getByLabelText("Event start date"), { target: { value: "2026-10-04" } });
@@ -90,8 +108,33 @@ describe("CalendarMonth", () => {
     fireEvent.change(screen.getByLabelText("Event start date"), { target: { value: "2026-10-04" } });
     fireEvent.change(screen.getByLabelText("Exclusive event end date"), { target: { value: "2026-10-07" } });
     await user.click(screen.getByRole("button", { name: "Create event" }));
-    await screen.findByText(/Saved Synthetic trip as event synthetic-event-1, revision 1/);
+    await screen.findByText("Saved Synthetic trip as event synthetic-event-1, revision 1.");
     expect(api.createCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ start_date: "2026-10-04", end_date_exclusive: "2026-10-07", all_day: true }), expect.any(String));
+  });
+
+  it("keeps an all-day event and its accessible label on the same civil date when the viewer travels", async () => {
+    const event = { id: "civil-trip", title: "One-day visit", subject: "", notes: "", availability: "busy", timezone: "America/New_York", all_day: true, start_date: "2026-11-01", end_date_exclusive: "2026-11-02", start_at: "", end_at: "", revision: 1 };
+    const DateTimeFormat = Intl.DateTimeFormat;
+    for (const viewerZone of ["Pacific/Honolulu", "Pacific/Kiritimati"]) {
+      // Preserve the component's explicit zones and simulate the viewer's
+      // platform default wherever a formatter omits its timezone.
+      vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function(locales, options) {
+        return new DateTimeFormat(locales, { timeZone: viewerZone, ...options });
+      });
+      try {
+        api.fetchCalendarEvents.mockResolvedValue([event]);
+        const { unmount } = renderMonth();
+        fireEvent.click(await screen.findByRole("button", { name: "Next month" }));
+        const first = screen.getByRole("region", { name: /November 1$/ });
+        const exclusiveEnd = screen.getByRole("region", { name: /November 2$/ });
+        expect(await within(first).findByRole("button", { name: /Edit One-day visit/ })).toBeInTheDocument();
+        expect(within(exclusiveEnd).queryByRole("button", { name: /One-day visit/ })).not.toBeInTheDocument();
+        expect(first.querySelector("time")).toHaveAttribute("datetime", "2026-11-01");
+        unmount();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
   });
 
   it("keeps an owner-rejected create draft editable without uncertain-save recovery", async () => {
@@ -99,11 +142,11 @@ describe("CalendarMonth", () => {
     api.createCalendarEvent.mockRejectedValue(Object.assign(new Error("verified calendar event owner required"), { status: 401, code: "unauthenticated" }));
     const user = userEvent.setup();
     renderMonth();
-    fireEvent.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     const title = screen.getByRole("textbox", { name: "Event title" });
     await user.type(title, "Keep editable");
     await user.click(screen.getByRole("button", { name: "Create event" }));
-    expect(await screen.findByText("Sign in or switch to a workspace with calendar access before creating this event.")).toBeInTheDocument();
+    expect(await screen.findByText(strings.workspaceAccess.calendarWorkspace)).toBeInTheDocument();
     expect(title).toHaveValue("Keep editable");
     expect(title).toBeEnabled();
     expect(screen.getByRole("button", { name: "Create event" })).toBeInTheDocument();
@@ -117,10 +160,10 @@ describe("CalendarMonth", () => {
     api.createCalendarEvent.mockResolvedValue({ id: "fallback-key-event", title: "Fallback", subject: "owner", notes: "", availability: "busy", timezone: "America/New_York", all_day: true, start_date: "2026-10-04", end_date_exclusive: "2026-10-05", start_at: "", end_at: "", revision: 1 });
     const user = userEvent.setup();
     renderMonth();
-    await user.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    await user.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     await user.type(screen.getByRole("textbox", { name: "Event title" }), "Fallback");
     await user.click(screen.getByRole("button", { name: "Create event" }));
-    await screen.findByText(/Saved Fallback as event fallback-key-event/);
+    await screen.findByText("Saved Fallback as event fallback-key-event, revision 1.");
     expect(api.createCalendarEvent.mock.calls[0]?.[1]).toMatch(/^calendar-\d+-[0-9a-f]+$/);
   });
 
@@ -168,19 +211,19 @@ describe("CalendarMonth", () => {
     api.createCalendarEvent.mockRejectedValueOnce(new Error("network lost")).mockResolvedValueOnce(saved);
     const user = userEvent.setup();
     renderMonth();
-    fireEvent.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     await user.type(screen.getByRole("textbox", { name: "Event title" }), "Synthetic retry");
     await user.click(screen.getByRole("button", { name: "Create event" }));
     await screen.findByRole("button", { name: "Check save status" });
-    const firstKey = api.createCalendarEvent.mock.calls[0]![1];
+    const firstKey = api.createCalendarEvent.mock.calls[0]?.[1];
+    expect(firstKey).toEqual(expect.any(String));
     await user.click(screen.getByRole("button", { name: "Check save status" }));
     await screen.findByText(/No event exists for this key yet/);
     await user.click(screen.getByRole("button", { name: "Retry same event" }));
     await waitFor(() => expect(api.createCalendarEvent).toHaveBeenCalledTimes(2));
-    expect(api.createCalendarEvent.mock.calls[1]![1]).toBe(firstKey);
     expect(api.lookupCalendarEventByIdempotencyKey).toHaveBeenCalledWith(firstKey);
-    await screen.findByText(/Saved Synthetic retry as event saved-after-retry, revision 1/);
-    expect(api.createCalendarEvent.mock.calls[1]![0]).toMatchObject({ title: "Synthetic retry" });
+    await screen.findByText("Saved Synthetic retry as event saved-after-retry, revision 1.");
+    expect(api.createCalendarEvent).toHaveBeenNthCalledWith(2, expect.objectContaining({ title: "Synthetic retry" }), firstKey);
   });
 
   it("recovers a create that succeeded before its response was lost", async () => {
@@ -190,7 +233,7 @@ describe("CalendarMonth", () => {
     api.lookupCalendarEventByIdempotencyKey.mockResolvedValue(saved);
     const user = userEvent.setup();
     renderMonth();
-    await user.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    await user.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     await user.type(screen.getByRole("textbox", { name: "Event title" }), "Recovered");
     await user.click(screen.getByRole("button", { name: "Create event" }));
     await user.click(await screen.findByRole("button", { name: "Check save status" }));
@@ -204,7 +247,7 @@ describe("CalendarMonth", () => {
     api.lookupCalendarEventByIdempotencyKey.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();
     renderMonth();
-    await user.click((await screen.findAllByRole("button", { name: /Add event on/ }))[0]!);
+    await user.click(await screen.findByRole("button", { name: /Add event on .*October 4$/ }));
     const title = screen.getByRole("textbox", { name: "Event title" });
     await user.type(title, "Keep me");
     await user.click(screen.getByRole("button", { name: "Create event" }));

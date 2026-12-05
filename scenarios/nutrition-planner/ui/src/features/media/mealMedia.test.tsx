@@ -32,6 +32,15 @@ const workspaceId = "126d5f3c-c074-41d9-92b6-9e42ef394ec1";
 
 describe("bundled starter artwork", () => {
   it.each(starterArtwork)("binds $id to the pinned starter recipe and ships intact WebP renditions", (record) => {
+    expect(record.source.generation).toMatchObject({
+      status: "historical-incomplete",
+      tool: "OpenAI ImageGen",
+      prompt: "unknown",
+      model: "unknown",
+      modelVersion: "unknown",
+      reportedCost: "unknown",
+      referenceImageHashes: "unknown",
+    });
     const { starterRecipeKey } = record.compatibility;
     const recipeId = `nooch-starter-${workspaceId}-${starterRecipeKey}`;
     const scene = record.kind === "scene";

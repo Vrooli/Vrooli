@@ -58,7 +58,7 @@ func journeyCall[Input, Output any](t *testing.T, ctx context.Context, call func
 
 func verifyMealJourney(t *testing.T, ctx context.Context, baseURL string) {
 	t.Helper()
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, Transport: testModeTransport{base: http.DefaultTransport}}
 	workspaces := workspace_v1connect.NewWorkspaceServiceClient(client, baseURL)
 	profiles := profile_v1connect.NewProfileServiceClient(client, baseURL)
 	catalog := catalog_v1connect.NewCatalogServiceClient(client, baseURL)
@@ -230,4 +230,14 @@ func verifyMealJourney(t *testing.T, ctx context.Context, baseURL string) {
 	coverageForDay.WorkspaceId = destination
 	require.Equal(t, measuredPortionProtein, protein(journeyCall(t, ctx, nutrition.GetCoverage, coverageForDay).Days[0].Recorded).Known)
 	require.Len(t, journeyCall(t, ctx, stock.ListEvents, &stockv1.ListEventsRequest{WorkspaceId: destination}).Events, 5)
+}
+
+// testModeTransport opts this mounted integration journey into its disposable
+// database, so workspace fixtures cannot touch the operator's active dataset.
+type testModeTransport struct{ base http.RoundTripper }
+
+func (t testModeTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	copy := request.Clone(request.Context())
+	copy.Header.Set("X-Vrooli-Test-Mode", "1")
+	return t.base.RoundTrip(copy)
 }

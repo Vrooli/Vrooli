@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { ApiError, decodeApiError, uploadFile } from "./client";
 
 describe("api/client REST helpers", () => {
-  let fetchSpy: ReturnType<typeof vi.fn>;
+  let fetchSpy: Mock<typeof fetch>;
 
   beforeEach(() => {
-    fetchSpy = vi.fn();
+    fetchSpy = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchSpy);
   });
 
@@ -42,9 +42,9 @@ describe("api/client REST helpers", () => {
 
     await uploadFile("/things/thing-1/attachments", formData);
 
-    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchSpy.mock.calls[0] ?? [];
     expect(url).toMatch(/\/api\/v1\/things\/thing-1\/attachments$/);
     expect(init).toMatchObject({ method: "POST", body: formData, cache: "no-store" });
-    expect(init.headers).toBeUndefined();
+    expect(init?.headers).toBeUndefined();
   });
 });

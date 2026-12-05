@@ -19,10 +19,14 @@ type fakeRepository struct {
 	pauses      []PauseEvent
 }
 
-func (r *fakeRepository) CreateActual(_ context.Context, actual Actual) (Actual, error) {
+func (r *fakeRepository) CreateActual(_ context.Context, actual Actual, _ RecordActualInput) (Actual, error) {
 	actual.ID = "actual-1"
 	r.actuals = append(r.actuals, actual)
 	return actual, nil
+}
+
+func (r *fakeRepository) ListUnconfirmedSessions(context.Context, string) ([]Session, error) {
+	return nil, nil
 }
 
 func (r *fakeRepository) ListActuals(_ context.Context, localDate string) ([]Actual, error) {
@@ -45,10 +49,10 @@ func (r *fakeRepository) ListCorrections(_ context.Context, actualID, localDate 
 	return result, nil
 }
 
-func (r *fakeRepository) CorrectActual(_ context.Context, update Actual, expectedRevision int64) (Actual, error) {
+func (r *fakeRepository) CorrectActual(_ context.Context, update Actual, input CorrectActualInput) (Actual, error) {
 	for i := range r.actuals {
 		if r.actuals[i].ID == update.ID {
-			if r.actuals[i].Revision != expectedRevision {
+			if r.actuals[i].Revision != input.ExpectedRevision {
 				return Actual{}, ErrRevisionConflict{update.ID}
 			}
 			previous := r.actuals[i]
@@ -63,7 +67,10 @@ func (r *fakeRepository) CorrectActual(_ context.Context, update Actual, expecte
 	return Actual{}, ErrActualNotFound{update.ID}
 }
 
-func (r *fakeRepository) Create(_ context.Context, session Session) (Session, error) {
+func (r *fakeRepository) Create(ctx context.Context, session Session, _ string) (Session, error) {
+	if _, ok, _ := r.Current(ctx); ok {
+		return Session{}, ErrSessionConflict{"already current"}
+	}
 	if session.ID == "" {
 		session.ID = "session-1"
 	}
@@ -86,13 +93,18 @@ func (r *fakeRepository) Get(_ context.Context, id string) (Session, error) {
 	return *r.current, nil
 }
 
-func (r *fakeRepository) Transition(_ context.Context, session Session, revision int64) (Session, error) {
-	if r.current == nil || r.current.Revision != revision {
-		return Session{}, ErrRevisionConflict{session.ID}
+func (r *fakeRepository) ApplyTransition(ctx context.Context, in TransitionInput, now time.Time) (Session, error) {
+	current, err := r.Get(ctx, in.SessionID)
+	if err != nil {
+		return Session{}, err
 	}
-	session.Revision++
-	r.current = &session
-	return session, nil
+	next, _, err := changeSession(current, in, now)
+	if err != nil {
+		return Session{}, err
+	}
+	next.Revision++
+	r.current = &next
+	return next, nil
 }
 
 func (r *fakeRepository) SaveNote(_ context.Context, note SessionNote) (SessionNote, error) {
@@ -141,7 +153,7 @@ func TestServiceFocusLifecycleSeparatesActiveAndWallTime(t *testing.T) {
 		t.Fatalf("unexpected start: %#v", session)
 	}
 	clock.Advance(30 * time.Minute)
-	session, err = service.Pause(context.Background(), session.ID, session.Revision)
+	session, err = service.Transition(context.Background(), TransitionInput{SessionID: session.ID, ExpectedRevision: session.Revision, Action: ActionPause})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,12 +161,12 @@ func TestServiceFocusLifecycleSeparatesActiveAndWallTime(t *testing.T) {
 		t.Fatalf("unexpected pause: %#v", session)
 	}
 	clock.Advance(15 * time.Minute)
-	session, err = service.Resume(context.Background(), session.ID, session.Revision)
+	session, err = service.Transition(context.Background(), TransitionInput{SessionID: session.ID, ExpectedRevision: session.Revision, Action: ActionResume})
 	if err != nil {
 		t.Fatal(err)
 	}
 	clock.Advance(20 * time.Minute)
-	session, err = service.End(context.Background(), session.ID, session.Revision)
+	session, err = service.Transition(context.Background(), TransitionInput{SessionID: session.ID, ExpectedRevision: session.Revision, Action: ActionEnd})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +204,7 @@ func TestServiceRecordsPauseReasonAfterPause(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paused, err := service.Pause(context.Background(), session.ID, session.Revision)
+	paused, err := service.Transition(context.Background(), TransitionInput{SessionID: session.ID, ExpectedRevision: session.Revision, Action: ActionPause})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,10 +225,10 @@ func TestServiceRejectsSecondCurrentSessionAndInvalidTransitions(t *testing.T) {
 	if _, err := service.Start(context.Background(), StartInput{Title: "Second"}); err == nil {
 		t.Fatal("expected exclusive-session conflict")
 	}
-	if _, err := service.Resume(context.Background(), first.ID, first.Revision); err == nil {
+	if _, err := service.Transition(context.Background(), TransitionInput{SessionID: first.ID, ExpectedRevision: first.Revision, Action: ActionResume}); err == nil {
 		t.Fatal("expected invalid resume transition")
 	}
-	if _, err := service.Pause(context.Background(), first.ID, first.Revision+1); err == nil {
+	if _, err := service.Transition(context.Background(), TransitionInput{SessionID: first.ID, ExpectedRevision: first.Revision + 1, Action: ActionPause}); err == nil {
 		t.Fatal("expected revision conflict")
 	}
 }

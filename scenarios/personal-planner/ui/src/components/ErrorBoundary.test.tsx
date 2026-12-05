@@ -70,7 +70,7 @@ describe("ErrorBoundary", () => {
     if (!call) throw new Error("error boundary callback should receive arguments");
     const [err, info] = call;
     expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toBe("boundary-test");
+    expect(err).toHaveProperty("message", "boundary-test");
     expect(info).toHaveProperty("componentStack");
   });
 

@@ -11,8 +11,9 @@ import (
 
 type (
 	Deps struct {
-		Service r.Service
-		Logger  *log.Logger
+		Service  r.Service
+		Learning r.Learning
+		Logger   *log.Logger
 	}
 	connectHandler struct{ deps Deps }
 )

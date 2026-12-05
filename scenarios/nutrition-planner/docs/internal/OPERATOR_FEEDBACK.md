@@ -103,3 +103,11 @@ The rules and entries below document the historical convergence process.
   coverage slice, a fresh unit-health run, and the operator's time-baseline
   disposition are recorded in [`PROGRESS.md`](PROGRESS.md). Remaining release
   gates are tracked as A-002, A-003, A-004, and A-006.
+
+### OF-008 — 2026-12-03 — Single-person local app; remove workspace overengineering
+
+> "This is 100% supposed to be a single-person local install. The privacy/workspace stuff is definitely overengineered and not aligned with our intent. I've given that feedback many times and it hasn't been applied."
+
+- **Source:** the operator's correction to the meal, media, and privacy architecture recommendations.
+- **Status:** `resolved` — the UI has no dataset selector, and normal API calls bind to one active local dataset. A recovery-only ConfigDir setting can open a verified preserved local dataset after a full backup, without adding an in-app chooser or merging histories.
+- **Receipt:** `NewLocalServiceForRecovery` rejects request IDs outside the selected active ID; `LoadActiveDatasetID` validates `<ConfigDir>/active-dataset.json`; tests cover valid/invalid selection and ensure the other dataset remains inaccessible through the normal service. The full-install bundle retains SQLite, DataDir, and ConfigDir. The recovery procedure is in `docs/operations/RUNBOOK.md`; policy is in `docs/concepts/DATA.md`. Workspace-shaped wire and storage fields remain compatibility debt only and do not provide sign-in, tenant isolation, or user selection.

@@ -2,12 +2,14 @@ package workspace
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"connectrpc.com/connect"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"personal-planner/internal/httpx"
 	d "personal-planner/internal/workspace"
 )
 
@@ -30,7 +32,11 @@ func (h *connectHandler) GetProfile(ctx context.Context, _ *connect.Request[v.Ge
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.GetProfileResponse{Profile: toProto(p)}), nil
+	profile, err := profileToProto(p)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v.GetProfileResponse{Profile: profile}), nil
 }
 
 func (h *connectHandler) UpdateProfile(ctx context.Context, req *connect.Request[v.UpdateProfileRequest]) (*connect.Response[v.UpdateProfileResponse], error) {
@@ -42,7 +48,11 @@ func (h *connectHandler) UpdateProfile(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.UpdateProfileResponse{Profile: toProto(p)}), nil
+	profile, err := profileToProto(p)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v.UpdateProfileResponse{Profile: profile}), nil
 }
 
 func (h *connectHandler) ListAvailability(ctx context.Context, _ *connect.Request[v.ListAvailabilityRequest]) (*connect.Response[v.ListAvailabilityResponse], error) {
@@ -50,7 +60,11 @@ func (h *connectHandler) ListAvailability(ctx context.Context, _ *connect.Reques
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.ListAvailabilityResponse{Windows: windowsToProto(a.Windows), Exceptions: exceptionsToProto(a.Exceptions), Revision: a.Revision}), nil
+	windows, exceptions, err := availabilityToProto(a)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v.ListAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision}), nil
 }
 
 func (h *connectHandler) ReplaceAvailability(ctx context.Context, req *connect.Request[v.ReplaceAvailabilityRequest]) (*connect.Response[v.ReplaceAvailabilityResponse], error) {
@@ -65,25 +79,43 @@ func (h *connectHandler) ReplaceAvailability(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.ReplaceAvailabilityResponse{Windows: windowsToProto(a.Windows), Exceptions: exceptionsToProto(a.Exceptions), Revision: a.Revision}), nil
-}
-
-func windowsToProto(items []d.AvailabilityWindow) []*v.AvailabilityWindow {
-	out := make([]*v.AvailabilityWindow, 0, len(items))
-	for _, w := range items {
-		out = append(out, &v.AvailabilityWindow{Id: w.ID, Weekday: int32(w.Weekday), StartMinute: int32(w.StartMinute), EndMinute: int32(w.EndMinute), Timezone: w.Timezone, EffectiveStartDate: w.EffectiveStartDate, EffectiveEndDate: w.EffectiveEndDate, Priority: int32(w.Priority), Revision: w.Revision})
+	windows, exceptions, err := availabilityToProto(a)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	return connect.NewResponse(&v.ReplaceAvailabilityResponse{Windows: windows, Exceptions: exceptions, Revision: a.Revision}), nil
 }
 
-func exceptionsToProto(items []d.AvailabilityException) []*v.AvailabilityException {
-	out := make([]*v.AvailabilityException, 0, len(items))
-	for _, e := range items {
-		out = append(out, &v.AvailabilityException{Id: e.ID, Date: e.Date, StartMinute: int32(e.StartMinute), EndMinute: int32(e.EndMinute), Kind: e.Kind, Reason: e.Reason, Revision: e.Revision})
+func availabilityToProto(a d.Availability) ([]*v.AvailabilityWindow, []*v.AvailabilityException, error) {
+	windows := make([]*v.AvailabilityWindow, 0, len(a.Windows))
+	for _, w := range a.Windows {
+		weekday, dayErr := httpx.Int32(w.Weekday, "availability weekday")
+		start, startErr := httpx.Int32(w.StartMinute, "availability start minute")
+		end, endErr := httpx.Int32(w.EndMinute, "availability end minute")
+		priority, priorityErr := httpx.Int32(w.Priority, "availability priority")
+		if err := errors.Join(dayErr, startErr, endErr, priorityErr); err != nil {
+			return nil, nil, err
+		}
+		windows = append(windows, &v.AvailabilityWindow{Id: w.ID, Weekday: weekday, StartMinute: start, EndMinute: end, Timezone: w.Timezone, EffectiveStartDate: w.EffectiveStartDate, EffectiveEndDate: w.EffectiveEndDate, Priority: priority, Revision: w.Revision})
 	}
-	return out
+	exceptions := make([]*v.AvailabilityException, 0, len(a.Exceptions))
+	for _, e := range a.Exceptions {
+		start, startErr := httpx.Int32(e.StartMinute, "availability exception start minute")
+		end, endErr := httpx.Int32(e.EndMinute, "availability exception end minute")
+		if err := errors.Join(startErr, endErr); err != nil {
+			return nil, nil, err
+		}
+		exceptions = append(exceptions, &v.AvailabilityException{Id: e.ID, Date: e.Date, StartMinute: start, EndMinute: end, Kind: e.Kind, Reason: e.Reason, Revision: e.Revision})
+	}
+	return windows, exceptions, nil
 }
 
-func toProto(p d.Profile) *v.PlanningProfile {
-	return &v.PlanningProfile{Id: p.ID, Timezone: p.Timezone, WeekStart: p.WeekStart, DailyCapacityMinutes: int32(p.DailyCapacityMinutes), ReserveMinutes: int32(p.ReserveMinutes), FocusSessionMinutes: int32(p.FocusSessionMinutes), Revision: p.Revision, UpdatedAt: timestamppb.New(p.UpdatedAt)}
+func profileToProto(p d.Profile) (*v.PlanningProfile, error) {
+	capacity, capacityErr := httpx.Int32(p.DailyCapacityMinutes, "daily capacity")
+	reserve, reserveErr := httpx.Int32(p.ReserveMinutes, "reserve minutes")
+	focus, focusErr := httpx.Int32(p.FocusSessionMinutes, "default focus minutes")
+	if err := errors.Join(capacityErr, reserveErr, focusErr); err != nil {
+		return nil, err
+	}
+	return &v.PlanningProfile{Id: p.ID, Timezone: p.Timezone, WeekStart: p.WeekStart, DailyCapacityMinutes: capacity, ReserveMinutes: reserve, FocusSessionMinutes: focus, Revision: p.Revision, UpdatedAt: timestamppb.New(p.UpdatedAt)}, nil
 }

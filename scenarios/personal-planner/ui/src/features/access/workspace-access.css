@@ -1,0 +1,44 @@
+.planner-access {
+  min-block-size: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 3rem);
+  color: var(--color-foreground);
+  background: radial-gradient(ellipse at 50% 16%, var(--color-surface-muted), var(--color-background) 70%);
+}
+
+.planner-access-panel {
+  inline-size: min(100%, 27rem);
+  display: grid;
+  gap: 0.9rem;
+  padding: clamp(1.1rem, 5vw, 2rem);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+}
+
+.planner-access-panel h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.planner-access-icon { color: var(--color-primary); }
+.planner-access-panel p { margin: 0; color: var(--color-muted-foreground); }
+.planner-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.planner-account button { min-block-size: 2.75rem; }
+.planner-account h2 { margin: 0; font-weight: 650; }
+.planner-account p { margin: 0.25rem 0 0; color: var(--color-muted-foreground); }

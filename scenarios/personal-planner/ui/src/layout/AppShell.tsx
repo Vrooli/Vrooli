@@ -12,6 +12,7 @@ import { useTranslation } from "../i18n";
 import { BrandMark } from "./BrandMark";
 import { NAV_ITEMS, isNavItemActive } from "./navItems";
 import { useTheme } from "../theme/ThemeProvider";
+import { useMediaQuery } from "../hooks/useBreakpoint";
 import { GlobalCapture } from "../components/GlobalCapture";
 
 /**
@@ -44,16 +45,20 @@ const SHELL = {
 const PHONE_TAB_KEYS = new Set(["dashboard", "plan", "focus", "review"]);
 
 export function AppShell() {
+  const hasMobileNavigation = useMediaQuery("(max-width: 47.999rem)");
   const { t } = useTranslation();
   const { resolved } = useTheme();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const routeScrollerRef = useRef<HTMLDivElement>(null);
+  const previousRoute = useRef<{ pathname: string; search: string }>();
+  const tv = typeof document !== "undefined" && document.documentElement.hasAttribute("data-planner-tv");
+  const defaultSidebarWidth = tv ? 176 : 144;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("personal-planner.sidebar-collapsed") === "true";
   });
-  const [sidebarWidth, setSidebarWidth] = useState(144);
+  const [sidebarWidth, setSidebarWidth] = useState(defaultSidebarWidth);
 
   useEffect(() => {
     window.localStorage.setItem("personal-planner.sidebar-collapsed", String(sidebarCollapsed));
@@ -63,7 +68,9 @@ export function AppShell() {
     if (typeof window !== "undefined" && "scrollRestoration" in window.history) {
       window.history.scrollRestoration = "manual";
     }
-    const sidebar = document.querySelector<HTMLElement>("[data-rcl-sidebar-shell]");
+    const moved = previousRoute.current &&
+      (previousRoute.current.pathname !== pathname || previousRoute.current.search !== search);
+    previousRoute.current = { pathname, search };
     // Route entry gets one synchronous reset. Delayed retries used to win a
     // race against the person's first swipe and visibly snap the page upward.
     const routeScroller = routeScrollerRef.current;
@@ -71,18 +78,19 @@ export function AppShell() {
     const pageScrollers = [routeScroller, mainScroller, document.scrollingElement, document.documentElement, document.body]
       .filter((target, index, targets): target is HTMLElement => Boolean(target) && targets.indexOf(target) === index);
     const resetElementScroll = (scrollContainer: HTMLElement) => {
+      if (!scrollContainer.scrollTop && !scrollContainer.scrollLeft) return;
       scrollContainer.scrollTop = 0;
       scrollContainer.scrollLeft = 0;
-      const scrollTo = Reflect.get(scrollContainer, "scrollTo", scrollContainer);
-      if (typeof scrollTo === "function") Reflect.apply(scrollTo, scrollContainer, [{ top: 0, left: 0, behavior: "auto" }]);
+      scrollContainer.scrollTo?.({ top: 0, left: 0, behavior: "auto" });
     };
     const resetPageScroll = () => {
       for (const scrollContainer of pageScrollers) {
         resetElementScroll(scrollContainer);
       }
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      if (window.scrollX || window.scrollY) window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     };
     resetPageScroll();
+    const sidebar = moved ? document.querySelector<HTMLElement>("[data-rcl-sidebar-shell]") : null;
     if (sidebar) {
       // A library upgrade may add a nested sidebar scroller. Reset these once
       // at route commit; unlike page content, the user is not interacting with
@@ -100,18 +108,24 @@ export function AppShell() {
     if (!routeScroller) return;
     let userHasInteracted = false;
     const stopForUser = () => { userHasInteracted = true; };
-    const settleAtTop = () => { if (!userHasInteracted) resetPageScroll(); };
+    const settleAtTop = () => {
+      if (!userHasInteracted && !routeScroller.contains(document.activeElement)) resetPageScroll();
+    };
     const sizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(settleAtTop);
+    let surface: Element | null = null;
     const observeCurrentSurface = () => {
-      const surface = routeScroller.firstElementChild;
-      if (surface) sizeObserver?.observe(surface);
+      const next = routeScroller.firstElementChild;
+      if (next === surface) return;
+      if (surface) sizeObserver?.unobserve(surface);
+      surface = next;
+      if (next) sizeObserver?.observe(next);
     };
     const mutationObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
       settleAtTop();
       observeCurrentSurface();
     });
     observeCurrentSurface();
-    mutationObserver?.observe(routeScroller, { childList: true, subtree: true });
+    mutationObserver?.observe(routeScroller, { childList: true });
     for (const eventName of ["pointerdown", "touchstart", "wheel", "keydown"] as const) {
       routeScroller.addEventListener(eventName, stopForUser, { passive: true, once: true });
     }
@@ -174,11 +188,11 @@ export function AppShell() {
         closeLabel={t(strings.layout.closeNavigation)}
         // The v2 key intentionally establishes the tighter Observatory baseline;
         // subsequent user resizing remains persisted normally.
-        sidebarStorageKey="personal-planner.sidebar-width-observatory-v2"
+        sidebarStorageKey={tv ? "personal-planner.sidebar-width-tv" : "personal-planner.sidebar-width-observatory-v2"}
         // Keep the approved 144px Observatory baseline, but give the shared
       // resize handle a meaningful working range instead of the old 56px
         // window that made dragging appear stuck.
-        sidebarResize={{ adjacentMin: 320, min: 128, max: 280, defaultSize: 144, step: 8, coarseStep: 40 }}
+        sidebarResize={{ adjacentMin: 320, min: tv ? 170 : 128, max: 280, defaultSize: defaultSidebarWidth, step: 8, coarseStep: 40 }}
         testId={selectors.layout.shell}
       >
         <div className="planner-route-scroll" ref={routeScrollerRef}>
@@ -186,7 +200,7 @@ export function AppShell() {
         </div>
       </LibraryAppShell>
       <GlobalCapture />
-      <Button
+      {!hasMobileNavigation && <Button
         type="button"
         className="planner-sidebar-toggle"
         variant="ghost"
@@ -199,7 +213,7 @@ export function AppShell() {
         onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
       >
         {sidebarCollapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
-      </Button>
+      </Button>}
     </>
   );
 }

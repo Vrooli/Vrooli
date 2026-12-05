@@ -28,3 +28,32 @@ CREATE TABLE IF NOT EXISTS imported_events (
   UNIQUE(connection_id, remote_event_id)
 );
 CREATE INDEX IF NOT EXISTS idx_imported_events_date ON imported_events(local_date, status, busy);
+CREATE INDEX IF NOT EXISTS idx_imported_events_calendar_day ON imported_events(connection_id, local_date, status, busy);
+
+CREATE TABLE IF NOT EXISTS provider_calendar_sync (
+  connection_id TEXT NOT NULL REFERENCES provider_connections(id),
+  calendar_id TEXT NOT NULL,
+  query_scope TEXT NOT NULL,
+  sync_token TEXT NOT NULL,
+  window_start TEXT NOT NULL,
+  window_end TEXT NOT NULL,
+  PRIMARY KEY (connection_id, calendar_id, query_scope)
+);
+
+CREATE TABLE IF NOT EXISTS provider_calendar_events (
+  connection_id TEXT NOT NULL REFERENCES provider_connections(id),
+  calendar_id TEXT NOT NULL,
+  occurrence_key TEXT NOT NULL,
+  remote_id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY (connection_id, calendar_id, occurrence_key),
+  UNIQUE (connection_id, calendar_id, remote_id)
+);
+
+CREATE TABLE IF NOT EXISTS provider_refresh_clock (
+  id TEXT PRIMARY KEY CHECK(id='google-calendar'),
+  due_at INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  lease_until INTEGER NOT NULL DEFAULT 0,
+  lease_token TEXT NOT NULL DEFAULT ''
+);

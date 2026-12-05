@@ -2,6 +2,9 @@ package workspace
 
 import (
 	"context"
+	"errors"
+	"math"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -70,6 +73,29 @@ func TestServiceAcceptsProtectedException(t *testing.T) {
 	})
 	if err != nil || len(a.Exceptions) != 1 || a.Exceptions[0].Kind != "protected" {
 		t.Fatalf("availability=%#v err=%v", a, err)
+	}
+}
+
+func TestServiceValidatesNativeAvailabilityPriorityBeforeWrite(t *testing.T) {
+	if strconv.IntSize == 32 {
+		t.Skip("native int already has the wire field's width")
+	}
+	repo := &fakeRepo{profile: Profile{Revision: 3}}
+	invalid := []int64{math.MinInt32 - 1, math.MaxInt32 + 1}
+	for _, value := range invalid {
+		_, err := NewService(repo).ReplaceAvailability(t.Context(), AvailabilityInput{
+			ExpectedRevision: 3,
+			Windows: []AvailabilityWindow{
+				{Weekday: 1, StartMinute: 540, EndMinute: 660, Timezone: "UTC", Priority: int(value)},
+			},
+		})
+		var boundErr ErrInvalidAvailability
+		if !errors.As(err, &boundErr) || boundErr.Field != "windows[0].priority" {
+			t.Fatalf("expected invalid priority, got %v", err)
+		}
+	}
+	if len(repo.availability.Windows) != 0 {
+		t.Fatal("out-of-range priority reached the repository")
 	}
 }
 

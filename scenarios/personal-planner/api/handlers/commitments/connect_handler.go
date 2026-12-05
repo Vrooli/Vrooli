@@ -35,6 +35,18 @@ func (h *connectHandler) ListCommitments(ctx context.Context, _ *connect.Request
 	}
 	return connect.NewResponse(out), nil
 }
+func (h *connectHandler) ListCommitmentRevisions(ctx context.Context, r *connect.Request[v.ListCommitmentRevisionsRequest]) (*connect.Response[v.ListCommitmentRevisionsResponse], error) {
+	revisions, err := h.deps.Service.ListRevisions(ctx, r.Msg.GetCommitmentId())
+	if err != nil {
+		return nil, c.ToConnectError(err)
+	}
+	out := &v.ListCommitmentRevisionsResponse{Revisions: make([]*v.CommitmentRevision, 0, len(revisions))}
+	for _, revision := range revisions {
+		out.Revisions = append(out.Revisions, revisionToProto(revision))
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *connectHandler) CreateCommitment(ctx context.Context, r *connect.Request[v.CreateCommitmentRequest]) (*connect.Response[v.CreateCommitmentResponse], error) {
 	x, err := h.deps.Service.Create(ctx, c.CreateInput{Result: r.Msg.Result, DefinitionOfDone: r.Msg.DefinitionOfDone, PromisedBoundary: r.Msg.PromisedBoundary, Timezone: r.Msg.Timezone, Beneficiary: r.Msg.Beneficiary, Assumptions: r.Msg.Assumptions, ScopeExclusions: r.Msg.ScopeExclusions, State: r.Msg.State})
 	if err != nil {

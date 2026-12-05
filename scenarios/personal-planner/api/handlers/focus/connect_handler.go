@@ -33,7 +33,8 @@ func (h *connectHandler) GetCurrentSession(ctx context.Context, _ *connect.Reque
 }
 
 func (h *connectHandler) StartFocus(ctx context.Context, req *connect.Request[focusv1.StartFocusRequest]) (*connect.Response[focusv1.FocusSessionResponse], error) {
-	session, err := h.deps.Service.Start(ctx, focus.StartInput{WorkItemID: req.Msg.WorkItemId, Title: req.Msg.Title, Mode: req.Msg.Mode})
+	session, err := h.deps.Service.Start(ctx, focus.StartInput{WorkItemID: req.Msg.WorkItemId, Title: req.Msg.Title, Mode: req.Msg.Mode,
+		WorkSeconds: req.Msg.WorkSeconds, BreakSeconds: req.Msg.BreakSeconds, CycleCount: req.Msg.CycleCount, ReviewAfterSeconds: req.Msg.ReviewAfterSeconds, IdempotencyKey: req.Msg.IdempotencyKey})
 	if err != nil {
 		return nil, focus.ToConnectError(err)
 	}
@@ -41,29 +42,24 @@ func (h *connectHandler) StartFocus(ctx context.Context, req *connect.Request[fo
 }
 
 func (h *connectHandler) PauseFocus(ctx context.Context, req *connect.Request[focusv1.TransitionFocusRequest]) (*connect.Response[focusv1.FocusSessionResponse], error) {
-	return h.transition(ctx, req.Msg.SessionId, req.Msg.ExpectedRevision, false)
+	return h.transition(ctx, req.Msg, focus.ActionPause)
 }
 
 func (h *connectHandler) ResumeFocus(ctx context.Context, req *connect.Request[focusv1.TransitionFocusRequest]) (*connect.Response[focusv1.FocusSessionResponse], error) {
-	return h.transition(ctx, req.Msg.SessionId, req.Msg.ExpectedRevision, true)
+	return h.transition(ctx, req.Msg, focus.ActionResume)
 }
 
-func (h *connectHandler) transition(ctx context.Context, id string, revision int64, resume bool) (*connect.Response[focusv1.FocusSessionResponse], error) {
-	var session focus.Session
-	var err error
-	if resume {
-		session, err = h.deps.Service.Resume(ctx, id, revision)
-	} else {
-		session, err = h.deps.Service.Pause(ctx, id, revision)
-	}
-	if err != nil {
-		return nil, focus.ToConnectError(err)
-	}
-	return connect.NewResponse(&focusv1.FocusSessionResponse{Session: domainToProto(session)}), nil
+func (h *connectHandler) StartBreak(ctx context.Context, req *connect.Request[focusv1.TransitionFocusRequest]) (*connect.Response[focusv1.FocusSessionResponse], error) {
+	return h.transition(ctx, req.Msg, focus.ActionStartBreak)
 }
 
 func (h *connectHandler) EndFocus(ctx context.Context, req *connect.Request[focusv1.EndFocusRequest]) (*connect.Response[focusv1.FocusSessionResponse], error) {
-	session, err := h.deps.Service.End(ctx, req.Msg.SessionId, req.Msg.ExpectedRevision)
+	return h.transition(ctx, &focusv1.TransitionFocusRequest{SessionId: req.Msg.SessionId, ExpectedRevision: req.Msg.ExpectedRevision, IdempotencyKey: req.Msg.IdempotencyKey}, focus.ActionEnd)
+}
+
+func (h *connectHandler) transition(ctx context.Context, req *focusv1.TransitionFocusRequest, action string) (*connect.Response[focusv1.FocusSessionResponse], error) {
+	session, err := h.deps.Service.Transition(ctx, focus.TransitionInput{SessionID: req.SessionId, ExpectedRevision: req.ExpectedRevision,
+		Action: action, IdempotencyKey: req.IdempotencyKey, PauseReason: req.PauseReason})
 	if err != nil {
 		return nil, focus.ToConnectError(err)
 	}
@@ -71,7 +67,10 @@ func (h *connectHandler) EndFocus(ctx context.Context, req *connect.Request[focu
 }
 
 func (h *connectHandler) RecordManualActual(ctx context.Context, req *connect.Request[focusv1.RecordManualActualRequest]) (*connect.Response[focusv1.ActualResponse], error) {
-	actual, err := h.deps.Service.RecordActual(ctx, focus.RecordActualInput{WorkItemID: req.Msg.WorkItemId, Title: req.Msg.Title, LocalDate: req.Msg.LocalDate, ReportedMinutes: req.Msg.ReportedMinutes, Certainty: req.Msg.Certainty, Note: req.Msg.Note})
+	actual, err := h.deps.Service.RecordActual(ctx, focus.RecordActualInput{WorkItemID: req.Msg.WorkItemId, Title: req.Msg.Title, LocalDate: req.Msg.LocalDate,
+		ReportedMinutes: req.Msg.ReportedMinutes, Certainty: req.Msg.Certainty, Note: req.Msg.Note, SessionID: req.Msg.SessionId,
+		ExpectedSessionRevision: req.Msg.ExpectedSessionRevision, Attribution: req.Msg.OverlapResolution, IdempotencyKey: req.Msg.IdempotencyKey,
+		IntervalStart: optionalTime(req.Msg.IntervalStartUnixSeconds), IntervalEnd: optionalTime(req.Msg.IntervalEndUnixSeconds)})
 	if err != nil {
 		return nil, focus.ToConnectError(err)
 	}
@@ -83,7 +82,14 @@ func (h *connectHandler) ListActuals(ctx context.Context, req *connect.Request[f
 	if err != nil {
 		return nil, focus.ToConnectError(err)
 	}
+	sessions, err := h.deps.Service.ListUnconfirmedSessions(ctx, req.Msg.LocalDate)
+	if err != nil {
+		return nil, focus.ToConnectError(err)
+	}
 	response := &focusv1.ListActualsResponse{}
+	for _, s := range sessions {
+		response.UnconfirmedSessions = append(response.UnconfirmedSessions, domainToProto(s))
+	}
 	for _, actual := range actuals {
 		response.Actuals = append(response.Actuals, actualToProto(actual))
 	}
@@ -103,7 +109,7 @@ func (h *connectHandler) ListActualCorrections(ctx context.Context, req *connect
 }
 
 func (h *connectHandler) CorrectActual(ctx context.Context, req *connect.Request[focusv1.CorrectActualRequest]) (*connect.Response[focusv1.ActualResponse], error) {
-	actual, err := h.deps.Service.CorrectActual(ctx, focus.CorrectActualInput{ID: req.Msg.Id, ExpectedRevision: req.Msg.ExpectedRevision, ReportedMinutes: req.Msg.ReportedMinutes, Certainty: req.Msg.Certainty, Note: req.Msg.Note})
+	actual, err := h.deps.Service.CorrectActual(ctx, focus.CorrectActualInput{ID: req.Msg.Id, ExpectedRevision: req.Msg.ExpectedRevision, ReportedMinutes: req.Msg.ReportedMinutes, Certainty: req.Msg.Certainty, Note: req.Msg.Note, IdempotencyKey: req.Msg.IdempotencyKey})
 	if err != nil {
 		return nil, focus.ToConnectError(err)
 	}

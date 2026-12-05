@@ -9,20 +9,27 @@ import { FormField } from "@vrooli/react-component-library/FormField/1";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation, type Locale } from "../i18n";
-import { useEffect, useState } from "react";
+import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { fetchAvailability, fetchPlanningProfile, replaceAvailability, updatePlanningProfile } from "../api/workspace";
 import { fetchReminderPreferences, saveReminderPreferences } from "../api/review";
 import { createFixtureConnection, disconnectConnection, fetchConnections, syncConnection } from "../api/integrations";
 import { create } from "@bufbuild/protobuf";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { AvailabilityExceptionSchema, AvailabilityWindowSchema, type AvailabilityException, type AvailabilityWindow } from "@vrooli/proto-types/personal-planner/v1/workspace/workspace_pb";
 import { DEFAULT_TRANSITION_HOURS, OBSERVATORY_DAY_START_KEY, OBSERVATORY_NIGHT_START_KEY, OBSERVATORY_PREFERENCES_EVENT, OBSERVATORY_SCENERY_EVENT } from "../theme/observatoryAppearance";
 import { HealthCard } from "../components/HealthCard";
 import { Settings2 } from "lucide-react";
 import { ObservatoryScene } from "../components/ObservatoryScene";
 import { useBreakpoint } from "../hooks/useBreakpoint";
+import { NotificationDelivery } from "../features/notifications/NotificationDelivery";
+import { SharingSettings } from "../features/sharing/SharingSettings";
+import { WorkspaceBackup } from "../features/portability/WorkspaceBackup";
+import { WorkspaceAccount } from "../features/access/WorkspaceAccess";
+import { formatDate } from "../i18n/format";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["auto", "day", "night"];
 // Literal references so the strings lint can see every catalog key in use.
@@ -31,6 +38,16 @@ const THEME_LABEL_KEY: Record<ThemeChoice, (typeof strings.theme.choice)[ThemeCh
   day: strings.theme.choice.day,
   night: strings.theme.choice.night,
 };
+
+const WEEKDAY_LABELS = [
+  strings.pages.settings.weekday1,
+  strings.pages.settings.weekday2,
+  strings.pages.settings.weekday3,
+  strings.pages.settings.weekday4,
+  strings.pages.settings.weekday5,
+  strings.pages.settings.weekday6,
+  strings.pages.settings.weekday7,
+] as const;
 
 /**
  * Settings owns every preference; nothing else in the shell duplicates one.
@@ -62,17 +79,19 @@ export function SettingsPage() {
   const [quietEndMinutes, setQuietEndMinutes] = useState(420);
   const [leadMinutes, setLeadMinutes] = useState(60);
   const [windows, setWindows] = useState<AvailabilityWindow[]>([]);
+  const editingProfile = useRef(false);
+  const editingAvailability = useRef(false);
   const [exception, setException] = useState<AvailabilityException>(() => create(AvailabilityExceptionSchema, { date: "", startMinute: 720, endMinute: 780, kind: "protected", reason: "" }));
   const [mobileSection, setMobileSection] = useState("preferences");
   useEffect(() => {
-    if (!profile.data) return;
+    if (!profile.data || editingProfile.current) return;
     setTimezone(profile.data.timezone);
     setWeekStart(profile.data.weekStart);
     setDailyCapacityMinutes(profile.data.dailyCapacityMinutes);
     setReserveMinutes(profile.data.reserveMinutes);
     setFocusSessionMinutes(profile.data.focusSessionMinutes);
   }, [profile.data]);
-  useEffect(() => { if (availability.data) setWindows(availability.data.windows); }, [availability.data]);
+  useEffect(() => { if (availability.data && !editingAvailability.current) setWindows(availability.data.windows); }, [availability.data]);
   useEffect(() => {
     if (!reminderPreferences.data) return;
     setRemindersEnabled(reminderPreferences.data.enabled);
@@ -80,30 +99,69 @@ export function SettingsPage() {
     setQuietEndMinutes(reminderPreferences.data.quietEndMinutes);
     setLeadMinutes(reminderPreferences.data.leadMinutes);
   }, [reminderPreferences.data]);
+  // Both commands advance the same workspace revision. Keep unsaved edits
+  // local while both reads catch up to a save or an explicit conflict.
+  const refreshPlanningSettings = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["planning-profile"] }),
+    queryClient.invalidateQueries({ queryKey: ["planning-availability"] }),
+  ]);
+  const refreshOnConflict = async (error: unknown) => {
+    if (ConnectError.from(error).code === Code.Aborted) await refreshPlanningSettings();
+  };
   const profileMutation = useMutation({
     mutationFn: () => profile.data ? updatePlanningProfile(profile.data, { timezone, weekStart, dailyCapacityMinutes, reserveMinutes, focusSessionMinutes }) : Promise.reject(new Error("Planning profile is not loaded")),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["planning-profile"] }); },
+    onSuccess: async () => { editingProfile.current = false; await refreshPlanningSettings(); },
+    onError: refreshOnConflict,
   });
   const availabilityMutation = useMutation({
     mutationFn: () => replaceAvailability({ windows, exceptions: exception.date ? [...(availability.data?.exceptions ?? []), exception] : (availability.data?.exceptions ?? []), expectedRevision: availability.data?.revision ?? profile.data?.revision ?? 0n }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["planning-availability"] }); await queryClient.invalidateQueries({ queryKey: ["planning-profile"] }); },
+    onSuccess: async () => { editingAvailability.current = false; await refreshPlanningSettings(); },
+    onError: refreshOnConflict,
   });
+  const savingPlanningSettings = profileMutation.isPending || availabilityMutation.isPending;
   const fixtureMutation = useMutation({ mutationFn: () => createFixtureConnection(), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["calendar-connections"] }); } });
-  const syncMutation = useMutation({ mutationFn: syncConnection, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["calendar-connections"] }); } });
-  const disconnectMutation = useMutation({ mutationFn: disconnectConnection, onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["calendar-connections"] }); } });
+  const refreshCalendarViews = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["calendar-connections"] }),
+      queryClient.invalidateQueries({ queryKey: ["today-allocations"] }),
+      queryClient.invalidateQueries({ queryKey: ["today-signals"] }),
+      queryClient.invalidateQueries({ queryKey: ["forecast"] }),
+    ]);
+  };
+  const syncMutation = useMutation({ mutationFn: syncConnection, onSuccess: refreshCalendarViews, onError: refreshCalendarViews });
+  const disconnectMutation = useMutation({ mutationFn: disconnectConnection, onSuccess: refreshCalendarViews, onError: refreshCalendarViews });
   const reminderMutation = useMutation({
     mutationFn: () => saveReminderPreferences({ enabled: remindersEnabled, quietStartMinutes, quietEndMinutes, leadMinutes }),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["reminder-preferences"] }); },
   });
   const setWindow = (weekday: number, field: "startMinute" | "endMinute", value: number) => setWindows((current) => { const existing = current.find((item) => item.weekday === weekday); const next = existing ? create(AvailabilityWindowSchema, { ...existing, [field]: value }) : create(AvailabilityWindowSchema, { id: `weekday-${weekday}`, weekday, startMinute: 540, endMinute: 1020, timezone: timezone || "UTC", [field]: value }); return [...current.filter((item) => item.weekday !== weekday), next].sort((a, b) => a.weekday - b.weekday); });
+  const settingsSections = {
+    preferences: t(strings.pages.settings.preferences),
+    planning: t(strings.pages.settings.planningHeading),
+    reminders: "Reminders",
+    availability: t(strings.pages.settings.availabilityHeading),
+    integrations: t(strings.pages.settings.integrationsHeading),
+    sharing: t(strings.pages.sharing.title),
+    portability: t(strings.pages.portability.title),
+    health: t(strings.health.title),
+  };
+  const sectionLabel = (section: keyof typeof settingsSections) => (
+    <span id={`settings-${section}`} className="settings-section-target" tabIndex={-1}>{settingsSections[section]}</span>
+  );
 
   return (
     <ObservatoryScene kind="settings"><section data-testid={selectors.pages.settings} aria-labelledby="settings-heading" className="planner-surface settings-page flex flex-col gap-space-md">
       <AdaptivePageHeader className="planner-page-header" headingId="settings-heading" eyebrow="The observatory desk" title={t(strings.pages.settings.title)} description={t(strings.pages.settings.description)} leading={<span className="planner-page-mark" aria-hidden="true"><Settings2 size={21} /></span>} />
-      {isMobile && <section className="settings-mobile-intro" aria-label="Mobile settings guidance"><span className="card-kicker">TUNE ONE INSTRUMENT AT A TIME</span><p>Start with the setting that changes today’s plan. The controls below stay grouped by instrument instead of becoming one long form.</p></section>}
-      {isMobile && <div className="settings-mobile-nav" role="navigation" aria-label="Settings sections">{[{ id: "preferences", label: t(strings.pages.settings.preferences) }, { id: "planning", label: t(strings.pages.settings.planningHeading) }, { id: "reminders", label: "Reminders" }, { id: "availability", label: t(strings.pages.settings.availabilityHeading) }, { id: "integrations", label: t(strings.pages.settings.integrationsHeading) }, { id: "health", label: t(strings.health.title) }].map((section) => <Button key={section.id} type="button" variant={mobileSection === section.id ? "primary" : "secondary"} aria-selected={mobileSection === section.id} onClick={() => setMobileSection(section.id)}>{section.label}</Button>)}</div>}
+      <WorkspaceAccount />
+      <nav className={isMobile ? "settings-mobile-nav" : "settings-section-links"} aria-label="Settings sections">
+        {Object.entries(settingsSections).map(([id, label]) => isMobile ? (
+          <Button key={id} type="button" variant={mobileSection === id ? "primary" : "secondary"} aria-pressed={mobileSection === id} onClick={() => setMobileSection(id)}>{label}</Button>
+        ) : (
+          <Button key={id} type="button" variant="ghost" onClick={() => document.getElementById(`settings-${id}`)?.focus()}>{label}</Button>
+        ))}
+      </nav>
       <SettingsList variant="auto" density="compact" className="settings-list">
-        <SettingsList.Group className={isMobile && mobileSection !== "preferences" ? "settings-mobile-hidden" : undefined} label={t(strings.pages.settings.preferences)}>
+        <SettingsList.Group className={isMobile && mobileSection !== "preferences" ? "settings-mobile-hidden" : undefined} label={sectionLabel("preferences")}>
           <SettingsList.Row label={t(strings.pages.settings.themeHeading)} hint={t(strings.pages.settings.themeHint)}>
             <div data-testid={selectors.settingsPage.themeSelect}>
               <RadioGroup
@@ -112,7 +170,10 @@ export function SettingsPage() {
                 orientation="horizontal"
                 variant="card"
                 value={choice}
-                onValueChange={(value) => setTheme(value as ThemeChoice)}
+                onValueChange={(value) => {
+                  const theme = THEME_CHOICES.find((option) => option === value);
+                  if (theme) setTheme(theme);
+                }}
                 options={THEME_CHOICES.map((themeChoice) => ({ value: themeChoice, label: t(THEME_LABEL_KEY[themeChoice]), testId: selectors.settingsPage.themeOption({ choice: themeChoice }) }))}
               />
             </div>
@@ -122,7 +183,10 @@ export function SettingsPage() {
               aria-label={t(strings.locale.switcherLabel)}
               data-testid={selectors.settingsPage.localeSelect}
               value={currentLocale}
-              onChange={(event) => void setLocale(event.target.value as Locale)}
+              onChange={(event) => {
+                const locale = SUPPORTED_LOCALES.find((option) => option === event.currentTarget.value);
+                if (locale) void setLocale(locale);
+              }}
               options={SUPPORTED_LOCALES.map((lng) => ({ value: lng, label: getLocaleConfig(lng).nativeLabel }))}
             />
           </SettingsList.Row>
@@ -140,23 +204,28 @@ export function SettingsPage() {
             </div>
           </SettingsList.Row>
         </SettingsList.Group>
-        <SettingsList.Group className={isMobile && mobileSection !== "planning" ? "settings-mobile-hidden" : undefined} label={t(strings.pages.settings.planningHeading)}>
+        <SettingsList.Group className={isMobile && mobileSection !== "planning" ? "settings-mobile-hidden" : undefined} label={sectionLabel("planning")}>
           <SettingsList.Row className="settings-form-row" control="wide" label={t(strings.pages.settings.planningHeading)} hint={t(strings.pages.settings.planningHint)}>
             {profile.isError && <p role="alert">{t(strings.pages.settings.planningUnavailable)}</p>}
             {profile.isLoading && <p role="status">{t(strings.pages.settings.planningLoading)}</p>}
-            {profile.data && <form className="settings-profile-form" onSubmit={(event) => { event.preventDefault(); profileMutation.mutate(); }}>
+            {profile.data && <form className="settings-profile-form" onChange={() => { editingProfile.current = true; }} onSubmit={(event) => {
+              event.preventDefault();
+              if (savingPlanningSettings) return;
+              editingProfile.current = true;
+              profileMutation.mutate();
+            }}>
               <FormField label={t(strings.pages.settings.timezone)} required control={<Input aria-label={t(strings.pages.settings.timezone)} value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/New_York" />} />
-              <FormField label={t(strings.pages.settings.weekStart)} control={<Select aria-label={t(strings.pages.settings.weekStart)} value={weekStart} onChange={(event) => setWeekStart(event.target.value)} options={[{ value: "monday", label: t(strings.pages.settings.monday) }, { value: "sunday", label: t(strings.pages.settings.sunday) }]} />} />
+              <FormField label={t(strings.pages.settings.weekStart)} control={<Select aria-label={t(strings.pages.settings.weekStart)} value={weekStart} onChange={(event) => { editingProfile.current = true; setWeekStart(event.target.value); }} options={[{ value: "monday", label: t(strings.pages.settings.monday) }, { value: "sunday", label: t(strings.pages.settings.sunday) }]} />} />
               <FormField label={t(strings.pages.settings.dailyCapacity)} control={<Input type="number" min="0" max="1440" value={dailyCapacityMinutes} onChange={(event) => setDailyCapacityMinutes(Number(event.target.value))} />} />
               <FormField label={t(strings.pages.settings.reserve)} control={<Input type="number" min="0" max={dailyCapacityMinutes} value={reserveMinutes} onChange={(event) => setReserveMinutes(Number(event.target.value))} />} />
               <FormField label={t(strings.pages.settings.focusSession)} control={<Input type="number" min="5" max="240" value={focusSessionMinutes} onChange={(event) => setFocusSessionMinutes(Number(event.target.value))} />} />
-              <Button className="secondary-action" variant="secondary" type="submit" disabled={profileMutation.isPending} pending={profileMutation.isPending} pendingLabel={t(strings.pages.settings.savePlanning)}>{t(strings.pages.settings.savePlanning)}</Button>
-              {profileMutation.isError && <p role="alert">{t(strings.pages.settings.planningSaveError)}</p>}
+              <Button className="secondary-action" variant="secondary" type="submit" disabled={savingPlanningSettings} pending={profileMutation.isPending} pendingLabel={t(strings.pages.settings.savePlanning)}>{t(strings.pages.settings.savePlanning)}</Button>
+              {profileMutation.isError && <p role="alert">{t(ConnectError.from(profileMutation.error).code === Code.Aborted ? strings.pages.settings.planningConflict : strings.pages.settings.planningSaveError)}</p>}
               {profileMutation.isSuccess && <p role="status">{t(strings.pages.settings.planningSaved)}</p>}
             </form>}
           </SettingsList.Row>
         </SettingsList.Group>
-        <SettingsList.Group className={isMobile && mobileSection !== "reminders" ? "settings-mobile-hidden" : undefined} label="Reminders">
+        <SettingsList.Group className={isMobile && mobileSection !== "reminders" ? "settings-mobile-hidden" : undefined} label={sectionLabel("reminders")}>
           <SettingsList.Row className="settings-form-row" control="wide" label="Protect your attention" hint="In-app nudges pause during quiet hours and use your chosen lead time.">
             {reminderPreferences.isLoading && <p role="status">Loading reminder preferences…</p>}
             {reminderPreferences.data && <form className="settings-profile-form" onSubmit={(event) => { event.preventDefault(); reminderMutation.mutate(); }}>
@@ -171,38 +240,62 @@ export function SettingsPage() {
               {reminderMutation.isSuccess && <p role="status">Reminder preferences saved.</p>}
             </form>}
           </SettingsList.Row>
+          <NotificationDelivery />
         </SettingsList.Group>
-        <SettingsList.Group className={isMobile && mobileSection !== "availability" ? "settings-mobile-hidden" : undefined} label={t(strings.pages.settings.availabilityHeading)}>
+        <SettingsList.Group className={isMobile && mobileSection !== "availability" ? "settings-mobile-hidden" : undefined} label={sectionLabel("availability")}>
           <SettingsList.Row className="settings-form-row" control="wide" label={t(strings.pages.settings.availabilityHeading)} hint={t(strings.pages.settings.availabilityHint)}>
             {availability.isLoading && <p role="status">{t(strings.pages.settings.availabilityLoading)}</p>}
-            {availability.data && <form className="settings-availability-form" onSubmit={(event) => { event.preventDefault(); availabilityMutation.mutate(); }}>
+            {availability.data && <form className="settings-availability-form" onChange={() => { editingAvailability.current = true; }} onSubmit={(event) => {
+              event.preventDefault();
+              if (savingPlanningSettings) return;
+              editingAvailability.current = true;
+              availabilityMutation.mutate();
+            }}>
               <div className="availability-grid" aria-label={t(strings.pages.settings.availabilityHeading)}>
                 <div className="availability-grid-heading" aria-hidden="true"><span>Day</span><span>Starts</span><span>Ends</span></div>
-                {[1, 2, 3, 4, 5, 6, 7].map((weekday) => { const item = windows.find((window) => window.weekday === weekday); return <div className="availability-day" key={weekday}><strong>{t(strings.pages.settings[`weekday${weekday}` as keyof typeof strings.pages.settings] as never)}</strong><FormField label="Starts" optionalLabel="" control={<Input aria-label={`${weekday} start`} type="time" value={minuteToTime(item?.startMinute ?? 540)} onChange={(event) => setWindow(weekday, "startMinute", timeToMinute(event.target.value))} />} /><FormField label="Ends" optionalLabel="" control={<Input aria-label={`${weekday} end`} type="time" value={minuteToTime(item?.endMinute ?? 1020)} onChange={(event) => setWindow(weekday, "endMinute", timeToMinute(event.target.value))} />} /></div>; })}
+                {WEEKDAY_LABELS.map((label, index) => { const weekday = index + 1; const item = windows.find((window) => window.weekday === weekday); return <div className="availability-day" key={weekday}><strong>{t(label)}</strong><FormField label="Starts" optionalLabel="" control={<Input aria-label={`${weekday} start`} type="time" value={minuteToTime(item?.startMinute ?? 540)} onChange={(event) => setWindow(weekday, "startMinute", timeToMinute(event.target.value))} />} /><FormField label="Ends" optionalLabel="" control={<Input aria-label={`${weekday} end`} type="time" value={minuteToTime(item?.endMinute ?? 1020)} onChange={(event) => setWindow(weekday, "endMinute", timeToMinute(event.target.value))} />} /></div>; })}
               </div>
               <div className="availability-exception"><strong>{t(strings.pages.settings.protectedTime)}</strong><FormField label="Date" optionalLabel="" control={<Input type="date" value={exception.date} onChange={(event) => setException({ ...exception, date: event.target.value })} />} /><FormField label="Reason" optionalLabel="" control={<Input placeholder={t(strings.pages.settings.protectedReason)} value={exception.reason} onChange={(event) => setException({ ...exception, reason: event.target.value })} />} /></div>
-              <Button className="secondary-action" variant="secondary" type="submit" disabled={availabilityMutation.isPending} pending={availabilityMutation.isPending} pendingLabel={t(strings.pages.settings.saveAvailability)}>{t(strings.pages.settings.saveAvailability)}</Button>
-              {availabilityMutation.isError && <p role="alert">{t(strings.pages.settings.availabilitySaveError)}</p>}
+              <Button className="secondary-action" variant="secondary" type="submit" disabled={savingPlanningSettings} pending={availabilityMutation.isPending} pendingLabel={t(strings.pages.settings.saveAvailability)}>{t(strings.pages.settings.saveAvailability)}</Button>
+              {availabilityMutation.isError && <p role="alert">{t(ConnectError.from(availabilityMutation.error).code === Code.Aborted ? strings.pages.settings.planningConflict : strings.pages.settings.availabilitySaveError)}</p>}
               {availabilityMutation.isSuccess && <p role="status">{t(strings.pages.settings.availabilitySaved)}</p>}
             </form>}
           </SettingsList.Row>
         </SettingsList.Group>
-        <SettingsList.Group className={isMobile && mobileSection !== "integrations" ? "settings-mobile-hidden" : undefined} label={t(strings.pages.settings.integrationsHeading)}>
+        <SettingsList.Group className={isMobile && mobileSection !== "integrations" ? "settings-mobile-hidden" : undefined} label={sectionLabel("integrations")}>
           <SettingsList.Row className="settings-form-row" control="wide" label={t(strings.pages.settings.integrationsHeading)} hint={t(strings.pages.settings.integrationsHint)}>
             {connections.isLoading && <p role="status">{t(strings.pages.settings.integrationsLoading)}</p>}
             {connections.isError && <p role="alert">{t(strings.pages.settings.connectionError)}</p>}
             {connections.data?.length === 0 && <p className="settings-inline-note">{t(strings.pages.settings.integrationsEmpty)}</p>}
-            {connections.data?.map((connection) => <article className="integration-connection" key={connection.id}>
-              <div><strong>{connection.displayName}</strong><span>{connection.sourceKind === "fixture" ? t(strings.pages.settings.connectionFixture) : connection.provider} · {t(strings.pages.settings.connectionReadOnly)} · {connection.status}</span><small>{t(strings.pages.settings.connectionEvents, { count: connection.importedEventCount })} · {t(strings.pages.settings.connectionBusy, { count: Number(connection.busyMinutes) })}</small>{connection.healthMessage && <small>{connection.healthMessage}</small>}</div>
-                <div className="integration-actions"><Button className="secondary-action" variant="secondary" type="button" onClick={() => syncMutation.mutate(connection)} disabled={syncMutation.isPending || connection.status === "disconnected"} pending={syncMutation.isPending} pendingLabel={t(strings.pages.settings.syncConnection)}>{t(strings.pages.settings.syncConnection)}</Button><Button className="quiet-action" variant="ghost" type="button" onClick={() => disconnectMutation.mutate(connection)} disabled={disconnectMutation.isPending || connection.status === "disconnected"}>{t(strings.pages.settings.disconnectConnection)}</Button></div>
-            </article>)}
+            {connections.data?.map((connection) => {
+              const fixture = connection.sourceKind === "fixture";
+              const disconnected = connection.status === "disconnected";
+              const syncLabel = t(disconnected ? strings.pages.settings.reconnectConnection : strings.pages.settings.syncConnection);
+              return <article className="integration-connection" key={connection.id}>
+                <div>
+                  <strong>{connection.displayName}</strong>
+                  <span>{fixture ? t(strings.pages.settings.connectionFixture) : t(strings.pages.settings.connectionReadOnly)}</span>
+                  <small>{t(strings.pages.settings.connectionEvents, { count: connection.importedEventCount })} · {t(strings.pages.settings.connectionBusy, { count: Number(connection.busyMinutes) })}</small>
+                  {connection.lastSyncAt && <small>{t(strings.pages.settings.connectionLastSync, { time: formatDate(timestampDate(connection.lastSyncAt), { dateStyle: "medium", timeStyle: "short" }) })}</small>}
+                  {connection.healthMessage && <small aria-live="polite">{connection.healthMessage}</small>}
+                </div>
+                <div className="integration-actions">
+                  <Button className="secondary-action" variant="secondary" type="button" onClick={() => syncMutation.mutate(connection)} disabled={syncMutation.isPending || disconnectMutation.isPending || (fixture && disconnected)} pending={syncMutation.isPending && syncMutation.variables?.id === connection.id} pendingLabel={syncLabel}>{syncLabel}</Button>
+                  <Button className="quiet-action" variant="ghost" type="button" onClick={() => disconnectMutation.mutate(connection)} disabled={disconnectMutation.isPending || syncMutation.isPending || disconnected}>{t(strings.pages.settings.disconnectConnection)}</Button>
+                </div>
+              </article>;
+            })}
             <div className="integration-fixture-callout"><p>{t(strings.pages.settings.fixtureConnectionHelp)}</p><Button className="secondary-action" variant="secondary" type="button" onClick={() => fixtureMutation.mutate()} disabled={fixtureMutation.isPending} pending={fixtureMutation.isPending} pendingLabel={t(strings.pages.settings.fixtureConnection)}>{t(strings.pages.settings.fixtureConnection)}</Button></div>
-            {(fixtureMutation.isSuccess || syncMutation.isSuccess || disconnectMutation.isSuccess) && <p role="status">{fixtureMutation.isSuccess ? t(strings.pages.settings.connectionCreated) : syncMutation.isSuccess ? t(strings.pages.settings.connectionSynced) : t(strings.pages.settings.connectionDisconnected)}</p>}
+            {fixtureMutation.isSuccess && <p role="status">{t(strings.pages.settings.connectionCreated)}</p>}
+            {syncMutation.data?.status === "synced" && <p role="status">{t(strings.pages.settings.connectionSynced)}</p>}
+            {disconnectMutation.isSuccess && <p role="status">{t(strings.pages.settings.connectionDisconnected)}</p>}
             {(fixtureMutation.isError || syncMutation.isError || disconnectMutation.isError) && <p role="alert">{t(strings.pages.settings.connectionError)}</p>}
             <p className="settings-story-note">{t(strings.pages.settings.integrationBoundary)}</p>
           </SettingsList.Row>
         </SettingsList.Group>
-        <SettingsList.Group className={isMobile && mobileSection !== "health" ? "settings-mobile-hidden" : undefined} label={t(strings.health.title)}>
+        <SharingSettings className={isMobile && mobileSection !== "sharing" ? "settings-mobile-hidden" : undefined} label={sectionLabel("sharing")} />
+        <WorkspaceBackup className={isMobile && mobileSection !== "portability" ? "settings-mobile-hidden" : undefined} label={sectionLabel("portability")} timezone={profile.data?.timezone} />
+        <SettingsList.Group className={isMobile && mobileSection !== "health" ? "settings-mobile-hidden" : undefined} label={sectionLabel("health")}>
           <SettingsList.Row
             className="settings-health-row"
             control="wide"

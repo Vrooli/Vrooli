@@ -82,7 +82,7 @@
 .kitchen-use-soon h3, .kitchen-use-soon p { margin: 0; }
 .kitchen-use-soon p, .kitchen-use-soon li { color: var(--color-muted-foreground); font-size: .8rem; }
 .kitchen-use-soon ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
-.kitchen-use-soon a { color: var(--color-primary); font-weight: 650; }
+.kitchen-use-soon a { display: inline-flex; min-block-size: 44px; align-items: center; color: var(--color-primary); font-weight: 650; }
 .kitchen-stock-groups > section > h3 { margin: 1rem 0 0; padding: .55rem .7rem; border-radius: .45rem; background: var(--color-surface-muted); font-size: .825rem; font-weight: 650; }
 .kitchen-stock-groups ul { padding: 0; margin: 0; list-style: none; }
 

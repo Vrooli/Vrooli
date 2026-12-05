@@ -73,7 +73,7 @@ describe("CookSessionPage", () => {
     const user = userEvent.setup();
     listCookingSessions.mockResolvedValue([]);
     startCookingSession.mockResolvedValue(session);
-    const launch = renderWithProviders(<MemoryRouter initialEntries={["/recipes/r1/revisions/3"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    const launch = renderWithProviders(<MemoryRouter initialEntries={["/recipes/r1/revisions/3"]}>
       <Routes>
         <Route path="/recipes/:id/revisions/:revision" element={<RecipeDetailPage />} />
         <Route path="/cook/:sessionId" element={<CookSessionPage />} />

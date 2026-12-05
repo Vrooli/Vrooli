@@ -21,7 +21,7 @@
 
 ### 🔴 P0 – Must ship for viability
 
-- [ ] OT-P0-001 | Private persistent workspace | An individual user gets an isolated, identity-scoped workspace whose native tasks, events, and settings survive service and browser restart; a second identity cannot read them (plan REQ-01/REQ-21, INV-01).
+- [ ] OT-P0-001 | Private persistent workspace | An individual opens an isolated workspace through the existing Vrooli connection without a separate Planner sign-in. Tasks, events, and settings survive service and browser restart. Another identity cannot read them (plan REQ-01/REQ-21, INV-01).
 - [ ] OT-P0-002 | Correct time semantics | Civil dates, instants, named timezones, DST transitions, all-day boundaries, and recurrence identity are stored as distinct concepts and never collapsed into one field (plan REQ-05, INV-03; RFC 5545).
 - [ ] OT-P0-003 | Hybrid planning without double-counting | Fixed events, flexible timed sessions, date-assigned effort, and an unscheduled backlog coexist; splitting or moving an allocation conserves demand rather than cloning it (plan REQ-03/D02, INV-07).
 - [ ] OT-P0-004 | Truthful interval-aware capacity | Capacity is both a budget and a set of intervals: overlapping busy events subtract their union, reserves count once, unknown estimates are listed separately, and no unqualified 'everything fits' claim is made (plan REQ-09, fixtures F01-F03).
@@ -42,6 +42,7 @@
 - [ ] OT-P1-009 | Selective read-only sharing and notifications | Owners share chosen commitment fields to a recipient-bound viewer with server-side field masks and revocation, plus useful deduplicated notifications through the ecosystem owner (plan REQ-18/REQ-19, §17-18).
 - [ ] OT-P1-010 | Portability and safe restore | Versioned native export, actuals CSV, calendar ICS, explicit permanent deletion, and validated import/preview that never reactivates shares, credentials, or a running timer (plan REQ-20, §23).
 - [ ] OT-P1-011 | Measured performance and operator runbook | Bounded reference-scale datasets, p95 targets for Today/commands, coalesced forecasts, redacted diagnostics, and a real deployment/migration runbook with rollback (plan REQ-24, §23.6-23.8).
+- [ ] OT-P1-012 | Couch-ready Portal TV experience | When opened from Portal on the operator's TV without a separate Planner sign-in, Planner should present a readable Observatory view, support routine planning with the remote or gamepad, and offer accessible manual input when voice is unavailable.
 
 ### 🟢 P2 – Future / expansion
 

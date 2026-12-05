@@ -7,7 +7,7 @@ const createWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("@connectrpc/connect", () => ({ createClient: () => ({ listWorkspaces, createWorkspace }) }));
 vi.mock("./client", () => ({ transport: {}, freshTransport: {} }));
 
-import { ensureWorkspace, selectWorkspace } from "./workspace";
+import { ensureWorkspace } from "./workspace";
 
 describe("workspace API", () => {
   beforeEach(() => {
@@ -32,18 +32,17 @@ describe("workspace API", () => {
   });
 
 
-  it("keeps the demo out of the implicit default and remembers an explicit deep link", async () => {
-    const daily = create(WorkspaceSchema, { id: "w1", name: "Daily" });
+  it("uses only the server-provided dataset and ignores workspace links and browser storage", async () => {
     const demo = create(WorkspaceSchema, { id: "nooch-demo", name: "Nooch demo" });
-    listWorkspaces.mockResolvedValue({ workspaces: [demo, daily] });
-    await expect(ensureWorkspace()).resolves.toBe(daily);
+    const local = create(WorkspaceSchema, { id: "w1", name: "Daily" });
+    listWorkspaces.mockResolvedValue({ workspaces: [demo, local] });
+    await expect(ensureWorkspace()).resolves.toBe(demo);
 
     window.history.replaceState(null, "", "/today?workspace=nooch-demo");
     await expect(ensureWorkspace()).resolves.toBe(demo);
-    window.history.replaceState(null, "", "/week");
+    window.localStorage.setItem("nooch.activeWorkspace", demo.id);
+    window.history.replaceState(null, "", "/week?workspace=missing");
     await expect(ensureWorkspace()).resolves.toBe(demo);
-    selectWorkspace(daily.id);
-    await expect(ensureWorkspace()).resolves.toBe(daily);
     expect(createWorkspace).not.toHaveBeenCalled();
   });
 
@@ -53,13 +52,9 @@ describe("workspace API", () => {
     await expect(ensureWorkspace()).rejects.toThrow("no workspace");
   });
 
-  it("keeps a stale link from opening or creating another workspace", async () => {
-    listWorkspaces.mockResolvedValue({ workspaces: [create(WorkspaceSchema, { id: "personal", name: "Kitchen" })] });
-    selectWorkspace("personal");
-    window.history.replaceState(null, "", "/today?workspace=missing");
-    await expect(ensureWorkspace()).rejects.toThrow("workspace in this link is unavailable");
+  it("does not bootstrap a workspace during a fresh offline read", async () => {
+    listWorkspaces.mockResolvedValue({ workspaces: [] });
+    await expect(ensureWorkspace({ fresh: true })).rejects.toThrow("workspace is unavailable");
     expect(createWorkspace).not.toHaveBeenCalled();
-    window.history.replaceState(null, "", "/today");
-    await expect(ensureWorkspace()).resolves.toMatchObject({ id: "personal" });
   });
 });

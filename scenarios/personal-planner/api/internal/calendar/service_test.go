@@ -6,8 +6,9 @@ import (
 )
 
 type fakeRepository struct {
+	Repository
 	item      Allocation
-	created   Allocation
+	created   CreateInput
 	createErr error
 }
 
@@ -16,9 +17,9 @@ func (f *fakeRepository) ListRange(context.Context, string, string) (DateRange, 
 	return DateRange{}, nil
 }
 func (f *fakeRepository) WorkItem(context.Context, string) (Allocation, error) { return f.item, nil }
-func (f *fakeRepository) Create(_ context.Context, item Allocation) (Allocation, error) {
+func (f *fakeRepository) Create(_ context.Context, item CreateInput) (Allocation, error) {
 	f.created = item
-	return item, f.createErr
+	return f.item, f.createErr
 }
 func (f *fakeRepository) Preview(context.Context, PreviewInput) (PlacementProposal, error) {
 	return PlacementProposal{State: "feasible", StartMinutes: 600, DurationMinutes: 45}, nil
@@ -61,13 +62,13 @@ func TestServiceCreateRejectsInvalidPlacement(t *testing.T) {
 	}
 }
 
-func TestServiceCreateEnrichesAcceptedAllocationFromWork(t *testing.T) {
+func TestServiceCreateReturnsAllocatedWorkReadback(t *testing.T) {
 	repo := &fakeRepository{item: Allocation{WorkItemID: "work-1", Title: "Draft", SourceLabel: "Cadence"}}
 	got, err := NewService(repo).Create(context.Background(), CreateInput{WorkItemID: "work-1", LocalDate: "2026-09-19", StartMinutes: 600, DurationMinutes: 45})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Title != "Draft" || got.SourceLabel != "Cadence" || repo.created.State != "" {
+	if got.Title != "Draft" || got.SourceLabel != "Cadence" || repo.created.WorkItemID != "work-1" {
 		t.Fatalf("unexpected allocation %#v", got)
 	}
 }

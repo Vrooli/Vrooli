@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 )
@@ -176,26 +177,29 @@ func (r *sqliteRepository) UpdateProgress(ctx context.Context, id string, progre
 	if err != nil {
 		return Goal{}, err
 	}
-	var owned bool
-	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM goals g JOIN goal_owners o ON o.goal_id=g.id WHERE g.id=? AND o.owner_subject=?)`, id, owner).Scan(&owned); err != nil {
-		return Goal{}, err
-	}
-	if !owned {
+	var method string
+	var measured bool
+	err = r.db.QueryRowContext(ctx, `SELECT g.progress_method,m.goal_id IS NOT NULL FROM goals g JOIN goal_owners o ON o.goal_id=g.id LEFT JOIN goal_measures m ON m.goal_id=g.id WHERE g.id=? AND o.owner_subject=?`, id, owner).Scan(&method, &measured)
+	if errors.Is(err, sql.ErrNoRows) {
 		return Goal{}, ErrGoalNotFound{id}
 	}
-	var measured bool
-	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM goal_measures m JOIN goal_owners o ON o.goal_id=m.goal_id WHERE m.goal_id=? AND o.owner_subject=?)`, id, owner).Scan(&measured); err != nil {
+	if err != nil {
 		return Goal{}, err
 	}
 	if measured {
 		return Goal{}, ErrInvalidGoal{"progress", "measured progress remains unknown until observations are supported"}
 	}
-	now := r.clock.Now().Unix()
+	if method == ProgressMilestones {
+		return Goal{}, ErrInvalidGoal{"progress", "progress is derived from milestone completion"}
+	}
+	now := r.clock.Now()
 	status := StatusActive
+	completedDate := ""
 	if progress == 10000 {
 		status = "complete"
+		completedDate = now.Format("2006-01-02")
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE goals SET progress_basis_points=?,status=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, progress, status, now, id, revision, owner)
+	res, err := r.db.ExecContext(ctx, `UPDATE goals SET progress_basis_points=?,status=?,completed_date=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, progress, status, completedDate, now.Unix(), id, revision, owner)
 	if err != nil {
 		return Goal{}, err
 	}
@@ -205,13 +209,6 @@ func (r *sqliteRepository) UpdateProgress(ctx context.Context, id string, progre
 	}
 	if n != 1 {
 		return Goal{}, ErrRevisionConflict{id}
-	}
-	completedDate := ""
-	if status == "complete" {
-		completedDate = r.clock.Now().Format("2006-01-02")
-	}
-	if _, err := r.db.ExecContext(ctx, `UPDATE goals SET completed_date=? WHERE id=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, completedDate, id, owner); err != nil {
-		return Goal{}, fmt.Errorf("persist goal completion date: %w", err)
 	}
 	var g Goal
 	err = r.db.QueryRowContext(ctx, `SELECT g.id,g.title,g.purpose,g.status,g.progress_method,g.progress_basis_points,g.target_basis_points,g.revision FROM goals g JOIN goal_owners o ON o.goal_id=g.id WHERE g.id=? AND o.owner_subject=?`, id, owner).Scan(&g.ID, &g.Title, &g.Purpose, &g.Status, &g.ProgressMethod, &g.ProgressBasisPoints, &g.TargetBasisPoints, &g.Revision)
@@ -240,20 +237,15 @@ func (r *sqliteRepository) ListMilestones(ctx context.Context, goalID string) ([
 	for rows.Next() {
 		var m Milestone
 		if err := rows.Scan(&m.ID, &m.GoalID, &m.Title, &m.Criteria, &m.DueDate, &m.Status, &m.Revision, &m.LinkedWorkItemID); err != nil {
-			rows.Close()
-			return nil, err
+			return nil, errors.Join(err, rows.Close())
 		}
 		out = append(out, m)
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
 	for i := range out {
-		if err := r.loadPrerequisites(ctx, &out[i]); err != nil {
+		if err := loadPrerequisites(ctx, r.db, &out[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -268,7 +260,7 @@ func (r *sqliteRepository) CreateMilestone(ctx context.Context, m Milestone) (Mi
 	if m.ID == "" {
 		m.ID = r.id()
 	}
-	now := r.clock.Now().Unix()
+	now := r.clock.Now()
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Milestone{}, err
@@ -288,24 +280,27 @@ func (r *sqliteRepository) CreateMilestone(ctx context.Context, m Milestone) (Mi
 			return Milestone{}, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO milestones (id,goal_id,title,criteria,due_date,original_due_date,status,created_at,updated_at,revision) VALUES (?,?,?,?,?,?,?,?,?,?)`, m.ID, m.GoalID, m.Title, m.Criteria, m.DueDate, m.DueDate, m.Status, now, now, m.Revision)
+	_, err = tx.ExecContext(ctx, `INSERT INTO milestones (id,goal_id,title,criteria,due_date,original_due_date,status,created_at,updated_at,revision) VALUES (?,?,?,?,?,?,?,?,?,?)`, m.ID, m.GoalID, m.Title, m.Criteria, m.DueDate, m.DueDate, m.Status, now.Unix(), now.Unix(), m.Revision)
 	if err != nil {
 		return Milestone{}, fmt.Errorf("insert milestone: %w", err)
 	}
 	if m.DueDate != "" {
-		if _, err := tx.ExecContext(ctx, `UPDATE goals SET target_date=COALESCE(NULLIF(target_date,''),?),updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, m.DueDate, now, m.GoalID, owner); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE goals SET target_date=COALESCE(NULLIF(target_date,''),?),updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=goals.id AND o.owner_subject=?)`, m.DueDate, now.Unix(), m.GoalID, owner); err != nil {
 			return Milestone{}, fmt.Errorf("persist goal target date: %w", err)
 		}
 	}
 	if m.LinkedWorkItemID != "" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO milestone_work_links (milestone_id,work_item_id,created_at) VALUES (?,?,?)`, m.ID, m.LinkedWorkItemID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO milestone_work_links (milestone_id,work_item_id,created_at) VALUES (?,?,?)`, m.ID, m.LinkedWorkItemID, now.Unix()); err != nil {
 			return Milestone{}, fmt.Errorf("link milestone work item: %w", err)
 		}
 	}
 	for _, prerequisiteID := range m.PrerequisiteMilestoneIDs {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO milestone_prerequisites (milestone_id,prerequisite_milestone_id,created_at) VALUES (?,?,?)`, m.ID, prerequisiteID, now); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO milestone_prerequisites (milestone_id,prerequisite_milestone_id,created_at) VALUES (?,?,?)`, m.ID, prerequisiteID, now.Unix()); err != nil {
 			return Milestone{}, fmt.Errorf("link milestone prerequisite: %w", err)
 		}
+	}
+	if err := refreshMilestoneGoal(ctx, tx, m.GoalID, now); err != nil {
+		return Milestone{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Milestone{}, err
@@ -318,16 +313,24 @@ func (r *sqliteRepository) UpdateMilestoneStatus(ctx context.Context, id, status
 	if err != nil {
 		return Milestone{}, err
 	}
-	now := r.clock.Now().Unix()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Milestone{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE milestones SET id=id WHERE 0`); err != nil {
+		return Milestone{}, err
+	}
+	now := r.clock.Now()
 	var goalID string
-	if err := r.db.QueryRowContext(ctx, `SELECT m.goal_id FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id WHERE m.id=? AND o.owner_subject=?`, id, owner).Scan(&goalID); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, `SELECT m.goal_id FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id WHERE m.id=? AND o.owner_subject=?`, id, owner).Scan(&goalID); errors.Is(err, sql.ErrNoRows) {
 		return Milestone{}, ErrMilestoneNotFound{id}
 	} else if err != nil {
 		return Milestone{}, err
 	}
 	if status == MilestoneDone {
 		var blocked bool
-		if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM milestone_prerequisites p JOIN milestones prerequisite ON prerequisite.id=p.prerequisite_milestone_id WHERE p.milestone_id=? AND prerequisite.goal_id=? AND prerequisite.status<>?)`, id, goalID, MilestoneDone).Scan(&blocked); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM milestone_prerequisites p JOIN milestones prerequisite ON prerequisite.id=p.prerequisite_milestone_id WHERE p.milestone_id=? AND prerequisite.goal_id=? AND prerequisite.status<>?)`, id, goalID, MilestoneDone).Scan(&blocked); err != nil {
 			return Milestone{}, err
 		}
 		if blocked {
@@ -336,9 +339,9 @@ func (r *sqliteRepository) UpdateMilestoneStatus(ctx context.Context, id, status
 	}
 	completedDate := ""
 	if status == MilestoneDone {
-		completedDate = r.clock.Now().Format("2006-01-02")
+		completedDate = now.Format("2006-01-02")
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE milestones SET status=?,completed_date=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=milestones.goal_id AND o.owner_subject=?)`, status, completedDate, now, id, revision, owner)
+	res, err := tx.ExecContext(ctx, `UPDATE milestones SET status=?,completed_date=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND EXISTS(SELECT 1 FROM goal_owners o WHERE o.goal_id=milestones.goal_id AND o.owner_subject=?)`, status, completedDate, now.Unix(), id, revision, owner)
 	if err != nil {
 		return Milestone{}, err
 	}
@@ -349,18 +352,21 @@ func (r *sqliteRepository) UpdateMilestoneStatus(ctx context.Context, id, status
 	if n != 1 {
 		return Milestone{}, ErrRevisionConflict{id}
 	}
+	if err := refreshMilestoneGoal(ctx, tx, goalID, now); err != nil {
+		return Milestone{}, err
+	}
 	var m Milestone
-	err = r.db.QueryRowContext(ctx, `SELECT m.id,m.goal_id,m.title,m.criteria,m.due_date,m.status,m.revision,COALESCE(l.work_item_id,'') FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id AND o.owner_subject=? LEFT JOIN milestone_work_links l ON l.milestone_id=m.id WHERE m.id=?`, owner, id).Scan(&m.ID, &m.GoalID, &m.Title, &m.Criteria, &m.DueDate, &m.Status, &m.Revision, &m.LinkedWorkItemID)
+	err = tx.QueryRowContext(ctx, `SELECT m.id,m.goal_id,m.title,m.criteria,m.due_date,m.status,m.revision,COALESCE(l.work_item_id,'') FROM milestones m JOIN goal_owners o ON o.goal_id=m.goal_id AND o.owner_subject=? LEFT JOIN milestone_work_links l ON l.milestone_id=m.id WHERE m.id=?`, owner, id).Scan(&m.ID, &m.GoalID, &m.Title, &m.Criteria, &m.DueDate, &m.Status, &m.Revision, &m.LinkedWorkItemID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Milestone{}, ErrMilestoneNotFound{id}
 	}
 	if err != nil {
 		return m, err
 	}
-	if err := r.loadPrerequisites(ctx, &m); err != nil {
+	if err := loadPrerequisites(ctx, tx, &m); err != nil {
 		return Milestone{}, err
 	}
-	return m, nil
+	return m, tx.Commit()
 }
 
 func (r *sqliteRepository) WorkItemExists(ctx context.Context, id string) (bool, error) {
@@ -393,8 +399,8 @@ func (r *sqliteRepository) MilestonesExistForGoal(ctx context.Context, goalID st
 	return count == len(ids), nil
 }
 
-func (r *sqliteRepository) loadPrerequisites(ctx context.Context, m *Milestone) error {
-	rows, err := r.db.QueryContext(ctx, `SELECT p.prerequisite_milestone_id FROM milestone_prerequisites p JOIN milestones child ON child.id=p.milestone_id JOIN milestones prerequisite ON prerequisite.id=p.prerequisite_milestone_id AND prerequisite.goal_id=child.goal_id WHERE p.milestone_id=? ORDER BY p.prerequisite_milestone_id`, m.ID)
+func loadPrerequisites(ctx context.Context, db database.SQLExecutor, m *Milestone) error {
+	rows, err := db.QueryContext(ctx, `SELECT p.prerequisite_milestone_id FROM milestone_prerequisites p JOIN milestones child ON child.id=p.milestone_id JOIN milestones prerequisite ON prerequisite.id=p.prerequisite_milestone_id AND prerequisite.goal_id=child.goal_id WHERE p.milestone_id=? ORDER BY p.prerequisite_milestone_id`, m.ID)
 	if err != nil {
 		return err
 	}

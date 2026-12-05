@@ -525,13 +525,57 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Storage Overview",
-              "Data Ownership",
-              "Schema Map",
-              "Migrations And Compatibility",
-              "Import / Export",
-              "Retention And Deletion",
-              "Privacy Notes",
+              "Current storage",
+              "Data ownership and invariants",
+              "Source and media records",
+              "Import, export, backup, and restore",
+              "Historical architecture notes (non-normative)",
+              "Related documents",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/MEDIA.md",
+          "docType": "media",
+          "title": "Meals, prompts, and artwork",
+          "aliases": [
+            "meal-provenance",
+            "artwork-storage",
+            "image-prompts"
+          ],
+          "description": "Starter meal and nutrient sources, generated image provenance, prompt configuration, and durable artwork storage",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "meal-source-provenance",
+            "artwork-provenance",
+            "image-storage"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented",
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "storage-steer"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Meal data and nutrition evidence",
+              "Meal source provenance",
+              "Bundled meal images",
+              "In-app generation",
+              "Generated image storage and portability",
+              "Backup and portability",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -1412,7 +1456,7 @@
           "path": "reference/selected-2026-10-03/selected-dossier-native-snapshot.json",
           "docType": "selected-dossier-native-snapshot",
           "title": "Nooch selected-dossier-native-snapshot.json",
-          "description": "Frozen exact Drive dossier structural snapshot at handoff; not the mutable authoring head.",
+          "description": "Frozen Drive dossier structural snapshot at handoff; volatile image URL credentials have been removed from this local copy, which is not the mutable authoring head.",
           "audience": [
             "agents",
             "operators"

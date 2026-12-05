@@ -37,31 +37,53 @@ func workspaceOwner(ctx context.Context) (string, error) {
 	return owner, nil
 }
 
-func (r *sqliteRepository) Get(ctx context.Context) (Profile, error) {
-	owner, err := workspaceOwner(ctx)
-	if err != nil {
-		return Profile{}, err
-	}
+func defaultPlanningProfile() Profile {
+	return Profile{ID: profileID, Timezone: "UTC", WeekStart: "monday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 45, Revision: 1}
+}
+
+func readPlanningProfile(ctx context.Context, db database.SQLExecutor, owner string) (Profile, error) {
 	var p Profile
 	var updated int64
-	err = r.db.QueryRowContext(ctx, `SELECT id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at FROM actor_planning_profiles WHERE owner_subject=? AND id=?`, owner, profileID).
+	err := db.QueryRowContext(ctx, `SELECT id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at
+		FROM actor_planning_profiles WHERE owner_subject=? AND id=?`, owner, profileID).
 		Scan(&p.ID, &p.Timezone, &p.WeekStart, &p.DailyCapacityMinutes, &p.ReserveMinutes, &p.FocusSessionMinutes, &p.Revision, &updated)
-	if errors.Is(err, sql.ErrNoRows) {
-		p = Profile{ID: profileID, Timezone: "UTC", WeekStart: "monday", DailyCapacityMinutes: 480, ReserveMinutes: 60, FocusSessionMinutes: 45, Revision: 1}
-		p.UpdatedAt = r.clock.Now().UTC()
-		_, err = r.db.ExecContext(ctx, `INSERT OR IGNORE INTO actor_planning_profiles (owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`, owner, p.ID, p.Timezone, p.WeekStart, p.DailyCapacityMinutes, p.ReserveMinutes, p.FocusSessionMinutes, p.Revision, p.UpdatedAt.Unix())
-		if err != nil {
-			return Profile{}, err
-		}
-		// A concurrent first read may have won the INSERT. Read again so both
-		// callers observe the same authoritative profile and revision.
-		return r.Get(ctx)
-	}
 	if err != nil {
 		return Profile{}, err
 	}
 	p.UpdatedAt = time.Unix(updated, 0).UTC()
 	return p, nil
+}
+
+// InspectPlanningProfile returns the current policy without creating a row.
+func InspectPlanningProfile(ctx context.Context, db database.SQLExecutor) (Profile, error) {
+	owner, err := workspaceOwner(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
+	p, err := readPlanningProfile(ctx, db, owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return defaultPlanningProfile(), nil
+	}
+	return p, err
+}
+
+func (r *sqliteRepository) Get(ctx context.Context) (Profile, error) {
+	owner, err := workspaceOwner(ctx)
+	if err != nil {
+		return Profile{}, err
+	}
+	p, err := readPlanningProfile(ctx, r.db, owner)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return p, err
+	}
+	p = defaultPlanningProfile()
+	p.UpdatedAt = r.clock.Now().UTC()
+	_, err = r.db.ExecContext(ctx, `INSERT OR IGNORE INTO actor_planning_profiles (owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+		owner, p.ID, p.Timezone, p.WeekStart, p.DailyCapacityMinutes, p.ReserveMinutes, p.FocusSessionMinutes, p.Revision, p.UpdatedAt.Unix())
+	if err != nil {
+		return Profile{}, err
+	}
+	return readPlanningProfile(ctx, r.db, owner)
 }
 
 func (r *sqliteRepository) Update(ctx context.Context, in UpdateInput) (Profile, error) {

@@ -34,6 +34,7 @@ type Target struct {
 
 type Job struct {
 	ID, WorkspaceID, RecipeName, Prompt, ModelID string
+	PromptConfigVersion, PromptConfigSnapshot    string
 	Target                                       Target
 	State                                        State
 	Expires                                      int64

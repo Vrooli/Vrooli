@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+
+	"personal-planner/internal/temporal"
 )
 
 type (
@@ -21,6 +23,7 @@ type (
 		LocalDate                                                                                    string
 		PlannedMinutes, RecordedActiveMinutes, FocusSessionCount, ActiveGoalCount, UnrecordedMinutes int64
 		CoverageNote                                                                                 string
+		UnconfirmedSecondsOnDay, UnconfirmedSecondsFromSessionsStartedOnDay                          int64
 	}
 	WeeklySummary struct {
 		WeekStartLocalDate                                                        string
@@ -97,26 +100,44 @@ type (
 		SaveReminderPreferences(context.Context, ReminderPreferences) (ReminderPreferences, error)
 	}
 	service struct {
-		db    SQLExecutor
-		clock schedule.Clock
+		db       SQLExecutor
+		clock    schedule.Clock
+		calendar func(context.Context) (*time.Location, time.Weekday, error)
 	}
 )
 
 func NewService(db SQLExecutor, clock schedule.Clock) Service { return &service{db: db, clock: clock} }
 
-func (s *service) Daily(ctx context.Context, localDate string) (DailySummary, error) {
-	zone := s.clock.Now().Location()
-	day := s.clock.Now().In(zone)
-	if localDate == "" {
-		localDate = day.Format("2006-01-02")
+func NewWorkspaceService(db SQLExecutor, clock schedule.Clock, calendar func(context.Context) (*time.Location, time.Weekday, error)) Service {
+	return &service{db: db, clock: clock, calendar: calendar}
+}
+
+func (s *service) reviewCalendar(ctx context.Context) (*time.Location, time.Weekday, error) {
+	if s.calendar == nil {
+		return s.clock.Now().Location(), time.Monday, nil
 	}
-	parsed, err := time.ParseInLocation("2006-01-02", localDate, zone)
+	return s.calendar(ctx)
+}
+
+func (s *service) Daily(ctx context.Context, localDate string) (DailySummary, error) {
+	zone, _, err := s.reviewCalendar(ctx)
+	if err != nil {
+		return DailySummary{}, err
+	}
+	return s.dailyIn(ctx, localDate, zone)
+}
+
+func (s *service) dailyIn(ctx context.Context, localDate string, zone *time.Location) (DailySummary, error) {
+	if localDate == "" {
+		localDate = s.clock.Now().In(zone).Format(time.DateOnly)
+	}
+	parsed, err := time.Parse(time.DateOnly, localDate)
 	if err != nil {
 		return DailySummary{}, fmt.Errorf("local_date must be YYYY-MM-DD: %w", err)
 	}
-	start, end := parsed.Unix(), parsed.AddDate(0, 0, 1).Unix()
-	var activeSeconds, sessions int64
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT SUM(active_seconds) FROM focus_sessions WHERE started_at >= ? AND started_at < ?),0) + COALESCE((SELECT SUM(reported_minutes * 60) FROM manual_actuals WHERE local_date = ?),0), (SELECT COUNT(*) FROM focus_sessions WHERE started_at >= ? AND started_at < ?)`, start, end, localDate, start, end).Scan(&activeSeconds, &sessions); err != nil {
+	begin, finish := temporal.DayBounds(parsed, zone)
+	var activeSeconds, sessions, unconfirmedSeconds, unconfirmedStartedHere int64
+	if err := s.db.QueryRowContext(ctx, reviewActivityOnDay, begin.Unix(), finish.Unix(), localDate).Scan(&activeSeconds, &sessions, &unconfirmedSeconds, &unconfirmedStartedHere); err != nil {
 		return DailySummary{}, fmt.Errorf("read focus history: %w", err)
 	}
 	var activeGoals int64
@@ -127,11 +148,22 @@ func (s *service) Daily(ctx context.Context, localDate string) (DailySummary, er
 	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(duration_minutes),0) FROM calendar_allocations WHERE local_date = ? AND state = 'accepted'`, localDate).Scan(&plannedMinutes); err != nil {
 		return DailySummary{}, fmt.Errorf("read calendar allocations: %w", err)
 	}
-	return DailySummary{LocalDate: localDate, PlannedMinutes: plannedMinutes, RecordedActiveMinutes: activeSeconds / 60, FocusSessionCount: sessions, ActiveGoalCount: activeGoals, CoverageNote: "Accepted planned time and recorded activity (focus sessions plus manual actuals) are measured separately. Unrecorded time remains unknown; completing focus does not silently complete scheduled work."}, nil
+	coverage := "Accepted planned time and recorded activity are measured separately. Unrecorded time remains unknown."
+	if unconfirmedSeconds > 0 {
+		coverage += fmt.Sprintf(" %d minutes of timer activity on this day await confirmation.", unconfirmedSeconds/60)
+	}
+	if unconfirmedStartedHere > 0 && unconfirmedStartedHere != unconfirmedSeconds {
+		coverage += fmt.Sprintf(" Sessions started on this day have %d minutes awaiting confirmation in total.", unconfirmedStartedHere/60)
+	}
+	return DailySummary{
+		LocalDate: localDate, PlannedMinutes: plannedMinutes, RecordedActiveMinutes: activeSeconds / 60,
+		FocusSessionCount: sessions, ActiveGoalCount: activeGoals, CoverageNote: coverage,
+		UnconfirmedSecondsOnDay: unconfirmedSeconds, UnconfirmedSecondsFromSessionsStartedOnDay: unconfirmedStartedHere,
+	}, nil
 }
 
 func (s *service) Win(ctx context.Context, localDate string) (ReviewWin, error) {
-	localDate, err := s.validDate(localDate)
+	localDate, err := s.noteDate(ctx, localDate)
 	if err != nil {
 		return ReviewWin{}, err
 	}
@@ -147,7 +179,7 @@ func (s *service) Win(ctx context.Context, localDate string) (ReviewWin, error) 
 }
 
 func (s *service) SaveWin(ctx context.Context, localDate, text string) (ReviewWin, error) {
-	localDate, err := s.validDate(localDate)
+	localDate, err := s.noteDate(ctx, localDate)
 	if err != nil {
 		return ReviewWin{}, err
 	}
@@ -199,18 +231,22 @@ func (s *service) SaveReminderPreferences(ctx context.Context, p ReminderPrefere
 }
 
 func (s *service) Weekly(ctx context.Context, weekStartLocalDate string) (WeeklySummary, error) {
-	zone := s.clock.Now().Location()
+	zone, weekStart, err := s.reviewCalendar(ctx)
+	if err != nil {
+		return WeeklySummary{}, err
+	}
 	if weekStartLocalDate == "" {
 		today := s.clock.Now().In(zone)
-		weekStartLocalDate = formatWeekStart(today)
+		daysSinceStart := (int(today.Weekday()) - int(weekStart) + 7) % 7
+		weekStartLocalDate = today.AddDate(0, 0, -daysSinceStart).Format(time.DateOnly)
 	}
-	start, err := time.ParseInLocation("2006-01-02", weekStartLocalDate, zone)
+	start, err := time.Parse(time.DateOnly, weekStartLocalDate)
 	if err != nil {
 		return WeeklySummary{}, fmt.Errorf("week_start_local_date must be YYYY-MM-DD: %w", err)
 	}
 	result := WeeklySummary{WeekStartLocalDate: weekStartLocalDate, CoverageNote: "Each day separates accepted planned time from recorded focus. Unrecorded time remains unknown; no weekly completion claim is inferred."}
 	for day := 0; day < 7; day++ {
-		summary, err := s.Daily(ctx, start.AddDate(0, 0, day).Format("2006-01-02"))
+		summary, err := s.dailyIn(ctx, start.AddDate(0, 0, day).Format(time.DateOnly), zone)
 		if err != nil {
 			return WeeklySummary{}, err
 		}
@@ -226,7 +262,7 @@ func (s *service) Weekly(ctx context.Context, weekStartLocalDate string) (Weekly
 }
 
 func (s *service) Reflection(ctx context.Context, localDate string) (ReviewReflection, error) {
-	localDate, err := s.validDate(localDate)
+	localDate, err := s.noteDate(ctx, localDate)
 	if err != nil {
 		return ReviewReflection{}, err
 	}
@@ -242,7 +278,7 @@ func (s *service) Reflection(ctx context.Context, localDate string) (ReviewRefle
 }
 
 func (s *service) SaveReflection(ctx context.Context, localDate, text string) (ReviewReflection, error) {
-	localDate, err := s.validDate(localDate)
+	localDate, err := s.noteDate(ctx, localDate)
 	if err != nil {
 		return ReviewReflection{}, err
 	}
@@ -278,7 +314,7 @@ func (s *service) Calibration(ctx context.Context, period string) (Calibration, 
 		}
 		cutoff = s.clock.Now().In(s.clock.Now().Location()).AddDate(0, 0, -days).Format("2006-01-02")
 	}
-	query := `SELECT SUM(m.reported_minutes), a.duration_minutes FROM manual_actuals m JOIN calendar_allocations a ON a.id=m.allocation_id WHERE m.allocation_id<>'' AND a.duration_minutes>0`
+	query := `SELECT SUM(m.reported_minutes), a.duration_minutes FROM focus_effective_manual_actuals m JOIN calendar_allocations a ON a.id=m.allocation_id WHERE m.allocation_id<>'' AND m.reported_minutes>0 AND a.duration_minutes>0`
 	args := []any{}
 	if cutoff != "" {
 		query += ` AND m.local_date>=?`
@@ -376,21 +412,26 @@ func (s *service) GoalVariances(ctx context.Context) ([]GoalVariance, error) {
 }
 
 func (s *service) TodaySignals(ctx context.Context, localDate string) (TodaySignals, error) {
-	localDate, err := s.validDate(localDate)
+	zone, _, err := s.reviewCalendar(ctx)
 	if err != nil {
 		return TodaySignals{}, err
 	}
+	if localDate == "" {
+		localDate = s.clock.Now().In(zone).Format(time.DateOnly)
+	}
+	day, err := time.Parse(time.DateOnly, localDate)
+	if err != nil {
+		return TodaySignals{}, fmt.Errorf("local_date must be YYYY-MM-DD: %w", err)
+	}
 	var signals TodaySignals
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(SUM(a.duration_minutes),0) FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id WHERE a.local_date<? AND a.state='accepted' AND w.status<>'complete'`, localDate).Scan(&signals.OverdueCount, &signals.OverdueMinutes); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(SUM(a.duration_minutes),0) FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id WHERE a.local_date<? AND a.state='accepted' AND w.status NOT IN ('complete','archived')`, localDate).Scan(&signals.OverdueCount, &signals.OverdueMinutes); err != nil {
 		return TodaySignals{}, fmt.Errorf("read overdue work: %w", err)
 	}
-	zone := s.clock.Now().Location()
-	day, _ := time.ParseInLocation("2006-01-02", localDate, zone)
 	for offset := 0; offset < 30; offset++ {
 		candidate := day.AddDate(0, 0, -offset)
-		start, end := candidate.Unix(), candidate.AddDate(0, 0, 1).Unix()
+		start, end := temporal.DayBounds(candidate, zone)
 		var activity int64
-		if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM focus_sessions WHERE started_at>=? AND started_at<?)+(SELECT COUNT(*) FROM manual_actuals WHERE local_date=?)`, start, end, candidate.Format("2006-01-02")).Scan(&activity); err != nil {
+		if err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM focus_sessions WHERE started_at>=? AND started_at<?)+(SELECT COUNT(*) FROM manual_actuals WHERE local_date=?)`, start.Unix(), end.Unix(), candidate.Format(time.DateOnly)).Scan(&activity); err != nil {
 			return TodaySignals{}, fmt.Errorf("read momentum: %w", err)
 		}
 		if activity == 0 {
@@ -465,25 +506,28 @@ func (s *service) GoalDrifts(ctx context.Context, localDate string) ([]GoalDrift
 }
 
 func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, error) {
+	now := s.clock.Now()
 	localDate, err := s.validDate(localDate)
 	if err != nil {
 		return nil, err
 	}
-	zone := s.clock.Now().Location()
-	now := s.clock.Now().In(zone)
-	nowMinutes := int64(now.Hour()*60 + now.Minute())
 	prefs, err := s.ReminderPreferences(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !prefs.Enabled || inQuietHours(nowMinutes, prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
+	if !prefs.Enabled || inQuietHours(localMinute(now), prefs.QuietStartMinutes, prefs.QuietEndMinutes) {
 		return []Reminder{}, nil
 	}
+	return remindersAt(ctx, s.db, localDate, now, prefs.LeadMinutes)
+}
+
+func remindersAt(ctx context.Context, db SQLExecutor, localDate string, now time.Time, lead int64) ([]Reminder, error) {
+	nowMinutes := localMinute(now)
 	out := []Reminder{}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := db.QueryContext(ctx, `
 		SELECT a.id,a.start_minutes,a.duration_minutes,w.title
 		FROM calendar_allocations a JOIN work_items w ON w.id=a.work_item_id
-		WHERE a.local_date=? AND a.state='accepted' AND w.status NOT IN ('complete','cancelled')
+		WHERE a.local_date=? AND a.start_minutes>=0 AND a.state='accepted' AND w.status NOT IN ('complete','cancelled','archived')
 		ORDER BY a.start_minutes`, localDate)
 	if err != nil {
 		return nil, fmt.Errorf("read work reminders: %w", err)
@@ -495,7 +539,7 @@ func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, 
 		if err := rows.Scan(&id, &start, &duration, &title); err != nil {
 			return nil, err
 		}
-		if start >= nowMinutes && start-nowMinutes <= prefs.LeadMinutes {
+		if start >= nowMinutes && start-nowMinutes <= lead {
 			out = append(out, Reminder{ID: "upcoming-" + id, Kind: "upcoming", Title: title, Body: fmt.Sprintf("Starts in %d minutes", start-nowMinutes), StartDate: localDate, StartMin: start})
 		}
 		if start+duration < nowMinutes {
@@ -505,7 +549,7 @@ func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	goalRows, err := s.db.QueryContext(ctx, `SELECT id,title FROM goals WHERE status='active' AND target_date=?`, localDate)
+	goalRows, err := db.QueryContext(ctx, `SELECT id,title FROM goals WHERE status='active' AND target_date=?`, localDate)
 	if err != nil {
 		return nil, fmt.Errorf("read goal reminders: %w", err)
 	}
@@ -519,6 +563,8 @@ func (s *service) Reminders(ctx context.Context, localDate string) ([]Reminder, 
 	}
 	return out, goalRows.Err()
 }
+
+func localMinute(t time.Time) int64 { return int64(t.Hour()*60 + t.Minute()) }
 
 func boolInt(value bool) int64 {
 	if value {
@@ -537,6 +583,17 @@ func inQuietHours(now, start, end int64) bool {
 	return now >= start || now < end
 }
 
+func (s *service) noteDate(ctx context.Context, localDate string) (string, error) {
+	if localDate != "" {
+		return s.validDate(localDate)
+	}
+	zone, _, err := s.reviewCalendar(ctx)
+	if err != nil {
+		return "", err
+	}
+	return s.clock.Now().In(zone).Format(time.DateOnly), nil
+}
+
 func (s *service) validDate(localDate string) (string, error) {
 	zone := s.clock.Now().Location()
 	if localDate == "" {
@@ -546,12 +603,4 @@ func (s *service) validDate(localDate string) (string, error) {
 		return "", fmt.Errorf("local_date must be YYYY-MM-DD: %w", err)
 	}
 	return localDate, nil
-}
-
-func formatWeekStart(date time.Time) string {
-	weekday := int(date.Weekday())
-	if weekday == 0 {
-		weekday = 7
-	}
-	return date.AddDate(0, 0, -(weekday - 1)).Format("2006-01-02")
 }

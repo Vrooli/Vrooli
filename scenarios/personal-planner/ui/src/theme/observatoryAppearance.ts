@@ -46,8 +46,8 @@ export function appearanceAt(date: Date, dayStart: number, nightStart: number): 
   return minutes >= dayStart || minutes < nightStart ? "day" : "night";
 }
 
-export const SCENE_DAY_URL = "/public/scenes/day-panorama.webp";
-export const SCENE_NIGHT_URL = "/public/scenes/night-panorama.webp";
+export const SCENE_DAY_URL = "public/scenes/day-panorama.webp";
+export const SCENE_NIGHT_URL = "public/scenes/night-panorama.webp";
 
 export type SampledScene = { color?: string; aspect?: number };
 
@@ -123,18 +123,17 @@ export function sampleSceneAsset(url: string): Promise<SampledScene> {
     return sampleSceneAssetUncached(url);
   }
 
-  const staticURL = url as StaticSceneURL;
-  const cached = staticSceneSamples.get(staticURL);
+  const cached = staticSceneSamples.get(url);
   if (cached) return cached;
 
-  const pending = sampleSceneAssetUncached(staticURL);
-  staticSceneSamples.set(staticURL, pending);
+  const pending = sampleSceneAssetUncached(url);
+  staticSceneSamples.set(url, pending);
   void pending.then((sample) => {
-    if (!hasReusableSceneSample(sample) && staticSceneSamples.get(staticURL) === pending) {
-      staticSceneSamples.delete(staticURL);
+    if (!hasReusableSceneSample(sample) && staticSceneSamples.get(url) === pending) {
+      staticSceneSamples.delete(url);
     }
   }, () => {
-    if (staticSceneSamples.get(staticURL) === pending) staticSceneSamples.delete(staticURL);
+    if (staticSceneSamples.get(url) === pending) staticSceneSamples.delete(url);
   });
   return pending;
 }
@@ -142,18 +141,19 @@ export function sampleSceneAsset(url: string): Promise<SampledScene> {
 export type SampledSceneColors = { day?: string; night?: string; aspect?: number };
 
 /** Derives the seam colours (day + night) and band aspect from the live scenery assets. */
-export function useSampledSceneColors(): SampledSceneColors {
+export function useSampledSceneColors(ready = true): SampledSceneColors {
   const [colors, setColors] = useState<SampledSceneColors>({});
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     Promise.all([sampleSceneAsset(SCENE_DAY_URL), sampleSceneAsset(SCENE_NIGHT_URL)]).then(([day, night]) => {
       if (!active) return;
       setColors({ day: day.color, night: night.color, aspect: day.aspect ?? night.aspect });
-    });
+    }, () => { if (active) setColors({}); });
     return () => {
       active = false;
     };
-  }, []);
+  }, [ready]);
   return colors;
 }
 

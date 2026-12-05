@@ -2,6 +2,12 @@ import type { PlanDraft, PrepMeal, PrepSlot } from "../api/planning";
 
 const plannedCookPrefix = (date: string, slot: string) => "planned." + date + "." + Array.from(new TextEncoder().encode(slot), (byte) => byte.toString(16).padStart(2, "0")).join("") + ".";
 
+function localReturnPath(path: string) {
+  const url = new URL(path, "http://nutrition-planner.local");
+  url.searchParams.delete("workspace");
+  return url.pathname + url.search + url.hash;
+}
+
 export function plannedCookSessionID(date: string, slot: string) {
   return plannedCookPrefix(date, slot) + crypto.randomUUID();
 }
@@ -10,9 +16,8 @@ export function isPlannedCookSession(sessionId: string, date: string, slot: stri
   return sessionId.startsWith(plannedCookPrefix(date, slot));
 }
 
-export function prepRecipePath(meal: PrepMeal, source: PrepSlot, returnPath: string, workspace?: string) {
-  const params = new URLSearchParams({ return: returnPath });
-  if (workspace) params.set("workspace", workspace);
+export function prepRecipePath(meal: PrepMeal, source: PrepSlot, returnPath: string, _workspace?: string) {
+  const params = new URLSearchParams({ return: localReturnPath(returnPath) });
   if (!meal.batchYield || meal.methodId) {
     params.set("sourceDate", source.date);
     params.set("sourceSlot", source.slotName);
@@ -23,9 +28,8 @@ export function prepRecipePath(meal: PrepMeal, source: PrepSlot, returnPath: str
   return `/recipes/${encodeURIComponent(meal.recipeId)}/revisions/${meal.revision}?${params}`;
 }
 
-export function leftoverReviewPath(meal: { date: string; slotName: string }, returnPath: string, workspace?: string) {
-  const params = new URLSearchParams({ serveDate: meal.date, serveSlot: meal.slotName, return: returnPath });
-  if (workspace) params.set("workspace", workspace);
+export function leftoverReviewPath(meal: { date: string; slotName: string }, returnPath: string, _workspace?: string) {
+  const params = new URLSearchParams({ serveDate: meal.date, serveSlot: meal.slotName, return: localReturnPath(returnPath) });
   return "/groceries?" + params.toString();
 }
 

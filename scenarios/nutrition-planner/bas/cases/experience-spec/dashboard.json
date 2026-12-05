@@ -35,11 +35,11 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/pages.dashboard",
+          "selector": "@selector/layout.shell",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Dashboard page visible" }
+        "metadata": { "label": "Today app shell visible" }
       }
     }
   ]

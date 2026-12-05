@@ -182,6 +182,18 @@
       }
     },
     {
+      "id": "open-nav-before-click-goals",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "[data-testid=\"layout-shell-menu\"]"
+        },
+        "metadata": {
+          "label": "Open mobile navigation"
+        }
+      }
+    },
+    {
       "id": "click-goals",
       "action": {
         "type": "ACTION_TYPE_CLICK",
@@ -189,7 +201,7 @@
           "label": "Enter Goals as route B"
         },
         "click": {
-          "selector": "[data-testid=\"layout-nav-goals-tab\"]"
+          "selector": "[data-testid=\"layout-shell-menu-panel\"] [data-testid=\"layout-nav-goals\"]"
         }
       }
     },
@@ -448,7 +460,7 @@
     {
       "id": "e11-measure-focus-cold-to-click-goals",
       "source": "measure-focus-cold",
-      "target": "click-goals"
+      "target": "open-nav-before-click-goals"
     },
     {
       "id": "e12-click-goals-to-wait-goals",
@@ -519,6 +531,11 @@
       "id": "e25-assert-normal-art-to-capture-normal-art-focus",
       "source": "assert-normal-art",
       "target": "capture-normal-art-focus"
+    },
+    {
+      "id": "edge-open-nav-before-click-goals-click",
+      "source": "open-nav-before-click-goals",
+      "target": "click-goals"
     }
   ]
 }

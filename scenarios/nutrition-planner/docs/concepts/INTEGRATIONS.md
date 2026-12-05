@@ -1,5 +1,7 @@
 # Integrations — Nutrition Planner
 
+> **Current operator direction (D-046, 2026-12-03):** This scenario is a single-person local install with one dataset. No account/workspace chooser, multi-user isolation, or tenant integration is in scope. Local storage and optional providers support this one person's use; demo data stays in a separate explicitly invoked demo environment. Preserve data integrity and backup/restore.
+
 This document is the canonical dependency contract for resources, other scenarios, and
 third-party services used by the scenario.
 
@@ -14,7 +16,7 @@ Use this document to answer:
 
 The core loop — setup, capture, eligibility, planning, groceries, inventory, cooking, intake,
 portability — runs on local data with bundled curated artwork. Image Tools is optional for
-artwork generation. Diagnostics checks local model readiness with a bounded, read-only request.
+local artwork generation. Diagnostics checks local model readiness with a bounded, read-only request.
 With their server configuration present, USDA food lookup and local-only assisted meal capture
 are available in Meals. Capture also reviews recipe URLs and text attachments. Photo text
 recognition uses the local Image Tools analysis service when available.
@@ -29,9 +31,9 @@ hardcoded provider response presented as real.
 
 | Dependency | Type | Required? | Used By | Contract | When Absent |
 |---|---|---|---|---|---|
-| SQLite | embedded storage | yes | every persistence-backed domain | `api-core/database`, per-domain schemas and migrations | API reports unhealthy; UI shows a load error, never a fake empty workspace. |
+| SQLite | embedded storage | yes | every persistence-backed domain | `api-core/database`, per-domain schemas and migrations | API reports unhealthy; UI shows a load error, never a fake empty state. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile, `vrooli scenario start` | Direct binary starts bypass ports and health checks; unsupported. |
-| Local workspace owner identity | local implementation | yes | workspace RPCs | Handlers use `internal.LocalOwnerSubject`; no authentication block is declared in `.vrooli/service.json`. | Workspace RPCs currently accept requests without an authenticated principal; this does not establish cross-user isolation. |
+| Local dataset identity | local implementation | yes | persistence-backed domains | One local database and one active dataset; no user-selectable workspace or account identity. | The single local dataset remains usable; storage errors are reported clearly. |
 | `image-tools` | scenario | optional | Artwork generation, diagnostics, and photo text recognition | Connect artwork jobs with `local_only` and the multipart `POST /api/v1/analysis/ocr` endpoint for explicitly attached images | Bundled assets and manual capture remain available. |
 | `ai-gateway` | scenario | optional | assisted meal capture | Connect `InferenceService.Run` with the local-only `extract.structured` role | Meal notes and recipe ingredients remain editable by hand. |
 | `personal-planner` | scenario | no (P1) | calendar-link | Verified owner confirmation and event command recovery in the Personal Planner UI | Prep and cooking tasks stay untimed inside nutrition-planner. |
@@ -47,7 +49,7 @@ The service manifest declares no resource dependencies. SQLite is embedded stora
 
 | Resource | Status | Reason | Revisit Trigger |
 |---|---|---|---|
-| None required at runtime | not-applicable | One private workspace on in-process SQLite with bundled artwork. | A second concurrent writer, outgrowing local storage, or a multi-tenant deployment. |
+| None required at runtime | not-applicable | One person's dataset on in-process SQLite with bundled artwork. | A measured single-user capacity limit or an explicitly commissioned product change. |
 | `resource-openrouter`, `resource-ollama` | indirect, optional | Model execution for image generation and assisted import. nutrition-planner never calls them; ai-gateway routes to them, and image-tools calls ai-gateway. | Only if routing ownership changes. |
 
 Provider credentials live in the platform secret store and are resolved by the owning scenario;
@@ -78,7 +80,7 @@ declared with startup policy `ignore`, so starting Nooch does not start Image To
   states onto nutrition-planner's GenerationJob; quotes, atomic budget reservation, dedup
   keys, review, and activation stay in nutrition-planner (R18). The adapter never calls a
   model provider directly and never holds provider credentials.
-- **Available route.** Settings offers a text-only meal photo or Today scene after workspace
+- **Available route.** Settings offers a text-only meal photo or Today scene after local
   opt-in and a separate quote acceptance. The quote locks the recipe revision, appearance,
   exact prompt, model, operation identity, and a maximum provider charge of $0. Submission
   pins Image Tools to `local_only` with automatic acquisition disabled. Paid routes require
@@ -102,7 +104,10 @@ declared with startup policy `ignore`, so starting Nooch does not start Image To
 ### ai-gateway
 
 With `AI_GATEWAY_URL` configured, **Suggest from notes** sends only the pasted recipe text
-to the gateway with the confidential privacy class and local-only profile. Nooch checks that
+to the configured local/private gateway with the confidential privacy class and local-only
+profile. Public DNS endpoints are rejected by configuration validation. The gateway must
+honor the local-only profile and keep inference on local providers; confirm its effective
+route before sending personal recipe text. Nooch checks that
 proposed titles and ingredient lines appear in the source. The operator can select any of those
 details, edit the resulting draft, and save it separately. The original source is retained at
 save. An unavailable model leaves the source and manual capture available.

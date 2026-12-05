@@ -44,6 +44,7 @@ import (
 // when the endpoint's wire shape lives in packages/proto/, decode
 // through protojson; when it doesn't yet, MustDecodeJSON is the
 // fallback (but adding the proto first is the right move).
+// [REQ:PLAN-P1-011]
 func TestHealthHandler(t *testing.T) {
 	cases := []struct {
 		name           string

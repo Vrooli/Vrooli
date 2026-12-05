@@ -315,7 +315,7 @@ accepted. The full API suite and focused Focus page suite pass.
 `api/internal/focus/service_test.go`; PT2 evidence
 `evidence/PT2-PERSONAL-PLANNER-COUNTDOWN-START.md`.
 
-**Remaining:** PP-UX-03, PP-UX-04, and PP-UX-07 through PP-UX-08 remain open;
+**Remaining:** PP-UX-04 and PP-UX-07 through PP-UX-08 remain open;
 PP-UX-02, PP-UX-05, and PP-UX-06 are separately verified below. Scenario
 maturity gates remain separate; resolving these journeys does not certify the
 full Focus workflow.
@@ -340,9 +340,9 @@ whether first-use guidance communicates spontaneous focus versus capture well.
 Review floors55active seconds to0min; honest accounting persists, but presentation
 of sub-minute activity may merit design review. No changes made.
 
-## 2026-10-02 — second-sweep runtime findings (unfixed)
+## 2026-10-02 — second-sweep runtime findings
 
-### PP-UX-03: Repeated manual capture creates duplicate tasks
+### PP-UX-03: Repeated manual capture creates duplicate tasks — fixed
 
 Executed Today name-only capture → double Save task in BAS
 2423970a-f966-4486-b628-b14bc21f6ef4. Independent SQLite read shows two open
@@ -350,15 +350,21 @@ unknown-effort rows with identical title Planner review second name-only:
 59d3b767-7634-499a-88cf-fe690fd6c2bc and cfc64f14-9702-4bbd-a70c-b2eeb0b662f1,
 created05:10:29.368Z. Expected one accepted submission; actual two records.
 Impact medium: repeat clicks duplicate backlog demand. No live data affected.
-Root cause not isolated; pending-button disable alone did not prevent this race.
+Today gates submission synchronously and retains the original fields and work
+creation key for an unconfirmed retry. Reloading the same browser tab restores
+the pending save for its workspace when session storage is available. The
+retry requires an explicit action. Tests cover a lost response, an exact retry,
+and workspace isolation. The server stores the work and receipt atomically.
+[Today tests](../../ui/src/pages/DashboardPage.test.tsx)
 
-### PP-UX-04: Placement duration's native validity contradicts default45
+### PP-UX-04: Placement duration rejected the 45-minute default — fixed
 
 Runtime DOM reports45 invalid, nearest41/46; source PlanPage.tsx:172 combines
 min1 with step5. Low-severity constraint inconsistency. Placement is a div with
 type=button preview,so native form submission validation does NOT block its
-preview; first-pass45minpreview was feasible. Do not describe this as the cause
-of PP-UX-02 or as a demonstrated visible error banner.
+preview; first-pass45minpreview was feasible. The current placement input
+uses one-minute steps, which admits the 45-minute default and other whole
+minutes supported by the server. [Placement input](../../ui/src/pages/PlanPage.tsx)
 
 ### PP-UX-05: A persisted milestone makes its list wait indefinitely — resolved 2026-11-24
 
@@ -417,8 +423,31 @@ No extra focus session, product repair or mutation was needed to establish this.
 Existing secured access, independently verified shadow routing, bounded fixtures,
 BAS replay definitions, actual screenshots/video and reproducible readbacks are
 established for a buyer/design audit. Open Planner defects do not by themselves
-invalidate this access/isolation/capture prerequisite. Full core-loop product
-acceptance remains blocked by manual-capture idempotency and incomplete reflection
-feedback. Native200% zoom,
+invalidate this access/isolation/capture prerequisite. This historical sweep
+left manual-capture reload recovery and reflection feedback open. Native 200% zoom,
 full accessibility matrix and consuming-executor recording playback remain
 unverified. P01–P42 dispositions are bounded evidence, never full-family passes.
+
+## Work ladder
+
+### 2026-12-02 — Release evidence remains incomplete
+
+The operator requested physical Portal TV use in addition to the accepted
+Planner outcomes. The PRD now records OT-P1-012 and the requirements registry
+links the physical acceptance procedure. The canonical PRD template favors
+regenerating a frozen charter. This amendment changes one operator-directed
+target and preserves the existing target IDs and obligations.
+
+The routed reference browser runs now pass mobile navigation, warm Today
+and command budgets, and forecast refresh after a saved edit. See
+[Performance](PERFORMANCE.md) for the recorded measurements.
+
+The physical Hisense launched Planner directly from the installed Portal
+library with disposable data, no Planner sign-in, and a confirmed schedule
+after reopening. D-pad moves focus from Preview to Accept and applying
+still requires a separate press. The configured Home LAN profile supplies
+no verified workspace identity for live private data. The live workspace,
+connected gamepad, physical voice and repeatable cold-start latency gates
+remain open.
+
+[Mission and current evidence](/home/matthalloran8/.vrooli/research/topics/personal-planner-maturity/runs/20261202-planner-maturity/CHECKPOINT.md)

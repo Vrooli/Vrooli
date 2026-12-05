@@ -6,26 +6,41 @@ import (
 )
 
 const (
-	StateRunning     = "running"
-	StatePaused      = "paused"
-	StateEnded       = "ended"
-	ModeOpen         = "open"
-	ModePomodoro     = "pomodoro"
-	ModeTimed        = "timed"
-	ModeUntimed      = "untimed"
-	PauseInterrupted = "interrupted"
-	PauseBlocked     = "blocked"
-	PauseDistracted  = "distracted"
-	PauseRest        = "rest"
-	PauseOther       = "other"
+	StateRunning        = "running"
+	StatePaused         = "paused"
+	StateEnded          = "ended"
+	ModeOpen            = "open"
+	ModePomodoro        = "pomodoro"
+	ModeTimed           = "timed"
+	ModeUntimed         = "untimed"
+	PauseInterrupted    = "interrupted"
+	PauseBlocked        = "blocked"
+	PauseDistracted     = "distracted"
+	PauseRest           = "rest"
+	PauseOther          = "other"
+	PhaseWork           = "work"
+	PhaseBreak          = "break"
+	PhaseAwaitingResume = "awaiting_resume"
+	PhaseUnclassified   = "unclassified"
+	ActionPause         = "pause"
+	ActionResume        = "resume"
+	ActionStartBreak    = "start_break"
+	ActionEnd           = "end"
 )
 
 type Session struct {
-	ID, WorkItemID, Title, Mode, State string
-	StartedAt, EndedAt                 time.Time
-	ActiveStartedAt                    *time.Time
-	ActiveSeconds, WallSeconds         int64
-	Revision                           int64
+	ID, WorkItemID, Title, Mode, State                string
+	StartedAt, EndedAt                                time.Time
+	ActiveStartedAt                                   *time.Time
+	ActiveSeconds, WallSeconds                        int64
+	Revision                                          int64
+	WorkSeconds, BreakSeconds, CycleCount, CycleIndex int64
+	Phase                                             string
+	PhaseStartedAt                                    *time.Time
+	PhaseElapsedSeconds                               int64
+	ServerNow                                         time.Time
+	ReviewAfterSeconds, UnconfirmedSeconds            int64
+	NeedsActualReview                                 bool
 }
 
 type SessionNote struct {
@@ -47,6 +62,8 @@ type Actual struct {
 	ID, WorkItemID, Title, LocalDate, Certainty, Note, AllocationID string
 	ReportedMinutes, Revision                                       int64
 	CreatedAt                                                       time.Time
+	IntervalStart, IntervalEnd                                      *time.Time
+	Attribution, SessionID                                          string
 }
 
 type Correction struct {
@@ -57,17 +74,25 @@ type Correction struct {
 
 type RecordActualInput struct {
 	WorkItemID, Title, LocalDate, Certainty, Note, AllocationID string
-	ReportedMinutes                                             int64
+	SessionID, Attribution, IdempotencyKey                      string
+	IntervalStart, IntervalEnd                                  *time.Time
+	ReportedMinutes, ExpectedSessionRevision                    int64
 }
 
 type CorrectActualInput struct {
-	ID, Certainty, Note string
-	ReportedMinutes     int64
-	ExpectedRevision    int64
+	ID, Certainty, Note, IdempotencyKey string
+	ReportedMinutes                     int64
+	ExpectedRevision                    int64
 }
 
 type StartInput struct {
-	WorkItemID, Title, Mode string
+	WorkItemID, Title, Mode, IdempotencyKey                   string
+	WorkSeconds, BreakSeconds, CycleCount, ReviewAfterSeconds int64
+}
+
+type TransitionInput struct {
+	SessionID, Action, IdempotencyKey, PauseReason string
+	ExpectedRevision                               int64
 }
 
 type ErrInvalidFocus struct{ Field, Reason string }
@@ -99,3 +124,24 @@ func (e ErrRevisionConflict) Error() string {
 type ErrActualNotFound struct{ ID string }
 
 func (e ErrActualNotFound) Error() string { return fmt.Sprintf("actual %q not found", e.ID) }
+
+const (
+	DefaultActualReviewSeconds = 3 * 60 * 60
+	ActualExclusive            = "exclusive"
+	ActualReplaceSession       = "replace_session"
+	ActualDuplicate            = "duplicate"
+	ActualNonexclusive         = "nonexclusive"
+)
+
+type OverlapCandidate struct {
+	SessionID string
+	Revision  int64
+}
+
+type ErrActualOverlap struct {
+	Sessions []OverlapCandidate
+}
+
+func (e ErrActualOverlap) Error() string {
+	return "this interval overlaps recorded activity; choose session replacement, duplicate, or nonexclusive"
+}

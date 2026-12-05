@@ -51,7 +51,10 @@ export function WeekPlanTools({ phone, workspaceId, hasPlan, replanDisabled, exp
   const title = t(copy.planTools);
   const close = () => {
     setOpen(false);
-    if (!phone) requestAnimationFrame(() => desktopTrigger.current?.querySelector("button")?.focus());
+    requestAnimationFrame(() => {
+      if (phone) mobileTrigger.current?.focus();
+      else desktopTrigger.current?.querySelector("button")?.focus();
+    });
   };
   const exportPDF = (format: "A4" | "LETTER") => {
     close();
@@ -102,7 +105,7 @@ export function WeekPlanTools({ phone, workspaceId, hasPlan, replanDisabled, exp
           {rows.map(({ label: text, icon: Icon, testId, action, disabled, opensDialog }) => <MenuItem key={text} data-testid={testId} disabled={disabled} onSelect={() => {
             action();
             if (opensDialog) setOpen(true);
-          }}><Icon aria-hidden="true" />{text}</MenuItem>)}
+          }}><Icon aria-hidden="true" /><span data-testid={testId}>{text}</span></MenuItem>)}
         </MenuContent>
       </Menu>
     </div>

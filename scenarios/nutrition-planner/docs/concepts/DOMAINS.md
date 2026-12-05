@@ -1,5 +1,7 @@
 # Domains — Nutrition Planner
 
+> **Current direction — 2026-12-03 (D-046).** This catalog describes one person using one local install and one implicit dataset. Account ownership, authentication principals, workspace privacy, household collaboration, subscriptions, and multi-customer readiness are not product domains or active requirements. The workspace-shaped database and API identifiers that remain are compatibility implementation details for preserving existing data. Do not build new product capability on those compatibility names. See [D-046](../internal/DECISIONS.md#d-046--single-person-local-install) and the current [PRD](../../PRD.md).
+
 This document is the canonical map of product capabilities, bounded contexts, and ownership
 for this scenario. Keep it current whenever a domain is added, renamed, split, merged, or
 removed.
@@ -32,7 +34,7 @@ belong in [`FLOWS.md`](FLOWS.md). Storage details belong in [`DATA.md`](DATA.md)
 |---|---|---|---|---|---|---|
 | health | Report runtime readiness and database reachability. | None. | reporting | query | HealthHandler | `api/handlers/health/` |
 | diagnostics | Report scoped, actionable data health and configured capabilities. | None; reads other domains. | reporting | query | DataHealthFinding, CapabilityState | `api/internal/diagnostics/`, `api/handlers/diagnostics/` |
-| workspace | Own the authenticated workspace, its locale, timezone, currency, and ownership root. | Workspace, idempotency records. | service | crud, validation | Workspace, Owner, IdempotencyKey | `api/internal/workspace/`, `api/handlers/workspace/`, `cli/domains/workspace/`, `packages/proto/schemas/nutrition-planner/v1/workspace/` |
+| local-dataset-compatibility | Initialize one implicit local dataset and preserve legacy dataset IDs during migration; no sign-in or dataset-selection feature. | Active local dataset settings; historical workspace-shaped IDs remain compatibility keys. | initialization | integrity, migration | LocalDataset, LegacyDatasetID, IdempotencyKey | `api/internal/workspace/` (compatibility), `api/handlers/workspace/` (compatibility), `cli/domains/workspace/` (local initializer), `packages/proto/schemas/nutrition-planner/v1/workspace/` (legacy wire names) |
 | profile-and-preferences | Own the profile, the resumable setup draft, grouped preferences, priorities, and the appearance preference. | Profile, SetupDraft, preference groups, AppearancePreference. | service | crud, validation | Profile, SetupDraft, Preference, Appearance | `api/internal/profile/`, `api/handlers/profile/`, `ui/src/features/onboarding/`, `packages/proto/schemas/nutrition-planner/v1/profile/` |
 | dietary-rules-and-eligibility | Compile diet presets and exclusions into required rules and evaluate recipe eligibility with evidence states. | DietRule, preset versions, exclusion assertions; eligibility results are derived. | validation | classification, scoring | DietPreset, Exclusion, AllergenEvidence, Eligibility | `api/internal/profile/rules.go`, `api/internal/eligibility/`, `api/handlers/eligibility/`, `packages/proto/schemas/nutrition-planner/v1/eligibility/` |
 | equipment | Own the equipment catalog, the user's physical devices, their capabilities, and the equipment scene manifest. | EquipmentType, KitchenDevice, EquipmentSceneManifest. | classification | crud, query | EquipmentType, KitchenDevice, Capability, SceneSlot | `api/internal/equipment/`, `api/handlers/equipment/`, `ui/src/features/kitchen/` |
@@ -52,8 +54,8 @@ belong in [`FLOWS.md`](FLOWS.md). Storage details belong in [`DATA.md`](DATA.md)
 | calendar-link | Link preparation and cooking tasks to personal-planner events through a verified adapter. | CalendarLink. | provider | orchestration | CalendarLink, ExternalKey, SyncState | `api/internal/calendarlink/` |
 | transfer-and-documents | Own versioned import/export, legacy migration, restore, and printable documents. | Staged imports, restore checkpoints, rendered documents. | orchestration | reporting, validation | Envelope, StagedImport, Restore, Document | `api/internal/portability/`, `api/handlers/portability/`, `ui/src/features/transfer/`, `packages/proto/schemas/nutrition-planner/v1/portability/` |
 | provider-and-job-adapters | Bound external requests, structured proposals, and background job execution. | Job records, provider cache, proposals. | provider | orchestration, infrastructure | Job, Proposal, ProviderAdapter | `api/internal/providers/`, `api/internal/assistance/`, `api/internal/jobs/`, `api/handlers/jobs/` |
-| entitlements-and-budgets | Enforce per-workspace optional-compute budgets and entitlement boundaries. | Entitlements, reservations. | validation | service | Entitlement, Reservation, Allowance | `api/internal/entitlements/` |
-| application-services | Authenticate, authorize, transact, check revisions, and orchestrate cross-domain operations. | Operation and idempotency records. | composition-root | orchestration, validation | Principal, Operation, Revision | `api/main.go`, `api/internal/modules/`, `api/internal/server/` |
+| local-generation-budget | Bound optional model and image-generation work for this local install. It is not a customer entitlement or billing feature. | Local allowance and reservation records; workspace-shaped storage is legacy compatibility. | validation | service | LocalBudget, Reservation, Allowance | `api/internal/entitlements/` (legacy compatibility; do not extend billing seams) |
+| application-services | Compose domain modules, transactions, revision checks, idempotency, and local-dataset integrity. | Operation and idempotency records. | composition-root | orchestration, validation | LocalDatasetID, Operation, Revision | `api/main.go`, `api/internal/modules/`, `api/internal/server/` |
 | ui | Compose domain APIs into the five-destination, per-medium application. | Browser preferences, drafts, the offline outbox. | query | reporting, mutation | Today, Week, Meals, Groceries, Kitchen | `ui/src/app/`, `ui/src/layout/`, `ui/src/theme/`, `ui/src/api/`, `ui/src/features/` |
 
 ## Domain Details
@@ -68,27 +70,28 @@ serves, and what exists today.
   surfaces read to decide whether an action exists (R21.3, OPS-02).
 - **Key rule**: an unconfigured provider is a supported state, not an unhealthy app.
 - **Targets**: OT-P0-014, OT-P0-017. **Today**: health and diagnostics handlers are present;
-  diagnostics is served at `/api/v1/diagnostics` and reports workspace-scoped findings and
+  diagnostics is served at `/api/v1/diagnostics` and reports findings for the implicit local dataset and
   configured capabilities. Unit/handler evidence exists. Live readiness and provider
   capability state are not established by the December receipts; the template
   `capabilities` module advertising `audio-tools` remains a remnant.
 
-### workspace
+### local-dataset-compatibility
 
-- **Owns**: the ownership root for every record; the actor is derived from the
-  authenticated principal (SYS-03).
-- **Key rule**: the local runtime resolves a principal through the platform authentication
-  profile (D-032); handlers never skip ownership checks.
-- **Targets**: OT-P0-001. **Today**: owner-scoped workspace CRUD and the CLI workspace
-  primitive are implemented; API, CLI, and browser journeys are covered by current tests and
-  disposable-workspace receipts. The local authentication profile and live public identity
-  behavior are not independently established here.
+- **Owns**: startup of the one active local dataset and integrity of its persisted IDs.
+- **Key rule**: the local install has no account principal, owner selection, or dataset picker.
+  Legacy workspace-shaped IDs are not identities or privacy boundaries.
+- **Targets**: OT-P0-001. **Today**: startup resolves the active local dataset internally;
+  ordinary UI and CLI flows do not expose workspace lifecycle. Compatibility reads preserve
+  older rows without allowing ordinary handlers to select their IDs. A separate internal,
+  read-only recovery reader exists; an operator-facing per-dataset archive/restore workflow
+  remains open. The legacy table and wire names are recorded implementation debt. The
+  supported full-install backup preserves these records with their media and configuration.
 
 ### profile-and-preferences
 
 - **Owns**: the applied profile and its revision, the resumable setup draft (Your food, Your
-  kitchen, Your rhythm, Ready), the Preferences groups (R15.3: food rules, household and
-  servings, time and effort, variety and favourites, planning routine, nutrition targets and
+  kitchen, Your rhythm, Ready), the Preferences groups (R15.3: food rules, personal serving scale, time and effort, variety
+  and favourites, planning routine, nutrition targets and
   supplements, shopping), priority weights, and the appearance preference (Light, Evening,
   Follow device; presentation Immersive, Editorial, Minimal; generation permission).
 - **Key rule**: a draft is never active; applying is atomic and previews conflicts. Theme
@@ -297,8 +300,7 @@ serves, and what exists today.
   recovery in managed instances with disposable data. Nooch discovered Planner
   through lifecycle, retained its saved plan after restart, and kept prep work available
   when Planner stopped. Restoring and canceling a cooking block changed Planner's
-  fixed busy time by the block's duration. A handoff using an operator's workspace
-  remains unverified.
+  fixed busy time by the block's duration. A handoff using the operator's Planner account remains unverified.
 
 #### Ownership Boundary With personal-planner
 
@@ -337,25 +339,25 @@ untimed inside nutrition-planner; nutrition-planner never builds a competing cal
   proposals when configured, with deterministic manual fallback and persisted review results.
   Configured external providers, credentials, and live runtime execution remain unverified.
 
-### entitlements-and-budgets
+### local-generation-budget
 
-- **Owns**: per-workspace optional-compute allowances and reservations shared with the
-  generation budget.
-- **Key rule**: required restrictions, nutrition checks, and own-data export are never gated.
-- **Targets**: OT-P2-001, OT-P2-002. **Today**: workspace-scoped optional-compute allowances
-  and reservations are implemented and exercised with jobs/generation flows. Billing remains
-  a disabled seam; provider settlement and live billing behavior are not established.
+- **Owns**: operator-controlled limits and reservations for optional model or image-generation
+  work on this installation. Required restrictions, nutrition checks, and data export are never
+  gated by the budget.
+- **Key rule**: this is local resource control, not a user entitlement or subscription.
+- **Targets**: OT-P2-001. **Today**: the code still stores generation allowances behind the
+  legacy `internal/entitlements` package. Billing adapter types and workspace-keyed schema
+  remain superseded commercialization debt; do not extend them as product capability.
 
 ### application-services
 
-- **Owns**: authentication context, authorization, transaction boundaries, revision checks,
-  idempotency, orchestration.
+- **Owns**: module composition, transactions, revision checks, idempotency, and orchestration
+  across local-domain operations.
 - **Key rule**: the same idempotency key with a materially different payload is a conflict.
-- **Targets**: OT-P0-001, OT-P0-014. **Today**: application modules compose authentication,
-  ownership checks, idempotency, revisions, and domain operations; focused API suites and
-  disposable browser/API journeys cover several transactional flows, including restore and
-  explicit recovery. Live identity integration and comprehensive production transaction
-  behavior remain unverified.
+- **Targets**: OT-P0-001, OT-P0-014. **Today**: application modules compose dataset integrity,
+  idempotency, revisions, and domain operations; focused API suites and disposable browser/API
+  journeys cover selected transactions and recovery. Workspace-shaped scope checks remain
+  compatibility details, not user authentication or multi-user privacy controls.
 
 ### ui
 
@@ -366,7 +368,7 @@ untimed inside nutrition-planner; nutrition-planner never builds a competing cal
 - **Targets**: OT-P0-015, OT-P0-016, OT-P0-021. **Today**: the five-destination application,
   responsive surfaces, i18n, offline shopping/timer recovery, and domain-backed editing are
   implemented and covered by the reported UI suite and focused browser captures. The selected
-  full visual matrix, physical assistive-technology acceptance, BAS account journeys, public
+  full visual matrix, physical assistive-technology acceptance, BAS local-dataset journeys, public
   optional providers, and end-to-end/production acceptance remain open; see
   [`EXPERIENCE.md`](EXPERIENCE.md) and [`UI-ARCHITECTURE.md`](UI-ARCHITECTURE.md).
 
@@ -433,16 +435,18 @@ is the root defect the domain model exists to prevent.
 | Target | A configured bound with scope. | A universal dietary recommendation. |
 | Assessment | Evaluation against a versioned policy and input revisions. | A permanent property of a meal. |
 
-## Deferred Domains
+## Deferred Personal Features
 
-| Candidate Domain | Why Deferred | Revisit Trigger |
+| Candidate Feature | Why Deferred | Revisit Trigger |
 |---|---|---|
 | scene-studio | User-created scene templates need budgets, region marking, and review (R18.5). | OT-P2-006. |
-| household-collaboration | Person-specific targets and shared roles need deliberate design. | OT-P2-003. |
 | preference-learning | Transparent explicit rules come first; learned ranking needs data and calibration. | OT-P1-006 evidence plus a measured outcome. |
-| price-research-agents | Needs authorized sources, identity, freshness, and a value budget. | OT-P2-005. |
-| public-recipe-sharing | Needs attribution, permission, redaction, and moderation. | OT-P2-004, if commissioned. |
-| billing | Architectural readiness only; no provider selected. | OT-P2-002. |
+| price-research-assistance | Needs a useful source, freshness evidence, and a bounded local budget. | OT-P2-005. |
+
+Household collaboration, public recipe sharing, marketplace features, billing, and customer
+accounts are outside the single-person product direction (D-046). They are not deferred
+product commitments and must not be treated as active roadmap items. Reconsider them only if
+the operator changes direction.
 
 ## Non-Domains
 

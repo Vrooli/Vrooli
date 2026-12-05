@@ -21,7 +21,7 @@
 .coverage-status { padding: .12rem .4rem; border-radius: .3rem; background: var(--color-surface-muted); }
 .coverage-status.is-pass { color: color-mix(in srgb, var(--color-success) 55%, var(--color-foreground)); }
 .coverage-status.is-fail { color: color-mix(in srgb, var(--color-danger) 55%, var(--color-foreground)); }
-.coverage-nutrient summary, .coverage-expand summary { padding-block: .35rem; cursor: pointer; }
+.coverage-nutrient summary, .coverage-expand summary { min-block-size: 44px; padding-block: .35rem; align-content: center; cursor: pointer; }
 .coverage-expand summary { color: var(--color-foreground); font-size: .85rem; font-weight: 600; }
 .coverage-expand li, .coverage-nutrient li { overflow-wrap: anywhere; margin-top: .25rem; }
 .coverage-expand ul, .coverage-nutrient ul { list-style: disc; padding-inline-start: 1.25rem; }

@@ -34,11 +34,10 @@ the standard full-stack Vrooli scenario shape:
   Review** (plus **Settings**) — carried by the `react-component-library`
   **navigated-console** shell and styled by the **Observatory** theme
   (see `DESIGN.md`). Today is the primary surface.
-- Two declared scenario dependencies: **scenario-authenticator**
-  (required — supplies the authenticated subject each private workspace
-  is bound to) and **notification-hub** (optional — delivery for the
-  `notifications` domain). SQLite is the default store (in-process, no
-  resource container).
+- Planner opens its private workspace through the existing Vrooli Desktop
+  or managed network connection. **Scenario Authenticator** verifies
+  native Vrooli identities when configured. **Notification Hub** provides
+  optional delivery. SQLite runs in process.
 - Lifecycle metadata, Makefile entrypoints, health checks, endpoint
   metadata, testing config, and CLI install wiring.
 - Domain-first API shape with per-domain service, repository, schema,
@@ -118,34 +117,18 @@ visual layout:
 - The feature-folder pattern under `ui/src/features/<name>/`.
 - The proto → API → CLI → UI vertical-slice shape.
 
-## Optional externally gated UI
+## Private workspace access
 
-The generated API already uses the passive shared authentication seam. To
-adopt Cloudflare Access, declare an `authentication` profile in the generated
-`.vrooli/service.json` and bind the non-secret application identifiers at
-runtime:
+Planner uses the Vrooli session that opens it. In Vrooli Desktop, select
+**Personal Planner** under **Private browser sessions** to open the OS-owned
+workspace. A direct managed Access route uses the current verified Access
+identity. API and CLI clients can present a native credential issued for
+the `personal-planner` resource. Each verified owner opens a private SQLite
+database. Explicit host bindings can let linked identities share one
+workspace.
 
-```json
-{
-  "authentication": {
-    "profile": "cloudflare_access",
-    "team_domain": "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
-    "audience": "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
-    "policy_mode": "operator_managed",
-    "owner": "tunnel-manager"
-  }
-}
-```
-
-The lifecycle derives `VROOLI_AUTH_PROVIDERS=cloudflare_access` and asks
-tunnel-manager to resolve the team-domain and application-audience values from
-the scenario's managed route. Do not copy an audience tag into each scenario;
-the route and Access application are the centralized source of truth. The API
-verifies the origin assertion; it never parses a browser cookie or stores a
-token. A custom server must install
-`authn.Middleware` explicitly because only the standard `server.Run` handler
-path is wrapped automatically. The `/public` asset exception is owned by
-tunnel-manager and is not an authentication mechanism.
+Existing data remains in the legacy database until the operator chooses
+its owner and runs the [offline adoption procedure](docs/operations/RUNBOOK.md#adopt-the-legacy-database-into-a-private-workspace).
 
 **Connect-RPC is the default transport.** Every domain endpoint goes
 through a proto service and generated Connect handlers/clients. If

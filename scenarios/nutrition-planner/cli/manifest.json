@@ -1,38 +1,23 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "nutrition-planner",
-  "description": "Nutrition Planner CLI surface. Connect bindings are added as each domain becomes user-operable; API-only bootstrap operations remain explicit omissions.",
+  "description": "Nutrition Planner CLI for the local meal dataset. Internal workspace scoping is resolved automatically.",
   "groups": [
     {
-      "name": "workspace",
-      "description": "Inspect the workspace collection on this instance.",
-      "commands": [
-        {
-          "name": "list",
-          "description": "List workspaces stored on this instance.",
-          "binding": {"kind": "connect-rpc", "service": "WorkspaceService", "method": "ListWorkspaces"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_list"}
-        }
-      ]
-    },
-    {
       "name": "recipe",
-      "description": "Manage durable meal revisions.",
+      "description": "Manage meals in the local dataset.",
       "commands": [
         {
           "name": "list",
-          "description": "List recipes in a workspace.",
-          "flags": [{"name": "workspace-id", "required": true, "description": "Workspace id"}],
+          "description": "List meals in the local dataset.",
           "binding": {"kind": "connect-rpc", "service": "RecipeService", "method": "ListRecipes"},
           "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
           "architecture": {"primitive": "proto_list"}
         },
         {
           "name": "create",
-          "description": "Create a name-first recipe draft.",
+          "description": "Create a name-first meal draft in the local dataset.",
           "flags": [
-            {"name": "workspace-id", "required": true, "description": "Workspace id"},
             {"name": "name", "required": true, "description": "Recipe name"},
             {"name": "notes", "description": "Optional notes"},
             {"name": "source-url", "description": "Optional source URL"}
@@ -49,6 +34,7 @@
   },
   "exceptions": [],
   "omitted": [
+    {"service": "WorkspaceService", "method": "ListWorkspaces", "reason": "Recipe operations resolve the local dataset internally so the workspace collection is not exposed as a CLI concept."},
     {"service": "NutritionService", "method": "RecordPreparedIntake", "reason": "The meal view confirms a reviewed prepared batch and the actual quantity eaten."},
     {"service": "NutritionService", "method": "UndoPreparedIntake", "reason": "The meal view identifies the specific immutable intake receipt before undo."},
     {"service": "PlanningService", "method": "PreviewMealMove", "reason": "Week displays the destination choice and reviewed plan impact before the user applies a move."},
@@ -63,8 +49,8 @@
     {"service": "PlanningService", "method": "SetShoppingHaveThis", "reason": "The Groceries review owns plan-scoped on-hand assertions."},
     {"service": "PortabilityService", "method": "GetRestoreCheckpoint", "reason": "The transfer center uses this read to review the recovery checkpoint."},
     {"service": "PortabilityService", "method": "RecoverRestoreCheckpoint", "reason": "The transfer center owns explicit recovery confirmation and result review."},
-    {"service": "WorkspaceService", "method": "CreateWorkspace", "reason": "Workspace bootstrap is currently owned by the web flow; CLI parity is added with the workspace collection vertical slice."},
-    {"service": "WorkspaceService", "method": "GetWorkspace", "reason": "Workspace bootstrap is currently owned by the web flow; CLI parity is added with the workspace collection vertical slice."},
+    {"service": "WorkspaceService", "method": "CreateWorkspace", "reason": "The local dataset is initialized automatically; workspace lifecycle is intentionally hidden from normal CLI operations."},
+    {"service": "WorkspaceService", "method": "GetWorkspace", "reason": "Normal CLI operations use the local dataset without exposing workspace lifecycle or identifiers."},
     {"service": "RecipeService", "method": "GetRecipe", "reason": "Recipe CLI get/update parity is scheduled after the name-first collection slice."},
     {"service": "RecipeService", "method": "UpdateRecipe", "reason": "Recipe CLI commands are introduced with the durable meal collection UI slice."},
     {"service": "RecipeService", "method": "SetRecipeArchived", "reason": "Your meals shows archive and restore with the recipe’s saved-plan and history context."},

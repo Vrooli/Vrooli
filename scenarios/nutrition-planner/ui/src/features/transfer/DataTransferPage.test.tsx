@@ -79,8 +79,13 @@ describe("DataTransferPage", () => {
   it("exposes distinct native, PDF, and CSV export cards", async () => {
     renderWithProviders(<DataTransferPage />);
     await waitFor(() => expect(screen.getByRole("option", { name: recipeName })).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: t(copy.page.title) })).toBeInTheDocument();
+    expect(screen.getByText(t(copy.page.intro))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.recipes) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.workspace) })).toBeInTheDocument();
+    expect(t(copy.export.workspace)).toBe("Download structured data JSON");
+    expect(t(copy.export.workspace)).not.toMatch(/backup/i);
+    expect(t(copy.page.intro)).toMatch(/not a full install backup/i);
     expect(screen.getByRole("button", { name: t(copy.export.week) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.groceries) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.recipe) })).toBeInTheDocument();
@@ -384,6 +389,8 @@ describe("DataTransferPage", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: t(copy.export.workspace) })).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: t(copy.export.workspace) }));
     await waitFor(() => expect(screen.getByText(t(copy.export.workspaceReady, { omissions: 1 }))).toBeInTheDocument());
+    expect(screen.getByRole("status")).toHaveTextContent(/omitted data-domain count: 1/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/not a full install backup/i);
     previewWorkspaceImport.mockResolvedValueOnce({ ...review, valid: true, format: "daily.workspace", schemaVersion: 2, recordCount: 1, recordKinds: ["workspace"], omissions: ["inventory"], errors: [] });
     const file = new File(["{}"], "backup.json", { type: "application/json" });
     Object.defineProperty(file, "text", { value: () => Promise.resolve("{}") });

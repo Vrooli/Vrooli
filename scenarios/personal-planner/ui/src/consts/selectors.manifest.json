@@ -251,6 +251,7 @@
             "goals",
             "focus",
             "review",
+            "search",
             "settings"
           ]
         }
@@ -294,6 +295,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "5415b9a9e81df05658f9050c658af2473bb26eb55ad8983df1e1f075db157dc7",
-    "ui/src/consts/selectors.ts": "e4a0168f2738cbbd3b64f644835e4231eba89e4f6992c8e0ac6557e0cfa3297f"
+    "ui/src/consts/selectors.ts": "a073427e1d6e27a59f25d23c46880dc1b77eb7b11e85d817777f548eb7eafbc9"
   }
 }

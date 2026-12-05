@@ -14,6 +14,24 @@ identify the helpers and gates this scenario currently uses.
 
 ## Scenario-specific testing
 
+### Portal TV acceptance
+
+Use a synthetic workspace. Record the TV model and current Portal and Planner
+builds. Open Planner from the Portal launcher and time selection to the first
+readable Today view with working input. The launcher must open the designated
+workspace without a Planner sign-in prompt. Repeat from a cold start and on reopening.
+
+Run the same journey with the remote and with a connected gamepad. Follow the
+visible focus from Today into capture, enter a task, preview its placement, accept
+it, and reopen Planner to check the saved state. Check Back from a dialog and from
+the app, focus restoration, and scrolling during a long list. Record the time
+from input to visible feedback and note actions that require another device.
+
+Use the supported voice path to enter a synthetic task. Repeat with voice
+unavailable and complete capture with manual input on the TV. Check that a failed
+voice attempt leaves the draft usable and never creates a duplicate task.
+Record the input and launch results separately from browser or emulator checks.
+
 **IMPLEMENTATION-STAGE.** The strategy below remains the target verification
 approach from the implementation plan §25. The first product-owned `work`,
 persisted `focus` session, explicit `goals`, and measured `review` read-model
@@ -154,7 +172,12 @@ Keep execution receipts with their owning plan.
 | Settings product boundary | `ui/src/pages/SettingsPage.test.tsx`, locale catalogs | English rendering proves the included core, private-by-default posture, and deferred monetization hypothesis; no billing or upgrade control is presented | Product honesty; deferred commercial surface |
 | Workspace planning profile | `api/internal/workspace/`, `handlers/workspace/`, `cli/domains/workspace/`, `ui/src/api/workspace.ts`, `ui/src/pages/SettingsPage.test.tsx` | Revisioned timezone, week-start, capacity, reserve, and focus defaults are validated in API/CLI/UI seams; live read/update/read and CLI read agree at revision 2 | Manual profile; provider projections remain open |
 | Workspace availability | `api/internal/workspace/service_test.go`, `api/internal/calendar/sqlite_test.go`, `ui/src/api/workspace.test.ts`, `ui/src/pages/SettingsPage.test.tsx` | Overlap rejection, protected exception persistence, weekday capacity, Settings editing, and revision-aware transport are covered; CLI contracts are green | User workspace currently has no configured windows; provider projections remain open |
-| Profile-backed Today capacity | `api/internal/calendar/sqlite_test.go` | Calendar subtracts protected exceptions and workspace reserve from configured local weekday windows, then computes breathing room from accepted allocations; fallback 420−60=360 and Monday 480−60 protected−60 reserve=360 are asserted | Overlapping exclusions and richer provider/routine demand remain open |
+| F01 / T03 interval-aware capacity | `api/capacity_runtime_test.go::TestF01CapacityOnProductionWorkspace`, `api/internal/calendar/capacity_today_test.go::TestF01RemainingTodayDebitsEarlierAcceptedOccupancy` | 480 available minutes minus 180 fixed union leaves 300 potential. Reserve 60 leaves 240 allocatable. With 210 planned, safe spare is 30 and unallocated room is 90. Additional assertions cover overlapping transitions, a configured cap and elapsed accepted occupancy. | Calendar owns the day projection consumed by Today, Plan and Outlook. |
+| F02 / T04 conserved demand | `api/internal/calendar/schedule_integrity_test.go::TestScheduleDatedDemandSplitMoveCancelConservesEffort`, `api/schedule_runtime_test.go::TestAcceptedScheduleCommandsOnProductionWorkspace` | 90 minutes split into 60 dated plus 30 timed. Five setup minutes increase occupancy to 95 without increasing effort. Moving the child leaves Tuesday at 60 and Wednesday at 35 occupied. Cancellation, transaction rollback, replay and restart are covered. | Calendar allocation commands with Work as the effort and identity source. |
+| F03 / T05 fragmentation and setup | `api/internal/calendar/schedule_chunks_test.go::TestScheduleF03SixGapsHonorChunkAndSetupPolicies` | Six 15-minute windows block one 90-minute session or a 25-minute minimum. Six 15-minute chunks fit, while 15 active minutes plus five setup do not. Six 10-minute chunks with five setup occupy 90 minutes and leave 30 active minutes unplaced. | Calendar preview and atomic acceptance with proposal-scoped policies. |
+| Saved session rules and stale proposals | `api/session_policy_runtime_test.go::TestSavedWorkSessionRulesDriveCalendarAcrossRestart`, `api/internal/calendar/native_session_policy_test.go::TestSavedSessionPolicyControlsPreviewAndStalesAffectedApply` | Native Work rules survive restart and govern previews without draft overrides. Changes stale existing single and grouped proposals. Applying the refreshed rule reserves three sessions and 105 occupied minutes for 90 active minutes. | Work policy storage and Calendar preview and apply. |
+| T07 hard Calendar constraints | `api/schedule_runtime_test.go::TestSignedScheduleConstraintsAcrossProposalModes` | Single, interactive and background previews route around contiguous fixed, protected, locked and source-owned reservations. Locked work rejects move, cancellation and carry-forward. Undo returns a reverse preview. Unlock changes the revision and invalidates older proposals. | Calendar command authority and source-owned reservation lifecycle. |
+| T08 background proposal discard | `api/internal/calendar/schedule_preview_jobs_test.go::TestBackgroundScheduleProposalDiscardRevokesReadyDraftAndSurvivesPublicationLoss` | Discard revokes a ready background proposal and preserves the canceled receipt through lost queue publication. Apply cannot accept the revoked proposal. | Calendar draft and accepted command boundaries. |
 | Native routines | `api/internal/calendar/service_test.go`, `api/internal/calendar/sqlite_test.go`, `ui/src/api/calendar.test.ts`, `ui/src/pages/PlanPage.test.tsx` | Fixed and flexible routine definitions validate, persist, expand across bounded local dates, and render/create from Plan; empty live CLI routine reads remain explicit | Occurrence overrides, recurrence edit scopes, imported/provider recurrence, and routine demand accounting remain open |
 | Routine occurrence overrides | `api/internal/calendar/sqlite_test.go`, `ui/src/api/calendar.test.ts`, `ui/src/pages/PlanPage.test.tsx`, CLI primitive evidence | Stable routine/date skip-once overrides persist, honor routine revision checks, disappear from generated occurrence reads, and are exposed in Plan/CLI; live unknown-routine rejection is explicit | Reschedule/edit-this-and-following/series scopes, imported/provider recurrence, and routine demand accounting remain open |
 | Goal milestones | `api/internal/goals/service_test.go`, `ui/src/api/goals.test.ts`, `ui/src/pages/GoalsPage.test.tsx`, CLI primitive evidence | Criteria, due dates, validated optional work-item links, goal-scoped listing, and revision-safe open/complete state are wired through proto/API/SQLite/CLI/UI; live goal milestone listing is empty for the existing goal | Milestone prerequisites and aggregate goal-progress derivation remain open |

@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/blobstore"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/databasetest"
 	"github.com/vrooli/api-core/schedule"
@@ -132,7 +133,9 @@ func TestLocalArtworkLifecycleAndLostAdmissionResponse(t *testing.T) {
 	target := Target{RecipeID: dish.ID, Revision: dish.Revision, Kind: "scene", Appearance: "evening"}
 	fake := &imageToolsFixture{remoteIDs: make(map[string]string), localReady: true, loseFirstReceipt: true, state: jobsv1.JobState_JOB_STATE_SUCCEEDED}
 	provider := fake.server(t)
-	service := NewService(NewSQLite(db), provider, clock)
+	artworkFilesDir := t.TempDir()
+	artworkFiles := blobstore.NewFilesystemBlobStore(artworkFilesDir)
+	service := NewService(NewSQLite(db), provider, clock, artworkFiles)
 	settings, err := service.Settings(ctx, "home")
 	require.NoError(t, err)
 	require.False(t, settings.Enabled)
@@ -148,6 +151,8 @@ func TestLocalArtworkLifecycleAndLostAdmissionResponse(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, Quoted, quote.State)
 	require.Zero(t, quote.MaximumProviderChargeCents)
+	require.Equal(t, "artwork-prompt-v1", quote.PromptConfigVersion)
+	require.Contains(t, quote.PromptConfigSnapshot, `"version": "artwork-prompt-v1"`)
 	require.Contains(t, quote.Prompt, "lentils and lemon")
 	require.NotContains(t, quote.Prompt, dish.Notes)
 	clock.Advance(16 * time.Minute)
@@ -156,6 +161,8 @@ func TestLocalArtworkLifecycleAndLostAdmissionResponse(t *testing.T) {
 	refreshed, err := service.Quote(ctx, "home", target, "lentils and lemon", "")
 	require.NoError(t, err)
 	require.Equal(t, quote.ID, refreshed.ID)
+	require.Equal(t, quote.PromptConfigVersion, refreshed.PromptConfigVersion)
+	require.Equal(t, quote.PromptConfigSnapshot, refreshed.PromptConfigSnapshot)
 	require.Greater(t, refreshed.Expires, quote.Expires)
 	require.Empty(t, fake.submits)
 
@@ -171,7 +178,7 @@ func TestLocalArtworkLifecycleAndLostAdmissionResponse(t *testing.T) {
 
 	// A fresh Nooch service can recover the lost downstream receipt with
 	// the same submission identity. The workspace permission still gates it.
-	restarted := NewService(NewSQLite(db), provider, clock)
+	restarted := NewService(NewSQLite(db), provider, clock, blobstore.NewFilesystemBlobStore(artworkFilesDir))
 	_, err = restarted.Update(ctx, "home", job.ID, Continue)
 	require.ErrorIs(t, err, ErrOff)
 	_, err = restarted.SetPermission(ctx, "home", true)
@@ -194,6 +201,9 @@ func TestLocalArtworkLifecycleAndLostAdmissionResponse(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, AwaitingReview, job.State)
 	require.NotEmpty(t, job.ContentHash)
+	var storedImage []byte
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT content FROM artwork_jobs WHERE id=?`, job.ID).Scan(&storedImage))
+	require.Empty(t, storedImage, "generated image bytes should be stored outside SQLite")
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT reservation FROM artwork_jobs WHERE id=?`, job.ID).Scan(&reservation))
 	require.Equal(t, "settled", reservation)
 	preview, err := restarted.Image(ctx, "home", job.ID)

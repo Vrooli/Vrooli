@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import userEvent from "@testing-library/user-event";
 import { screen, waitFor, within } from "@testing-library/react";
 
 import { strings } from "../consts/strings";
@@ -7,11 +6,10 @@ import { i18n } from "../i18n";
 import { renderWithProviders } from "../test-utils";
 
 const ensureWorkspace = vi.hoisted(() => vi.fn());
-const listWorkspaces = vi.hoisted(() => vi.fn());
 const fetchDiagnostics = vi.hoisted(() => vi.fn());
 const getArtworkSettings = vi.hoisted(() => vi.fn());
 const getMealPreferences = vi.hoisted(() => vi.fn());
-vi.mock("../api/workspace", () => ({ ensureWorkspace, listWorkspaces, selectWorkspace: vi.fn() }));
+vi.mock("../api/workspace", () => ({ ensureWorkspace }));
 vi.mock("../api/diagnostics", () => ({ fetchDiagnostics }));
 vi.mock("../api/preferences", () => ({ getMealPreferences }));
 vi.mock("../api/artwork", async (load) => ({ ...await load<typeof import("../api/artwork")>(), getArtworkSettings }));
@@ -22,7 +20,6 @@ describe("Settings data health", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ensureWorkspace.mockResolvedValue({ id: "w1" });
-    listWorkspaces.mockResolvedValue([{ id: "w1", name: "Home" }, { id: "nooch-demo", name: "Nooch demo" }]);
     getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [] });
     getArtworkSettings.mockResolvedValue({ localGenerationEnabled: false, localModelReady: false, capabilityDetail: "Image Tools readiness could not be checked.", jobs: [] });
   });
@@ -34,10 +31,8 @@ describe("Settings data health", () => {
     expect(await screen.findByText(strings.artwork.off)).toBeInTheDocument();
     expect(screen.getByText(/readiness could not be checked/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.artwork.getQuote })).toBeNull();
-    const picker = screen.getByRole("button", { name: strings.pages.settings.activeWorkspace });
-    expect(picker).toHaveTextContent("Home");
-    await userEvent.click(picker);
-    expect(await screen.findByRole("option", { name: "Nooch demo" })).toBeVisible();
+    expect(screen.queryByText(strings.pages.settings.workspaceHeading)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.pages.settings.activeWorkspace })).not.toBeInTheDocument();
   });
 
   it("shows findings and provider states", async () => {

@@ -22,6 +22,7 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	accessH "personal-planner/handlers/access"
 	calendarH "personal-planner/handlers/calendar"
 	commitmentsH "personal-planner/handlers/commitments"
 	focusH "personal-planner/handlers/focus"
@@ -29,7 +30,11 @@ import (
 	goalsH "personal-planner/handlers/goals"
 	healthH "personal-planner/handlers/health"
 	integrationsH "personal-planner/handlers/integrations"
+	portabilityH "personal-planner/handlers/portability"
 	reviewH "personal-planner/handlers/review"
+	searchH "personal-planner/handlers/search"
+	sharingH "personal-planner/handlers/sharing"
+	sourceintakeH "personal-planner/handlers/sourceintake"
 	workH "personal-planner/handlers/work"
 	workspaceH "personal-planner/handlers/workspace"
 	localdb "personal-planner/internal/database"
@@ -41,6 +46,7 @@ import (
 	goalsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals"
 	integrationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/integrations"
 	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review"
+	sharingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/workspace"
 )
@@ -52,13 +58,18 @@ import (
 func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
+	out = append(out, accessH.Endpoints...)
 	out = append(out, focusH.Endpoints...)
 	out = append(out, calendarH.Endpoints...)
 	out = append(out, commitmentsH.Endpoints...)
 	out = append(out, forecastsH.Endpoints...)
 	out = append(out, goalsH.Endpoints...)
 	out = append(out, integrationsH.Endpoints...)
+	out = append(out, portabilityH.Endpoints...)
+	out = append(out, sourceintakeH.Endpoints...)
 	out = append(out, reviewH.Endpoints...)
+	out = append(out, searchH.Endpoints...)
+	out = append(out, sharingH.Endpoints...)
 	out = append(out, workH.Endpoints...)
 	out = append(out, workspaceH.Endpoints...)
 	return out
@@ -94,6 +105,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "goals", File: goalsv1.File_personal_planner_v1_goals_goals_proto},
 		{Module: "integrations", File: integrationsv1.File_personal_planner_v1_integrations_integrations_proto},
 		{Module: "review", File: reviewv1.File_personal_planner_v1_review_review_proto},
+		{Module: "sharing", File: sharingv1.File_personal_planner_v1_sharing_sharing_proto},
 		{Module: "work", File: workv1.File_personal_planner_v1_work_work_proto},
 		{Module: "workspace", File: workspacev1.File_personal_planner_v1_workspace_workspace_proto},
 	}
@@ -118,6 +130,9 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(integrationsH.Schema),
 		apidb.SchemaProviderFunc(workH.Schema),
 		apidb.SchemaProviderFunc(workspaceH.Schema),
+		apidb.SchemaProviderFunc(portabilityH.Schema),
+		apidb.SchemaProviderFunc(sourceintakeH.Schema),
 		apidb.SchemaProviderFunc(reviewH.Schema),
+		apidb.SchemaProviderFunc(sharingH.Schema),
 	}
 }

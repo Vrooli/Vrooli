@@ -169,18 +169,6 @@
   display: block;
 }
 
-.swap-undo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.swap-undo-actions button[aria-disabled="true"] {
-  opacity: .65;
-  cursor: progress;
-}
-
 @media (min-width: 48rem) {
   .swap-undo-comparison {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -194,8 +182,3 @@
   }
 }
 
-@media (max-width: 32rem) {
-  .swap-undo-actions button {
-    flex: 1 1 auto;
-  }
-}

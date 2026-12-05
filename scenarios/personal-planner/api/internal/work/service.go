@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 )
@@ -9,7 +10,7 @@ import (
 type Service interface {
 	Create(context.Context, CreateInput) (WorkItem, error)
 	Get(context.Context, string) (WorkItem, error)
-	List(context.Context, int) ([]WorkItem, error)
+	List(context.Context, int, ListScope) ([]WorkItem, error)
 	TodayPlan(context.Context) (TodayPlan, error)
 	Snooze(context.Context, string, string, string) error
 	UpdateEstimate(context.Context, string, int, string) error
@@ -24,21 +25,24 @@ func (s *service) Create(ctx context.Context, in CreateInput) (WorkItem, error) 
 	if strings.TrimSpace(in.Title) == "" {
 		return WorkItem{}, ErrInvalidWorkItem{"title", "required"}
 	}
-	if in.RemainingMinutes < 0 {
-		return WorkItem{}, ErrInvalidWorkItem{"remaining_minutes", "must be non-negative"}
+	if err := validateEffortMinutes(in.RemainingMinutes); err != nil {
+		return WorkItem{}, err
 	}
-	return s.repo.Create(ctx, WorkItem{Title: strings.TrimSpace(in.Title), Description: in.Description, RemainingMinutes: in.RemainingMinutes, SourceLabel: in.SourceLabel})
+	if len(in.IdempotencyKey) > 128 || strings.TrimSpace(in.IdempotencyKey) != in.IdempotencyKey {
+		return WorkItem{}, ErrInvalidWorkItem{"idempotency_key", "must be at most 128 bytes without surrounding whitespace"}
+	}
+	return s.repo.Create(ctx, WorkItem{Title: strings.TrimSpace(in.Title), Description: in.Description, RemainingMinutes: in.RemainingMinutes, SourceLabel: in.SourceLabel, Status: StatusOpen}, in.IdempotencyKey)
 }
 func (s *service) Get(ctx context.Context, id string) (WorkItem, error) { return s.repo.Get(ctx, id) }
-func (s *service) List(ctx context.Context, limit int) ([]WorkItem, error) {
+func (s *service) List(ctx context.Context, limit int, scope ListScope) ([]WorkItem, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	return s.repo.List(ctx, limit)
+	return s.repo.List(ctx, min(limit, 1000), scope)
 }
 
 func (s *service) TodayPlan(ctx context.Context) (TodayPlan, error) {
-	items, err := s.List(ctx, 100)
+	items, err := s.List(ctx, 100, ScopeActive)
 	if err != nil {
 		return TodayPlan{}, err
 	}
@@ -46,7 +50,7 @@ func (s *service) TodayPlan(ctx context.Context) (TodayPlan, error) {
 	minute := 9 * 60
 	for _, item := range items {
 		duration := item.RemainingMinutes
-		if duration <= 0 {
+		if duration <= 0 || item.Status == StatusBlocked {
 			continue
 		}
 		if duration > 120 {
@@ -84,12 +88,22 @@ func (s *service) UpdateEstimate(ctx context.Context, id string, minutes int, re
 	if strings.TrimSpace(id) == "" {
 		return ErrInvalidWorkItem{"id", "required"}
 	}
-	if minutes < 0 {
-		return ErrInvalidWorkItem{"remaining_minutes", "must be non-negative"}
+	if err := validateEffortMinutes(minutes); err != nil {
+		return err
 	}
 	reason = strings.TrimSpace(reason)
 	if len([]rune(reason)) > 200 {
 		return ErrInvalidWorkItem{"reason", "must be 200 characters or fewer"}
 	}
 	return s.repo.UpdateEstimate(ctx, id, minutes, reason)
+}
+
+func validateEffortMinutes(minutes int) error {
+	if minutes < 0 {
+		return ErrInvalidWorkItem{"remaining_minutes", "must be non-negative"}
+	}
+	if minutes > math.MaxInt32 {
+		return ErrInvalidWorkItem{"remaining_minutes", "exceeds the supported effort range"}
+	}
+	return nil
 }

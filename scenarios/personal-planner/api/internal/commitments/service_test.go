@@ -13,6 +13,9 @@ type fakeRepository struct {
 func (f *fakeRepository) List(context.Context) ([]Commitment, error) {
 	return []Commitment{f.commitment}, nil
 }
+func (f *fakeRepository) ListRevisions(context.Context, string) ([]Revision, error) {
+	return []Revision{f.revision}, nil
+}
 func (f *fakeRepository) Create(_ context.Context, c Commitment) (Commitment, error) {
 	c.ID = "c-1"
 	f.commitment = c
@@ -49,9 +52,16 @@ func TestServicePreservesExplicitPromiseBoundaries(t *testing.T) {
 	}
 }
 
-func TestServiceRejectsPromisesWithoutBoundaries(t *testing.T) {
-	_, err := NewService(&fakeRepository{}).Create(context.Background(), CreateInput{Result: "Something useful"})
-	if err == nil {
-		t.Fatal("expected missing boundary error")
+func TestServiceRejectsInvalidPromiseBoundaries(t *testing.T) {
+	svc := NewService(&fakeRepository{})
+	for _, boundary := range []string{"", "after lunch", "2026-02-30", "2026-12-07T25:00"} {
+		_, err := svc.Create(t.Context(), CreateInput{Result: "Something useful", PromisedBoundary: boundary})
+		if _, ok := err.(ErrInvalidCommitment); !ok {
+			t.Fatalf("create boundary %q error = %v, want validation error", boundary, err)
+		}
+		_, _, err = svc.Revise(t.Context(), ReviseInput{ID: "existing", PromisedBoundary: boundary})
+		if _, ok := err.(ErrInvalidCommitment); !ok {
+			t.Fatalf("revise boundary %q error = %v, want validation error", boundary, err)
+		}
 	}
 }

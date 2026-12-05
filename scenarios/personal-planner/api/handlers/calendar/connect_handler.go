@@ -3,21 +3,24 @@ package calendar
 import (
 	"context"
 	"log"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vrooli/api-core/schedule"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
+	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 
 	d "personal-planner/internal/calendar"
 )
 
 type Deps struct {
-	Service d.Service
-	Events  d.EventService
-	Logger  *log.Logger
-	Clock   schedule.Clock
+	Service     d.Service
+	PreviewJobs *d.SchedulePreviewJobs
+	Events      d.EventService
+	Logger      *log.Logger
+	Clock       schedule.Clock
 }
 type connectHandler struct{ deps Deps }
 
@@ -32,19 +35,64 @@ func NewConnectHandler(x Deps) *connectHandler {
 }
 
 func (h *connectHandler) ListTodayAllocations(ctx context.Context, req *connect.Request[v.ListTodayAllocationsRequest]) (*connect.Response[v.ListTodayAllocationsResponse], error) {
-	date := req.Msg.LocalDate
-	if date == "" {
-		date = h.deps.Clock.Now().Format("2006-01-02")
-	}
-	today, err := h.deps.Service.ListToday(ctx, date)
+	today, err := h.deps.Service.ListToday(ctx, req.Msg.LocalDate)
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	out := &v.ListTodayAllocationsResponse{PlannedMinutes: int32(today.PlannedMinutes), AvailableMinutes: int32(today.AvailableMinutes), BreathingRoomMinutes: int32(today.BreathingRoomMinutes), ExternalBusyMinutes: int32(today.ExternalBusyMinutes), ExternalEventCount: int32(today.ExternalEventCount), ExternalFreshness: today.ExternalFreshness}
-	for _, a := range today.Allocations {
-		out.Allocations = append(out.Allocations, toProto(a))
+	var projection wireProjection
+	out := &v.ListTodayAllocationsResponse{
+		LocalDate: today.LocalDate, Timezone: today.Timezone, ExternalFreshness: today.ExternalFreshness,
+		PlannedMinutes:        projection.number(today.PlannedMinutes, "today.planned_minutes"),
+		AvailableMinutes:      projection.number(today.AvailableMinutes, "today.available_minutes"),
+		BreathingRoomMinutes:  projection.number(today.BreathingRoomMinutes, "today.breathing_room_minutes"),
+		ExternalBusyMinutes:   projection.number(today.ExternalBusyMinutes, "today.external_busy_minutes"),
+		ExternalEventCount:    projection.number(today.ExternalEventCount, "today.external_event_count"),
+		TimedOccupancyMinutes: projection.number(today.TimedOccupancyMinutes, "today.timed_occupancy_minutes"),
+		DatedDemandMinutes:    projection.number(today.DatedDemandMinutes, "today.dated_demand_minutes"),
+		WholeDay:              projection.capacity(today.WholeDay),
 	}
-	return connect.NewResponse(out), nil
+	if today.RemainingToday != nil {
+		out.RemainingToday = projection.capacity(*today.RemainingToday)
+	}
+	for _, a := range today.Allocations {
+		out.Allocations = append(out.Allocations, projection.allocation(a))
+	}
+	if len(today.WorkReadiness) > 0 {
+		out.WorkReadiness = make(map[string]*workv1.WorkReadiness, len(today.WorkReadiness))
+		for id, restriction := range today.WorkReadiness {
+			entry := &workv1.WorkReadiness{Blocked: restriction.Blocked}
+			if !restriction.ReadyAfter.IsZero() {
+				entry.ReadyAfter = restriction.ReadyAfter.Format(time.RFC3339Nano)
+			}
+			out.WorkReadiness[id] = entry
+		}
+	}
+	for _, hold := range today.Holds {
+		out.Holds = append(out.Holds, &v.DayHold{
+			Id: hold.ID, Title: hold.Title, Kind: hold.Kind, AllDay: hold.AllDay,
+			StartMinutes: projection.number(hold.Start, "hold.start_minutes"),
+			EndMinutes:   projection.number(hold.End, "hold.end_minutes"),
+		})
+	}
+	return wireResponse(&projection, out)
+}
+
+func (projection *wireProjection) capacity(totals d.CapacityTotals) *v.ListTodayAllocationsResponse_CapacityTotals {
+	return &v.ListTodayAllocationsResponse_CapacityTotals{
+		AvailabilityMinutes:      projection.number(totals.AvailabilityMinutes, "capacity.availability_minutes"),
+		ProtectedMinutes:         projection.number(totals.ProtectedMinutes, "capacity.protected_minutes"),
+		FixedBusyMinutes:         projection.number(totals.FixedBusyMinutes, "capacity.fixed_busy_minutes"),
+		PotentialCapacityMinutes: projection.number(totals.PotentialCapacityMinutes, "capacity.potential_capacity_minutes"),
+		ReserveMinutes:           projection.number(totals.ReserveMinutes, "capacity.reserve_minutes"),
+		AllocatableBudgetMinutes: projection.number(totals.AllocatableBudgetMinutes, "capacity.allocatable_budget_minutes"),
+		PlannedOccupancyMinutes:  projection.number(totals.PlannedOccupancyMinutes, "capacity.planned_occupancy_minutes"),
+		SafeSpareMinutes:         projection.number(totals.SafeSpareMinutes, "capacity.safe_spare_minutes"),
+		UnallocatedRoomMinutes:   projection.number(totals.UnallocatedRoomMinutes, "capacity.unallocated_room_minutes"),
+		TimedOccupancyMinutes:    projection.number(totals.TimedOccupancyMinutes, "capacity.timed_occupancy_minutes"),
+		DatedDemandMinutes:       projection.number(totals.DatedDemandMinutes, "capacity.dated_demand_minutes"),
+		ElapsedOccupancyMinutes:  projection.number(totals.ElapsedOccupancyMinutes, "capacity.elapsed_occupancy_minutes"),
+		DailyCapMinutes:          projection.number(totals.DailyCapMinutes, "capacity.daily_cap_minutes"),
+	}
 }
 
 func (h *connectHandler) ListAllocations(ctx context.Context, req *connect.Request[v.ListAllocationsRequest]) (*connect.Response[v.ListAllocationsResponse], error) {
@@ -52,19 +100,21 @@ func (h *connectHandler) ListAllocations(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
+	var projection wireProjection
 	out := &v.ListAllocationsResponse{}
 	for _, a := range rangeResult.Allocations {
-		out.Allocations = append(out.Allocations, toProto(a))
+		out.Allocations = append(out.Allocations, projection.allocation(a))
 	}
-	return connect.NewResponse(out), nil
+	return wireResponse(&projection, out)
 }
 
 func (h *connectHandler) CreateAllocation(ctx context.Context, req *connect.Request[v.CreateAllocationRequest]) (*connect.Response[v.CreateAllocationResponse], error) {
-	a, err := h.deps.Service.Create(ctx, d.CreateInput{WorkItemID: req.Msg.WorkItemId, LocalDate: req.Msg.LocalDate, StartMinutes: int(req.Msg.StartMinutes), DurationMinutes: int(req.Msg.DurationMinutes)})
+	a, err := h.deps.Service.Create(ctx, d.CreateInput{WorkItemID: req.Msg.WorkItemId, LocalDate: req.Msg.LocalDate, StartMinutes: int(req.Msg.StartMinutes), DurationMinutes: int(req.Msg.DurationMinutes), Dated: req.Msg.Dated, IdempotencyKey: req.Msg.IdempotencyKey})
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.CreateAllocationResponse{Allocation: toProto(a)}), nil
+	var projection wireProjection
+	return wireResponse(&projection, &v.CreateAllocationResponse{Allocation: projection.allocation(a)})
 }
 
 func (h *connectHandler) PreviewAllocation(ctx context.Context, req *connect.Request[v.PreviewAllocationRequest]) (*connect.Response[v.PreviewAllocationResponse], error) {
@@ -72,7 +122,15 @@ func (h *connectHandler) PreviewAllocation(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.PreviewAllocationResponse{Proposal: &v.PlacementProposal{Id: proposal.ID, WorkItemId: proposal.WorkItemID, LocalDate: proposal.LocalDate, State: proposal.State, StartMinutes: int32(proposal.StartMinutes), DurationMinutes: int32(proposal.DurationMinutes), Reason: proposal.Reason, BaseRevision: proposal.BaseRevision}}), nil
+	var projection wireProjection
+	out := &v.PlacementProposal{
+		Id: proposal.ID, WorkItemId: proposal.WorkItemID, LocalDate: proposal.LocalDate,
+		State: proposal.State, Reason: proposal.Reason, BaseRevision: proposal.BaseRevision,
+		StartMinutes:    projection.number(proposal.StartMinutes, "proposal.start_minutes"),
+		DurationMinutes: projection.number(proposal.DurationMinutes, "proposal.duration_minutes"),
+		SetupMinutes:    projection.number(proposal.SetupMinutes, "proposal.setup_minutes"),
+	}
+	return wireResponse(&projection, &v.PreviewAllocationResponse{Proposal: out})
 }
 
 func (h *connectHandler) ApplyAllocationProposal(ctx context.Context, req *connect.Request[v.ApplyAllocationProposalRequest]) (*connect.Response[v.ApplyAllocationProposalResponse], error) {
@@ -80,31 +138,92 @@ func (h *connectHandler) ApplyAllocationProposal(ctx context.Context, req *conne
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.ApplyAllocationProposalResponse{Allocation: toProto(a)}), nil
+	var projection wireProjection
+	return wireResponse(&projection, &v.ApplyAllocationProposalResponse{Allocation: projection.allocation(a)})
 }
 
 func (h *connectHandler) PreviewSchedule(ctx context.Context, req *connect.Request[v.PreviewScheduleRequest]) (*connect.Response[v.PreviewScheduleResponse], error) {
-	proposal, err := h.deps.Service.PreviewSchedule(ctx, d.SchedulePreviewInput{LocalDate: req.Msg.LocalDate, StartMinutes: int(req.Msg.StartMinutes), WorkItemIDs: req.Msg.WorkItemIds})
+	proposal, err := h.deps.Service.PreviewSchedule(ctx, d.SchedulePreviewInput{LocalDate: req.Msg.LocalDate, StartMinutes: int(req.Msg.StartMinutes), WorkItemIDs: req.Msg.WorkItemIds, HorizonDays: int(req.Msg.HorizonDays), WorkPolicies: schedulePoliciesFromProto(req.Msg.WorkPolicies)})
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	out := &v.ScheduleProposal{Id: proposal.ID, LocalDate: proposal.LocalDate, BaseRevision: proposal.BaseRevision, State: proposal.State, Reason: proposal.Reason}
-	for _, placement := range proposal.Placements {
-		out.Placements = append(out.Placements, &v.ProposedPlacement{WorkItemId: placement.WorkItemID, Title: placement.Title, LocalDate: placement.LocalDate, StartMinutes: int32(placement.StartMinutes), DurationMinutes: int32(placement.DurationMinutes), State: placement.State, Reason: placement.Reason})
+	var projection wireProjection
+	return wireResponse(&projection, &v.PreviewScheduleResponse{Proposal: projection.scheduleProposal(proposal)})
+}
+
+func schedulePoliciesFromProto(policies []*v.ScheduleWorkPolicy) []d.ScheduleWorkPolicy {
+	out := make([]d.ScheduleWorkPolicy, 0, len(policies))
+	for _, p := range policies {
+		out = append(out, d.ScheduleWorkPolicy{WorkItemID: p.GetWorkItemId(), MinimumChunkMinutes: int(p.GetMinimumChunkMinutes()), SetupMinutes: int(p.GetSetupMinutes())})
 	}
-	return connect.NewResponse(&v.PreviewScheduleResponse{Proposal: out}), nil
+	return out
+}
+
+func (projection *wireProjection) scheduleProposal(proposal d.ScheduleProposal) *v.ScheduleProposal {
+	out := &v.ScheduleProposal{Id: proposal.ID, LocalDate: proposal.LocalDate, HorizonEnd: proposal.HorizonEnd, BaseRevision: proposal.BaseRevision, State: proposal.State, Reason: proposal.Reason}
+	for _, placement := range proposal.Placements {
+		out.Placements = append(out.Placements, &v.ProposedPlacement{
+			WorkItemId: placement.WorkItemID, Title: placement.Title, LocalDate: placement.LocalDate,
+			State: placement.State, Reason: placement.Reason,
+			StartMinutes:    projection.number(placement.StartMinutes, "placement.start_minutes"),
+			DurationMinutes: projection.number(placement.DurationMinutes, "placement.duration_minutes"),
+			SetupMinutes:    projection.number(placement.SetupMinutes, "placement.setup_minutes"),
+		})
+	}
+	return out
 }
 
 func (h *connectHandler) ApplyScheduleProposal(ctx context.Context, req *connect.Request[v.ApplyScheduleProposalRequest]) (*connect.Response[v.ApplyScheduleProposalResponse], error) {
-	allocations, err := h.deps.Service.ApplyScheduleProposal(ctx, d.ApplyScheduleProposalInput{ProposalID: req.Msg.ProposalId, ExpectedRevision: req.Msg.ExpectedRevision, IdempotencyKey: req.Msg.IdempotencyKey})
+	allocations, err := h.deps.Service.ApplyScheduleProposal(ctx, d.ApplyScheduleProposalInput{ProposalID: req.Msg.ProposalId, ExpectedRevision: req.Msg.ExpectedRevision, IdempotencyKey: req.Msg.IdempotencyKey, SelectedWorkItemIDs: req.Msg.SelectedWorkItemIds})
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
+	var projection wireProjection
 	out := &v.ApplyScheduleProposalResponse{}
 	for _, allocation := range allocations {
-		out.Allocations = append(out.Allocations, toProto(allocation))
+		out.Allocations = append(out.Allocations, projection.allocation(allocation))
 	}
-	return connect.NewResponse(out), nil
+	return wireResponse(&projection, out)
+}
+
+func (h *connectHandler) ChangeAllocation(ctx context.Context, req *connect.Request[v.ChangeAllocationRequest]) (*connect.Response[v.ChangeAllocationResponse], error) {
+	in := d.ChangeAllocationInput{AllocationID: req.Msg.AllocationId, ExpectedRevision: req.Msg.ExpectedRevision, IdempotencyKey: req.Msg.IdempotencyKey}
+	if move := req.Msg.GetMove(); move != nil {
+		in.Move = &d.AllocationMove{LocalDate: move.LocalDate, StartMinutes: int(move.StartMinutes)}
+	}
+	if split := req.Msg.GetSplit(); split != nil {
+		in.Split = &d.AllocationSplit{LocalDate: split.LocalDate, StartMinutes: int(split.StartMinutes), DurationMinutes: int(split.DurationMinutes), SetupMinutes: int(split.SetupMinutes)}
+	}
+	in.Cancel = req.Msg.GetCancel() != nil
+	if lock := req.Msg.GetSetLock(); lock != nil {
+		in.SetLocked = &lock.Locked
+	}
+	allocations, err := h.deps.Service.ChangeAllocation(ctx, in)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	var projection wireProjection
+	out := &v.ChangeAllocationResponse{}
+	for _, a := range allocations {
+		out.Allocations = append(out.Allocations, projection.allocation(a))
+	}
+	return wireResponse(&projection, out)
+}
+
+func (h *connectHandler) UndoProposal(ctx context.Context, req *connect.Request[v.UndoProposalRequest]) (*connect.Response[v.UndoProposalResponse], error) {
+	result, err := h.deps.Service.UndoProposal(ctx, d.UndoProposalInput{ProposalID: req.Msg.ProposalId, IdempotencyKey: req.Msg.IdempotencyKey})
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	var projection wireProjection
+	out := &v.UndoProposalResponse{}
+	for _, a := range result.Allocations {
+		out.Allocations = append(out.Allocations, projection.allocation(a))
+	}
+	for _, a := range result.ReversePreview {
+		out.ReversePreview = append(out.ReversePreview, projection.allocation(a))
+	}
+	return wireResponse(&projection, out)
 }
 
 func (h *connectHandler) CarryForwardAllocation(ctx context.Context, req *connect.Request[v.CarryForwardAllocationRequest]) (*connect.Response[v.CarryForwardAllocationResponse], error) {
@@ -112,7 +231,8 @@ func (h *connectHandler) CarryForwardAllocation(ctx context.Context, req *connec
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.CarryForwardAllocationResponse{Allocation: toProto(a)}), nil
+	var projection wireProjection
+	return wireResponse(&projection, &v.CarryForwardAllocationResponse{Allocation: projection.allocation(a)})
 }
 
 func (h *connectHandler) ListRoutines(ctx context.Context, _ *connect.Request[v.ListRoutinesRequest]) (*connect.Response[v.ListRoutinesResponse], error) {
@@ -120,11 +240,12 @@ func (h *connectHandler) ListRoutines(ctx context.Context, _ *connect.Request[v.
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
+	var projection wireProjection
 	out := &v.ListRoutinesResponse{}
 	for _, routine := range routines {
-		out.Routines = append(out.Routines, routineToProto(routine))
+		out.Routines = append(out.Routines, projection.routine(routine))
 	}
-	return connect.NewResponse(out), nil
+	return wireResponse(&projection, out)
 }
 
 func (h *connectHandler) CreateRoutine(ctx context.Context, req *connect.Request[v.CreateRoutineRequest]) (*connect.Response[v.CreateRoutineResponse], error) {
@@ -132,7 +253,8 @@ func (h *connectHandler) CreateRoutine(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.CreateRoutineResponse{Routine: routineToProto(routine)}), nil
+	var projection wireProjection
+	return wireResponse(&projection, &v.CreateRoutineResponse{Routine: projection.routine(routine)})
 }
 
 func (h *connectHandler) ListRoutineOccurrences(ctx context.Context, req *connect.Request[v.ListRoutineOccurrencesRequest]) (*connect.Response[v.ListRoutineOccurrencesResponse], error) {
@@ -140,11 +262,18 @@ func (h *connectHandler) ListRoutineOccurrences(ctx context.Context, req *connec
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
+	var projection wireProjection
 	out := &v.ListRoutineOccurrencesResponse{}
 	for _, occurrence := range occurrences {
-		out.Occurrences = append(out.Occurrences, &v.RoutineOccurrence{RoutineId: occurrence.RoutineID, Title: occurrence.Title, LocalDate: occurrence.LocalDate, StartMinute: int32(occurrence.StartMinute), DurationMinutes: int32(occurrence.DurationMinutes), Kind: occurrence.Kind, Generated: occurrence.Generated})
+		out.Occurrences = append(out.Occurrences, &v.RoutineOccurrence{
+			RoutineId: occurrence.RoutineID, Title: occurrence.Title, LocalDate: occurrence.LocalDate,
+			Kind: occurrence.Kind, Generated: occurrence.Generated, StartAt: timestamppb.New(occurrence.StartAt),
+			TemporalAdjustment: occurrence.TemporalAdjustment,
+			StartMinute:        projection.number(occurrence.StartMinute, "occurrence.start_minute"),
+			DurationMinutes:    projection.number(occurrence.DurationMinutes, "occurrence.duration_minutes"),
+		})
 	}
-	return connect.NewResponse(out), nil
+	return wireResponse(&projection, out)
 }
 
 func (h *connectHandler) SkipRoutineOccurrence(ctx context.Context, req *connect.Request[v.SkipRoutineOccurrenceRequest]) (*connect.Response[v.SkipRoutineOccurrenceResponse], error) {
@@ -181,6 +310,14 @@ func (h *connectHandler) GetEvent(ctx context.Context, req *connect.Request[v.Ge
 	return connect.NewResponse(&v.GetEventResponse{Event: eventToProto(event)}), nil
 }
 
+func (h *connectHandler) GetEventCommandStatus(ctx context.Context, req *connect.Request[v.GetEventCommandStatusRequest]) (*connect.Response[v.GetEventCommandStatusResponse], error) {
+	event, err := h.deps.Events.GetByIdempotencyKey(ctx, req.Msg.IdempotencyKey)
+	if err != nil {
+		return nil, d.ToConnectError(err)
+	}
+	return connect.NewResponse(&v.GetEventCommandStatusResponse{Event: eventToProto(event)}), nil
+}
+
 func (h *connectHandler) CreateEvent(ctx context.Context, req *connect.Request[v.CreateEventRequest]) (*connect.Response[v.CreateEventResponse], error) {
 	event, err := h.deps.Events.Create(ctx, d.CreateEventInput{Event: eventFromProto(req.Msg.Event), IdempotencyKey: req.Msg.IdempotencyKey})
 	if err != nil {
@@ -214,12 +351,18 @@ func ints(values []int32) []int {
 	return out
 }
 
-func routineToProto(r d.Routine) *v.Routine {
+func (projection *wireProjection) routine(r d.Routine) *v.Routine {
 	days := make([]int32, len(r.Weekdays))
 	for i, day := range r.Weekdays {
-		days[i] = int32(day)
+		days[i] = projection.number(day, "routine.weekday")
 	}
-	return &v.Routine{Id: r.ID, Title: r.Title, Kind: r.Kind, Timezone: r.Timezone, StartDate: r.StartDate, EndDate: r.EndDate, Weekdays: days, StartMinute: int32(r.StartMinute), DurationMinutes: int32(r.DurationMinutes), FrequencyPerWeek: int32(r.FrequencyPerWeek), Revision: r.Revision, Active: r.Active}
+	return &v.Routine{
+		Id: r.ID, Title: r.Title, Kind: r.Kind, Timezone: r.Timezone, Revision: r.Revision, Active: r.Active,
+		StartDate: r.StartDate, EndDate: r.EndDate, Weekdays: days,
+		StartMinute:      projection.number(r.StartMinute, "routine.start_minute"),
+		DurationMinutes:  projection.number(r.DurationMinutes, "routine.duration_minutes"),
+		FrequencyPerWeek: projection.number(r.FrequencyPerWeek, "routine.frequency_per_week"),
+	}
 }
 
 func eventToProto(event d.Event) *v.CalendarEvent {

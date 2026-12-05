@@ -207,6 +207,33 @@
         },
         "rationale": "SQLite shared-memory sidecar."
       },
+      "generated-artwork": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "artwork",
+        "regenerable": false,
+        "sensitive": true,
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Generated meal imagery is durable personal data. The ceiling matches the primary scenario data budget; no automatic pruning is allowed."
+        },
+        "rationale": "Content-addressed artwork blobs stored by api-core/blobstore and referenced by SQLite metadata."
+      },
+      "artwork-prompt-config": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "config",
+        "subpath": "artwork-prompts.json",
+        "format": "json",
+        "regenerable": false,
+        "sensitive": false,
+        "budget": {
+          "max_bytes": "64KiB",
+          "rationale": "Operator-authored theme configuration is bounded by the prompt loader's 64 KiB limit."
+        },
+        "rationale": "Operator-editable local prompt themes used for future image quotes."
+      },
       "deployment-report": {
         "rung": "owned",
         "kind": "file",

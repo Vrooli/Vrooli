@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { useEffect, useId, useRef, useState } from "react";
 import { recordPreparedIntake, undoPreparedIntake, type PreparedIntakeReceipt } from "../../api/nutrition";
@@ -68,6 +69,7 @@ export function PreparedEatingReview({
   const heading = useId();
   const amountId = useId();
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const dialogTitle = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -221,13 +223,11 @@ export function PreparedEatingReview({
       size="sm"
       contentPadding="comfortable"
       panelClassName="prepared-eating-dialog"
-      footer={<div className="prepared-eating-dialog-actions">
-        <button type="button" className="week-quiet-button" disabled={busy} onClick={() => setTarget(undefined)}>{t(strings.actions.cancel)}</button>
-        <button type="submit" form={formId} className="week-primary-button" disabled={locked || target?.kind === "record" && !validAmount}>
-          {t(target?.kind === "undo" ? copy.confirmUndo : copy.confirmRecord)}
-        </button>
-      </div>}>
-      <form className="prepared-eating-dialog-body" id={formId} onSubmit={(event) => { event.preventDefault(); confirm(); }}>
+      footer={<OverlayActionBar className="prepared-eating-dialog-actions" label={dialogLabel} actions={[
+        { id: "cancel", label: t(strings.actions.cancel), onSelect: () => setTarget(undefined), disabled: busy },
+        { id: "confirm", label: t(target?.kind === "undo" ? copy.confirmUndo : copy.confirmRecord), onSelect: () => formRef.current?.requestSubmit(), disabled: locked || (target?.kind === "record" && !validAmount), primary: true },
+      ]} />}>
+      <form ref={formRef} className="prepared-eating-dialog-body" id={formId} onSubmit={(event) => { event.preventDefault(); confirm(); }}>
         <strong>{recipeName}</strong>
         <p>{formatShortDate(date)} · {mealSlotLabel(slotName)}</p>
         {target?.kind === "undo"

@@ -97,7 +97,7 @@
     },
     {
       "id": "request-error",
-      "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
       "setup": {
         "route": "/kitchen",
         "query": {

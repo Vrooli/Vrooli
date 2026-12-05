@@ -122,6 +122,12 @@
   padding-block-start: var(--space-2xs);
 }
 
+.week-workspace a {
+  display: inline-flex;
+  min-block-size: 44px;
+  align-items: center;
+}
+
 .week-workspace.has-calendar-rail {
   grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
   align-items: start;

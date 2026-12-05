@@ -1,6 +1,23 @@
+import { create } from "@bufbuild/protobuf";
+import type { Client } from "@connectrpc/connect";
+import {
+  DailySummarySchema,
+  GetDailySummaryResponseSchema,
+  GetReflectionResponseSchema,
+  GetWeeklySummaryResponseSchema,
+  ReviewReflectionSchema,
+  ReviewService,
+  SaveReflectionResponseSchema,
+  WeeklySummarySchema,
+} from "@vrooli/proto-types/personal-planner/v1/review/review_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const client = vi.hoisted(() => ({ getDailySummary: vi.fn(), getWeeklySummary: vi.fn(), getReflection: vi.fn(), saveReflection: vi.fn() }));
+const client = vi.hoisted(() => ({
+  getDailySummary: vi.fn<Client<typeof ReviewService>["getDailySummary"]>(),
+  getWeeklySummary: vi.fn<Client<typeof ReviewService>["getWeeklySummary"]>(),
+  getReflection: vi.fn<Client<typeof ReviewService>["getReflection"]>(),
+  saveReflection: vi.fn<Client<typeof ReviewService>["saveReflection"]>(),
+}));
 vi.mock("@connectrpc/connect", () => ({ createClient: () => client }));
 
 import { fetchAgentReadModel, fetchCalibration, fetchDailyReview, fetchGoalDrifts, fetchGoalVariances, fetchReminders, fetchReminderPreferences, fetchTodaySignals, fetchReflection, fetchWeeklyReview, fetchWin, saveReflection, saveReminderPreferences, saveWin } from "./review";
@@ -9,35 +26,35 @@ afterEach(() => vi.clearAllMocks());
 
 describe("review API transport", () => {
   it("requests the daily summary and rejects an empty response", async () => {
-    const summary = { localDate: "2026-09-19", recordedActiveMinutes: 25n } as never;
-    client.getDailySummary.mockResolvedValueOnce({ summary });
+    const summary = create(DailySummarySchema, { localDate: "2026-09-19", recordedActiveMinutes: 25n });
+    client.getDailySummary.mockResolvedValueOnce(create(GetDailySummaryResponseSchema, { summary }));
     expect(await fetchDailyReview("2026-09-19")).toBe(summary);
     expect(client.getDailySummary).toHaveBeenCalledWith({ localDate: "2026-09-19" });
-    client.getDailySummary.mockResolvedValueOnce({});
+    client.getDailySummary.mockResolvedValueOnce(create(GetDailySummaryResponseSchema));
     await expect(fetchDailyReview()).rejects.toThrow("no daily review");
   });
 
   it("requests the weekly summary and rejects an empty response", async () => {
-    const summary = { weekStartLocalDate: "2026-09-14", plannedMinutes: 120n } as never;
-    client.getWeeklySummary.mockResolvedValueOnce({ summary });
+    const summary = create(WeeklySummarySchema, { weekStartLocalDate: "2026-09-14", plannedMinutes: 120n });
+    client.getWeeklySummary.mockResolvedValueOnce(create(GetWeeklySummaryResponseSchema, { summary }));
     expect(await fetchWeeklyReview("2026-09-14")).toBe(summary);
     expect(client.getWeeklySummary).toHaveBeenCalledWith({ weekStartLocalDate: "2026-09-14" });
-    client.getWeeklySummary.mockResolvedValueOnce({});
+    client.getWeeklySummary.mockResolvedValueOnce(create(GetWeeklySummaryResponseSchema));
     await expect(fetchWeeklyReview()).rejects.toThrow("no weekly review");
   });
 
   it("reads and saves the optional reflection", async () => {
     const reflectionText = "Protect the first hour.";
-    const reflection = { localDate: "2026-09-19", text: reflectionText } as never;
-    client.getReflection.mockResolvedValueOnce({ reflection });
+    const reflection = create(ReviewReflectionSchema, { localDate: "2026-09-19", text: reflectionText });
+    client.getReflection.mockResolvedValueOnce(create(GetReflectionResponseSchema, { reflection }));
     expect(await fetchReflection("2026-09-19")).toBe(reflection);
     expect(client.getReflection).toHaveBeenCalledWith({ localDate: "2026-09-19" });
-    client.saveReflection.mockResolvedValueOnce({ reflection });
+    client.saveReflection.mockResolvedValueOnce(create(SaveReflectionResponseSchema, { reflection }));
     expect(await saveReflection({ localDate: "2026-09-19", text: reflectionText })).toBe(reflection);
     expect(client.saveReflection).toHaveBeenCalledWith({ localDate: "2026-09-19", text: reflectionText });
-    client.getReflection.mockResolvedValueOnce({});
+    client.getReflection.mockResolvedValueOnce(create(GetReflectionResponseSchema));
     await expect(fetchReflection()).rejects.toThrow("no reflection");
-    client.saveReflection.mockResolvedValueOnce({});
+    client.saveReflection.mockResolvedValueOnce(create(SaveReflectionResponseSchema));
     await expect(saveReflection({ localDate: "2026-09-19", text: reflectionText })).rejects.toThrow("no saved reflection");
   });
 

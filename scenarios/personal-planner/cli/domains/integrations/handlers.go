@@ -14,8 +14,8 @@ import (
 type handlers struct{ client vc.IntegrationsServiceClient }
 
 func newHandlers(c *cliapp.ScenarioApp) *handlers {
-	httpClient, base := cliapp.NewConnectHTTPClient(c)
-	return &handlers{client: vc.NewIntegrationsServiceClient(httpClient, base)}
+	httpClient := cliapp.NewRelativeConnectHTTPClient(c)
+	return &handlers{client: vc.NewIntegrationsServiceClient(httpClient, "")}
 }
 
 func (h *handlers) listCall(_ cliapp.OperationContext) (*v.ListConnectionsResponse, error) {

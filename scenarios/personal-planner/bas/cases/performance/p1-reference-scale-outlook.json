@@ -1,0 +1,76 @@
+{
+  "metadata": {
+    "name": "p1-reference-scale-outlook",
+    "requirement": "OT-P1-011",
+    "version": "1",
+    "description": "Measure click to current Outlook, including five acknowledged Quick Capture edits, against the routed reference dataset.",
+    "labels": {
+      "reset": "none",
+      "surface": "performance-outlook",
+      "routed_isolation": "true",
+      "requires_confirmation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "open-plan",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "metadata": {
+          "label": "Open the production Plan route on the reference dataset"
+        },
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/plan",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        }
+      }
+    },
+    {
+      "id": "day-ready",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "metadata": {
+          "label": "Wait for the desktop Day and Outlook controls"
+        },
+        "wait": {
+          "selector": ".plan-view-switcher [role=\"tab\"][aria-selected=\"true\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        }
+      }
+    },
+    {
+      "id": "measure-outlook",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "metadata": {
+          "label": "Measure one initial Outlook and five material forecast refreshes"
+        },
+        "evaluate": {
+          "expression": "(async () => {\n  const visible = (element) => Boolean(element?.getClientRects().length);\n  const wait = async (find, label, timeout = 5000) => {\n    const deadline = performance.now() + timeout;\n    for (;;) {\n      const found = find();\n      if (found) return found;\n      if (performance.now() >= deadline) throw new Error(\"Timed out: \" + label);\n      await new Promise(requestAnimationFrame);\n    }\n  };\n  const outlookRoute = await wait(() => Array.from(document.querySelectorAll('.plan-view-switcher button'))\n    .find((tab) => tab.innerText.trim() === \"Outlook\" && visible(tab)), \"Desktop Outlook tab\");\n  if (performance.getEntriesByType(\"resource\").some((item) => item.name.endsWith(\"/GetForecast\"))) {\n    throw new Error(\"Day sent a forecast request before Outlook opened\");\n  }\n  const knownWorkMinutes = () => {\n    const text = document.querySelector(\".plan-forecast-explanation small\")?.textContent;\n    const match = text?.match(/([0-9]+) min known work/);\n    return match ? Number(match[1]) : undefined;\n  };\n  const firstOutlookStart = performance.now();\n  outlookRoute.click();\n  const baseline = await wait(knownWorkMinutes, \"reference-scale baseline forecast\");\n  const firstOutlookMs = performance.now() - firstOutlookStart;\n  if (baseline < 1000) throw new Error(\"The fixed reference dataset was not visible in Outlook\");\n  const suffix = crypto.getRandomValues(new Uint32Array(2)).join(\"-\");\n  const samples = [];\n  for (let index = 0; index < 5; index++) {\n    const trigger = Array.from(document.querySelectorAll(\".global-capture-trigger, .global-capture-fab\")).find(visible);\n    if (!trigger) throw new Error(\"Quick Capture unavailable\");\n    trigger.click();\n    const form = await wait(() => document.querySelector(\"#global-capture-form\"), \"Quick Capture dialog\");\n    const title = \"Measure outlook refresh \" + suffix + \" \" + index;\n    const input = form.querySelector(\"input\");\n    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, \"value\").set.call(input, title + \" 15m\");\n    input.dispatchEvent(new Event(\"input\", { bubbles: true }));\n    const submit = await wait(() => {\n      const button = document.querySelector('[data-testid=\"global-capture-submit\"]');\n      return button && !button.disabled && button.textContent.includes(\"Capture task\") && button;\n    }, \"enabled Capture task action\");\n    const start = performance.now();\n    submit.click();\n    const saved = await wait(() => Array.from(form.querySelectorAll('[role=\"status\"]'))\n      .find((status) => status.textContent === \"Task saved: \" + title), \"durable capture acknowledgment\");\n    if (!saved) throw new Error(\"The captured task was not acknowledged\");\n    const acknowledgedMs = performance.now() - start;\n    const expected = baseline + 15 * (index + 1);\n    await wait(() => knownWorkMinutes() === expected, \"Outlook with \" + expected + \" known work minutes\");\n    const updatedMs = performance.now() - start;\n    samples.push({ acknowledgedMs, updatedMs, knownWorkMinutes: expected });\n    const done = document.querySelector('[data-testid=\"global-capture-submit\"]');\n    if (!done?.textContent.includes(\"Done\")) throw new Error(\"Capture completion unavailable\");\n    done.click();\n    await wait(() => !document.querySelector(\"#global-capture-form\"), \"Quick Capture closed\");\n  }\n  const forecastRequests = performance.getEntriesByType(\"resource\").filter((item) => item.name.endsWith(\"/GetForecast\")).length;\n  if (forecastRequests !== 6) throw new Error(\"Expected one initial and five material-edit forecast requests, got \" + forecastRequests);\n  return { baseline, firstOutlookMs, samples, forecastRequests, budgetMs: 5000,\n    clock: \"local Chromium performance.now from real action click to current Outlook render\" };\n})()",
+          "store_result": "planner_reference_scale_outlook"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-plan-to-day-ready",
+      "source": "open-plan",
+      "target": "day-ready"
+    },
+    {
+      "id": "edge-day-ready-to-measure-outlook",
+      "source": "day-ready",
+      "target": "measure-outlook"
+    }
+  ]
+}

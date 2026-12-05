@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Optional bounded image generation through the platform image capability: Off by default, quoted, budget-reserved, deduplicated, reviewable jobs.",
+    "description": "Optional bounded image generation for the single local install: Off by default, quoted, budget-reserved, deduplicated, reviewable jobs.",
     "module": "image-generation",
     "prd_ref": "PRD.md",
     "priority": "P1",
@@ -67,7 +67,7 @@
       "prd_ref": "OT-P1-007",
       "category": "automation",
       "criticality": "P1",
-      "description": "The scenario should reserve budget atomically before dispatch, count settled use plus outstanding reservations and maximum attempt cost, settle or release each reservation exactly once, hold unknown usage conservatively, and deduplicate by workspace, recipe visual revision, photo hash, scene version, appearance, composition, provider configuration, prompt version, and output parameters.",
+      "description": "The scenario should reserve the local install's generation budget atomically before dispatch, count settled use plus outstanding reservations and maximum attempt cost, settle or release each reservation exactly once, hold unknown usage conservatively, and deduplicate by local dataset, recipe visual revision, photo hash, scene version, appearance, composition, provider configuration, prompt version, and output parameters.",
       "tags": [
         "generation",
         "budget",

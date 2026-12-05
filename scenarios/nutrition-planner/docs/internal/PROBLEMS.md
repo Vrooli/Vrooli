@@ -47,19 +47,33 @@ Use this shape so entries are scannable. Append newest at the bottom.
 ```
 
 ## Entries
-### 2026-12-03 — Meal media and generation provenance are not fully portable
+### 2026-12-03 — Historical bundled-image provenance remains incomplete
 
-**Symptom:** Generated artwork and captured recipe-source images are stored as SQLite BLOBs, while structured workspace exports explicitly omit artwork/attachments. The generation prompt is composed in code without a stored prompt-template version, and the media records do not yet provide the complete provenance described by the data contract. The local workspace owner check also does not establish multi-user isolation for a shared deployment.
+**Symptom:** Fourteen checked-in WebP renditions are attributed to ImageGen, but most have no verifiable per-image prompt, model version, reference hashes, or reported cost. Those fields are explicitly marked unknown. New in-app jobs pin the rendered prompt and JSON theme snapshot. Generated artwork and retained recipe-import source images use local content-addressed DataDir blobs.
 
-**Root cause:** `artwork_jobs.content` and `meal_capture_imports.source_image` hold image bytes in domain tables; the portability manifest lists artwork as omitted; `artwork.buildPrompt` has hard-coded composition/lighting strings; the local runtime uses `LocalOwnerSubject` without a declared authenticated principal.
+**Root cause:** Historical image-generation receipts were not retained. Structured JSON transfer intentionally omits image bytes; the complete stopped-service full backup includes SQLite, DataDir, and ConfigDir with a per-file integrity manifest.
 
-**Workaround:** Keep the existing SQLite database intact. Treat its workspace export as structured-data portability with explicit media omissions; do not treat workspace IDs as an access-control boundary on a shared instance. Image generation remains an optional Image Tools capability routed through ai-gateway, with credentials owned outside Nooch.
+**Workaround:** Use `scripts/full-backup.py` for complete local recovery and treat JSON transfer as structured-data portability only. New artwork uses Image Tools' local-only typed API; Nooch does not call AI Gateway directly or store provider credentials.
 
-**Real fix:** Keep curated public assets versioned and bundled; move private originals and generated renditions behind the scenario's media/blob-store domain using `api-core/storage` filesystem storage for local installs and a compatible blob backend where deployment needs it. Store ownership, content hash, media metadata, recipe revision, theme/scene version, prompt version and exact rendered prompt in domain-owned metadata/job records. Define versioned structured prompt templates and bounded theme values; archive selected private media with hash-checked staged restore. Establish the authentication profile before claiming shared multi-user privacy. Refresh the stale DATA/SEAMS snapshots against current code.
+**Real fix:** Recover historical bundled-image provenance only from verifiable receipts; keep unrecoverable fields explicitly unknown. No multi-user auth or workspace privacy layer is in scope for this single-person local app.
 
 **Owner:** nutrition-planner.
 
-**Refs:** `api/internal/artwork/schema.sql`, `api/internal/artwork/service.go`, `api/internal/assistance/schema.sql`, `api/internal/portability/history.go`, `api/internal/portability/export.go`, `docs/concepts/DATA.md`, `docs/internal/SEAMS.md`, `docs/internal/SECURITY.md`, `.vrooli/service.json`.
+**Refs:** `ui/src/features/media/starterArtwork.ts`, `api/internal/artwork/prompt_config.go`, `api/internal/assistance/import_store.go`, `api/internal/portability/history.go`, `api/internal/portability/export.go`, `scripts/full-backup.py`, `docs/concepts/DATA.md`, `docs/concepts/MEDIA.md`, `.vrooli/service.json`.
+
+### RESOLVED 2026-12-04 — Multiple legacy local datasets need a recovery path
+
+**Symptom:** After upgrade, the API serves only the newest non-demo dataset. Records in additional preexisting personal datasets remain in SQLite but cannot be reached through normal UI or CLI operations.
+
+**Root cause:** The single-person product deliberately removes dataset selection, while prior installs could create multiple local workspaces. Startup preserves their rows and migrates their owner identities, but does not merge datasets whose plans, profiles, and dated histories may conflict.
+
+**Resolution:** Normal API operations remain bound to one local dataset. After a full backup, the operator can select a preserved local dataset for recovery through `<ConfigDir>/active-dataset.json`, restart, and inspect/export it through normal app flows. No dataset merge or deletion occurs.
+
+**Verification:** `TestLocalRecoverySelectionOpensOnlyTheRequestedExistingDataset`, `TestLoadActiveDatasetIDIsStrictAndOptional`, and the recovery instructions in [RUNBOOK.md](../operations/RUNBOOK.md#backup-and-restore). Full-install backup still supplies exact database and media restoration.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `api/internal/workspace/active_dataset_config.go`, `api/internal/workspace/service.go`, `api/main.go`, `docs/concepts/DATA.md`, `docs/operations/RUNBOOK.md`.
 
 ### 2026-09-18 — PRD was authored directly, not through the business-health wizard
 
@@ -202,7 +216,7 @@ a migration handoff with a planned retirement path back into
 Test Genie run `20261201-061811-6b9b5c89` passed unit, storage, portability, performance, business and experience-contract. The terminal verdict is `FAIL`. The phase receipt distinguishes failed, unavailable, skipped, and not-evaluated evidence. Use the Test Genie run ID for the original receipts and `/tmp/nooch-release-gates/acceptance-crosswalk.md` for case-level coverage.
 
 - Documentation reported 198 frozen research or approved design reference findings. Active documentation repairs passed the separate link, heading, and CLI checks. The provider still scans the archival paths. A provenance-aware review needs to keep the live visual acceptance index in scope. [Documentation triage](/tmp/nooch-release-gates/docs-repair/REPORT.md)
-- The security recheck eliminated the active planner finding. Thirty candidate secret detections in the frozen design snapshot and one deterministic random-number finding in an ignored historical research capture remain. The source material needs review by its owner before any redacted replacement or retention decision. [Redacted security evidence](/tmp/nooch-release-gates/security-repair/REPORT.md)
+- The security recheck eliminated the active planner finding. It found 30 candidate secret detections in the frozen design snapshot and one deterministic random-number finding in an ignored historical research capture. On 2026-12-04, the operator authorized removing volatile image URL query credentials from the local snapshot while retaining its document structure; the handoff manifest now records the redaction and updated SHA-256. The historical run's finding remains accurate for its original tree digest. [Redacted security evidence](/tmp/nooch-release-gates/security-repair/REPORT.md)
 - Corrected Calendar and Artwork REST payload declarations removed three protobuf errors. Three protobuf placement findings concern already published V1 names. `PreparedCoverageGroup` belongs in a shared domain at a compatible versioned boundary. The Catalog and curated recipe types expose their existing domain owners. [Protobuf compatibility findings](/tmp/nooch-release-gates/proto-repair/REPORT.md)
 - Program Runtime's empty portfolio aggregate returned a nullable sum. The owner query now returns zero counts and the mounted provider passed Nooch validation. The live provider still needs the repaired build. [Program Runtime repair](/tmp/nooch-release-gates/programs-repair/REPORT.md)
 - The comprehensive catalog admitted the Landing Page Business Suite Stripe phase for Nooch. Its receipt reported 12 test catalog verification reads, zero catalog changes, and unknown payment outcomes. The owner descriptor and service now enforce phase scope in source. The existing running Test Genie loaded the earlier descriptor. [Redacted phase receipt](/tmp/nooch-release-gates/stripe-nonowner-receipt.json) · [Source applicability regression](/tmp/nooch-release-gates/stripe-descriptor-tests.log)
@@ -212,7 +226,7 @@ Test Genie run `20261201-061811-6b9b5c89` passed unit, storage, portability, per
 Fresh Test Genie run `20261201-122050-8a72b944` used the current 30-phase catalog after the Test Genie lifecycle refresh. **23 passed, four failed, one skipped, and two were not evaluated.** Unit, dependencies, quality, docs, performance, business, experience-contract, storage, programs, proto, AI conformance, branding, and the other local gates passed. The LPBS Stripe phase was correctly `not_applicable` for Nooch.
 
 - `workflow` failed seven BAS cases because workflow execution requires an authenticated BAS account. The execution receipt is `effbc2ab-b882-4a8a-abda-5b0f8cbd57ee`; no account was added or configured.
-- `security` remains failed with 30 redacted Gitleaks matches in the preserved, hash-pinned `docs/reference/selected-2026-10-03/selected-dossier-native-snapshot.json:1`, 12 advisory warnings, and 184 informational findings. Current Gosec code findings are cleared, including those inside retained source archives. Gitleaks scanning remains active. Do not rewrite the pinned snapshot without its owner’s disposition.
+- `security` was failed in this 2026-12-01 run with 30 redacted Gitleaks matches in the then hash-pinned `docs/reference/selected-2026-10-03/selected-dossier-native-snapshot.json:1`, 12 advisory warnings, and 184 informational findings. On 2026-12-04 the operator authorized redacting expired and credential-bearing image URL query parameters; the snapshot's updated hash and retained structure are recorded in `nooch-selected-handoff-manifest.json`. Gitleaks scanning remains active.
 - `channel-conformance` and `launch-video-media` are provider-unavailable. `experience` and `credential-leak-proof` are not evaluated because runtime evidence depends on BAS. Static UI health now has zero errors for the repaired API-base resolver and Week Prep shell findings; its full run records 155 warnings and 174 infos.
 - Architecture was skipped. The refreshed run’s exact terminal summary is retained at `/tmp/nooch-final2-findings.json`; per-phase artifacts remain cataloged by run ID.
 

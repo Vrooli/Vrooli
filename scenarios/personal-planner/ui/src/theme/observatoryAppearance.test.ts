@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appearanceAt, parseClock, readSceneryPreferences, readTransitionMinutes, useSampledSceneColors } from "./observatoryAppearance";
 
 afterEach(() => {
@@ -50,7 +50,7 @@ describe("observatory appearance transitions", () => {
     let missingContexts = 1;
     let imageLoads = 0;
     let activeColor: [number, number, number] = [0, 0, 0];
-    const dayURL = "/public/scenes/day-panorama.webp";
+    const dayURL = "public/scenes/day-panorama.webp";
 
     class FakeImage {
       crossOrigin: string | null = null;
@@ -80,11 +80,12 @@ describe("observatory appearance transitions", () => {
     let drawCalls = 0;
     let readCalls = 0;
     const context = {
-      drawImage: vi.fn((image: FakeImage) => {
+      drawImage: vi.fn((image: CanvasImageSource) => {
+        if (!(image instanceof FakeImage)) throw new Error("Expected the scene sampling image fixture");
         drawCalls += 1;
         activeColor = image.src === dayURL ? [40, 50, 60] : [10, 20, 30];
       }),
-      getImageData: vi.fn(() => {
+      getImageData: vi.fn((): ImageData => {
         readCalls += 1;
         const data = new Uint8ClampedArray(32 * 8 * 4);
         for (let index = 0; index < data.length; index += 4) {
@@ -93,18 +94,22 @@ describe("observatory appearance transitions", () => {
           data[index + 2] = activeColor[2];
           data[index + 3] = 255;
         }
-        return { data };
+        return { data, width: 32, height: 8, colorSpace: "srgb" };
       }),
-    } as unknown as CanvasRenderingContext2D;
+    } satisfies Pick<CanvasRenderingContext2D, "drawImage" | "getImageData">;
 
     vi.stubGlobal("Image", FakeImage);
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => {
+    const originalContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
+    if (!originalContext) throw new Error("Canvas context is unavailable in the DOM fixture");
+    onTestFinished(() => { Object.defineProperty(HTMLCanvasElement.prototype, "getContext", originalContext); });
+    const getContext = vi.fn(() => {
       if (missingContexts > 0) {
         missingContexts -= 1;
         return null;
       }
       return context;
     });
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { ...originalContext, value: getContext });
 
     const firstFailedSample = await import("./observatoryAppearance").then(({ sampleSceneAsset }) => sampleSceneAsset(dayURL));
     expect(firstFailedSample).toEqual({});

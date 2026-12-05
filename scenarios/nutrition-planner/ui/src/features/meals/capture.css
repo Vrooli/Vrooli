@@ -539,10 +539,6 @@
 .meals-filters button {
   min-block-size: 44px;
 }
-.meals-search:focus-within {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 3px;
-}
 @media (min-width: 861px) {
   .capture-workspace[data-draft-review="true"] .capture-review-method {
     grid-area: 1 / 2 / 2 / 3;

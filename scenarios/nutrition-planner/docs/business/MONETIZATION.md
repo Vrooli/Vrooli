@@ -1,5 +1,7 @@
 # Monetization — Nutrition Planner
 
+> Historical planning material only. D-046 defines Nooch as a single-person local install; commercial readiness and monetization are not current product requirements.
+
 This document records how the scenario could create revenue or support
 a monetizable Vrooli capability. Keep it honest: `not-applicable` is
 better than inventing a commercial story.

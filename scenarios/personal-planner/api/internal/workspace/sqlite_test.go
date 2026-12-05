@@ -37,6 +37,7 @@ func workspaceTestDB(t *testing.T) *sql.DB {
 	return db
 }
 
+// [REQ:PLAN-P0-001]
 func TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner(t *testing.T) {
 	db := workspaceTestDB(t)
 	repo := NewSQLiteRepository(db, schedule.System())

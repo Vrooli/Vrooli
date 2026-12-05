@@ -156,6 +156,17 @@ describe("locale catalogs", () => {
     }
   });
 
+  it("user-facing copy avoids multi-person and account language for local personal data", () => {
+    const misalignedLanguage = /\b(?:workspace|account|owner|household)\b|ワークスペース|作業スペース|アカウント|所有者|世帯|家庭|家族|مساحة العمل|مساحة عمل|الأسرة|للأسرة|حساب التغذية الشخصي/i;
+    for (const [locale, catalog] of Object.entries(catalogs)) {
+      const flat = flatten(catalog);
+      for (const [key, value] of Object.entries(flat)) {
+        if (key === "manualGroceries.aisles.household") continue; // A grocery aisle, not a user or nutrition profile.
+        expect(value, `${locale}.json string '${key}' should use single-person local-data language`).not.toMatch(misalignedLanguage);
+      }
+    }
+  });
+
   it("every locale's strings are actual strings (not arrays/objects/null)", () => {
     for (const [locale, catalog] of Object.entries(catalogs)) {
       const flat = flatten(catalog);

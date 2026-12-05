@@ -24,3 +24,11 @@ CREATE TABLE IF NOT EXISTS forecast_change_records (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_forecast_changes_subject_created ON forecast_change_records(subject, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS forecast_snapshot_accounting (
+  snapshot_id TEXT PRIMARY KEY REFERENCES forecast_snapshots(id),
+  known_work_minutes INTEGER NOT NULL,
+  covered_work_minutes INTEGER NOT NULL,
+  available_minutes INTEGER NOT NULL,
+  provider_freshness TEXT NOT NULL
+);

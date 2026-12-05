@@ -1,4 +1,5 @@
-const CACHE_NAME = "personal-planner-app-shell-v1";
+const CACHE_PREFIX = `personal-planner-app-shell:${self.registration.scope}:`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_SHELL_URLS = ["./", "./public/site.webmanifest", "./public/logo.svg"];
 
 self.addEventListener("install", (event) => {
@@ -13,7 +14,8 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+        Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+          .map((name) => caches.delete(name)))
       )
       .then(() => self.clients.claim())
   );
@@ -21,14 +23,18 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+  if (request.method !== "GET" || !request.url.startsWith(self.registration.scope)) return;
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("./").then((response) => response || Response.error()))
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match("./")) || Response.error();
+      })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
+    caches.open(CACHE_NAME).then((cache) => cache.match(request)).then((cached) => cached || fetch(request))
   );
 });

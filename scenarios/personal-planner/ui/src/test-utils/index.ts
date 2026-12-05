@@ -66,7 +66,6 @@ export function renderWithProviders(ui: ReactElement, options: ProviderRenderOpt
     ? createElement(MemoryRouter, {
       initialEntries: routerEntries ?? initialEntries ?? [route ?? "/"],
       initialIndex,
-      future: { v7_startTransition: true, v7_relativeSplatPath: true },
     }, theme(children))
     : theme(children);
   return renderWithBaseProviders(ui, { ...shared, withoutRouter: true, i18n, extraProviders });

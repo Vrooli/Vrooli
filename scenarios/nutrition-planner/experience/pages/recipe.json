@@ -97,7 +97,7 @@
     },
     {
       "id": "request-error",
-      "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
       "setup": {
         "route": "/recipes/:id/revisions/:revision",
         "query": {
@@ -127,7 +127,7 @@
     },
     {
       "id": "empty",
-      "description": "The recipe id does not resolve in this workspace; a not-found state offers Back to meals and reveals nothing about other workspaces.",
+      "description": "The recipe id does not resolve in saved data; a not-found state offers Back to meals.",
       "setup": {
         "route": "/recipes/:id/revisions/:revision",
         "query": {

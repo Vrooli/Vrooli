@@ -1,0 +1,56 @@
+package search
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/endpoints"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/schedule"
+
+	"personal-planner/internal/httpx"
+	"personal-planner/internal/module"
+	"personal-planner/internal/search"
+	"personal-planner/internal/workspaceaccess"
+)
+
+const Path = "/api/v1/search"
+
+var Endpoints = []module.EndpointDescriptor{{
+	ID: "search_workspace_titles", Method: http.MethodGet, Path: Path,
+	Summary: "Search the current private workspace's visible titles", Category: "search",
+	RESTException: &module.RESTException{
+		Reason: endpoints.RESTReasonBrowserSurface,
+		Note:   "Same-origin Planner navigation projection with no agent or shared-view entry point.",
+	},
+}}
+
+func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
+	return module.Module{Name: "search", Endpoints: Endpoints, Mount: func(router *mux.Router) {
+		router.HandleFunc(Path, func(w http.ResponseWriter, request *http.Request) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			ctx := request.Context()
+			principal, _ := identity.PrincipalFromContext(ctx)
+			owner := principal.OwnerSubject()
+			if _, err := workspaceaccess.RequestKey(ctx, request.Header); err != nil || owner == "" {
+				httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthenticated, "open your private workspace to search")
+				return
+			}
+			query := request.URL.Query().Get("q")
+			if !search.ValidQuery(query) {
+				httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "enter a shorter title search")
+				return
+			}
+			results, err := search.Titles(ctx, db, owner, query, clock.Now())
+			if err != nil {
+				logger.Printf("planner title search: %v", err)
+				httpx.WriteError(w, http.StatusInternalServerError, "internal", "workspace search is unavailable")
+				return
+			}
+			apihttp.WriteJSONResponse(w, http.StatusOK, results)
+		}).Methods(http.MethodGet)
+	}}
+}

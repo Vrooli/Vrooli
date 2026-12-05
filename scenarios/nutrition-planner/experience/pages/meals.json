@@ -97,7 +97,7 @@
     },
     {
       "id": "request-error",
-      "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
       "setup": {
         "route": "/meals",
         "query": {
@@ -320,6 +320,12 @@
     }
   ],
   "claims": [
+    {
+      "id": "routine-capture-recovery",
+      "type": "manual-review",
+      "statement": "A failed routine save explains the failure in the capture view, preserves the reviewed meals, and allows a retry without duplicating a meal already saved during that attempt.",
+      "tier": "manual"
+    },
     {
       "id": "add-meal-dominant",
       "type": "single-dominant-action",

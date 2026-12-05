@@ -4,11 +4,11 @@
   "schemaVersion": "1.0.0",
   "page": {
     "id": "nutrition",
-    "title": "Nutrition (retired)",
+    "title": "Targets and supplements",
     "routes": [
       "/nutrition"
     ],
-    "purpose": "Retired as a primary route by decision D-031. Nutrition analysis now lives in the Week Nutrition view, the Today overview, and the recipe Nutrition tab; targets and supplements live in Kitchen Preferences.",
+    "purpose": "A secondary destination for managing nutrition targets and supplement schedules. Daily and weekly analysis also appears in Today and Week, with recipe-specific nutrition on the recipe page.",
     "prd_refs": [
       "OT-P0-010"
     ]
@@ -63,7 +63,7 @@
     },
     {
       "id": "request-error",
-      "description": "The request failed; the reason and the next action are stated, pending edits are kept, and nothing is edited against a fake empty account.",
+      "description": "The request failed; the reason and next action are stated, pending edits are kept, and saved data is never presented as empty.",
       "setup": {
         "route": "/nutrition",
         "query": {

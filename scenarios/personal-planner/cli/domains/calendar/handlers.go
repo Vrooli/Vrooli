@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"os"
 	"strconv"
 	"strings"
 
@@ -13,41 +11,25 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 	vc "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar/calendar_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type handlers struct {
 	client      vc.CalendarServiceClient
 	eventClient calendarEventRPC
-	httpClient  connect.HTTPClient
-	apiBase     string
 }
 
 func newHandlers(c *cliapp.ScenarioApp) *handlers {
-	httpClient, base := cliapp.NewConnectHTTPClient(c)
-	if os.Getenv(testModeEnv) == "1" {
-		httpClient = testModeHTTPClient{HTTPClient: httpClient}
-	}
-	client := vc.NewCalendarServiceClient(httpClient, base)
-	return &handlers{client: client, eventClient: client, httpClient: httpClient, apiBase: base}
+	client := vc.NewCalendarServiceClient(cliapp.NewRelativeConnectHTTPClient(c), "")
+	return &handlers{client: client, eventClient: client}
 }
 
 type calendarEventRPC interface {
 	ListEvents(context.Context, *connect.Request[v.ListEventsRequest]) (*connect.Response[v.ListEventsResponse], error)
+	GetEventCommandStatus(context.Context, *connect.Request[v.GetEventCommandStatusRequest]) (*connect.Response[v.GetEventCommandStatusResponse], error)
 	GetEvent(context.Context, *connect.Request[v.GetEventRequest]) (*connect.Response[v.GetEventResponse], error)
 	CreateEvent(context.Context, *connect.Request[v.CreateEventRequest]) (*connect.Response[v.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[v.UpdateEventRequest]) (*connect.Response[v.UpdateEventResponse], error)
-}
-
-type testModeHTTPClient struct{ connect.HTTPClient }
-
-func (c testModeHTTPClient) Do(req *http.Request) (*http.Response, error) {
-	clone := req.Clone(req.Context())
-	clone.Header = req.Header.Clone()
-	if clone.Header == nil {
-		clone.Header = make(http.Header)
-	}
-	clone.Header.Set("X-Vrooli-Test-Mode", "1")
-	return c.HTTPClient.Do(clone)
 }
 
 func (h *handlers) listRoutinesCall(_ cliapp.OperationContext) (*v.ListRoutinesResponse, error) {
@@ -67,22 +49,22 @@ func (h *handlers) createRoutineCall(c cliapp.OperationContext) (*v.CreateRoutin
 	if err != nil {
 		return nil, fmt.Errorf("weekdays-json must be a JSON array: %w", err)
 	}
-	start, err := parseIntFlag(c, "start-minute")
+	start, err := parseInt32Flag(c, "start-minute")
 	if err != nil {
 		return nil, err
 	}
-	duration, err := parseIntFlag(c, "duration-minutes")
+	duration, err := parseInt32Flag(c, "duration-minutes")
 	if err != nil {
 		return nil, err
 	}
-	frequency := 1
+	var frequency int32 = 1
 	if strings.TrimSpace(c.Flag("frequency-per-week")) != "" {
-		frequency, err = parseIntFlag(c, "frequency-per-week")
+		frequency, err = parseInt32Flag(c, "frequency-per-week")
 		if err != nil {
 			return nil, err
 		}
 	}
-	response, err := h.client.CreateRoutine(context.Background(), connect.NewRequest(&v.CreateRoutineRequest{Title: c.Flag("title"), Kind: c.Flag("kind"), Timezone: c.Flag("timezone"), StartDate: c.Flag("start-date"), EndDate: c.Flag("end-date"), Weekdays: weekdays, StartMinute: int32(start), DurationMinutes: int32(duration), FrequencyPerWeek: int32(frequency)}))
+	response, err := h.client.CreateRoutine(context.Background(), connect.NewRequest(&v.CreateRoutineRequest{Title: c.Flag("title"), Kind: c.Flag("kind"), Timezone: c.Flag("timezone"), StartDate: c.Flag("start-date"), EndDate: c.Flag("end-date"), Weekdays: weekdays, StartMinute: start, DurationMinutes: duration, FrequencyPerWeek: frequency}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("create routine", err, nil)
 	}
@@ -94,11 +76,11 @@ func (h *handlers) createRoutineReport(_ cliapp.OperationContext, response *v.Cr
 }
 
 func (h *handlers) carryForwardCall(c cliapp.OperationContext) (*v.CarryForwardAllocationResponse, error) {
-	start, err := parseIntFlag(c, "start-minute")
+	start, err := parseInt32Flag(c, "start-minute")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.CarryForwardAllocation(context.Background(), connect.NewRequest(&v.CarryForwardAllocationRequest{AllocationId: c.Flag("allocation-id"), TargetLocalDate: c.Flag("target-date"), StartMinutes: int32(start)}))
+	response, err := h.client.CarryForwardAllocation(context.Background(), connect.NewRequest(&v.CarryForwardAllocationRequest{AllocationId: c.Flag("allocation-id"), TargetLocalDate: c.Flag("target-date"), StartMinutes: start}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("carry forward allocation", err, nil)
 	}
@@ -110,15 +92,15 @@ func (h *handlers) carryForwardReport(_ cliapp.OperationContext, response *v.Car
 }
 
 func (h *handlers) previewPlacementCall(c cliapp.OperationContext) (*v.PreviewAllocationResponse, error) {
-	start, err := parseIntFlag(c, "start-minute")
+	start, err := parseInt32Flag(c, "start-minute")
 	if err != nil {
 		return nil, err
 	}
-	duration, err := parseIntFlag(c, "duration-minutes")
+	duration, err := parseInt32Flag(c, "duration-minutes")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.PreviewAllocation(context.Background(), connect.NewRequest(&v.PreviewAllocationRequest{WorkItemId: c.Flag("work-item-id"), LocalDate: c.Flag("date"), StartMinutes: int32(start), DurationMinutes: int32(duration)}))
+	response, err := h.client.PreviewAllocation(context.Background(), connect.NewRequest(&v.PreviewAllocationRequest{WorkItemId: c.Flag("work-item-id"), LocalDate: c.Flag("date"), StartMinutes: start, DurationMinutes: duration}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("preview placement", err, nil)
 	}
@@ -130,15 +112,19 @@ func (h *handlers) previewPlacementReport(_ cliapp.OperationContext, response *v
 	if proposal == nil {
 		return cliapp.ListReport{Summary: []string{"No placement proposal returned."}}
 	}
-	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Placement %s: %s", proposal.State, proposal.Reason)}, ResultsHeading: "Proposed placement", Results: []string{fmt.Sprintf("%s %02d:%02d for %dm", proposal.LocalDate, proposal.StartMinutes/60, proposal.StartMinutes%60, proposal.DurationMinutes)}}
+	placement := fmt.Sprintf("%s %02d:%02d for %dm", proposal.LocalDate, proposal.StartMinutes/60, proposal.StartMinutes%60, proposal.DurationMinutes)
+	if proposal.SetupMinutes > 0 {
+		placement += fmt.Sprintf(" + %dm setup", proposal.SetupMinutes)
+	}
+	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Placement %s: %s", proposal.State, proposal.Reason)}, ResultsHeading: "Proposed placement", Results: []string{placement}}
 }
 
 func (h *handlers) applyPlacementCall(c cliapp.OperationContext) (*v.ApplyAllocationProposalResponse, error) {
-	revision, err := parseIntFlag(c, "revision")
+	revision, err := parseInt64Flag(c, "revision")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.ApplyAllocationProposal(context.Background(), connect.NewRequest(&v.ApplyAllocationProposalRequest{ProposalId: c.Flag("proposal-id"), ExpectedRevision: int64(revision), IdempotencyKey: c.Flag("idempotency-key")}))
+	response, err := h.client.ApplyAllocationProposal(context.Background(), connect.NewRequest(&v.ApplyAllocationProposalRequest{ProposalId: c.Flag("proposal-id"), ExpectedRevision: revision, IdempotencyKey: c.Flag("idempotency-key")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("apply placement proposal", err, nil)
 	}
@@ -149,16 +135,45 @@ func (h *handlers) applyPlacementReport(_ cliapp.OperationContext, response *v.A
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Applied placement %q at %s %02d:%02d for %dm.", response.Allocation.Title, response.Allocation.LocalDate, response.Allocation.StartMinutes/60, response.Allocation.StartMinutes%60, response.Allocation.DurationMinutes)}, NextCommand: []string{"`calendar routines` — inspect related planning state"}}
 }
 
-func (h *handlers) previewScheduleCall(c cliapp.OperationContext) (*v.PreviewScheduleResponse, error) {
-	start, err := parseIntFlag(c, "start-minute")
+func schedulePreviewFlags(c cliapp.OperationContext, maxDays int32) (*v.PreviewScheduleRequest, error) {
+	start, err := parseInt32Flag(c, "start-minute")
 	if err != nil {
 		return nil, err
+	}
+	if start < 0 || start >= 1440 {
+		return nil, fmt.Errorf("start-minute must be within the day")
 	}
 	var ids []string
 	if err := json.Unmarshal([]byte(c.Flag("work-items-json")), &ids); err != nil {
 		return nil, fmt.Errorf("work-items-json must be a JSON array: %w", err)
 	}
-	response, err := h.client.PreviewSchedule(context.Background(), connect.NewRequest(&v.PreviewScheduleRequest{LocalDate: c.Flag("date"), StartMinutes: int32(start), WorkItemIds: ids}))
+	var horizon int32
+	if c.Flag("horizon-days") != "" {
+		horizon, err = parseInt32Flag(c, "horizon-days")
+		if err != nil {
+			return nil, err
+		}
+		if horizon < 1 || horizon > maxDays {
+			return nil, fmt.Errorf("horizon-days must be between 1 and %d", maxDays)
+		}
+	}
+	request := &v.PreviewScheduleRequest{LocalDate: c.Flag("date"), StartMinutes: start, WorkItemIds: ids, HorizonDays: horizon}
+	if raw := c.Flag("work-policies-json"); raw != "" {
+		var policies v.PreviewScheduleRequest
+		if err := protojson.Unmarshal([]byte(`{"workPolicies":`+raw+`}`), &policies); err != nil {
+			return nil, fmt.Errorf("work-policies-json must be a JSON array of work policies: %w", err)
+		}
+		request.WorkPolicies = policies.WorkPolicies
+	}
+	return request, nil
+}
+
+func (h *handlers) previewScheduleCall(c cliapp.OperationContext) (*v.PreviewScheduleResponse, error) {
+	request, err := schedulePreviewFlags(c, 28)
+	if err != nil {
+		return nil, err
+	}
+	response, err := h.client.PreviewSchedule(context.Background(), connect.NewRequest(request))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("preview schedule", err, nil)
 	}
@@ -171,18 +186,36 @@ func (h *handlers) previewScheduleReport(_ cliapp.OperationContext, response *v.
 		return cliapp.ListReport{Summary: []string{"No schedule proposal returned."}}
 	}
 	results := make([]string, len(proposal.Placements))
+	multiDay := proposal.HorizonEnd != "" && proposal.HorizonEnd != proposal.LocalDate
 	for i, placement := range proposal.Placements {
-		results[i] = fmt.Sprintf("%s %02d:%02d %dm %s (%s)", placement.LocalDate, placement.StartMinutes/60, placement.StartMinutes%60, placement.DurationMinutes, placement.Title, placement.State)
+		if placement.State != "feasible" {
+			results[i] = fmt.Sprintf("%s (%s): %s", placement.Title, placement.State, placement.Reason)
+		} else {
+			results[i] = fmt.Sprintf("%s %02d:%02d %dm %s (%s)", placement.LocalDate, placement.StartMinutes/60, placement.StartMinutes%60, placement.DurationMinutes, placement.Title, placement.State)
+			if placement.SetupMinutes > 0 {
+				results[i] += fmt.Sprintf(" + %dm setup", placement.SetupMinutes)
+			}
+		}
 	}
-	return cliapp.ListReport{Summary: []string{fmt.Sprintf("Schedule %s: %s", proposal.State, proposal.Reason)}, ResultsHeading: "Proposed sessions", Results: results}
+	summary := []string{fmt.Sprintf("Schedule %s: %s", proposal.State, proposal.Reason)}
+	if multiDay {
+		summary = append(summary, fmt.Sprintf("Range: %s through %s.", proposal.LocalDate, proposal.HorizonEnd))
+	}
+	return cliapp.ListReport{Summary: summary, ResultsHeading: "Proposed sessions", Results: results}
 }
 
 func (h *handlers) applyScheduleCall(c cliapp.OperationContext) (*v.ApplyScheduleProposalResponse, error) {
-	revision, err := parseIntFlag(c, "revision")
+	revision, err := parseInt64Flag(c, "revision")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.ApplyScheduleProposal(context.Background(), connect.NewRequest(&v.ApplyScheduleProposalRequest{ProposalId: c.Flag("proposal-id"), ExpectedRevision: int64(revision), IdempotencyKey: c.Flag("idempotency-key")}))
+	var selected []string
+	if raw := c.Flag("selected-work-items-json"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &selected); err != nil || len(selected) == 0 {
+			return nil, fmt.Errorf("selected-work-items-json must be a nonempty JSON array of work item ids")
+		}
+	}
+	response, err := h.client.ApplyScheduleProposal(context.Background(), connect.NewRequest(&v.ApplyScheduleProposalRequest{ProposalId: c.Flag("proposal-id"), ExpectedRevision: revision, IdempotencyKey: c.Flag("idempotency-key"), SelectedWorkItemIds: selected}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("apply schedule proposal", err, nil)
 	}
@@ -210,11 +243,11 @@ func (h *handlers) occurrencesReport(_ cliapp.OperationContext, response *v.List
 }
 
 func (h *handlers) skipOccurrenceCall(c cliapp.OperationContext) (*v.SkipRoutineOccurrenceResponse, error) {
-	revision, err := parseIntFlag(c, "revision")
+	revision, err := parseInt64Flag(c, "revision")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.SkipRoutineOccurrence(context.Background(), connect.NewRequest(&v.SkipRoutineOccurrenceRequest{RoutineId: c.Flag("routine-id"), LocalDate: c.Flag("date"), ExpectedRevision: int64(revision)}))
+	response, err := h.client.SkipRoutineOccurrence(context.Background(), connect.NewRequest(&v.SkipRoutineOccurrenceRequest{RoutineId: c.Flag("routine-id"), LocalDate: c.Flag("date"), ExpectedRevision: revision}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("skip routine occurrence", err, nil)
 	}
@@ -226,15 +259,15 @@ func (h *handlers) skipOccurrenceReport(_ cliapp.OperationContext, _ *v.SkipRout
 }
 
 func (h *handlers) rescheduleOccurrenceCall(c cliapp.OperationContext) (*v.RescheduleRoutineOccurrenceResponse, error) {
-	startMinute, err := parseIntFlag(c, "start-minute")
+	startMinute, err := parseInt32Flag(c, "start-minute")
 	if err != nil {
 		return nil, err
 	}
-	revision, err := parseIntFlag(c, "revision")
+	revision, err := parseInt64Flag(c, "revision")
 	if err != nil {
 		return nil, err
 	}
-	response, err := h.client.RescheduleRoutineOccurrence(context.Background(), connect.NewRequest(&v.RescheduleRoutineOccurrenceRequest{RoutineId: c.Flag("routine-id"), LocalDate: c.Flag("date"), StartMinute: int32(startMinute), ExpectedRevision: int64(revision)}))
+	response, err := h.client.RescheduleRoutineOccurrence(context.Background(), connect.NewRequest(&v.RescheduleRoutineOccurrenceRequest{RoutineId: c.Flag("routine-id"), LocalDate: c.Flag("date"), StartMinute: startMinute, ExpectedRevision: revision}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("reschedule routine occurrence", err, nil)
 	}
@@ -261,8 +294,16 @@ func parseJSONInts(value string) ([]int32, error) {
 	return values, nil
 }
 
-func parseIntFlag(c cliapp.OperationContext, name string) (int, error) {
-	value, err := strconv.Atoi(c.Flag(name))
+func parseInt32Flag(c cliapp.OperationContext, name string) (int32, error) {
+	value, err := strconv.ParseInt(c.Flag(name), 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be an integer: %w", name, err)
+	}
+	return int32(value), nil
+}
+
+func parseInt64Flag(c cliapp.OperationContext, name string) (int64, error) {
+	value, err := strconv.ParseInt(c.Flag(name), 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("%s must be an integer: %w", name, err)
 	}

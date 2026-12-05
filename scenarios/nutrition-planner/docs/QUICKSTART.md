@@ -55,34 +55,32 @@ vrooli scenario port nutrition-planner UI_PORT
 The index route opens **Today** without sign-in. The five destinations are Today, Week, Meals, Groceries, and Kitchen, with Settings
 in the header (see [`concepts/EXPERIENCE.md`](concepts/EXPERIENCE.md)).
 
-## 4 — Try the demo week
+## 4 — Inspect the example plan
 
-Run `make demo`, then choose **Nooch demo** under **Settings → Active workspace**. On a running instance, `/?workspace=nooch-demo` opens the demo directly.
-The demo includes six starter meals and a saved seven-day plan. It starts with
-example stock, one logged breakfast, illustrative nutrition targets, and three
-meals linked to earlier batches. Running the command again preserves edits.
-
-The [shared demo's Time & cost view](https://nutrition-planner.itsagitime.com/week?workspace=nooch-demo&start=2026-11-30&range=all&view=time-cost)
-shows the 21-meal example. Use the shared demo to view the plan and its recipe
-maps. Use a disposable local workspace for the steps that save changes.
+The local install uses one personal dataset and does not seed demo records.
+Open the [shared read-only demo](https://nutrition-planner.itsagitime.com/) to
+inspect the populated example plan. It is separate from your local data and
+does not accept edits. There is no local demo seed command or workspace
+switcher.
 
 1. Open **Today** and expand **Your whole day** to compare Planned, Recorded,
-   and Expected nutrition. Select another meal to inspect its actions.
+   and Expected nutrition. Select a meal to inspect its actions.
 2. Open **Week → Time & cost** to see the estimated hands-on and elapsed
    workload. Open a batch source to see its recipe and later uses.
-3. Open **Groceries** to compare needs against Kitchen stock. **Shop** is for
-   marking items picked up. Review actual quantities before confirming a
-   purchase.
+3. Open **Groceries** to compare needs against Kitchen stock and inspect the
+   shopping review.
 4. Open a pinned recipe and switch between **Reading** and **Recipe map**.
-   Start cooking, complete a step, then reload to verify that progress is
-   retained.
-5. Confirm measured yield to put a batch in Kitchen. Open a later linked
-   meal to serve its planned portion. **Undo portion** returns it to the batch.
-6. In **Week → Meals**, preview a dinner swap and inspect the nutrition,
-   shopping, and prep changes. Use **Keep plan** to leave the saved week as it is.
+   Inspect cooking mode and its step controls without recording progress.
+5. Inspect a prepared batch and a later linked meal to see how planned portions
+   are represented. The shared demo does not record a measured yield.
+6. In **Week → Meals**, inspect the proposed dinner swap and its nutrition,
+   shopping, and prep changes.
 7. Print the selected week from Week, or choose A4 or US Letter from Groceries
    or **Settings → Open backup and restore**. The latter also offers native JSON
    backups and restore review.
+
+The shared demo is for inspection. To save changes, return to your local install
+and enter your own meal or plan data in its one personal dataset.
 
 To bring in an earlier prototype export, open the same Transfer page and choose
 **Import from the earlier prototype**. Review the saved recipe values before
@@ -107,8 +105,7 @@ The scenario CLI resolves the API port automatically.
 
 ```bash
 nutrition-planner status
-nutrition-planner workspace list
-nutrition-planner recipe list --workspace-id "<workspace-id>"
+nutrition-planner recipe list
 ```
 
 Or directly via HTTP:

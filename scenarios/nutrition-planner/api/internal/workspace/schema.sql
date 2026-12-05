@@ -17,3 +17,8 @@ CREATE TABLE IF NOT EXISTS workspace_idempotency (
   PRIMARY KEY(owner_subject, idempotency_key),
   FOREIGN KEY(workspace_id) REFERENCES workspaces(id)
 );
+
+CREATE TABLE IF NOT EXISTS workspace_migrations (
+  name TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL
+);

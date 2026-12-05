@@ -910,11 +910,8 @@
   inline-size: min(100%, 130px); min-block-size: 44px; padding: 6px 10px;
   color: var(--color-foreground); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px;
 }
-.prepared-eating-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.prepared-eating-dialog-actions button { min-block-size: 44px; }
 @media (max-width: 540px) {
   .prepared-eating-choices .week-primary-button { inline-size: 100%; }
-  .prepared-eating-dialog-actions button { flex: 1 1 auto; }
 }
 
 @media (max-width: 550px) {

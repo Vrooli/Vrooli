@@ -2,8 +2,6 @@ package focus
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -38,57 +36,11 @@ func unix(t time.Time) int64 {
 	return t.Unix()
 }
 
-func (r *sqliteRepository) Create(ctx context.Context, session Session) (Session, error) {
-	if session.ID == "" {
-		session.ID = r.idGenerator()
-	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO focus_sessions (id,work_item_id,title,mode,state,started_at,active_started_at,ended_at,active_seconds,wall_seconds,revision) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, session.ID, session.WorkItemID, session.Title, session.Mode, session.State, unix(session.StartedAt), unixPtr(session.ActiveStartedAt), unix(session.EndedAt), session.ActiveSeconds, session.WallSeconds, session.Revision)
-	if err != nil {
-		return Session{}, fmt.Errorf("insert focus session %q: %w", session.ID, err)
-	}
-	return session, nil
-}
-
 func unixPtr(t *time.Time) any {
 	if t == nil {
 		return nil
 	}
 	return t.Unix()
-}
-
-func (r *sqliteRepository) Current(ctx context.Context) (Session, bool, error) {
-	return r.scanOne(r.db.QueryRowContext(ctx, `SELECT id,work_item_id,title,mode,state,started_at,active_started_at,ended_at,active_seconds,wall_seconds,revision FROM focus_sessions WHERE state IN ('running','paused') ORDER BY started_at DESC LIMIT 1`))
-}
-
-func (r *sqliteRepository) Get(ctx context.Context, id string) (Session, error) {
-	s, ok, err := r.scanOne(r.db.QueryRowContext(ctx, `SELECT id,work_item_id,title,mode,state,started_at,active_started_at,ended_at,active_seconds,wall_seconds,revision FROM focus_sessions WHERE id = ?`, id))
-	if err != nil {
-		return Session{}, err
-	}
-	if !ok {
-		return Session{}, ErrSessionNotFound{id}
-	}
-	return s, nil
-}
-
-func (r *sqliteRepository) Transition(ctx context.Context, session Session, expectedRevision int64) (Session, error) {
-	ended := unix(session.EndedAt)
-	result, err := r.db.ExecContext(ctx, `UPDATE focus_sessions SET state=?,active_started_at=?,ended_at=?,active_seconds=?,wall_seconds=?,revision=revision+1 WHERE id=? AND revision=?`, session.State, unixPtr(session.ActiveStartedAt), ended, session.ActiveSeconds, session.WallSeconds, session.ID, expectedRevision)
-	if err != nil {
-		if stringsContainsConstraint(err.Error()) {
-			return Session{}, ErrSessionConflict{"another current session already exists"}
-		}
-		return Session{}, fmt.Errorf("transition focus session %q: %w", session.ID, err)
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return Session{}, err
-	}
-	if count != 1 {
-		return Session{}, ErrRevisionConflict{session.ID}
-	}
-	session.Revision = expectedRevision + 1
-	return session, nil
 }
 
 func (r *sqliteRepository) SaveNote(ctx context.Context, note SessionNote) (SessionNote, error) {
@@ -162,30 +114,14 @@ func (r *sqliteRepository) ListPauseEvents(ctx context.Context, localDate string
 	return out, rows.Err()
 }
 
-func (r *sqliteRepository) CreateActual(ctx context.Context, actual Actual) (Actual, error) {
-	if actual.ID == "" {
-		actual.ID = r.idGenerator()
-	}
-	if actual.AllocationID == "" {
-		if err := r.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT id FROM calendar_allocations WHERE work_item_id=? AND local_date=? AND state='accepted' ORDER BY start_minutes LIMIT 1),'')`, actual.WorkItemID, actual.LocalDate).Scan(&actual.AllocationID); err != nil {
-			return Actual{}, fmt.Errorf("resolve plan allocation: %w", err)
-		}
-	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO manual_actuals (id,work_item_id,title,local_date,reported_minutes,certainty,note,allocation_id,created_at,revision) VALUES (?,?,?,?,?,?,?,COALESCE(NULLIF(?,''),(SELECT id FROM calendar_allocations WHERE work_item_id=? AND local_date=? AND state='accepted' ORDER BY start_minutes LIMIT 1),''),?,?)`, actual.ID, actual.WorkItemID, actual.Title, actual.LocalDate, actual.ReportedMinutes, actual.Certainty, actual.Note, actual.AllocationID, actual.WorkItemID, actual.LocalDate, unix(actual.CreatedAt), actual.Revision)
-	if err != nil {
-		return Actual{}, fmt.Errorf("insert manual actual %q: %w", actual.ID, err)
-	}
-	return actual, nil
-}
-
 func (r *sqliteRepository) ListActuals(ctx context.Context, localDate string) ([]Actual, error) {
-	query := `SELECT id,work_item_id,title,local_date,reported_minutes,certainty,note,allocation_id,created_at,revision FROM manual_actuals`
+	query := actualSelect
 	args := []any{}
 	if localDate != "" {
-		query += ` WHERE local_date = ?`
+		query += ` WHERE m.local_date = ?`
 		args = append(args, localDate)
 	}
-	query += ` ORDER BY local_date DESC, created_at DESC, id DESC`
+	query += ` ORDER BY m.local_date DESC,m.created_at DESC,m.id DESC`
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list manual actuals: %w", err)
@@ -235,91 +171,6 @@ func (r *sqliteRepository) ListCorrections(ctx context.Context, actualID, localD
 		corrections = append(corrections, correction)
 	}
 	return corrections, rows.Err()
-}
-
-func (r *sqliteRepository) CorrectActual(ctx context.Context, update Actual, expectedRevision int64) (Actual, error) {
-	current, err := r.getActual(ctx, update.ID)
-	if err != nil {
-		return Actual{}, err
-	}
-	if current.Revision != expectedRevision {
-		return Actual{}, ErrRevisionConflict{update.ID}
-	}
-	result, err := r.db.ExecContext(ctx, `UPDATE manual_actuals SET reported_minutes=?,certainty=?,note=?,revision=revision+1 WHERE id=? AND revision=?`, update.ReportedMinutes, update.Certainty, update.Note, update.ID, expectedRevision)
-	if err != nil {
-		return Actual{}, fmt.Errorf("correct manual actual %q: %w", update.ID, err)
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return Actual{}, err
-	}
-	if count != 1 {
-		return Actual{}, ErrRevisionConflict{update.ID}
-	}
-	if _, err := r.db.ExecContext(ctx, `INSERT INTO actual_corrections (id,actual_id,previous_minutes,new_minutes,previous_certainty,new_certainty,reason,created_at) VALUES (?,?,?,?,?,?,?,?)`, r.idGenerator(), update.ID, current.ReportedMinutes, update.ReportedMinutes, current.Certainty, update.Certainty, update.Note, unix(r.clock.Now().UTC())); err != nil {
-		return Actual{}, fmt.Errorf("record actual correction %q: %w", update.ID, err)
-	}
-	current.ReportedMinutes = update.ReportedMinutes
-	current.Certainty = update.Certainty
-	current.Note = update.Note
-	current.Revision = expectedRevision + 1
-	return current, nil
-}
-
-func (r *sqliteRepository) getActual(ctx context.Context, id string) (Actual, error) {
-	actual, err := scanActual(r.db.QueryRowContext(ctx, `SELECT id,work_item_id,title,local_date,reported_minutes,certainty,note,allocation_id,created_at,revision FROM manual_actuals WHERE id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Actual{}, ErrActualNotFound{id}
-	}
-	return actual, err
-}
-
-type actualScanner interface{ Scan(...any) error }
-
-func scanActual(scanner actualScanner) (Actual, error) {
-	var actual Actual
-	var created int64
-	if err := scanner.Scan(&actual.ID, &actual.WorkItemID, &actual.Title, &actual.LocalDate, &actual.ReportedMinutes, &actual.Certainty, &actual.Note, &actual.AllocationID, &created, &actual.Revision); err != nil {
-		return Actual{}, err
-	}
-	actual.CreatedAt = time.Unix(created, 0).UTC()
-	return actual, nil
-}
-
-func (r *sqliteRepository) scanOne(row *sql.Row) (Session, bool, error) {
-	var s Session
-	var started, activeStarted, ended int64
-	var activeStartedNull sql.NullInt64
-	err := row.Scan(&s.ID, &s.WorkItemID, &s.Title, &s.Mode, &s.State, &started, &activeStartedNull, &ended, &s.ActiveSeconds, &s.WallSeconds, &s.Revision)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Session{}, false, nil
-	}
-	if err != nil {
-		return Session{}, false, err
-	}
-	s.StartedAt = time.Unix(started, 0).UTC()
-	if activeStartedNull.Valid {
-		activeStarted = activeStartedNull.Int64
-		t := time.Unix(activeStarted, 0).UTC()
-		s.ActiveStartedAt = &t
-	}
-	if ended != 0 {
-		s.EndedAt = time.Unix(ended, 0).UTC()
-	}
-	return s, true, nil
-}
-
-func stringsContainsConstraint(message string) bool {
-	return len(message) > 0 && (contains(message, "UNIQUE constraint") || contains(message, "constraint failed"))
-}
-
-func contains(value, fragment string) bool {
-	for i := 0; i+len(fragment) <= len(value); i++ {
-		if value[i:i+len(fragment)] == fragment {
-			return true
-		}
-	}
-	return false
 }
 
 func stringsJoin(values []string, separator string) string {

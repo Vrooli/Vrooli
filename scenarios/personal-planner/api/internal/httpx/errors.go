@@ -1,23 +1,9 @@
-// Package httpx holds the production HTTP-boundary helpers REST handlers
-// in this scenario share: the typed error envelope writer and the proto
-// response writer for deliberate REST exceptions.
-//
-// Distinct from internal/testutil/httpx — that sibling holds the
-// test-side LiveServer harness. Both packages live under the same
-// "httpx" name because they're both HTTP-boundary helpers; Go imports
-// by full path, so the duplicate base name is ergonomic, not a clash.
-//
-// Resist generalising into a god-helper grab bag. Connect-RPC owns
-// proto-typed unary JSON. Helpers here are for deliberate REST edges
-// such as multipart uploads.
+// Package httpx writes the shared error envelope for Planner REST endpoints.
 package httpx
 
 import (
-	"log/slog"
+	"encoding/json"
 	"net/http"
-
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 
 	errorsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
 )
@@ -43,57 +29,10 @@ const (
 	CodeInternal = "internal"
 )
 
-// WriteError serialises a proto-typed ErrorEnvelope as the response
-// body and sets the status code. Content-Type is set to application/json
-// because protojson.Marshal returns canonical JSON, not protobuf binary.
-//
-// Handlers reach for WriteError on every non-2xx path so the wire
-// vocabulary stays consistent. Translation from typed sentinels (e.g.,
-// notes.ErrNoteNotFound, notes.ErrInvalidNote) to (status, code,
-// message) tuples is the handler's responsibility — this writer just
-// emits.
-//
-// # Why no logger seam here
-//
-// WriteError is a package-level function called from every handler;
-// threading a *log.Logger through every callsite would impose seam
-// overhead for a branch that cannot fire in practice (the marshal
-// failure below is unreachable for the ErrorEnvelope shape — no
-// oneofs, no recursion, no Any, no large payloads). The fallback
-// uses the global log package by intent, gated by a comment so a
-// scenario adding a new envelope shape remembers to revisit if the
-// new shape introduces a real failure mode. If that day comes, the
-// right move is to thread the logger; do not silently drop the log.
+// WriteError encodes the string-only ErrorEnvelope as JSON. Invalid UTF-8 is
+// replaced during encoding so a malformed label cannot change the HTTP status.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
-	envelope := &errorsv1.ErrorEnvelope{
-		Code:    code,
-		Message: message,
-	}
-	body, err := protojson.Marshal(envelope)
-	if err != nil {
-		// Unreachable for the current ErrorEnvelope shape (see header
-		// comment). If a future shape change makes this firable, the
-		// scenario MUST thread a logger through WriteError instead of
-		// keeping this global-log fallback.
-		slog.Default().Error("httpx.WriteError: protojson marshal failed", "error", err)
-		body = []byte(`{"code":"internal","message":"error envelope marshal failed"}`)
-		status = http.StatusInternalServerError
-	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = w.Write(body)
-}
-
-// WriteProto serialises msg as proto JSON for REST endpoints whose response
-// metadata is still proto-typed. Connect-RPC handlers do not use this helper.
-func WriteProto(w http.ResponseWriter, status int, msg proto.Message) {
-	body, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(msg)
-	if err != nil {
-		slog.Default().Error("httpx.WriteProto: protojson marshal failed", "error", err)
-		WriteError(w, http.StatusInternalServerError, CodeInternal, "response marshal failed")
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
+	_ = json.NewEncoder(w).Encode(&errorsv1.ErrorEnvelope{Code: code, Message: message})
 }

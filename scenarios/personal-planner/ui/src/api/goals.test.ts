@@ -1,6 +1,22 @@
+import { create } from "@bufbuild/protobuf";
+import type { Client } from "@connectrpc/connect";
+import {
+  CreateMilestoneResponseSchema,
+  GoalSchema,
+  GoalsService,
+  ListMilestonesResponseSchema,
+  MilestoneSchema,
+  UpdateGoalProgressResponseSchema,
+  UpdateMilestoneStatusResponseSchema,
+} from "@vrooli/proto-types/personal-planner/v1/goals/goals_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const client = vi.hoisted(() => ({ listGoals: vi.fn(), createGoal: vi.fn(), updateGoalProgress: vi.fn(), listMilestones: vi.fn(), createMilestone: vi.fn(), updateMilestoneStatus: vi.fn() }));
+const client = vi.hoisted(() => ({
+  updateGoalProgress: vi.fn<Client<typeof GoalsService>["updateGoalProgress"]>(),
+  listMilestones: vi.fn<Client<typeof GoalsService>["listMilestones"]>(),
+  createMilestone: vi.fn<Client<typeof GoalsService>["createMilestone"]>(),
+  updateMilestoneStatus: vi.fn<Client<typeof GoalsService>["updateMilestoneStatus"]>(),
+}));
 vi.mock("@connectrpc/connect", () => ({ createClient: () => client }));
 
 import { completeMilestone, createGoal, createMilestone, fetchGoals, fetchMilestones, updateGoalProgress, updateGoalTargetDate } from "./goals";
@@ -10,11 +26,11 @@ afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("goals API transport", () => {
   it("reads and creates generic goals through REST while explicit progress stays on Connect", async () => {
-    const goal = { id: "g-1", revision: 1n } as never;
+    const goal = create(GoalSchema, { id: "g-1", revision: 1n });
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ goals: [{ id: "g-1", title: "Ship", purpose: "Useful", status: "active", progress_method: "manual", progress_basis_points: 0, target_basis_points: 10000, revision: 1 }] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ goal: { id: "g-1", title: "Ship", purpose: "Useful", status: "active", progress_method: "manual", progress_basis_points: 0, target_basis_points: 10000, revision: 1 } }), { status: 201 })));
-    client.updateGoalProgress.mockResolvedValue({ goal });
+    client.updateGoalProgress.mockResolvedValue(create(UpdateGoalProgressResponseSchema, { goal }));
     expect((await fetchGoals())[0]).toMatchObject({ id: "g-1", progressBasisPoints: 0n });
     expect(await createGoal({ title: "Ship", purpose: "Useful", progressMethod: "manual", targetBasisPoints: 10000n })).toMatchObject({ id: "g-1" });
     expect(fetch).toHaveBeenNthCalledWith(2, `${API_BASE}/api/v1/goals`, expect.objectContaining({ method: "POST" }));
@@ -48,8 +64,8 @@ describe("goals API transport", () => {
   });
 
   it("maps milestone read and completion transport", async () => {
-    const milestone = { id: "m-1", goalId: "g-1", revision: 2n } as never;
-    client.listMilestones.mockResolvedValue({ milestones: [milestone] }); client.createMilestone.mockResolvedValue({ milestone }); client.updateMilestoneStatus.mockResolvedValue({ milestone });
+    const milestone = create(MilestoneSchema, { id: "m-1", goalId: "g-1", revision: 2n });
+    client.listMilestones.mockResolvedValue(create(ListMilestonesResponseSchema, { milestones: [milestone] })); client.createMilestone.mockResolvedValue(create(CreateMilestoneResponseSchema, { milestone })); client.updateMilestoneStatus.mockResolvedValue(create(UpdateMilestoneStatusResponseSchema, { milestone }));
     expect(await fetchMilestones("g-1")).toEqual([milestone]);
     expect(await createMilestone({ goalId: "g-1", title: "Proof", criteria: "Done", dueDate: "2026-10-01" })).toBe(milestone);
     expect(client.createMilestone).toHaveBeenCalledWith({ goalId: "g-1", title: "Proof", criteria: "Done", dueDate: "2026-10-01", linkedWorkItemId: "", prerequisiteMilestoneIds: [] });
@@ -58,10 +74,14 @@ describe("goals API transport", () => {
   });
 
   it("rejects malformed mutation responses", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 201 })));
-    await expect(createGoal({ title: "Ship", purpose: "Useful", progressMethod: "manual", targetBasisPoints: 10000n })).rejects.toThrow("no goal");
-    client.updateGoalProgress.mockResolvedValue({});
-    await expect(updateGoalProgress({ id: "g-1", revision: 1n } as never, 2500n)).rejects.toThrow("no goal");
+    const input = { title: "Ship", purpose: "Useful", progressMethod: "manual", targetBasisPoints: 10000n };
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({}, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ goal: { id: "g-1", revision: "1" } }, { status: 201 })));
+    await expect(createGoal(input)).rejects.toThrow("no goal");
+    await expect(createGoal(input)).rejects.toMatchObject({ status: 502, code: "invalid_response" });
+    client.updateGoalProgress.mockResolvedValue(create(UpdateGoalProgressResponseSchema));
+    await expect(updateGoalProgress({ id: "g-1", revision: 1n }, 2500n)).rejects.toThrow("no goal");
   });
 
   it("persists an explicit target date through the REST seam", async () => {

@@ -73,3 +73,13 @@ CREATE TABLE IF NOT EXISTS actor_availability_exceptions (
   revision INTEGER NOT NULL,
   PRIMARY KEY (owner_subject, id)
 );
+
+-- Accepted learning adjustments preserve the reserve on earlier civil days.
+CREATE TABLE IF NOT EXISTS actor_planning_reserve_adjustments (
+  owner_subject TEXT NOT NULL,
+  profile_revision INTEGER NOT NULL CHECK(profile_revision>1),
+  effective_from TEXT NOT NULL,
+  previous_reserve_minutes INTEGER NOT NULL CHECK(previous_reserve_minutes>=0),
+  PRIMARY KEY(owner_subject,profile_revision)
+);
+CREATE INDEX IF NOT EXISTS actor_reserve_effective ON actor_planning_reserve_adjustments(owner_subject,effective_from,profile_revision);

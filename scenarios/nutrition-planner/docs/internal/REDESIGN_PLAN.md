@@ -1,5 +1,7 @@
 # Nooch redesign — implementation plan and goal notes
 
+> **Current operator direction (D-046, 2026-12-03):** This plan is historical tracking material and is superseded wherever it assumes accounts, selectable/multiple workspaces, cross-user privacy, household collaboration, or commercial readiness. The intended product is one person's local install with one dataset. Preserve data integrity, explicit demo separation, and backup/restore; do not treat the older multi-workspace architecture as a product acceptance gate.
+
 ## Redesign references and current evidence
 
 Use the [product specification](../reference/product-specification.md) and [selected visual acceptance](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for the product obligations. The [progress log](PROGRESS.md) records the latest serving and browser results. The inventory in §3 describes the September audit and names the later fixes recorded there. The build spine and convergence instructions capture the original delivery plan.

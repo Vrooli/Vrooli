@@ -2,8 +2,10 @@ package focus
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -17,8 +19,8 @@ type handlers struct {
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	return &handlers{client: focusconnect.NewFocusServiceClient(httpClient, baseURL)}
+	httpClient := cliapp.NewRelativeConnectHTTPClient(core)
+	return &handlers{client: focusconnect.NewFocusServiceClient(httpClient, "")}
 }
 
 func (h *handlers) currentCall(_ cliapp.OperationContext) (*focusv1.GetCurrentSessionResponse, error) {
@@ -44,7 +46,20 @@ func (h *handlers) startCall(ctx cliapp.OperationContext) (*focusv1.FocusSession
 	if mode == "" {
 		mode = "open"
 	}
-	resp, err := h.client.StartFocus(context.Background(), connect.NewRequest(&focusv1.StartFocusRequest{WorkItemId: ctx.Flag("work-item-id"), Title: ctx.Flag("title"), Mode: mode}))
+	req := &focusv1.StartFocusRequest{WorkItemId: ctx.Flag("work-item-id"), Title: ctx.Flag("title"), Mode: mode, IdempotencyKey: ctx.Flag("idempotency-key")}
+	for _, flag := range []struct {
+		name  string
+		value *int64
+	}{{"work-seconds", &req.WorkSeconds}, {"break-seconds", &req.BreakSeconds}, {"cycle-count", &req.CycleCount}, {"review-after-seconds", &req.ReviewAfterSeconds}} {
+		if value := ctx.Flag(flag.name); value != "" {
+			number, err := strconv.ParseInt(value, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("%s must be an integer: %w", flag.name, err)
+			}
+			*flag.value = number
+		}
+	}
+	resp, err := h.client.StartFocus(context.Background(), connect.NewRequest(req))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("start focus", err, nil)
 	}
@@ -63,13 +78,18 @@ func (h *handlers) transitionCall(ctx cliapp.OperationContext, action string) (*
 	if err != nil {
 		return nil, fmt.Errorf("revision must be an integer: %w", err)
 	}
-	req := connect.NewRequest(&focusv1.TransitionFocusRequest{SessionId: ctx.Positional("id"), ExpectedRevision: revision})
+	req := connect.NewRequest(&focusv1.TransitionFocusRequest{SessionId: ctx.Positional("id"), ExpectedRevision: revision, IdempotencyKey: ctx.Flag("idempotency-key")})
+	if action == "pause" {
+		req.Msg.PauseReason = ctx.Flag("pause-reason")
+	}
 	var resp *connect.Response[focusv1.FocusSessionResponse]
 	switch action {
 	case "pause":
 		resp, err = h.client.PauseFocus(context.Background(), req)
 	case "resume":
 		resp, err = h.client.ResumeFocus(context.Background(), req)
+	case "start-break":
+		resp, err = h.client.StartBreak(context.Background(), req)
 	default:
 		return nil, fmt.Errorf("unsupported focus transition %q", action)
 	}
@@ -90,6 +110,10 @@ func (h *handlers) resumeCall(ctx cliapp.OperationContext) (*focusv1.FocusSessio
 	return h.transitionCall(ctx, "resume")
 }
 
+func (h *handlers) startBreakCall(ctx cliapp.OperationContext) (*focusv1.FocusSessionResponse, error) {
+	return h.transitionCall(ctx, "start-break")
+}
+
 func (h *handlers) transitionReport(_ cliapp.OperationContext, msg *focusv1.FocusSessionResponse) cliapp.MutationReport {
 	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Focus session is now %s.", msg.Session.State)}, Changes: []string{formatSession(msg.Session)}}
 }
@@ -99,11 +123,14 @@ func (h *handlers) endCall(ctx cliapp.OperationContext) (*focusv1.FocusSessionRe
 	if err != nil {
 		return nil, fmt.Errorf("revision must be an integer: %w", err)
 	}
-	remaining, err := strconv.ParseInt(ctx.Flag("reported-remaining-minutes"), 10, 32)
-	if err != nil {
-		return nil, fmt.Errorf("reported-remaining-minutes must be an integer: %w", err)
+	var remaining int64
+	if raw := ctx.Flag("reported-remaining-minutes"); raw != "" {
+		remaining, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("reported-remaining-minutes must be an integer: %w", err)
+		}
 	}
-	resp, err := h.client.EndFocus(context.Background(), connect.NewRequest(&focusv1.EndFocusRequest{SessionId: ctx.Positional("id"), ExpectedRevision: revision, ReportedRemainingMinutes: remaining}))
+	resp, err := h.client.EndFocus(context.Background(), connect.NewRequest(&focusv1.EndFocusRequest{SessionId: ctx.Positional("id"), ExpectedRevision: revision, ReportedRemainingMinutes: remaining, IdempotencyKey: ctx.Flag("idempotency-key")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("end focus", err, nil)
 	}
@@ -122,14 +149,58 @@ func (h *handlers) recordActualCall(ctx cliapp.OperationContext) (*focusv1.Actua
 	if err != nil {
 		return nil, fmt.Errorf("minutes must be an integer: %w", err)
 	}
-	resp, err := h.client.RecordManualActual(context.Background(), connect.NewRequest(&focusv1.RecordManualActualRequest{WorkItemId: ctx.Flag("work-item-id"), Title: ctx.Flag("title"), LocalDate: ctx.Flag("date"), ReportedMinutes: minutes, Certainty: ctx.Flag("certainty"), Note: ctx.Flag("note")}))
+	in := &focusv1.RecordManualActualRequest{WorkItemId: ctx.Flag("work-item-id"), Title: ctx.Flag("title"), LocalDate: ctx.Flag("date"),
+		ReportedMinutes: minutes, Certainty: ctx.Flag("certainty"), Note: ctx.Flag("note"), SessionId: ctx.Flag("session-id"),
+		OverlapResolution: ctx.Flag("overlap-resolution"), IdempotencyKey: ctx.Flag("idempotency-key")}
+	for _, field := range []struct {
+		flag   string
+		target *int64
+	}{
+		{"expected-session-revision", &in.ExpectedSessionRevision},
+		{"interval-start-unix-seconds", &in.IntervalStartUnixSeconds},
+		{"interval-end-unix-seconds", &in.IntervalEndUnixSeconds},
+	} {
+		if raw := ctx.Flag(field.flag); raw != "" {
+			value, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("%s must be an integer: %w", field.flag, err)
+			}
+			*field.target = value
+		}
+	}
+	resp, err := h.client.RecordManualActual(context.Background(), connect.NewRequest(in))
 	if err != nil {
-		return nil, cliapp.WrapAPIError("record actual", err, nil)
+		return nil, describeActualOverlap(cliapp.WrapAPIError("record actual", err, nil), err)
 	}
 	if resp == nil || resp.Msg == nil || resp.Msg.Actual == nil {
 		return nil, fmt.Errorf("server returned no actual")
 	}
 	return resp.Msg, nil
+}
+
+func describeActualOverlap(wrapped, original error) error {
+	var wire *connect.Error
+	if !errors.As(original, &wire) {
+		return wrapped
+	}
+	var ids []string
+	for _, entry := range wire.Details() {
+		payload, err := entry.Value()
+		if err != nil {
+			continue
+		}
+		overlap, ok := payload.(*focusv1.FocusActualOverlap)
+		if !ok {
+			continue
+		}
+		for _, candidate := range overlap.Sessions {
+			ids = append(ids, fmt.Sprintf("%s (revision %d)", candidate.SessionId, candidate.Revision))
+		}
+	}
+	if len(ids) == 0 {
+		return wrapped
+	}
+	return fmt.Errorf("%w. Overlapping focus sessions %s", wrapped, strings.Join(ids, ", "))
 }
 
 func (h *handlers) recordActualReport(_ cliapp.OperationContext, msg *focusv1.ActualResponse) cliapp.MutationReport {
@@ -152,7 +223,10 @@ func (h *handlers) listActualsReport(_ cliapp.OperationContext, msg *focusv1.Lis
 	for _, actual := range msg.Actuals {
 		results = append(results, formatActual(actual))
 	}
-	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d actual record(s).", len(msg.Actuals))}, ResultsHeading: "Actuals", Results: results}
+	for _, session := range msg.UnconfirmedSessions {
+		results = append(results, fmt.Sprintf("Needs review: %s (%s, revision %d, %d unconfirmed minutes)", session.Title, session.Id, session.Revision, session.UnconfirmedSeconds/60))
+	}
+	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d actual record(s) and %d session(s) awaiting review.", len(msg.Actuals), len(msg.UnconfirmedSessions))}, ResultsHeading: "Actuals", Results: results}
 }
 
 func (h *handlers) listCorrectionsCall(ctx cliapp.OperationContext) (*focusv1.ListActualCorrectionsResponse, error) {
@@ -191,7 +265,7 @@ func (h *handlers) correctActualCall(ctx cliapp.OperationContext) (*focusv1.Actu
 	if err != nil {
 		return nil, fmt.Errorf("revision must be an integer: %w", err)
 	}
-	resp, err := h.client.CorrectActual(context.Background(), connect.NewRequest(&focusv1.CorrectActualRequest{Id: ctx.Positional("id"), ExpectedRevision: revision, ReportedMinutes: minutes, Certainty: ctx.Flag("certainty"), Note: ctx.Flag("note")}))
+	resp, err := h.client.CorrectActual(context.Background(), connect.NewRequest(&focusv1.CorrectActualRequest{Id: ctx.Positional("id"), ExpectedRevision: revision, ReportedMinutes: minutes, Certainty: ctx.Flag("certainty"), Note: ctx.Flag("note"), IdempotencyKey: ctx.Flag("idempotency-key")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("correct actual", err, nil)
 	}
@@ -209,7 +283,11 @@ func formatActual(actual *focusv1.Actual) string {
 	if actual == nil {
 		return "(nil)"
 	}
-	return fmt.Sprintf("%s — %s: %d min [%s, revision=%d]", actual.Id, actual.LocalDate, actual.ReportedMinutes, actual.Certainty, actual.Revision)
+	kind := actual.OverlapResolution
+	if kind == "duplicate" || kind == "nonexclusive" {
+		kind += "; excluded from active totals"
+	}
+	return fmt.Sprintf("%s — %s: %d min [%s, %s, revision=%d]", actual.Id, actual.LocalDate, actual.ReportedMinutes, actual.Certainty, kind, actual.Revision)
 }
 
 func formatCorrection(correction *focusv1.ActualCorrection) string {
@@ -224,5 +302,12 @@ func formatSession(session *focusv1.FocusSession) string {
 		return "(nil)"
 	}
 	started := time.Unix(session.StartedAtUnixSeconds, 0).UTC().Format(time.RFC3339)
-	return fmt.Sprintf("%s — %s [%s, active=%ds, wall=%ds, started=%s]", session.Id, session.Title, session.State, session.ActiveSeconds, session.WallSeconds, started)
+	details := fmt.Sprintf("%s, %s/%s, active=%ds, wall=%ds, started=%s", session.Mode, session.State, session.Phase, session.ActiveSeconds, session.WallSeconds, started)
+	if session.WorkSeconds > 0 {
+		details += fmt.Sprintf(", work interval=%ds", session.WorkSeconds)
+	}
+	if session.CycleCount > 0 {
+		details += fmt.Sprintf(", cycle=%d/%d, break=%ds", session.CycleIndex, session.CycleCount, session.BreakSeconds)
+	}
+	return fmt.Sprintf("%s — %s [%s]", session.Id, session.Title, details)
 }

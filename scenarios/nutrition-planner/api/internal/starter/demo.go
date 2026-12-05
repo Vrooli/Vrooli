@@ -22,6 +22,13 @@ import (
 // EnsureDemo installs one complete snapshot of example data. A committed demo
 // workspace is retained verbatim on later runs, including any user edits.
 func EnsureDemo(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock) (bool, error) {
+	return EnsureDemoDataset(ctx, db, clock, DemoWorkspaceID, DemoWorkspaceName)
+}
+
+// EnsureDemoDataset installs the curated review fixture under the supplied
+// local dataset identity. Test Genie uses the normal implicit local dataset ID
+// so the ordinary single-dataset API path can read it without a demo selector.
+func EnsureDemoDataset(ctx context.Context, db database.SQLTxExecutor, clock schedule.Clock, workspaceID, workspaceName string) (bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -29,7 +36,7 @@ func EnsureDemo(ctx context.Context, db database.SQLTxExecutor, clock schedule.C
 	defer tx.Rollback()
 
 	workspaces := workspace.NewSQLiteRepository(tx, clock)
-	if _, err := workspaces.Get(ctx, DemoWorkspaceID, workspace.LocalOwnerSubject); err == nil {
+	if _, err := workspaces.Get(ctx, workspaceID, workspace.LocalOwnerSubject); err == nil {
 		return false, nil
 	} else {
 		var missing workspace.ErrNotFound
@@ -38,27 +45,27 @@ func EnsureDemo(ctx context.Context, db database.SQLTxExecutor, clock schedule.C
 		}
 	}
 	if _, err := workspaces.Create(ctx, workspace.Workspace{
-		ID: DemoWorkspaceID, Name: DemoWorkspaceName, OwnerSubject: workspace.LocalOwnerSubject,
+		ID: workspaceID, Name: workspaceName, OwnerSubject: workspace.LocalOwnerSubject,
 	}); err != nil {
 		return false, err
 	}
-	if err := installLibrary(ctx, tx, clock, DemoWorkspaceID); err != nil {
+	if err := installLibrary(ctx, tx, clock, workspaceID); err != nil {
 		return false, err
 	}
 	if _, err := profile.NewSQLiteRepository(tx, clock).Apply(ctx, profile.ApplyInput{
-		WorkspaceID: DemoWorkspaceID, Preset: "everything", Appliances: []string{"stove", "oven"},
+		WorkspaceID: workspaceID, Preset: "everything", Appliances: []string{"stove", "oven"},
 	}); err != nil {
 		return false, err
 	}
 	now := clock.Now().In(time.Local)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	if err := installDemoPlan(ctx, tx, today, now); err != nil {
+	if err := installDemoPlan(ctx, tx, workspaceID, today, now); err != nil {
 		return false, err
 	}
-	if err := installDemoNutrition(ctx, tx, clock, today); err != nil {
+	if err := installDemoNutrition(ctx, tx, clock, workspaceID, today); err != nil {
 		return false, err
 	}
-	if err := installDemoStock(ctx, tx, now); err != nil {
+	if err := installDemoStock(ctx, tx, workspaceID, now); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -67,7 +74,7 @@ func EnsureDemo(ctx context.Context, db database.SQLTxExecutor, clock schedule.C
 	return true, nil
 }
 
-func installDemoPlan(ctx context.Context, tx *sql.Tx, today, now time.Time) error {
+func installDemoPlan(ctx context.Context, tx *sql.Tx, workspaceID string, today, now time.Time) error {
 	type menuItem struct {
 		mealKey, reason string
 		leftoverFromDay int
@@ -110,7 +117,7 @@ func installDemoPlan(ctx context.Context, tx *sql.Tx, today, now time.Time) erro
 		}{{"breakfast", breakfast}, {"lunch", weeklyLunches[day]}, {"dinner", weeklyDinners[day]}} {
 			occurrence := planning.Occurrence{
 				Date: date, SlotName: entry.slot, Mode: "flexible", Quantity: "1",
-				RecipeID: starterRecipeID(DemoWorkspaceID, entry.mealKey), RecipeRevision: 1,
+				RecipeID: starterRecipeID(workspaceID, entry.mealKey), RecipeRevision: 1,
 				RecipeName: mealNames[entry.mealKey], Reason: entry.reason,
 			}
 			if entry.leftoverFromDay >= 0 {
@@ -124,10 +131,10 @@ func installDemoPlan(ctx context.Context, tx *sql.Tx, today, now time.Time) erro
 	if err != nil {
 		return err
 	}
-	return planning.ReplacePlanTx(ctx, tx, DemoWorkspaceID, 1, string(payload), now.UTC().Format(time.RFC3339Nano))
+	return planning.ReplacePlanTx(ctx, tx, workspaceID, 1, string(payload), now.UTC().Format(time.RFC3339Nano))
 }
 
-func installDemoStock(ctx context.Context, tx *sql.Tx, now time.Time) error {
+func installDemoStock(ctx context.Context, tx *sql.Tx, workspaceID string, now time.Time) error {
 	repo := inventory.NewSQLiteRepository(tx)
 	for _, item := range []struct {
 		id, storage string
@@ -138,16 +145,16 @@ func installDemoStock(ctx context.Context, tx *sql.Tx, now time.Time) error {
 			Amount: decimalx.KnownInt(item.grams), Unit: "g", Storage: item.storage,
 			CreatedAt: now.Add(-24 * time.Hour),
 		}
-		if err := repo.Append(ctx, DemoWorkspaceID, event); err != nil {
+		if err := repo.Append(ctx, workspaceID, event); err != nil {
 			return fmt.Errorf("install demo stock %s: %w", item.id, err)
 		}
 	}
-	_, err := repo.(inventory.BatchRepository).PrepareBatch(ctx, DemoWorkspaceID, "demo-previous-salad", "demo-salad-batch",
-		starterRecipeID(DemoWorkspaceID, chickpeas), 1, decimalx.KnownInt(1), "servings", nil)
+	_, err := repo.(inventory.BatchRepository).PrepareBatch(ctx, workspaceID, "demo-previous-salad", "demo-salad-batch",
+		starterRecipeID(workspaceID, chickpeas), 1, decimalx.KnownInt(1), "servings", nil)
 	return err
 }
 
-func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock, today time.Time) error {
+func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock, workspaceID string, today time.Time) error {
 	targets := nutrition.NewSQLiteTargetRepository(tx, clock)
 	for _, goal := range []struct {
 		id           string
@@ -157,7 +164,7 @@ func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock,
 		{"iron", 8, 0}, {"potassium", 3000, 0}, {"sodium", 0, 2300}, {"vitamin_c", 75, 0}, {"vitamin_d", 15, 0},
 	} {
 		target := nutrition.Target{
-			ID: "demo-target-" + goal.id, WorkspaceID: DemoWorkspaceID, NutrientID: goal.id,
+			ID: "demo-target-" + goal.id, WorkspaceID: workspaceID, NutrientID: goal.id,
 			Period: "local_day", Scope: "planned_day", Enforcement: "informational",
 			Provenance: "Illustrative demo target", EffectiveFrom: today,
 			Lower: decimalx.Unknown, Upper: decimalx.Unknown,
@@ -172,9 +179,9 @@ func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock,
 			return err
 		}
 	}
-	return nutrition.NewMealIntakeRepository(tx).Set(ctx, DemoWorkspaceID, 1, nutrition.MealIntake{
+	return nutrition.NewMealIntakeRepository(tx).Set(ctx, workspaceID, 1, nutrition.MealIntake{
 		Date: today.Format(time.DateOnly), SlotName: "breakfast",
-		RecipeID: starterRecipeID(DemoWorkspaceID, yogurt), RecipeRevision: 1,
+		RecipeID: starterRecipeID(workspaceID, yogurt), RecipeRevision: 1,
 		Quantity: decimalx.KnownInt(1), RemainingQuantity: decimalx.KnownInt(0),
 	})
 }

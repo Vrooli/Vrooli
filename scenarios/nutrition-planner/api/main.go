@@ -7,9 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	internalAssistance "nutrition-planner/internal/assistance"
 	"nutrition-planner/internal/capabilities"
 	"nutrition-planner/internal/modules"
 	"nutrition-planner/internal/server"
@@ -58,6 +60,7 @@ import (
 	internalPortability "nutrition-planner/internal/portability"
 	internalProfile "nutrition-planner/internal/profile"
 	internalRecipe "nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/routedblob"
 	internalShopping "nutrition-planner/internal/shopping"
 	internalWorkspace "nutrition-planner/internal/workspace"
 )
@@ -108,10 +111,34 @@ func main() {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
 	fileRoots := filerouting.New(primaryFileRoots)
+	artworkBlobs := routedblob.New(fileRoots, "artwork")
+	importImageBlobs := routedblob.New(fileRoots, "recipe-imports")
+	if err := internalAssistance.MigrateLegacyImportImages(context.Background(), db, importImageBlobs); err != nil {
+		log.Fatalf("recipe import image migration failed: %v", err)
+	}
 
-	workspaceService := internalWorkspace.NewService(internalWorkspace.NewSQLiteRepository(db, schedule.System()))
+	activeDatasetID, err := internalWorkspace.LoadActiveDatasetID(primaryFileRoots.ConfigDir)
+	if err != nil {
+		log.Fatalf("local recovery selection is invalid: %v", err)
+	}
+	workspaceRepo := internalWorkspace.NewSQLiteRepository(db, schedule.System())
+	localDatasets, err := workspaceRepo.List(context.Background(), internalWorkspace.LocalOwnerSubject)
+	if err != nil {
+		log.Fatalf("local dataset discovery failed: %v", err)
+	}
+	if activeDatasetID == "" && len(localDatasets) > 1 {
+		slog.Warn("multiple legacy local datasets are retained; using the newest dataset and leaving the others untouched; see the migration-only recovery procedure in the Nutrition Planner runbook", "retained_dataset_count", len(localDatasets))
+	}
+	workspaceService, err := internalWorkspace.NewLocalServiceForRecovery(context.Background(), workspaceRepo, activeDatasetID)
+	if err != nil {
+		log.Fatalf("local dataset initialization failed: %v", err)
+	}
 	recipeService := internalRecipe.NewService(internalRecipe.NewSQLiteRepository(db, schedule.System()))
-	artworkService := internalArtwork.NewService(internalArtwork.NewSQLite(db), internalArtwork.NewImageTools(), schedule.System())
+	artworkService := internalArtwork.NewService(internalArtwork.NewSQLite(db), internalArtwork.NewImageTools(), schedule.System(), artworkBlobs)
+	artworkService.SetPromptConfigPath(filepath.Join(primaryFileRoots.ConfigDir, "artwork-prompts.json"))
+	if err := artworkService.MigrateLegacyImages(context.Background()); err != nil {
+		log.Fatalf("artwork image migration failed: %v", err)
+	}
 	profileService := internalProfile.NewService(internalProfile.NewSQLiteRepository(db, schedule.System()))
 	clock := schedule.System()
 	planRepo := internalPlanning.NewSQLiteHandoffRepository(db, clock)
@@ -128,8 +155,9 @@ func main() {
 	})
 	planningHandler.WithSavedPlanReviews(planReviews).WithPlanFacts(db)
 	captureConfig := captureH.Config{
-		FoodDataAPIKey: strings.TrimSpace(os.Getenv("NUTRITION_FDC_API_KEY")),
-		AIGatewayURL:   strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
+		FoodDataAPIKey:   strings.TrimSpace(os.Getenv("NUTRITION_FDC_API_KEY")),
+		AIGatewayURL:     strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
+		ImportImageBlobs: importImageBlobs,
 	}
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},

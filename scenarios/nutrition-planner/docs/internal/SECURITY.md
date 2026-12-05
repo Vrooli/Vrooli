@@ -1,170 +1,37 @@
-# Security — Nutrition Planner
+# Security — Nooch
 
-This document records the scenario's security and privacy posture.
-Update it before adding auth, user data, external APIs, payment flows,
-secrets, or sensitive business data.
+## Supported trust boundary
 
-The working product name is **Nooch** (formerly Daily; decision D-042). Scenario id is `nutrition-planner`.
+Nooch is a single-person local install with one implicit local dataset (decision [D-046](DECISIONS.md#d-046--single-person-local-install)). It has no login, account system, household sharing, tenant model, or cross-user privacy boundary. A caller who can reach the API can access the active local dataset. Do not expose the unauthenticated service to an untrusted network; the app does not provide remote-user authentication or authorization.
 
+The API's internal workspace-shaped key is a compatibility partition, not an identity. The running server exposes one non-demo dataset and rejects other IDs. Existing extra datasets are not deleted or merged; older non-demo rows may remain inactive. Preserve the complete database before any migration or cleanup. The separate demo dataset is not returned by normal local-dataset operations.
 
-Use this document to answer:
+## Sensitive data and storage
 
-- What sensitive data exists?
-- How is access controlled?
-- Where do secrets come from?
-- Which threats are known and how are they mitigated?
+The local dataset can contain meals, food intake, dietary exclusions and allergies, nutrition targets, supplements, recipes and source notes, food prices, receipts, kitchen inventory, and generated artwork derived from a meal description. Treat the database, scenario DataDir, ConfigDir prompt file, portable exports, and browser-local drafts as personal data. The operator controls access to the machine and files.
 
-The adopted access contract is recorded in the
-[operator decision](../../../../.vrooli/work/delivery/nooch-delivery/FEEDBACK.md).
-The Nooch UI, API, and CLI serve workspace data without sign-in.
+SQLite stores structured records and artwork job metadata. Generated artwork bytes are stored in the scenario DataDir through `api-core/blobstore`; the API serves a result only for a reviewable job in the active dataset and checks its SHA-256. The structured JSON export omits generated artwork and retained recipe-import source-image bytes; it is not a complete backup. A full file backup includes SQLite, scenario DataDir, and ConfigDir; follow [the runbook](../operations/RUNBOOK.md#backup-and-restore). The full-backup ZIP is unencrypted, so store it as sensitive personal data and encrypt it with an operator-controlled tool or encrypted storage if needed. Bundled meal artwork is public application content, not private user media.
 
-**The one-paragraph summary.** This scenario holds sensitive personal data:
-what a person eats, dietary rules and allergies, body-related targets,
-supplement schedules, receipts, and prices. The dataset is
-**non-regenerable**. Under the current no-auth direction, the self-hosted
-Nooch instance is intentionally accessible to anyone who can reach its URL;
-it does not provide account isolation. Keep server-side workspace selection,
-integrity checks, and untrusted-content validation, but do not claim those are
-authentication or cross-account confidentiality controls. **Integrity of the
-user's rules matters as much as confidentiality**: a nutrition suggestion
-that silently violates an exclusion is a safety-relevant failure, not just a
-bug.
+## Input, providers, and secrets
 
-## Data Sensitivity
+- Recipe text, URLs, imported files, and model responses are untrusted data. They cannot authorize rule changes, purchases, intake, or writes; validate every proposal through normal domain rules.
+- URL ingestion must retain SSRF protections, redirect validation, size limits, and timeouts.
+- Escape formula-like cells in CSV exports. Bound and validate image type, dimensions, and size before storage or serving.
+- Nooch does not store model-provider credentials. Credentials belong to the scenario that owns the provider route.
+- In-app artwork is Off by default and currently local-only through Image Tools. Nooch requests no BYOK, automatic model acquisition, or non-local tier, and rejects reported nonzero cost. Nutrition Planner does not call AI Gateway directly for artwork; Image Tools owns its local-only model route. This current path does not exercise paid AI Gateway generation.
+- Prompt themes are operator-editable JSON under ConfigDir. The parser rejects malformed or unsupported configuration. Each job stores the exact prompt and config snapshot used to create its quote.
+- Never write meal details, receipts, food labels, secrets, or exported content to routine logs. Errors should use bounded codes and safe identifiers.
 
-| Data | Sensitivity | Owner | Details |
-|---|---|---|---|
-| Food/intake log — what was eaten, when, how much | **high** | intake/feedback | Discloses diet, health context, and daily routine. Non-regenerable. |
-| Dietary restrictions, allergies, exclusions | **high** | profile/rules | Safety-relevant. An unauthorized change could produce an unsafe suggestion. |
-| Nutrition targets, supplement schedules | **high** | profile/rules | Body/health-adjacent, personal. |
-| Recipes and revisions (including user source notes) | medium | recipe library | Reveals preferences, restrictions, household, and possibly location. Non-regenerable. |
-| Receipts, prices, purchases, spend | **high** | inventory/costs | Financial behavior and shopping location. |
-| Inventory and prepared-batch state | medium | inventory/costs | Reveals what is in the home and when. |
-| Label/product images and their OCR text | **high** | food catalog | Can contain personal surroundings; provider text is untrusted. |
-| Provider/AI credentials | **critical** | adapters | Never stored by this scenario; references into the platform secret store. |
-| AI/provider proposals and source artifacts | medium | provider/job adapters | Untrusted until validated; may contain injected instructions. |
-| Export bundles (`daily.*`) | **high** | transfer | A complete copy of owned data; must exclude secrets and billing identifiers. |
-| Job records and operation IDs | low | jobs | Timing and counts; not personal content, but must not carry it. |
-| User food photos and original imported media (redesign) | **high** | media | Can show the home, people, and location metadata. Private to the workspace by default; originals kept for recrops (R17.4, R25.3). |
-| Generated meal/scene images and their prompts (redesign) | medium | media / generation jobs | Prompts may be derived from private recipes; results are workspace-private unless they are curated catalog assets. |
-| Curated scene, editorial, equipment, and ingredient assets (redesign) | low | bundled asset manifest | Public decorative assets; shared artwork never implies shared recipes (R25.3). |
-| Equipment and kitchen inventory (redesign) | medium | kitchen | Reveals the household and what is in the home. |
-| Cooking sessions, step completions, timers (redesign) | low | cooking | Routine timing; still workspace-scoped. |
-| Offline outbox and cached shopping/recipe data (redesign) | **high** | UI outbox / service worker | Personal data can remain on that browser. Read snapshots are keyed by resolved API path and the exact request body, including workspace when applicable (R22). |
-| personal-planner calendar links (redesign) | medium | calendar adapter | External event ids and times; non-authoritative references in exports (R24, R25.2). |
+## Integrity and recovery controls
 
-## Auth And Authorization
+- Use transactions for multi-record changes and expected revisions for edits that can race.
+- Preserve immutable recipe and catalog revisions referenced by plans, intake, and artwork jobs.
+- Keep explicit zero distinct from unknown; never substitute a missing nutrient value with zero.
+- Use idempotency keys for retryable effects such as imports, plan application, purchase confirmation, and intake corrections.
+- Migrate existing artwork BLOBs to files only after writing and validating the content-addressed blob. Keep the SQLite source bytes if migration fails.
+- Keep curated assets in source control with hashes and rights/provenance metadata. Missing or incompatible assets must use an intentional fallback.
+- Back up before restore or database/schema changes. Verify row counts, schema health, generated-media hashes, and a successful scenario restart after recovery.
 
-**Current operator direction (2026-10-17): Nooch must not require
-authentication.** This applies to Nooch. The intended product serves existing Nooch data without login, session,
-bearer token, authenticator proxy, agent grant, or caller-controlled owner
-identity. Workspace ownership must remain server-derived, and existing
-workspace/data mappings must be preserved rather than merged or replaced by
-an empty anonymous namespace. Anyone who can reach the Nooch URL can access
-the data that the app serves; this is not a multi-user-isolated deployment.
-Authentication for other scenarios and the platform remains unchanged.
+## Explicitly out of scope
 
-The API uses a server-defined local data namespace and retains each workspace
-ID. Requests can select a workspace by ID. Request headers and caller-supplied
-owner identities cannot change the namespace.
-
-- **Validate ownership of every referenced aggregate**, including nested
-  references inside imports and AI proposals: recipes, revisions, files,
-  plans, batches, prices, stock events, sources, and jobs. A foreign nested
-  reference must deny the whole operation, not silently drop the item.
-- **Scope each request to its selected workspace.** Background job result URLs,
-  generated PDFs, and exports use the same workspace scope as API reads.
-  A reachable anonymous caller may select another workspace by ID (`SYS-03`).
-- **Authorization belongs at the API/service layer.** The CLI and UI are
-  translation layers over the same services and must enforce nothing
-  locally; the CLI is equally reachable.
-- **Use a scoped error for a foreign nested reference.** A recipe or stock ID
-  from a different workspace cannot stand in for a record in the selected workspace.
-- **Restore/import cannot grant authority.** An import or restore into the
-  authorized workspace must not import original account membership,
-  credentials, entitlements, or access tokens (`SYS-05`, `DOM-07` #11).
-
-**Public/community recipe sharing is deferred** (`OT-P2-004`). Saved recipes
-and source attachments use their workspace APIs under the current instance
-access contract. A community catalog has distinct attribution, permission,
-redaction, and revision requirements.
-
-## Secrets
-
-| Secret | Source | Required? | Details |
-|---|---|---|---|
-| AI/model provider credential | Platform secret store | optional (R2) | Read at use and never copied into scenario state or the database. |
-| Nutrition/price provider credentials | Platform secret store | optional (R2) | Same handling; respect provider limits. |
-| External HTTP fetch credentials | Platform secret store | optional (R2) | Isolated per outbound adapter; never sent to user-supplied destinations. |
-| Auth/session material | Platform auth | per deployment | Never persisted by this scenario; the API verifies, it does not mint. |
-| Billing identifiers (R3) | Billing provider | deferred | Excluded from portable meal backups and exports (`OT-P2-002`). |
-| Database encryption key | Platform secret store | deferred | See Security Gaps. |
-| Image model credentials (redesign) | Owned by ai-gateway / resource scenarios | never held here | Nooch calls image-tools, which routes models through ai-gateway roles; this scenario stores only the image-tools base URL and never a provider key (D-029, R18.2). |
-| personal-planner access (redesign) | Platform auth between scenarios | optional | Uses the scenario-to-scenario auth the platform provides; revoked access marks links "reconnection needed" and leaves nutrition tasks intact (R24.3). |
-
-Rules that hold for every secret:
-
-1. Secrets are server-side only. They never appear in the client bundle, an
-   export, a log, an error message, a generated PDF, or a URL returned to a
-   client (`SYS-03`, `OBSERVABILITY.md`).
-2. A credential is read at use time and never copied into scenario state.
-3. An adapter that cannot reach its credential reports **unavailable with a
-   reason**; it must never fall back to an unauthenticated path or return
-   an empty result as if it succeeded.
-4. Missing configuration for an optional provider **disables that
-   provider** and leaves the manual path working — it does not disable the
-   product.
-
-## Threat Model
-
-| Risk | Impact | Mitigation | Status |
-|---|---|---|---|
-| Cross-workspace access via a forged client owner ID | Private diet/health/financial data disclosed or corrupted | The local namespace is derived on the server. Workspace IDs select records in that namespace (`SYS-03`, `ACT-036`) | by-design |
-| Foreign reference smuggled in through import or AI proposal | Cross-workspace read/write through a nested reference | Ownership validated on every referenced aggregate, including nested references (`SYS-03`, `ACT-036`) | by-design |
-| Prompt injection via a fetched recipe page or imported document | The page instructs the app/model to change rules, buy, or exfiltrate | Fetched content and document text are untrusted data; scripts/instructions have no authority; model output is a proposal that passes domain validation (`AI-02`, `AI-03`, `ACT-057`) | by-design |
-| SSRF through URL ingestion | Server-side requests to internal/private destinations | Restrict schemes; reject local, private, and link-local targets; validate resolved address and each redirect; bound size, redirects, and time; isolate outbound credentials (`AI-03`, `ACT-057`) | by-design |
-| CSV injection in a shopping/export file | A spreadsheet opens a formula cell and executes | Export cells are sanitized/escaped under the documented policy for formula-like cells (`UX-DAT-04`, `ACT-033`) | by-design |
-| A model receives more personal data than the task needs | Unnecessary disclosure to a provider | Send only the task-relevant subset; use opaque local references instead of account identifiers; disclose provider behavior in settings (`SYS-04`) | by-design |
-| Log leakage of recipes, receipts, labels, or tokens | Personal disclosure through an operational surface | Logs carry operation IDs, timings, counts, codes, and safe revision refs; personal content is prohibited below bounded debug capture (`SYS-04`, `OBSERVABILITY.md`) | by-design |
-| Stale write silently overwriting newer data | Loss of user work | Expected-revision checks with all-or-nothing transactions; conflict is distinct from network error (`SYS-01`, `SYS-02`, `ACT-035`) | by-design |
-| Retry double-applies a purchase, consumption, import, or replan | Duplicated stock, spend, or plan effects | Idempotency keys scoped to workspace and operation type; durable external transaction identities (`SYS-02`, `DOM-07` #12) | by-design |
-| Historical revision rewritten by an edit | Past intake/plans change silently | Immutable content revisions plus current projection; corrections are new records with a link (`DOM-02`, `DOM-07` #5) | by-design |
-| Local database exfiltration | Full personal dataset disclosed | Self-hosted with no network exposure by default; at-rest encryption deferred (see Gaps) | partial |
-| Backup handling of a non-regenerable dataset | Permanent loss | Declared non-regenerable in DATA and the Runbook; restore uses a checkpoint (`SYS-05`) | by-design |
-| Unsafe file/label upload | Malicious or oversized upload affects storage | Bounded MIME/size limits; bytes isolated behind the BlobStore seam; no macro execution (`AI-03`) | planned |
-| Public sharing leaks private recipes | Accidental disclosure | Public sharing is deferred; attachments private by default (`OT-P2-004`) | by-design |
-| Provider card/money actions | Financial harm | No checkout or order placement exists; purchasing is a shopping plan and export only (`BIZ-02`, spec §3.2) | out-of-scope by design |
-| Malicious or oversized image upload (redesign) | Decompression bomb, polyglot file, or oversized media exhausts storage or executes in a viewer | Validate MIME by content (not extension), decoded dimensions, byte and decompression limits, and an allowed-format list before storing; re-encode derivatives; strip metadata from shared renditions (R25.3, AT-049) | planned |
-| SVG or rich text carrying script (redesign) | Stored XSS through imported recipes, notes, or SVG media | Render imported rich text as plain text or a safe allowed subset; never inline user SVG — rasterize or sanitize it (R25.3, AT-049) | planned |
-| Private media read from another workspace (redesign) | Photo or generated-image disclosure | Every media and job-result lookup checks workspace authorization; signed URLs are short-lived, never cached indefinitely, and never used as public image identities (R22, R25.3, AT-044) | planned |
-| Offline cache shown to the next person (redesign) | Previous user's meals or list visible after sign-out or account switch | The service worker holds static assets. Retained API reads require the original request key. Anyone using the same browser profile can read that profile’s local snapshots (R22, AT-050). | planned |
-| Unbounded generation spend (redesign) | Surprise cost from repeated clicks, retries, or concurrent jobs | Generation Off by default; quote before start; atomic reservation covering the maximum attempt cost; idempotency key; no generation on view, theme toggle, search, hover, or resize (R18, AT-040, AT-041) | planned |
-| More personal data than an image task needs (redesign) | A generation request leaks targets, supplements, or history | Send only the reviewed visual summary, vessel, and appearance; never the target history or supplement schedule (R25.3) | planned |
-| Demo content adopted as real data (redesign) | Invented foods, prices, or targets shown as the user's facts | Demo fixtures load only through the explicit demo seed into a separate demo workspace; the normal app never loads them (R27.1, AT-001) | planned |
-| Calendar retry creates duplicate events (redesign) | Spam and conflicting schedules in personal-planner | Stable idempotent external key per task purpose; reconcile by key after a timeout before creating again (R24.3, AT-045) | planned |
-
-## Security Gaps
-
-| Gap | Severity | Revisit Trigger |
-|---|---|---|
-| **Some security surfaces remain unverified.** The Nooch access decision covers the running anonymous instance. Isolation and nested-reference checks need their own verification. | high | Complete the approved browser journey and the remaining security-relevant `AT-*`/`ACT-*` cases (`ACT-035`, `ACT-036`, `ACT-057`, `AT-044`, `AT-049`, `AT-050`), plus schema tests for ownership. |
-| Workspace-scoped tables carry `workspace_id` without a foreign key to `workspaces`, and most multi-statement writes are not transactional | medium | Versioned migrations add the keys and transactions (D-034, blockers B12–B13). |
-| Media, offline cache, and calendar surfaces do not exist yet, so their controls are unbuilt | high | Each redesign row above becomes "tested" only with its acceptance case. |
-| No at-rest encryption of the SQLite database | medium | Any deployment where the host is not solely the user's own machine, or a shared device. |
-| Network deployment and account lifecycle beyond the declared `local_multi_user` / `remote_vrooli` modes need deployment-specific review | conditional | Before a new hosted mode or account lifecycle is introduced. |
-| Export path not yet threat-modelled as a bulk disclosure surface | medium | Before import/export ships; sanitization and secret-exclusion need their own tests. |
-| SSRF controls specified but unbuilt and untested | high | With the R2 URL-ingestion adapter; test against loopback, link-local, and redirect cases. |
-| Grocery CSV spreadsheet compatibility after re-save | medium | The export prefixes formula-like leading characters and round-trips quoted, multiline, and non-ASCII text in Chromium downloads. Spreadsheet-specific behavior after re-save still needs direct verification (`ACT-033`). |
-| Prompt-injection defenses are architectural intent, not proven | high | With R2 AI adapters; adversarial fixtures must fail to mutate settings or trigger actions (`ACT-057`). |
-| No retention/deletion policy for a commercial deployment | medium | Before R3; define account deletion, backup retention, and deletion timing from the actual hosting policy. |
-
-## Cross-References
-
-- [`../concepts/DATA.md`](../concepts/DATA.md) — data ownership and retention
-- [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) — external services and secrets
-- [`../operations/OBSERVABILITY.md`](../operations/OBSERVABILITY.md) — what may and may not be emitted
-- [`../operations/RUNBOOK.md`](../operations/RUNBOOK.md) — backup, restore, and recovery
-- [`PROBLEMS.md`](PROBLEMS.md) — unresolved security debt
-- [`DECISIONS.md`](DECISIONS.md) — why workspace scope is server-derived and providers are optional
-- [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) — current-state blockers B1–B14 and the redesign build order
-- [`../reference/product-specification.md`](../reference/product-specification.md) — R18, R22, R24, R25.3, and Appendix A sections 16, 17.4, 18, and 21.2
+Do not add account authentication, workspace privacy controls, cross-user data isolation, household collaboration, subscription identity, or commercial tenant controls unless the operator changes the product direction. If remote access is commissioned, define a new trust boundary and approve a platform-owned access layer before exposing the current API.

@@ -105,6 +105,7 @@ const dynamicSelectorDefinitions = {
             "goals",
             "focus",
             "review",
+            "search",
             "settings",
           ] as const,
         },

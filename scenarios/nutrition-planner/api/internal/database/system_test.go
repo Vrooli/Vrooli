@@ -20,6 +20,7 @@ import (
 	"nutrition-planner/internal/modules"
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
+	starterDomain "nutrition-planner/internal/starter"
 	"nutrition-planner/internal/workspace"
 )
 
@@ -88,6 +89,7 @@ func TestInitializeDatabaseUpgradesPopulatedPredecessorAndReopensIdempotently(t 
 	db := open()
 	_, err := db.Exec(`
 CREATE TABLE workspaces (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_subject TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE workspace_idempotency (owner_subject TEXT NOT NULL, idempotency_key TEXT NOT NULL, request_hash TEXT NOT NULL, workspace_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(owner_subject,idempotency_key));
 CREATE TABLE recipes (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, current_revision INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE recipe_revisions (recipe_id TEXT NOT NULL, revision INTEGER NOT NULL, workspace_id TEXT NOT NULL, name TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', source_type TEXT NOT NULL DEFAULT '', original_text TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, methods_json TEXT NOT NULL DEFAULT '[]', groups_json TEXT NOT NULL DEFAULT '[]', required_appliances_json TEXT NOT NULL DEFAULT '[]', allergen_evidence_json TEXT NOT NULL DEFAULT '{}', canonical_yield TEXT NOT NULL DEFAULT '', serving_unit TEXT NOT NULL DEFAULT 'serving', ingredients_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, PRIMARY KEY(recipe_id,revision));
 CREATE TABLE plans (workspace_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, plan_json TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -98,6 +100,7 @@ CREATE TABLE supplement_schedules (id TEXT PRIMARY KEY, workspace_id TEXT NOT NU
 CREATE TABLE supplement_schedule_revisions (schedule_id TEXT NOT NULL, revision INTEGER NOT NULL, workspace_id TEXT NOT NULL, product_revision_id TEXT NOT NULL, dose TEXT NOT NULL, dose_unit TEXT NOT NULL, weekdays_json TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL DEFAULT '', paused INTEGER NOT NULL, confirmed INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(schedule_id,revision));
 CREATE TABLE profiles (workspace_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, preset TEXT NOT NULL, preset_version INTEGER NOT NULL, active_rules_json TEXT NOT NULL, excluded_groups_json TEXT NOT NULL, allergies_json TEXT NOT NULL, appliances_json TEXT NOT NULL, cost_weight TEXT NOT NULL, effort_weight TEXT NOT NULL, variety_weight TEXT NOT NULL, draft_json TEXT NOT NULL, updated_at TEXT NOT NULL);
 INSERT INTO workspaces VALUES ('w1','Home','subject-1',3,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
+INSERT INTO workspaces VALUES ('nooch-demo','Nooch demo','demo-subject',1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z');
 INSERT INTO recipes VALUES ('r1','w1',2,'2026-10-01T00:00:00Z','2026-10-02T00:00:00Z');
 INSERT INTO recipe_revisions(recipe_id,revision,workspace_id,name,status,created_at) VALUES ('r1',1,'w1','Soup old','active','2026-10-01T00:00:00Z'),('r1',2,'w1','Soup current','active','2026-10-02T00:00:00Z');
 INSERT INTO recipes VALUES ('nooch-starter-w1-cinnamon-pear-oats','w1',1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z');
@@ -110,11 +113,15 @@ INSERT INTO supplement_schedule_revisions VALUES ('old-schedule',1,'w1','catalog
 INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.34','0.33','0.33','{"saved":true}','profile-updated');
 `)
 	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO workspace_idempotency(owner_subject,idempotency_key,request_hash,workspace_id,created_at)
+		VALUES('subject-1','bootstrap','same-request','w1','2026-10-01T00:00:00Z')`)
+	require.NoError(t, err)
 	legacyPlan := `{"occurrences":[{"date":"2026-10-03","slotName":"dinner","mode":"fixed","quantity":"unknown","recipeId":"r1","recipeRevision":1,"recipeName":"Soup old","reason":"historical","locked":true}],"unresolved":[{"date":"2026-10-04","code":"missing_amount","message":"amount remains unknown"}],"inputReferences":["recipe:r1:1","recipe:r1:2","catalog:future:value"],"runId":"legacy-run","seed":41}`
 	_, err = db.Exec(`INSERT INTO plans VALUES(?,?,?,?)`, "w1", 7, legacyPlan, "legacy-updated")
 	require.NoError(t, err)
 	require.NoError(t, modules.InitializeDatabase(ctx, db))
 	require.NoError(t, modules.InitializeDatabase(ctx, db))
+	require.NoError(t, starterDomain.EnsureDefault(ctx, db, schedule.System()))
 	require.NoError(t, db.Close())
 
 	db = open()
@@ -123,9 +130,23 @@ INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.
 	require.NoError(t, db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&schemaVersion))
 	require.EqualValues(t, modules.NativeSchemaVersion, schemaVersion)
 	workspaces := workspace.NewSQLiteRepository(db, schedule.System())
-	gotWorkspace, err := workspaces.Get(ctx, "w1", "subject-1")
+	gotWorkspace, err := workspaces.Get(ctx, "w1", workspace.LocalOwnerSubject)
 	require.NoError(t, err)
-	require.Equal(t, "subject-1", gotWorkspace.OwnerSubject)
+	require.Equal(t, workspace.LocalOwnerSubject, gotWorkspace.OwnerSubject)
+	var demoOwner string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT owner_subject FROM workspaces WHERE id='nooch-demo'`).Scan(&demoOwner))
+	require.Equal(t, "demo-subject", demoOwner, "demo ownership stays separate during local owner migration")
+	local, err := workspace.NewLocalService(ctx, workspaces)
+	require.NoError(t, err)
+	visible, err := local.List(ctx, workspace.LocalOwnerSubject)
+	require.NoError(t, err)
+	require.Len(t, visible, 1)
+	require.Equal(t, "w1", visible[0].ID)
+	_, err = workspaces.Get(ctx, "nooch-daily", workspace.LocalOwnerSubject)
+	require.Error(t, err, "startup must not create a fresh empty dataset when predecessor data exists")
+	var migratedIdempotencyOwner string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT owner_subject FROM workspace_idempotency WHERE idempotency_key='bootstrap'`).Scan(&migratedIdempotencyOwner))
+	require.Equal(t, workspace.LocalOwnerSubject, migratedIdempotencyOwner)
 	recipes := recipe.NewSQLiteRepository(db, schedule.System())
 	oldRecipe, err := recipes.GetRevision(ctx, "r1", "w1", 1)
 	require.NoError(t, err)
@@ -185,6 +206,41 @@ INSERT INTO profiles VALUES ('w1',4,'everything',1,'[]','[]','[]','["oven"]','0.
 	var migrationCount int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM plan_migrations WHERE name='legacy-plan-json-to-occurrences-v1'`).Scan(&migrationCount))
 	require.Equal(t, 1, migrationCount)
+}
+
+func TestInitializeDatabaseRejectsAmbiguousLegacyIdempotencyWithoutReassigningOwners(t *testing.T) {
+	db := db.NewSQLite(t)
+	ctx := context.Background()
+	_, err := db.Exec(workspace.Schema())
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO workspaces(id,name,owner_subject,revision,created_at,updated_at) VALUES
+		('legacy-a','A','principal-a',1,'2026-10-01','2026-10-01'),
+		('legacy-b','B','principal-b',1,'2026-10-02','2026-10-02'),
+		('nooch-demo','Demo','principal-demo',1,'2026-10-03','2026-10-03');
+		INSERT INTO workspace_idempotency(owner_subject,idempotency_key,request_hash,workspace_id,created_at) VALUES
+		('principal-a','shared-key','hash-a','legacy-a','2026-10-01'),
+		('principal-b','shared-key','hash-b','legacy-b','2026-10-02');`)
+	require.NoError(t, err)
+
+	err = modules.InitializeDatabase(ctx, db)
+	require.ErrorContains(t, err, `idempotency key "shared-key"`)
+	require.ErrorContains(t, err, "resolve the duplicate workspace_idempotency entries")
+	for _, item := range []struct{ id, owner string }{
+		{"legacy-a", "principal-a"}, {"legacy-b", "principal-b"}, {"nooch-demo", "principal-demo"},
+	} {
+		var got string
+		require.NoError(t, db.QueryRow(`SELECT owner_subject FROM workspaces WHERE id=?`, item.id).Scan(&got))
+		require.Equal(t, item.owner, got)
+	}
+	var idempotencyRows int
+	require.NoError(t, db.QueryRow(`SELECT count(*) FROM workspace_idempotency WHERE owner_subject IN ('principal-a','principal-b')`).Scan(&idempotencyRows))
+	require.Equal(t, 2, idempotencyRows)
+	var receipts int
+	require.NoError(t, db.QueryRow(`SELECT count(*) FROM workspace_migrations WHERE name='non-demo-workspaces-to-local-owner-v1'`).Scan(&receipts))
+	require.Zero(t, receipts)
+	var version int64
+	require.NoError(t, db.QueryRow(`PRAGMA user_version`).Scan(&version))
+	require.Zero(t, version)
 }
 
 func TestInitializeDatabaseMalformedLegacyPlanLeavesMigrationStateRetryable(t *testing.T) {

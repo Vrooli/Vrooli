@@ -4,10 +4,12 @@
     "description": "Assertion-free six-route navigation trace at the observed 1440x900 desktop viewport. Uses visible sidebar links and waits for each route surface; the flow settings are descriptive because the performance capture request controls the actual viewport.",
     "labels": {
       "intent": "performance",
-      "reset": "none"
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true"
     },
     "version": "1",
-    "execution_mode": "EXECUTION_MODE_OBSERVER"
+    "execution_mode": "EXECUTION_MODE_MUTATING"
   },
   "settings": {
     "viewport_width": 1440,

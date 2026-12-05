@@ -37,7 +37,7 @@ fabricated to look better.
 | Job execution | health | job adapter | Jobs are making progress and not stuck | no job `running` past its declared budget |
 | Provider configured vs unavailable | health | provider/AI adapter | Distinguish "not configured" (supported) from "configured but failing" (degraded) | `not_configured` is not an outage; `unavailable` is surfaced with a reason |
 | test-genie result | validation | `make test` | Scenario correctness evidence | required phases pass |
-| Anonymous workspace read | health (synthetic) | `nutrition-planner workspace list` and a fresh `ListWorkspaces` call through the serving UI | The application can read the preserved workspace through the actual serving path | A sign-in prompt, missing workspace, or request error is a release failure |
+| Local dataset read | health (synthetic) | `nutrition-planner recipe list` and a fresh recipe read through the serving UI | The app can read the one local dataset through both supported entry points | A missing dataset or request error is a release failure |
 | Capability report (redesign) | health | capabilities/diagnostics endpoint | What is actually configured — image generation, personal-planner link, assisted import — so the UI never shows a dead button (R21.3, R25.4) | reports configured state without leaking credentials; the current capabilities registry still advertises the template's `audio-tools` entry |
 
 `not_configured`, `unavailable`, and `never_run` are deliberately distinct.

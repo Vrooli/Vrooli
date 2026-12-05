@@ -7,12 +7,12 @@ import (
 
 type fakeRepo struct{ created WorkItem }
 
-func (f *fakeRepo) Create(_ context.Context, item WorkItem) (WorkItem, error) {
+func (f *fakeRepo) Create(_ context.Context, item WorkItem, _ string) (WorkItem, error) {
 	f.created = item
 	return item, nil
 }
 func (f *fakeRepo) Get(context.Context, string) (WorkItem, error)             { return WorkItem{}, nil }
-func (f *fakeRepo) List(context.Context, int) ([]WorkItem, error)             { return nil, nil }
+func (f *fakeRepo) List(context.Context, int, ListScope) ([]WorkItem, error)  { return nil, nil }
 func (f *fakeRepo) Snooze(context.Context, string, string, string) error      { return nil }
 func (f *fakeRepo) UpdateEstimate(context.Context, string, int, string) error { return nil }
 func (f *fakeRepo) Complete(context.Context, string) error                    { return nil }

@@ -4,29 +4,18 @@ import { freshTransport, transport, type ReadOptions } from "./client";
 
 const client = createClient(WorkspaceService, transport);
 const freshClient = createClient(WorkspaceService, freshTransport);
-const demoWorkspaceId = "nooch-demo";
-const selectionKey = "nooch.activeWorkspace";
 
-export async function listWorkspaces(options?: ReadOptions): Promise<Workspace[]> {
+async function listWorkspaces(options?: ReadOptions): Promise<Workspace[]> {
   return (await (options?.fresh ? freshClient : client).listWorkspaces({})).workspaces;
-}
-
-export function selectWorkspace(id: string) {
-  window.localStorage.setItem(selectionKey, id);
 }
 
 export async function ensureWorkspace(options?: ReadOptions): Promise<Workspace> {
   const workspaces = await listWorkspaces(options);
-  const requestedId = new URLSearchParams(window.location.search).get("workspace");
-  if (requestedId !== null) {
-    const requested = workspaces.find((workspace) => workspace.id === requestedId);
-    if (!requested) throw new Error("The workspace in this link is unavailable.");
-    selectWorkspace(requested.id);
-    return requested;
-  }
-  const selectedId = window.localStorage.getItem(selectionKey);
-  const existing = workspaces.find((workspace) => workspace.id === selectedId)
-    ?? workspaces.find((workspace) => workspace.id !== demoWorkspaceId);
+  // The local API exposes only the personal dataset in ordinary use. Test
+  // fixtures may expose a seeded example dataset, which remains isolated to
+  // the Test Genie database. The server decides what is visible; links and
+  // browser storage never choose a dataset.
+  const existing = workspaces[0];
   if (existing) return existing;
   if (options?.fresh) throw new Error("The workspace is unavailable. Reopen it before reviewing this draft.");
   const created = await client.createWorkspace({ name: "My Nooch workspace", idempotencyKey: "nooch-initial-workspace" });

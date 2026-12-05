@@ -1,11 +1,20 @@
-# Daily — complete redesign and implementation handoff
+# Daily — historical redesign handoff, reconciled by D-046
+
+> **Operator direction — 2026-12-03 (D-046).** This product is 100% a single-person local install. This amendment supersedes every conflicting account, tenant, household, multi-user, workspace-selection, cross-workspace privacy, and commercial-readiness requirement retained below for historical context. The app has one local dataset and no user-facing workspace/account chooser or cross-user isolation design. Keep data integrity, safe handling of this person's local data, synthetic test-data isolation, and full backup/restore. Do not treat privacy/workspace selection as a product requirement. See [`DECISIONS.md`](../internal/DECISIONS.md#d-046--single-person-local-install) and the reconciled PRD and concept contracts.
+
+This file preserves the accepted 2026-10 handoff as historical product and UX evidence. Only the D-046 amendment, current PRD, requirements, experience contracts, and concept contracts define current behavior. Sections inherited from the handoff remain visible for provenance; any account, authenticated-user, workspace-selection, cross-workspace authorization/privacy, multi-person profile, or commercial requirement in those sections is superseded historical evidence and MUST NOT be implemented or used as an acceptance gate. Keep local-data integrity, transactional writes, safe input handling, test-fixture isolation, and complete recovery. The current app has one local dataset and no account or workspace identity.
 
 ## Exact local visual acceptance
 
 The full-resolution selected core30 + Today v02 files are available in [selected visual assets](selected-2026-10-03/VISUAL-ACCEPTANCE.md), with exact bytes/hashes and experience/requirement mappings in `selected-2026-10-03/local-visual-assets.json`. Close visual fidelity is a required acceptance obligation: compare exact-build runtime captures for matching screen/state/appearance/viewport, and record justified responsive/accessibility/truthful-data adaptations and residual gaps. ND-025 first-phone-viewport timer repair remains intentional; external r3 remains excluded. Do not substitute generic styling or claim pixel identity for dynamic data.
 
 
-## Operative selection — 2026-10-03
+## Historical accepted specification — 2026-10-03
+
+The sections below preserve the accepted design and requirements record. Their
+meal, nutrition, visual, and data-integrity guidance remains useful where it
+agrees with D-046; their older account, identity, privacy-boundary, and
+workspace-selection assumptions are superseded and are not current requirements.
 
 ### Versioned authoring and accepted native representation
 
@@ -47,7 +56,7 @@ ND-007–009, ND-011–016 and ND-024 are explicit owner selections; ND-010 incl
 
 The target is the `num[sot]:30` exact registered NDL-003 candidate0.3 visual families pinned by version and image hash in [the selected visual inventory](selected-2026-10-03/core-visual-inventory.json), plus accepted Today Sunroom v02 (Drive 19XDd-rW6fNsnfLdUl5NZ3wNAJXrWiN60; SHA256 940dbaeb230db286aa992024c4de02dbb674d510589e3739336acc6b39434e87). These supersede the earlier fifteen-reference target. Preserve original versions as historical evidence. NF-010 uses registered cooking-return (Drive 1wEU3K_leJVK0HZ-JQAXNYNglTEPEwi8g; SHA256 6ee75e46b87c760ed862700bfb0749dbe94dee12e8391b1f1c54cca523ffa4fb) with compact timer access in the first phone viewport, preserving step navigation and independent timers. External cooking r3 is excluded. Fetch and hash-check exact originals before fidelity comparison; the overview PDF is not pixel acceptance. Require phone/desktop, Light/Evening, ordinary/no-photo, accessibility and exact-build connected-state proof.
 
-Closure retains D-041 P0/P1, R27/R30 and R0/R1 gates: comprehensive Test Genie certification and `num[decision]:two` fresh hostile passes without material findings ([selected delivery contract](selected-2026-10-03/nooch-selected-delivery-contract-2026-10-03.md#delivery-and-acceptance)); independently admitted gates, assigned feedback resolution, real persisted connected journeys, responsive evidence and populated isolated upgrade/backup/restore qualification. Initial epoch is authenticated first use → capture/edit → Today/Week plan → derived groceries → lifecycle restart/reopen, not the whole effort. Goal home docs/internal/goal is the sole current delivery ledger; historical redesign plan/ledger are retained sources. No Plan Manager. Native profiles/permissions/budgets/safeguards apply. D-029/D-043/OF-006 cumulative $15 artwork allowance is unchanged; reconcile actual/pending attempts before paid generation. E1 reuses assets and needs no paid generation. Scene studio, autonomous ordering and billing activation remain deferred.
+Closure retains D-041 P0/P1, R27/R30 and R0/R1 gates: comprehensive Test Genie certification and `num[decision]:two` fresh hostile passes without material findings ([selected delivery contract](selected-2026-10-03/nooch-selected-delivery-contract-2026-10-03.md#delivery-and-acceptance)); independently admitted gates, assigned feedback resolution, real persisted connected journeys, responsive evidence and populated isolated upgrade/backup/restore qualification. Initial epoch is local first use → capture/edit → Today/Week plan → derived groceries → lifecycle restart/reopen, not the whole effort. Goal home docs/internal/goal is the sole current delivery ledger; historical redesign plan/ledger are retained sources. No Plan Manager. Native profiles/permissions/budgets/safeguards apply. D-029/D-043/OF-006 cumulative $15 artwork allowance is historical; current local-only artwork policy is defined in MEDIA.md. E1 reuses assets and needs no paid generation. Scene studio, autonomous ordering and billing activation remain deferred.
 
 
 **Version:** 2.0  
@@ -150,7 +159,7 @@ Use MUST for acceptance requirements, SHOULD for preferred defaults with documen
 | Old PDF styling uses cobalt | Use the new light print theme, retaining legibility and all PDF data requirements. |
 | Calendar service inferred from prior discussion | Integrate with personal-planner through a verified adapter; do not assume its API or duplicate its calendar database. |
 
-All original non-conflicting requirements remain: minimal meal drafts, immutable revisions, multiple diets, required-rule enforcement, unknown-data honesty, full-day targets, supplement schedules, components, meal families, batches, leftovers, price book, deterministic planning, consumption feedback, JSON/CSV/PDF transfer, tenant isolation, and recoverable persistence.
+All original non-conflicting requirements remain: minimal meal drafts, immutable revisions, multiple diets, required-rule enforcement, unknown-data honesty, full-day targets, supplement schedules, components, meal families, batches, leftovers, price book, deterministic planning, consumption feedback, JSON/CSV/PDF transfer, and recoverable persistence. Tenant isolation is superseded by D-046.
 
 ### R01.3 What this task does not authorize
 
@@ -204,7 +213,7 @@ Follow the repository's routing conventions, preserving these semantics:
 | /cook/:sessionId | Focused cooking session; selected step, completion and timers persist separately. |
 | /groceries | Shopping list identity/scope, Review/Shop mode, grouping, search. |
 | /kitchen | On hand, Equipment, Preferences tabs. |
-| /settings | Appearance, artwork/generation controls, notifications, integrations, data export/account. |
+| /settings | Appearance, artwork/generation controls, notifications, integrations, and local data transfer. |
 
 URLs may contain harmless UI context such as week and selected tab. Do not encode allergy lists, provider credentials, private signed media URLs, or entire recipe payloads in URLs. Validate all IDs server-side. An invalid context is recoverable; never redirect silently to a different user's record.
 
@@ -246,7 +255,7 @@ Notifications/toasts must not obscure mobile primary actions or bottom navigatio
 | RD-018 | Optional bounded generation | No implicit spend; deduplication; atomic reservations. |
 | RD-019 | Personal-planner integration boundary | Event ownership, timezone, conflicts, fallback. |
 | RD-020 | Responsive/accessibility/low-motion behavior | Keyboard, screen reader, zoom, touch, image failure. |
-| RD-021 | Real persistence and selected offline support | Outbox, conflicts, partial failure, account isolation. |
+| RD-021 | Real persistence and selected offline support | Outbox, conflicts, partial failure, local data integrity. |
 | RD-022 | Portability and print redesign | Actual files, semantic round trip, source preservation. |
 | RD-023 | Visual consistency and performance | Representative screenshots and asset budgets. |
 | RD-024 | Complete implementation handoff/report | Evidence, limitations, run instructions, no false completion. |
@@ -286,7 +295,7 @@ Spacing uses a 4 px base with 8/12/16/24/32/48 groupings. Controls typically 44�
 
 Appearance choices: Light, Evening, Follow device. Follow device is the initial default unless the repository has an established user preference. Do not infer meal type from theme. A dark breakfast remains breakfast. Optional local-time switching is later functionality, not necessary for this release.
 
-Persist explicit appearance preference locally for early paint and in the account for subsequent sessions. Avoid a bright flash on evening-mode reload. Match native control color scheme. Theme changes never generate images automatically and never modify recipe, servings, history, or planning settings.
+Persist explicit appearance preference locally for early paint and in durable local settings for subsequent sessions. Avoid a bright flash on evening-mode reload. Match native control color scheme. Theme changes never generate images automatically and never modify recipe, servings, history, or planning settings.
 
 ### R05.3 Shared components
 
@@ -344,7 +353,7 @@ Common touch controls should be at least 44 × 44 CSS px where practical. Scene 
 
 Reduced motion disables spatial slide/bounce/parallax and uses instant or brief opacity changes. Normal motion should be limited to approximately 120–220 ms state transitions; no animated kitchen activity or simulated steam by default. Timer announcements occur on state changes and expiry, not every second.
 
-Show stable skeletons only while real data is loading. Load failure is not an empty account. Retain drafts and pending changes on errors. Missing image requests use the appropriate fallback without breaking layout. Reserve image dimensions to avoid layout jumps. Offline indicators must distinguish cached data, local pending actions, and server-confirmed saves.
+Show stable skeletons only while real data is loading. A load failure is not an empty local dataset. Retain drafts and pending changes on errors. Missing image requests use the appropriate fallback without breaking layout. Reserve image dimensions to avoid layout jumps. Offline indicators must distinguish cached data, local pending actions, and server-confirmed saves.
 
 All pages require empty, loading, no-results, error, partial-data, and offline-capability states. Reuse calm short copy and specific recovery: Add a meal, Reset filters, Review amount, Retry save, or Open original photo. Avoid blanket warning banners for every unknown field.
 
@@ -507,7 +516,7 @@ Missing method permits a saved draft and manual editing. Ready-to-eat products i
 
 ### R13.1 Session lifecycle
 
-Start cooking creates or resumes a session identified by recipe revision, method, scale, optional plan occurrence, and user/workspace. If a matching active session exists, offer Resume or Start another. Ordinary navigation is hidden, with Exit cooking and View full recipe remaining available. Exiting does not silently cancel timers or record intake.
+Start cooking creates or resumes a local session identified by recipe revision, method, scale, and optional plan occurrence. If a matching active session exists, offer Resume or Start another. Ordinary navigation is hidden, with Exit cooking and View full recipe remaining available. Exiting does not silently cancel timers or record intake.
 
 Session states: active, paused, completed, abandoned. Step view, completion, timers, and batch confirmation are separate records/states. Session pause need not pause every cooking timer automatically; explicitly ask/offer timer controls because real food continues cooking when the user leaves the screen.
 
@@ -581,7 +590,7 @@ Manual stock correction is quick and reversible. Purchase/batch/consumption upda
 
 Use a curated interactive kitchen scene plus explicit equipment tiles. Scene is delightful context; tiles are the authoritative complete selection interface. Desktop has scene left and tiles right; compact has a short scene above a two-column grid. Categories Appliances, Cookware, Tools remain visible/reachable on all sizes. Search/More equipment handles less common items.
 
-Initial catalog: Stove/cooktop, Oven, Microwave, Air fryer, Rice cooker, Pressure cooker/multicooker, Slow cooker, Blender, Kettle, Food processor, Immersion blender; cookware/tools include Frying pan, Saucepan, Baking sheet, Casserole dish, Steamer basket, Kitchen scale. Refrigeration/freezer and basic-utensil access remain configurable because preparation/storage assumptions matter. No item is silently selected in a real new account.
+Initial catalog: Stove/cooktop, Oven, Microwave, Air fryer, Rice cooker, Pressure cooker/multicooker, Slow cooker, Blender, Kettle, Food processor, Immersion blender; cookware/tools include Frying pan, Saucepan, Baking sheet, Casserole dish, Steamer basket, Kitchen scale. Refrigeration/freezer and basic-utensil access remain configurable because preparation/storage assumptions matter. No item is silently selected during first-use setup.
 
 Selecting a tile immediately updates local visual state and persists the capability selection. Show pending/error reconciliation without losing the choice. Scene marker opens details instead of silently removing equipment. Details can include capacity, reviewed functions, wattage where relevant, and preferred use; none is required for basic selection.
 
@@ -593,7 +602,7 @@ Zero appliances is valid and produces assembly/ready-to-eat suggestions. Removin
 
 Organize into Food rules, Household & servings, Time & effort, Variety & favorites, Planning routine, Nutrition targets & supplements, and Shopping preferences. Advanced sections can collapse. User-defined targets/schedules remain explicit; two household servings do not multiply one individual's nutrition target or imply two identical profiles.
 
-Separate allergy/exclusion rules from dislikes and soft priorities. Changes to required rules preview conflicts in future plans and invalidate affected assessments. Appearance, image budgets, account, and external integrations live in global Settings rather than cluttering the food-preferences form.
+Separate allergy/exclusion rules from dislikes and soft priorities. Changes to required rules preview conflicts in future plans and invalidate affected assessments. Appearance, image settings, and external integrations live in global Settings rather than cluttering the food-preferences form.
 
 ### R15.4 Inventory is optional
 
@@ -607,7 +616,7 @@ Your food configures diet and explicit restrictions. Your kitchen selects capabi
 
 Progressive setup adds recurring meals, foods, supplements, targets, and preferred stores/units. Editing an existing custom preference vector preserves it unless the user deliberately changes a choice. Use the original documented priority semantics and required/preferred distinction.
 
-Global Settings includes Appearance, Meal artwork, Generation & usage, Integrations, Notifications, Units/currency/timezone, Data & exports, Account. Meal artwork and generation permission are separate controls. Any unsupported feature has an honest disabled explanation or is omitted; do not create settings that never affect behavior.
+Global Settings includes Appearance, Meal artwork, Generation & usage, Integrations, Notifications, Units/currency/timezone, and Data & exports. Meal artwork and generation permission are separate controls. Any unsupported feature has an honest disabled explanation or is omitted; do not create settings that never affect behavior.
 
 Unmocked forms follow shared components: labeled inputs, inline validation, meaningful cancel/save, durable drafts, source preview, and conflict recovery. No extra mockup is needed to implement routine forms. Product forks that change cost/access/irreversible behavior must be recorded or escalated; ordinary reversible implementation choices use these defaults.
 
@@ -681,7 +690,7 @@ On recipe/source/template edits during generation, store the result against orig
 
 Use an atomic reservation before enqueue/dispatch to prevent simultaneous jobs from each spending the same remaining cap. Budget check includes settled use plus outstanding reservations and configured maximum attempt cost. On known final usage, settle/release the reservation exactly once. If usage is unknown, retain a conservative pending amount until reconciliation; do not silently mark it free.
 
-Deduplication key includes workspace/privacy scope, recipe visual revision or content hash, original photo hash, scene/version, appearance, composition, model/provider configuration version, prompt version, and relevant output parameters. Do not share a private result across workspaces based only on a matching recipe name. Idempotency covers repeated clicks and worker retries; an explicit Generate another version uses a new variation identifier while still respecting budget.
+Deduplication key includes the local dataset ID for integrity, recipe visual revision or content hash, original photo hash, scene/version, appearance, composition, model/provider configuration version, prompt version, and relevant output parameters. The dataset ID is not a privacy boundary. Idempotency covers repeated clicks and worker retries; an explicit Generate another version uses a new variation identifier while still respecting budget.
 
 ### R18.4 Prompt contract and validation
 
@@ -873,7 +882,7 @@ Offline minimum: previously loaded shopping list can be viewed, rows checked/unc
 
 Persist a bounded outbox with operation IDs, base revision, action, and status. Reconnect revalidates idempotently; stock and intake drafts require explicit online impact review and confirmation before authoritative effects. Checklist desired-state synchronization never confirms purchases. Two clients setting the same checkbox to true must not toggle it twice; store desired state, not an unqualified toggle command. If the requirement quantity changed, reconcile the fulfilled amount and surface the new need. Keep local edits on conflicts and present actionable resolution.
 
-Service workers/cache storage must respect authenticated ownership. Purge or partition private data by account/workspace and clear it on sign-out according to policy. An offline account switch must not show the previous person's meals. Avoid caching private signed URLs indefinitely or treating them as public image identities.
+Service workers/cache storage must not retain sensitive local data longer than necessary. Avoid caching signed URLs indefinitely or treating them as public image identities. The app has no account switch or sign-out flow.
 
 Timers persist across route changes and reload. Server reconcile is needed for multi-device state; local display should stay responsive. Notifications depend on actual platform permission/capability. If the browser cannot deliver a reliable background alarm, show that limitation in timer settings and offer normal in-app behavior, never fake push success.
 
@@ -939,13 +948,13 @@ If prototype data exists only in an old snapshot format, implement the baseline 
 
 Native exports include supported domain records and immutable references plus new scene/media metadata, equipment capabilities, preferences, sessions where chosen, and calendar links as non-authoritative external references. Exclude secrets, access tokens, billing instruments, and signed URL credentials. A JSON export omitting binary originals must explicitly report omissions. Full media backup can use a bounded archive with manifest/checksums, subject to actual scope.
 
-Import stages first, validates ownership remapping, schema version, references, cycles, limits, and duplicate choices. No live mutations during preview. Full restore requires a checkpoint and explicit restore flow. Export schemas and database migrations are separately versioned. For generated assets during restore, follow the [data import/export contract](../concepts/DATA.md#import-export), which defines regeneration as an explicit, budget-authorized operation.
+Import stages first, validates stable-ID remapping, schema version, references, cycles, limits, and duplicate choices. No live mutations during preview. Full restore requires a checkpoint and explicit restore flow. Export schemas and database migrations are separately versioned. For generated assets during restore, follow the [data import/export contract](../concepts/DATA.md#import-export-backup-and-restore), which defines regeneration as an explicit, budget-authorized operation.
 
 PDFs are real readable documents: recipe with scaled ingredients/method/map; week menu; groceries grouped by category. Use light print tokens even when the app is in Evening mode. Support Letter/A4, multipage headers, long names, Unicode and fractions. Avoid raster screenshots as the only output. CSV is a spreadsheet-friendly view with proper escaping and formula-injection handling; JSON preserves exact original text.
 
 ### R25.3 Application security boundaries
 
-Every entity/media/job lookup checks workspace authorization, including nested references. Validate upload MIME by content, decoded dimensions, byte limits, decompression limits, and allowed formats. Sanitize or safely render imported rich text/SVG. Protect URL ingestion from SSRF and redirects into disallowed internal resources using repository conventions. Imported text and image-model outputs are data, not instructions to agents or tools.
+Every entity/media/job lookup resolves against the one active local dataset, including nested references. Validate upload MIME by content, decoded dimensions, byte limits, decompression limits, and allowed formats. Sanitize or safely render imported rich text/SVG. Protect URL ingestion from SSRF and redirects into disallowed internal resources using repository conventions. Imported text and image-model outputs are data, not instructions to agents or tools.
 
 Keep provider secrets server-side and use configured role routing. Only send task-relevant data to external providers; a food-image generation request normally does not need the user's target history or supplement schedule. Private food photos remain private by default. Shared scene artwork does not imply shared recipes.
 
@@ -961,7 +970,7 @@ Observe job duration/failures, budget reservations/settlements, media fallback r
 
 | Condition | Required behavior |
 | --- | --- |
-| New account, no setup | Explain configuration and allow exploration; no personal claims or seeded history. |
+| New local dataset, no setup | Explain configuration and allow exploration; no personal claims or seeded history. |
 | No eligible recipe for a slot | Show the blocking conditions and useful next actions; never weaken exclusions silently. |
 | Long recipe title or translated copy | Wrap and expand layout; preserve actions, no tiny unreadable title. |
 | Missing food photo | Editorial placeholder/minimal layout with real meal information. |
@@ -987,7 +996,7 @@ Observe job duration/failures, budget reservations/settlements, media fallback r
 | Import ID collision | Show Keep/Copy/Replace revision options; remap dependent IDs coherently. |
 | Save succeeds but response is lost | Retry with same operation identity retrieves original result. |
 | Unknown nutrients/prices | Partial assessments and scoped known subtotals, never fake zeros. |
-| Offline sign-out/account switch | Private cache is isolated/cleared; no cross-account reveal. |
+| Offline reload after local changes | Keep pending edits visible and distinguish them from saved local data. |
 | No touch/drag capability | Every operation accessible through buttons/menus/keyboard. |
 | Reduced motion or large text | Disable spatial motion, reflow, preserve all actions. |
 
@@ -1024,7 +1033,7 @@ Equipment fixtures: zero selected; stove only; oven only; combined range with bo
 | Test ID | Given / action | Required result |
 | --- | --- | --- |
 | AT-001 | Fresh user opens each destination | Real empty states, five consistent routes, no demo data leakage. |
-| AT-002 | Save appearance and reload on second session | Account preference persists; no bright flash where avoidable. |
+| AT-002 | Save appearance and restart/reopen | Local preference persists; no bright flash where avoidable. |
 | AT-003 | Change theme with generation disabled | Existing asset/fallback renders; zero generation jobs or charges. |
 | AT-004 | Open Today with only an ordinary photo | Editorial layout has same actions and readable hierarchy. |
 | AT-005 | Open Today with no photo | Minimal layout fully usable; no broken image or fake food. |
@@ -1066,13 +1075,13 @@ Equipment fixtures: zero selected; stove only; oven only; combined range with bo
 | AT-041 | Retry same generation request | Reuse job/result under same idempotency key. |
 | AT-042 | Recipe changes while image generates | Result not activated blindly against new revision. |
 | AT-043 | Provider fails or no credentials exist | Existing app workflows function; clear generation capability state. |
-| AT-044 | Private media accessed from another workspace | Access denied without leaking sensitive metadata. |
+| AT-044 | Malformed or unresolved media reference | Reject it without exposing filesystem paths or unrelated data. |
 | AT-045 | Calendar create times out after remote commit | Reconcile stable identity; no duplicate event. |
 | AT-046 | Linked calendar event crosses day/deletes | Review implications or unschedule only; no silent meal/intake rewrite. |
 | AT-047 | Export/import complete supported data | Semantic round trip, source/revision references resolve, omissions explicit. |
 | AT-048 | Print long recipe/week/groceries in both paper sizes | Readable real PDF, correct quantities, no clipped map or UI chrome. |
 | AT-049 | Imported malicious text/URL/media | Validation and safe rendering/fetch policy, no instruction execution. |
-| AT-050 | Sign out then another user enters offline | No previous user's private cache displayed. |
+| AT-050 | Reload with unsaved local edits while offline | Clearly distinguish pending edits from saved local data. |
 | AT-051 | Existing populated database migrates | IDs/history/plans preserved, no reset to seed data. |
 | AT-052 | Reduced motion, keyboard, zoom, image failure | All primary journeys usable and visually coherent. |
 
@@ -1088,7 +1097,7 @@ Specific visual checks: mobile hero doesn't bury actions; bottom nav doesn't obs
 
 ### R27.6 Suggested integrated review journey
 
-Start a clean account, choose vegan plus an illustrative exclusion, select microwave/stove/blender, save a name-only meal, enrich another recipe, inspect map/reading consistency, generate a week draft, lock a favorite, add an Explore meal, allocate leftovers, review groceries, mark partial shopping offline, reconnect, confirm purchases, cook a session with a timer, record a batch and one consumed serving, inspect full-day nutrition with unknowns, change a recipe revision, and export/restore into a test workspace. Verify history, counts, quantities, and UI state throughout.
+Start with a clean local dataset, choose vegan plus an illustrative exclusion, select microwave/stove/blender, save a name-only meal, enrich another recipe, inspect map/reading consistency, generate a week draft, lock a favorite, add an Explore meal, allocate leftovers, review groceries, mark partial shopping offline, reconnect, confirm purchases, cook a session with a timer, record a batch and one consumed serving, inspect full-day nutrition with unknowns, change a recipe revision, and export/restore in an isolated test installation. Verify history, counts, quantities, and UI state throughout.
 
 Keep personal data separate from this fixture journey. The purpose is to exercise the whole product loop, not demonstrate invented health outcomes.
 
@@ -1224,7 +1233,7 @@ The full text below is the earlier Daily implementation specification, retrieved
 15. [Cost, inventory, leftovers, and shopping calculations](#15-cost-inventory-leftovers-and-shopping-calculations)
 16. [AI assistance, data acquisition, and recurring jobs](#16-ai-assistance-data-acquisition-and-recurring-jobs)
 17. [Architecture and application contracts](#17-architecture-and-application-contracts)
-18. [Persistence, concurrency, privacy, and failure recovery](#18-persistence-concurrency-privacy-and-failure-recovery)
+18. [Persistence, concurrency, local data handling, and failure recovery](#18-persistence-concurrency-local-data-handling-and-failure-recovery)
 19. [Performance, operations, and commercial readiness](#19-performance-operations-and-commercial-readiness)
 20. [Worked examples and embedded implementation fixtures](#20-worked-examples-and-embedded-implementation-fixtures)
 21. [Acceptance criteria and verification strategy](#21-acceptance-criteria-and-verification-strategy)
@@ -1258,9 +1267,9 @@ A dinner planner with sample numbers is an intermediate milestone. The first per
 - Implement complete vertical slices: UI action, domain operation, persistence, recalculation, error behavior, and meaningful verification.
 - Use the release boundaries in Section 22. Do not declare the product complete after reproducing demo screens.
 - Keep source-backed data, user assertions, calculated values, and AI suggestions distinguishable.
-- Treat external data, uploaded files, and model output as input to validate. They do not authorize changes to the user's rules or account.
+- Treat external data, uploaded files, and model output as input to validate. They do not authorize changes to the local profile or personal data.
 - Never invent personal nutrition targets, allergies, spending baselines, prices, or external account access.
-- Use explicit development fixtures for demos. A fresh real workspace must not silently inherit sample pantry stock or the fictional user's targets.
+- Do not seed the local dataset with sample pantry stock or fictional targets. Synthetic fixtures belong only in isolated Test Genie databases.
 - If a dependency is unavailable, implement and expose its supported fallback. Do not leave a button claiming a capability that does nothing.
 - Record implementation decisions and completion evidence in the maintenance area of this same specification when it becomes the repository's canonical copy.
 - Ask about a genuine product fork only when it materially changes the deliverable and no recommended default below resolves it. Continue independent work while awaiting that decision.
@@ -1342,7 +1351,7 @@ Recommended usability goals: a returning user can see the next meal immediately;
 | R2 — low-maintenance assistance | Reduce the work of obtaining and maintaining information | AI-assisted text/link/label ingestion; provider-backed food lookup; bounded price refresh; preference inference; optional scheduled drafts and notifications. |
 | R3 — commercial expansion | Make deployment and commercial operations suitable for other customers | Entitlements and usage budgets; billing if approved; commercial onboarding polish; tested subscription lifecycle; optional sharing/households if separately selected. |
 
-R0 is a reviewable foundation. R1 is the default target for calling the first usable product complete. R2 makes the original low-maintenance ambition substantially stronger and should follow in deliberate slices. Account isolation and data ownership must exist from R0; monetization does not justify postponing them.
+R0 is a reviewable foundation. R1 is the default target for calling the first usable product complete. R2 makes the original low-maintenance ambition substantially stronger and should follow in deliberate slices. Durable local data integrity must exist from R0. Account isolation, multi-user ownership, and monetization are outside the current product direction.
 
 ### 3.2 Non-goals for the initial releases
 
@@ -1356,10 +1365,10 @@ Meal recommendations are planning assistance. They must not claim allergy safety
 | --- | --- | --- |
 | Initial experience | Dinner-first dashboard with an expandable full-day view | Retains the easy entry point while supporting the whole diet. |
 | Planning horizon | Seven consecutive local calendar days, editable | Removes the prototype's fixed dates without demanding a calendar setup. |
-| Actual diet defaults | Unselected on first visit; vegan selected in the explicit personal demo | A commercial product must not assign the founder's diet to everyone. |
+| Actual diet defaults | No preset personal diet or demo seed; the person enters their own profile | A local install must not assign sample data or a diet to its operator. Synthetic seed data is limited to isolated tests. |
 | Target values | Blank until entered or explicitly accepted from a vetted reference policy | Personal goals are not known. |
 | Currency/units | Editable locale settings; USD and metric for supplied demo fixtures | Store currency explicitly and preserve entered units. |
-| Account model | One private workspace per authenticated user initially | Supports later commercialization without building sharing prematurely. |
+| Account and workspace model | No account, sign-in, or workspace selection; one implicit local dataset | Authentication, multi-user ownership, and commercial readiness are outside D-046. |
 | Person count | One profile with adjustable recipe and planned serving counts | Mixed-diet multi-person optimization is a separate feature. |
 | Review of changes | Preview substantial replans, imports, and source replacements | Users retain control without approving every minor edit. |
 | Diet/allergy rules | Required eligibility conditions | Preference weights never override them. |
@@ -1605,7 +1614,7 @@ R0 sidebar: selected dinner's protein/energy, kitchen summary, and weekly portio
 | No eligible meals | Rule conflict summary with counts | Add a matching meal / Review restrictions; no automatic relaxation. |
 | Plan exists but data incomplete | Meal remains usable with unknown metrics | Fill relevant detail / Continue without a completeness claim. |
 | Meal was archived after scheduling | Pinned revision remains available | Replace future occurrence if desired; preserve history. |
-| Account load failed | Clear load error and retry | Do not allow edits against a fake empty account that could overwrite real data. |
+| Local data load failed | Show the error and retry | Do not allow edits against a fake empty dataset that could overwrite saved data. |
 | Save failed after local edit | Edited state remains visible with pending marker | Retry / Export pending changes / Resolve conflict. |
 | Provider unavailable | Existing local records still work | Manual entry, cached results labeled by age, or retry. |
 | No eligible low-effort alternative | Honest no-match result | Broaden the effort preference only with user action; retain required rules. |
@@ -1892,9 +1901,9 @@ Recipes that are identical after canonical normalization may be skipped. A stabl
 
 ### 11.3 UX-DAT-03 — Full restore behavior
 
-A restore replaces the active workspace content covered by the manifest, not identity, authentication, subscription, provider credentials, or system policy. Export/restore may carry profile preferences but cannot import someone else's tenant authority or ownership grants.
+A restore replaces the local dataset content covered by the manifest. It cannot install provider credentials or change system policy. Export/restore may carry profile preferences, but not provider secrets.
 
-Before applying: validate all references; show counts for removals/replacements; create a recoverable checkpoint; compare expected workspace revision; and require explicit Restore confirmation. A stale preview must be rebuilt. On failure, leave the previous workspace intact. Restoration jobs must be resumable/idempotent with a terminal outcome visible to the user.
+Before applying: validate all references; show counts for removals/replacements; create a recoverable checkpoint; compare expected local-dataset revision; and require explicit Restore confirmation. A stale preview must be rebuilt. On failure, leave the previous workspace intact. Restoration jobs must be resumable/idempotent with a terminal outcome visible to the user.
 
 Imported plans are evaluated under their imported active rules. Conflicting future occurrences become visibly unresolved or flagged; do not silently replace imported meal choices during restore. Offer **Repair this plan** as a subsequent preview. Historical consumption stays preserved as imported facts/assertions with provenance.
 
@@ -1948,7 +1957,7 @@ Separate the following concepts even if the initial database co-locates them:
 
 ### 12.2 DOM-02 — Identity, ownership, and revisions
 
-Every user-owned aggregate belongs to a server-authorized workspace. User-provided tenant IDs never establish access. Stable logical IDs and immutable content revisions are separate. References from plans and history identify the exact revision they use.
+The local install has one implicit dataset and no user or tenant identity. Do not add account authorization or workspace selection. Existing workspace-shaped keys are internal compatibility details while persisted data is preserved. Stable logical IDs and immutable content revisions remain separate; references from plans and history identify the exact revision they use.
 
 Use opaque IDs generated by the chosen stack. A sample prefix such as `recipe_` is illustrative, not a requirement to implement a custom ID scheme. Record creation/update timestamps in UTC. Store local dates and IANA timezone separately for calendar semantics. A revision number is an integer used for concurrency; it is not a timestamp.
 
@@ -2155,7 +2164,7 @@ An assessment identifies its input revisions and policy version so cached result
 | Import / research / export job | Input reference, status, dedup key, budget, progress, errors, staged results, applied operation ID. |
 | Change / operation record | Actor, request/idempotency key, expected/applied revision, affected IDs, undo/correction linkage. |
 
-Use normal relational constraints and indexes for actual access paths. Full event sourcing is not required. An append-only correction history for important facts plus current projections is sufficient. Do not keep one endlessly growing JSON blob as the only independently editable/account-queryable store in a commercial multi-user app.
+Use normal relational constraints and indexes for actual access paths. Full event sourcing is not required. An append-only correction history for important facts plus current projections is sufficient. Store independently edited records in appropriate domain tables rather than one endlessly growing JSON blob.
 
 ### 12.7 DOM-07 — Non-negotiable invariants
 
@@ -2169,7 +2178,7 @@ Use normal relational constraints and indexes for actual access paths. Full even
 8. Future reservations do not consume on-hand stock.
 9. Changing a display unit does not change the underlying quantity.
 10. Identical backed-up content is not duplicated because JSON property order differs.
-11. Restore/import cannot grant account permissions or install credentials.
+11. Restore/import cannot change the active local dataset or install provider credentials.
 12. Cancellation and retry cannot apply the same purchase, consumption, import, or replan twice.
 13. Missing feedback is not dislike or noncompliance.
 14. Model text cannot directly write prices, targets, allergy assertions, or inventory without validated domain operations.
@@ -2264,7 +2273,7 @@ A suggested fix should be concrete: “The soy milk has no B12 value recorded. A
 
 Inputs: profile/rules and revision; date range/timezone; configured slots and anchors; targets; eligible recipe/component/product revisions; viable methods; permitted portion ranges; prices; stock/reservations; prepared batches; recent recorded feedback/history; locked occurrences; temporary mode; solver configuration/version; and an optional deterministic seed.
 
-Output is a **draft** with concrete occurrences/preparation tasks, target evaluations, costs/completeness, effort schedule, shopping requirements, reasons, unresolved slots/conflicts, input references, and run metadata. Apply is a separate transactional command against an expected plan/workspace revision.
+Output is a **draft** with concrete occurrences/preparation tasks, target evaluations, costs/completeness, effort schedule, shopping requirements, reasons, unresolved slots/conflicts, input references, and run metadata. Apply is a separate transactional command against an expected plan revision.
 
 No output field may be populated with an LLM's free-text assertion in place of a domain calculation. An explanation can be rendered by a model, but the facts it describes must come from the evaluated result.
 
@@ -2521,7 +2530,7 @@ Use an explicit dependency map for derived data. At minimum, ingredient composit
 
 ### 17.4 API-01 — Operations and transport semantics
 
-The following operation names are normative; exact REST paths or RPC names may follow the repository. All mutations are scoped to the authenticated workspace, validated on the server, and return an operation identity plus resulting revision where applicable.
+The following operation names are normative; exact REST paths or RPC names may follow the repository. All mutations are scoped to the one active local dataset, validated on the server, and return an operation identity plus resulting revision where applicable.
 
 | Operation | Input | Result / important behavior |
 | --- | --- | --- |
@@ -2592,7 +2601,7 @@ This is an illustrative transport body for generating a seven-day draft. Dates a
 }
 ```
 
-Use stable error codes such as `VALIDATION_FAILED`, `UNAUTHORIZED`, `NOT_FOUND`, `REVISION_CONFLICT`, `STALE_INPUTS`, `REQUIRED_CONSTRAINT_FAILED`, `MISSING_REQUIRED_EVIDENCE`, `UNSUPPORTED_IMPORT_VERSION`, `IMPORT_LIMIT_EXCEEDED`, `PROVIDER_UNAVAILABLE`, `BUDGET_EXCEEDED`, and `OPERATION_CANCELED`. Return field paths for validation errors. Do not expose another workspace's existence through detailed authorization errors.
+Use stable error codes such as `VALIDATION_FAILED`, `UNAUTHORIZED`, `NOT_FOUND`, `REVISION_CONFLICT`, `STALE_INPUTS`, `REQUIRED_CONSTRAINT_FAILED`, `MISSING_REQUIRED_EVIDENCE`, `UNSUPPORTED_IMPORT_VERSION`, `IMPORT_LIMIT_EXCEEDED`, `PROVIDER_UNAVAILABLE`, `BUDGET_EXCEEDED`, and `OPERATION_CANCELED`. Return field paths for validation errors. Error messages must not expose filesystem paths, secrets, or personal content.
 
 Separate solver outcomes from transport errors. A valid request can return a partial draft and “no feasible result found within this search” as domain data. That should not become a generic HTTP 500 or an empty success toast.
 
@@ -2600,21 +2609,23 @@ Separate solver outcomes from transport errors. A valid request can return a par
 
 If the repository has a standard scenario/application CLI, expose the same services through it. Useful commands include status, validate-data, list-recipes, generate-plan with dry-run output, export-backup, and inspect-job. Make machine-readable output available and keep diagnostic prose out of JSON stdout.
 
-Do not implement a parallel planner in CLI code. Mutating CLI commands need the same authorization, expected revision, and idempotency behavior as the UI. Printing or exporting may use a local output path, but paths must not allow access outside the authorized execution context. Never print provider tokens or full private label images in diagnostics.
+Do not implement a parallel planner in CLI code. Mutating CLI commands need the same active-local-dataset scope, expected revision, and idempotency behavior as the UI. Printing or exporting may use a local output path, but paths must not allow access outside the operator-selected output location. Never print provider tokens or full private label images in diagnostics.
 
 For a standalone repository without an existing CLI convention, a full end-user CLI is optional. Reliable development commands, migration instructions, and fixture/test runners are required.
 
-## 18. Persistence, concurrency, privacy, and failure recovery
+## 18. Persistence, concurrency, local data handling, and failure recovery
+
+This section is reconciled to D-046. Any retained account, identity, tenant, workspace-privacy, or multi-user requirement from the original handoff is historical context only. The app serves one local dataset. Protect that person's data through local storage permissions, careful logging, safe import handling, and verified backup/restore; do not add an authentication or cross-user isolation model.
 
 ### 18.1 SYS-01 — Durable state and honest save feedback
 
-Persist user settings, drafts, recipes/revisions, plans, feedback, shopping state, and relevant R1 records in durable storage. A browser refresh, new session, or another authorized device should not reset the account to demo seed data.
+Persist settings, drafts, recipes/revisions, plans, feedback, shopping state, and relevant R1 records in durable local storage. A browser refresh, app restart, or new local session must not reset the dataset to demo seed data.
 
 Show `Saving…`, `Saved`, or a clear failure state for edits whose save status is otherwise ambiguous. A successful local React update is not a persisted save. If autosave is used, serialize/coalesce pending edits per entity and preserve the last acknowledged revision. Do not send competing full-workspace snapshots that overwrite each other out of order.
 
 Offer retry without losing the local draft. A network failure after the server commits is resolved by the idempotency key or re-reading the operation result, not by blindly creating a duplicate. A conflict is distinct from a network error and must be presented accordingly.
 
-The prototype's durable account behavior is part of the expected UX. Development fixtures and anonymous exploration must be deliberately isolated from real accounts. Do not claim production durability while using only browser storage.
+Durable local data behavior is part of the expected UX. Development fixtures and synthetic test data must be isolated from the operator's local dataset. Do not claim durability while using only browser storage.
 
 ### 18.2 SYS-02 — Transactions and revision checks
 
@@ -2626,21 +2637,21 @@ Compare expected revisions inside the transaction. Keep revision checks scoped t
 
 Undo is a new operation with a known precondition, not a client-side rewind of all state. If later dependent actions prevent exact reversal, offer a correction and explain the affected facts. Preserve the original event and correction link for auditability.
 
-### 18.3 SYS-03 — Identity and access isolation
+### 18.3 SYS-03 — Local scope and data integrity
 
-Derive the actor and accessible workspace scope from the authenticated server session. Validate ownership of every referenced recipe, file, plan, batch, source, and job, including nested references inside imports and AI proposals. Never trust a client-supplied owner ID.
+Bind ordinary API operations to the one active local dataset selected by the server at startup. Validate every referenced recipe, file, plan, batch, source, and job, including nested references inside imports and assisted proposals. Do not accept a client-provided dataset ID as a way to switch scope. This is local scope and referential integrity, not authentication or a cross-user privacy boundary.
 
-Use the platform's normal secure session and request protections. Administrative/provider credentials remain server-side. Client bundles, export files, logs, URLs, and generated PDFs must not contain secrets. Authorization applies equally to downloads and background job result URLs.
+Provider credentials remain with the platform or provider scenario and must not enter client bundles, exports, logs, URLs, or generated PDFs. Apply the same local-dataset and safe-reference checks to downloads and background job results.
 
-Public/community recipe sharing is deferred. Until implemented, saved recipes and source attachments are private to their workspace. A future sharing feature must deliberately handle attribution, permission, redaction, and copied versus linked revisions.
+Public/community recipe sharing is outside this local product. Recipes and source attachments are part of the operator-controlled local dataset. No workspace sharing or permission model is implied.
 
 ### 18.4 SYS-04 — Personal data and observability boundaries
 
-Treat food logs, restrictions, targets, supplement schedules, receipt details, and labels as private personal data. Send a model only the task-relevant subset. Do not include account identifiers in a model prompt when a local opaque reference is enough. Disclose configured provider behavior in appropriate product settings.
+Treat food logs, restrictions, targets, supplement schedules, receipt details, and labels as sensitive personal data stored on the operator's machine. Send an optional model only the task-relevant subset and disclose provider routing in settings. Never send dataset identifiers or secrets as prompt content.
 
 Logs should contain operation IDs, timings, counts, error codes, and safe revision references. Avoid raw recipe text, receipt contents, medical notes, access tokens, and attachment URLs by default. Debug capture, if supported, requires deliberate bounded activation and a retention policy.
 
-Support export of owned domain data without a paid upgrade. For a commercial deployment, implement account deletion and define retention, backups, and deletion timing using the actual hosting/provider policies. Do not make unverified regulatory certification claims. This specification establishes product requirements; deployment-specific legal wording still needs appropriate review when commercial release is undertaken.
+Support local export and restore without a network account or paid tier. The operator controls local retention and deletion. Do not make unverified regulatory certification claims.
 
 ### 18.5 SYS-05 — Migrations, backup, and restore
 
@@ -2648,7 +2659,7 @@ Version database migrations independently from portable export schemas and calcu
 
 A native export identifies its format, schema version, creation time, included record kinds, and omissions. Include enough historical revisions to resolve exported plans and intake. A source attachment omitted from a text-only export must be described as omitted, with its metadata/reference preserved; do not label that export a complete attachment backup.
 
-Full restore stages and validates first. Create a recoverable checkpoint before replacing domain state. Restore into the currently authorized workspace using an explicit identity remapping policy; never import original account membership, credentials, entitlements, or access tokens. If restoration fails, the old usable state must remain available.
+Full restore stages and validates first. Create a recoverable checkpoint before replacing local data. Restore into the one local dataset; never import provider credentials or transient job secrets. If restoration fails, the old usable state must remain available.
 
 Recommended compatibility policy: write the current schema; support the previous supported native version through an explicit tested migrator; reject future versions with actionable copy. Keep small legacy prototype recipe files supported through the separate adapter in section 20.8. A permissive JSON parser is not a migration strategy.
 
@@ -2680,17 +2691,17 @@ Capture operation duration, job retries/failures, validation categories, stale-w
 
 Expose user-facing data health where actionable: unresolved ingredients, old price observations, unknown targets, incomplete nutrient coverage, and failed scheduled jobs. Avoid a frightening global score whose meaning is unclear. Prioritize issues that change the current week's decision.
 
-### 19.3 BIZ-01 — Commercial foundations without premature billing
+### 19.3 BIZ-01 — Historical commercial proposal (outside current scope)
 
-The user wants a product that can eventually serve different diets and be monetized. Build configurable policies, private workspace ownership, provider adapters, and entitlement boundaries accordingly. Do not hardcode vegan-only fields into the data model or UI copy.
+This section records an earlier monetization proposal and is superseded by D-046. Do not build private workspace ownership, entitlement boundaries, or commercial-readiness infrastructure for this single-person local install. Supporting different diets remains in scope for the one local profile; do not hardcode vegan-only fields into the data model or UI copy.
 
 R0–R2 do not require a checkout/paywall. In development and personal use, capabilities can be enabled by configuration. Possible future paid value includes larger planning/research allowances, additional integrations, advanced household features, and richer automation. These are hypotheses; no pricing or willingness to pay has been validated.
 
-Enforce expensive-job limits on the server per workspace/account, with clear remaining-budget messages. A model outage or exhausted AI allowance must not block viewing recipes, editing meals, accessing existing plans, or exporting owned data. Nutrition safety checks and required restrictions are core behavior, never an upsell.
+Keep optional provider work bounded and report failures clearly; usage limits are an operator-controlled local setting, not an entitlement. A model outage or exhausted AI allowance must not block viewing recipes, editing meals, accessing existing plans, or exporting local data. Nutrition safety checks and required restrictions are core behavior, never an upsell.
 
-### 19.4 BIZ-02 — Future subscriptions and sharing
+### 19.4 BIZ-02 — Historical subscription and sharing proposal (outside current scope)
 
-If R3 billing is commissioned, use the selected provider's server-verified entitlement state. Handle webhook retries idempotently, out-of-order updates, cancellation/end dates, and provider outages. Keep billing customer identifiers and secrets out of portable meal backups. Test entitlements separately from local UI visibility.
+This historical subscription proposal is out of scope under D-046. Do not add billing identities, webhooks, or subscription entitlements to the local application.
 
 Household collaboration requires deliberate roles and profile-to-person mapping. Multiplying a recipe's serving count is supported earlier; treating multiple people as one nutritional profile is not. Child, pregnancy, clinical, and other specialized target workflows require separate product decisions and reference handling, not a silent extension of an adult default.
 
@@ -2932,7 +2943,7 @@ Migration rules:
 - Ingredient `inputs` become unquantified step allocations. They link the recipe map but do not multiply ingredient totals.
 - Convert `after` edges to validated dependencies. Missing/cyclic references remain import errors or explicitly repaired draft warnings; never silently omit them from a supposedly intact recipe.
 - The legacy `sample` flag, when set to true, stays illustrative. Importing does not turn demo numbers into verified real data.
-- For a legacy workspace, ask the user to assign a start date or import the seven choices as a reusable week template. Preserve completion marks as legacy UI history, not authenticated consumption events. Preserve checked shopping keys as legacy checks, not purchases.
+- For a legacy workspace-format file, ask the user to assign a start date or import the seven choices as a reusable week template. Preserve completion marks as legacy UI history, not recorded intake events. Preserve checked shopping keys as legacy checks, not purchases.
 - Map diet/appliance identifiers through an explicit lookup. Supported legacy diets are vegan, vegetarian, pescatarian, omnivore, flexitarian, and custom; food groups are Meat, Fish, Milk, Eggs, Honey. Unknown future identifiers produce reviewable warnings rather than broad matches.
 
 This adapter prevents the new architecture from stranding the user's old data while acknowledging the old format's limitations.
@@ -3001,7 +3012,7 @@ Define the complete record-kind union and runtime schemas in code using DOM-06. 
 
 Attachment entries identify stable attachment ID, media type, byte length, content hash, and either included content/bundle location or explicit omission reason. For small JSON-only exports, inline base64 may be supported within limits; larger complete backups can use a bundle with this manifest and attachments. Label the format clearly. Do not create an export that silently depends on expiring signed URLs.
 
-Round-trip test: export, import into an empty authorized workspace, re-export, canonicalize domain content, and compare semantic equality after permitted ownership/ID remapping. Ignore export timestamps, export IDs, object-key ordering, and regenerated operation metadata; preserve all user facts, quantities, unknown states, relationships, and historical revisions.
+Round-trip test: export, import into an empty isolated local installation, re-export, canonicalize domain content, and compare semantic equality after permitted ID remapping. Ignore export timestamps, export IDs, object-key ordering, and regenerated operation metadata; preserve all user facts, quantities, unknown states, relationships, and historical revisions.
 
 ### 20.10 FIX-10 — Objective calculation and explanations
 
@@ -3042,7 +3053,7 @@ Provide a deliberately small, useful starter collection with clear illustrative 
 | Tuna and bean bowl | Demonstrates fish-related rules and another diet. |
 | Chicken and rice | Demonstrates general product breadth and meat exclusion. |
 
-Recipes beyond the fully specified synthetic fixture require actual authored/reviewed quantities, instructions, sources, and data quality labels before they become reliable recommendations. Names alone do not establish nutrition or suitability. Seed import should be optional for real accounts, repeat-safe, and clearly separate from the user's own content. The starter collection must not disappear merely because the user chooses a diet; incompatible meals can remain visible in the collection with a reason while being excluded from planning.
+Recipes beyond the fully specified synthetic fixture require actual authored/reviewed quantities, instructions, sources, and data quality labels before they become reliable recommendations. Names alone do not establish nutrition or suitability. Seed import should be optional for a local installation, repeat-safe, and clearly separate from the operator's own content. The starter collection must not disappear merely because the user chooses a diet; incompatible meals can remain visible in the collection with a reason while being excluded from planning.
 
 ## 21. Acceptance criteria and verification strategy
 
@@ -3058,7 +3069,7 @@ Acceptance is release-specific. R0 can pass its gates while R1 work remains, but
 
 | Test ID | Release | Requirement area | Concrete pass condition |
 | --- | --- | --- | --- |
-| ACT-001 | R0 | UX-ONB-01 | Fresh real account starts with intentional setup/empty state, not a silently adopted demo profile. |
+| ACT-001 | R0 | UX-ONB-01 | A new local installation starts with intentional setup/empty state, not a silently adopted demo profile. |
 | ACT-002 | R0 | UX-ONB-01 | Back/Next, refresh, and resume preserve an onboarding draft; cancel does not mutate active settings. |
 | ACT-003 | R0 | UX-ONB-02 | Switching between diet presets produces the documented rules and preserves explicitly separate restrictions. |
 | ACT-004 | R0 | UX-ONB-02 | Missing allergen evidence yields Needs information under an active exclusion; empty tags do not pass. |
@@ -3085,7 +3096,7 @@ Acceptance is release-specific. R0 can pass its gates while R1 work remains, but
 | ACT-025 | R0 | UX-GRO-04 | Checking a shopping line does not alter purchased inventory or recorded spend. |
 | ACT-026 | R0 | UX-DAT-02 | Import staging/cancel changes nothing; applying is atomic and retry-safe. |
 | ACT-027 | R0 | UX-DAT-02 | Exact canonical duplicates skip; same-ID different-content imports use the chosen conflict policy with references remapped. |
-| ACT-028 | R0 | UX-DAT-03 | Restore preserves account authority, creates a recoverable checkpoint, and rejects malformed references before replacement. |
+| ACT-028 | R0 | UX-DAT-03 | Restore targets the one local dataset, creates a recoverable checkpoint, and rejects malformed references before replacement. |
 | ACT-029 | R0 | UX-DAT-05 | FIX-09 round-trip preserves semantic domain content, including null/unknown values. |
 | ACT-030 | R0 | FIX-08 | Legacy fixture imports with explicit evidence limitations; seven index-based choices do not become invented dated intake. |
 | ACT-031 | R0 | UX-REC-07 | Recipe PDF downloads and opens; long text/Unicode/map branches remain legible without clipped content. |
@@ -3093,7 +3104,7 @@ Acceptance is release-specific. R0 can pass its gates while R1 work remains, but
 | ACT-033 | R0 | UX-DAT-04 | CSV handles commas, quotes, line breaks, non-ASCII text, and formula-like cells under its documented policy. |
 | ACT-034 | R0 | SYS-01 | A saved edit persists after refresh and a new session; failed saves visibly retain the draft. |
 | ACT-035 | R0 | SYS-02 | Two concurrent writes cannot silently overwrite each other; stale clients receive a conflict. |
-| ACT-036 | R0 | SYS-03 | Cross-workspace reads/writes/downloads, including nested foreign references, are denied. |
+| ACT-036 | R0 | SYS-03 | Client-supplied dataset IDs cannot switch the active local dataset; nested unresolved references are rejected. |
 | ACT-037 | R0 | UX-VIS-02/03 | Main flows work at narrow mobile and desktop sizes with keyboard navigation and visible focus. |
 | ACT-038 | R0 | UX-VIS-03 | Dialog focus is contained/restored; labeled controls and non-color status cues are present. |
 | ACT-039 | R1 | NUT-01/02 | FIX-02 computes exact totals; changing display units leaves underlying quantities unchanged. |
@@ -3139,7 +3150,7 @@ Define precision and rounding expectations explicitly. Test money for currencies
 
 ### 21.4 TEST-04 — End-to-end review scripts
 
-**Script A: cold start to a real week.** Create a fresh account, choose vegan, select only microwave, answer priority questions, review the summary, and complete setup. Save a minimal breakfast draft. Add/review one usable meal, generate an available scope, apply it, open its recipe, change a future slot, and reload. Verify that every visible total describes its actual scope and incomplete data.
+**Script A: cold start to a real week.** Start with a clean local dataset, choose vegan, select only microwave, answer priority questions, review the summary, and complete setup. Save a minimal breakfast draft. Add/review one usable meal, generate an available scope, apply it, open its recipe, change a future slot, and restart/reload. Verify that every visible total describes its actual scope and incomplete data.
 
 **Script B: incompatible settings.** Start with a week containing a soy-based locked dinner, then add a soy exclusion. The profile applies, the conflict is visible, the lock does not make the dinner eligible, and a repair preview replaces only explicitly selected future occurrences. Past intake stays unchanged.
 
@@ -3147,11 +3158,11 @@ Define precision and rounding expectations explicitly. Test money for currencies
 
 **Script D: batch and actual use.** Run FIX-03 through actual purchase, preparation, two consumption events, and an intake correction. Inspect ingredient stock, batch quantity, plan state, and actual nutrient history. None should depend solely on a checkbox's visual appearance.
 
-**Script E: data portability.** Create custom content with Unicode, an unknown quantity, a historical revision, and a source note. Export, stage it in another authorized workspace, inspect conflicts, cancel, then apply. Re-export and compare canonical domain content. Test a corrupt reference and confirm no partial application.
+**Script E: data portability.** Create custom content with Unicode, an unknown quantity, a historical revision, and a source note in an isolated disposable installation. Export, stage it, inspect conflicts, cancel, then apply. Re-export and compare canonical domain content. Test a corrupt reference and confirm no partial application or change to the prior local data.
 
 **Script F: document quality.** Print a short recipe and a deliberately long branching recipe, each with long ingredient names and Unicode text. Print a week containing open slots and unknown prices. Open actual generated PDF bytes and inspect A4/Letter pages at normal reading size. Confirm fonts, clipping, page breaks, header repetition, legend, and checkbox usability; an HTTP 200 alone is insufficient.
 
-**Script G: access and failure.** Simulate a save response lost after commit, a stale second tab, a provider timeout, and a foreign-workspace nested reference. Each has a distinct recoverable outcome. No retry creates a duplicate and no error exposes another user's data.
+**Script G: local scope and failure.** Simulate a save response lost after commit, a stale second tab, a provider timeout, and a client-supplied dataset ID or malformed nested reference. Each has a distinct recoverable outcome. No retry creates a duplicate, and no request can switch the server's active local dataset.
 
 **Script H: low-maintenance assistance, when R2 is included.** Capture a messy recipe, accept only reviewed fields, let a scheduled draft run, and dismiss an unnecessary pantry question. Later runs respect that feedback; none infer consumption, purchase, or a new supplement dose.
 
@@ -3175,11 +3186,11 @@ Define precision and rounding expectations explicitly. Test money for currencies
 
 ### 22.1 BUILD-01 — First session for the implementing agent
 
-Read the complete document once, then inspect the repository. Record the selected initial release target, actual stack, auth/storage conventions, provider availability, and any conflict with this specification. Recommended target is R1, delivered through R0 milestones first.
+Read the current D-046 amendment, then inspect the repository. Record the selected initial release target, actual stack, local storage conventions, provider availability, and any conflict with this specification. Do not implement account, tenant, workspace-selection, or cross-user privacy requirements retained as historical text below. Recommended target is R1, delivered through R0 milestones first.
 
 Create a requirement-to-implementation checklist using the IDs here. This can live in normal task tracking or the implementation-status section of this document; the user does not need to supply another specification. Distinguish pending work from already implemented prototype behavior. This document does not mean that the local repository has already passed any acceptance test.
 
-Start with one vertical slice: authenticated workspace → name-only meal draft → durable save → collection display → reopen/edit → native export. This proves ownership, persistence, null handling, and domain boundaries before a large screen build hides foundational problems.
+Start with one vertical slice: one local dataset → name-only meal draft → durable save → collection display → reopen/edit → native export. This proves ownership, persistence, null handling, and domain boundaries before a large screen build hides foundational problems.
 
 Do not begin by asking the user to re-enter every meal, research every nutrient, or choose a model provider. The app can be built and tested with clearly labeled fixtures. Ask only when a missing decision blocks a consequential choice that has no safe reversible default.
 
@@ -3207,7 +3218,7 @@ All R0/R1 acceptance conditions must be implemented and verified or explicitly l
 
 Document the actual test commands/results, known limitations, configured versus unavailable integrations, migration/backup process, and run instructions using repository conventions. Normal source code, tests, and generated schema files are expected implementation outputs; the one-document constraint concerns the handoff input, not a ban on maintainable code organization.
 
-Make the result reviewable with representative seeded and empty-account states. Keep illustrative facts visibly illustrative. Do not report clinical adequacy, measured cost savings, or adherence improvements without appropriate real evidence.
+Make the result reviewable with representative isolated fixtures and empty-local-dataset states. Keep illustrative facts visibly illustrative. Do not report clinical adequacy, measured cost savings, or adherence improvements without appropriate real evidence.
 
 ### 22.4 BUILD-04 — Scope changes and blockers
 
@@ -3294,7 +3305,7 @@ Preserve the following ideas for future evaluation without making them dependenc
 
 The core goals, vegan personal use, support for other diets, low preparation burden, variety/cost tradeoffs, onboarding/appliance/priorities requests, flexible meal editing, import/export/print requirements, recipe-view inspiration, and single-document handoff requirement come from the user's conversation and current product brief.
 
-The visual direction, four primary navigation areas, diet/appliance choices, preset weights, minimal draft workflow, recipe map/read/cook concept, legacy schema behavior, and durable-account expectation were consolidated from the current prototype and brief. This specification explicitly replaces prototype shortcuts identified in section 3.4. It does not claim the prototype already implements the R1 planning architecture.
+The visual direction, four primary navigation areas, diet/appliance choices, preset weights, minimal draft workflow, recipe map/read/cook concept, legacy schema behavior, and durable-local-data expectation were consolidated from the current prototype and brief. This specification explicitly replaces prototype shortcuts identified in section 3.4. It does not claim the prototype already implements the R1 planning architecture.
 
 The detailed domain contracts, conservative evidence policies, release gates, fixture arithmetic, migration requirements, and recommended architecture are engineering/product recommendations in this document. They should not be misrepresented as individually approved user decisions. They are concrete defaults the local agent can implement and the user can revise.
 
@@ -3347,7 +3358,7 @@ Keep source code and executable schemas authoritative for exact current transpor
 
 ## Appendix B — Copyable implementation-agent instruction
 
-> Implement the nutrition application's redesign using this complete specification and the accompanying UX mockups. Read sections R01–R30, the retained domain requirements and fixtures in Appendix A, and applicable repository instructions before changing architecture. Inspect the existing nutrition scenario and preserve its internal slug, data, authentication, and working capabilities. Use Daily as a configurable display name; personal-planner is a separate application to integrate through a verified adapter. Treat the mockups as visual references and the written conflict rules as authoritative for behavior. Deliver the five main pages, Explore, recipe reading/map/cooking, interactive equipment selection, responsive light/evening themes, honest media fallbacks, and the retained full-day planning/nutrition/stock/portability capabilities in complete persistent vertical slices. Build optional generation and calendar adapters with explicit budgets, revision checks, and useful unconfigured fallbacks; do not invent credentials, charges, APIs, or personal data. Follow the staged gates in R28 and verification cases in R27 plus the baseline acceptance criteria. Make routine reversible choices using the stated defaults and record material deviations. Continue until the authorized core work is complete; report genuine blockers precisely while completing independent work. Finish with actual test evidence, desktop/mobile screenshots, migration/run instructions, asset provenance, configured-versus-unverified integration status, and remaining limitations. Do not claim success from static mockups, hardcoded totals, no-op buttons, or fake provider responses.
+> Implement the nutrition application's redesign using this specification and the accompanying UX mockups. D-046 governs scope: this is a single-person local install with one active local dataset and no sign-in, user-facing dataset selection, household collaboration, tenant boundary, or cross-user privacy model. Read the current PRD, requirements and experience contracts, plus the retained meal, nutrition, visual, and data-integrity guidance where it agrees with D-046. Inspect the existing scenario and preserve its slug, durable local data, and working capabilities. Deliver the five main pages, Explore, recipe reading/map/cooking, interactive equipment selection, responsive Light/Evening themes, honest media fallbacks, and retained planning/nutrition/stock/portability capabilities in persistent vertical slices. Build optional generation and calendar adapters with explicit budgets, revision checks, and useful unconfigured fallbacks; do not invent credentials, charges, APIs, or personal data. Follow current delivery gates and evidence requirements. Make routine reversible choices using stated defaults, record material deviations, and preserve data through migrations and complete backup/restore. Finish with actual test evidence, desktop/mobile screenshots, migration/run instructions, asset provenance, configured-versus-unverified integration status, and remaining limitations. Do not claim success from static mockups, hardcoded totals, no-op buttons, or fake provider responses.
 
 **Suggested first response from the implementation agent:** Briefly identify the repository/scenario found, the existing capabilities verified, the first vertical slice to implement, and any genuine blocking mismatch. Do not ask the user to repeat this conversation or supply the historical specification separately.
 

@@ -1,5 +1,7 @@
 # Go To Market — Nutrition Planner
 
+> Historical planning material only. D-046 defines Nooch as a single-person local install; this file does not authorize hosted, multi-user, or commercial product work.
+
 This document records launch strategy, positioning, channels, and
 validation experiments for the scenario.
 

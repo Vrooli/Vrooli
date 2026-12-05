@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -28,6 +29,9 @@ func (s *service) ReplaceAvailability(ctx context.Context, in AvailabilityInput)
 		}
 		if w.StartMinute < 0 || w.EndMinute > 1440 || w.StartMinute >= w.EndMinute {
 			return Availability{}, ErrInvalidAvailability{fmt.Sprintf("windows[%d].interval", i), "must be within 00:00-24:00 and start before end"}
+		}
+		if w.Priority < math.MinInt32 || w.Priority > math.MaxInt32 {
+			return Availability{}, ErrInvalidAvailability{fmt.Sprintf("windows[%d].priority", i), "is outside the supported numeric range"}
 		}
 		if _, err := timeLoadLocation(w.Timezone); err != nil {
 			return Availability{}, ErrInvalidAvailability{fmt.Sprintf("windows[%d].timezone", i), "must be an IANA timezone"}

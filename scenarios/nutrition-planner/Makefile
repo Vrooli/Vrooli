@@ -14,7 +14,7 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints demo
+.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints
 
 .DEFAULT_GOAL := help
 
@@ -27,7 +27,6 @@ help: ## Show the supported scenario entrypoints
 	@printf "Vrooli scenario entrypoints for %s\n\n" "$(SCENARIO_NAME)"
 	@printf "  make setup                      Run scenario setup lifecycle\n"
 	@printf "  make start                      Start the scenario\n"
-	@printf "  make demo                       Load the separate Nooch demo workspace\n"
 	@printf "  make stop                       Stop the scenario\n"
 	@printf "  make restart                    Restart the scenario\n"
 	@printf "  make status                     Show scenario runtime status\n"
@@ -84,9 +83,6 @@ orient: ## Show generated-scenario orientation progress
 
 endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated against cli/manifest.json)
 	@cd api && go run ./cmd/gen-endpoints --output ../.vrooli/endpoints.json
-
-demo: ## Load a separate demo workspace with a saved week and example history
-	@cd api && SCENARIO_NAME="$(SCENARIO_NAME)" SCENARIO_DATA_DIR="$(CURDIR)/data" VROOLI_STORAGE_NAMESPACE="$(SCENARIO_NAME)" go run ./cmd/seed-demo
 
 run: start
 

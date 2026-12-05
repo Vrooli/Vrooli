@@ -62,7 +62,7 @@ func (r *sqliteRepository) GetEventByIdempotencyKey(ctx context.Context, key str
 		return Event{}, ErrEventOwnerRequired{}
 	}
 	var id string
-	err := r.db.QueryRowContext(ctx, `SELECT c.event_id FROM calendar_event_commands c JOIN calendar_event_owners o ON o.event_id=c.event_id WHERE c.idempotency_key=? AND o.owner_subject=?`, ownerCommandKey(owner, key), owner).Scan(&id)
+	err := r.db.QueryRowContext(ctx, `SELECT c.event_id FROM calendar_event_commands c JOIN calendar_event_owners o ON o.event_id=c.event_id WHERE c.idempotency_key=? AND o.owner_subject=?`, StoredEventCommandKey(owner, key), owner).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Event{}, ErrEventNotFound{ID: "idempotency key " + key}
 	}
@@ -82,7 +82,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 			return Event{}, err
 		}
 	}
-	in.IdempotencyKey = ownerCommandKey(owner, in.IdempotencyKey)
+	in.IdempotencyKey = StoredEventCommandKey(owner, in.IdempotencyKey)
 	if err := validateEvent(in.Event); err != nil {
 		return Event{}, err
 	}
@@ -96,7 +96,7 @@ func (r *sqliteRepository) CreateEvent(ctx context.Context, in CreateEventInput)
 	if err != nil {
 		return Event{}, fmt.Errorf("begin create event: %w", err)
 	}
-	fail := func(cause error) (Event, error) { _ = tx.Rollback(); return Event{}, cause }
+	fail := func(cause error) (Event, error) { return Event{}, rollbackCalendarWrite(tx, cause) }
 	fingerprint, err := eventFingerprint(in.Event)
 	if err != nil {
 		return fail(err)
@@ -208,7 +208,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	if err != nil {
 		return Event{}, fmt.Errorf("begin update event: %w", err)
 	}
-	fail := func(cause error) (Event, error) { _ = tx.Rollback(); return Event{}, cause }
+	fail := func(cause error) (Event, error) { return Event{}, rollbackCalendarWrite(tx, cause) }
 	current, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, in.ID, owner))
 	if errors.Is(err, sql.ErrNoRows) {
 		return fail(ErrEventNotFound{ID: in.ID})
@@ -255,7 +255,7 @@ func (r *sqliteRepository) UpdateEvent(ctx context.Context, in UpdateEventInput)
 	return e, nil
 }
 
-func (r *sqliteRepository) SetEventCanceled(ctx context.Context, id string, expectedRevision int64, canceled bool) (Event, error) {
+func (r *sqliteRepository) SetEventCanceled(ctx context.Context, id string, expectedRevision int64, canceled bool) (event Event, err error) {
 	owner := eventOwnerSubject(ctx)
 	if owner == "" {
 		return Event{}, ErrEventOwnerRequired{}
@@ -270,7 +270,7 @@ func (r *sqliteRepository) SetEventCanceled(ctx context.Context, id string, expe
 	if err != nil {
 		return Event{}, err
 	}
-	defer tx.Rollback()
+	defer func() { err = rollbackCalendarWrite(tx, err) }()
 
 	current, err := scanEvent(tx.QueryRowContext(ctx, `SELECT `+eventSelectColumns+` FROM calendar_events e JOIN calendar_event_owners o ON o.event_id=e.id WHERE e.id=? AND o.owner_subject=?`, id, owner))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -360,9 +360,9 @@ func scanEvent(row eventScanner) (Event, error) {
 	return e, nil
 }
 
-// A source task can be scheduled from more than one verified calendar
-// account. Existing native calendar command keys retain their on-disk form.
-func ownerCommandKey(owner, key string) string {
+// StoredEventCommandKey namespaces a linked source task's command for the
+// verified calendar owner. Native calendar commands retain their on-disk key.
+func StoredEventCommandKey(owner, key string) string {
 	if !strings.HasPrefix(key, "nooch.") && !strings.HasPrefix(key, "nooch-owner.") {
 		return key
 	}

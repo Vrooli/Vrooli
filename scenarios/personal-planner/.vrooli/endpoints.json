@@ -45,6 +45,18 @@
       }
     },
     {
+      "id": "access_status",
+      "path": "/api/v1/access/status",
+      "method": "POST",
+      "summary": "Resolve the private workspace for the existing Vrooli session",
+      "description": "",
+      "category": "access",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Same-origin status facade for browser bootstrapping through Vrooli."
+      }
+    },
+    {
       "id": "focus_current",
       "path": "/vrooli.personal_planner.v1.focus.FocusService/GetCurrentSession",
       "method": "POST",
@@ -74,6 +86,14 @@
       "method": "POST",
       "summary": "Resume focus",
       "description": "Resumes a paused focus session.",
+      "category": "focus"
+    },
+    {
+      "id": "focus_start_break",
+      "path": "/vrooli.personal_planner.v1.focus.FocusService/StartBreak",
+      "method": "POST",
+      "summary": "Start Pomodoro break",
+      "description": "Closes the current work segment and records a durable break. The next work segment requires Resume.",
       "category": "focus"
     },
     {
@@ -193,6 +213,14 @@
       "category": "calendar"
     },
     {
+      "id": "calendar_connect_event_status",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/GetEventCommandStatus",
+      "method": "POST",
+      "summary": "Resolve event create outcome through Connect",
+      "description": "Reads the durable event and its current revision by the create command's idempotency key.",
+      "category": "calendar"
+    },
+    {
       "id": "calendar_connect_create_event",
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/CreateEvent",
       "method": "POST",
@@ -237,7 +265,7 @@
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/CreateAllocation",
       "method": "POST",
       "summary": "Place work on the calendar",
-      "description": "Creates an accepted, non-overlapping calendar allocation for a work item.",
+      "description": "Assigns effort to a date or reserves a non-overlapping timed session.",
       "category": "calendar"
     },
     {
@@ -261,7 +289,31 @@
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/PreviewSchedule",
       "method": "POST",
       "summary": "Preview a multi-item schedule",
-      "description": "Builds a deterministic one-day proposal for selected work without changing accepted schedule state.",
+      "description": "Builds a deterministic proposal for up to 200 selected items within 28 local days without changing accepted schedule state.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_start_schedule_preview",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/StartSchedulePreview",
+      "method": "POST",
+      "summary": "Queue a larger schedule preview",
+      "description": "Prepares up to 1,000 selected items over 90 local days with durable progress. Does not accept proposed allocations.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_get_schedule_preview_job",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/GetSchedulePreviewJob",
+      "method": "POST",
+      "summary": "Read background proposal progress",
+      "description": "Reads one private workspace proposal job by ID or resumes the latest job.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_cancel_schedule_preview_job",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/CancelSchedulePreviewJob",
+      "method": "POST",
+      "summary": "Cancel a background schedule preview or discard its completed draft",
+      "description": "Cancels queued or running work, or discards a completed proposal that has not been accepted.",
       "category": "calendar"
     },
     {
@@ -269,7 +321,23 @@
       "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ApplyScheduleProposal",
       "method": "POST",
       "summary": "Apply a multi-item schedule proposal",
-      "description": "Atomically applies all feasible changes in a current multi-item schedule proposal.",
+      "description": "Atomically applies all or selected feasible changes in a current multi-item schedule proposal.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_change_allocation",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/ChangeAllocation",
+      "method": "POST",
+      "summary": "Change accepted work",
+      "description": "Moves, splits, or cancels an allocation at its expected revision with idempotent retry.",
+      "category": "calendar"
+    },
+    {
+      "id": "calendar_undo_proposal",
+      "path": "/vrooli.personal_planner.v1.calendar.CalendarService/UndoProposal",
+      "method": "POST",
+      "summary": "Undo an accepted proposal",
+      "description": "Compensates unchanged accepted allocations atomically, or returns the intervening allocations for explicit review.",
       "category": "calendar"
     },
     {
@@ -329,6 +397,14 @@
       "category": "commitments"
     },
     {
+      "id": "commitments_list_revisions",
+      "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/ListCommitmentRevisions",
+      "method": "POST",
+      "summary": "List commitment revisions",
+      "description": "Lists the original promise and accepted revisions from oldest to newest.",
+      "category": "commitments"
+    },
+    {
       "id": "commitments_create",
       "path": "/vrooli.personal_planner.v1.commitments.CommitmentsService/CreateCommitment",
       "method": "POST",
@@ -351,6 +427,14 @@
       "summary": "Revise commitment",
       "description": "Stores a new promise revision while retaining the original boundary.",
       "category": "commitments"
+    },
+    {
+      "id": "forecasts_preview_what_if",
+      "path": "/vrooli.personal_planner.v1.forecasts.ForecastsService/PreviewWhatIf",
+      "method": "POST",
+      "summary": "Compare a what-if forecast",
+      "description": "Compares read-only baseline and draft forecasts without recording schedule, promise, or forecast-history changes.",
+      "category": "forecasts"
     },
     {
       "id": "forecasts_get",
@@ -449,6 +533,294 @@
       "category": "integrations"
     },
     {
+      "id": "portability_export",
+      "path": "/api/v1/portability/workspace.json",
+      "method": "GET",
+      "summary": "Download a versioned private workspace backup",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_actuals",
+      "path": "/api/v1/portability/actuals.csv",
+      "method": "GET",
+      "summary": "Download effective actuals as CSV",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_calendar",
+      "path": "/api/v1/portability/calendar.ics",
+      "method": "GET",
+      "summary": "Download a selected calendar date range as iCalendar",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_preview",
+      "path": "/api/v1/portability/restore/preview",
+      "method": "POST",
+      "summary": "Validate and preview a native backup without saving changes",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_restore",
+      "path": "/api/v1/portability/restore",
+      "method": "POST",
+      "summary": "Restore the previewed backup into an empty private workspace",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_export_start",
+      "path": "/api/v1/portability/exports/native",
+      "method": "POST",
+      "summary": "Prepare one private workspace backup in the background",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_export_latest",
+      "path": "/api/v1/portability/exports/native",
+      "method": "GET",
+      "summary": "Read the latest private workspace backup job",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_export_status",
+      "path": "/api/v1/portability/exports/native/{id}",
+      "method": "GET",
+      "summary": "Read progress for an owned backup job",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_export_cancel",
+      "path": "/api/v1/portability/exports/native/{id}",
+      "method": "DELETE",
+      "summary": "Cancel preparation or discard an owned backup artifact",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_export_download",
+      "path": "/api/v1/portability/exports/native/{id}/download",
+      "method": "GET",
+      "summary": "Stream a completed private workspace backup",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_import_start",
+      "path": "/api/v1/portability/imports/native",
+      "method": "POST",
+      "summary": "Upload a native backup for private background validation",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_import_latest",
+      "path": "/api/v1/portability/imports/native",
+      "method": "GET",
+      "summary": "Read the latest private workspace restore job",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_import_status",
+      "path": "/api/v1/portability/imports/native/{id}",
+      "method": "GET",
+      "summary": "Read progress and preview for an owned restore job",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_import_cancel",
+      "path": "/api/v1/portability/imports/native/{id}",
+      "method": "DELETE",
+      "summary": "Cancel an owned workspace restore job",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "portability_import_apply",
+      "path": "/api/v1/portability/imports/native/{id}/apply",
+      "method": "POST",
+      "summary": "Confirm and queue the reviewed workspace restore",
+      "description": "",
+      "category": "portability",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+      }
+    },
+    {
+      "id": "source_intake_capabilities",
+      "path": "/api/v1/source-intake/capabilities",
+      "method": "GET",
+      "summary": "List registered scheduling source capabilities",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_list",
+      "path": "/api/v1/source-intake/intents",
+      "method": "GET",
+      "summary": "List private intents and reservations for the selected source",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_get",
+      "path": "/api/v1/source-intake/intents/{id}",
+      "method": "GET",
+      "summary": "Open a private source intent and its current reservation by identity",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_deliver",
+      "path": "/api/v1/source-intake/intents",
+      "method": "POST",
+      "summary": "Record an observed source intent or tombstone",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_preview",
+      "path": "/api/v1/source-intake/intents/{id}/preview",
+      "method": "POST",
+      "summary": "Preview a private review reservation against current availability",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_apply",
+      "path": "/api/v1/source-intake/intents/{id}/apply",
+      "method": "POST",
+      "summary": "Explicitly accept a previewed review reservation",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "source_intake_release",
+      "path": "/api/v1/source-intake/intents/{id}/release",
+      "method": "POST",
+      "summary": "Release an accepted source reservation without completing source work",
+      "description": "",
+      "category": "source-intake",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Versioned scheduling intents and explicit owner review for registered sources."
+      }
+    },
+    {
+      "id": "review_learning",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/GetLearningReview",
+      "method": "POST",
+      "summary": "Read evidence-linked learning",
+      "description": "Compares confirmed completed-work evidence and shows any currently qualified reserve offer.",
+      "category": "review"
+    },
+    {
+      "id": "review_learning_record_evidence",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/RecordLearningEvidence",
+      "method": "POST",
+      "summary": "Confirm comparable learning evidence",
+      "description": "Links a completed work item to its confirmed full actual or marks changed scope.",
+      "category": "review"
+    },
+    {
+      "id": "review_learning_decide",
+      "path": "/vrooli.personal_planner.v1.review.ReviewService/DecideLearningAdjustment",
+      "method": "POST",
+      "summary": "Decide an evidence-linked reserve adjustment",
+      "description": "Dismisses the offer or explicitly applies it to current future planning settings at their revision.",
+      "category": "review"
+    },
+    {
       "id": "review_daily",
       "path": "/vrooli.personal_planner.v1.review.ReviewService/GetDailySummary",
       "method": "POST",
@@ -481,6 +853,142 @@
       "category": "review"
     },
     {
+      "id": "review_delivery_settings",
+      "path": "/api/v1/review/reminder-delivery",
+      "method": "GET",
+      "summary": "Read private notification delivery settings and status",
+      "description": "",
+      "category": "review",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings browser controls for opting in to reminder delivery and viewing current acceptance status.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "review_save_delivery_settings",
+      "path": "/api/v1/review/reminder-delivery",
+      "method": "PUT",
+      "summary": "Save notification delivery choices for the linked owner",
+      "description": "",
+      "category": "review",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings browser controls for opting in to reminder delivery and viewing current acceptance status.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "search_workspace_titles",
+      "path": "/api/v1/search",
+      "method": "GET",
+      "summary": "Search the current private workspace's visible titles",
+      "description": "",
+      "category": "search",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin Planner navigation projection with no agent or shared-view entry point."
+      }
+    },
+    {
+      "id": "sharing_preview",
+      "path": "/vrooli.personal_planner.v1.sharing.SharingService/PreviewProjection",
+      "method": "POST",
+      "summary": "Preview a commitment share's exact viewer projection",
+      "description": "",
+      "category": "sharing"
+    },
+    {
+      "id": "sharing_create",
+      "path": "/vrooli.personal_planner.v1.sharing.SharingService/CreateGrant",
+      "method": "POST",
+      "summary": "Grant read-only access to explicit commitment fields",
+      "description": "",
+      "category": "sharing"
+    },
+    {
+      "id": "sharing_list",
+      "path": "/vrooli.personal_planner.v1.sharing.SharingService/ListOwnerGrants",
+      "method": "POST",
+      "summary": "List grants issued from your private workspace",
+      "description": "",
+      "category": "sharing"
+    },
+    {
+      "id": "sharing_revoke",
+      "path": "/vrooli.personal_planner.v1.sharing.SharingService/RevokeGrant",
+      "method": "POST",
+      "summary": "Revoke a commitment sharing grant immediately",
+      "description": "",
+      "category": "sharing"
+    },
+    {
+      "id": "sharing_view",
+      "path": "/vrooli.personal_planner.v1.sharing.SharedViewerService/ViewGrantedRecords",
+      "method": "POST",
+      "summary": "View only the commitment fields granted to the signed-in recipient",
+      "description": "",
+      "category": "sharing"
+    },
+    {
+      "id": "work_prerequisites",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/GetWorkPrerequisites",
+      "method": "POST",
+      "summary": "Read work prerequisites",
+      "description": "Lists the revisioned prerequisite set and its observed release conditions.",
+      "category": "work"
+    },
+    {
+      "id": "work_set_prerequisites",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/SetWorkPrerequisites",
+      "method": "POST",
+      "summary": "Replace work prerequisites",
+      "description": "Stores a revisioned finish-to-start set after cycle and ownership validation.",
+      "category": "work"
+    },
+    {
+      "id": "work_session_policy",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/GetWorkSessionPolicy",
+      "method": "POST",
+      "summary": "Read a work item's session policy",
+      "description": "Returns saved session defaults and their current edit revision.",
+      "category": "work"
+    },
+    {
+      "id": "work_set_session_policy",
+      "path": "/vrooli.personal_planner.v1.work.WorkService/SetWorkSessionPolicy",
+      "method": "POST",
+      "summary": "Save or clear a work item's session policy",
+      "description": "Replaces session defaults for active native work when the supplied revision matches.",
+      "category": "work"
+    },
+    {
       "id": "work_list",
       "path": "/vrooli.personal_planner.v1.work.WorkService/ListWorkItems",
       "method": "POST",
@@ -511,6 +1019,66 @@
       "summary": "Get today's plan",
       "description": "Projects captured work into a deterministic day plan and capacity summary.",
       "category": "work"
+    },
+    {
+      "id": "work_lifecycle_list",
+      "path": "/api/v1/work/lifecycle",
+      "method": "GET",
+      "summary": "Find tasks in the private work archive or active workspace",
+      "description": "",
+      "category": "work",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings archive and explicit deletion confirmation."
+      }
+    },
+    {
+      "id": "work_archive",
+      "path": "/api/v1/work/{id}/archive",
+      "method": "POST",
+      "summary": "Archive work while retaining history and releasing future slots",
+      "description": "",
+      "category": "work",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings archive and explicit deletion confirmation."
+      }
+    },
+    {
+      "id": "work_archive_undo",
+      "path": "/api/v1/work/{id}/archive/undo",
+      "method": "POST",
+      "summary": "Restore an archived task after rechecking its time slots",
+      "description": "",
+      "category": "work",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings archive and explicit deletion confirmation."
+      }
+    },
+    {
+      "id": "work_permanent_delete_preview",
+      "path": "/api/v1/work/{id}/deletion-preview",
+      "method": "GET",
+      "summary": "Preview the consequences of permanent deletion",
+      "description": "",
+      "category": "work",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings archive and explicit deletion confirmation."
+      }
+    },
+    {
+      "id": "work_permanent_delete",
+      "path": "/api/v1/work/{id}/permanent",
+      "method": "DELETE",
+      "summary": "Confirm permanent removal of an archived task and linked data",
+      "description": "",
+      "category": "work",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private Settings archive and explicit deletion confirmation."
+      }
     },
     {
       "id": "workspace_get_profile",

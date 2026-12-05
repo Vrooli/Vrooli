@@ -2,10 +2,6 @@ package calendar
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -14,31 +10,9 @@ import (
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 )
 
-func TestTestModeHTTPClientAddsRoutingHeaderWithoutMutatingRequest(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "1", r.Header.Get("X-Vrooli-Test-Mode"))
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer server.Close()
-	request, err := http.NewRequest(http.MethodGet, server.URL, nil)
-	require.NoError(t, err)
-	response, err := (testModeHTTPClient{HTTPClient: server.Client()}).Do(request)
-	require.NoError(t, err)
-	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, response.Body)
-	require.Equal(t, http.StatusNoContent, response.StatusCode)
-	require.Empty(t, request.Header.Get("X-Vrooli-Test-Mode"))
-}
-
 func TestEventCLIJourneyUsesGeneratedConnectEventClient(t *testing.T) {
 	eventClient := &cliEventClient{}
-	statusServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/v1/calendar/event-commands/synthetic-key-1", r.URL.Path)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(eventClient.event)
-	}))
-	defer statusServer.Close()
-	h := &handlers{eventClient: eventClient, httpClient: statusServer.Client(), apiBase: statusServer.URL}
+	h := &handlers{eventClient: eventClient}
 
 	createCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Flags: map[string]string{
 		"title": "DST weekend", "subject": "synthetic owner", "notes": "fixture only", "availability": "busy", "timezone": "America/New_York", "all-day": "true", "start-date": "2026-11-01", "end-date-exclusive": "2026-11-03", "idempotency-key": "synthetic-key-1",
@@ -68,8 +42,8 @@ func TestEventCLIJourneyUsesGeneratedConnectEventClient(t *testing.T) {
 	statusCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Flags: map[string]string{"idempotency-key": "synthetic-key-1"}, Schema: eventTestSchema("idempotency-key")})
 	status, err := h.eventStatusCall(statusCtx)
 	require.NoError(t, err)
-	require.Equal(t, updated.Event.Id, status.ID)
-	require.EqualValues(t, 2, status.Revision)
+	require.Equal(t, updated.Event.Id, status.Event.Id)
+	require.EqualValues(t, 2, status.Event.Revision)
 
 	listCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Flags: map[string]string{"start-date": "2026-11-01", "end-date": "2026-11-30"}, Schema: eventTestSchema("start-date", "end-date")})
 	listed, err := h.listEventsCall(listCtx)
@@ -106,6 +80,13 @@ func (c *cliEventClient) ListEvents(_ context.Context, req *connect.Request[v.Li
 
 func (c *cliEventClient) GetEvent(_ context.Context, _ *connect.Request[v.GetEventRequest]) (*connect.Response[v.GetEventResponse], error) {
 	return connect.NewResponse(&v.GetEventResponse{Event: c.event}), nil
+}
+
+func (c *cliEventClient) GetEventCommandStatus(_ context.Context, req *connect.Request[v.GetEventCommandStatusRequest]) (*connect.Response[v.GetEventCommandStatusResponse], error) {
+	if req.Msg.IdempotencyKey != c.createKey {
+		return nil, connect.NewError(connect.CodeNotFound, nil)
+	}
+	return connect.NewResponse(&v.GetEventCommandStatusResponse{Event: c.event}), nil
 }
 
 func (c *cliEventClient) CreateEvent(_ context.Context, req *connect.Request[v.CreateEventRequest]) (*connect.Response[v.CreateEventResponse], error) {

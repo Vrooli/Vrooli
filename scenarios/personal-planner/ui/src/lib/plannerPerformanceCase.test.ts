@@ -2,26 +2,25 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-
-type WorkflowNode = {
-  id: string;
-  action?: { evaluate?: { expression?: string } };
-};
+import { isRecord } from "../api/privateResponse";
 
 const casePath = resolve(
   process.cwd(),
   "../bas/cases/performance/p1-mobile-shared-route-responsiveness.json",
 );
-const workflow = JSON.parse(readFileSync(casePath, "utf8")) as { nodes: WorkflowNode[] };
-function requireFinalizeExpression(expression: string | undefined): string {
-  if (typeof expression !== "string" || expression.length === 0) {
-    throw new Error("Planner responsiveness case has no finalize-sequence expression");
+function requireFinalizeExpression(workflow: unknown): string {
+  if (!isRecord(workflow) || !Array.isArray(workflow.nodes)) throw new Error("Planner responsiveness case has no workflow nodes");
+  const finalize: unknown = workflow.nodes.find((node: unknown) => isRecord(node) && node.id === "finalize-sequence");
+  if (!isRecord(finalize) || !isRecord(finalize.action) || !isRecord(finalize.action.evaluate)) {
+    throw new Error("Planner responsiveness case has no finalize-sequence action");
   }
+  const expression = finalize.action.evaluate.expression;
+  if (typeof expression !== "string" || expression.length === 0) throw new Error("Planner responsiveness case has no finalize-sequence expression");
   return expression;
 }
 
 const finalizeExpression = requireFinalizeExpression(
-  workflow.nodes.find((node) => node.id === "finalize-sequence")?.action?.evaluate?.expression,
+  JSON.parse(readFileSync(casePath, "utf8")),
 );
 
 type Transition = {

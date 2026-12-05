@@ -9,6 +9,7 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 	_ "modernc.org/sqlite"
+	"personal-planner/internal/focus"
 )
 
 func TestDailySeparatesRecordedActivityFromUnknownCoverage(t *testing.T) {
@@ -17,15 +18,16 @@ func TestDailySeparatesRecordedActivityFromUnknownCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err := db.Exec(focus.Schema()); err != nil {
+		t.Fatal(err)
+	}
 	for _, statement := range []string{
-		`CREATE TABLE focus_sessions (active_seconds INTEGER, started_at INTEGER)`,
-		`CREATE TABLE manual_actuals (reported_minutes INTEGER, local_date TEXT)`,
 		`CREATE TABLE goals (status TEXT)`,
 		`CREATE TABLE calendar_allocations (local_date TEXT, duration_minutes INTEGER, state TEXT)`,
-		`INSERT INTO focus_sessions(active_seconds, started_at) VALUES (1500, 1789808400)`,
+		`INSERT INTO focus_sessions(id,mode,state,active_seconds, started_at) VALUES ('session','open','ended',1500, 1789808400)`,
 		`INSERT INTO goals(status) VALUES ('active')`,
 		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-19', 45, 'accepted')`,
-		`INSERT INTO manual_actuals(reported_minutes, local_date) VALUES (10, '2026-09-19')`,
+		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes, local_date) VALUES ('actual','Actual','user_reported_approximate',1,10, '2026-09-19')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -44,19 +46,21 @@ func TestDailySeparatesRecordedActivityFromUnknownCoverage(t *testing.T) {
 	}
 }
 
+// [REQ:PLAN-P1-006]
 func TestWeeklyAggregatesSevenDailySummariesWithoutCompletionClaim(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:review-weekly-test?mode=memory&cache=shared")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err := db.Exec(focus.Schema()); err != nil {
+		t.Fatal(err)
+	}
 	for _, statement := range []string{
-		`CREATE TABLE focus_sessions (active_seconds INTEGER, started_at INTEGER)`,
-		`CREATE TABLE manual_actuals (reported_minutes INTEGER, local_date TEXT)`,
 		`CREATE TABLE goals (status TEXT)`,
 		`CREATE TABLE calendar_allocations (local_date TEXT, duration_minutes INTEGER, state TEXT)`,
-		`INSERT INTO focus_sessions(active_seconds, started_at) VALUES (3600, 1789473600)`,
-		`INSERT INTO manual_actuals(reported_minutes, local_date) VALUES (15, '2026-09-17')`,
+		`INSERT INTO focus_sessions(id,mode,state,active_seconds, started_at) VALUES ('session','open','ended',3600, 1789473600)`,
+		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes, local_date) VALUES ('actual','Actual','user_reported_approximate',1,15, '2026-09-17')`,
 		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-15', 120, 'accepted')`,
 		`INSERT INTO calendar_allocations(local_date, duration_minutes, state) VALUES ('2026-09-17', 30, 'accepted')`,
 		`INSERT INTO goals(status) VALUES ('active')`,
@@ -139,12 +143,14 @@ func TestCalibrationPersistsLinkedPlanToActualReadModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	if _, err := db.Exec(focus.Schema()); err != nil {
+		t.Fatal(err)
+	}
 	for _, statement := range []string{
-		`CREATE TABLE manual_actuals (reported_minutes INTEGER, allocation_id TEXT, local_date TEXT)`,
 		`CREATE TABLE calendar_allocations (id TEXT PRIMARY KEY, duration_minutes INTEGER)`,
 		`CREATE TABLE estimation_bias (period TEXT PRIMARY KEY, avg_error_percent REAL, over_ratio REAL, under_ratio REAL, by_category_json TEXT, accuracy_trend_json TEXT, sample_size INTEGER, updated_at TEXT)`,
 		`INSERT INTO calendar_allocations(id, duration_minutes) VALUES ('allocation-1', 60), ('allocation-2', 60)`,
-		`INSERT INTO manual_actuals(reported_minutes, allocation_id, local_date) VALUES (30, 'allocation-1', '2026-09-18'), (30, 'allocation-1', '2026-09-20'), (90, 'allocation-2', '2026-09-19')`,
+		`INSERT INTO manual_actuals(id,title,certainty,created_at,reported_minutes,allocation_id,local_date) VALUES ('a','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-18'), ('b','Actual','user_reported_approximate',1,30,'allocation-1','2026-09-20'), ('c','Actual','user_reported_approximate',1,90,'allocation-2','2026-09-19')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)

@@ -6,6 +6,9 @@ file to understand what changed without reconstructing history from git.
 Entries are appended when work lands, not while it is still speculative.
 
 ## Progress Log
+
+> **Current product direction update — 2026-12-03:** D-046 establishes a single-person local install with one dataset. This supersedes historical workspace/account/privacy design statements in older progress entries; those entries remain historical evidence and are not current product requirements. No implementation status is implied by this contract change.
+
 | Date | Author | Status | Notes |
 |---|---|---|---|
 | 2026-09-18 | opencode | documented | Filled PRD, requirements, concept/business/operations/internal docs, and experience contract from the canonical product specification; implementation not started |

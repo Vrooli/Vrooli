@@ -8,7 +8,8 @@
       "reset": "none",
       "purpose": "isolated-plan-review-and-apply",
       "requires_confirmation": "true",
-      "routed_isolation": "true"
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
     },
     "execution_mode": "mutating"
   },
@@ -24,7 +25,7 @@
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "nutrition-planner",
-          "scenario_path": "/week?workspace=nooch-demo",
+          "scenario_path": "/week",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
@@ -125,7 +126,7 @@
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "nutrition-planner",
-          "scenario_path": "/week?workspace=nooch-demo",
+          "scenario_path": "/week",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
@@ -164,6 +165,12 @@
     {
       "id": "edge-saved-before-draft",
       "source": "saved-before",
+      "target": "open-plan-tools",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-open-plan-tools-draft",
+      "source": "open-plan-tools",
       "target": "draft",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },

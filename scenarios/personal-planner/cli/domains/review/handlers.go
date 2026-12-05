@@ -13,8 +13,8 @@ import (
 type handlers struct{ client gc.ReviewServiceClient }
 
 func newHandlers(c *cliapp.ScenarioApp) *handlers {
-	httpClient, base := cliapp.NewConnectHTTPClient(c)
-	return &handlers{client: gc.NewReviewServiceClient(httpClient, base)}
+	httpClient := cliapp.NewRelativeConnectHTTPClient(c)
+	return &handlers{client: gc.NewReviewServiceClient(httpClient, "")}
 }
 
 func (h *handlers) dailyCall(c cliapp.OperationContext) (*v.GetDailySummaryResponse, error) {

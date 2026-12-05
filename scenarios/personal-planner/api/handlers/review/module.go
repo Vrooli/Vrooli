@@ -1,9 +1,11 @@
 package review
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
@@ -13,13 +15,34 @@ import (
 
 	"personal-planner/internal/module"
 	r "personal-planner/internal/review"
+	"personal-planner/internal/workspace"
+	"personal-planner/internal/workspaceaccess"
 )
 
-func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
-	service := r.NewService(db, clock)
-	path, handler := gc.NewReviewServiceHandler(NewConnectHandler(Deps{Service: service, Logger: logger}))
+type workspaceClock struct {
+	schedule.Clock
+	location *time.Location
+}
+
+func (clock workspaceClock) Now() time.Time { return clock.Clock.Now().In(clock.location) }
+
+func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger, deliverySetup func() r.DeliverySetup) module.Module {
+	service := r.NewWorkspaceService(db, clock, func(ctx context.Context) (*time.Location, time.Weekday, error) {
+		profile, err := workspace.InspectPlanningProfile(ctx, db)
+		if err != nil {
+			return nil, time.Monday, err
+		}
+		weekStart := time.Monday
+		if profile.WeekStart == "sunday" {
+			weekStart = time.Sunday
+		}
+		zone, err := time.LoadLocation(profile.Timezone)
+		return zone, weekStart, err
+	})
+	path, handler := gc.NewReviewServiceHandler(NewConnectHandler(Deps{Service: service, Learning: r.NewLearning(db, clock), Logger: logger}))
 	return module.Module{Name: "review", Mount: func(router *mux.Router) {
 		connectx.RegisterServices(router, connectx.ServiceMount{Path: path, Handler: handler})
+		mountDeliveryPreferences(router, db, deliverySetup)
 		router.HandleFunc("/api/v1/review/calibration", func(w http.ResponseWriter, req *http.Request) {
 			calibration, err := service.Calibration(req.Context(), req.URL.Query().Get("period"))
 			if err != nil {
@@ -66,7 +89,17 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) mod
 			_ = json.NewEncoder(w).Encode(drifts)
 		}).Methods(http.MethodGet)
 		router.HandleFunc("/api/v1/review/reminders", func(w http.ResponseWriter, req *http.Request) {
-			reminders, err := service.Reminders(req.Context(), req.URL.Query().Get("date"))
+			ctx := req.Context()
+			if _, err := workspaceaccess.OwnerKey(ctx); err != nil {
+				http.Error(w, "Workspace reminders are unavailable", http.StatusForbidden)
+				return
+			}
+			location, err := workspace.ReadCurrentTimezone(ctx, db)
+			if err != nil {
+				http.Error(w, "Workspace reminder timezone is unavailable", http.StatusInternalServerError)
+				return
+			}
+			reminders, err := r.NewService(db, workspaceClock{Clock: clock, location: location}).Reminders(ctx, req.URL.Query().Get("date"))
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return

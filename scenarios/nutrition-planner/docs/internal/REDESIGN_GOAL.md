@@ -1,8 +1,10 @@
 # Redesign goal — Nooch
 
+> **Current operator direction (D-046, 2026-12-03):** Deliver for one person on one local install and one dataset. Workspace selection, multi-user privacy/isolation, household collaboration, and commercial readiness are superseded historical scope. Retain data integrity, explicit demo separation, and complete backup/restore.
+
 ## Historical goal — superseded
 
-The messages below are historical. The [delivery archive](REDESIGN_LEDGER.md#retired-delivery-records) identifies the subsequent commission records. The [2026-10-03 selected specification](../reference/product-specification.md#operative-selection--2026-10-03) governs the product and visual scope.
+The messages below are historical. The [delivery archive](REDESIGN_LEDGER.md#retired-delivery-records) identifies the subsequent commission records. The [historical accepted specification](../reference/product-specification.md) preserves the 2026-10-03 product and visual scope; D-046 and current contracts govern the single-person local product boundary.
 
 
 The retained historical goal message described the v2.0 redesign finish line. It was authored

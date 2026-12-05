@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/hubsender"
+	"github.com/vrooli/api-core/schedule"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+
+	"personal-planner/internal/focus"
+	"personal-planner/internal/review"
+	"personal-planner/internal/workspaceaccess"
+)
+
+func plannerNoticeSender(base string, logger *log.Logger) *review.HubSender {
+	base = strings.TrimSpace(base)
+	if base == "" {
+		return nil
+	}
+	sender, err := review.NewHubSender(base, credentialauthority.ServiceCredential(hubsender.CredentialIdentity(workspaceaccess.Resource), hubsender.CredentialField))
+	if err != nil {
+		logger.Print("notification delivery is disabled: PERSONAL_PLANNER_NOTIFICATION_URL is invalid")
+		return nil
+	}
+	return sender
+}
+
+// Check without exposing the sender credential or contacting a delivery provider.
+func plannerNoticeSetup(open func() (*credentialauthority.Authority, error)) func() review.DeliverySetup {
+	id := credentialauthority.Identity(hubsender.CredentialIdentity(workspaceaccess.Resource))
+	return func() review.DeliverySetup {
+		authority, err := open()
+		if err != nil {
+			return review.DeliveryAuthorityUnavailable
+		}
+		status := authority.Status(id, hubsender.CredentialField)
+		if status.ProviderState != "available" {
+			return review.DeliveryAuthorityUnavailable
+		}
+		if !status.Configured {
+			return review.DeliverySetupRequired
+		}
+		return review.DeliveryReady
+	}
+}
+
+func startPlannerReminders(parent context.Context, workspaces *workspaceaccess.Store, clock schedule.Clock, sender *review.HubSender, setup func() review.DeliverySetup, logger *log.Logger) func() {
+	if sender == nil {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(parent)
+	done := make(chan struct{})
+	dispatcher := review.Dispatcher{Clock: clock, Hub: sender, Setup: setup, ReadFocus: plannerFocusPhase}
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(20 * time.Second)
+		defer ticker.Stop()
+		for {
+			keys, err := workspaces.ExistingKeys()
+			if err != nil {
+				logger.Print("planner reminders: workspace discovery is unavailable")
+			}
+			for _, key := range keys {
+				if ctx.Err() != nil {
+					return
+				}
+				err := workspaces.WithBackgroundWorkspace(ctx, key, func(db *database.RoutedDB) error {
+					return dispatcher.Dispatch(ctx, db, key)
+				})
+				if err != nil && !errors.Is(err, workspaceaccess.ErrWorkspaceMissing) && ctx.Err() == nil {
+					logger.Print("planner reminders: a private workspace pass will retry")
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+func plannerFocusPhase(ctx context.Context, db database.SQLExecutor) (review.FocusPhase, error) {
+	running, boundary, err := focus.CurrentBoundary(ctx, db)
+	phase := review.FocusPhase{
+		ID: running.ID, Phase: running.Phase, Cycle: running.CycleIndex, BoundaryAt: boundary,
+		Working: running.Phase == focus.PhaseWork,
+	}
+	if running.PhaseStartedAt != nil {
+		phase.StartedAt = *running.PhaseStartedAt
+	}
+	return phase, err
+}

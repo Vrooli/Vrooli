@@ -51,7 +51,7 @@ func (h *connectHandler) SyncConnection(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, d.ToConnectError(err)
 	}
-	return connect.NewResponse(&v.SyncConnectionResponse{Connection: toProto(item), ImportedEventCount: int32(item.ImportedEventCount), BusyMinutes: int64(item.BusyMinutes)}), nil
+	return connect.NewResponse(&v.SyncConnectionResponse{Connection: toProto(item), ImportedEventCount: item.ImportedEventCount, BusyMinutes: item.BusyMinutes}), nil
 }
 
 func (h *connectHandler) DisconnectConnection(ctx context.Context, req *connect.Request[v.DisconnectConnectionRequest]) (*connect.Response[v.DisconnectConnectionResponse], error) {
@@ -63,7 +63,7 @@ func (h *connectHandler) DisconnectConnection(ctx context.Context, req *connect.
 }
 
 func toProto(item d.Connection) *v.ProviderConnection {
-	out := &v.ProviderConnection{Id: item.ID, Provider: item.Provider, DisplayName: item.DisplayName, SourceKind: item.SourceKind, Status: item.Status, HealthMessage: item.HealthMessage, ReadOnly: item.ReadOnly, CalendarCount: int32(item.CalendarCount), ImportedEventCount: int32(item.ImportedEventCount), BusyMinutes: int64(item.BusyMinutes), Revision: item.Revision}
+	out := &v.ProviderConnection{Id: item.ID, Provider: item.Provider, DisplayName: item.DisplayName, SourceKind: item.SourceKind, Status: item.Status, HealthMessage: item.HealthMessage, ReadOnly: item.ReadOnly, CalendarCount: item.CalendarCount, ImportedEventCount: item.ImportedEventCount, BusyMinutes: item.BusyMinutes, Revision: item.Revision}
 	if !item.LastSyncAt.IsZero() {
 		out.LastSyncAt = timestamppb.New(item.LastSyncAt)
 	}

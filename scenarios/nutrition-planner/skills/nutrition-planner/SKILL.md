@@ -10,20 +10,19 @@ metadata:
   tags: ["nutrition-planner", "nooch", "meal-plan", "recipes", "groceries", "shopping-list", "diet", "cooking", "nutrition"]
   requires:
     scenarios: ["nutrition-planner"]
-    commands: ["nutrition-planner workspace list"]
+    commands: ["nutrition-planner recipe list"]
   origin:
     kind: "authored"
 ---
 
 ## nutrition-planner
 
-Workspaces hold recipes and plans.
+Nutrition Planner keeps one local recipe and meal dataset. Its storage identifier is internal.
 
 | You want | Command |
 |---|---|
-| List workspaces | `nutrition-planner workspace list` |
 | Recipes | `nutrition-planner recipe list`, `nutrition-planner recipe create` |
 
 Run `nutrition-planner <group> <command> --help` for flags.
 
-The CLI covers workspaces and recipes only; meal plans and shopping lists are not CLI commands yet.
+The CLI currently covers recipes. Meal plans and shopping lists are managed in the app.

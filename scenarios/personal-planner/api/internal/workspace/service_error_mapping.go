@@ -8,7 +8,8 @@ import (
 
 func ToConnectError(err error) error {
 	var invalid ErrInvalidProfile
-	if errors.As(err, &invalid) {
+	var invalidAvailability ErrInvalidAvailability
+	if errors.As(err, &invalid) || errors.As(err, &invalidAvailability) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if errors.As(err, new(ErrRevisionConflict)) {

@@ -51,8 +51,8 @@ synonyms. User-facing copy is a localized projection, never the raw code.
 | Code | Meaning | Retryable | Notes |
 |---|---|---|---|
 | `VALIDATION_FAILED` | Input rejected semantically | No | Return per-field paths; preserve all valid edits (`ACT-010`) |
-| `UNAUTHORIZED` | No valid server session | No | Never expose another workspace's existence (`SYS-03`) |
-| `NOT_FOUND` | Entity absent in the authorized workspace | No | Same response whether absent or foreign-owned |
+| `UNAUTHORIZED` | A configured local API credential is invalid | No | No user sign-in or workspace authorization exists in the local app |
+| `NOT_FOUND` | Entity absent from the local dataset | No | Do not return details for an unresolved reference |
 | `REVISION_CONFLICT` | Expected revision no longer current | No | Return saved revision + local draft for compare/reapply (`SYS-02`) |
 | `STALE_INPUTS` | A pinned input (profile, price, recipe, stock, plan) changed after a draft was generated | No | Return conflicts and `suggestedAction: revalidate_draft` (`ACT-019`) |
 | `REQUIRED_CONSTRAINT_FAILED` | A required rule, equipment, lock, or explicit cap blocks the action | No | Name the rule and the affected refs; never silently relax it (`PLN-02`) |
@@ -60,7 +60,7 @@ synonyms. User-facing copy is a localized projection, never the raw code.
 | `UNSUPPORTED_IMPORT_VERSION` | Import schema/format not supported | No | Name the detected format/version and the supported set (`UX-DAT-02`) |
 | `IMPORT_LIMIT_EXCEEDED` | Import exceeded a configured byte/entity limit | No | State the limit and the observed size (`UX-DAT-02`) |
 | `PROVIDER_UNAVAILABLE` | A configured external provider cannot be reached | Yes | Report which provider, last success age, and that manual entry still works (`DATA-01/02`) |
-| `BUDGET_EXCEEDED` | Per-workspace job/AI budget exhausted | No | Existing data and manual paths stay fully usable (`JOB-01`) |
+| `BUDGET_EXCEEDED` | Local job/AI budget exhausted | No | Existing data and manual paths stay fully usable (`JOB-01`) |
 | `OPERATION_CANCELED` | A job/operation was canceled | No | A late external response is retained as canceled evidence, never applied (`JOB-01`) |
 
 `BUDGET_EXCEEDED`, `PROVIDER_UNAVAILABLE`, `STALE_INPUTS`, and
@@ -145,7 +145,7 @@ an `unknown` into a reassuring zero or a green badge (`NUT-03`, `UX-VIS-04`).
   shows exactly what is omitted and preserves rejected content for correction
   (`UX-DAT-02`, `ACT-026`).
 - A restore validates all references and creates a **recoverable checkpoint
-  before** replacing domain content; on failure the previous workspace remains
+  before** replacing domain content; on failure the previous local dataset remains
   intact and the job is resumable/idempotent with a terminal outcome
   (`UX-DAT-03`, `SYS-05`, `ACT-028`).
 - Never identify duplicates by name alone; same-ID different-content imports use
@@ -153,7 +153,7 @@ an `unknown` into a reassuring zero or a green badge (`NUT-03`, `UX-VIS-04`).
 
 ### What must never appear in an error
 
-- Another workspace's existence, content, or identifiers (`SYS-03`).
+- Unresolved record contents or provider details beyond what the local operation needs.
 - Provider tokens, full private label images, raw recipe text, receipt contents,
   or medical notes in logs (`SYS-04`).
 - A fabricated numeric default, a fake live price, or a success toast without a

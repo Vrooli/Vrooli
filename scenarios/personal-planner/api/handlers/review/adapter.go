@@ -6,7 +6,15 @@ import (
 )
 
 func toProto(x r.DailySummary) *v.DailySummary {
-	return &v.DailySummary{LocalDate: x.LocalDate, PlannedMinutes: x.PlannedMinutes, RecordedActiveMinutes: x.RecordedActiveMinutes, FocusSessionCount: x.FocusSessionCount, ActiveGoalCount: x.ActiveGoalCount, UnrecordedMinutes: x.UnrecordedMinutes, CoverageNote: x.CoverageNote}
+	return &v.DailySummary{
+		LocalDate: x.LocalDate, PlannedMinutes: x.PlannedMinutes, RecordedActiveMinutes: x.RecordedActiveMinutes,
+		FocusSessionCount: x.FocusSessionCount, ActiveGoalCount: x.ActiveGoalCount,
+		UnrecordedMinutes: x.UnrecordedMinutes, CoverageNote: x.CoverageNote,
+		Coverage: &v.DailyCoverage{
+			UnconfirmedSecondsOnDay:                    x.UnconfirmedSecondsOnDay,
+			UnconfirmedSecondsFromSessionsStartedOnDay: x.UnconfirmedSecondsFromSessionsStartedOnDay,
+		},
+	}
 }
 
 func weeklyToProto(x r.WeeklySummary) *v.WeeklySummary {

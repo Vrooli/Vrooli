@@ -6,12 +6,10 @@ not need to set anything by hand.
 
 Personal Planner is an adaptive personal planning + focus app with a
 calm, editorial **Observatory** UI. It works entirely as a manual tool:
-**no AI provider or model is required** to plan, focus, and review. Its
-one required scenario dependency is **scenario-authenticator** (it
-supplies the authenticated subject each private workspace binds to);
-**notification-hub** is an optional dependency used only when the
-`notifications` domain delivers a notice. The lifecycle starts the
-required dependency for you.
+**no AI provider or model is required** to plan, focus, and review. It
+opens through the current Vrooli Desktop or managed Access session.
+**scenario-authenticator** verifies existing native API credentials and
+recipient identities. **notification-hub** delivers optional notices.
 
 If the scenario is already running, go directly to the operation you need.
 
@@ -44,36 +42,30 @@ reports that setup is needed.
 make start
 ```
 
-This starts the API, UI, and any declared dependencies (including
-**scenario-authenticator**, which the lifecycle brings up to provide a
-real, isolated workspace). See [`.vrooli/service.json`](../.vrooli/service.json) for
+This starts the API, UI, and the declared startup dependencies. See
+[`.vrooli/service.json`](../.vrooli/service.json) for
 component and port declarations. [The Declared Scenario](../../../docs/architecture/the-declared-scenario.md)
 describes how the lifecycle uses them. The API listens on a port in the `15000-19999`
 range and the UI in `20000-24999`; readiness is reported at `/health`.
 
 ## 3 — Open
 
-```bash
-make open
-```
-
-Or check the URL directly:
-
-```bash
-vrooli scenario port personal-planner UI_PORT
-```
-
-You should see the example UI rendering live `/health` data and a
-worked example feature pane backed by the local SQLite store.
+In Vrooli Desktop, open **Integrations**, then select **Personal Planner**
+under **Private browser sessions**. On another device, use the configured
+direct Planner HTTPS address with your existing managed Access session.
+Start by capturing a task on Today or adding a fixed calendar obligation
+in Plan. For existing Planner data, follow the offline adoption procedure
+in the [operator runbook](operations/RUNBOOK.md#adopt-the-legacy-database-into-a-private-workspace).
 
 ## 4 — Talk to the API
 
-Through the scenario CLI (preferred — uses the resolved port and token
-automatically):
+The CLI discovers the API port. For product commands, use your existing
+Vrooli credential for the `personal-planner` resource through the
+`PERSONAL_PLANNER_API_TOKEN` credential source.
 
 ```bash
 personal-planner status
-personal-planner <domain> <command>   # e.g. list/create commands for your domain
+personal-planner work list
 ```
 
 Or directly via HTTP:

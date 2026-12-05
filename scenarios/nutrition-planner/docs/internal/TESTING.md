@@ -10,6 +10,8 @@
 - [Flows](../concepts/FLOWS.md): the journeys and lifecycle state machines these
   tests must exercise.
 
+Nutrition Planner tests exercise one local dataset, not an account or workspace-selection flow. Seed personal-looking fixture rows only in an isolated Test Genie database; never load synthetic data into the operator's local database.
+
 Test the **desired/expected behavior** from the canonical specification
 ([`../reference/product-specification.md`](../reference/product-specification.md) —
 redesign R27 and Appendix A §21), not the current implementation. Verify risky behavior at the lowest
@@ -20,9 +22,9 @@ persistence boundary.
 
 ### Current evidence
 
-The [progress log](PROGRESS.md) records the November 30 demo runs and their fixture boundaries. Mounted Connect and SQLite tests cover plan revisions, saved nutrition and intake, receipt recovery, batch consumption and restore. UI suites cover review and confirmation. The disposable Test Genie seed provides a real browser plan, swap, groceries, cooking and leftover journey. Its recipe canary distinguishes the routed test database from the serving instance before any write.
+The [progress log](PROGRESS.md) records browser runs and their isolated-fixture boundaries. Mounted Connect and SQLite tests cover plan revisions, saved nutrition and intake, receipt recovery, batch consumption, and restore. UI suites cover review and confirmation. Test Genie seeds a disposable routed database for browser plans, swaps, groceries, cooking, and leftovers; its recipe canary proves the browser is isolated from the serving dataset before any write.
 
-Static workflow validation passes. Test Genie run `20261130-232809-146b06cc` could not run its seven browser cases because Browser Automation Studio required an authenticated account. The routed Chromium runs give direct persistence evidence. Independent visual review is tracked separately under the [selected references](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md).
+The focused plan review/save/reopen workflow passed cleanly in Test Genie run `20261204-040231-eb65be84`. The later comprehensive run `20261204-040310-c4669b67` did not produce a full experience/workflow verdict: UI-health timed out and workflow-health refused execution because it could not establish a paired seed lease. Treat those as unresolved validation-provider failures, not application passes. Independent visual review is tracked separately under the [selected references](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md).
 
 ### Historical audit, 2026-09-22
 
@@ -58,18 +60,18 @@ heavier runs when a milestone or certification needs them.
 
 | Check | Command | Passes when |
 | --- | --- | --- |
-| Go domain and handler tests | `cd scenarios/nutrition-planner/api && go test ./...` | All pass; fixture arithmetic is exact; handler tests cover auth, revisions, idempotency, and transactions. |
+| Go domain and handler tests | `cd scenarios/nutrition-planner/api && go test ./...` | All pass; fixture arithmetic is exact; handler tests cover local-dataset integrity, revisions, idempotency, and transactions. |
 | UI types and tests | `pnpm -C scenarios/nutrition-planner/ui type-check` and `pnpm -C scenarios/nutrition-planner/ui test` | Zero type errors; interaction semantics are tested. |
 | Scoped Test Genie phases | `vrooli scenario test nutrition-planner --phases experience`, then block once on `test-genie runs wait --json nutrition-planner <run-id>` | One experience verdict covers the served UI; Test Genie also shows never-run or older-than-last-UI-change as stale. Other non-UI checks remain separately selectable. |
 | Requirements | `vrooli scenario requirements validate nutrition-planner --json` (structure only; it stamps `last_validated_at`) plus the sync that follows a Test Genie run | Statuses are earned by `[REQ:ID]` sync; nothing is hand-set. Auto-sync is off until every validation in a module carries a `ref` (D-037). |
 | Contract | `business-health validate scenario nutrition-planner` | Clean. |
 | Experience contract | `experience-manager spec validate nutrition-planner --json` | Clean; bound test ids exist; machine claims pass in the experience phase. |
 | Documentation | `knowledge-observatory docs audit nutrition-planner --json` | No new findings in authored docs. |
-| Runtime | `vrooli scenario status nutrition-planner` plus real CLI and API calls | Healthy, and a real workspace flow succeeds (not a 401). |
+| Runtime | `vrooli scenario status nutrition-planner` plus real CLI and API calls | Healthy, and the local dataset flow succeeds and persists its result. |
 
 The Settings data-health REST path has a focused route contract regression:
 `pnpm -C scenarios/nutrition-planner/ui exec vitest run src/api/diagnostics.test.ts`.
-It requires the workspace-scoped request to use `/api/v1/diagnostics`.
+It requires the diagnostics request to use `/api/v1/diagnostics` for the implicit local dataset.
 
 **Wait protocol.** A Test Genie run is server-owned and survives a cancelled
 client. Start it, then block **once** with
@@ -95,14 +97,14 @@ hand-edited `"status": "complete"` is a defect.
 
 | Area | Acceptance cases | Fixtures | Lowest useful layer |
 | --- | --- | --- | --- |
-| Shell, appearance, empty accounts | AT-001–AT-003, AT-052 | Fresh workspace; appearance stored locally and in the account | UI tests + BAS journey with reload |
+| Shell, appearance, empty local data | AT-001–AT-003, AT-052 | Clean isolated local dataset; appearance stored in local settings | UI tests + BAS journey with reload |
 | Today media and context | AT-004–AT-008 | R27.3 artwork fixtures (scene, ordinary photo, no photo, incompatible revision, rejected, load failure, no evening asset) | Pure chooser tests in Go; UI captures per treatment |
 | Week and planning | AT-009–AT-015 | FIX-04, FIX-06, FIX-10; DST/local-midnight fixtures | Go planner and scope tests; UI agenda at 390 px |
 | Meals, Explore, authoring | AT-016–AT-023 | FIX-01, FIX-06, R27.2 recipe fixture | Handler tests for idempotent save and add-to-week; UI for context banner |
 | Recipe and cooking | AT-024–AT-030 | R27.2 four-step fixture, FIX-03, FIX-05, FIX-07 | Go graph/scaling; UI timer tests with fake clocks; two-tab expiry in the browser |
-| Groceries and kitchen | AT-031–AT-039 | FIX-03, R27.3 equipment fixtures | Go shopping diff and ledger; UI Review/Shop; offline replay in the browser |
+| Groceries and kitchen | AT-031–AT-039 | FIX-03, R27.3 equipment fixtures | Go shopping diff and ledger; UI Review/Shop; offline replay after reload in the same local dataset |
 | Generation and budgets | AT-040–AT-043 | Recorded image-tools responses | Go reservation concurrency test; real image-tools run when configured |
-| Access, calendar, portability | AT-044–AT-051 | FIX-08, FIX-09 | Handler auth tests; calendar adapter fake plus a real run when configured; PDF bytes inspected |
+| Local API, calendar, portability | AT-044–AT-051 | FIX-08, FIX-09 | Handler input/integrity tests; calendar adapter fake plus a real run when configured; PDF bytes inspected |
 
 AT-040–AT-043 and AT-045–AT-046 need real configured integrations for end-to-end
 evidence. Deterministic adapter tests alone must be labelled as such; if access
@@ -129,7 +131,7 @@ A BAS journey passes only when it verifies the **persisted effect** of each step
 (a saved meal reappears after reload; a checked row stays checked on a second
 device; a timer resumes at the right remaining time). Asserting that a page
 container is visible is not a journey. The R27.6 integrated review journey is the
-top-level browser acceptance: clean account → setup → name-only meal → enriched
+top-level browser acceptance: clean isolated local dataset → setup → name-only meal → enriched
 recipe → map/reading consistency → week draft → lock → Explore add → leftovers →
 groceries → offline partial shopping → reconnect → purchases → cooking with a
 timer → batch and one consumed serving → full-day nutrition with unknowns →
@@ -181,11 +183,10 @@ a requirement area. The highest-value baseline test families:
 
 Use the embedded synthetic fixtures from Appendix A §20 (FIX-01 through FIX-11),
 the redesign's four-step Sesame tofu bowl fixture (R27.2), the artwork and
-equipment fixtures (R27.3), and the vegan starter collection. Demo fixtures load
-only through the explicit demo seed path into a separate demo workspace. All numbers and product identities there are
-synthetic test data — never a recommended diet, verified price, or a personal
-target. A fresh real workspace must not inherit sample pantry stock, the
-fictional user's targets, or any demo totals.
+equipment fixtures (R27.3), and the vegan starter collection. Synthetic fixtures load only into an isolated Test Genie database. They are
+never a recommended diet, verified price, or the operator's personal target.
+The local application has no demo seed path and must not inherit sample pantry
+stock or fictional targets.
 
 ### End-to-end review scripts
 

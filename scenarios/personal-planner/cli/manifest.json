@@ -8,6 +8,16 @@
       "description": "Inspect routines and accepted calendar time",
     "commands": [
       {
+        "name": "today",
+        "description": "Read the day plan, fixed holds and measured capacity",
+        "flags": [
+          {"name": "date", "description": "Workspace civil date, defaults to today", "bind": {"field": "local_date"}}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "ListTodayAllocations"},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_list"}
+      },
+      {
         "name": "events",
         "description": "List native calendar events for an inclusive New York civil-date range",
         "flags": [
@@ -15,7 +25,7 @@
           {"name": "end-date", "required": true, "description": "Last local date, YYYY-MM-DD", "bind": {"field": "end_local_date"}}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "ListEvents"},
-        "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_list"}
       },
       {
@@ -23,16 +33,16 @@
         "description": "Read one native event by its durable id",
         "flags": [{"name": "event-id", "required": true, "description": "Durable event id"}],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "GetEvent"},
-        "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_list"}
       },
       {
         "name": "event-status",
         "description": "Resolve an uncertain event create by its idempotency key",
-        "flags": [{"name": "idempotency-key", "required": true, "description": "Create retry key"}],
-        "binding": {"kind": "local"},
-        "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-        "architecture": {"primitive": "action"}
+        "flags": [{"name": "idempotency-key", "required": true, "description": "Create retry key", "bind": {"field": "idempotency_key"}}],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "GetEventCommandStatus"},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_list"}
       },
       {
         "name": "create-event",
@@ -84,7 +94,7 @@
           {"name": "start-minute", "required": true, "description": "Destination local wall-clock start minute", "bind": {"field": "start_minutes"}}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "CarryForwardAllocation"},
-        "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_mutation"}
       },
       {
@@ -97,7 +107,7 @@
           {"name": "duration-minutes", "required": true, "description": "Requested duration in minutes"}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "PreviewAllocation"},
-        "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_list"}
       },
       {
@@ -109,38 +119,116 @@
           {"name": "idempotency-key", "required": true, "description": "Stable retry key"}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "ApplyAllocationProposal"},
-        "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_mutation"}
       },
       {
         "name": "preview-schedule",
-        "description": "Preview a deterministic multi-item day schedule",
+        "description": "Preview up to 200 work items across up to 28 days",
         "flags": [
           {"name": "date", "required": true, "description": "Local date in YYYY-MM-DD format", "bind": {"field": "local_date"}},
-          {"name": "start-minute", "required": true, "description": "Requested local wall-clock start minute", "bind": {"field": "start_minutes"}},
-          {"name": "work-items-json", "required": true, "description": "JSON array of work item ids in desired order", "bind": {"field": "work_item_ids", "kind": "json_inline"}}
+          {"name": "start-minute", "required": true, "description": "Earliest local start minute on the first day", "bind": {"field": "start_minutes"}},
+          {"name": "horizon-days", "description": "Number of local dates including the start date, 1–28 (default 1)", "bind": {"field": "horizon_days"}},
+          {"name": "work-items-json", "required": true, "description": "JSON array of work item ids in desired order", "bind": {"field": "work_item_ids", "kind": "json_inline"}},
+          {"name": "work-policies-json", "description": "JSON array of work_item_id, minimum_chunk_minutes (zero keeps all work together), and setup_minutes", "bind": {"field": "work_policies", "kind": "json_inline"}}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "PreviewSchedule"},
-        "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_list"}
       },
       {
+        "name": "start-schedule-preview",
+        "description": "Queue a background preview for up to 1,000 work items over 90 days",
+        "flags": [
+          {"name": "request-key", "required": true, "description": "UUID used to recover the same job on retry", "bind": {"field": "request_key"}},
+          {"name": "date", "required": true, "description": "Local date in YYYY-MM-DD format", "bind": {"field": "local_date"}},
+          {"name": "start-minute", "required": true, "description": "Earliest local start minute on the first day", "bind": {"field": "start_minutes"}},
+          {"name": "horizon-days", "description": "Number of dates including the start date, 1–90 (default 1)", "bind": {"field": "horizon_days"}},
+          {"name": "work-items-json", "required": true, "description": "JSON array of work item ids in desired order", "bind": {"field": "work_item_ids", "kind": "json_inline"}},
+          {"name": "work-policies-json", "description": "JSON array of work_item_id, minimum_chunk_minutes (zero keeps all work together), and setup_minutes", "bind": {"field": "work_policies", "kind": "json_inline"}}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "StartSchedulePreview"},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_mutation"}
+      },
+      {
+        "name": "schedule-preview-job",
+        "description": "Read background proposal progress or inspect the completed proposal",
+        "flags": [
+          {"name": "job-id", "description": "Background job ID; omit to resume the latest job", "bind": {"field": "job_id"}}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "GetSchedulePreviewJob"},
+        "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_list"}
+      },
+      {
+        "name": "cancel-schedule-preview",
+        "description": "Cancel a background schedule preview or discard its completed draft",
+        "flags": [
+          {"name": "job-id", "required": true, "description": "Background job ID", "bind": {"field": "job_id"}}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "CancelSchedulePreviewJob"},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_mutation"}
+      },
+      {
         "name": "apply-schedule",
-        "description": "Apply all feasible changes in a current multi-item schedule proposal",
+        "description": "Apply all or selected feasible changes in a current multi-item schedule proposal",
         "flags": [
           {"name": "proposal-id", "required": true, "description": "Schedule proposal id"},
           {"name": "revision", "required": true, "description": "Expected calendar schedule revision", "bind": {"field": "expected_revision"}},
-          {"name": "idempotency-key", "required": true, "description": "Stable retry key"}
+          {"name": "idempotency-key", "required": true, "description": "Stable retry key"},
+          {"name": "selected-work-items-json", "description": "JSON array of feasible work item ids to accept", "bind": {"field": "selected_work_item_ids", "kind": "json_inline"}}
         ],
         "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "ApplyScheduleProposal"},
-        "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_mutation"}
+      },
+      {
+        "name": "assign-day",
+        "description": "Assign effort to a date without reserving a clock time",
+        "flags": [
+          {"name": "work-item-id", "required": true, "description": "Work item id"},
+          {"name": "date", "required": true, "description": "Local date in YYYY-MM-DD format", "bind": {"field": "local_date"}},
+          {"name": "duration-minutes", "required": true, "description": "Assigned effort in minutes"},
+          {"name": "idempotency-key", "required": true, "description": "Stable retry key"}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "CreateAllocation"},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_mutation"}
+      },
+      {
+        "name": "change-allocation",
+        "description": "Move, split, cancel, or lock accepted work at its current revision",
+        "flags": [
+          {"name": "allocation-id", "required": true, "description": "Accepted allocation id"},
+          {"name": "revision", "required": true, "description": "Expected allocation revision", "bind": {"field": "expected_revision"}},
+          {"name": "idempotency-key", "required": true, "description": "Stable retry key"},
+          {"name": "move-json", "description": "Move with localDate and startMinutes", "bind": {"field": "move", "kind": "json_inline"}},
+          {"name": "split-json", "description": "Split dated effort with localDate, startMinutes, durationMinutes, and optional setupMinutes", "bind": {"field": "split", "kind": "json_inline"}},
+          {"name": "cancel-json", "description": "Cancel accepted work by supplying {}", "bind": {"field": "cancel", "kind": "json_inline"}},
+          {"name": "lock-json", "description": "Supply {\"locked\":true} to lock or {\"locked\":false} to unlock", "bind": {"field": "set_lock", "kind": "json_inline"}}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "ChangeAllocation"},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+        "architecture": {"primitive": "proto_mutation"}
+      },
+      {
+        "name": "undo-proposal",
+        "description": "Undo an applied proposal if its allocations are still unchanged",
+        "flags": [
+          {"name": "proposal-id", "required": true, "description": "Applied proposal id"},
+          {"name": "idempotency-key", "required": true, "description": "Stable retry key"}
+        ],
+        "binding": {"kind": "connect-rpc", "service": "CalendarService", "method": "UndoProposal"},
+        "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
         "architecture": {"primitive": "proto_mutation"}
       },
         {
           "name": "routines",
           "description": "List active routines",
           "binding": { "kind": "connect-rpc", "service": "CalendarService", "method": "ListRoutines" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": {
             "domain": "routines",
@@ -164,7 +252,7 @@
             { "name": "frequency-per-week", "description": "Flexible target within eligible weekdays" }
           ],
           "binding": { "kind": "connect-rpc", "service": "CalendarService", "method": "CreateRoutine" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -175,7 +263,7 @@
             { "name": "end-date", "required": true, "description": "Inclusive local end date", "bind": { "field": "end_local_date" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "CalendarService", "method": "ListRoutineOccurrences" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -187,7 +275,7 @@
             { "name": "revision", "required": true, "description": "Expected routine revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "CalendarService", "method": "SkipRoutineOccurrence" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -200,7 +288,7 @@
             { "name": "revision", "required": true, "description": "Expected routine revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "CalendarService", "method": "RescheduleRoutineOccurrence" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         }
       ]
@@ -213,7 +301,7 @@
           "name": "profile",
           "description": "Show the planning profile",
           "binding": { "kind": "connect-rpc", "service": "WorkspaceService", "method": "GetProfile" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -228,14 +316,14 @@
             { "name": "revision", "required": true, "description": "Expected profile revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "WorkspaceService", "method": "UpdateProfile" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
           "name": "availability",
           "description": "Show weekly availability windows and date exceptions",
           "binding": { "kind": "connect-rpc", "service": "WorkspaceService", "method": "ListAvailability" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -247,7 +335,7 @@
             { "name": "revision", "required": true, "description": "Expected profile revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "WorkspaceService", "method": "ReplaceAvailability" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         }
       ]
@@ -260,7 +348,7 @@
           "name": "list",
           "description": "List calendar connections without exposing secrets",
           "binding": { "kind": "connect-rpc", "service": "IntegrationsService", "method": "ListConnections" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": { "domain": "provider_connections", "intent": "Show configured read-only calendar connections.", "questions": ["show calendar connections", "list integrations"], "result": { "kind": "table", "value_field": "connections", "unit": "connections", "summary_template": "calendar connections" } }
         },
@@ -269,7 +357,7 @@
           "description": "Create a clearly synthetic connection for UI and contract verification",
           "flags": [{ "name": "display-name", "description": "Optional display name" }],
           "binding": { "kind": "connect-rpc", "service": "IntegrationsService", "method": "CreateFixtureConnection" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -280,7 +368,7 @@
             { "name": "revision", "required": true, "description": "Expected connection revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "IntegrationsService", "method": "SyncConnection" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -291,8 +379,95 @@
             { "name": "revision", "required": true, "description": "Expected connection revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "IntegrationsService", "method": "DisconnectConnection" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
+        }
+      ]
+    },
+    {
+      "name": "portability",
+      "description": "Prepare, download, preview, and restore private workspace backups",
+      "commands": [
+        {
+          "name": "backup-start",
+          "description": "Prepare a native workspace backup in the background",
+          "flags": [{"name":"request-key","required":true,"description":"UUID kept for retrying the same backup request"}],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "backup-status",
+          "description": "Show the latest backup job or inspect a specific one",
+          "flags": [{"name":"job-id","description":"Backup job UUID"}],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "backup-download",
+          "description": "Save a ready backup to a new private file",
+          "flags": [
+            {"name":"job-id","required":true,"description":"Ready backup job UUID"},
+            {"name":"output","required":true,"description":"New output path. Existing files are kept."}
+          ],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal","filesystem:write"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "backup-cancel",
+          "description": "Cancel preparation or discard an owned backup copy",
+          "flags": [{"name":"job-id","required":true,"description":"Backup job UUID"}],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "restore-start",
+          "description": "Upload a backup for validation and preview",
+          "flags": [
+            {"name":"file","required":true,"description":"Native workspace backup JSON file"},
+            {"name":"request-key","required":true,"description":"UUID kept for retrying the same upload"}
+          ],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal","filesystem:read"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "restore-status",
+          "description": "Show the latest restore job or review a specific preview",
+          "flags": [{"name":"job-id","description":"Restore job UUID"}],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "restore-apply",
+          "description": "Confirm the reviewed backup for restore into the empty workspace",
+          "flags": [
+            {"name":"job-id","required":true,"description":"Previewed restore job UUID"},
+            {"name":"preview-digest","required":true,"description":"Exact digest printed by restore-status after preview"}
+          ],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
+        },
+        {
+          "name": "restore-cancel",
+          "description": "Cancel an owned restore job before it commits",
+          "flags": [{"name":"job-id","required":true,"description":"Restore job UUID"}],
+          "binding": {"kind":"local"},
+          "needs_api": true,
+          "governance": {"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"action"}
         }
       ]
     },
@@ -301,11 +476,48 @@
       "description": "Inspect recorded activity with honest coverage",
       "commands": [
         {
+          "name":"learning",
+          "description":"Read recent eligible evidence and any qualified reserve offer",
+          "flags":[{"name":"window-days","description":"Choose 30 or 90 days; the default is 30"}],
+          "binding":{"kind":"connect-rpc","service":"ReviewService","method":"GetLearningReview"},
+          "governance":{"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"confirm-learning",
+          "description":"Confirm one completed-work actual or exclude changed scope",
+          "flags":[
+            {"name":"work-item-id","required":true,"description":"Completed work item id"},
+            {"name":"actual-id","description":"Actual confirmed to represent the completed task's full effort"},
+            {"name":"expected-actual-revision","description":"Revision of the reviewed actual"},
+            {"name":"cohort","description":"Comparable group name"},
+            {"name":"expected-evidence-revision","description":"Current confirmation revision, or 0 for the first confirmation"},
+            {"name":"changed-scope","bool":true,"description":"Exclude this work item because its scope changed"}
+          ],
+          "binding":{"kind":"connect-rpc","service":"ReviewService","method":"RecordLearningEvidence"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name":"decide-learning",
+          "description":"Accept or dismiss the qualified future reserve offer",
+          "flags":[
+            {"name":"offer-id","required":true,"description":"Current reserve offer id"},
+            {"name":"choice","required":true,"description":"accept or dismiss"},
+            {"name":"window-days","description":"Review window used for the offer"},
+            {"name":"expected-profile-revision","required":true,"description":"Planning profile revision from the offer"},
+            {"name":"idempotency-key","required":true,"description":"Stable key for retrying the decision"}
+          ],
+          "binding":{"kind":"connect-rpc","service":"ReviewService","method":"DecideLearningAdjustment"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_mutation"}
+        },
+        {
           "name": "daily",
           "description": "Show the daily review",
           "flags": [{ "name": "date", "description": "Local date in YYYY-MM-DD format", "bind": { "field": "local_date" } }],
           "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "GetDailySummary" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -313,7 +525,7 @@
           "description": "Show the weekly review",
           "flags": [{ "name": "week-start", "description": "Monday local date in YYYY-MM-DD format", "bind": { "field": "week_start_local_date" } }],
           "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "GetWeeklySummary" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -321,7 +533,7 @@
           "description": "Read the optional daily reflection",
           "flags": [{ "name": "date", "description": "Local date in YYYY-MM-DD format", "bind": { "field": "local_date" } }],
           "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "GetReflection" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         },
         {
@@ -332,7 +544,7 @@
             { "name": "text", "required": true, "description": "Reflection text" }
           ],
           "binding": { "kind": "connect-rpc", "service": "ReviewService", "method": "SaveReflection" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         }
       ]
@@ -345,7 +557,7 @@
           "name": "list",
           "description": "List goals",
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "ListGoals" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "action" },
           "measure": {
             "domain": "goals",
@@ -371,7 +583,7 @@
             { "name": "period", "description": "once or month" }
           ],
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "CreateGoal" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "action" }
         },
         {
@@ -383,7 +595,7 @@
             { "name": "revision", "required": true, "description": "Expected goal revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "UpdateGoalProgress" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -391,7 +603,7 @@
           "description": "List milestones for a goal",
           "positionals": [{ "name": "goal-id", "required": true, "description": "Goal id" }],
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "ListMilestones" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": {
             "domain": "milestones",
@@ -412,7 +624,7 @@
             { "name": "prerequisite-ids", "description": "Comma-separated prerequisite milestone ids", "bind": { "field": "prerequisite_milestone_ids" }, "bind_waiver": "The handler converts the comma-separated human flag into repeated proto ids." }
           ],
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "CreateMilestone" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -421,8 +633,59 @@
           "positionals": [{ "name": "id", "required": true, "description": "Milestone id" }],
           "flags": [{ "name": "revision", "required": true, "description": "Expected milestone revision", "bind": { "field": "expected_revision" } }],
           "binding": { "kind": "connect-rpc", "service": "GoalsService", "method": "UpdateMilestoneStatus" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
+        }
+      ]
+    },
+    {
+      "name": "sharing",
+      "description": "Grant recipient-bound read-only access to selected commitments",
+      "commands": [
+        {
+          "name": "preview",
+          "description": "Preview the exact recipient view from a JSON share draft",
+          "flags": [{ "name": "draft", "required": true, "description": "Path to a ShareDraft JSON file", "bind": { "field": "draft" }, "bind_waiver": "The handler reads the file into the ShareDraft message." }],
+          "binding": { "kind": "connect-rpc", "service": "SharingService", "method": "PreviewProjection" },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_list" }
+        },
+        {
+          "name": "create",
+          "description": "Grant read-only access after previewing the same draft",
+          "flags": [
+            { "name": "draft", "required": true, "description": "Path to the previewed ShareDraft JSON file", "bind": { "field": "draft" }, "bind_waiver": "The handler reads the file into the ShareDraft message." },
+            { "name": "preview-digest", "required": true, "description": "Digest returned by sharing preview" }
+          ],
+          "binding": { "kind": "connect-rpc", "service": "SharingService", "method": "CreateGrant" },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_mutation" }
+        },
+        {
+          "name": "list",
+          "description": "List sharing grants issued from your workspace",
+          "binding": { "kind": "connect-rpc", "service": "SharingService", "method": "ListOwnerGrants" },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_list" }
+        },
+        {
+          "name": "revoke",
+          "description": "Revoke a share immediately",
+          "positionals": [{ "name": "grant-id", "required": true, "description": "Share grant id" }],
+          "binding": { "kind": "connect-rpc", "service": "SharingService", "method": "RevokeGrant" },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_mutation" }
+        },
+        {
+          "name": "view",
+          "description": "View only the commitments granted to your account",
+          "positionals": [
+            { "name": "owner-code", "required": true, "description": "Owner code from the share link" },
+            { "name": "grant-id", "required": true, "description": "Grant id from the share link" }
+          ],
+          "binding": { "kind": "connect-rpc", "service": "SharedViewerService", "method": "ViewGrantedRecords" },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_list" }
         }
       ]
     },
@@ -434,9 +697,17 @@
           "name": "list",
           "description": "List commitments",
           "binding": { "kind": "connect-rpc", "service": "CommitmentsService", "method": "ListCommitments" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": { "domain": "commitments", "intent": "Show explicit promises and their current state.", "questions": ["show my commitments", "list promises", "what have I promised"], "result": { "kind": "table", "value_field": "commitments", "unit": "commitments", "summary_template": "recorded commitments" } }
+        },
+        {
+          "name": "revisions",
+          "description": "List promise history from oldest to newest",
+          "positionals": [{ "name": "id", "required": true, "description": "Commitment id", "bind": { "field": "commitment_id" } }],
+          "binding": { "kind": "connect-rpc", "service": "CommitmentsService", "method": "ListCommitmentRevisions" },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_list" }
         },
         {
           "name": "create",
@@ -452,7 +723,7 @@
             { "name": "state", "description": "proposed or active" }
           ],
           "binding": { "kind": "connect-rpc", "service": "CommitmentsService", "method": "CreateCommitment" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -464,7 +735,7 @@
             { "name": "revision", "required": true, "description": "Expected commitment revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "CommitmentsService", "method": "UpdateCommitmentState" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -480,7 +751,7 @@
             { "name": "revision", "required": true, "description": "Expected commitment revision", "bind": { "field": "expected_revision" } }
           ],
           "binding": { "kind": "connect-rpc", "service": "CommitmentsService", "method": "ReviseCommitment" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         }
       ]
@@ -498,8 +769,26 @@
             { "name": "horizon-days", "description": "Bounded forecast horizon in days" }
           ],
           "binding": { "kind": "connect-rpc", "service": "ForecastsService", "method": "GetForecast" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
+        },
+        {
+          "name": "compare",
+          "description": "Compare one hypothetical change against the accepted planner forecast",
+          "flags": [
+            {"name":"local-date","required":true,"description":"Forecast start date in YYYY-MM-DD format"},
+            {"name":"timezone","description":"IANA timezone for the forecast"},
+            {"name":"horizon-days","description":"Forecast horizon in days"},
+            {"name":"add-work-json","description":"Hypothetical work with effortMinutes","bind":{"field":"add_work","kind":"json_inline"}},
+            {"name":"remaining-effort-json","description":"Change workItemId to remainingMinutes","bind":{"field":"remaining_effort","kind":"json_inline"}},
+            {"name":"move-target-json","description":"Move a commitmentId to a draft boundary","bind":{"field":"move_target","kind":"json_inline"}},
+            {"name":"protect-day-json","description":"Protect a localDate","bind":{"field":"protect_day","kind":"json_inline"}},
+            {"name":"available-hours-json","description":"Replace a localDate's availability with startMinute and endMinute","bind":{"field":"available_hours","kind":"json_inline"}},
+            {"name":"prioritize-initiative-json","description":"Offer shared free capacity first to the linked work of initiativeId","bind":{"field":"prioritize_initiative","kind":"json_inline"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"ForecastsService","method":"PreviewWhatIf"},
+          "governance": {"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_list"}
         },
         {
           "name": "history",
@@ -508,7 +797,7 @@
             { "name": "limit", "description": "Number of recent snapshots to return" }
           ],
           "binding": { "kind": "connect-rpc", "service": "ForecastsService", "method": "ListForecastSnapshots" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" }
         }
       ]
@@ -521,7 +810,7 @@
           "name": "current",
           "description": "Show the current focus session",
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "GetCurrentSession" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": {
             "domain": "focus",
@@ -536,28 +825,52 @@
           "flags": [
             { "name": "title", "required": true, "description": "Session title" },
             { "name": "work-item-id", "description": "Optional work item id" },
-            { "name": "mode", "description": "Focus mode (open, pomodoro, timed, untimed)" }
+            { "name": "mode", "description": "Focus mode (open, pomodoro, timed, untimed)" },
+            { "name": "work-seconds", "description": "Countdown or Pomodoro work interval duration in seconds" },
+            { "name": "break-seconds", "description": "Pomodoro break duration in seconds" },
+            { "name": "cycle-count", "description": "Number of Pomodoro work intervals" },
+            { "name": "review-after-seconds", "description": "Uninterrupted work duration above which effort requires review" },
+            { "name": "idempotency-key", "description": "Retry key for the same start command" }
           ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "StartFocus" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
           "name": "pause",
           "description": "Pause a focus session",
           "positionals": [{ "name": "id", "required": true, "description": "Focus session id", "bind": { "field": "session_id" } }],
-          "flags": [{ "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } }],
+          "flags": [
+            { "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } },
+            { "name": "idempotency-key", "description": "Retry key for the same pause command" },
+            { "name": "pause-reason", "description": "Optional pause classification" }
+          ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "PauseFocus" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
           "name": "resume",
           "description": "Resume a paused focus session",
           "positionals": [{ "name": "id", "required": true, "description": "Focus session id", "bind": { "field": "session_id" } }],
-          "flags": [{ "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } }],
+          "flags": [
+            { "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } },
+            { "name": "idempotency-key", "description": "Retry key for the same resume command" }
+          ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "ResumeFocus" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
+          "architecture": { "primitive": "proto_mutation" }
+        },
+        {
+          "name": "start-break",
+          "description": "Start the next configured Pomodoro break",
+          "positionals": [{ "name": "id", "required": true, "description": "Focus session id", "bind": { "field": "session_id" } }],
+          "flags": [
+            { "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } },
+            { "name": "idempotency-key", "description": "Retry key for the same break command" }
+          ],
+          "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "StartBreak" },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -566,25 +879,32 @@
           "positionals": [{ "name": "id", "required": true, "description": "Focus session id", "bind": { "field": "session_id" } }],
           "flags": [
             { "name": "revision", "required": true, "description": "Expected session revision", "bind": { "field": "expected_revision" } },
-            { "name": "reported-remaining-minutes", "description": "Remaining active effort after the session" }
+            { "name": "reported-remaining-minutes", "description": "Legacy field for remaining effort" },
+            { "name": "idempotency-key", "description": "Retry key for the same end command" }
           ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "EndFocus" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
           "name": "record-actual",
           "description": "Record manual or approximate active time",
           "flags": [
-            { "name": "title", "required": true, "description": "What the time was spent on" },
+            { "name": "title", "description": "What the time was spent on; replacements default to the session title" },
             { "name": "date", "required": true, "description": "Local date in YYYY-MM-DD format", "bind": { "field": "local_date" } },
             { "name": "minutes", "required": true, "description": "Recorded active minutes", "bind": { "field": "reported_minutes" } },
             { "name": "work-item-id", "description": "Optional linked work item" },
             { "name": "certainty", "description": "timed_observed or user_reported_approximate" },
-            { "name": "note", "description": "Correction or context note" }
+            { "name": "note", "description": "Correction or context note" },
+            { "name": "interval-start-unix-seconds", "description": "Optional actual interval start instant" },
+            { "name": "interval-end-unix-seconds", "description": "Optional actual interval end instant" },
+            { "name": "overlap-resolution", "description": "Choose replace_session, duplicate, or nonexclusive for overlapping activity" },
+            { "name": "session-id", "description": "Source focus session when attributing or replacing timer evidence" },
+            { "name": "expected-session-revision", "description": "Revision of the session being replaced" },
+            { "name": "idempotency-key", "description": "Stable key for retrying this actual command" }
           ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "RecordManualActual" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         },
         {
@@ -592,7 +912,7 @@
           "description": "List recorded actual activity",
           "flags": [{ "name": "date", "description": "Optional local date in YYYY-MM-DD format", "bind": { "field": "local_date" } }],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "ListActuals" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": {
             "domain": "manual_actuals",
@@ -610,7 +930,7 @@
             { "name": "limit", "description": "Maximum number of corrections (default 100)" }
           ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "ListActualCorrections" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_list" },
           "measure": {
             "domain": "actual_corrections",
@@ -627,10 +947,11 @@
             { "name": "revision", "required": true, "description": "Expected actual revision", "bind": { "field": "expected_revision" } },
             { "name": "minutes", "required": true, "description": "Corrected active minutes", "bind": { "field": "reported_minutes" } },
             { "name": "certainty", "description": "timed_observed or user_reported_approximate" },
-            { "name": "note", "description": "Why the actual was corrected" }
+            { "name": "note", "description": "Why the actual was corrected" },
+            { "name": "idempotency-key", "description": "Stable key for retrying this correction" }
           ],
           "binding": { "kind": "connect-rpc", "service": "FocusService", "method": "CorrectActual" },
-          "governance": { "effect": "write", "run_eligible": true, "permissions": ["network:internal"] },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal"] },
           "architecture": { "primitive": "proto_mutation" }
         }
       ]
@@ -640,8 +961,51 @@
       "description": "Capture and inspect work items",
       "commands": [
         {
+          "name":"prerequisites",
+          "description":"Read prerequisite releases and their edit revision",
+          "positionals":[{"name":"id","required":true,"description":"Work item id","bind":{"field":"work_item_id"}}],
+          "binding":{"kind":"connect-rpc","service":"WorkService","method":"GetWorkPrerequisites"},
+          "governance":{"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"set-prerequisites",
+          "description":"Replace an open work item's finish-to-start prerequisites",
+          "positionals":[{"name":"id","required":true,"description":"Work item id","bind":{"field":"work_item_id"}}],
+          "flags":[
+            {"name":"revision","required":true,"description":"Expected prerequisite revision","bind":{"field":"expected_revision"}},
+            {"name":"idempotency-key","required":true,"description":"Stable retry key"},
+            {"name":"prerequisites-json","required":true,"description":"JSON array of work item or passive wait prerequisites; [] clears the set","bind":{"field":"prerequisites","kind":"json_inline"}}
+          ],
+          "binding":{"kind":"connect-rpc","service":"WorkService","method":"SetWorkPrerequisites"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name":"session-policy",
+          "description":"Read the saved session policy and its edit revision",
+          "positionals":[{"name":"id","required":true,"description":"Work item id","bind":{"field":"work_item_id"}}],
+          "binding":{"kind":"connect-rpc","service":"WorkService","method":"GetWorkSessionPolicy"},
+          "governance":{"effect":"read","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"set-session-policy",
+          "description":"Replace or clear the saved session policy for active native work",
+          "positionals":[{"name":"id","required":true,"description":"Work item id","bind":{"field":"work_item_id"}}],
+          "flags":[
+            {"name":"revision","required":true,"description":"Expected policy revision. Use zero if never saved","bind":{"field":"expected_revision"}},
+            {"name":"policy-json","description":"Session policy JSON with minimum_minutes, preferred_minutes, maximum_minutes, setup_minutes, allow_split, and allow_short_final","bind":{"field":"policy","kind":"json_inline"}},
+            {"name":"clear","bool":true,"description":"Reset the item to its unsaved session behavior","bind":{"field":"clear"}}
+          ],
+          "binding":{"kind":"connect-rpc","service":"WorkService","method":"SetWorkSessionPolicy"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_mutation"}
+        },
+        {
           "name": "list",
           "description": "List work items",
+          "flags": [{ "name": "scope", "description": "Choose active, completed, or all; default is all" }],
           "binding": {
             "kind": "connect-rpc",
             "service": "WorkService",
@@ -649,7 +1013,7 @@
           },
           "governance": {
             "effect": "read",
-            "run_eligible": true,
+            "run_eligible": false,
             "permissions": [
               "network:internal"
             ]
@@ -684,6 +1048,10 @@
             {
               "name": "source-label",
               "description": "Origin label shown in Today"
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Reuse this key with the same input to recover a previous capture"
             }
           ],
           "binding": {
@@ -693,7 +1061,7 @@
           },
           "governance": {
             "effect": "write",
-            "run_eligible": true,
+            "run_eligible": false,
             "permissions": [
               "network:internal"
             ]
@@ -719,7 +1087,7 @@
           },
           "governance": {
             "effect": "read",
-            "run_eligible": true,
+            "run_eligible": false,
             "permissions": [
               "network:internal"
             ]
@@ -738,13 +1106,240 @@
           },
           "governance": {
             "effect": "read",
-            "run_eligible": true,
+            "run_eligible": false,
             "permissions": [
               "network:internal"
             ]
           },
           "architecture": {
             "primitive": "proto_list"
+          }
+        }
+      ]
+    },
+    {
+      "name": "source-intake",
+      "description": "Import and schedule source-owned reviews",
+      "commands": [
+        {
+          "name": "sources",
+          "description": "List registered scheduling sources and validation modes",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "list",
+          "description": "List private intents for one registered source",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "source",
+              "required": true,
+              "description": "Registered source ID"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "show",
+          "description": "Read one private intent and its current reservation",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "source",
+              "required": true,
+              "description": "Registered source ID"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "intent-id",
+              "required": true,
+              "description": "Planner source intent UUID"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "import",
+          "description": "Import a source observation or withdrawal without accepting a reservation",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "file",
+              "required": true,
+              "description": "Complete JSON delivery file, or - for stdin"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Preview a review reservation without changing the calendar",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "date",
+              "required": true,
+              "description": "Civil date YYYY-MM-DD in the source timezone"
+            },
+            {
+              "name": "start-minute",
+              "required": true,
+              "description": "Minute of day from 0 to 1439"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "intent-id",
+              "required": true,
+              "description": "Planner source intent UUID"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "accept",
+          "description": "Explicitly accept the exact preview for the given date and start",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "date",
+              "required": true,
+              "description": "Civil date YYYY-MM-DD in the source timezone"
+            },
+            {
+              "name": "start-minute",
+              "required": true,
+              "description": "Minute of day from 0 to 1439"
+            },
+            {
+              "name": "digest",
+              "required": true,
+              "description": "Digest returned by preview"
+            },
+            {
+              "name": "idempotency-key",
+              "required": true,
+              "description": "Stable key for exact retries"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "intent-id",
+              "required": true,
+              "description": "Planner source intent UUID"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "release",
+          "description": "Release a reservation at its current allocation revision",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "revision",
+              "required": true,
+              "description": "Expected current allocation revision"
+            },
+            {
+              "name": "idempotency-key",
+              "required": true,
+              "description": "Stable key for exact retries"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "intent-id",
+              "required": true,
+              "description": "Planner source intent UUID"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
           }
         }
       ]
@@ -771,8 +1366,6 @@
   "exceptions": [],
   "omitted": [
     { "service": "CalendarService", "method": "SetEventCanceled", "reason": "Calendar cancellation is exposed through the linked meal editor with explicit owner confirmation." },
-    { "service": "CalendarService", "method": "ListTodayAllocations", "reason": "The first calendar vertical slice is UI/API-owned; CLI placement is intentionally deferred until the date and overlap UX is finalized." },
-    { "service": "CalendarService", "method": "CreateAllocation", "reason": "The first calendar vertical slice is UI/API-owned; CLI placement is intentionally deferred until the date and overlap UX is finalized." },
     { "service": "CalendarService", "method": "ListAllocations", "reason": "The calendar range projection is UI/API-owned while Day, Week, and Agenda view semantics stabilize; CLI range selection is intentionally deferred." }
   ]
 }

@@ -1,8 +1,9 @@
 # CLI Commands — Nutrition Planner
 
-The scenario CLI is a thin Go wrapper over the API. Every command
-calls a single API endpoint and renders the result; there is no
-business logic in the CLI. If a command needs to make a decision the
+The scenario CLI is a thin Go wrapper over the API. Commands call the
+API and render the result; there is no product business logic in the CLI.
+Meal commands also resolve the local dataset scope internally. If a command
+needs to make a decision the
 API doesn't expose, the correct fix is to add the API endpoint —
 **not** to compute it locally.
 
@@ -10,6 +11,11 @@ The CLI binary is built from `cli/`, installed by `make setup` to
 `~/.vrooli/bin/nutrition-planner`, and rebuilt automatically when its
 sources change (cli-core's stale-detection rebuilds before any command
 that touches the API).
+
+Normal meal commands operate on the automatically initialized local dataset.
+They do not expose workspace listing, creation, or IDs. Recipe commands
+resolve the internal dataset ID when calling the API. Existing import, export,
+and backup paths remain separate portability operations.
 
 ## Source of truth: `cli/manifest.json`
 
@@ -118,6 +124,25 @@ endpoint and renders the result through one of the three output
 contracts below. Document your domain's commands here as you build
 them, one row/section per command, mirroring the endpoints they call
 in [`api-endpoints.md`](api-endpoints.md).
+
+### `nutrition-planner recipe list`
+
+List meals in the local dataset. No workspace flag is required.
+
+```bash
+nutrition-planner recipe list
+nutrition-planner recipe list --json
+```
+
+### `nutrition-planner recipe create`
+
+Create a meal draft in the local dataset. The API's workspace identifier is
+resolved internally.
+
+```bash
+nutrition-planner recipe create --name "Roast squash"
+nutrition-planner recipe create --name "Roast squash" --notes "Finish with lemon"
+```
 
 The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `template-manager detemplate

@@ -16,6 +16,7 @@ func goalTestContext(subject string) context.Context {
 	return identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: subject, Verified: true})
 }
 
+// [REQ:PLAN-P1-001]
 func TestSQLiteMilestonePrerequisitesBlockCompletionAndRollUpProgress(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:goals-prerequisites-test?mode=memory&cache=shared")
 	if err != nil {
@@ -43,6 +44,10 @@ func TestSQLiteMilestonePrerequisitesBlockCompletionAndRollUpProgress(t *testing
 	}
 	repo := NewSQLiteRepository(db, schedule.System())
 	ctx := goalTestContext("owner-a")
+	var invalid ErrInvalidGoal
+	if _, err := repo.UpdateProgress(ctx, "goal-1", 10000, 1); !errors.As(err, &invalid) || invalid.Field != "progress" {
+		t.Fatalf("manual override of milestone progress returned %v", err)
+	}
 	if _, err := repo.UpdateMilestoneStatus(ctx, "m-2", MilestoneDone, 1); err == nil {
 		t.Fatal("expected incomplete prerequisite rejection")
 	} else if _, ok := err.(ErrPrerequisitesIncomplete); !ok {
@@ -58,7 +63,7 @@ func TestSQLiteMilestonePrerequisitesBlockCompletionAndRollUpProgress(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(goals) != 1 || goals[0].ProgressBasisPoints != 10000 {
+	if len(goals) != 1 || goals[0].ProgressBasisPoints != 10000 || goals[0].Status != "complete" {
 		t.Fatalf("goals=%#v", goals)
 	}
 	ctx, cancel := context.WithTimeout(goalTestContext("owner-a"), 2*time.Second)

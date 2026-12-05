@@ -15,7 +15,27 @@
       "title": "Goals, milestones, commitments, dependencies",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-001] tag) once the behavior exists.",
+          "notes": "F15 signed runtime and CLI cover the original promise, explicit revision, unconfirmed acknowledgment, revision conflicts, and private history.",
+          "ref": "api/commitment_history_runtime_test.go::TestPrivateCommitmentPromiseHistoryF15",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Goal progress rolls up explicit milestone completions, and unfinished prerequisites block dependent milestones.",
+          "ref": "api/internal/goals/sqlite_test.go::TestSQLiteMilestonePrerequisitesBlockCompletionAndRollUpProgress",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Concurrent inverse dependency edits cannot both commit a work prerequisite cycle.",
+          "ref": "api/internal/work/dependencies_test.go::TestWorkDependencyConcurrentInverseEditsCannotCreateCycle",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Additional evidence is tracked for goal, milestone, and dependency cases covered by this requirement.",
           "status": "planned",
           "type": "manual"
         }
@@ -30,7 +50,21 @@
       "title": "Deterministic proposal engine with review/apply/undo",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-002] tag) once the behavior exists.",
+          "notes": "Concurrent acceptance is atomic and conditional undo checks intervening changes.",
+          "ref": "api/internal/calendar/schedule_integrity_test.go::TestScheduleConcurrentApplyAndConditionalUndo",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "A proposal snapshot stays separate from accepted allocations until explicit partial apply.",
+          "ref": "api/internal/calendar/schedule_integrity_test.go::TestScheduleProposalSnapshotAndPartialApply",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The signed scheduling and browser release evidence covers operator preview, partial acceptance and conditional undo beyond the domain tests here.",
           "status": "planned",
           "type": "manual"
         }
@@ -45,7 +79,21 @@
       "title": "Explainable scenario forecasts",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-003] tag) once the behavior exists.",
+          "notes": "A recorded effort change recalculates the outlook with a change explanation and leaves the prior promise intact.",
+          "ref": "api/internal/forecasts/forecast_integration_test.go::TestForecastFridayEffortRevisionMovesSharedFinishToMondayAndPreservesPromise",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Two initiatives compete for the same four hours, and their forecast comparison leaves accepted occupancy untouched.",
+          "ref": "api/internal/forecasts/initiative_outlook_test.go::TestF06CompetingInitiativesSwapFourSharedHoursWithoutAcceptedOccupancy",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The full Outlook release evidence includes current freshness and explanation readback across the production browser and CLI.",
           "status": "planned",
           "type": "manual"
         }
@@ -60,7 +108,14 @@
       "title": "Side-effect-free what-if",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-004] tag) once the behavior exists.",
+          "notes": "Runs the five supported what-if inputs and compares persisted records before and after.",
+          "ref": "api/internal/forecasts/forecast_integration_test.go::TestForecastWhatIfRunsFiveDraftsWithoutAuthoritativeWrites",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The production Plan and CLI replay verifies that the five comparisons reach the user without changing the accepted baseline.",
           "status": "planned",
           "type": "manual"
         }
@@ -75,7 +130,28 @@
       "title": "Durable focus sessions and correctable actuals",
       "validation": [
         {
-          "notes": "Owner regressions cover server acceptance of timed mode, UI Countdown-to-timed request mapping, persisted timed-target rendering, and visible start-request failure. The broader focus, uniqueness, and actuals acceptance criteria still require the full owner/test-genie gate; status remains planned.",
+          "notes": "Concurrent exclusive starts preserve one active session and an exact command receipt.",
+          "ref": "api/internal/focus/timer_integration_test.go::TestFocusExclusiveStartConcurrentAndExactReceipt",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Signed commands preserve the current phase, durations, and revision across restart and keep elapsed activity separate from remaining work.",
+          "ref": "api/focus_runtime_test.go::TestFocusCommandsOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Signed actual-entry recovery retains original activity, corrections, and private review provenance.",
+          "ref": "api/actuals_runtime_test.go::TestFocusActualRecoveryOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Physical input acceptance and the wider Focus journey remain separate from these signed and repository fixtures.",
           "status": "planned",
           "type": "manual"
         }
@@ -90,7 +166,21 @@
       "title": "Daily/weekly review and evidence-linked learning",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-006] tag) once the behavior exists.",
+          "notes": "Aggregates seven civil-day summaries without inferring task completion from recorded activity.",
+          "ref": "api/internal/review/service_test.go::TestWeeklyAggregatesSevenDailySummariesWithoutCompletionClaim",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Separates missing review coverage from explicitly confirmed evidence and withholds a reserve offer when evidence is insufficient.",
+          "ref": "api/learning_runtime_test.go::TestLearningEvidenceOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Review and learning tests establish the rule behavior. Longitudinal usefulness in the live workspace is still open.",
           "status": "planned",
           "type": "manual"
         }
@@ -105,7 +195,35 @@
       "title": "Shared Vrooli scheduling contracts",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-007] tag) once the behavior exists.",
+          "notes": "Signed fixture sources submit versioned intents with exact replay and separate workspace visibility. Unsupported sources are refused.",
+          "ref": "api/source_intake_runtime_test.go::TestPrivateWorkspaceSourceIntake",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "An isolated Nooch meal-prep fixture submits work that shares the accepted Calendar constraints.",
+          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepSharesCalendarConstraintsOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "A signed Nooch prep import survives a discarded success reply and replay from another browser timezone. Planner preserves the original source identity and pins the accepted reservation to the workspace timezone.",
+          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepImportResumesAfterLostReplyAcrossBrowserTimezones",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "A signed Nooch prep withdrawal keeps its accepted hold for owner release, refuses earlier observations, and leaves a separate identity for the newly saved meal.",
+          "ref": "api/source_intake_meal_prep_test.go::TestNoochPrepWithdrawalPreservesHoldAndRetiresSourceIdentity",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Live owner source delivery and a distinct Cadence deployment remain open. These fixtures verify the existing contracts.",
           "status": "planned",
           "type": "manual"
         }
@@ -120,7 +238,14 @@
       "title": "Read-only external calendar integration",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-008] tag) once the behavior exists.",
+          "notes": "A controlled Google-compatible endpoint checks read-only requests, incremental cursor and tombstones, recurrence identity, and stale-busy recovery.",
+          "ref": "api/internal/integrations/recovery_test.go::TestGoogleIntakeAndRecovery",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "A live Google Calendar grant and live read-only account replay remain open.",
           "status": "planned",
           "type": "manual"
         }
@@ -135,7 +260,19 @@
       "title": "Selective read-only sharing and notifications",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-009] tag) once the behavior exists.",
+          "notes": "Signed T24 runtime validates recipient binding, exact field masks and revocation.",
+          "ref": "api/sharing_runtime_test.go::TestSharingHTTPRecipientT24",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Signed T25/T32 fixture exercises quiet hours, the provider-outage handoff, a lost lease and stable reminder replay.",
+          "ref": "api/notification_runtime_test.go::TestBoundWorkspaceRemindersRecoverDuringProviderOutage",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Managed deployment and delivery to an approved live channel still need a separate receipt.",
           "status": "planned",
           "type": "manual"
         }
@@ -150,7 +287,28 @@
       "title": "Portability and safe restore",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-010] tag) once the behavior exists.",
+          "notes": "Disposable signed workspaces exercise native JSON, actuals CSV, calendar ICS, and a restore that excludes provider connections and share material and leaves interrupted Focus for review.",
+          "ref": "api/portability_runtime_test.go::TestPrivateWorkspacePortabilityRoundTrip",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The private background restore survives restart and applies the exact reviewed digest to an empty destination.",
+          "ref": "api/import_runtime_test.go::TestPrivateWorkspaceReferenceScaleAsyncImport",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Exercises private archive, guarded undo and previewed permanent deletion on disposable work.",
+          "ref": "api/work_lifecycle_runtime_test.go::TestPrivateWorkspaceTaskLifecycle",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "The existing evidence uses disposable workspaces. Installed-workspace use and actual migration cutover remain separate.",
           "status": "planned",
           "type": "manual"
         }
@@ -165,7 +323,59 @@
       "title": "Measured performance and operator runbook",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:PLAN-P1-011] tag) once the behavior exists.",
+          "notes": "50 measured warm Today reads and 50 native task acknowledgments on reference-scale state through the isolated same-origin proxy. Both p95 budgets passed on the 2026-12-02 shadow replay.",
+          "ref": "bas/cases/performance/p1-reference-scale-api-budget.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Five real Quick Capture edits acknowledged and reflected in visible Outlook within the 5 s refresh budget on the routed reference dataset.",
+          "ref": "bas/cases/performance/p1-reference-scale-outlook.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Operational diagnostics distinguish a ready database from an unreachable one.",
+          "ref": "api/handlers/health/handler_test.go::TestHealthHandler",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Measured mobile six-route diagnostics, evidence limits, remaining budgets and runbook.",
+          "ref": "docs/internal/PERFORMANCE.md",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "On the physical TV, launch Personal Planner through Portal without a separate Planner sign-in, read Today from the couch, and capture and schedule work using the remote and gamepad. Prove voice input and manual recovery, record cold and warm response times, and confirm the plan survives reopening.",
+      "id": "PLAN-P1-012",
+      "prd_ref": "OT-P1-012",
+      "status": "planned",
+      "title": "Couch-ready Portal TV experience",
+      "validation": [
+        {
+          "notes": "A simulated gamepad Select changes the focused shell setting. Physical TV acceptance is tracked separately.",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Checks the native title-dictation handoff, editable returned text, and preservation of typed text when a reply is stale.",
+          "ref": "ui/src/components/TodayDraftDictation.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Physical TV acceptance procedure with device and build identification, focus and fallback checks, and repeatable timings.",
+          "ref": "docs/internal/TESTING.md",
           "status": "planned",
           "type": "manual"
         }

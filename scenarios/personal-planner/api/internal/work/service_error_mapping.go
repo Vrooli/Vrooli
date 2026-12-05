@@ -18,5 +18,9 @@ func ToConnectError(err error) error {
 	if errors.As(err, &missing) {
 		return connect.NewError(connect.CodeNotFound, missing)
 	}
+	var conflict ErrCreateConflict
+	if errors.As(err, &conflict) {
+		return connect.NewError(connect.CodeAlreadyExists, conflict)
+	}
 	return connect.NewError(connect.CodeInternal, err)
 }

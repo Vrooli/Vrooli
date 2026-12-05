@@ -21,10 +21,11 @@ disagree, this folder wins because a validator reads it.
   [`../docs/reference/product-specification.md`](../docs/reference/product-specification.md)),
   purpose, operational-target links, ranked priorities, states, elements, claims,
   and `data-testid` bindings named `<page>-<element>`.
-- `pages/nutrition.json`, `pages/data.json`, and `pages/dashboard.json` are
-  **deprecated tombstones**. Nutrition analysis moved to the Week Nutrition view,
-  the Today overview, and the recipe Nutrition tab; transfer moved to Settings ›
-  Data & exports (decision D-031); the scaffold home was retired earlier. A
+- `pages/data.json` and `pages/dashboard.json` are **deprecated tombstones**.
+  Nutrition remains a secondary route for targets and supplements; analysis also
+  appears in the Week Nutrition view, Today overview, and recipe Nutrition tab.
+  Transfer moved to Settings › Data & exports (decision D-031); the scaffold
+  home was retired earlier. A
   generated BAS case still pins the `dashboard` id.
 - `journeys/` holds nine journeys that connect pages: first useful plan, capture
   an existing routine, a tired evening, shopping and changes, cooking and

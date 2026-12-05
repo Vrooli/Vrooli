@@ -1,3 +1,4 @@
+// [REQ:PLAN-P0-006]
 import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ObservatoryScene } from "./ObservatoryScene";

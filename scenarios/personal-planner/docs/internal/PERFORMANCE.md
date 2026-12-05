@@ -13,12 +13,167 @@ Use this document to answer:
 - What performance risks and design constraints must implementation
   respect?
 
-**Status note (read first):** Budgets remain product targets, not certified
-release results. Earlier local route/scroll traces did not reproduce the reported
-phone lag. A244 has now removed repeated panorama sampling: focused source tests,
-native unit checks and one local routed before/after comparison qualify reuse
-with unchanged colors and artwork. This does not prove the phone lag is fixed or
-certify app-wide latency. See the shared-sampling qualification below.
+The December reference-scale replays passed the warm Today, native task
+creation, and Outlook refresh budgets, plus the mobile route sequence.
+Physical TV latency and the proposal and import/export paths have separate
+measurements.
+
+## December 2 reference-scale replay
+
+Workflow Health run `e4f3feb5-e591-4e4e-96e5-4f37a2096c6c` passed all three
+selected cases in `personal-planner@shadow`. The fixture held 1,000 work items,
+10,000 calendar events, 10,000 allocations, 10,000 manual actuals and one goal.
+The routed lease recorded 1,150 test-pool requests, zero primary requests or
+writes, and cleared without errors.
+
+| Warm operation | Samples | Median | p95 | Max |
+|---|---:|---:|---:|---:|
+| Today allocations read | 50 | 11.0 ms | 12.2 ms | 12.8 ms |
+| Native task create acknowledgment | 50 | 2.4 ms | 3.8 ms | 5.1 ms |
+
+Each operation had five excluded warm-up requests. Measurements ran sequentially
+in local Chromium through the same-origin production UI proxy and include
+response decoding. Each task acknowledgment returned a distinct stored record.
+The test paid no provider response time. Run it with the registered
+`p1-reference-scale-api-budget.json` case in a routed lease.
+
+At 390 × 844, three warm traversals through all six routes reached useful data
+16–84 ms after the measured click. Review included all 10,000 linked readings.
+Three separate Today document mounts had first contentful paint at 64–96 ms
+and confirmed the seeded content within 1.39 s, including the browser
+harness settling. No Long Tasks were observed in the sampled windows.
+The mobile Goals and Settings routes used the actual navigation menu. Earlier
+runs retained their failures from a hidden skip link and desktop sidebar
+toggle intercepting the menu. The current build preserves the skip link for
+keyboard use and omits the desktop toggle at phone widths.
+
+The release-candidate rerun `eeb2d3ee-09dc-45c1-9a65-2c10930d4045` also passed
+all three cases, with 1,151 test-pool requests and zero primary requests or
+writes. In this second run, the Today read was 15.2 ms median and 21.0 ms p95,
+and task creation was 3.35 ms median and 6.8 ms p95. Warm route transitions
+spanned 15–214 ms. The three document mounts confirmed useful Today content
+within 1.51 s, including browser-harness settling.
+
+## December 2 Outlook and startup checks
+
+Workflow Health run `7b66a3ac-a60f-42d4-9d3c-4ef760a24549` passed the
+registered reference setup and Outlook browser case. The test pool handled
+61 requests with zero primary requests or writes, and the lease cleared
+successfully. Plan's Day view made no forecast request. Opening Outlook
+showed the initial 82,500 minutes of known work in 686 ms. Each of five
+Quick Capture edits added exactly 15 minutes, with a visible updated
+Outlook in 297–335 ms from the Save click, including command persistence.
+Exactly six forecast requests covered the initial value and the five
+updates. A separate controlled UI test held back the response and checked
+that the previous result stayed visible and was labeled as such.
+
+After fixed obligations were added to the existing Today read, Workflow
+Health run `aee1f473-e7ed-4cef-9706-f0cc516ef5a4` passed both reference
+cases. Across 50 warm samples per operation, Today had 14.3 ms median and
+108 ms p95. Quick Capture acknowledgments had 2.65 ms median and 72.9 ms
+p95. Five visible Outlook refreshes took 295–326 ms. All requests stayed
+in the routed test pool and the lease cleared.
+
+After the civil-day and source-forecast fixes, Workflow Health run
+`ffc9e493-e92d-44ff-aa44-33ee56de6bc2` passed both reference cases.
+Today returned in 13.8 ms p95 and task creation acknowledged in 3.1 ms p95
+over 50 samples each. The first visible Outlook took 241.4 ms and five
+subsequent updates took 228–276 ms. The test pool handled all 669 routed
+requests, primary writes were zero, and the lease cleared.
+
+The startup bundle now includes its small error boundary and profiler
+callback, eliminating two requests before the workspace check. A paired
+Chromium replay used eight fresh contexts per build with a TV-sized
+viewport, the legacy TV user agent, 4× CPU throttling and 80 ms emulated
+latency. Median navigation to a seeded, visible Today action fell from
+1,217 ms to 1,076 ms as startup script requests fell from three to one.
+The paired replay simulates latency on the workstation. Physical TV
+timing evidence uses the installed launcher and separate device receipts.
+
+## December 2 proposal and workspace transfer checks
+
+A signed Connect run on the reference dataset returned a 200-candidate,
+28-day proposal in 290 ms p95 across 30 warm samples. The production desktop
+UI showed all 200 results in 345 ms from the preview click. In a separate
+browser journey, the owner accepted two selected placements on different
+days and undid them. Preview never changed accepted allocations. The
+interactive boundary is 200 candidates and 28 calendar days.
+
+The background path supports up to 1,000 candidates over 90 days. Across
+five signed reference trials, median acknowledgement was 1.50 ms and median
+time to ready was 778 ms with 50 ms polling. The largest concurrent Today
+read took 17.3 ms. The production desktop and phone replays verified
+progress, reopening, explicit selection, undo and cancellation.
+
+Three signed 90-day trials with saved session rules on all 1,000 work
+items acknowledged in 1.99 ms median and were ready in 1.10 s median
+with 50 ms polling. Concurrent Today reads took 16.7–20.4 ms. The same
+1,485 feasible sessions and 505 unresolved rows appeared in every
+preview. The accepted schedule stayed unchanged.
+
+The signed native backup rehearsal prepared a 26.8 MB export with 21,004
+records in 514 ms. For the same volume, validation and restore took about
+one second each. The import run sampled roughly 20.6 MB of Go heap growth
+during preview and 19.1 MB during apply. Transfer jobs reported progress,
+recovered after restart, and supported cancellation before commit.
+See [Workspace portability](../operations/WORKSPACE-PORTABILITY.md) for
+operator-visible behavior and supported limits.
+
+## December 2 Review completion window
+
+Review uses the Work completion index and the Focus actual-date index to read
+the requested learning window. It converts each candidate completion to the
+workspace timezone before counting it. The boundary replay included legacy
+timestamps whose stored dates were up to two days from their workspace dates.
+
+On disposable SQLite with 10,000 historical completed tasks, 10,000 historical
+actuals, and eight recent tasks, the completion-evidence query returned eight
+rows to its cursor. Removing the SQL window returned 10,008 rows. Thirty warm
+samples per query measured 0.36 ms p95 with the window and 44.02 ms p95 with the
+full read. These timings cover the query and cursor iteration.
+
+## December 2 physical launcher timings
+
+The installed Hisense Portal opened the disposable Planner workspace with
+the production bundle. After the startup change, the first fixture open
+returned both useful Today reads in 4.283 s. The warm opens returned them
+in 2.440, 2.377 and 2.114 s. All three warm opens met the 2.5 s target. The
+first missed the 3.5 s target, and the sample does not establish an on-TV
+speedup. Timing starts at host Device Control key dispatch. It includes
+controller transport and ends at the gateway's successful data replies.
+A native process cold start and visible-frame latency remain unmeasured.
+
+A subsequent instrumented pair found main-thread work after the workspace
+response. Today now loads its data before mounting the decorative stars or
+sampling panorama colors on the TV. The first post-workspace task fell
+from 966 to 682 ms. The warm task fell from 481 to 400 ms. The candidate's
+first host sample returned useful data in 2.795 s and its single warm
+sample took 2.673 s, above the 2.5 s target. The candidate ran second on an
+already warm WebView. The samples do not establish a cold process result,
+a warm median, or a cache-controlled download improvement.
+
+A later physical cohort used the same installed launcher and a disposable
+workspace. All five warm reads took 2.129–2.358 s with a 2.247 s median.
+First open took 4.133 s, above the 3.5 s target. The launcher process was
+already resident. This cohort preceded the Today holds and search changes.
+
+The Portal candidate now sends a known Home LAN app straight to the
+existing gateway. The paired native emulator replay used the same app key
+and gateway and measured one fewer sequential catalogue request. Without
+an injected delay, its two samples returned the gateway document in
+616 ms before the change and 132 ms afterward. An authoritative stopped
+target still offered native recovery.
+
+A signed side-by-side candidate on the physical Hisense opened four times
+through the canonical gateway with zero Resolve calls. From governed key
+dispatch, first useful data took 5.214 s and the warm samples took 2.411,
+2.456, and 2.612 s. This missed the first-open target and one warm target.
+The first document reached the gateway at 3.156 s, before the remaining
+2.058 s for useful reads. A double-animation-frame marker reached the
+gateway at 7.414 s. A screenshot and semantic tree confirmed the rendered
+Today item. Device Control's input audit reports command completion, which
+occurred after some warm document requests and cannot time key delivery.
+The test package was removed and the TV returned to installed Portal.
 
 ## Budgets
 
