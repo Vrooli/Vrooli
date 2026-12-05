@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -438,12 +439,16 @@ func SQLiteReadOnlyDSNAt(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	uri, err := sqliteFileURI(trimmed)
+	if err != nil {
+		return "", err
+	}
 	const readOnlyPragmas = "&_pragma=query_only(1)&_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
 	if _, statErr := os.Stat(trimmed + "-wal"); statErr == nil {
 		// A live database with pending WAL content.
-		return sqliteDSNScheme + trimmed + "?mode=ro&nolock=1" + readOnlyPragmas, nil
+		return uri + "?mode=ro&nolock=1" + readOnlyPragmas, nil
 	}
-	return sqliteDSNScheme + trimmed + "?mode=ro&immutable=1" + readOnlyPragmas, nil
+	return uri + "?mode=ro&immutable=1" + readOnlyPragmas, nil
 }
 
 // validateSQLitePath checks that a caller-supplied path can be used in a DSN.
@@ -480,6 +485,10 @@ func sqliteDSNAt(path string, tuning SQLiteTuning, dirPerm os.FileMode) (string,
 	if err != nil {
 		return "", err
 	}
+	uri, err := sqliteFileURI(trimmed)
+	if err != nil {
+		return "", err
+	}
 
 	params, err := sqliteDSNParams(tuning)
 	if err != nil {
@@ -495,7 +504,31 @@ func sqliteDSNAt(path string, tuning SQLiteTuning, dirPerm os.FileMode) (string,
 		}
 	}
 
-	return sqliteDSNScheme + trimmed + "?" + params, nil
+	return uri + "?" + params, nil
+}
+
+var sqliteURIEscape = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+
+func sqliteFileURI(path string) (string, error) {
+	if !strings.Contains(path, "%") {
+		return sqliteDSNScheme + path, nil
+	}
+	// SQLite decodes URI escapes in filenames. Check whether the legacy
+	// unescaped URI could have stored data at a different path before changing
+	// where an existing workspace opens.
+	legacyPath := sqliteURIEscape.ReplaceAllStringFunc(path, func(escape string) string {
+		value, _ := strconv.ParseUint(escape[1:], 16, 8)
+		return string([]byte{byte(value)})
+	})
+	if legacyPath != path {
+		legacyPath, _, _ = strings.Cut(legacyPath, "\x00")
+		if _, err := os.Lstat(legacyPath); err == nil {
+			return "", &Error{Kind: ErrInvalidInput, Message: "a different file exists at the previous SQLite URI path", Details: legacyPath}
+		} else if !os.IsNotExist(err) {
+			return "", &Error{Kind: ErrIO, Message: "inspect the previous SQLite URI path", Details: legacyPath, Err: err}
+		}
+	}
+	return sqliteDSNScheme + strings.ReplaceAll(path, "%", "%25"), nil
 }
 
 // sqliteDSNParams renders the DSN query string.

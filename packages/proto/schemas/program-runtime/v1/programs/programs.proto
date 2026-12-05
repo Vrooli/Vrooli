@@ -241,6 +241,15 @@ message PortfolioEligibilityExclusion {
 }
 message MineFailuresRequest {
   bool include_operator = 1;
+  // Supplying both timestamps switches from legacy all-time shapes to a
+  // provenance-aware cohort. The interval is [since, until).
+  string since = 2;
+  string until = 3;
+  // When no timestamps are supplied, choose one service-clock endpoint and
+  // query this many preceding days. Zero preserves legacy all-time behavior.
+  int32 window_days = 4;
+  // Windowed cohorts are always bounded to at most five shape/caller rows.
+  int32 top_limit = 5;
 }
 message FailureShape {
   string shape = 1;
@@ -248,10 +257,49 @@ message FailureShape {
   string first_seen = 3;
   string last_seen = 4;
   string sample_program_id = 5;
+  // A per-response opaque label; raw caller IDs/profile/skill are not returned.
+  string caller_ref = 6;
+  bool caller_identity_verified = 7;
+  Provenance provenance = 8;
+  int64 caller_run_count = 9;
+  int64 caller_failed_run_count = 10;
+  double shape_failure_rate = 11;
+  double caller_failure_rate = 12;
+  repeated FailureSample samples = 13;
+  int64 binding_invocation_count = 14;
+  int64 binding_success_count = 15;
+  int64 binding_refused_count = 16;
+  int64 binding_failed_count = 17;
+  int64 failed_programs_without_binding_invocation = 18;
+  // These deliberately remain unknown until explicit linked owner receipts exist.
+  string effect_receipt_status = 19;
+  string retry_recovery_status = 20;
+  string binding_invocation_coverage = 21;
+  FailureCause failure_cause = 22;
+}
+message FailureSample {
+  string program_id = 1;
+  string created_at = 2;
+  string completed_at = 3;
+  ProgramStatus status = 4;
+  FailureCause failure_cause = 5;
 }
 message MineFailuresResponse {
   repeated FailureShape shapes = 1;
   int64 count = 2;
+  string window_start = 3;
+  string window_end = 4;
+  int64 window_run_count = 5;
+  // Terminal denominator is succeeded + failed, including failed runs.
+  int64 run_denominator = 6;
+  int64 failed_run_count = 7;
+  int64 ambiguous_identity_run_count = 8;
+  int64 test_runs_excluded = 9;
+  int64 test_failures_excluded = 10;
+  int64 other_provenance_runs_excluded = 11;
+  int64 unsettled_run_count = 12;
+  int64 total_failure_groups = 13;
+  bool truncated = 14;
 }
 message MineRefusalsRequest {
   bool include_operator = 1;

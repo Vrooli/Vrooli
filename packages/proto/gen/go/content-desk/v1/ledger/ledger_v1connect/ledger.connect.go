@@ -36,6 +36,9 @@ const (
 	// LedgerServiceListPublishRecordsProcedure is the fully-qualified name of the LedgerService's
 	// ListPublishRecords RPC.
 	LedgerServiceListPublishRecordsProcedure = "/vrooli.content_desk.v1.ledger.LedgerService/ListPublishRecords"
+	// LedgerServiceListPublishRecordsForDraftsProcedure is the fully-qualified name of the
+	// LedgerService's ListPublishRecordsForDrafts RPC.
+	LedgerServiceListPublishRecordsForDraftsProcedure = "/vrooli.content_desk.v1.ledger.LedgerService/ListPublishRecordsForDrafts"
 	// LedgerServiceListContaminatedPublishRecordsProcedure is the fully-qualified name of the
 	// LedgerService's ListContaminatedPublishRecords RPC.
 	LedgerServiceListContaminatedPublishRecordsProcedure = "/vrooli.content_desk.v1.ledger.LedgerService/ListContaminatedPublishRecords"
@@ -62,6 +65,7 @@ const (
 // LedgerServiceClient is a client for the vrooli.content_desk.v1.ledger.LedgerService service.
 type LedgerServiceClient interface {
 	ListPublishRecords(context.Context, *connect.Request[ledger.ListPublishRecordsRequest]) (*connect.Response[ledger.ListPublishRecordsResponse], error)
+	ListPublishRecordsForDrafts(context.Context, *connect.Request[ledger.ListPublishRecordsForDraftsRequest]) (*connect.Response[ledger.ListPublishRecordsForDraftsResponse], error)
 	ListContaminatedPublishRecords(context.Context, *connect.Request[ledger.ListContaminatedPublishRecordsRequest]) (*connect.Response[ledger.ListContaminatedPublishRecordsResponse], error)
 	ListCoverage(context.Context, *connect.Request[ledger.ListCoverageRequest]) (*connect.Response[ledger.ListCoverageResponse], error)
 	IngestMetricSample(context.Context, *connect.Request[ledger.IngestMetricSampleRequest]) (*connect.Response[ledger.IngestMetricSampleResponse], error)
@@ -86,6 +90,12 @@ func NewLedgerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+LedgerServiceListPublishRecordsProcedure,
 			connect.WithSchema(ledgerServiceMethods.ByName("ListPublishRecords")),
+			connect.WithClientOptions(opts...),
+		),
+		listPublishRecordsForDrafts: connect.NewClient[ledger.ListPublishRecordsForDraftsRequest, ledger.ListPublishRecordsForDraftsResponse](
+			httpClient,
+			baseURL+LedgerServiceListPublishRecordsForDraftsProcedure,
+			connect.WithSchema(ledgerServiceMethods.ByName("ListPublishRecordsForDrafts")),
 			connect.WithClientOptions(opts...),
 		),
 		listContaminatedPublishRecords: connect.NewClient[ledger.ListContaminatedPublishRecordsRequest, ledger.ListContaminatedPublishRecordsResponse](
@@ -136,6 +146,7 @@ func NewLedgerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // ledgerServiceClient implements LedgerServiceClient.
 type ledgerServiceClient struct {
 	listPublishRecords             *connect.Client[ledger.ListPublishRecordsRequest, ledger.ListPublishRecordsResponse]
+	listPublishRecordsForDrafts    *connect.Client[ledger.ListPublishRecordsForDraftsRequest, ledger.ListPublishRecordsForDraftsResponse]
 	listContaminatedPublishRecords *connect.Client[ledger.ListContaminatedPublishRecordsRequest, ledger.ListContaminatedPublishRecordsResponse]
 	listCoverage                   *connect.Client[ledger.ListCoverageRequest, ledger.ListCoverageResponse]
 	ingestMetricSample             *connect.Client[ledger.IngestMetricSampleRequest, ledger.IngestMetricSampleResponse]
@@ -148,6 +159,12 @@ type ledgerServiceClient struct {
 // ListPublishRecords calls vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords.
 func (c *ledgerServiceClient) ListPublishRecords(ctx context.Context, req *connect.Request[ledger.ListPublishRecordsRequest]) (*connect.Response[ledger.ListPublishRecordsResponse], error) {
 	return c.listPublishRecords.CallUnary(ctx, req)
+}
+
+// ListPublishRecordsForDrafts calls
+// vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecordsForDrafts.
+func (c *ledgerServiceClient) ListPublishRecordsForDrafts(ctx context.Context, req *connect.Request[ledger.ListPublishRecordsForDraftsRequest]) (*connect.Response[ledger.ListPublishRecordsForDraftsResponse], error) {
+	return c.listPublishRecordsForDrafts.CallUnary(ctx, req)
 }
 
 // ListContaminatedPublishRecords calls
@@ -190,6 +207,7 @@ func (c *ledgerServiceClient) ResolveRemediation(ctx context.Context, req *conne
 // service.
 type LedgerServiceHandler interface {
 	ListPublishRecords(context.Context, *connect.Request[ledger.ListPublishRecordsRequest]) (*connect.Response[ledger.ListPublishRecordsResponse], error)
+	ListPublishRecordsForDrafts(context.Context, *connect.Request[ledger.ListPublishRecordsForDraftsRequest]) (*connect.Response[ledger.ListPublishRecordsForDraftsResponse], error)
 	ListContaminatedPublishRecords(context.Context, *connect.Request[ledger.ListContaminatedPublishRecordsRequest]) (*connect.Response[ledger.ListContaminatedPublishRecordsResponse], error)
 	ListCoverage(context.Context, *connect.Request[ledger.ListCoverageRequest]) (*connect.Response[ledger.ListCoverageResponse], error)
 	IngestMetricSample(context.Context, *connect.Request[ledger.IngestMetricSampleRequest]) (*connect.Response[ledger.IngestMetricSampleResponse], error)
@@ -210,6 +228,12 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 		LedgerServiceListPublishRecordsProcedure,
 		svc.ListPublishRecords,
 		connect.WithSchema(ledgerServiceMethods.ByName("ListPublishRecords")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ledgerServiceListPublishRecordsForDraftsHandler := connect.NewUnaryHandler(
+		LedgerServiceListPublishRecordsForDraftsProcedure,
+		svc.ListPublishRecordsForDrafts,
+		connect.WithSchema(ledgerServiceMethods.ByName("ListPublishRecordsForDrafts")),
 		connect.WithHandlerOptions(opts...),
 	)
 	ledgerServiceListContaminatedPublishRecordsHandler := connect.NewUnaryHandler(
@@ -258,6 +282,8 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case LedgerServiceListPublishRecordsProcedure:
 			ledgerServiceListPublishRecordsHandler.ServeHTTP(w, r)
+		case LedgerServiceListPublishRecordsForDraftsProcedure:
+			ledgerServiceListPublishRecordsForDraftsHandler.ServeHTTP(w, r)
 		case LedgerServiceListContaminatedPublishRecordsProcedure:
 			ledgerServiceListContaminatedPublishRecordsHandler.ServeHTTP(w, r)
 		case LedgerServiceListCoverageProcedure:
@@ -283,6 +309,10 @@ type UnimplementedLedgerServiceHandler struct{}
 
 func (UnimplementedLedgerServiceHandler) ListPublishRecords(context.Context, *connect.Request[ledger.ListPublishRecordsRequest]) (*connect.Response[ledger.ListPublishRecordsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords is not implemented"))
+}
+
+func (UnimplementedLedgerServiceHandler) ListPublishRecordsForDrafts(context.Context, *connect.Request[ledger.ListPublishRecordsForDraftsRequest]) (*connect.Response[ledger.ListPublishRecordsForDraftsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecordsForDrafts is not implemented"))
 }
 
 func (UnimplementedLedgerServiceHandler) ListContaminatedPublishRecords(context.Context, *connect.Request[ledger.ListContaminatedPublishRecordsRequest]) (*connect.Response[ledger.ListContaminatedPublishRecordsResponse], error) {

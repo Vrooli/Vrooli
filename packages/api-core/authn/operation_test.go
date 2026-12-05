@@ -169,12 +169,12 @@ func TestOwnerBindingRequiresExactVerifiedProviderSubject(t *testing.T) {
 	provider := TokenProvider{ProviderSource: identity.SourceCloudflareAccess, Extract: func(*http.Request) string { return "proof" }, Verifier: operationVerifier{}}
 	cfg := Config{Providers: []Provider{provider}, OwnerBindings: []OwnerBinding{{Source: identity.SourceCloudflareAccess, Subject: "cf-sub", CanonicalSubject: "owner", Scopes: []string{"agent-manager:write"}}}}
 	p, err := cfg.Authenticate(context.Background(), httptest.NewRequest(http.MethodGet, "/", nil))
-	if err != nil || p.Subject != "owner" || len(p.Scopes) != 1 {
+	if err != nil || p.Subject != "owner" || p.CanonicalSubject != "owner" || len(p.Scopes) != 1 {
 		t.Fatalf("binding failed: %+v %v", p, err)
 	}
 	cfg.OwnerBindings[0].Source = identity.SourceScenarioAuthenticator
 	p, err = cfg.Authenticate(context.Background(), httptest.NewRequest(http.MethodGet, "/", nil))
-	if err != nil || p.Subject != "cf-sub" || len(p.Scopes) != 0 {
+	if err != nil || p.Subject != "cf-sub" || p.CanonicalSubject != "" || len(p.Scopes) != 0 {
 		t.Fatal("a different provider supplied owner authority")
 	}
 }

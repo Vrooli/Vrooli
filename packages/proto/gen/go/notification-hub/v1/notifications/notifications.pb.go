@@ -184,6 +184,77 @@ func (x *SendResponse) GetNotification() *shared.Notification {
 	return nil
 }
 
+type SendScopedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// This is an assertion against the Hub's configured recipient. The Hub
+	// refuses a mismatch before persisting or delivering anything.
+	ExpectedRecipient string       `protobuf:"bytes,1,opt,name=expected_recipient,json=expectedRecipient,proto3" json:"expected_recipient,omitempty"`
+	Notice            *SendRequest `protobuf:"bytes,2,opt,name=notice,proto3" json:"notice,omitempty"`
+	Category          string       `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	// Last instant at which the notice remains relevant, in RFC3339.
+	ExpiresAt     string `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendScopedRequest) Reset() {
+	*x = SendScopedRequest{}
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendScopedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendScopedRequest) ProtoMessage() {}
+
+func (x *SendScopedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendScopedRequest.ProtoReflect.Descriptor instead.
+func (*SendScopedRequest) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SendScopedRequest) GetExpectedRecipient() string {
+	if x != nil {
+		return x.ExpectedRecipient
+	}
+	return ""
+}
+
+func (x *SendScopedRequest) GetNotice() *SendRequest {
+	if x != nil {
+		return x.Notice
+	}
+	return nil
+}
+
+func (x *SendScopedRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *SendScopedRequest) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
 type RelayRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PayloadBase64 string                 `protobuf:"bytes,1,opt,name=payload_base64,json=payloadBase64,proto3" json:"payload_base64,omitempty"`
@@ -193,7 +264,7 @@ type RelayRequest struct {
 
 func (x *RelayRequest) Reset() {
 	*x = RelayRequest{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[2]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -205,7 +276,7 @@ func (x *RelayRequest) String() string {
 func (*RelayRequest) ProtoMessage() {}
 
 func (x *RelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[2]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -218,7 +289,7 @@ func (x *RelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayRequest.ProtoReflect.Descriptor instead.
 func (*RelayRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{2}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RelayRequest) GetPayloadBase64() string {
@@ -237,7 +308,7 @@ type RelayResponse struct {
 
 func (x *RelayResponse) Reset() {
 	*x = RelayResponse{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[3]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +320,7 @@ func (x *RelayResponse) String() string {
 func (*RelayResponse) ProtoMessage() {}
 
 func (x *RelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[3]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +333,7 @@ func (x *RelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayResponse.ProtoReflect.Descriptor instead.
 func (*RelayResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{3}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RelayResponse) GetNotification() *shared.Notification {
@@ -281,7 +352,7 @@ type GetRequest struct {
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[4]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -293,7 +364,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[4]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -306,7 +377,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{4}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetRequest) GetId() string {
@@ -330,7 +401,7 @@ type GetResponse struct {
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[5]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -342,7 +413,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[5]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -355,7 +426,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{5}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetResponse) GetNotification() *shared.Notification {
@@ -388,7 +459,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[6]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -400,7 +471,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[6]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -413,7 +484,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{6}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListRequest) GetLimit() int32 {
@@ -432,7 +503,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[7]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +515,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[7]
+	mi := &file_notification_hub_v1_notifications_notifications_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +528,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{7}
+	return file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListResponse) GetNotifications() []*shared.Notification {
@@ -487,7 +558,13 @@ const file_notification_hub_v1_notifications_notifications_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"contextUrl\"c\n" +
 	"\fSendResponse\x12S\n" +
-	"\fnotification\x18\x01 \x01(\v2/.vrooli.notification_hub.v1.shared.NotificationR\fnotification\"5\n" +
+	"\fnotification\x18\x01 \x01(\v2/.vrooli.notification_hub.v1.shared.NotificationR\fnotification\"\xcc\x01\n" +
+	"\x11SendScopedRequest\x12-\n" +
+	"\x12expected_recipient\x18\x01 \x01(\tR\x11expectedRecipient\x12M\n" +
+	"\x06notice\x18\x02 \x01(\v25.vrooli.notification_hub.v1.notifications.SendRequestR\x06notice\x12\x1a\n" +
+	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x04 \x01(\tR\texpiresAt\"5\n" +
 	"\fRelayRequest\x12%\n" +
 	"\x0epayload_base64\x18\x01 \x01(\tR\rpayloadBase64\"d\n" +
 	"\rRelayResponse\x12S\n" +
@@ -502,9 +579,11 @@ const file_notification_hub_v1_notifications_notifications_proto_rawDesc = "" +
 	"\vListRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"e\n" +
 	"\fListResponse\x12U\n" +
-	"\rnotifications\x18\x01 \x03(\v2/.vrooli.notification_hub.v1.shared.NotificationR\rnotifications2\xf2\x03\n" +
+	"\rnotifications\x18\x01 \x03(\v2/.vrooli.notification_hub.v1.shared.NotificationR\rnotifications2\xf6\x04\n" +
 	"\x14NotificationsService\x12u\n" +
-	"\x04Send\x125.vrooli.notification_hub.v1.notifications.SendRequest\x1a6.vrooli.notification_hub.v1.notifications.SendResponse\x12x\n" +
+	"\x04Send\x125.vrooli.notification_hub.v1.notifications.SendRequest\x1a6.vrooli.notification_hub.v1.notifications.SendResponse\x12\x81\x01\n" +
+	"\n" +
+	"SendScoped\x12;.vrooli.notification_hub.v1.notifications.SendScopedRequest\x1a6.vrooli.notification_hub.v1.notifications.SendResponse\x12x\n" +
 	"\x05Relay\x126.vrooli.notification_hub.v1.notifications.RelayRequest\x1a7.vrooli.notification_hub.v1.notifications.RelayResponse\x12r\n" +
 	"\x03Get\x124.vrooli.notification_hub.v1.notifications.GetRequest\x1a5.vrooli.notification_hub.v1.notifications.GetResponse\x12u\n" +
 	"\x04List\x125.vrooli.notification_hub.v1.notifications.ListRequest\x1a6.vrooli.notification_hub.v1.notifications.ListResponseBcZagithub.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/notifications;notifications_v1b\x06proto3"
@@ -521,38 +600,42 @@ func file_notification_hub_v1_notifications_notifications_proto_rawDescGZIP() []
 	return file_notification_hub_v1_notifications_notifications_proto_rawDescData
 }
 
-var file_notification_hub_v1_notifications_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_notification_hub_v1_notifications_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_notification_hub_v1_notifications_notifications_proto_goTypes = []any{
 	(*SendRequest)(nil),            // 0: vrooli.notification_hub.v1.notifications.SendRequest
 	(*SendResponse)(nil),           // 1: vrooli.notification_hub.v1.notifications.SendResponse
-	(*RelayRequest)(nil),           // 2: vrooli.notification_hub.v1.notifications.RelayRequest
-	(*RelayResponse)(nil),          // 3: vrooli.notification_hub.v1.notifications.RelayResponse
-	(*GetRequest)(nil),             // 4: vrooli.notification_hub.v1.notifications.GetRequest
-	(*GetResponse)(nil),            // 5: vrooli.notification_hub.v1.notifications.GetResponse
-	(*ListRequest)(nil),            // 6: vrooli.notification_hub.v1.notifications.ListRequest
-	(*ListResponse)(nil),           // 7: vrooli.notification_hub.v1.notifications.ListResponse
-	(*shared.Notification)(nil),    // 8: vrooli.notification_hub.v1.shared.Notification
-	(*shared.DeliveryReceipt)(nil), // 9: vrooli.notification_hub.v1.shared.DeliveryReceipt
+	(*SendScopedRequest)(nil),      // 2: vrooli.notification_hub.v1.notifications.SendScopedRequest
+	(*RelayRequest)(nil),           // 3: vrooli.notification_hub.v1.notifications.RelayRequest
+	(*RelayResponse)(nil),          // 4: vrooli.notification_hub.v1.notifications.RelayResponse
+	(*GetRequest)(nil),             // 5: vrooli.notification_hub.v1.notifications.GetRequest
+	(*GetResponse)(nil),            // 6: vrooli.notification_hub.v1.notifications.GetResponse
+	(*ListRequest)(nil),            // 7: vrooli.notification_hub.v1.notifications.ListRequest
+	(*ListResponse)(nil),           // 8: vrooli.notification_hub.v1.notifications.ListResponse
+	(*shared.Notification)(nil),    // 9: vrooli.notification_hub.v1.shared.Notification
+	(*shared.DeliveryReceipt)(nil), // 10: vrooli.notification_hub.v1.shared.DeliveryReceipt
 }
 var file_notification_hub_v1_notifications_notifications_proto_depIdxs = []int32{
-	8, // 0: vrooli.notification_hub.v1.notifications.SendResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
-	8, // 1: vrooli.notification_hub.v1.notifications.RelayResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
-	8, // 2: vrooli.notification_hub.v1.notifications.GetResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
-	9, // 3: vrooli.notification_hub.v1.notifications.GetResponse.receipts:type_name -> vrooli.notification_hub.v1.shared.DeliveryReceipt
-	8, // 4: vrooli.notification_hub.v1.notifications.ListResponse.notifications:type_name -> vrooli.notification_hub.v1.shared.Notification
-	0, // 5: vrooli.notification_hub.v1.notifications.NotificationsService.Send:input_type -> vrooli.notification_hub.v1.notifications.SendRequest
-	2, // 6: vrooli.notification_hub.v1.notifications.NotificationsService.Relay:input_type -> vrooli.notification_hub.v1.notifications.RelayRequest
-	4, // 7: vrooli.notification_hub.v1.notifications.NotificationsService.Get:input_type -> vrooli.notification_hub.v1.notifications.GetRequest
-	6, // 8: vrooli.notification_hub.v1.notifications.NotificationsService.List:input_type -> vrooli.notification_hub.v1.notifications.ListRequest
-	1, // 9: vrooli.notification_hub.v1.notifications.NotificationsService.Send:output_type -> vrooli.notification_hub.v1.notifications.SendResponse
-	3, // 10: vrooli.notification_hub.v1.notifications.NotificationsService.Relay:output_type -> vrooli.notification_hub.v1.notifications.RelayResponse
-	5, // 11: vrooli.notification_hub.v1.notifications.NotificationsService.Get:output_type -> vrooli.notification_hub.v1.notifications.GetResponse
-	7, // 12: vrooli.notification_hub.v1.notifications.NotificationsService.List:output_type -> vrooli.notification_hub.v1.notifications.ListResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	9,  // 0: vrooli.notification_hub.v1.notifications.SendResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
+	0,  // 1: vrooli.notification_hub.v1.notifications.SendScopedRequest.notice:type_name -> vrooli.notification_hub.v1.notifications.SendRequest
+	9,  // 2: vrooli.notification_hub.v1.notifications.RelayResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
+	9,  // 3: vrooli.notification_hub.v1.notifications.GetResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
+	10, // 4: vrooli.notification_hub.v1.notifications.GetResponse.receipts:type_name -> vrooli.notification_hub.v1.shared.DeliveryReceipt
+	9,  // 5: vrooli.notification_hub.v1.notifications.ListResponse.notifications:type_name -> vrooli.notification_hub.v1.shared.Notification
+	0,  // 6: vrooli.notification_hub.v1.notifications.NotificationsService.Send:input_type -> vrooli.notification_hub.v1.notifications.SendRequest
+	2,  // 7: vrooli.notification_hub.v1.notifications.NotificationsService.SendScoped:input_type -> vrooli.notification_hub.v1.notifications.SendScopedRequest
+	3,  // 8: vrooli.notification_hub.v1.notifications.NotificationsService.Relay:input_type -> vrooli.notification_hub.v1.notifications.RelayRequest
+	5,  // 9: vrooli.notification_hub.v1.notifications.NotificationsService.Get:input_type -> vrooli.notification_hub.v1.notifications.GetRequest
+	7,  // 10: vrooli.notification_hub.v1.notifications.NotificationsService.List:input_type -> vrooli.notification_hub.v1.notifications.ListRequest
+	1,  // 11: vrooli.notification_hub.v1.notifications.NotificationsService.Send:output_type -> vrooli.notification_hub.v1.notifications.SendResponse
+	1,  // 12: vrooli.notification_hub.v1.notifications.NotificationsService.SendScoped:output_type -> vrooli.notification_hub.v1.notifications.SendResponse
+	4,  // 13: vrooli.notification_hub.v1.notifications.NotificationsService.Relay:output_type -> vrooli.notification_hub.v1.notifications.RelayResponse
+	6,  // 14: vrooli.notification_hub.v1.notifications.NotificationsService.Get:output_type -> vrooli.notification_hub.v1.notifications.GetResponse
+	8,  // 15: vrooli.notification_hub.v1.notifications.NotificationsService.List:output_type -> vrooli.notification_hub.v1.notifications.ListResponse
+	11, // [11:16] is the sub-list for method output_type
+	6,  // [6:11] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_notification_hub_v1_notifications_notifications_proto_init() }
@@ -566,7 +649,7 @@ func file_notification_hub_v1_notifications_notifications_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notification_hub_v1_notifications_notifications_proto_rawDesc), len(file_notification_hub_v1_notifications_notifications_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

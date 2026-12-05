@@ -2,6 +2,7 @@ import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
+from device_control.v1.shared import operation_outcome_pb2 as _operation_outcome_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -230,7 +231,7 @@ class ExecuteVolumeResponse(_message.Message):
     def __init__(self, status: _Optional[str] = ..., operation_id: _Optional[str] = ..., device_id: _Optional[str] = ..., device_name: _Optional[str] = ..., plan: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., before: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., after: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., verification_class: _Optional[str] = ..., evidence: _Optional[_Iterable[str]] = ..., recovery_attempts: _Optional[int] = ..., next_action: _Optional[str] = ...) -> None: ...
 
 class CaptureDeviceRequest(_message.Message):
-    __slots__ = ("device", "actor", "kind", "seconds", "package", "wake", "home")
+    __slots__ = ("device", "actor", "kind", "seconds", "package", "wake", "home", "require_audio")
     DEVICE_FIELD_NUMBER: _ClassVar[int]
     ACTOR_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -238,6 +239,7 @@ class CaptureDeviceRequest(_message.Message):
     PACKAGE_FIELD_NUMBER: _ClassVar[int]
     WAKE_FIELD_NUMBER: _ClassVar[int]
     HOME_FIELD_NUMBER: _ClassVar[int]
+    REQUIRE_AUDIO_FIELD_NUMBER: _ClassVar[int]
     device: str
     actor: str
     kind: str
@@ -245,23 +247,26 @@ class CaptureDeviceRequest(_message.Message):
     package: str
     wake: bool
     home: bool
-    def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., kind: _Optional[str] = ..., seconds: _Optional[int] = ..., package: _Optional[str] = ..., wake: _Optional[bool] = ..., home: _Optional[bool] = ...) -> None: ...
+    require_audio: bool
+    def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., kind: _Optional[str] = ..., seconds: _Optional[int] = ..., package: _Optional[str] = ..., wake: _Optional[bool] = ..., home: _Optional[bool] = ..., require_audio: _Optional[bool] = ...) -> None: ...
 
 class CaptureDeviceResponse(_message.Message):
-    __slots__ = ("disposition", "device_id", "evidence_ids", "message", "failure_class", "next_action")
+    __slots__ = ("disposition", "device_id", "evidence_ids", "message", "failure_class", "next_action", "outcome")
     DISPOSITION_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_IDS_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     FAILURE_CLASS_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
     disposition: str
     device_id: str
     evidence_ids: _containers.RepeatedScalarFieldContainer[str]
     message: str
     failure_class: str
     next_action: str
-    def __init__(self, disposition: _Optional[str] = ..., device_id: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., message: _Optional[str] = ..., failure_class: _Optional[str] = ..., next_action: _Optional[str] = ...) -> None: ...
+    outcome: _operation_outcome_pb2.OperationOutcome
+    def __init__(self, disposition: _Optional[str] = ..., device_id: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., message: _Optional[str] = ..., failure_class: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
 
 class LaunchAppRequest(_message.Message):
     __slots__ = ("device", "actor", "app", "wake")
@@ -276,20 +281,22 @@ class LaunchAppRequest(_message.Message):
     def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., app: _Optional[str] = ..., wake: _Optional[bool] = ...) -> None: ...
 
 class LaunchAppResponse(_message.Message):
-    __slots__ = ("status", "device_id", "package", "foreground_package", "detail", "next_action")
+    __slots__ = ("status", "device_id", "package", "foreground_package", "detail", "next_action", "outcome")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     PACKAGE_FIELD_NUMBER: _ClassVar[int]
     FOREGROUND_PACKAGE_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
     status: str
     device_id: str
     package: str
     foreground_package: str
     detail: str
     next_action: str
-    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., foreground_package: _Optional[str] = ..., detail: _Optional[str] = ..., next_action: _Optional[str] = ...) -> None: ...
+    outcome: _operation_outcome_pb2.OperationOutcome
+    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., foreground_package: _Optional[str] = ..., detail: _Optional[str] = ..., next_action: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
 
 class InstallAppRequest(_message.Message):
     __slots__ = ("device", "actor", "apk", "open", "screenshot")
@@ -306,7 +313,7 @@ class InstallAppRequest(_message.Message):
     def __init__(self, device: _Optional[str] = ..., actor: _Optional[str] = ..., apk: _Optional[str] = ..., open: _Optional[bool] = ..., screenshot: _Optional[bool] = ...) -> None: ...
 
 class InstallAppResponse(_message.Message):
-    __slots__ = ("status", "device_id", "package", "version_name", "version_code", "detail", "launch_status", "foreground_package", "next_action", "evidence_ids")
+    __slots__ = ("status", "device_id", "package", "version_name", "version_code", "detail", "launch_status", "foreground_package", "next_action", "evidence_ids", "install_accepted", "observed_version_name", "observed_version_code", "package_readback_status", "observed_package", "outcome")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     PACKAGE_FIELD_NUMBER: _ClassVar[int]
@@ -317,6 +324,12 @@ class InstallAppResponse(_message.Message):
     FOREGROUND_PACKAGE_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTION_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_IDS_FIELD_NUMBER: _ClassVar[int]
+    INSTALL_ACCEPTED_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_VERSION_NAME_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_VERSION_CODE_FIELD_NUMBER: _ClassVar[int]
+    PACKAGE_READBACK_STATUS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_PACKAGE_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
     status: str
     device_id: str
     package: str
@@ -327,7 +340,13 @@ class InstallAppResponse(_message.Message):
     foreground_package: str
     next_action: str
     evidence_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., version_name: _Optional[str] = ..., version_code: _Optional[int] = ..., detail: _Optional[str] = ..., launch_status: _Optional[str] = ..., foreground_package: _Optional[str] = ..., next_action: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+    install_accepted: bool
+    observed_version_name: str
+    observed_version_code: int
+    package_readback_status: str
+    observed_package: str
+    outcome: _operation_outcome_pb2.OperationOutcome
+    def __init__(self, status: _Optional[str] = ..., device_id: _Optional[str] = ..., package: _Optional[str] = ..., version_name: _Optional[str] = ..., version_code: _Optional[int] = ..., detail: _Optional[str] = ..., launch_status: _Optional[str] = ..., foreground_package: _Optional[str] = ..., next_action: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., install_accepted: _Optional[bool] = ..., observed_version_name: _Optional[str] = ..., observed_version_code: _Optional[int] = ..., package_readback_status: _Optional[str] = ..., observed_package: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
 
 class Device(_message.Message):
     __slots__ = ("id", "name", "kind", "strategy_id", "status", "health_reason", "host_node_id", "capabilities", "observed_at", "serial", "model", "os_version", "transport", "health", "first_seen_at", "last_seen_at", "transports", "identity_key", "identity_reason")

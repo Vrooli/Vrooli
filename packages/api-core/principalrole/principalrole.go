@@ -79,10 +79,21 @@ func (r Role) CredentialIdentity(source string) string {
 // token's only audience, and the token must be issued by scenario-authenticator
 // for a service. It never accepts a human or agent token.
 func (r Role) NewVerifier() authn.TokenVerifier {
+	return r.NewVerifierWithJWKSURL("")
+}
+
+// NewVerifierWithJWKSURL builds the same role verifier with an explicitly
+// configured JWKS endpoint. An empty URL retains scenario discovery. This is
+// useful for isolated issuers and for deployments whose authenticator endpoint
+// is configured outside the default scenario registry; the role's issuer,
+// exclusive audience, and service kind remain fixed here.
+func (r Role) NewVerifierWithJWKSURL(jwksURL string) authn.TokenVerifier {
 	return authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{
+		Issuer:            "scenario-authenticator",
 		Audience:          r.Audience,
 		ExclusiveAudience: true,
 		Kind:              apiidentity.ActorService,
+		JWKSURL:           strings.TrimSpace(jwksURL),
 	})
 }
 

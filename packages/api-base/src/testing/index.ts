@@ -1,4 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+// Consumers must clean up the same Testing Library instance that rendered.
+export { cleanup as cleanupTestProviders } from "@testing-library/react";
 export {
   configureTestProviders,
   createHookWrapper,

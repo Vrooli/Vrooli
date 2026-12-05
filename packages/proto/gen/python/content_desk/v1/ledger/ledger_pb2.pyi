@@ -28,6 +28,22 @@ class ListPublishRecordsResponse(_message.Message):
     publish_records: _containers.RepeatedCompositeFieldContainer[PublishRecord]
     def __init__(self, publish_records: _Optional[_Iterable[_Union[PublishRecord, _Mapping]]] = ...) -> None: ...
 
+class ListPublishRecordsForDraftsRequest(_message.Message):
+    __slots__ = ("draft_ids",)
+    DRAFT_IDS_FIELD_NUMBER: _ClassVar[int]
+    draft_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, draft_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ListPublishRecordsForDraftsResponse(_message.Message):
+    __slots__ = ("publish_records", "draft_ids", "truncated")
+    PUBLISH_RECORDS_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_IDS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    publish_records: _containers.RepeatedCompositeFieldContainer[PublishRecord]
+    draft_ids: _containers.RepeatedScalarFieldContainer[str]
+    truncated: bool
+    def __init__(self, publish_records: _Optional[_Iterable[_Union[PublishRecord, _Mapping]]] = ..., draft_ids: _Optional[_Iterable[str]] = ..., truncated: _Optional[bool] = ...) -> None: ...
+
 class ListContaminatedPublishRecordsRequest(_message.Message):
     __slots__ = ("claim_id",)
     CLAIM_ID_FIELD_NUMBER: _ClassVar[int]

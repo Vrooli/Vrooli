@@ -333,12 +333,14 @@ type TestCase struct {
 	// empty when expect_ids are the provider's id_field values. A provider whose
 	// hits are finer-grained than the entity a label names (conversation chunks
 	// versus runs) must set it, or no hit can ever match the label.
-	ExpectedIdentityField string  `json:"expected_identity_field,omitempty"`
-	ExpectWithinTopK      int     `json:"expect_within_top_k,omitempty"`
-	ExpectMinScore        float64 `json:"expect_min_score,omitempty"`
-	ExpectMaxScore        float64 `json:"expect_max_score,omitempty"`
-	ExpectNoStrongHit     bool    `json:"expect_no_strong_hit,omitempty"`
-	Note                  string  `json:"note,omitempty"`
+	ExpectedIdentityField string `json:"expected_identity_field,omitempty"`
+	// ExpectedProviderID binds the routing target for a federated case.
+	ExpectedProviderID string  `json:"expected_provider_id,omitempty"`
+	ExpectWithinTopK   int     `json:"expect_within_top_k,omitempty"`
+	ExpectMinScore     float64 `json:"expect_min_score,omitempty"`
+	ExpectMaxScore     float64 `json:"expect_max_score,omitempty"`
+	ExpectNoStrongHit  bool    `json:"expect_no_strong_hit,omitempty"`
+	Note               string  `json:"note,omitempty"`
 }
 
 // TagGenerated marks a machine-generated (corpus-gen) case. It is excluded

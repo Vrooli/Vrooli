@@ -88,7 +88,21 @@ type Index struct {
 }
 
 func NewIndex(report *facts.CodeFactsReport) *Index {
-	index := &Index{files: map[string]map[string]File{}}
+	return newIndex(report, true, false)
+}
+
+// NewImportIndex builds graph units containing nodes and only import edges,
+// without materializing target-relative file summaries. Consumers that need a
+// broader graph or file queries should use NewIndex.
+func NewImportIndex(report *facts.CodeFactsReport) *Index {
+	return newIndex(report, false, true)
+}
+
+func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool) *Index {
+	index := &Index{}
+	if includeFiles {
+		index.files = map[string]map[string]File{}
+	}
 	if report == nil {
 		return index
 	}
@@ -130,8 +144,11 @@ func NewIndex(report *facts.CodeFactsReport) *Index {
 				projected.omissions = append(projected.omissions, Omission{Capability: omission.GetCapability(), Reason: omission.GetReason()})
 			}
 		}
-		modulePaths := map[string]string{}
-		moduleLanguages := map[string]string{}
+		var modulePaths, moduleLanguages map[string]string
+		if includeFiles {
+			modulePaths = map[string]string{}
+			moduleLanguages = map[string]string{}
+		}
 		for _, source := range graph.GetNodes() {
 			if source == nil {
 				continue
@@ -161,6 +178,9 @@ func NewIndex(report *facts.CodeFactsReport) *Index {
 			if language == "" {
 				continue
 			}
+			if !includeFiles {
+				continue
+			}
 			file := index.files[path][language]
 			if file.path == "" {
 				file.path, file.language = path, language
@@ -173,16 +193,16 @@ func NewIndex(report *facts.CodeFactsReport) *Index {
 				file.imports++
 			}
 			index.put(file)
-			if attrs["kind"] == "TS_NODE_KIND_MODULE" {
+			if includeFiles && attrs["kind"] == "TS_NODE_KIND_MODULE" {
 				modulePaths[source.GetId()] = path
 				moduleLanguages[source.GetId()] = language
 			}
 		}
 		for _, edge := range graph.GetEdges() {
-			if edge != nil {
+			if edge != nil && (!importEdgesOnly || edge.GetKind() == commonv1.EdgeKind_EDGE_KIND_IMPORT) {
 				projected.edges = append(projected.edges, Edge{kind: edge.GetKind().String(), from: edge.GetFromNodeId(), to: edge.GetToNodeId(), attributes: cloneAttributes(edge.GetAttributes())})
 			}
-			if edge.GetKind() != commonv1.EdgeKind_EDGE_KIND_IMPORT {
+			if !includeFiles || edge.GetKind() != commonv1.EdgeKind_EDGE_KIND_IMPORT {
 				continue
 			}
 			path := modulePaths[edge.GetFromNodeId()]

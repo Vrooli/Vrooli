@@ -430,9 +430,12 @@ type CaptureRequest struct {
 	// Optional caller-owned idempotency token. When present, BAS durably binds
 	// the normalized token to the exact request and returns the original result
 	// on retries. Reusing a token with changed capture input is rejected.
-	RequestToken  string `protobuf:"bytes,16,opt,name=request_token,json=requestToken,proto3" json:"request_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RequestToken string `protobuf:"bytes,16,opt,name=request_token,json=requestToken,proto3" json:"request_token,omitempty"`
+	// Additional delay after readiness and before capture interactions. Does not
+	// replace the declared readiness profile or an explicit wait_for.
+	PostReadinessDelayMs int32 `protobuf:"varint,17,opt,name=post_readiness_delay_ms,json=postReadinessDelayMs,proto3" json:"post_readiness_delay_ms,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *CaptureRequest) Reset() {
@@ -561,6 +564,13 @@ func (x *CaptureRequest) GetRequestToken() string {
 		return x.RequestToken
 	}
 	return ""
+}
+
+func (x *CaptureRequest) GetPostReadinessDelayMs() int32 {
+	if x != nil {
+		return x.PostReadinessDelayMs
+	}
+	return 0
 }
 
 type GetCaptureByRequestTokenRequest struct {
@@ -895,8 +905,10 @@ type CaptureReadinessDiagnostics struct {
 	// Sum of explicit or declared post-navigation wait steps observed in the
 	// exported execution timeline.
 	ReadinessWaitDurationMs int64 `protobuf:"varint,10,opt,name=readiness_wait_duration_ms,json=readinessWaitDurationMs,proto3" json:"readiness_wait_duration_ms,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Delay requested and applied in the successfully completed capture flow.
+	PostReadinessDelayMs int32 `protobuf:"varint,11,opt,name=post_readiness_delay_ms,json=postReadinessDelayMs,proto3" json:"post_readiness_delay_ms,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *CaptureReadinessDiagnostics) Reset() {
@@ -999,6 +1011,13 @@ func (x *CaptureReadinessDiagnostics) GetReadinessWaitDurationMs() int64 {
 	return 0
 }
 
+func (x *CaptureReadinessDiagnostics) GetPostReadinessDelayMs() int32 {
+	if x != nil {
+		return x.PostReadinessDelayMs
+	}
+	return 0
+}
+
 var File_browser_automation_studio_v1_capture_capture_proto protoreflect.FileDescriptor
 
 const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
@@ -1020,7 +1039,7 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\vnetworkidle\x18\x02 \x01(\bH\x00R\vnetworkidle\x12\x1f\n" +
 	"\n" +
 	"timeout_ms\x18\x03 \x01(\x05H\x00R\ttimeoutMsB\x06\n" +
-	"\x04spec\"\xb3\x06\n" +
+	"\x04spec\"\xf7\x06\n" +
 	"\x0eCaptureRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\x12M\n" +
 	"\bcaptures\x18\x02 \x03(\x0e21.browser_automation_studio.v1.capture.CaptureTypeR\bcaptures\x12P\n" +
@@ -1038,7 +1057,8 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\x11interaction_state\x18\f \x01(\tR\x10interactionState\x12/\n" +
 	"\x13screenshot_selector\x18\r \x01(\tR\x12screenshotSelector\x12\x1c\n" +
 	"\tdirection\x18\x0f \x01(\tR\tdirection\x12U\n" +
-	"\rrequest_token\x18\x10 \x01(\tB0\xbaH-\xd8\x01\x01r((\x80\x012#^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$R\frequestTokenJ\x04\b\a\x10\bJ\x04\b\x0e\x10\x0fR\n" +
+	"\rrequest_token\x18\x10 \x01(\tB0\xbaH-\xd8\x01\x01r((\x80\x012#^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$R\frequestToken\x12B\n" +
+	"\x17post_readiness_delay_ms\x18\x11 \x01(\x05B\v\xbaH\b\x1a\x06\x18\xb0\xea\x01(\x00R\x14postReadinessDelayMsJ\x04\b\a\x10\bJ\x04\b\x0e\x10\x0fR\n" +
 	"inline_domR\x0finline_dom_tree\"w\n" +
 	"\x1fGetCaptureByRequestTokenRequest\x12T\n" +
 	"\rrequest_token\x18\x01 \x01(\tB/\xbaH,r*\x10\x01(\x80\x012#^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$R\frequestToken\"\xee\x02\n" +
@@ -1072,7 +1092,7 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\adry_run\x18\x05 \x01(\bR\x06dryRun\x12-\n" +
 	"\x12accessibility_json\x18\a \x01(\tR\x11accessibilityJson\x12_\n" +
 	"\treadiness\x18\b \x01(\v2A.browser_automation_studio.v1.capture.CaptureReadinessDiagnosticsR\treadinessJ\x04\b\x06\x10\aJ\x04\b\t\x10\n" +
-	"R\bdom_htmlR\rdom_tree_json\"\xc1\x03\n" +
+	"R\bdom_htmlR\rdom_tree_json\"\xf8\x03\n" +
 	"\x1bCaptureReadinessDiagnostics\x12-\n" +
 	"\x12requested_strategy\x18\x01 \x01(\tR\x11requestedStrategy\x12+\n" +
 	"\x11selected_strategy\x18\x02 \x01(\tR\x10selectedStrategy\x12\x18\n" +
@@ -1085,7 +1105,8 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\x14required_surface_ids\x18\b \x03(\tR\x12requiredSurfaceIds\x124\n" +
 	"\x16navigation_duration_ms\x18\t \x01(\x03R\x14navigationDurationMs\x12;\n" +
 	"\x1areadiness_wait_duration_ms\x18\n" +
-	" \x01(\x03R\x17readinessWaitDurationMs*\x8c\x02\n" +
+	" \x01(\x03R\x17readinessWaitDurationMs\x125\n" +
+	"\x17post_readiness_delay_ms\x18\v \x01(\x05R\x14postReadinessDelayMs*\x8c\x02\n" +
 	"\vCaptureType\x12\x1c\n" +
 	"\x18CAPTURE_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CAPTURE_TYPE_SCREENSHOT\x10\x01\x12\x1d\n" +

@@ -150,6 +150,92 @@ describe('analyzeExperience', () => {
     expect(report.notes.some((note) => note.includes('Fewer than three sessions'))).toBe(true)
     expect(report.window.from).toBeNull()
   })
+
+  it('explains a corpus where every session had zero actions', () => {
+    const idle: ExperienceBatch = {
+      v: 1,
+      sessionId: 'idlesession12345',
+      scenario: 'demo',
+      receivedAt: 1_011_000,
+      events: [
+        { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1440, height: 900, dpr: 1 }, reducedMotion: false, theme: 'light' } as ExperienceEvent,
+        { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+        { type: 'session_end', ts: 1_011_000, seq: 2, activeMs: 11_000, reason: 'unload' } as ExperienceEvent,
+      ],
+    }
+    const { report } = analyzeExperience([idle], { scenario: 'demo' })
+    expect(report.totals.actions).toBe(0)
+    expect(report.notes.some((note) => note.includes('No actions were recorded in any session'))).toBe(true)
+    expect(report.sessionRefs?.[0]).toMatchObject({ actions: 0, returns: 0, activeMs: 11_000 })
+
+    const markdown = renderFrictionMarkdown(report)
+    expect(markdown).toContain('## Sessions')
+    expect(markdown).toContain('| idlesess |')
+  })
+})
+
+describe('attribution', () => {
+  function clickBatch(sessionId: string, base: number, automation: boolean): ExperienceBatch {
+    let seq = 0
+    const event = (type: string, ts: number, extra: Record<string, unknown>): ExperienceEvent => ({
+      type, ts, seq: seq++, ...extra,
+    } as ExperienceEvent)
+    return {
+      v: 1,
+      sessionId,
+      scenario: 'demo',
+      receivedAt: base + 5000,
+      ...(automation ? { automation: true } : { automation: false }),
+      events: [
+        event('session_start', base, { route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'light', automation }),
+        event('route', base, { route: '/', via: 'load', scrollDepth: 0 }),
+        event('action', base + 1000, { action: 'click', element: element('save', 'save', 'Save') }),
+        event('session_end', base + 5000, { activeMs: 5000, reason: 'unload' }),
+      ],
+    }
+  }
+
+  it('excludes automation sessions from human metrics and labels them', () => {
+    const { report } = analyzeExperience([
+      clickBatch('human1234567890', 1_000_000, false),
+      clickBatch('robot1234567890', 2_000_000, true),
+    ], { scenario: 'demo' })
+
+    expect(report.totals.sessions).toBe(1)
+    expect(report.totals.actions).toBe(1)
+    expect(report.totals.automationSessions).toBe(1)
+    expect(report.sessionRefs).toHaveLength(2)
+    expect(report.sessionRefs?.map((session) => session.attribution).sort()).toEqual(['automation', 'human'])
+    expect(report.notes.some((note) => note.includes('automation-driven session(s) were excluded'))).toBe(true)
+    expect(report.recommendations.every((item) => item.id !== 'dead-clicks')).toBe(true)
+  })
+
+  it('includes automation sessions only when asked', () => {
+    const { report } = analyzeExperience([
+      clickBatch('human1234567890', 1_000_000, false),
+      clickBatch('robot1234567890', 2_000_000, true),
+    ], { scenario: 'demo', includeAutomation: true })
+
+    expect(report.totals.sessions).toBe(2)
+    expect(report.totals.actions).toBe(2)
+    expect(report.totals.automationSessions).toBe(1)
+  })
+
+  it('ignores a partial session that never sent session_start and has no actions', () => {
+    const fragment: ExperienceBatch = {
+      v: 1,
+      sessionId: 'fragment12345678',
+      scenario: 'demo',
+      receivedAt: 1_005_000,
+      events: [
+        { type: 'visibility', ts: 1_000_000, seq: 0, state: 'hidden' } as ExperienceEvent,
+      ],
+    }
+    const { report } = analyzeExperience([fragment, clickBatch('human1234567890', 2_000_000, false)], { scenario: 'demo' })
+    expect(report.totals.sessions).toBe(1)
+    expect(report.sessionRefs).toHaveLength(1)
+    expect(report.notes.some((note) => note.includes('partial session(s)'))).toBe(true)
+  })
 })
 
 describe('leaving and returning', () => {
@@ -185,6 +271,8 @@ describe('leaving and returning', () => {
     expect(route.returns).toBe(2)
     expect(route.awayMs).toBe(70_000)
     expect(route.medianAwayMs).toBe(35_000)
+    // Dwell is foreground time: the 70 s away is not counted as time on route.
+    expect(route.medianDwellMs).toBe(10_000)
   })
 
   it('raises an advisory recommendation but never a verdict', () => {
@@ -209,6 +297,239 @@ describe('leaving and returning', () => {
     expect(report.totals.returns).toBe(1)
     expect(report.friction.some((item) => item.kind === 'leave_and_return')).toBe(false)
     expect(report.recommendations.some((item) => item.id === 'leave-and-return')).toBe(false)
+  })
+  it('does not attribute the global dead-click count to the top element', () => {
+    const { report } = analyzeExperience([
+      {
+        v: 1,
+        sessionId: 'deadclick123456',
+        scenario: 'demo',
+        receivedAt: 1_010_000,
+        events: [
+          { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'light' } as ExperienceEvent,
+          { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+          ...Array.from({ length: 3 }, (_v, index) => ({ type: 'friction', ts: 1_001_000 + index, seq: 2 + index, kind: 'dead_click', element: { fp: 'a', testId: 'first', tag: 'button', path: 'button', name: 'First', count: 1 }, route: '/' } as unknown as ExperienceEvent)),
+          ...Array.from({ length: 7 }, (_v, index) => ({ type: 'friction', ts: 1_002_000 + index, seq: 10 + index, kind: 'dead_click', element: { fp: 'b', testId: 'second', tag: 'button', path: 'button', name: 'Second', count: 1 }, route: '/' } as unknown as ExperienceEvent)),
+          { type: 'session_end', ts: 1_010_000, seq: 30, activeMs: 10_000, reason: 'unload' } as ExperienceEvent,
+        ],
+      },
+    ], { scenario: 'demo' })
+    const recommendation = report.recommendations.find((item) => item.id === 'dead-clicks')!
+    expect(recommendation.title).toContain('second')
+    expect(recommendation.evidence).toContain('7 click(s) on second')
+    expect(recommendation.evidence).toContain('10 across 2 control(s)')
+  })
+})
+
+describe('capture attribution', () => {
+  function containerSession(): ExperienceBatch {
+    return {
+      v: 1,
+      sessionId: 'containers123456',
+      scenario: 'demo',
+      receivedAt: 1_010_000,
+      events: [
+        { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'light' } as ExperienceEvent,
+        { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+        ...Array.from({ length: 9 }, (_v, index) => ({
+          type: 'friction', ts: 1_001_000 + index, seq: 2 + index, kind: 'dead_click',
+          element: { fp: 'dialog', testId: 'commit-message-suggestions', role: 'dialog', tag: 'section', path: 'section', count: 1 },
+          route: '/', detail: { waitedMs: 700 },
+        } as unknown as ExperienceEvent)),
+        { type: 'session_end', ts: 1_010_000, seq: 30, activeMs: 10_000, reason: 'unload' } as ExperienceEvent,
+      ],
+    }
+  }
+
+  it('reports repeated clicks on a surface that is not a control', () => {
+    const base = containerSession()
+    const bursts = Array.from({ length: 2 }, (_v, index) => ({
+      type: 'friction', ts: 1_002_000 + index, seq: 20 + index, kind: 'rage_click',
+      element: { fp: 'row', testId: 'queued-group-row', tag: 'li', path: 'li', count: 1, interactive: false },
+      route: '/', detail: { clicks: 4, windowMs: 1500, interactive: false },
+    } as unknown as ExperienceEvent))
+    const { report } = analyzeExperience([{ ...base, events: [...base.events, ...bursts] }], { scenario: 'demo' })
+    const rage = report.recommendations.find((item) => item.id === 'rage-clicks')!
+    expect(rage.title).toContain('no action')
+    expect(rage.evidence).toContain('queued-group-row')
+    expect(rage.suggestion).toContain('non-interactive surface')
+  })
+
+  it('does not revive an old non-control rage without the interactive flag', () => {
+    const base = containerSession()
+    const legacy = Array.from({ length: 2 }, (_v, index) => ({
+      type: 'friction', ts: 1_002_000 + index, seq: 20 + index, kind: 'rage_click',
+      element: { fp: 'dialog', testId: 'commit-message-suggestions', role: 'dialog', tag: 'section', path: 'section', count: 1 },
+      route: '/', detail: { clicks: 6, windowMs: 1500 },
+    } as unknown as ExperienceEvent))
+    const { report } = analyzeExperience([{ ...base, events: [...base.events, ...legacy] }], { scenario: 'demo' })
+    expect(report.friction.find((item) => item.kind === 'rage_click')?.count).toBe(2)
+    expect(report.recommendations.some((item) => item.id === 'rage-clicks')).toBe(false)
+  })
+
+  it('does not blame the application shell for clicks on empty chrome', () => {
+    const base = containerSession()
+    const shell = Array.from({ length: 2 }, (_v, index) => ({
+      type: 'friction', ts: 1_002_000 + index, seq: 20 + index, kind: 'repeated_action',
+      element: { fp: 'root', testId: 'git-control-tower', role: 'application', tag: 'div', path: 'div', count: 1, interactive: false },
+      route: '/', detail: { count: 4, windowMs: 10000, interactive: false },
+    } as unknown as ExperienceEvent))
+    const { report } = analyzeExperience([{ ...base, events: [...base.events, ...shell] }], { scenario: 'demo' })
+    expect(report.friction.find((item) => item.kind === 'repeated_action')?.count).toBe(2)
+    expect(report.recommendations.some((item) => item.id === 'repeated-actions')).toBe(false)
+  })
+
+  it('marks a session that mixes stamped and unstamped batches as untracked', () => {
+    const base = containerSession()
+    const stamped: ExperienceBatch = { ...base, agent: 'agent-one' }
+    const { report } = analyzeExperience([base, stamped], { scenario: 'demo' })
+    expect(report.agents).toEqual(['agent-one'])
+    expect(report.captureAgent).toBe('untracked')
+  })
+
+  it('marks two capture agents in one session as mixed', () => {
+    const base = containerSession()
+    const { report } = analyzeExperience([{ ...base, agent: 'agent-one' }, { ...base, agent: 'agent-two' }], { scenario: 'demo' })
+    expect(report.agents).toEqual(['agent-one', 'agent-two'])
+    expect(report.captureAgent).toBe('mixed')
+  })
+
+  it('does not recommend fixing clicks that landed on a dialog surface', () => {
+    const { report } = analyzeExperience([containerSession()], { scenario: 'demo' })
+    expect(report.friction.find((item) => item.kind === 'dead_click')?.count).toBe(9)
+    expect(report.recommendations.some((item) => item.id === 'dead-clicks')).toBe(false)
+  })
+})
+
+describe('operator flags on messages', () => {
+  function flaggedSession(): ExperienceBatch {
+    const element = { fp: 'msg', testId: 'queue-blocker', role: 'status', tag: 'div', path: 'div', count: 1 }
+    return {
+      v: 1,
+      sessionId: 'messageflag12345',
+      scenario: 'demo',
+      receivedAt: 1_010_000,
+      agent: 'agent-flag',
+      events: [
+        { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'dark' } as ExperienceEvent,
+        { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+        { type: 'friction', ts: 1_001_000, seq: 2, kind: 'message_flag', element, route: '/', detail: { via: 'rage', clicks: 4, textLength: 128 } } as unknown as ExperienceEvent,
+        { type: 'friction', ts: 1_001_500, seq: 3, kind: 'message_flag', element, route: '/', detail: { via: 'repeated', count: 4, textLength: 128 } } as unknown as ExperienceEvent,
+        { type: 'select', ts: 1_002_000, seq: 4, length: 64, inAlert: false, inMessage: true, element } as unknown as ExperienceEvent,
+        { type: 'friction', ts: 1_002_100, seq: 5, kind: 'message_flag', element, route: '/', detail: { via: 'selection', textLength: 128, selectedLength: 64 } } as unknown as ExperienceEvent,
+        { type: 'session_end', ts: 1_010_000, seq: 6, activeMs: 10_000, reason: 'unload' } as ExperienceEvent,
+      ],
+    }
+  }
+
+  it('re-reads old rage and repeated clicks on a message as an annotation', () => {
+    const element = { fp: 'legacy', testId: 'queue-commit-blocker', role: 'status', tag: 'div', path: 'div', count: 1 }
+    const session = {
+      v: 1,
+      sessionId: 'legacyflags12345',
+      scenario: 'demo',
+      receivedAt: 1_010_000,
+      agent: 'agent-old',
+      events: [
+        { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'dark' } as ExperienceEvent,
+        { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+        { type: 'friction', ts: 1_001_000, seq: 2, kind: 'rage_click', element, route: '/', detail: { clicks: 5, windowMs: 1500 } } as unknown as ExperienceEvent,
+        { type: 'friction', ts: 1_001_500, seq: 3, kind: 'repeated_action', element, route: '/', detail: { count: 4, windowMs: 10000 } } as unknown as ExperienceEvent,
+        { type: 'session_end', ts: 1_010_000, seq: 4, activeMs: 10_000, reason: 'unload' } as ExperienceEvent,
+      ],
+    } as ExperienceBatch
+    const { report } = analyzeExperience([session], { scenario: 'demo' })
+    const recommendation = report.recommendations.find((item) => item.id === 'message-flags')!
+    expect(recommendation).toBeDefined()
+    expect(recommendation.title).toContain('queue-commit-blocker')
+    expect(report.recommendations.some((item) => item.id === 'rage-clicks')).toBe(false)
+    expect(report.recommendations.some((item) => item.id === 'repeated-actions')).toBe(false)
+    expect(report.friction.find((item) => item.kind === 'message_flag')?.count).toBe(2)
+  })
+
+  it('reports a flagged message as a message problem, not a missing button', () => {
+    const { report } = analyzeExperience([flaggedSession()], { scenario: 'demo' })
+    const recommendation = report.recommendations.find((item) => item.id === 'message-flags')!
+    expect(recommendation.severity).toBe('high')
+    expect(recommendation.title).toContain('queue-blocker')
+    expect(recommendation.evidence).toContain('3 flag(s)')
+    expect(recommendation.suggestion).toContain('not a request for the message to be clickable')
+    expect(report.recommendations.some((item) => item.id === 'rage-clicks')).toBe(false)
+    expect(report.recommendations.some((item) => item.id === 'repeated-actions')).toBe(false)
+    expect(report.recommendations.some((item) => item.id === 'text-selection')).toBe(false)
+  })
+})
+
+describe('scroll restoration', () => {
+  it('reports a restore that lands far from the saved position', () => {
+    const session = {
+      v: 1,
+      sessionId: 'scrollrestore123',
+      scenario: 'demo',
+      receivedAt: 1_010_000,
+      agent: 'agent-scroll',
+      events: [
+        { type: 'session_start', ts: 1_000_000, seq: 0, route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'dark' } as ExperienceEvent,
+        { type: 'route', ts: 1_000_000, seq: 1, route: '/', via: 'load', scrollDepth: 0 } as ExperienceEvent,
+        { type: 'signal', ts: 1_001_000, seq: 2, name: 'scroll_restore', detail: { container: 'changes-scroll-region', scope: 'overview', expected: 808, actual: 4 } } as unknown as ExperienceEvent,
+        { type: 'signal', ts: 1_002_000, seq: 3, name: 'scroll_restore', detail: { container: 'changes-scroll-region', scope: 'overview', expected: 1200, actual: 100 } } as unknown as ExperienceEvent,
+        { type: 'session_end', ts: 1_010_000, seq: 4, activeMs: 10_000, reason: 'unload' } as ExperienceEvent,
+      ],
+    } as ExperienceBatch
+    const { report } = analyzeExperience([session], { scenario: 'demo' })
+    const recommendation = report.recommendations.find((item) => item.id === 'scroll-restore')!
+    expect(recommendation.severity).toBe('high')
+    expect(recommendation.evidence).toContain('1200px')
+    expect(recommendation.evidence).toContain('overview')
+  })
+})
+
+describe('error-state frustration', () => {
+  function errorFightSession(): ExperienceBatch {
+    let seq = 0
+    const event = (type: string, ts: number, extra: Record<string, unknown>): ExperienceEvent => ({
+      type, ts, seq: seq++, ...extra,
+    } as ExperienceEvent)
+    return {
+      v: 1,
+      sessionId: 'errorfight123456',
+      scenario: 'demo',
+      receivedAt: 1_050_000,
+      events: [
+        event('session_start', 1_000_000, { route: '/', viewport: { width: 1280, height: 800, dpr: 1 }, reducedMotion: false, theme: 'light' }),
+        event('route', 1_000_000, { route: '/', via: 'load', scrollDepth: 0 }),
+        event('alert', 1_001_000, { state: 'shown', textLength: 41, element: element('alert', 'commit-drafting-progress', 'Status is temporarily unavailable') }),
+        event('select', 1_002_000, { length: 41, inAlert: true, element: element('alert', 'commit-drafting-progress', 'Status is temporarily unavailable') }),
+        event('friction', 1_003_000, { kind: 'rage_click', element: element('reconnect', 'commit-message-primary', 'Reconnect to job'), route: '/', detail: { clicks: 3, windowMs: 1500 } }),
+        event('friction', 1_005_000, { kind: 'pointer_agitation', element: element('panic', 'panic', 'Left panel'), route: '/', detail: { travelPx: 2400, reversals: 14, durationMs: 1800 } }),
+        event('error', 1_006_000, { kind: 'error', message: 'error' }),
+        event('alert', 1_043_000, { state: 'hidden', textLength: 41, visibleMs: 42_000, element: element('alert', 'commit-drafting-progress', 'Status is temporarily unavailable') }),
+        event('session_end', 1_050_000, { activeMs: 50_000, reason: 'unload' }),
+      ],
+    }
+  }
+
+  it('ties frustration to the alert and names the recovery attempt', () => {
+    const { report } = analyzeExperience([errorFightSession()], { scenario: 'demo' })
+
+    expect(report.alerts).toHaveLength(1)
+    expect(report.alerts[0]).toMatchObject({ route: '/', count: 1, medianVisibleMs: 42_000, friction: 2, selections: 1 })
+
+    const kinds = report.friction.map((item) => item.kind)
+    expect(kinds).toContain('pointer_agitation')
+    expect(kinds).toContain('text_selection')
+    const compound = report.friction.find((item) => item.kind === 'error_frustration')!
+    expect(compound.count).toBe(3)
+
+    const ids = report.recommendations.map((item) => item.id)
+    expect(ids).toContain('error-frustration')
+    expect(ids).toContain('pointer-agitation')
+    expect(ids).toContain('message-flags')
+    expect(ids).toContain('unhelpful-error')
+
+    const markdown = renderFrictionMarkdown(report)
+    expect(markdown).toContain('## Error states')
+    expect(markdown).toContain('| / | 1 | 42.0s | 2 | 1 |')
   })
 })
 

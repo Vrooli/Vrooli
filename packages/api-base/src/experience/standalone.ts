@@ -19,6 +19,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import {
   experienceInjectionConfig,
+  looksAutomated,
   resolveExperienceTelemetry,
   shouldInstrumentRequest,
 } from './gate.js'
@@ -89,8 +90,16 @@ export function installExperienceTelemetry(
     res.send = function patchedSend(body: unknown): Response {
       const contentType = res.getHeader('content-type')
       const isHtml = typeof contentType === 'string' && contentType.includes('text/html')
-      if (isHtml && typeof body === 'string' && shouldInstrumentRequest(req, telemetry)) {
-        return originalSend.call(this, injectExperienceTelemetry(body, injectionConfig))
+      if (isHtml && typeof body === 'string' && shouldInstrumentRequest({
+        method: req.method,
+        path: req.path,
+        headers: req.headers,
+        remoteAddress: req.socket?.remoteAddress,
+      }, telemetry)) {
+        return originalSend.call(this, injectExperienceTelemetry(body, {
+          ...injectionConfig,
+          automation: looksAutomated(req.headers),
+        }))
       }
       return originalSend.call(this, body as string)
     }
@@ -100,7 +109,12 @@ export function installExperienceTelemetry(
         if (
           typeof filePath === 'string'
           && filePath.toLowerCase().endsWith('.html')
-          && shouldInstrumentRequest(req, telemetry)
+          && shouldInstrumentRequest({
+            method: req.method,
+            path: req.path,
+            headers: req.headers,
+            remoteAddress: req.socket?.remoteAddress,
+          }, telemetry)
         ) {
           const html = fs.readFileSync(path.resolve(filePath), 'utf-8')
           res.type('html')

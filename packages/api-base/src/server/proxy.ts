@@ -411,6 +411,12 @@ export function proxyWebSocketUpgrade(
       }
     }
 
+    // An origin-checked API may need to verify the browser-facing authority
+    // even when this relay drops the rest of the browser context.
+    if (crossOriginRelay && decision.verdict === 'same-origin' && decision.origin) {
+      headers.origin = decision.origin
+    }
+
     // Validate critical WebSocket headers are present
     const wsVersion = headers['sec-websocket-version']
     const wsKey = headers['sec-websocket-key']

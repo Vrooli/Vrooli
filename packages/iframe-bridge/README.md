@@ -47,6 +47,15 @@ Guideline:
 - If local action is `noop`/`unhandled`, relay intent to host.
 - Still call `preventDefault()` on claimed browser-reserved chords like `Ctrl/Cmd+K`.
 
+## TV focus-ring tokens
+
+Spatial navigation's default focus ring follows the host's `--color-focus`
+theme token, falling back to the browser's semantic `Highlight` system color.
+Its far-field outline and separation halo use `--spatial-focus-outline`,
+`--spatial-focus-outline-offset`, and `--spatial-focus-halo`; define those in a
+scenario token layer when its TV design needs different sizing. Apps may opt
+out of injected styles and provide their own rules for `[data-spatial-focus]`.
+
 ## Built-in gamepad navigation
 
 Initialize navigation once in each application entry point. The shared

@@ -309,7 +309,7 @@ class ConversationSearchHit(_message.Message):
     def __init__(self, stable_hit_id: _Optional[str] = ..., run_id: _Optional[str] = ..., event_id: _Optional[str] = ..., message_id: _Optional[str] = ..., chunk_id: _Optional[str] = ..., chunk_index: _Optional[int] = ..., event_sequence: _Optional[int] = ..., role: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., snippet: _Optional[str] = ..., highlights: _Optional[_Iterable[_Union[ConversationHighlight, _Mapping]]] = ..., content_class: _Optional[_Union[ConversationContentClass, str]] = ..., provenance: _Optional[_Union[ConversationSourceProvenance, _Mapping]] = ..., rank_evidence: _Optional[_Iterable[_Union[ConversationRankEvidence, _Mapping]]] = ..., run: _Optional[_Union[ConversationRunSummary, _Mapping]] = ..., deep_link: _Optional[str] = ..., weak: _Optional[bool] = ..., native_record_sequence: _Optional[int] = ...) -> None: ...
 
 class ConversationSearchCoverage(_message.Message):
-    __slots__ = ("canonical_visible_messages", "catalog_documents", "lexical_documents", "semantic_documents", "pending_documents", "deleted_documents", "lexical_ratio", "semantic_ratio", "last_reconciled_at", "source_checkpoint", "orphan_documents", "freshness_lag_ms")
+    __slots__ = ("canonical_visible_messages", "catalog_documents", "lexical_documents", "semantic_documents", "pending_documents", "deleted_documents", "lexical_ratio", "semantic_ratio", "last_reconciled_at", "source_checkpoint", "orphan_documents", "freshness_lag_ms", "semantic_eligible_documents")
     CANONICAL_VISIBLE_MESSAGES_FIELD_NUMBER: _ClassVar[int]
     CATALOG_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
     LEXICAL_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
@@ -322,6 +322,7 @@ class ConversationSearchCoverage(_message.Message):
     SOURCE_CHECKPOINT_FIELD_NUMBER: _ClassVar[int]
     ORPHAN_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
     FRESHNESS_LAG_MS_FIELD_NUMBER: _ClassVar[int]
+    SEMANTIC_ELIGIBLE_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
     canonical_visible_messages: int
     catalog_documents: int
     lexical_documents: int
@@ -334,7 +335,8 @@ class ConversationSearchCoverage(_message.Message):
     source_checkpoint: str
     orphan_documents: int
     freshness_lag_ms: int
-    def __init__(self, canonical_visible_messages: _Optional[int] = ..., catalog_documents: _Optional[int] = ..., lexical_documents: _Optional[int] = ..., semantic_documents: _Optional[int] = ..., pending_documents: _Optional[int] = ..., deleted_documents: _Optional[int] = ..., lexical_ratio: _Optional[float] = ..., semantic_ratio: _Optional[float] = ..., last_reconciled_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., source_checkpoint: _Optional[str] = ..., orphan_documents: _Optional[int] = ..., freshness_lag_ms: _Optional[int] = ...) -> None: ...
+    semantic_eligible_documents: int
+    def __init__(self, canonical_visible_messages: _Optional[int] = ..., catalog_documents: _Optional[int] = ..., lexical_documents: _Optional[int] = ..., semantic_documents: _Optional[int] = ..., pending_documents: _Optional[int] = ..., deleted_documents: _Optional[int] = ..., lexical_ratio: _Optional[float] = ..., semantic_ratio: _Optional[float] = ..., last_reconciled_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., source_checkpoint: _Optional[str] = ..., orphan_documents: _Optional[int] = ..., freshness_lag_ms: _Optional[int] = ..., semantic_eligible_documents: _Optional[int] = ...) -> None: ...
 
 class ConversationSearchDegradation(_message.Message):
     __slots__ = ("reason", "leg", "detail", "retryable")

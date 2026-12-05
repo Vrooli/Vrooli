@@ -37,6 +37,10 @@ type Command struct {
 	// remain runnable without its scenario API. Prompt-time hooks use this for
 	// their fail-closed no-op path when the owning scenario is stopped.
 	NeedsAPIOverride *bool
+	// SkipHealthProbe lets a command whose endpoint handles its own readiness
+	// use that request directly. API base and credential checks still apply,
+	// and --auto-start still probes and recovers the scenario before dispatch.
+	SkipHealthProbe bool
 	// LatencyBound marks a command that runs under a hard time limit (coding
 	// agent hooks, status lines). Such a command never waits for a stale-CLI
 	// rebuild: it runs the installed binary at once and a detached, deduplicated

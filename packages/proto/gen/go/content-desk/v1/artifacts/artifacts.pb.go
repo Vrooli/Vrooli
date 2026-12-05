@@ -34,6 +34,7 @@ type Draft struct {
 	Sku           string                 `protobuf:"bytes,9,opt,name=sku,proto3" json:"sku,omitempty"`
 	ScenarioName  string                 `protobuf:"bytes,10,opt,name=scenario_name,json=scenarioName,proto3" json:"scenario_name,omitempty"`
 	ProjectId     string                 `protobuf:"bytes,11,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	OneOff        bool                   `protobuf:"varint,12,opt,name=one_off,json=oneOff,proto3" json:"one_off,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -145,6 +146,13 @@ func (x *Draft) GetProjectId() string {
 	return ""
 }
 
+func (x *Draft) GetOneOff() bool {
+	if x != nil {
+		return x.OneOff
+	}
+	return false
+}
+
 type ListDraftsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -237,6 +245,7 @@ type CreateDraftRequest struct {
 	ScenarioName   string                 `protobuf:"bytes,8,opt,name=scenario_name,json=scenarioName,proto3" json:"scenario_name,omitempty"`
 	ProjectId      string                 `protobuf:"bytes,9,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,10,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	OneOff         bool                   `protobuf:"varint,11,opt,name=one_off,json=oneOff,proto3" json:"one_off,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -339,6 +348,13 @@ func (x *CreateDraftRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *CreateDraftRequest) GetOneOff() bool {
+	if x != nil {
+		return x.OneOff
+	}
+	return false
 }
 
 type CreateDraftResponse struct {
@@ -1641,6 +1657,7 @@ type DraftCurrentRevision struct {
 	HasStoredRevision     bool                   `protobuf:"varint,13,opt,name=has_stored_revision,json=hasStoredRevision,proto3" json:"has_stored_revision,omitempty"`
 	HasApplicableReview   bool                   `protobuf:"varint,14,opt,name=has_applicable_review,json=hasApplicableReview,proto3" json:"has_applicable_review,omitempty"`
 	HasApplicableApproval bool                   `protobuf:"varint,15,opt,name=has_applicable_approval,json=hasApplicableApproval,proto3" json:"has_applicable_approval,omitempty"`
+	BodySha256            string                 `protobuf:"bytes,16,opt,name=body_sha256,json=bodySha256,proto3" json:"body_sha256,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -1778,6 +1795,13 @@ func (x *DraftCurrentRevision) GetHasApplicableApproval() bool {
 		return x.HasApplicableApproval
 	}
 	return false
+}
+
+func (x *DraftCurrentRevision) GetBodySha256() string {
+	if x != nil {
+		return x.BodySha256
+	}
+	return ""
 }
 
 type GetDraftCurrentRevisionRequest struct {
@@ -2052,7 +2076,7 @@ var File_content_desk_v1_artifacts_artifacts_proto protoreflect.FileDescriptor
 
 const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\n" +
-	")content-desk/v1/artifacts/artifacts.proto\x12 vrooli.content_desk.v1.artifacts\"\xa2\x02\n" +
+	")content-desk/v1/artifacts/artifacts.proto\x12 vrooli.content_desk.v1.artifacts\"\xbb\x02\n" +
 	"\x05Draft\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vcampaign_id\x18\x02 \x01(\tR\n" +
@@ -2068,10 +2092,11 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\rscenario_name\x18\n" +
 	" \x01(\tR\fscenarioName\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\v \x01(\tR\tprojectId\"\x13\n" +
+	"project_id\x18\v \x01(\tR\tprojectId\x12\x17\n" +
+	"\aone_off\x18\f \x01(\bR\x06oneOff\"\x13\n" +
 	"\x11ListDraftsRequest\"U\n" +
 	"\x12ListDraftsResponse\x12?\n" +
-	"\x06drafts\x18\x01 \x03(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x06drafts\"\xb0\x02\n" +
+	"\x06drafts\x18\x01 \x03(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x06drafts\"\xc9\x02\n" +
 	"\x12CreateDraftRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12 \n" +
@@ -2086,7 +2111,8 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\t \x01(\tR\tprojectId\x12'\n" +
 	"\x0fidempotency_key\x18\n" +
-	" \x01(\tR\x0eidempotencyKey\"T\n" +
+	" \x01(\tR\x0eidempotencyKey\x12\x17\n" +
+	"\aone_off\x18\v \x01(\bR\x06oneOff\"T\n" +
 	"\x13CreateDraftResponse\x12=\n" +
 	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"<\n" +
 	"\x16UpdateDraftBodyRequest\x12\x0e\n" +
@@ -2173,7 +2199,7 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"\x14expected_revision_id\x18\x04 \x01(\tR\x12expectedRevisionId\x12#\n" +
 	"\rexpected_body\x18\x05 \x01(\tR\fexpectedBody\"U\n" +
 	"\x14ApproveDraftResponse\x12=\n" +
-	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xd5\x04\n" +
+	"\x05draft\x18\x01 \x01(\v2'.vrooli.content_desk.v1.artifacts.DraftR\x05draft\"\xf6\x04\n" +
 	"\x14DraftCurrentRevision\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n" +
@@ -2193,7 +2219,9 @@ const file_content_desk_v1_artifacts_artifacts_proto_rawDesc = "" +
 	"approvedAt\x12.\n" +
 	"\x13has_stored_revision\x18\r \x01(\bR\x11hasStoredRevision\x122\n" +
 	"\x15has_applicable_review\x18\x0e \x01(\bR\x13hasApplicableReview\x126\n" +
-	"\x17has_applicable_approval\x18\x0f \x01(\bR\x15hasApplicableApproval\"0\n" +
+	"\x17has_applicable_approval\x18\x0f \x01(\bR\x15hasApplicableApproval\x12\x1f\n" +
+	"\vbody_sha256\x18\x10 \x01(\tR\n" +
+	"bodySha256\"0\n" +
 	"\x1eGetDraftCurrentRevisionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x84\x01\n" +
 	"\x1fGetDraftCurrentRevisionResponse\x12a\n" +

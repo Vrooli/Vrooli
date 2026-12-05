@@ -98,6 +98,10 @@ func FailureFromError(err error) (Failure, bool) {
 type Principal struct {
 	Kind    ActorKind
 	Subject string
+	// CanonicalSubject is set only when relying-party policy explicitly links
+	// the verified provider subject to a local account. The explicit marker
+	// lets callers partition unlinked provider subjects from bound accounts.
+	CanonicalSubject string
 	// Owner is the verified account on whose behalf an agent operates. It is
 	// never substituted for the actor's Subject in attribution or approvals.
 	Owner     string

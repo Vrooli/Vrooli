@@ -4,10 +4,13 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -131,12 +134,14 @@ type ociLayer struct {
 	URL       string
 	Digest    string
 	MediaType string
+	Size      int64
 }
 
 type ociManifest struct {
 	Layers []struct {
 		Digest    string `json:"digest"`
 		MediaType string `json:"mediaType"`
+		Size      int64  `json:"size"`
 	} `json:"layers"`
 }
 
@@ -152,7 +157,7 @@ type ociIndex struct {
 
 func ociLayers(ctx context.Context, registryURL, repository, digest, goos, goarch string) ([]ociLayer, error) {
 	manifestURL := strings.TrimRight(registryURL, "/") + "/manifests/sha256:" + digest
-	body, mediaType, err := fetchOCIJSON(ctx, manifestURL, repository)
+	body, mediaType, err := fetchOCIJSON(ctx, manifestURL, repository, "sha256:"+digest)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +180,7 @@ func ociLayers(ctx context.Context, registryURL, repository, digest, goos, goarc
 		if selected == "" {
 			return nil, fmt.Errorf("binaryfetch: OCI image has no manifest for %s/%s", wantOS, wantArch)
 		}
-		body, mediaType, err = fetchOCIJSON(ctx, strings.TrimRight(registryURL, "/")+"/manifests/"+selected, repository)
+		body, mediaType, err = fetchOCIJSON(ctx, strings.TrimRight(registryURL, "/")+"/manifests/"+selected, repository, selected)
 		if err != nil {
 			return nil, err
 		}
@@ -189,18 +194,54 @@ func ociLayers(ctx context.Context, registryURL, repository, digest, goos, goarc
 	}
 	layers := make([]ociLayer, 0, len(manifest.Layers))
 	for _, layer := range manifest.Layers {
-		if !strings.HasPrefix(layer.Digest, "sha256:") {
+		if !validOCIManifestDigest(layer.Digest) {
 			return nil, fmt.Errorf("binaryfetch: OCI layer digest is not sha256: %q", layer.Digest)
 		}
 		layers = append(layers, ociLayer{
 			URL:    strings.TrimRight(registryURL, "/") + "/blobs/" + layer.Digest,
-			Digest: strings.TrimPrefix(layer.Digest, "sha256:"), MediaType: layer.MediaType,
+			Digest: strings.TrimPrefix(layer.Digest, "sha256:"), MediaType: layer.MediaType, Size: layer.Size,
 		})
 	}
 	return layers, nil
 }
 
-func fetchOCIJSON(ctx context.Context, endpoint, repository string) ([]byte, string, error) {
+// OCICompressedLayerBytes reports the total compressed payload from verified
+// platform manifest descriptors. Extraction and filesystem overhead are separate.
+func OCICompressedLayerBytes(ctx context.Context, image, goos, goarch string) (int64, error) {
+	registry, repository, digest, err := ociReference(image)
+	if err != nil {
+		return 0, err
+	}
+	layers, err := ociLayers(ctx, registry, repository, digest, goos, goarch)
+	if err != nil {
+		return 0, err
+	}
+	if len(layers) == 0 {
+		return 0, errors.New("binaryfetch: OCI manifest has no layers")
+	}
+	var total int64
+	for _, layer := range layers {
+		if layer.Size <= 0 || layer.Size > math.MaxInt64-total {
+			return 0, fmt.Errorf("binaryfetch: invalid OCI layer size for sha256:%s", layer.Digest)
+		}
+		total += layer.Size
+	}
+	return total, nil
+}
+
+func validOCIManifestDigest(digest string) bool {
+	value, ok := strings.CutPrefix(digest, "sha256:")
+	if !ok || len(value) != sha256.Size*2 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func fetchOCIJSON(ctx context.Context, endpoint, repository, digest string) ([]byte, string, error) {
+	if !validOCIManifestDigest(digest) {
+		return nil, "", errors.New("binaryfetch: invalid OCI manifest digest")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, "", err
@@ -219,9 +260,16 @@ func fetchOCIJSON(ctx context.Context, endpoint, repository string) ([]byte, str
 	if response.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("OCI manifest request returned %s", response.Status)
 	}
-	body, err := io.ReadAll(response.Body)
+	const maxManifestBytes = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxManifestBytes+1))
 	if err != nil {
 		return nil, "", err
+	}
+	if len(body) > maxManifestBytes {
+		return nil, "", errors.New("binaryfetch: OCI manifest exceeds size limit")
+	}
+	if actual := fmt.Sprintf("sha256:%x", sha256.Sum256(body)); actual != digest {
+		return nil, "", fmt.Errorf("binaryfetch: OCI manifest digest mismatch: got %s, expected %s", actual, digest)
 	}
 	return body, response.Header.Get("Content-Type"), nil
 }

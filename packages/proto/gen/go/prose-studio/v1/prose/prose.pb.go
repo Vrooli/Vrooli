@@ -787,8 +787,11 @@ type Profile struct {
 	ContextPolicy    *ContextPolicy         `protobuf:"bytes,11,opt,name=context_policy,json=contextPolicy,proto3" json:"context_policy,omitempty"`
 	GatewayRole      string                 `protobuf:"bytes,12,opt,name=gateway_role,json=gatewayRole,proto3" json:"gateway_role,omitempty"`
 	Locality         string                 `protobuf:"bytes,13,opt,name=locality,proto3" json:"locality,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Content sensitivity declared by the profile's channel: PUBLIC, INTERNAL,
+	// CONFIDENTIAL, or SECRET. Empty keeps Prose Studio's CONFIDENTIAL default.
+	PrivacyClass  string `protobuf:"bytes,14,opt,name=privacy_class,json=privacyClass,proto3" json:"privacy_class,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
@@ -908,6 +911,13 @@ func (x *Profile) GetGatewayRole() string {
 func (x *Profile) GetLocality() string {
 	if x != nil {
 		return x.Locality
+	}
+	return ""
+}
+
+func (x *Profile) GetPrivacyClass() string {
+	if x != nil {
+		return x.PrivacyClass
 	}
 	return ""
 }
@@ -4786,7 +4796,7 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	"\x16full_text_token_budget\x18\x01 \x01(\x05R\x13fullTextTokenBudget\x12)\n" +
 	"\x10summarize_beyond\x18\x02 \x01(\x05R\x0fsummarizeBeyond\x120\n" +
 	"\x14always_full_previous\x18\x03 \x01(\bR\x12alwaysFullPrevious\x128\n" +
-	"\x18declared_context_ceiling\x18\x04 \x01(\x05R\x16declaredContextCeiling\"\xce\x05\n" +
+	"\x18declared_context_ceiling\x18\x04 \x01(\x05R\x16declaredContextCeiling\"\xf3\x05\n" +
 	"\aProfile\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x16\n" +
@@ -4802,7 +4812,8 @@ const file_prose_studio_v1_prose_prose_proto_rawDesc = "" +
 	" \x01(\v2$.vrooli.prose_studio.v1.prose.BudgetR\x06budget\x12R\n" +
 	"\x0econtext_policy\x18\v \x01(\v2+.vrooli.prose_studio.v1.prose.ContextPolicyR\rcontextPolicy\x12!\n" +
 	"\fgateway_role\x18\f \x01(\tR\vgatewayRole\x12\x1a\n" +
-	"\blocality\x18\r \x01(\tR\blocality\x1aB\n" +
+	"\blocality\x18\r \x01(\tR\blocality\x12#\n" +
+	"\rprivacy_class\x18\x0e \x01(\tR\fprivacyClass\x1aB\n" +
 	"\x14SelectionParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value:\x028\x01\")\n" +

@@ -237,7 +237,8 @@
           "openrouter",
           "ollama",
           "orcarouter",
-          "abliteration"
+          "abliteration",
+          "subq"
         ],
         "prefix_source": true
       },

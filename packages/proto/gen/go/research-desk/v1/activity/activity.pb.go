@@ -1312,20 +1312,33 @@ func (x *StateCount) GetCount() int32 {
 }
 
 // MissionCheck is the topic summary from the research-coordination skill's
-// mission_check.py (the one MISSION.md parser).
+// mission_check.py, which reads the topic's model (model/MODEL.json and
+// STATUS.json) through model.py. Nothing waits on the operator, so there is no
+// waiting count.
 type MissionCheck struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Mode            string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
-	Open            int32                  `protobuf:"varint,2,opt,name=open,proto3" json:"open,omitempty"`
-	Active          int32                  `protobuf:"varint,3,opt,name=active,proto3" json:"active,omitempty"`
-	WaitingOperator int32                  `protobuf:"varint,4,opt,name=waiting_operator,json=waitingOperator,proto3" json:"waiting_operator,omitempty"`
-	Landed          int32                  `protobuf:"varint,5,opt,name=landed,proto3" json:"landed,omitempty"`
-	Errors          []string               `protobuf:"bytes,6,rep,name=errors,proto3" json:"errors,omitempty"`
-	Warnings        []string               `protobuf:"bytes,7,rep,name=warnings,proto3" json:"warnings,omitempty"`
-	Evidence        *shared.Evidence       `protobuf:"bytes,8,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	Workstreams     []*shared.Workstream   `protobuf:"bytes,9,rep,name=workstreams,proto3" json:"workstreams,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Mode   string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
+	Open   int32                  `protobuf:"varint,2,opt,name=open,proto3" json:"open,omitempty"`
+	Active int32                  `protobuf:"varint,3,opt,name=active,proto3" json:"active,omitempty"`
+	// Workstreams landed: state `landed`, or finish finished, watching or
+	// handed-over.
+	Landed      int32                `protobuf:"varint,5,opt,name=landed,proto3" json:"landed,omitempty"`
+	Errors      []string             `protobuf:"bytes,6,rep,name=errors,proto3" json:"errors,omitempty"`
+	Warnings    []string             `protobuf:"bytes,7,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Evidence    *shared.Evidence     `protobuf:"bytes,8,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Workstreams []*shared.Workstream `protobuf:"bytes,9,rep,name=workstreams,proto3" json:"workstreams,omitempty"`
+	// Open workstreams the model's pace says are behind their needed-by date.
+	Behind int32 `protobuf:"varint,10,opt,name=behind,proto3" json:"behind,omitempty"`
+	// Workstreams that reached their finish line under the model.
+	Finished int32 `protobuf:"varint,11,opt,name=finished,proto3" json:"finished,omitempty"`
+	// Whether model.py found no blocking problem in the topic's model.
+	ModelOk bool `protobuf:"varint,12,opt,name=model_ok,json=modelOk,proto3" json:"model_ok,omitempty"`
+	// When STATUS.json was computed (RFC 3339); empty when it was never written.
+	StatusAt string `protobuf:"bytes,13,opt,name=status_at,json=statusAt,proto3" json:"status_at,omitempty"`
+	// Agent-hours left on the open workstreams, from the model's sizes.
+	OpenHours     float64 `protobuf:"fixed64,14,opt,name=open_hours,json=openHours,proto3" json:"open_hours,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MissionCheck) Reset() {
@@ -1379,13 +1392,6 @@ func (x *MissionCheck) GetActive() int32 {
 	return 0
 }
 
-func (x *MissionCheck) GetWaitingOperator() int32 {
-	if x != nil {
-		return x.WaitingOperator
-	}
-	return 0
-}
-
 func (x *MissionCheck) GetLanded() int32 {
 	if x != nil {
 		return x.Landed
@@ -1419,6 +1425,41 @@ func (x *MissionCheck) GetWorkstreams() []*shared.Workstream {
 		return x.Workstreams
 	}
 	return nil
+}
+
+func (x *MissionCheck) GetBehind() int32 {
+	if x != nil {
+		return x.Behind
+	}
+	return 0
+}
+
+func (x *MissionCheck) GetFinished() int32 {
+	if x != nil {
+		return x.Finished
+	}
+	return 0
+}
+
+func (x *MissionCheck) GetModelOk() bool {
+	if x != nil {
+		return x.ModelOk
+	}
+	return false
+}
+
+func (x *MissionCheck) GetStatusAt() string {
+	if x != nil {
+		return x.StatusAt
+	}
+	return ""
+}
+
+func (x *MissionCheck) GetOpenHours() float64 {
+	if x != nil {
+		return x.OpenHours
+	}
+	return 0
 }
 
 // ResearchWrite is the newest write in a topic's run folders.
@@ -1580,13 +1621,8 @@ type TopicSummary struct {
 	// Optional current view, tool inventory and feedback record links. The
 	// research files remain authoritative; these are bounded navigation facts.
 	WorkspaceFiles *TopicWorkspaceFiles `protobuf:"bytes,14,opt,name=workspace_files,json=workspaceFiles,proto3" json:"workspace_files,omitempty"`
-	// Workstreams whose status cell says `landed <date>` within the last 10 days,
-	// and the newest such date (YYYY-MM-DD, empty when none): the same numbers as
-	// the research README's "Landed (10 d)" column, both from mission_check.py.
-	Landed_10D    int32  `protobuf:"varint,15,opt,name=landed_10d,json=landed10d,proto3" json:"landed_10d,omitempty"`
-	LastLandedAt  string `protobuf:"bytes,16,opt,name=last_landed_at,json=lastLandedAt,proto3" json:"last_landed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *TopicSummary) Reset() {
@@ -1710,20 +1746,6 @@ func (x *TopicSummary) GetWorkspaceFiles() *TopicWorkspaceFiles {
 	return nil
 }
 
-func (x *TopicSummary) GetLanded_10D() int32 {
-	if x != nil {
-		return x.Landed_10D
-	}
-	return 0
-}
-
-func (x *TopicSummary) GetLastLandedAt() string {
-	if x != nil {
-		return x.LastLandedAt
-	}
-	return ""
-}
-
 type TopicOptionalFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent when the optional file is not present or could not be read; consult
@@ -1779,12 +1801,13 @@ func (x *TopicOptionalFile) GetEvidence() *shared.Evidence {
 }
 
 type TopicWorkspaceFiles struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	CurrentView       *TopicOptionalFile     `protobuf:"bytes,1,opt,name=current_view,json=currentView,proto3" json:"current_view,omitempty"`
-	Tools             *TopicOptionalFile     `protobuf:"bytes,2,opt,name=tools,proto3" json:"tools,omitempty"`
-	FeedbackFiles     []*shared.FileFact     `protobuf:"bytes,3,rep,name=feedback_files,json=feedbackFiles,proto3" json:"feedback_files,omitempty"`
-	FeedbackEvidence  *shared.Evidence       `protobuf:"bytes,4,opt,name=feedback_evidence,json=feedbackEvidence,proto3" json:"feedback_evidence,omitempty"`
-	FeedbackTruncated bool                   `protobuf:"varint,5,opt,name=feedback_truncated,json=feedbackTruncated,proto3" json:"feedback_truncated,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The topic's README.md: its generated block is the model's status.
+	CurrentView       *TopicOptionalFile `protobuf:"bytes,1,opt,name=current_view,json=currentView,proto3" json:"current_view,omitempty"`
+	Tools             *TopicOptionalFile `protobuf:"bytes,2,opt,name=tools,proto3" json:"tools,omitempty"`
+	FeedbackFiles     []*shared.FileFact `protobuf:"bytes,3,rep,name=feedback_files,json=feedbackFiles,proto3" json:"feedback_files,omitempty"`
+	FeedbackEvidence  *shared.Evidence   `protobuf:"bytes,4,opt,name=feedback_evidence,json=feedbackEvidence,proto3" json:"feedback_evidence,omitempty"`
+	FeedbackTruncated bool               `protobuf:"varint,5,opt,name=feedback_truncated,json=feedbackTruncated,proto3" json:"feedback_truncated,omitempty"`
 	// The topic's skills/ and programs/, by research/<topic>/<name> id.
 	Capabilities         []*ResearchCapability `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	CapabilitiesEvidence *shared.Evidence      `protobuf:"bytes,7,opt,name=capabilities_evidence,json=capabilitiesEvidence,proto3" json:"capabilities_evidence,omitempty"`
@@ -3065,17 +3088,23 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\n" +
 	"StateCount\x12G\n" +
 	"\x05state\x18\x01 \x01(\x0e21.vrooli.research_desk.v1.activity.CommissionStateR\x05state\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\xd9\x02\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xd1\x03\n" +
 	"\fMissionCheck\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x12\n" +
 	"\x04open\x18\x02 \x01(\x05R\x04open\x12\x16\n" +
-	"\x06active\x18\x03 \x01(\x05R\x06active\x12)\n" +
-	"\x10waiting_operator\x18\x04 \x01(\x05R\x0fwaitingOperator\x12\x16\n" +
+	"\x06active\x18\x03 \x01(\x05R\x06active\x12\x16\n" +
 	"\x06landed\x18\x05 \x01(\x05R\x06landed\x12\x16\n" +
 	"\x06errors\x18\x06 \x03(\tR\x06errors\x12\x1a\n" +
 	"\bwarnings\x18\a \x03(\tR\bwarnings\x12D\n" +
 	"\bevidence\x18\b \x01(\v2(.vrooli.research_desk.v1.shared.EvidenceR\bevidence\x12L\n" +
-	"\vworkstreams\x18\t \x03(\v2*.vrooli.research_desk.v1.shared.WorkstreamR\vworkstreams\"\xf9\x01\n" +
+	"\vworkstreams\x18\t \x03(\v2*.vrooli.research_desk.v1.shared.WorkstreamR\vworkstreams\x12\x16\n" +
+	"\x06behind\x18\n" +
+	" \x01(\x05R\x06behind\x12\x1a\n" +
+	"\bfinished\x18\v \x01(\x05R\bfinished\x12\x19\n" +
+	"\bmodel_ok\x18\f \x01(\bR\amodelOk\x12\x1b\n" +
+	"\tstatus_at\x18\r \x01(\tR\bstatusAt\x12\x1d\n" +
+	"\n" +
+	"open_hours\x18\x0e \x01(\x01R\topenHoursJ\x04\b\x04\x10\x05R\x10waiting_operator\"\xf9\x01\n" +
 	"\rResearchWrite\x12;\n" +
 	"\x02at\x18\x01 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTimeR\x02at\x12#\n" +
 	"\rcommission_id\x18\x02 \x01(\tR\fcommissionId\x12\\\n" +
@@ -3084,7 +3113,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x05topic\x18\x05 \x01(\tR\x05topic\"h\n" +
 	"\vReviewTouch\x12\x1b\n" +
 	"\treview_id\x18\x01 \x01(\tR\breviewId\x12<\n" +
-	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\xe5\x06\n" +
+	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\xc8\x06\n" +
 	"\fTopicSummary\x12\x14\n" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12A\n" +
 	"\x05title\x18\x02 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTextR\x05title\x12%\n" +
@@ -3100,10 +3129,8 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x13last_research_write\x18\f \x01(\v2/.vrooli.research_desk.v1.activity.ResearchWriteR\x11lastResearchWrite\x12N\n" +
 	"\vlast_review\x18\r \x01(\v2-.vrooli.research_desk.v1.activity.ReviewTouchR\n" +
 	"lastReview\x12^\n" +
-	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFiles\x12\x1d\n" +
-	"\n" +
-	"landed_10d\x18\x0f \x01(\x05R\tlanded10d\x12$\n" +
-	"\x0elast_landed_at\x18\x10 \x01(\tR\flastLandedAt\"\x97\x01\n" +
+	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFilesJ\x04\b\x0f\x10\x10J\x04\b\x10\x10\x11R\n" +
+	"landed_10dR\x0elast_landed_at\"\x97\x01\n" +
 	"\x11TopicOptionalFile\x12<\n" +
 	"\x04file\x18\x01 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\x12D\n" +
 	"\bevidence\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.EvidenceR\bevidence\"\xc8\x04\n" +

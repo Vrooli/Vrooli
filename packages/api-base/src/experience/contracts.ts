@@ -66,6 +66,7 @@ function elementOf(report: ExperienceFrictionReport, kind: string): { fp?: strin
     fp: element.fp,
     ...(element.testId ? { testId: element.testId } : {}),
     ...(element.name ? { name: element.name } : {}),
+    ...(element.role ? { role: element.role } : {}),
   }
 }
 
@@ -77,8 +78,13 @@ const RECOMMENDATION_KIND: Record<string, ExperienceAdvisoryKind> = {
   'dead-clicks': 'dead_click',
   'rage-clicks': 'rage_click',
   'repeated-actions': 'repeated_action',
+  'message-flags': 'message_flag',
   'leave-and-return': 'leave_and_return',
   'capability-unobserved': 'capability_unobserved',
+  'error-frustration': 'error_frustration',
+  'pointer-agitation': 'pointer_agitation',
+  'text-selection': 'text_selection',
+  'unhelpful-error': 'runtime_error',
   'dwell-without-action': 'dwell_without_action',
   'field-abandonment': 'field_abandonment',
   'undeclared-flow': 'undeclared_flow',
@@ -149,6 +155,9 @@ export function deriveCorrectionCandidates(input: ExperienceFrictionReport): Exp
     { kind: 'dead_click', severity: 'high', label: 'Dead click' },
     { kind: 'rage_click', severity: 'medium', label: 'Rage click' },
     { kind: 'repeated_action', severity: 'medium', label: 'Repeated action' },
+    { kind: 'message_flag', severity: 'high', label: 'Operator flagged a message' },
+    { kind: 'pointer_agitation', severity: 'medium', label: 'Pointer agitation' },
+    { kind: 'text_selection', severity: 'low', label: 'Text selection' },
   ]
 
   frictionKinds.forEach(({ kind, severity, label }) => {
@@ -225,12 +234,15 @@ export function createObservedEvidence(
   const report = withDigest(input)
   const digest = report.reportDigest!
   const builds = report.builds.filter((build) => Boolean(build))
-  const sessions = report.sessionRefs ?? []
+  const agents = (report.agents ?? []).filter((agent) => Boolean(agent))
+  const captureAgent = report.captureAgent ?? 'uniform'
+  const sessions = (report.sessionRefs ?? []).filter((session) => report.automationIncluded || session.attribution !== 'automation')
   const expectedBuild = options.expectedBuild?.trim() || undefined
 
   let state: ExperienceObservedBehavior['state'] = 'fresh'
   if (report.totals.sessions === 0 || sessions.length === 0) state = 'absent'
   else if (sessions.some((session) => !session.build) || builds.length !== 1) state = 'stale'
+  else if (captureAgent !== 'uniform') state = 'stale'
   else if (expectedBuild && !sessions.some((session) => session.build === expectedBuild)) state = 'stale'
 
   return {
@@ -240,6 +252,8 @@ export function createObservedEvidence(
     scenario: report.scenario,
     build: builds.length === 1 ? builds[0]! : null,
     builds,
+    agents,
+    captureAgent,
     sessions,
     ...(expectedBuild ? { expectedBuild } : {}),
     window: report.window,
@@ -263,6 +277,8 @@ export function createPacketObservedBlock(input: ExperienceFrictionReport): Expe
   const topFlow = report.flows[0] ?? null
   const topFriction = report.friction[0] ?? null
   const builds = report.builds.filter(Boolean)
+  const agents = (report.agents ?? []).filter(Boolean)
+  const captureAgent = report.captureAgent ?? 'uniform'
 
   const parts: string[] = []
   if (topFlow) {
@@ -281,7 +297,11 @@ export function createPacketObservedBlock(input: ExperienceFrictionReport): Expe
     scenario: report.scenario,
     generatedAt: report.generatedAt,
     build: builds.length === 1 ? builds[0]! : null,
-    sessions: (report.sessionRefs ?? []).map(({ id, build }) => ({ id, build })),
+    agents,
+    captureAgent,
+    sessions: (report.sessionRefs ?? [])
+      .filter((session) => report.automationIncluded || session.attribution !== 'automation')
+      .map(({ id, build, agent }) => ({ id, build, agent: agent ?? null })),
     window: report.window,
     headline: parts.join('; '),
     topFlow,
@@ -310,7 +330,10 @@ export function validateReport(value: unknown): { ok: true; report: ExperienceFr
   else {
     const refs = report.sessionRefs as unknown[]
     if (refs.some((item) => !item || typeof item !== 'object' || typeof (item as Record<string, unknown>).id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(String((item as Record<string, unknown>).id || '')) || !((item as Record<string, unknown>).build === null || typeof (item as Record<string, unknown>).build === 'string') || typeof (item as Record<string, unknown>).startedAt !== 'string' || typeof (item as Record<string, unknown>).endedAt !== 'string')) errors.push('sessionRefs contain a malformed session binding')
-    if (report.totals && refs.length !== report.totals.sessions) errors.push('sessionRefs count does not match totals.sessions')
+    if (report.totals && Array.isArray(report.sessionRefs)) {
+      const expected = report.totals.sessions + (report.automationIncluded ? 0 : (report.totals.automationSessions ?? 0))
+      if (refs.length !== expected) errors.push('sessionRefs count does not match the analysed and automation session totals')
+    }
   }
   if (errors.length > 0) return { ok: false, errors }
   const digestValid = report.reportDigest ? report.reportDigest === computeReportDigest(report as ExperienceFrictionReport) : false

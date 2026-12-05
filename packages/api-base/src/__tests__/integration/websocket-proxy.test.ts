@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createScenarioServer } from '../../server/index.js'
 import { resolveWsBase } from '../../client/resolve.js'
+import { createOriginPolicy } from '../../server/origin-policy.js'
 import * as http from 'node:http'
 import WebSocket from 'ws'
 import type { Server } from 'node:http'
@@ -98,6 +99,8 @@ describe('WebSocket Proxy Integration', () => {
         proxyWebSocketUpgrade(req, socket, head, {
           apiPort,
           verbose: false,
+          crossOriginRelay: req.url.startsWith('/api/v1/ws/relay'),
+          originPolicy: createOriginPolicy({ allowedOrigins: ['https://allowed.example'] }),
         })
       } else {
         socket.destroy()
@@ -175,6 +178,34 @@ describe('WebSocket Proxy Integration', () => {
     expect(lastUpgradeHeaders.origin).toBe('https://console.example')
     expect(lastUpgradeHeaders.host).toBe(`127.0.0.1:${apiPort}`)
     ws.close()
+  })
+
+  it.each([
+    ['https://console.example', 'same-origin', 'https://console.example'],
+    ['https://allowed.example', 'cross-site', undefined],
+    ['https://other.example', 'same-origin', undefined],
+  ])('carries only the browser origin that matches the relay host (%s)', async (origin, site, forwardedOrigin) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${uiPort}/api/v1/ws/relay`, {
+      headers: {
+        Host: 'console.example',
+        Origin: origin,
+        'Sec-Fetch-Site': site,
+        Referer: origin + '/page',
+        'X-Forwarded-Host': 'untrusted.example',
+      },
+    })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        ws.once('open', resolve)
+        ws.once('error', reject)
+      })
+      expect(lastUpgradeHeaders).toMatchObject({ 'x-forwarded-host': 'console.example' })
+      expect(lastUpgradeHeaders.origin).toBe(forwardedOrigin)
+      expect(lastUpgradeHeaders.referer).toBeUndefined()
+      expect(lastUpgradeHeaders['sec-fetch-site']).toBeUndefined()
+    } finally {
+      ws.close()
+    }
   })
 
   it('handles bidirectional data flow', async () => {

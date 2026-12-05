@@ -67,6 +67,13 @@ export interface SpatialNavBridgeOptions extends Omit<GamepadInputOptions, 'onAc
    * `emitShortcutIntent`.  Default `true`.
    */
   hostRelay?: boolean;
+  /**
+   * Treat unmodified arrow keys like a directional pad. Disabled by default
+   * because arrows ordinarily scroll documents and operate native widgets.
+   */
+  directionalKeys?: boolean;
+  /** Let an embedding shell handle Back outside a modal after action handlers. */
+  onUnhandledBack?: () => void;
 }
 
 export interface SpatialNavController {
@@ -125,6 +132,15 @@ const ACTION_TO_DIRECTION: Partial<Record<GamepadAction, Direction>> = {
   'navigate-left': 'left',
   'navigate-right': 'right',
 };
+const KEY_TO_DIRECTION: Readonly<Record<string, Direction | undefined>> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+const NATIVE_ARROW_WIDGETS = 'textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="listbox"], [role="slider"], [role="spinbutton"], [role="tablist"]';
+const NATIVE_ARROW_INPUTS = /^(radio|range|number|date|datetime-local|time|month|week)$/;
+const SINGLE_LINE_EDITOR = /^(text|search|email|tel|url|password)$/;
 
 // ---------------------------------------------------------------------------
 // initSpatialNav
@@ -184,7 +200,8 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
     // B/back always navigates back — this is the only guaranteed escape on
     // console browsers where the virtual cursor may not be available.
     if (action === 'back') {
-      spatialNav.goBack();
+      if (!scope && options?.onUnhandledBack) options.onUnhandledBack();
+      else spatialNav.goBack();
       return;
     }
 
@@ -249,6 +266,21 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
     onAction: handleAction,
   });
 
+  const onDirectionalKey = (event: KeyboardEvent): void => {
+    const direction = KEY_TO_DIRECTION[event.key];
+    if (!direction || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target instanceof Element && event.target.closest(NATIVE_ARROW_WIDGETS)) return;
+    if (event.target instanceof HTMLInputElement) {
+      const { type, list } = event.target;
+      const horizontal = direction === 'left' || direction === 'right';
+      if (list || NATIVE_ARROW_INPUTS.test(type) || (horizontal && SINGLE_LINE_EDITOR.test(type))) return;
+    }
+    spatialNav.enterSpatialMode();
+    if (spatialNav.moveFocus(direction)) event.preventDefault();
+  };
+  if (options?.directionalKeys) document.addEventListener('keydown', onDirectionalKey);
+
   if (options?.autoActivate !== false) {
     gamepadInput.start();
   }
@@ -259,6 +291,7 @@ export function initSpatialNav(options?: SpatialNavBridgeOptions): SpatialNavCon
       if (disposed) return;
       disposed = true;
       handlers.length = 0;
+      if (options?.directionalKeys) document.removeEventListener('keydown', onDirectionalKey);
       gamepadInput.dispose();
       spatialNav.dispose();
       if (applicationController === controller) {

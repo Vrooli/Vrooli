@@ -13,7 +13,155 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file money-ledger/v1/shared/ledger_types.proto.
  */
 export const file_money_ledger_v1_shared_ledger_types: GenFile = /*@__PURE__*/
-  fileDesc("Ciltb25leS1sZWRnZXIvdjEvc2hhcmVkL2xlZGdlcl90eXBlcy5wcm90bxIddnJvb2xpLm1vbmV5X2xlZGdlci52MS5zaGFyZWQilwMKCk1vbmV5RXZlbnQSCgoCaWQYASABKAkSHAoLZXh0ZXJuYWxfaWQYAiABKAlCB7pIBHICEAESGwoKYWRhcHRlcl9pZBgDIAEoCUIHukgEcgIQARIbCgphY2NvdW50X2lkGAQgASgJQge6SARyAhABEhgKB2Jvb2tfaWQYBSABKAlCB7pIBHICEAESFAoMYW1vdW50X21pbm9yGAYgASgDEhoKCGN1cnJlbmN5GAcgASgJQgi6SAVyA5gBAxI3CgtvY2N1cnJlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARI2CgpmZXRjaGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIGukgDyAEBEkEKBWJhc2lzGAogASgOMiQudnJvb2xpLm1vbmV5X2xlZGdlci52MS5zaGFyZWQuQmFzaXNCDLpICYIBBhABIAAgBBITCgtkZXNjcmlwdGlvbhgLIAEoCRIQCghjYXRlZ29yeRgMIAEoCSKkAQoKQXVkaXRFbnRyeRIKCgJpZBgBIAEoCRITCgtlbnRpdHlfdHlwZRgCIAEoCRIRCgllbnRpdHlfaWQYAyABKAkSDQoFYWN0b3IYBCABKAkSDgoGcmVhc29uGAUgASgJEhMKC3ByaW9yX3ZhbHVlGAYgASgJEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsgBCgdQb3N0aW5nEgoKAmlkGAEgASgJEjgKBWV2ZW50GAIgASgLMikudnJvb2xpLm1vbmV5X2xlZGdlci52MS5zaGFyZWQuTW9uZXlFdmVudBITCgtyZXZlcnNhbF9vZhgDIAEoCRINCgVhY3RvchgEIAEoCRI4CgVhdWRpdBgFIAMoCzIpLnZyb29saS5tb25leV9sZWRnZXIudjEuc2hhcmVkLkF1ZGl0RW50cnkSGQoRY3J5cHRvX3JlY2VpcHRfaWQYBiABKAkqfAoFQmFzaXMSFQoRQkFTSVNfVU5TUEVDSUZJRUQQABIXChNCQVNJU19BVVRIT1JJVEFUSVZFEAESEQoNQkFTSVNfREVSSVZFRBACEhsKF0JBU0lTX09QRVJBVE9SX0FTU0VSVEVEEAMSEwoPQkFTSVNfUFJPSkVDVEVEEARCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9tb25leS1sZWRnZXIvdjEvc2hhcmVkO3NoYXJlZF92MWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("Ciltb25leS1sZWRnZXIvdjEvc2hhcmVkL2xlZGdlcl90eXBlcy5wcm90bxIddnJvb2xpLm1vbmV5X2xlZGdlci52MS5zaGFyZWQi7QUKE0NyZWRpdExvdFRyYW5zaXRpb24SHgoNY3JlZGl0X2xvdF9pZBgBIAEoCUIHukgEcgIQARIhChBjcmVkaXRfbG90X293bmVyGAIgASgJQge6SARyAhABEkYKBHJhaWwYAyABKA4yLC52cm9vbGkubW9uZXlfbGVkZ2VyLnYxLnNoYXJlZC5DcmVkaXRMb3RSYWlsQgq6SAeCAQQQASAAEk4KCHJlY291cnNlGAQgASgOMjAudnJvb2xpLm1vbmV5X2xlZGdlci52MS5zaGFyZWQuQ3JlZGl0TG90UmVjb3Vyc2VCCrpIB4IBBBABIAASUQoEa2luZBgFIAEoDjI3LnZyb29saS5tb25leV9sZWRnZXIudjEuc2hhcmVkLkNyZWRpdExvdFRyYW5zaXRpb24uS2luZEIKukgHggEEEAEgABIiChFvcmlnaW5fcGF5bWVudF9pZBgGIAEoCUIHukgEcgIQARIgCg9zb3VyY2VfZXZlbnRfaWQYByABKAlCB7pIBHICEAESIgoRc291cmNlX2V2ZW50X3R5cGUYCCABKAlCB7pIBHICEAESFAoMYXRvbWljX2RlbHRhGAkgASgJEhAKCGFzc2V0X2lkGAogASgJEhAKCGRlY2ltYWxzGAsgASgNEh4KDXRyYW5zaXRpb25faWQYDCABKAlCB7pIBHICEAESEAoIbGl2ZW1vZGUYDSABKAgi0QEKBEtpbmQSFAoQS0lORF9VTlNQRUNJRklFRBAAEg8KC0tJTkRfT1JJR0lOEAESDwoLS0lORF9SRUZVTkQQAhIQCgxLSU5EX0RJU1BVVEUQAxIbChdLSU5EX0RJU1BVVEVfU0VUVExFTUVOVBAEEgwKCEtJTkRfRkVFEAUSEwoPS0lORF9DT1JSRUNUSU9OEAYSDQoJS0lORF9IT0xEEAcSFQoRS0lORF9IT0xEX1JFTEVBU0UQCBIZChVLSU5EX1NQRU5EX0FMTE9DQVRJT04QCSLqAwoKTW9uZXlFdmVudBIKCgJpZBgBIAEoCRIcCgtleHRlcm5hbF9pZBgCIAEoCUIHukgEcgIQARIbCgphZGFwdGVyX2lkGAMgASgJQge6SARyAhABEhsKCmFjY291bnRfaWQYBCABKAlCB7pIBHICEAESGAoHYm9va19pZBgFIAEoCUIHukgEcgIQARIUCgxhbW91bnRfbWlub3IYBiABKAMSGgoIY3VycmVuY3kYByABKAlCCLpIBXIDmAEDEjcKC29jY3VycmVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIGukgDyAEBEjYKCmZldGNoZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESQQoFYmFzaXMYCiABKA4yJC52cm9vbGkubW9uZXlfbGVkZ2VyLnYxLnNoYXJlZC5CYXNpc0IMukgJggEGEAEgACAEEhMKC2Rlc2NyaXB0aW9uGAsgASgJEhAKCGNhdGVnb3J5GAwgASgJElEKFWNyZWRpdF9sb3RfdHJhbnNpdGlvbhgNIAEoCzIyLnZyb29saS5tb25leV9sZWRnZXIudjEuc2hhcmVkLkNyZWRpdExvdFRyYW5zaXRpb24ipAEKCkF1ZGl0RW50cnkSCgoCaWQYASABKAkSEwoLZW50aXR5X3R5cGUYAiABKAkSEQoJZW50aXR5X2lkGAMgASgJEg0KBWFjdG9yGAQgASgJEg4KBnJlYXNvbhgFIAEoCRITCgtwcmlvcl92YWx1ZRgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLIAQoHUG9zdGluZxIKCgJpZBgBIAEoCRI4CgVldmVudBgCIAEoCzIpLnZyb29saS5tb25leV9sZWRnZXIudjEuc2hhcmVkLk1vbmV5RXZlbnQSEwoLcmV2ZXJzYWxfb2YYAyABKAkSDQoFYWN0b3IYBCABKAkSOAoFYXVkaXQYBSADKAsyKS52cm9vbGkubW9uZXlfbGVkZ2VyLnYxLnNoYXJlZC5BdWRpdEVudHJ5EhkKEWNyeXB0b19yZWNlaXB0X2lkGAYgASgJKnwKBUJhc2lzEhUKEUJBU0lTX1VOU1BFQ0lGSUVEEAASFwoTQkFTSVNfQVVUSE9SSVRBVElWRRABEhEKDUJBU0lTX0RFUklWRUQQAhIbChdCQVNJU19PUEVSQVRPUl9BU1NFUlRFRBADEhMKD0JBU0lTX1BST0pFQ1RFRBAEKmgKDUNyZWRpdExvdFJhaWwSHwobQ1JFRElUX0xPVF9SQUlMX1VOU1BFQ0lGSUVEEAASGgoWQ1JFRElUX0xPVF9SQUlMX1NUUklQRRABEhoKFkNSRURJVF9MT1RfUkFJTF9DUllQVE8QAiqDAQoRQ3JlZGl0TG90UmVjb3Vyc2USIwofQ1JFRElUX0xPVF9SRUNPVVJTRV9VTlNQRUNJRklFRBAAEiIKHkNSRURJVF9MT1RfUkVDT1VSU0VfQ0hBUkdFQkFDSxABEiUKIUNSRURJVF9MT1RfUkVDT1VSU0VfTk9fQ0hBUkdFQkFDSxACQlFaT2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vbW9uZXktbGVkZ2VyL3YxL3NoYXJlZDtzaGFyZWRfdjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+
+/**
+ * CreditLotTransition links an immutable accounting posting to the exact
+ * customer lot, original payment and provider/chain event that caused it.
+ * Monetary amount and currency remain on the containing MoneyEvent; exact
+ * token quantity is carried separately for crypto and is never valuation.
+ *
+ * @generated from message vrooli.money_ledger.v1.shared.CreditLotTransition
+ */
+export type CreditLotTransition = Message<"vrooli.money_ledger.v1.shared.CreditLotTransition"> & {
+  /**
+   * @generated from field: string credit_lot_id = 1;
+   */
+  creditLotId: string;
+
+  /**
+   * @generated from field: string credit_lot_owner = 2;
+   */
+  creditLotOwner: string;
+
+  /**
+   * @generated from field: vrooli.money_ledger.v1.shared.CreditLotRail rail = 3;
+   */
+  rail: CreditLotRail;
+
+  /**
+   * @generated from field: vrooli.money_ledger.v1.shared.CreditLotRecourse recourse = 4;
+   */
+  recourse: CreditLotRecourse;
+
+  /**
+   * @generated from field: vrooli.money_ledger.v1.shared.CreditLotTransition.Kind kind = 5;
+   */
+  kind: CreditLotTransition_Kind;
+
+  /**
+   * @generated from field: string origin_payment_id = 6;
+   */
+  originPaymentId: string;
+
+  /**
+   * @generated from field: string source_event_id = 7;
+   */
+  sourceEventId: string;
+
+  /**
+   * @generated from field: string source_event_type = 8;
+   */
+  sourceEventType: string;
+
+  /**
+   * Signed atomic quantity delta for crypto, in the named asset's decimals.
+   * Empty for Stripe and for transitions that do not move token quantity.
+   *
+   * @generated from field: string atomic_delta = 9;
+   */
+  atomicDelta: string;
+
+  /**
+   * @generated from field: string asset_id = 10;
+   */
+  assetId: string;
+
+  /**
+   * @generated from field: uint32 decimals = 11;
+   */
+  decimals: number;
+
+  /**
+   * Stable producer transition key, distinct from the source provider event.
+   *
+   * @generated from field: string transition_id = 12;
+   */
+  transitionId: string;
+
+  /**
+   * @generated from field: bool livemode = 13;
+   */
+  livemode: boolean;
+};
+
+/**
+ * Describes the message vrooli.money_ledger.v1.shared.CreditLotTransition.
+ * Use `create(CreditLotTransitionSchema)` to create a new message.
+ */
+export const CreditLotTransitionSchema: GenMessage<CreditLotTransition> = /*@__PURE__*/
+  messageDesc(file_money_ledger_v1_shared_ledger_types, 0);
+
+/**
+ * @generated from enum vrooli.money_ledger.v1.shared.CreditLotTransition.Kind
+ */
+export enum CreditLotTransition_Kind {
+  /**
+   * @generated from enum value: KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: KIND_ORIGIN = 1;
+   */
+  ORIGIN = 1,
+
+  /**
+   * @generated from enum value: KIND_REFUND = 2;
+   */
+  REFUND = 2,
+
+  /**
+   * @generated from enum value: KIND_DISPUTE = 3;
+   */
+  DISPUTE = 3,
+
+  /**
+   * @generated from enum value: KIND_DISPUTE_SETTLEMENT = 4;
+   */
+  DISPUTE_SETTLEMENT = 4,
+
+  /**
+   * @generated from enum value: KIND_FEE = 5;
+   */
+  FEE = 5,
+
+  /**
+   * @generated from enum value: KIND_CORRECTION = 6;
+   */
+  CORRECTION = 6,
+
+  /**
+   * @generated from enum value: KIND_HOLD = 7;
+   */
+  HOLD = 7,
+
+  /**
+   * @generated from enum value: KIND_HOLD_RELEASE = 8;
+   */
+  HOLD_RELEASE = 8,
+
+  /**
+   * @generated from enum value: KIND_SPEND_ALLOCATION = 9;
+   */
+  SPEND_ALLOCATION = 9,
+}
+
+/**
+ * Describes the enum vrooli.money_ledger.v1.shared.CreditLotTransition.Kind.
+ */
+export const CreditLotTransition_KindSchema: GenEnum<CreditLotTransition_Kind> = /*@__PURE__*/
+  enumDesc(file_money_ledger_v1_shared_ledger_types, 0, 0);
 
 /**
  * MoneyEvent is the normalized event shape at the single ingestion door and
@@ -81,6 +229,11 @@ export type MoneyEvent = Message<"vrooli.money_ledger.v1.shared.MoneyEvent"> & {
    * @generated from field: string category = 12;
    */
   category: string;
+
+  /**
+   * @generated from field: vrooli.money_ledger.v1.shared.CreditLotTransition credit_lot_transition = 13;
+   */
+  creditLotTransition?: CreditLotTransition | undefined;
 };
 
 /**
@@ -88,7 +241,7 @@ export type MoneyEvent = Message<"vrooli.money_ledger.v1.shared.MoneyEvent"> & {
  * Use `create(MoneyEventSchema)` to create a new message.
  */
 export const MoneyEventSchema: GenMessage<MoneyEvent> = /*@__PURE__*/
-  messageDesc(file_money_ledger_v1_shared_ledger_types, 0);
+  messageDesc(file_money_ledger_v1_shared_ledger_types, 1);
 
 /**
  * @generated from message vrooli.money_ledger.v1.shared.AuditEntry
@@ -135,7 +288,7 @@ export type AuditEntry = Message<"vrooli.money_ledger.v1.shared.AuditEntry"> & {
  * Use `create(AuditEntrySchema)` to create a new message.
  */
 export const AuditEntrySchema: GenMessage<AuditEntry> = /*@__PURE__*/
-  messageDesc(file_money_ledger_v1_shared_ledger_types, 1);
+  messageDesc(file_money_ledger_v1_shared_ledger_types, 2);
 
 /**
  * Posting is the immutable journal record shared by journal reads and the
@@ -183,7 +336,7 @@ export type Posting = Message<"vrooli.money_ledger.v1.shared.Posting"> & {
  * Use `create(PostingSchema)` to create a new message.
  */
 export const PostingSchema: GenMessage<Posting> = /*@__PURE__*/
-  messageDesc(file_money_ledger_v1_shared_ledger_types, 2);
+  messageDesc(file_money_ledger_v1_shared_ledger_types, 3);
 
 /**
  * Basis is shared by ingestion and the durable journal because every admitted
@@ -225,4 +378,60 @@ export enum Basis {
  */
 export const BasisSchema: GenEnum<Basis> = /*@__PURE__*/
   enumDesc(file_money_ledger_v1_shared_ledger_types, 0);
+
+/**
+ * CreditLotRail identifies the payment rail that originated a customer credit lot.
+ *
+ * @generated from enum vrooli.money_ledger.v1.shared.CreditLotRail
+ */
+export enum CreditLotRail {
+  /**
+   * @generated from enum value: CREDIT_LOT_RAIL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CREDIT_LOT_RAIL_STRIPE = 1;
+   */
+  STRIPE = 1,
+
+  /**
+   * @generated from enum value: CREDIT_LOT_RAIL_CRYPTO = 2;
+   */
+  CRYPTO = 2,
+}
+
+/**
+ * Describes the enum vrooli.money_ledger.v1.shared.CreditLotRail.
+ */
+export const CreditLotRailSchema: GenEnum<CreditLotRail> = /*@__PURE__*/
+  enumDesc(file_money_ledger_v1_shared_ledger_types, 1);
+
+/**
+ * CreditLotRecourse keeps chargeback protection separate from refund policy.
+ *
+ * @generated from enum vrooli.money_ledger.v1.shared.CreditLotRecourse
+ */
+export enum CreditLotRecourse {
+  /**
+   * @generated from enum value: CREDIT_LOT_RECOURSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CREDIT_LOT_RECOURSE_CHARGEBACK = 1;
+   */
+  CHARGEBACK = 1,
+
+  /**
+   * @generated from enum value: CREDIT_LOT_RECOURSE_NO_CHARGEBACK = 2;
+   */
+  NO_CHARGEBACK = 2,
+}
+
+/**
+ * Describes the enum vrooli.money_ledger.v1.shared.CreditLotRecourse.
+ */
+export const CreditLotRecourseSchema: GenEnum<CreditLotRecourse> = /*@__PURE__*/
+  enumDesc(file_money_ledger_v1_shared_ledger_types, 2);
 

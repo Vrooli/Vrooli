@@ -51,9 +51,24 @@ const (
 	// CalendarServicePreviewScheduleProcedure is the fully-qualified name of the CalendarService's
 	// PreviewSchedule RPC.
 	CalendarServicePreviewScheduleProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/PreviewSchedule"
+	// CalendarServiceStartSchedulePreviewProcedure is the fully-qualified name of the CalendarService's
+	// StartSchedulePreview RPC.
+	CalendarServiceStartSchedulePreviewProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/StartSchedulePreview"
+	// CalendarServiceGetSchedulePreviewJobProcedure is the fully-qualified name of the
+	// CalendarService's GetSchedulePreviewJob RPC.
+	CalendarServiceGetSchedulePreviewJobProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/GetSchedulePreviewJob"
+	// CalendarServiceCancelSchedulePreviewJobProcedure is the fully-qualified name of the
+	// CalendarService's CancelSchedulePreviewJob RPC.
+	CalendarServiceCancelSchedulePreviewJobProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/CancelSchedulePreviewJob"
 	// CalendarServiceApplyScheduleProposalProcedure is the fully-qualified name of the
 	// CalendarService's ApplyScheduleProposal RPC.
 	CalendarServiceApplyScheduleProposalProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ApplyScheduleProposal"
+	// CalendarServiceChangeAllocationProcedure is the fully-qualified name of the CalendarService's
+	// ChangeAllocation RPC.
+	CalendarServiceChangeAllocationProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/ChangeAllocation"
+	// CalendarServiceUndoProposalProcedure is the fully-qualified name of the CalendarService's
+	// UndoProposal RPC.
+	CalendarServiceUndoProposalProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/UndoProposal"
 	// CalendarServiceCarryForwardAllocationProcedure is the fully-qualified name of the
 	// CalendarService's CarryForwardAllocation RPC.
 	CalendarServiceCarryForwardAllocationProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/CarryForwardAllocation"
@@ -78,6 +93,9 @@ const (
 	// CalendarServiceGetEventProcedure is the fully-qualified name of the CalendarService's GetEvent
 	// RPC.
 	CalendarServiceGetEventProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/GetEvent"
+	// CalendarServiceGetEventCommandStatusProcedure is the fully-qualified name of the
+	// CalendarService's GetEventCommandStatus RPC.
+	CalendarServiceGetEventCommandStatusProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/GetEventCommandStatus"
 	// CalendarServiceCreateEventProcedure is the fully-qualified name of the CalendarService's
 	// CreateEvent RPC.
 	CalendarServiceCreateEventProcedure = "/vrooli.personal_planner.v1.calendar.CalendarService/CreateEvent"
@@ -98,7 +116,12 @@ type CalendarServiceClient interface {
 	PreviewAllocation(context.Context, *connect.Request[calendar.PreviewAllocationRequest]) (*connect.Response[calendar.PreviewAllocationResponse], error)
 	ApplyAllocationProposal(context.Context, *connect.Request[calendar.ApplyAllocationProposalRequest]) (*connect.Response[calendar.ApplyAllocationProposalResponse], error)
 	PreviewSchedule(context.Context, *connect.Request[calendar.PreviewScheduleRequest]) (*connect.Response[calendar.PreviewScheduleResponse], error)
+	StartSchedulePreview(context.Context, *connect.Request[calendar.StartSchedulePreviewRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
+	GetSchedulePreviewJob(context.Context, *connect.Request[calendar.GetSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
+	CancelSchedulePreviewJob(context.Context, *connect.Request[calendar.CancelSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
 	ApplyScheduleProposal(context.Context, *connect.Request[calendar.ApplyScheduleProposalRequest]) (*connect.Response[calendar.ApplyScheduleProposalResponse], error)
+	ChangeAllocation(context.Context, *connect.Request[calendar.ChangeAllocationRequest]) (*connect.Response[calendar.ChangeAllocationResponse], error)
+	UndoProposal(context.Context, *connect.Request[calendar.UndoProposalRequest]) (*connect.Response[calendar.UndoProposalResponse], error)
 	CarryForwardAllocation(context.Context, *connect.Request[calendar.CarryForwardAllocationRequest]) (*connect.Response[calendar.CarryForwardAllocationResponse], error)
 	ListRoutines(context.Context, *connect.Request[calendar.ListRoutinesRequest]) (*connect.Response[calendar.ListRoutinesResponse], error)
 	CreateRoutine(context.Context, *connect.Request[calendar.CreateRoutineRequest]) (*connect.Response[calendar.CreateRoutineResponse], error)
@@ -107,6 +130,7 @@ type CalendarServiceClient interface {
 	RescheduleRoutineOccurrence(context.Context, *connect.Request[calendar.RescheduleRoutineOccurrenceRequest]) (*connect.Response[calendar.RescheduleRoutineOccurrenceResponse], error)
 	ListEvents(context.Context, *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error)
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
+	GetEventCommandStatus(context.Context, *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
 	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
@@ -160,10 +184,40 @@ func NewCalendarServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(calendarServiceMethods.ByName("PreviewSchedule")),
 			connect.WithClientOptions(opts...),
 		),
+		startSchedulePreview: connect.NewClient[calendar.StartSchedulePreviewRequest, calendar.SchedulePreviewJobResponse](
+			httpClient,
+			baseURL+CalendarServiceStartSchedulePreviewProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("StartSchedulePreview")),
+			connect.WithClientOptions(opts...),
+		),
+		getSchedulePreviewJob: connect.NewClient[calendar.GetSchedulePreviewJobRequest, calendar.SchedulePreviewJobResponse](
+			httpClient,
+			baseURL+CalendarServiceGetSchedulePreviewJobProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("GetSchedulePreviewJob")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelSchedulePreviewJob: connect.NewClient[calendar.CancelSchedulePreviewJobRequest, calendar.SchedulePreviewJobResponse](
+			httpClient,
+			baseURL+CalendarServiceCancelSchedulePreviewJobProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("CancelSchedulePreviewJob")),
+			connect.WithClientOptions(opts...),
+		),
 		applyScheduleProposal: connect.NewClient[calendar.ApplyScheduleProposalRequest, calendar.ApplyScheduleProposalResponse](
 			httpClient,
 			baseURL+CalendarServiceApplyScheduleProposalProcedure,
 			connect.WithSchema(calendarServiceMethods.ByName("ApplyScheduleProposal")),
+			connect.WithClientOptions(opts...),
+		),
+		changeAllocation: connect.NewClient[calendar.ChangeAllocationRequest, calendar.ChangeAllocationResponse](
+			httpClient,
+			baseURL+CalendarServiceChangeAllocationProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("ChangeAllocation")),
+			connect.WithClientOptions(opts...),
+		),
+		undoProposal: connect.NewClient[calendar.UndoProposalRequest, calendar.UndoProposalResponse](
+			httpClient,
+			baseURL+CalendarServiceUndoProposalProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("UndoProposal")),
 			connect.WithClientOptions(opts...),
 		),
 		carryForwardAllocation: connect.NewClient[calendar.CarryForwardAllocationRequest, calendar.CarryForwardAllocationResponse](
@@ -214,6 +268,12 @@ func NewCalendarServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(calendarServiceMethods.ByName("GetEvent")),
 			connect.WithClientOptions(opts...),
 		),
+		getEventCommandStatus: connect.NewClient[calendar.GetEventCommandStatusRequest, calendar.GetEventCommandStatusResponse](
+			httpClient,
+			baseURL+CalendarServiceGetEventCommandStatusProcedure,
+			connect.WithSchema(calendarServiceMethods.ByName("GetEventCommandStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		createEvent: connect.NewClient[calendar.CreateEventRequest, calendar.CreateEventResponse](
 			httpClient,
 			baseURL+CalendarServiceCreateEventProcedure,
@@ -243,7 +303,12 @@ type calendarServiceClient struct {
 	previewAllocation           *connect.Client[calendar.PreviewAllocationRequest, calendar.PreviewAllocationResponse]
 	applyAllocationProposal     *connect.Client[calendar.ApplyAllocationProposalRequest, calendar.ApplyAllocationProposalResponse]
 	previewSchedule             *connect.Client[calendar.PreviewScheduleRequest, calendar.PreviewScheduleResponse]
+	startSchedulePreview        *connect.Client[calendar.StartSchedulePreviewRequest, calendar.SchedulePreviewJobResponse]
+	getSchedulePreviewJob       *connect.Client[calendar.GetSchedulePreviewJobRequest, calendar.SchedulePreviewJobResponse]
+	cancelSchedulePreviewJob    *connect.Client[calendar.CancelSchedulePreviewJobRequest, calendar.SchedulePreviewJobResponse]
 	applyScheduleProposal       *connect.Client[calendar.ApplyScheduleProposalRequest, calendar.ApplyScheduleProposalResponse]
+	changeAllocation            *connect.Client[calendar.ChangeAllocationRequest, calendar.ChangeAllocationResponse]
+	undoProposal                *connect.Client[calendar.UndoProposalRequest, calendar.UndoProposalResponse]
 	carryForwardAllocation      *connect.Client[calendar.CarryForwardAllocationRequest, calendar.CarryForwardAllocationResponse]
 	listRoutines                *connect.Client[calendar.ListRoutinesRequest, calendar.ListRoutinesResponse]
 	createRoutine               *connect.Client[calendar.CreateRoutineRequest, calendar.CreateRoutineResponse]
@@ -252,6 +317,7 @@ type calendarServiceClient struct {
 	rescheduleRoutineOccurrence *connect.Client[calendar.RescheduleRoutineOccurrenceRequest, calendar.RescheduleRoutineOccurrenceResponse]
 	listEvents                  *connect.Client[calendar.ListEventsRequest, calendar.ListEventsResponse]
 	getEvent                    *connect.Client[calendar.GetEventRequest, calendar.GetEventResponse]
+	getEventCommandStatus       *connect.Client[calendar.GetEventCommandStatusRequest, calendar.GetEventCommandStatusResponse]
 	createEvent                 *connect.Client[calendar.CreateEventRequest, calendar.CreateEventResponse]
 	updateEvent                 *connect.Client[calendar.UpdateEventRequest, calendar.UpdateEventResponse]
 	setEventCanceled            *connect.Client[calendar.SetEventCanceledRequest, calendar.SetEventCanceledResponse]
@@ -289,10 +355,38 @@ func (c *calendarServiceClient) PreviewSchedule(ctx context.Context, req *connec
 	return c.previewSchedule.CallUnary(ctx, req)
 }
 
+// StartSchedulePreview calls
+// vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview.
+func (c *calendarServiceClient) StartSchedulePreview(ctx context.Context, req *connect.Request[calendar.StartSchedulePreviewRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return c.startSchedulePreview.CallUnary(ctx, req)
+}
+
+// GetSchedulePreviewJob calls
+// vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob.
+func (c *calendarServiceClient) GetSchedulePreviewJob(ctx context.Context, req *connect.Request[calendar.GetSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return c.getSchedulePreviewJob.CallUnary(ctx, req)
+}
+
+// CancelSchedulePreviewJob calls
+// vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob.
+func (c *calendarServiceClient) CancelSchedulePreviewJob(ctx context.Context, req *connect.Request[calendar.CancelSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return c.cancelSchedulePreviewJob.CallUnary(ctx, req)
+}
+
 // ApplyScheduleProposal calls
 // vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal.
 func (c *calendarServiceClient) ApplyScheduleProposal(ctx context.Context, req *connect.Request[calendar.ApplyScheduleProposalRequest]) (*connect.Response[calendar.ApplyScheduleProposalResponse], error) {
 	return c.applyScheduleProposal.CallUnary(ctx, req)
+}
+
+// ChangeAllocation calls vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation.
+func (c *calendarServiceClient) ChangeAllocation(ctx context.Context, req *connect.Request[calendar.ChangeAllocationRequest]) (*connect.Response[calendar.ChangeAllocationResponse], error) {
+	return c.changeAllocation.CallUnary(ctx, req)
+}
+
+// UndoProposal calls vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal.
+func (c *calendarServiceClient) UndoProposal(ctx context.Context, req *connect.Request[calendar.UndoProposalRequest]) (*connect.Response[calendar.UndoProposalResponse], error) {
+	return c.undoProposal.CallUnary(ctx, req)
 }
 
 // CarryForwardAllocation calls
@@ -339,6 +433,12 @@ func (c *calendarServiceClient) GetEvent(ctx context.Context, req *connect.Reque
 	return c.getEvent.CallUnary(ctx, req)
 }
 
+// GetEventCommandStatus calls
+// vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus.
+func (c *calendarServiceClient) GetEventCommandStatus(ctx context.Context, req *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error) {
+	return c.getEventCommandStatus.CallUnary(ctx, req)
+}
+
 // CreateEvent calls vrooli.personal_planner.v1.calendar.CalendarService.CreateEvent.
 func (c *calendarServiceClient) CreateEvent(ctx context.Context, req *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error) {
 	return c.createEvent.CallUnary(ctx, req)
@@ -363,7 +463,12 @@ type CalendarServiceHandler interface {
 	PreviewAllocation(context.Context, *connect.Request[calendar.PreviewAllocationRequest]) (*connect.Response[calendar.PreviewAllocationResponse], error)
 	ApplyAllocationProposal(context.Context, *connect.Request[calendar.ApplyAllocationProposalRequest]) (*connect.Response[calendar.ApplyAllocationProposalResponse], error)
 	PreviewSchedule(context.Context, *connect.Request[calendar.PreviewScheduleRequest]) (*connect.Response[calendar.PreviewScheduleResponse], error)
+	StartSchedulePreview(context.Context, *connect.Request[calendar.StartSchedulePreviewRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
+	GetSchedulePreviewJob(context.Context, *connect.Request[calendar.GetSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
+	CancelSchedulePreviewJob(context.Context, *connect.Request[calendar.CancelSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error)
 	ApplyScheduleProposal(context.Context, *connect.Request[calendar.ApplyScheduleProposalRequest]) (*connect.Response[calendar.ApplyScheduleProposalResponse], error)
+	ChangeAllocation(context.Context, *connect.Request[calendar.ChangeAllocationRequest]) (*connect.Response[calendar.ChangeAllocationResponse], error)
+	UndoProposal(context.Context, *connect.Request[calendar.UndoProposalRequest]) (*connect.Response[calendar.UndoProposalResponse], error)
 	CarryForwardAllocation(context.Context, *connect.Request[calendar.CarryForwardAllocationRequest]) (*connect.Response[calendar.CarryForwardAllocationResponse], error)
 	ListRoutines(context.Context, *connect.Request[calendar.ListRoutinesRequest]) (*connect.Response[calendar.ListRoutinesResponse], error)
 	CreateRoutine(context.Context, *connect.Request[calendar.CreateRoutineRequest]) (*connect.Response[calendar.CreateRoutineResponse], error)
@@ -372,6 +477,7 @@ type CalendarServiceHandler interface {
 	RescheduleRoutineOccurrence(context.Context, *connect.Request[calendar.RescheduleRoutineOccurrenceRequest]) (*connect.Response[calendar.RescheduleRoutineOccurrenceResponse], error)
 	ListEvents(context.Context, *connect.Request[calendar.ListEventsRequest]) (*connect.Response[calendar.ListEventsResponse], error)
 	GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error)
+	GetEventCommandStatus(context.Context, *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error)
 	CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error)
 	UpdateEvent(context.Context, *connect.Request[calendar.UpdateEventRequest]) (*connect.Response[calendar.UpdateEventResponse], error)
 	SetEventCanceled(context.Context, *connect.Request[calendar.SetEventCanceledRequest]) (*connect.Response[calendar.SetEventCanceledResponse], error)
@@ -420,10 +526,40 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 		connect.WithSchema(calendarServiceMethods.ByName("PreviewSchedule")),
 		connect.WithHandlerOptions(opts...),
 	)
+	calendarServiceStartSchedulePreviewHandler := connect.NewUnaryHandler(
+		CalendarServiceStartSchedulePreviewProcedure,
+		svc.StartSchedulePreview,
+		connect.WithSchema(calendarServiceMethods.ByName("StartSchedulePreview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceGetSchedulePreviewJobHandler := connect.NewUnaryHandler(
+		CalendarServiceGetSchedulePreviewJobProcedure,
+		svc.GetSchedulePreviewJob,
+		connect.WithSchema(calendarServiceMethods.ByName("GetSchedulePreviewJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceCancelSchedulePreviewJobHandler := connect.NewUnaryHandler(
+		CalendarServiceCancelSchedulePreviewJobProcedure,
+		svc.CancelSchedulePreviewJob,
+		connect.WithSchema(calendarServiceMethods.ByName("CancelSchedulePreviewJob")),
+		connect.WithHandlerOptions(opts...),
+	)
 	calendarServiceApplyScheduleProposalHandler := connect.NewUnaryHandler(
 		CalendarServiceApplyScheduleProposalProcedure,
 		svc.ApplyScheduleProposal,
 		connect.WithSchema(calendarServiceMethods.ByName("ApplyScheduleProposal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceChangeAllocationHandler := connect.NewUnaryHandler(
+		CalendarServiceChangeAllocationProcedure,
+		svc.ChangeAllocation,
+		connect.WithSchema(calendarServiceMethods.ByName("ChangeAllocation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	calendarServiceUndoProposalHandler := connect.NewUnaryHandler(
+		CalendarServiceUndoProposalProcedure,
+		svc.UndoProposal,
+		connect.WithSchema(calendarServiceMethods.ByName("UndoProposal")),
 		connect.WithHandlerOptions(opts...),
 	)
 	calendarServiceCarryForwardAllocationHandler := connect.NewUnaryHandler(
@@ -474,6 +610,12 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 		connect.WithSchema(calendarServiceMethods.ByName("GetEvent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	calendarServiceGetEventCommandStatusHandler := connect.NewUnaryHandler(
+		CalendarServiceGetEventCommandStatusProcedure,
+		svc.GetEventCommandStatus,
+		connect.WithSchema(calendarServiceMethods.ByName("GetEventCommandStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	calendarServiceCreateEventHandler := connect.NewUnaryHandler(
 		CalendarServiceCreateEventProcedure,
 		svc.CreateEvent,
@@ -506,8 +648,18 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 			calendarServiceApplyAllocationProposalHandler.ServeHTTP(w, r)
 		case CalendarServicePreviewScheduleProcedure:
 			calendarServicePreviewScheduleHandler.ServeHTTP(w, r)
+		case CalendarServiceStartSchedulePreviewProcedure:
+			calendarServiceStartSchedulePreviewHandler.ServeHTTP(w, r)
+		case CalendarServiceGetSchedulePreviewJobProcedure:
+			calendarServiceGetSchedulePreviewJobHandler.ServeHTTP(w, r)
+		case CalendarServiceCancelSchedulePreviewJobProcedure:
+			calendarServiceCancelSchedulePreviewJobHandler.ServeHTTP(w, r)
 		case CalendarServiceApplyScheduleProposalProcedure:
 			calendarServiceApplyScheduleProposalHandler.ServeHTTP(w, r)
+		case CalendarServiceChangeAllocationProcedure:
+			calendarServiceChangeAllocationHandler.ServeHTTP(w, r)
+		case CalendarServiceUndoProposalProcedure:
+			calendarServiceUndoProposalHandler.ServeHTTP(w, r)
 		case CalendarServiceCarryForwardAllocationProcedure:
 			calendarServiceCarryForwardAllocationHandler.ServeHTTP(w, r)
 		case CalendarServiceListRoutinesProcedure:
@@ -524,6 +676,8 @@ func NewCalendarServiceHandler(svc CalendarServiceHandler, opts ...connect.Handl
 			calendarServiceListEventsHandler.ServeHTTP(w, r)
 		case CalendarServiceGetEventProcedure:
 			calendarServiceGetEventHandler.ServeHTTP(w, r)
+		case CalendarServiceGetEventCommandStatusProcedure:
+			calendarServiceGetEventCommandStatusHandler.ServeHTTP(w, r)
 		case CalendarServiceCreateEventProcedure:
 			calendarServiceCreateEventHandler.ServeHTTP(w, r)
 		case CalendarServiceUpdateEventProcedure:
@@ -563,8 +717,28 @@ func (UnimplementedCalendarServiceHandler) PreviewSchedule(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.PreviewSchedule is not implemented"))
 }
 
+func (UnimplementedCalendarServiceHandler) StartSchedulePreview(context.Context, *connect.Request[calendar.StartSchedulePreviewRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) GetSchedulePreviewJob(context.Context, *connect.Request[calendar.GetSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) CancelSchedulePreviewJob(context.Context, *connect.Request[calendar.CancelSchedulePreviewJobRequest]) (*connect.Response[calendar.SchedulePreviewJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob is not implemented"))
+}
+
 func (UnimplementedCalendarServiceHandler) ApplyScheduleProposal(context.Context, *connect.Request[calendar.ApplyScheduleProposalRequest]) (*connect.Response[calendar.ApplyScheduleProposalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) ChangeAllocation(context.Context, *connect.Request[calendar.ChangeAllocationRequest]) (*connect.Response[calendar.ChangeAllocationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) UndoProposal(context.Context, *connect.Request[calendar.UndoProposalRequest]) (*connect.Response[calendar.UndoProposalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal is not implemented"))
 }
 
 func (UnimplementedCalendarServiceHandler) CarryForwardAllocation(context.Context, *connect.Request[calendar.CarryForwardAllocationRequest]) (*connect.Response[calendar.CarryForwardAllocationResponse], error) {
@@ -597,6 +771,10 @@ func (UnimplementedCalendarServiceHandler) ListEvents(context.Context, *connect.
 
 func (UnimplementedCalendarServiceHandler) GetEvent(context.Context, *connect.Request[calendar.GetEventRequest]) (*connect.Response[calendar.GetEventResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.GetEvent is not implemented"))
+}
+
+func (UnimplementedCalendarServiceHandler) GetEventCommandStatus(context.Context, *connect.Request[calendar.GetEventCommandStatusRequest]) (*connect.Response[calendar.GetEventCommandStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus is not implemented"))
 }
 
 func (UnimplementedCalendarServiceHandler) CreateEvent(context.Context, *connect.Request[calendar.CreateEventRequest]) (*connect.Response[calendar.CreateEventResponse], error) {

@@ -94,6 +94,32 @@ describe('initSpatialNav (bridge)', () => {
     vi.useRealTimers();
   });
 
+  it('moves focus for an enabled remote without capturing widget arrows or boundary scrolling', () => {
+    const first = makeButton('first', { top: 0, left: 0, width: 80, height: 40 });
+    const second = makeButton('second', { top: 50, left: 0, width: 80, height: 40 });
+    const editor = document.createElement('input');
+    editor.dataset.mockTop = '100';
+    root.append(first, second, editor);
+    controller = initSpatialNav({
+      rootElement: root, directionalKeys: true, autoActivate: false,
+      getBoundingClientRect: mockGetRect, isVisible: () => true,
+    });
+    const key = (element: HTMLElement, direction: string) => element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: direction, bubbles: true, cancelable: true }),
+    );
+    first.focus();
+    expect(key(first, 'ArrowDown')).toBe(false);
+    expect(second).toBe(document.activeElement);
+    expect(key(second, 'ArrowRight')).toBe(true);
+    editor.focus();
+    expect(key(editor, 'ArrowLeft')).toBe(true);
+    expect(editor).toBe(document.activeElement);
+    expect(key(editor, 'ArrowUp')).toBe(false);
+    expect(second).toBe(document.activeElement);
+    controller.dispose();
+    expect(key(first, 'ArrowDown')).toBe(true);
+  });
+
   it('shares one polling loop and releases ownership on disposal', () => {
     const read = vi.fn(() => [null]);
     controller = initSpatialNav({ getGamepads: read });
@@ -204,8 +230,9 @@ describe('initSpatialNav (bridge)', () => {
   it('routes Back to an open modal before pointer focus has transferred', () => {
     const modal = document.createElement('div');
     root.append(modal);
-    controller = initSpatialNav({ getGamepads: () => [currentGamepad] });
-    controller.registerScope(modal);
+    const hostBack = vi.fn();
+    controller = initSpatialNav({ getGamepads: () => [currentGamepad], onUnhandledBack: hostBack });
+    const removeScope = controller.registerScope(modal);
     expect(document.activeElement).toBe(document.body);
     const close = vi.fn(() => true);
     const page = vi.fn(() => true);
@@ -216,6 +243,26 @@ describe('initSpatialNav (bridge)', () => {
     flushRAF();
     expect(close).toHaveBeenCalledWith('back');
     expect(page).not.toHaveBeenCalled();
+    expect(hostBack).not.toHaveBeenCalled();
+    removeScope();
+    currentGamepad = makeGamepad();
+    flushRAF();
+    currentGamepad = makeGamepad({ buttons: { 1: { pressed: true, touched: true, value: 1 } } });
+    flushRAF();
+    expect(hostBack).not.toHaveBeenCalled();
+    expect(page).toHaveBeenCalledWith('back');
+  });
+
+  it('delegates an unhandled gamepad Back to the host once per press', () => {
+    const hostBack = vi.fn();
+    const browserBack = vi.spyOn(window.history, 'back');
+    controller = initSpatialNav({ getGamepads: () => [currentGamepad], onUnhandledBack: hostBack });
+    window.dispatchEvent(new Event('gamepadconnected'));
+    currentGamepad = makeGamepad({ buttons: { 1: { pressed: true, touched: true, value: 1 } } });
+    vi.advanceTimersByTime(700);
+    expect(hostBack).toHaveBeenCalledTimes(1);
+    expect(browserBack).not.toHaveBeenCalled();
+    browserBack.mockRestore();
   });
 
   it('returns a controller with expected methods', () => {

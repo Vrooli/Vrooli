@@ -47,6 +47,37 @@ func TestNewConnectHTTPClientCallsConnectHandler(t *testing.T) {
 	}
 }
 
+func TestRelativeConnectDefersAPISelectionUntilRequest(t *testing.T) {
+	service := connect.NewUnaryHandlerSimple("/prefix/test.v1.Echo/Echo",
+		func(_ context.Context, req *wrapperspb.StringValue) (*wrapperspb.StringValue, error) {
+			return req, nil
+		},
+	)
+	server := httptest.NewServer(service)
+	defer server.Close()
+
+	app := callTestApp(t, server)
+	selections := 0
+	app.baseOptions = func() cliutil.APIBaseOptions {
+		selections++
+		return cliutil.APIBaseOptions{Override: app.APIOverride}
+	}
+	client := connect.NewClient[wrapperspb.StringValue, wrapperspb.StringValue](
+		NewRelativeConnectHTTPClient(app), "/test.v1.Echo/Echo",
+	)
+	if selections != 0 {
+		t.Fatalf("selected the API during registration %d times", selections)
+	}
+	app.APIOverride = server.URL + "/prefix"
+	resp, err := client.CallUnary(context.Background(), connect.NewRequest(wrapperspb.String("request")))
+	if err != nil {
+		t.Fatalf("CallUnary: %v", err)
+	}
+	if selections != 1 || resp.Msg.Value != "request" {
+		t.Fatalf("selections=%d response=%q", selections, resp.Msg.Value)
+	}
+}
+
 // A credential the caller sets on one request wins over the configured
 // default token, so a command that exchanged for a narrower session presents
 // that session and not whatever token the environment holds.

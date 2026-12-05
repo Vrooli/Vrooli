@@ -336,3 +336,45 @@ func TestVerifyProvenanceRejectsWrongFingerprint(t *testing.T) {
 		t.Fatal("VerifyProvenance accepted a wrong fingerprint")
 	}
 }
+
+func TestOCICompressedLayerBytesVerifiesPlatformManifest(t *testing.T) {
+	layer := strings.Repeat("a", 64)
+	manifest := []byte(`{"layers":[{"digest":"sha256:` + layer + `","size":7},{"digest":"sha256:` + layer + `","size":11}]}`)
+	memberDigest := sha256.Sum256(manifest)
+	index := []byte(`{"manifests":[{"digest":"sha256:` + hex.EncodeToString(memberDigest[:]) + `","platform":{"os":"linux","architecture":"amd64"}}]}`)
+	indexDigest := sha256.Sum256(index)
+	for _, variant := range []struct {
+		name          string
+		index, member []byte
+	}{
+		{"verified", index, manifest},
+		{"changed index", append(append([]byte(nil), index...), ' '), manifest},
+		{"changed member", index, append(append([]byte(nil), manifest...), ' ')},
+	} {
+		t.Run(variant.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/v2/example/runtime/manifests/sha256:" + hex.EncodeToString(indexDigest[:]):
+					w.Header().Set("Content-Type", "application/vnd.oci.image.index.v1+json")
+					_, _ = w.Write(variant.index)
+				case "/v2/example/runtime/manifests/sha256:" + hex.EncodeToString(memberDigest[:]):
+					w.Header().Set("Content-Type", "application/vnd.oci.image.manifest.v1+json")
+					_, _ = w.Write(variant.member)
+				default:
+					t.Errorf("unexpected OCI metadata request %s", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			image := server.URL + "/example/runtime@sha256:" + hex.EncodeToString(indexDigest[:])
+			size, err := OCICompressedLayerBytes(t.Context(), image, "linux", "amd64")
+			if variant.name == "verified" {
+				if err != nil || size != 18 {
+					t.Fatalf("metadata size = %d, %v", size, err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "digest mismatch") {
+				t.Fatalf("expected manifest verification failure, got %d, %v", size, err)
+			}
+		})
+	}
+}

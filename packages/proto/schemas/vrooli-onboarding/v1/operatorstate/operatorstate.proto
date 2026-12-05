@@ -130,6 +130,8 @@ message DegradedAcknowledgement {
 message Session {
   optional int32 step = 1;
   optional string step_id = 2;
+  // Monotonic stable step ID retained when the active pointer moves backward.
+  optional string furthest_step_id = 3;
 }
 
 message Notifications {

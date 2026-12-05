@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file system-monitor/v1/reports/reports.proto.
  */
 export const file_system_monitor_v1_reports_reports: GenFile = /*@__PURE__*/
-  fileDesc("CidzeXN0ZW0tbW9uaXRvci92MS9yZXBvcnRzL3JlcG9ydHMucHJvdG8SIHZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzIpgDCgxTeXN0ZW1SZXBvcnQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHBlcmlvZF9zdGFydBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoHc3VtbWFyeRgGIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydFN1bW1hcnkSQAoHbWV0cmljcxgHIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydE1ldHJpY3MSPQoGYWxlcnRzGAggAygLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuUmVwb3J0QWxlcnQSFwoPcmVjb21tZW5kYXRpb25zGAkgAygJIo4BCg1SZXBvcnRTdW1tYXJ5EhQKDHRvdGFsX2FsZXJ0cxgBIAEoBRIVCg1hdmdfY3B1X3VzYWdlGAIgASgBEhgKEGF2Z19tZW1vcnlfdXNhZ2UYAyABKAESGwoTbWF4X3RjcF9jb25uZWN0aW9ucxgEIAEoBRIZChF1cHRpbWVfcGVyY2VudGFnZRgFIAEoASJjCg1SZXBvcnRNZXRyaWNzEhEKCWNwdV90cmVuZBgBIAMoARIUCgxtZW1vcnlfdHJlbmQYAiADKAESFQoNbmV0d29ya190cmVuZBgDIAMoARISCgp0aW1lc3RhbXBzGAQgAygJIoMBCgtSZXBvcnRBbGVydBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNldmVyaXR5GAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEg8KB21lc3NhZ2UYBCABKAkSEAoIcmVzb2x2ZWQYBSABKAgikAUKFEVuaGFuY2VkU3lzdGVtUmVwb3J0EhEKCXJlcG9ydF9pZBgBIAEoCRITCgtyZXBvcnRfdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkUKCnRpbWVfcmFuZ2UYBCABKAsyMS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5SZXBvcnRUaW1lUmFuZ2USFwoPYWN0dWFsX2R1cmF0aW9uGAUgASgJEhoKEmRhdGVfcmFuZ2VfZGlzcGxheRgGIAEoCRJVChFleGVjdXRpdmVfc3VtbWFyeRgHIAEoCzI6LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRJKCgtwZXJmb3JtYW5jZRgIIAEoCzI1LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlBlcmZvcm1hbmNlQW5hbHlzaXMSNwoGdHJlbmRzGAkgAygLMicudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVHJlbmQSFwoPcmVjb21tZW5kYXRpb25zGAogAygJEhIKCmhpZ2hsaWdodHMYCyADKAkSFQoNbWV0cmljc19jb3VudBgMIAEoBRIUCgxhbGVydHNfY291bnQYDSABKAUSHAoUaW52ZXN0aWdhdGlvbnNfY291bnQYDiABKAUSTgoPb3duZXJfcmVzb3VyY2VzGA8gASgLMjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJlcG9ydCLRBAoTT3duZXJSZXNvdXJjZVJlcG9ydBIwCgx3aW5kb3dfc3RhcnQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCndpbmRvd19lbmQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGNvbXBsZXRlGAMgASgIEhwKFGF0dHJpYnV0aW9uX2NvbXBsZXRlGAQgASgIEh8KF3JldHVybmVkX3Byb2Nlc3NfZ3JvdXBzGAUgASgFEkYKBm93bmVycxgGIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EjkKFXNhbXBsZV9jb3ZlcmFnZV9zdGFydBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNwoTc2FtcGxlX2NvdmVyYWdlX2VuZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWc3dhcF9jb3ZlcmFnZV9jb21wbGV0ZRgJIAEoCBIdChVzd2FwX21lYXN1cmVkX3NhbXBsZXMYCiABKAMSHAoUc3dhcF91bmtub3duX3NhbXBsZXMYCyABKAMSNwoTc3dhcF9jb3ZlcmFnZV9zdGFydBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRc3dhcF9jb3ZlcmFnZV9lbmQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIooCChRPd25lclJlc291cmNlU3VtbWFyeRINCgVvd25lchgBIAEoCRIWCg5wcm9jZXNzX2dyb3VwcxgCIAEoBRIPCgdzYW1wbGVzGAMgASgDEhIKCmNvcmVfaG91cnMYBCABKAESIAoYbWVhbl9yc3NfZ2liX3Byb2Nlc3Nfc3VtGAUgASgBEiEKGW1lYW5fc3dhcF9naWJfcHJvY2Vzc19zdW0YBiABKAESJAoccGVha19zaW5nbGVfcHJvY2Vzc192cmFtX2dpYhgHIAEoARIdChVzd2FwX21lYXN1cmVkX3NhbXBsZXMYCCABKAMSHAoUc3dhcF91bmtub3duX3NhbXBsZXMYCSABKAMibwoPUmVwb3J0VGltZVJhbmdlEi4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ8ChhFbmhhbmNlZEV4ZWN1dGl2ZVN1bW1hcnkSFgoOb3ZlcmFsbF9oZWFsdGgYASABKAkSFAoMa2V5X2ZpbmRpbmdzGAIgAygJEhgKEHRpbWVfZGVzY3JpcHRpb24YAyABKAkSGAoQbWV0cmljc19hbmFseXplZBgEIAEoBSKkAQoTUGVyZm9ybWFuY2VBbmFseXNpcxI6CgNjcHUYASABKAsyLS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5NZXRyaWNTdGF0cxI9CgZtZW1vcnkYAiABKAsyLS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5NZXRyaWNTdGF0cxISCgp0aW1lX3JhbmdlGAMgASgJIroBCgtNZXRyaWNTdGF0cxIPCgdhdmVyYWdlGAEgASgBEgsKA21pbhgCIAEoARILCgNtYXgYAyABKAESDwoHc3RkX2RldhgEIAEoARISCgpwZWFrX3ZhbHVlGAUgASgBEi0KCXBlYWtfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIbWluX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlAKBVRyZW5kEgwKBG5hbWUYASABKAkSEQoJZGlyZWN0aW9uGAIgASgJEg4KBmNoYW5nZRgDIAEoARIWCg5jaGFuZ2VfcGVyY2VudBgEIAEoASIlChVHZW5lcmF0ZVJlcG9ydFJlcXVlc3QSDAoEdHlwZRgBIAEoCSJgChZHZW5lcmF0ZVJlcG9ydFJlc3BvbnNlEkYKBnJlcG9ydBgBIAEoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkU3lzdGVtUmVwb3J0IhQKEkxpc3RSZXBvcnRzUmVxdWVzdCJtChNMaXN0UmVwb3J0c1Jlc3BvbnNlEkcKB3JlcG9ydHMYASADKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydBINCgVjb3VudBgCIAEoBSIeChBHZXRSZXBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJIlsKEUdldFJlcG9ydFJlc3BvbnNlEkYKBnJlcG9ydBgBIAEoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkU3lzdGVtUmVwb3J0MuYDCg5SZXBvcnRzU2VydmljZRKoAQoOR2VuZXJhdGVSZXBvcnQSNy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5HZW5lcmF0ZVJlcG9ydFJlcXVlc3QaOC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5HZW5lcmF0ZVJlcG9ydFJlc3BvbnNlIiOC0+STAh06ASoiGC9hcGkvdjEvcmVwb3J0cy9nZW5lcmF0ZRKTAQoLTGlzdFJlcG9ydHMSNC52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5MaXN0UmVwb3J0c1JlcXVlc3QaNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5MaXN0UmVwb3J0c1Jlc3BvbnNlIheC0+STAhESDy9hcGkvdjEvcmVwb3J0cxKSAQoJR2V0UmVwb3J0EjIudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2V0UmVwb3J0UmVxdWVzdBozLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkdldFJlcG9ydFJlc3BvbnNlIhyC0+STAhYSFC9hcGkvdjEvcmVwb3J0cy97aWR9QlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc3lzdGVtLW1vbml0b3IvdjEvcmVwb3J0cztyZXBvcnRzYgZwcm90bzM", [file_google_api_annotations, file_google_protobuf_timestamp]);
+  fileDesc("CidzeXN0ZW0tbW9uaXRvci92MS9yZXBvcnRzL3JlcG9ydHMucHJvdG8SIHZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzIpgDCgxTeXN0ZW1SZXBvcnQSCgoCaWQYASABKAkSDAoEdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHBlcmlvZF9zdGFydBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcGVyaW9kX2VuZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoHc3VtbWFyeRgGIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydFN1bW1hcnkSQAoHbWV0cmljcxgHIAEoCzIvLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlJlcG9ydE1ldHJpY3MSPQoGYWxlcnRzGAggAygLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuUmVwb3J0QWxlcnQSFwoPcmVjb21tZW5kYXRpb25zGAkgAygJIo4BCg1SZXBvcnRTdW1tYXJ5EhQKDHRvdGFsX2FsZXJ0cxgBIAEoBRIVCg1hdmdfY3B1X3VzYWdlGAIgASgBEhgKEGF2Z19tZW1vcnlfdXNhZ2UYAyABKAESGwoTbWF4X3RjcF9jb25uZWN0aW9ucxgEIAEoBRIZChF1cHRpbWVfcGVyY2VudGFnZRgFIAEoASJjCg1SZXBvcnRNZXRyaWNzEhEKCWNwdV90cmVuZBgBIAMoARIUCgxtZW1vcnlfdHJlbmQYAiADKAESFQoNbmV0d29ya190cmVuZBgDIAMoARISCgp0aW1lc3RhbXBzGAQgAygJIoMBCgtSZXBvcnRBbGVydBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCHNldmVyaXR5GAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEg8KB21lc3NhZ2UYBCABKAkSEAoIcmVzb2x2ZWQYBSABKAgiqwYKFEVuaGFuY2VkU3lzdGVtUmVwb3J0EhEKCXJlcG9ydF9pZBgBIAEoCRITCgtyZXBvcnRfdHlwZRgCIAEoCRIwCgxnZW5lcmF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkUKCnRpbWVfcmFuZ2UYBCABKAsyMS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5SZXBvcnRUaW1lUmFuZ2USFwoPYWN0dWFsX2R1cmF0aW9uGAUgASgJEhoKEmRhdGVfcmFuZ2VfZGlzcGxheRgGIAEoCRJVChFleGVjdXRpdmVfc3VtbWFyeRgHIAEoCzI6LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRJKCgtwZXJmb3JtYW5jZRgIIAEoCzI1LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLlBlcmZvcm1hbmNlQW5hbHlzaXMSNwoGdHJlbmRzGAkgAygLMicudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVHJlbmQSFwoPcmVjb21tZW5kYXRpb25zGAogAygJEhIKCmhpZ2hsaWdodHMYCyADKAkSFQoNbWV0cmljc19jb3VudBgMIAEoBRIUCgxhbGVydHNfY291bnQYDSABKAUSHAoUaW52ZXN0aWdhdGlvbnNfY291bnQYDiABKAUSTgoPb3duZXJfcmVzb3VyY2VzGA8gASgLMjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJlcG9ydBJLCgxjdXJyZW50X3ZyYW0YECABKAsyNS52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5DdXJyZW50VlJBTVNuYXBzaG90EkwKDmhvc3RfcmVzb3VyY2VzGBEgASgLMjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuSG9zdFJlc291cmNlV2luZG93IqIIChNPd25lclJlc291cmNlUmVwb3J0EjAKDHdpbmRvd19zdGFydBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKd2luZG93X2VuZBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoIY29tcGxldGUYAyABKAhIAIgBARIhChRhdHRyaWJ1dGlvbl9jb21wbGV0ZRgEIAEoCEgBiAEBEh8KF3JldHVybmVkX3Byb2Nlc3NfZ3JvdXBzGAUgASgFEkYKBm93bmVycxgGIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EjkKFXNhbXBsZV9jb3ZlcmFnZV9zdGFydBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNwoTc2FtcGxlX2NvdmVyYWdlX2VuZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIwoWc3dhcF9jb3ZlcmFnZV9jb21wbGV0ZRgJIAEoCEgCiAEBEiIKFXN3YXBfbWVhc3VyZWRfc2FtcGxlcxgKIAEoA0gDiAEBEiEKFHN3YXBfdW5rbm93bl9zYW1wbGVzGAsgASgDSASIAQESNwoTc3dhcF9jb3ZlcmFnZV9zdGFydBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRc3dhcF9jb3ZlcmFnZV9lbmQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkkKCHJhbmtpbmdzGA4gASgLMjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVJhbmtpbmdzElgKF3Vua25vd25fb3duZXJfYnJlYWtkb3duGA8gASgLMjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuVW5hdHRyaWJ1dGVkQnJlYWtkb3duEhMKC293bmVyX2NvdW50GBAgASgFEh0KEG93bmVyc190cnVuY2F0ZWQYESABKAhIBYgBARIWCg5pbnZlbnRvcnlfaGludBgSIAEoCRIYChBzZWxlY3Rpb25fbWV0aG9kGBMgASgJEiIKGnJhbmtpbmdfYXR0cmlidXRpb25fcG9saWN5GBQgASgJQgsKCV9jb21wbGV0ZUIXChVfYXR0cmlidXRpb25fY29tcGxldGVCGQoXX3N3YXBfY292ZXJhZ2VfY29tcGxldGVCGAoWX3N3YXBfbWVhc3VyZWRfc2FtcGxlc0IXChVfc3dhcF91bmtub3duX3NhbXBsZXNCEwoRX293bmVyc190cnVuY2F0ZWQitwMKFU93bmVyUmVzb3VyY2VSYW5raW5ncxJKCgpjb3JlX2hvdXJzGAEgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVN1bW1hcnkSRwoHcnNzX2dpYhgCIAMoCzI2LnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLk93bmVyUmVzb3VyY2VTdW1tYXJ5EkgKCHN3YXBfZ2liGAMgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuT3duZXJSZXNvdXJjZVN1bW1hcnkSIQoZY29yZV9ob3Vyc19wcm9jZXNzX2dyb3VwcxgEIAEoBRIaChJyc3NfcHJvY2Vzc19ncm91cHMYBSABKAUSGwoTc3dhcF9wcm9jZXNzX2dyb3VwcxgGIAEoBRIZChFjb3JlX2hvdXJzX2NhcHBlZBgHIAEoCBISCgpyc3NfY2FwcGVkGAggASgIEhMKC3N3YXBfY2FwcGVkGAkgASgIEh8KF3NlbGVjdGVkX3Byb2Nlc3NfZ3JvdXBzGAogASgFIowFChVVbmF0dHJpYnV0ZWRCcmVha2Rvd24SMQoNcmVjZW50X2N1dG9mZhgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoNcmVjZW50X2dyb3VwcxgCIAEoBUgAiAEBEhsKDnJlY2VudF9zYW1wbGVzGAMgASgDSAGIAQESHgoRcmVjZW50X2NvcmVfaG91cnMYBCABKAFIAogBARInChpyZWNlbnRfcnNzX2dpYl9wcm9jZXNzX3N1bRgFIAEoAUgDiAEBEigKG3JlY2VudF9zd2FwX2dpYl9wcm9jZXNzX3N1bRgGIAEoAUgEiAEBEhkKDG9sZGVyX2dyb3VwcxgHIAEoBUgFiAEBEhoKDW9sZGVyX3NhbXBsZXMYCCABKANIBogBARIdChBvbGRlcl9jb3JlX2hvdXJzGAkgASgBSAeIAQESJgoZb2xkZXJfcnNzX2dpYl9wcm9jZXNzX3N1bRgKIAEoAUgIiAEBEicKGm9sZGVyX3N3YXBfZ2liX3Byb2Nlc3Nfc3VtGAsgASgBSAmIAQFCEAoOX3JlY2VudF9ncm91cHNCEQoPX3JlY2VudF9zYW1wbGVzQhQKEl9yZWNlbnRfY29yZV9ob3Vyc0IdChtfcmVjZW50X3Jzc19naWJfcHJvY2Vzc19zdW1CHgocX3JlY2VudF9zd2FwX2dpYl9wcm9jZXNzX3N1bUIPCg1fb2xkZXJfZ3JvdXBzQhAKDl9vbGRlcl9zYW1wbGVzQhMKEV9vbGRlcl9jb3JlX2hvdXJzQhwKGl9vbGRlcl9yc3NfZ2liX3Byb2Nlc3Nfc3VtQh0KG19vbGRlcl9zd2FwX2dpYl9wcm9jZXNzX3N1bSK7BAoUT3duZXJSZXNvdXJjZVN1bW1hcnkSDQoFb3duZXIYASABKAkSFgoOcHJvY2Vzc19ncm91cHMYAiABKAUSDwoHc2FtcGxlcxgDIAEoAxIXCgpjb3JlX2hvdXJzGAQgASgBSACIAQESJQoYbWVhbl9yc3NfZ2liX3Byb2Nlc3Nfc3VtGAUgASgBSAGIAQESJgoZbWVhbl9zd2FwX2dpYl9wcm9jZXNzX3N1bRgGIAEoAUgCiAEBEikKHHBlYWtfc2luZ2xlX3Byb2Nlc3NfdnJhbV9naWIYByABKAFIA4gBARIiChVzd2FwX21lYXN1cmVkX3NhbXBsZXMYCCABKANIBIgBARIhChRzd2FwX3Vua25vd25fc2FtcGxlcxgJIAEoA0gFiAEBEhgKEGNwdV9tZXRyaWNfc3RhdGUYCiABKAkSGAoQcnNzX21ldHJpY19zdGF0ZRgLIAEoCRIZChFzd2FwX21ldHJpY19zdGF0ZRgMIAEoCRIkChxoaXN0b3JpY2FsX3ZyYW1fbWV0cmljX3N0YXRlGA0gASgJQg0KC19jb3JlX2hvdXJzQhsKGV9tZWFuX3Jzc19naWJfcHJvY2Vzc19zdW1CHAoaX21lYW5fc3dhcF9naWJfcHJvY2Vzc19zdW1CHwodX3BlYWtfc2luZ2xlX3Byb2Nlc3NfdnJhbV9naWJCGAoWX3N3YXBfbWVhc3VyZWRfc2FtcGxlc0IXChVfc3dhcF91bmtub3duX3NhbXBsZXMiwwgKEkhvc3RSZXNvdXJjZVdpbmRvdxIOCgZzdGF0dXMYASABKAkSMgoOY292ZXJhZ2Vfc3RhcnQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvdmVyYWdlX2VuZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMc2FtcGxlX2NvdW50GAQgASgFEiUKHWNvbXBhdGlibGVfd2l0aF9yZXBvcnRfd2luZG93GAUgASgIEhUKDW1lbW9yeV9zdGF0dXMYBiABKAkSIAoTdG90YWxfcmFtX3N0YXJ0X2dpYhgHIAEoAUgAiAEBEh4KEXRvdGFsX3JhbV9lbmRfZ2liGAggASgBSAGIAQESJAoXYXZhaWxhYmxlX3JhbV9zdGFydF9naWIYCSABKAFIAogBARIiChVhdmFpbGFibGVfcmFtX2VuZF9naWIYCiABKAFIA4gBARIiChVhdmFpbGFibGVfcmFtX21pbl9naWIYCyABKAFIBIgBARIiChVhdmFpbGFibGVfcmFtX21heF9naWIYDCABKAFIBYgBARIlChhhdmFpbGFibGVfcmFtX2NoYW5nZV9naWIYDSABKAFIBogBARITCgtzd2FwX3N0YXR1cxgOIAEoCRIhChRzd2FwX3RvdGFsX3N0YXJ0X2dpYhgPIAEoAUgHiAEBEh8KEnN3YXBfdG90YWxfZW5kX2dpYhgQIAEoAUgIiAEBEiAKE3N3YXBfdXNlZF9zdGFydF9naWIYESABKAFICYgBARIeChFzd2FwX3VzZWRfZW5kX2dpYhgSIAEoAUgKiAEBEh4KEXN3YXBfdXNlZF9taW5fZ2liGBMgASgBSAuIAQESHgoRc3dhcF91c2VkX21heF9naWIYFCABKAFIDIgBARIhChRzd2FwX3VzZWRfY2hhbmdlX2dpYhgVIAEoAUgNiAEBEhIKCnN3YXBfdHJlbmQYFiABKAlCFgoUX3RvdGFsX3JhbV9zdGFydF9naWJCFAoSX3RvdGFsX3JhbV9lbmRfZ2liQhoKGF9hdmFpbGFibGVfcmFtX3N0YXJ0X2dpYkIYChZfYXZhaWxhYmxlX3JhbV9lbmRfZ2liQhgKFl9hdmFpbGFibGVfcmFtX21pbl9naWJCGAoWX2F2YWlsYWJsZV9yYW1fbWF4X2dpYkIbChlfYXZhaWxhYmxlX3JhbV9jaGFuZ2VfZ2liQhcKFV9zd2FwX3RvdGFsX3N0YXJ0X2dpYkIVChNfc3dhcF90b3RhbF9lbmRfZ2liQhYKFF9zd2FwX3VzZWRfc3RhcnRfZ2liQhQKEl9zd2FwX3VzZWRfZW5kX2dpYkIUChJfc3dhcF91c2VkX21pbl9naWJCFAoSX3N3YXBfdXNlZF9tYXhfZ2liQhcKFV9zd2FwX3VzZWRfY2hhbmdlX2dpYiJvCg9SZXBvcnRUaW1lUmFuZ2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wInwKGEVuaGFuY2VkRXhlY3V0aXZlU3VtbWFyeRIWCg5vdmVyYWxsX2hlYWx0aBgBIAEoCRIUCgxrZXlfZmluZGluZ3MYAiADKAkSGAoQdGltZV9kZXNjcmlwdGlvbhgDIAEoCRIYChBtZXRyaWNzX2FuYWx5emVkGAQgASgFIqUCChNDdXJyZW50VlJBTVNuYXBzaG90Eg4KBnN0YXR1cxgBIAEoCRIvCgtvYnNlcnZlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRc2Vuc2luZ19hdmFpbGFibGUYAyABKAgSEAoId2FybmluZ3MYBCADKAkSRAoHZGV2aWNlcxgFIAMoCzIzLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkN1cnJlbnRWUkFNRGV2aWNlEkIKBmNsYWltcxgGIAMoCzIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkN1cnJlbnRWUkFNQ2xhaW0SFgoOaW50ZXJwcmV0YXRpb24YByABKAkihAEKEUN1cnJlbnRWUkFNRGV2aWNlEg0KBWluZGV4GAEgASgFEgwKBG5hbWUYAiABKAkSEwoLdG90YWxfYnl0ZXMYAyABKAMSEgoKdXNlZF9ieXRlcxgEIAEoAxISCgpmcmVlX2J5dGVzGAUgASgDEhUKDWNsYWltZWRfYnl0ZXMYBiABKAMiogEKEEN1cnJlbnRWUkFNQ2xhaW0SEgoKb3duZXJfa2luZBgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRIUCgxhbW91bnRfYnl0ZXMYAyABKAMSEQoJZ3B1X2luZGV4GAQgASgFEhcKD2dwdV9pbmRleF9rbm93bhgFIAEoCBIOCgZzdGF0dXMYBiABKAkSFgoOYWN0aXZpdHlfc3RhdGUYByABKAkipAEKE1BlcmZvcm1hbmNlQW5hbHlzaXMSOgoDY3B1GAEgASgLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTWV0cmljU3RhdHMSPQoGbWVtb3J5GAIgASgLMi0udnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTWV0cmljU3RhdHMSEgoKdGltZV9yYW5nZRgDIAEoCSK6AQoLTWV0cmljU3RhdHMSDwoHYXZlcmFnZRgBIAEoARILCgNtaW4YAiABKAESCwoDbWF4GAMgASgBEg8KB3N0ZF9kZXYYBCABKAESEgoKcGVha192YWx1ZRgFIAEoARItCglwZWFrX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCG1pbl90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQCgVUcmVuZBIMCgRuYW1lGAEgASgJEhEKCWRpcmVjdGlvbhgCIAEoCRIOCgZjaGFuZ2UYAyABKAESFgoOY2hhbmdlX3BlcmNlbnQYBCABKAEiJQoVR2VuZXJhdGVSZXBvcnRSZXF1ZXN0EgwKBHR5cGUYASABKAkiYAoWR2VuZXJhdGVSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydCIUChJMaXN0UmVwb3J0c1JlcXVlc3QibQoTTGlzdFJlcG9ydHNSZXNwb25zZRJHCgdyZXBvcnRzGAEgAygLMjYudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuRW5oYW5jZWRTeXN0ZW1SZXBvcnQSDQoFY291bnQYAiABKAUiHgoQR2V0UmVwb3J0UmVxdWVzdBIKCgJpZBgBIAEoCSJbChFHZXRSZXBvcnRSZXNwb25zZRJGCgZyZXBvcnQYASABKAsyNi52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5FbmhhbmNlZFN5c3RlbVJlcG9ydDLmAwoOUmVwb3J0c1NlcnZpY2USqAEKDkdlbmVyYXRlUmVwb3J0EjcudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXF1ZXN0GjgudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuR2VuZXJhdGVSZXBvcnRSZXNwb25zZSIjgtPkkwIdOgEqIhgvYXBpL3YxL3JlcG9ydHMvZ2VuZXJhdGUSkwEKC0xpc3RSZXBvcnRzEjQudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXF1ZXN0GjUudnJvb2xpLnN5c3RlbV9tb25pdG9yLnYxLnJlcG9ydHMuTGlzdFJlcG9ydHNSZXNwb25zZSIXgtPkkwIREg8vYXBpL3YxL3JlcG9ydHMSkgEKCUdldFJlcG9ydBIyLnZyb29saS5zeXN0ZW1fbW9uaXRvci52MS5yZXBvcnRzLkdldFJlcG9ydFJlcXVlc3QaMy52cm9vbGkuc3lzdGVtX21vbml0b3IudjEucmVwb3J0cy5HZXRSZXBvcnRSZXNwb25zZSIcgtPkkwIWEhQvYXBpL3YxL3JlcG9ydHMve2lkfUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3N5c3RlbS1tb25pdG9yL3YxL3JlcG9ydHM7cmVwb3J0c2IGcHJvdG8z", [file_google_api_annotations, file_google_protobuf_timestamp]);
 
 /**
  * SystemReport represents a periodic system analysis report.
@@ -342,6 +342,21 @@ export type EnhancedSystemReport = Message<"vrooli.system_monitor.v1.reports.Enh
    * @generated from field: vrooli.system_monitor.v1.reports.OwnerResourceReport owner_resources = 15;
    */
   ownerResources?: OwnerResourceReport | undefined;
+
+  /**
+   * Current device use and claim reservations captured when the report is generated.
+   * This is a separate snapshot and is not historical VRAM attribution.
+   *
+   * @generated from field: vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot current_vram = 16;
+   */
+  currentVram?: CurrentVRAMSnapshot | undefined;
+
+  /**
+   * Host-wide RAM headroom and swap over the compatible retained memory window.
+   *
+   * @generated from field: vrooli.system_monitor.v1.reports.HostResourceWindow host_resources = 17;
+   */
+  hostResources?: HostResourceWindow | undefined;
 };
 
 /**
@@ -372,26 +387,27 @@ export type OwnerResourceReport = Message<"vrooli.system_monitor.v1.reports.Owne
   /**
    * False when no samples, window-edge coverage gaps, or a saturated group cap were observed.
    *
-   * @generated from field: bool complete = 3;
+   * @generated from field: optional bool complete = 3;
    */
-  complete: boolean;
+  complete?: boolean | undefined;
 
   /**
    * False when at least one process group has no known owner.
    *
-   * @generated from field: bool attribution_complete = 4;
+   * @generated from field: optional bool attribution_complete = 4;
    */
-  attributionComplete: boolean;
+  attributionComplete?: boolean | undefined;
 
   /**
-   * Number of process groups returned by the bounded source query.
+   * Unique process groups in the union of the bounded CPU, RSS and swap query cohorts.
    *
    * @generated from field: int32 returned_process_groups = 5;
    */
   returnedProcessGroups: number;
 
   /**
-   * Per-owner totals and sample means.
+   * Concise top-core-hour owner view. Rankings contain the top owners per metric;
+   * the full bounded timeline inventory remains available through the CLI hint.
    *
    * @generated from field: repeated vrooli.system_monitor.v1.reports.OwnerResourceSummary owners = 6;
    */
@@ -412,19 +428,19 @@ export type OwnerResourceReport = Message<"vrooli.system_monitor.v1.reports.Owne
   /**
    * Swap reporting is complete only when every returned process sample had a measured swap value and both window edges are covered.
    *
-   * @generated from field: bool swap_coverage_complete = 9;
+   * @generated from field: optional bool swap_coverage_complete = 9;
    */
-  swapCoverageComplete: boolean;
+  swapCoverageComplete?: boolean | undefined;
 
   /**
-   * @generated from field: int64 swap_measured_samples = 10;
+   * @generated from field: optional int64 swap_measured_samples = 10;
    */
-  swapMeasuredSamples: bigint;
+  swapMeasuredSamples?: bigint | undefined;
 
   /**
-   * @generated from field: int64 swap_unknown_samples = 11;
+   * @generated from field: optional int64 swap_unknown_samples = 11;
    */
-  swapUnknownSamples: bigint;
+  swapUnknownSamples?: bigint | undefined;
 
   /**
    * @generated from field: google.protobuf.Timestamp swap_coverage_start = 12;
@@ -435,6 +451,45 @@ export type OwnerResourceReport = Message<"vrooli.system_monitor.v1.reports.Owne
    * @generated from field: google.protobuf.Timestamp swap_coverage_end = 13;
    */
   swapCoverageEnd?: Timestamp | undefined;
+
+  /**
+   * Independent owner rankings over the selected process groups.
+   *
+   * @generated from field: vrooli.system_monitor.v1.reports.OwnerResourceRankings rankings = 14;
+   */
+  rankings?: OwnerResourceRankings | undefined;
+
+  /**
+   * Unknown-owner process groups split by whether their last sample was in the final 15 minutes.
+   *
+   * @generated from field: vrooli.system_monitor.v1.reports.UnattributedBreakdown unknown_owner_breakdown = 15;
+   */
+  unknownOwnerBreakdown?: UnattributedBreakdown | undefined;
+
+  /**
+   * @generated from field: int32 owner_count = 16;
+   */
+  ownerCount: number;
+
+  /**
+   * @generated from field: optional bool owners_truncated = 17;
+   */
+  ownersTruncated?: boolean | undefined;
+
+  /**
+   * @generated from field: string inventory_hint = 18;
+   */
+  inventoryHint: string;
+
+  /**
+   * @generated from field: string selection_method = 19;
+   */
+  selectionMethod: string;
+
+  /**
+   * @generated from field: string ranking_attribution_policy = 20;
+   */
+  rankingAttributionPolicy: string;
 };
 
 /**
@@ -443,6 +498,139 @@ export type OwnerResourceReport = Message<"vrooli.system_monitor.v1.reports.Owne
  */
 export const OwnerResourceReportSchema: GenMessage<OwnerResourceReport> = /*@__PURE__*/
   messageDesc(file_system_monitor_v1_reports_reports, 5);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.OwnerResourceRankings
+ */
+export type OwnerResourceRankings = Message<"vrooli.system_monitor.v1.reports.OwnerResourceRankings"> & {
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.OwnerResourceSummary core_hours = 1;
+   */
+  coreHours: OwnerResourceSummary[];
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.OwnerResourceSummary rss_gib = 2;
+   */
+  rssGib: OwnerResourceSummary[];
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.OwnerResourceSummary swap_gib = 3;
+   */
+  swapGib: OwnerResourceSummary[];
+
+  /**
+   * Sizes of the independently bounded input queries, not the ranking cohorts.
+   *
+   * @generated from field: int32 core_hours_process_groups = 4;
+   */
+  coreHoursProcessGroups: number;
+
+  /**
+   * @generated from field: int32 rss_process_groups = 5;
+   */
+  rssProcessGroups: number;
+
+  /**
+   * @generated from field: int32 swap_process_groups = 6;
+   */
+  swapProcessGroups: number;
+
+  /**
+   * @generated from field: bool core_hours_capped = 7;
+   */
+  coreHoursCapped: boolean;
+
+  /**
+   * @generated from field: bool rss_capped = 8;
+   */
+  rssCapped: boolean;
+
+  /**
+   * @generated from field: bool swap_capped = 9;
+   */
+  swapCapped: boolean;
+
+  /**
+   * Every ranking is computed over this same selected union, excluding unknown owners.
+   *
+   * @generated from field: int32 selected_process_groups = 10;
+   */
+  selectedProcessGroups: number;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.OwnerResourceRankings.
+ * Use `create(OwnerResourceRankingsSchema)` to create a new message.
+ */
+export const OwnerResourceRankingsSchema: GenMessage<OwnerResourceRankings> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 6);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.UnattributedBreakdown
+ */
+export type UnattributedBreakdown = Message<"vrooli.system_monitor.v1.reports.UnattributedBreakdown"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp recent_cutoff = 1;
+   */
+  recentCutoff?: Timestamp | undefined;
+
+  /**
+   * @generated from field: optional int32 recent_groups = 2;
+   */
+  recentGroups?: number | undefined;
+
+  /**
+   * @generated from field: optional int64 recent_samples = 3;
+   */
+  recentSamples?: bigint | undefined;
+
+  /**
+   * @generated from field: optional double recent_core_hours = 4;
+   */
+  recentCoreHours?: number | undefined;
+
+  /**
+   * @generated from field: optional double recent_rss_gib_process_sum = 5;
+   */
+  recentRssGibProcessSum?: number | undefined;
+
+  /**
+   * @generated from field: optional double recent_swap_gib_process_sum = 6;
+   */
+  recentSwapGibProcessSum?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 older_groups = 7;
+   */
+  olderGroups?: number | undefined;
+
+  /**
+   * @generated from field: optional int64 older_samples = 8;
+   */
+  olderSamples?: bigint | undefined;
+
+  /**
+   * @generated from field: optional double older_core_hours = 9;
+   */
+  olderCoreHours?: number | undefined;
+
+  /**
+   * @generated from field: optional double older_rss_gib_process_sum = 10;
+   */
+  olderRssGibProcessSum?: number | undefined;
+
+  /**
+   * @generated from field: optional double older_swap_gib_process_sum = 11;
+   */
+  olderSwapGibProcessSum?: number | undefined;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.UnattributedBreakdown.
+ * Use `create(UnattributedBreakdownSchema)` to create a new message.
+ */
+export const UnattributedBreakdownSchema: GenMessage<UnattributedBreakdown> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 7);
 
 /**
  * OwnerResourceSummary is a process-group aggregate. Memory values are sums of
@@ -467,34 +655,54 @@ export type OwnerResourceSummary = Message<"vrooli.system_monitor.v1.reports.Own
   samples: bigint;
 
   /**
-   * @generated from field: double core_hours = 4;
+   * @generated from field: optional double core_hours = 4;
    */
-  coreHours: number;
+  coreHours?: number | undefined;
 
   /**
-   * @generated from field: double mean_rss_gib_process_sum = 5;
+   * @generated from field: optional double mean_rss_gib_process_sum = 5;
    */
-  meanRssGibProcessSum: number;
+  meanRssGibProcessSum?: number | undefined;
 
   /**
-   * @generated from field: double mean_swap_gib_process_sum = 6;
+   * @generated from field: optional double mean_swap_gib_process_sum = 6;
    */
-  meanSwapGibProcessSum: number;
+  meanSwapGibProcessSum?: number | undefined;
 
   /**
-   * @generated from field: double peak_single_process_vram_gib = 7;
+   * @generated from field: optional double peak_single_process_vram_gib = 7;
    */
-  peakSingleProcessVramGib: number;
+  peakSingleProcessVramGib?: number | undefined;
 
   /**
-   * @generated from field: int64 swap_measured_samples = 8;
+   * @generated from field: optional int64 swap_measured_samples = 8;
    */
-  swapMeasuredSamples: bigint;
+  swapMeasuredSamples?: bigint | undefined;
 
   /**
-   * @generated from field: int64 swap_unknown_samples = 9;
+   * @generated from field: optional int64 swap_unknown_samples = 9;
    */
-  swapUnknownSamples: bigint;
+  swapUnknownSamples?: bigint | undefined;
+
+  /**
+   * @generated from field: string cpu_metric_state = 10;
+   */
+  cpuMetricState: string;
+
+  /**
+   * @generated from field: string rss_metric_state = 11;
+   */
+  rssMetricState: string;
+
+  /**
+   * @generated from field: string swap_metric_state = 12;
+   */
+  swapMetricState: string;
+
+  /**
+   * @generated from field: string historical_vram_metric_state = 13;
+   */
+  historicalVramMetricState: string;
 };
 
 /**
@@ -502,7 +710,133 @@ export type OwnerResourceSummary = Message<"vrooli.system_monitor.v1.reports.Own
  * Use `create(OwnerResourceSummarySchema)` to create a new message.
  */
 export const OwnerResourceSummarySchema: GenMessage<OwnerResourceSummary> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 6);
+  messageDesc(file_system_monitor_v1_reports_reports, 8);
+
+/**
+ * HostResourceWindow reports observed whole-host memory over its actual sample
+ * coverage. Headroom and swap values are GiB and are compatible only when the
+ * coverage reaches both report-window edges.
+ *
+ * @generated from message vrooli.system_monitor.v1.reports.HostResourceWindow
+ */
+export type HostResourceWindow = Message<"vrooli.system_monitor.v1.reports.HostResourceWindow"> & {
+  /**
+   * @generated from field: string status = 1;
+   */
+  status: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp coverage_start = 2;
+   */
+  coverageStart?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp coverage_end = 3;
+   */
+  coverageEnd?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 sample_count = 4;
+   */
+  sampleCount: number;
+
+  /**
+   * @generated from field: bool compatible_with_report_window = 5;
+   */
+  compatibleWithReportWindow: boolean;
+
+  /**
+   * @generated from field: string memory_status = 6;
+   */
+  memoryStatus: string;
+
+  /**
+   * @generated from field: optional double total_ram_start_gib = 7;
+   */
+  totalRamStartGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double total_ram_end_gib = 8;
+   */
+  totalRamEndGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double available_ram_start_gib = 9;
+   */
+  availableRamStartGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double available_ram_end_gib = 10;
+   */
+  availableRamEndGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double available_ram_min_gib = 11;
+   */
+  availableRamMinGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double available_ram_max_gib = 12;
+   */
+  availableRamMaxGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double available_ram_change_gib = 13;
+   */
+  availableRamChangeGib?: number | undefined;
+
+  /**
+   * @generated from field: string swap_status = 14;
+   */
+  swapStatus: string;
+
+  /**
+   * @generated from field: optional double swap_total_start_gib = 15;
+   */
+  swapTotalStartGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_total_end_gib = 16;
+   */
+  swapTotalEndGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_used_start_gib = 17;
+   */
+  swapUsedStartGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_used_end_gib = 18;
+   */
+  swapUsedEndGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_used_min_gib = 19;
+   */
+  swapUsedMinGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_used_max_gib = 20;
+   */
+  swapUsedMaxGib?: number | undefined;
+
+  /**
+   * @generated from field: optional double swap_used_change_gib = 21;
+   */
+  swapUsedChangeGib?: number | undefined;
+
+  /**
+   * @generated from field: string swap_trend = 22;
+   */
+  swapTrend: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.HostResourceWindow.
+ * Use `create(HostResourceWindowSchema)` to create a new message.
+ */
+export const HostResourceWindowSchema: GenMessage<HostResourceWindow> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 9);
 
 /**
  * ReportTimeRange defines start and end for a report period.
@@ -530,7 +864,7 @@ export type ReportTimeRange = Message<"vrooli.system_monitor.v1.reports.ReportTi
  * Use `create(ReportTimeRangeSchema)` to create a new message.
  */
 export const ReportTimeRangeSchema: GenMessage<ReportTimeRange> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 7);
+  messageDesc(file_system_monitor_v1_reports_reports, 10);
 
 /**
  * EnhancedExecutiveSummary provides a high-level overview.
@@ -572,7 +906,145 @@ export type EnhancedExecutiveSummary = Message<"vrooli.system_monitor.v1.reports
  * Use `create(EnhancedExecutiveSummarySchema)` to create a new message.
  */
 export const EnhancedExecutiveSummarySchema: GenMessage<EnhancedExecutiveSummary> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 8);
+  messageDesc(file_system_monitor_v1_reports_reports, 11);
+
+/**
+ * CurrentVRAMSnapshot keeps measured device use separate from claim reservations.
+ *
+ * @generated from message vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot
+ */
+export type CurrentVRAMSnapshot = Message<"vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot"> & {
+  /**
+   * @generated from field: string status = 1;
+   */
+  status: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp observed_at = 2;
+   */
+  observedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool sensing_available = 3;
+   */
+  sensingAvailable: boolean;
+
+  /**
+   * @generated from field: repeated string warnings = 4;
+   */
+  warnings: string[];
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.CurrentVRAMDevice devices = 5;
+   */
+  devices: CurrentVRAMDevice[];
+
+  /**
+   * @generated from field: repeated vrooli.system_monitor.v1.reports.CurrentVRAMClaim claims = 6;
+   */
+  claims: CurrentVRAMClaim[];
+
+  /**
+   * @generated from field: string interpretation = 7;
+   */
+  interpretation: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot.
+ * Use `create(CurrentVRAMSnapshotSchema)` to create a new message.
+ */
+export const CurrentVRAMSnapshotSchema: GenMessage<CurrentVRAMSnapshot> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 12);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.CurrentVRAMDevice
+ */
+export type CurrentVRAMDevice = Message<"vrooli.system_monitor.v1.reports.CurrentVRAMDevice"> & {
+  /**
+   * @generated from field: int32 index = 1;
+   */
+  index: number;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 total_bytes = 3;
+   */
+  totalBytes: bigint;
+
+  /**
+   * @generated from field: int64 used_bytes = 4;
+   */
+  usedBytes: bigint;
+
+  /**
+   * @generated from field: int64 free_bytes = 5;
+   */
+  freeBytes: bigint;
+
+  /**
+   * @generated from field: int64 claimed_bytes = 6;
+   */
+  claimedBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.CurrentVRAMDevice.
+ * Use `create(CurrentVRAMDeviceSchema)` to create a new message.
+ */
+export const CurrentVRAMDeviceSchema: GenMessage<CurrentVRAMDevice> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 13);
+
+/**
+ * @generated from message vrooli.system_monitor.v1.reports.CurrentVRAMClaim
+ */
+export type CurrentVRAMClaim = Message<"vrooli.system_monitor.v1.reports.CurrentVRAMClaim"> & {
+  /**
+   * @generated from field: string owner_kind = 1;
+   */
+  ownerKind: string;
+
+  /**
+   * @generated from field: string owner_id = 2;
+   */
+  ownerId: string;
+
+  /**
+   * @generated from field: int64 amount_bytes = 3;
+   */
+  amountBytes: bigint;
+
+  /**
+   * @generated from field: int32 gpu_index = 4;
+   */
+  gpuIndex: number;
+
+  /**
+   * @generated from field: bool gpu_index_known = 5;
+   */
+  gpuIndexKnown: boolean;
+
+  /**
+   * @generated from field: string status = 6;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string activity_state = 7;
+   */
+  activityState: string;
+};
+
+/**
+ * Describes the message vrooli.system_monitor.v1.reports.CurrentVRAMClaim.
+ * Use `create(CurrentVRAMClaimSchema)` to create a new message.
+ */
+export const CurrentVRAMClaimSchema: GenMessage<CurrentVRAMClaim> = /*@__PURE__*/
+  messageDesc(file_system_monitor_v1_reports_reports, 14);
 
 /**
  * PerformanceAnalysis contains statistical analysis of performance metrics.
@@ -607,7 +1079,7 @@ export type PerformanceAnalysis = Message<"vrooli.system_monitor.v1.reports.Perf
  * Use `create(PerformanceAnalysisSchema)` to create a new message.
  */
 export const PerformanceAnalysisSchema: GenMessage<PerformanceAnalysis> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 9);
+  messageDesc(file_system_monitor_v1_reports_reports, 15);
 
 /**
  * MetricStats contains statistical values for a metric.
@@ -670,7 +1142,7 @@ export type MetricStats = Message<"vrooli.system_monitor.v1.reports.MetricStats"
  * Use `create(MetricStatsSchema)` to create a new message.
  */
 export const MetricStatsSchema: GenMessage<MetricStats> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 10);
+  messageDesc(file_system_monitor_v1_reports_reports, 16);
 
 /**
  * Trend represents a directional trend in a metric.
@@ -712,7 +1184,7 @@ export type Trend = Message<"vrooli.system_monitor.v1.reports.Trend"> & {
  * Use `create(TrendSchema)` to create a new message.
  */
 export const TrendSchema: GenMessage<Trend> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 11);
+  messageDesc(file_system_monitor_v1_reports_reports, 17);
 
 /**
  * GenerateReportRequest specifies the type of report to generate.
@@ -733,7 +1205,7 @@ export type GenerateReportRequest = Message<"vrooli.system_monitor.v1.reports.Ge
  * Use `create(GenerateReportRequestSchema)` to create a new message.
  */
 export const GenerateReportRequestSchema: GenMessage<GenerateReportRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 12);
+  messageDesc(file_system_monitor_v1_reports_reports, 18);
 
 /**
  * GenerateReportResponse returns the generated report.
@@ -754,7 +1226,7 @@ export type GenerateReportResponse = Message<"vrooli.system_monitor.v1.reports.G
  * Use `create(GenerateReportResponseSchema)` to create a new message.
  */
 export const GenerateReportResponseSchema: GenMessage<GenerateReportResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 13);
+  messageDesc(file_system_monitor_v1_reports_reports, 19);
 
 /**
  * ListReportsRequest is empty - no parameters needed.
@@ -769,7 +1241,7 @@ export type ListReportsRequest = Message<"vrooli.system_monitor.v1.reports.ListR
  * Use `create(ListReportsRequestSchema)` to create a new message.
  */
 export const ListReportsRequestSchema: GenMessage<ListReportsRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 14);
+  messageDesc(file_system_monitor_v1_reports_reports, 20);
 
 /**
  * ListReportsResponse returns available reports.
@@ -797,7 +1269,7 @@ export type ListReportsResponse = Message<"vrooli.system_monitor.v1.reports.List
  * Use `create(ListReportsResponseSchema)` to create a new message.
  */
 export const ListReportsResponseSchema: GenMessage<ListReportsResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 15);
+  messageDesc(file_system_monitor_v1_reports_reports, 21);
 
 /**
  * GetReportRequest retrieves a specific report.
@@ -818,7 +1290,7 @@ export type GetReportRequest = Message<"vrooli.system_monitor.v1.reports.GetRepo
  * Use `create(GetReportRequestSchema)` to create a new message.
  */
 export const GetReportRequestSchema: GenMessage<GetReportRequest> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 16);
+  messageDesc(file_system_monitor_v1_reports_reports, 22);
 
 /**
  * GetReportResponse returns a single report.
@@ -839,7 +1311,7 @@ export type GetReportResponse = Message<"vrooli.system_monitor.v1.reports.GetRep
  * Use `create(GetReportResponseSchema)` to create a new message.
  */
 export const GetReportResponseSchema: GenMessage<GetReportResponse> = /*@__PURE__*/
-  messageDesc(file_system_monitor_v1_reports_reports, 17);
+  messageDesc(file_system_monitor_v1_reports_reports, 23);
 
 /**
  * ReportsService provides the reports RPC surface.

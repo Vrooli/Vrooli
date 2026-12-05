@@ -218,7 +218,7 @@ func GradeSuite(ctx context.Context, searcher SuiteSearcher, suite TestSuite, po
 
 		cr.Outcome = GradeCase(resp.Results, c, policy)
 		cr.Referential = ClassifyExpectID(resp.Results, c, policy)
-		cr.ExpectedRank = ExpectedRank(resp.Results, c.ExpectIDs)
+		cr.ExpectedRank = expectedRank(resp.Results, c.ExpectIDs, c.ExpectedProviderID)
 		if len(resp.Results) > 0 {
 			cr.ObservedTopScore = resp.Results[0].Score
 		}
@@ -253,7 +253,7 @@ func GradeCase(results []SearchResult, c TestCase, policy ScoringPolicy) CaseOut
 	if !isPositiveCase(c) {
 		return CaseOutcomeNotGradeable
 	}
-	rank := ExpectedRank(results, c.ExpectIDs)
+	rank := expectedRank(results, c.ExpectIDs, c.ExpectedProviderID)
 	if rank == 0 || rank > effectiveGateK(c, policy) {
 		return CaseOutcomeMiss
 	}
@@ -273,7 +273,7 @@ func ClassifyExpectID(deepResults []SearchResult, c TestCase, policy ScoringPoli
 	if len(c.ExpectIDs) == 0 || c.ExpectNoStrongHit {
 		return ReferentialUnknown
 	}
-	rank := ExpectedRank(deepResults, c.ExpectIDs)
+	rank := expectedRank(deepResults, c.ExpectIDs, c.ExpectedProviderID)
 	if rank == 0 {
 		return ReferentialUnknown
 	}
@@ -303,6 +303,10 @@ func effectiveGateK(c TestCase, policy ScoringPolicy) int {
 // ExpectedRank returns the 1-based rank of the first matching expected id, or 0
 // when none is present.
 func ExpectedRank(results []SearchResult, ids []string) int {
+	return expectedRank(results, ids, "")
+}
+
+func expectedRank(results []SearchResult, ids []string, providerID string) int {
 	if len(ids) == 0 {
 		return 0
 	}
@@ -311,7 +315,7 @@ func ExpectedRank(results []SearchResult, ids []string) int {
 		want[id] = struct{}{}
 	}
 	for i, r := range results {
-		if _, ok := want[r.ID]; ok {
+		if _, ok := want[r.ID]; ok && (providerID == "" || r.ProviderID == providerID) {
 			return i + 1
 		}
 	}

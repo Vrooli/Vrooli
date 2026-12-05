@@ -43,6 +43,8 @@ const (
 	// FocusServiceResumeFocusProcedure is the fully-qualified name of the FocusService's ResumeFocus
 	// RPC.
 	FocusServiceResumeFocusProcedure = "/vrooli.personal_planner.v1.focus.FocusService/ResumeFocus"
+	// FocusServiceStartBreakProcedure is the fully-qualified name of the FocusService's StartBreak RPC.
+	FocusServiceStartBreakProcedure = "/vrooli.personal_planner.v1.focus.FocusService/StartBreak"
 	// FocusServiceEndFocusProcedure is the fully-qualified name of the FocusService's EndFocus RPC.
 	FocusServiceEndFocusProcedure = "/vrooli.personal_planner.v1.focus.FocusService/EndFocus"
 	// FocusServiceRecordManualActualProcedure is the fully-qualified name of the FocusService's
@@ -65,6 +67,7 @@ type FocusServiceClient interface {
 	StartFocus(context.Context, *connect.Request[focus.StartFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	PauseFocus(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	ResumeFocus(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
+	StartBreak(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	EndFocus(context.Context, *connect.Request[focus.EndFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	RecordManualActual(context.Context, *connect.Request[focus.RecordManualActualRequest]) (*connect.Response[focus.ActualResponse], error)
 	ListActuals(context.Context, *connect.Request[focus.ListActualsRequest]) (*connect.Response[focus.ListActualsResponse], error)
@@ -107,6 +110,12 @@ func NewFocusServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(focusServiceMethods.ByName("ResumeFocus")),
 			connect.WithClientOptions(opts...),
 		),
+		startBreak: connect.NewClient[focus.TransitionFocusRequest, focus.FocusSessionResponse](
+			httpClient,
+			baseURL+FocusServiceStartBreakProcedure,
+			connect.WithSchema(focusServiceMethods.ByName("StartBreak")),
+			connect.WithClientOptions(opts...),
+		),
 		endFocus: connect.NewClient[focus.EndFocusRequest, focus.FocusSessionResponse](
 			httpClient,
 			baseURL+FocusServiceEndFocusProcedure,
@@ -146,6 +155,7 @@ type focusServiceClient struct {
 	startFocus            *connect.Client[focus.StartFocusRequest, focus.FocusSessionResponse]
 	pauseFocus            *connect.Client[focus.TransitionFocusRequest, focus.FocusSessionResponse]
 	resumeFocus           *connect.Client[focus.TransitionFocusRequest, focus.FocusSessionResponse]
+	startBreak            *connect.Client[focus.TransitionFocusRequest, focus.FocusSessionResponse]
 	endFocus              *connect.Client[focus.EndFocusRequest, focus.FocusSessionResponse]
 	recordManualActual    *connect.Client[focus.RecordManualActualRequest, focus.ActualResponse]
 	listActuals           *connect.Client[focus.ListActualsRequest, focus.ListActualsResponse]
@@ -171,6 +181,11 @@ func (c *focusServiceClient) PauseFocus(ctx context.Context, req *connect.Reques
 // ResumeFocus calls vrooli.personal_planner.v1.focus.FocusService.ResumeFocus.
 func (c *focusServiceClient) ResumeFocus(ctx context.Context, req *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error) {
 	return c.resumeFocus.CallUnary(ctx, req)
+}
+
+// StartBreak calls vrooli.personal_planner.v1.focus.FocusService.StartBreak.
+func (c *focusServiceClient) StartBreak(ctx context.Context, req *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error) {
+	return c.startBreak.CallUnary(ctx, req)
 }
 
 // EndFocus calls vrooli.personal_planner.v1.focus.FocusService.EndFocus.
@@ -205,6 +220,7 @@ type FocusServiceHandler interface {
 	StartFocus(context.Context, *connect.Request[focus.StartFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	PauseFocus(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	ResumeFocus(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
+	StartBreak(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	EndFocus(context.Context, *connect.Request[focus.EndFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error)
 	RecordManualActual(context.Context, *connect.Request[focus.RecordManualActualRequest]) (*connect.Response[focus.ActualResponse], error)
 	ListActuals(context.Context, *connect.Request[focus.ListActualsRequest]) (*connect.Response[focus.ListActualsResponse], error)
@@ -241,6 +257,12 @@ func NewFocusServiceHandler(svc FocusServiceHandler, opts ...connect.HandlerOpti
 		FocusServiceResumeFocusProcedure,
 		svc.ResumeFocus,
 		connect.WithSchema(focusServiceMethods.ByName("ResumeFocus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	focusServiceStartBreakHandler := connect.NewUnaryHandler(
+		FocusServiceStartBreakProcedure,
+		svc.StartBreak,
+		connect.WithSchema(focusServiceMethods.ByName("StartBreak")),
 		connect.WithHandlerOptions(opts...),
 	)
 	focusServiceEndFocusHandler := connect.NewUnaryHandler(
@@ -283,6 +305,8 @@ func NewFocusServiceHandler(svc FocusServiceHandler, opts ...connect.HandlerOpti
 			focusServicePauseFocusHandler.ServeHTTP(w, r)
 		case FocusServiceResumeFocusProcedure:
 			focusServiceResumeFocusHandler.ServeHTTP(w, r)
+		case FocusServiceStartBreakProcedure:
+			focusServiceStartBreakHandler.ServeHTTP(w, r)
 		case FocusServiceEndFocusProcedure:
 			focusServiceEndFocusHandler.ServeHTTP(w, r)
 		case FocusServiceRecordManualActualProcedure:
@@ -316,6 +340,10 @@ func (UnimplementedFocusServiceHandler) PauseFocus(context.Context, *connect.Req
 
 func (UnimplementedFocusServiceHandler) ResumeFocus(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.focus.FocusService.ResumeFocus is not implemented"))
+}
+
+func (UnimplementedFocusServiceHandler) StartBreak(context.Context, *connect.Request[focus.TransitionFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.focus.FocusService.StartBreak is not implemented"))
 }
 
 func (UnimplementedFocusServiceHandler) EndFocus(context.Context, *connect.Request[focus.EndFocusRequest]) (*connect.Response[focus.FocusSessionResponse], error) {

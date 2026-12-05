@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -15,14 +17,68 @@ import (
 type EmbedRunner func(ctx context.Context, args []string, stdin []byte) ([]byte, error)
 
 type cliEmbedder struct {
-	bin   string
-	model string
-	role  string
-	run   EmbedRunner
+	expectedDigest string
+	pinnedRecipeID string
+	rejectOverflow bool
+	centeredWidth  int
+	dimensions     int
+	bin            string
+	model          string
+	role           string
+	run            EmbedRunner
 	// queryPrefix / docPrefix are the asymmetric task-instruction prefixes some
 	// embedding models require (see TaskPrefixesFor). Empty means symmetric.
 	queryPrefix string
 	docPrefix   string
+}
+
+// OllamaDimensionsProjection requests a reduced width from Ollama's embed API.
+const OllamaDimensionsProjection = "ollama-api-dimensions"
+
+// CenteredPrefix768Projection applies Nomic v1.5's centered projection to a
+// full-width vector before returning the requested number of coordinates.
+const CenteredPrefix768Projection = "centered-prefix-768-l2-v1"
+
+// RejectEmbeddingOverflow tells the Ollama runtime to reject oversized input.
+const RejectEmbeddingOverflow = "reject-overflow"
+
+// NewPinnedRecipeEmbedder applies the immutable recipe instructions and
+// requires the gateway to verify the model digest on each call.
+func NewPinnedRecipeEmbedder(recipe EmbeddingRecipe) (Embedder, error) {
+	input, err := recipe.Input()
+	if err != nil {
+		return nil, err
+	}
+	query, document := input.QueryInstruction, input.DocumentInstruction
+	if query == "none" {
+		query = ""
+	}
+	if document == "none" {
+		document = ""
+	}
+	var dimensions, centeredWidth int
+	switch input.Projection {
+	case "", "none":
+	case OllamaDimensionsProjection:
+		dimensions = input.Dimensions
+	case CenteredPrefix768Projection:
+		if input.Dimensions < 2 || input.Dimensions >= 768 {
+			return nil, fmt.Errorf("centered 768-coordinate projection requires an output width from 2 through 767")
+		}
+		centeredWidth = input.Dimensions
+	default:
+		return nil, fmt.Errorf("unsupported Ollama embedding projection %q", input.Projection)
+	}
+	rejectOverflow := input.Truncation == RejectEmbeddingOverflow
+	var pinnedRecipeID string
+	if rejectOverflow || centeredWidth != 0 {
+		pinnedRecipeID = recipe.ID()
+	}
+	return &cliEmbedder{
+		bin: defaultEmbedderBin, model: input.ModelID, run: runLocalCLI,
+		queryPrefix: query, docPrefix: document, expectedDigest: input.ArtifactSHA256, dimensions: dimensions,
+		pinnedRecipeID: pinnedRecipeID, rejectOverflow: rejectOverflow, centeredWidth: centeredWidth,
+	}, nil
 }
 
 const defaultEmbedderBin = "resource-ollama"
@@ -42,6 +98,12 @@ func TaskPrefixesFor(model string) (query, document string) {
 	switch {
 	case strings.Contains(m, "nomic-embed"):
 		return "search_query: ", "search_document: "
+	case m == "embeddinggemma:latest":
+		return "task: search result | query: ", "title: none | text: "
+	case m == "snowflake-arctic-embed:110m", m == "snowflake-arctic-embed:110m-m-fp16",
+		m == "snowflake-arctic-embed:137m", m == "snowflake-arctic-embed:137m-m-long-fp16":
+		// Snowflake's m and m-long model cards apply the instruction only to queries.
+		return "Represent this sentence for searching relevant passages: ", ""
 	default:
 		return "", ""
 	}
@@ -160,6 +222,7 @@ func runLocalCLI(ctx context.Context, args []string, stdin []byte) ([]byte, erro
 
 type cliEmbedResponse struct {
 	Embedding []float64 `json:"embedding"`
+	Truncated *bool     `json:"truncated"`
 }
 
 // Embed embeds text symmetrically (no task prefix). It is kept for the generic
@@ -189,10 +252,18 @@ func (e *cliEmbedder) embed(ctx context.Context, prefix, text string) ([]float64
 		role = DefaultEmbedRole
 	}
 	args := []string{e.bin, "gateway", "embed"}
-	if strings.TrimSpace(e.model) != "" && strings.TrimSpace(e.model) != DefaultEmbedModel {
+	if e.expectedDigest != "" {
+		args = append(args, "--model", e.model, "--expected-artifact-digest", e.expectedDigest, "--require-loopback")
+	} else if strings.TrimSpace(e.model) != "" && strings.TrimSpace(e.model) != DefaultEmbedModel {
 		args = append(args, "--model", e.model)
 	} else {
 		args = append(args, "--role", role)
+	}
+	if e.dimensions > 0 {
+		args = append(args, "--dimensions", strconv.Itoa(e.dimensions))
+	}
+	if e.rejectOverflow {
+		args = append(args, "--reject-overflow")
 	}
 	args = append(args, "--json", "--input-stdin")
 	out, err := e.run(ctx, args, []byte(prefix+text))
@@ -206,14 +277,49 @@ func (e *cliEmbedder) embed(ctx context.Context, prefix, text string) ([]float64
 	if len(decoded.Embedding) == 0 {
 		return nil, errors.New("embed response contained no vector")
 	}
+	if e.rejectOverflow && (decoded.Truncated == nil || *decoded.Truncated) {
+		return nil, errors.New("strict embedding response did not confirm an untruncated input")
+	}
+	if e.centeredWidth != 0 {
+		return centeredPrefix768(decoded.Embedding, e.centeredWidth)
+	}
 	return decoded.Embedding, nil
 }
 
-// EmbedRecipe reports the embedding recipe identity (RecipeEmbedder). It is
-// empty for a symmetric (no-prefix) embedder so legacy collections keep their
-// existing drift hashes; when task prefixes are active it folds the model + both
-// prefixes in, so adding prefixes forces a one-time corpus re-embed.
+func centeredPrefix768(vector []float64, width int) ([]float64, error) {
+	if len(vector) != 768 {
+		return nil, fmt.Errorf("centered projection received %d coordinates, want 768", len(vector))
+	}
+	origin := vector[0]
+	var meanOffset float64
+	for _, value := range vector {
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return nil, errors.New("centered projection received a non-finite coordinate")
+		}
+		meanOffset += value - origin
+	}
+	meanOffset /= float64(len(vector))
+	prefix := make([]float64, width)
+	var norm float64
+	for i := range prefix {
+		prefix[i] = (vector[i] - origin) - meanOffset
+		norm = math.Hypot(norm, prefix[i])
+	}
+	if norm == 0 || math.IsNaN(norm) || math.IsInf(norm, 0) {
+		return nil, errors.New("centered projection has an invalid norm")
+	}
+	for i := range prefix {
+		prefix[i] /= norm
+	}
+	return prefix, nil
+}
+
+// EmbedRecipe reports the immutable recipe ID for projected or strict recipes.
+// Existing embedders keep their prefix-based identity.
 func (e *cliEmbedder) EmbedRecipe() string {
+	if e.pinnedRecipeID != "" {
+		return e.pinnedRecipeID
+	}
 	if e.queryPrefix == "" && e.docPrefix == "" {
 		return ""
 	}

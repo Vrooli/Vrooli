@@ -2,8 +2,51 @@ package aisearch
 
 import (
 	"context"
+	"encoding/json"
+	"math"
+	"slices"
 	"testing"
 )
+
+func TestPinnedRecipeEmbedderCentersFullVectorBeforeProjection(t *testing.T) {
+	input := validEmbeddingRecipeInput()
+	input.ModelID = "nomic-embed-text:latest"
+	input.Projection = CenteredPrefix768Projection
+	input.Dimensions = 2
+	recipe, err := NewEmbeddingRecipe(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedder, err := NewPinnedRecipeEmbedder(recipe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli := embedder.(*cliEmbedder)
+	if cli.EmbedRecipe() != recipe.ID() {
+		t.Fatalf("projected embedding lacks canonical recipe identity")
+	}
+	full := make([]float64, 768)
+	full[0], full[1], full[2] = 3, -1, 2
+	cli.run = func(_ context.Context, args []string, _ []byte) ([]byte, error) {
+		if slices.Contains(args, "--dimensions") {
+			t.Fatalf("centered projection requires the full vector: %q", args)
+		}
+		return json.Marshal(cliEmbedResponse{Embedding: full})
+	}
+	vector, err := cli.EmbedQuery(t.Context(), "query")
+	mean := 4.0 / 768.0
+	a, b := 3-mean, -1-mean
+	norm := math.Hypot(a, b)
+	if err != nil || len(vector) != 2 || math.Abs(vector[0]-a/norm) > 1e-12 || math.Abs(vector[1]-b/norm) > 1e-12 {
+		t.Fatalf("centered prefix = %v, %v", vector, err)
+	}
+	if _, err := centeredPrefix768(full[:2], 2); err == nil {
+		t.Fatal("accepted an already projected vector")
+	}
+	if _, err := centeredPrefix768(make([]float64, 768), 2); err == nil {
+		t.Fatal("accepted a zero-norm projection")
+	}
+}
 
 const fixtureNomicEmbeddingModel = "fixture-nomic-embed-model:latest"
 
@@ -14,6 +57,12 @@ func TestTaskPrefixesFor(t *testing.T) {
 	}{
 		{fixtureNomicEmbeddingModel, "search_query: ", "search_document: "},
 		{"FIXTURE-NOMIC-EMBED-MODEL:latest", "search_query: ", "search_document: "},
+		{"snowflake-arctic-embed:110m", "Represent this sentence for searching relevant passages: ", ""},
+		{"snowflake-arctic-embed:110m-m-fp16", "Represent this sentence for searching relevant passages: ", ""},
+		{"snowflake-arctic-embed:137m", "Represent this sentence for searching relevant passages: ", ""},
+		{"SNOWFLAKE-ARCTIC-EMBED:137m-m-long-fp16", "Represent this sentence for searching relevant passages: ", ""},
+		{"snowflake-arctic-embed:latest", "", ""},
+		{"embeddinggemma:latest", "task: search result | query: ", "title: none | text: "},
 		{"mxbai-embed-large", "", ""},
 		{"", "", ""},
 	}
@@ -22,6 +71,18 @@ func TestTaskPrefixesFor(t *testing.T) {
 		if q != c.query || d != c.docpx {
 			t.Errorf("TaskPrefixesFor(%q) = (%q,%q); want (%q,%q)", c.model, q, d, c.query, c.docpx)
 		}
+	}
+}
+
+func TestArcticTaskPrefixChangesOptInRecipe(t *testing.T) {
+	cfg := Config{EmbedModel: "snowflake-arctic-embed:110m"}
+	if got := embedderRecipe(NewEmbedderForConfig(cfg)); got != "" {
+		t.Fatalf("default Arctic recipe = %q, want symmetric embedding", got)
+	}
+	cfg.EmbedTaskPrefix = true
+	want := "model=snowflake-arctic-embed:110m|q=Represent this sentence for searching relevant passages: |d="
+	if got := embedderRecipe(NewEmbedderForConfig(cfg)); got != want {
+		t.Fatalf("opt-in Arctic recipe = %q, want %q", got, want)
 	}
 }
 
@@ -125,5 +186,78 @@ func TestRoleHelpersFallBackToEmbed(t *testing.T) {
 	}
 	if e.calls != 2 {
 		t.Errorf("expected 2 fallback Embed calls, got %d", e.calls)
+	}
+}
+
+func TestPinnedRecipeEmbedderUsesExactGatewayIdentityAndInstructions(t *testing.T) {
+	input := validEmbeddingRecipeInput()
+	input.ModelID = "snowflake-arctic-embed:110m"
+	input.Dimensions = 256
+	input.Projection = OllamaDimensionsProjection
+	input.QueryInstruction = "Represent this sentence for searching relevant passages: "
+	input.DocumentInstruction = "none"
+	recipe, err := NewEmbeddingRecipe(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedder, err := NewPinnedRecipeEmbedder(recipe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli := embedder.(*cliEmbedder)
+	var seen []string
+	cli.run = func(_ context.Context, args []string, stdin []byte) ([]byte, error) {
+		want := []string{defaultEmbedderBin, "gateway", "embed", "--model", input.ModelID,
+			"--expected-artifact-digest", input.ArtifactSHA256, "--require-loopback", "--dimensions", "256", "--json", "--input-stdin"}
+		if !slices.Equal(args, want) {
+			t.Fatalf("gateway args = %q, want %q", args, want)
+		}
+		seen = append(seen, string(stdin))
+		return []byte(`{"embedding":[0.1]}`), nil
+	}
+	if _, err := cli.EmbedQuery(t.Context(), "query"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.EmbedDocument(t.Context(), "document"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{input.QueryInstruction + "query", "document"}; !slices.Equal(seen, want) {
+		t.Fatalf("gateway inputs = %q, want %q", seen, want)
+	}
+}
+
+func TestPinnedRecipeEmbedderRejectsUnconfirmedOverflowPolicy(t *testing.T) {
+	input := validEmbeddingRecipeInput()
+	input.Truncation = RejectEmbeddingOverflow
+	recipe, err := NewEmbeddingRecipe(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedder, err := NewPinnedRecipeEmbedder(recipe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli := embedder.(*cliEmbedder)
+	if cli.EmbedRecipe() != recipe.ID() {
+		t.Fatalf("strict embedder recipe = %q, want %q", cli.EmbedRecipe(), recipe.ID())
+	}
+	for _, tc := range []struct {
+		body string
+		want bool
+	}{
+		{`{"embedding":[0.1]}`, false},
+		{`{"embedding":[0.1],"truncated":true}`, false},
+		{`{"embedding":[0.1],"truncated":false}`, true},
+	} {
+		cli.run = func(_ context.Context, args []string, _ []byte) ([]byte, error) {
+			if !slices.Contains(args, "--reject-overflow") {
+				t.Fatalf("strict recipe omitted overflow rejection: %q", args)
+			}
+			return []byte(tc.body), nil
+		}
+		vector, err := cli.EmbedDocument(t.Context(), "document")
+		if (err == nil) != tc.want || (len(vector) > 0) != tc.want {
+			t.Fatalf("response %s returned vector %v, error %v", tc.body, vector, err)
+		}
 	}
 }

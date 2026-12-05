@@ -57,6 +57,9 @@ export type {
 export {
   experienceDataDir,
   experienceInjectionConfig,
+  isLoopbackAddress,
+  isTrustedLocalHost,
+  looksAutomated,
   experienceScenarioName,
   isLoopbackHost,
   readExperiencePolicy,

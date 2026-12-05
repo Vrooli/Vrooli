@@ -2,6 +2,52 @@ package aisearch
 
 import "testing"
 
+func TestRetargetProjectionReuseRequiresMatchingVerifiedSourceRecipe(t *testing.T) {
+	source := validEmbeddingRecipeInput()
+	source.Dimensions = 768
+	source.Truncation = RejectEmbeddingOverflow
+	source.Projection = "none"
+	target := source
+	target.Projection = CenteredPrefix768Projection
+	target.Dimensions = 512
+	metadata := func(input EmbeddingRecipeInput) EmbeddingMetadata {
+		t.Helper()
+		recipe, err := NewEmbeddingRecipe(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return EmbeddingMetadata{Role: "embedding.default", Model: input.ModelID, Dimensions: input.Dimensions,
+			RecipeID: recipe.ID(), RecipeCanonical: string(recipe.Canonical())}
+	}
+	newMeta := metadata(target)
+	for _, tc := range []struct {
+		name   string
+		change func(*EmbeddingRecipeInput)
+		want   bool
+	}{
+		{"exact source", nil, true},
+		{"different prefix", func(s *EmbeddingRecipeInput) { s.DocumentInstruction = "changed" }, false},
+		{"different overflow policy", func(s *EmbeddingRecipeInput) { s.Truncation = "truncate-tail" }, false},
+		{"quantized source", func(s *EmbeddingRecipeInput) { s.OutputQuantization = "int8" }, false},
+		{"unknown build", func(s *EmbeddingRecipeInput) { s.RuntimeBuild = "unverified" }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := source
+			if tc.change != nil {
+				tc.change(&input)
+			}
+			plan := PlanEmbeddingRetarget(metadata(input), newMeta, nil)
+			if plan.Compatibility != RetargetIncompatibleShape || plan.ProjectionReuse == nil || plan.ProjectionReuse.Compatible != tc.want {
+				t.Fatalf("projection preview: %+v, reuse=%+v", plan, plan.ProjectionReuse)
+			}
+		})
+	}
+	unknown := PlanEmbeddingRetarget(EmbeddingMetadata{Role: "embedding.default", Model: source.ModelID, Dimensions: 768}, newMeta, nil)
+	if unknown.ProjectionReuse == nil || unknown.ProjectionReuse.Compatible {
+		t.Fatalf("legacy generation without provenance can qualify for replay: %+v", unknown)
+	}
+}
+
 // TestPlanEmbeddingRetargetClassifiesIncompatibleShape [REQ:REQ-P1-018]
 func TestPlanEmbeddingRetargetClassifiesIncompatibleShape(t *testing.T) {
 	plan := PlanEmbeddingRetarget(

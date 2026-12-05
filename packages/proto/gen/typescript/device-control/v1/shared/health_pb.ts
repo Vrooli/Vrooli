@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file device-control/v1/shared/health.proto.
  */
 export const file_device_control_v1_shared_health: GenFile = /*@__PURE__*/
-  fileDesc("CiVkZXZpY2UtY29udHJvbC92MS9zaGFyZWQvaGVhbHRoLnByb3RvEh92cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc2hhcmVkIloKEERlcGVuZGVuY3lTdGF0dXMSEQoJY29ubmVjdGVkGAEgASgIEhIKCmxhdGVuY3lfbXMYAiABKAESDQoFZXJyb3IYAyABKAkSEAoIZGF0YWJhc2UYBCABKAkitQIKCFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJEhEKCXRpbWVzdGFtcBgDIAEoCRIRCglyZWFkaW5lc3MYBCABKAgSDwoHdmVyc2lvbhgFIAEoCRIWCg51cHRpbWVfc2Vjb25kcxgGIAEoARJRCgxkZXBlbmRlbmNpZXMYByADKAsyOy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc2hhcmVkLlJlc3BvbnNlLkRlcGVuZGVuY2llc0VudHJ5GmYKEURlcGVuZGVuY2llc0VudHJ5EgsKA2tleRgBIAEoCRJACgV2YWx1ZRgCIAEoCzIxLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5zaGFyZWQuRGVwZW5kZW5jeVN0YXR1czoCOAFCU1pRZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9kZXZpY2UtY29udHJvbC92MS9zaGFyZWQ7c2hhcmVkX3YxYgZwcm90bzM");
+  fileDesc("CiVkZXZpY2UtY29udHJvbC92MS9zaGFyZWQvaGVhbHRoLnByb3RvEh92cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc2hhcmVkIloKEERlcGVuZGVuY3lTdGF0dXMSEQoJY29ubmVjdGVkGAEgASgIEhIKCmxhdGVuY3lfbXMYAiABKAESDQoFZXJyb3IYAyABKAkSEAoIZGF0YWJhc2UYBCABKAkizAMKCFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIPCgdzZXJ2aWNlGAIgASgJEhEKCXRpbWVzdGFtcBgDIAEoCRIRCglyZWFkaW5lc3MYBCABKAgSDwoHdmVyc2lvbhgFIAEoCRIWCg51cHRpbWVfc2Vjb25kcxgGIAEoARJRCgxkZXBlbmRlbmNpZXMYByADKAsyOy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc2hhcmVkLlJlc3BvbnNlLkRlcGVuZGVuY2llc0VudHJ5EhYKDmJ1aWxkX2lkZW50aXR5GAggASgJEhoKEnJ1bnRpbWVfcmVsZWFzZV9pZBgJIAEoCRIkChxydW50aW1lX3JlbGVhc2Vfb3BlcmF0aW9uX2lkGAogASgJEhoKEnN0YXJ0X29wZXJhdGlvbl9pZBgLIAEoCRIfChdhcnRpZmFjdF9idWlsZF9pZGVudGl0eRgMIAEoCRpmChFEZXBlbmRlbmNpZXNFbnRyeRILCgNrZXkYASABKAkSQAoFdmFsdWUYAiABKAsyMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuc2hhcmVkLkRlcGVuZGVuY3lTdGF0dXM6AjgBQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGV2aWNlLWNvbnRyb2wvdjEvc2hhcmVkO3NoYXJlZF92MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.device_control.v1.shared.DependencyStatus
@@ -82,6 +82,31 @@ export type Response = Message<"vrooli.device_control.v1.shared.Response"> & {
    * @generated from field: map<string, vrooli.device_control.v1.shared.DependencyStatus> dependencies = 7;
    */
   dependencies: { [key: string]: DependencyStatus };
+
+  /**
+   * @generated from field: string build_identity = 8;
+   */
+  buildIdentity: string;
+
+  /**
+   * @generated from field: string runtime_release_id = 9;
+   */
+  runtimeReleaseId: string;
+
+  /**
+   * @generated from field: string runtime_release_operation_id = 10;
+   */
+  runtimeReleaseOperationId: string;
+
+  /**
+   * @generated from field: string start_operation_id = 11;
+   */
+  startOperationId: string;
+
+  /**
+   * @generated from field: string artifact_build_identity = 12;
+   */
+  artifactBuildIdentity: string;
 };
 
 /**

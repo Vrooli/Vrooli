@@ -37,6 +37,11 @@ describe('buildExperienceScriptTag', () => {
     expect(tag).toContain('data-labels="0"')
     expect(tag).toContain('data-performance="0"')
   })
+
+  it('marks a headless document as automation', () => {
+    const tag = buildExperienceScriptTag({ ...config, automation: true })
+    expect(tag).toContain('data-automation="1"')
+  })
 })
 
 describe('injectExperienceTelemetry', () => {

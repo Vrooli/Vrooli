@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file personal-planner/v1/focus/focus.proto.
  */
 export const file_personal_planner_v1_focus_focus: GenFile = /*@__PURE__*/
-  fileDesc("CiVwZXJzb25hbC1wbGFubmVyL3YxL2ZvY3VzL2ZvY3VzLnByb3RvEiB2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cyK7AQoGQWN0dWFsEgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRISCgpsb2NhbF9kYXRlGAQgASgJEhgKEHJlcG9ydGVkX21pbnV0ZXMYBSABKAMSEQoJY2VydGFpbnR5GAYgASgJEgwKBG5vdGUYByABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMSEAoIcmV2aXNpb24YCSABKAMijwEKGVJlY29yZE1hbnVhbEFjdHVhbFJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmxvY2FsX2RhdGUYAyABKAkSGAoQcmVwb3J0ZWRfbWludXRlcxgEIAEoAxIRCgljZXJ0YWludHkYBSABKAkSDAoEbm90ZRgGIAEoCSIoChJMaXN0QWN0dWFsc1JlcXVlc3QSEgoKbG9jYWxfZGF0ZRgBIAEoCSJQChNMaXN0QWN0dWFsc1Jlc3BvbnNlEjkKB2FjdHVhbHMYASADKAsyKC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5BY3R1YWwixAEKEEFjdHVhbENvcnJlY3Rpb24SCgoCaWQYASABKAkSEQoJYWN0dWFsX2lkGAIgASgJEhgKEHByZXZpb3VzX21pbnV0ZXMYAyABKAMSEwoLbmV3X21pbnV0ZXMYBCABKAMSGgoScHJldmlvdXNfY2VydGFpbnR5GAUgASgJEhUKDW5ld19jZXJ0YWludHkYBiABKAkSDgoGcmVhc29uGAcgASgJEh8KF2NyZWF0ZWRfYXRfdW5peF9zZWNvbmRzGAggASgDIlQKHExpc3RBY3R1YWxDb3JyZWN0aW9uc1JlcXVlc3QSEQoJYWN0dWFsX2lkGAEgASgJEhIKCmxvY2FsX2RhdGUYAiABKAkSDQoFbGltaXQYAyABKAUiaAodTGlzdEFjdHVhbENvcnJlY3Rpb25zUmVzcG9uc2USRwoLY29ycmVjdGlvbnMYASADKAsyMi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5BY3R1YWxDb3JyZWN0aW9uIngKFENvcnJlY3RBY3R1YWxSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDEhgKEHJlcG9ydGVkX21pbnV0ZXMYAyABKAMSEQoJY2VydGFpbnR5GAQgASgJEgwKBG5vdGUYBSABKAkiSgoOQWN0dWFsUmVzcG9uc2USOAoGYWN0dWFsGAEgASgLMigudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuQWN0dWFsIoQCCgxGb2N1c1Nlc3Npb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEgwKBG1vZGUYBCABKAkSDQoFc3RhdGUYBSABKAkSHwoXc3RhcnRlZF9hdF91bml4X3NlY29uZHMYBiABKAMSHQoVZW5kZWRfYXRfdW5peF9zZWNvbmRzGAcgASgDEhYKDmFjdGl2ZV9zZWNvbmRzGAggASgDEhQKDHdhbGxfc2Vjb25kcxgJIAEoAxIQCghyZXZpc2lvbhgKIAEoAxImCh5hY3RpdmVfc3RhcnRlZF9hdF91bml4X3NlY29uZHMYCyABKAMiGgoYR2V0Q3VycmVudFNlc3Npb25SZXF1ZXN0InEKGUdldEN1cnJlbnRTZXNzaW9uUmVzcG9uc2USEwoLaGFzX3Nlc3Npb24YASABKAgSPwoHc2Vzc2lvbhgCIAEoCzIuLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvbiJGChFTdGFydEZvY3VzUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEbW9kZRgDIAEoCSJHChZUcmFuc2l0aW9uRm9jdXNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiZAoPRW5kRm9jdXNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSIgoacmVwb3J0ZWRfcmVtYWluaW5nX21pbnV0ZXMYAyABKAMiVwoURm9jdXNTZXNzaW9uUmVzcG9uc2USPwoHc2Vzc2lvbhgBIAEoCzIuLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvbjKoCQoMRm9jdXNTZXJ2aWNlEowBChFHZXRDdXJyZW50U2Vzc2lvbhI6LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkdldEN1cnJlbnRTZXNzaW9uUmVxdWVzdBo7LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkdldEN1cnJlbnRTZXNzaW9uUmVzcG9uc2USeQoKU3RhcnRGb2N1cxIzLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLlN0YXJ0Rm9jdXNSZXF1ZXN0GjYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuRm9jdXNTZXNzaW9uUmVzcG9uc2USfgoKUGF1c2VGb2N1cxI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLlRyYW5zaXRpb25Gb2N1c1JlcXVlc3QaNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5Gb2N1c1Nlc3Npb25SZXNwb25zZRJ/CgtSZXN1bWVGb2N1cxI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLlRyYW5zaXRpb25Gb2N1c1JlcXVlc3QaNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5Gb2N1c1Nlc3Npb25SZXNwb25zZRJ1CghFbmRGb2N1cxIxLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkVuZEZvY3VzUmVxdWVzdBo2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvblJlc3BvbnNlEoMBChJSZWNvcmRNYW51YWxBY3R1YWwSOy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5SZWNvcmRNYW51YWxBY3R1YWxSZXF1ZXN0GjAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuQWN0dWFsUmVzcG9uc2USegoLTGlzdEFjdHVhbHMSNC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5MaXN0QWN0dWFsc1JlcXVlc3QaNS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5MaXN0QWN0dWFsc1Jlc3BvbnNlEpgBChVMaXN0QWN0dWFsQ29ycmVjdGlvbnMSPi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5MaXN0QWN0dWFsQ29ycmVjdGlvbnNSZXF1ZXN0Gj8udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuTGlzdEFjdHVhbENvcnJlY3Rpb25zUmVzcG9uc2USeQoNQ29ycmVjdEFjdHVhbBI2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkNvcnJlY3RBY3R1YWxSZXF1ZXN0GjAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuQWN0dWFsUmVzcG9uc2VCU1pRZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9wZXJzb25hbC1wbGFubmVyL3YxL2ZvY3VzO2ZvY3VzX3YxYgZwcm90bzM");
+  fileDesc("CiVwZXJzb25hbC1wbGFubmVyL3YxL2ZvY3VzL2ZvY3VzLnByb3RvEiB2cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cyKzAgoGQWN0dWFsEgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRISCgpsb2NhbF9kYXRlGAQgASgJEhgKEHJlcG9ydGVkX21pbnV0ZXMYBSABKAMSEQoJY2VydGFpbnR5GAYgASgJEgwKBG5vdGUYByABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMSEAoIcmV2aXNpb24YCSABKAMSIwobaW50ZXJ2YWxfc3RhcnRfdW5peF9zZWNvbmRzGAogASgDEiEKGWludGVydmFsX2VuZF91bml4X3NlY29uZHMYCyABKAMSGgoSb3ZlcmxhcF9yZXNvbHV0aW9uGAwgASgJEhIKCnNlc3Npb25faWQYDSABKAkiwwIKGVJlY29yZE1hbnVhbEFjdHVhbFJlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmxvY2FsX2RhdGUYAyABKAkSGAoQcmVwb3J0ZWRfbWludXRlcxgEIAEoAxIRCgljZXJ0YWludHkYBSABKAkSDAoEbm90ZRgGIAEoCRIjChtpbnRlcnZhbF9zdGFydF91bml4X3NlY29uZHMYByABKAMSIQoZaW50ZXJ2YWxfZW5kX3VuaXhfc2Vjb25kcxgIIAEoAxIaChJvdmVybGFwX3Jlc29sdXRpb24YCSABKAkSEgoKc2Vzc2lvbl9pZBgKIAEoCRIhChlleHBlY3RlZF9zZXNzaW9uX3JldmlzaW9uGAsgASgDEhcKD2lkZW1wb3RlbmN5X2tleRgMIAEoCSIoChJMaXN0QWN0dWFsc1JlcXVlc3QSEgoKbG9jYWxfZGF0ZRgBIAEoCSKeAQoTTGlzdEFjdHVhbHNSZXNwb25zZRI5CgdhY3R1YWxzGAEgAygLMigudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuQWN0dWFsEkwKFHVuY29uZmlybWVkX3Nlc3Npb25zGAIgAygLMi4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuRm9jdXNTZXNzaW9uIj0KFUZvY3VzT3ZlcmxhcENhbmRpZGF0ZRISCgpzZXNzaW9uX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDIl8KEkZvY3VzQWN0dWFsT3ZlcmxhcBJJCghzZXNzaW9ucxgBIAMoCzI3LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzT3ZlcmxhcENhbmRpZGF0ZSLEAQoQQWN0dWFsQ29ycmVjdGlvbhIKCgJpZBgBIAEoCRIRCglhY3R1YWxfaWQYAiABKAkSGAoQcHJldmlvdXNfbWludXRlcxgDIAEoAxITCgtuZXdfbWludXRlcxgEIAEoAxIaChJwcmV2aW91c19jZXJ0YWludHkYBSABKAkSFQoNbmV3X2NlcnRhaW50eRgGIAEoCRIOCgZyZWFzb24YByABKAkSHwoXY3JlYXRlZF9hdF91bml4X3NlY29uZHMYCCABKAMiVAocTGlzdEFjdHVhbENvcnJlY3Rpb25zUmVxdWVzdBIRCglhY3R1YWxfaWQYASABKAkSEgoKbG9jYWxfZGF0ZRgCIAEoCRINCgVsaW1pdBgDIAEoBSJoCh1MaXN0QWN0dWFsQ29ycmVjdGlvbnNSZXNwb25zZRJHCgtjb3JyZWN0aW9ucxgBIAMoCzIyLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkFjdHVhbENvcnJlY3Rpb24ikQEKFENvcnJlY3RBY3R1YWxSZXF1ZXN0EgoKAmlkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDEhgKEHJlcG9ydGVkX21pbnV0ZXMYAyABKAMSEQoJY2VydGFpbnR5GAQgASgJEgwKBG5vdGUYBSABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAYgASgJIkoKDkFjdHVhbFJlc3BvbnNlEjgKBmFjdHVhbBgBIAEoCzIoLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkFjdHVhbCKpBAoMRm9jdXNTZXNzaW9uEgoKAmlkGAEgASgJEhQKDHdvcmtfaXRlbV9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRIMCgRtb2RlGAQgASgJEg0KBXN0YXRlGAUgASgJEh8KF3N0YXJ0ZWRfYXRfdW5peF9zZWNvbmRzGAYgASgDEh0KFWVuZGVkX2F0X3VuaXhfc2Vjb25kcxgHIAEoAxIWCg5hY3RpdmVfc2Vjb25kcxgIIAEoAxIUCgx3YWxsX3NlY29uZHMYCSABKAMSEAoIcmV2aXNpb24YCiABKAMSJgoeYWN0aXZlX3N0YXJ0ZWRfYXRfdW5peF9zZWNvbmRzGAsgASgDEhQKDHdvcmtfc2Vjb25kcxgMIAEoAxIVCg1icmVha19zZWNvbmRzGA0gASgDEhMKC2N5Y2xlX2NvdW50GA4gASgDEhMKC2N5Y2xlX2luZGV4GA8gASgDEg0KBXBoYXNlGBAgASgJEiUKHXBoYXNlX3N0YXJ0ZWRfYXRfdW5peF9zZWNvbmRzGBEgASgDEh0KFXBoYXNlX2VsYXBzZWRfc2Vjb25kcxgSIAEoAxIfChdzZXJ2ZXJfbm93X3VuaXhfc2Vjb25kcxgTIAEoAxIbChNuZWVkc19hY3R1YWxfcmV2aWV3GBQgASgIEhsKE3VuY29uZmlybWVkX3NlY29uZHMYFSABKAMSHAoUcmV2aWV3X2FmdGVyX3NlY29uZHMYFiABKAMiGgoYR2V0Q3VycmVudFNlc3Npb25SZXF1ZXN0InEKGUdldEN1cnJlbnRTZXNzaW9uUmVzcG9uc2USEwoLaGFzX3Nlc3Npb24YASABKAgSPwoHc2Vzc2lvbhgCIAEoCzIuLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvbiK/AQoRU3RhcnRGb2N1c1JlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEgwKBG1vZGUYAyABKAkSFAoMd29ya19zZWNvbmRzGAQgASgDEhUKDWJyZWFrX3NlY29uZHMYBSABKAMSEwoLY3ljbGVfY291bnQYBiABKAMSFwoPaWRlbXBvdGVuY3lfa2V5GAcgASgJEhwKFHJldmlld19hZnRlcl9zZWNvbmRzGAggASgDInYKFlRyYW5zaXRpb25Gb2N1c1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIXCg9pZGVtcG90ZW5jeV9rZXkYAyABKAkSFAoMcGF1c2VfcmVhc29uGAQgASgJIn0KD0VuZEZvY3VzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDEiIKGnJlcG9ydGVkX3JlbWFpbmluZ19taW51dGVzGAMgASgDEhcKD2lkZW1wb3RlbmN5X2tleRgEIAEoCSJXChRGb2N1c1Nlc3Npb25SZXNwb25zZRI/CgdzZXNzaW9uGAEgASgLMi4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuRm9jdXNTZXNzaW9uMqgKCgxGb2N1c1NlcnZpY2USjAEKEUdldEN1cnJlbnRTZXNzaW9uEjoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuR2V0Q3VycmVudFNlc3Npb25SZXF1ZXN0GjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuR2V0Q3VycmVudFNlc3Npb25SZXNwb25zZRJ5CgpTdGFydEZvY3VzEjMudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuU3RhcnRGb2N1c1JlcXVlc3QaNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5Gb2N1c1Nlc3Npb25SZXNwb25zZRJ+CgpQYXVzZUZvY3VzEjgudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuVHJhbnNpdGlvbkZvY3VzUmVxdWVzdBo2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvblJlc3BvbnNlEn8KC1Jlc3VtZUZvY3VzEjgudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuVHJhbnNpdGlvbkZvY3VzUmVxdWVzdBo2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkZvY3VzU2Vzc2lvblJlc3BvbnNlEn4KClN0YXJ0QnJlYWsSOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5UcmFuc2l0aW9uRm9jdXNSZXF1ZXN0GjYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuRm9jdXNTZXNzaW9uUmVzcG9uc2USdQoIRW5kRm9jdXMSMS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5FbmRGb2N1c1JlcXVlc3QaNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5Gb2N1c1Nlc3Npb25SZXNwb25zZRKDAQoSUmVjb3JkTWFudWFsQWN0dWFsEjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuUmVjb3JkTWFudWFsQWN0dWFsUmVxdWVzdBowLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkFjdHVhbFJlc3BvbnNlEnoKC0xpc3RBY3R1YWxzEjQudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuTGlzdEFjdHVhbHNSZXF1ZXN0GjUudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuTGlzdEFjdHVhbHNSZXNwb25zZRKYAQoVTGlzdEFjdHVhbENvcnJlY3Rpb25zEj4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9jdXMuTGlzdEFjdHVhbENvcnJlY3Rpb25zUmVxdWVzdBo/LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkxpc3RBY3R1YWxDb3JyZWN0aW9uc1Jlc3BvbnNlEnkKDUNvcnJlY3RBY3R1YWwSNi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb2N1cy5Db3JyZWN0QWN0dWFsUmVxdWVzdBowLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvY3VzLkFjdHVhbFJlc3BvbnNlQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS9mb2N1cztmb2N1c192MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.Actual
@@ -60,6 +60,26 @@ export type Actual = Message<"vrooli.personal_planner.v1.focus.Actual"> & {
    * @generated from field: int64 revision = 9;
    */
   revision: bigint;
+
+  /**
+   * @generated from field: int64 interval_start_unix_seconds = 10;
+   */
+  intervalStartUnixSeconds: bigint;
+
+  /**
+   * @generated from field: int64 interval_end_unix_seconds = 11;
+   */
+  intervalEndUnixSeconds: bigint;
+
+  /**
+   * @generated from field: string overlap_resolution = 12;
+   */
+  overlapResolution: string;
+
+  /**
+   * @generated from field: string session_id = 13;
+   */
+  sessionId: string;
 };
 
 /**
@@ -102,6 +122,36 @@ export type RecordManualActualRequest = Message<"vrooli.personal_planner.v1.focu
    * @generated from field: string note = 6;
    */
   note: string;
+
+  /**
+   * @generated from field: int64 interval_start_unix_seconds = 7;
+   */
+  intervalStartUnixSeconds: bigint;
+
+  /**
+   * @generated from field: int64 interval_end_unix_seconds = 8;
+   */
+  intervalEndUnixSeconds: bigint;
+
+  /**
+   * @generated from field: string overlap_resolution = 9;
+   */
+  overlapResolution: string;
+
+  /**
+   * @generated from field: string session_id = 10;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: int64 expected_session_revision = 11;
+   */
+  expectedSessionRevision: bigint;
+
+  /**
+   * @generated from field: string idempotency_key = 12;
+   */
+  idempotencyKey: string;
 };
 
 /**
@@ -136,6 +186,11 @@ export type ListActualsResponse = Message<"vrooli.personal_planner.v1.focus.List
    * @generated from field: repeated vrooli.personal_planner.v1.focus.Actual actuals = 1;
    */
   actuals: Actual[];
+
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.focus.FocusSession unconfirmed_sessions = 2;
+   */
+  unconfirmedSessions: FocusSession[];
 };
 
 /**
@@ -144,6 +199,45 @@ export type ListActualsResponse = Message<"vrooli.personal_planner.v1.focus.List
  */
 export const ListActualsResponseSchema: GenMessage<ListActualsResponse> = /*@__PURE__*/
   messageDesc(file_personal_planner_v1_focus_focus, 3);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.focus.FocusOverlapCandidate
+ */
+export type FocusOverlapCandidate = Message<"vrooli.personal_planner.v1.focus.FocusOverlapCandidate"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.focus.FocusOverlapCandidate.
+ * Use `create(FocusOverlapCandidateSchema)` to create a new message.
+ */
+export const FocusOverlapCandidateSchema: GenMessage<FocusOverlapCandidate> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_focus_focus, 4);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.focus.FocusActualOverlap
+ */
+export type FocusActualOverlap = Message<"vrooli.personal_planner.v1.focus.FocusActualOverlap"> & {
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.focus.FocusOverlapCandidate sessions = 1;
+   */
+  sessions: FocusOverlapCandidate[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.focus.FocusActualOverlap.
+ * Use `create(FocusActualOverlapSchema)` to create a new message.
+ */
+export const FocusActualOverlapSchema: GenMessage<FocusActualOverlap> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_focus_focus, 5);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.ActualCorrection
@@ -195,7 +289,7 @@ export type ActualCorrection = Message<"vrooli.personal_planner.v1.focus.ActualC
  * Use `create(ActualCorrectionSchema)` to create a new message.
  */
 export const ActualCorrectionSchema: GenMessage<ActualCorrection> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 4);
+  messageDesc(file_personal_planner_v1_focus_focus, 6);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.ListActualCorrectionsRequest
@@ -222,7 +316,7 @@ export type ListActualCorrectionsRequest = Message<"vrooli.personal_planner.v1.f
  * Use `create(ListActualCorrectionsRequestSchema)` to create a new message.
  */
 export const ListActualCorrectionsRequestSchema: GenMessage<ListActualCorrectionsRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 5);
+  messageDesc(file_personal_planner_v1_focus_focus, 7);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse
@@ -239,7 +333,7 @@ export type ListActualCorrectionsResponse = Message<"vrooli.personal_planner.v1.
  * Use `create(ListActualCorrectionsResponseSchema)` to create a new message.
  */
 export const ListActualCorrectionsResponseSchema: GenMessage<ListActualCorrectionsResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 6);
+  messageDesc(file_personal_planner_v1_focus_focus, 8);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.CorrectActualRequest
@@ -269,6 +363,11 @@ export type CorrectActualRequest = Message<"vrooli.personal_planner.v1.focus.Cor
    * @generated from field: string note = 5;
    */
   note: string;
+
+  /**
+   * @generated from field: string idempotency_key = 6;
+   */
+  idempotencyKey: string;
 };
 
 /**
@@ -276,7 +375,7 @@ export type CorrectActualRequest = Message<"vrooli.personal_planner.v1.focus.Cor
  * Use `create(CorrectActualRequestSchema)` to create a new message.
  */
 export const CorrectActualRequestSchema: GenMessage<CorrectActualRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 7);
+  messageDesc(file_personal_planner_v1_focus_focus, 9);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.ActualResponse
@@ -293,7 +392,7 @@ export type ActualResponse = Message<"vrooli.personal_planner.v1.focus.ActualRes
  * Use `create(ActualResponseSchema)` to create a new message.
  */
 export const ActualResponseSchema: GenMessage<ActualResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 8);
+  messageDesc(file_personal_planner_v1_focus_focus, 10);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.FocusSession
@@ -353,6 +452,61 @@ export type FocusSession = Message<"vrooli.personal_planner.v1.focus.FocusSessio
    * @generated from field: int64 active_started_at_unix_seconds = 11;
    */
   activeStartedAtUnixSeconds: bigint;
+
+  /**
+   * @generated from field: int64 work_seconds = 12;
+   */
+  workSeconds: bigint;
+
+  /**
+   * @generated from field: int64 break_seconds = 13;
+   */
+  breakSeconds: bigint;
+
+  /**
+   * @generated from field: int64 cycle_count = 14;
+   */
+  cycleCount: bigint;
+
+  /**
+   * @generated from field: int64 cycle_index = 15;
+   */
+  cycleIndex: bigint;
+
+  /**
+   * @generated from field: string phase = 16;
+   */
+  phase: string;
+
+  /**
+   * @generated from field: int64 phase_started_at_unix_seconds = 17;
+   */
+  phaseStartedAtUnixSeconds: bigint;
+
+  /**
+   * @generated from field: int64 phase_elapsed_seconds = 18;
+   */
+  phaseElapsedSeconds: bigint;
+
+  /**
+   * @generated from field: int64 server_now_unix_seconds = 19;
+   */
+  serverNowUnixSeconds: bigint;
+
+  /**
+   * @generated from field: bool needs_actual_review = 20;
+   */
+  needsActualReview: boolean;
+
+  /**
+   * @generated from field: int64 unconfirmed_seconds = 21;
+   */
+  unconfirmedSeconds: bigint;
+
+  /**
+   * @generated from field: int64 review_after_seconds = 22;
+   */
+  reviewAfterSeconds: bigint;
 };
 
 /**
@@ -360,7 +514,7 @@ export type FocusSession = Message<"vrooli.personal_planner.v1.focus.FocusSessio
  * Use `create(FocusSessionSchema)` to create a new message.
  */
 export const FocusSessionSchema: GenMessage<FocusSession> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 9);
+  messageDesc(file_personal_planner_v1_focus_focus, 11);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.GetCurrentSessionRequest
@@ -373,7 +527,7 @@ export type GetCurrentSessionRequest = Message<"vrooli.personal_planner.v1.focus
  * Use `create(GetCurrentSessionRequestSchema)` to create a new message.
  */
 export const GetCurrentSessionRequestSchema: GenMessage<GetCurrentSessionRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 10);
+  messageDesc(file_personal_planner_v1_focus_focus, 12);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.GetCurrentSessionResponse
@@ -395,7 +549,7 @@ export type GetCurrentSessionResponse = Message<"vrooli.personal_planner.v1.focu
  * Use `create(GetCurrentSessionResponseSchema)` to create a new message.
  */
 export const GetCurrentSessionResponseSchema: GenMessage<GetCurrentSessionResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 11);
+  messageDesc(file_personal_planner_v1_focus_focus, 13);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.StartFocusRequest
@@ -415,6 +569,31 @@ export type StartFocusRequest = Message<"vrooli.personal_planner.v1.focus.StartF
    * @generated from field: string mode = 3;
    */
   mode: string;
+
+  /**
+   * @generated from field: int64 work_seconds = 4;
+   */
+  workSeconds: bigint;
+
+  /**
+   * @generated from field: int64 break_seconds = 5;
+   */
+  breakSeconds: bigint;
+
+  /**
+   * @generated from field: int64 cycle_count = 6;
+   */
+  cycleCount: bigint;
+
+  /**
+   * @generated from field: string idempotency_key = 7;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: int64 review_after_seconds = 8;
+   */
+  reviewAfterSeconds: bigint;
 };
 
 /**
@@ -422,7 +601,7 @@ export type StartFocusRequest = Message<"vrooli.personal_planner.v1.focus.StartF
  * Use `create(StartFocusRequestSchema)` to create a new message.
  */
 export const StartFocusRequestSchema: GenMessage<StartFocusRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 12);
+  messageDesc(file_personal_planner_v1_focus_focus, 14);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.TransitionFocusRequest
@@ -437,6 +616,18 @@ export type TransitionFocusRequest = Message<"vrooli.personal_planner.v1.focus.T
    * @generated from field: int64 expected_revision = 2;
    */
   expectedRevision: bigint;
+
+  /**
+   * @generated from field: string idempotency_key = 3;
+   */
+  idempotencyKey: string;
+
+  /**
+   * Optional user classification for a manual PauseFocus command.
+   *
+   * @generated from field: string pause_reason = 4;
+   */
+  pauseReason: string;
 };
 
 /**
@@ -444,7 +635,7 @@ export type TransitionFocusRequest = Message<"vrooli.personal_planner.v1.focus.T
  * Use `create(TransitionFocusRequestSchema)` to create a new message.
  */
 export const TransitionFocusRequestSchema: GenMessage<TransitionFocusRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 13);
+  messageDesc(file_personal_planner_v1_focus_focus, 15);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.EndFocusRequest
@@ -464,6 +655,11 @@ export type EndFocusRequest = Message<"vrooli.personal_planner.v1.focus.EndFocus
    * @generated from field: int64 reported_remaining_minutes = 3;
    */
   reportedRemainingMinutes: bigint;
+
+  /**
+   * @generated from field: string idempotency_key = 4;
+   */
+  idempotencyKey: string;
 };
 
 /**
@@ -471,7 +667,7 @@ export type EndFocusRequest = Message<"vrooli.personal_planner.v1.focus.EndFocus
  * Use `create(EndFocusRequestSchema)` to create a new message.
  */
 export const EndFocusRequestSchema: GenMessage<EndFocusRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 14);
+  messageDesc(file_personal_planner_v1_focus_focus, 16);
 
 /**
  * @generated from message vrooli.personal_planner.v1.focus.FocusSessionResponse
@@ -488,7 +684,7 @@ export type FocusSessionResponse = Message<"vrooli.personal_planner.v1.focus.Foc
  * Use `create(FocusSessionResponseSchema)` to create a new message.
  */
 export const FocusSessionResponseSchema: GenMessage<FocusSessionResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_focus_focus, 15);
+  messageDesc(file_personal_planner_v1_focus_focus, 17);
 
 /**
  * Focus owns durable working sessions. A session's lifecycle is independent
@@ -525,6 +721,14 @@ export const FocusService: GenService<{
    * @generated from rpc vrooli.personal_planner.v1.focus.FocusService.ResumeFocus
    */
   resumeFocus: {
+    methodKind: "unary";
+    input: typeof TransitionFocusRequestSchema;
+    output: typeof FocusSessionResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.focus.FocusService.StartBreak
+   */
+  startBreak: {
     methodKind: "unary";
     input: typeof TransitionFocusRequestSchema;
     output: typeof FocusSessionResponseSchema;

@@ -79,7 +79,15 @@ export function listSessionFiles(dataDir: string): SessionFileInfo[] {
 /** Delete expired and excess session files. Best-effort; never throws. */
 export function pruneSessions(
   dataDir: string,
-  options: { maxAgeDays: number; maxSessions: number; now?: number },
+  options: {
+    maxAgeDays: number
+    maxSessions: number
+    now?: number
+    /** Remove sessions a browser automation driver owned. */
+    automation?: boolean
+    /** Remove sessions that recorded no actions (probes, abandoned opens). */
+    empty?: boolean
+  },
 ): PruneResult {
   const now = options.now ?? Date.now()
   const maxAgeMs = Math.max(1, options.maxAgeDays) * 24 * 60 * 60 * 1000
@@ -87,8 +95,35 @@ export function pruneSessions(
   let removed = 0
   const survivors: SessionFileInfo[] = []
 
+  const matchesFilter = (file: SessionFileInfo): boolean => {
+    if (!options.automation && !options.empty) return false
+    let automated = false
+    let actions = 0
+    try {
+      for (const line of fs.readFileSync(file.file, 'utf-8').split('\n')) {
+        if (!line.trim()) continue
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(line)
+        } catch {
+          continue
+        }
+        const batch = parseBatch(parsed)
+        if (!batch) continue
+        if (batch.automation === true) automated = true
+        for (const event of batch.events) {
+          if (event.type === 'action') actions += 1
+          if (event.type === 'session_start' && (event as { automation?: boolean }).automation === true) automated = true
+        }
+      }
+    } catch {
+      return false
+    }
+    return (options.automation === true && automated) || (options.empty === true && actions === 0)
+  }
+
   files.forEach((file) => {
-    if (now - file.mtimeMs > maxAgeMs) {
+    if (now - file.mtimeMs > maxAgeMs || matchesFilter(file)) {
       try {
         fs.unlinkSync(file.file)
         removed += 1
@@ -143,6 +178,8 @@ function parseBatch(value: unknown): ExperienceBatch | null {
     scenario: batch.scenario,
     receivedAt: batch.receivedAt,
     ...(typeof batch.build === 'string' && batch.build ? { build: batch.build } : {}),
+    ...(typeof batch.agent === 'string' && batch.agent ? { agent: batch.agent } : {}),
+    ...(typeof batch.automation === 'boolean' ? { automation: batch.automation } : {}),
     events,
   }
 }

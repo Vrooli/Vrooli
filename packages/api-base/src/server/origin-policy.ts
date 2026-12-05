@@ -49,7 +49,7 @@ export type OriginVerdict =
 
 export interface OriginDecision {
   verdict: OriginVerdict
-  /** Canonical origin admitted by `allowedOrigins` (verdict `allowed-origin`). */
+  /** Canonical origin matching the WebSocket host or admitted by `allowedOrigins`. */
   origin?: string
   /** Human-readable reason, set when the verdict is `refused`. */
   reason?: string
@@ -274,8 +274,14 @@ export function createOriginPolicy(options: OriginPolicyOptions = {}): OriginPol
   const publicPaths = normalizePublicPaths(options.publicPaths)
 
   const evaluate = (request: OriginPolicyRequest) => classify(request, allowedOrigins, publicPaths, 'http')
-  const evaluateUpgrade = (request: Pick<IncomingMessage, 'headers'>) =>
-    classify({ method: 'GET', path: '', headers: request.headers }, allowedOrigins, publicPaths, 'websocket')
+  const evaluateUpgrade = ({ headers }: Pick<IncomingMessage, 'headers'>): OriginDecision => {
+    const decision = classify({ method: 'GET', path: '', headers }, allowedOrigins, publicPaths, 'websocket')
+    const origin = typeof headers.origin === 'string' ? canonicalOrigin(headers.origin) : null
+    if (decision.verdict === 'same-origin' && origin && originMatchesHost(origin, headerValue(headers, 'host'))) {
+      return { ...decision, origin }
+    }
+    return decision
+  }
 
   const middleware = ({ verbose = false }: { verbose?: boolean } = {}): RequestHandler =>
     (req: Request, res: Response, next: NextFunction) => {

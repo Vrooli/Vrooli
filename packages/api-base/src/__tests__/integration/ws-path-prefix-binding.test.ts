@@ -42,7 +42,7 @@ describe('wsPathPrefix binding', () => {
     })
 
     apiServer.on('upgrade', (request, socket, head) => {
-      if (request.url?.startsWith('/api/v1/voice/stream')) {
+      if (request.url?.startsWith('/api/v1/voice/stream') || request.url === '/ws/graph') {
         wsServer.handleUpgrade(request, socket, head, (ws) => {
           wsServer.emit('connection', ws, request)
         })
@@ -64,8 +64,8 @@ describe('wsPathPrefix binding', () => {
   })
 
   /** Open a socket through the UI port and return the server's first message. */
-  async function connectThrough(uiPort: number): Promise<string> {
-    const ws = new WebSocket(`ws://127.0.0.1:${uiPort}/api/v1/voice/stream?format=pcm_s16le`)
+  async function connectThrough(uiPort: number, path = '/api/v1/voice/stream?format=pcm_s16le'): Promise<string> {
+    const ws = new WebSocket(`ws://127.0.0.1:${uiPort}${path}`)
     try {
       return await new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('upgrade timeout')), UPGRADE_TIMEOUT_MS)
@@ -173,6 +173,24 @@ describe('wsPathPrefix binding', () => {
     await expect(connectThrough(uiPort)).resolves.toBe(
       'connected:/api/v1/voice/stream?format=pcm_s16le'
     )
+  })
+
+  it('proxies both graph and voice routes with two explicit prefixes', async () => {
+    const uiPort = await findAvailablePort(31800)
+    const app = createScenarioServer({
+      uiPort,
+      apiPort,
+      distDir: './dist',
+      serviceName: 'ws-prefix-multiple',
+      verbose: false,
+      wsPathPrefix: ['/ws', '/api/v1/voice/stream'],
+    })
+    started.push(await new Promise<Server>((resolve) => {
+      const listening = app.listen(uiPort, '127.0.0.1', () => resolve(listening))
+    }))
+
+    await expect(connectThrough(uiPort, '/ws/graph')).resolves.toBe('connected:/ws/graph')
+    await expect(connectThrough(uiPort)).resolves.toBe('connected:/api/v1/voice/stream?format=pcm_s16le')
   })
 
   it('still honours an explicit remap transform', async () => {

@@ -9,6 +9,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/channel-mana
 // cross this contract.
 service ChannelManagerService {
   rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+  rpc GetManualHandoffRecords(GetManualHandoffRecordsRequest) returns (GetManualHandoffRecordsResponse);
   rpc GetEligibility(GetEligibilityRequest) returns (GetEligibilityResponse);
   rpc SubmitRelease(SubmitReleaseRequest) returns (SubmitReleaseResponse);
   rpc DeliverReleaseOutcome(DeliverReleaseOutcomeRequest) returns (DeliverReleaseOutcomeResponse);
@@ -48,6 +49,34 @@ message Action {
 message GetOverviewResponse {
   repeated Identity identities = 1;
   repeated Action actions = 2;
+}
+
+// Read only projection for known Content Desk drafts. It deliberately omits
+// identities, credentials, handles, actions, and other account state.
+message GetManualHandoffRecordsRequest {
+  repeated string draft_ids = 1;
+}
+message ManualReleaseRecord {
+  string id = 1;
+  string draft_id = 2;
+  string status = 3;
+  string platform_post_id = 4;
+  string published_url = 5;
+  string completed_at = 6;
+}
+message ManualMetricSample {
+  string id = 1;
+  string release_id = 2;
+  string draft_id = 3;
+  string metric = 4;
+  double value = 5;
+  string observed_at = 6;
+  string delivery_status = 7;
+}
+message GetManualHandoffRecordsResponse {
+  repeated ManualReleaseRecord releases = 1;
+  repeated ManualMetricSample metric_samples = 2;
+  repeated string draft_ids = 3;
 }
 
 message GetEligibilityRequest {

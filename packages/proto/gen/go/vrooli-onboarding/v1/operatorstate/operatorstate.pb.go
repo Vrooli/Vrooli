@@ -1058,11 +1058,13 @@ func (x *DegradedAcknowledgement) GetAcknowledgedAt() string {
 }
 
 type Session struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Step          *int32                 `protobuf:"varint,1,opt,name=step,proto3,oneof" json:"step,omitempty"`
-	StepId        *string                `protobuf:"bytes,2,opt,name=step_id,json=stepId,proto3,oneof" json:"step_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Step   *int32                 `protobuf:"varint,1,opt,name=step,proto3,oneof" json:"step,omitempty"`
+	StepId *string                `protobuf:"bytes,2,opt,name=step_id,json=stepId,proto3,oneof" json:"step_id,omitempty"`
+	// Monotonic stable step ID retained when the active pointer moves backward.
+	FurthestStepId *string `protobuf:"bytes,3,opt,name=furthest_step_id,json=furthestStepId,proto3,oneof" json:"furthest_step_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
@@ -1105,6 +1107,13 @@ func (x *Session) GetStep() int32 {
 func (x *Session) GetStepId() string {
 	if x != nil && x.StepId != nil {
 		return *x.StepId
+	}
+	return ""
+}
+
+func (x *Session) GetFurthestStepId() string {
+	if x != nil && x.FurthestStepId != nil {
+		return *x.FurthestStepId
 	}
 	return ""
 }
@@ -1297,13 +1306,15 @@ const file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDesc = "" +
 	"\x10readiness_digest\x18\x01 \x01(\tH\x00R\x0freadinessDigest\x88\x01\x01\x12,\n" +
 	"\x0facknowledged_at\x18\x02 \x01(\tH\x01R\x0eacknowledgedAt\x88\x01\x01B\x13\n" +
 	"\x11_readiness_digestB\x12\n" +
-	"\x10_acknowledged_at\"U\n" +
+	"\x10_acknowledged_at\"\x99\x01\n" +
 	"\aSession\x12\x17\n" +
 	"\x04step\x18\x01 \x01(\x05H\x00R\x04step\x88\x01\x01\x12\x1c\n" +
-	"\astep_id\x18\x02 \x01(\tH\x01R\x06stepId\x88\x01\x01B\a\n" +
+	"\astep_id\x18\x02 \x01(\tH\x01R\x06stepId\x88\x01\x01\x12-\n" +
+	"\x10furthest_step_id\x18\x03 \x01(\tH\x02R\x0efurthestStepId\x88\x01\x01B\a\n" +
 	"\x05_stepB\n" +
 	"\n" +
-	"\b_step_id\"@\n" +
+	"\b_step_idB\x13\n" +
+	"\x11_furthest_step_id\"@\n" +
 	"\rNotifications\x12!\n" +
 	"\trecipient\x18\x01 \x01(\tH\x00R\trecipient\x88\x01\x01B\f\n" +
 	"\n" +

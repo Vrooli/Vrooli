@@ -22,18 +22,22 @@ const (
 )
 
 type Actual struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	WorkItemId           string                 `protobuf:"bytes,2,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
-	Title                string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	LocalDate            string                 `protobuf:"bytes,4,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
-	ReportedMinutes      int64                  `protobuf:"varint,5,opt,name=reported_minutes,json=reportedMinutes,proto3" json:"reported_minutes,omitempty"`
-	Certainty            string                 `protobuf:"bytes,6,opt,name=certainty,proto3" json:"certainty,omitempty"`
-	Note                 string                 `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
-	CreatedAtUnixSeconds int64                  `protobuf:"varint,8,opt,name=created_at_unix_seconds,json=createdAtUnixSeconds,proto3" json:"created_at_unix_seconds,omitempty"`
-	Revision             int64                  `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	Id                       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	WorkItemId               string                 `protobuf:"bytes,2,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Title                    string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	LocalDate                string                 `protobuf:"bytes,4,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	ReportedMinutes          int64                  `protobuf:"varint,5,opt,name=reported_minutes,json=reportedMinutes,proto3" json:"reported_minutes,omitempty"`
+	Certainty                string                 `protobuf:"bytes,6,opt,name=certainty,proto3" json:"certainty,omitempty"`
+	Note                     string                 `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
+	CreatedAtUnixSeconds     int64                  `protobuf:"varint,8,opt,name=created_at_unix_seconds,json=createdAtUnixSeconds,proto3" json:"created_at_unix_seconds,omitempty"`
+	Revision                 int64                  `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
+	IntervalStartUnixSeconds int64                  `protobuf:"varint,10,opt,name=interval_start_unix_seconds,json=intervalStartUnixSeconds,proto3" json:"interval_start_unix_seconds,omitempty"`
+	IntervalEndUnixSeconds   int64                  `protobuf:"varint,11,opt,name=interval_end_unix_seconds,json=intervalEndUnixSeconds,proto3" json:"interval_end_unix_seconds,omitempty"`
+	OverlapResolution        string                 `protobuf:"bytes,12,opt,name=overlap_resolution,json=overlapResolution,proto3" json:"overlap_resolution,omitempty"`
+	SessionId                string                 `protobuf:"bytes,13,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Actual) Reset() {
@@ -129,16 +133,50 @@ func (x *Actual) GetRevision() int64 {
 	return 0
 }
 
+func (x *Actual) GetIntervalStartUnixSeconds() int64 {
+	if x != nil {
+		return x.IntervalStartUnixSeconds
+	}
+	return 0
+}
+
+func (x *Actual) GetIntervalEndUnixSeconds() int64 {
+	if x != nil {
+		return x.IntervalEndUnixSeconds
+	}
+	return 0
+}
+
+func (x *Actual) GetOverlapResolution() string {
+	if x != nil {
+		return x.OverlapResolution
+	}
+	return ""
+}
+
+func (x *Actual) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
 type RecordManualActualRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	WorkItemId      string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	LocalDate       string                 `protobuf:"bytes,3,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
-	ReportedMinutes int64                  `protobuf:"varint,4,opt,name=reported_minutes,json=reportedMinutes,proto3" json:"reported_minutes,omitempty"`
-	Certainty       string                 `protobuf:"bytes,5,opt,name=certainty,proto3" json:"certainty,omitempty"`
-	Note            string                 `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId               string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Title                    string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	LocalDate                string                 `protobuf:"bytes,3,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	ReportedMinutes          int64                  `protobuf:"varint,4,opt,name=reported_minutes,json=reportedMinutes,proto3" json:"reported_minutes,omitempty"`
+	Certainty                string                 `protobuf:"bytes,5,opt,name=certainty,proto3" json:"certainty,omitempty"`
+	Note                     string                 `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
+	IntervalStartUnixSeconds int64                  `protobuf:"varint,7,opt,name=interval_start_unix_seconds,json=intervalStartUnixSeconds,proto3" json:"interval_start_unix_seconds,omitempty"`
+	IntervalEndUnixSeconds   int64                  `protobuf:"varint,8,opt,name=interval_end_unix_seconds,json=intervalEndUnixSeconds,proto3" json:"interval_end_unix_seconds,omitempty"`
+	OverlapResolution        string                 `protobuf:"bytes,9,opt,name=overlap_resolution,json=overlapResolution,proto3" json:"overlap_resolution,omitempty"`
+	SessionId                string                 `protobuf:"bytes,10,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	ExpectedSessionRevision  int64                  `protobuf:"varint,11,opt,name=expected_session_revision,json=expectedSessionRevision,proto3" json:"expected_session_revision,omitempty"`
+	IdempotencyKey           string                 `protobuf:"bytes,12,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *RecordManualActualRequest) Reset() {
@@ -213,6 +251,48 @@ func (x *RecordManualActualRequest) GetNote() string {
 	return ""
 }
 
+func (x *RecordManualActualRequest) GetIntervalStartUnixSeconds() int64 {
+	if x != nil {
+		return x.IntervalStartUnixSeconds
+	}
+	return 0
+}
+
+func (x *RecordManualActualRequest) GetIntervalEndUnixSeconds() int64 {
+	if x != nil {
+		return x.IntervalEndUnixSeconds
+	}
+	return 0
+}
+
+func (x *RecordManualActualRequest) GetOverlapResolution() string {
+	if x != nil {
+		return x.OverlapResolution
+	}
+	return ""
+}
+
+func (x *RecordManualActualRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *RecordManualActualRequest) GetExpectedSessionRevision() int64 {
+	if x != nil {
+		return x.ExpectedSessionRevision
+	}
+	return 0
+}
+
+func (x *RecordManualActualRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
 type ListActualsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LocalDate     string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
@@ -258,10 +338,11 @@ func (x *ListActualsRequest) GetLocalDate() string {
 }
 
 type ListActualsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Actuals       []*Actual              `protobuf:"bytes,1,rep,name=actuals,proto3" json:"actuals,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Actuals             []*Actual              `protobuf:"bytes,1,rep,name=actuals,proto3" json:"actuals,omitempty"`
+	UnconfirmedSessions []*FocusSession        `protobuf:"bytes,2,rep,name=unconfirmed_sessions,json=unconfirmedSessions,proto3" json:"unconfirmed_sessions,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListActualsResponse) Reset() {
@@ -301,6 +382,109 @@ func (x *ListActualsResponse) GetActuals() []*Actual {
 	return nil
 }
 
+func (x *ListActualsResponse) GetUnconfirmedSessions() []*FocusSession {
+	if x != nil {
+		return x.UnconfirmedSessions
+	}
+	return nil
+}
+
+type FocusOverlapCandidate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Revision      int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FocusOverlapCandidate) Reset() {
+	*x = FocusOverlapCandidate{}
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FocusOverlapCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FocusOverlapCandidate) ProtoMessage() {}
+
+func (x *FocusOverlapCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FocusOverlapCandidate.ProtoReflect.Descriptor instead.
+func (*FocusOverlapCandidate) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *FocusOverlapCandidate) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *FocusOverlapCandidate) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type FocusActualOverlap struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Sessions      []*FocusOverlapCandidate `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FocusActualOverlap) Reset() {
+	*x = FocusActualOverlap{}
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FocusActualOverlap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FocusActualOverlap) ProtoMessage() {}
+
+func (x *FocusActualOverlap) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FocusActualOverlap.ProtoReflect.Descriptor instead.
+func (*FocusActualOverlap) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *FocusActualOverlap) GetSessions() []*FocusOverlapCandidate {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
 type ActualCorrection struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -317,7 +501,7 @@ type ActualCorrection struct {
 
 func (x *ActualCorrection) Reset() {
 	*x = ActualCorrection{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -329,7 +513,7 @@ func (x *ActualCorrection) String() string {
 func (*ActualCorrection) ProtoMessage() {}
 
 func (x *ActualCorrection) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -342,7 +526,7 @@ func (x *ActualCorrection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActualCorrection.ProtoReflect.Descriptor instead.
 func (*ActualCorrection) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ActualCorrection) GetId() string {
@@ -412,7 +596,7 @@ type ListActualCorrectionsRequest struct {
 
 func (x *ListActualCorrectionsRequest) Reset() {
 	*x = ListActualCorrectionsRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -424,7 +608,7 @@ func (x *ListActualCorrectionsRequest) String() string {
 func (*ListActualCorrectionsRequest) ProtoMessage() {}
 
 func (x *ListActualCorrectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -437,7 +621,7 @@ func (x *ListActualCorrectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActualCorrectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListActualCorrectionsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListActualCorrectionsRequest) GetActualId() string {
@@ -470,7 +654,7 @@ type ListActualCorrectionsResponse struct {
 
 func (x *ListActualCorrectionsResponse) Reset() {
 	*x = ListActualCorrectionsResponse{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -482,7 +666,7 @@ func (x *ListActualCorrectionsResponse) String() string {
 func (*ListActualCorrectionsResponse) ProtoMessage() {}
 
 func (x *ListActualCorrectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -495,7 +679,7 @@ func (x *ListActualCorrectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActualCorrectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListActualCorrectionsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListActualCorrectionsResponse) GetCorrections() []*ActualCorrection {
@@ -512,13 +696,14 @@ type CorrectActualRequest struct {
 	ReportedMinutes  int64                  `protobuf:"varint,3,opt,name=reported_minutes,json=reportedMinutes,proto3" json:"reported_minutes,omitempty"`
 	Certainty        string                 `protobuf:"bytes,4,opt,name=certainty,proto3" json:"certainty,omitempty"`
 	Note             string                 `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	IdempotencyKey   string                 `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CorrectActualRequest) Reset() {
 	*x = CorrectActualRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -530,7 +715,7 @@ func (x *CorrectActualRequest) String() string {
 func (*CorrectActualRequest) ProtoMessage() {}
 
 func (x *CorrectActualRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -543,7 +728,7 @@ func (x *CorrectActualRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CorrectActualRequest.ProtoReflect.Descriptor instead.
 func (*CorrectActualRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CorrectActualRequest) GetId() string {
@@ -581,6 +766,13 @@ func (x *CorrectActualRequest) GetNote() string {
 	return ""
 }
 
+func (x *CorrectActualRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
 type ActualResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Actual        *Actual                `protobuf:"bytes,1,opt,name=actual,proto3" json:"actual,omitempty"`
@@ -590,7 +782,7 @@ type ActualResponse struct {
 
 func (x *ActualResponse) Reset() {
 	*x = ActualResponse{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +794,7 @@ func (x *ActualResponse) String() string {
 func (*ActualResponse) ProtoMessage() {}
 
 func (x *ActualResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +807,7 @@ func (x *ActualResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActualResponse.ProtoReflect.Descriptor instead.
 func (*ActualResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ActualResponse) GetActual() *Actual {
@@ -638,13 +830,24 @@ type FocusSession struct {
 	WallSeconds                int64                  `protobuf:"varint,9,opt,name=wall_seconds,json=wallSeconds,proto3" json:"wall_seconds,omitempty"`
 	Revision                   int64                  `protobuf:"varint,10,opt,name=revision,proto3" json:"revision,omitempty"`
 	ActiveStartedAtUnixSeconds int64                  `protobuf:"varint,11,opt,name=active_started_at_unix_seconds,json=activeStartedAtUnixSeconds,proto3" json:"active_started_at_unix_seconds,omitempty"`
+	WorkSeconds                int64                  `protobuf:"varint,12,opt,name=work_seconds,json=workSeconds,proto3" json:"work_seconds,omitempty"`
+	BreakSeconds               int64                  `protobuf:"varint,13,opt,name=break_seconds,json=breakSeconds,proto3" json:"break_seconds,omitempty"`
+	CycleCount                 int64                  `protobuf:"varint,14,opt,name=cycle_count,json=cycleCount,proto3" json:"cycle_count,omitempty"`
+	CycleIndex                 int64                  `protobuf:"varint,15,opt,name=cycle_index,json=cycleIndex,proto3" json:"cycle_index,omitempty"`
+	Phase                      string                 `protobuf:"bytes,16,opt,name=phase,proto3" json:"phase,omitempty"`
+	PhaseStartedAtUnixSeconds  int64                  `protobuf:"varint,17,opt,name=phase_started_at_unix_seconds,json=phaseStartedAtUnixSeconds,proto3" json:"phase_started_at_unix_seconds,omitempty"`
+	PhaseElapsedSeconds        int64                  `protobuf:"varint,18,opt,name=phase_elapsed_seconds,json=phaseElapsedSeconds,proto3" json:"phase_elapsed_seconds,omitempty"`
+	ServerNowUnixSeconds       int64                  `protobuf:"varint,19,opt,name=server_now_unix_seconds,json=serverNowUnixSeconds,proto3" json:"server_now_unix_seconds,omitempty"`
+	NeedsActualReview          bool                   `protobuf:"varint,20,opt,name=needs_actual_review,json=needsActualReview,proto3" json:"needs_actual_review,omitempty"`
+	UnconfirmedSeconds         int64                  `protobuf:"varint,21,opt,name=unconfirmed_seconds,json=unconfirmedSeconds,proto3" json:"unconfirmed_seconds,omitempty"`
+	ReviewAfterSeconds         int64                  `protobuf:"varint,22,opt,name=review_after_seconds,json=reviewAfterSeconds,proto3" json:"review_after_seconds,omitempty"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *FocusSession) Reset() {
 	*x = FocusSession{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +859,7 @@ func (x *FocusSession) String() string {
 func (*FocusSession) ProtoMessage() {}
 
 func (x *FocusSession) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +872,7 @@ func (x *FocusSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusSession.ProtoReflect.Descriptor instead.
 func (*FocusSession) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FocusSession) GetId() string {
@@ -749,6 +952,83 @@ func (x *FocusSession) GetActiveStartedAtUnixSeconds() int64 {
 	return 0
 }
 
+func (x *FocusSession) GetWorkSeconds() int64 {
+	if x != nil {
+		return x.WorkSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetBreakSeconds() int64 {
+	if x != nil {
+		return x.BreakSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetCycleCount() int64 {
+	if x != nil {
+		return x.CycleCount
+	}
+	return 0
+}
+
+func (x *FocusSession) GetCycleIndex() int64 {
+	if x != nil {
+		return x.CycleIndex
+	}
+	return 0
+}
+
+func (x *FocusSession) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *FocusSession) GetPhaseStartedAtUnixSeconds() int64 {
+	if x != nil {
+		return x.PhaseStartedAtUnixSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetPhaseElapsedSeconds() int64 {
+	if x != nil {
+		return x.PhaseElapsedSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetServerNowUnixSeconds() int64 {
+	if x != nil {
+		return x.ServerNowUnixSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetNeedsActualReview() bool {
+	if x != nil {
+		return x.NeedsActualReview
+	}
+	return false
+}
+
+func (x *FocusSession) GetUnconfirmedSeconds() int64 {
+	if x != nil {
+		return x.UnconfirmedSeconds
+	}
+	return 0
+}
+
+func (x *FocusSession) GetReviewAfterSeconds() int64 {
+	if x != nil {
+		return x.ReviewAfterSeconds
+	}
+	return 0
+}
+
 type GetCurrentSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -757,7 +1037,7 @@ type GetCurrentSessionRequest struct {
 
 func (x *GetCurrentSessionRequest) Reset() {
 	*x = GetCurrentSessionRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +1049,7 @@ func (x *GetCurrentSessionRequest) String() string {
 func (*GetCurrentSessionRequest) ProtoMessage() {}
 
 func (x *GetCurrentSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +1062,7 @@ func (x *GetCurrentSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetCurrentSessionRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{10}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{12}
 }
 
 type GetCurrentSessionResponse struct {
@@ -795,7 +1075,7 @@ type GetCurrentSessionResponse struct {
 
 func (x *GetCurrentSessionResponse) Reset() {
 	*x = GetCurrentSessionResponse{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +1087,7 @@ func (x *GetCurrentSessionResponse) String() string {
 func (*GetCurrentSessionResponse) ProtoMessage() {}
 
 func (x *GetCurrentSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +1100,7 @@ func (x *GetCurrentSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetCurrentSessionResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetCurrentSessionResponse) GetHasSession() bool {
@@ -838,17 +1118,22 @@ func (x *GetCurrentSessionResponse) GetSession() *FocusSession {
 }
 
 type StartFocusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkItemId    string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Mode          string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId         string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Title              string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Mode               string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	WorkSeconds        int64                  `protobuf:"varint,4,opt,name=work_seconds,json=workSeconds,proto3" json:"work_seconds,omitempty"`
+	BreakSeconds       int64                  `protobuf:"varint,5,opt,name=break_seconds,json=breakSeconds,proto3" json:"break_seconds,omitempty"`
+	CycleCount         int64                  `protobuf:"varint,6,opt,name=cycle_count,json=cycleCount,proto3" json:"cycle_count,omitempty"`
+	IdempotencyKey     string                 `protobuf:"bytes,7,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	ReviewAfterSeconds int64                  `protobuf:"varint,8,opt,name=review_after_seconds,json=reviewAfterSeconds,proto3" json:"review_after_seconds,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StartFocusRequest) Reset() {
 	*x = StartFocusRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +1145,7 @@ func (x *StartFocusRequest) String() string {
 func (*StartFocusRequest) ProtoMessage() {}
 
 func (x *StartFocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +1158,7 @@ func (x *StartFocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartFocusRequest.ProtoReflect.Descriptor instead.
 func (*StartFocusRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StartFocusRequest) GetWorkItemId() string {
@@ -897,17 +1182,55 @@ func (x *StartFocusRequest) GetMode() string {
 	return ""
 }
 
+func (x *StartFocusRequest) GetWorkSeconds() int64 {
+	if x != nil {
+		return x.WorkSeconds
+	}
+	return 0
+}
+
+func (x *StartFocusRequest) GetBreakSeconds() int64 {
+	if x != nil {
+		return x.BreakSeconds
+	}
+	return 0
+}
+
+func (x *StartFocusRequest) GetCycleCount() int64 {
+	if x != nil {
+		return x.CycleCount
+	}
+	return 0
+}
+
+func (x *StartFocusRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *StartFocusRequest) GetReviewAfterSeconds() int64 {
+	if x != nil {
+		return x.ReviewAfterSeconds
+	}
+	return 0
+}
+
 type TransitionFocusRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	SessionId        string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	ExpectedRevision int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	IdempotencyKey   string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// Optional user classification for a manual PauseFocus command.
+	PauseReason   string `protobuf:"bytes,4,opt,name=pause_reason,json=pauseReason,proto3" json:"pause_reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TransitionFocusRequest) Reset() {
 	*x = TransitionFocusRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +1242,7 @@ func (x *TransitionFocusRequest) String() string {
 func (*TransitionFocusRequest) ProtoMessage() {}
 
 func (x *TransitionFocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +1255,7 @@ func (x *TransitionFocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransitionFocusRequest.ProtoReflect.Descriptor instead.
 func (*TransitionFocusRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TransitionFocusRequest) GetSessionId() string {
@@ -949,18 +1272,33 @@ func (x *TransitionFocusRequest) GetExpectedRevision() int64 {
 	return 0
 }
 
+func (x *TransitionFocusRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *TransitionFocusRequest) GetPauseReason() string {
+	if x != nil {
+		return x.PauseReason
+	}
+	return ""
+}
+
 type EndFocusRequest struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	SessionId                string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	ExpectedRevision         int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	ReportedRemainingMinutes int64                  `protobuf:"varint,3,opt,name=reported_remaining_minutes,json=reportedRemainingMinutes,proto3" json:"reported_remaining_minutes,omitempty"`
+	IdempotencyKey           string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
 
 func (x *EndFocusRequest) Reset() {
 	*x = EndFocusRequest{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1310,7 @@ func (x *EndFocusRequest) String() string {
 func (*EndFocusRequest) ProtoMessage() {}
 
 func (x *EndFocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1323,7 @@ func (x *EndFocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFocusRequest.ProtoReflect.Descriptor instead.
 func (*EndFocusRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *EndFocusRequest) GetSessionId() string {
@@ -1009,6 +1347,13 @@ func (x *EndFocusRequest) GetReportedRemainingMinutes() int64 {
 	return 0
 }
 
+func (x *EndFocusRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
 type FocusSessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       *FocusSession          `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
@@ -1018,7 +1363,7 @@ type FocusSessionResponse struct {
 
 func (x *FocusSessionResponse) Reset() {
 	*x = FocusSessionResponse{}
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1030,7 +1375,7 @@ func (x *FocusSessionResponse) String() string {
 func (*FocusSessionResponse) ProtoMessage() {}
 
 func (x *FocusSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_focus_focus_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1043,7 +1388,7 @@ func (x *FocusSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusSessionResponse.ProtoReflect.Descriptor instead.
 func (*FocusSessionResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{15}
+	return file_personal_planner_v1_focus_focus_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FocusSessionResponse) GetSession() *FocusSession {
@@ -1057,7 +1402,7 @@ var File_personal_planner_v1_focus_focus_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_focus_focus_proto_rawDesc = "" +
 	"\n" +
-	"%personal-planner/v1/focus/focus.proto\x12 vrooli.personal_planner.v1.focus\"\x9f\x02\n" +
+	"%personal-planner/v1/focus/focus.proto\x12 vrooli.personal_planner.v1.focus\"\xe7\x03\n" +
 	"\x06Actual\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -1069,7 +1414,13 @@ const file_personal_planner_v1_focus_focus_proto_rawDesc = "" +
 	"\tcertainty\x18\x06 \x01(\tR\tcertainty\x12\x12\n" +
 	"\x04note\x18\a \x01(\tR\x04note\x125\n" +
 	"\x17created_at_unix_seconds\x18\b \x01(\x03R\x14createdAtUnixSeconds\x12\x1a\n" +
-	"\brevision\x18\t \x01(\x03R\brevision\"\xcf\x01\n" +
+	"\brevision\x18\t \x01(\x03R\brevision\x12=\n" +
+	"\x1binterval_start_unix_seconds\x18\n" +
+	" \x01(\x03R\x18intervalStartUnixSeconds\x129\n" +
+	"\x19interval_end_unix_seconds\x18\v \x01(\x03R\x16intervalEndUnixSeconds\x12-\n" +
+	"\x12overlap_resolution\x18\f \x01(\tR\x11overlapResolution\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\r \x01(\tR\tsessionId\"\xfc\x03\n" +
 	"\x19RecordManualActualRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12\x14\n" +
@@ -1078,12 +1429,27 @@ const file_personal_planner_v1_focus_focus_proto_rawDesc = "" +
 	"local_date\x18\x03 \x01(\tR\tlocalDate\x12)\n" +
 	"\x10reported_minutes\x18\x04 \x01(\x03R\x0freportedMinutes\x12\x1c\n" +
 	"\tcertainty\x18\x05 \x01(\tR\tcertainty\x12\x12\n" +
-	"\x04note\x18\x06 \x01(\tR\x04note\"3\n" +
+	"\x04note\x18\x06 \x01(\tR\x04note\x12=\n" +
+	"\x1binterval_start_unix_seconds\x18\a \x01(\x03R\x18intervalStartUnixSeconds\x129\n" +
+	"\x19interval_end_unix_seconds\x18\b \x01(\x03R\x16intervalEndUnixSeconds\x12-\n" +
+	"\x12overlap_resolution\x18\t \x01(\tR\x11overlapResolution\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\n" +
+	" \x01(\tR\tsessionId\x12:\n" +
+	"\x19expected_session_revision\x18\v \x01(\x03R\x17expectedSessionRevision\x12'\n" +
+	"\x0fidempotency_key\x18\f \x01(\tR\x0eidempotencyKey\"3\n" +
 	"\x12ListActualsRequest\x12\x1d\n" +
 	"\n" +
-	"local_date\x18\x01 \x01(\tR\tlocalDate\"Y\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\"\xbc\x01\n" +
 	"\x13ListActualsResponse\x12B\n" +
-	"\aactuals\x18\x01 \x03(\v2(.vrooli.personal_planner.v1.focus.ActualR\aactuals\"\xae\x02\n" +
+	"\aactuals\x18\x01 \x03(\v2(.vrooli.personal_planner.v1.focus.ActualR\aactuals\x12a\n" +
+	"\x14unconfirmed_sessions\x18\x02 \x03(\v2..vrooli.personal_planner.v1.focus.FocusSessionR\x13unconfirmedSessions\"R\n" +
+	"\x15FocusOverlapCandidate\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\"i\n" +
+	"\x12FocusActualOverlap\x12S\n" +
+	"\bsessions\x18\x01 \x03(\v27.vrooli.personal_planner.v1.focus.FocusOverlapCandidateR\bsessions\"\xae\x02\n" +
 	"\x10ActualCorrection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tactual_id\x18\x02 \x01(\tR\bactualId\x12)\n" +
@@ -1100,15 +1466,16 @@ const file_personal_planner_v1_focus_focus_proto_rawDesc = "" +
 	"local_date\x18\x02 \x01(\tR\tlocalDate\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\"u\n" +
 	"\x1dListActualCorrectionsResponse\x12T\n" +
-	"\vcorrections\x18\x01 \x03(\v22.vrooli.personal_planner.v1.focus.ActualCorrectionR\vcorrections\"\xb0\x01\n" +
+	"\vcorrections\x18\x01 \x03(\v22.vrooli.personal_planner.v1.focus.ActualCorrectionR\vcorrections\"\xd9\x01\n" +
 	"\x14CorrectActualRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12)\n" +
 	"\x10reported_minutes\x18\x03 \x01(\x03R\x0freportedMinutes\x12\x1c\n" +
 	"\tcertainty\x18\x04 \x01(\tR\tcertainty\x12\x12\n" +
-	"\x04note\x18\x05 \x01(\tR\x04note\"R\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\x12'\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\"R\n" +
 	"\x0eActualResponse\x12@\n" +
-	"\x06actual\x18\x01 \x01(\v2(.vrooli.personal_planner.v1.focus.ActualR\x06actual\"\x94\x03\n" +
+	"\x06actual\x18\x01 \x01(\v2(.vrooli.personal_planner.v1.focus.ActualR\x06actual\"\xf4\x06\n" +
 	"\fFocusSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -1122,35 +1489,60 @@ const file_personal_planner_v1_focus_focus_proto_rawDesc = "" +
 	"\fwall_seconds\x18\t \x01(\x03R\vwallSeconds\x12\x1a\n" +
 	"\brevision\x18\n" +
 	" \x01(\x03R\brevision\x12B\n" +
-	"\x1eactive_started_at_unix_seconds\x18\v \x01(\x03R\x1aactiveStartedAtUnixSeconds\"\x1a\n" +
+	"\x1eactive_started_at_unix_seconds\x18\v \x01(\x03R\x1aactiveStartedAtUnixSeconds\x12!\n" +
+	"\fwork_seconds\x18\f \x01(\x03R\vworkSeconds\x12#\n" +
+	"\rbreak_seconds\x18\r \x01(\x03R\fbreakSeconds\x12\x1f\n" +
+	"\vcycle_count\x18\x0e \x01(\x03R\n" +
+	"cycleCount\x12\x1f\n" +
+	"\vcycle_index\x18\x0f \x01(\x03R\n" +
+	"cycleIndex\x12\x14\n" +
+	"\x05phase\x18\x10 \x01(\tR\x05phase\x12@\n" +
+	"\x1dphase_started_at_unix_seconds\x18\x11 \x01(\x03R\x19phaseStartedAtUnixSeconds\x122\n" +
+	"\x15phase_elapsed_seconds\x18\x12 \x01(\x03R\x13phaseElapsedSeconds\x125\n" +
+	"\x17server_now_unix_seconds\x18\x13 \x01(\x03R\x14serverNowUnixSeconds\x12.\n" +
+	"\x13needs_actual_review\x18\x14 \x01(\bR\x11needsActualReview\x12/\n" +
+	"\x13unconfirmed_seconds\x18\x15 \x01(\x03R\x12unconfirmedSeconds\x120\n" +
+	"\x14review_after_seconds\x18\x16 \x01(\x03R\x12reviewAfterSeconds\"\x1a\n" +
 	"\x18GetCurrentSessionRequest\"\x86\x01\n" +
 	"\x19GetCurrentSessionResponse\x12\x1f\n" +
 	"\vhas_session\x18\x01 \x01(\bR\n" +
 	"hasSession\x12H\n" +
-	"\asession\x18\x02 \x01(\v2..vrooli.personal_planner.v1.focus.FocusSessionR\asession\"_\n" +
+	"\asession\x18\x02 \x01(\v2..vrooli.personal_planner.v1.focus.FocusSessionR\asession\"\xa3\x02\n" +
 	"\x11StartFocusRequest\x12 \n" +
 	"\fwork_item_id\x18\x01 \x01(\tR\n" +
 	"workItemId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
-	"\x04mode\x18\x03 \x01(\tR\x04mode\"d\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12!\n" +
+	"\fwork_seconds\x18\x04 \x01(\x03R\vworkSeconds\x12#\n" +
+	"\rbreak_seconds\x18\x05 \x01(\x03R\fbreakSeconds\x12\x1f\n" +
+	"\vcycle_count\x18\x06 \x01(\x03R\n" +
+	"cycleCount\x12'\n" +
+	"\x0fidempotency_key\x18\a \x01(\tR\x0eidempotencyKey\x120\n" +
+	"\x14review_after_seconds\x18\b \x01(\x03R\x12reviewAfterSeconds\"\xb0\x01\n" +
 	"\x16TransitionFocusRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12+\n" +
-	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\"\x9b\x01\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12'\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12!\n" +
+	"\fpause_reason\x18\x04 \x01(\tR\vpauseReason\"\xc4\x01\n" +
 	"\x0fEndFocusRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12<\n" +
-	"\x1areported_remaining_minutes\x18\x03 \x01(\x03R\x18reportedRemainingMinutes\"`\n" +
+	"\x1areported_remaining_minutes\x18\x03 \x01(\x03R\x18reportedRemainingMinutes\x12'\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"`\n" +
 	"\x14FocusSessionResponse\x12H\n" +
-	"\asession\x18\x01 \x01(\v2..vrooli.personal_planner.v1.focus.FocusSessionR\asession2\xa8\t\n" +
+	"\asession\x18\x01 \x01(\v2..vrooli.personal_planner.v1.focus.FocusSessionR\asession2\xa8\n" +
+	"\n" +
 	"\fFocusService\x12\x8c\x01\n" +
 	"\x11GetCurrentSession\x12:.vrooli.personal_planner.v1.focus.GetCurrentSessionRequest\x1a;.vrooli.personal_planner.v1.focus.GetCurrentSessionResponse\x12y\n" +
 	"\n" +
 	"StartFocus\x123.vrooli.personal_planner.v1.focus.StartFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12~\n" +
 	"\n" +
 	"PauseFocus\x128.vrooli.personal_planner.v1.focus.TransitionFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12\x7f\n" +
-	"\vResumeFocus\x128.vrooli.personal_planner.v1.focus.TransitionFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12u\n" +
+	"\vResumeFocus\x128.vrooli.personal_planner.v1.focus.TransitionFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12~\n" +
+	"\n" +
+	"StartBreak\x128.vrooli.personal_planner.v1.focus.TransitionFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12u\n" +
 	"\bEndFocus\x121.vrooli.personal_planner.v1.focus.EndFocusRequest\x1a6.vrooli.personal_planner.v1.focus.FocusSessionResponse\x12\x83\x01\n" +
 	"\x12RecordManualActual\x12;.vrooli.personal_planner.v1.focus.RecordManualActualRequest\x1a0.vrooli.personal_planner.v1.focus.ActualResponse\x12z\n" +
 	"\vListActuals\x124.vrooli.personal_planner.v1.focus.ListActualsRequest\x1a5.vrooli.personal_planner.v1.focus.ListActualsResponse\x12\x98\x01\n" +
@@ -1169,54 +1561,60 @@ func file_personal_planner_v1_focus_focus_proto_rawDescGZIP() []byte {
 	return file_personal_planner_v1_focus_focus_proto_rawDescData
 }
 
-var file_personal_planner_v1_focus_focus_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_personal_planner_v1_focus_focus_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_personal_planner_v1_focus_focus_proto_goTypes = []any{
 	(*Actual)(nil),                        // 0: vrooli.personal_planner.v1.focus.Actual
 	(*RecordManualActualRequest)(nil),     // 1: vrooli.personal_planner.v1.focus.RecordManualActualRequest
 	(*ListActualsRequest)(nil),            // 2: vrooli.personal_planner.v1.focus.ListActualsRequest
 	(*ListActualsResponse)(nil),           // 3: vrooli.personal_planner.v1.focus.ListActualsResponse
-	(*ActualCorrection)(nil),              // 4: vrooli.personal_planner.v1.focus.ActualCorrection
-	(*ListActualCorrectionsRequest)(nil),  // 5: vrooli.personal_planner.v1.focus.ListActualCorrectionsRequest
-	(*ListActualCorrectionsResponse)(nil), // 6: vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse
-	(*CorrectActualRequest)(nil),          // 7: vrooli.personal_planner.v1.focus.CorrectActualRequest
-	(*ActualResponse)(nil),                // 8: vrooli.personal_planner.v1.focus.ActualResponse
-	(*FocusSession)(nil),                  // 9: vrooli.personal_planner.v1.focus.FocusSession
-	(*GetCurrentSessionRequest)(nil),      // 10: vrooli.personal_planner.v1.focus.GetCurrentSessionRequest
-	(*GetCurrentSessionResponse)(nil),     // 11: vrooli.personal_planner.v1.focus.GetCurrentSessionResponse
-	(*StartFocusRequest)(nil),             // 12: vrooli.personal_planner.v1.focus.StartFocusRequest
-	(*TransitionFocusRequest)(nil),        // 13: vrooli.personal_planner.v1.focus.TransitionFocusRequest
-	(*EndFocusRequest)(nil),               // 14: vrooli.personal_planner.v1.focus.EndFocusRequest
-	(*FocusSessionResponse)(nil),          // 15: vrooli.personal_planner.v1.focus.FocusSessionResponse
+	(*FocusOverlapCandidate)(nil),         // 4: vrooli.personal_planner.v1.focus.FocusOverlapCandidate
+	(*FocusActualOverlap)(nil),            // 5: vrooli.personal_planner.v1.focus.FocusActualOverlap
+	(*ActualCorrection)(nil),              // 6: vrooli.personal_planner.v1.focus.ActualCorrection
+	(*ListActualCorrectionsRequest)(nil),  // 7: vrooli.personal_planner.v1.focus.ListActualCorrectionsRequest
+	(*ListActualCorrectionsResponse)(nil), // 8: vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse
+	(*CorrectActualRequest)(nil),          // 9: vrooli.personal_planner.v1.focus.CorrectActualRequest
+	(*ActualResponse)(nil),                // 10: vrooli.personal_planner.v1.focus.ActualResponse
+	(*FocusSession)(nil),                  // 11: vrooli.personal_planner.v1.focus.FocusSession
+	(*GetCurrentSessionRequest)(nil),      // 12: vrooli.personal_planner.v1.focus.GetCurrentSessionRequest
+	(*GetCurrentSessionResponse)(nil),     // 13: vrooli.personal_planner.v1.focus.GetCurrentSessionResponse
+	(*StartFocusRequest)(nil),             // 14: vrooli.personal_planner.v1.focus.StartFocusRequest
+	(*TransitionFocusRequest)(nil),        // 15: vrooli.personal_planner.v1.focus.TransitionFocusRequest
+	(*EndFocusRequest)(nil),               // 16: vrooli.personal_planner.v1.focus.EndFocusRequest
+	(*FocusSessionResponse)(nil),          // 17: vrooli.personal_planner.v1.focus.FocusSessionResponse
 }
 var file_personal_planner_v1_focus_focus_proto_depIdxs = []int32{
 	0,  // 0: vrooli.personal_planner.v1.focus.ListActualsResponse.actuals:type_name -> vrooli.personal_planner.v1.focus.Actual
-	4,  // 1: vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse.corrections:type_name -> vrooli.personal_planner.v1.focus.ActualCorrection
-	0,  // 2: vrooli.personal_planner.v1.focus.ActualResponse.actual:type_name -> vrooli.personal_planner.v1.focus.Actual
-	9,  // 3: vrooli.personal_planner.v1.focus.GetCurrentSessionResponse.session:type_name -> vrooli.personal_planner.v1.focus.FocusSession
-	9,  // 4: vrooli.personal_planner.v1.focus.FocusSessionResponse.session:type_name -> vrooli.personal_planner.v1.focus.FocusSession
-	10, // 5: vrooli.personal_planner.v1.focus.FocusService.GetCurrentSession:input_type -> vrooli.personal_planner.v1.focus.GetCurrentSessionRequest
-	12, // 6: vrooli.personal_planner.v1.focus.FocusService.StartFocus:input_type -> vrooli.personal_planner.v1.focus.StartFocusRequest
-	13, // 7: vrooli.personal_planner.v1.focus.FocusService.PauseFocus:input_type -> vrooli.personal_planner.v1.focus.TransitionFocusRequest
-	13, // 8: vrooli.personal_planner.v1.focus.FocusService.ResumeFocus:input_type -> vrooli.personal_planner.v1.focus.TransitionFocusRequest
-	14, // 9: vrooli.personal_planner.v1.focus.FocusService.EndFocus:input_type -> vrooli.personal_planner.v1.focus.EndFocusRequest
-	1,  // 10: vrooli.personal_planner.v1.focus.FocusService.RecordManualActual:input_type -> vrooli.personal_planner.v1.focus.RecordManualActualRequest
-	2,  // 11: vrooli.personal_planner.v1.focus.FocusService.ListActuals:input_type -> vrooli.personal_planner.v1.focus.ListActualsRequest
-	5,  // 12: vrooli.personal_planner.v1.focus.FocusService.ListActualCorrections:input_type -> vrooli.personal_planner.v1.focus.ListActualCorrectionsRequest
-	7,  // 13: vrooli.personal_planner.v1.focus.FocusService.CorrectActual:input_type -> vrooli.personal_planner.v1.focus.CorrectActualRequest
-	11, // 14: vrooli.personal_planner.v1.focus.FocusService.GetCurrentSession:output_type -> vrooli.personal_planner.v1.focus.GetCurrentSessionResponse
-	15, // 15: vrooli.personal_planner.v1.focus.FocusService.StartFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
-	15, // 16: vrooli.personal_planner.v1.focus.FocusService.PauseFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
-	15, // 17: vrooli.personal_planner.v1.focus.FocusService.ResumeFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
-	15, // 18: vrooli.personal_planner.v1.focus.FocusService.EndFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
-	8,  // 19: vrooli.personal_planner.v1.focus.FocusService.RecordManualActual:output_type -> vrooli.personal_planner.v1.focus.ActualResponse
-	3,  // 20: vrooli.personal_planner.v1.focus.FocusService.ListActuals:output_type -> vrooli.personal_planner.v1.focus.ListActualsResponse
-	6,  // 21: vrooli.personal_planner.v1.focus.FocusService.ListActualCorrections:output_type -> vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse
-	8,  // 22: vrooli.personal_planner.v1.focus.FocusService.CorrectActual:output_type -> vrooli.personal_planner.v1.focus.ActualResponse
-	14, // [14:23] is the sub-list for method output_type
-	5,  // [5:14] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	11, // 1: vrooli.personal_planner.v1.focus.ListActualsResponse.unconfirmed_sessions:type_name -> vrooli.personal_planner.v1.focus.FocusSession
+	4,  // 2: vrooli.personal_planner.v1.focus.FocusActualOverlap.sessions:type_name -> vrooli.personal_planner.v1.focus.FocusOverlapCandidate
+	6,  // 3: vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse.corrections:type_name -> vrooli.personal_planner.v1.focus.ActualCorrection
+	0,  // 4: vrooli.personal_planner.v1.focus.ActualResponse.actual:type_name -> vrooli.personal_planner.v1.focus.Actual
+	11, // 5: vrooli.personal_planner.v1.focus.GetCurrentSessionResponse.session:type_name -> vrooli.personal_planner.v1.focus.FocusSession
+	11, // 6: vrooli.personal_planner.v1.focus.FocusSessionResponse.session:type_name -> vrooli.personal_planner.v1.focus.FocusSession
+	12, // 7: vrooli.personal_planner.v1.focus.FocusService.GetCurrentSession:input_type -> vrooli.personal_planner.v1.focus.GetCurrentSessionRequest
+	14, // 8: vrooli.personal_planner.v1.focus.FocusService.StartFocus:input_type -> vrooli.personal_planner.v1.focus.StartFocusRequest
+	15, // 9: vrooli.personal_planner.v1.focus.FocusService.PauseFocus:input_type -> vrooli.personal_planner.v1.focus.TransitionFocusRequest
+	15, // 10: vrooli.personal_planner.v1.focus.FocusService.ResumeFocus:input_type -> vrooli.personal_planner.v1.focus.TransitionFocusRequest
+	15, // 11: vrooli.personal_planner.v1.focus.FocusService.StartBreak:input_type -> vrooli.personal_planner.v1.focus.TransitionFocusRequest
+	16, // 12: vrooli.personal_planner.v1.focus.FocusService.EndFocus:input_type -> vrooli.personal_planner.v1.focus.EndFocusRequest
+	1,  // 13: vrooli.personal_planner.v1.focus.FocusService.RecordManualActual:input_type -> vrooli.personal_planner.v1.focus.RecordManualActualRequest
+	2,  // 14: vrooli.personal_planner.v1.focus.FocusService.ListActuals:input_type -> vrooli.personal_planner.v1.focus.ListActualsRequest
+	7,  // 15: vrooli.personal_planner.v1.focus.FocusService.ListActualCorrections:input_type -> vrooli.personal_planner.v1.focus.ListActualCorrectionsRequest
+	9,  // 16: vrooli.personal_planner.v1.focus.FocusService.CorrectActual:input_type -> vrooli.personal_planner.v1.focus.CorrectActualRequest
+	13, // 17: vrooli.personal_planner.v1.focus.FocusService.GetCurrentSession:output_type -> vrooli.personal_planner.v1.focus.GetCurrentSessionResponse
+	17, // 18: vrooli.personal_planner.v1.focus.FocusService.StartFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
+	17, // 19: vrooli.personal_planner.v1.focus.FocusService.PauseFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
+	17, // 20: vrooli.personal_planner.v1.focus.FocusService.ResumeFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
+	17, // 21: vrooli.personal_planner.v1.focus.FocusService.StartBreak:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
+	17, // 22: vrooli.personal_planner.v1.focus.FocusService.EndFocus:output_type -> vrooli.personal_planner.v1.focus.FocusSessionResponse
+	10, // 23: vrooli.personal_planner.v1.focus.FocusService.RecordManualActual:output_type -> vrooli.personal_planner.v1.focus.ActualResponse
+	3,  // 24: vrooli.personal_planner.v1.focus.FocusService.ListActuals:output_type -> vrooli.personal_planner.v1.focus.ListActualsResponse
+	8,  // 25: vrooli.personal_planner.v1.focus.FocusService.ListActualCorrections:output_type -> vrooli.personal_planner.v1.focus.ListActualCorrectionsResponse
+	10, // 26: vrooli.personal_planner.v1.focus.FocusService.CorrectActual:output_type -> vrooli.personal_planner.v1.focus.ActualResponse
+	17, // [17:27] is the sub-list for method output_type
+	7,  // [7:17] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_focus_focus_proto_init() }
@@ -1230,7 +1628,7 @@ func file_personal_planner_v1_focus_focus_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_focus_focus_proto_rawDesc), len(file_personal_planner_v1_focus_focus_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

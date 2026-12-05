@@ -16,9 +16,15 @@ type CursorKVDatabaseQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func readCursorFileSnapshot(ctx context.Context, path string, maxBytes int64, read func(context.Context, CursorKVDatabaseQueryer, int64) ([]byte, bool, error)) ([]byte, bool, error) {
+// OpenCursorReadOnly opens an external Cursor database with SQLite's normal
+// locking so readers can observe commits in a live WAL. The caller owns Close.
+func OpenCursorReadOnly(path string) (*sql.DB, error) {
 	uri := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}).String()
-	db, err := sql.Open("sqlite", uri)
+	return sql.Open("sqlite", uri)
+}
+
+func readCursorFileSnapshot(ctx context.Context, path string, maxBytes int64, read func(context.Context, CursorKVDatabaseQueryer, int64) ([]byte, bool, error)) ([]byte, bool, error) {
+	db, err := OpenCursorReadOnly(path)
 	if err != nil {
 		return nil, false, err
 	}

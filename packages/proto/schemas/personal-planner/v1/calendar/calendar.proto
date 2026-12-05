@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.personal_planner.v1.calendar;
 
 import "google/protobuf/timestamp.proto";
+import "personal-planner/v1/work/work.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar;calendar_v1";
 
@@ -15,7 +16,12 @@ service CalendarService {
   rpc PreviewAllocation(PreviewAllocationRequest) returns (PreviewAllocationResponse);
   rpc ApplyAllocationProposal(ApplyAllocationProposalRequest) returns (ApplyAllocationProposalResponse);
   rpc PreviewSchedule(PreviewScheduleRequest) returns (PreviewScheduleResponse);
+  rpc StartSchedulePreview(StartSchedulePreviewRequest) returns (SchedulePreviewJobResponse);
+  rpc GetSchedulePreviewJob(GetSchedulePreviewJobRequest) returns (SchedulePreviewJobResponse);
+  rpc CancelSchedulePreviewJob(CancelSchedulePreviewJobRequest) returns (SchedulePreviewJobResponse);
   rpc ApplyScheduleProposal(ApplyScheduleProposalRequest) returns (ApplyScheduleProposalResponse);
+  rpc ChangeAllocation(ChangeAllocationRequest) returns (ChangeAllocationResponse);
+  rpc UndoProposal(UndoProposalRequest) returns (UndoProposalResponse);
   rpc CarryForwardAllocation(CarryForwardAllocationRequest) returns (CarryForwardAllocationResponse);
   rpc ListRoutines(ListRoutinesRequest) returns (ListRoutinesResponse);
   rpc CreateRoutine(CreateRoutineRequest) returns (CreateRoutineResponse);
@@ -24,6 +30,7 @@ service CalendarService {
   rpc RescheduleRoutineOccurrence(RescheduleRoutineOccurrenceRequest) returns (RescheduleRoutineOccurrenceResponse);
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+  rpc GetEventCommandStatus(GetEventCommandStatusRequest) returns (GetEventCommandStatusResponse);
   rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
   rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
   rpc SetEventCanceled(SetEventCanceledRequest) returns (SetEventCanceledResponse);
@@ -62,6 +69,8 @@ message ListEventsRequest {
 message ListEventsResponse { repeated CalendarEvent events = 1; }
 message GetEventRequest { string event_id = 1; }
 message GetEventResponse { CalendarEvent event = 1; }
+message GetEventCommandStatusRequest { string idempotency_key = 1; }
+message GetEventCommandStatusResponse { CalendarEvent event = 1; }
 message CreateEventRequest {
   CalendarEvent event = 1;
   // Reusing a key with the same request recovers the original durable event.
@@ -92,6 +101,14 @@ message Allocation {
   string state = 8;
   google.protobuf.Timestamp created_at = 9;
   string carried_from_id = 10;
+  // A dated assignment contributes to the day without reserving a clock interval.
+  bool dated = 11;
+  int32 setup_minutes = 12;
+  int64 revision = 13;
+  string parent_allocation_id = 14;
+  // The associated task is complete. Accepted blocks remain part of the schedule.
+  bool work_completed = 15;
+  bool locked = 16;
 }
 
 message ListTodayAllocationsRequest {
@@ -100,13 +117,57 @@ message ListTodayAllocationsRequest {
 }
 
 message ListTodayAllocationsResponse {
+  message CapacityTotals {
+    int32 availability_minutes = 1;
+    // Protected exclusions clipped to availability windows.
+    int32 protected_minutes = 2;
+    // Fixed exclusions within availability after protected time is removed.
+    int32 fixed_busy_minutes = 3;
+    int32 potential_capacity_minutes = 4;
+    int32 reserve_minutes = 5;
+    int32 allocatable_budget_minutes = 6;
+    int32 planned_occupancy_minutes = 7;
+    // Only this portion can be committed without spending the reserve.
+    int32 safe_spare_minutes = 8;
+    int32 unallocated_room_minutes = 9;
+    int32 timed_occupancy_minutes = 10;
+    int32 dated_demand_minutes = 11;
+    // Earlier accepted timed occupancy debited from today's cap.
+    int32 elapsed_occupancy_minutes = 12;
+    int32 daily_cap_minutes = 13;
+  }
+
   repeated Allocation allocations = 1;
   int32 planned_minutes = 2;
+  // Legacy daily capacity fields. Prefer the scoped totals below.
   int32 available_minutes = 3;
   int32 breathing_room_minutes = 4;
   int32 external_busy_minutes = 5;
   int32 external_event_count = 6;
   string external_freshness = 7;
+  int32 timed_occupancy_minutes = 8;
+  int32 dated_demand_minutes = 9;
+  CapacityTotals whole_day = 10;
+  // Present only for the current day in the workspace timezone.
+  CapacityTotals remaining_today = 11;
+  // Fixed obligations and protected time in the same civil-day coordinates
+  // as allocations. Details of imported calendar entries are not exposed.
+  repeated DayHold holds = 12;
+  string local_date = 13;
+  string timezone = 14;
+  // Start restrictions keyed by work item ID. Allocations remain visible
+  // and continue to account for accepted time while work is blocked.
+  map<string, vrooli.personal_planner.v1.work.WorkReadiness> work_readiness = 15;
+}
+
+message DayHold {
+  string id = 1;
+  string title = 2;
+  // native, calendar, routine, imported or protected.
+  string kind = 3;
+  int32 start_minutes = 4;
+  int32 end_minutes = 5;
+  bool all_day = 6;
 }
 
 message ListAllocationsRequest {
@@ -121,6 +182,8 @@ message CreateAllocationRequest {
   string local_date = 2;
   int32 start_minutes = 3;
   int32 duration_minutes = 4;
+  bool dated = 5;
+  string idempotency_key = 6;
 }
 
 message CreateAllocationResponse { Allocation allocation = 1; }
@@ -140,6 +203,7 @@ message PlacementProposal {
   string state = 6;
   string reason = 7;
   int64 base_revision = 8;
+  int32 setup_minutes = 9;
 }
 message PreviewAllocationResponse { PlacementProposal proposal = 1; }
 
@@ -150,10 +214,22 @@ message ApplyAllocationProposalRequest {
 }
 message ApplyAllocationProposalResponse { Allocation allocation = 1; }
 
+message ScheduleWorkPolicy {
+  string work_item_id = 1;
+  // Zero requires a single session for all remaining effort.
+  int32 minimum_chunk_minutes = 2;
+  // Occupied minutes added to each proposed session, outside active effort.
+  int32 setup_minutes = 3;
+}
 message PreviewScheduleRequest {
   string local_date = 1;
+  // Earliest wall-clock start on local_date. Later days use their full windows.
   int32 start_minutes = 2;
   repeated string work_item_ids = 3;
+  // Inclusive civil-day count, 1–28. Omitting this field previews one day.
+  int32 horizon_days = 4;
+  // Unspecified work items keep the standard single-session preview.
+  repeated ScheduleWorkPolicy work_policies = 5;
 }
 message ProposedPlacement {
   string work_item_id = 1;
@@ -163,6 +239,7 @@ message ProposedPlacement {
   int32 duration_minutes = 5;
   string state = 6;
   string reason = 7;
+  int32 setup_minutes = 8;
 }
 message ScheduleProposal {
   string id = 1;
@@ -171,15 +248,83 @@ message ScheduleProposal {
   string state = 4;
   string reason = 5;
   repeated ProposedPlacement placements = 6;
+  string horizon_end = 7;
 }
 message PreviewScheduleResponse { ScheduleProposal proposal = 1; }
+
+message StartSchedulePreviewRequest {
+  // A UUID. Retry with the same scope and key to recover the same job.
+  string request_key = 1;
+  string local_date = 2;
+  int32 start_minutes = 3;
+  // One to 1,000 unique candidates, in scheduling priority order.
+  repeated string work_item_ids = 4;
+  // One to 90 inclusive civil days. Omission means one day.
+  int32 horizon_days = 5;
+  repeated ScheduleWorkPolicy work_policies = 6;
+}
+message GetSchedulePreviewJobRequest {
+  // Omit to resume the latest job. Its result is omitted after acceptance.
+  string job_id = 1;
+}
+message CancelSchedulePreviewJobRequest { string job_id = 1; }
+message SchedulePreviewJob {
+  string id = 1;
+  // queued, running, ready, canceled, or failed.
+  string state = 2;
+  int32 completed = 3;
+  int32 total = 4;
+  // Ready results still require ApplyScheduleProposal.
+  ScheduleProposal proposal = 5;
+  string failure = 6;
+  // The original scope. Background jobs support the larger limits above.
+  PreviewScheduleRequest input = 7;
+}
+message SchedulePreviewJobResponse { SchedulePreviewJob job = 1; }
 
 message ApplyScheduleProposalRequest {
   string proposal_id = 1;
   int64 expected_revision = 2;
   string idempotency_key = 3;
+  // Empty selects all feasible changes. Otherwise select unique work item IDs.
+  repeated string selected_work_item_ids = 4;
 }
 message ApplyScheduleProposalResponse { repeated Allocation allocations = 1; }
+
+message MoveAllocation {
+  string local_date = 1;
+  int32 start_minutes = 2;
+}
+message SplitAllocation {
+  string local_date = 1;
+  int32 start_minutes = 2;
+  int32 duration_minutes = 3;
+  int32 setup_minutes = 4;
+}
+message CancelAllocation {}
+message SetAllocationLock { bool locked = 1; }
+
+message ChangeAllocationRequest {
+  string allocation_id = 1;
+  int64 expected_revision = 2;
+  string idempotency_key = 3;
+  oneof change {
+    MoveAllocation move = 4;
+    SplitAllocation split = 5;
+    CancelAllocation cancel = 6;
+    SetAllocationLock set_lock = 7;
+  }
+}
+message ChangeAllocationResponse { repeated Allocation allocations = 1; }
+message UndoProposalRequest {
+  string proposal_id = 1;
+  string idempotency_key = 2;
+}
+message UndoProposalResponse {
+  repeated Allocation allocations = 1;
+  // Current records an explicit reverse action would affect.
+  repeated Allocation reverse_preview = 2;
+}
 
 message CarryForwardAllocationRequest {
   string allocation_id = 1;
@@ -211,6 +356,9 @@ message RoutineOccurrence {
   int32 duration_minutes = 5;
   string kind = 6;
   bool generated = 7;
+  google.protobuf.Timestamp start_at = 8;
+  // shifted_forward or earlier_fold. Empty when the civil time was unambiguous.
+  string temporal_adjustment = 9;
 }
 
 message ListRoutinesRequest {}

@@ -18,6 +18,7 @@ import { createProxyMiddleware, proxyToApi, proxyWebSocketUpgrade } from './prox
 import { injectProxyMetadata, injectScenarioConfig, injectBaseTag } from './inject.js'
 import {
   experienceInjectionConfig,
+  looksAutomated,
   resolveExperienceTelemetry,
   shouldInstrumentRequest,
 } from '../experience/gate.js'
@@ -232,8 +233,16 @@ function createHtmlInjectionMiddleware(
 
         // Inject the local experience agent. Gating is per request because Host
         // and Fetch Metadata decide whether this is the operator's own browser.
-        if (experienceConfig && shouldInstrumentRequest(req, experience)) {
-          modifiedBody = injectExperienceTelemetry(modifiedBody, experienceConfig)
+        if (experienceConfig && shouldInstrumentRequest({
+          method: req.method,
+          path: req.path,
+          headers: req.headers,
+          remoteAddress: req.socket?.remoteAddress,
+        }, experience)) {
+          modifiedBody = injectExperienceTelemetry(modifiedBody, {
+            ...experienceConfig,
+            automation: looksAutomated(req.headers),
+          })
         }
 
         return originalSend.call(this, modifiedBody)
@@ -643,14 +652,15 @@ export function createScenarioServer(options: ServerTemplateOptions): Express {
   }
 
   // Attach WebSocket upgrade handler if configured
-  if (wsPathPrefix || localPortProxy) {
+  const wsPathPrefixes = typeof wsPathPrefix === 'string' ? [wsPathPrefix] : wsPathPrefix ?? []
+  if (wsPathPrefixes.length > 0 || localPortProxy) {
     // Express has no upgrade hook, so the handler is stored on the app and
     // bound to whichever http.Server ends up serving it. Both start paths bind
     // it: startScenarioServer binds its own server explicitly, and app.listen
     // is wrapped below so a caller that starts the app itself is not silently
     // left without WebSocket proxying.
     ;(app as any).__wsUpgradeHandler = (req: any, socket: any, head: any) => {
-      if (!req.url || !wsPathPrefix || !req.url.startsWith(wsPathPrefix)) {
+      if (!req.url || !wsPathPrefixes.some((prefix) => prefix && req.url.startsWith(prefix))) {
         if (!localPortProxy?.handleUpgrade(req, socket, head)) socket.destroy()
         return
       }

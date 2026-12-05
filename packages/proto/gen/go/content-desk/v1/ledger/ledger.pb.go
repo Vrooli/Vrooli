@@ -169,6 +169,112 @@ func (x *ListPublishRecordsResponse) GetPublishRecords() []*PublishRecord {
 	return nil
 }
 
+// ListPublishRecordsForDrafts is a privacy-scoped read for an explicit small
+// set of known draft IDs. It does not expose unrelated account publication rows.
+type ListPublishRecordsForDraftsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DraftIds      []string               `protobuf:"bytes,1,rep,name=draft_ids,json=draftIds,proto3" json:"draft_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPublishRecordsForDraftsRequest) Reset() {
+	*x = ListPublishRecordsForDraftsRequest{}
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPublishRecordsForDraftsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPublishRecordsForDraftsRequest) ProtoMessage() {}
+
+func (x *ListPublishRecordsForDraftsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPublishRecordsForDraftsRequest.ProtoReflect.Descriptor instead.
+func (*ListPublishRecordsForDraftsRequest) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListPublishRecordsForDraftsRequest) GetDraftIds() []string {
+	if x != nil {
+		return x.DraftIds
+	}
+	return nil
+}
+
+type ListPublishRecordsForDraftsResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PublishRecords []*PublishRecord       `protobuf:"bytes,1,rep,name=publish_records,json=publishRecords,proto3" json:"publish_records,omitempty"`
+	DraftIds       []string               `protobuf:"bytes,2,rep,name=draft_ids,json=draftIds,proto3" json:"draft_ids,omitempty"`
+	Truncated      bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ListPublishRecordsForDraftsResponse) Reset() {
+	*x = ListPublishRecordsForDraftsResponse{}
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPublishRecordsForDraftsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPublishRecordsForDraftsResponse) ProtoMessage() {}
+
+func (x *ListPublishRecordsForDraftsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPublishRecordsForDraftsResponse.ProtoReflect.Descriptor instead.
+func (*ListPublishRecordsForDraftsResponse) Descriptor() ([]byte, []int) {
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListPublishRecordsForDraftsResponse) GetPublishRecords() []*PublishRecord {
+	if x != nil {
+		return x.PublishRecords
+	}
+	return nil
+}
+
+func (x *ListPublishRecordsForDraftsResponse) GetDraftIds() []string {
+	if x != nil {
+		return x.DraftIds
+	}
+	return nil
+}
+
+func (x *ListPublishRecordsForDraftsResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 type ListContaminatedPublishRecordsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ClaimId       string                 `protobuf:"bytes,1,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
@@ -178,7 +284,7 @@ type ListContaminatedPublishRecordsRequest struct {
 
 func (x *ListContaminatedPublishRecordsRequest) Reset() {
 	*x = ListContaminatedPublishRecordsRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[3]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +296,7 @@ func (x *ListContaminatedPublishRecordsRequest) String() string {
 func (*ListContaminatedPublishRecordsRequest) ProtoMessage() {}
 
 func (x *ListContaminatedPublishRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[3]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +309,7 @@ func (x *ListContaminatedPublishRecordsRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ListContaminatedPublishRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ListContaminatedPublishRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{3}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListContaminatedPublishRecordsRequest) GetClaimId() string {
@@ -222,7 +328,7 @@ type ListContaminatedPublishRecordsResponse struct {
 
 func (x *ListContaminatedPublishRecordsResponse) Reset() {
 	*x = ListContaminatedPublishRecordsResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[4]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -234,7 +340,7 @@ func (x *ListContaminatedPublishRecordsResponse) String() string {
 func (*ListContaminatedPublishRecordsResponse) ProtoMessage() {}
 
 func (x *ListContaminatedPublishRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[4]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -247,7 +353,7 @@ func (x *ListContaminatedPublishRecordsResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ListContaminatedPublishRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ListContaminatedPublishRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{4}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListContaminatedPublishRecordsResponse) GetPublishRecords() []*PublishRecord {
@@ -272,7 +378,7 @@ type CoverageCell struct {
 
 func (x *CoverageCell) Reset() {
 	*x = CoverageCell{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[5]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -284,7 +390,7 @@ func (x *CoverageCell) String() string {
 func (*CoverageCell) ProtoMessage() {}
 
 func (x *CoverageCell) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[5]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -297,7 +403,7 @@ func (x *CoverageCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoverageCell.ProtoReflect.Descriptor instead.
 func (*CoverageCell) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{5}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CoverageCell) GetCampaignId() string {
@@ -358,7 +464,7 @@ type ListCoverageRequest struct {
 
 func (x *ListCoverageRequest) Reset() {
 	*x = ListCoverageRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[6]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +476,7 @@ func (x *ListCoverageRequest) String() string {
 func (*ListCoverageRequest) ProtoMessage() {}
 
 func (x *ListCoverageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[6]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +489,7 @@ func (x *ListCoverageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCoverageRequest.ProtoReflect.Descriptor instead.
 func (*ListCoverageRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{6}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListCoverageRequest) GetStaleAfterDays() int32 {
@@ -402,7 +508,7 @@ type ListCoverageResponse struct {
 
 func (x *ListCoverageResponse) Reset() {
 	*x = ListCoverageResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[7]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +520,7 @@ func (x *ListCoverageResponse) String() string {
 func (*ListCoverageResponse) ProtoMessage() {}
 
 func (x *ListCoverageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[7]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +533,7 @@ func (x *ListCoverageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCoverageResponse.ProtoReflect.Descriptor instead.
 func (*ListCoverageResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{7}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListCoverageResponse) GetCells() []*CoverageCell {
@@ -451,7 +557,7 @@ type IngestMetricSampleRequest struct {
 
 func (x *IngestMetricSampleRequest) Reset() {
 	*x = IngestMetricSampleRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[8]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -463,7 +569,7 @@ func (x *IngestMetricSampleRequest) String() string {
 func (*IngestMetricSampleRequest) ProtoMessage() {}
 
 func (x *IngestMetricSampleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[8]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -476,7 +582,7 @@ func (x *IngestMetricSampleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestMetricSampleRequest.ProtoReflect.Descriptor instead.
 func (*IngestMetricSampleRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{8}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *IngestMetricSampleRequest) GetSampleId() string {
@@ -531,7 +637,7 @@ type IngestMetricSampleResponse struct {
 
 func (x *IngestMetricSampleResponse) Reset() {
 	*x = IngestMetricSampleResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[9]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -543,7 +649,7 @@ func (x *IngestMetricSampleResponse) String() string {
 func (*IngestMetricSampleResponse) ProtoMessage() {}
 
 func (x *IngestMetricSampleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[9]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -556,7 +662,7 @@ func (x *IngestMetricSampleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IngestMetricSampleResponse.ProtoReflect.Descriptor instead.
 func (*IngestMetricSampleResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{9}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *IngestMetricSampleResponse) GetSampleId() string {
@@ -589,7 +695,7 @@ type MetricReading struct {
 
 func (x *MetricReading) Reset() {
 	*x = MetricReading{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[10]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -601,7 +707,7 @@ func (x *MetricReading) String() string {
 func (*MetricReading) ProtoMessage() {}
 
 func (x *MetricReading) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[10]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -614,7 +720,7 @@ func (x *MetricReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricReading.ProtoReflect.Descriptor instead.
 func (*MetricReading) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{10}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *MetricReading) GetMetric() string {
@@ -662,7 +768,7 @@ type GetDraftMetricsRequest struct {
 
 func (x *GetDraftMetricsRequest) Reset() {
 	*x = GetDraftMetricsRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[11]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -674,7 +780,7 @@ func (x *GetDraftMetricsRequest) String() string {
 func (*GetDraftMetricsRequest) ProtoMessage() {}
 
 func (x *GetDraftMetricsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[11]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -687,7 +793,7 @@ func (x *GetDraftMetricsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDraftMetricsRequest.ProtoReflect.Descriptor instead.
 func (*GetDraftMetricsRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{11}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetDraftMetricsRequest) GetDraftId() string {
@@ -716,7 +822,7 @@ type GetDraftMetricsResponse struct {
 
 func (x *GetDraftMetricsResponse) Reset() {
 	*x = GetDraftMetricsResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[12]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -728,7 +834,7 @@ func (x *GetDraftMetricsResponse) String() string {
 func (*GetDraftMetricsResponse) ProtoMessage() {}
 
 func (x *GetDraftMetricsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[12]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -741,7 +847,7 @@ func (x *GetDraftMetricsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDraftMetricsResponse.ProtoReflect.Descriptor instead.
 func (*GetDraftMetricsResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{12}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetDraftMetricsResponse) GetDraftId() string {
@@ -780,7 +886,7 @@ type Remediation struct {
 
 func (x *Remediation) Reset() {
 	*x = Remediation{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[13]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +898,7 @@ func (x *Remediation) String() string {
 func (*Remediation) ProtoMessage() {}
 
 func (x *Remediation) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[13]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +911,7 @@ func (x *Remediation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Remediation.ProtoReflect.Descriptor instead.
 func (*Remediation) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{13}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Remediation) GetId() string {
@@ -867,7 +973,7 @@ type ListRemediationsRequest struct {
 
 func (x *ListRemediationsRequest) Reset() {
 	*x = ListRemediationsRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[14]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +985,7 @@ func (x *ListRemediationsRequest) String() string {
 func (*ListRemediationsRequest) ProtoMessage() {}
 
 func (x *ListRemediationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[14]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +998,7 @@ func (x *ListRemediationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRemediationsRequest.ProtoReflect.Descriptor instead.
 func (*ListRemediationsRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{14}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListRemediationsRequest) GetPublishRecordId() string {
@@ -918,7 +1024,7 @@ type ListRemediationsResponse struct {
 
 func (x *ListRemediationsResponse) Reset() {
 	*x = ListRemediationsResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[15]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +1036,7 @@ func (x *ListRemediationsResponse) String() string {
 func (*ListRemediationsResponse) ProtoMessage() {}
 
 func (x *ListRemediationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[15]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +1049,7 @@ func (x *ListRemediationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRemediationsResponse.ProtoReflect.Descriptor instead.
 func (*ListRemediationsResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{15}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListRemediationsResponse) GetRemediations() []*Remediation {
@@ -964,7 +1070,7 @@ type CreateRemediationRequest struct {
 
 func (x *CreateRemediationRequest) Reset() {
 	*x = CreateRemediationRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[16]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -976,7 +1082,7 @@ func (x *CreateRemediationRequest) String() string {
 func (*CreateRemediationRequest) ProtoMessage() {}
 
 func (x *CreateRemediationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[16]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,7 +1095,7 @@ func (x *CreateRemediationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRemediationRequest.ProtoReflect.Descriptor instead.
 func (*CreateRemediationRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{16}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateRemediationRequest) GetPublishRecordId() string {
@@ -1022,7 +1128,7 @@ type CreateRemediationResponse struct {
 
 func (x *CreateRemediationResponse) Reset() {
 	*x = CreateRemediationResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[17]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1140,7 @@ func (x *CreateRemediationResponse) String() string {
 func (*CreateRemediationResponse) ProtoMessage() {}
 
 func (x *CreateRemediationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[17]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1153,7 @@ func (x *CreateRemediationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRemediationResponse.ProtoReflect.Descriptor instead.
 func (*CreateRemediationResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{17}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateRemediationResponse) GetRemediation() *Remediation {
@@ -1066,7 +1172,7 @@ type ResolveRemediationRequest struct {
 
 func (x *ResolveRemediationRequest) Reset() {
 	*x = ResolveRemediationRequest{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[18]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1184,7 @@ func (x *ResolveRemediationRequest) String() string {
 func (*ResolveRemediationRequest) ProtoMessage() {}
 
 func (x *ResolveRemediationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[18]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1197,7 @@ func (x *ResolveRemediationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRemediationRequest.ProtoReflect.Descriptor instead.
 func (*ResolveRemediationRequest) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{18}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResolveRemediationRequest) GetId() string {
@@ -1110,7 +1216,7 @@ type ResolveRemediationResponse struct {
 
 func (x *ResolveRemediationResponse) Reset() {
 	*x = ResolveRemediationResponse{}
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[19]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1228,7 @@ func (x *ResolveRemediationResponse) String() string {
 func (*ResolveRemediationResponse) ProtoMessage() {}
 
 func (x *ResolveRemediationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[19]
+	mi := &file_content_desk_v1_ledger_ledger_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1241,7 @@ func (x *ResolveRemediationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveRemediationResponse.ProtoReflect.Descriptor instead.
 func (*ResolveRemediationResponse) Descriptor() ([]byte, []int) {
-	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{19}
+	return file_content_desk_v1_ledger_ledger_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ResolveRemediationResponse) GetRemediation() *Remediation {
@@ -1157,7 +1263,13 @@ const file_content_desk_v1_ledger_ledger_proto_rawDesc = "" +
 	"\x10platform_post_id\x18\x04 \x01(\tR\x0eplatformPostId\"\x1b\n" +
 	"\x19ListPublishRecordsRequest\"s\n" +
 	"\x1aListPublishRecordsResponse\x12U\n" +
-	"\x0fpublish_records\x18\x01 \x03(\v2,.vrooli.content_desk.v1.ledger.PublishRecordR\x0epublishRecords\"B\n" +
+	"\x0fpublish_records\x18\x01 \x03(\v2,.vrooli.content_desk.v1.ledger.PublishRecordR\x0epublishRecords\"A\n" +
+	"\"ListPublishRecordsForDraftsRequest\x12\x1b\n" +
+	"\tdraft_ids\x18\x01 \x03(\tR\bdraftIds\"\xb7\x01\n" +
+	"#ListPublishRecordsForDraftsResponse\x12U\n" +
+	"\x0fpublish_records\x18\x01 \x03(\v2,.vrooli.content_desk.v1.ledger.PublishRecordR\x0epublishRecords\x12\x1b\n" +
+	"\tdraft_ids\x18\x02 \x03(\tR\bdraftIds\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"B\n" +
 	"%ListContaminatedPublishRecordsRequest\x12\x19\n" +
 	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\"\x7f\n" +
 	"&ListContaminatedPublishRecordsResponse\x12U\n" +
@@ -1224,9 +1336,11 @@ const file_content_desk_v1_ledger_ledger_proto_rawDesc = "" +
 	"\x19ResolveRemediationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"j\n" +
 	"\x1aResolveRemediationResponse\x12L\n" +
-	"\vremediation\x18\x01 \x01(\v2*.vrooli.content_desk.v1.ledger.RemediationR\vremediation2\xee\b\n" +
+	"\vremediation\x18\x01 \x01(\v2*.vrooli.content_desk.v1.ledger.RemediationR\vremediation2\x95\n" +
+	"\n" +
 	"\rLedgerService\x12\x89\x01\n" +
-	"\x12ListPublishRecords\x128.vrooli.content_desk.v1.ledger.ListPublishRecordsRequest\x1a9.vrooli.content_desk.v1.ledger.ListPublishRecordsResponse\x12\xad\x01\n" +
+	"\x12ListPublishRecords\x128.vrooli.content_desk.v1.ledger.ListPublishRecordsRequest\x1a9.vrooli.content_desk.v1.ledger.ListPublishRecordsResponse\x12\xa4\x01\n" +
+	"\x1bListPublishRecordsForDrafts\x12A.vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsRequest\x1aB.vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsResponse\x12\xad\x01\n" +
 	"\x1eListContaminatedPublishRecords\x12D.vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsRequest\x1aE.vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse\x12w\n" +
 	"\fListCoverage\x122.vrooli.content_desk.v1.ledger.ListCoverageRequest\x1a3.vrooli.content_desk.v1.ledger.ListCoverageResponse\x12\x89\x01\n" +
 	"\x12IngestMetricSample\x128.vrooli.content_desk.v1.ledger.IngestMetricSampleRequest\x1a9.vrooli.content_desk.v1.ledger.IngestMetricSampleResponse\x12\x80\x01\n" +
@@ -1247,58 +1361,63 @@ func file_content_desk_v1_ledger_ledger_proto_rawDescGZIP() []byte {
 	return file_content_desk_v1_ledger_ledger_proto_rawDescData
 }
 
-var file_content_desk_v1_ledger_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_content_desk_v1_ledger_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_content_desk_v1_ledger_ledger_proto_goTypes = []any{
 	(*PublishRecord)(nil),                          // 0: vrooli.content_desk.v1.ledger.PublishRecord
 	(*ListPublishRecordsRequest)(nil),              // 1: vrooli.content_desk.v1.ledger.ListPublishRecordsRequest
 	(*ListPublishRecordsResponse)(nil),             // 2: vrooli.content_desk.v1.ledger.ListPublishRecordsResponse
-	(*ListContaminatedPublishRecordsRequest)(nil),  // 3: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsRequest
-	(*ListContaminatedPublishRecordsResponse)(nil), // 4: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse
-	(*CoverageCell)(nil),                           // 5: vrooli.content_desk.v1.ledger.CoverageCell
-	(*ListCoverageRequest)(nil),                    // 6: vrooli.content_desk.v1.ledger.ListCoverageRequest
-	(*ListCoverageResponse)(nil),                   // 7: vrooli.content_desk.v1.ledger.ListCoverageResponse
-	(*IngestMetricSampleRequest)(nil),              // 8: vrooli.content_desk.v1.ledger.IngestMetricSampleRequest
-	(*IngestMetricSampleResponse)(nil),             // 9: vrooli.content_desk.v1.ledger.IngestMetricSampleResponse
-	(*MetricReading)(nil),                          // 10: vrooli.content_desk.v1.ledger.MetricReading
-	(*GetDraftMetricsRequest)(nil),                 // 11: vrooli.content_desk.v1.ledger.GetDraftMetricsRequest
-	(*GetDraftMetricsResponse)(nil),                // 12: vrooli.content_desk.v1.ledger.GetDraftMetricsResponse
-	(*Remediation)(nil),                            // 13: vrooli.content_desk.v1.ledger.Remediation
-	(*ListRemediationsRequest)(nil),                // 14: vrooli.content_desk.v1.ledger.ListRemediationsRequest
-	(*ListRemediationsResponse)(nil),               // 15: vrooli.content_desk.v1.ledger.ListRemediationsResponse
-	(*CreateRemediationRequest)(nil),               // 16: vrooli.content_desk.v1.ledger.CreateRemediationRequest
-	(*CreateRemediationResponse)(nil),              // 17: vrooli.content_desk.v1.ledger.CreateRemediationResponse
-	(*ResolveRemediationRequest)(nil),              // 18: vrooli.content_desk.v1.ledger.ResolveRemediationRequest
-	(*ResolveRemediationResponse)(nil),             // 19: vrooli.content_desk.v1.ledger.ResolveRemediationResponse
+	(*ListPublishRecordsForDraftsRequest)(nil),     // 3: vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsRequest
+	(*ListPublishRecordsForDraftsResponse)(nil),    // 4: vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsResponse
+	(*ListContaminatedPublishRecordsRequest)(nil),  // 5: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsRequest
+	(*ListContaminatedPublishRecordsResponse)(nil), // 6: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse
+	(*CoverageCell)(nil),                           // 7: vrooli.content_desk.v1.ledger.CoverageCell
+	(*ListCoverageRequest)(nil),                    // 8: vrooli.content_desk.v1.ledger.ListCoverageRequest
+	(*ListCoverageResponse)(nil),                   // 9: vrooli.content_desk.v1.ledger.ListCoverageResponse
+	(*IngestMetricSampleRequest)(nil),              // 10: vrooli.content_desk.v1.ledger.IngestMetricSampleRequest
+	(*IngestMetricSampleResponse)(nil),             // 11: vrooli.content_desk.v1.ledger.IngestMetricSampleResponse
+	(*MetricReading)(nil),                          // 12: vrooli.content_desk.v1.ledger.MetricReading
+	(*GetDraftMetricsRequest)(nil),                 // 13: vrooli.content_desk.v1.ledger.GetDraftMetricsRequest
+	(*GetDraftMetricsResponse)(nil),                // 14: vrooli.content_desk.v1.ledger.GetDraftMetricsResponse
+	(*Remediation)(nil),                            // 15: vrooli.content_desk.v1.ledger.Remediation
+	(*ListRemediationsRequest)(nil),                // 16: vrooli.content_desk.v1.ledger.ListRemediationsRequest
+	(*ListRemediationsResponse)(nil),               // 17: vrooli.content_desk.v1.ledger.ListRemediationsResponse
+	(*CreateRemediationRequest)(nil),               // 18: vrooli.content_desk.v1.ledger.CreateRemediationRequest
+	(*CreateRemediationResponse)(nil),              // 19: vrooli.content_desk.v1.ledger.CreateRemediationResponse
+	(*ResolveRemediationRequest)(nil),              // 20: vrooli.content_desk.v1.ledger.ResolveRemediationRequest
+	(*ResolveRemediationResponse)(nil),             // 21: vrooli.content_desk.v1.ledger.ResolveRemediationResponse
 }
 var file_content_desk_v1_ledger_ledger_proto_depIdxs = []int32{
 	0,  // 0: vrooli.content_desk.v1.ledger.ListPublishRecordsResponse.publish_records:type_name -> vrooli.content_desk.v1.ledger.PublishRecord
-	0,  // 1: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse.publish_records:type_name -> vrooli.content_desk.v1.ledger.PublishRecord
-	5,  // 2: vrooli.content_desk.v1.ledger.ListCoverageResponse.cells:type_name -> vrooli.content_desk.v1.ledger.CoverageCell
-	10, // 3: vrooli.content_desk.v1.ledger.GetDraftMetricsResponse.readings:type_name -> vrooli.content_desk.v1.ledger.MetricReading
-	13, // 4: vrooli.content_desk.v1.ledger.ListRemediationsResponse.remediations:type_name -> vrooli.content_desk.v1.ledger.Remediation
-	13, // 5: vrooli.content_desk.v1.ledger.CreateRemediationResponse.remediation:type_name -> vrooli.content_desk.v1.ledger.Remediation
-	13, // 6: vrooli.content_desk.v1.ledger.ResolveRemediationResponse.remediation:type_name -> vrooli.content_desk.v1.ledger.Remediation
-	1,  // 7: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords:input_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsRequest
-	3,  // 8: vrooli.content_desk.v1.ledger.LedgerService.ListContaminatedPublishRecords:input_type -> vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsRequest
-	6,  // 9: vrooli.content_desk.v1.ledger.LedgerService.ListCoverage:input_type -> vrooli.content_desk.v1.ledger.ListCoverageRequest
-	8,  // 10: vrooli.content_desk.v1.ledger.LedgerService.IngestMetricSample:input_type -> vrooli.content_desk.v1.ledger.IngestMetricSampleRequest
-	11, // 11: vrooli.content_desk.v1.ledger.LedgerService.GetDraftMetrics:input_type -> vrooli.content_desk.v1.ledger.GetDraftMetricsRequest
-	14, // 12: vrooli.content_desk.v1.ledger.LedgerService.ListRemediations:input_type -> vrooli.content_desk.v1.ledger.ListRemediationsRequest
-	16, // 13: vrooli.content_desk.v1.ledger.LedgerService.CreateRemediation:input_type -> vrooli.content_desk.v1.ledger.CreateRemediationRequest
-	18, // 14: vrooli.content_desk.v1.ledger.LedgerService.ResolveRemediation:input_type -> vrooli.content_desk.v1.ledger.ResolveRemediationRequest
-	2,  // 15: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords:output_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsResponse
-	4,  // 16: vrooli.content_desk.v1.ledger.LedgerService.ListContaminatedPublishRecords:output_type -> vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse
-	7,  // 17: vrooli.content_desk.v1.ledger.LedgerService.ListCoverage:output_type -> vrooli.content_desk.v1.ledger.ListCoverageResponse
-	9,  // 18: vrooli.content_desk.v1.ledger.LedgerService.IngestMetricSample:output_type -> vrooli.content_desk.v1.ledger.IngestMetricSampleResponse
-	12, // 19: vrooli.content_desk.v1.ledger.LedgerService.GetDraftMetrics:output_type -> vrooli.content_desk.v1.ledger.GetDraftMetricsResponse
-	15, // 20: vrooli.content_desk.v1.ledger.LedgerService.ListRemediations:output_type -> vrooli.content_desk.v1.ledger.ListRemediationsResponse
-	17, // 21: vrooli.content_desk.v1.ledger.LedgerService.CreateRemediation:output_type -> vrooli.content_desk.v1.ledger.CreateRemediationResponse
-	19, // 22: vrooli.content_desk.v1.ledger.LedgerService.ResolveRemediation:output_type -> vrooli.content_desk.v1.ledger.ResolveRemediationResponse
-	15, // [15:23] is the sub-list for method output_type
-	7,  // [7:15] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	0,  // 1: vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsResponse.publish_records:type_name -> vrooli.content_desk.v1.ledger.PublishRecord
+	0,  // 2: vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse.publish_records:type_name -> vrooli.content_desk.v1.ledger.PublishRecord
+	7,  // 3: vrooli.content_desk.v1.ledger.ListCoverageResponse.cells:type_name -> vrooli.content_desk.v1.ledger.CoverageCell
+	12, // 4: vrooli.content_desk.v1.ledger.GetDraftMetricsResponse.readings:type_name -> vrooli.content_desk.v1.ledger.MetricReading
+	15, // 5: vrooli.content_desk.v1.ledger.ListRemediationsResponse.remediations:type_name -> vrooli.content_desk.v1.ledger.Remediation
+	15, // 6: vrooli.content_desk.v1.ledger.CreateRemediationResponse.remediation:type_name -> vrooli.content_desk.v1.ledger.Remediation
+	15, // 7: vrooli.content_desk.v1.ledger.ResolveRemediationResponse.remediation:type_name -> vrooli.content_desk.v1.ledger.Remediation
+	1,  // 8: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords:input_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsRequest
+	3,  // 9: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecordsForDrafts:input_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsRequest
+	5,  // 10: vrooli.content_desk.v1.ledger.LedgerService.ListContaminatedPublishRecords:input_type -> vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsRequest
+	8,  // 11: vrooli.content_desk.v1.ledger.LedgerService.ListCoverage:input_type -> vrooli.content_desk.v1.ledger.ListCoverageRequest
+	10, // 12: vrooli.content_desk.v1.ledger.LedgerService.IngestMetricSample:input_type -> vrooli.content_desk.v1.ledger.IngestMetricSampleRequest
+	13, // 13: vrooli.content_desk.v1.ledger.LedgerService.GetDraftMetrics:input_type -> vrooli.content_desk.v1.ledger.GetDraftMetricsRequest
+	16, // 14: vrooli.content_desk.v1.ledger.LedgerService.ListRemediations:input_type -> vrooli.content_desk.v1.ledger.ListRemediationsRequest
+	18, // 15: vrooli.content_desk.v1.ledger.LedgerService.CreateRemediation:input_type -> vrooli.content_desk.v1.ledger.CreateRemediationRequest
+	20, // 16: vrooli.content_desk.v1.ledger.LedgerService.ResolveRemediation:input_type -> vrooli.content_desk.v1.ledger.ResolveRemediationRequest
+	2,  // 17: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecords:output_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsResponse
+	4,  // 18: vrooli.content_desk.v1.ledger.LedgerService.ListPublishRecordsForDrafts:output_type -> vrooli.content_desk.v1.ledger.ListPublishRecordsForDraftsResponse
+	6,  // 19: vrooli.content_desk.v1.ledger.LedgerService.ListContaminatedPublishRecords:output_type -> vrooli.content_desk.v1.ledger.ListContaminatedPublishRecordsResponse
+	9,  // 20: vrooli.content_desk.v1.ledger.LedgerService.ListCoverage:output_type -> vrooli.content_desk.v1.ledger.ListCoverageResponse
+	11, // 21: vrooli.content_desk.v1.ledger.LedgerService.IngestMetricSample:output_type -> vrooli.content_desk.v1.ledger.IngestMetricSampleResponse
+	14, // 22: vrooli.content_desk.v1.ledger.LedgerService.GetDraftMetrics:output_type -> vrooli.content_desk.v1.ledger.GetDraftMetricsResponse
+	17, // 23: vrooli.content_desk.v1.ledger.LedgerService.ListRemediations:output_type -> vrooli.content_desk.v1.ledger.ListRemediationsResponse
+	19, // 24: vrooli.content_desk.v1.ledger.LedgerService.CreateRemediation:output_type -> vrooli.content_desk.v1.ledger.CreateRemediationResponse
+	21, // 25: vrooli.content_desk.v1.ledger.LedgerService.ResolveRemediation:output_type -> vrooli.content_desk.v1.ledger.ResolveRemediationResponse
+	17, // [17:26] is the sub-list for method output_type
+	8,  // [8:17] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_content_desk_v1_ledger_ledger_proto_init() }
@@ -1312,7 +1431,7 @@ func file_content_desk_v1_ledger_ledger_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_content_desk_v1_ledger_ledger_proto_rawDesc), len(file_content_desk_v1_ledger_ledger_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -590,30 +590,36 @@ export class SpatialNavManager {
   }
 
   private defaultIsVisible(el: HTMLElement): boolean {
-    // offsetParent is null for hidden elements (display: none, or not in DOM).
-    // Exceptions: <body>, position:fixed, and elements inside display:contents ancestors.
+    // ARIA-hidden and inert are inherited interaction boundaries. Checking
+    // only the candidate itself lets descendants of a hidden dialog or
+    // collapsed panel enter the D-pad order even though they cannot be used.
+    let ancestor: HTMLElement | null = el;
+    while (ancestor && ancestor !== document.body) {
+      if (ancestor.getAttribute('aria-hidden') === 'true' || ancestor.hasAttribute('inert')) {
+        return false;
+      }
+      if (getComputedStyle(ancestor).display === 'none') return false;
+      ancestor = ancestor.parentElement;
+    }
+
+    // offsetParent is null for hidden elements (or elements not in the
+    // document). Exceptions: <body>, position:fixed, and elements inside
+    // display:contents ancestors.
     if (el.offsetParent === null && el !== document.body) {
       const style = getComputedStyle(el);
-      if (style.position !== 'fixed' && style.display !== 'none') {
-        // Walk ancestors to check if any use display:contents — those have
-        // null offsetParent on descendants but are still visible.
-        let ancestor = el.parentElement;
+      if (style.position !== 'fixed') {
+        let parent = el.parentElement;
         let hasContentsAncestor = false;
-        while (ancestor && ancestor !== document.body) {
-          const ancestorDisplay = getComputedStyle(ancestor).display;
-          if (ancestorDisplay === 'contents') {
+        while (parent && parent !== document.body) {
+          if (getComputedStyle(parent).display === 'contents') {
             hasContentsAncestor = true;
             break;
           }
-          if (ancestorDisplay === 'none') return false;
-          ancestor = ancestor.parentElement;
+          parent = parent.parentElement;
         }
         if (!hasContentsAncestor) return false;
-      } else if (style.display === 'none') {
-        return false;
       }
     }
-    if (el.getAttribute('aria-hidden') === 'true') return false;
     return true;
   }
 
@@ -732,8 +738,7 @@ export class SpatialNavManager {
           if (wrap) nextRow = 0;
           else return null;
         }
-        // Clamp column to row length.
-        if (nextCol >= rows[nextRow].length) nextCol = rows[nextRow].length - 1;
+        nextCol = this.findClosestGridColumn(current, rows[nextRow]);
         break;
       case 'up':
         nextRow--;
@@ -741,11 +746,31 @@ export class SpatialNavManager {
           if (wrap) nextRow = rows.length - 1;
           else return null;
         }
-        if (nextCol >= rows[nextRow].length) nextCol = rows[nextRow].length - 1;
+        nextCol = this.findClosestGridColumn(current, rows[nextRow]);
         break;
     }
 
     return rows[nextRow][nextCol].el;
+  }
+
+  /** Keep vertical grid moves aligned to the focused control's visual column.
+   * Row indices are not stable columns in responsive or masonry layouts.
+   */
+  private findClosestGridColumn(
+    current: HTMLElement,
+    row: { el: HTMLElement; rect: Rect }[],
+  ): number {
+    const currentCenter = centerX(this.getRect(current));
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+    for (let i = 0; i < row.length; i++) {
+      const distance = Math.abs(centerX(row[i].rect) - currentCenter);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
   }
 
   // -----------------------------------------------------------------------

@@ -233,12 +233,14 @@ class DegradedAcknowledgement(_message.Message):
     def __init__(self, readiness_digest: _Optional[str] = ..., acknowledged_at: _Optional[str] = ...) -> None: ...
 
 class Session(_message.Message):
-    __slots__ = ("step", "step_id")
+    __slots__ = ("step", "step_id", "furthest_step_id")
     STEP_FIELD_NUMBER: _ClassVar[int]
     STEP_ID_FIELD_NUMBER: _ClassVar[int]
+    FURTHEST_STEP_ID_FIELD_NUMBER: _ClassVar[int]
     step: int
     step_id: str
-    def __init__(self, step: _Optional[int] = ..., step_id: _Optional[str] = ...) -> None: ...
+    furthest_step_id: str
+    def __init__(self, step: _Optional[int] = ..., step_id: _Optional[str] = ..., furthest_step_id: _Optional[str] = ...) -> None: ...
 
 class Notifications(_message.Message):
     __slots__ = ("recipient",)

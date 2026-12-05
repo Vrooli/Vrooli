@@ -22,6 +22,7 @@
       }
     },
     "builds": { "type": "array", "items": { "type": "string" } },
+    "automationIncluded": { "type": "boolean" },
     "sessionRefs": {
       "type": "array",
       "items": {
@@ -31,7 +32,11 @@
           "id": { "type": "string", "minLength": 1 },
           "build": { "type": ["string", "null"] },
           "startedAt": { "type": "string" },
-          "endedAt": { "type": "string" }
+          "endedAt": { "type": "string" },
+          "actions": { "type": "integer", "minimum": 0 },
+          "returns": { "type": "integer", "minimum": 0 },
+          "activeMs": { "type": "number", "minimum": 0 },
+          "attribution": { "enum": ["human", "automation", "unknown"] }
         },
         "additionalProperties": false
       }
@@ -45,6 +50,9 @@
         "events": { "type": "integer", "minimum": 0 },
         "actions": { "type": "integer", "minimum": 0 },
         "activeMs": { "type": "number", "minimum": 0 },
+        "awayMs": { "type": "number", "minimum": 0 },
+        "returns": { "type": "integer", "minimum": 0 },
+        "automationSessions": { "type": "integer", "minimum": 0 },
         "medianSessionMs": { "type": "number", "minimum": 0 },
         "routes": { "type": "integer", "minimum": 0 }
       }
@@ -54,6 +62,21 @@
     "flows": { "type": "array", "items": { "type": "object" } },
     "friction": { "type": "array", "items": { "type": "object" } },
     "fields": { "type": "array", "items": { "type": "object" } },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["route", "count", "medianVisibleMs", "friction", "selections"],
+        "properties": {
+          "route": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "medianVisibleMs": { "type": ["number", "null"], "minimum": 0 },
+          "friction": { "type": "integer", "minimum": 0 },
+          "selections": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
     "journeys": { "type": "array", "items": { "type": "object" } },
     "undeclaredFlows": { "type": "array", "items": { "type": "object" } },
     "capabilities": {

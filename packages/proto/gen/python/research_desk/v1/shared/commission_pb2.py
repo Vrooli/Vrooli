@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from research_desk.v1.shared import evidence_pb2 as research__desk_dot_v1_dot_shared_dot_evidence__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(research-desk/v1/shared/commission.proto\x12\x1evrooli.research_desk.v1.shared\x1a&research-desk/v1/shared/evidence.proto\"F\n\x0cNeverStarted\x12\x1e\n\nassertable\x18\x01 \x01(\x08R\nassertable\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\xb2\x01\n\x0c\x45ntryReading\x12<\n\x04when\x18\x01 \x01(\x0e\x32(.vrooli.research_desk.v1.shared.ReadWhenR\x04when\x12\x18\n\x07message\x18\x02 \x01(\tR\x07message\x12J\n\nread_since\x18\x03 \x01(\x0b\x32+.vrooli.research_desk.v1.shared.DerivedTimeR\treadSince\"\xb4\x01\n\x07ReadSet\x12\x12\n\x04role\x18\x01 \x01(\tR\x04role\x12>\n\x05\x66iles\x18\x02 \x03(\x0b\x32(.vrooli.research_desk.v1.shared.FileFactR\x05\x66iles\x12\x14\n\x05\x62ytes\x18\x03 \x01(\x03R\x05\x62ytes\x12)\n\x10\x65stimated_tokens\x18\x04 \x01(\x03R\x0f\x65stimatedTokens\x12\x14\n\x05\x66lags\x18\x05 \x03(\tR\x05\x66lags\"\x84\x01\n\nWorkstream\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x1a\n\x08showcase\x18\x03 \x01(\tR\x08showcase\x12\x14\n\x05title\x18\x04 \x01(\tR\x05title\x12\x1c\n\tmagnitude\x18\x05 \x01(\tR\tmagnitude*\xc0\x01\n\x08ReadWhen\x12\x19\n\x15READ_WHEN_UNSPECIFIED\x10\x00\x12\x17\n\x13READ_WHEN_NEXT_UNIT\x10\x01\x12\x1a\n\x16READ_WHEN_AFTER_RESUME\x10\x02\x12 \n\x1cREAD_WHEN_NOT_UNTIL_STEERING\x10\x03\x12\x13\n\x0fREAD_WHEN_NEVER\x10\x04\x12\x16\n\x12READ_WHEN_AT_START\x10\x05\x12\x15\n\x11READ_WHEN_UNKNOWN\x10\x06\x42RZPgithub.com/vrooli/vrooli/packages/proto/gen/go/research-desk/v1/shared;shared_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(research-desk/v1/shared/commission.proto\x12\x1evrooli.research_desk.v1.shared\x1a&research-desk/v1/shared/evidence.proto\"F\n\x0cNeverStarted\x12\x1e\n\nassertable\x18\x01 \x01(\x08R\nassertable\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\xb2\x01\n\x0c\x45ntryReading\x12<\n\x04when\x18\x01 \x01(\x0e\x32(.vrooli.research_desk.v1.shared.ReadWhenR\x04when\x12\x18\n\x07message\x18\x02 \x01(\tR\x07message\x12J\n\nread_since\x18\x03 \x01(\x0b\x32+.vrooli.research_desk.v1.shared.DerivedTimeR\treadSince\"\xb4\x01\n\x07ReadSet\x12\x12\n\x04role\x18\x01 \x01(\tR\x04role\x12>\n\x05\x66iles\x18\x02 \x03(\x0b\x32(.vrooli.research_desk.v1.shared.FileFactR\x05\x66iles\x12\x14\n\x05\x62ytes\x18\x03 \x01(\x03R\x05\x62ytes\x12)\n\x10\x65stimated_tokens\x18\x04 \x01(\x03R\x0f\x65stimatedTokens\x12\x14\n\x05\x66lags\x18\x05 \x03(\tR\x05\x66lags\"\x96\x02\n\nWorkstream\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x1a\n\x08showcase\x18\x03 \x01(\tR\x08showcase\x12\x14\n\x05title\x18\x04 \x01(\tR\x05title\x12\x1c\n\tmagnitude\x18\x05 \x01(\tR\tmagnitude\x12\x14\n\x05shape\x18\x06 \x01(\tR\x05shape\x12\x1b\n\tnext_move\x18\x07 \x01(\tR\x08nextMove\x12\x10\n\x03why\x18\x08 \x01(\tR\x03why\x12\x16\n\x06\x62\x65hind\x18\t \x01(\x08R\x06\x62\x65hind\x12\x1b\n\tneeded_by\x18\n \x01(\tR\x08neededBy\x12\x16\n\x06\x66inish\x18\x0b \x01(\tR\x06\x66inish*\xc0\x01\n\x08ReadWhen\x12\x19\n\x15READ_WHEN_UNSPECIFIED\x10\x00\x12\x17\n\x13READ_WHEN_NEXT_UNIT\x10\x01\x12\x1a\n\x16READ_WHEN_AFTER_RESUME\x10\x02\x12 \n\x1cREAD_WHEN_NOT_UNTIL_STEERING\x10\x03\x12\x13\n\x0fREAD_WHEN_NEVER\x10\x04\x12\x16\n\x12READ_WHEN_AT_START\x10\x05\x12\x15\n\x11READ_WHEN_UNKNOWN\x10\x06\x42RZPgithub.com/vrooli/vrooli/packages/proto/gen/go/research-desk/v1/shared;shared_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,8 +33,8 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'research_desk.v1.shared.com
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZPgithub.com/vrooli/vrooli/packages/proto/gen/go/research-desk/v1/shared;shared_v1'
-  _globals['_READWHEN']._serialized_start=688
-  _globals['_READWHEN']._serialized_end=880
+  _globals['_READWHEN']._serialized_start=834
+  _globals['_READWHEN']._serialized_end=1026
   _globals['_NEVERSTARTED']._serialized_start=116
   _globals['_NEVERSTARTED']._serialized_end=186
   _globals['_ENTRYREADING']._serialized_start=189
@@ -42,5 +42,5 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_READSET']._serialized_start=370
   _globals['_READSET']._serialized_end=550
   _globals['_WORKSTREAM']._serialized_start=553
-  _globals['_WORKSTREAM']._serialized_end=685
+  _globals['_WORKSTREAM']._serialized_end=831
 # @@protoc_insertion_point(module_scope)

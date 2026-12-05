@@ -235,3 +235,22 @@ func (scopedSuiteSearcher) Search(_ context.Context, q SearchQuery, _ ...SearchO
 	}
 	return SearchResponse{Query: q.Query}, nil
 }
+
+func TestGradeCaseRequiresExpectedProviderWithoutChangingRank(t *testing.T) {
+	c := TestCase{ExpectIDs: []string{"shared"}, ExpectedProviderID: "owner", ExpectWithinTopK: 1}
+	results := []SearchResult{
+		{ID: "shared", ProviderID: "sibling", Score: 0.9},
+		{ID: "shared", ProviderID: "owner", Score: 0.8},
+	}
+	policy := ScoringPolicy{DeepK: 2}
+	if got := GradeCase(results, c, policy); got != CaseOutcomeMiss {
+		t.Fatalf("wrong provider at first rank: got %q", got)
+	}
+	if got := ClassifyExpectID(results, c, policy); got != ReferentialHard {
+		t.Fatalf("owner result at second rank: got %q", got)
+	}
+	c.ExpectWithinTopK = 2
+	if got := GradeCase(results, c, policy); got != CaseOutcomeHit {
+		t.Fatalf("owner result inside top two: got %q", got)
+	}
+}

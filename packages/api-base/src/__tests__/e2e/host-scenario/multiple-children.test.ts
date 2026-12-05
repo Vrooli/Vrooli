@@ -11,29 +11,16 @@ import { chromium, type Browser, type Page } from 'playwright'
 import {
   setupChildScenario,
   setupHostScenario,
-  findAvailablePort,
+  closeScenarioFixture,
 } from './setup.js'
-import type { Server } from 'node:http'
 
 describe('Multiple Children Simultaneously', () => {
   let browser: Browser
   let page: Page
 
-  // Server instances
-  let child1UiServer: Server
-  let child1ApiServer: Server
-  let child2UiServer: Server
-  let child2ApiServer: Server
-  let hostUiServer: Server
-  let hostApiServer: Server
-
-  // Port assignments
-  let child1UiPort: number
-  let child1ApiPort: number
-  let child2UiPort: number
-  let child2ApiPort: number
-  let hostUiPort: number
-  let hostApiPort: number
+  let child1: Awaited<ReturnType<typeof setupChildScenario>> | undefined
+  let child2: Awaited<ReturnType<typeof setupChildScenario>> | undefined
+  let host: Awaited<ReturnType<typeof setupHostScenario>> | undefined
 
   const child1Id = 'test-child-1'
   const child2Id = 'test-child-2'
@@ -42,60 +29,18 @@ describe('Multiple Children Simultaneously', () => {
     browser = await chromium.launch({ headless: true })
     page = await browser.newPage()
 
-    // Allocate ports
-    child1UiPort = await findAvailablePort(46000)
-    child1ApiPort = await findAvailablePort(46100)
-    child2UiPort = await findAvailablePort(46200)
-    child2ApiPort = await findAvailablePort(46300)
-    hostUiPort = await findAvailablePort(46400)
-    hostApiPort = await findAvailablePort(46500)
-
-    // Setup child 1
-    const child1 = await setupChildScenario(child1Id, child1UiPort, child1ApiPort)
-    child1UiServer = child1.uiServer
-    child1ApiServer = child1.apiServer
-
-    // Setup child 2
-    const child2 = await setupChildScenario(child2Id, child2UiPort, child2ApiPort)
-    child2UiServer = child2.uiServer
-    child2ApiServer = child2.apiServer
-
-    // Setup host with custom page that embeds BOTH children
-    const host = await setupHostScenario(
-      child1Id, // Pass first child for API endpoint
-      child1UiPort,
-      child1ApiPort,
-      hostUiPort,
-      hostApiPort
-    )
-    hostUiServer = host.uiServer
-    hostApiServer = host.apiServer
-
-    // Override host's index.html to show both children
-    const hostApp = hostUiServer as any
-    if (hostApp._events && hostApp._events.request) {
-      // This is a workaround - in real implementation, we'd configure setupHostScenario differently
-    }
+    child1 = await setupChildScenario(child1Id)
+    child2 = await setupChildScenario(child2Id)
+    host = await setupHostScenario(child1Id, child1.uiPort, child1.apiPort)
   }, 60000)
 
   afterAll(async () => {
-    await browser.close()
-
-    await new Promise<void>((resolve) => {
-      hostApiServer.close(() => {
-        child1ApiServer.close(() => {
-          child2ApiServer.close(() => {
-            hostUiServer.close(() => {
-              child1UiServer.close(() => {
-                child2UiServer.close(() => {
-                  resolve()
-                })
-              })
-            })
-          })
-        })
-      })
-    })
+    await browser?.close()
+    await Promise.all([
+      host && closeScenarioFixture(host),
+      child1 && closeScenarioFixture(child1),
+      child2 && closeScenarioFixture(child2),
+    ])
   })
 
   it('should load multiple child iframes without conflicts', async () => {
@@ -145,7 +90,7 @@ describe('Multiple Children Simultaneously', () => {
     // - Unique base tag paths
     // - Separate port configurations
     expect(child1Id).not.toBe(child2Id)
-    expect(child1UiPort).not.toBe(child2UiPort)
+    expect(child1?.uiPort).not.toBe(child2?.uiPort)
   }, 30000)
 
   it('should isolate global state between multiple children', async () => {

@@ -38,11 +38,24 @@ type Target struct {
 	// Mode is the octal file mode for the placed binary; defaults to 0755.
 	Mode             string
 	DownloadBytes    int64
+	ExpandedSHA256   string
 	MaxExpandedBytes int64
 	MaxEntries       int64
 	// ScratchDir places temporary downloads and extraction under a path covered
-	// by the caller's capacity admission. Empty uses the platform temp directory.
+	// by the caller's capacity admission. Bounded fetches default to the
+	// destination filesystem. Unbounded fetches default to the platform temp directory.
 	ScratchDir string
+}
+
+func makeFetchScratch(spec Target, destinationParent, pattern string) (string, error) {
+	root := spec.ScratchDir
+	if root == "" && (spec.DownloadBytes > 0 || spec.MaxExpandedBytes > 0 || spec.MaxEntries > 0) {
+		root = destinationParent
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			return "", err
+		}
+	}
+	return os.MkdirTemp(root, pattern)
 }
 
 func targetExtractOptions(ctx context.Context, spec Target) ExtractOptions {
@@ -85,7 +98,7 @@ func FetchTree(ctx context.Context, spec Target, destDir string, onProgress Prog
 	if format == "" {
 		return fmt.Errorf("binaryfetch: tree target requires a supported archive")
 	}
-	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-tree-*")
+	tmpDir, err := makeFetchScratch(spec, filepath.Dir(destDir), "binaryfetch-tree-*")
 	if err != nil {
 		return fmt.Errorf("binaryfetch: tree temp dir: %w", err)
 	}
@@ -209,7 +222,14 @@ func fetchFile(ctx context.Context, spec Target, destDir string, onProgress Prog
 		return "", fmt.Errorf("binaryfetch: create dest dir: %w", err)
 	}
 
-	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-*")
+	format := normalizeArchive(spec.Archive)
+	if format == SingleZstdFile {
+		if !data || spec.Layout != "file" || spec.BinPath != "" || !isDigest(spec.SHA256) ||
+			!isDigest(spec.ExpandedSHA256) || spec.DownloadBytes <= 0 || spec.MaxExpandedBytes <= 0 || spec.MaxEntries != 1 {
+			return "", fmt.Errorf("binaryfetch: zstd-file requires bounded, checksum-pinned data acquisition")
+		}
+	}
+	tmpDir, err := makeFetchScratch(spec, destDir, "binaryfetch-*")
 	if err != nil {
 		return "", fmt.Errorf("binaryfetch: temp dir: %w", err)
 	}
@@ -228,8 +248,15 @@ func fetchFile(ctx context.Context, spec Target, destDir string, onProgress Prog
 	// Resolve the binary bytes (raw download or extracted from archive) into a
 	// staging file in tmpDir.
 	staged := filepath.Join(tmpDir, "staged")
-	format := normalizeArchive(spec.Archive)
-	if format == "" {
+	if format == SingleZstdFile {
+		onProgress.emit(Progress{Stage: StageExtracting})
+		if err := extractExactZstdFile(ctx, spec, downloadPath, staged); err != nil {
+			return "", err
+		}
+		if err := validateFetchedFile(staged, binName, data); err != nil {
+			return "", err
+		}
+	} else if format == "" {
 		// Raw binary: the download IS the binary. Guard it before placing.
 		if err := validateFetchedFile(downloadPath, binName, data); err != nil {
 			return "", err
@@ -256,7 +283,7 @@ func fetchFile(ctx context.Context, spec Target, destDir string, onProgress Prog
 
 	onProgress.emit(Progress{Stage: StageInstalling})
 	finalPath := filepath.Join(destDir, binName)
-	if data && spec.ScratchDir != "" && format == "" {
+	if data && spec.ScratchDir != "" && (format == "" || format == SingleZstdFile) {
 		if err := os.Chmod(staged, fileMode(spec.Mode)); err != nil {
 			return "", err
 		}
@@ -399,7 +426,7 @@ func FetchDir(ctx context.Context, spec Target, optDir string, onProgress Progre
 		return "", fmt.Errorf("binaryfetch: dir-layout install requires an archive (got none)")
 	}
 
-	tmpDir, err := os.MkdirTemp(spec.ScratchDir, "binaryfetch-*")
+	tmpDir, err := makeFetchScratch(spec, filepath.Dir(optDir), "binaryfetch-*")
 	if err != nil {
 		return "", fmt.Errorf("binaryfetch: temp dir: %w", err)
 	}

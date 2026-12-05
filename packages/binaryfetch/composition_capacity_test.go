@@ -39,6 +39,21 @@ func TestPlanCompositionCapacityRejectsUnboundedAndUnsupportedSteps(t *testing.T
 	}
 }
 
+func TestPlanCompositionCapacityRejectsDeclarativeOnlyWheelBounds(t *testing.T) {
+	steps := []ComposeStep{
+		boundedComposeStep("runtime", 10, 20, 2),
+		{
+			Role: "application", Kind: "python-wheels", Dest: "app",
+			Lockfile: "requirements.lock", IndexURL: "https://pypi.org/simple",
+			DownloadBytes: 112285146, MaxExpandedBytes: 363766344, MaxEntries: 7364,
+		},
+	}
+	plan, err := PlanCompositionCapacity(steps)
+	if err == nil || plan != (CompositionCapacity{}) {
+		t.Fatalf("declared wheel bounds without an enforcing executor produced a plan: %+v, %v", plan, err)
+	}
+}
+
 func TestPlanCompositionCapacityRejectsOverflow(t *testing.T) {
 	for name, steps := range map[string][]ComposeStep{
 		"sum overflow":  {boundedComposeStep("runtime", math.MaxInt64, 1, 1)},

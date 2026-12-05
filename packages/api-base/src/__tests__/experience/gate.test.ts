@@ -4,7 +4,10 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import {
   experienceScenarioName,
+  isLoopbackAddress,
   isLoopbackHost,
+  isTrustedLocalHost,
+  looksAutomated,
   readExperiencePolicy,
   resolveExperienceTelemetry,
   shouldInstrumentRequest,
@@ -114,13 +117,33 @@ describe('resolveExperienceTelemetry', () => {
   })
 })
 
+describe('isTrustedLocalHost', () => {
+  it('accepts exact hosts and wildcard suffixes, not lookalikes', () => {
+    expect(isTrustedLocalHost('app.itsagitime.com', ['*.itsagitime.com'])).toBe(true)
+    expect(isTrustedLocalHost('itsagitime.com', ['*.itsagitime.com'])).toBe(true)
+    expect(isTrustedLocalHost('evil-itsagitime.com', ['*.itsagitime.com'])).toBe(false)
+    expect(isTrustedLocalHost('localhost:3000', [])).toBe(true)
+  })
+})
+
+describe('isLoopbackAddress', () => {
+  it('accepts IPv4, IPv6, and mapped forms only', () => {
+    expect(isLoopbackAddress('127.0.0.1')).toBe(true)
+    expect(isLoopbackAddress('::1')).toBe(true)
+    expect(isLoopbackAddress('::ffff:127.0.0.1')).toBe(true)
+    expect(isLoopbackAddress('10.0.0.2')).toBe(false)
+    expect(isLoopbackAddress(undefined)).toBe(false)
+  })
+})
+
 describe('shouldInstrumentRequest', () => {
   const resolved = resolveExperienceTelemetry({ enabled: true }, env, 'x')!
 
-  const request = (overrides: Partial<{ method: string; path: string; headers: Record<string, string> }> = {}) => ({
+  const request = (overrides: Partial<{ method: string; path: string; headers: Record<string, string>; remoteAddress: string }> = {}) => ({
     method: overrides.method ?? 'GET',
     path: overrides.path ?? '/',
     headers: { host: 'localhost:3000', accept: 'text/html', ...(overrides.headers || {}) },
+    ...(overrides.remoteAddress ? { remoteAddress: overrides.remoteAddress } : {}),
   })
 
   it('instruments loopback documents', () => {
@@ -131,6 +154,15 @@ describe('shouldInstrumentRequest', () => {
     expect(shouldInstrumentRequest(request({ headers: { host: 'abc.trycloudflare.com' } }), resolved)).toBe(false)
     const remote = resolveExperienceTelemetry({ enabled: true, allowRemoteHosts: true }, env, 'x')!
     expect(shouldInstrumentRequest(request({ headers: { host: 'abc.trycloudflare.com' } }), remote)).toBe(true)
+  })
+
+  it('trusts an allowlisted tunnel host only when the peer is local', () => {
+    const tunnelled = resolveExperienceTelemetry({ enabled: true, localHosts: ['*.itsagitime.com'] }, env, 'x')!
+    const host = 'git-control-tower.itsagitime.com'
+    expect(shouldInstrumentRequest(request({ headers: { host }, remoteAddress: '127.0.0.1' }), tunnelled)).toBe(true)
+    expect(shouldInstrumentRequest(request({ headers: { host }, remoteAddress: '::ffff:127.0.0.1' }), tunnelled)).toBe(true)
+    expect(shouldInstrumentRequest(request({ headers: { host }, remoteAddress: '192.168.1.40' }), tunnelled)).toBe(false)
+    expect(shouldInstrumentRequest(request({ headers: { host: 'other.example.com' }, remoteAddress: '127.0.0.1' }), tunnelled)).toBe(false)
   })
 
   it('refuses writes, telemetry routes, and automation opt-outs', () => {
@@ -147,5 +179,11 @@ describe('shouldInstrumentRequest', () => {
 
   it('is inert when disabled', () => {
     expect(shouldInstrumentRequest(request(), null)).toBe(false)
+  })
+
+  it('recognizes a headless browser from client hints without storing them', () => {
+    expect(looksAutomated({ 'sec-ch-ua': '"HeadlessChrome";v="150"' })).toBe(true)
+    expect(looksAutomated({ 'user-agent': 'Mozilla/5.0 HeadlessChrome/150' })).toBe(true)
+    expect(looksAutomated({ 'sec-ch-ua': '"Chromium";v="150", "Google Chrome";v="150"' })).toBe(false)
   })
 })

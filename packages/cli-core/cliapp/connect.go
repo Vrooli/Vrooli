@@ -47,8 +47,24 @@ func NewConnectHTTPClientWithTimeout(app *ScenarioApp, timeout time.Duration) (c
 	if app.baseOptions != nil {
 		baseURL = app.APIRootBase()
 	}
-	httpClient := &http.Client{Timeout: timeout, Transport: app.HTTPClient.Transport()}
-	return &scenarioConnectHTTPClient{app: app, client: httpClient, baseURL: baseURL}, baseURL
+	return scenarioConnectClient(app, baseURL, timeout), baseURL
+}
+
+// NewRelativeConnectHTTPClient resolves the API only when sending a request.
+// Pass an empty base to the generated client. Command registration and help
+// can then run offline, and request-time selection sees parsed CLI flags.
+func NewRelativeConnectHTTPClient(app *ScenarioApp) connect.HTTPClient {
+	if app == nil {
+		return &scenarioConnectHTTPClient{}
+	}
+	return scenarioConnectClient(app, "", app.HTTPClient.Timeout())
+}
+
+func scenarioConnectClient(app *ScenarioApp, baseURL string, timeout time.Duration) connect.HTTPClient {
+	return &scenarioConnectHTTPClient{
+		app: app, baseURL: baseURL,
+		client: &http.Client{Timeout: timeout, Transport: app.HTTPClient.Transport()},
+	}
 }
 
 func (c *scenarioConnectHTTPClient) Do(req *http.Request) (*http.Response, error) {

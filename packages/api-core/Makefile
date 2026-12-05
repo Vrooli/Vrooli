@@ -34,4 +34,6 @@ type: ## Compile-check Go packages without running tests
 test: ## Run Go tests
 	@go test ./...
 
-check: lint type test ## Run lint, type, and test quality gates
+ST2_REPO_ROOT := $(abspath ../..)
+ST2_CHECK_TARGETS := lint type test
+include ../../mk/st2-guarded-check.mk

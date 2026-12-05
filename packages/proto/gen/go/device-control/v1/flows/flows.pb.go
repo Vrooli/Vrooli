@@ -452,15 +452,16 @@ func (x *RunBinding) GetContextKey() string {
 }
 
 type Chapter struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Disposition     string                 `protobuf:"bytes,3,opt,name=disposition,proto3" json:"disposition,omitempty"`
-	Message         string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
-	EvidenceIds     []string               `protobuf:"bytes,5,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
-	FailureClass    string                 `protobuf:"bytes,6,opt,name=failure_class,json=failureClass,proto3" json:"failure_class,omitempty"`
-	Attempts        int32                  `protobuf:"varint,7,opt,name=attempts,proto3" json:"attempts,omitempty"`
-	ArtifactInstall *ArtifactInstallProof  `protobuf:"bytes,8,opt,name=artifact_install,json=artifactInstall,proto3" json:"artifact_install,omitempty"`
+	state           protoimpl.MessageState   `protogen:"open.v1"`
+	Id              string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title           string                   `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Disposition     string                   `protobuf:"bytes,3,opt,name=disposition,proto3" json:"disposition,omitempty"`
+	Message         string                   `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	EvidenceIds     []string                 `protobuf:"bytes,5,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
+	FailureClass    string                   `protobuf:"bytes,6,opt,name=failure_class,json=failureClass,proto3" json:"failure_class,omitempty"`
+	Attempts        int32                    `protobuf:"varint,7,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	ArtifactInstall *ArtifactInstallProof    `protobuf:"bytes,8,opt,name=artifact_install,json=artifactInstall,proto3" json:"artifact_install,omitempty"`
+	Outcome         *shared.OperationOutcome `protobuf:"bytes,9,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -551,21 +552,32 @@ func (x *Chapter) GetArtifactInstall() *ArtifactInstallProof {
 	return nil
 }
 
+func (x *Chapter) GetOutcome() *shared.OperationOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
 type ArtifactInstallProof struct {
-	state                    protoimpl.MessageState `protogen:"open.v1"`
-	ImmutableRef             string                 `protobuf:"bytes,1,opt,name=immutable_ref,json=immutableRef,proto3" json:"immutable_ref,omitempty"`
-	ArtifactChecksum         string                 `protobuf:"bytes,2,opt,name=artifact_checksum,json=artifactChecksum,proto3" json:"artifact_checksum,omitempty"`
-	ApkChecksum              string                 `protobuf:"bytes,3,opt,name=apk_checksum,json=apkChecksum,proto3" json:"apk_checksum,omitempty"`
-	PackageName              string                 `protobuf:"bytes,4,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`
-	VersionName              string                 `protobuf:"bytes,5,opt,name=version_name,json=versionName,proto3" json:"version_name,omitempty"`
-	VersionCode              int64                  `protobuf:"varint,6,opt,name=version_code,json=versionCode,proto3" json:"version_code,omitempty"`
-	InstallAccepted          bool                   `protobuf:"varint,7,opt,name=install_accepted,json=installAccepted,proto3" json:"install_accepted,omitempty"`
-	Installed                bool                   `protobuf:"varint,8,opt,name=installed,proto3" json:"installed,omitempty"`
-	InstalledVersion         string                 `protobuf:"bytes,9,opt,name=installed_version,json=installedVersion,proto3" json:"installed_version,omitempty"`
-	PostInstallVerified      bool                   `protobuf:"varint,10,opt,name=post_install_verified,json=postInstallVerified,proto3" json:"post_install_verified,omitempty"`
-	SigningCertificateSha256 string                 `protobuf:"bytes,11,opt,name=signing_certificate_sha256,json=signingCertificateSha256,proto3" json:"signing_certificate_sha256,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	state                             protoimpl.MessageState   `protogen:"open.v1"`
+	ImmutableRef                      string                   `protobuf:"bytes,1,opt,name=immutable_ref,json=immutableRef,proto3" json:"immutable_ref,omitempty"`
+	ArtifactChecksum                  string                   `protobuf:"bytes,2,opt,name=artifact_checksum,json=artifactChecksum,proto3" json:"artifact_checksum,omitempty"`
+	ApkChecksum                       string                   `protobuf:"bytes,3,opt,name=apk_checksum,json=apkChecksum,proto3" json:"apk_checksum,omitempty"`
+	PackageName                       string                   `protobuf:"bytes,4,opt,name=package_name,json=packageName,proto3" json:"package_name,omitempty"`
+	VersionName                       string                   `protobuf:"bytes,5,opt,name=version_name,json=versionName,proto3" json:"version_name,omitempty"`
+	VersionCode                       int64                    `protobuf:"varint,6,opt,name=version_code,json=versionCode,proto3" json:"version_code,omitempty"`
+	InstallAccepted                   bool                     `protobuf:"varint,7,opt,name=install_accepted,json=installAccepted,proto3" json:"install_accepted,omitempty"`
+	Installed                         bool                     `protobuf:"varint,8,opt,name=installed,proto3" json:"installed,omitempty"`
+	InstalledVersion                  string                   `protobuf:"bytes,9,opt,name=installed_version,json=installedVersion,proto3" json:"installed_version,omitempty"`
+	PostInstallVerified               bool                     `protobuf:"varint,10,opt,name=post_install_verified,json=postInstallVerified,proto3" json:"post_install_verified,omitempty"`
+	SigningCertificateSha256          string                   `protobuf:"bytes,11,opt,name=signing_certificate_sha256,json=signingCertificateSha256,proto3" json:"signing_certificate_sha256,omitempty"`
+	InstalledSigningCertificateSha256 string                   `protobuf:"bytes,12,opt,name=installed_signing_certificate_sha256,json=installedSigningCertificateSha256,proto3" json:"installed_signing_certificate_sha256,omitempty"`
+	InstalledVersionCode              int64                    `protobuf:"varint,13,opt,name=installed_version_code,json=installedVersionCode,proto3" json:"installed_version_code,omitempty"`
+	PostErrorReadbackStatus           string                   `protobuf:"bytes,14,opt,name=post_error_readback_status,json=postErrorReadbackStatus,proto3" json:"post_error_readback_status,omitempty"`
+	Outcome                           *shared.OperationOutcome `protobuf:"bytes,15,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *ArtifactInstallProof) Reset() {
@@ -673,6 +685,34 @@ func (x *ArtifactInstallProof) GetSigningCertificateSha256() string {
 		return x.SigningCertificateSha256
 	}
 	return ""
+}
+
+func (x *ArtifactInstallProof) GetInstalledSigningCertificateSha256() string {
+	if x != nil {
+		return x.InstalledSigningCertificateSha256
+	}
+	return ""
+}
+
+func (x *ArtifactInstallProof) GetInstalledVersionCode() int64 {
+	if x != nil {
+		return x.InstalledVersionCode
+	}
+	return 0
+}
+
+func (x *ArtifactInstallProof) GetPostErrorReadbackStatus() string {
+	if x != nil {
+		return x.PostErrorReadbackStatus
+	}
+	return ""
+}
+
+func (x *ArtifactInstallProof) GetOutcome() *shared.OperationOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
 }
 
 type Resolution struct {
@@ -1308,7 +1348,7 @@ var File_device_control_v1_flows_flows_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\n" +
-	"#device-control/v1/flows/flows.proto\x12\x1evrooli.device_control.v1.flows\x1a#device-control/v1/shared/flow.proto\"\xea\x01\n" +
+	"#device-control/v1/flows/flows.proto\x12\x1evrooli.device_control.v1.flows\x1a#device-control/v1/shared/flow.proto\x1a0device-control/v1/shared/operation_outcome.proto\"\xea\x01\n" +
 	"\x13ValidateFlowRequest\x129\n" +
 	"\x04flow\x18\x01 \x01(\v2%.vrooli.device_control.v1.shared.FlowR\x04flow\x12\x1f\n" +
 	"\vstrategy_id\x18\x02 \x01(\tR\n" +
@@ -1352,7 +1392,7 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\rsaved_flow_id\x18\a \x01(\tR\vsavedFlowId\x12,\n" +
 	"\x12saved_flow_version\x18\b \x01(\x05R\x10savedFlowVersion\x12\x1f\n" +
 	"\vcontext_key\x18\t \x01(\tR\n" +
-	"contextKey\"\xb0\x02\n" +
+	"contextKey\"\xfd\x02\n" +
 	"\aChapter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1361,7 +1401,8 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\fevidence_ids\x18\x05 \x03(\tR\vevidenceIds\x12#\n" +
 	"\rfailure_class\x18\x06 \x01(\tR\ffailureClass\x12\x1a\n" +
 	"\battempts\x18\a \x01(\x05R\battempts\x12_\n" +
-	"\x10artifact_install\x18\b \x01(\v24.vrooli.device_control.v1.flows.ArtifactInstallProofR\x0fartifactInstall\"\xdc\x03\n" +
+	"\x10artifact_install\x18\b \x01(\v24.vrooli.device_control.v1.flows.ArtifactInstallProofR\x0fartifactInstall\x12K\n" +
+	"\aoutcome\x18\t \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"\xed\x05\n" +
 	"\x14ArtifactInstallProof\x12#\n" +
 	"\rimmutable_ref\x18\x01 \x01(\tR\fimmutableRef\x12+\n" +
 	"\x11artifact_checksum\x18\x02 \x01(\tR\x10artifactChecksum\x12!\n" +
@@ -1374,7 +1415,11 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\x11installed_version\x18\t \x01(\tR\x10installedVersion\x122\n" +
 	"\x15post_install_verified\x18\n" +
 	" \x01(\bR\x13postInstallVerified\x12<\n" +
-	"\x1asigning_certificate_sha256\x18\v \x01(\tR\x18signingCertificateSha256\"X\n" +
+	"\x1asigning_certificate_sha256\x18\v \x01(\tR\x18signingCertificateSha256\x12O\n" +
+	"$installed_signing_certificate_sha256\x18\f \x01(\tR!installedSigningCertificateSha256\x124\n" +
+	"\x16installed_version_code\x18\r \x01(\x03R\x14installedVersionCode\x12;\n" +
+	"\x1apost_error_readback_status\x18\x0e \x01(\tR\x17postErrorReadbackStatus\x12K\n" +
+	"\aoutcome\x18\x0f \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"X\n" +
 	"\n" +
 	"Resolution\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x12\n" +
@@ -1476,6 +1521,7 @@ var file_device_control_v1_flows_flows_proto_goTypes = []any{
 	(*SaveValidatedFlowRequest)(nil), // 13: vrooli.device_control.v1.flows.SaveValidatedFlowRequest
 	(*RunSavedFlowRequest)(nil),      // 14: vrooli.device_control.v1.flows.RunSavedFlowRequest
 	(*shared.Flow)(nil),              // 15: vrooli.device_control.v1.shared.Flow
+	(*shared.OperationOutcome)(nil),  // 16: vrooli.device_control.v1.shared.OperationOutcome
 }
 var file_device_control_v1_flows_flows_proto_depIdxs = []int32{
 	15, // 0: vrooli.device_control.v1.flows.ValidateFlowRequest.flow:type_name -> vrooli.device_control.v1.shared.Flow
@@ -1485,25 +1531,27 @@ var file_device_control_v1_flows_flows_proto_depIdxs = []int32{
 	8,  // 4: vrooli.device_control.v1.flows.RunResult.evidence:type_name -> vrooli.device_control.v1.flows.EvidenceReference
 	4,  // 5: vrooli.device_control.v1.flows.RunResult.binding:type_name -> vrooli.device_control.v1.flows.RunBinding
 	6,  // 6: vrooli.device_control.v1.flows.Chapter.artifact_install:type_name -> vrooli.device_control.v1.flows.ArtifactInstallProof
-	15, // 7: vrooli.device_control.v1.flows.SavedFlow.flow:type_name -> vrooli.device_control.v1.shared.Flow
-	9,  // 8: vrooli.device_control.v1.flows.ListSavedFlowsResponse.flows:type_name -> vrooli.device_control.v1.flows.SavedFlow
-	0,  // 9: vrooli.device_control.v1.flows.FlowService.ValidateFlow:input_type -> vrooli.device_control.v1.flows.ValidateFlowRequest
-	1,  // 10: vrooli.device_control.v1.flows.FlowService.RunFlow:input_type -> vrooli.device_control.v1.flows.RunFlowRequest
-	10, // 11: vrooli.device_control.v1.flows.FlowService.ListSavedFlows:input_type -> vrooli.device_control.v1.flows.ListSavedFlowsRequest
-	12, // 12: vrooli.device_control.v1.flows.FlowService.GetSavedFlow:input_type -> vrooli.device_control.v1.flows.GetSavedFlowRequest
-	13, // 13: vrooli.device_control.v1.flows.FlowService.SaveValidatedFlow:input_type -> vrooli.device_control.v1.flows.SaveValidatedFlowRequest
-	14, // 14: vrooli.device_control.v1.flows.FlowService.RunSavedFlow:input_type -> vrooli.device_control.v1.flows.RunSavedFlowRequest
-	2,  // 15: vrooli.device_control.v1.flows.FlowService.ValidateFlow:output_type -> vrooli.device_control.v1.flows.CapabilityGapReport
-	3,  // 16: vrooli.device_control.v1.flows.FlowService.RunFlow:output_type -> vrooli.device_control.v1.flows.RunResult
-	11, // 17: vrooli.device_control.v1.flows.FlowService.ListSavedFlows:output_type -> vrooli.device_control.v1.flows.ListSavedFlowsResponse
-	9,  // 18: vrooli.device_control.v1.flows.FlowService.GetSavedFlow:output_type -> vrooli.device_control.v1.flows.SavedFlow
-	9,  // 19: vrooli.device_control.v1.flows.FlowService.SaveValidatedFlow:output_type -> vrooli.device_control.v1.flows.SavedFlow
-	3,  // 20: vrooli.device_control.v1.flows.FlowService.RunSavedFlow:output_type -> vrooli.device_control.v1.flows.RunResult
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 7: vrooli.device_control.v1.flows.Chapter.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	16, // 8: vrooli.device_control.v1.flows.ArtifactInstallProof.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	15, // 9: vrooli.device_control.v1.flows.SavedFlow.flow:type_name -> vrooli.device_control.v1.shared.Flow
+	9,  // 10: vrooli.device_control.v1.flows.ListSavedFlowsResponse.flows:type_name -> vrooli.device_control.v1.flows.SavedFlow
+	0,  // 11: vrooli.device_control.v1.flows.FlowService.ValidateFlow:input_type -> vrooli.device_control.v1.flows.ValidateFlowRequest
+	1,  // 12: vrooli.device_control.v1.flows.FlowService.RunFlow:input_type -> vrooli.device_control.v1.flows.RunFlowRequest
+	10, // 13: vrooli.device_control.v1.flows.FlowService.ListSavedFlows:input_type -> vrooli.device_control.v1.flows.ListSavedFlowsRequest
+	12, // 14: vrooli.device_control.v1.flows.FlowService.GetSavedFlow:input_type -> vrooli.device_control.v1.flows.GetSavedFlowRequest
+	13, // 15: vrooli.device_control.v1.flows.FlowService.SaveValidatedFlow:input_type -> vrooli.device_control.v1.flows.SaveValidatedFlowRequest
+	14, // 16: vrooli.device_control.v1.flows.FlowService.RunSavedFlow:input_type -> vrooli.device_control.v1.flows.RunSavedFlowRequest
+	2,  // 17: vrooli.device_control.v1.flows.FlowService.ValidateFlow:output_type -> vrooli.device_control.v1.flows.CapabilityGapReport
+	3,  // 18: vrooli.device_control.v1.flows.FlowService.RunFlow:output_type -> vrooli.device_control.v1.flows.RunResult
+	11, // 19: vrooli.device_control.v1.flows.FlowService.ListSavedFlows:output_type -> vrooli.device_control.v1.flows.ListSavedFlowsResponse
+	9,  // 20: vrooli.device_control.v1.flows.FlowService.GetSavedFlow:output_type -> vrooli.device_control.v1.flows.SavedFlow
+	9,  // 21: vrooli.device_control.v1.flows.FlowService.SaveValidatedFlow:output_type -> vrooli.device_control.v1.flows.SavedFlow
+	3,  // 22: vrooli.device_control.v1.flows.FlowService.RunSavedFlow:output_type -> vrooli.device_control.v1.flows.RunResult
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_flows_flows_proto_init() }

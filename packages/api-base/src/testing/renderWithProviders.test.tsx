@@ -29,6 +29,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanupTestProviders } from "./index";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { createInstance } from "i18next";
@@ -46,6 +47,12 @@ afterEach(() => {
 });
 
 describe("renderWithProviders default QueryClient", () => {
+  it("exposes cleanup for the same renderer used by the helper", () => {
+    renderWithProviders(<div>temporary render</div>);
+    expect(screen.getByText("temporary render")).toBeTruthy();
+    cleanupTestProviders();
+    expect(screen.queryByText("temporary render")).toBeNull();
+  });
   it("disables query retries", () => {
     const { queryClient } = renderWithProviders(<div />);
     expect(queryClient.getDefaultOptions().queries?.retry).toBe(false);
@@ -157,7 +164,7 @@ describe("renderWithProviders i18n wiring", () => {
   it("uses its own default instance unless the caller supplies one", () => {
     const supplied = createInstance();
     void supplied.init({
-      initImmediate: false,
+      initAsync: false,
       lng: "cimode",
       fallbackLng: false,
       resources: {},

@@ -73,6 +73,9 @@ message Profile {
   ContextPolicy context_policy = 11;
   string gateway_role = 12;
   string locality = 13;
+  // Content sensitivity declared by the profile's channel: PUBLIC, INTERNAL,
+  // CONFIDENTIAL, or SECRET. Empty keeps Prose Studio's CONFIDENTIAL default.
+  string privacy_class = 14;
 }
 message ResolveProfileRequest { string key = 1; }
 message ResolveProfileResponse {

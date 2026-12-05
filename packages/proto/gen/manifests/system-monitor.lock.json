@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "system-monitor",
-  "input_digest": "sha256:77d5080e711537d67d2a3219316f404bcbb70b882fb99a6d10b70237046df61a",
+  "input_digest": "sha256:55fd92a6917be8f4f1bbd94f45ae3ca733a60dbba47b102eb4dedd8dd41c2153",
   "input_files": [
     "schemas/common/v1/types.proto",
     "schemas/system-monitor/v1/alerts/alerts.proto",
@@ -43,7 +43,7 @@
     "gen/go/system-monitor/v1/maintenance/maintenanceconnect/maintenance.connect.go": "sha256:f267d586de3c9a74c58eb6f6d8817d64e65a489ef34cf7c2cef656e225e49fba",
     "gen/go/system-monitor/v1/metrics/metrics.pb.go": "sha256:aeeb38aeef6f1d9235e7565ff2925e0a4ef59e450c626a75d574414a60ec7a62",
     "gen/go/system-monitor/v1/metrics/metricsconnect/metrics.connect.go": "sha256:e524197238eddb7232d118b46c1169b3f309bb84e13f83cfd5f891cb503450ad",
-    "gen/go/system-monitor/v1/reports/reports.pb.go": "sha256:3fc34cc8f96d904d9ff57183f9436743e824a936717a5dbcae6fc02922534844",
+    "gen/go/system-monitor/v1/reports/reports.pb.go": "sha256:142977d3a0c8c7afcc97b0182c27b5954695a9944401f96b0f87793e1521b6da",
     "gen/go/system-monitor/v1/reports/reportsconnect/reports.connect.go": "sha256:646d51e55470ee39f832bd0ed65768413c71572cc837603168208e35a6da302b",
     "gen/go/system-monitor/v1/scripts/scripts.pb.go": "sha256:2bd7a935ed81e22076007ae0a0c9e83bc7edd6eed05dbc590c0841ab8c10e57e",
     "gen/go/system-monitor/v1/scripts/scriptsconnect/scripts.connect.go": "sha256:2431864b4715155654fb538675f5babfb26003d1c0d60dfcf0f3652b38942ef3",
@@ -73,8 +73,8 @@
     "gen/python/system_monitor/v1/metrics/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/system_monitor/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/system_monitor/v1/reports/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/system_monitor/v1/reports/reports_pb2.py": "sha256:0cf3e76185a1ad24814088d578109cbe5fc698ad0725be567b23f8334d492ae7",
-    "gen/python/system_monitor/v1/reports/reports_pb2.pyi": "sha256:5ef90dbfa31ca8e04466c17b93763b1497d0641d4f1d409109757ca4d46a156f",
+    "gen/python/system_monitor/v1/reports/reports_pb2.py": "sha256:a0609ee779ec2266be32e4fa678fe049fcec671fd12c67bd8dca931c2b23c169",
+    "gen/python/system_monitor/v1/reports/reports_pb2.pyi": "sha256:f034d16764bbd8a3b3fd026ff7146b3d371b888e00fb33760a3c594bddd17785",
     "gen/python/system_monitor/v1/scripts/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/system_monitor/v1/scripts/scripts_pb2.py": "sha256:e84793202e075787cd69331d84bc8e45a297db4d8c385b17f29e2747451d33d1",
     "gen/python/system_monitor/v1/scripts/scripts_pb2.pyi": "sha256:5fae963606849458bff320c909a094565a87df722ad717d72e6fb9daea52cad9",
@@ -89,7 +89,7 @@
     "gen/typescript/system-monitor/v1/investigations/investigations_pb.ts": "sha256:d545bd676945eca310beeda7270435779824533a0cebffe8d46b69c7d059599e",
     "gen/typescript/system-monitor/v1/maintenance/maintenance_pb.ts": "sha256:769a2882a6cbcb5357909f4b3bae2bb001b761f1e39d3a68790202499a5700b7",
     "gen/typescript/system-monitor/v1/metrics/metrics_pb.ts": "sha256:032f3e71771bc47120ca347961861fe9e31b3c72b8dc7a09758b3ee9f49d497d",
-    "gen/typescript/system-monitor/v1/reports/reports_pb.ts": "sha256:006dbf0c44824b33975d25e9e7f0b1611ab2b20c15d943e4d99780781a599726",
+    "gen/typescript/system-monitor/v1/reports/reports_pb.ts": "sha256:44d1718f58860b7faeebc6a3e4e2866565b591f5bc1119ca1f24ec25e294759c",
     "gen/typescript/system-monitor/v1/scripts/scripts_pb.ts": "sha256:d27e7620edb1101a00687b5051aecc3666983c9c7029ca81dae3ef0eb4010893",
     "gen/typescript/system-monitor/v1/settings/settings_pb.ts": "sha256:a0ddc2d8edeedced5ae27d0b42e4783e3f26c3c5be1d4997f6be11d38bfdee6a"
   }

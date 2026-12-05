@@ -30,12 +30,12 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/connectretry"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/serviceprincipal"
@@ -351,7 +351,7 @@ func AuthenticatorExchanger(httpClient connect.HTTPClient, authenticatorURL func
 		response, err := client.ExchangeServiceCredential(ctx, connect.NewRequest(&accountsv1.ExchangeServiceCredentialRequest{Credential: credential}))
 		if err != nil {
 			if connect.CodeOf(err) == connect.CodeResourceExhausted {
-				return Exchanged{}, &RateLimitedError{RetryAfter: retryAfter(err)}
+				return Exchanged{}, &RateLimitedError{RetryAfter: connectretry.RetryAfter(err)}
 			}
 			return Exchanged{}, err
 		}
@@ -369,20 +369,6 @@ func AuthenticatorExchanger(httpClient connect.HTTPClient, authenticatorURL func
 			Scopes:      append([]string(nil), response.Msg.GetScopes()...),
 		}, nil
 	}
-}
-
-// retryAfter reads the Retry-After seconds scenario-authenticator sent with a
-// refusal; zero when there are none.
-func retryAfter(err error) time.Duration {
-	var failure *connect.Error
-	if !errors.As(err, &failure) {
-		return 0
-	}
-	seconds, convErr := strconv.Atoi(strings.TrimSpace(failure.Meta().Get("Retry-After")))
-	if convErr != nil || seconds < 0 {
-		return 0
-	}
-	return time.Duration(seconds) * time.Second
 }
 
 // DescribeWithCause is a Config.Describe whose texts name the scenario and carry

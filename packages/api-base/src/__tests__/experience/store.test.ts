@@ -98,6 +98,17 @@ describe('pruneSessions', () => {
     expect(expired.removed).toBe(1)
   })
 
+  it('removes automation-only and empty sessions on request', () => {
+    const dir = tempDir()
+    appendBatch(dir, { ...batch('robotsession00001'), automation: true })
+    appendBatch(dir, { ...batch('emptysession00001', 'demo', 0), events: [{ type: 'route', ts: Date.now(), seq: 0, route: '/', via: 'load', scrollDepth: 0 }] })
+    appendBatch(dir, batch('humansession00001'))
+
+    expect(pruneSessions(dir, { maxAgeDays: 30, maxSessions: 10, automation: true }).removed).toBe(1)
+    expect(pruneSessions(dir, { maxAgeDays: 30, maxSessions: 10, empty: true }).removed).toBe(1)
+    expect(listSessionFiles(dir).map((file) => path.basename(file.file))).toEqual(['humansession00001.jsonl'])
+  })
+
   it('reports size and bounds in status', () => {
     const dir = tempDir()
     appendBatch(dir, batch('abcdefgh12345678'))

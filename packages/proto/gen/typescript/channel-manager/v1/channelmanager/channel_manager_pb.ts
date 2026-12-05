@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file channel-manager/v1/channelmanager/channel_manager.proto.
  */
 export const file_channel_manager_v1_channelmanager_channel_manager: GenFile = /*@__PURE__*/
-  fileDesc("CjdjaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXIvY2hhbm5lbF9tYW5hZ2VyLnByb3RvEih2cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyIhQKEkdldE92ZXJ2aWV3UmVxdWVzdCLlAQoISWRlbnRpdHkSCgoCaWQYASABKAkSEwoLcGxhdGZvcm1faWQYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIXCg9lbnZpcm9ubWVudF9yZWYYBCABKAkSFgoOY3JlZGVudGlhbF9yZWYYBSABKAkSDgoGc3RhdHVzGAYgASgJEhMKC2xhbmVfZ3JhbnRzGAcgAygJEg4KBmhhbmRsZRgIIAEoCRIVCg1kaXNwbGF5X2xhYmVsGAkgASgJEhEKCWxpZmVjeWNsZRgKIAEoCRIXCg9hdXRvbWF0aW9uX21vZGUYCyABKAkibQoGQWN0aW9uEgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGd2luZG93GAQgASgJEg4KBnN0YXR1cxgFIAEoCRIUCgxyb2xsZWRfY291bnQYBiABKAUioAEKE0dldE92ZXJ2aWV3UmVzcG9uc2USRgoKaWRlbnRpdGllcxgBIAMoCzIyLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuSWRlbnRpdHkSQQoHYWN0aW9ucxgCIAMoCzIwLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQWN0aW9uIjoKFUdldEVsaWdpYmlsaXR5UmVxdWVzdBITCgtpZGVudGl0eV9pZBgBIAEoCRIMCgRsYW5lGAIgASgJIi0KFkdldEVsaWdpYmlsaXR5UmVzcG9uc2USEwoLZWxpZ2liaWxpdHkYASABKAkikwEKFFN1Ym1pdFJlbGVhc2VSZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEgwKBGxhbmUYAiABKAkSEAoIZHJhZnRfaWQYAyABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAQgASgJEhEKCWFzc2V0X2lkcxgFIAMoCRIaChJkaXNjbG9zdXJlX3Zpc2libGUYBiABKAgioAEKDlJlbGVhc2VSZWNlaXB0EgoKAmlkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEhEKCWFjdGlvbl9pZBgDIAEoCRIOCgZzdGF0dXMYBCABKAkSGAoQcGxhdGZvcm1fcG9zdF9pZBgFIAEoCRIVCg1wdWJsaXNoZWRfdXJsGAYgASgJEhwKFGZpcnN0X2NvbW1lbnRfc3RhdHVzGAcgASgJImIKFVN1Ym1pdFJlbGVhc2VSZXNwb25zZRJJCgdyZWNlaXB0GAEgASgLMjgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5SZWxlYXNlUmVjZWlwdCIyChxEZWxpdmVyUmVsZWFzZU91dGNvbWVSZXF1ZXN0EhIKCnJlbGVhc2VfaWQYASABKAkiOAodRGVsaXZlclJlbGVhc2VPdXRjb21lUmVzcG9uc2USFwoPZGVsaXZlcnlfc3RhdHVzGAEgASgJIi8KGkRlbGl2ZXJNZXRyaWNTYW1wbGVSZXF1ZXN0EhEKCXNhbXBsZV9pZBgBIAEoCSI2ChtEZWxpdmVyTWV0cmljU2FtcGxlUmVzcG9uc2USFwoPZGVsaXZlcnlfc3RhdHVzGAEgASgJIrQBChdBc3NpZ25BdXRvbWF0aW9uUmVxdWVzdBITCgtpZGVudGl0eV9pZBgBIAEoCRIbChNzZXNzaW9uX3Byb2ZpbGVfcmVmGAIgASgJEhwKFGVuYWJsZWRfYWN0aW9uX2tpbmRzGAMgAygJEhUKDW9wZXJhdG9yX25vdGUYBCABKAkSFAoMd29ya2Zsb3dfcmVmGAUgASgJEhwKFGNvbnN1bWVyX3Byb2ZpbGVfa2V5GAYgASgJIi8KGEFzc2lnbkF1dG9tYXRpb25SZXNwb25zZRITCgtpZGVudGl0eV9pZBgBIAEoCSIxChxEaXNwYXRjaEJyb3dzZXJBY3Rpb25SZXF1ZXN0EhEKCWFjdGlvbl9pZBgBIAEoCSI1Ch1EaXNwYXRjaEJyb3dzZXJBY3Rpb25SZXNwb25zZRIUCgxleGVjdXRpb25faWQYASABKAkiNQogR2V0QnJvd3NlckV4ZWN1dGlvblJldmlld1JlcXVlc3QSEQoJYWN0aW9uX2lkGAEgASgJInEKIUdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXdSZXNwb25zZRIUCgxleGVjdXRpb25faWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2ZhaWx1cmUYAyABKAkSFQoNYXJ0aWZhY3RfcmVmcxgEIAMoCTKbCgoVQ2hhbm5lbE1hbmFnZXJTZXJ2aWNlEooBCgtHZXRPdmVydmlldxI8LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuR2V0T3ZlcnZpZXdSZXF1ZXN0Gj0udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRPdmVydmlld1Jlc3BvbnNlEpMBCg5HZXRFbGlnaWJpbGl0eRI/LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuR2V0RWxpZ2liaWxpdHlSZXF1ZXN0GkAudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRFbGlnaWJpbGl0eVJlc3BvbnNlEpABCg1TdWJtaXRSZWxlYXNlEj4udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5TdWJtaXRSZWxlYXNlUmVxdWVzdBo/LnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuU3VibWl0UmVsZWFzZVJlc3BvbnNlEqgBChVEZWxpdmVyUmVsZWFzZU91dGNvbWUSRi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRlbGl2ZXJSZWxlYXNlT3V0Y29tZVJlcXVlc3QaRy52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRlbGl2ZXJSZWxlYXNlT3V0Y29tZVJlc3BvbnNlEqIBChNEZWxpdmVyTWV0cmljU2FtcGxlEkQudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EZWxpdmVyTWV0cmljU2FtcGxlUmVxdWVzdBpFLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlck1ldHJpY1NhbXBsZVJlc3BvbnNlEpkBChBBc3NpZ25BdXRvbWF0aW9uEkEudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5Bc3NpZ25BdXRvbWF0aW9uUmVxdWVzdBpCLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQXNzaWduQXV0b21hdGlvblJlc3BvbnNlEqgBChVEaXNwYXRjaEJyb3dzZXJBY3Rpb24SRi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRpc3BhdGNoQnJvd3NlckFjdGlvblJlcXVlc3QaRy52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRpc3BhdGNoQnJvd3NlckFjdGlvblJlc3BvbnNlErQBChlHZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3EkoudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVxdWVzdBpLLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuR2V0QnJvd3NlckV4ZWN1dGlvblJldmlld1Jlc3BvbnNlQmRaYmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY2hhbm5lbC1tYW5hZ2VyL3YxL2NoYW5uZWxtYW5hZ2VyO2NoYW5uZWxtYW5hZ2VyX3YxYgZwcm90bzM");
+  fileDesc("CjdjaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXIvY2hhbm5lbF9tYW5hZ2VyLnByb3RvEih2cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyIhQKEkdldE92ZXJ2aWV3UmVxdWVzdCLlAQoISWRlbnRpdHkSCgoCaWQYASABKAkSEwoLcGxhdGZvcm1faWQYAiABKAkSDwoHcHVycG9zZRgDIAEoCRIXCg9lbnZpcm9ubWVudF9yZWYYBCABKAkSFgoOY3JlZGVudGlhbF9yZWYYBSABKAkSDgoGc3RhdHVzGAYgASgJEhMKC2xhbmVfZ3JhbnRzGAcgAygJEg4KBmhhbmRsZRgIIAEoCRIVCg1kaXNwbGF5X2xhYmVsGAkgASgJEhEKCWxpZmVjeWNsZRgKIAEoCRIXCg9hdXRvbWF0aW9uX21vZGUYCyABKAkibQoGQWN0aW9uEgoKAmlkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgJEgwKBGtpbmQYAyABKAkSDgoGd2luZG93GAQgASgJEg4KBnN0YXR1cxgFIAEoCRIUCgxyb2xsZWRfY291bnQYBiABKAUioAEKE0dldE92ZXJ2aWV3UmVzcG9uc2USRgoKaWRlbnRpdGllcxgBIAMoCzIyLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuSWRlbnRpdHkSQQoHYWN0aW9ucxgCIAMoCzIwLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuQWN0aW9uIjMKHkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVxdWVzdBIRCglkcmFmdF9pZHMYASADKAkiigEKE01hbnVhbFJlbGVhc2VSZWNvcmQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhgKEHBsYXRmb3JtX3Bvc3RfaWQYBCABKAkSFQoNcHVibGlzaGVkX3VybBgFIAEoCRIUCgxjb21wbGV0ZWRfYXQYBiABKAkikwEKEk1hbnVhbE1ldHJpY1NhbXBsZRIKCgJpZBgBIAEoCRISCgpyZWxlYXNlX2lkGAIgASgJEhAKCGRyYWZ0X2lkGAMgASgJEg4KBm1ldHJpYxgEIAEoCRINCgV2YWx1ZRgFIAEoARITCgtvYnNlcnZlZF9hdBgGIAEoCRIXCg9kZWxpdmVyeV9zdGF0dXMYByABKAki2wEKH0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USTwoIcmVsZWFzZXMYASADKAsyPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbFJlbGVhc2VSZWNvcmQSVAoObWV0cmljX3NhbXBsZXMYAiADKAsyPC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLk1hbnVhbE1ldHJpY1NhbXBsZRIRCglkcmFmdF9pZHMYAyADKAkiOgoVR2V0RWxpZ2liaWxpdHlSZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEgwKBGxhbmUYAiABKAkiLQoWR2V0RWxpZ2liaWxpdHlSZXNwb25zZRITCgtlbGlnaWJpbGl0eRgBIAEoCSKTAQoUU3VibWl0UmVsZWFzZVJlcXVlc3QSEwoLaWRlbnRpdHlfaWQYASABKAkSDAoEbGFuZRgCIAEoCRIQCghkcmFmdF9pZBgDIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBCABKAkSEQoJYXNzZXRfaWRzGAUgAygJEhoKEmRpc2Nsb3N1cmVfdmlzaWJsZRgGIAEoCCKgAQoOUmVsZWFzZVJlY2VpcHQSCgoCaWQYASABKAkSEAoIZHJhZnRfaWQYAiABKAkSEQoJYWN0aW9uX2lkGAMgASgJEg4KBnN0YXR1cxgEIAEoCRIYChBwbGF0Zm9ybV9wb3N0X2lkGAUgASgJEhUKDXB1Ymxpc2hlZF91cmwYBiABKAkSHAoUZmlyc3RfY29tbWVudF9zdGF0dXMYByABKAkiYgoVU3VibWl0UmVsZWFzZVJlc3BvbnNlEkkKB3JlY2VpcHQYASABKAsyOC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlJlbGVhc2VSZWNlaXB0IjIKHERlbGl2ZXJSZWxlYXNlT3V0Y29tZVJlcXVlc3QSEgoKcmVsZWFzZV9pZBgBIAEoCSI4Ch1EZWxpdmVyUmVsZWFzZU91dGNvbWVSZXNwb25zZRIXCg9kZWxpdmVyeV9zdGF0dXMYASABKAkiLwoaRGVsaXZlck1ldHJpY1NhbXBsZVJlcXVlc3QSEQoJc2FtcGxlX2lkGAEgASgJIjYKG0RlbGl2ZXJNZXRyaWNTYW1wbGVSZXNwb25zZRIXCg9kZWxpdmVyeV9zdGF0dXMYASABKAkitAEKF0Fzc2lnbkF1dG9tYXRpb25SZXF1ZXN0EhMKC2lkZW50aXR5X2lkGAEgASgJEhsKE3Nlc3Npb25fcHJvZmlsZV9yZWYYAiABKAkSHAoUZW5hYmxlZF9hY3Rpb25fa2luZHMYAyADKAkSFQoNb3BlcmF0b3Jfbm90ZRgEIAEoCRIUCgx3b3JrZmxvd19yZWYYBSABKAkSHAoUY29uc3VtZXJfcHJvZmlsZV9rZXkYBiABKAkiLwoYQXNzaWduQXV0b21hdGlvblJlc3BvbnNlEhMKC2lkZW50aXR5X2lkGAEgASgJIjEKHERpc3BhdGNoQnJvd3NlckFjdGlvblJlcXVlc3QSEQoJYWN0aW9uX2lkGAEgASgJIjUKHURpc3BhdGNoQnJvd3NlckFjdGlvblJlc3BvbnNlEhQKDGV4ZWN1dGlvbl9pZBgBIAEoCSI1CiBHZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVxdWVzdBIRCglhY3Rpb25faWQYASABKAkicQohR2V0QnJvd3NlckV4ZWN1dGlvblJldmlld1Jlc3BvbnNlEhQKDGV4ZWN1dGlvbl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDwoHZmFpbHVyZRgDIAEoCRIVCg1hcnRpZmFjdF9yZWZzGAQgAygJMswLChVDaGFubmVsTWFuYWdlclNlcnZpY2USigEKC0dldE92ZXJ2aWV3EjwudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRPdmVydmlld1JlcXVlc3QaPS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE92ZXJ2aWV3UmVzcG9uc2USrgEKF0dldE1hbnVhbEhhbmRvZmZSZWNvcmRzEkgudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRNYW51YWxIYW5kb2ZmUmVjb3Jkc1JlcXVlc3QaSS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldE1hbnVhbEhhbmRvZmZSZWNvcmRzUmVzcG9uc2USkwEKDkdldEVsaWdpYmlsaXR5Ej8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRFbGlnaWJpbGl0eVJlcXVlc3QaQC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEVsaWdpYmlsaXR5UmVzcG9uc2USkAEKDVN1Ym1pdFJlbGVhc2USPi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLlN1Ym1pdFJlbGVhc2VSZXF1ZXN0Gj8udnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5TdWJtaXRSZWxlYXNlUmVzcG9uc2USqAEKFURlbGl2ZXJSZWxlYXNlT3V0Y29tZRJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGVsaXZlclJlbGVhc2VPdXRjb21lUmVzcG9uc2USogEKE0RlbGl2ZXJNZXRyaWNTYW1wbGUSRC52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkRlbGl2ZXJNZXRyaWNTYW1wbGVSZXF1ZXN0GkUudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5EZWxpdmVyTWV0cmljU2FtcGxlUmVzcG9uc2USmQEKEEFzc2lnbkF1dG9tYXRpb24SQS52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkFzc2lnbkF1dG9tYXRpb25SZXF1ZXN0GkIudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5Bc3NpZ25BdXRvbWF0aW9uUmVzcG9uc2USqAEKFURpc3BhdGNoQnJvd3NlckFjdGlvbhJGLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVxdWVzdBpHLnZyb29saS5jaGFubmVsX21hbmFnZXIudjEuY2hhbm5lbG1hbmFnZXIuRGlzcGF0Y2hCcm93c2VyQWN0aW9uUmVzcG9uc2UStAEKGUdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXcSSi52cm9vbGkuY2hhbm5lbF9tYW5hZ2VyLnYxLmNoYW5uZWxtYW5hZ2VyLkdldEJyb3dzZXJFeGVjdXRpb25SZXZpZXdSZXF1ZXN0GksudnJvb2xpLmNoYW5uZWxfbWFuYWdlci52MS5jaGFubmVsbWFuYWdlci5HZXRCcm93c2VyRXhlY3V0aW9uUmV2aWV3UmVzcG9uc2VCZFpiZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9jaGFubmVsLW1hbmFnZXIvdjEvY2hhbm5lbG1hbmFnZXI7Y2hhbm5lbG1hbmFnZXJfdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetOverviewRequest
@@ -160,6 +160,142 @@ export const GetOverviewResponseSchema: GenMessage<GetOverviewResponse> = /*@__P
   messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 3);
 
 /**
+ * Read only projection for known Content Desk drafts. It deliberately omits
+ * identities, credentials, handles, actions, and other account state.
+ *
+ * @generated from message vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest
+ */
+export type GetManualHandoffRecordsRequest = Message<"vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest"> & {
+  /**
+   * @generated from field: repeated string draft_ids = 1;
+   */
+  draftIds: string[];
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsRequest.
+ * Use `create(GetManualHandoffRecordsRequestSchema)` to create a new message.
+ */
+export const GetManualHandoffRecordsRequestSchema: GenMessage<GetManualHandoffRecordsRequest> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 4);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ManualReleaseRecord
+ */
+export type ManualReleaseRecord = Message<"vrooli.channel_manager.v1.channelmanager.ManualReleaseRecord"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string draft_id = 2;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string status = 3;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string platform_post_id = 4;
+   */
+  platformPostId: string;
+
+  /**
+   * @generated from field: string published_url = 5;
+   */
+  publishedUrl: string;
+
+  /**
+   * @generated from field: string completed_at = 6;
+   */
+  completedAt: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ManualReleaseRecord.
+ * Use `create(ManualReleaseRecordSchema)` to create a new message.
+ */
+export const ManualReleaseRecordSchema: GenMessage<ManualReleaseRecord> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 5);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.ManualMetricSample
+ */
+export type ManualMetricSample = Message<"vrooli.channel_manager.v1.channelmanager.ManualMetricSample"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string release_id = 2;
+   */
+  releaseId: string;
+
+  /**
+   * @generated from field: string draft_id = 3;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string metric = 4;
+   */
+  metric: string;
+
+  /**
+   * @generated from field: double value = 5;
+   */
+  value: number;
+
+  /**
+   * @generated from field: string observed_at = 6;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: string delivery_status = 7;
+   */
+  deliveryStatus: string;
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.ManualMetricSample.
+ * Use `create(ManualMetricSampleSchema)` to create a new message.
+ */
+export const ManualMetricSampleSchema: GenMessage<ManualMetricSample> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 6);
+
+/**
+ * @generated from message vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse
+ */
+export type GetManualHandoffRecordsResponse = Message<"vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.channel_manager.v1.channelmanager.ManualReleaseRecord releases = 1;
+   */
+  releases: ManualReleaseRecord[];
+
+  /**
+   * @generated from field: repeated vrooli.channel_manager.v1.channelmanager.ManualMetricSample metric_samples = 2;
+   */
+  metricSamples: ManualMetricSample[];
+
+  /**
+   * @generated from field: repeated string draft_ids = 3;
+   */
+  draftIds: string[];
+};
+
+/**
+ * Describes the message vrooli.channel_manager.v1.channelmanager.GetManualHandoffRecordsResponse.
+ * Use `create(GetManualHandoffRecordsResponseSchema)` to create a new message.
+ */
+export const GetManualHandoffRecordsResponseSchema: GenMessage<GetManualHandoffRecordsResponse> = /*@__PURE__*/
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 7);
+
+/**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetEligibilityRequest
  */
 export type GetEligibilityRequest = Message<"vrooli.channel_manager.v1.channelmanager.GetEligibilityRequest"> & {
@@ -179,7 +315,7 @@ export type GetEligibilityRequest = Message<"vrooli.channel_manager.v1.channelma
  * Use `create(GetEligibilityRequestSchema)` to create a new message.
  */
 export const GetEligibilityRequestSchema: GenMessage<GetEligibilityRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 4);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 8);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetEligibilityResponse
@@ -196,7 +332,7 @@ export type GetEligibilityResponse = Message<"vrooli.channel_manager.v1.channelm
  * Use `create(GetEligibilityResponseSchema)` to create a new message.
  */
 export const GetEligibilityResponseSchema: GenMessage<GetEligibilityResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 5);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 9);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.SubmitReleaseRequest
@@ -243,7 +379,7 @@ export type SubmitReleaseRequest = Message<"vrooli.channel_manager.v1.channelman
  * Use `create(SubmitReleaseRequestSchema)` to create a new message.
  */
 export const SubmitReleaseRequestSchema: GenMessage<SubmitReleaseRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 6);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 10);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.ReleaseReceipt
@@ -290,7 +426,7 @@ export type ReleaseReceipt = Message<"vrooli.channel_manager.v1.channelmanager.R
  * Use `create(ReleaseReceiptSchema)` to create a new message.
  */
 export const ReleaseReceiptSchema: GenMessage<ReleaseReceipt> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 7);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 11);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.SubmitReleaseResponse
@@ -307,7 +443,7 @@ export type SubmitReleaseResponse = Message<"vrooli.channel_manager.v1.channelma
  * Use `create(SubmitReleaseResponseSchema)` to create a new message.
  */
 export const SubmitReleaseResponseSchema: GenMessage<SubmitReleaseResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 8);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 12);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeRequest
@@ -324,7 +460,7 @@ export type DeliverReleaseOutcomeRequest = Message<"vrooli.channel_manager.v1.ch
  * Use `create(DeliverReleaseOutcomeRequestSchema)` to create a new message.
  */
 export const DeliverReleaseOutcomeRequestSchema: GenMessage<DeliverReleaseOutcomeRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 9);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 13);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverReleaseOutcomeResponse
@@ -341,7 +477,7 @@ export type DeliverReleaseOutcomeResponse = Message<"vrooli.channel_manager.v1.c
  * Use `create(DeliverReleaseOutcomeResponseSchema)` to create a new message.
  */
 export const DeliverReleaseOutcomeResponseSchema: GenMessage<DeliverReleaseOutcomeResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 10);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 14);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleRequest
@@ -358,7 +494,7 @@ export type DeliverMetricSampleRequest = Message<"vrooli.channel_manager.v1.chan
  * Use `create(DeliverMetricSampleRequestSchema)` to create a new message.
  */
 export const DeliverMetricSampleRequestSchema: GenMessage<DeliverMetricSampleRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 11);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 15);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DeliverMetricSampleResponse
@@ -375,7 +511,7 @@ export type DeliverMetricSampleResponse = Message<"vrooli.channel_manager.v1.cha
  * Use `create(DeliverMetricSampleResponseSchema)` to create a new message.
  */
 export const DeliverMetricSampleResponseSchema: GenMessage<DeliverMetricSampleResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 12);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 16);
 
 /**
  * A profile reference is opaque to Channel Manager. It must never contain
@@ -425,7 +561,7 @@ export type AssignAutomationRequest = Message<"vrooli.channel_manager.v1.channel
  * Use `create(AssignAutomationRequestSchema)` to create a new message.
  */
 export const AssignAutomationRequestSchema: GenMessage<AssignAutomationRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 13);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 17);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.AssignAutomationResponse
@@ -442,7 +578,7 @@ export type AssignAutomationResponse = Message<"vrooli.channel_manager.v1.channe
  * Use `create(AssignAutomationResponseSchema)` to create a new message.
  */
 export const AssignAutomationResponseSchema: GenMessage<AssignAutomationResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 14);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 18);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionRequest
@@ -459,7 +595,7 @@ export type DispatchBrowserActionRequest = Message<"vrooli.channel_manager.v1.ch
  * Use `create(DispatchBrowserActionRequestSchema)` to create a new message.
  */
 export const DispatchBrowserActionRequestSchema: GenMessage<DispatchBrowserActionRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 15);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 19);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.DispatchBrowserActionResponse
@@ -476,7 +612,7 @@ export type DispatchBrowserActionResponse = Message<"vrooli.channel_manager.v1.c
  * Use `create(DispatchBrowserActionResponseSchema)` to create a new message.
  */
 export const DispatchBrowserActionResponseSchema: GenMessage<DispatchBrowserActionResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 16);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 20);
 
 /**
  * A bounded BAS review projection. Artifact IDs are stable references only;
@@ -496,7 +632,7 @@ export type GetBrowserExecutionReviewRequest = Message<"vrooli.channel_manager.v
  * Use `create(GetBrowserExecutionReviewRequestSchema)` to create a new message.
  */
 export const GetBrowserExecutionReviewRequestSchema: GenMessage<GetBrowserExecutionReviewRequest> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 17);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 21);
 
 /**
  * @generated from message vrooli.channel_manager.v1.channelmanager.GetBrowserExecutionReviewResponse
@@ -528,7 +664,7 @@ export type GetBrowserExecutionReviewResponse = Message<"vrooli.channel_manager.
  * Use `create(GetBrowserExecutionReviewResponseSchema)` to create a new message.
  */
 export const GetBrowserExecutionReviewResponseSchema: GenMessage<GetBrowserExecutionReviewResponse> = /*@__PURE__*/
-  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 18);
+  messageDesc(file_channel_manager_v1_channelmanager_channel_manager, 22);
 
 /**
  * ChannelManagerService is the safe operator-facing account-operations
@@ -545,6 +681,14 @@ export const ChannelManagerService: GenService<{
     methodKind: "unary";
     input: typeof GetOverviewRequestSchema;
     output: typeof GetOverviewResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords
+   */
+  getManualHandoffRecords: {
+    methodKind: "unary";
+    input: typeof GetManualHandoffRecordsRequestSchema;
+    output: typeof GetManualHandoffRecordsResponseSchema;
   },
   /**
    * @generated from rpc vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetEligibility

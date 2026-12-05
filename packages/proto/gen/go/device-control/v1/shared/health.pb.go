@@ -90,16 +90,21 @@ func (x *DependencyStatus) GetDatabase() string {
 }
 
 type Response struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Status        string                       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	Service       string                       `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
-	Timestamp     string                       `protobuf:"bytes,3,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	Readiness     bool                         `protobuf:"varint,4,opt,name=readiness,proto3" json:"readiness,omitempty"`
-	Version       string                       `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
-	UptimeSeconds float64                      `protobuf:"fixed64,6,opt,name=uptime_seconds,json=uptimeSeconds,proto3" json:"uptime_seconds,omitempty"`
-	Dependencies  map[string]*DependencyStatus `protobuf:"bytes,7,rep,name=dependencies,proto3" json:"dependencies,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                     protoimpl.MessageState       `protogen:"open.v1"`
+	Status                    string                       `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	Service                   string                       `protobuf:"bytes,2,opt,name=service,proto3" json:"service,omitempty"`
+	Timestamp                 string                       `protobuf:"bytes,3,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Readiness                 bool                         `protobuf:"varint,4,opt,name=readiness,proto3" json:"readiness,omitempty"`
+	Version                   string                       `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	UptimeSeconds             float64                      `protobuf:"fixed64,6,opt,name=uptime_seconds,json=uptimeSeconds,proto3" json:"uptime_seconds,omitempty"`
+	Dependencies              map[string]*DependencyStatus `protobuf:"bytes,7,rep,name=dependencies,proto3" json:"dependencies,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	BuildIdentity             string                       `protobuf:"bytes,8,opt,name=build_identity,json=buildIdentity,proto3" json:"build_identity,omitempty"`
+	RuntimeReleaseId          string                       `protobuf:"bytes,9,opt,name=runtime_release_id,json=runtimeReleaseId,proto3" json:"runtime_release_id,omitempty"`
+	RuntimeReleaseOperationId string                       `protobuf:"bytes,10,opt,name=runtime_release_operation_id,json=runtimeReleaseOperationId,proto3" json:"runtime_release_operation_id,omitempty"`
+	StartOperationId          string                       `protobuf:"bytes,11,opt,name=start_operation_id,json=startOperationId,proto3" json:"start_operation_id,omitempty"`
+	ArtifactBuildIdentity     string                       `protobuf:"bytes,12,opt,name=artifact_build_identity,json=artifactBuildIdentity,proto3" json:"artifact_build_identity,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *Response) Reset() {
@@ -181,6 +186,41 @@ func (x *Response) GetDependencies() map[string]*DependencyStatus {
 	return nil
 }
 
+func (x *Response) GetBuildIdentity() string {
+	if x != nil {
+		return x.BuildIdentity
+	}
+	return ""
+}
+
+func (x *Response) GetRuntimeReleaseId() string {
+	if x != nil {
+		return x.RuntimeReleaseId
+	}
+	return ""
+}
+
+func (x *Response) GetRuntimeReleaseOperationId() string {
+	if x != nil {
+		return x.RuntimeReleaseOperationId
+	}
+	return ""
+}
+
+func (x *Response) GetStartOperationId() string {
+	if x != nil {
+		return x.StartOperationId
+	}
+	return ""
+}
+
+func (x *Response) GetArtifactBuildIdentity() string {
+	if x != nil {
+		return x.ArtifactBuildIdentity
+	}
+	return ""
+}
+
 var File_device_control_v1_shared_health_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_shared_health_proto_rawDesc = "" +
@@ -191,7 +231,7 @@ const file_device_control_v1_shared_health_proto_rawDesc = "" +
 	"\n" +
 	"latency_ms\x18\x02 \x01(\x01R\tlatencyMs\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12\x1a\n" +
-	"\bdatabase\x18\x04 \x01(\tR\bdatabase\"\x8e\x03\n" +
+	"\bdatabase\x18\x04 \x01(\tR\bdatabase\"\x8a\x05\n" +
 	"\bResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x1c\n" +
@@ -199,7 +239,13 @@ const file_device_control_v1_shared_health_proto_rawDesc = "" +
 	"\treadiness\x18\x04 \x01(\bR\treadiness\x12\x18\n" +
 	"\aversion\x18\x05 \x01(\tR\aversion\x12%\n" +
 	"\x0euptime_seconds\x18\x06 \x01(\x01R\ruptimeSeconds\x12_\n" +
-	"\fdependencies\x18\a \x03(\v2;.vrooli.device_control.v1.shared.Response.DependenciesEntryR\fdependencies\x1ar\n" +
+	"\fdependencies\x18\a \x03(\v2;.vrooli.device_control.v1.shared.Response.DependenciesEntryR\fdependencies\x12%\n" +
+	"\x0ebuild_identity\x18\b \x01(\tR\rbuildIdentity\x12,\n" +
+	"\x12runtime_release_id\x18\t \x01(\tR\x10runtimeReleaseId\x12?\n" +
+	"\x1cruntime_release_operation_id\x18\n" +
+	" \x01(\tR\x19runtimeReleaseOperationId\x12,\n" +
+	"\x12start_operation_id\x18\v \x01(\tR\x10startOperationId\x126\n" +
+	"\x17artifact_build_identity\x18\f \x01(\tR\x15artifactBuildIdentity\x1ar\n" +
 	"\x11DependenciesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12G\n" +
 	"\x05value\x18\x02 \x01(\v21.vrooli.device_control.v1.shared.DependencyStatusR\x05value:\x028\x01BSZQgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/shared;shared_v1b\x06proto3"

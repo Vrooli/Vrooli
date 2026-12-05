@@ -16,4 +16,9 @@ message Response {
   string version = 5;
   double uptime_seconds = 6;
   map<string, DependencyStatus> dependencies = 7;
+  string build_identity = 8;
+  string runtime_release_id = 9;
+  string runtime_release_operation_id = 10;
+  string start_operation_id = 11;
+  string artifact_build_identity = 12;
 }

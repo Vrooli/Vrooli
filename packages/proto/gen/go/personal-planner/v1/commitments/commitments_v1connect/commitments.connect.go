@@ -36,6 +36,9 @@ const (
 	// CommitmentsServiceListCommitmentsProcedure is the fully-qualified name of the
 	// CommitmentsService's ListCommitments RPC.
 	CommitmentsServiceListCommitmentsProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/ListCommitments"
+	// CommitmentsServiceListCommitmentRevisionsProcedure is the fully-qualified name of the
+	// CommitmentsService's ListCommitmentRevisions RPC.
+	CommitmentsServiceListCommitmentRevisionsProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/ListCommitmentRevisions"
 	// CommitmentsServiceCreateCommitmentProcedure is the fully-qualified name of the
 	// CommitmentsService's CreateCommitment RPC.
 	CommitmentsServiceCreateCommitmentProcedure = "/vrooli.personal_planner.v1.commitments.CommitmentsService/CreateCommitment"
@@ -51,6 +54,7 @@ const (
 // vrooli.personal_planner.v1.commitments.CommitmentsService service.
 type CommitmentsServiceClient interface {
 	ListCommitments(context.Context, *connect.Request[commitments.ListCommitmentsRequest]) (*connect.Response[commitments.ListCommitmentsResponse], error)
+	ListCommitmentRevisions(context.Context, *connect.Request[commitments.ListCommitmentRevisionsRequest]) (*connect.Response[commitments.ListCommitmentRevisionsResponse], error)
 	CreateCommitment(context.Context, *connect.Request[commitments.CreateCommitmentRequest]) (*connect.Response[commitments.CreateCommitmentResponse], error)
 	UpdateCommitmentState(context.Context, *connect.Request[commitments.UpdateCommitmentStateRequest]) (*connect.Response[commitments.UpdateCommitmentStateResponse], error)
 	ReviseCommitment(context.Context, *connect.Request[commitments.ReviseCommitmentRequest]) (*connect.Response[commitments.ReviseCommitmentResponse], error)
@@ -72,6 +76,13 @@ func NewCommitmentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+CommitmentsServiceListCommitmentsProcedure,
 			connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitments")),
+			connect.WithClientOptions(opts...),
+		),
+		listCommitmentRevisions: connect.NewClient[commitments.ListCommitmentRevisionsRequest, commitments.ListCommitmentRevisionsResponse](
+			httpClient,
+			baseURL+CommitmentsServiceListCommitmentRevisionsProcedure,
+			connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitmentRevisions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		createCommitment: connect.NewClient[commitments.CreateCommitmentRequest, commitments.CreateCommitmentResponse](
@@ -97,15 +108,22 @@ func NewCommitmentsServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // commitmentsServiceClient implements CommitmentsServiceClient.
 type commitmentsServiceClient struct {
-	listCommitments       *connect.Client[commitments.ListCommitmentsRequest, commitments.ListCommitmentsResponse]
-	createCommitment      *connect.Client[commitments.CreateCommitmentRequest, commitments.CreateCommitmentResponse]
-	updateCommitmentState *connect.Client[commitments.UpdateCommitmentStateRequest, commitments.UpdateCommitmentStateResponse]
-	reviseCommitment      *connect.Client[commitments.ReviseCommitmentRequest, commitments.ReviseCommitmentResponse]
+	listCommitments         *connect.Client[commitments.ListCommitmentsRequest, commitments.ListCommitmentsResponse]
+	listCommitmentRevisions *connect.Client[commitments.ListCommitmentRevisionsRequest, commitments.ListCommitmentRevisionsResponse]
+	createCommitment        *connect.Client[commitments.CreateCommitmentRequest, commitments.CreateCommitmentResponse]
+	updateCommitmentState   *connect.Client[commitments.UpdateCommitmentStateRequest, commitments.UpdateCommitmentStateResponse]
+	reviseCommitment        *connect.Client[commitments.ReviseCommitmentRequest, commitments.ReviseCommitmentResponse]
 }
 
 // ListCommitments calls vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments.
 func (c *commitmentsServiceClient) ListCommitments(ctx context.Context, req *connect.Request[commitments.ListCommitmentsRequest]) (*connect.Response[commitments.ListCommitmentsResponse], error) {
 	return c.listCommitments.CallUnary(ctx, req)
+}
+
+// ListCommitmentRevisions calls
+// vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions.
+func (c *commitmentsServiceClient) ListCommitmentRevisions(ctx context.Context, req *connect.Request[commitments.ListCommitmentRevisionsRequest]) (*connect.Response[commitments.ListCommitmentRevisionsResponse], error) {
+	return c.listCommitmentRevisions.CallUnary(ctx, req)
 }
 
 // CreateCommitment calls
@@ -130,6 +148,7 @@ func (c *commitmentsServiceClient) ReviseCommitment(ctx context.Context, req *co
 // vrooli.personal_planner.v1.commitments.CommitmentsService service.
 type CommitmentsServiceHandler interface {
 	ListCommitments(context.Context, *connect.Request[commitments.ListCommitmentsRequest]) (*connect.Response[commitments.ListCommitmentsResponse], error)
+	ListCommitmentRevisions(context.Context, *connect.Request[commitments.ListCommitmentRevisionsRequest]) (*connect.Response[commitments.ListCommitmentRevisionsResponse], error)
 	CreateCommitment(context.Context, *connect.Request[commitments.CreateCommitmentRequest]) (*connect.Response[commitments.CreateCommitmentResponse], error)
 	UpdateCommitmentState(context.Context, *connect.Request[commitments.UpdateCommitmentStateRequest]) (*connect.Response[commitments.UpdateCommitmentStateResponse], error)
 	ReviseCommitment(context.Context, *connect.Request[commitments.ReviseCommitmentRequest]) (*connect.Response[commitments.ReviseCommitmentResponse], error)
@@ -146,6 +165,13 @@ func NewCommitmentsServiceHandler(svc CommitmentsServiceHandler, opts ...connect
 		CommitmentsServiceListCommitmentsProcedure,
 		svc.ListCommitments,
 		connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitments")),
+		connect.WithHandlerOptions(opts...),
+	)
+	commitmentsServiceListCommitmentRevisionsHandler := connect.NewUnaryHandler(
+		CommitmentsServiceListCommitmentRevisionsProcedure,
+		svc.ListCommitmentRevisions,
+		connect.WithSchema(commitmentsServiceMethods.ByName("ListCommitmentRevisions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	commitmentsServiceCreateCommitmentHandler := connect.NewUnaryHandler(
@@ -170,6 +196,8 @@ func NewCommitmentsServiceHandler(svc CommitmentsServiceHandler, opts ...connect
 		switch r.URL.Path {
 		case CommitmentsServiceListCommitmentsProcedure:
 			commitmentsServiceListCommitmentsHandler.ServeHTTP(w, r)
+		case CommitmentsServiceListCommitmentRevisionsProcedure:
+			commitmentsServiceListCommitmentRevisionsHandler.ServeHTTP(w, r)
 		case CommitmentsServiceCreateCommitmentProcedure:
 			commitmentsServiceCreateCommitmentHandler.ServeHTTP(w, r)
 		case CommitmentsServiceUpdateCommitmentStateProcedure:
@@ -187,6 +215,10 @@ type UnimplementedCommitmentsServiceHandler struct{}
 
 func (UnimplementedCommitmentsServiceHandler) ListCommitments(context.Context, *connect.Request[commitments.ListCommitmentsRequest]) (*connect.Response[commitments.ListCommitmentsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitments is not implemented"))
+}
+
+func (UnimplementedCommitmentsServiceHandler) ListCommitmentRevisions(context.Context, *connect.Request[commitments.ListCommitmentRevisionsRequest]) (*connect.Response[commitments.ListCommitmentRevisionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.commitments.CommitmentsService.ListCommitmentRevisions is not implemented"))
 }
 
 func (UnimplementedCommitmentsServiceHandler) CreateCommitment(context.Context, *connect.Request[commitments.CreateCommitmentRequest]) (*connect.Response[commitments.CreateCommitmentResponse], error) {

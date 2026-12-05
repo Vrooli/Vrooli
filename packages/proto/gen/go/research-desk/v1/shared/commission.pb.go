@@ -293,14 +293,27 @@ func (x *ReadSet) GetFlags() []string {
 // Workstream is one row of a mission's workstream table, as mission_check.py
 // reports it.
 type Workstream struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status   string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
-	Showcase string                 `protobuf:"bytes,3,opt,name=showcase,proto3" json:"showcase,omitempty"`
-	// The row's destination: what the workstream lands.
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// open, active, landed, proposed, paused, declined or retired.
+	Status   string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Showcase string `protobuf:"bytes,3,opt,name=showcase,proto3" json:"showcase,omitempty"`
+	// The workstream's title: what it lands.
 	Title string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	// The row's magnitude, e.g. "60–120 agent-hours".
-	Magnitude     string `protobuf:"bytes,5,opt,name=magnitude,proto3" json:"magnitude,omitempty"`
+	// Its size, e.g. "60–120 agent-hours".
+	Magnitude string `protobuf:"bytes,5,opt,name=magnitude,proto3" json:"magnitude,omitempty"`
+	// climb, reach, answer, run or define.
+	Shape string `protobuf:"bytes,6,opt,name=shape,proto3" json:"shape,omitempty"`
+	// The model's next move (measure, fix, push, …); empty when none.
+	NextMove string `protobuf:"bytes,7,opt,name=next_move,json=nextMove,proto3" json:"next_move,omitempty"`
+	// Why the rule chose that move.
+	Why string `protobuf:"bytes,8,opt,name=why,proto3" json:"why,omitempty"`
+	// Whether the model's pace says it is behind its needed-by date.
+	Behind bool `protobuf:"varint,9,opt,name=behind,proto3" json:"behind,omitempty"`
+	// The date it is needed by (YYYY-MM-DD); empty when none is set.
+	NeededBy string `protobuf:"bytes,10,opt,name=needed_by,json=neededBy,proto3" json:"needed_by,omitempty"`
+	// Its finish state: open, finished, watching, handed-over or n/a.
+	Finish        string `protobuf:"bytes,11,opt,name=finish,proto3" json:"finish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -370,6 +383,48 @@ func (x *Workstream) GetMagnitude() string {
 	return ""
 }
 
+func (x *Workstream) GetShape() string {
+	if x != nil {
+		return x.Shape
+	}
+	return ""
+}
+
+func (x *Workstream) GetNextMove() string {
+	if x != nil {
+		return x.NextMove
+	}
+	return ""
+}
+
+func (x *Workstream) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+func (x *Workstream) GetBehind() bool {
+	if x != nil {
+		return x.Behind
+	}
+	return false
+}
+
+func (x *Workstream) GetNeededBy() string {
+	if x != nil {
+		return x.NeededBy
+	}
+	return ""
+}
+
+func (x *Workstream) GetFinish() string {
+	if x != nil {
+		return x.Finish
+	}
+	return ""
+}
+
 var File_research_desk_v1_shared_commission_proto protoreflect.FileDescriptor
 
 const file_research_desk_v1_shared_commission_proto_rawDesc = "" +
@@ -390,14 +445,21 @@ const file_research_desk_v1_shared_commission_proto_rawDesc = "" +
 	"\x05files\x18\x02 \x03(\v2(.vrooli.research_desk.v1.shared.FileFactR\x05files\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x03R\x05bytes\x12)\n" +
 	"\x10estimated_tokens\x18\x04 \x01(\x03R\x0festimatedTokens\x12\x14\n" +
-	"\x05flags\x18\x05 \x03(\tR\x05flags\"\x84\x01\n" +
+	"\x05flags\x18\x05 \x03(\tR\x05flags\"\x96\x02\n" +
 	"\n" +
 	"Workstream\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1a\n" +
 	"\bshowcase\x18\x03 \x01(\tR\bshowcase\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x1c\n" +
-	"\tmagnitude\x18\x05 \x01(\tR\tmagnitude*\xc0\x01\n" +
+	"\tmagnitude\x18\x05 \x01(\tR\tmagnitude\x12\x14\n" +
+	"\x05shape\x18\x06 \x01(\tR\x05shape\x12\x1b\n" +
+	"\tnext_move\x18\a \x01(\tR\bnextMove\x12\x10\n" +
+	"\x03why\x18\b \x01(\tR\x03why\x12\x16\n" +
+	"\x06behind\x18\t \x01(\bR\x06behind\x12\x1b\n" +
+	"\tneeded_by\x18\n" +
+	" \x01(\tR\bneededBy\x12\x16\n" +
+	"\x06finish\x18\v \x01(\tR\x06finish*\xc0\x01\n" +
 	"\bReadWhen\x12\x19\n" +
 	"\x15READ_WHEN_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13READ_WHEN_NEXT_UNIT\x10\x01\x12\x1a\n" +

@@ -23,6 +23,7 @@ func TestNewIndexProjectsFilesAcrossParseUnitRoots(t *testing.T) {
 				},
 				Edges: []*commonv1.CodeGraphEdge{
 					{FromNodeId: "module", ToNodeId: "other", Kind: commonv1.EdgeKind_EDGE_KIND_IMPORT, Attributes: map[string]string{"test_only": "true"}},
+					{FromNodeId: "function", ToNodeId: "package", Kind: commonv1.EdgeKind_EDGE_KIND_INTRA_PACKAGE_REF},
 				},
 			},
 		}},
@@ -47,8 +48,14 @@ func TestNewIndexProjectsFilesAcrossParseUnitRoots(t *testing.T) {
 		t.Fatalf("unit metadata = %+v", units)
 	}
 	unitNodes, unitEdges, omissions := units[0].Nodes(), units[0].Edges(), units[0].Omissions()
-	if len(unitNodes) != 3 || !unitNodes[0].HasTargetPath() || unitNodes[2].HasTargetPath() || unitNodes[2].Kind() != commonv1.NodeKind_NODE_KIND_PACKAGE.String() || unitNodes[2].Path() != "" || len(unitEdges) != 1 || unitEdges[0].Attribute("test_only") != "true" || len(omissions) != 1 || omissions[0].Capability != "resolved_usage_facts" {
+	if len(unitNodes) != 3 || !unitNodes[0].HasTargetPath() || unitNodes[2].HasTargetPath() || unitNodes[2].Kind() != commonv1.NodeKind_NODE_KIND_PACKAGE.String() || unitNodes[2].Path() != "" || len(unitEdges) != 2 || unitEdges[0].Attribute("test_only") != "true" || unitEdges[1].Kind() != commonv1.EdgeKind_EDGE_KIND_INTRA_PACKAGE_REF.String() || len(omissions) != 1 || omissions[0].Capability != "resolved_usage_facts" {
 		t.Fatalf("unit projection lost graph facts: nodes=%+v edges=%+v omissions=%+v", unitNodes, unitEdges, omissions)
+	}
+	importsOnly := NewImportIndex(report)
+	importUnits := importsOnly.Units()
+	importEdges := importUnits[0].Edges()
+	if len(importsOnly.Files()) != 0 || len(importUnits) != 1 || len(importUnits[0].Nodes()) != 3 || len(importEdges) != 1 || importEdges[0].Kind() != commonv1.EdgeKind_EDGE_KIND_IMPORT.String() || importEdges[0].From() != "module" || importEdges[0].To() != "other" {
+		t.Fatalf("import-only projection lost facts or retained other edges: files=%+v units=%+v", importsOnly.Files(), importUnits)
 	}
 }
 

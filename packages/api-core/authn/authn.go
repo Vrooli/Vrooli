@@ -309,6 +309,7 @@ func (c Config) Authenticate(ctx context.Context, req *http.Request) (identity.P
 	for _, binding := range c.OwnerBindings {
 		if selected.IsHuman() && binding.Source == selected.Source && binding.Subject == selected.Subject {
 			selected.Subject = binding.CanonicalSubject
+			selected.CanonicalSubject = binding.CanonicalSubject
 			selected.Scopes = appendUniqueStrings(selected.Scopes, binding.Scopes...)
 			break
 		}

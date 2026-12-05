@@ -1367,8 +1367,10 @@ type ConversationSearchCoverage struct {
 	SourceCheckpoint         string                 `protobuf:"bytes,10,opt,name=source_checkpoint,json=sourceCheckpoint,proto3" json:"source_checkpoint,omitempty"`
 	OrphanDocuments          uint64                 `protobuf:"varint,11,opt,name=orphan_documents,json=orphanDocuments,proto3" json:"orphan_documents,omitempty"`
 	FreshnessLagMs           uint64                 `protobuf:"varint,12,opt,name=freshness_lag_ms,json=freshnessLagMs,proto3" json:"freshness_lag_ms,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Visible prose and quoted prose eligible for embeddings. Absent if unmeasured.
+	SemanticEligibleDocuments *uint64 `protobuf:"varint,13,opt,name=semantic_eligible_documents,json=semanticEligibleDocuments,proto3,oneof" json:"semantic_eligible_documents,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *ConversationSearchCoverage) Reset() {
@@ -1481,6 +1483,13 @@ func (x *ConversationSearchCoverage) GetOrphanDocuments() uint64 {
 func (x *ConversationSearchCoverage) GetFreshnessLagMs() uint64 {
 	if x != nil {
 		return x.FreshnessLagMs
+	}
+	return 0
+}
+
+func (x *ConversationSearchCoverage) GetSemanticEligibleDocuments() uint64 {
+	if x != nil && x.SemanticEligibleDocuments != nil {
+		return *x.SemanticEligibleDocuments
 	}
 	return 0
 }
@@ -3107,7 +3116,7 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\x03run\x18\x0f \x01(\v2(.agent_manager.v1.ConversationRunSummaryR\x03run\x12\x1b\n" +
 	"\tdeep_link\x18\x10 \x01(\tR\bdeepLink\x12\x12\n" +
 	"\x04weak\x18\x11 \x01(\bR\x04weak\x124\n" +
-	"\x16native_record_sequence\x18\x12 \x01(\x03R\x14nativeRecordSequence\"\xd5\x04\n" +
+	"\x16native_record_sequence\x18\x12 \x01(\x03R\x14nativeRecordSequence\"\xba\x05\n" +
 	"\x1aConversationSearchCoverage\x12<\n" +
 	"\x1acanonical_visible_messages\x18\x01 \x01(\x04R\x18canonicalVisibleMessages\x12+\n" +
 	"\x11catalog_documents\x18\x02 \x01(\x04R\x10catalogDocuments\x12+\n" +
@@ -3121,7 +3130,9 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\x11source_checkpoint\x18\n" +
 	" \x01(\tR\x10sourceCheckpoint\x12)\n" +
 	"\x10orphan_documents\x18\v \x01(\x04R\x0forphanDocuments\x12(\n" +
-	"\x10freshness_lag_ms\x18\f \x01(\x04R\x0efreshnessLagMs\"\xdf\x01\n" +
+	"\x10freshness_lag_ms\x18\f \x01(\x04R\x0efreshnessLagMs\x12C\n" +
+	"\x1bsemantic_eligible_documents\x18\r \x01(\x04H\x00R\x19semanticEligibleDocuments\x88\x01\x01B\x1e\n" +
+	"\x1c_semantic_eligible_documents\"\xdf\x01\n" +
 	"\x1dConversationSearchDegradation\x12M\n" +
 	"\x06reason\x18\x01 \x01(\x0e25.agent_manager.v1.ConversationSearchDegradationReasonR\x06reason\x129\n" +
 	"\x03leg\x18\x02 \x01(\x0e2'.agent_manager.v1.ConversationSearchLegR\x03leg\x12\x16\n" +
@@ -3461,6 +3472,7 @@ func file_agent_manager_v1_domain_conversation_search_proto_init() {
 	if File_agent_manager_v1_domain_conversation_search_proto != nil {
 		return
 	}
+	file_agent_manager_v1_domain_conversation_search_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

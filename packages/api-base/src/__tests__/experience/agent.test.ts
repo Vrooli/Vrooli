@@ -54,6 +54,7 @@ describe('experience agent', () => {
   })
 
   it('captures semantic actions, redacted fields, navigation keys, and friction', () => {
+    bodies.length = 0
     const button = document.querySelector('[data-testid="save"]') as HTMLButtonElement
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 12, clientY: 24 }))
     vi.advanceTimersByTime(50)
@@ -108,6 +109,96 @@ describe('experience agent', () => {
     expect(JSON.stringify(bodies[0])).not.toContain('super-secret-value')
   })
 
+  it('reads the accessible name without visually hidden status labels', () => {
+    bodies.length = 0
+    const button = document.createElement('button')
+    button.setAttribute('data-testid', 'reconnect')
+    button.innerHTML = '<span data-testid="button-label">Reconnect to job</span><span class="rcl-visually-hidden" aria-hidden="true">Working…</span>'
+    document.body.appendChild(button)
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 40, clientY: 60 }))
+    vi.advanceTimersByTime(900)
+    controller!.flush(false)
+
+    const click = bodies.flatMap((body) => body.events).find((event) => event.type === 'action' && (event.element as Record<string, unknown> | undefined)?.testId === 'reconnect') as Record<string, any>
+    expect(click.element.tag).toBe('button')
+    expect(click.element.name).toBe('Reconnect to job')
+    expect(click.element.name).not.toContain('Working')
+    button.remove()
+  })
+
+  it('counts repeated clicks on a non-interactive surface but not a single dead click', () => {
+    bodies.length = 0
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-testid', 'modal')
+    const empty = document.createElement('div')
+    empty.textContent = 'spacer'
+    dialog.appendChild(empty)
+    document.body.appendChild(dialog)
+    for (let index = 0; index < 4; index += 1) {
+      empty.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 120 + index, clientY: 140 }))
+    }
+    vi.advanceTimersByTime(1200)
+    controller!.flush(false)
+
+    const friction = bodies.flatMap((body) => body.events).filter((event) => event.type === 'friction') as Array<Record<string, any>>
+    // A single click is not a dead control; four are a missing affordance.
+    expect(friction.some((event) => event.kind === 'dead_click' && event.element?.testId === 'modal')).toBe(false)
+    expect(friction.some((event) => event.kind === 'repeated_action' && event.element?.testId === 'modal')).toBe(true)
+    expect(friction.some((event) => event.kind === 'rage_click' && event.element?.testId === 'modal')).toBe(true)
+    const rage = friction.find((event) => event.kind === 'rage_click' && event.element?.testId === 'modal')
+    expect(rage?.detail?.interactive).toBe(false)
+    dialog.remove()
+  })
+
+  it('turns repetition and selection on a warning/error into a message flag', () => {
+    bodies.length = 0
+    const alert = document.createElement('div')
+    alert.setAttribute('role', 'status')
+    alert.setAttribute('data-testid', 'queue-blocker')
+    const text = document.createElement('p')
+    text.textContent = 'Staged files overlap a stale queued group. Open the group to clear it.'
+    alert.appendChild(text)
+    document.body.appendChild(alert)
+
+    for (let index = 0; index < 4; index += 1) {
+      text.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 60 + index, clientY: 90 }))
+    }
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    document.dispatchEvent(new Event('selectionchange'))
+    vi.advanceTimersByTime(1200)
+    controller!.flush(false)
+
+    const events = bodies.flatMap((body) => body.events)
+    const flags = events.filter((event) => event.type === 'friction' && event.kind === 'message_flag') as Array<Record<string, any>>
+    expect(flags.map((event) => event.detail?.via)).toEqual(expect.arrayContaining(['rage', 'repeated', 'selection']))
+    expect(flags.every((event) => event.element?.testId === 'queue-blocker')).toBe(true)
+    expect(events.some((event) => event.type === 'friction' && event.kind === 'rage_click' && event.element?.testId === 'queue-blocker')).toBe(false)
+    expect(events.some((event) => event.type === 'friction' && event.kind === 'repeated_action' && event.element?.testId === 'queue-blocker')).toBe(false)
+    expect(JSON.stringify(bodies)).not.toContain('stale queued group')
+    alert.remove()
+  })
+
+  it('recognizes a message surface that carries no live-region role', () => {
+    bodies.length = 0
+    const toast = document.createElement('div')
+    toast.setAttribute('data-testid', 'feedback.toast')
+    toast.textContent = 'Could not save the queued selection.'
+    document.body.appendChild(toast)
+    for (let index = 0; index < 4; index += 1) {
+      toast.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 200 + index, clientY: 300 }))
+    }
+    vi.advanceTimersByTime(1200)
+    controller!.flush(false)
+    const flags = bodies.flatMap((body) => body.events).filter((event) => event.type === 'friction' && event.kind === 'message_flag') as Array<Record<string, any>>
+    expect(flags.some((event) => event.element?.testId === 'feedback.toast' && event.detail?.via === 'rage')).toBe(true)
+    toast.remove()
+  })
+
   it('never records printable keystrokes', () => {
     const joined = JSON.stringify(bodies)
     expect(joined).not.toContain('"key":"a"')
@@ -121,4 +212,58 @@ describe('experience agent', () => {
 
     expect(installExperienceTelemetry({ endpoint: '/collect', scenario: 'demo', sample: 0 })).toBeNull()
   })
+})
+
+describe('element identity and text safety', () => {
+  it('attributes a click on an inner label span to its button', () => {
+    document.body.insertAdjacentHTML('beforeend', '<button data-testid="stage-all"><span data-testid="button-label">Stage All</span></button>')
+    bodies.length = 0
+    document.querySelector('[data-testid="button-label"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 10, clientY: 10 }))
+    controller!.flush(false)
+    const action = bodies
+      .flatMap((body) => body.events)
+      .find((event) => event.type === 'action' && (event.element as Record<string, unknown> | undefined)?.name === 'Stage All')
+    expect(action).toBeTruthy()
+    expect((action!.element as Record<string, unknown>).tag).toBe('button')
+  })
+
+  it('never reads a field value as its name', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<textarea data-testid="commit-message-description">Generated commit message with private details</textarea>',
+    )
+    const field = document.querySelector('[data-testid="commit-message-description"]') as HTMLTextAreaElement
+    field.value = 'Typed commit message with private details'
+    bodies.length = 0
+    field.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    controller!.flush(false)
+    const json = JSON.stringify(bodies)
+    expect(json).not.toContain('private details')
+  })
+
+  it('never copies alert or container text into an element name', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="alert" data-testid="feedback.toast">Could not save queued selection [already_exists] secret-path</div>'
+      + '<section data-testid="queued-stage-selections">Queued commit selections with lots of detail</section>',
+    )
+    bodies.length = 0
+    document.querySelector('[data-testid="feedback.toast"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    document.querySelector('[data-testid="queued-stage-selections"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    controller!.flush(false)
+    const json = JSON.stringify(bodies)
+    expect(json).not.toContain('secret-path')
+    expect(json).not.toContain('lots of detail')
+  })
+
+  it('records explicit UI signals with scalar-only detail', () => {
+    bodies.length = 0
+    controller!.signal('scroll_restore', { container: 'changes-scroll-region', scope: 'overview', expected: 808, actual: 4, ok: false, note: 'line one\nline two' })
+    controller!.flush(false)
+
+    const events = bodies.flatMap(body => body.events)
+    const signal = events.find(event => event.type === 'signal') as Record<string, unknown> | undefined
+    expect(signal).toMatchObject({ name: 'scroll_restore', detail: { container: 'changes-scroll-region', scope: 'overview', expected: 808, actual: 4, ok: false, note: 'line one line two' } })
+  })
+
 })

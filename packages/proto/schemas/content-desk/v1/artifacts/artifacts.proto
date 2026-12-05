@@ -34,6 +34,7 @@ message Draft {
   string sku = 9;
   string scenario_name = 10;
   string project_id = 11;
+  bool one_off = 12;
 }
 
 message ListDraftsRequest {}
@@ -53,6 +54,7 @@ message CreateDraftRequest {
   string scenario_name = 8;
   string project_id = 9;
   string idempotency_key = 10;
+  bool one_off = 11;
 }
 
 message CreateDraftResponse {
@@ -202,6 +204,7 @@ message DraftCurrentRevision {
   bool has_stored_revision = 13;
   bool has_applicable_review = 14;
   bool has_applicable_approval = 15;
+  string body_sha256 = 16;
 }
 message GetDraftCurrentRevisionRequest {
   string id = 1;

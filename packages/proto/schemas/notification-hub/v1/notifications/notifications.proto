@@ -8,6 +8,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/notification
 
 service NotificationsService {
   rpc Send(SendRequest) returns (SendResponse);
+  rpc SendScoped(SendScopedRequest) returns (SendResponse);
   rpc Relay(RelayRequest) returns (RelayResponse);
   rpc Get(GetRequest) returns (GetResponse);
   rpc List(ListRequest) returns (ListResponse);
@@ -29,6 +30,15 @@ message SendRequest {
 }
 
 message SendResponse { shared.Notification notification = 1; }
+message SendScopedRequest {
+  // This is an assertion against the Hub's configured recipient. The Hub
+  // refuses a mismatch before persisting or delivering anything.
+  string expected_recipient = 1;
+  SendRequest notice = 2;
+  string category = 3;
+  // Last instant at which the notice remains relevant, in RFC3339.
+  string expires_at = 4;
+}
 message RelayRequest { string payload_base64 = 1; }
 message RelayResponse { shared.Notification notification = 1; }
 message GetRequest { string id = 1; }

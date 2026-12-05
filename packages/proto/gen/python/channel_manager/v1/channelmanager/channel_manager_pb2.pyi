@@ -60,6 +60,56 @@ class GetOverviewResponse(_message.Message):
     actions: _containers.RepeatedCompositeFieldContainer[Action]
     def __init__(self, identities: _Optional[_Iterable[_Union[Identity, _Mapping]]] = ..., actions: _Optional[_Iterable[_Union[Action, _Mapping]]] = ...) -> None: ...
 
+class GetManualHandoffRecordsRequest(_message.Message):
+    __slots__ = ("draft_ids",)
+    DRAFT_IDS_FIELD_NUMBER: _ClassVar[int]
+    draft_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, draft_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ManualReleaseRecord(_message.Message):
+    __slots__ = ("id", "draft_id", "status", "platform_post_id", "published_url", "completed_at")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    PLATFORM_POST_ID_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHED_URL_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    draft_id: str
+    status: str
+    platform_post_id: str
+    published_url: str
+    completed_at: str
+    def __init__(self, id: _Optional[str] = ..., draft_id: _Optional[str] = ..., status: _Optional[str] = ..., platform_post_id: _Optional[str] = ..., published_url: _Optional[str] = ..., completed_at: _Optional[str] = ...) -> None: ...
+
+class ManualMetricSample(_message.Message):
+    __slots__ = ("id", "release_id", "draft_id", "metric", "value", "observed_at", "delivery_status")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
+    METRIC_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    DELIVERY_STATUS_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    release_id: str
+    draft_id: str
+    metric: str
+    value: float
+    observed_at: str
+    delivery_status: str
+    def __init__(self, id: _Optional[str] = ..., release_id: _Optional[str] = ..., draft_id: _Optional[str] = ..., metric: _Optional[str] = ..., value: _Optional[float] = ..., observed_at: _Optional[str] = ..., delivery_status: _Optional[str] = ...) -> None: ...
+
+class GetManualHandoffRecordsResponse(_message.Message):
+    __slots__ = ("releases", "metric_samples", "draft_ids")
+    RELEASES_FIELD_NUMBER: _ClassVar[int]
+    METRIC_SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    DRAFT_IDS_FIELD_NUMBER: _ClassVar[int]
+    releases: _containers.RepeatedCompositeFieldContainer[ManualReleaseRecord]
+    metric_samples: _containers.RepeatedCompositeFieldContainer[ManualMetricSample]
+    draft_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, releases: _Optional[_Iterable[_Union[ManualReleaseRecord, _Mapping]]] = ..., metric_samples: _Optional[_Iterable[_Union[ManualMetricSample, _Mapping]]] = ..., draft_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
 class GetEligibilityRequest(_message.Message):
     __slots__ = ("identity_id", "lane")
     IDENTITY_ID_FIELD_NUMBER: _ClassVar[int]

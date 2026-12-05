@@ -153,7 +153,7 @@ class ContextPolicy(_message.Message):
     def __init__(self, full_text_token_budget: _Optional[int] = ..., summarize_beyond: _Optional[int] = ..., always_full_previous: _Optional[bool] = ..., declared_context_ceiling: _Optional[int] = ...) -> None: ...
 
 class Profile(_message.Message):
-    __slots__ = ("key", "version", "parent", "style_refs", "sampler", "constraints", "selection_policy", "selection_params", "measurement_tiers", "budget", "context_policy", "gateway_role", "locality")
+    __slots__ = ("key", "version", "parent", "style_refs", "sampler", "constraints", "selection_policy", "selection_params", "measurement_tiers", "budget", "context_policy", "gateway_role", "locality", "privacy_class")
     class SelectionParamsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -174,6 +174,7 @@ class Profile(_message.Message):
     CONTEXT_POLICY_FIELD_NUMBER: _ClassVar[int]
     GATEWAY_ROLE_FIELD_NUMBER: _ClassVar[int]
     LOCALITY_FIELD_NUMBER: _ClassVar[int]
+    PRIVACY_CLASS_FIELD_NUMBER: _ClassVar[int]
     key: str
     version: int
     parent: str
@@ -187,7 +188,8 @@ class Profile(_message.Message):
     context_policy: ContextPolicy
     gateway_role: str
     locality: str
-    def __init__(self, key: _Optional[str] = ..., version: _Optional[int] = ..., parent: _Optional[str] = ..., style_refs: _Optional[_Iterable[str]] = ..., sampler: _Optional[_Union[Sampler, _Mapping]] = ..., constraints: _Optional[_Union[Constraints, _Mapping]] = ..., selection_policy: _Optional[str] = ..., selection_params: _Optional[_Mapping[str, float]] = ..., measurement_tiers: _Optional[_Iterable[str]] = ..., budget: _Optional[_Union[Budget, _Mapping]] = ..., context_policy: _Optional[_Union[ContextPolicy, _Mapping]] = ..., gateway_role: _Optional[str] = ..., locality: _Optional[str] = ...) -> None: ...
+    privacy_class: str
+    def __init__(self, key: _Optional[str] = ..., version: _Optional[int] = ..., parent: _Optional[str] = ..., style_refs: _Optional[_Iterable[str]] = ..., sampler: _Optional[_Union[Sampler, _Mapping]] = ..., constraints: _Optional[_Union[Constraints, _Mapping]] = ..., selection_policy: _Optional[str] = ..., selection_params: _Optional[_Mapping[str, float]] = ..., measurement_tiers: _Optional[_Iterable[str]] = ..., budget: _Optional[_Union[Budget, _Mapping]] = ..., context_policy: _Optional[_Union[ContextPolicy, _Mapping]] = ..., gateway_role: _Optional[str] = ..., locality: _Optional[str] = ..., privacy_class: _Optional[str] = ...) -> None: ...
 
 class ResolveProfileRequest(_message.Message):
     __slots__ = ("key",)

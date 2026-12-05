@@ -350,8 +350,8 @@ type teiRerankRequest struct {
 }
 
 type teiRankResult struct {
-	Index int     `json:"index"`
-	Score float64 `json:"score"`
+	Index *int     `json:"index"`
+	Score *float64 `json:"score"`
 }
 
 // Rerank scores the shortlist with the cross-encoder, chunking into TEI
@@ -413,12 +413,24 @@ func (r *CrossEncoderReranker) rerankBatch(ctx context.Context, query string, ch
 	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
 		return nil, fmt.Errorf("decode rerank response: %w", err)
 	}
+	if len(results) != len(chunk) {
+		return nil, fmt.Errorf("rerank: received %d scores for %d candidates", len(results), len(chunk))
+	}
 	out := make([]RerankScore, 0, len(results))
-	for _, res := range results {
-		if res.Index < 0 || res.Index >= len(chunk) {
-			continue
+	seen := make([]bool, len(chunk))
+	for i, res := range results {
+		if res.Index == nil || res.Score == nil {
+			return nil, fmt.Errorf("rerank: result %d is missing an index or score", i)
 		}
-		out = append(out, RerankScore{ID: chunk[res.Index].ID, Score: res.Score})
+		index := *res.Index
+		if index < 0 || index >= len(chunk) {
+			return nil, fmt.Errorf("rerank: candidate index %d outside batch of %d", index, len(chunk))
+		}
+		if seen[index] {
+			return nil, fmt.Errorf("rerank: repeated candidate index %d", index)
+		}
+		seen[index] = true
+		out = append(out, RerankScore{ID: chunk[index].ID, Score: *res.Score})
 	}
 	return out, nil
 }

@@ -58,8 +58,7 @@
     "experience:overhead": "node scripts/experience-overhead.mjs"
   },
   "peerDependencies": {
-    "express": "^4.18.2",
-    "ws": "^8.16.0"
+    "express": "^4.18.2"
   },
   "dependencies": {
     "@connectrpc/connect": "^2.1.1",
@@ -69,11 +68,11 @@
     "@types/react": "18.3.5",
     "@types/react-dom": "18.3.0",
     "axe-core": "4.10.2",
-    "i18next": "23.16.4",
+    "i18next": "26.3.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-i18next": "15.1.1",
-    "react-router-dom": "6.30.6"
+    "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@playwright/experimental-ct-react": "^1.56.1",
@@ -89,7 +88,7 @@
     "playwright": "^1.56.1",
     "typescript": "^5.3.3",
     "vitest": "^1.0.4",
-    "ws": "^8.16.0"
+    "ws": "^8.23.0"
   },
   "keywords": [
     "vrooli",

@@ -71,7 +71,8 @@ type Edge struct {
 	// an explicit ErrUnavailable and never a startup failure.
 	Accounts func(context.Context) (Accounts, error)
 	// Now is the clock; nil means time.Now.
-	Now func() time.Time
+	Now         func() time.Time
+	cookieScope string
 }
 
 // New returns an edge for resource that finds scenario-authenticator through
@@ -85,6 +86,32 @@ func New(resource string) *Edge {
 		}
 		return accountsconnect.NewAccountsServiceClient(client, base), nil
 	}}
+}
+
+// NewScoped keeps sessions for distinct scenario audiences independent when
+// their web UIs share an origin. Configure authn with ScopedAccessCookie.
+func NewScoped(resource string) *Edge {
+	edge := New(resource)
+	edge.cookieScope = resource
+	return edge
+}
+
+// ScopedAccessCookie is the browser credential name for this scenario.
+// resource is the registered scenario name, for example personal-planner.
+func ScopedAccessCookie(resource string) string { return AccessCookie + "_" + resource }
+
+func (e *Edge) accessCookie() string {
+	if e == nil || e.cookieScope == "" {
+		return AccessCookie
+	}
+	return ScopedAccessCookie(e.cookieScope)
+}
+
+func (e *Edge) refreshCookie() string {
+	if e == nil || e.cookieScope == "" {
+		return RefreshCookie
+	}
+	return RefreshCookie + "_" + e.cookieScope
 }
 
 // Credentials is one sign-in attempt. The second-factor fields answer an MFA
@@ -144,7 +171,7 @@ func (e *Edge) SignIn(ctx context.Context, in, out http.Header, credentials Cred
 // cookies to out. A refused refresh clears the cookies so the browser stops
 // presenting them; an unreachable provider leaves them for the next attempt.
 func (e *Edge) Renew(ctx context.Context, in, out http.Header) (Outcome, error) {
-	refresh := cookie(in, RefreshCookie)
+	refresh := cookie(in, e.refreshCookie())
 	if refresh == "" {
 		return Outcome{}, ErrNoSession
 	}
@@ -158,7 +185,7 @@ func (e *Edge) Renew(ctx context.Context, in, out http.Header) (Outcome, error) 
 	if err != nil {
 		err = providerError(err)
 		if errors.Is(err, ErrInvalidCredentials) {
-			Clear(in, out)
+			e.Clear(in, out)
 		}
 		return Outcome{}, err
 	}
@@ -173,10 +200,22 @@ func (e *Edge) Renew(ctx context.Context, in, out http.Header) (Outcome, error) 
 // access token. The cookies are cleared even when revocation fails, which is
 // reported so the page can say the provider did not confirm it.
 func (e *Edge) SignOut(ctx context.Context, in, out http.Header) error {
-	Clear(in, out)
-	access := cookie(in, AccessCookie)
+	e.Clear(in, out)
+	access := cookie(in, e.accessCookie())
 	if access == "" {
-		return nil
+		if e == nil || e.cookieScope == "" || cookie(in, e.refreshCookie()) == "" {
+			return nil
+		}
+		// The browser may have dropped its expired access cookie. Scoped
+		// callers still have a refresh credential to revoke through Logout.
+		outcome, err := e.Renew(ctx, in, make(http.Header))
+		if errors.Is(err, ErrInvalidCredentials) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		access = outcome.AccessToken
 	}
 	accounts, err := e.accounts(ctx)
 	if err != nil {
@@ -192,13 +231,23 @@ func (e *Edge) SignOut(ctx context.Context, in, out http.Header) error {
 
 // HasSession reports whether the browser presents a session cookie at all.
 func HasSession(in http.Header) bool {
-	return cookie(in, AccessCookie) != "" || cookie(in, RefreshCookie) != ""
+	return (*Edge)(nil).HasSession(in)
+}
+
+// HasSession reports whether the browser presents a cookie for this edge.
+func (e *Edge) HasSession(in http.Header) bool {
+	return cookie(in, e.accessCookie()) != "" || cookie(in, e.refreshCookie()) != ""
 }
 
 // Clear writes expired session cookies to out.
 func Clear(in, out http.Header) {
+	(*Edge)(nil).Clear(in, out)
+}
+
+// Clear expires only this edge's browser credentials.
+func (e *Edge) Clear(in, out http.Header) {
 	secure := Secure(in)
-	for _, name := range []string{AccessCookie, RefreshCookie} {
+	for _, name := range []string{e.accessCookie(), e.refreshCookie()} {
 		out.Add("Set-Cookie", (&http.Cookie{Name: name, Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
 	}
 }
@@ -266,9 +315,9 @@ func (e *Edge) establish(in, out http.Header, tokens *accountsv1.TokenPair) (Out
 		lifetime = time.Second
 	}
 	secure := Secure(in)
-	out.Add("Set-Cookie", (&http.Cookie{Name: AccessCookie, Value: access, Path: "/", MaxAge: int(lifetime.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
+	out.Add("Set-Cookie", (&http.Cookie{Name: e.accessCookie(), Value: access, Path: "/", MaxAge: int(lifetime.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
 	if refresh := strings.TrimSpace(tokens.GetRefreshToken()); refresh != "" {
-		out.Add("Set-Cookie", (&http.Cookie{Name: RefreshCookie, Value: refresh, Path: "/", MaxAge: int(refreshLifetime.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
+		out.Add("Set-Cookie", (&http.Cookie{Name: e.refreshCookie(), Value: refresh, Path: "/", MaxAge: int(refreshLifetime.Seconds()), HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}).String())
 	}
 	return Outcome{AccessToken: access}, nil
 }

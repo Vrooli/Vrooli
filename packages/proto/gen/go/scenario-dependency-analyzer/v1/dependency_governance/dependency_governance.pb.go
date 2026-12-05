@@ -331,7 +331,10 @@ type RemoveDependencyRequest struct {
 	// request removes them all with a single resolution.
 	PackageNames []string `protobuf:"bytes,4,rep,name=package_names,json=packageNames,proto3" json:"package_names,omitempty"`
 	// apply=false (the default) previews the removal and its lockfile change.
-	Apply         bool `protobuf:"varint,5,opt,name=apply,proto3" json:"apply,omitempty"`
+	Apply bool `protobuf:"varint,5,opt,name=apply,proto3" json:"apply,omitempty"`
+	// Remove only peer declarations and their metadata. Preserve any runtime,
+	// optional, and development declarations for the same packages.
+	PeerOnly      bool `protobuf:"varint,6,opt,name=peer_only,json=peerOnly,proto3" json:"peer_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -397,6 +400,13 @@ func (x *RemoveDependencyRequest) GetPackageNames() []string {
 func (x *RemoveDependencyRequest) GetApply() bool {
 	if x != nil {
 		return x.Apply
+	}
+	return false
+}
+
+func (x *RemoveDependencyRequest) GetPeerOnly() bool {
+	if x != nil {
+		return x.PeerOnly
 	}
 	return false
 }
@@ -4444,13 +4454,14 @@ const file_scenario_dependency_analyzer_v1_dependency_governance_dependency_gove
 	"\x0esecurity_notes\x18\n" +
 	" \x03(\tR\rsecurityNotes\x12\x1a\n" +
 	"\bguidance\x18\v \x01(\tR\bguidance\x12%\n" +
-	"\x0esource_updated\x18\f \x01(\bR\rsourceUpdated\"\xa8\x01\n" +
+	"\x0esource_updated\x18\f \x01(\bR\rsourceUpdated\"\xc5\x01\n" +
 	"\x17RemoveDependencyRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x18\n" +
 	"\asurface\x18\x02 \x01(\tR\asurface\x12\x1c\n" +
 	"\tecosystem\x18\x03 \x01(\tR\tecosystem\x12#\n" +
 	"\rpackage_names\x18\x04 \x03(\tR\fpackageNames\x12\x14\n" +
-	"\x05apply\x18\x05 \x01(\bR\x05apply\"\xdf\x02\n" +
+	"\x05apply\x18\x05 \x01(\bR\x05apply\x12\x1b\n" +
+	"\tpeer_only\x18\x06 \x01(\bR\bpeerOnly\"\xdf\x02\n" +
 	"\x18RemoveDependencyResponse\x12\x18\n" +
 	"\aremoved\x18\x01 \x01(\bR\aremoved\x12\x17\n" +
 	"\adry_run\x18\x02 \x01(\bR\x06dryRun\x12%\n" +

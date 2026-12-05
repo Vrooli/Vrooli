@@ -102,9 +102,54 @@ func TestGatewayCreditInferenceAcceptsOnlyFreshSignedPrincipal(t *testing.T) {
 	}
 }
 
+func TestTreasuryCreditRoleVerifierUsesConfiguredDiscoveryJWKS(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	var requestedPath string
+	issuer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"keys":[{"kid":"cf2-local","kty":"RSA","alg":"RS256","n":%q,"e":%q}]}`,
+			base64.RawURLEncoding.EncodeToString(key.N.Bytes()), base64.RawURLEncoding.EncodeToString([]byte{1, 0, 1}))
+	}))
+	defer issuer.Close()
+
+	role := TreasuryAcceptedReceiptCredit
+	verifier := role.NewVerifierWithJWKSURL(issuer.URL + "/.well-known/jwks.json")
+	token := signedScenarioPrincipalWithKid(t, key, "cf2-local", map[string]any{
+		"user_id": role.Principal("treasury"), "actor_kind": "service", "scope": []string{role.Scope},
+		"iss": "scenario-authenticator", "aud": []string{role.Audience}, "exp": now.Add(time.Minute).Unix(),
+	})
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/internal/crypto-funding/accepted-receipts", nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	source, err := role.VerifiedSource(context.Background(), verifier, request.Header)
+	if err != nil || source != "treasury" {
+		t.Fatalf("isolated issuer source = %q, %v; want treasury", source, err)
+	}
+	if requestedPath != "/.well-known/jwks.json" {
+		t.Fatalf("verifier fetched %q; want exact scenario-authenticator discovery route", requestedPath)
+	}
+
+	wrongKid := signedScenarioPrincipalWithKid(t, key, "unknown-local-kid", map[string]any{
+		"user_id": role.Principal("treasury"), "actor_kind": "service", "scope": []string{role.Scope},
+		"iss": "scenario-authenticator", "aud": []string{role.Audience}, "exp": now.Add(time.Minute).Unix(),
+	})
+	request.Header.Set("Authorization", "Bearer "+wrongKid)
+	if _, err := role.VerifiedSource(context.Background(), verifier, request.Header); err == nil {
+		t.Fatal("verifier accepted a token whose key ID is absent from the isolated issuer JWKS")
+	}
+}
+
 func signedScenarioPrincipal(t *testing.T, key *rsa.PrivateKey, claims map[string]any) string {
+	return signedScenarioPrincipalWithKid(t, key, "synthetic", claims)
+}
+
+func signedScenarioPrincipalWithKid(t *testing.T, key *rsa.PrivateKey, kid string, claims map[string]any) string {
 	t.Helper()
-	header, _ := json.Marshal(map[string]string{"alg": "RS256", "kid": "synthetic", "typ": "JWT"})
+	header, _ := json.Marshal(map[string]string{"alg": "RS256", "kid": kid, "typ": "JWT"})
 	payload, err := json.Marshal(claims)
 	if err != nil {
 		t.Fatal(err)

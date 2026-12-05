@@ -36,6 +36,9 @@ const (
 	// ChannelManagerServiceGetOverviewProcedure is the fully-qualified name of the
 	// ChannelManagerService's GetOverview RPC.
 	ChannelManagerServiceGetOverviewProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetOverview"
+	// ChannelManagerServiceGetManualHandoffRecordsProcedure is the fully-qualified name of the
+	// ChannelManagerService's GetManualHandoffRecords RPC.
+	ChannelManagerServiceGetManualHandoffRecordsProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetManualHandoffRecords"
 	// ChannelManagerServiceGetEligibilityProcedure is the fully-qualified name of the
 	// ChannelManagerService's GetEligibility RPC.
 	ChannelManagerServiceGetEligibilityProcedure = "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetEligibility"
@@ -63,6 +66,7 @@ const (
 // vrooli.channel_manager.v1.channelmanager.ChannelManagerService service.
 type ChannelManagerServiceClient interface {
 	GetOverview(context.Context, *connect.Request[channelmanager.GetOverviewRequest]) (*connect.Response[channelmanager.GetOverviewResponse], error)
+	GetManualHandoffRecords(context.Context, *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error)
 	GetEligibility(context.Context, *connect.Request[channelmanager.GetEligibilityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
 	SubmitRelease(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
 	DeliverReleaseOutcome(context.Context, *connect.Request[channelmanager.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanager.DeliverReleaseOutcomeResponse], error)
@@ -88,6 +92,12 @@ func NewChannelManagerServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+ChannelManagerServiceGetOverviewProcedure,
 			connect.WithSchema(channelManagerServiceMethods.ByName("GetOverview")),
+			connect.WithClientOptions(opts...),
+		),
+		getManualHandoffRecords: connect.NewClient[channelmanager.GetManualHandoffRecordsRequest, channelmanager.GetManualHandoffRecordsResponse](
+			httpClient,
+			baseURL+ChannelManagerServiceGetManualHandoffRecordsProcedure,
+			connect.WithSchema(channelManagerServiceMethods.ByName("GetManualHandoffRecords")),
 			connect.WithClientOptions(opts...),
 		),
 		getEligibility: connect.NewClient[channelmanager.GetEligibilityRequest, channelmanager.GetEligibilityResponse](
@@ -138,6 +148,7 @@ func NewChannelManagerServiceClient(httpClient connect.HTTPClient, baseURL strin
 // channelManagerServiceClient implements ChannelManagerServiceClient.
 type channelManagerServiceClient struct {
 	getOverview               *connect.Client[channelmanager.GetOverviewRequest, channelmanager.GetOverviewResponse]
+	getManualHandoffRecords   *connect.Client[channelmanager.GetManualHandoffRecordsRequest, channelmanager.GetManualHandoffRecordsResponse]
 	getEligibility            *connect.Client[channelmanager.GetEligibilityRequest, channelmanager.GetEligibilityResponse]
 	submitRelease             *connect.Client[channelmanager.SubmitReleaseRequest, channelmanager.SubmitReleaseResponse]
 	deliverReleaseOutcome     *connect.Client[channelmanager.DeliverReleaseOutcomeRequest, channelmanager.DeliverReleaseOutcomeResponse]
@@ -150,6 +161,12 @@ type channelManagerServiceClient struct {
 // GetOverview calls vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview.
 func (c *channelManagerServiceClient) GetOverview(ctx context.Context, req *connect.Request[channelmanager.GetOverviewRequest]) (*connect.Response[channelmanager.GetOverviewResponse], error) {
 	return c.getOverview.CallUnary(ctx, req)
+}
+
+// GetManualHandoffRecords calls
+// vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords.
+func (c *channelManagerServiceClient) GetManualHandoffRecords(ctx context.Context, req *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error) {
+	return c.getManualHandoffRecords.CallUnary(ctx, req)
 }
 
 // GetEligibility calls
@@ -197,6 +214,7 @@ func (c *channelManagerServiceClient) GetBrowserExecutionReview(ctx context.Cont
 // vrooli.channel_manager.v1.channelmanager.ChannelManagerService service.
 type ChannelManagerServiceHandler interface {
 	GetOverview(context.Context, *connect.Request[channelmanager.GetOverviewRequest]) (*connect.Response[channelmanager.GetOverviewResponse], error)
+	GetManualHandoffRecords(context.Context, *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error)
 	GetEligibility(context.Context, *connect.Request[channelmanager.GetEligibilityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error)
 	SubmitRelease(context.Context, *connect.Request[channelmanager.SubmitReleaseRequest]) (*connect.Response[channelmanager.SubmitReleaseResponse], error)
 	DeliverReleaseOutcome(context.Context, *connect.Request[channelmanager.DeliverReleaseOutcomeRequest]) (*connect.Response[channelmanager.DeliverReleaseOutcomeResponse], error)
@@ -217,6 +235,12 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 		ChannelManagerServiceGetOverviewProcedure,
 		svc.GetOverview,
 		connect.WithSchema(channelManagerServiceMethods.ByName("GetOverview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelManagerServiceGetManualHandoffRecordsHandler := connect.NewUnaryHandler(
+		ChannelManagerServiceGetManualHandoffRecordsProcedure,
+		svc.GetManualHandoffRecords,
+		connect.WithSchema(channelManagerServiceMethods.ByName("GetManualHandoffRecords")),
 		connect.WithHandlerOptions(opts...),
 	)
 	channelManagerServiceGetEligibilityHandler := connect.NewUnaryHandler(
@@ -265,6 +289,8 @@ func NewChannelManagerServiceHandler(svc ChannelManagerServiceHandler, opts ...c
 		switch r.URL.Path {
 		case ChannelManagerServiceGetOverviewProcedure:
 			channelManagerServiceGetOverviewHandler.ServeHTTP(w, r)
+		case ChannelManagerServiceGetManualHandoffRecordsProcedure:
+			channelManagerServiceGetManualHandoffRecordsHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceGetEligibilityProcedure:
 			channelManagerServiceGetEligibilityHandler.ServeHTTP(w, r)
 		case ChannelManagerServiceSubmitReleaseProcedure:
@@ -290,6 +316,10 @@ type UnimplementedChannelManagerServiceHandler struct{}
 
 func (UnimplementedChannelManagerServiceHandler) GetOverview(context.Context, *connect.Request[channelmanager.GetOverviewRequest]) (*connect.Response[channelmanager.GetOverviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetOverview is not implemented"))
+}
+
+func (UnimplementedChannelManagerServiceHandler) GetManualHandoffRecords(context.Context, *connect.Request[channelmanager.GetManualHandoffRecordsRequest]) (*connect.Response[channelmanager.GetManualHandoffRecordsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.channel_manager.v1.channelmanager.ChannelManagerService.GetManualHandoffRecords is not implemented"))
 }
 
 func (UnimplementedChannelManagerServiceHandler) GetEligibility(context.Context, *connect.Request[channelmanager.GetEligibilityRequest]) (*connect.Response[channelmanager.GetEligibilityResponse], error) {

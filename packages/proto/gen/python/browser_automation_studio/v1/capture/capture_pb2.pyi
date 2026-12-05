@@ -60,7 +60,7 @@ class WaitFor(_message.Message):
     def __init__(self, selector: _Optional[str] = ..., networkidle: _Optional[bool] = ..., timeout_ms: _Optional[int] = ...) -> None: ...
 
 class CaptureRequest(_message.Message):
-    __slots__ = ("url", "captures", "dimensions", "wait_for", "out_dir", "label", "interaction_flow_json", "inline_accessibility", "inline_computed_style", "browser_profile", "interaction_state", "screenshot_selector", "direction", "request_token")
+    __slots__ = ("url", "captures", "dimensions", "wait_for", "out_dir", "label", "interaction_flow_json", "inline_accessibility", "inline_computed_style", "browser_profile", "interaction_state", "screenshot_selector", "direction", "request_token", "post_readiness_delay_ms")
     URL_FIELD_NUMBER: _ClassVar[int]
     CAPTURES_FIELD_NUMBER: _ClassVar[int]
     DIMENSIONS_FIELD_NUMBER: _ClassVar[int]
@@ -75,6 +75,7 @@ class CaptureRequest(_message.Message):
     SCREENSHOT_SELECTOR_FIELD_NUMBER: _ClassVar[int]
     DIRECTION_FIELD_NUMBER: _ClassVar[int]
     REQUEST_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    POST_READINESS_DELAY_MS_FIELD_NUMBER: _ClassVar[int]
     url: str
     captures: _containers.RepeatedScalarFieldContainer[CaptureType]
     dimensions: Dimensions
@@ -89,7 +90,8 @@ class CaptureRequest(_message.Message):
     screenshot_selector: str
     direction: str
     request_token: str
-    def __init__(self, url: _Optional[str] = ..., captures: _Optional[_Iterable[_Union[CaptureType, str]]] = ..., dimensions: _Optional[_Union[Dimensions, _Mapping]] = ..., wait_for: _Optional[_Union[WaitFor, _Mapping]] = ..., out_dir: _Optional[str] = ..., label: _Optional[str] = ..., interaction_flow_json: _Optional[str] = ..., inline_accessibility: _Optional[bool] = ..., inline_computed_style: _Optional[bool] = ..., browser_profile: _Optional[_Union[_browser_profile_pb2.BrowserProfile, _Mapping]] = ..., interaction_state: _Optional[str] = ..., screenshot_selector: _Optional[str] = ..., direction: _Optional[str] = ..., request_token: _Optional[str] = ...) -> None: ...
+    post_readiness_delay_ms: int
+    def __init__(self, url: _Optional[str] = ..., captures: _Optional[_Iterable[_Union[CaptureType, str]]] = ..., dimensions: _Optional[_Union[Dimensions, _Mapping]] = ..., wait_for: _Optional[_Union[WaitFor, _Mapping]] = ..., out_dir: _Optional[str] = ..., label: _Optional[str] = ..., interaction_flow_json: _Optional[str] = ..., inline_accessibility: _Optional[bool] = ..., inline_computed_style: _Optional[bool] = ..., browser_profile: _Optional[_Union[_browser_profile_pb2.BrowserProfile, _Mapping]] = ..., interaction_state: _Optional[str] = ..., screenshot_selector: _Optional[str] = ..., direction: _Optional[str] = ..., request_token: _Optional[str] = ..., post_readiness_delay_ms: _Optional[int] = ...) -> None: ...
 
 class GetCaptureByRequestTokenRequest(_message.Message):
     __slots__ = ("request_token",)
@@ -161,7 +163,7 @@ class CaptureResponse(_message.Message):
     def __init__(self, execution_id: _Optional[str] = ..., out_dir: _Optional[str] = ..., artifacts: _Optional[_Iterable[_Union[CaptureArtifact, _Mapping]]] = ..., duration_ms: _Optional[int] = ..., dry_run: _Optional[bool] = ..., accessibility_json: _Optional[str] = ..., readiness: _Optional[_Union[CaptureReadinessDiagnostics, _Mapping]] = ...) -> None: ...
 
 class CaptureReadinessDiagnostics(_message.Message):
-    __slots__ = ("requested_strategy", "selected_strategy", "outcome", "duration_ms", "fallback_reason", "profile_version", "route", "required_surface_ids", "navigation_duration_ms", "readiness_wait_duration_ms")
+    __slots__ = ("requested_strategy", "selected_strategy", "outcome", "duration_ms", "fallback_reason", "profile_version", "route", "required_surface_ids", "navigation_duration_ms", "readiness_wait_duration_ms", "post_readiness_delay_ms")
     REQUESTED_STRATEGY_FIELD_NUMBER: _ClassVar[int]
     SELECTED_STRATEGY_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
@@ -172,6 +174,7 @@ class CaptureReadinessDiagnostics(_message.Message):
     REQUIRED_SURFACE_IDS_FIELD_NUMBER: _ClassVar[int]
     NAVIGATION_DURATION_MS_FIELD_NUMBER: _ClassVar[int]
     READINESS_WAIT_DURATION_MS_FIELD_NUMBER: _ClassVar[int]
+    POST_READINESS_DELAY_MS_FIELD_NUMBER: _ClassVar[int]
     requested_strategy: str
     selected_strategy: str
     outcome: str
@@ -182,4 +185,5 @@ class CaptureReadinessDiagnostics(_message.Message):
     required_surface_ids: _containers.RepeatedScalarFieldContainer[str]
     navigation_duration_ms: int
     readiness_wait_duration_ms: int
-    def __init__(self, requested_strategy: _Optional[str] = ..., selected_strategy: _Optional[str] = ..., outcome: _Optional[str] = ..., duration_ms: _Optional[int] = ..., fallback_reason: _Optional[str] = ..., profile_version: _Optional[str] = ..., route: _Optional[str] = ..., required_surface_ids: _Optional[_Iterable[str]] = ..., navigation_duration_ms: _Optional[int] = ..., readiness_wait_duration_ms: _Optional[int] = ...) -> None: ...
+    post_readiness_delay_ms: int
+    def __init__(self, requested_strategy: _Optional[str] = ..., selected_strategy: _Optional[str] = ..., outcome: _Optional[str] = ..., duration_ms: _Optional[int] = ..., fallback_reason: _Optional[str] = ..., profile_version: _Optional[str] = ..., route: _Optional[str] = ..., required_surface_ids: _Optional[_Iterable[str]] = ..., navigation_duration_ms: _Optional[int] = ..., readiness_wait_duration_ms: _Optional[int] = ..., post_readiness_delay_ms: _Optional[int] = ...) -> None: ...

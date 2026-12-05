@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// InferenceServiceName is the fully-qualified name of the InferenceService service.
 	InferenceServiceName = "vrooli.ai_gateway.v1.inference.InferenceService"
+	// ResidencyServiceName is the fully-qualified name of the ResidencyService service.
+	ResidencyServiceName = "vrooli.ai_gateway.v1.inference.ResidencyService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -45,6 +47,15 @@ const (
 	// InferenceServiceDecideBatchProcedure is the fully-qualified name of the InferenceService's
 	// DecideBatch RPC.
 	InferenceServiceDecideBatchProcedure = "/vrooli.ai_gateway.v1.inference.InferenceService/DecideBatch"
+	// ResidencyServiceAcquireLeaseProcedure is the fully-qualified name of the ResidencyService's
+	// AcquireLease RPC.
+	ResidencyServiceAcquireLeaseProcedure = "/vrooli.ai_gateway.v1.inference.ResidencyService/AcquireLease"
+	// ResidencyServiceRenewLeaseProcedure is the fully-qualified name of the ResidencyService's
+	// RenewLease RPC.
+	ResidencyServiceRenewLeaseProcedure = "/vrooli.ai_gateway.v1.inference.ResidencyService/RenewLease"
+	// ResidencyServiceReleaseLeaseProcedure is the fully-qualified name of the ResidencyService's
+	// ReleaseLease RPC.
+	ResidencyServiceReleaseLeaseProcedure = "/vrooli.ai_gateway.v1.inference.ResidencyService/ReleaseLease"
 )
 
 // InferenceServiceClient is a client for the vrooli.ai_gateway.v1.inference.InferenceService
@@ -224,4 +235,129 @@ func (UnimplementedInferenceServiceHandler) Decide(context.Context, *connect.Req
 
 func (UnimplementedInferenceServiceHandler) DecideBatch(context.Context, *connect.Request[inference.DecideBatchRequest]) (*connect.Response[inference.DecideBatchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch is not implemented"))
+}
+
+// ResidencyServiceClient is a client for the vrooli.ai_gateway.v1.inference.ResidencyService
+// service.
+type ResidencyServiceClient interface {
+	AcquireLease(context.Context, *connect.Request[inference.AcquireLeaseRequest]) (*connect.Response[inference.AcquireLeaseResponse], error)
+	RenewLease(context.Context, *connect.Request[inference.RenewLeaseRequest]) (*connect.Response[inference.RenewLeaseResponse], error)
+	ReleaseLease(context.Context, *connect.Request[inference.ReleaseLeaseRequest]) (*connect.Response[inference.ReleaseLeaseResponse], error)
+}
+
+// NewResidencyServiceClient constructs a client for the
+// vrooli.ai_gateway.v1.inference.ResidencyService service. By default, it uses the Connect protocol
+// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
+// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
+// options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewResidencyServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ResidencyServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	residencyServiceMethods := inference.File_ai_gateway_v1_inference_inference_proto.Services().ByName("ResidencyService").Methods()
+	return &residencyServiceClient{
+		acquireLease: connect.NewClient[inference.AcquireLeaseRequest, inference.AcquireLeaseResponse](
+			httpClient,
+			baseURL+ResidencyServiceAcquireLeaseProcedure,
+			connect.WithSchema(residencyServiceMethods.ByName("AcquireLease")),
+			connect.WithClientOptions(opts...),
+		),
+		renewLease: connect.NewClient[inference.RenewLeaseRequest, inference.RenewLeaseResponse](
+			httpClient,
+			baseURL+ResidencyServiceRenewLeaseProcedure,
+			connect.WithSchema(residencyServiceMethods.ByName("RenewLease")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseLease: connect.NewClient[inference.ReleaseLeaseRequest, inference.ReleaseLeaseResponse](
+			httpClient,
+			baseURL+ResidencyServiceReleaseLeaseProcedure,
+			connect.WithSchema(residencyServiceMethods.ByName("ReleaseLease")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// residencyServiceClient implements ResidencyServiceClient.
+type residencyServiceClient struct {
+	acquireLease *connect.Client[inference.AcquireLeaseRequest, inference.AcquireLeaseResponse]
+	renewLease   *connect.Client[inference.RenewLeaseRequest, inference.RenewLeaseResponse]
+	releaseLease *connect.Client[inference.ReleaseLeaseRequest, inference.ReleaseLeaseResponse]
+}
+
+// AcquireLease calls vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease.
+func (c *residencyServiceClient) AcquireLease(ctx context.Context, req *connect.Request[inference.AcquireLeaseRequest]) (*connect.Response[inference.AcquireLeaseResponse], error) {
+	return c.acquireLease.CallUnary(ctx, req)
+}
+
+// RenewLease calls vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease.
+func (c *residencyServiceClient) RenewLease(ctx context.Context, req *connect.Request[inference.RenewLeaseRequest]) (*connect.Response[inference.RenewLeaseResponse], error) {
+	return c.renewLease.CallUnary(ctx, req)
+}
+
+// ReleaseLease calls vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease.
+func (c *residencyServiceClient) ReleaseLease(ctx context.Context, req *connect.Request[inference.ReleaseLeaseRequest]) (*connect.Response[inference.ReleaseLeaseResponse], error) {
+	return c.releaseLease.CallUnary(ctx, req)
+}
+
+// ResidencyServiceHandler is an implementation of the
+// vrooli.ai_gateway.v1.inference.ResidencyService service.
+type ResidencyServiceHandler interface {
+	AcquireLease(context.Context, *connect.Request[inference.AcquireLeaseRequest]) (*connect.Response[inference.AcquireLeaseResponse], error)
+	RenewLease(context.Context, *connect.Request[inference.RenewLeaseRequest]) (*connect.Response[inference.RenewLeaseResponse], error)
+	ReleaseLease(context.Context, *connect.Request[inference.ReleaseLeaseRequest]) (*connect.Response[inference.ReleaseLeaseResponse], error)
+}
+
+// NewResidencyServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewResidencyServiceHandler(svc ResidencyServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	residencyServiceMethods := inference.File_ai_gateway_v1_inference_inference_proto.Services().ByName("ResidencyService").Methods()
+	residencyServiceAcquireLeaseHandler := connect.NewUnaryHandler(
+		ResidencyServiceAcquireLeaseProcedure,
+		svc.AcquireLease,
+		connect.WithSchema(residencyServiceMethods.ByName("AcquireLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	residencyServiceRenewLeaseHandler := connect.NewUnaryHandler(
+		ResidencyServiceRenewLeaseProcedure,
+		svc.RenewLease,
+		connect.WithSchema(residencyServiceMethods.ByName("RenewLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	residencyServiceReleaseLeaseHandler := connect.NewUnaryHandler(
+		ResidencyServiceReleaseLeaseProcedure,
+		svc.ReleaseLease,
+		connect.WithSchema(residencyServiceMethods.ByName("ReleaseLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/vrooli.ai_gateway.v1.inference.ResidencyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ResidencyServiceAcquireLeaseProcedure:
+			residencyServiceAcquireLeaseHandler.ServeHTTP(w, r)
+		case ResidencyServiceRenewLeaseProcedure:
+			residencyServiceRenewLeaseHandler.ServeHTTP(w, r)
+		case ResidencyServiceReleaseLeaseProcedure:
+			residencyServiceReleaseLeaseHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedResidencyServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedResidencyServiceHandler struct{}
+
+func (UnimplementedResidencyServiceHandler) AcquireLease(context.Context, *connect.Request[inference.AcquireLeaseRequest]) (*connect.Response[inference.AcquireLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease is not implemented"))
+}
+
+func (UnimplementedResidencyServiceHandler) RenewLease(context.Context, *connect.Request[inference.RenewLeaseRequest]) (*connect.Response[inference.RenewLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease is not implemented"))
+}
+
+func (UnimplementedResidencyServiceHandler) ReleaseLease(context.Context, *connect.Request[inference.ReleaseLeaseRequest]) (*connect.Response[inference.ReleaseLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease is not implemented"))
 }

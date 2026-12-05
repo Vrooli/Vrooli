@@ -247,17 +247,32 @@ message StateCount {
 }
 
 // MissionCheck is the topic summary from the research-coordination skill's
-// mission_check.py (the one MISSION.md parser).
+// mission_check.py, which reads the topic's model (model/MODEL.json and
+// STATUS.json) through model.py. Nothing waits on the operator, so there is no
+// waiting count.
 message MissionCheck {
+  reserved 4;
+  reserved "waiting_operator";
   string mode = 1;
   int32 open = 2;
   int32 active = 3;
-  int32 waiting_operator = 4;
+  // Workstreams landed: state `landed`, or finish finished, watching or
+  // handed-over.
   int32 landed = 5;
   repeated string errors = 6;
   repeated string warnings = 7;
   vrooli.research_desk.v1.shared.Evidence evidence = 8;
   repeated vrooli.research_desk.v1.shared.Workstream workstreams = 9;
+  // Open workstreams the model's pace says are behind their needed-by date.
+  int32 behind = 10;
+  // Workstreams that reached their finish line under the model.
+  int32 finished = 11;
+  // Whether model.py found no blocking problem in the topic's model.
+  bool model_ok = 12;
+  // When STATUS.json was computed (RFC 3339); empty when it was never written.
+  string status_at = 13;
+  // Agent-hours left on the open workstreams, from the model's sizes.
+  double open_hours = 14;
 }
 
 // ResearchWrite is the newest write in a topic's run folders.
@@ -303,11 +318,10 @@ message TopicSummary {
   // Optional current view, tool inventory and feedback record links. The
   // research files remain authoritative; these are bounded navigation facts.
   TopicWorkspaceFiles workspace_files = 14;
-  // Workstreams whose status cell says `landed <date>` within the last 10 days,
-  // and the newest such date (YYYY-MM-DD, empty when none): the same numbers as
-  // the research README's "Landed (10 d)" column, both from mission_check.py.
-  int32 landed_10d = 15;
-  string last_landed_at = 16;
+  // landed_10d and last_landed_at read hand-typed `landed <date>` status cells;
+  // the model's pace (MissionCheck.behind, Workstream.needed_by) replaces them.
+  reserved 15, 16;
+  reserved "landed_10d", "last_landed_at";
 }
 
 message TopicOptionalFile {
@@ -318,6 +332,7 @@ message TopicOptionalFile {
 }
 
 message TopicWorkspaceFiles {
+  // The topic's README.md: its generated block is the model's status.
   TopicOptionalFile current_view = 1;
   TopicOptionalFile tools = 2;
   repeated vrooli.research_desk.v1.shared.FileFact feedback_files = 3;

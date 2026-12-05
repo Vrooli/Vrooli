@@ -8,6 +8,7 @@
     "v": { "const": 1 },
     "sessionId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$" },
     "build": { "type": "string", "maxLength": 128 },
+    "automation": { "type": "boolean" },
     "events": {
       "type": "array",
       "minItems": 1,

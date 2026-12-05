@@ -17,10 +17,11 @@ import (
 const MaxInspectionBytes int64 = 1 << 20
 
 type DataInspection struct {
-	URL           string
-	GitBlobSHA1   string
-	MaxBytes      int64
-	Authorization *BearerAuthorization `json:"-"`
+	URL            string
+	GitBlobSHA1    string
+	ExpectedSHA256 string
+	MaxBytes       int64
+	Authorization  *BearerAuthorization `json:"-"`
 }
 type DataInspectionReceipt struct {
 	SHA256      string `json:"sha256"`
@@ -76,6 +77,11 @@ func InspectData(ctx context.Context, spec DataInspection, destination string) (
 	if !strings.EqualFold(hex.EncodeToString(git.Sum(nil)), spec.GitBlobSHA1) {
 		return receipt, errors.New("inspection Git blob identity mismatch")
 	}
+	sum := sha256.Sum256(body)
+	digest := hex.EncodeToString(sum[:])
+	if spec.ExpectedSHA256 != "" && !strings.EqualFold(digest, spec.ExpectedSHA256) {
+		return receipt, ErrChecksumMismatch
+	}
 	if err := ctx.Err(); err != nil {
 		return receipt, err
 	}
@@ -102,6 +108,5 @@ func InspectData(ctx context.Context, spec DataInspection, destination string) (
 	if err = os.Link(temp.Name(), destination); err != nil {
 		return receipt, fmt.Errorf("publish inspection without overwrite: %w", err)
 	}
-	sum := sha256.Sum256(body)
-	return DataInspectionReceipt{SHA256: hex.EncodeToString(sum[:]), GitBlobSHA1: strings.ToLower(spec.GitBlobSHA1), Bytes: int64(len(body)), Origin: u.Scheme + "://" + u.Host}, nil
+	return DataInspectionReceipt{SHA256: digest, GitBlobSHA1: strings.ToLower(spec.GitBlobSHA1), Bytes: int64(len(body)), Origin: u.Scheme + "://" + u.Host}, nil
 }

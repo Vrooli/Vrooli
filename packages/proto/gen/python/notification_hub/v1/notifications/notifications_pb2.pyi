@@ -37,6 +37,18 @@ class SendResponse(_message.Message):
     notification: _types_pb2.Notification
     def __init__(self, notification: _Optional[_Union[_types_pb2.Notification, _Mapping]] = ...) -> None: ...
 
+class SendScopedRequest(_message.Message):
+    __slots__ = ("expected_recipient", "notice", "category", "expires_at")
+    EXPECTED_RECIPIENT_FIELD_NUMBER: _ClassVar[int]
+    NOTICE_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    expected_recipient: str
+    notice: SendRequest
+    category: str
+    expires_at: str
+    def __init__(self, expected_recipient: _Optional[str] = ..., notice: _Optional[_Union[SendRequest, _Mapping]] = ..., category: _Optional[str] = ..., expires_at: _Optional[str] = ...) -> None: ...
+
 class RelayRequest(_message.Message):
     __slots__ = ("payload_base64",)
     PAYLOAD_BASE64_FIELD_NUMBER: _ClassVar[int]

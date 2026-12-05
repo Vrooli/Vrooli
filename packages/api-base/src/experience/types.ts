@@ -90,6 +90,8 @@ export interface ExperienceSessionStartEvent extends ExperienceEventBase {
   theme: 'light' | 'dark' | 'unknown'
   /** Frame position. Same-origin frames share sessionStorage and therefore the session id. */
   frame: { depth: number; top: boolean }
+  /** `navigator.webdriver`; true for a browser an automation driver owns. */
+  automation?: boolean
 }
 
 export interface ExperienceSessionEndEvent extends ExperienceEventBase {
@@ -144,7 +146,11 @@ export type ExperienceFrictionKind =
   | 'dead_click'
   | 'rage_click'
   | 'repeated_action'
+  | 'message_flag'
   | 'leave_and_return'
+  | 'pointer_agitation'
+  | 'text_selection'
+  | 'error_frustration'
   | 'dismiss'
   | 'undo'
   | 'backtrack'
@@ -185,6 +191,56 @@ export interface ExperienceVisibilityEvent extends ExperienceEventBase {
   state: 'visible' | 'hidden'
 }
 
+/**
+ * A text highlight. Only the length is stored: the selected text itself can
+ * contain anything the operator was reading, so it never leaves the page.
+ */
+export interface ExperienceSelectEvent extends ExperienceEventBase {
+  type: 'select'
+  /** Trimmed character count, not the text. */
+  length: number
+  /** The selection sits inside an alert/live region. */
+  inAlert: boolean
+  /**
+   * The selection sits inside a warning/error message surface. The operator
+   * uses this deliberately to point at a message that is wrong or inadequate.
+   */
+  inMessage?: boolean
+  element?: ExperienceElementRef
+}
+
+/** A scrollable region movement. Text is never stored. */
+export interface ExperienceScrollEvent extends ExperienceEventBase {
+  type: 'scroll'
+  container?: ExperienceElementRef
+  scrollTop: number
+  scrollHeight: number
+  clientHeight: number
+  /** scrollTop / (scrollHeight - clientHeight), 0..1. */
+  ratio: number
+}
+
+/**
+ * Explicit UI state the DOM cannot express, such as a scroll restore outcome or
+ * a persisted view mode. Values are scalars; never send input text.
+ */
+export interface ExperienceSignalEvent extends ExperienceEventBase {
+  type: 'signal'
+  name: string
+  detail?: Record<string, string | number | boolean>
+}
+
+/** An alert or live region appearing or disappearing. Text is never stored. */
+export interface ExperienceAlertEvent extends ExperienceEventBase {
+  type: 'alert'
+  state: 'shown' | 'hidden'
+  /** Character count of the alert text, not the text. */
+  textLength: number
+  /** Present on `hidden`. */
+  visibleMs?: number
+  element?: ExperienceElementRef
+}
+
 export type ExperienceEvent =
   | ExperienceSessionStartEvent
   | ExperienceSessionEndEvent
@@ -196,6 +252,10 @@ export type ExperienceEvent =
   | ExperienceErrorEvent
   | ExperiencePerformanceEvent
   | ExperienceVisibilityEvent
+  | ExperienceSelectEvent
+  | ExperienceAlertEvent
+  | ExperienceScrollEvent
+  | ExperienceSignalEvent
 
 /**
  * One append-only line in a session file. The server stamps `scenario` and
@@ -207,6 +267,10 @@ export interface ExperienceBatch {
   scenario: string
   receivedAt: number
   build?: string
+  /** Hash of the capture agent that produced this batch, server-stamped. */
+  agent?: string
+  /** The browser reported that an automation driver owns it. */
+  automation?: boolean
   events: ExperienceEvent[]
 }
 
@@ -242,6 +306,8 @@ export interface ExperienceTelemetryOptions {
   maxSessions?: number
   /** Record requests whose Host is not loopback (for phone/tunnel testing). */
   allowRemoteHosts?: boolean
+  /** Extra hostnames treated as local, e.g. `*.mydevdomain.com` behind a local tunnel. */
+  localHosts?: string[]
   /** Log injection and ingestion decisions. */
   verbose?: boolean
   /** Programmatic policy override; wins over the policy file. */
@@ -261,6 +327,7 @@ export interface ExperiencePolicy {
   captureLabels?: boolean
   performance?: boolean
   allowRemoteHosts?: boolean
+  localHosts?: string[]
   maxAgeDays?: number
   maxSessions?: number
   /**
@@ -310,6 +377,12 @@ export interface ResolvedExperienceTelemetry {
   maxAgeDays: number
   maxSessions: number
   allowRemoteHosts: boolean
+  /**
+   * Extra hostnames treated as the operator's own surface. Supports an exact
+   * host or a `*.suffix` pattern. Only honoured when the TCP peer is loopback,
+   * so a proxy or tunnel on this machine still counts as local.
+   */
+  localHosts: string[]
   verbose: boolean
 }
 
@@ -318,6 +391,7 @@ export interface ExperienceBatchRequest {
   v: number
   sessionId: string
   build?: string
+  automation?: boolean
   events: ExperienceEvent[]
 }
 
@@ -325,6 +399,12 @@ export interface ExperienceSession {
   id: string
   scenario: string
   build?: string
+  /** Distinct capture agents that produced batches in this session. */
+  agents?: string[]
+  /** At least one batch predates capture-agent stamping. */
+  agentUntracked?: boolean
+  /** The browser reported an automation driver. */
+  automation?: boolean
   startedAt: number
   endedAt: number
   events: ExperienceEvent[]
@@ -340,6 +420,8 @@ export interface ExperienceTotals {
   awayMs: number
   /** Number of hidden -> visible transitions. */
   returns: number
+  /** Sessions excluded from the metrics because an automation driver owned the browser. */
+  automationSessions: number
   medianSessionMs: number
   routes: number
 }
@@ -383,7 +465,7 @@ export interface ExperienceFrictionMetric {
   kind: string
   count: number
   routes: Array<{ route: string; count: number }>
-  elements: Array<{ fp: string; testId?: string; name?: string; count: number }>
+  elements: Array<{ fp: string; testId?: string; name?: string; role?: string; tag?: string; count: number; interactive?: boolean }>
 }
 
 export interface ExperienceFieldMetric {
@@ -393,6 +475,18 @@ export interface ExperienceFieldMetric {
   medianDurationMs: number
   editRate: number
   abandonmentRate: number
+}
+
+export interface ExperienceAlertMetric {
+  route: string
+  /** Alert/live-region appearances on this route. */
+  count: number
+  /** Median time the alert stayed visible. */
+  medianVisibleMs: number | null
+  /** Friction signals recorded while an alert was visible. */
+  friction: number
+  /** Text selections recorded while an alert was visible. */
+  selections: number
 }
 
 export interface ExperienceJourneyDiff {
@@ -420,8 +514,29 @@ export interface ExperienceFrictionReport {
   window: { from: string | null; to: string | null; sessions: number }
   /** Distinct served build identities observed in the window. */
   builds: string[]
+  /** Distinct capture-agent identities observed in the window. */
+  agents?: string[]
+  /** Whether every batch can be tied to one capture agent. */
+  captureAgent?: 'uniform' | 'mixed' | 'untracked'
+  /** True when automation sessions were included in every metric. */
+  automationIncluded?: boolean
   /** Per-session provenance only; never includes raw interaction events. */
-  sessionRefs?: Array<{ id: string; build: string | null; startedAt: string; endedAt: string }>
+  sessionRefs?: Array<{
+    id: string
+    build: string | null
+    startedAt: string
+    endedAt: string
+    /** Observed actions in this session. */
+    actions?: number
+    /** Hidden -> visible cycles in this session. */
+    returns?: number
+    /** Foreground time, excluding hidden time. */
+    activeMs?: number
+    /** How the session was attributed when the report was generated. */
+    attribution?: 'human' | 'automation' | 'unknown'
+    /** Capture agent hash, or null when the session predates agent tracking. */
+    agent?: string | null
+  }>
   /** sha256 over the canonical report body (this field excluded). */
   reportDigest?: string
   totals: ExperienceTotals
@@ -431,9 +546,10 @@ export interface ExperienceFrictionReport {
   friction: ExperienceFrictionMetric[]
   fields: ExperienceFieldMetric[]
   journeys: ExperienceJourneyDiff[]
+  alerts: ExperienceAlertMetric[]
   undeclaredFlows: ExperienceFlowMetric[]
   capabilities: ExperienceCapabilityMetric[]
-  errors: Array<{ message: string; count: number; routes: string[] }>
+  errors: Array<{ message: string; count: number; routes: string[]; sources?: string[] }>
   recommendations: ExperienceRecommendation[]
   notes: string[]
 }
@@ -442,7 +558,11 @@ export type ExperienceAdvisoryKind =
   | 'dead_click'
   | 'rage_click'
   | 'repeated_action'
+  | 'message_flag'
   | 'leave_and_return'
+  | 'pointer_agitation'
+  | 'text_selection'
+  | 'error_frustration'
   | 'dwell_without_action'
   | 'field_abandonment'
   | 'undeclared_flow'
@@ -492,8 +612,10 @@ export interface ExperienceObservedBehavior {
   scenario: string
   build: string | null
   builds: string[]
+  agents: string[]
+  captureAgent: 'uniform' | 'mixed' | 'untracked'
   /** Session ids and build identities supporting this aggregate. */
-  sessions: Array<{ id: string; build: string | null; startedAt: string; endedAt: string }>
+  sessions: Array<{ id: string; build: string | null; agent?: string | null; startedAt: string; endedAt: string }>
   expectedBuild?: string
   window: { from: string | null; to: string | null; sessions: number }
   reportDigest: string
@@ -510,7 +632,9 @@ export interface ExperiencePacketObservedBlock {
   scenario: string
   generatedAt: string
   build: string | null
-  sessions: Array<{ id: string; build: string | null }>
+  agents: string[]
+  captureAgent: 'uniform' | 'mixed' | 'untracked'
+  sessions: Array<{ id: string; build: string | null; agent?: string | null }>
   window: { from: string | null; to: string | null; sessions: number }
   headline: string
   topFlow: ExperienceFlowMetric | null

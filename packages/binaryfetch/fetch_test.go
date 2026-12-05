@@ -78,6 +78,8 @@ func TestDownloadExactEnforcesSizeChecksumAndNoOverwrite(t *testing.T) {
 }
 
 func TestFetchTreeUsesExactCompressedAndExpandedBounds(t *testing.T) {
+	// Bounded extraction must work without access to the host temp directory.
+	scratch := t.TempDir()
 	archivePath := writeTarGz(t, []tarEntry{{hdr: tar.Header{Name: "payload.txt"}, body: strings.Repeat("x", 128)}, {hdr: tar.Header{Name: "meta.txt"}, body: "y"}})
 	raw, err := os.ReadFile(archivePath)
 	if err != nil {
@@ -85,6 +87,9 @@ func TestFetchTreeUsesExactCompressedAndExpandedBounds(t *testing.T) {
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(raw) }))
 	defer server.Close()
+	t.Setenv("TMPDIR", filepath.Join(scratch, "absent"))
+	t.Setenv("TEMP", filepath.Join(scratch, "absent"))
+	t.Setenv("TMP", filepath.Join(scratch, "absent"))
 	for _, tc := range []struct {
 		name                    string
 		size, expanded, entries int64
@@ -96,7 +101,7 @@ func TestFetchTreeUsesExactCompressedAndExpandedBounds(t *testing.T) {
 		{name: "entry_limit", size: int64(len(raw)), expanded: 129, entries: 1, want: "exceeds 1 entries"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dest := filepath.Join(t.TempDir(), "tree")
+			dest := filepath.Join(scratch, tc.name, "tree")
 			if err := os.MkdirAll(dest, 0755); err != nil {
 				t.Fatal(err)
 			}

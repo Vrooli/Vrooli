@@ -530,13 +530,13 @@ export interface ServerTemplateOptions extends LifecycleGuardConfig {
   scenarioConfig?: ScenarioConfig
   /**
    * Match filter for WebSocket upgrades (e.g. '/ws'). Upgrades whose URL starts
-   * with this prefix are proxied to the API; all others are refused. Setting it
+   * with one of the configured prefixes are proxied to the API; all others are refused. Setting it
    * installs the upgrade handler on whichever http.Server serves the app, so it
    * works with both `startScenarioServer` and `createScenarioServer` + `listen`.
    *
    * This selects requests. It does not rewrite them — see `wsPathTransform`.
    */
-  wsPathPrefix?: string
+  wsPathPrefix?: string | readonly string[]
   /**
    * Optional remap of the upstream WebSocket path. Receives the incoming URL
    * (path plus query) and returns the path to request from the API.

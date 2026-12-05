@@ -38,7 +38,7 @@ func (s *filesystemBlobStore) Put(ctx context.Context, key string, r io.Reader, 
 	if r == nil {
 		return errors.New("blobstore: reader is nil")
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("blobstore: create parent directory: %w", err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".blob-*")

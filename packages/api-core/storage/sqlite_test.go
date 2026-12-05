@@ -27,6 +27,42 @@ func TestSQLiteDSNAtMatchesLegacyFleetString(t *testing.T) {
 	}
 }
 
+func TestSQLiteDSNBuildersKeepLiteralPercentPathsAndRefuseLegacyAliases(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "100%-save%20copy.db")
+	legacyPath := filepath.Join(dir, "100%-save copy.db")
+	constructors := map[string]func(string) (string, error){
+		"writer":     func(path string) (string, error) { return SQLiteDSNAt(path, SQLiteTuning{}) },
+		"read pool":  func(path string) (string, error) { return SQLiteReadPoolDSNAt(path, SQLiteTuning{}) },
+		"inspection": SQLiteReadOnlyDSNAt,
+	}
+	for name, build := range constructors {
+		t.Run(name, func(t *testing.T) {
+			dsn, err := build(path)
+			if err != nil || !strings.Contains(dsn, "100%25-save%2520copy.db?") {
+				t.Fatalf("literal path DSN = %q, error %v", dsn, err)
+			}
+		})
+	}
+	const previous = "disposable previous data"
+	if err := os.WriteFile(legacyPath, []byte(previous), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for name, build := range constructors {
+		t.Run(name+" refuses alias", func(t *testing.T) {
+			if _, err := build(path); err == nil || !strings.Contains(err.Error(), "previous SQLite URI path") {
+				t.Fatalf("expected existing alias rejection, got %v", err)
+			}
+		})
+	}
+	if raw, err := os.ReadFile(legacyPath); err != nil || string(raw) != previous {
+		t.Fatalf("previous file changed, error %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("literal file was unexpectedly opened, stat error %v", err)
+	}
+}
+
 func TestSQLiteDSNAtCreatesParentDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "deeper", "example.db")
 

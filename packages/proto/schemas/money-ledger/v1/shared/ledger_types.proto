@@ -18,6 +18,55 @@ enum Basis {
   BASIS_PROJECTED = 4;
 }
 
+// CreditLotRail identifies the payment rail that originated a customer credit lot.
+enum CreditLotRail {
+  CREDIT_LOT_RAIL_UNSPECIFIED = 0;
+  CREDIT_LOT_RAIL_STRIPE = 1;
+  CREDIT_LOT_RAIL_CRYPTO = 2;
+}
+
+// CreditLotRecourse keeps chargeback protection separate from refund policy.
+enum CreditLotRecourse {
+  CREDIT_LOT_RECOURSE_UNSPECIFIED = 0;
+  CREDIT_LOT_RECOURSE_CHARGEBACK = 1;
+  CREDIT_LOT_RECOURSE_NO_CHARGEBACK = 2;
+}
+
+// CreditLotTransition links an immutable accounting posting to the exact
+// customer lot, original payment and provider/chain event that caused it.
+// Monetary amount and currency remain on the containing MoneyEvent; exact
+// token quantity is carried separately for crypto and is never valuation.
+message CreditLotTransition {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_ORIGIN = 1;
+    KIND_REFUND = 2;
+    KIND_DISPUTE = 3;
+    KIND_DISPUTE_SETTLEMENT = 4;
+    KIND_FEE = 5;
+    KIND_CORRECTION = 6;
+    KIND_HOLD = 7;
+    KIND_HOLD_RELEASE = 8;
+    KIND_SPEND_ALLOCATION = 9;
+  }
+  string credit_lot_id = 1 [(buf.validate.field).string.min_len = 1];
+  string credit_lot_owner = 2 [(buf.validate.field).string.min_len = 1];
+  CreditLotRail rail = 3 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  CreditLotRecourse recourse = 4 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  Kind kind = 5 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  string origin_payment_id = 6 [(buf.validate.field).string.min_len = 1];
+  string source_event_id = 7 [(buf.validate.field).string.min_len = 1];
+  string source_event_type = 8 [(buf.validate.field).string.min_len = 1];
+  // Signed atomic quantity delta for crypto, in the named asset's decimals.
+  // Empty for Stripe and for transitions that do not move token quantity.
+  string atomic_delta = 9;
+  string asset_id = 10;
+  uint32 decimals = 11;
+  // Stable producer transition key, distinct from the source provider event.
+  string transition_id = 12 [(buf.validate.field).string.min_len = 1];
+  bool livemode = 13;
+}
+
 // MoneyEvent is the normalized event shape at the single ingestion door and
 // the durable journal boundary.
 message MoneyEvent {
@@ -33,6 +82,7 @@ message MoneyEvent {
   Basis basis = 10 [(buf.validate.field).enum = {defined_only: true, not_in: [0, 4]}];
   string description = 11;
   string category = 12;
+  CreditLotTransition credit_lot_transition = 13;
 }
 
 message AuditEntry {

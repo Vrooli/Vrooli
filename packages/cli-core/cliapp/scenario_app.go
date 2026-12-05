@@ -656,6 +656,9 @@ func (a *ScenarioApp) ensureAPIReachable(cmd Command, autoStart bool) error {
 	if !a.options.AllowAnonymous && strings.TrimSpace(a.tokenSource()) == "" {
 		return fmt.Errorf("API token is required for %s; set one via configure or %s", cmd.Name, strings.Join(a.options.TokenEnvVars, ", "))
 	}
+	if cmd.SkipHealthProbe && !autoStart {
+		return nil
+	}
 
 	probeErr := a.probeAPIHealth()
 	if cliutil.CredentialNotResolved(probeErr) {

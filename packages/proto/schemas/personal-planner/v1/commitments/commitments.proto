@@ -35,6 +35,8 @@ message CommitmentRevision {
 
 message ListCommitmentsRequest {}
 message ListCommitmentsResponse { repeated Commitment commitments = 1; }
+message ListCommitmentRevisionsRequest { string commitment_id = 1; }
+message ListCommitmentRevisionsResponse { repeated CommitmentRevision revisions = 1; }
 
 message CreateCommitmentRequest {
   string result = 1;
@@ -68,6 +70,9 @@ message ReviseCommitmentResponse { Commitment commitment = 1; CommitmentRevision
 
 service CommitmentsService {
   rpc ListCommitments(ListCommitmentsRequest) returns (ListCommitmentsResponse);
+  rpc ListCommitmentRevisions(ListCommitmentRevisionsRequest) returns (ListCommitmentRevisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc CreateCommitment(CreateCommitmentRequest) returns (CreateCommitmentResponse);
   rpc UpdateCommitmentState(UpdateCommitmentStateRequest) returns (UpdateCommitmentStateResponse);
   rpc ReviseCommitment(ReviseCommitmentRequest) returns (ReviseCommitmentResponse);

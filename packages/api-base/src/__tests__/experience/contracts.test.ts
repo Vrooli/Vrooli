@@ -21,7 +21,7 @@ function report(overrides: Partial<ExperienceFrictionReport> = {}): ExperienceFr
       { id: 'sess-a', build: 'sha256:build-a', startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:02:00.000Z' },
       { id: 'sess-b', build: 'sha256:build-a', startedAt: '2026-11-24T00:03:00.000Z', endedAt: '2026-11-24T00:05:00.000Z' },
     ],
-    totals: { sessions: 2, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, medianSessionMs: 2500, routes: 2 },
+    totals: { sessions: 2, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, automationSessions: 0, medianSessionMs: 2500, routes: 2 },
     routes: [
       { route: '/a', visits: 2, dwellMs: 6000, medianDwellMs: 3000, firstActionMs: 500, actionsPerVisit: 1, scrollDepth: 0.5, returns: 0, awayMs: 0, medianAwayMs: null },
       { route: '/slow', visits: 2, dwellMs: 40000, medianDwellMs: 20000, firstActionMs: null, actionsPerVisit: 0, scrollDepth: null, returns: 2, awayMs: 40000, medianAwayMs: 20000 },
@@ -38,6 +38,7 @@ function report(overrides: Partial<ExperienceFrictionReport> = {}): ExperienceFr
     ],
     fields: [{ name: 'email', type: 'email', focuses: 5, medianDurationMs: 1000, editRate: 0.2, abandonmentRate: 0.4 }],
     journeys: [],
+    alerts: [],
     undeclaredFlows: [],
     capabilities: [],
     errors: [],
@@ -97,6 +98,14 @@ describe('createObservedEvidence', () => {
         { id: 's2', build: 'sha256:build-b', startedAt: '2026-11-24T00:01:00Z', endedAt: '2026-11-24T00:02:00Z' },
       ],
     })).state).toBe('stale')
+  })
+
+  it('marks evidence stale when more than one capture agent produced it', () => {
+    const mixed = report({ agents: ['agent-a', 'agent-b'], captureAgent: 'mixed' })
+    expect(createObservedEvidence(mixed).state).toBe('stale')
+    expect(createObservedEvidence(mixed).captureAgent).toBe('mixed')
+    const untracked = report({ agents: [], captureAgent: 'untracked' })
+    expect(createObservedEvidence(untracked).state).toBe('stale')
   })
 
   it('is absent when there are no sessions', () => {
@@ -179,5 +188,17 @@ describe('validateReport', () => {
     expect(validateReport(null).ok).toBe(false)
     expect(validateReport({ schemaVersion: 'wrong' }).ok).toBe(false)
     expect(validateReport({ ...report(), sessionRefs: undefined }).ok).toBe(false)
+  })
+
+  it('accepts sessionRefs that include excluded automation sessions', () => {
+    const base = report({
+      totals: { sessions: 1, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, automationSessions: 1, medianSessionMs: 2500, routes: 2 },
+      automationIncluded: false,
+      sessionRefs: [
+        { id: 'human1234567890', build: null, startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:01:00.000Z', attribution: 'human' },
+        { id: 'robot1234567890', build: null, startedAt: '2026-11-24T00:02:00.000Z', endedAt: '2026-11-24T00:02:10.000Z', attribution: 'automation' },
+      ],
+    })
+    expect(validateReport({ ...base, reportDigest: computeReportDigest(base) }).ok).toBe(true)
   })
 })

@@ -1312,10 +1312,12 @@ func (x *ListModelsResponse) GetModels() []*Model {
 }
 
 type GetModelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Read and verify the installed artifact tree against catalog pins.
+	VerifyComposition bool `protobuf:"varint,2,opt,name=verify_composition,json=verifyComposition,proto3" json:"verify_composition,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetModelRequest) Reset() {
@@ -1355,11 +1357,19 @@ func (x *GetModelRequest) GetId() string {
 	return ""
 }
 
+func (x *GetModelRequest) GetVerifyComposition() bool {
+	if x != nil {
+		return x.VerifyComposition
+	}
+	return false
+}
+
 type GetModelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Model                     *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	VerifiedCompositionSha256 string                 `protobuf:"bytes,2,opt,name=verified_composition_sha256,json=verifiedCompositionSha256,proto3" json:"verified_composition_sha256,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *GetModelResponse) Reset() {
@@ -1397,6 +1407,13 @@ func (x *GetModelResponse) GetModel() *Model {
 		return x.Model
 	}
 	return nil
+}
+
+func (x *GetModelResponse) GetVerifiedCompositionSha256() string {
+	if x != nil {
+		return x.VerifiedCompositionSha256
+	}
+	return ""
 }
 
 type ListOperationsRequest struct {
@@ -5960,11 +5977,13 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x11ListModelsRequest\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\"Q\n" +
 	"\x12ListModelsResponse\x12;\n" +
-	"\x06models\x18\x01 \x03(\v2#.vrooli.image_tools.v1.models.ModelR\x06models\"!\n" +
+	"\x06models\x18\x01 \x03(\v2#.vrooli.image_tools.v1.models.ModelR\x06models\"P\n" +
 	"\x0fGetModelRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"M\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
+	"\x12verify_composition\x18\x02 \x01(\bR\x11verifyComposition\"\x8d\x01\n" +
 	"\x10GetModelResponse\x129\n" +
-	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\"\x17\n" +
+	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\x12>\n" +
+	"\x1bverified_composition_sha256\x18\x02 \x01(\tR\x19verifiedCompositionSha256\"\x17\n" +
 	"\x15ListOperationsRequest\"8\n" +
 	"\x16ListOperationsResponse\x12\x1e\n" +
 	"\n" +

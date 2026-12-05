@@ -7,6 +7,7 @@ import express from 'express'
 import { createScenarioServer, startScenarioServer } from '../../server/template.js'
 import * as proxyModule from '../../server/proxy.js'
 import type { ServerTemplateOptions } from '../../shared/types.js'
+import { once } from 'node:events'
 import type { Server } from 'node:http'
 import * as http from 'node:http'
 import * as fs from 'node:fs'
@@ -1018,44 +1019,55 @@ describe('createScenarioServer Connect-RPC proxy', () => {
 })
 
 describe('startScenarioServer', () => {
-  // startScenarioServer returns Express app, not Server - just test it calls listen
-  it('calls createScenarioServer and listen', async () => {
-    const originalListen = console.log
-    const logs: string[] = []
+  async function startOnEphemeralPort(options: ServerTemplateOptions) {
+    const listenOnPort = http.Server.prototype.listen
+    const listen = vi.spyOn(http.Server.prototype, 'listen').mockImplementationOnce(
+      function (this: Server, _port: number, host: string, onListening: () => void) {
+        // Assert the requested port in the test, while binding the real server to a kernel-selected port.
+        return Reflect.apply(listenOnPort, this, [{ port: 0, host }, onListening])
+      },
+    )
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const signals = ['SIGINT', 'SIGTERM'] as const
+    const existingListeners = signals.map((signal) => process.listeners(signal))
+    let server: Server | undefined
 
-    // Create promise that resolves when server logs
-    const logPromise = new Promise<void>((resolve) => {
-      console.log = (...args: any[]) => {
-        logs.push(args.join(' '))
-        if (logs.length === 1) {
-          resolve()
-        }
+    try {
+      const app = startScenarioServer(options)
+      server = listen.mock.instances[0]
+      expect(listen).toHaveBeenCalledWith(Number(options.uiPort), '0.0.0.0', expect.any(Function))
+      if (!server.listening) {
+        await once(server, 'listening')
       }
-    })
 
-    // Start on a high port to avoid conflicts
-    const app = startScenarioServer({
-      uiPort: 33009,
-      apiPort: 8080,
-      distDir: './dist',
-    })
+      expect(typeof app.use).toBe('function')
+      expect((await makeRequest(server, '/config')).status).toBe(200)
+      expect(log).toHaveBeenCalledWith(
+        `${options.serviceName ?? 'Scenario'} UI server listening on port ${options.uiPort}`,
+      )
+    } finally {
+      listen.mockRestore()
+      log.mockRestore()
+      signals.forEach((signal, index) => {
+        for (const listener of process.listeners(signal)) {
+          if (!existingListeners[index].includes(listener)) {
+            process.removeListener(signal, listener)
+          }
+        }
+      })
+      if (server?.listening) {
+        const listeningServer = server
+        await new Promise<void>((resolve) => listeningServer.close(() => resolve()))
+      }
+    }
+  }
 
-    expect(app).toBeDefined()
-    expect(typeof app.use).toBe('function')
-
-    // Wait for server to start logging
-    await logPromise
-    console.log = originalListen
-
-    expect(logs.length).toBeGreaterThan(0)
-    expect(logs[0]).toContain('listening on port')
+  it('creates a listening scenario server', async () => {
+    await startOnEphemeralPort({ uiPort: 33009, apiPort: 8080, distDir: './dist' })
   })
 
-  it('accepts all ServerTemplateOptions', () => {
-    const originalLog = console.log
-    console.log = () => {} // Silence output
-
-    const app = startScenarioServer({
+  it('accepts all ServerTemplateOptions', async () => {
+    await startOnEphemeralPort({
       uiPort: 33011,
       apiPort: 8080,
       wsPort: 8081,
@@ -1063,9 +1075,5 @@ describe('startScenarioServer', () => {
       serviceName: 'test-service',
       version: '1.0.0',
     })
-
-    console.log = originalLog
-
-    expect(app).toBeDefined()
   })
 })

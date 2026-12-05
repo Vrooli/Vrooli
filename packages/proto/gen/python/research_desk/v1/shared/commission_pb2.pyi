@@ -58,15 +58,27 @@ class ReadSet(_message.Message):
     def __init__(self, role: _Optional[str] = ..., files: _Optional[_Iterable[_Union[_evidence_pb2.FileFact, _Mapping]]] = ..., bytes: _Optional[int] = ..., estimated_tokens: _Optional[int] = ..., flags: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Workstream(_message.Message):
-    __slots__ = ("id", "status", "showcase", "title", "magnitude")
+    __slots__ = ("id", "status", "showcase", "title", "magnitude", "shape", "next_move", "why", "behind", "needed_by", "finish")
     ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     SHOWCASE_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     MAGNITUDE_FIELD_NUMBER: _ClassVar[int]
+    SHAPE_FIELD_NUMBER: _ClassVar[int]
+    NEXT_MOVE_FIELD_NUMBER: _ClassVar[int]
+    WHY_FIELD_NUMBER: _ClassVar[int]
+    BEHIND_FIELD_NUMBER: _ClassVar[int]
+    NEEDED_BY_FIELD_NUMBER: _ClassVar[int]
+    FINISH_FIELD_NUMBER: _ClassVar[int]
     id: str
     status: str
     showcase: str
     title: str
     magnitude: str
-    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., showcase: _Optional[str] = ..., title: _Optional[str] = ..., magnitude: _Optional[str] = ...) -> None: ...
+    shape: str
+    next_move: str
+    why: str
+    behind: bool
+    needed_by: str
+    finish: str
+    def __init__(self, id: _Optional[str] = ..., status: _Optional[str] = ..., showcase: _Optional[str] = ..., title: _Optional[str] = ..., magnitude: _Optional[str] = ..., shape: _Optional[str] = ..., next_move: _Optional[str] = ..., why: _Optional[str] = ..., behind: _Optional[bool] = ..., needed_by: _Optional[str] = ..., finish: _Optional[str] = ...) -> None: ...

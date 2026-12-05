@@ -7,6 +7,7 @@
 package devices_v1
 
 import (
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -1104,11 +1105,13 @@ type CaptureDeviceRequest struct {
 	Device string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
 	Actor  string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
 	// screenshot, recording, or logs
-	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
-	Seconds       int32  `protobuf:"varint,4,opt,name=seconds,proto3" json:"seconds,omitempty"`
-	Package       string `protobuf:"bytes,5,opt,name=package,proto3" json:"package,omitempty"`
-	Wake          bool   `protobuf:"varint,6,opt,name=wake,proto3" json:"wake,omitempty"`
-	Home          bool   `protobuf:"varint,7,opt,name=home,proto3" json:"home,omitempty"`
+	Kind    string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Seconds int32  `protobuf:"varint,4,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Package string `protobuf:"bytes,5,opt,name=package,proto3" json:"package,omitempty"`
+	Wake    bool   `protobuf:"varint,6,opt,name=wake,proto3" json:"wake,omitempty"`
+	Home    bool   `protobuf:"varint,7,opt,name=home,proto3" json:"home,omitempty"`
+	// Fail before recording unless the route can produce and verify an audio track.
+	RequireAudio  bool `protobuf:"varint,8,opt,name=require_audio,json=requireAudio,proto3" json:"require_audio,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1192,6 +1195,13 @@ func (x *CaptureDeviceRequest) GetHome() bool {
 	return false
 }
 
+func (x *CaptureDeviceRequest) GetRequireAudio() bool {
+	if x != nil {
+		return x.RequireAudio
+	}
+	return false
+}
+
 type CaptureDeviceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// passed, capability_gap, failed, or no_evidence
@@ -1203,7 +1213,8 @@ type CaptureDeviceResponse struct {
 	FailureClass string   `protobuf:"bytes,5,opt,name=failure_class,json=failureClass,proto3" json:"failure_class,omitempty"`
 	// Exact commands that resolve a gap or failure, one per line. A single
 	// scalar keeps evidence_ids the response's only repeated (primary) field.
-	NextAction    string `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	NextAction    string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	Outcome       *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1278,6 +1289,13 @@ func (x *CaptureDeviceResponse) GetNextAction() string {
 		return x.NextAction
 	}
 	return ""
+}
+
+func (x *CaptureDeviceResponse) GetOutcome() *shared.OperationOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
 }
 
 type LaunchAppRequest struct {
@@ -1358,7 +1376,8 @@ type LaunchAppResponse struct {
 	ForegroundPackage string `protobuf:"bytes,4,opt,name=foreground_package,json=foregroundPackage,proto3" json:"foreground_package,omitempty"`
 	Detail            string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
 	// Exact commands that resolve a failure, one per line.
-	NextAction    string `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	NextAction    string                   `protobuf:"bytes,6,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
+	Outcome       *shared.OperationOutcome `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1433,6 +1452,13 @@ func (x *LaunchAppResponse) GetNextAction() string {
 		return x.NextAction
 	}
 	return ""
+}
+
+func (x *LaunchAppResponse) GetOutcome() *shared.OperationOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
 }
 
 type InstallAppRequest struct {
@@ -1529,9 +1555,19 @@ type InstallAppResponse struct {
 	// Exact commands that resolve a failure, one per line.
 	NextAction string `protobuf:"bytes,9,opt,name=next_action,json=nextAction,proto3" json:"next_action,omitempty"`
 	// Screenshot evidence ids; fetch with `device-control device evidence <id>`.
-	EvidenceIds   []string `protobuf:"bytes,10,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EvidenceIds []string `protobuf:"bytes,10,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
+	// Whether the install transport returned success; this is separate from readback.
+	InstallAccepted bool `protobuf:"varint,11,opt,name=install_accepted,json=installAccepted,proto3" json:"install_accepted,omitempty"`
+	// Version identity observed from fresh package-state, separate from APK identity above.
+	ObservedVersionName string `protobuf:"bytes,12,opt,name=observed_version_name,json=observedVersionName,proto3" json:"observed_version_name,omitempty"`
+	ObservedVersionCode int64  `protobuf:"varint,13,opt,name=observed_version_code,json=observedVersionCode,proto3" json:"observed_version_code,omitempty"`
+	// matching, mismatch, or unavailable.
+	PackageReadbackStatus string `protobuf:"bytes,14,opt,name=package_readback_status,json=packageReadbackStatus,proto3" json:"package_readback_status,omitempty"`
+	// Package identity returned by the fresh package-state query.
+	ObservedPackage string                   `protobuf:"bytes,15,opt,name=observed_package,json=observedPackage,proto3" json:"observed_package,omitempty"`
+	Outcome         *shared.OperationOutcome `protobuf:"bytes,16,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *InstallAppResponse) Reset() {
@@ -1630,6 +1666,48 @@ func (x *InstallAppResponse) GetNextAction() string {
 func (x *InstallAppResponse) GetEvidenceIds() []string {
 	if x != nil {
 		return x.EvidenceIds
+	}
+	return nil
+}
+
+func (x *InstallAppResponse) GetInstallAccepted() bool {
+	if x != nil {
+		return x.InstallAccepted
+	}
+	return false
+}
+
+func (x *InstallAppResponse) GetObservedVersionName() string {
+	if x != nil {
+		return x.ObservedVersionName
+	}
+	return ""
+}
+
+func (x *InstallAppResponse) GetObservedVersionCode() int64 {
+	if x != nil {
+		return x.ObservedVersionCode
+	}
+	return 0
+}
+
+func (x *InstallAppResponse) GetPackageReadbackStatus() string {
+	if x != nil {
+		return x.PackageReadbackStatus
+	}
+	return ""
+}
+
+func (x *InstallAppResponse) GetObservedPackage() string {
+	if x != nil {
+		return x.ObservedPackage
+	}
+	return ""
+}
+
+func (x *InstallAppResponse) GetOutcome() *shared.OperationOutcome {
+	if x != nil {
+		return x.Outcome
 	}
 	return nil
 }
@@ -2078,7 +2156,7 @@ var File_device_control_v1_devices_devices_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\n" +
-	"'device-control/v1/devices/devices.proto\x12 vrooli.device_control.v1.devices\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\"\x91\x01\n" +
+	"'device-control/v1/devices/devices.proto\x12 vrooli.device_control.v1.devices\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a0device-control/v1/shared/operation_outcome.proto\"\x91\x01\n" +
 	"\x1dInspectSystemInventoryRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x1f\n" +
@@ -2199,7 +2277,7 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x11recovery_attempts\x18\n" +
 	" \x01(\x05R\x10recoveryAttempts\x12\x1f\n" +
 	"\vnext_action\x18\v \x01(\tR\n" +
-	"nextAction\"\xb4\x01\n" +
+	"nextAction\"\xd9\x01\n" +
 	"\x14CaptureDeviceRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x12\n" +
@@ -2207,7 +2285,8 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\aseconds\x18\x04 \x01(\x05R\aseconds\x12\x18\n" +
 	"\apackage\x18\x05 \x01(\tR\apackage\x12\x12\n" +
 	"\x04wake\x18\x06 \x01(\bR\x04wake\x12\x12\n" +
-	"\x04home\x18\a \x01(\bR\x04home\"\xd9\x01\n" +
+	"\x04home\x18\a \x01(\bR\x04home\x12#\n" +
+	"\rrequire_audio\x18\b \x01(\bR\frequireAudio\"\xa6\x02\n" +
 	"\x15CaptureDeviceResponse\x12 \n" +
 	"\vdisposition\x18\x01 \x01(\tR\vdisposition\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12!\n" +
@@ -2215,12 +2294,13 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12#\n" +
 	"\rfailure_class\x18\x05 \x01(\tR\ffailureClass\x12\x1f\n" +
 	"\vnext_action\x18\x06 \x01(\tR\n" +
-	"nextAction\"f\n" +
+	"nextAction\x12K\n" +
+	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"f\n" +
 	"\x10LaunchAppRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x10\n" +
 	"\x03app\x18\x03 \x01(\tR\x03app\x12\x12\n" +
-	"\x04wake\x18\x04 \x01(\bR\x04wake\"\xca\x01\n" +
+	"\x04wake\x18\x04 \x01(\bR\x04wake\"\x97\x02\n" +
 	"\x11LaunchAppResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x18\n" +
@@ -2228,7 +2308,8 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x12foreground_package\x18\x04 \x01(\tR\x11foregroundPackage\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x1f\n" +
 	"\vnext_action\x18\x06 \x01(\tR\n" +
-	"nextAction\"\x87\x01\n" +
+	"nextAction\x12K\n" +
+	"\aoutcome\x18\a \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"\x87\x01\n" +
 	"\x11InstallAppRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x10\n" +
@@ -2236,7 +2317,7 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x04open\x18\x04 \x01(\bR\x04open\x12\x1e\n" +
 	"\n" +
 	"screenshot\x18\x05 \x01(\bR\n" +
-	"screenshot\"\xd9\x02\n" +
+	"screenshot\"\x9c\x05\n" +
 	"\x12InstallAppResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x18\n" +
@@ -2249,7 +2330,13 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\vnext_action\x18\t \x01(\tR\n" +
 	"nextAction\x12!\n" +
 	"\fevidence_ids\x18\n" +
-	" \x03(\tR\vevidenceIds\"\xc0\x05\n" +
+	" \x03(\tR\vevidenceIds\x12)\n" +
+	"\x10install_accepted\x18\v \x01(\bR\x0finstallAccepted\x122\n" +
+	"\x15observed_version_name\x18\f \x01(\tR\x13observedVersionName\x122\n" +
+	"\x15observed_version_code\x18\r \x01(\x03R\x13observedVersionCode\x126\n" +
+	"\x17package_readback_status\x18\x0e \x01(\tR\x15packageReadbackStatus\x12)\n" +
+	"\x10observed_package\x18\x0f \x01(\tR\x0fobservedPackage\x12K\n" +
+	"\aoutcome\x18\x10 \x01(\v21.vrooli.device_control.v1.shared.OperationOutcomeR\aoutcome\"\xc0\x05\n" +
 	"\x06Device\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -2359,6 +2446,7 @@ var file_device_control_v1_devices_devices_proto_goTypes = []any{
 	nil,                                    // 26: vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
 	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
 	(*structpb.Struct)(nil),                // 28: google.protobuf.Struct
+	(*shared.OperationOutcome)(nil),        // 29: vrooli.device_control.v1.shared.OperationOutcome
 }
 var file_device_control_v1_devices_devices_proto_depIdxs = []int32{
 	27, // 0: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.observed_at:type_name -> google.protobuf.Timestamp
@@ -2374,33 +2462,36 @@ var file_device_control_v1_devices_devices_proto_depIdxs = []int32{
 	28, // 10: vrooli.device_control.v1.devices.ExecuteVolumeResponse.plan:type_name -> google.protobuf.Struct
 	28, // 11: vrooli.device_control.v1.devices.ExecuteVolumeResponse.before:type_name -> google.protobuf.Struct
 	28, // 12: vrooli.device_control.v1.devices.ExecuteVolumeResponse.after:type_name -> google.protobuf.Struct
-	21, // 13: vrooli.device_control.v1.devices.Device.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	27, // 14: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
-	22, // 15: vrooli.device_control.v1.devices.Device.transports:type_name -> vrooli.device_control.v1.devices.TransportProfile
-	21, // 16: vrooli.device_control.v1.devices.TransportProfile.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	6,  // 17: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
-	8,  // 18: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
-	10, // 19: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
-	12, // 20: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
-	14, // 21: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
-	16, // 22: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
-	18, // 23: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
-	2,  // 24: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
-	0,  // 25: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:input_type -> vrooli.device_control.v1.devices.InspectSystemInventoryRequest
-	7,  // 26: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
-	9,  // 27: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
-	11, // 28: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
-	13, // 29: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
-	15, // 30: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
-	17, // 31: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
-	19, // 32: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
-	3,  // 33: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
-	1,  // 34: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:output_type -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	29, // 13: vrooli.device_control.v1.devices.CaptureDeviceResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	29, // 14: vrooli.device_control.v1.devices.LaunchAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	29, // 15: vrooli.device_control.v1.devices.InstallAppResponse.outcome:type_name -> vrooli.device_control.v1.shared.OperationOutcome
+	21, // 16: vrooli.device_control.v1.devices.Device.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
+	27, // 17: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
+	22, // 18: vrooli.device_control.v1.devices.Device.transports:type_name -> vrooli.device_control.v1.devices.TransportProfile
+	21, // 19: vrooli.device_control.v1.devices.TransportProfile.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
+	6,  // 20: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
+	8,  // 21: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
+	10, // 22: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
+	12, // 23: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
+	14, // 24: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
+	16, // 25: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
+	18, // 26: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
+	2,  // 27: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
+	0,  // 28: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:input_type -> vrooli.device_control.v1.devices.InspectSystemInventoryRequest
+	7,  // 29: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
+	9,  // 30: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
+	11, // 31: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
+	13, // 32: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
+	15, // 33: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
+	17, // 34: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
+	19, // 35: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
+	3,  // 36: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
+	1,  // 37: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:output_type -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse
+	29, // [29:38] is the sub-list for method output_type
+	20, // [20:29] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_devices_devices_proto_init() }

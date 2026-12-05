@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ForecastsServicePreviewWhatIfProcedure is the fully-qualified name of the ForecastsService's
+	// PreviewWhatIf RPC.
+	ForecastsServicePreviewWhatIfProcedure = "/vrooli.personal_planner.v1.forecasts.ForecastsService/PreviewWhatIf"
 	// ForecastsServiceGetForecastProcedure is the fully-qualified name of the ForecastsService's
 	// GetForecast RPC.
 	ForecastsServiceGetForecastProcedure = "/vrooli.personal_planner.v1.forecasts.ForecastsService/GetForecast"
@@ -44,6 +47,7 @@ const (
 // ForecastsServiceClient is a client for the vrooli.personal_planner.v1.forecasts.ForecastsService
 // service.
 type ForecastsServiceClient interface {
+	PreviewWhatIf(context.Context, *connect.Request[forecasts.PreviewWhatIfRequest]) (*connect.Response[forecasts.PreviewWhatIfResponse], error)
 	GetForecast(context.Context, *connect.Request[forecasts.GetForecastRequest]) (*connect.Response[forecasts.GetForecastResponse], error)
 	ListForecastSnapshots(context.Context, *connect.Request[forecasts.ListForecastSnapshotsRequest]) (*connect.Response[forecasts.ListForecastSnapshotsResponse], error)
 }
@@ -60,6 +64,12 @@ func NewForecastsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	forecastsServiceMethods := forecasts.File_personal_planner_v1_forecasts_forecasts_proto.Services().ByName("ForecastsService").Methods()
 	return &forecastsServiceClient{
+		previewWhatIf: connect.NewClient[forecasts.PreviewWhatIfRequest, forecasts.PreviewWhatIfResponse](
+			httpClient,
+			baseURL+ForecastsServicePreviewWhatIfProcedure,
+			connect.WithSchema(forecastsServiceMethods.ByName("PreviewWhatIf")),
+			connect.WithClientOptions(opts...),
+		),
 		getForecast: connect.NewClient[forecasts.GetForecastRequest, forecasts.GetForecastResponse](
 			httpClient,
 			baseURL+ForecastsServiceGetForecastProcedure,
@@ -77,8 +87,14 @@ func NewForecastsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // forecastsServiceClient implements ForecastsServiceClient.
 type forecastsServiceClient struct {
+	previewWhatIf         *connect.Client[forecasts.PreviewWhatIfRequest, forecasts.PreviewWhatIfResponse]
 	getForecast           *connect.Client[forecasts.GetForecastRequest, forecasts.GetForecastResponse]
 	listForecastSnapshots *connect.Client[forecasts.ListForecastSnapshotsRequest, forecasts.ListForecastSnapshotsResponse]
+}
+
+// PreviewWhatIf calls vrooli.personal_planner.v1.forecasts.ForecastsService.PreviewWhatIf.
+func (c *forecastsServiceClient) PreviewWhatIf(ctx context.Context, req *connect.Request[forecasts.PreviewWhatIfRequest]) (*connect.Response[forecasts.PreviewWhatIfResponse], error) {
+	return c.previewWhatIf.CallUnary(ctx, req)
 }
 
 // GetForecast calls vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast.
@@ -95,6 +111,7 @@ func (c *forecastsServiceClient) ListForecastSnapshots(ctx context.Context, req 
 // ForecastsServiceHandler is an implementation of the
 // vrooli.personal_planner.v1.forecasts.ForecastsService service.
 type ForecastsServiceHandler interface {
+	PreviewWhatIf(context.Context, *connect.Request[forecasts.PreviewWhatIfRequest]) (*connect.Response[forecasts.PreviewWhatIfResponse], error)
 	GetForecast(context.Context, *connect.Request[forecasts.GetForecastRequest]) (*connect.Response[forecasts.GetForecastResponse], error)
 	ListForecastSnapshots(context.Context, *connect.Request[forecasts.ListForecastSnapshotsRequest]) (*connect.Response[forecasts.ListForecastSnapshotsResponse], error)
 }
@@ -106,6 +123,12 @@ type ForecastsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewForecastsServiceHandler(svc ForecastsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	forecastsServiceMethods := forecasts.File_personal_planner_v1_forecasts_forecasts_proto.Services().ByName("ForecastsService").Methods()
+	forecastsServicePreviewWhatIfHandler := connect.NewUnaryHandler(
+		ForecastsServicePreviewWhatIfProcedure,
+		svc.PreviewWhatIf,
+		connect.WithSchema(forecastsServiceMethods.ByName("PreviewWhatIf")),
+		connect.WithHandlerOptions(opts...),
+	)
 	forecastsServiceGetForecastHandler := connect.NewUnaryHandler(
 		ForecastsServiceGetForecastProcedure,
 		svc.GetForecast,
@@ -120,6 +143,8 @@ func NewForecastsServiceHandler(svc ForecastsServiceHandler, opts ...connect.Han
 	)
 	return "/vrooli.personal_planner.v1.forecasts.ForecastsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ForecastsServicePreviewWhatIfProcedure:
+			forecastsServicePreviewWhatIfHandler.ServeHTTP(w, r)
 		case ForecastsServiceGetForecastProcedure:
 			forecastsServiceGetForecastHandler.ServeHTTP(w, r)
 		case ForecastsServiceListForecastSnapshotsProcedure:
@@ -132,6 +157,10 @@ func NewForecastsServiceHandler(svc ForecastsServiceHandler, opts ...connect.Han
 
 // UnimplementedForecastsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedForecastsServiceHandler struct{}
+
+func (UnimplementedForecastsServiceHandler) PreviewWhatIf(context.Context, *connect.Request[forecasts.PreviewWhatIfRequest]) (*connect.Response[forecasts.PreviewWhatIfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.forecasts.ForecastsService.PreviewWhatIf is not implemented"))
+}
 
 func (UnimplementedForecastsServiceHandler) GetForecast(context.Context, *connect.Request[forecasts.GetForecastRequest]) (*connect.Response[forecasts.GetForecastResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast is not implemented"))

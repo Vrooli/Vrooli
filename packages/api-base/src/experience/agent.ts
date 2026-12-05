@@ -34,6 +34,8 @@ export interface AgentConfig {
   performance: boolean
   maxEvents: number
   debug: boolean
+  /** Server-side hint that the page was served to a headless browser. */
+  automation?: boolean
 }
 
 interface AgentStatus {
@@ -50,6 +52,8 @@ export interface AgentController {
   status(): AgentStatus
   flush(useBeacon?: boolean): void
   disable(): void
+  /** Emit a named, scalar-only UI state or restore outcome. */
+  signal(name: string, detail?: Record<string, unknown>): void
 }
 
 const MARKER = 'data-vrooli-experience'
@@ -60,6 +64,13 @@ const MAX_PATH = 240
 const MAX_NAME = 80
 const MAX_MESSAGE = 200
 const MAX_MOUSE_SAMPLES = 120
+const ALERT_SELECTOR = '[role="alert"],[aria-live="assertive"],[data-experience-alert]'
+// Warning/error message surfaces an operator can point at. Status regions are
+// included because a blocked commit or a failed check is often role="status".
+const MESSAGE_SELECTOR = '[role="alert"],[role="status"],[aria-live],[data-experience-alert],[data-experience-message]'
+// Fallback for message surfaces that carry no role. The gesture is deliberate,
+// so a test id that names a message is enough to recognize the annotation.
+const MESSAGE_TESTID = /(?:^|[-_.])(?:alert|error|warning|warn|toast|notice|status|blocker|stale|failed)(?:[-_.]|$)/i
 
 const NAV_KEYS = new Set([
   'Tab', 'Enter', 'Escape', 'Backspace', 'Delete', 'Insert',
@@ -89,6 +100,66 @@ function round(value: number): number {
 
 function collapse(value: string | null | undefined): string {
   return (value || '').replace(/\s+/g, ' ').trim()
+}
+
+const HIDDEN_NAME_CLASS = /(?:^|\s)(?:sr-only|visually-hidden|rcl-visually-hidden)(?:\s|$)/
+
+/**
+ * Whether an element is deliberately excluded from the accessible name.
+ * Visually hidden status labels (for example a button's "Working…" pending
+ * label) are for assistive technology only when active; concatenating every
+ * hidden label produced names like "Reconnect to jobWorking…".
+ */
+function hiddenFromName(el: Element): boolean {
+  if (el.hasAttribute('hidden')) return true
+  if (el.getAttribute('aria-hidden') === 'true') return true
+  if (el.classList && HIDDEN_NAME_CLASS.test(el.className)) return true
+  try {
+    const style = window.getComputedStyle(el)
+    if (style.display === 'none' || style.visibility === 'hidden') return true
+  } catch {
+    // Computed style is unavailable in some detached trees; treat as visible.
+  }
+  return false
+}
+
+/** Read only the text a sighted user (and assistive tech) would see as the name. */
+function visibleText(root: Element): string {
+  const parts: string[] = []
+  const walk = (node: Node): void => {
+    if (node.nodeType === 3) {
+      parts.push(node.nodeValue || '')
+      return
+    }
+    if (node.nodeType !== 1) return
+    const el = node as Element
+    if (el !== root && hiddenFromName(el)) return
+    const tag = el.tagName.toLowerCase()
+    // A field's text is its value or its options, never its name.
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+    el.childNodes.forEach(walk)
+  }
+  walk(root)
+  return collapse(parts.join(' '))
+}
+
+/**
+ * Locate a rejected promise without storing its stack. The origin and path of
+ * the first user frame are enough to find the call site; query strings and
+ * fragments are dropped so tokens never enter telemetry.
+ */
+function rejectionSource(reason: unknown): { source?: string; line?: number } {
+  try {
+    const stack = reason && typeof reason === 'object' && 'stack' in reason ? String((reason as { stack?: unknown }).stack ?? '') : ''
+    const frame = stack.split('\n').find((line) => /\bat\b/.test(line))
+    const match = frame?.match(/\(?((?:https?:)?\/\/[^)\s]+?|\/[^)\s]+?):(\d+):\d+\)?$/)
+    if (!match) return {}
+    const url = new URL(match[1]!, window.location.href)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return {}
+    return { source: `${url.origin}${url.pathname}`.slice(0, 200), line: Number(match[2]) }
+  } catch {
+    return {}
+  }
 }
 
 function hash(input: string): string {
@@ -148,6 +219,19 @@ function reducedMotion(): boolean {
   }
 }
 
+/**
+ * `navigator.webdriver` is the only automation signal every driver sets
+ * consistently. It is stored as attribution, never as a fingerprint: a browser
+ * driven by Playwright or a similar tool is marked, not blocked.
+ */
+function automationDetected(): boolean {
+  try {
+    return navigator.webdriver === true
+  } catch {
+    return false
+  }
+}
+
 function frameInfo(): { depth: number; top: boolean } {
   let depth = 0
   try {
@@ -186,17 +270,26 @@ function elementName(el: Element): string {
     const parts: string[] = []
     labelledBy.split(/\s+/).forEach((id) => {
       const target = document.getElementById(id)
-      if (target) parts.push(collapse(target.textContent))
+      if (target) parts.push(visibleText(target))
     })
     const joined = collapse(parts.join(' '))
     if (joined) return joined.slice(0, MAX_NAME)
   }
 
-  if (el instanceof HTMLInputElement) {
-    const labels = el.labels ? Array.from(el.labels) : []
-    const labelText = collapse(labels.map((label) => label.textContent).join(' '))
+  const tag = el.tagName.toLowerCase()
+  const isField = tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option'
+  if (isField) {
+    // A field's textContent is its value or its options. Never read it.
+    const field = el as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    const labels = field.labels ? Array.from(field.labels) : []
+    const labelText = collapse(labels.map((label) => visibleText(label)).join(' '))
     if (labelText) return labelText.slice(0, MAX_NAME)
-    if (el.placeholder) return collapse(el.placeholder).slice(0, MAX_NAME)
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (el.placeholder) return collapse(el.placeholder).slice(0, MAX_NAME)
+    }
+    const fieldTitle = el.getAttribute('title')
+    if (fieldTitle) return collapse(fieldTitle).slice(0, MAX_NAME)
+    return ''
   }
 
   const title = el.getAttribute('title')
@@ -205,7 +298,7 @@ function elementName(el: Element): string {
   const alt = el.getAttribute('alt')
   if (alt) return collapse(alt).slice(0, MAX_NAME)
 
-  return collapse(el.textContent).slice(0, MAX_NAME)
+  return visibleText(el).slice(0, MAX_NAME)
 }
 
 function implicitRole(el: Element): string {
@@ -270,10 +363,27 @@ function buildPath(el: Element): string {
 
 function isInteractiveElement(el: Element): boolean {
   const tag = el.tagName.toLowerCase()
-  if (tag === 'button' || tag === 'a' || tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'summary' || tag === 'option') {
+  if (tag === 'button' || tag === 'a' || tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'summary' || tag === 'option' || tag === 'label') {
     return true
   }
   if (el.hasAttribute('data-testid')) return true
+  const role = el.getAttribute('role')
+  return Boolean(role && INTERACTIVE_ROLES.has(role))
+}
+
+/**
+ * Whether an element's text can be treated as its accessible name. Only
+ * controls qualify. A toast, alert, dialog or section can carry a long status
+ * or error string; that text must never become telemetry.
+ */
+function canHaveName(el: Element): boolean {
+  if (el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') || el.hasAttribute('title') || el.hasAttribute('alt')) {
+    return true
+  }
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'button' || tag === 'a' || tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'summary' || tag === 'option' || tag === 'label') {
+    return true
+  }
   const role = el.getAttribute('role')
   return Boolean(role && INTERACTIVE_ROLES.has(role))
 }
@@ -296,7 +406,7 @@ function describeElement(el: Element, labels: boolean): ElementRef {
   const tag = el.tagName.toLowerCase()
   const testId = el.getAttribute('data-testid') || undefined
   const role = implicitRole(el) || undefined
-  const name = labels && isInteractiveElement(el) ? elementName(el) || undefined : undefined
+  const name = labels && canHaveName(el) ? elementName(el) || undefined : undefined
   const path = buildPath(el)
 
   let region: string | undefined
@@ -380,6 +490,7 @@ function readConfig(tag: HTMLScriptElement): Partial<AgentConfig> {
     performance: dataset.performance !== '0',
     maxEvents: Number.isFinite(maxEvents) && maxEvents > 0 ? maxEvents : 5000,
     debug: dataset.debug === '1',
+    automation: dataset.automation === '1' ? true : undefined,
   } as Partial<AgentConfig>
 }
 
@@ -409,9 +520,11 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     performance: overrides.performance ?? fromTag.performance ?? true,
     maxEvents: overrides.maxEvents ?? fromTag.maxEvents ?? 5000,
     debug: overrides.debug ?? fromTag.debug ?? false,
+    automation: overrides.automation ?? fromTag.automation,
   }
 
   const sessionId = readSessionId()
+  const automation = config.automation === true || automationDetected()
   if (config.sample < 1) {
     const bucket = Number.parseInt(hash(sessionId).slice(-4), 36) % 1000
     if (bucket >= config.sample * 1000) return null
@@ -435,6 +548,14 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
   const routeHistory: Array<{ route: string; at: number }> = []
   let previousActionAt = 0
   let lastPointer: { x: number; y: number; at: number } | null = null
+  let lastClickAt = 0
+  let selectionTimer: ReturnType<typeof setTimeout> | null = null
+  let lastSelectionKey = ''
+  const activeAlerts = new Map<Element, number>()
+  const emptyAlertAttempts = new WeakMap<Element, number>()
+  let alertObserver: MutationObserver | null = null
+  const agitation = { start: 0, lastAt: 0, travel: 0, reversals: 0, turn: 0, angle: null as number | null, x: 0, y: 0, lastEmitAt: 0 }
+  let agitationTimer: ReturnType<typeof setTimeout> | null = null
   let route = sanitizeRoute(window.location.href)
   let scrollMax = 0
   let hiddenMs = 0
@@ -513,6 +634,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     const body = JSON.stringify({
       v: 1,
       sessionId,
+      automation,
       ...(config.build ? { build: config.build } : {}),
       events,
     })
@@ -592,10 +714,50 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     return { travelPx: round(travel), reversals, speedPxPerMs: Number((travel / span).toFixed(3)) }
   }
 
+  function messageSurface(el: Element): Element | null {
+    const semantic = el.closest(MESSAGE_SELECTOR)
+    if (semantic) return semantic
+    let node: Element | null = el
+    while (node && node !== document.body) {
+      if (MESSAGE_TESTID.test(node.getAttribute('data-testid') || '')) return node
+      node = node.parentElement
+    }
+    return null
+  }
+
+  function readActiveElement(): Element | null {
+    try {
+      return document.activeElement
+    } catch {
+      return null
+    }
+  }
+
   function interactiveTarget(target: EventTarget | null): Element | null {
     if (!(target instanceof Element)) return null
     if (target.closest('[data-experience-ignore]')) return null
-    return target.closest('button,a,input,select,textarea,summary,[role],[data-testid],[contenteditable="true"]') || target
+    // Prefer a real control. A span inside a button (for example a
+    // `button-label`) must resolve to the button, never to the span.
+    const semantic = target.closest('button,a,input,select,textarea,summary,option,label,[contenteditable="true"]')
+    if (semantic) return semantic
+    const roleControl = target.closest('[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[role="option"],[role="textbox"],[role="searchbox"],[role="combobox"],[role="slider"]')
+    if (roleControl) return roleControl
+    // For identity only, a click inside a row or dialog should name that
+    // surface, not an anonymous inner div. Interactivity is decided separately
+    // by isControl(), so this does not turn whitespace into a dead control.
+    return target.closest('[data-testid],[role]') || target
+  }
+
+  const CONTROL_SELECTOR = 'button,a,input,select,textarea,summary,option,label,[contenteditable="true"],[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="radio"],[role="option"],[role="textbox"],[role="searchbox"],[role="combobox"],[role="slider"]'
+  const FIELD_SELECTOR = 'input,textarea,select,option,[contenteditable="true"],[role="textbox"],[role="searchbox"],[role="combobox"]'
+
+  /**
+   * Clicking whitespace inside a dialog or a section is not a broken control.
+   * Friction (dead/rage/repeated) is only meaningful on something that presents
+   * itself as interactive.
+   */
+  function isControl(el: Element): boolean {
+    return el.matches(CONTROL_SELECTOR)
   }
 
   function recordAction(action: 'click' | 'keyboard' | 'submit' | 'change', el: Element, extra: Record<string, unknown> = {}): void {
@@ -606,6 +768,9 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
 
   function checkDeadClick(el: Element, at: number, routeAtClick: string): void {
     const resourcesBefore = countResources()
+    const initialBox = el.getBoundingClientRect()
+    const field = el.matches(FIELD_SELECTOR)
+    const label = el instanceof HTMLLabelElement && el.control ? el : null
     let mutations = 0
     let routeChanged = false
     let observer: MutationObserver | null = null
@@ -622,8 +787,19 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
         observer?.disconnect()
         if (route !== routeAtClick) routeChanged = true
         const resourceDelta = countResources() - resourcesBefore
-        log('dead-click check', { mutations, resourceDelta, routeChanged, connected: el.isConnected })
-        if (!routeChanged && mutations === 0 && resourceDelta <= 0 && el.isConnected) {
+        const currentBox = el.getBoundingClientRect()
+        // A control that moved or left the viewport after the click is a layout
+        // response, not an inert control. Counting it as a dead click is noise.
+        // Zero-sized layout (jsdom, display:contents) cannot be judged.
+        const measurable = initialBox.width > 0 && initialBox.height > 0
+        const moved = measurable && (Math.abs(currentBox.x - initialBox.x) > 200 || Math.abs(currentBox.y - initialBox.y) > 200)
+        const visible = !measurable || (currentBox.bottom > 0 && currentBox.top < window.innerHeight)
+        // Focusing a field is its response. A click that moved focus into the
+        // field is never a dead click, even when no DOM attribute changed.
+        const active = readActiveElement()
+        const focusResponded = (field && active === el) || Boolean(label && active === label.control)
+        log('dead-click check', { mutations, resourceDelta, routeChanged, connected: el.isConnected, moved, visible, focusResponded })
+        if (!routeChanged && mutations === 0 && resourceDelta <= 0 && el.isConnected && !moved && visible && !focusResponded) {
           emit({
             type: 'friction',
             kind: 'dead_click',
@@ -667,6 +843,196 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     })
   }
 
+  function alertTextLength(el: Element): number {
+    try {
+      return (el.textContent || '').replace(/\s+/g, ' ').trim().length
+    } catch {
+      return 0
+    }
+  }
+
+  function showAlert(el: Element): void {
+    if (activeAlerts.has(el)) return
+    const textLength = alertTextLength(el)
+    if (textLength === 0) {
+      // The element often appears before its text. Retry briefly instead of
+      // recording an empty alert.
+      const attempts = emptyAlertAttempts.get(el) ?? 0
+      if (attempts < 5) {
+        emptyAlertAttempts.set(el, attempts + 1)
+        setTimeout(() => {
+          if (el.isConnected) showAlert(el)
+        }, 120)
+      }
+      return
+    }
+    activeAlerts.set(el, now())
+    emit({
+      type: 'alert',
+      state: 'shown',
+      textLength,
+      element: describeElement(el, config.captureLabels),
+    })
+  }
+
+  function hideAlert(el: Element): void {
+    const shownAt = activeAlerts.get(el)
+    if (shownAt === undefined) return
+    activeAlerts.delete(el)
+    emit({
+      type: 'alert',
+      state: 'hidden',
+      textLength: alertTextLength(el),
+      visibleMs: Math.max(0, now() - shownAt),
+      element: describeElement(el, config.captureLabels),
+    })
+  }
+
+  /**
+   * Alert lifecycle, so frustration can be tied to the error state rather than
+   * to a button in isolation. Only the text length is recorded.
+   */
+  function observeAlerts(): void {
+    try {
+      // Alerts that are already on screen are real error states. Capture them
+      // once the document is parsed; a persistent polite region is not matched.
+      document.querySelectorAll(ALERT_SELECTOR).forEach((el) => showAlert(el))
+      alertObserver = new MutationObserver((records) => {
+        records.forEach((record) => {
+          if (record.type === 'characterData') {
+            const parent = record.target.parentElement
+            const alert = parent?.closest(ALERT_SELECTOR)
+            if (alert) {
+              if (alertTextLength(alert) === 0) hideAlert(alert)
+              else showAlert(alert)
+            }
+            return
+          }
+          if (record.type === 'attributes') {
+            const el = record.target
+            if (!(el instanceof Element)) return
+            if (el.matches(ALERT_SELECTOR)) showAlert(el)
+            else hideAlert(el)
+            return
+          }
+          if (record.type === 'childList' && record.target instanceof Element && record.target.matches(ALERT_SELECTOR)) {
+            if (alertTextLength(record.target) === 0) hideAlert(record.target)
+            else showAlert(record.target)
+          }
+          record.addedNodes.forEach((node) => {
+            if (!(node instanceof Element)) return
+            if (node.matches(ALERT_SELECTOR)) showAlert(node)
+            node.querySelectorAll(ALERT_SELECTOR).forEach((el) => showAlert(el))
+          })
+          record.removedNodes.forEach((node) => {
+            if (node instanceof Element && activeAlerts.has(node)) hideAlert(node)
+            activeAlerts.forEach((_shownAt, el) => {
+              if (!el.isConnected) hideAlert(el)
+            })
+          })
+        })
+      })
+      alertObserver.observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['role', 'aria-live'],
+      })
+    } catch (error) {
+      log('alert observer failed', error)
+    }
+  }
+
+  /**
+   * Highlighting an error message is a recovery attempt: the operator is
+   * selecting the text to read, quote, or paste into a report. The selected
+   * text is never stored, only its length and where it came from.
+   */
+  function onSelectionChange(): void {
+    if (selectionTimer !== null) clearTimeout(selectionTimer)
+    selectionTimer = setTimeout(() => {
+      selectionTimer = null
+      try {
+        const selection = document.getSelection()
+        if (!selection || selection.isCollapsed) return
+        const text = selection.toString().trim()
+        const length = text.length
+        if (length < 2) return
+        const node = selection.anchorNode
+        const base = node instanceof Element ? node : node?.parentElement ?? null
+        const alert = base?.closest(ALERT_SELECTOR) ?? null
+        const message = base ? messageSurface(base) : null
+        const target = message ?? alert ?? base?.closest('[data-testid],[role]') ?? base
+        const element = target ? describeElement(target, config.captureLabels) : undefined
+        const key = `${element?.fp || ''}:${length > 20 ? 'long' : String(length)}`
+        if (key === lastSelectionKey) return
+        lastSelectionKey = key
+        if (message) {
+          // Highlighting a warning/error is a deliberate flag on the message.
+          // The selected text is never stored, only its length.
+          recordFriction('message_flag', message, { via: 'selection', textLength: alertTextLength(message), selectedLength: length })
+        }
+        emit({
+          type: 'select',
+          length,
+          inAlert: Boolean(alert),
+          ...(message ? { inMessage: true } : {}),
+          ...(element ? { element } : {}),
+        })
+      } catch (error) {
+        log('selection handler failed', error)
+      }
+    }, 400)
+  }
+
+  function resetAgitation(start: number, x: number, y: number): void {
+    agitation.start = start
+    agitation.lastAt = start
+    agitation.travel = 0
+    agitation.reversals = 0
+    agitation.turn = 0
+    agitation.angle = null
+    agitation.x = x
+    agitation.y = y
+  }
+
+  /**
+   * Shaking or circling the pointer without clicking is a frustration tell.
+   * It is a heuristic: a slow, direction-changing movement in a short window
+   * with no click, at most once every five seconds. A fast sweep across the
+   * screen is a transit, not agitation, and the element under the pointer at
+   * the end says nothing about what caused it.
+   */
+  function finishAgitation(): void {
+    const start = agitation.start
+    const duration = agitation.lastAt - start
+    const travel = agitation.travel
+    const reversals = agitation.reversals
+    const turn = agitation.turn
+    agitation.start = 0
+    agitation.travel = 0
+    agitation.reversals = 0
+    agitation.turn = 0
+    agitation.angle = null
+    if (start === 0 || lastClickAt >= start) return
+    if (duration < 400 || duration > 3500) return
+    if (travel < 1500) return
+    // A sweep across the viewport regularly exceeds 1500px. Agitation is slow.
+    if (travel / duration > 0.9) return
+    // Shaking produces sharp reversals; a circle produces a large cumulative
+    // turn with at least one reversal. A single fast arc is neither.
+    if (reversals < 3 && !(turn >= Math.PI * 5 && reversals >= 1)) return
+    if (now() - agitation.lastEmitAt < 5000) return
+    agitation.lastEmitAt = now()
+    recordFriction('pointer_agitation', null, {
+      travelPx: round(travel),
+      reversals,
+      turnRad: Number(turn.toFixed(1)),
+      durationMs: round(duration),
+    })
+  }
+
   function onPointerDown(event: PointerEvent): void {
     try {
       lastPointer = { x: round(event.clientX), y: round(event.clientY), at: now() }
@@ -682,6 +1048,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       const target = el as Element
       if ((target === document.body || target === document.documentElement) && !target.getAttribute('data-testid')) return
       const at = now()
+      lastClickAt = at
       const enter = hoverStart.get(target)
       const hoverMs = enter ? Math.max(0, at - enter) : undefined
       const keyboard = event.detail === 0
@@ -696,9 +1063,18 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       const ref = describeElement(target, false)
       recentClicks.push({ fp: ref.fp, at, x: round(event.clientX), y: round(event.clientY) })
       while (recentClicks.length > 0 && at - recentClicks[0]!.at > 1500) recentClicks.shift()
+      // A non-control target inside a warning/error message is the operator
+      // pointing at the message: "this is wrong", not "make this clickable".
+      const message = isControl(target) ? null : messageSurface(target)
       const sameTarget = recentClicks.filter((entry) => entry.fp === ref.fp)
       if (sameTarget.length >= 3 && Math.abs(sameTarget[0]!.x - sameTarget[sameTarget.length - 1]!.x) < 40 && Math.abs(sameTarget[0]!.y - sameTarget[sameTarget.length - 1]!.y) < 40) {
-        recordFriction('rage_click', target, { clicks: sameTarget.length, windowMs: 1500 })
+        if (message) {
+          recordFriction('message_flag', message, { via: 'rage', clicks: sameTarget.length, windowMs: 1500, textLength: alertTextLength(message) })
+        } else {
+          // Repetition is the signal, not the element kind. Rage-clicking a
+          // non-interactive surface is exactly how a missing affordance looks.
+          recordFriction('rage_click', target, { clicks: sameTarget.length, windowMs: 1500, interactive: isControl(target) })
+        }
         recentClicks.length = 0
       }
 
@@ -707,10 +1083,16 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       const recent = stamps.filter((stamp) => at - stamp <= 10000)
       repeated.set(ref.fp, recent)
       if (recent.length === 4) {
-        recordFriction('repeated_action', target, { count: recent.length, windowMs: 10000 })
+        if (message) {
+          recordFriction('message_flag', message, { via: 'repeated', count: recent.length, windowMs: 10000, textLength: alertTextLength(message) })
+        } else {
+          recordFriction('repeated_action', target, { count: recent.length, windowMs: 10000, interactive: isControl(target) })
+        }
       }
 
-      checkDeadClick(target, at, route)
+      // A single click on whitespace is not a defect; only a real control can
+      // be "dead". Repetition above already covers non-interactive surfaces.
+      if (isControl(target)) checkDeadClick(target, at, route)
     } catch (error) {
       log('click handler failed', error)
     }
@@ -813,10 +1195,36 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
 
   function onPointerMove(event: PointerEvent): void {
     try {
-      points.push({ x: round(event.clientX), y: round(event.clientY), t: now() })
+      const t = now()
+      const x = round(event.clientX)
+      const y = round(event.clientY)
+      points.push({ x, y, t })
       while (points.length > MAX_MOUSE_SAMPLES) points.shift()
-      const cutoff = now() - 1000
+      const cutoff = t - 1000
       while (points.length > 0 && points[0]!.t < cutoff) points.shift()
+
+      // Agitation runs on its own window so a 2-3 s circle is not truncated by
+      // the 1 s window used to describe a click.
+      if (agitation.start === 0 || t - agitation.lastAt > 500) resetAgitation(t, x, y)
+      const dx = x - agitation.x
+      const dy = y - agitation.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      agitation.travel += distance
+      if (distance >= 10) {
+        const angle = Math.atan2(dy, dx)
+        if (agitation.angle !== null) {
+          let delta = Math.abs(angle - agitation.angle)
+          if (delta > Math.PI) delta = Math.PI * 2 - delta
+          agitation.turn += delta
+          if (delta > Math.PI / 2) agitation.reversals += 1
+        }
+        agitation.angle = angle
+        agitation.x = x
+        agitation.y = y
+      }
+      agitation.lastAt = t
+      if (agitationTimer !== null) clearTimeout(agitationTimer)
+      agitationTimer = setTimeout(finishAgitation, 500)
     } catch {
       // ignore
     }
@@ -848,12 +1256,53 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     }
   }
 
+  // Nested scrollers (the Changes list, diff panes, queues) never reach the
+  // document scroll handler. Record their position at a readable rate so a
+  // reset can be tied to the navigation that caused it.
+  const scrollLastAt = new WeakMap<Element, number>()
+  const scrollLastTop = new WeakMap<Element, number>()
+  function onNestedScroll(event: Event): void {
+    try {
+      const target = event.target
+      if (!(target instanceof HTMLElement || target instanceof SVGElement)) return
+      const el = target as HTMLElement
+      if (el === document.documentElement || el === document.body) return
+      if (el.scrollHeight <= el.clientHeight + 2) return
+      const at = now()
+      const lastAt = scrollLastAt.get(el) ?? 0
+      if (at - lastAt < 400) return
+      const top = Math.round(el.scrollTop)
+      const lastTop = scrollLastTop.get(el)
+      if (lastTop !== undefined && Math.abs(top - lastTop) < 8) return
+      scrollLastAt.set(el, at)
+      scrollLastTop.set(el, top)
+      const max = Math.max(0, el.scrollHeight - el.clientHeight)
+      emit({
+        type: 'scroll',
+        container: describeElement(el, false),
+        scrollTop: top,
+        scrollHeight: Math.round(el.scrollHeight),
+        clientHeight: Math.round(el.clientHeight),
+        ratio: max === 0 ? 0 : Number((el.scrollTop / max).toFixed(3)),
+      })
+    } catch {
+      // ignore
+    }
+  }
+
   function onError(event: ErrorEvent): void {
     try {
+      // Capture-phase 'error' also fires for failed <img>/<script>/<link>
+      // loads. Those events have no message and no filename, and used to be
+      // persisted as a runtime error literally called "error".
+      const target = event.target
+      if (target instanceof Element && target !== document.documentElement && target !== document.body) return
+      const message = collapse(event.message)
+      if (!message && !event.filename) return
       emit({
         type: 'error',
         kind: 'error',
-        message: collapse(event.message).slice(0, MAX_MESSAGE) || 'error',
+        message: message.slice(0, MAX_MESSAGE) || 'error',
         ...(event.filename ? { source: collapse(event.filename).slice(0, 200) } : {}),
         ...(typeof event.lineno === 'number' ? { line: event.lineno } : {}),
       })
@@ -866,9 +1315,33 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     try {
       const reason = event.reason
       const message = typeof reason === 'string' ? reason : reason && typeof reason.message === 'string' ? reason.message : String(reason)
-      emit({ type: 'error', kind: 'unhandledrejection', message: collapse(message).slice(0, MAX_MESSAGE) || 'rejection' })
+      const source = rejectionSource(reason)
+      emit({
+        type: 'error',
+        kind: 'unhandledrejection',
+        message: collapse(message).slice(0, MAX_MESSAGE) || 'rejection',
+        ...source,
+      })
     } catch {
       // ignore
+    }
+  }
+
+  function signal(name: string, detail: Record<string, unknown> = {}): void {
+    try {
+      const safeName = String(name || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 80)
+      if (!safeName) return
+      const safeDetail: Record<string, string | number | boolean> = {}
+      for (const [rawKey, value] of Object.entries(detail || {})) {
+        const key = rawKey.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 40)
+        if (!key) continue
+        if (typeof value === 'number' && Number.isFinite(value)) safeDetail[key] = value
+        else if (typeof value === 'boolean') safeDetail[key] = value
+        else if (typeof value === 'string') safeDetail[key] = collapse(value).slice(0, 80)
+      }
+      emit({ type: 'signal', name: safeName, ...(Object.keys(safeDetail).length ? { detail: safeDetail } : {}) })
+    } catch {
+      // Telemetry must never affect the host UI.
     }
   }
 
@@ -986,6 +1459,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     window.addEventListener('pointerover', onPointerOver as EventListener, capture)
     window.addEventListener('pointerout', onPointerOut as EventListener, capture)
     window.addEventListener('scroll', onScroll, capture)
+    document.addEventListener('scroll', onNestedScroll as EventListener, capture)
     document.addEventListener('click', onClick as EventListener, true)
     document.addEventListener('keydown', onKeyDown as EventListener, true)
     document.addEventListener('focusin', onFocusIn as EventListener, true)
@@ -998,11 +1472,13 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     window.addEventListener('popstate', () => onRoute('pop'))
     window.addEventListener('hashchange', () => onRoute('hash'))
     document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('selectionchange', onSelectionChange)
     window.addEventListener('pagehide', onPageHide)
   }
 
   patchHistory()
   listen()
+  observeAlerts()
   observePerformance()
 
   emit({
@@ -1012,6 +1488,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     reducedMotion: reducedMotion(),
     theme: currentTheme(),
     frame: frameInfo(),
+    automation,
   })
   emit({ type: 'route', route, via: 'load', scrollDepth: 0 })
   routeHistory.push({ route, at: now() })
@@ -1037,6 +1514,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       startedAt,
     }),
     flush: (useBeacon = false) => flush(useBeacon),
+    signal,
     disable: () => {
       try {
         localStorage.setItem(STORAGE_KEY, '1')

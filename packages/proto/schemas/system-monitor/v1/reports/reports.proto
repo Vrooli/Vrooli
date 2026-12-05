@@ -148,6 +148,13 @@ message EnhancedSystemReport {
 
   // Per-owner CPU, memory, swap, and GPU residency observed during the report window.
   OwnerResourceReport owner_resources = 15;
+
+  // Current device use and claim reservations captured when the report is generated.
+  // This is a separate snapshot and is not historical VRAM attribution.
+  CurrentVRAMSnapshot current_vram = 16;
+
+  // Host-wide RAM headroom and swap over the compatible retained memory window.
+  HostResourceWindow host_resources = 17;
 }
 
 // OwnerResourceReport is bounded process telemetry summarized by stable owner.
@@ -157,15 +164,16 @@ message OwnerResourceReport {
   google.protobuf.Timestamp window_end = 2;
 
   // False when no samples, window-edge coverage gaps, or a saturated group cap were observed.
-  bool complete = 3;
+  optional bool complete = 3;
 
   // False when at least one process group has no known owner.
-  bool attribution_complete = 4;
+  optional bool attribution_complete = 4;
 
-  // Number of process groups returned by the bounded source query.
+  // Unique process groups in the union of the bounded CPU, RSS and swap query cohorts.
   int32 returned_process_groups = 5;
 
-  // Per-owner totals and sample means.
+  // Concise top-core-hour owner view. Rankings contain the top owners per metric;
+  // the full bounded timeline inventory remains available through the CLI hint.
   repeated OwnerResourceSummary owners = 6;
 
   // Earliest and latest process samples that contributed to this report.
@@ -173,11 +181,52 @@ message OwnerResourceReport {
   google.protobuf.Timestamp sample_coverage_end = 8;
 
   // Swap reporting is complete only when every returned process sample had a measured swap value and both window edges are covered.
-  bool swap_coverage_complete = 9;
-  int64 swap_measured_samples = 10;
-  int64 swap_unknown_samples = 11;
+  optional bool swap_coverage_complete = 9;
+  optional int64 swap_measured_samples = 10;
+  optional int64 swap_unknown_samples = 11;
   google.protobuf.Timestamp swap_coverage_start = 12;
   google.protobuf.Timestamp swap_coverage_end = 13;
+
+  // Independent owner rankings over the selected process groups.
+  OwnerResourceRankings rankings = 14;
+
+  // Unknown-owner process groups split by whether their last sample was in the final 15 minutes.
+  UnattributedBreakdown unknown_owner_breakdown = 15;
+
+  int32 owner_count = 16;
+  optional bool owners_truncated = 17;
+  string inventory_hint = 18;
+  string selection_method = 19;
+  string ranking_attribution_policy = 20;
+}
+
+message OwnerResourceRankings {
+  repeated OwnerResourceSummary core_hours = 1;
+  repeated OwnerResourceSummary rss_gib = 2;
+  repeated OwnerResourceSummary swap_gib = 3;
+  // Sizes of the independently bounded input queries, not the ranking cohorts.
+  int32 core_hours_process_groups = 4;
+  int32 rss_process_groups = 5;
+  int32 swap_process_groups = 6;
+  bool core_hours_capped = 7;
+  bool rss_capped = 8;
+  bool swap_capped = 9;
+  // Every ranking is computed over this same selected union, excluding unknown owners.
+  int32 selected_process_groups = 10;
+}
+
+message UnattributedBreakdown {
+  google.protobuf.Timestamp recent_cutoff = 1;
+  optional int32 recent_groups = 2;
+  optional int64 recent_samples = 3;
+  optional double recent_core_hours = 4;
+  optional double recent_rss_gib_process_sum = 5;
+  optional double recent_swap_gib_process_sum = 6;
+  optional int32 older_groups = 7;
+  optional int64 older_samples = 8;
+  optional double older_core_hours = 9;
+  optional double older_rss_gib_process_sum = 10;
+  optional double older_swap_gib_process_sum = 11;
 }
 
 // OwnerResourceSummary is a process-group aggregate. Memory values are sums of
@@ -186,12 +235,44 @@ message OwnerResourceSummary {
   string owner = 1;
   int32 process_groups = 2;
   int64 samples = 3;
-  double core_hours = 4;
-  double mean_rss_gib_process_sum = 5;
-  double mean_swap_gib_process_sum = 6;
-  double peak_single_process_vram_gib = 7;
-  int64 swap_measured_samples = 8;
-  int64 swap_unknown_samples = 9;
+  optional double core_hours = 4;
+  optional double mean_rss_gib_process_sum = 5;
+  optional double mean_swap_gib_process_sum = 6;
+  optional double peak_single_process_vram_gib = 7;
+  optional int64 swap_measured_samples = 8;
+  optional int64 swap_unknown_samples = 9;
+  string cpu_metric_state = 10;
+  string rss_metric_state = 11;
+  string swap_metric_state = 12;
+  string historical_vram_metric_state = 13;
+}
+
+// HostResourceWindow reports observed whole-host memory over its actual sample
+// coverage. Headroom and swap values are GiB and are compatible only when the
+// coverage reaches both report-window edges.
+message HostResourceWindow {
+  string status = 1;
+  google.protobuf.Timestamp coverage_start = 2;
+  google.protobuf.Timestamp coverage_end = 3;
+  int32 sample_count = 4;
+  bool compatible_with_report_window = 5;
+  string memory_status = 6;
+  optional double total_ram_start_gib = 7;
+  optional double total_ram_end_gib = 8;
+  optional double available_ram_start_gib = 9;
+  optional double available_ram_end_gib = 10;
+  optional double available_ram_min_gib = 11;
+  optional double available_ram_max_gib = 12;
+  optional double available_ram_change_gib = 13;
+  string swap_status = 14;
+  optional double swap_total_start_gib = 15;
+  optional double swap_total_end_gib = 16;
+  optional double swap_used_start_gib = 17;
+  optional double swap_used_end_gib = 18;
+  optional double swap_used_min_gib = 19;
+  optional double swap_used_max_gib = 20;
+  optional double swap_used_change_gib = 21;
+  string swap_trend = 22;
 }
 
 // ReportTimeRange defines start and end for a report period.
@@ -216,6 +297,36 @@ message EnhancedExecutiveSummary {
 
   // Number of metrics analyzed.
   int32 metrics_analyzed = 4;
+}
+
+// CurrentVRAMSnapshot keeps measured device use separate from claim reservations.
+message CurrentVRAMSnapshot {
+  string status = 1;
+  google.protobuf.Timestamp observed_at = 2;
+  bool sensing_available = 3;
+  repeated string warnings = 4;
+  repeated CurrentVRAMDevice devices = 5;
+  repeated CurrentVRAMClaim claims = 6;
+  string interpretation = 7;
+}
+
+message CurrentVRAMDevice {
+  int32 index = 1;
+  string name = 2;
+  int64 total_bytes = 3;
+  int64 used_bytes = 4;
+  int64 free_bytes = 5;
+  int64 claimed_bytes = 6;
+}
+
+message CurrentVRAMClaim {
+  string owner_kind = 1;
+  string owner_id = 2;
+  int64 amount_bytes = 3;
+  int32 gpu_index = 4;
+  bool gpu_index_known = 5;
+  string status = 6;
+  string activity_state = 7;
 }
 
 // PerformanceAnalysis contains statistical analysis of performance metrics.

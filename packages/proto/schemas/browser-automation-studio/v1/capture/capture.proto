@@ -180,6 +180,10 @@ message CaptureRequest {
       pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
     }
   }];
+
+  // Additional delay after readiness and before capture interactions. Does not
+  // replace the declared readiness profile or an explicit wait_for.
+  int32 post_readiness_delay_ms = 17 [(buf.validate.field).int32 = {gte: 0, lte: 30000}];
 }
 
 message GetCaptureByRequestTokenRequest {
@@ -273,4 +277,6 @@ message CaptureReadinessDiagnostics {
   // Sum of explicit or declared post-navigation wait steps observed in the
   // exported execution timeline.
   int64 readiness_wait_duration_ms = 10;
+  // Delay requested and applied in the successfully completed capture flow.
+  int32 post_readiness_delay_ms = 11;
 }

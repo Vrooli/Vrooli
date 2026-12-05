@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file research-desk/v1/shared/commission.proto.
  */
 export const file_research_desk_v1_shared_commission: GenFile = /*@__PURE__*/
-  fileDesc("CihyZXNlYXJjaC1kZXNrL3YxL3NoYXJlZC9jb21taXNzaW9uLnByb3RvEh52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQiMgoMTmV2ZXJTdGFydGVkEhIKCmFzc2VydGFibGUYASABKAgSDgoGcmVhc29uGAIgASgJIpgBCgxFbnRyeVJlYWRpbmcSNgoEd2hlbhgBIAEoDjIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5SZWFkV2hlbhIPCgdtZXNzYWdlGAIgASgJEj8KCnJlYWRfc2luY2UYAyABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUiiAEKB1JlYWRTZXQSDAoEcm9sZRgBIAEoCRI3CgVmaWxlcxgCIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBINCgVieXRlcxgDIAEoAxIYChBlc3RpbWF0ZWRfdG9rZW5zGAQgASgDEg0KBWZsYWdzGAUgAygJIlwKCldvcmtzdHJlYW0SCgoCaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEhAKCHNob3djYXNlGAMgASgJEg0KBXRpdGxlGAQgASgJEhEKCW1hZ25pdHVkZRgFIAEoCSrAAQoIUmVhZFdoZW4SGQoVUkVBRF9XSEVOX1VOU1BFQ0lGSUVEEAASFwoTUkVBRF9XSEVOX05FWFRfVU5JVBABEhoKFlJFQURfV0hFTl9BRlRFUl9SRVNVTUUQAhIgChxSRUFEX1dIRU5fTk9UX1VOVElMX1NURUVSSU5HEAMSEwoPUkVBRF9XSEVOX05FVkVSEAQSFgoSUkVBRF9XSEVOX0FUX1NUQVJUEAUSFQoRUkVBRF9XSEVOX1VOS05PV04QBkJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Jlc2VhcmNoLWRlc2svdjEvc2hhcmVkO3NoYXJlZF92MWIGcHJvdG8z", [file_research_desk_v1_shared_evidence]);
+  fileDesc("CihyZXNlYXJjaC1kZXNrL3YxL3NoYXJlZC9jb21taXNzaW9uLnByb3RvEh52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQiMgoMTmV2ZXJTdGFydGVkEhIKCmFzc2VydGFibGUYASABKAgSDgoGcmVhc29uGAIgASgJIpgBCgxFbnRyeVJlYWRpbmcSNgoEd2hlbhgBIAEoDjIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5SZWFkV2hlbhIPCgdtZXNzYWdlGAIgASgJEj8KCnJlYWRfc2luY2UYAyABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUiiAEKB1JlYWRTZXQSDAoEcm9sZRgBIAEoCRI3CgVmaWxlcxgCIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBINCgVieXRlcxgDIAEoAxIYChBlc3RpbWF0ZWRfdG9rZW5zGAQgASgDEg0KBWZsYWdzGAUgAygJIr4BCgpXb3Jrc3RyZWFtEgoKAmlkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIQCghzaG93Y2FzZRgDIAEoCRINCgV0aXRsZRgEIAEoCRIRCgltYWduaXR1ZGUYBSABKAkSDQoFc2hhcGUYBiABKAkSEQoJbmV4dF9tb3ZlGAcgASgJEgsKA3doeRgIIAEoCRIOCgZiZWhpbmQYCSABKAgSEQoJbmVlZGVkX2J5GAogASgJEg4KBmZpbmlzaBgLIAEoCSrAAQoIUmVhZFdoZW4SGQoVUkVBRF9XSEVOX1VOU1BFQ0lGSUVEEAASFwoTUkVBRF9XSEVOX05FWFRfVU5JVBABEhoKFlJFQURfV0hFTl9BRlRFUl9SRVNVTUUQAhIgChxSRUFEX1dIRU5fTk9UX1VOVElMX1NURUVSSU5HEAMSEwoPUkVBRF9XSEVOX05FVkVSEAQSFgoSUkVBRF9XSEVOX0FUX1NUQVJUEAUSFQoRUkVBRF9XSEVOX1VOS05PV04QBkJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Jlc2VhcmNoLWRlc2svdjEvc2hhcmVkO3NoYXJlZF92MWIGcHJvdG8z", [file_research_desk_v1_shared_evidence]);
 
 /**
  * NeverStarted is whether a commission the desk classes unknown may be
@@ -134,6 +134,8 @@ export type Workstream = Message<"vrooli.research_desk.v1.shared.Workstream"> & 
   id: string;
 
   /**
+   * open, active, landed, proposed, paused, declined or retired.
+   *
    * @generated from field: string status = 2;
    */
   status: string;
@@ -144,18 +146,60 @@ export type Workstream = Message<"vrooli.research_desk.v1.shared.Workstream"> & 
   showcase: string;
 
   /**
-   * The row's destination: what the workstream lands.
+   * The workstream's title: what it lands.
    *
    * @generated from field: string title = 4;
    */
   title: string;
 
   /**
-   * The row's magnitude, e.g. "60–120 agent-hours".
+   * Its size, e.g. "60–120 agent-hours".
    *
    * @generated from field: string magnitude = 5;
    */
   magnitude: string;
+
+  /**
+   * climb, reach, answer, run or define.
+   *
+   * @generated from field: string shape = 6;
+   */
+  shape: string;
+
+  /**
+   * The model's next move (measure, fix, push, …); empty when none.
+   *
+   * @generated from field: string next_move = 7;
+   */
+  nextMove: string;
+
+  /**
+   * Why the rule chose that move.
+   *
+   * @generated from field: string why = 8;
+   */
+  why: string;
+
+  /**
+   * Whether the model's pace says it is behind its needed-by date.
+   *
+   * @generated from field: bool behind = 9;
+   */
+  behind: boolean;
+
+  /**
+   * The date it is needed by (YYYY-MM-DD); empty when none is set.
+   *
+   * @generated from field: string needed_by = 10;
+   */
+  neededBy: string;
+
+  /**
+   * Its finish state: open, finished, watching, handed-over or n/a.
+   *
+   * @generated from field: string finish = 11;
+   */
+  finish: string;
 };
 
 /**

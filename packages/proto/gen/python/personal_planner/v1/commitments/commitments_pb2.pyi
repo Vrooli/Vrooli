@@ -70,6 +70,18 @@ class ListCommitmentsResponse(_message.Message):
     commitments: _containers.RepeatedCompositeFieldContainer[Commitment]
     def __init__(self, commitments: _Optional[_Iterable[_Union[Commitment, _Mapping]]] = ...) -> None: ...
 
+class ListCommitmentRevisionsRequest(_message.Message):
+    __slots__ = ("commitment_id",)
+    COMMITMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    commitment_id: str
+    def __init__(self, commitment_id: _Optional[str] = ...) -> None: ...
+
+class ListCommitmentRevisionsResponse(_message.Message):
+    __slots__ = ("revisions",)
+    REVISIONS_FIELD_NUMBER: _ClassVar[int]
+    revisions: _containers.RepeatedCompositeFieldContainer[CommitmentRevision]
+    def __init__(self, revisions: _Optional[_Iterable[_Union[CommitmentRevision, _Mapping]]] = ...) -> None: ...
+
 class CreateCommitmentRequest(_message.Message):
     __slots__ = ("result", "definition_of_done", "promised_boundary", "timezone", "beneficiary", "assumptions", "scope_exclusions", "state")
     RESULT_FIELD_NUMBER: _ClassVar[int]

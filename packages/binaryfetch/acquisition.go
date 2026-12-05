@@ -75,6 +75,16 @@ type ComposeStep struct {
 	IndexURL         string   `json:"index_url,omitempty"`
 	ExtraIndexURLs   []string `json:"extra_index_url,omitempty"`
 	AllowSDists      bool     `json:"allow_sdists,omitempty"`
+	// ModuleOnly omits installed wheel scripts. The service invokes Python modules.
+	ModuleOnly bool `json:"module_only,omitempty"`
+}
+
+// ArchiveTarget converts a URL compose step to a tree fetch with its declared bounds.
+func (s ComposeStep) ArchiveTarget() Target {
+	return Target{
+		URL: s.URL, SHA256: s.SHA256, Archive: s.Archive,
+		DownloadBytes: s.DownloadBytes, MaxExpandedBytes: s.MaxExpandedBytes, MaxEntries: s.MaxEntries,
+	}
 }
 
 // AcquisitionAuth names an existing credential. Values and arbitrary headers are never declared.
@@ -285,7 +295,7 @@ func (a Acquisition) validate(candidate bool) error {
 				}
 			}
 		}
-		if target.Archive != "" && target.Archive != "tar.gz" && target.Archive != "tar.bz2" && target.Archive != "tar.zst" && target.Archive != "tar.xz" && target.Archive != "zip" && target.Archive != "none" {
+		if target.Archive != "" && target.Archive != "tar.gz" && target.Archive != "tar.bz2" && target.Archive != "tar.zst" && target.Archive != "tar.xz" && target.Archive != SingleZstdFile && target.Archive != "zip" && target.Archive != "none" {
 			return fmt.Errorf("acquisition target %d: archive %q is invalid", index, target.Archive)
 		}
 		if target.Layout != "" && target.Layout != "file" && target.Layout != "dir" {
@@ -299,6 +309,11 @@ func (a Acquisition) validate(candidate bool) error {
 		}
 		if (target.MaxExpandedBytes > 0 || target.MaxEntries > 0) && (kind != "url" || target.Archive == "" || target.Archive == "none" || target.DownloadBytes <= 0 || target.MaxExpandedBytes <= 0 || target.MaxEntries <= 0) {
 			return fmt.Errorf("acquisition target %d: archive bounds require URL archive, exact download_bytes, max_expanded_bytes and max_entries", index)
+		}
+		if target.Archive == SingleZstdFile && (kind != "url" || target.Layout != "file" ||
+			target.BinPath != "" || !isDigest(target.SHA256) || !isDigest(target.ArtifactSHA256) ||
+			target.DownloadBytes <= 0 || target.MaxExpandedBytes <= 0 || target.MaxEntries != 1) {
+			return fmt.Errorf("acquisition target %d: zstd-file requires file layout, both digests, exact input and output sizes, one entry, and no bin_path", index)
 		}
 		if target.DownloadBytes > 0 && kind != "url" {
 			return fmt.Errorf("acquisition target %d: download_bytes is supported only for URL artifacts", index)
@@ -338,6 +353,9 @@ func (s ComposeStep) Validate() error {
 	}
 	if (s.DownloadBytes != 0 || s.MaxExpandedBytes != 0 || s.MaxEntries != 0) && (s.DownloadBytes <= 0 || s.MaxExpandedBytes <= 0 || s.MaxEntries <= 0) {
 		return errors.New("compose step capacity limits require positive download_bytes, max_expanded_bytes, and max_entries together")
+	}
+	if s.ModuleOnly && strings.ToLower(strings.TrimSpace(s.Kind)) != "python-wheels" {
+		return errors.New("module_only requires a python-wheels compose step")
 	}
 	switch strings.ToLower(strings.TrimSpace(s.Kind)) {
 	case "url":

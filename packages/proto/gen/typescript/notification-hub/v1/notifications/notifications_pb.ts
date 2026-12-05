@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file notification-hub/v1/notifications/notifications.proto.
  */
 export const file_notification_hub_v1_notifications_notifications: GenFile = /*@__PURE__*/
-  fileDesc("CjVub3RpZmljYXRpb24taHViL3YxL25vdGlmaWNhdGlvbnMvbm90aWZpY2F0aW9ucy5wcm90bxIodnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucyLsAQoLU2VuZFJlcXVlc3QSDQoFdGl0bGUYASABKAkSDAoEYm9keRgCIAEoCRIPCgd1cmdlbmN5GAMgASgJEhkKEXNlbnNpdGl2aXR5X2xhYmVsGAQgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCRISCgpkZWR1cGVfa2V5GAYgASgJEh0KFWRlZHVwZV93aW5kb3dfc2Vjb25kcxgHIAEoBRIUCgxzY2hlZHVsZWRfYXQYCCABKAkSHQoVZGlnZXN0X3dpbmRvd19zZWNvbmRzGAkgASgFEhMKC2NvbnRleHRfdXJsGAogASgJIlUKDFNlbmRSZXNwb25zZRJFCgxub3RpZmljYXRpb24YASABKAsyLy52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5zaGFyZWQuTm90aWZpY2F0aW9uIiYKDFJlbGF5UmVxdWVzdBIWCg5wYXlsb2FkX2Jhc2U2NBgBIAEoCSJWCg1SZWxheVJlc3BvbnNlEkUKDG5vdGlmaWNhdGlvbhgBIAEoCzIvLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5Ob3RpZmljYXRpb24iGAoKR2V0UmVxdWVzdBIKCgJpZBgBIAEoCSK9AQoLR2V0UmVzcG9uc2USRQoMbm90aWZpY2F0aW9uGAEgASgLMi8udnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEuc2hhcmVkLk5vdGlmaWNhdGlvbhJECghyZWNlaXB0cxgCIAMoCzIyLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5EZWxpdmVyeVJlY2VpcHQSIQoZbmF0aXZlX2NvbnNlbnRfcmV2aWV3X3VybBgDIAEoCSIcCgtMaXN0UmVxdWVzdBINCgVsaW1pdBgBIAEoBSJWCgxMaXN0UmVzcG9uc2USRgoNbm90aWZpY2F0aW9ucxgBIAMoCzIvLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5Ob3RpZmljYXRpb24y8gMKFE5vdGlmaWNhdGlvbnNTZXJ2aWNlEnUKBFNlbmQSNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLlNlbmRSZXF1ZXN0GjYudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5TZW5kUmVzcG9uc2USeAoFUmVsYXkSNi52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLlJlbGF5UmVxdWVzdBo3LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLm5vdGlmaWNhdGlvbnMuUmVsYXlSZXNwb25zZRJyCgNHZXQSNC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkdldFJlcXVlc3QaNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkdldFJlc3BvbnNlEnUKBExpc3QSNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkxpc3RSZXF1ZXN0GjYudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5MaXN0UmVzcG9uc2VCY1phZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9ub3RpZmljYXRpb24taHViL3YxL25vdGlmaWNhdGlvbnM7bm90aWZpY2F0aW9uc192MWIGcHJvdG8z", [file_notification_hub_v1_shared_types]);
+  fileDesc("CjVub3RpZmljYXRpb24taHViL3YxL25vdGlmaWNhdGlvbnMvbm90aWZpY2F0aW9ucy5wcm90bxIodnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucyLsAQoLU2VuZFJlcXVlc3QSDQoFdGl0bGUYASABKAkSDAoEYm9keRgCIAEoCRIPCgd1cmdlbmN5GAMgASgJEhkKEXNlbnNpdGl2aXR5X2xhYmVsGAQgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCRISCgpkZWR1cGVfa2V5GAYgASgJEh0KFWRlZHVwZV93aW5kb3dfc2Vjb25kcxgHIAEoBRIUCgxzY2hlZHVsZWRfYXQYCCABKAkSHQoVZGlnZXN0X3dpbmRvd19zZWNvbmRzGAkgASgFEhMKC2NvbnRleHRfdXJsGAogASgJIlUKDFNlbmRSZXNwb25zZRJFCgxub3RpZmljYXRpb24YASABKAsyLy52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5zaGFyZWQuTm90aWZpY2F0aW9uIpwBChFTZW5kU2NvcGVkUmVxdWVzdBIaChJleHBlY3RlZF9yZWNpcGllbnQYASABKAkSRQoGbm90aWNlGAIgASgLMjUudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5TZW5kUmVxdWVzdBIQCghjYXRlZ29yeRgDIAEoCRISCgpleHBpcmVzX2F0GAQgASgJIiYKDFJlbGF5UmVxdWVzdBIWCg5wYXlsb2FkX2Jhc2U2NBgBIAEoCSJWCg1SZWxheVJlc3BvbnNlEkUKDG5vdGlmaWNhdGlvbhgBIAEoCzIvLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5Ob3RpZmljYXRpb24iGAoKR2V0UmVxdWVzdBIKCgJpZBgBIAEoCSK9AQoLR2V0UmVzcG9uc2USRQoMbm90aWZpY2F0aW9uGAEgASgLMi8udnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEuc2hhcmVkLk5vdGlmaWNhdGlvbhJECghyZWNlaXB0cxgCIAMoCzIyLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5EZWxpdmVyeVJlY2VpcHQSIQoZbmF0aXZlX2NvbnNlbnRfcmV2aWV3X3VybBgDIAEoCSIcCgtMaXN0UmVxdWVzdBINCgVsaW1pdBgBIAEoBSJWCgxMaXN0UmVzcG9uc2USRgoNbm90aWZpY2F0aW9ucxgBIAMoCzIvLnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLnNoYXJlZC5Ob3RpZmljYXRpb24y9gQKFE5vdGlmaWNhdGlvbnNTZXJ2aWNlEnUKBFNlbmQSNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLlNlbmRSZXF1ZXN0GjYudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5TZW5kUmVzcG9uc2USgQEKClNlbmRTY29wZWQSOy52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLlNlbmRTY29wZWRSZXF1ZXN0GjYudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5TZW5kUmVzcG9uc2USeAoFUmVsYXkSNi52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLlJlbGF5UmVxdWVzdBo3LnZyb29saS5ub3RpZmljYXRpb25faHViLnYxLm5vdGlmaWNhdGlvbnMuUmVsYXlSZXNwb25zZRJyCgNHZXQSNC52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkdldFJlcXVlc3QaNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkdldFJlc3BvbnNlEnUKBExpc3QSNS52cm9vbGkubm90aWZpY2F0aW9uX2h1Yi52MS5ub3RpZmljYXRpb25zLkxpc3RSZXF1ZXN0GjYudnJvb2xpLm5vdGlmaWNhdGlvbl9odWIudjEubm90aWZpY2F0aW9ucy5MaXN0UmVzcG9uc2VCY1phZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9ub3RpZmljYXRpb24taHViL3YxL25vdGlmaWNhdGlvbnM7bm90aWZpY2F0aW9uc192MWIGcHJvdG8z", [file_notification_hub_v1_shared_types]);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.SendRequest
@@ -97,6 +97,43 @@ export const SendResponseSchema: GenMessage<SendResponse> = /*@__PURE__*/
   messageDesc(file_notification_hub_v1_notifications_notifications, 1);
 
 /**
+ * @generated from message vrooli.notification_hub.v1.notifications.SendScopedRequest
+ */
+export type SendScopedRequest = Message<"vrooli.notification_hub.v1.notifications.SendScopedRequest"> & {
+  /**
+   * This is an assertion against the Hub's configured recipient. The Hub
+   * refuses a mismatch before persisting or delivering anything.
+   *
+   * @generated from field: string expected_recipient = 1;
+   */
+  expectedRecipient: string;
+
+  /**
+   * @generated from field: vrooli.notification_hub.v1.notifications.SendRequest notice = 2;
+   */
+  notice?: SendRequest | undefined;
+
+  /**
+   * @generated from field: string category = 3;
+   */
+  category: string;
+
+  /**
+   * Last instant at which the notice remains relevant, in RFC3339.
+   *
+   * @generated from field: string expires_at = 4;
+   */
+  expiresAt: string;
+};
+
+/**
+ * Describes the message vrooli.notification_hub.v1.notifications.SendScopedRequest.
+ * Use `create(SendScopedRequestSchema)` to create a new message.
+ */
+export const SendScopedRequestSchema: GenMessage<SendScopedRequest> = /*@__PURE__*/
+  messageDesc(file_notification_hub_v1_notifications_notifications, 2);
+
+/**
  * @generated from message vrooli.notification_hub.v1.notifications.RelayRequest
  */
 export type RelayRequest = Message<"vrooli.notification_hub.v1.notifications.RelayRequest"> & {
@@ -111,7 +148,7 @@ export type RelayRequest = Message<"vrooli.notification_hub.v1.notifications.Rel
  * Use `create(RelayRequestSchema)` to create a new message.
  */
 export const RelayRequestSchema: GenMessage<RelayRequest> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 2);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 3);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.RelayResponse
@@ -128,7 +165,7 @@ export type RelayResponse = Message<"vrooli.notification_hub.v1.notifications.Re
  * Use `create(RelayResponseSchema)` to create a new message.
  */
 export const RelayResponseSchema: GenMessage<RelayResponse> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 3);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 4);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.GetRequest
@@ -145,7 +182,7 @@ export type GetRequest = Message<"vrooli.notification_hub.v1.notifications.GetRe
  * Use `create(GetRequestSchema)` to create a new message.
  */
 export const GetRequestSchema: GenMessage<GetRequest> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 4);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 5);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.GetResponse
@@ -176,7 +213,7 @@ export type GetResponse = Message<"vrooli.notification_hub.v1.notifications.GetR
  * Use `create(GetResponseSchema)` to create a new message.
  */
 export const GetResponseSchema: GenMessage<GetResponse> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 5);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 6);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.ListRequest
@@ -193,7 +230,7 @@ export type ListRequest = Message<"vrooli.notification_hub.v1.notifications.List
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 6);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 7);
 
 /**
  * @generated from message vrooli.notification_hub.v1.notifications.ListResponse
@@ -210,7 +247,7 @@ export type ListResponse = Message<"vrooli.notification_hub.v1.notifications.Lis
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_notification_hub_v1_notifications_notifications, 7);
+  messageDesc(file_notification_hub_v1_notifications_notifications, 8);
 
 /**
  * @generated from service vrooli.notification_hub.v1.notifications.NotificationsService
@@ -222,6 +259,14 @@ export const NotificationsService: GenService<{
   send: {
     methodKind: "unary";
     input: typeof SendRequestSchema;
+    output: typeof SendResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.notification_hub.v1.notifications.NotificationsService.SendScoped
+   */
+  sendScoped: {
+    methodKind: "unary";
+    input: typeof SendScopedRequestSchema;
     output: typeof SendResponseSchema;
   },
   /**

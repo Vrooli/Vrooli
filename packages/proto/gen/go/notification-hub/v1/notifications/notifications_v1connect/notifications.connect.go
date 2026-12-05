@@ -36,6 +36,9 @@ const (
 	// NotificationsServiceSendProcedure is the fully-qualified name of the NotificationsService's Send
 	// RPC.
 	NotificationsServiceSendProcedure = "/vrooli.notification_hub.v1.notifications.NotificationsService/Send"
+	// NotificationsServiceSendScopedProcedure is the fully-qualified name of the NotificationsService's
+	// SendScoped RPC.
+	NotificationsServiceSendScopedProcedure = "/vrooli.notification_hub.v1.notifications.NotificationsService/SendScoped"
 	// NotificationsServiceRelayProcedure is the fully-qualified name of the NotificationsService's
 	// Relay RPC.
 	NotificationsServiceRelayProcedure = "/vrooli.notification_hub.v1.notifications.NotificationsService/Relay"
@@ -51,6 +54,7 @@ const (
 // vrooli.notification_hub.v1.notifications.NotificationsService service.
 type NotificationsServiceClient interface {
 	Send(context.Context, *connect.Request[notifications.SendRequest]) (*connect.Response[notifications.SendResponse], error)
+	SendScoped(context.Context, *connect.Request[notifications.SendScopedRequest]) (*connect.Response[notifications.SendResponse], error)
 	Relay(context.Context, *connect.Request[notifications.RelayRequest]) (*connect.Response[notifications.RelayResponse], error)
 	Get(context.Context, *connect.Request[notifications.GetRequest]) (*connect.Response[notifications.GetResponse], error)
 	List(context.Context, *connect.Request[notifications.ListRequest]) (*connect.Response[notifications.ListResponse], error)
@@ -72,6 +76,12 @@ func NewNotificationsServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+NotificationsServiceSendProcedure,
 			connect.WithSchema(notificationsServiceMethods.ByName("Send")),
+			connect.WithClientOptions(opts...),
+		),
+		sendScoped: connect.NewClient[notifications.SendScopedRequest, notifications.SendResponse](
+			httpClient,
+			baseURL+NotificationsServiceSendScopedProcedure,
+			connect.WithSchema(notificationsServiceMethods.ByName("SendScoped")),
 			connect.WithClientOptions(opts...),
 		),
 		relay: connect.NewClient[notifications.RelayRequest, notifications.RelayResponse](
@@ -97,15 +107,21 @@ func NewNotificationsServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // notificationsServiceClient implements NotificationsServiceClient.
 type notificationsServiceClient struct {
-	send  *connect.Client[notifications.SendRequest, notifications.SendResponse]
-	relay *connect.Client[notifications.RelayRequest, notifications.RelayResponse]
-	get   *connect.Client[notifications.GetRequest, notifications.GetResponse]
-	list  *connect.Client[notifications.ListRequest, notifications.ListResponse]
+	send       *connect.Client[notifications.SendRequest, notifications.SendResponse]
+	sendScoped *connect.Client[notifications.SendScopedRequest, notifications.SendResponse]
+	relay      *connect.Client[notifications.RelayRequest, notifications.RelayResponse]
+	get        *connect.Client[notifications.GetRequest, notifications.GetResponse]
+	list       *connect.Client[notifications.ListRequest, notifications.ListResponse]
 }
 
 // Send calls vrooli.notification_hub.v1.notifications.NotificationsService.Send.
 func (c *notificationsServiceClient) Send(ctx context.Context, req *connect.Request[notifications.SendRequest]) (*connect.Response[notifications.SendResponse], error) {
 	return c.send.CallUnary(ctx, req)
+}
+
+// SendScoped calls vrooli.notification_hub.v1.notifications.NotificationsService.SendScoped.
+func (c *notificationsServiceClient) SendScoped(ctx context.Context, req *connect.Request[notifications.SendScopedRequest]) (*connect.Response[notifications.SendResponse], error) {
+	return c.sendScoped.CallUnary(ctx, req)
 }
 
 // Relay calls vrooli.notification_hub.v1.notifications.NotificationsService.Relay.
@@ -127,6 +143,7 @@ func (c *notificationsServiceClient) List(ctx context.Context, req *connect.Requ
 // vrooli.notification_hub.v1.notifications.NotificationsService service.
 type NotificationsServiceHandler interface {
 	Send(context.Context, *connect.Request[notifications.SendRequest]) (*connect.Response[notifications.SendResponse], error)
+	SendScoped(context.Context, *connect.Request[notifications.SendScopedRequest]) (*connect.Response[notifications.SendResponse], error)
 	Relay(context.Context, *connect.Request[notifications.RelayRequest]) (*connect.Response[notifications.RelayResponse], error)
 	Get(context.Context, *connect.Request[notifications.GetRequest]) (*connect.Response[notifications.GetResponse], error)
 	List(context.Context, *connect.Request[notifications.ListRequest]) (*connect.Response[notifications.ListResponse], error)
@@ -143,6 +160,12 @@ func NewNotificationsServiceHandler(svc NotificationsServiceHandler, opts ...con
 		NotificationsServiceSendProcedure,
 		svc.Send,
 		connect.WithSchema(notificationsServiceMethods.ByName("Send")),
+		connect.WithHandlerOptions(opts...),
+	)
+	notificationsServiceSendScopedHandler := connect.NewUnaryHandler(
+		NotificationsServiceSendScopedProcedure,
+		svc.SendScoped,
+		connect.WithSchema(notificationsServiceMethods.ByName("SendScoped")),
 		connect.WithHandlerOptions(opts...),
 	)
 	notificationsServiceRelayHandler := connect.NewUnaryHandler(
@@ -167,6 +190,8 @@ func NewNotificationsServiceHandler(svc NotificationsServiceHandler, opts ...con
 		switch r.URL.Path {
 		case NotificationsServiceSendProcedure:
 			notificationsServiceSendHandler.ServeHTTP(w, r)
+		case NotificationsServiceSendScopedProcedure:
+			notificationsServiceSendScopedHandler.ServeHTTP(w, r)
 		case NotificationsServiceRelayProcedure:
 			notificationsServiceRelayHandler.ServeHTTP(w, r)
 		case NotificationsServiceGetProcedure:
@@ -184,6 +209,10 @@ type UnimplementedNotificationsServiceHandler struct{}
 
 func (UnimplementedNotificationsServiceHandler) Send(context.Context, *connect.Request[notifications.SendRequest]) (*connect.Response[notifications.SendResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.notifications.NotificationsService.Send is not implemented"))
+}
+
+func (UnimplementedNotificationsServiceHandler) SendScoped(context.Context, *connect.Request[notifications.SendScopedRequest]) (*connect.Response[notifications.SendResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.notifications.NotificationsService.SendScoped is not implemented"))
 }
 
 func (UnimplementedNotificationsServiceHandler) Relay(context.Context, *connect.Request[notifications.RelayRequest]) (*connect.Response[notifications.RelayResponse], error) {

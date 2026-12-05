@@ -45,14 +45,22 @@ const (
 )
 
 type RetargetPlan struct {
-	Role           string                `json:"role"`
-	Old            EmbeddingMetadata     `json:"old"`
-	New            EmbeddingMetadata     `json:"new"`
-	Compatibility  RetargetCompatibility `json:"compatibility"`
-	RequiredAction string                `json:"required_action"`
-	ApplySafety    string                `json:"apply_safety_status"`
-	AffectedStores []string              `json:"affected_stores,omitempty"`
-	StoreDetails   []EmbeddingStore      `json:"affected_store_details,omitempty"`
+	Role            string                `json:"role"`
+	Old             EmbeddingMetadata     `json:"old"`
+	New             EmbeddingMetadata     `json:"new"`
+	Compatibility   RetargetCompatibility `json:"compatibility"`
+	RequiredAction  string                `json:"required_action"`
+	ApplySafety     string                `json:"apply_safety_status"`
+	AffectedStores  []string              `json:"affected_stores,omitempty"`
+	StoreDetails    []EmbeddingStore      `json:"affected_store_details,omitempty"`
+	ProjectionReuse *ProjectionReuseCheck `json:"projection_reuse,omitempty"`
+}
+
+// ProjectionReuseCheck describes recipe compatibility for a vector-only replay.
+// A positive result still requires the owner to verify its stored vectors.
+type ProjectionReuseCheck struct {
+	Compatible bool   `json:"compatible"`
+	Reason     string `json:"reason"`
 }
 
 func PlanEmbeddingRetarget(oldMeta, newMeta EmbeddingMetadata, stores []string) RetargetPlan {
@@ -82,8 +90,50 @@ func PlanEmbeddingRetarget(oldMeta, newMeta EmbeddingMetadata, stores []string) 
 	default:
 		plan.Compatibility = RetargetIncompatibleShape
 		plan.RequiredAction = "create shadow storage with the new dimensions, reembed, validate, then cut over"
+		plan.ProjectionReuse = checkProjectionReuse(plan.Old, plan.New)
 	}
 	return plan
+}
+
+func checkProjectionReuse(old, next EmbeddingMetadata) *ProjectionReuseCheck {
+	target, err := EmbeddingRecipeFromCanonical([]byte(next.RecipeCanonical), next.RecipeID)
+	if err != nil {
+		return nil
+	}
+	destination, _ := target.Input()
+	if destination.Projection != CenteredPrefix768Projection {
+		return nil
+	}
+	refuse := func(reason string) *ProjectionReuseCheck {
+		return &ProjectionReuseCheck{Reason: reason}
+	}
+	original, err := EmbeddingRecipeFromCanonical([]byte(old.RecipeCanonical), old.RecipeID)
+	if err != nil {
+		return refuse("source generation lacks a verified canonical recipe")
+	}
+	source, _ := original.Input()
+	if old.Role == "" || old.Role != next.Role || old.PolicySchemaVersion != next.PolicySchemaVersion ||
+		old.Model != source.ModelID || next.Model != destination.ModelID ||
+		old.Dimensions != source.Dimensions || next.Dimensions != destination.Dimensions {
+		return refuse("generation metadata differs from the canonical recipe or role")
+	}
+	if source.Dimensions != 768 || (source.Projection != "" && source.Projection != "none") ||
+		destination.Dimensions < 2 || destination.Dimensions >= 768 || source.OutputDType != "float32" ||
+		(source.OutputQuantization != "" && source.OutputQuantization != "none") {
+		return refuse("projection requires unprojected and unquantized 768-coordinate float32 source vectors")
+	}
+	for _, value := range []string{source.TokenizerRevision, source.RuntimeBuild, source.Precision, source.Pooling,
+		source.Normalization, source.Truncation, source.ChunkerVersion, source.ComposerVersion} {
+		switch strings.ToLower(value) {
+		case "", "unknown", "unverified", "qualification-pending":
+			return refuse("source encoding recipe contains unresolved evidence")
+		}
+	}
+	source.Dimensions, source.Projection = destination.Dimensions, destination.Projection
+	if source != destination {
+		return refuse("encoding recipes differ beyond projection and dimensions")
+	}
+	return &ProjectionReuseCheck{Compatible: true, Reason: "recipes match apart from projection and dimensions; verify stored vector provenance before a shadow replay"}
 }
 
 func PlanEmbeddingRetargetForStores(oldMeta, newMeta EmbeddingMetadata, stores []EmbeddingStore) RetargetPlan {

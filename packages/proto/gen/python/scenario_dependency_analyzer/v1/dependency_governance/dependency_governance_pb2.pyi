@@ -63,18 +63,20 @@ class InstallDependencyResponse(_message.Message):
     def __init__(self, installed: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., verdict: _Optional[str] = ..., blocked: _Optional[bool] = ..., command: _Optional[str] = ..., package_manager: _Optional[str] = ..., manifest_path: _Optional[str] = ..., message: _Optional[str] = ..., next_steps: _Optional[_Iterable[str]] = ..., security_notes: _Optional[_Iterable[str]] = ..., guidance: _Optional[str] = ..., source_updated: _Optional[bool] = ...) -> None: ...
 
 class RemoveDependencyRequest(_message.Message):
-    __slots__ = ("scenario", "surface", "ecosystem", "package_names", "apply")
+    __slots__ = ("scenario", "surface", "ecosystem", "package_names", "apply", "peer_only")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     SURFACE_FIELD_NUMBER: _ClassVar[int]
     ECOSYSTEM_FIELD_NUMBER: _ClassVar[int]
     PACKAGE_NAMES_FIELD_NUMBER: _ClassVar[int]
     APPLY_FIELD_NUMBER: _ClassVar[int]
+    PEER_ONLY_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     surface: str
     ecosystem: str
     package_names: _containers.RepeatedScalarFieldContainer[str]
     apply: bool
-    def __init__(self, scenario: _Optional[str] = ..., surface: _Optional[str] = ..., ecosystem: _Optional[str] = ..., package_names: _Optional[_Iterable[str]] = ..., apply: _Optional[bool] = ...) -> None: ...
+    peer_only: bool
+    def __init__(self, scenario: _Optional[str] = ..., surface: _Optional[str] = ..., ecosystem: _Optional[str] = ..., package_names: _Optional[_Iterable[str]] = ..., apply: _Optional[bool] = ..., peer_only: _Optional[bool] = ...) -> None: ...
 
 class RemoveDependencyResponse(_message.Message):
     __slots__ = ("removed", "dry_run", "source_updated", "blocked", "verdict", "command", "package_manager", "manifest_path", "message", "next_steps", "notes")

@@ -258,26 +258,34 @@ class StateCount(_message.Message):
     def __init__(self, state: _Optional[_Union[CommissionState, str]] = ..., count: _Optional[int] = ...) -> None: ...
 
 class MissionCheck(_message.Message):
-    __slots__ = ("mode", "open", "active", "waiting_operator", "landed", "errors", "warnings", "evidence", "workstreams")
+    __slots__ = ("mode", "open", "active", "landed", "errors", "warnings", "evidence", "workstreams", "behind", "finished", "model_ok", "status_at", "open_hours")
     MODE_FIELD_NUMBER: _ClassVar[int]
     OPEN_FIELD_NUMBER: _ClassVar[int]
     ACTIVE_FIELD_NUMBER: _ClassVar[int]
-    WAITING_OPERATOR_FIELD_NUMBER: _ClassVar[int]
     LANDED_FIELD_NUMBER: _ClassVar[int]
     ERRORS_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
     EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     WORKSTREAMS_FIELD_NUMBER: _ClassVar[int]
+    BEHIND_FIELD_NUMBER: _ClassVar[int]
+    FINISHED_FIELD_NUMBER: _ClassVar[int]
+    MODEL_OK_FIELD_NUMBER: _ClassVar[int]
+    STATUS_AT_FIELD_NUMBER: _ClassVar[int]
+    OPEN_HOURS_FIELD_NUMBER: _ClassVar[int]
     mode: str
     open: int
     active: int
-    waiting_operator: int
     landed: int
     errors: _containers.RepeatedScalarFieldContainer[str]
     warnings: _containers.RepeatedScalarFieldContainer[str]
     evidence: _evidence_pb2.Evidence
     workstreams: _containers.RepeatedCompositeFieldContainer[_commission_pb2.Workstream]
-    def __init__(self, mode: _Optional[str] = ..., open: _Optional[int] = ..., active: _Optional[int] = ..., waiting_operator: _Optional[int] = ..., landed: _Optional[int] = ..., errors: _Optional[_Iterable[str]] = ..., warnings: _Optional[_Iterable[str]] = ..., evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., workstreams: _Optional[_Iterable[_Union[_commission_pb2.Workstream, _Mapping]]] = ...) -> None: ...
+    behind: int
+    finished: int
+    model_ok: bool
+    status_at: str
+    open_hours: float
+    def __init__(self, mode: _Optional[str] = ..., open: _Optional[int] = ..., active: _Optional[int] = ..., landed: _Optional[int] = ..., errors: _Optional[_Iterable[str]] = ..., warnings: _Optional[_Iterable[str]] = ..., evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., workstreams: _Optional[_Iterable[_Union[_commission_pb2.Workstream, _Mapping]]] = ..., behind: _Optional[int] = ..., finished: _Optional[int] = ..., model_ok: _Optional[bool] = ..., status_at: _Optional[str] = ..., open_hours: _Optional[float] = ...) -> None: ...
 
 class ResearchWrite(_message.Message):
     __slots__ = ("at", "commission_id", "commission_state", "note", "topic")
@@ -302,7 +310,7 @@ class ReviewTouch(_message.Message):
     def __init__(self, review_id: _Optional[str] = ..., file: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ...) -> None: ...
 
 class TopicSummary(_message.Message):
-    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "halted_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files", "landed_10d", "last_landed_at")
+    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "halted_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files")
     TOPIC_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -316,8 +324,6 @@ class TopicSummary(_message.Message):
     LAST_RESEARCH_WRITE_FIELD_NUMBER: _ClassVar[int]
     LAST_REVIEW_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_FILES_FIELD_NUMBER: _ClassVar[int]
-    LANDED_10D_FIELD_NUMBER: _ClassVar[int]
-    LAST_LANDED_AT_FIELD_NUMBER: _ClassVar[int]
     topic: str
     title: _evidence_pb2.DerivedText
     commission_ids: _containers.RepeatedScalarFieldContainer[str]
@@ -331,9 +337,7 @@ class TopicSummary(_message.Message):
     last_research_write: ResearchWrite
     last_review: ReviewTouch
     workspace_files: TopicWorkspaceFiles
-    landed_10d: int
-    last_landed_at: str
-    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., halted_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ..., landed_10d: _Optional[int] = ..., last_landed_at: _Optional[str] = ...) -> None: ...
+    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., halted_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ...) -> None: ...
 
 class TopicOptionalFile(_message.Message):
     __slots__ = ("file", "evidence")

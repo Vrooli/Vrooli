@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "treasury",
-  "input_digest": "sha256:b04555d9495e65eb12745b97a80383c9749fb4936953bcfeab1f74bea3e5efb9",
+  "input_digest": "sha256:1481a29942079e5713817854102db9bd73f69b85de20e000be7183c8968a3a32",
   "input_files": [
     "schemas/money-ledger/v1/ingest/ingest.proto",
     "schemas/money-ledger/v1/shared/ledger_types.proto",

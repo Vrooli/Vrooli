@@ -216,6 +216,8 @@ message ConversationSearchCoverage {
   string source_checkpoint = 10;
   uint64 orphan_documents = 11;
   uint64 freshness_lag_ms = 12;
+  // Visible prose and quoted prose eligible for embeddings. Absent if unmeasured.
+  optional uint64 semantic_eligible_documents = 13;
 }
 
 message ConversationSearchDegradation {

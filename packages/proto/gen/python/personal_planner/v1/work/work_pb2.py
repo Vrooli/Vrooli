@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n#personal-planner/v1/work/work.proto\x12\x1fvrooli.personal_planner.v1.work\x1a\x1fgoogle/protobuf/timestamp.proto\"\x98\x02\n\x08WorkItem\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05title\x18\x02 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x03 \x01(\tR\x0b\x64\x65scription\x12+\n\x11remaining_minutes\x18\x04 \x01(\x05R\x10remainingMinutes\x12!\n\x0csource_label\x18\x05 \x01(\tR\x0bsourceLabel\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nupdated_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tupdatedAt\"\x16\n\x14ListWorkItemsRequest\"a\n\x15ListWorkItemsResponse\x12H\n\nwork_items\x18\x01 \x03(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\tworkItems\"\x9f\x01\n\x15\x43reateWorkItemRequest\x12\x14\n\x05title\x18\x01 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x02 \x01(\tR\x0b\x64\x65scription\x12+\n\x11remaining_minutes\x18\x03 \x01(\x05R\x10remainingMinutes\x12!\n\x0csource_label\x18\x04 \x01(\tR\x0bsourceLabel\"`\n\x16\x43reateWorkItemResponse\x12\x46\n\twork_item\x18\x01 \x01(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\x08workItem\"$\n\x12GetWorkItemRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"]\n\x13GetWorkItemResponse\x12\x46\n\twork_item\x18\x01 \x01(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\x08workItem\"\x15\n\x13GetTodayPlanRequest\"\xbb\x01\n\x0eTodayPlanEntry\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12\x14\n\x05title\x18\x02 \x01(\tR\x05title\x12!\n\x0csource_label\x18\x03 \x01(\tR\x0bsourceLabel\x12#\n\rstart_minutes\x18\x04 \x01(\x05R\x0cstartMinutes\x12)\n\x10\x64uration_minutes\x18\x05 \x01(\x05R\x0f\x64urationMinutes\"\xed\x01\n\x14GetTodayPlanResponse\x12I\n\x07\x65ntries\x18\x01 \x03(\x0b\x32/.vrooli.personal_planner.v1.work.TodayPlanEntryR\x07\x65ntries\x12\'\n\x0fplanned_minutes\x18\x02 \x01(\x05R\x0eplannedMinutes\x12+\n\x11\x61vailable_minutes\x18\x03 \x01(\x05R\x10\x61vailableMinutes\x12\x34\n\x16\x62reathing_room_minutes\x18\x04 \x01(\x05R\x14\x62reathingRoomMinutes2\x88\x04\n\x0bWorkService\x12~\n\rListWorkItems\x12\x35.vrooli.personal_planner.v1.work.ListWorkItemsRequest\x1a\x36.vrooli.personal_planner.v1.work.ListWorkItemsResponse\x12\x81\x01\n\x0e\x43reateWorkItem\x12\x36.vrooli.personal_planner.v1.work.CreateWorkItemRequest\x1a\x37.vrooli.personal_planner.v1.work.CreateWorkItemResponse\x12x\n\x0bGetWorkItem\x12\x33.vrooli.personal_planner.v1.work.GetWorkItemRequest\x1a\x34.vrooli.personal_planner.v1.work.GetWorkItemResponse\x12{\n\x0cGetTodayPlan\x12\x34.vrooli.personal_planner.v1.work.GetTodayPlanRequest\x1a\x35.vrooli.personal_planner.v1.work.GetTodayPlanResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n#personal-planner/v1/work/work.proto\x12\x1fvrooli.personal_planner.v1.work\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x03\n\x08WorkItem\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n\x05title\x18\x02 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x03 \x01(\tR\x0b\x64\x65scription\x12+\n\x11remaining_minutes\x18\x04 \x01(\x05R\x10remainingMinutes\x12!\n\x0csource_label\x18\x05 \x01(\tR\x0bsourceLabel\x12\x39\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nupdated_at\x18\x07 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tupdatedAt\x12G\n\x06status\x18\x08 \x01(\x0e\x32/.vrooli.personal_planner.v1.work.WorkItemStatusR\x06status\x12L\n\treadiness\x18\t \x01(\x0b\x32..vrooli.personal_planner.v1.work.WorkReadinessR\treadiness\"J\n\rWorkReadiness\x12\x18\n\x07\x62locked\x18\x01 \x01(\x08R\x07\x62locked\x12\x1f\n\x0bready_after\x18\x02 \x01(\tR\nreadyAfter\"v\n\x14ListWorkItemsRequest\x12H\n\x05scope\x18\x01 \x01(\x0e\x32\x32.vrooli.personal_planner.v1.work.WorkItemListScopeR\x05scope\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\"a\n\x15ListWorkItemsResponse\x12H\n\nwork_items\x18\x01 \x03(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\tworkItems\"\xc8\x01\n\x15\x43reateWorkItemRequest\x12\x14\n\x05title\x18\x01 \x01(\tR\x05title\x12 \n\x0b\x64\x65scription\x18\x02 \x01(\tR\x0b\x64\x65scription\x12+\n\x11remaining_minutes\x18\x03 \x01(\x05R\x10remainingMinutes\x12!\n\x0csource_label\x18\x04 \x01(\tR\x0bsourceLabel\x12\'\n\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"`\n\x16\x43reateWorkItemResponse\x12\x46\n\twork_item\x18\x01 \x01(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\x08workItem\"$\n\x12GetWorkItemRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"]\n\x13GetWorkItemResponse\x12\x46\n\twork_item\x18\x01 \x01(\x0b\x32).vrooli.personal_planner.v1.work.WorkItemR\x08workItem\"\x15\n\x13GetTodayPlanRequest\"\xbb\x01\n\x0eTodayPlanEntry\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12\x14\n\x05title\x18\x02 \x01(\tR\x05title\x12!\n\x0csource_label\x18\x03 \x01(\tR\x0bsourceLabel\x12#\n\rstart_minutes\x18\x04 \x01(\x05R\x0cstartMinutes\x12)\n\x10\x64uration_minutes\x18\x05 \x01(\x05R\x0f\x64urationMinutes\"\xed\x01\n\x14GetTodayPlanResponse\x12I\n\x07\x65ntries\x18\x01 \x03(\x0b\x32/.vrooli.personal_planner.v1.work.TodayPlanEntryR\x07\x65ntries\x12\'\n\x0fplanned_minutes\x18\x02 \x01(\x05R\x0eplannedMinutes\x12+\n\x11\x61vailable_minutes\x18\x03 \x01(\x05R\x10\x61vailableMinutes\x12\x34\n\x16\x62reathing_room_minutes\x18\x04 \x01(\x05R\x14\x62reathingRoomMinutes\"}\n\x13PassivePrerequisite\x12\x14\n\x05label\x18\x01 \x01(\tR\x05label\x12)\n\x10release_earliest\x18\x02 \x01(\tR\x0freleaseEarliest\x12%\n\x0erelease_latest\x18\x03 \x01(\tR\rreleaseLatest\"\xc2\x01\n\x10WorkPrerequisite\x12\"\n\x0cwork_item_id\x18\x01 \x01(\tH\x00R\nworkItemId\x12Y\n\x0cpassive_wait\x18\x02 \x01(\x0b\x32\x34.vrooli.personal_planner.v1.work.PassivePrerequisiteH\x00R\x0bpassiveWait\x12\x1f\n\x0blag_minutes\x18\x03 \x01(\x05R\nlagMinutesB\x0e\n\x0cprerequisite\"\xa4\x01\n\x18ResolvedWorkPrerequisite\x12Q\n\ndependency\x18\x01 \x01(\x0b\x32\x31.vrooli.personal_planner.v1.work.WorkPrerequisiteR\ndependency\x12\x14\n\x05state\x18\x02 \x01(\tR\x05state\x12\x1f\n\x0breleased_at\x18\x03 \x01(\tR\nreleasedAt\"?\n\x1bGetWorkPrerequisitesRequest\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\"\xee\x01\n\x1bSetWorkPrerequisitesRequest\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12+\n\x11\x65xpected_revision\x18\x02 \x01(\x03R\x10\x65xpectedRevision\x12\'\n\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12W\n\rprerequisites\x18\x04 \x03(\x0b\x32\x31.vrooli.personal_planner.v1.work.WorkPrerequisiteR\rprerequisites\"\xb6\x01\n\x15WorkPrerequisitesView\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12\x1a\n\x08revision\x18\x02 \x01(\x03R\x08revision\x12_\n\rprerequisites\x18\x03 \x03(\x0b\x32\x39.vrooli.personal_planner.v1.work.ResolvedWorkPrerequisiteR\rprerequisites\"\x80\x02\n\rSessionPolicy\x12\x1f\n\x0b\x61llow_split\x18\x01 \x01(\x08R\nallowSplit\x12\'\n\x0fminimum_minutes\x18\x02 \x01(\x05R\x0eminimumMinutes\x12+\n\x11preferred_minutes\x18\x03 \x01(\x05R\x10preferredMinutes\x12\'\n\x0fmaximum_minutes\x18\x04 \x01(\x05R\x0emaximumMinutes\x12#\n\rsetup_minutes\x18\x05 \x01(\x05R\x0csetupMinutes\x12*\n\x11\x61llow_short_final\x18\x06 \x01(\x08R\x0f\x61llowShortFinal\"?\n\x1bGetWorkSessionPolicyRequest\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\"\xf3\x01\n\x1bSetWorkSessionPolicyRequest\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12\x30\n\x11\x65xpected_revision\x18\x02 \x01(\x03H\x01R\x10\x65xpectedRevision\x88\x01\x01\x12H\n\x06policy\x18\x03 \x01(\x0b\x32..vrooli.personal_planner.v1.work.SessionPolicyH\x00R\x06policy\x12\x16\n\x05\x63lear\x18\x04 \x01(\x08H\x00R\x05\x63learB\x08\n\x06\x63hangeB\x14\n\x12_expected_revision\"\x9d\x01\n\x15WorkSessionPolicyView\x12 \n\x0cwork_item_id\x18\x01 \x01(\tR\nworkItemId\x12\x1a\n\x08revision\x18\x02 \x01(\x03R\x08revision\x12\x46\n\x06policy\x18\x03 \x01(\x0b\x32..vrooli.personal_planner.v1.work.SessionPolicyR\x06policy*\xb6\x02\n\x0eWorkItemStatus\x12 \n\x1cWORK_ITEM_STATUS_UNSPECIFIED\x10\x00\x12\x19\n\x15WORK_ITEM_STATUS_OPEN\x10\x01\x12 \n\x1cWORK_ITEM_STATUS_IN_PROGRESS\x10\x02\x12\x1c\n\x18WORK_ITEM_STATUS_BLOCKED\x10\x03\x12\x1d\n\x19WORK_ITEM_STATUS_COMPLETE\x10\x04\x12\x1e\n\x1aWORK_ITEM_STATUS_CANCELLED\x10\x05\x12\x1d\n\x19WORK_ITEM_STATUS_ARCHIVED\x10\x06\x12#\n\x1fWORK_ITEM_STATUS_SOURCE_MANAGED\x10\x07\x12$\n WORK_ITEM_STATUS_SOURCE_RELEASED\x10\x08*~\n\x11WorkItemListScope\x12$\n WORK_ITEM_LIST_SCOPE_UNSPECIFIED\x10\x00\x12\x1f\n\x1bWORK_ITEM_LIST_SCOPE_ACTIVE\x10\x01\x12\"\n\x1eWORK_ITEM_LIST_SCOPE_COMPLETED\x10\x02\x32\xc4\x08\n\x0bWorkService\x12\x8c\x01\n\x14GetWorkPrerequisites\x12<.vrooli.personal_planner.v1.work.GetWorkPrerequisitesRequest\x1a\x36.vrooli.personal_planner.v1.work.WorkPrerequisitesView\x12\x8c\x01\n\x14SetWorkPrerequisites\x12<.vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest\x1a\x36.vrooli.personal_planner.v1.work.WorkPrerequisitesView\x12\x8c\x01\n\x14GetWorkSessionPolicy\x12<.vrooli.personal_planner.v1.work.GetWorkSessionPolicyRequest\x1a\x36.vrooli.personal_planner.v1.work.WorkSessionPolicyView\x12\x8c\x01\n\x14SetWorkSessionPolicy\x12<.vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest\x1a\x36.vrooli.personal_planner.v1.work.WorkSessionPolicyView\x12~\n\rListWorkItems\x12\x35.vrooli.personal_planner.v1.work.ListWorkItemsRequest\x1a\x36.vrooli.personal_planner.v1.work.ListWorkItemsResponse\x12\x81\x01\n\x0e\x43reateWorkItem\x12\x36.vrooli.personal_planner.v1.work.CreateWorkItemRequest\x1a\x37.vrooli.personal_planner.v1.work.CreateWorkItemResponse\x12x\n\x0bGetWorkItem\x12\x33.vrooli.personal_planner.v1.work.GetWorkItemRequest\x1a\x34.vrooli.personal_planner.v1.work.GetWorkItemResponse\x12{\n\x0cGetTodayPlan\x12\x34.vrooli.personal_planner.v1.work.GetTodayPlanRequest\x1a\x35.vrooli.personal_planner.v1.work.GetTodayPlanResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,26 +33,52 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'personal_planner.v1.work.wo
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZOgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1'
+  _globals['_WORKITEMSTATUS']._serialized_start=3434
+  _globals['_WORKITEMSTATUS']._serialized_end=3744
+  _globals['_WORKITEMLISTSCOPE']._serialized_start=3746
+  _globals['_WORKITEMLISTSCOPE']._serialized_end=3872
   _globals['_WORKITEM']._serialized_start=106
-  _globals['_WORKITEM']._serialized_end=386
-  _globals['_LISTWORKITEMSREQUEST']._serialized_start=388
-  _globals['_LISTWORKITEMSREQUEST']._serialized_end=410
-  _globals['_LISTWORKITEMSRESPONSE']._serialized_start=412
-  _globals['_LISTWORKITEMSRESPONSE']._serialized_end=509
-  _globals['_CREATEWORKITEMREQUEST']._serialized_start=512
-  _globals['_CREATEWORKITEMREQUEST']._serialized_end=671
-  _globals['_CREATEWORKITEMRESPONSE']._serialized_start=673
-  _globals['_CREATEWORKITEMRESPONSE']._serialized_end=769
-  _globals['_GETWORKITEMREQUEST']._serialized_start=771
-  _globals['_GETWORKITEMREQUEST']._serialized_end=807
-  _globals['_GETWORKITEMRESPONSE']._serialized_start=809
-  _globals['_GETWORKITEMRESPONSE']._serialized_end=902
-  _globals['_GETTODAYPLANREQUEST']._serialized_start=904
-  _globals['_GETTODAYPLANREQUEST']._serialized_end=925
-  _globals['_TODAYPLANENTRY']._serialized_start=928
-  _globals['_TODAYPLANENTRY']._serialized_end=1115
-  _globals['_GETTODAYPLANRESPONSE']._serialized_start=1118
-  _globals['_GETTODAYPLANRESPONSE']._serialized_end=1355
-  _globals['_WORKSERVICE']._serialized_start=1358
-  _globals['_WORKSERVICE']._serialized_end=1878
+  _globals['_WORKITEM']._serialized_end=537
+  _globals['_WORKREADINESS']._serialized_start=539
+  _globals['_WORKREADINESS']._serialized_end=613
+  _globals['_LISTWORKITEMSREQUEST']._serialized_start=615
+  _globals['_LISTWORKITEMSREQUEST']._serialized_end=733
+  _globals['_LISTWORKITEMSRESPONSE']._serialized_start=735
+  _globals['_LISTWORKITEMSRESPONSE']._serialized_end=832
+  _globals['_CREATEWORKITEMREQUEST']._serialized_start=835
+  _globals['_CREATEWORKITEMREQUEST']._serialized_end=1035
+  _globals['_CREATEWORKITEMRESPONSE']._serialized_start=1037
+  _globals['_CREATEWORKITEMRESPONSE']._serialized_end=1133
+  _globals['_GETWORKITEMREQUEST']._serialized_start=1135
+  _globals['_GETWORKITEMREQUEST']._serialized_end=1171
+  _globals['_GETWORKITEMRESPONSE']._serialized_start=1173
+  _globals['_GETWORKITEMRESPONSE']._serialized_end=1266
+  _globals['_GETTODAYPLANREQUEST']._serialized_start=1268
+  _globals['_GETTODAYPLANREQUEST']._serialized_end=1289
+  _globals['_TODAYPLANENTRY']._serialized_start=1292
+  _globals['_TODAYPLANENTRY']._serialized_end=1479
+  _globals['_GETTODAYPLANRESPONSE']._serialized_start=1482
+  _globals['_GETTODAYPLANRESPONSE']._serialized_end=1719
+  _globals['_PASSIVEPREREQUISITE']._serialized_start=1721
+  _globals['_PASSIVEPREREQUISITE']._serialized_end=1846
+  _globals['_WORKPREREQUISITE']._serialized_start=1849
+  _globals['_WORKPREREQUISITE']._serialized_end=2043
+  _globals['_RESOLVEDWORKPREREQUISITE']._serialized_start=2046
+  _globals['_RESOLVEDWORKPREREQUISITE']._serialized_end=2210
+  _globals['_GETWORKPREREQUISITESREQUEST']._serialized_start=2212
+  _globals['_GETWORKPREREQUISITESREQUEST']._serialized_end=2275
+  _globals['_SETWORKPREREQUISITESREQUEST']._serialized_start=2278
+  _globals['_SETWORKPREREQUISITESREQUEST']._serialized_end=2516
+  _globals['_WORKPREREQUISITESVIEW']._serialized_start=2519
+  _globals['_WORKPREREQUISITESVIEW']._serialized_end=2701
+  _globals['_SESSIONPOLICY']._serialized_start=2704
+  _globals['_SESSIONPOLICY']._serialized_end=2960
+  _globals['_GETWORKSESSIONPOLICYREQUEST']._serialized_start=2962
+  _globals['_GETWORKSESSIONPOLICYREQUEST']._serialized_end=3025
+  _globals['_SETWORKSESSIONPOLICYREQUEST']._serialized_start=3028
+  _globals['_SETWORKSESSIONPOLICYREQUEST']._serialized_end=3271
+  _globals['_WORKSESSIONPOLICYVIEW']._serialized_start=3274
+  _globals['_WORKSESSIONPOLICYVIEW']._serialized_end=3431
+  _globals['_WORKSERVICE']._serialized_start=3875
+  _globals['_WORKSERVICE']._serialized_end=4967
 # @@protoc_insertion_point(module_scope)

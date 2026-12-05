@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "offer-desk",
-  "input_digest": "sha256:ca601a5b393b9d8fa782929cc8e2504ad8a546fff28a6365e046d4e5a25ae71b",
+  "input_digest": "sha256:98c41b057345503b45565aa797c288cf36f901e26cd786773ed5bf3e6c4b02f7",
   "input_files": [
     "schemas/money-ledger/v1/ledger/ledger.proto",
     "schemas/money-ledger/v1/shared/ledger_types.proto",

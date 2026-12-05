@@ -1,4 +1,5 @@
 from device_control.v1.shared import flow_pb2 as _flow_pb2
+from device_control.v1.shared import operation_outcome_pb2 as _operation_outcome_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -90,7 +91,7 @@ class RunBinding(_message.Message):
     def __init__(self, device_id: _Optional[str] = ..., transport: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., saved_flow_id: _Optional[str] = ..., saved_flow_version: _Optional[int] = ..., context_key: _Optional[str] = ...) -> None: ...
 
 class Chapter(_message.Message):
-    __slots__ = ("id", "title", "disposition", "message", "evidence_ids", "failure_class", "attempts", "artifact_install")
+    __slots__ = ("id", "title", "disposition", "message", "evidence_ids", "failure_class", "attempts", "artifact_install", "outcome")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     DISPOSITION_FIELD_NUMBER: _ClassVar[int]
@@ -99,6 +100,7 @@ class Chapter(_message.Message):
     FAILURE_CLASS_FIELD_NUMBER: _ClassVar[int]
     ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_INSTALL_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     disposition: str
@@ -107,10 +109,11 @@ class Chapter(_message.Message):
     failure_class: str
     attempts: int
     artifact_install: ArtifactInstallProof
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., disposition: _Optional[str] = ..., message: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., failure_class: _Optional[str] = ..., attempts: _Optional[int] = ..., artifact_install: _Optional[_Union[ArtifactInstallProof, _Mapping]] = ...) -> None: ...
+    outcome: _operation_outcome_pb2.OperationOutcome
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., disposition: _Optional[str] = ..., message: _Optional[str] = ..., evidence_ids: _Optional[_Iterable[str]] = ..., failure_class: _Optional[str] = ..., attempts: _Optional[int] = ..., artifact_install: _Optional[_Union[ArtifactInstallProof, _Mapping]] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
 
 class ArtifactInstallProof(_message.Message):
-    __slots__ = ("immutable_ref", "artifact_checksum", "apk_checksum", "package_name", "version_name", "version_code", "install_accepted", "installed", "installed_version", "post_install_verified", "signing_certificate_sha256")
+    __slots__ = ("immutable_ref", "artifact_checksum", "apk_checksum", "package_name", "version_name", "version_code", "install_accepted", "installed", "installed_version", "post_install_verified", "signing_certificate_sha256", "installed_signing_certificate_sha256", "installed_version_code", "post_error_readback_status", "outcome")
     IMMUTABLE_REF_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_CHECKSUM_FIELD_NUMBER: _ClassVar[int]
     APK_CHECKSUM_FIELD_NUMBER: _ClassVar[int]
@@ -122,6 +125,10 @@ class ArtifactInstallProof(_message.Message):
     INSTALLED_VERSION_FIELD_NUMBER: _ClassVar[int]
     POST_INSTALL_VERIFIED_FIELD_NUMBER: _ClassVar[int]
     SIGNING_CERTIFICATE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_SIGNING_CERTIFICATE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_VERSION_CODE_FIELD_NUMBER: _ClassVar[int]
+    POST_ERROR_READBACK_STATUS_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
     immutable_ref: str
     artifact_checksum: str
     apk_checksum: str
@@ -133,7 +140,11 @@ class ArtifactInstallProof(_message.Message):
     installed_version: str
     post_install_verified: bool
     signing_certificate_sha256: str
-    def __init__(self, immutable_ref: _Optional[str] = ..., artifact_checksum: _Optional[str] = ..., apk_checksum: _Optional[str] = ..., package_name: _Optional[str] = ..., version_name: _Optional[str] = ..., version_code: _Optional[int] = ..., install_accepted: _Optional[bool] = ..., installed: _Optional[bool] = ..., installed_version: _Optional[str] = ..., post_install_verified: _Optional[bool] = ..., signing_certificate_sha256: _Optional[str] = ...) -> None: ...
+    installed_signing_certificate_sha256: str
+    installed_version_code: int
+    post_error_readback_status: str
+    outcome: _operation_outcome_pb2.OperationOutcome
+    def __init__(self, immutable_ref: _Optional[str] = ..., artifact_checksum: _Optional[str] = ..., apk_checksum: _Optional[str] = ..., package_name: _Optional[str] = ..., version_name: _Optional[str] = ..., version_code: _Optional[int] = ..., install_accepted: _Optional[bool] = ..., installed: _Optional[bool] = ..., installed_version: _Optional[str] = ..., post_install_verified: _Optional[bool] = ..., signing_certificate_sha256: _Optional[str] = ..., installed_signing_certificate_sha256: _Optional[str] = ..., installed_version_code: _Optional[int] = ..., post_error_readback_status: _Optional[str] = ..., outcome: _Optional[_Union[_operation_outcome_pb2.OperationOutcome, _Mapping]] = ...) -> None: ...
 
 class Resolution(_message.Message):
     __slots__ = ("target", "rung", "confidence")

@@ -16,7 +16,7 @@
           "id": { "type": "string", "minLength": 1 },
           "kind": {
             "enum": [
-              "dead_click", "rage_click", "repeated_action", "leave_and_return",
+              "dead_click", "rage_click", "repeated_action", "message_flag", "leave_and_return",
               "dwell_without_action",
               "field_abandonment", "undeclared_flow", "declared_unobserved",
               "repeated_flow", "capability_unobserved", "runtime_error"

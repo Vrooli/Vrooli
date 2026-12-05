@@ -116,6 +116,7 @@ export {
   createExperienceTelemetryRouter,
   injectExperienceTelemetry,
   installExperienceTelemetry,
+  looksAutomated,
   resolveExperienceTelemetry,
   shouldInstrumentRequest,
   analyzeExperience,

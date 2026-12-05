@@ -22,26 +22,32 @@ const (
 )
 
 type Forecast struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	GeneratedAt         string                 `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
-	Freshness           string                 `protobuf:"bytes,2,opt,name=freshness,proto3" json:"freshness,omitempty"`
-	InputFingerprint    string                 `protobuf:"bytes,3,opt,name=input_fingerprint,json=inputFingerprint,proto3" json:"input_fingerprint,omitempty"`
-	HorizonStart        string                 `protobuf:"bytes,4,opt,name=horizon_start,json=horizonStart,proto3" json:"horizon_start,omitempty"`
-	HorizonEnd          string                 `protobuf:"bytes,5,opt,name=horizon_end,json=horizonEnd,proto3" json:"horizon_end,omitempty"`
-	AlgorithmVersion    string                 `protobuf:"bytes,6,opt,name=algorithm_version,json=algorithmVersion,proto3" json:"algorithm_version,omitempty"`
-	CentralFinish       string                 `protobuf:"bytes,7,opt,name=central_finish,json=centralFinish,proto3" json:"central_finish,omitempty"`
-	CautiousFinish      string                 `protobuf:"bytes,8,opt,name=cautious_finish,json=cautiousFinish,proto3" json:"cautious_finish,omitempty"`
-	ResultState         string                 `protobuf:"bytes,9,opt,name=result_state,json=resultState,proto3" json:"result_state,omitempty"`
-	RiskState           string                 `protobuf:"bytes,10,opt,name=risk_state,json=riskState,proto3" json:"risk_state,omitempty"`
-	Explanation         string                 `protobuf:"bytes,11,opt,name=explanation,proto3" json:"explanation,omitempty"`
-	KnownWorkMinutes    int64                  `protobuf:"varint,12,opt,name=known_work_minutes,json=knownWorkMinutes,proto3" json:"known_work_minutes,omitempty"`
-	AvailableMinutes    int64                  `protobuf:"varint,13,opt,name=available_minutes,json=availableMinutes,proto3" json:"available_minutes,omitempty"`
-	ReserveMinutes      int64                  `protobuf:"varint,14,opt,name=reserve_minutes,json=reserveMinutes,proto3" json:"reserve_minutes,omitempty"`
-	UnresolvedWorkCount int64                  `protobuf:"varint,15,opt,name=unresolved_work_count,json=unresolvedWorkCount,proto3" json:"unresolved_work_count,omitempty"`
-	CommitmentOutlooks  []*CommitmentOutlook   `protobuf:"bytes,16,rep,name=commitment_outlooks,json=commitmentOutlooks,proto3" json:"commitment_outlooks,omitempty"`
-	SnapshotId          string                 `protobuf:"bytes,17,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
-	PreviousSnapshotId  string                 `protobuf:"bytes,18,opt,name=previous_snapshot_id,json=previousSnapshotId,proto3" json:"previous_snapshot_id,omitempty"`
-	ChangeExplanation   string                 `protobuf:"bytes,19,opt,name=change_explanation,json=changeExplanation,proto3" json:"change_explanation,omitempty"`
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	GeneratedAt           string                 `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	Freshness             string                 `protobuf:"bytes,2,opt,name=freshness,proto3" json:"freshness,omitempty"`
+	InputFingerprint      string                 `protobuf:"bytes,3,opt,name=input_fingerprint,json=inputFingerprint,proto3" json:"input_fingerprint,omitempty"`
+	HorizonStart          string                 `protobuf:"bytes,4,opt,name=horizon_start,json=horizonStart,proto3" json:"horizon_start,omitempty"`
+	HorizonEnd            string                 `protobuf:"bytes,5,opt,name=horizon_end,json=horizonEnd,proto3" json:"horizon_end,omitempty"`
+	AlgorithmVersion      string                 `protobuf:"bytes,6,opt,name=algorithm_version,json=algorithmVersion,proto3" json:"algorithm_version,omitempty"`
+	CentralFinish         string                 `protobuf:"bytes,7,opt,name=central_finish,json=centralFinish,proto3" json:"central_finish,omitempty"`
+	CautiousFinish        string                 `protobuf:"bytes,8,opt,name=cautious_finish,json=cautiousFinish,proto3" json:"cautious_finish,omitempty"`
+	ResultState           string                 `protobuf:"bytes,9,opt,name=result_state,json=resultState,proto3" json:"result_state,omitempty"`
+	RiskState             string                 `protobuf:"bytes,10,opt,name=risk_state,json=riskState,proto3" json:"risk_state,omitempty"`
+	Explanation           string                 `protobuf:"bytes,11,opt,name=explanation,proto3" json:"explanation,omitempty"`
+	KnownWorkMinutes      int64                  `protobuf:"varint,12,opt,name=known_work_minutes,json=knownWorkMinutes,proto3" json:"known_work_minutes,omitempty"`
+	AvailableMinutes      int64                  `protobuf:"varint,13,opt,name=available_minutes,json=availableMinutes,proto3" json:"available_minutes,omitempty"`
+	ReserveMinutes        int64                  `protobuf:"varint,14,opt,name=reserve_minutes,json=reserveMinutes,proto3" json:"reserve_minutes,omitempty"`
+	UnresolvedWorkCount   int64                  `protobuf:"varint,15,opt,name=unresolved_work_count,json=unresolvedWorkCount,proto3" json:"unresolved_work_count,omitempty"`
+	CommitmentOutlooks    []*CommitmentOutlook   `protobuf:"bytes,16,rep,name=commitment_outlooks,json=commitmentOutlooks,proto3" json:"commitment_outlooks,omitempty"`
+	SnapshotId            string                 `protobuf:"bytes,17,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	PreviousSnapshotId    string                 `protobuf:"bytes,18,opt,name=previous_snapshot_id,json=previousSnapshotId,proto3" json:"previous_snapshot_id,omitempty"`
+	ChangeExplanation     string                 `protobuf:"bytes,19,opt,name=change_explanation,json=changeExplanation,proto3" json:"change_explanation,omitempty"`
+	CoveredWorkMinutes    int64                  `protobuf:"varint,20,opt,name=covered_work_minutes,json=coveredWorkMinutes,proto3" json:"covered_work_minutes,omitempty"`
+	UnassignedWorkMinutes int64                  `protobuf:"varint,21,opt,name=unassigned_work_minutes,json=unassignedWorkMinutes,proto3" json:"unassigned_work_minutes,omitempty"`
+	BlockedWorkCount      int64                  `protobuf:"varint,22,opt,name=blocked_work_count,json=blockedWorkCount,proto3" json:"blocked_work_count,omitempty"`
+	InitiativeOutlooks    []*InitiativeOutlook   `protobuf:"bytes,23,rep,name=initiative_outlooks,json=initiativeOutlooks,proto3" json:"initiative_outlooks,omitempty"`
+	// Known minutes with no feasible coverage within this forecast window.
+	UnplacedWorkMinutes int64 `protobuf:"varint,24,opt,name=unplaced_work_minutes,json=unplacedWorkMinutes,proto3" json:"unplaced_work_minutes,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -209,6 +215,135 @@ func (x *Forecast) GetChangeExplanation() string {
 	return ""
 }
 
+func (x *Forecast) GetCoveredWorkMinutes() int64 {
+	if x != nil {
+		return x.CoveredWorkMinutes
+	}
+	return 0
+}
+
+func (x *Forecast) GetUnassignedWorkMinutes() int64 {
+	if x != nil {
+		return x.UnassignedWorkMinutes
+	}
+	return 0
+}
+
+func (x *Forecast) GetBlockedWorkCount() int64 {
+	if x != nil {
+		return x.BlockedWorkCount
+	}
+	return 0
+}
+
+func (x *Forecast) GetInitiativeOutlooks() []*InitiativeOutlook {
+	if x != nil {
+		return x.InitiativeOutlooks
+	}
+	return nil
+}
+
+func (x *Forecast) GetUnplacedWorkMinutes() int64 {
+	if x != nil {
+		return x.UnplacedWorkMinutes
+	}
+	return 0
+}
+
+type InitiativeOutlook struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The earlier of the goal target (if set) and the forecast horizon end.
+	ThroughDate  string `protobuf:"bytes,3,opt,name=through_date,json=throughDate,proto3" json:"through_date,omitempty"`
+	KnownMinutes int64  `protobuf:"varint,4,opt,name=known_minutes,json=knownMinutes,proto3" json:"known_minutes,omitempty"`
+	// Accepted and simulated central-scenario work that fits by through_date.
+	CoveredMinutes   int64 `protobuf:"varint,5,opt,name=covered_minutes,json=coveredMinutes,proto3" json:"covered_minutes,omitempty"`
+	ShortfallMinutes int64 `protobuf:"varint,6,opt,name=shortfall_minutes,json=shortfallMinutes,proto3" json:"shortfall_minutes,omitempty"`
+	UnknownWorkCount int64 `protobuf:"varint,7,opt,name=unknown_work_count,json=unknownWorkCount,proto3" json:"unknown_work_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *InitiativeOutlook) Reset() {
+	*x = InitiativeOutlook{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InitiativeOutlook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InitiativeOutlook) ProtoMessage() {}
+
+func (x *InitiativeOutlook) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InitiativeOutlook.ProtoReflect.Descriptor instead.
+func (*InitiativeOutlook) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InitiativeOutlook) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *InitiativeOutlook) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *InitiativeOutlook) GetThroughDate() string {
+	if x != nil {
+		return x.ThroughDate
+	}
+	return ""
+}
+
+func (x *InitiativeOutlook) GetKnownMinutes() int64 {
+	if x != nil {
+		return x.KnownMinutes
+	}
+	return 0
+}
+
+func (x *InitiativeOutlook) GetCoveredMinutes() int64 {
+	if x != nil {
+		return x.CoveredMinutes
+	}
+	return 0
+}
+
+func (x *InitiativeOutlook) GetShortfallMinutes() int64 {
+	if x != nil {
+		return x.ShortfallMinutes
+	}
+	return 0
+}
+
+func (x *InitiativeOutlook) GetUnknownWorkCount() int64 {
+	if x != nil {
+		return x.UnknownWorkCount
+	}
+	return 0
+}
+
 type CommitmentOutlook struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -217,13 +352,14 @@ type CommitmentOutlook struct {
 	ForecastFinish   string                 `protobuf:"bytes,4,opt,name=forecast_finish,json=forecastFinish,proto3" json:"forecast_finish,omitempty"`
 	RiskState        string                 `protobuf:"bytes,5,opt,name=risk_state,json=riskState,proto3" json:"risk_state,omitempty"`
 	Explanation      string                 `protobuf:"bytes,6,opt,name=explanation,proto3" json:"explanation,omitempty"`
+	ScenarioBoundary string                 `protobuf:"bytes,7,opt,name=scenario_boundary,json=scenarioBoundary,proto3" json:"scenario_boundary,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CommitmentOutlook) Reset() {
 	*x = CommitmentOutlook{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -235,7 +371,7 @@ func (x *CommitmentOutlook) String() string {
 func (*CommitmentOutlook) ProtoMessage() {}
 
 func (x *CommitmentOutlook) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -248,7 +384,7 @@ func (x *CommitmentOutlook) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitmentOutlook.ProtoReflect.Descriptor instead.
 func (*CommitmentOutlook) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{1}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CommitmentOutlook) GetId() string {
@@ -293,6 +429,13 @@ func (x *CommitmentOutlook) GetExplanation() string {
 	return ""
 }
 
+func (x *CommitmentOutlook) GetScenarioBoundary() string {
+	if x != nil {
+		return x.ScenarioBoundary
+	}
+	return ""
+}
+
 type GetForecastRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LocalDate     string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
@@ -304,7 +447,7 @@ type GetForecastRequest struct {
 
 func (x *GetForecastRequest) Reset() {
 	*x = GetForecastRequest{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +459,7 @@ func (x *GetForecastRequest) String() string {
 func (*GetForecastRequest) ProtoMessage() {}
 
 func (x *GetForecastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +472,7 @@ func (x *GetForecastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetForecastRequest.ProtoReflect.Descriptor instead.
 func (*GetForecastRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{2}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetForecastRequest) GetLocalDate() string {
@@ -362,7 +505,7 @@ type GetForecastResponse struct {
 
 func (x *GetForecastResponse) Reset() {
 	*x = GetForecastResponse{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -374,7 +517,7 @@ func (x *GetForecastResponse) String() string {
 func (*GetForecastResponse) ProtoMessage() {}
 
 func (x *GetForecastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -387,7 +530,7 @@ func (x *GetForecastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetForecastResponse.ProtoReflect.Descriptor instead.
 func (*GetForecastResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{3}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetForecastResponse) GetForecast() *Forecast {
@@ -417,7 +560,7 @@ type ForecastSnapshotSummary struct {
 
 func (x *ForecastSnapshotSummary) Reset() {
 	*x = ForecastSnapshotSummary{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +572,7 @@ func (x *ForecastSnapshotSummary) String() string {
 func (*ForecastSnapshotSummary) ProtoMessage() {}
 
 func (x *ForecastSnapshotSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +585,7 @@ func (x *ForecastSnapshotSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForecastSnapshotSummary.ProtoReflect.Descriptor instead.
 func (*ForecastSnapshotSummary) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ForecastSnapshotSummary) GetId() string {
@@ -538,7 +681,7 @@ type ListForecastSnapshotsRequest struct {
 
 func (x *ListForecastSnapshotsRequest) Reset() {
 	*x = ListForecastSnapshotsRequest{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +693,7 @@ func (x *ListForecastSnapshotsRequest) String() string {
 func (*ListForecastSnapshotsRequest) ProtoMessage() {}
 
 func (x *ListForecastSnapshotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +706,7 @@ func (x *ListForecastSnapshotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListForecastSnapshotsRequest.ProtoReflect.Descriptor instead.
 func (*ListForecastSnapshotsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListForecastSnapshotsRequest) GetLimit() int32 {
@@ -582,7 +725,7 @@ type ListForecastSnapshotsResponse struct {
 
 func (x *ListForecastSnapshotsResponse) Reset() {
 	*x = ListForecastSnapshotsResponse{}
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +737,7 @@ func (x *ListForecastSnapshotsResponse) String() string {
 func (*ListForecastSnapshotsResponse) ProtoMessage() {}
 
 func (x *ListForecastSnapshotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +750,7 @@ func (x *ListForecastSnapshotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListForecastSnapshotsResponse.ProtoReflect.Descriptor instead.
 func (*ListForecastSnapshotsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListForecastSnapshotsResponse) GetSnapshots() []*ForecastSnapshotSummary {
@@ -617,11 +760,654 @@ func (x *ListForecastSnapshotsResponse) GetSnapshots() []*ForecastSnapshotSummar
 	return nil
 }
 
+type WhatIfAddWork struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EffortMinutes int32                  `protobuf:"varint,1,opt,name=effort_minutes,json=effortMinutes,proto3" json:"effort_minutes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatIfAddWork) Reset() {
+	*x = WhatIfAddWork{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfAddWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfAddWork) ProtoMessage() {}
+
+func (x *WhatIfAddWork) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfAddWork.ProtoReflect.Descriptor instead.
+func (*WhatIfAddWork) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *WhatIfAddWork) GetEffortMinutes() int32 {
+	if x != nil {
+		return x.EffortMinutes
+	}
+	return 0
+}
+
+type WhatIfRemainingEffort struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId       string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	RemainingMinutes int32                  `protobuf:"varint,2,opt,name=remaining_minutes,json=remainingMinutes,proto3" json:"remaining_minutes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *WhatIfRemainingEffort) Reset() {
+	*x = WhatIfRemainingEffort{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfRemainingEffort) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfRemainingEffort) ProtoMessage() {}
+
+func (x *WhatIfRemainingEffort) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfRemainingEffort.ProtoReflect.Descriptor instead.
+func (*WhatIfRemainingEffort) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WhatIfRemainingEffort) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+func (x *WhatIfRemainingEffort) GetRemainingMinutes() int32 {
+	if x != nil {
+		return x.RemainingMinutes
+	}
+	return 0
+}
+
+type WhatIfMoveTarget struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CommitmentId  string                 `protobuf:"bytes,1,opt,name=commitment_id,json=commitmentId,proto3" json:"commitment_id,omitempty"`
+	Boundary      string                 `protobuf:"bytes,2,opt,name=boundary,proto3" json:"boundary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatIfMoveTarget) Reset() {
+	*x = WhatIfMoveTarget{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfMoveTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfMoveTarget) ProtoMessage() {}
+
+func (x *WhatIfMoveTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfMoveTarget.ProtoReflect.Descriptor instead.
+func (*WhatIfMoveTarget) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WhatIfMoveTarget) GetCommitmentId() string {
+	if x != nil {
+		return x.CommitmentId
+	}
+	return ""
+}
+
+func (x *WhatIfMoveTarget) GetBoundary() string {
+	if x != nil {
+		return x.Boundary
+	}
+	return ""
+}
+
+type WhatIfProtectDay struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LocalDate     string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatIfProtectDay) Reset() {
+	*x = WhatIfProtectDay{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfProtectDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfProtectDay) ProtoMessage() {}
+
+func (x *WhatIfProtectDay) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfProtectDay.ProtoReflect.Descriptor instead.
+func (*WhatIfProtectDay) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WhatIfProtectDay) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+type WhatIfAvailableHours struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LocalDate     string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	StartMinute   int32                  `protobuf:"varint,2,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
+	EndMinute     int32                  `protobuf:"varint,3,opt,name=end_minute,json=endMinute,proto3" json:"end_minute,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatIfAvailableHours) Reset() {
+	*x = WhatIfAvailableHours{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfAvailableHours) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfAvailableHours) ProtoMessage() {}
+
+func (x *WhatIfAvailableHours) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfAvailableHours.ProtoReflect.Descriptor instead.
+func (*WhatIfAvailableHours) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WhatIfAvailableHours) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *WhatIfAvailableHours) GetStartMinute() int32 {
+	if x != nil {
+		return x.StartMinute
+	}
+	return 0
+}
+
+func (x *WhatIfAvailableHours) GetEndMinute() int32 {
+	if x != nil {
+		return x.EndMinute
+	}
+	return 0
+}
+
+type WhatIfPrioritizeInitiative struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InitiativeId  string                 `protobuf:"bytes,1,opt,name=initiative_id,json=initiativeId,proto3" json:"initiative_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatIfPrioritizeInitiative) Reset() {
+	*x = WhatIfPrioritizeInitiative{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatIfPrioritizeInitiative) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatIfPrioritizeInitiative) ProtoMessage() {}
+
+func (x *WhatIfPrioritizeInitiative) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatIfPrioritizeInitiative.ProtoReflect.Descriptor instead.
+func (*WhatIfPrioritizeInitiative) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *WhatIfPrioritizeInitiative) GetInitiativeId() string {
+	if x != nil {
+		return x.InitiativeId
+	}
+	return ""
+}
+
+type PreviewWhatIfRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	LocalDate   string                 `protobuf:"bytes,1,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	Timezone    string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	HorizonDays int32                  `protobuf:"varint,3,opt,name=horizon_days,json=horizonDays,proto3" json:"horizon_days,omitempty"`
+	// Types that are valid to be assigned to Change:
+	//
+	//	*PreviewWhatIfRequest_AddWork
+	//	*PreviewWhatIfRequest_RemainingEffort
+	//	*PreviewWhatIfRequest_MoveTarget
+	//	*PreviewWhatIfRequest_ProtectDay
+	//	*PreviewWhatIfRequest_AvailableHours
+	//	*PreviewWhatIfRequest_PrioritizeInitiative
+	Change        isPreviewWhatIfRequest_Change `protobuf_oneof:"change"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewWhatIfRequest) Reset() {
+	*x = PreviewWhatIfRequest{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewWhatIfRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewWhatIfRequest) ProtoMessage() {}
+
+func (x *PreviewWhatIfRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewWhatIfRequest.ProtoReflect.Descriptor instead.
+func (*PreviewWhatIfRequest) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PreviewWhatIfRequest) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *PreviewWhatIfRequest) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+func (x *PreviewWhatIfRequest) GetHorizonDays() int32 {
+	if x != nil {
+		return x.HorizonDays
+	}
+	return 0
+}
+
+func (x *PreviewWhatIfRequest) GetChange() isPreviewWhatIfRequest_Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetAddWork() *WhatIfAddWork {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_AddWork); ok {
+			return x.AddWork
+		}
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetRemainingEffort() *WhatIfRemainingEffort {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_RemainingEffort); ok {
+			return x.RemainingEffort
+		}
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetMoveTarget() *WhatIfMoveTarget {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_MoveTarget); ok {
+			return x.MoveTarget
+		}
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetProtectDay() *WhatIfProtectDay {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_ProtectDay); ok {
+			return x.ProtectDay
+		}
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetAvailableHours() *WhatIfAvailableHours {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_AvailableHours); ok {
+			return x.AvailableHours
+		}
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfRequest) GetPrioritizeInitiative() *WhatIfPrioritizeInitiative {
+	if x != nil {
+		if x, ok := x.Change.(*PreviewWhatIfRequest_PrioritizeInitiative); ok {
+			return x.PrioritizeInitiative
+		}
+	}
+	return nil
+}
+
+type isPreviewWhatIfRequest_Change interface {
+	isPreviewWhatIfRequest_Change()
+}
+
+type PreviewWhatIfRequest_AddWork struct {
+	AddWork *WhatIfAddWork `protobuf:"bytes,4,opt,name=add_work,json=addWork,proto3,oneof"`
+}
+
+type PreviewWhatIfRequest_RemainingEffort struct {
+	RemainingEffort *WhatIfRemainingEffort `protobuf:"bytes,5,opt,name=remaining_effort,json=remainingEffort,proto3,oneof"`
+}
+
+type PreviewWhatIfRequest_MoveTarget struct {
+	MoveTarget *WhatIfMoveTarget `protobuf:"bytes,6,opt,name=move_target,json=moveTarget,proto3,oneof"`
+}
+
+type PreviewWhatIfRequest_ProtectDay struct {
+	ProtectDay *WhatIfProtectDay `protobuf:"bytes,7,opt,name=protect_day,json=protectDay,proto3,oneof"`
+}
+
+type PreviewWhatIfRequest_AvailableHours struct {
+	AvailableHours *WhatIfAvailableHours `protobuf:"bytes,8,opt,name=available_hours,json=availableHours,proto3,oneof"`
+}
+
+type PreviewWhatIfRequest_PrioritizeInitiative struct {
+	PrioritizeInitiative *WhatIfPrioritizeInitiative `protobuf:"bytes,9,opt,name=prioritize_initiative,json=prioritizeInitiative,proto3,oneof"`
+}
+
+func (*PreviewWhatIfRequest_AddWork) isPreviewWhatIfRequest_Change() {}
+
+func (*PreviewWhatIfRequest_RemainingEffort) isPreviewWhatIfRequest_Change() {}
+
+func (*PreviewWhatIfRequest_MoveTarget) isPreviewWhatIfRequest_Change() {}
+
+func (*PreviewWhatIfRequest_ProtectDay) isPreviewWhatIfRequest_Change() {}
+
+func (*PreviewWhatIfRequest_AvailableHours) isPreviewWhatIfRequest_Change() {}
+
+func (*PreviewWhatIfRequest_PrioritizeInitiative) isPreviewWhatIfRequest_Change() {}
+
+type PreviewWhatIfResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Baseline      *Forecast              `protobuf:"bytes,1,opt,name=baseline,proto3" json:"baseline,omitempty"`
+	Scenario      *Forecast              `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	WorkImpacts   []*ForecastWorkImpact  `protobuf:"bytes,3,rep,name=work_impacts,json=workImpacts,proto3" json:"work_impacts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewWhatIfResponse) Reset() {
+	*x = PreviewWhatIfResponse{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewWhatIfResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewWhatIfResponse) ProtoMessage() {}
+
+func (x *PreviewWhatIfResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewWhatIfResponse.ProtoReflect.Descriptor instead.
+func (*PreviewWhatIfResponse) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PreviewWhatIfResponse) GetBaseline() *Forecast {
+	if x != nil {
+		return x.Baseline
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfResponse) GetScenario() *Forecast {
+	if x != nil {
+		return x.Scenario
+	}
+	return nil
+}
+
+func (x *PreviewWhatIfResponse) GetWorkImpacts() []*ForecastWorkImpact {
+	if x != nil {
+		return x.WorkImpacts
+	}
+	return nil
+}
+
+type ForecastWorkImpact struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The hypothetical new item has no durable work identity.
+	WorkItemId               string `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	Title                    string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	BaselineFinish           string `protobuf:"bytes,3,opt,name=baseline_finish,json=baselineFinish,proto3" json:"baseline_finish,omitempty"`
+	ScenarioFinish           string `protobuf:"bytes,4,opt,name=scenario_finish,json=scenarioFinish,proto3" json:"scenario_finish,omitempty"`
+	BaselineRemainingMinutes int64  `protobuf:"varint,5,opt,name=baseline_remaining_minutes,json=baselineRemainingMinutes,proto3" json:"baseline_remaining_minutes,omitempty"`
+	ScenarioRemainingMinutes int64  `protobuf:"varint,6,opt,name=scenario_remaining_minutes,json=scenarioRemainingMinutes,proto3" json:"scenario_remaining_minutes,omitempty"`
+	BaselineUnplacedMinutes  int64  `protobuf:"varint,7,opt,name=baseline_unplaced_minutes,json=baselineUnplacedMinutes,proto3" json:"baseline_unplaced_minutes,omitempty"`
+	ScenarioUnplacedMinutes  int64  `protobuf:"varint,8,opt,name=scenario_unplaced_minutes,json=scenarioUnplacedMinutes,proto3" json:"scenario_unplaced_minutes,omitempty"`
+	BaselineEffortKnown      bool   `protobuf:"varint,9,opt,name=baseline_effort_known,json=baselineEffortKnown,proto3" json:"baseline_effort_known,omitempty"`
+	ScenarioEffortKnown      bool   `protobuf:"varint,10,opt,name=scenario_effort_known,json=scenarioEffortKnown,proto3" json:"scenario_effort_known,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *ForecastWorkImpact) Reset() {
+	*x = ForecastWorkImpact{}
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForecastWorkImpact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForecastWorkImpact) ProtoMessage() {}
+
+func (x *ForecastWorkImpact) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForecastWorkImpact.ProtoReflect.Descriptor instead.
+func (*ForecastWorkImpact) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ForecastWorkImpact) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+func (x *ForecastWorkImpact) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ForecastWorkImpact) GetBaselineFinish() string {
+	if x != nil {
+		return x.BaselineFinish
+	}
+	return ""
+}
+
+func (x *ForecastWorkImpact) GetScenarioFinish() string {
+	if x != nil {
+		return x.ScenarioFinish
+	}
+	return ""
+}
+
+func (x *ForecastWorkImpact) GetBaselineRemainingMinutes() int64 {
+	if x != nil {
+		return x.BaselineRemainingMinutes
+	}
+	return 0
+}
+
+func (x *ForecastWorkImpact) GetScenarioRemainingMinutes() int64 {
+	if x != nil {
+		return x.ScenarioRemainingMinutes
+	}
+	return 0
+}
+
+func (x *ForecastWorkImpact) GetBaselineUnplacedMinutes() int64 {
+	if x != nil {
+		return x.BaselineUnplacedMinutes
+	}
+	return 0
+}
+
+func (x *ForecastWorkImpact) GetScenarioUnplacedMinutes() int64 {
+	if x != nil {
+		return x.ScenarioUnplacedMinutes
+	}
+	return 0
+}
+
+func (x *ForecastWorkImpact) GetBaselineEffortKnown() bool {
+	if x != nil {
+		return x.BaselineEffortKnown
+	}
+	return false
+}
+
+func (x *ForecastWorkImpact) GetScenarioEffortKnown() bool {
+	if x != nil {
+		return x.ScenarioEffortKnown
+	}
+	return false
+}
+
 var File_personal_planner_v1_forecasts_forecasts_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_forecasts_forecasts_proto_rawDesc = "" +
 	"\n" +
-	"-personal-planner/v1/forecasts/forecasts.proto\x12$vrooli.personal_planner.v1.forecasts\"\xc3\x06\n" +
+	"-personal-planner/v1/forecasts/forecasts.proto\x12$vrooli.personal_planner.v1.forecasts\"\xf9\b\n" +
 	"\bForecast\x12!\n" +
 	"\fgenerated_at\x18\x01 \x01(\tR\vgeneratedAt\x12\x1c\n" +
 	"\tfreshness\x18\x02 \x01(\tR\tfreshness\x12+\n" +
@@ -645,7 +1431,20 @@ const file_personal_planner_v1_forecasts_forecasts_proto_rawDesc = "" +
 	"\vsnapshot_id\x18\x11 \x01(\tR\n" +
 	"snapshotId\x120\n" +
 	"\x14previous_snapshot_id\x18\x12 \x01(\tR\x12previousSnapshotId\x12-\n" +
-	"\x12change_explanation\x18\x13 \x01(\tR\x11changeExplanation\"\xd2\x01\n" +
+	"\x12change_explanation\x18\x13 \x01(\tR\x11changeExplanation\x120\n" +
+	"\x14covered_work_minutes\x18\x14 \x01(\x03R\x12coveredWorkMinutes\x126\n" +
+	"\x17unassigned_work_minutes\x18\x15 \x01(\x03R\x15unassignedWorkMinutes\x12,\n" +
+	"\x12blocked_work_count\x18\x16 \x01(\x03R\x10blockedWorkCount\x12h\n" +
+	"\x13initiative_outlooks\x18\x17 \x03(\v27.vrooli.personal_planner.v1.forecasts.InitiativeOutlookR\x12initiativeOutlooks\x122\n" +
+	"\x15unplaced_work_minutes\x18\x18 \x01(\x03R\x13unplacedWorkMinutes\"\x85\x02\n" +
+	"\x11InitiativeOutlook\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12!\n" +
+	"\fthrough_date\x18\x03 \x01(\tR\vthroughDate\x12#\n" +
+	"\rknown_minutes\x18\x04 \x01(\x03R\fknownMinutes\x12'\n" +
+	"\x0fcovered_minutes\x18\x05 \x01(\x03R\x0ecoveredMinutes\x12+\n" +
+	"\x11shortfall_minutes\x18\x06 \x01(\x03R\x10shortfallMinutes\x12,\n" +
+	"\x12unknown_work_count\x18\a \x01(\x03R\x10unknownWorkCount\"\xff\x01\n" +
 	"\x11CommitmentOutlook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12+\n" +
@@ -653,7 +1452,8 @@ const file_personal_planner_v1_forecasts_forecasts_proto_rawDesc = "" +
 	"\x0fforecast_finish\x18\x04 \x01(\tR\x0eforecastFinish\x12\x1d\n" +
 	"\n" +
 	"risk_state\x18\x05 \x01(\tR\triskState\x12 \n" +
-	"\vexplanation\x18\x06 \x01(\tR\vexplanation\"r\n" +
+	"\vexplanation\x18\x06 \x01(\tR\vexplanation\x12+\n" +
+	"\x11scenario_boundary\x18\a \x01(\tR\x10scenarioBoundary\"r\n" +
 	"\x12GetForecastRequest\x12\x1d\n" +
 	"\n" +
 	"local_date\x18\x01 \x01(\tR\tlocalDate\x12\x1a\n" +
@@ -680,8 +1480,60 @@ const file_personal_planner_v1_forecasts_forecasts_proto_rawDesc = "" +
 	"\x1cListForecastSnapshotsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"|\n" +
 	"\x1dListForecastSnapshotsResponse\x12[\n" +
-	"\tsnapshots\x18\x01 \x03(\v2=.vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummaryR\tsnapshots2\xba\x02\n" +
-	"\x10ForecastsService\x12\x82\x01\n" +
+	"\tsnapshots\x18\x01 \x03(\v2=.vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummaryR\tsnapshots\"6\n" +
+	"\rWhatIfAddWork\x12%\n" +
+	"\x0eeffort_minutes\x18\x01 \x01(\x05R\reffortMinutes\"f\n" +
+	"\x15WhatIfRemainingEffort\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\x12+\n" +
+	"\x11remaining_minutes\x18\x02 \x01(\x05R\x10remainingMinutes\"S\n" +
+	"\x10WhatIfMoveTarget\x12#\n" +
+	"\rcommitment_id\x18\x01 \x01(\tR\fcommitmentId\x12\x1a\n" +
+	"\bboundary\x18\x02 \x01(\tR\bboundary\"1\n" +
+	"\x10WhatIfProtectDay\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\"w\n" +
+	"\x14WhatIfAvailableHours\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\x12!\n" +
+	"\fstart_minute\x18\x02 \x01(\x05R\vstartMinute\x12\x1d\n" +
+	"\n" +
+	"end_minute\x18\x03 \x01(\x05R\tendMinute\"A\n" +
+	"\x1aWhatIfPrioritizeInitiative\x12#\n" +
+	"\rinitiative_id\x18\x01 \x01(\tR\finitiativeId\"\xd0\x05\n" +
+	"\x14PreviewWhatIfRequest\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\x12\x1a\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\x12!\n" +
+	"\fhorizon_days\x18\x03 \x01(\x05R\vhorizonDays\x12P\n" +
+	"\badd_work\x18\x04 \x01(\v23.vrooli.personal_planner.v1.forecasts.WhatIfAddWorkH\x00R\aaddWork\x12h\n" +
+	"\x10remaining_effort\x18\x05 \x01(\v2;.vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffortH\x00R\x0fremainingEffort\x12Y\n" +
+	"\vmove_target\x18\x06 \x01(\v26.vrooli.personal_planner.v1.forecasts.WhatIfMoveTargetH\x00R\n" +
+	"moveTarget\x12Y\n" +
+	"\vprotect_day\x18\a \x01(\v26.vrooli.personal_planner.v1.forecasts.WhatIfProtectDayH\x00R\n" +
+	"protectDay\x12e\n" +
+	"\x0favailable_hours\x18\b \x01(\v2:.vrooli.personal_planner.v1.forecasts.WhatIfAvailableHoursH\x00R\x0eavailableHours\x12w\n" +
+	"\x15prioritize_initiative\x18\t \x01(\v2@.vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiativeH\x00R\x14prioritizeInitiativeB\b\n" +
+	"\x06change\"\x8c\x02\n" +
+	"\x15PreviewWhatIfResponse\x12J\n" +
+	"\bbaseline\x18\x01 \x01(\v2..vrooli.personal_planner.v1.forecasts.ForecastR\bbaseline\x12J\n" +
+	"\bscenario\x18\x02 \x01(\v2..vrooli.personal_planner.v1.forecasts.ForecastR\bscenario\x12[\n" +
+	"\fwork_impacts\x18\x03 \x03(\v28.vrooli.personal_planner.v1.forecasts.ForecastWorkImpactR\vworkImpacts\"\xfa\x03\n" +
+	"\x12ForecastWorkImpact\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12'\n" +
+	"\x0fbaseline_finish\x18\x03 \x01(\tR\x0ebaselineFinish\x12'\n" +
+	"\x0fscenario_finish\x18\x04 \x01(\tR\x0escenarioFinish\x12<\n" +
+	"\x1abaseline_remaining_minutes\x18\x05 \x01(\x03R\x18baselineRemainingMinutes\x12<\n" +
+	"\x1ascenario_remaining_minutes\x18\x06 \x01(\x03R\x18scenarioRemainingMinutes\x12:\n" +
+	"\x19baseline_unplaced_minutes\x18\a \x01(\x03R\x17baselineUnplacedMinutes\x12:\n" +
+	"\x19scenario_unplaced_minutes\x18\b \x01(\x03R\x17scenarioUnplacedMinutes\x122\n" +
+	"\x15baseline_effort_known\x18\t \x01(\bR\x13baselineEffortKnown\x122\n" +
+	"\x15scenario_effort_known\x18\n" +
+	" \x01(\bR\x13scenarioEffortKnown2\xc5\x03\n" +
+	"\x10ForecastsService\x12\x88\x01\n" +
+	"\rPreviewWhatIf\x12:.vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest\x1a;.vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse\x12\x82\x01\n" +
 	"\vGetForecast\x128.vrooli.personal_planner.v1.forecasts.GetForecastRequest\x1a9.vrooli.personal_planner.v1.forecasts.GetForecastResponse\x12\xa0\x01\n" +
 	"\x15ListForecastSnapshots\x12B.vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest\x1aC.vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponseB[ZYgithub.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/forecasts;forecasts_v1b\x06proto3"
 
@@ -697,29 +1549,51 @@ func file_personal_planner_v1_forecasts_forecasts_proto_rawDescGZIP() []byte {
 	return file_personal_planner_v1_forecasts_forecasts_proto_rawDescData
 }
 
-var file_personal_planner_v1_forecasts_forecasts_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_personal_planner_v1_forecasts_forecasts_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_personal_planner_v1_forecasts_forecasts_proto_goTypes = []any{
 	(*Forecast)(nil),                      // 0: vrooli.personal_planner.v1.forecasts.Forecast
-	(*CommitmentOutlook)(nil),             // 1: vrooli.personal_planner.v1.forecasts.CommitmentOutlook
-	(*GetForecastRequest)(nil),            // 2: vrooli.personal_planner.v1.forecasts.GetForecastRequest
-	(*GetForecastResponse)(nil),           // 3: vrooli.personal_planner.v1.forecasts.GetForecastResponse
-	(*ForecastSnapshotSummary)(nil),       // 4: vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummary
-	(*ListForecastSnapshotsRequest)(nil),  // 5: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest
-	(*ListForecastSnapshotsResponse)(nil), // 6: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse
+	(*InitiativeOutlook)(nil),             // 1: vrooli.personal_planner.v1.forecasts.InitiativeOutlook
+	(*CommitmentOutlook)(nil),             // 2: vrooli.personal_planner.v1.forecasts.CommitmentOutlook
+	(*GetForecastRequest)(nil),            // 3: vrooli.personal_planner.v1.forecasts.GetForecastRequest
+	(*GetForecastResponse)(nil),           // 4: vrooli.personal_planner.v1.forecasts.GetForecastResponse
+	(*ForecastSnapshotSummary)(nil),       // 5: vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummary
+	(*ListForecastSnapshotsRequest)(nil),  // 6: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest
+	(*ListForecastSnapshotsResponse)(nil), // 7: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse
+	(*WhatIfAddWork)(nil),                 // 8: vrooli.personal_planner.v1.forecasts.WhatIfAddWork
+	(*WhatIfRemainingEffort)(nil),         // 9: vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort
+	(*WhatIfMoveTarget)(nil),              // 10: vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget
+	(*WhatIfProtectDay)(nil),              // 11: vrooli.personal_planner.v1.forecasts.WhatIfProtectDay
+	(*WhatIfAvailableHours)(nil),          // 12: vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours
+	(*WhatIfPrioritizeInitiative)(nil),    // 13: vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative
+	(*PreviewWhatIfRequest)(nil),          // 14: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest
+	(*PreviewWhatIfResponse)(nil),         // 15: vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse
+	(*ForecastWorkImpact)(nil),            // 16: vrooli.personal_planner.v1.forecasts.ForecastWorkImpact
 }
 var file_personal_planner_v1_forecasts_forecasts_proto_depIdxs = []int32{
-	1, // 0: vrooli.personal_planner.v1.forecasts.Forecast.commitment_outlooks:type_name -> vrooli.personal_planner.v1.forecasts.CommitmentOutlook
-	0, // 1: vrooli.personal_planner.v1.forecasts.GetForecastResponse.forecast:type_name -> vrooli.personal_planner.v1.forecasts.Forecast
-	4, // 2: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse.snapshots:type_name -> vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummary
-	2, // 3: vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast:input_type -> vrooli.personal_planner.v1.forecasts.GetForecastRequest
-	5, // 4: vrooli.personal_planner.v1.forecasts.ForecastsService.ListForecastSnapshots:input_type -> vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest
-	3, // 5: vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast:output_type -> vrooli.personal_planner.v1.forecasts.GetForecastResponse
-	6, // 6: vrooli.personal_planner.v1.forecasts.ForecastsService.ListForecastSnapshots:output_type -> vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse
-	5, // [5:7] is the sub-list for method output_type
-	3, // [3:5] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	2,  // 0: vrooli.personal_planner.v1.forecasts.Forecast.commitment_outlooks:type_name -> vrooli.personal_planner.v1.forecasts.CommitmentOutlook
+	1,  // 1: vrooli.personal_planner.v1.forecasts.Forecast.initiative_outlooks:type_name -> vrooli.personal_planner.v1.forecasts.InitiativeOutlook
+	0,  // 2: vrooli.personal_planner.v1.forecasts.GetForecastResponse.forecast:type_name -> vrooli.personal_planner.v1.forecasts.Forecast
+	5,  // 3: vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse.snapshots:type_name -> vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummary
+	8,  // 4: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.add_work:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfAddWork
+	9,  // 5: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.remaining_effort:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort
+	10, // 6: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.move_target:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget
+	11, // 7: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.protect_day:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfProtectDay
+	12, // 8: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.available_hours:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours
+	13, // 9: vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.prioritize_initiative:type_name -> vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative
+	0,  // 10: vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse.baseline:type_name -> vrooli.personal_planner.v1.forecasts.Forecast
+	0,  // 11: vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse.scenario:type_name -> vrooli.personal_planner.v1.forecasts.Forecast
+	16, // 12: vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse.work_impacts:type_name -> vrooli.personal_planner.v1.forecasts.ForecastWorkImpact
+	14, // 13: vrooli.personal_planner.v1.forecasts.ForecastsService.PreviewWhatIf:input_type -> vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest
+	3,  // 14: vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast:input_type -> vrooli.personal_planner.v1.forecasts.GetForecastRequest
+	6,  // 15: vrooli.personal_planner.v1.forecasts.ForecastsService.ListForecastSnapshots:input_type -> vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest
+	15, // 16: vrooli.personal_planner.v1.forecasts.ForecastsService.PreviewWhatIf:output_type -> vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse
+	4,  // 17: vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast:output_type -> vrooli.personal_planner.v1.forecasts.GetForecastResponse
+	7,  // 18: vrooli.personal_planner.v1.forecasts.ForecastsService.ListForecastSnapshots:output_type -> vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse
+	16, // [16:19] is the sub-list for method output_type
+	13, // [13:16] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_forecasts_forecasts_proto_init() }
@@ -727,13 +1601,21 @@ func file_personal_planner_v1_forecasts_forecasts_proto_init() {
 	if File_personal_planner_v1_forecasts_forecasts_proto != nil {
 		return
 	}
+	file_personal_planner_v1_forecasts_forecasts_proto_msgTypes[14].OneofWrappers = []any{
+		(*PreviewWhatIfRequest_AddWork)(nil),
+		(*PreviewWhatIfRequest_RemainingEffort)(nil),
+		(*PreviewWhatIfRequest_MoveTarget)(nil),
+		(*PreviewWhatIfRequest_ProtectDay)(nil),
+		(*PreviewWhatIfRequest_AvailableHours)(nil),
+		(*PreviewWhatIfRequest_PrioritizeInitiative)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_forecasts_forecasts_proto_rawDesc), len(file_personal_planner_v1_forecasts_forecasts_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

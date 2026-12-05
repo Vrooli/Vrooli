@@ -9,7 +9,9 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { analyzeExperience, loadDeclaredSpec, renderFrictionMarkdown } from './report.js'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { analyzeExperience, buildSessions, loadDeclaredSpec, renderFrictionMarkdown } from './report.js'
 import {
   createObservedEvidence,
   createPacketObservedBlock,
@@ -34,6 +36,9 @@ interface Args {
   max?: number
   json: boolean
   quiet: boolean
+  includeAutomation: boolean
+  pruneAutomation: boolean
+  pruneEmpty: boolean
 }
 
 function usage(): string {
@@ -47,6 +52,7 @@ function usage(): string {
     '  status     Show session count, size, and retention settings',
     '  prune      Delete expired or excess session files',
     '  path       Print the default session directory',
+    '  doctor     Check the installed api-base, instrumentation and session attribution',
     '',
     'Options:',
     '  --sessions <dir>   Session directory (or its parent)',
@@ -58,6 +64,9 @@ function usage(): string {
     '  --max-flows <n>    Maximum flows in the report (default 12)',
     '  --days <n>         Retention age for prune (default 30)',
     '  --max <n>          Maximum session files for prune (default 500)',
+    '  --automation       Prune: remove sessions a browser automation driver owned',
+    '  --empty            Prune: remove sessions that recorded no actions',
+    '  --include-automation  Include sessions a browser automation driver owned',
     '  --json             Print the report JSON to stdout instead of a summary',
     '  --quiet            Only print output paths',
     '  -h, --help         Show this help',
@@ -70,7 +79,7 @@ function usage(): string {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { command: 'report', json: false, quiet: false }
+  const args: Args = { command: 'report', json: false, quiet: false, includeAutomation: false, pruneAutomation: false, pruneEmpty: false }
   const valueOptions = new Set(['--sessions', '--scenario', '--spec', '--out', '--build', '--min-count', '--max-flows', '--days', '--max'])
   let index = 0
   if (argv[0] && !argv[0].startsWith('-')) {
@@ -89,6 +98,18 @@ function parseArgs(argv: string[]): Args {
     }
     if (token === '--quiet') {
       args.quiet = true
+      continue
+    }
+    if (token === '--include-automation') {
+      args.includeAutomation = true
+      continue
+    }
+    if (token === '--automation') {
+      args.pruneAutomation = true
+      continue
+    }
+    if (token === '--empty') {
+      args.pruneEmpty = true
       continue
     }
     if (valueOptions.has(token)) {
@@ -134,6 +155,68 @@ function writeFile(file: string, content: string): void {
   fs.writeFileSync(file, content, 'utf-8')
 }
 
+function fileHash(file: string): string | null {
+  try {
+    return createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Detect the two failures that silently produce no usable evidence: a UI that
+ * always serves an old copy of `api-base`, and a UI surface that is never
+ * instrumented. Both are advisory; the exit code stays 0.
+ */
+function runDoctor(args: Args, scenario: string): number {
+  const localAgent = fileURLToPath(new URL('./agent.js', import.meta.url))
+  const localHash = fileHash(localAgent)
+  const uiDir = path.resolve(process.cwd(), 'scenarios', scenario, 'ui')
+  const installedAgent = path.join(uiDir, 'node_modules', '@vrooli', 'api-base', 'dist', 'experience', 'agent.js')
+  const installedHash = fileHash(installedAgent)
+  const serverFile = path.join(uiDir, 'server.js')
+
+  let server = 'not found'
+  try {
+    const source = fs.readFileSync(serverFile, 'utf-8')
+    if (source.includes('installExperienceTelemetry')) server = 'calls installExperienceTelemetry'
+    else if (source.includes('startScenarioServer') || source.includes('createScenarioServer')) server = 'uses the shared scenario server'
+    else server = 'NOT instrumented'
+  } catch {
+    // Leave the default.
+  }
+
+  const policyFile = path.resolve(process.cwd(), 'scenarios', scenario, '.vrooli', 'experience.json')
+  const userPolicyFile = path.join(os.homedir(), '.vrooli', 'experience.json')
+  const scenarioPolicy = fs.existsSync(policyFile) ? readExperiencePolicy(policyFile) : null
+  const userPolicy = fs.existsSync(userPolicyFile) ? readExperiencePolicy(userPolicyFile) : null
+  const policy = scenarioPolicy || userPolicy ? { ...(userPolicy ?? {}), ...(scenarioPolicy ?? {}) } : null
+
+  const sessionsDir = resolveSessionsDir(args, scenario)
+  const { batches } = readSessions(sessionsDir)
+  const sessions = buildSessions(batches)
+  const human = sessions.filter((session) => session.automation === false).length
+  const automation = sessions.filter((session) => session.automation === true).length
+  const unknown = sessions.filter((session) => session.automation === undefined).length
+  const fragments = sessions.filter((session) =>
+    !session.events.some((event) => event.type === 'session_start')
+    && !session.events.some((event) => event.type === 'action')).length
+
+  process.stdout.write(`scenario: ${scenario}\n`)
+  process.stdout.write(`local agent: ${localHash ? localHash.slice(0, 16) : 'missing'}\n`)
+  process.stdout.write(`installed api-base: ${installedHash ? installedHash.slice(0, 16) : 'not installed in ui/node_modules'}\n`)
+  if (localHash && installedHash && localHash !== installedHash) {
+    process.stdout.write('WARN: the UI serves a different api-base build. Run `pnpm install --ignore-workspace --force` in the UI directory, then restart the scenario.\n')
+  }
+  process.stdout.write(`server: ${server}\n`)
+  process.stdout.write(`policy: ${policy ? JSON.stringify({ localHosts: policy.localHosts ?? [], capabilities: policy.capabilities?.map((item) => item.id) ?? [] }) : 'none'}\n`)
+  process.stdout.write(`sessions: ${human} human, ${automation} automation, ${unknown} unknown, ${fragments} fragment(s)\n`)
+  if (unknown > 0) {
+    process.stdout.write('NOTE: unknown sessions predate attribution or came from a driver that hides itself; prune with --empty if they recorded no actions.\n')
+  }
+  return 0
+}
+
 function runReport(args: Args, scenario: string): number {
   const sessionsDir = resolveSessionsDir(args, scenario)
   const specDir = resolveSpecDir(args, scenario)
@@ -160,6 +243,7 @@ function runReport(args: Args, scenario: string): number {
     scenario,
     ...(specDir ? { specDir } : {}),
     ...(capabilities ? { capabilities } : {}),
+    ...(args.includeAutomation ? { includeAutomation: true } : {}),
     ...(args.minCount !== undefined ? { minFlowCount: args.minCount } : {}),
     ...(args.maxFlows !== undefined ? { maxFlows: args.maxFlows } : {}),
   })
@@ -242,6 +326,8 @@ function main(argv: string[]): number {
       const result = pruneSessions(sessionsDir, {
         maxAgeDays: args.days ?? 30,
         maxSessions: args.max ?? 500,
+        automation: args.pruneAutomation,
+        empty: args.pruneEmpty,
       })
       process.stdout.write(`removed ${result.removed} session(s), kept ${result.kept}\n`)
       return 0
@@ -249,10 +335,19 @@ function main(argv: string[]): number {
     case 'path':
       process.stdout.write(`${sessionsDir}\n`)
       return 0
+    case 'doctor':
+      return runDoctor(args, scenario)
     default:
       process.stderr.write(`Unknown command: ${args.command}\n\n${usage()}\n`)
       return 2
   }
 }
+
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0)
+})
+process.stderr.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0)
+})
 
 process.exitCode = main(process.argv.slice(2))

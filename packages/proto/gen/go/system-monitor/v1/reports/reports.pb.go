@@ -411,8 +411,13 @@ type EnhancedSystemReport struct {
 	InvestigationsCount int32 `protobuf:"varint,14,opt,name=investigations_count,json=investigationsCount,proto3" json:"investigations_count,omitempty"`
 	// Per-owner CPU, memory, swap, and GPU residency observed during the report window.
 	OwnerResources *OwnerResourceReport `protobuf:"bytes,15,opt,name=owner_resources,json=ownerResources,proto3" json:"owner_resources,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Current device use and claim reservations captured when the report is generated.
+	// This is a separate snapshot and is not historical VRAM attribution.
+	CurrentVram *CurrentVRAMSnapshot `protobuf:"bytes,16,opt,name=current_vram,json=currentVram,proto3" json:"current_vram,omitempty"`
+	// Host-wide RAM headroom and swap over the compatible retained memory window.
+	HostResources *HostResourceWindow `protobuf:"bytes,17,opt,name=host_resources,json=hostResources,proto3" json:"host_resources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EnhancedSystemReport) Reset() {
@@ -550,6 +555,20 @@ func (x *EnhancedSystemReport) GetOwnerResources() *OwnerResourceReport {
 	return nil
 }
 
+func (x *EnhancedSystemReport) GetCurrentVram() *CurrentVRAMSnapshot {
+	if x != nil {
+		return x.CurrentVram
+	}
+	return nil
+}
+
+func (x *EnhancedSystemReport) GetHostResources() *HostResourceWindow {
+	if x != nil {
+		return x.HostResources
+	}
+	return nil
+}
+
 // OwnerResourceReport is bounded process telemetry summarized by stable owner.
 type OwnerResourceReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -557,24 +576,34 @@ type OwnerResourceReport struct {
 	WindowStart *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
 	WindowEnd   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=window_end,json=windowEnd,proto3" json:"window_end,omitempty"`
 	// False when no samples, window-edge coverage gaps, or a saturated group cap were observed.
-	Complete bool `protobuf:"varint,3,opt,name=complete,proto3" json:"complete,omitempty"`
+	Complete *bool `protobuf:"varint,3,opt,name=complete,proto3,oneof" json:"complete,omitempty"`
 	// False when at least one process group has no known owner.
-	AttributionComplete bool `protobuf:"varint,4,opt,name=attribution_complete,json=attributionComplete,proto3" json:"attribution_complete,omitempty"`
-	// Number of process groups returned by the bounded source query.
+	AttributionComplete *bool `protobuf:"varint,4,opt,name=attribution_complete,json=attributionComplete,proto3,oneof" json:"attribution_complete,omitempty"`
+	// Unique process groups in the union of the bounded CPU, RSS and swap query cohorts.
 	ReturnedProcessGroups int32 `protobuf:"varint,5,opt,name=returned_process_groups,json=returnedProcessGroups,proto3" json:"returned_process_groups,omitempty"`
-	// Per-owner totals and sample means.
+	// Concise top-core-hour owner view. Rankings contain the top owners per metric;
+	// the full bounded timeline inventory remains available through the CLI hint.
 	Owners []*OwnerResourceSummary `protobuf:"bytes,6,rep,name=owners,proto3" json:"owners,omitempty"`
 	// Earliest and latest process samples that contributed to this report.
 	SampleCoverageStart *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=sample_coverage_start,json=sampleCoverageStart,proto3" json:"sample_coverage_start,omitempty"`
 	SampleCoverageEnd   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=sample_coverage_end,json=sampleCoverageEnd,proto3" json:"sample_coverage_end,omitempty"`
 	// Swap reporting is complete only when every returned process sample had a measured swap value and both window edges are covered.
-	SwapCoverageComplete bool                   `protobuf:"varint,9,opt,name=swap_coverage_complete,json=swapCoverageComplete,proto3" json:"swap_coverage_complete,omitempty"`
-	SwapMeasuredSamples  int64                  `protobuf:"varint,10,opt,name=swap_measured_samples,json=swapMeasuredSamples,proto3" json:"swap_measured_samples,omitempty"`
-	SwapUnknownSamples   int64                  `protobuf:"varint,11,opt,name=swap_unknown_samples,json=swapUnknownSamples,proto3" json:"swap_unknown_samples,omitempty"`
+	SwapCoverageComplete *bool                  `protobuf:"varint,9,opt,name=swap_coverage_complete,json=swapCoverageComplete,proto3,oneof" json:"swap_coverage_complete,omitempty"`
+	SwapMeasuredSamples  *int64                 `protobuf:"varint,10,opt,name=swap_measured_samples,json=swapMeasuredSamples,proto3,oneof" json:"swap_measured_samples,omitempty"`
+	SwapUnknownSamples   *int64                 `protobuf:"varint,11,opt,name=swap_unknown_samples,json=swapUnknownSamples,proto3,oneof" json:"swap_unknown_samples,omitempty"`
 	SwapCoverageStart    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=swap_coverage_start,json=swapCoverageStart,proto3" json:"swap_coverage_start,omitempty"`
 	SwapCoverageEnd      *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=swap_coverage_end,json=swapCoverageEnd,proto3" json:"swap_coverage_end,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Independent owner rankings over the selected process groups.
+	Rankings *OwnerResourceRankings `protobuf:"bytes,14,opt,name=rankings,proto3" json:"rankings,omitempty"`
+	// Unknown-owner process groups split by whether their last sample was in the final 15 minutes.
+	UnknownOwnerBreakdown    *UnattributedBreakdown `protobuf:"bytes,15,opt,name=unknown_owner_breakdown,json=unknownOwnerBreakdown,proto3" json:"unknown_owner_breakdown,omitempty"`
+	OwnerCount               int32                  `protobuf:"varint,16,opt,name=owner_count,json=ownerCount,proto3" json:"owner_count,omitempty"`
+	OwnersTruncated          *bool                  `protobuf:"varint,17,opt,name=owners_truncated,json=ownersTruncated,proto3,oneof" json:"owners_truncated,omitempty"`
+	InventoryHint            string                 `protobuf:"bytes,18,opt,name=inventory_hint,json=inventoryHint,proto3" json:"inventory_hint,omitempty"`
+	SelectionMethod          string                 `protobuf:"bytes,19,opt,name=selection_method,json=selectionMethod,proto3" json:"selection_method,omitempty"`
+	RankingAttributionPolicy string                 `protobuf:"bytes,20,opt,name=ranking_attribution_policy,json=rankingAttributionPolicy,proto3" json:"ranking_attribution_policy,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *OwnerResourceReport) Reset() {
@@ -622,15 +651,15 @@ func (x *OwnerResourceReport) GetWindowEnd() *timestamppb.Timestamp {
 }
 
 func (x *OwnerResourceReport) GetComplete() bool {
-	if x != nil {
-		return x.Complete
+	if x != nil && x.Complete != nil {
+		return *x.Complete
 	}
 	return false
 }
 
 func (x *OwnerResourceReport) GetAttributionComplete() bool {
-	if x != nil {
-		return x.AttributionComplete
+	if x != nil && x.AttributionComplete != nil {
+		return *x.AttributionComplete
 	}
 	return false
 }
@@ -664,22 +693,22 @@ func (x *OwnerResourceReport) GetSampleCoverageEnd() *timestamppb.Timestamp {
 }
 
 func (x *OwnerResourceReport) GetSwapCoverageComplete() bool {
-	if x != nil {
-		return x.SwapCoverageComplete
+	if x != nil && x.SwapCoverageComplete != nil {
+		return *x.SwapCoverageComplete
 	}
 	return false
 }
 
 func (x *OwnerResourceReport) GetSwapMeasuredSamples() int64 {
-	if x != nil {
-		return x.SwapMeasuredSamples
+	if x != nil && x.SwapMeasuredSamples != nil {
+		return *x.SwapMeasuredSamples
 	}
 	return 0
 }
 
 func (x *OwnerResourceReport) GetSwapUnknownSamples() int64 {
-	if x != nil {
-		return x.SwapUnknownSamples
+	if x != nil && x.SwapUnknownSamples != nil {
+		return *x.SwapUnknownSamples
 	}
 	return 0
 }
@@ -698,26 +727,321 @@ func (x *OwnerResourceReport) GetSwapCoverageEnd() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *OwnerResourceReport) GetRankings() *OwnerResourceRankings {
+	if x != nil {
+		return x.Rankings
+	}
+	return nil
+}
+
+func (x *OwnerResourceReport) GetUnknownOwnerBreakdown() *UnattributedBreakdown {
+	if x != nil {
+		return x.UnknownOwnerBreakdown
+	}
+	return nil
+}
+
+func (x *OwnerResourceReport) GetOwnerCount() int32 {
+	if x != nil {
+		return x.OwnerCount
+	}
+	return 0
+}
+
+func (x *OwnerResourceReport) GetOwnersTruncated() bool {
+	if x != nil && x.OwnersTruncated != nil {
+		return *x.OwnersTruncated
+	}
+	return false
+}
+
+func (x *OwnerResourceReport) GetInventoryHint() string {
+	if x != nil {
+		return x.InventoryHint
+	}
+	return ""
+}
+
+func (x *OwnerResourceReport) GetSelectionMethod() string {
+	if x != nil {
+		return x.SelectionMethod
+	}
+	return ""
+}
+
+func (x *OwnerResourceReport) GetRankingAttributionPolicy() string {
+	if x != nil {
+		return x.RankingAttributionPolicy
+	}
+	return ""
+}
+
+type OwnerResourceRankings struct {
+	state     protoimpl.MessageState  `protogen:"open.v1"`
+	CoreHours []*OwnerResourceSummary `protobuf:"bytes,1,rep,name=core_hours,json=coreHours,proto3" json:"core_hours,omitempty"`
+	RssGib    []*OwnerResourceSummary `protobuf:"bytes,2,rep,name=rss_gib,json=rssGib,proto3" json:"rss_gib,omitempty"`
+	SwapGib   []*OwnerResourceSummary `protobuf:"bytes,3,rep,name=swap_gib,json=swapGib,proto3" json:"swap_gib,omitempty"`
+	// Sizes of the independently bounded input queries, not the ranking cohorts.
+	CoreHoursProcessGroups int32 `protobuf:"varint,4,opt,name=core_hours_process_groups,json=coreHoursProcessGroups,proto3" json:"core_hours_process_groups,omitempty"`
+	RssProcessGroups       int32 `protobuf:"varint,5,opt,name=rss_process_groups,json=rssProcessGroups,proto3" json:"rss_process_groups,omitempty"`
+	SwapProcessGroups      int32 `protobuf:"varint,6,opt,name=swap_process_groups,json=swapProcessGroups,proto3" json:"swap_process_groups,omitempty"`
+	CoreHoursCapped        bool  `protobuf:"varint,7,opt,name=core_hours_capped,json=coreHoursCapped,proto3" json:"core_hours_capped,omitempty"`
+	RssCapped              bool  `protobuf:"varint,8,opt,name=rss_capped,json=rssCapped,proto3" json:"rss_capped,omitempty"`
+	SwapCapped             bool  `protobuf:"varint,9,opt,name=swap_capped,json=swapCapped,proto3" json:"swap_capped,omitempty"`
+	// Every ranking is computed over this same selected union, excluding unknown owners.
+	SelectedProcessGroups int32 `protobuf:"varint,10,opt,name=selected_process_groups,json=selectedProcessGroups,proto3" json:"selected_process_groups,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *OwnerResourceRankings) Reset() {
+	*x = OwnerResourceRankings{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OwnerResourceRankings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OwnerResourceRankings) ProtoMessage() {}
+
+func (x *OwnerResourceRankings) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OwnerResourceRankings.ProtoReflect.Descriptor instead.
+func (*OwnerResourceRankings) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *OwnerResourceRankings) GetCoreHours() []*OwnerResourceSummary {
+	if x != nil {
+		return x.CoreHours
+	}
+	return nil
+}
+
+func (x *OwnerResourceRankings) GetRssGib() []*OwnerResourceSummary {
+	if x != nil {
+		return x.RssGib
+	}
+	return nil
+}
+
+func (x *OwnerResourceRankings) GetSwapGib() []*OwnerResourceSummary {
+	if x != nil {
+		return x.SwapGib
+	}
+	return nil
+}
+
+func (x *OwnerResourceRankings) GetCoreHoursProcessGroups() int32 {
+	if x != nil {
+		return x.CoreHoursProcessGroups
+	}
+	return 0
+}
+
+func (x *OwnerResourceRankings) GetRssProcessGroups() int32 {
+	if x != nil {
+		return x.RssProcessGroups
+	}
+	return 0
+}
+
+func (x *OwnerResourceRankings) GetSwapProcessGroups() int32 {
+	if x != nil {
+		return x.SwapProcessGroups
+	}
+	return 0
+}
+
+func (x *OwnerResourceRankings) GetCoreHoursCapped() bool {
+	if x != nil {
+		return x.CoreHoursCapped
+	}
+	return false
+}
+
+func (x *OwnerResourceRankings) GetRssCapped() bool {
+	if x != nil {
+		return x.RssCapped
+	}
+	return false
+}
+
+func (x *OwnerResourceRankings) GetSwapCapped() bool {
+	if x != nil {
+		return x.SwapCapped
+	}
+	return false
+}
+
+func (x *OwnerResourceRankings) GetSelectedProcessGroups() int32 {
+	if x != nil {
+		return x.SelectedProcessGroups
+	}
+	return 0
+}
+
+type UnattributedBreakdown struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	RecentCutoff            *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=recent_cutoff,json=recentCutoff,proto3" json:"recent_cutoff,omitempty"`
+	RecentGroups            *int32                 `protobuf:"varint,2,opt,name=recent_groups,json=recentGroups,proto3,oneof" json:"recent_groups,omitempty"`
+	RecentSamples           *int64                 `protobuf:"varint,3,opt,name=recent_samples,json=recentSamples,proto3,oneof" json:"recent_samples,omitempty"`
+	RecentCoreHours         *float64               `protobuf:"fixed64,4,opt,name=recent_core_hours,json=recentCoreHours,proto3,oneof" json:"recent_core_hours,omitempty"`
+	RecentRssGibProcessSum  *float64               `protobuf:"fixed64,5,opt,name=recent_rss_gib_process_sum,json=recentRssGibProcessSum,proto3,oneof" json:"recent_rss_gib_process_sum,omitempty"`
+	RecentSwapGibProcessSum *float64               `protobuf:"fixed64,6,opt,name=recent_swap_gib_process_sum,json=recentSwapGibProcessSum,proto3,oneof" json:"recent_swap_gib_process_sum,omitempty"`
+	OlderGroups             *int32                 `protobuf:"varint,7,opt,name=older_groups,json=olderGroups,proto3,oneof" json:"older_groups,omitempty"`
+	OlderSamples            *int64                 `protobuf:"varint,8,opt,name=older_samples,json=olderSamples,proto3,oneof" json:"older_samples,omitempty"`
+	OlderCoreHours          *float64               `protobuf:"fixed64,9,opt,name=older_core_hours,json=olderCoreHours,proto3,oneof" json:"older_core_hours,omitempty"`
+	OlderRssGibProcessSum   *float64               `protobuf:"fixed64,10,opt,name=older_rss_gib_process_sum,json=olderRssGibProcessSum,proto3,oneof" json:"older_rss_gib_process_sum,omitempty"`
+	OlderSwapGibProcessSum  *float64               `protobuf:"fixed64,11,opt,name=older_swap_gib_process_sum,json=olderSwapGibProcessSum,proto3,oneof" json:"older_swap_gib_process_sum,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *UnattributedBreakdown) Reset() {
+	*x = UnattributedBreakdown{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnattributedBreakdown) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnattributedBreakdown) ProtoMessage() {}
+
+func (x *UnattributedBreakdown) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnattributedBreakdown.ProtoReflect.Descriptor instead.
+func (*UnattributedBreakdown) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UnattributedBreakdown) GetRecentCutoff() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RecentCutoff
+	}
+	return nil
+}
+
+func (x *UnattributedBreakdown) GetRecentGroups() int32 {
+	if x != nil && x.RecentGroups != nil {
+		return *x.RecentGroups
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetRecentSamples() int64 {
+	if x != nil && x.RecentSamples != nil {
+		return *x.RecentSamples
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetRecentCoreHours() float64 {
+	if x != nil && x.RecentCoreHours != nil {
+		return *x.RecentCoreHours
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetRecentRssGibProcessSum() float64 {
+	if x != nil && x.RecentRssGibProcessSum != nil {
+		return *x.RecentRssGibProcessSum
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetRecentSwapGibProcessSum() float64 {
+	if x != nil && x.RecentSwapGibProcessSum != nil {
+		return *x.RecentSwapGibProcessSum
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetOlderGroups() int32 {
+	if x != nil && x.OlderGroups != nil {
+		return *x.OlderGroups
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetOlderSamples() int64 {
+	if x != nil && x.OlderSamples != nil {
+		return *x.OlderSamples
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetOlderCoreHours() float64 {
+	if x != nil && x.OlderCoreHours != nil {
+		return *x.OlderCoreHours
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetOlderRssGibProcessSum() float64 {
+	if x != nil && x.OlderRssGibProcessSum != nil {
+		return *x.OlderRssGibProcessSum
+	}
+	return 0
+}
+
+func (x *UnattributedBreakdown) GetOlderSwapGibProcessSum() float64 {
+	if x != nil && x.OlderSwapGibProcessSum != nil {
+		return *x.OlderSwapGibProcessSum
+	}
+	return 0
+}
+
 // OwnerResourceSummary is a process-group aggregate. Memory values are sums of
 // per-process-group sample means, not a simultaneous host allocation snapshot.
 type OwnerResourceSummary struct {
-	state                    protoimpl.MessageState `protogen:"open.v1"`
-	Owner                    string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
-	ProcessGroups            int32                  `protobuf:"varint,2,opt,name=process_groups,json=processGroups,proto3" json:"process_groups,omitempty"`
-	Samples                  int64                  `protobuf:"varint,3,opt,name=samples,proto3" json:"samples,omitempty"`
-	CoreHours                float64                `protobuf:"fixed64,4,opt,name=core_hours,json=coreHours,proto3" json:"core_hours,omitempty"`
-	MeanRssGibProcessSum     float64                `protobuf:"fixed64,5,opt,name=mean_rss_gib_process_sum,json=meanRssGibProcessSum,proto3" json:"mean_rss_gib_process_sum,omitempty"`
-	MeanSwapGibProcessSum    float64                `protobuf:"fixed64,6,opt,name=mean_swap_gib_process_sum,json=meanSwapGibProcessSum,proto3" json:"mean_swap_gib_process_sum,omitempty"`
-	PeakSingleProcessVramGib float64                `protobuf:"fixed64,7,opt,name=peak_single_process_vram_gib,json=peakSingleProcessVramGib,proto3" json:"peak_single_process_vram_gib,omitempty"`
-	SwapMeasuredSamples      int64                  `protobuf:"varint,8,opt,name=swap_measured_samples,json=swapMeasuredSamples,proto3" json:"swap_measured_samples,omitempty"`
-	SwapUnknownSamples       int64                  `protobuf:"varint,9,opt,name=swap_unknown_samples,json=swapUnknownSamples,proto3" json:"swap_unknown_samples,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Owner                     string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	ProcessGroups             int32                  `protobuf:"varint,2,opt,name=process_groups,json=processGroups,proto3" json:"process_groups,omitempty"`
+	Samples                   int64                  `protobuf:"varint,3,opt,name=samples,proto3" json:"samples,omitempty"`
+	CoreHours                 *float64               `protobuf:"fixed64,4,opt,name=core_hours,json=coreHours,proto3,oneof" json:"core_hours,omitempty"`
+	MeanRssGibProcessSum      *float64               `protobuf:"fixed64,5,opt,name=mean_rss_gib_process_sum,json=meanRssGibProcessSum,proto3,oneof" json:"mean_rss_gib_process_sum,omitempty"`
+	MeanSwapGibProcessSum     *float64               `protobuf:"fixed64,6,opt,name=mean_swap_gib_process_sum,json=meanSwapGibProcessSum,proto3,oneof" json:"mean_swap_gib_process_sum,omitempty"`
+	PeakSingleProcessVramGib  *float64               `protobuf:"fixed64,7,opt,name=peak_single_process_vram_gib,json=peakSingleProcessVramGib,proto3,oneof" json:"peak_single_process_vram_gib,omitempty"`
+	SwapMeasuredSamples       *int64                 `protobuf:"varint,8,opt,name=swap_measured_samples,json=swapMeasuredSamples,proto3,oneof" json:"swap_measured_samples,omitempty"`
+	SwapUnknownSamples        *int64                 `protobuf:"varint,9,opt,name=swap_unknown_samples,json=swapUnknownSamples,proto3,oneof" json:"swap_unknown_samples,omitempty"`
+	CpuMetricState            string                 `protobuf:"bytes,10,opt,name=cpu_metric_state,json=cpuMetricState,proto3" json:"cpu_metric_state,omitempty"`
+	RssMetricState            string                 `protobuf:"bytes,11,opt,name=rss_metric_state,json=rssMetricState,proto3" json:"rss_metric_state,omitempty"`
+	SwapMetricState           string                 `protobuf:"bytes,12,opt,name=swap_metric_state,json=swapMetricState,proto3" json:"swap_metric_state,omitempty"`
+	HistoricalVramMetricState string                 `protobuf:"bytes,13,opt,name=historical_vram_metric_state,json=historicalVramMetricState,proto3" json:"historical_vram_metric_state,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *OwnerResourceSummary) Reset() {
 	*x = OwnerResourceSummary{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -729,7 +1053,7 @@ func (x *OwnerResourceSummary) String() string {
 func (*OwnerResourceSummary) ProtoMessage() {}
 
 func (x *OwnerResourceSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[6]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -742,7 +1066,7 @@ func (x *OwnerResourceSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OwnerResourceSummary.ProtoReflect.Descriptor instead.
 func (*OwnerResourceSummary) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{6}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OwnerResourceSummary) GetOwner() string {
@@ -767,45 +1091,288 @@ func (x *OwnerResourceSummary) GetSamples() int64 {
 }
 
 func (x *OwnerResourceSummary) GetCoreHours() float64 {
-	if x != nil {
-		return x.CoreHours
+	if x != nil && x.CoreHours != nil {
+		return *x.CoreHours
 	}
 	return 0
 }
 
 func (x *OwnerResourceSummary) GetMeanRssGibProcessSum() float64 {
-	if x != nil {
-		return x.MeanRssGibProcessSum
+	if x != nil && x.MeanRssGibProcessSum != nil {
+		return *x.MeanRssGibProcessSum
 	}
 	return 0
 }
 
 func (x *OwnerResourceSummary) GetMeanSwapGibProcessSum() float64 {
-	if x != nil {
-		return x.MeanSwapGibProcessSum
+	if x != nil && x.MeanSwapGibProcessSum != nil {
+		return *x.MeanSwapGibProcessSum
 	}
 	return 0
 }
 
 func (x *OwnerResourceSummary) GetPeakSingleProcessVramGib() float64 {
-	if x != nil {
-		return x.PeakSingleProcessVramGib
+	if x != nil && x.PeakSingleProcessVramGib != nil {
+		return *x.PeakSingleProcessVramGib
 	}
 	return 0
 }
 
 func (x *OwnerResourceSummary) GetSwapMeasuredSamples() int64 {
-	if x != nil {
-		return x.SwapMeasuredSamples
+	if x != nil && x.SwapMeasuredSamples != nil {
+		return *x.SwapMeasuredSamples
 	}
 	return 0
 }
 
 func (x *OwnerResourceSummary) GetSwapUnknownSamples() int64 {
-	if x != nil {
-		return x.SwapUnknownSamples
+	if x != nil && x.SwapUnknownSamples != nil {
+		return *x.SwapUnknownSamples
 	}
 	return 0
+}
+
+func (x *OwnerResourceSummary) GetCpuMetricState() string {
+	if x != nil {
+		return x.CpuMetricState
+	}
+	return ""
+}
+
+func (x *OwnerResourceSummary) GetRssMetricState() string {
+	if x != nil {
+		return x.RssMetricState
+	}
+	return ""
+}
+
+func (x *OwnerResourceSummary) GetSwapMetricState() string {
+	if x != nil {
+		return x.SwapMetricState
+	}
+	return ""
+}
+
+func (x *OwnerResourceSummary) GetHistoricalVramMetricState() string {
+	if x != nil {
+		return x.HistoricalVramMetricState
+	}
+	return ""
+}
+
+// HostResourceWindow reports observed whole-host memory over its actual sample
+// coverage. Headroom and swap values are GiB and are compatible only when the
+// coverage reaches both report-window edges.
+type HostResourceWindow struct {
+	state                      protoimpl.MessageState `protogen:"open.v1"`
+	Status                     string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	CoverageStart              *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=coverage_start,json=coverageStart,proto3" json:"coverage_start,omitempty"`
+	CoverageEnd                *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=coverage_end,json=coverageEnd,proto3" json:"coverage_end,omitempty"`
+	SampleCount                int32                  `protobuf:"varint,4,opt,name=sample_count,json=sampleCount,proto3" json:"sample_count,omitempty"`
+	CompatibleWithReportWindow bool                   `protobuf:"varint,5,opt,name=compatible_with_report_window,json=compatibleWithReportWindow,proto3" json:"compatible_with_report_window,omitempty"`
+	MemoryStatus               string                 `protobuf:"bytes,6,opt,name=memory_status,json=memoryStatus,proto3" json:"memory_status,omitempty"`
+	TotalRamStartGib           *float64               `protobuf:"fixed64,7,opt,name=total_ram_start_gib,json=totalRamStartGib,proto3,oneof" json:"total_ram_start_gib,omitempty"`
+	TotalRamEndGib             *float64               `protobuf:"fixed64,8,opt,name=total_ram_end_gib,json=totalRamEndGib,proto3,oneof" json:"total_ram_end_gib,omitempty"`
+	AvailableRamStartGib       *float64               `protobuf:"fixed64,9,opt,name=available_ram_start_gib,json=availableRamStartGib,proto3,oneof" json:"available_ram_start_gib,omitempty"`
+	AvailableRamEndGib         *float64               `protobuf:"fixed64,10,opt,name=available_ram_end_gib,json=availableRamEndGib,proto3,oneof" json:"available_ram_end_gib,omitempty"`
+	AvailableRamMinGib         *float64               `protobuf:"fixed64,11,opt,name=available_ram_min_gib,json=availableRamMinGib,proto3,oneof" json:"available_ram_min_gib,omitempty"`
+	AvailableRamMaxGib         *float64               `protobuf:"fixed64,12,opt,name=available_ram_max_gib,json=availableRamMaxGib,proto3,oneof" json:"available_ram_max_gib,omitempty"`
+	AvailableRamChangeGib      *float64               `protobuf:"fixed64,13,opt,name=available_ram_change_gib,json=availableRamChangeGib,proto3,oneof" json:"available_ram_change_gib,omitempty"`
+	SwapStatus                 string                 `protobuf:"bytes,14,opt,name=swap_status,json=swapStatus,proto3" json:"swap_status,omitempty"`
+	SwapTotalStartGib          *float64               `protobuf:"fixed64,15,opt,name=swap_total_start_gib,json=swapTotalStartGib,proto3,oneof" json:"swap_total_start_gib,omitempty"`
+	SwapTotalEndGib            *float64               `protobuf:"fixed64,16,opt,name=swap_total_end_gib,json=swapTotalEndGib,proto3,oneof" json:"swap_total_end_gib,omitempty"`
+	SwapUsedStartGib           *float64               `protobuf:"fixed64,17,opt,name=swap_used_start_gib,json=swapUsedStartGib,proto3,oneof" json:"swap_used_start_gib,omitempty"`
+	SwapUsedEndGib             *float64               `protobuf:"fixed64,18,opt,name=swap_used_end_gib,json=swapUsedEndGib,proto3,oneof" json:"swap_used_end_gib,omitempty"`
+	SwapUsedMinGib             *float64               `protobuf:"fixed64,19,opt,name=swap_used_min_gib,json=swapUsedMinGib,proto3,oneof" json:"swap_used_min_gib,omitempty"`
+	SwapUsedMaxGib             *float64               `protobuf:"fixed64,20,opt,name=swap_used_max_gib,json=swapUsedMaxGib,proto3,oneof" json:"swap_used_max_gib,omitempty"`
+	SwapUsedChangeGib          *float64               `protobuf:"fixed64,21,opt,name=swap_used_change_gib,json=swapUsedChangeGib,proto3,oneof" json:"swap_used_change_gib,omitempty"`
+	SwapTrend                  string                 `protobuf:"bytes,22,opt,name=swap_trend,json=swapTrend,proto3" json:"swap_trend,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *HostResourceWindow) Reset() {
+	*x = HostResourceWindow{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostResourceWindow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostResourceWindow) ProtoMessage() {}
+
+func (x *HostResourceWindow) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostResourceWindow.ProtoReflect.Descriptor instead.
+func (*HostResourceWindow) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *HostResourceWindow) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *HostResourceWindow) GetCoverageStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CoverageStart
+	}
+	return nil
+}
+
+func (x *HostResourceWindow) GetCoverageEnd() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CoverageEnd
+	}
+	return nil
+}
+
+func (x *HostResourceWindow) GetSampleCount() int32 {
+	if x != nil {
+		return x.SampleCount
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetCompatibleWithReportWindow() bool {
+	if x != nil {
+		return x.CompatibleWithReportWindow
+	}
+	return false
+}
+
+func (x *HostResourceWindow) GetMemoryStatus() string {
+	if x != nil {
+		return x.MemoryStatus
+	}
+	return ""
+}
+
+func (x *HostResourceWindow) GetTotalRamStartGib() float64 {
+	if x != nil && x.TotalRamStartGib != nil {
+		return *x.TotalRamStartGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetTotalRamEndGib() float64 {
+	if x != nil && x.TotalRamEndGib != nil {
+		return *x.TotalRamEndGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetAvailableRamStartGib() float64 {
+	if x != nil && x.AvailableRamStartGib != nil {
+		return *x.AvailableRamStartGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetAvailableRamEndGib() float64 {
+	if x != nil && x.AvailableRamEndGib != nil {
+		return *x.AvailableRamEndGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetAvailableRamMinGib() float64 {
+	if x != nil && x.AvailableRamMinGib != nil {
+		return *x.AvailableRamMinGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetAvailableRamMaxGib() float64 {
+	if x != nil && x.AvailableRamMaxGib != nil {
+		return *x.AvailableRamMaxGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetAvailableRamChangeGib() float64 {
+	if x != nil && x.AvailableRamChangeGib != nil {
+		return *x.AvailableRamChangeGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapStatus() string {
+	if x != nil {
+		return x.SwapStatus
+	}
+	return ""
+}
+
+func (x *HostResourceWindow) GetSwapTotalStartGib() float64 {
+	if x != nil && x.SwapTotalStartGib != nil {
+		return *x.SwapTotalStartGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapTotalEndGib() float64 {
+	if x != nil && x.SwapTotalEndGib != nil {
+		return *x.SwapTotalEndGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapUsedStartGib() float64 {
+	if x != nil && x.SwapUsedStartGib != nil {
+		return *x.SwapUsedStartGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapUsedEndGib() float64 {
+	if x != nil && x.SwapUsedEndGib != nil {
+		return *x.SwapUsedEndGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapUsedMinGib() float64 {
+	if x != nil && x.SwapUsedMinGib != nil {
+		return *x.SwapUsedMinGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapUsedMaxGib() float64 {
+	if x != nil && x.SwapUsedMaxGib != nil {
+		return *x.SwapUsedMaxGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapUsedChangeGib() float64 {
+	if x != nil && x.SwapUsedChangeGib != nil {
+		return *x.SwapUsedChangeGib
+	}
+	return 0
+}
+
+func (x *HostResourceWindow) GetSwapTrend() string {
+	if x != nil {
+		return x.SwapTrend
+	}
+	return ""
 }
 
 // ReportTimeRange defines start and end for a report period.
@@ -821,7 +1388,7 @@ type ReportTimeRange struct {
 
 func (x *ReportTimeRange) Reset() {
 	*x = ReportTimeRange{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[7]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -833,7 +1400,7 @@ func (x *ReportTimeRange) String() string {
 func (*ReportTimeRange) ProtoMessage() {}
 
 func (x *ReportTimeRange) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[7]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -846,7 +1413,7 @@ func (x *ReportTimeRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportTimeRange.ProtoReflect.Descriptor instead.
 func (*ReportTimeRange) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{7}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReportTimeRange) GetStartTime() *timestamppb.Timestamp {
@@ -880,7 +1447,7 @@ type EnhancedExecutiveSummary struct {
 
 func (x *EnhancedExecutiveSummary) Reset() {
 	*x = EnhancedExecutiveSummary{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -892,7 +1459,7 @@ func (x *EnhancedExecutiveSummary) String() string {
 func (*EnhancedExecutiveSummary) ProtoMessage() {}
 
 func (x *EnhancedExecutiveSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[8]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -905,7 +1472,7 @@ func (x *EnhancedExecutiveSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnhancedExecutiveSummary.ProtoReflect.Descriptor instead.
 func (*EnhancedExecutiveSummary) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{8}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EnhancedExecutiveSummary) GetOverallHealth() string {
@@ -936,6 +1503,275 @@ func (x *EnhancedExecutiveSummary) GetMetricsAnalyzed() int32 {
 	return 0
 }
 
+// CurrentVRAMSnapshot keeps measured device use separate from claim reservations.
+type CurrentVRAMSnapshot struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Status           string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	ObservedAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	SensingAvailable bool                   `protobuf:"varint,3,opt,name=sensing_available,json=sensingAvailable,proto3" json:"sensing_available,omitempty"`
+	Warnings         []string               `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Devices          []*CurrentVRAMDevice   `protobuf:"bytes,5,rep,name=devices,proto3" json:"devices,omitempty"`
+	Claims           []*CurrentVRAMClaim    `protobuf:"bytes,6,rep,name=claims,proto3" json:"claims,omitempty"`
+	Interpretation   string                 `protobuf:"bytes,7,opt,name=interpretation,proto3" json:"interpretation,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CurrentVRAMSnapshot) Reset() {
+	*x = CurrentVRAMSnapshot{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CurrentVRAMSnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CurrentVRAMSnapshot) ProtoMessage() {}
+
+func (x *CurrentVRAMSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CurrentVRAMSnapshot.ProtoReflect.Descriptor instead.
+func (*CurrentVRAMSnapshot) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CurrentVRAMSnapshot) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CurrentVRAMSnapshot) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *CurrentVRAMSnapshot) GetSensingAvailable() bool {
+	if x != nil {
+		return x.SensingAvailable
+	}
+	return false
+}
+
+func (x *CurrentVRAMSnapshot) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *CurrentVRAMSnapshot) GetDevices() []*CurrentVRAMDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+func (x *CurrentVRAMSnapshot) GetClaims() []*CurrentVRAMClaim {
+	if x != nil {
+		return x.Claims
+	}
+	return nil
+}
+
+func (x *CurrentVRAMSnapshot) GetInterpretation() string {
+	if x != nil {
+		return x.Interpretation
+	}
+	return ""
+}
+
+type CurrentVRAMDevice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Index         int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	TotalBytes    int64                  `protobuf:"varint,3,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	UsedBytes     int64                  `protobuf:"varint,4,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	FreeBytes     int64                  `protobuf:"varint,5,opt,name=free_bytes,json=freeBytes,proto3" json:"free_bytes,omitempty"`
+	ClaimedBytes  int64                  `protobuf:"varint,6,opt,name=claimed_bytes,json=claimedBytes,proto3" json:"claimed_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CurrentVRAMDevice) Reset() {
+	*x = CurrentVRAMDevice{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CurrentVRAMDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CurrentVRAMDevice) ProtoMessage() {}
+
+func (x *CurrentVRAMDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CurrentVRAMDevice.ProtoReflect.Descriptor instead.
+func (*CurrentVRAMDevice) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CurrentVRAMDevice) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *CurrentVRAMDevice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CurrentVRAMDevice) GetTotalBytes() int64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
+func (x *CurrentVRAMDevice) GetUsedBytes() int64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *CurrentVRAMDevice) GetFreeBytes() int64 {
+	if x != nil {
+		return x.FreeBytes
+	}
+	return 0
+}
+
+func (x *CurrentVRAMDevice) GetClaimedBytes() int64 {
+	if x != nil {
+		return x.ClaimedBytes
+	}
+	return 0
+}
+
+type CurrentVRAMClaim struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OwnerKind     string                 `protobuf:"bytes,1,opt,name=owner_kind,json=ownerKind,proto3" json:"owner_kind,omitempty"`
+	OwnerId       string                 `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	AmountBytes   int64                  `protobuf:"varint,3,opt,name=amount_bytes,json=amountBytes,proto3" json:"amount_bytes,omitempty"`
+	GpuIndex      int32                  `protobuf:"varint,4,opt,name=gpu_index,json=gpuIndex,proto3" json:"gpu_index,omitempty"`
+	GpuIndexKnown bool                   `protobuf:"varint,5,opt,name=gpu_index_known,json=gpuIndexKnown,proto3" json:"gpu_index_known,omitempty"`
+	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	ActivityState string                 `protobuf:"bytes,7,opt,name=activity_state,json=activityState,proto3" json:"activity_state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CurrentVRAMClaim) Reset() {
+	*x = CurrentVRAMClaim{}
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CurrentVRAMClaim) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CurrentVRAMClaim) ProtoMessage() {}
+
+func (x *CurrentVRAMClaim) ProtoReflect() protoreflect.Message {
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CurrentVRAMClaim.ProtoReflect.Descriptor instead.
+func (*CurrentVRAMClaim) Descriptor() ([]byte, []int) {
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *CurrentVRAMClaim) GetOwnerKind() string {
+	if x != nil {
+		return x.OwnerKind
+	}
+	return ""
+}
+
+func (x *CurrentVRAMClaim) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *CurrentVRAMClaim) GetAmountBytes() int64 {
+	if x != nil {
+		return x.AmountBytes
+	}
+	return 0
+}
+
+func (x *CurrentVRAMClaim) GetGpuIndex() int32 {
+	if x != nil {
+		return x.GpuIndex
+	}
+	return 0
+}
+
+func (x *CurrentVRAMClaim) GetGpuIndexKnown() bool {
+	if x != nil {
+		return x.GpuIndexKnown
+	}
+	return false
+}
+
+func (x *CurrentVRAMClaim) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CurrentVRAMClaim) GetActivityState() string {
+	if x != nil {
+		return x.ActivityState
+	}
+	return ""
+}
+
 // PerformanceAnalysis contains statistical analysis of performance metrics.
 type PerformanceAnalysis struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -951,7 +1787,7 @@ type PerformanceAnalysis struct {
 
 func (x *PerformanceAnalysis) Reset() {
 	*x = PerformanceAnalysis{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +1799,7 @@ func (x *PerformanceAnalysis) String() string {
 func (*PerformanceAnalysis) ProtoMessage() {}
 
 func (x *PerformanceAnalysis) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[9]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +1812,7 @@ func (x *PerformanceAnalysis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PerformanceAnalysis.ProtoReflect.Descriptor instead.
 func (*PerformanceAnalysis) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{9}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PerformanceAnalysis) GetCpu() *MetricStats {
@@ -1023,7 +1859,7 @@ type MetricStats struct {
 
 func (x *MetricStats) Reset() {
 	*x = MetricStats{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1871,7 @@ func (x *MetricStats) String() string {
 func (*MetricStats) ProtoMessage() {}
 
 func (x *MetricStats) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[10]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1884,7 @@ func (x *MetricStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricStats.ProtoReflect.Descriptor instead.
 func (*MetricStats) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{10}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MetricStats) GetAverage() float64 {
@@ -1117,7 +1953,7 @@ type Trend struct {
 
 func (x *Trend) Reset() {
 	*x = Trend{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[11]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1965,7 @@ func (x *Trend) String() string {
 func (*Trend) ProtoMessage() {}
 
 func (x *Trend) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[11]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1978,7 @@ func (x *Trend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trend.ProtoReflect.Descriptor instead.
 func (*Trend) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{11}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Trend) GetName() string {
@@ -1184,7 +2020,7 @@ type GenerateReportRequest struct {
 
 func (x *GenerateReportRequest) Reset() {
 	*x = GenerateReportRequest{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +2032,7 @@ func (x *GenerateReportRequest) String() string {
 func (*GenerateReportRequest) ProtoMessage() {}
 
 func (x *GenerateReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[12]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +2045,7 @@ func (x *GenerateReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateReportRequest.ProtoReflect.Descriptor instead.
 func (*GenerateReportRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{12}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GenerateReportRequest) GetType() string {
@@ -1230,7 +2066,7 @@ type GenerateReportResponse struct {
 
 func (x *GenerateReportResponse) Reset() {
 	*x = GenerateReportResponse{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1242,7 +2078,7 @@ func (x *GenerateReportResponse) String() string {
 func (*GenerateReportResponse) ProtoMessage() {}
 
 func (x *GenerateReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[13]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1255,7 +2091,7 @@ func (x *GenerateReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateReportResponse.ProtoReflect.Descriptor instead.
 func (*GenerateReportResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{13}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GenerateReportResponse) GetReport() *EnhancedSystemReport {
@@ -1274,7 +2110,7 @@ type ListReportsRequest struct {
 
 func (x *ListReportsRequest) Reset() {
 	*x = ListReportsRequest{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[14]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1286,7 +2122,7 @@ func (x *ListReportsRequest) String() string {
 func (*ListReportsRequest) ProtoMessage() {}
 
 func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[14]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,7 +2135,7 @@ func (x *ListReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsRequest.ProtoReflect.Descriptor instead.
 func (*ListReportsRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{14}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{20}
 }
 
 // ListReportsResponse returns available reports.
@@ -1315,7 +2151,7 @@ type ListReportsResponse struct {
 
 func (x *ListReportsResponse) Reset() {
 	*x = ListReportsResponse{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[15]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +2163,7 @@ func (x *ListReportsResponse) String() string {
 func (*ListReportsResponse) ProtoMessage() {}
 
 func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[15]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +2176,7 @@ func (x *ListReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReportsResponse.ProtoReflect.Descriptor instead.
 func (*ListReportsResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{15}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListReportsResponse) GetReports() []*EnhancedSystemReport {
@@ -1368,7 +2204,7 @@ type GetReportRequest struct {
 
 func (x *GetReportRequest) Reset() {
 	*x = GetReportRequest{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[16]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +2216,7 @@ func (x *GetReportRequest) String() string {
 func (*GetReportRequest) ProtoMessage() {}
 
 func (x *GetReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[16]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +2229,7 @@ func (x *GetReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReportRequest.ProtoReflect.Descriptor instead.
 func (*GetReportRequest) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{16}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetReportRequest) GetId() string {
@@ -1414,7 +2250,7 @@ type GetReportResponse struct {
 
 func (x *GetReportResponse) Reset() {
 	*x = GetReportResponse{}
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[17]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1426,7 +2262,7 @@ func (x *GetReportResponse) String() string {
 func (*GetReportResponse) ProtoMessage() {}
 
 func (x *GetReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[17]
+	mi := &file_system_monitor_v1_reports_reports_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1439,7 +2275,7 @@ func (x *GetReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReportResponse.ProtoReflect.Descriptor instead.
 func (*GetReportResponse) Descriptor() ([]byte, []int) {
-	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{17}
+	return file_system_monitor_v1_reports_reports_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetReportResponse) GetReport() *EnhancedSystemReport {
@@ -1483,7 +2319,7 @@ const file_system_monitor_v1_reports_reports_proto_rawDesc = "" +
 	"\bseverity\x18\x02 \x01(\tR\bseverity\x12\x1a\n" +
 	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x1a\n" +
-	"\bresolved\x18\x05 \x01(\bR\bresolved\"\xe4\x06\n" +
+	"\bresolved\x18\x05 \x01(\bR\bresolved\"\x9b\b\n" +
 	"\x14EnhancedSystemReport\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12\x1f\n" +
 	"\vreport_type\x18\x02 \x01(\tR\n" +
@@ -1504,34 +2340,141 @@ const file_system_monitor_v1_reports_reports_proto_rawDesc = "" +
 	"\rmetrics_count\x18\f \x01(\x05R\fmetricsCount\x12!\n" +
 	"\falerts_count\x18\r \x01(\x05R\valertsCount\x121\n" +
 	"\x14investigations_count\x18\x0e \x01(\x05R\x13investigationsCount\x12^\n" +
-	"\x0fowner_resources\x18\x0f \x01(\v25.vrooli.system_monitor.v1.reports.OwnerResourceReportR\x0eownerResources\"\xb2\x06\n" +
+	"\x0fowner_resources\x18\x0f \x01(\v25.vrooli.system_monitor.v1.reports.OwnerResourceReportR\x0eownerResources\x12X\n" +
+	"\fcurrent_vram\x18\x10 \x01(\v25.vrooli.system_monitor.v1.reports.CurrentVRAMSnapshotR\vcurrentVram\x12[\n" +
+	"\x0ehost_resources\x18\x11 \x01(\v24.vrooli.system_monitor.v1.reports.HostResourceWindowR\rhostResources\"\xfb\n" +
+	"\n" +
 	"\x13OwnerResourceReport\x12=\n" +
 	"\fwindow_start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart\x129\n" +
 	"\n" +
-	"window_end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\twindowEnd\x12\x1a\n" +
-	"\bcomplete\x18\x03 \x01(\bR\bcomplete\x121\n" +
-	"\x14attribution_complete\x18\x04 \x01(\bR\x13attributionComplete\x126\n" +
+	"window_end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\twindowEnd\x12\x1f\n" +
+	"\bcomplete\x18\x03 \x01(\bH\x00R\bcomplete\x88\x01\x01\x126\n" +
+	"\x14attribution_complete\x18\x04 \x01(\bH\x01R\x13attributionComplete\x88\x01\x01\x126\n" +
 	"\x17returned_process_groups\x18\x05 \x01(\x05R\x15returnedProcessGroups\x12N\n" +
 	"\x06owners\x18\x06 \x03(\v26.vrooli.system_monitor.v1.reports.OwnerResourceSummaryR\x06owners\x12N\n" +
 	"\x15sample_coverage_start\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x13sampleCoverageStart\x12J\n" +
-	"\x13sample_coverage_end\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x11sampleCoverageEnd\x124\n" +
-	"\x16swap_coverage_complete\x18\t \x01(\bR\x14swapCoverageComplete\x122\n" +
+	"\x13sample_coverage_end\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x11sampleCoverageEnd\x129\n" +
+	"\x16swap_coverage_complete\x18\t \x01(\bH\x02R\x14swapCoverageComplete\x88\x01\x01\x127\n" +
 	"\x15swap_measured_samples\x18\n" +
-	" \x01(\x03R\x13swapMeasuredSamples\x120\n" +
-	"\x14swap_unknown_samples\x18\v \x01(\x03R\x12swapUnknownSamples\x12J\n" +
+	" \x01(\x03H\x03R\x13swapMeasuredSamples\x88\x01\x01\x125\n" +
+	"\x14swap_unknown_samples\x18\v \x01(\x03H\x04R\x12swapUnknownSamples\x88\x01\x01\x12J\n" +
 	"\x13swap_coverage_start\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x11swapCoverageStart\x12F\n" +
-	"\x11swap_coverage_end\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0fswapCoverageEnd\"\xa4\x03\n" +
+	"\x11swap_coverage_end\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x0fswapCoverageEnd\x12S\n" +
+	"\brankings\x18\x0e \x01(\v27.vrooli.system_monitor.v1.reports.OwnerResourceRankingsR\brankings\x12o\n" +
+	"\x17unknown_owner_breakdown\x18\x0f \x01(\v27.vrooli.system_monitor.v1.reports.UnattributedBreakdownR\x15unknownOwnerBreakdown\x12\x1f\n" +
+	"\vowner_count\x18\x10 \x01(\x05R\n" +
+	"ownerCount\x12.\n" +
+	"\x10owners_truncated\x18\x11 \x01(\bH\x05R\x0fownersTruncated\x88\x01\x01\x12%\n" +
+	"\x0einventory_hint\x18\x12 \x01(\tR\rinventoryHint\x12)\n" +
+	"\x10selection_method\x18\x13 \x01(\tR\x0fselectionMethod\x12<\n" +
+	"\x1aranking_attribution_policy\x18\x14 \x01(\tR\x18rankingAttributionPolicyB\v\n" +
+	"\t_completeB\x17\n" +
+	"\x15_attribution_completeB\x19\n" +
+	"\x17_swap_coverage_completeB\x18\n" +
+	"\x16_swap_measured_samplesB\x17\n" +
+	"\x15_swap_unknown_samplesB\x13\n" +
+	"\x11_owners_truncated\"\xcf\x04\n" +
+	"\x15OwnerResourceRankings\x12U\n" +
+	"\n" +
+	"core_hours\x18\x01 \x03(\v26.vrooli.system_monitor.v1.reports.OwnerResourceSummaryR\tcoreHours\x12O\n" +
+	"\arss_gib\x18\x02 \x03(\v26.vrooli.system_monitor.v1.reports.OwnerResourceSummaryR\x06rssGib\x12Q\n" +
+	"\bswap_gib\x18\x03 \x03(\v26.vrooli.system_monitor.v1.reports.OwnerResourceSummaryR\aswapGib\x129\n" +
+	"\x19core_hours_process_groups\x18\x04 \x01(\x05R\x16coreHoursProcessGroups\x12,\n" +
+	"\x12rss_process_groups\x18\x05 \x01(\x05R\x10rssProcessGroups\x12.\n" +
+	"\x13swap_process_groups\x18\x06 \x01(\x05R\x11swapProcessGroups\x12*\n" +
+	"\x11core_hours_capped\x18\a \x01(\bR\x0fcoreHoursCapped\x12\x1d\n" +
+	"\n" +
+	"rss_capped\x18\b \x01(\bR\trssCapped\x12\x1f\n" +
+	"\vswap_capped\x18\t \x01(\bR\n" +
+	"swapCapped\x126\n" +
+	"\x17selected_process_groups\x18\n" +
+	" \x01(\x05R\x15selectedProcessGroups\"\xd3\x06\n" +
+	"\x15UnattributedBreakdown\x12?\n" +
+	"\rrecent_cutoff\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\frecentCutoff\x12(\n" +
+	"\rrecent_groups\x18\x02 \x01(\x05H\x00R\frecentGroups\x88\x01\x01\x12*\n" +
+	"\x0erecent_samples\x18\x03 \x01(\x03H\x01R\rrecentSamples\x88\x01\x01\x12/\n" +
+	"\x11recent_core_hours\x18\x04 \x01(\x01H\x02R\x0frecentCoreHours\x88\x01\x01\x12?\n" +
+	"\x1arecent_rss_gib_process_sum\x18\x05 \x01(\x01H\x03R\x16recentRssGibProcessSum\x88\x01\x01\x12A\n" +
+	"\x1brecent_swap_gib_process_sum\x18\x06 \x01(\x01H\x04R\x17recentSwapGibProcessSum\x88\x01\x01\x12&\n" +
+	"\folder_groups\x18\a \x01(\x05H\x05R\volderGroups\x88\x01\x01\x12(\n" +
+	"\rolder_samples\x18\b \x01(\x03H\x06R\folderSamples\x88\x01\x01\x12-\n" +
+	"\x10older_core_hours\x18\t \x01(\x01H\aR\x0eolderCoreHours\x88\x01\x01\x12=\n" +
+	"\x19older_rss_gib_process_sum\x18\n" +
+	" \x01(\x01H\bR\x15olderRssGibProcessSum\x88\x01\x01\x12?\n" +
+	"\x1aolder_swap_gib_process_sum\x18\v \x01(\x01H\tR\x16olderSwapGibProcessSum\x88\x01\x01B\x10\n" +
+	"\x0e_recent_groupsB\x11\n" +
+	"\x0f_recent_samplesB\x14\n" +
+	"\x12_recent_core_hoursB\x1d\n" +
+	"\x1b_recent_rss_gib_process_sumB\x1e\n" +
+	"\x1c_recent_swap_gib_process_sumB\x0f\n" +
+	"\r_older_groupsB\x10\n" +
+	"\x0e_older_samplesB\x13\n" +
+	"\x11_older_core_hoursB\x1c\n" +
+	"\x1a_older_rss_gib_process_sumB\x1d\n" +
+	"\x1b_older_swap_gib_process_sum\"\xa1\x06\n" +
 	"\x14OwnerResourceSummary\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12%\n" +
 	"\x0eprocess_groups\x18\x02 \x01(\x05R\rprocessGroups\x12\x18\n" +
-	"\asamples\x18\x03 \x01(\x03R\asamples\x12\x1d\n" +
+	"\asamples\x18\x03 \x01(\x03R\asamples\x12\"\n" +
 	"\n" +
-	"core_hours\x18\x04 \x01(\x01R\tcoreHours\x126\n" +
-	"\x18mean_rss_gib_process_sum\x18\x05 \x01(\x01R\x14meanRssGibProcessSum\x128\n" +
-	"\x19mean_swap_gib_process_sum\x18\x06 \x01(\x01R\x15meanSwapGibProcessSum\x12>\n" +
-	"\x1cpeak_single_process_vram_gib\x18\a \x01(\x01R\x18peakSingleProcessVramGib\x122\n" +
-	"\x15swap_measured_samples\x18\b \x01(\x03R\x13swapMeasuredSamples\x120\n" +
-	"\x14swap_unknown_samples\x18\t \x01(\x03R\x12swapUnknownSamples\"\x83\x01\n" +
+	"core_hours\x18\x04 \x01(\x01H\x00R\tcoreHours\x88\x01\x01\x12;\n" +
+	"\x18mean_rss_gib_process_sum\x18\x05 \x01(\x01H\x01R\x14meanRssGibProcessSum\x88\x01\x01\x12=\n" +
+	"\x19mean_swap_gib_process_sum\x18\x06 \x01(\x01H\x02R\x15meanSwapGibProcessSum\x88\x01\x01\x12C\n" +
+	"\x1cpeak_single_process_vram_gib\x18\a \x01(\x01H\x03R\x18peakSingleProcessVramGib\x88\x01\x01\x127\n" +
+	"\x15swap_measured_samples\x18\b \x01(\x03H\x04R\x13swapMeasuredSamples\x88\x01\x01\x125\n" +
+	"\x14swap_unknown_samples\x18\t \x01(\x03H\x05R\x12swapUnknownSamples\x88\x01\x01\x12(\n" +
+	"\x10cpu_metric_state\x18\n" +
+	" \x01(\tR\x0ecpuMetricState\x12(\n" +
+	"\x10rss_metric_state\x18\v \x01(\tR\x0erssMetricState\x12*\n" +
+	"\x11swap_metric_state\x18\f \x01(\tR\x0fswapMetricState\x12?\n" +
+	"\x1chistorical_vram_metric_state\x18\r \x01(\tR\x19historicalVramMetricStateB\r\n" +
+	"\v_core_hoursB\x1b\n" +
+	"\x19_mean_rss_gib_process_sumB\x1c\n" +
+	"\x1a_mean_swap_gib_process_sumB\x1f\n" +
+	"\x1d_peak_single_process_vram_gibB\x18\n" +
+	"\x16_swap_measured_samplesB\x17\n" +
+	"\x15_swap_unknown_samples\"\xb9\v\n" +
+	"\x12HostResourceWindow\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12A\n" +
+	"\x0ecoverage_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\rcoverageStart\x12=\n" +
+	"\fcoverage_end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vcoverageEnd\x12!\n" +
+	"\fsample_count\x18\x04 \x01(\x05R\vsampleCount\x12A\n" +
+	"\x1dcompatible_with_report_window\x18\x05 \x01(\bR\x1acompatibleWithReportWindow\x12#\n" +
+	"\rmemory_status\x18\x06 \x01(\tR\fmemoryStatus\x122\n" +
+	"\x13total_ram_start_gib\x18\a \x01(\x01H\x00R\x10totalRamStartGib\x88\x01\x01\x12.\n" +
+	"\x11total_ram_end_gib\x18\b \x01(\x01H\x01R\x0etotalRamEndGib\x88\x01\x01\x12:\n" +
+	"\x17available_ram_start_gib\x18\t \x01(\x01H\x02R\x14availableRamStartGib\x88\x01\x01\x126\n" +
+	"\x15available_ram_end_gib\x18\n" +
+	" \x01(\x01H\x03R\x12availableRamEndGib\x88\x01\x01\x126\n" +
+	"\x15available_ram_min_gib\x18\v \x01(\x01H\x04R\x12availableRamMinGib\x88\x01\x01\x126\n" +
+	"\x15available_ram_max_gib\x18\f \x01(\x01H\x05R\x12availableRamMaxGib\x88\x01\x01\x12<\n" +
+	"\x18available_ram_change_gib\x18\r \x01(\x01H\x06R\x15availableRamChangeGib\x88\x01\x01\x12\x1f\n" +
+	"\vswap_status\x18\x0e \x01(\tR\n" +
+	"swapStatus\x124\n" +
+	"\x14swap_total_start_gib\x18\x0f \x01(\x01H\aR\x11swapTotalStartGib\x88\x01\x01\x120\n" +
+	"\x12swap_total_end_gib\x18\x10 \x01(\x01H\bR\x0fswapTotalEndGib\x88\x01\x01\x122\n" +
+	"\x13swap_used_start_gib\x18\x11 \x01(\x01H\tR\x10swapUsedStartGib\x88\x01\x01\x12.\n" +
+	"\x11swap_used_end_gib\x18\x12 \x01(\x01H\n" +
+	"R\x0eswapUsedEndGib\x88\x01\x01\x12.\n" +
+	"\x11swap_used_min_gib\x18\x13 \x01(\x01H\vR\x0eswapUsedMinGib\x88\x01\x01\x12.\n" +
+	"\x11swap_used_max_gib\x18\x14 \x01(\x01H\fR\x0eswapUsedMaxGib\x88\x01\x01\x124\n" +
+	"\x14swap_used_change_gib\x18\x15 \x01(\x01H\rR\x11swapUsedChangeGib\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"swap_trend\x18\x16 \x01(\tR\tswapTrendB\x16\n" +
+	"\x14_total_ram_start_gibB\x14\n" +
+	"\x12_total_ram_end_gibB\x1a\n" +
+	"\x18_available_ram_start_gibB\x18\n" +
+	"\x16_available_ram_end_gibB\x18\n" +
+	"\x16_available_ram_min_gibB\x18\n" +
+	"\x16_available_ram_max_gibB\x1b\n" +
+	"\x19_available_ram_change_gibB\x17\n" +
+	"\x15_swap_total_start_gibB\x15\n" +
+	"\x13_swap_total_end_gibB\x16\n" +
+	"\x14_swap_used_start_gibB\x14\n" +
+	"\x12_swap_used_end_gibB\x14\n" +
+	"\x12_swap_used_min_gibB\x14\n" +
+	"\x12_swap_used_max_gibB\x17\n" +
+	"\x15_swap_used_change_gib\"\x83\x01\n" +
 	"\x0fReportTimeRange\x129\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
@@ -1540,7 +2483,35 @@ const file_system_monitor_v1_reports_reports_proto_rawDesc = "" +
 	"\x0eoverall_health\x18\x01 \x01(\tR\roverallHealth\x12!\n" +
 	"\fkey_findings\x18\x02 \x03(\tR\vkeyFindings\x12)\n" +
 	"\x10time_description\x18\x03 \x01(\tR\x0ftimeDescription\x12)\n" +
-	"\x10metrics_analyzed\x18\x04 \x01(\x05R\x0fmetricsAnalyzed\"\xbc\x01\n" +
+	"\x10metrics_analyzed\x18\x04 \x01(\x05R\x0fmetricsAnalyzed\"\xf6\x02\n" +
+	"\x13CurrentVRAMSnapshot\x12\x16\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\x12;\n" +
+	"\vobserved_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12+\n" +
+	"\x11sensing_available\x18\x03 \x01(\bR\x10sensingAvailable\x12\x1a\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12M\n" +
+	"\adevices\x18\x05 \x03(\v23.vrooli.system_monitor.v1.reports.CurrentVRAMDeviceR\adevices\x12J\n" +
+	"\x06claims\x18\x06 \x03(\v22.vrooli.system_monitor.v1.reports.CurrentVRAMClaimR\x06claims\x12&\n" +
+	"\x0einterpretation\x18\a \x01(\tR\x0einterpretation\"\xc1\x01\n" +
+	"\x11CurrentVRAMDevice\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
+	"\vtotal_bytes\x18\x03 \x01(\x03R\n" +
+	"totalBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x04 \x01(\x03R\tusedBytes\x12\x1d\n" +
+	"\n" +
+	"free_bytes\x18\x05 \x01(\x03R\tfreeBytes\x12#\n" +
+	"\rclaimed_bytes\x18\x06 \x01(\x03R\fclaimedBytes\"\xf3\x01\n" +
+	"\x10CurrentVRAMClaim\x12\x1d\n" +
+	"\n" +
+	"owner_kind\x18\x01 \x01(\tR\townerKind\x12\x19\n" +
+	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12!\n" +
+	"\famount_bytes\x18\x03 \x01(\x03R\vamountBytes\x12\x1b\n" +
+	"\tgpu_index\x18\x04 \x01(\x05R\bgpuIndex\x12&\n" +
+	"\x0fgpu_index_known\x18\x05 \x01(\bR\rgpuIndexKnown\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12%\n" +
+	"\x0eactivity_state\x18\a \x01(\tR\ractivityState\"\xbc\x01\n" +
 	"\x13PerformanceAnalysis\x12?\n" +
 	"\x03cpu\x18\x01 \x01(\v2-.vrooli.system_monitor.v1.reports.MetricStatsR\x03cpu\x12E\n" +
 	"\x06memory\x18\x02 \x01(\v2-.vrooli.system_monitor.v1.reports.MetricStatsR\x06memory\x12\x1d\n" +
@@ -1589,7 +2560,7 @@ func file_system_monitor_v1_reports_reports_proto_rawDescGZIP() []byte {
 	return file_system_monitor_v1_reports_reports_proto_rawDescData
 }
 
-var file_system_monitor_v1_reports_reports_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_system_monitor_v1_reports_reports_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_system_monitor_v1_reports_reports_proto_goTypes = []any{
 	(*SystemReport)(nil),             // 0: vrooli.system_monitor.v1.reports.SystemReport
 	(*ReportSummary)(nil),            // 1: vrooli.system_monitor.v1.reports.ReportSummary
@@ -1597,61 +2568,80 @@ var file_system_monitor_v1_reports_reports_proto_goTypes = []any{
 	(*ReportAlert)(nil),              // 3: vrooli.system_monitor.v1.reports.ReportAlert
 	(*EnhancedSystemReport)(nil),     // 4: vrooli.system_monitor.v1.reports.EnhancedSystemReport
 	(*OwnerResourceReport)(nil),      // 5: vrooli.system_monitor.v1.reports.OwnerResourceReport
-	(*OwnerResourceSummary)(nil),     // 6: vrooli.system_monitor.v1.reports.OwnerResourceSummary
-	(*ReportTimeRange)(nil),          // 7: vrooli.system_monitor.v1.reports.ReportTimeRange
-	(*EnhancedExecutiveSummary)(nil), // 8: vrooli.system_monitor.v1.reports.EnhancedExecutiveSummary
-	(*PerformanceAnalysis)(nil),      // 9: vrooli.system_monitor.v1.reports.PerformanceAnalysis
-	(*MetricStats)(nil),              // 10: vrooli.system_monitor.v1.reports.MetricStats
-	(*Trend)(nil),                    // 11: vrooli.system_monitor.v1.reports.Trend
-	(*GenerateReportRequest)(nil),    // 12: vrooli.system_monitor.v1.reports.GenerateReportRequest
-	(*GenerateReportResponse)(nil),   // 13: vrooli.system_monitor.v1.reports.GenerateReportResponse
-	(*ListReportsRequest)(nil),       // 14: vrooli.system_monitor.v1.reports.ListReportsRequest
-	(*ListReportsResponse)(nil),      // 15: vrooli.system_monitor.v1.reports.ListReportsResponse
-	(*GetReportRequest)(nil),         // 16: vrooli.system_monitor.v1.reports.GetReportRequest
-	(*GetReportResponse)(nil),        // 17: vrooli.system_monitor.v1.reports.GetReportResponse
-	(*timestamppb.Timestamp)(nil),    // 18: google.protobuf.Timestamp
+	(*OwnerResourceRankings)(nil),    // 6: vrooli.system_monitor.v1.reports.OwnerResourceRankings
+	(*UnattributedBreakdown)(nil),    // 7: vrooli.system_monitor.v1.reports.UnattributedBreakdown
+	(*OwnerResourceSummary)(nil),     // 8: vrooli.system_monitor.v1.reports.OwnerResourceSummary
+	(*HostResourceWindow)(nil),       // 9: vrooli.system_monitor.v1.reports.HostResourceWindow
+	(*ReportTimeRange)(nil),          // 10: vrooli.system_monitor.v1.reports.ReportTimeRange
+	(*EnhancedExecutiveSummary)(nil), // 11: vrooli.system_monitor.v1.reports.EnhancedExecutiveSummary
+	(*CurrentVRAMSnapshot)(nil),      // 12: vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot
+	(*CurrentVRAMDevice)(nil),        // 13: vrooli.system_monitor.v1.reports.CurrentVRAMDevice
+	(*CurrentVRAMClaim)(nil),         // 14: vrooli.system_monitor.v1.reports.CurrentVRAMClaim
+	(*PerformanceAnalysis)(nil),      // 15: vrooli.system_monitor.v1.reports.PerformanceAnalysis
+	(*MetricStats)(nil),              // 16: vrooli.system_monitor.v1.reports.MetricStats
+	(*Trend)(nil),                    // 17: vrooli.system_monitor.v1.reports.Trend
+	(*GenerateReportRequest)(nil),    // 18: vrooli.system_monitor.v1.reports.GenerateReportRequest
+	(*GenerateReportResponse)(nil),   // 19: vrooli.system_monitor.v1.reports.GenerateReportResponse
+	(*ListReportsRequest)(nil),       // 20: vrooli.system_monitor.v1.reports.ListReportsRequest
+	(*ListReportsResponse)(nil),      // 21: vrooli.system_monitor.v1.reports.ListReportsResponse
+	(*GetReportRequest)(nil),         // 22: vrooli.system_monitor.v1.reports.GetReportRequest
+	(*GetReportResponse)(nil),        // 23: vrooli.system_monitor.v1.reports.GetReportResponse
+	(*timestamppb.Timestamp)(nil),    // 24: google.protobuf.Timestamp
 }
 var file_system_monitor_v1_reports_reports_proto_depIdxs = []int32{
-	18, // 0: vrooli.system_monitor.v1.reports.SystemReport.generated_at:type_name -> google.protobuf.Timestamp
-	18, // 1: vrooli.system_monitor.v1.reports.SystemReport.period_start:type_name -> google.protobuf.Timestamp
-	18, // 2: vrooli.system_monitor.v1.reports.SystemReport.period_end:type_name -> google.protobuf.Timestamp
+	24, // 0: vrooli.system_monitor.v1.reports.SystemReport.generated_at:type_name -> google.protobuf.Timestamp
+	24, // 1: vrooli.system_monitor.v1.reports.SystemReport.period_start:type_name -> google.protobuf.Timestamp
+	24, // 2: vrooli.system_monitor.v1.reports.SystemReport.period_end:type_name -> google.protobuf.Timestamp
 	1,  // 3: vrooli.system_monitor.v1.reports.SystemReport.summary:type_name -> vrooli.system_monitor.v1.reports.ReportSummary
 	2,  // 4: vrooli.system_monitor.v1.reports.SystemReport.metrics:type_name -> vrooli.system_monitor.v1.reports.ReportMetrics
 	3,  // 5: vrooli.system_monitor.v1.reports.SystemReport.alerts:type_name -> vrooli.system_monitor.v1.reports.ReportAlert
-	18, // 6: vrooli.system_monitor.v1.reports.ReportAlert.timestamp:type_name -> google.protobuf.Timestamp
-	18, // 7: vrooli.system_monitor.v1.reports.EnhancedSystemReport.generated_at:type_name -> google.protobuf.Timestamp
-	7,  // 8: vrooli.system_monitor.v1.reports.EnhancedSystemReport.time_range:type_name -> vrooli.system_monitor.v1.reports.ReportTimeRange
-	8,  // 9: vrooli.system_monitor.v1.reports.EnhancedSystemReport.executive_summary:type_name -> vrooli.system_monitor.v1.reports.EnhancedExecutiveSummary
-	9,  // 10: vrooli.system_monitor.v1.reports.EnhancedSystemReport.performance:type_name -> vrooli.system_monitor.v1.reports.PerformanceAnalysis
-	11, // 11: vrooli.system_monitor.v1.reports.EnhancedSystemReport.trends:type_name -> vrooli.system_monitor.v1.reports.Trend
+	24, // 6: vrooli.system_monitor.v1.reports.ReportAlert.timestamp:type_name -> google.protobuf.Timestamp
+	24, // 7: vrooli.system_monitor.v1.reports.EnhancedSystemReport.generated_at:type_name -> google.protobuf.Timestamp
+	10, // 8: vrooli.system_monitor.v1.reports.EnhancedSystemReport.time_range:type_name -> vrooli.system_monitor.v1.reports.ReportTimeRange
+	11, // 9: vrooli.system_monitor.v1.reports.EnhancedSystemReport.executive_summary:type_name -> vrooli.system_monitor.v1.reports.EnhancedExecutiveSummary
+	15, // 10: vrooli.system_monitor.v1.reports.EnhancedSystemReport.performance:type_name -> vrooli.system_monitor.v1.reports.PerformanceAnalysis
+	17, // 11: vrooli.system_monitor.v1.reports.EnhancedSystemReport.trends:type_name -> vrooli.system_monitor.v1.reports.Trend
 	5,  // 12: vrooli.system_monitor.v1.reports.EnhancedSystemReport.owner_resources:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceReport
-	18, // 13: vrooli.system_monitor.v1.reports.OwnerResourceReport.window_start:type_name -> google.protobuf.Timestamp
-	18, // 14: vrooli.system_monitor.v1.reports.OwnerResourceReport.window_end:type_name -> google.protobuf.Timestamp
-	6,  // 15: vrooli.system_monitor.v1.reports.OwnerResourceReport.owners:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceSummary
-	18, // 16: vrooli.system_monitor.v1.reports.OwnerResourceReport.sample_coverage_start:type_name -> google.protobuf.Timestamp
-	18, // 17: vrooli.system_monitor.v1.reports.OwnerResourceReport.sample_coverage_end:type_name -> google.protobuf.Timestamp
-	18, // 18: vrooli.system_monitor.v1.reports.OwnerResourceReport.swap_coverage_start:type_name -> google.protobuf.Timestamp
-	18, // 19: vrooli.system_monitor.v1.reports.OwnerResourceReport.swap_coverage_end:type_name -> google.protobuf.Timestamp
-	18, // 20: vrooli.system_monitor.v1.reports.ReportTimeRange.start_time:type_name -> google.protobuf.Timestamp
-	18, // 21: vrooli.system_monitor.v1.reports.ReportTimeRange.end_time:type_name -> google.protobuf.Timestamp
-	10, // 22: vrooli.system_monitor.v1.reports.PerformanceAnalysis.cpu:type_name -> vrooli.system_monitor.v1.reports.MetricStats
-	10, // 23: vrooli.system_monitor.v1.reports.PerformanceAnalysis.memory:type_name -> vrooli.system_monitor.v1.reports.MetricStats
-	18, // 24: vrooli.system_monitor.v1.reports.MetricStats.peak_time:type_name -> google.protobuf.Timestamp
-	18, // 25: vrooli.system_monitor.v1.reports.MetricStats.min_time:type_name -> google.protobuf.Timestamp
-	4,  // 26: vrooli.system_monitor.v1.reports.GenerateReportResponse.report:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
-	4,  // 27: vrooli.system_monitor.v1.reports.ListReportsResponse.reports:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
-	4,  // 28: vrooli.system_monitor.v1.reports.GetReportResponse.report:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
-	12, // 29: vrooli.system_monitor.v1.reports.ReportsService.GenerateReport:input_type -> vrooli.system_monitor.v1.reports.GenerateReportRequest
-	14, // 30: vrooli.system_monitor.v1.reports.ReportsService.ListReports:input_type -> vrooli.system_monitor.v1.reports.ListReportsRequest
-	16, // 31: vrooli.system_monitor.v1.reports.ReportsService.GetReport:input_type -> vrooli.system_monitor.v1.reports.GetReportRequest
-	13, // 32: vrooli.system_monitor.v1.reports.ReportsService.GenerateReport:output_type -> vrooli.system_monitor.v1.reports.GenerateReportResponse
-	15, // 33: vrooli.system_monitor.v1.reports.ReportsService.ListReports:output_type -> vrooli.system_monitor.v1.reports.ListReportsResponse
-	17, // 34: vrooli.system_monitor.v1.reports.ReportsService.GetReport:output_type -> vrooli.system_monitor.v1.reports.GetReportResponse
-	32, // [32:35] is the sub-list for method output_type
-	29, // [29:32] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	12, // 13: vrooli.system_monitor.v1.reports.EnhancedSystemReport.current_vram:type_name -> vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot
+	9,  // 14: vrooli.system_monitor.v1.reports.EnhancedSystemReport.host_resources:type_name -> vrooli.system_monitor.v1.reports.HostResourceWindow
+	24, // 15: vrooli.system_monitor.v1.reports.OwnerResourceReport.window_start:type_name -> google.protobuf.Timestamp
+	24, // 16: vrooli.system_monitor.v1.reports.OwnerResourceReport.window_end:type_name -> google.protobuf.Timestamp
+	8,  // 17: vrooli.system_monitor.v1.reports.OwnerResourceReport.owners:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceSummary
+	24, // 18: vrooli.system_monitor.v1.reports.OwnerResourceReport.sample_coverage_start:type_name -> google.protobuf.Timestamp
+	24, // 19: vrooli.system_monitor.v1.reports.OwnerResourceReport.sample_coverage_end:type_name -> google.protobuf.Timestamp
+	24, // 20: vrooli.system_monitor.v1.reports.OwnerResourceReport.swap_coverage_start:type_name -> google.protobuf.Timestamp
+	24, // 21: vrooli.system_monitor.v1.reports.OwnerResourceReport.swap_coverage_end:type_name -> google.protobuf.Timestamp
+	6,  // 22: vrooli.system_monitor.v1.reports.OwnerResourceReport.rankings:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceRankings
+	7,  // 23: vrooli.system_monitor.v1.reports.OwnerResourceReport.unknown_owner_breakdown:type_name -> vrooli.system_monitor.v1.reports.UnattributedBreakdown
+	8,  // 24: vrooli.system_monitor.v1.reports.OwnerResourceRankings.core_hours:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceSummary
+	8,  // 25: vrooli.system_monitor.v1.reports.OwnerResourceRankings.rss_gib:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceSummary
+	8,  // 26: vrooli.system_monitor.v1.reports.OwnerResourceRankings.swap_gib:type_name -> vrooli.system_monitor.v1.reports.OwnerResourceSummary
+	24, // 27: vrooli.system_monitor.v1.reports.UnattributedBreakdown.recent_cutoff:type_name -> google.protobuf.Timestamp
+	24, // 28: vrooli.system_monitor.v1.reports.HostResourceWindow.coverage_start:type_name -> google.protobuf.Timestamp
+	24, // 29: vrooli.system_monitor.v1.reports.HostResourceWindow.coverage_end:type_name -> google.protobuf.Timestamp
+	24, // 30: vrooli.system_monitor.v1.reports.ReportTimeRange.start_time:type_name -> google.protobuf.Timestamp
+	24, // 31: vrooli.system_monitor.v1.reports.ReportTimeRange.end_time:type_name -> google.protobuf.Timestamp
+	24, // 32: vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot.observed_at:type_name -> google.protobuf.Timestamp
+	13, // 33: vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot.devices:type_name -> vrooli.system_monitor.v1.reports.CurrentVRAMDevice
+	14, // 34: vrooli.system_monitor.v1.reports.CurrentVRAMSnapshot.claims:type_name -> vrooli.system_monitor.v1.reports.CurrentVRAMClaim
+	16, // 35: vrooli.system_monitor.v1.reports.PerformanceAnalysis.cpu:type_name -> vrooli.system_monitor.v1.reports.MetricStats
+	16, // 36: vrooli.system_monitor.v1.reports.PerformanceAnalysis.memory:type_name -> vrooli.system_monitor.v1.reports.MetricStats
+	24, // 37: vrooli.system_monitor.v1.reports.MetricStats.peak_time:type_name -> google.protobuf.Timestamp
+	24, // 38: vrooli.system_monitor.v1.reports.MetricStats.min_time:type_name -> google.protobuf.Timestamp
+	4,  // 39: vrooli.system_monitor.v1.reports.GenerateReportResponse.report:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
+	4,  // 40: vrooli.system_monitor.v1.reports.ListReportsResponse.reports:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
+	4,  // 41: vrooli.system_monitor.v1.reports.GetReportResponse.report:type_name -> vrooli.system_monitor.v1.reports.EnhancedSystemReport
+	18, // 42: vrooli.system_monitor.v1.reports.ReportsService.GenerateReport:input_type -> vrooli.system_monitor.v1.reports.GenerateReportRequest
+	20, // 43: vrooli.system_monitor.v1.reports.ReportsService.ListReports:input_type -> vrooli.system_monitor.v1.reports.ListReportsRequest
+	22, // 44: vrooli.system_monitor.v1.reports.ReportsService.GetReport:input_type -> vrooli.system_monitor.v1.reports.GetReportRequest
+	19, // 45: vrooli.system_monitor.v1.reports.ReportsService.GenerateReport:output_type -> vrooli.system_monitor.v1.reports.GenerateReportResponse
+	21, // 46: vrooli.system_monitor.v1.reports.ReportsService.ListReports:output_type -> vrooli.system_monitor.v1.reports.ListReportsResponse
+	23, // 47: vrooli.system_monitor.v1.reports.ReportsService.GetReport:output_type -> vrooli.system_monitor.v1.reports.GetReportResponse
+	45, // [45:48] is the sub-list for method output_type
+	42, // [42:45] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_system_monitor_v1_reports_reports_proto_init() }
@@ -1659,13 +2649,17 @@ func file_system_monitor_v1_reports_reports_proto_init() {
 	if File_system_monitor_v1_reports_reports_proto != nil {
 		return
 	}
+	file_system_monitor_v1_reports_reports_proto_msgTypes[5].OneofWrappers = []any{}
+	file_system_monitor_v1_reports_reports_proto_msgTypes[7].OneofWrappers = []any{}
+	file_system_monitor_v1_reports_reports_proto_msgTypes[8].OneofWrappers = []any{}
+	file_system_monitor_v1_reports_reports_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_monitor_v1_reports_reports_proto_rawDesc), len(file_system_monitor_v1_reports_reports_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

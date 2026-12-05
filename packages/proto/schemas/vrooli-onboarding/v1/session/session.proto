@@ -36,6 +36,9 @@ message GetSessionResponse {
   string step_id = 2;
   int32 first_unsatisfied_step = 3;
   bool completion = 4;
+  // Monotonic stable step ID. Moving the active pointer backward does not
+  // lower the furthest stage the UI can revisit after reload.
+  string furthest_step_id = 5;
 }
 
 message Step {

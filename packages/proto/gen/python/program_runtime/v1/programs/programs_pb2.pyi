@@ -360,32 +360,112 @@ class PortfolioEligibilityExclusion(_message.Message):
     def __init__(self, reason: _Optional[str] = ..., runs: _Optional[int] = ...) -> None: ...
 
 class MineFailuresRequest(_message.Message):
-    __slots__ = ("include_operator",)
+    __slots__ = ("include_operator", "since", "until", "window_days", "top_limit")
     INCLUDE_OPERATOR_FIELD_NUMBER: _ClassVar[int]
+    SINCE_FIELD_NUMBER: _ClassVar[int]
+    UNTIL_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_DAYS_FIELD_NUMBER: _ClassVar[int]
+    TOP_LIMIT_FIELD_NUMBER: _ClassVar[int]
     include_operator: bool
-    def __init__(self, include_operator: _Optional[bool] = ...) -> None: ...
+    since: str
+    until: str
+    window_days: int
+    top_limit: int
+    def __init__(self, include_operator: _Optional[bool] = ..., since: _Optional[str] = ..., until: _Optional[str] = ..., window_days: _Optional[int] = ..., top_limit: _Optional[int] = ...) -> None: ...
 
 class FailureShape(_message.Message):
-    __slots__ = ("shape", "count", "first_seen", "last_seen", "sample_program_id")
+    __slots__ = ("shape", "count", "first_seen", "last_seen", "sample_program_id", "caller_ref", "caller_identity_verified", "provenance", "caller_run_count", "caller_failed_run_count", "shape_failure_rate", "caller_failure_rate", "samples", "binding_invocation_count", "binding_success_count", "binding_refused_count", "binding_failed_count", "failed_programs_without_binding_invocation", "effect_receipt_status", "retry_recovery_status", "binding_invocation_coverage", "failure_cause")
     SHAPE_FIELD_NUMBER: _ClassVar[int]
     COUNT_FIELD_NUMBER: _ClassVar[int]
     FIRST_SEEN_FIELD_NUMBER: _ClassVar[int]
     LAST_SEEN_FIELD_NUMBER: _ClassVar[int]
     SAMPLE_PROGRAM_ID_FIELD_NUMBER: _ClassVar[int]
+    CALLER_REF_FIELD_NUMBER: _ClassVar[int]
+    CALLER_IDENTITY_VERIFIED_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    CALLER_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    CALLER_FAILED_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    SHAPE_FAILURE_RATE_FIELD_NUMBER: _ClassVar[int]
+    CALLER_FAILURE_RATE_FIELD_NUMBER: _ClassVar[int]
+    SAMPLES_FIELD_NUMBER: _ClassVar[int]
+    BINDING_INVOCATION_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BINDING_SUCCESS_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BINDING_REFUSED_COUNT_FIELD_NUMBER: _ClassVar[int]
+    BINDING_FAILED_COUNT_FIELD_NUMBER: _ClassVar[int]
+    FAILED_PROGRAMS_WITHOUT_BINDING_INVOCATION_FIELD_NUMBER: _ClassVar[int]
+    EFFECT_RECEIPT_STATUS_FIELD_NUMBER: _ClassVar[int]
+    RETRY_RECOVERY_STATUS_FIELD_NUMBER: _ClassVar[int]
+    BINDING_INVOCATION_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CAUSE_FIELD_NUMBER: _ClassVar[int]
     shape: str
     count: int
     first_seen: str
     last_seen: str
     sample_program_id: str
-    def __init__(self, shape: _Optional[str] = ..., count: _Optional[int] = ..., first_seen: _Optional[str] = ..., last_seen: _Optional[str] = ..., sample_program_id: _Optional[str] = ...) -> None: ...
+    caller_ref: str
+    caller_identity_verified: bool
+    provenance: Provenance
+    caller_run_count: int
+    caller_failed_run_count: int
+    shape_failure_rate: float
+    caller_failure_rate: float
+    samples: _containers.RepeatedCompositeFieldContainer[FailureSample]
+    binding_invocation_count: int
+    binding_success_count: int
+    binding_refused_count: int
+    binding_failed_count: int
+    failed_programs_without_binding_invocation: int
+    effect_receipt_status: str
+    retry_recovery_status: str
+    binding_invocation_coverage: str
+    failure_cause: FailureCause
+    def __init__(self, shape: _Optional[str] = ..., count: _Optional[int] = ..., first_seen: _Optional[str] = ..., last_seen: _Optional[str] = ..., sample_program_id: _Optional[str] = ..., caller_ref: _Optional[str] = ..., caller_identity_verified: _Optional[bool] = ..., provenance: _Optional[_Union[Provenance, str]] = ..., caller_run_count: _Optional[int] = ..., caller_failed_run_count: _Optional[int] = ..., shape_failure_rate: _Optional[float] = ..., caller_failure_rate: _Optional[float] = ..., samples: _Optional[_Iterable[_Union[FailureSample, _Mapping]]] = ..., binding_invocation_count: _Optional[int] = ..., binding_success_count: _Optional[int] = ..., binding_refused_count: _Optional[int] = ..., binding_failed_count: _Optional[int] = ..., failed_programs_without_binding_invocation: _Optional[int] = ..., effect_receipt_status: _Optional[str] = ..., retry_recovery_status: _Optional[str] = ..., binding_invocation_coverage: _Optional[str] = ..., failure_cause: _Optional[_Union[FailureCause, str]] = ...) -> None: ...
+
+class FailureSample(_message.Message):
+    __slots__ = ("program_id", "created_at", "completed_at", "status", "failure_cause")
+    PROGRAM_ID_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CAUSE_FIELD_NUMBER: _ClassVar[int]
+    program_id: str
+    created_at: str
+    completed_at: str
+    status: ProgramStatus
+    failure_cause: FailureCause
+    def __init__(self, program_id: _Optional[str] = ..., created_at: _Optional[str] = ..., completed_at: _Optional[str] = ..., status: _Optional[_Union[ProgramStatus, str]] = ..., failure_cause: _Optional[_Union[FailureCause, str]] = ...) -> None: ...
 
 class MineFailuresResponse(_message.Message):
-    __slots__ = ("shapes", "count")
+    __slots__ = ("shapes", "count", "window_start", "window_end", "window_run_count", "run_denominator", "failed_run_count", "ambiguous_identity_run_count", "test_runs_excluded", "test_failures_excluded", "other_provenance_runs_excluded", "unsettled_run_count", "total_failure_groups", "truncated")
     SHAPES_FIELD_NUMBER: _ClassVar[int]
     COUNT_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_START_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_END_FIELD_NUMBER: _ClassVar[int]
+    WINDOW_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    RUN_DENOMINATOR_FIELD_NUMBER: _ClassVar[int]
+    FAILED_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    AMBIGUOUS_IDENTITY_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TEST_RUNS_EXCLUDED_FIELD_NUMBER: _ClassVar[int]
+    TEST_FAILURES_EXCLUDED_FIELD_NUMBER: _ClassVar[int]
+    OTHER_PROVENANCE_RUNS_EXCLUDED_FIELD_NUMBER: _ClassVar[int]
+    UNSETTLED_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FAILURE_GROUPS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     shapes: _containers.RepeatedCompositeFieldContainer[FailureShape]
     count: int
-    def __init__(self, shapes: _Optional[_Iterable[_Union[FailureShape, _Mapping]]] = ..., count: _Optional[int] = ...) -> None: ...
+    window_start: str
+    window_end: str
+    window_run_count: int
+    run_denominator: int
+    failed_run_count: int
+    ambiguous_identity_run_count: int
+    test_runs_excluded: int
+    test_failures_excluded: int
+    other_provenance_runs_excluded: int
+    unsettled_run_count: int
+    total_failure_groups: int
+    truncated: bool
+    def __init__(self, shapes: _Optional[_Iterable[_Union[FailureShape, _Mapping]]] = ..., count: _Optional[int] = ..., window_start: _Optional[str] = ..., window_end: _Optional[str] = ..., window_run_count: _Optional[int] = ..., run_denominator: _Optional[int] = ..., failed_run_count: _Optional[int] = ..., ambiguous_identity_run_count: _Optional[int] = ..., test_runs_excluded: _Optional[int] = ..., test_failures_excluded: _Optional[int] = ..., other_provenance_runs_excluded: _Optional[int] = ..., unsettled_run_count: _Optional[int] = ..., total_failure_groups: _Optional[int] = ..., truncated: _Optional[bool] = ...) -> None: ...
 
 class MineRefusalsRequest(_message.Message):
     __slots__ = ("include_operator",)

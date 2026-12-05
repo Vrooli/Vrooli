@@ -253,16 +253,20 @@ class ListModelsResponse(_message.Message):
     def __init__(self, models: _Optional[_Iterable[_Union[Model, _Mapping]]] = ...) -> None: ...
 
 class GetModelRequest(_message.Message):
-    __slots__ = ("id",)
+    __slots__ = ("id", "verify_composition")
     ID_FIELD_NUMBER: _ClassVar[int]
+    VERIFY_COMPOSITION_FIELD_NUMBER: _ClassVar[int]
     id: str
-    def __init__(self, id: _Optional[str] = ...) -> None: ...
+    verify_composition: bool
+    def __init__(self, id: _Optional[str] = ..., verify_composition: _Optional[bool] = ...) -> None: ...
 
 class GetModelResponse(_message.Message):
-    __slots__ = ("model",)
+    __slots__ = ("model", "verified_composition_sha256")
     MODEL_FIELD_NUMBER: _ClassVar[int]
+    VERIFIED_COMPOSITION_SHA256_FIELD_NUMBER: _ClassVar[int]
     model: Model
-    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ...) -> None: ...
+    verified_composition_sha256: str
+    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ..., verified_composition_sha256: _Optional[str] = ...) -> None: ...
 
 class ListOperationsRequest(_message.Message):
     __slots__ = ()

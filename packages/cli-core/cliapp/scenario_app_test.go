@@ -199,6 +199,39 @@ func TestScenarioAppCommandCanBypassGroupAPIPreflight(t *testing.T) {
 	}
 }
 
+func TestScenarioAppSkippingHealthStillValidatesTheBaseAndToken(t *testing.T) {
+	for _, check := range []struct{ name, base, errorText string }{
+		{name: "invalid base", base: ":not-an-api-base", errorText: "No local skip-health-test API was detected"},
+		{name: "missing required token", base: "http://127.0.0.1:9", errorText: "API token is required"},
+	} {
+		t.Run(check.name, func(t *testing.T) {
+			t.Setenv("CLI_CONFIG_DIR_OVERRIDE", t.TempDir())
+			t.Setenv("CLI_SKIP_HEALTH_TEST_TOKEN", "")
+			app, err := NewScenarioApp(ScenarioOptions{
+				Name:             "skip-health-test",
+				DefaultAPIBase:   check.base,
+				ConfigDirEnvVars: []string{"CLI_CONFIG_DIR_OVERRIDE"},
+				TokenEnvVars:     []string{"CLI_SKIP_HEALTH_TEST_TOKEN"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			app.SetCommands([]CommandGroup{{Title: "Test", Commands: []Command{{
+				Name:            "actuate",
+				NeedsAPI:        true,
+				SkipHealthProbe: true,
+				Run: func([]string) error {
+					t.Error("command ran without preflight validation")
+					return nil
+				},
+			}}}})
+			if err := app.CLI.Run([]string{"actuate"}); err == nil || !strings.Contains(err.Error(), check.errorText) {
+				t.Fatalf("expected error containing %q, got %v", check.errorText, err)
+			}
+		})
+	}
+}
+
 func TestScenarioAppGlobalDryRunRefusesUndeclaredCommandBeforeTransport(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("CLI_CONFIG_DIR_OVERRIDE", configDir)

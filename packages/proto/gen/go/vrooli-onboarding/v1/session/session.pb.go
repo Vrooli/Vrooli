@@ -170,8 +170,11 @@ type GetSessionResponse struct {
 	StepId               string                 `protobuf:"bytes,2,opt,name=step_id,json=stepId,proto3" json:"step_id,omitempty"`
 	FirstUnsatisfiedStep int32                  `protobuf:"varint,3,opt,name=first_unsatisfied_step,json=firstUnsatisfiedStep,proto3" json:"first_unsatisfied_step,omitempty"`
 	Completion           bool                   `protobuf:"varint,4,opt,name=completion,proto3" json:"completion,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Monotonic stable step ID. Moving the active pointer backward does not
+	// lower the furthest stage the UI can revisit after reload.
+	FurthestStepId string `protobuf:"bytes,5,opt,name=furthest_step_id,json=furthestStepId,proto3" json:"furthest_step_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetSessionResponse) Reset() {
@@ -230,6 +233,13 @@ func (x *GetSessionResponse) GetCompletion() bool {
 		return x.Completion
 	}
 	return false
+}
+
+func (x *GetSessionResponse) GetFurthestStepId() string {
+	if x != nil {
+		return x.FurthestStepId
+	}
+	return ""
 }
 
 type Step struct {
@@ -1127,14 +1137,15 @@ const file_vrooli_onboarding_v1_session_session_proto_rawDesc = "" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12 \n" +
 	"\astep_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06stepId\"-\n" +
 	"\x13GetStepModelRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\x97\x01\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xc1\x01\n" +
 	"\x12GetSessionResponse\x12\x12\n" +
 	"\x04step\x18\x01 \x01(\x05R\x04step\x12\x17\n" +
 	"\astep_id\x18\x02 \x01(\tR\x06stepId\x124\n" +
 	"\x16first_unsatisfied_step\x18\x03 \x01(\x05R\x14firstUnsatisfiedStep\x12\x1e\n" +
 	"\n" +
 	"completion\x18\x04 \x01(\bR\n" +
-	"completion\"x\n" +
+	"completion\x12(\n" +
+	"\x10furthest_step_id\x18\x05 \x01(\tR\x0efurthestStepId\"x\n" +
 	"\x04Step\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aordinal\x18\x02 \x01(\x05R\aordinal\x12\x14\n" +

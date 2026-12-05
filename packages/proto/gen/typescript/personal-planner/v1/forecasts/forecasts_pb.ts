@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file personal-planner/v1/forecasts/forecasts.proto.
  */
 export const file_personal_planner_v1_forecasts_forecasts: GenFile = /*@__PURE__*/
-  fileDesc("Ci1wZXJzb25hbC1wbGFubmVyL3YxL2ZvcmVjYXN0cy9mb3JlY2FzdHMucHJvdG8SJHZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cyKZBAoIRm9yZWNhc3QSFAoMZ2VuZXJhdGVkX2F0GAEgASgJEhEKCWZyZXNobmVzcxgCIAEoCRIZChFpbnB1dF9maW5nZXJwcmludBgDIAEoCRIVCg1ob3Jpem9uX3N0YXJ0GAQgASgJEhMKC2hvcml6b25fZW5kGAUgASgJEhkKEWFsZ29yaXRobV92ZXJzaW9uGAYgASgJEhYKDmNlbnRyYWxfZmluaXNoGAcgASgJEhcKD2NhdXRpb3VzX2ZpbmlzaBgIIAEoCRIUCgxyZXN1bHRfc3RhdGUYCSABKAkSEgoKcmlza19zdGF0ZRgKIAEoCRITCgtleHBsYW5hdGlvbhgLIAEoCRIaChJrbm93bl93b3JrX21pbnV0ZXMYDCABKAMSGQoRYXZhaWxhYmxlX21pbnV0ZXMYDSABKAMSFwoPcmVzZXJ2ZV9taW51dGVzGA4gASgDEh0KFXVucmVzb2x2ZWRfd29ya19jb3VudBgPIAEoAxJUChNjb21taXRtZW50X291dGxvb2tzGBAgAygLMjcudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkNvbW1pdG1lbnRPdXRsb29rEhMKC3NuYXBzaG90X2lkGBEgASgJEhwKFHByZXZpb3VzX3NuYXBzaG90X2lkGBIgASgJEhoKEmNoYW5nZV9leHBsYW5hdGlvbhgTIAEoCSKMAQoRQ29tbWl0bWVudE91dGxvb2sSCgoCaWQYASABKAkSDgoGcmVzdWx0GAIgASgJEhkKEXByb21pc2VkX2JvdW5kYXJ5GAMgASgJEhcKD2ZvcmVjYXN0X2ZpbmlzaBgEIAEoCRISCgpyaXNrX3N0YXRlGAUgASgJEhMKC2V4cGxhbmF0aW9uGAYgASgJIlAKEkdldEZvcmVjYXN0UmVxdWVzdBISCgpsb2NhbF9kYXRlGAEgASgJEhAKCHRpbWV6b25lGAIgASgJEhQKDGhvcml6b25fZGF5cxgDIAEoBSJXChNHZXRGb3JlY2FzdFJlc3BvbnNlEkAKCGZvcmVjYXN0GAEgASgLMi4udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkZvcmVjYXN0IqwCChdGb3JlY2FzdFNuYXBzaG90U3VtbWFyeRIKCgJpZBgBIAEoCRIUCgxnZW5lcmF0ZWRfYXQYAiABKAkSGQoRaW5wdXRfZmluZ2VycHJpbnQYAyABKAkSFQoNaG9yaXpvbl9zdGFydBgEIAEoCRITCgtob3Jpem9uX2VuZBgFIAEoCRIWCg5jZW50cmFsX2ZpbmlzaBgGIAEoCRIXCg9jYXV0aW91c19maW5pc2gYByABKAkSFAoMcmVzdWx0X3N0YXRlGAggASgJEhIKCnJpc2tfc3RhdGUYCSABKAkSEwoLZXhwbGFuYXRpb24YCiABKAkSHAoUcHJldmlvdXNfc25hcHNob3RfaWQYCyABKAkSGgoSY2hhbmdlX2V4cGxhbmF0aW9uGAwgASgJIi0KHExpc3RGb3JlY2FzdFNuYXBzaG90c1JlcXVlc3QSDQoFbGltaXQYASABKAUicQodTGlzdEZvcmVjYXN0U25hcHNob3RzUmVzcG9uc2USUAoJc25hcHNob3RzGAEgAygLMj0udnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkZvcmVjYXN0U25hcHNob3RTdW1tYXJ5MroCChBGb3JlY2FzdHNTZXJ2aWNlEoIBCgtHZXRGb3JlY2FzdBI4LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5HZXRGb3JlY2FzdFJlcXVlc3QaOS52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb3JlY2FzdHMuR2V0Rm9yZWNhc3RSZXNwb25zZRKgAQoVTGlzdEZvcmVjYXN0U25hcHNob3RzEkIudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkxpc3RGb3JlY2FzdFNuYXBzaG90c1JlcXVlc3QaQy52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb3JlY2FzdHMuTGlzdEZvcmVjYXN0U25hcHNob3RzUmVzcG9uc2VCW1pZZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9wZXJzb25hbC1wbGFubmVyL3YxL2ZvcmVjYXN0cztmb3JlY2FzdHNfdjFiBnByb3RvMw");
+  fileDesc("Ci1wZXJzb25hbC1wbGFubmVyL3YxL2ZvcmVjYXN0cy9mb3JlY2FzdHMucHJvdG8SJHZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cyLpBQoIRm9yZWNhc3QSFAoMZ2VuZXJhdGVkX2F0GAEgASgJEhEKCWZyZXNobmVzcxgCIAEoCRIZChFpbnB1dF9maW5nZXJwcmludBgDIAEoCRIVCg1ob3Jpem9uX3N0YXJ0GAQgASgJEhMKC2hvcml6b25fZW5kGAUgASgJEhkKEWFsZ29yaXRobV92ZXJzaW9uGAYgASgJEhYKDmNlbnRyYWxfZmluaXNoGAcgASgJEhcKD2NhdXRpb3VzX2ZpbmlzaBgIIAEoCRIUCgxyZXN1bHRfc3RhdGUYCSABKAkSEgoKcmlza19zdGF0ZRgKIAEoCRITCgtleHBsYW5hdGlvbhgLIAEoCRIaChJrbm93bl93b3JrX21pbnV0ZXMYDCABKAMSGQoRYXZhaWxhYmxlX21pbnV0ZXMYDSABKAMSFwoPcmVzZXJ2ZV9taW51dGVzGA4gASgDEh0KFXVucmVzb2x2ZWRfd29ya19jb3VudBgPIAEoAxJUChNjb21taXRtZW50X291dGxvb2tzGBAgAygLMjcudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkNvbW1pdG1lbnRPdXRsb29rEhMKC3NuYXBzaG90X2lkGBEgASgJEhwKFHByZXZpb3VzX3NuYXBzaG90X2lkGBIgASgJEhoKEmNoYW5nZV9leHBsYW5hdGlvbhgTIAEoCRIcChRjb3ZlcmVkX3dvcmtfbWludXRlcxgUIAEoAxIfChd1bmFzc2lnbmVkX3dvcmtfbWludXRlcxgVIAEoAxIaChJibG9ja2VkX3dvcmtfY291bnQYFiABKAMSVAoTaW5pdGlhdGl2ZV9vdXRsb29rcxgXIAMoCzI3LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5Jbml0aWF0aXZlT3V0bG9vaxIdChV1bnBsYWNlZF93b3JrX21pbnV0ZXMYGCABKAMiqwEKEUluaXRpYXRpdmVPdXRsb29rEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhQKDHRocm91Z2hfZGF0ZRgDIAEoCRIVCg1rbm93bl9taW51dGVzGAQgASgDEhcKD2NvdmVyZWRfbWludXRlcxgFIAEoAxIZChFzaG9ydGZhbGxfbWludXRlcxgGIAEoAxIaChJ1bmtub3duX3dvcmtfY291bnQYByABKAMipwEKEUNvbW1pdG1lbnRPdXRsb29rEgoKAmlkGAEgASgJEg4KBnJlc3VsdBgCIAEoCRIZChFwcm9taXNlZF9ib3VuZGFyeRgDIAEoCRIXCg9mb3JlY2FzdF9maW5pc2gYBCABKAkSEgoKcmlza19zdGF0ZRgFIAEoCRITCgtleHBsYW5hdGlvbhgGIAEoCRIZChFzY2VuYXJpb19ib3VuZGFyeRgHIAEoCSJQChJHZXRGb3JlY2FzdFJlcXVlc3QSEgoKbG9jYWxfZGF0ZRgBIAEoCRIQCgh0aW1lem9uZRgCIAEoCRIUCgxob3Jpem9uX2RheXMYAyABKAUiVwoTR2V0Rm9yZWNhc3RSZXNwb25zZRJACghmb3JlY2FzdBgBIAEoCzIuLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5Gb3JlY2FzdCKsAgoXRm9yZWNhc3RTbmFwc2hvdFN1bW1hcnkSCgoCaWQYASABKAkSFAoMZ2VuZXJhdGVkX2F0GAIgASgJEhkKEWlucHV0X2ZpbmdlcnByaW50GAMgASgJEhUKDWhvcml6b25fc3RhcnQYBCABKAkSEwoLaG9yaXpvbl9lbmQYBSABKAkSFgoOY2VudHJhbF9maW5pc2gYBiABKAkSFwoPY2F1dGlvdXNfZmluaXNoGAcgASgJEhQKDHJlc3VsdF9zdGF0ZRgIIAEoCRISCgpyaXNrX3N0YXRlGAkgASgJEhMKC2V4cGxhbmF0aW9uGAogASgJEhwKFHByZXZpb3VzX3NuYXBzaG90X2lkGAsgASgJEhoKEmNoYW5nZV9leHBsYW5hdGlvbhgMIAEoCSItChxMaXN0Rm9yZWNhc3RTbmFwc2hvdHNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFInEKHUxpc3RGb3JlY2FzdFNuYXBzaG90c1Jlc3BvbnNlElAKCXNuYXBzaG90cxgBIAMoCzI9LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5Gb3JlY2FzdFNuYXBzaG90U3VtbWFyeSInCg1XaGF0SWZBZGRXb3JrEhYKDmVmZm9ydF9taW51dGVzGAEgASgFIkgKFVdoYXRJZlJlbWFpbmluZ0VmZm9ydBIUCgx3b3JrX2l0ZW1faWQYASABKAkSGQoRcmVtYWluaW5nX21pbnV0ZXMYAiABKAUiOwoQV2hhdElmTW92ZVRhcmdldBIVCg1jb21taXRtZW50X2lkGAEgASgJEhAKCGJvdW5kYXJ5GAIgASgJIiYKEFdoYXRJZlByb3RlY3REYXkSEgoKbG9jYWxfZGF0ZRgBIAEoCSJUChRXaGF0SWZBdmFpbGFibGVIb3VycxISCgpsb2NhbF9kYXRlGAEgASgJEhQKDHN0YXJ0X21pbnV0ZRgCIAEoBRISCgplbmRfbWludXRlGAMgASgFIjMKGldoYXRJZlByaW9yaXRpemVJbml0aWF0aXZlEhUKDWluaXRpYXRpdmVfaWQYASABKAki1gQKFFByZXZpZXdXaGF0SWZSZXF1ZXN0EhIKCmxvY2FsX2RhdGUYASABKAkSEAoIdGltZXpvbmUYAiABKAkSFAoMaG9yaXpvbl9kYXlzGAMgASgFEkcKCGFkZF93b3JrGAQgASgLMjMudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLldoYXRJZkFkZFdvcmtIABJXChByZW1haW5pbmdfZWZmb3J0GAUgASgLMjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLldoYXRJZlJlbWFpbmluZ0VmZm9ydEgAEk0KC21vdmVfdGFyZ2V0GAYgASgLMjYudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLldoYXRJZk1vdmVUYXJnZXRIABJNCgtwcm90ZWN0X2RheRgHIAEoCzI2LnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5XaGF0SWZQcm90ZWN0RGF5SAASVQoPYXZhaWxhYmxlX2hvdXJzGAggASgLMjoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLldoYXRJZkF2YWlsYWJsZUhvdXJzSAASYQoVcHJpb3JpdGl6ZV9pbml0aWF0aXZlGAkgASgLMkAudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLldoYXRJZlByaW9yaXRpemVJbml0aWF0aXZlSABCCAoGY2hhbmdlIusBChVQcmV2aWV3V2hhdElmUmVzcG9uc2USQAoIYmFzZWxpbmUYASABKAsyLi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb3JlY2FzdHMuRm9yZWNhc3QSQAoIc2NlbmFyaW8YAiABKAsyLi52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb3JlY2FzdHMuRm9yZWNhc3QSTgoMd29ya19pbXBhY3RzGAMgAygLMjgudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkZvcmVjYXN0V29ya0ltcGFjdCK3AgoSRm9yZWNhc3RXb3JrSW1wYWN0EhQKDHdvcmtfaXRlbV9pZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIXCg9iYXNlbGluZV9maW5pc2gYAyABKAkSFwoPc2NlbmFyaW9fZmluaXNoGAQgASgJEiIKGmJhc2VsaW5lX3JlbWFpbmluZ19taW51dGVzGAUgASgDEiIKGnNjZW5hcmlvX3JlbWFpbmluZ19taW51dGVzGAYgASgDEiEKGWJhc2VsaW5lX3VucGxhY2VkX21pbnV0ZXMYByABKAMSIQoZc2NlbmFyaW9fdW5wbGFjZWRfbWludXRlcxgIIAEoAxIdChViYXNlbGluZV9lZmZvcnRfa25vd24YCSABKAgSHQoVc2NlbmFyaW9fZWZmb3J0X2tub3duGAogASgIMsUDChBGb3JlY2FzdHNTZXJ2aWNlEogBCg1QcmV2aWV3V2hhdElmEjoudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLlByZXZpZXdXaGF0SWZSZXF1ZXN0GjsudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLlByZXZpZXdXaGF0SWZSZXNwb25zZRKCAQoLR2V0Rm9yZWNhc3QSOC52cm9vbGkucGVyc29uYWxfcGxhbm5lci52MS5mb3JlY2FzdHMuR2V0Rm9yZWNhc3RSZXF1ZXN0GjkudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkdldEZvcmVjYXN0UmVzcG9uc2USoAEKFUxpc3RGb3JlY2FzdFNuYXBzaG90cxJCLnZyb29saS5wZXJzb25hbF9wbGFubmVyLnYxLmZvcmVjYXN0cy5MaXN0Rm9yZWNhc3RTbmFwc2hvdHNSZXF1ZXN0GkMudnJvb2xpLnBlcnNvbmFsX3BsYW5uZXIudjEuZm9yZWNhc3RzLkxpc3RGb3JlY2FzdFNuYXBzaG90c1Jlc3BvbnNlQltaWWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyc29uYWwtcGxhbm5lci92MS9mb3JlY2FzdHM7Zm9yZWNhc3RzX3YxYgZwcm90bzM");
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.Forecast
@@ -110,6 +110,33 @@ export type Forecast = Message<"vrooli.personal_planner.v1.forecasts.Forecast"> 
    * @generated from field: string change_explanation = 19;
    */
   changeExplanation: string;
+
+  /**
+   * @generated from field: int64 covered_work_minutes = 20;
+   */
+  coveredWorkMinutes: bigint;
+
+  /**
+   * @generated from field: int64 unassigned_work_minutes = 21;
+   */
+  unassignedWorkMinutes: bigint;
+
+  /**
+   * @generated from field: int64 blocked_work_count = 22;
+   */
+  blockedWorkCount: bigint;
+
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.forecasts.InitiativeOutlook initiative_outlooks = 23;
+   */
+  initiativeOutlooks: InitiativeOutlook[];
+
+  /**
+   * Known minutes with no feasible coverage within this forecast window.
+   *
+   * @generated from field: int64 unplaced_work_minutes = 24;
+   */
+  unplacedWorkMinutes: bigint;
 };
 
 /**
@@ -118,6 +145,57 @@ export type Forecast = Message<"vrooli.personal_planner.v1.forecasts.Forecast"> 
  */
 export const ForecastSchema: GenMessage<Forecast> = /*@__PURE__*/
   messageDesc(file_personal_planner_v1_forecasts_forecasts, 0);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.InitiativeOutlook
+ */
+export type InitiativeOutlook = Message<"vrooli.personal_planner.v1.forecasts.InitiativeOutlook"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * The earlier of the goal target (if set) and the forecast horizon end.
+   *
+   * @generated from field: string through_date = 3;
+   */
+  throughDate: string;
+
+  /**
+   * @generated from field: int64 known_minutes = 4;
+   */
+  knownMinutes: bigint;
+
+  /**
+   * Accepted and simulated central-scenario work that fits by through_date.
+   *
+   * @generated from field: int64 covered_minutes = 5;
+   */
+  coveredMinutes: bigint;
+
+  /**
+   * @generated from field: int64 shortfall_minutes = 6;
+   */
+  shortfallMinutes: bigint;
+
+  /**
+   * @generated from field: int64 unknown_work_count = 7;
+   */
+  unknownWorkCount: bigint;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.InitiativeOutlook.
+ * Use `create(InitiativeOutlookSchema)` to create a new message.
+ */
+export const InitiativeOutlookSchema: GenMessage<InitiativeOutlook> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 1);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.CommitmentOutlook
@@ -152,6 +230,11 @@ export type CommitmentOutlook = Message<"vrooli.personal_planner.v1.forecasts.Co
    * @generated from field: string explanation = 6;
    */
   explanation: string;
+
+  /**
+   * @generated from field: string scenario_boundary = 7;
+   */
+  scenarioBoundary: string;
 };
 
 /**
@@ -159,7 +242,7 @@ export type CommitmentOutlook = Message<"vrooli.personal_planner.v1.forecasts.Co
  * Use `create(CommitmentOutlookSchema)` to create a new message.
  */
 export const CommitmentOutlookSchema: GenMessage<CommitmentOutlook> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 1);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 2);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.GetForecastRequest
@@ -186,7 +269,7 @@ export type GetForecastRequest = Message<"vrooli.personal_planner.v1.forecasts.G
  * Use `create(GetForecastRequestSchema)` to create a new message.
  */
 export const GetForecastRequestSchema: GenMessage<GetForecastRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 2);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 3);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.GetForecastResponse
@@ -203,7 +286,7 @@ export type GetForecastResponse = Message<"vrooli.personal_planner.v1.forecasts.
  * Use `create(GetForecastResponseSchema)` to create a new message.
  */
 export const GetForecastResponseSchema: GenMessage<GetForecastResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 3);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 4);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.ForecastSnapshotSummary
@@ -275,7 +358,7 @@ export type ForecastSnapshotSummary = Message<"vrooli.personal_planner.v1.foreca
  * Use `create(ForecastSnapshotSummarySchema)` to create a new message.
  */
 export const ForecastSnapshotSummarySchema: GenMessage<ForecastSnapshotSummary> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 4);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 5);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsRequest
@@ -292,7 +375,7 @@ export type ListForecastSnapshotsRequest = Message<"vrooli.personal_planner.v1.f
  * Use `create(ListForecastSnapshotsRequestSchema)` to create a new message.
  */
 export const ListForecastSnapshotsRequestSchema: GenMessage<ListForecastSnapshotsRequest> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 5);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 6);
 
 /**
  * @generated from message vrooli.personal_planner.v1.forecasts.ListForecastSnapshotsResponse
@@ -309,12 +392,301 @@ export type ListForecastSnapshotsResponse = Message<"vrooli.personal_planner.v1.
  * Use `create(ListForecastSnapshotsResponseSchema)` to create a new message.
  */
 export const ListForecastSnapshotsResponseSchema: GenMessage<ListForecastSnapshotsResponse> = /*@__PURE__*/
-  messageDesc(file_personal_planner_v1_forecasts_forecasts, 6);
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 7);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfAddWork
+ */
+export type WhatIfAddWork = Message<"vrooli.personal_planner.v1.forecasts.WhatIfAddWork"> & {
+  /**
+   * @generated from field: int32 effort_minutes = 1;
+   */
+  effortMinutes: number;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfAddWork.
+ * Use `create(WhatIfAddWorkSchema)` to create a new message.
+ */
+export const WhatIfAddWorkSchema: GenMessage<WhatIfAddWork> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 8);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort
+ */
+export type WhatIfRemainingEffort = Message<"vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort"> & {
+  /**
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+
+  /**
+   * @generated from field: int32 remaining_minutes = 2;
+   */
+  remainingMinutes: number;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort.
+ * Use `create(WhatIfRemainingEffortSchema)` to create a new message.
+ */
+export const WhatIfRemainingEffortSchema: GenMessage<WhatIfRemainingEffort> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 9);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget
+ */
+export type WhatIfMoveTarget = Message<"vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget"> & {
+  /**
+   * @generated from field: string commitment_id = 1;
+   */
+  commitmentId: string;
+
+  /**
+   * @generated from field: string boundary = 2;
+   */
+  boundary: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget.
+ * Use `create(WhatIfMoveTargetSchema)` to create a new message.
+ */
+export const WhatIfMoveTargetSchema: GenMessage<WhatIfMoveTarget> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 10);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfProtectDay
+ */
+export type WhatIfProtectDay = Message<"vrooli.personal_planner.v1.forecasts.WhatIfProtectDay"> & {
+  /**
+   * @generated from field: string local_date = 1;
+   */
+  localDate: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfProtectDay.
+ * Use `create(WhatIfProtectDaySchema)` to create a new message.
+ */
+export const WhatIfProtectDaySchema: GenMessage<WhatIfProtectDay> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 11);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours
+ */
+export type WhatIfAvailableHours = Message<"vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours"> & {
+  /**
+   * @generated from field: string local_date = 1;
+   */
+  localDate: string;
+
+  /**
+   * @generated from field: int32 start_minute = 2;
+   */
+  startMinute: number;
+
+  /**
+   * @generated from field: int32 end_minute = 3;
+   */
+  endMinute: number;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours.
+ * Use `create(WhatIfAvailableHoursSchema)` to create a new message.
+ */
+export const WhatIfAvailableHoursSchema: GenMessage<WhatIfAvailableHours> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 12);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative
+ */
+export type WhatIfPrioritizeInitiative = Message<"vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative"> & {
+  /**
+   * @generated from field: string initiative_id = 1;
+   */
+  initiativeId: string;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative.
+ * Use `create(WhatIfPrioritizeInitiativeSchema)` to create a new message.
+ */
+export const WhatIfPrioritizeInitiativeSchema: GenMessage<WhatIfPrioritizeInitiative> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 13);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest
+ */
+export type PreviewWhatIfRequest = Message<"vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest"> & {
+  /**
+   * @generated from field: string local_date = 1;
+   */
+  localDate: string;
+
+  /**
+   * @generated from field: string timezone = 2;
+   */
+  timezone: string;
+
+  /**
+   * @generated from field: int32 horizon_days = 3;
+   */
+  horizonDays: number;
+
+  /**
+   * @generated from oneof vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.change
+   */
+  change: {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfAddWork add_work = 4;
+     */
+    value: WhatIfAddWork;
+    case: "addWork";
+  } | {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfRemainingEffort remaining_effort = 5;
+     */
+    value: WhatIfRemainingEffort;
+    case: "remainingEffort";
+  } | {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfMoveTarget move_target = 6;
+     */
+    value: WhatIfMoveTarget;
+    case: "moveTarget";
+  } | {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfProtectDay protect_day = 7;
+     */
+    value: WhatIfProtectDay;
+    case: "protectDay";
+  } | {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfAvailableHours available_hours = 8;
+     */
+    value: WhatIfAvailableHours;
+    case: "availableHours";
+  } | {
+    /**
+     * @generated from field: vrooli.personal_planner.v1.forecasts.WhatIfPrioritizeInitiative prioritize_initiative = 9;
+     */
+    value: WhatIfPrioritizeInitiative;
+    case: "prioritizeInitiative";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.PreviewWhatIfRequest.
+ * Use `create(PreviewWhatIfRequestSchema)` to create a new message.
+ */
+export const PreviewWhatIfRequestSchema: GenMessage<PreviewWhatIfRequest> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 14);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse
+ */
+export type PreviewWhatIfResponse = Message<"vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse"> & {
+  /**
+   * @generated from field: vrooli.personal_planner.v1.forecasts.Forecast baseline = 1;
+   */
+  baseline?: Forecast | undefined;
+
+  /**
+   * @generated from field: vrooli.personal_planner.v1.forecasts.Forecast scenario = 2;
+   */
+  scenario?: Forecast | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.personal_planner.v1.forecasts.ForecastWorkImpact work_impacts = 3;
+   */
+  workImpacts: ForecastWorkImpact[];
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.PreviewWhatIfResponse.
+ * Use `create(PreviewWhatIfResponseSchema)` to create a new message.
+ */
+export const PreviewWhatIfResponseSchema: GenMessage<PreviewWhatIfResponse> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 15);
+
+/**
+ * @generated from message vrooli.personal_planner.v1.forecasts.ForecastWorkImpact
+ */
+export type ForecastWorkImpact = Message<"vrooli.personal_planner.v1.forecasts.ForecastWorkImpact"> & {
+  /**
+   * The hypothetical new item has no durable work identity.
+   *
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string baseline_finish = 3;
+   */
+  baselineFinish: string;
+
+  /**
+   * @generated from field: string scenario_finish = 4;
+   */
+  scenarioFinish: string;
+
+  /**
+   * @generated from field: int64 baseline_remaining_minutes = 5;
+   */
+  baselineRemainingMinutes: bigint;
+
+  /**
+   * @generated from field: int64 scenario_remaining_minutes = 6;
+   */
+  scenarioRemainingMinutes: bigint;
+
+  /**
+   * @generated from field: int64 baseline_unplaced_minutes = 7;
+   */
+  baselineUnplacedMinutes: bigint;
+
+  /**
+   * @generated from field: int64 scenario_unplaced_minutes = 8;
+   */
+  scenarioUnplacedMinutes: bigint;
+
+  /**
+   * @generated from field: bool baseline_effort_known = 9;
+   */
+  baselineEffortKnown: boolean;
+
+  /**
+   * @generated from field: bool scenario_effort_known = 10;
+   */
+  scenarioEffortKnown: boolean;
+};
+
+/**
+ * Describes the message vrooli.personal_planner.v1.forecasts.ForecastWorkImpact.
+ * Use `create(ForecastWorkImpactSchema)` to create a new message.
+ */
+export const ForecastWorkImpactSchema: GenMessage<ForecastWorkImpact> = /*@__PURE__*/
+  messageDesc(file_personal_planner_v1_forecasts_forecasts, 16);
 
 /**
  * @generated from service vrooli.personal_planner.v1.forecasts.ForecastsService
  */
 export const ForecastsService: GenService<{
+  /**
+   * @generated from rpc vrooli.personal_planner.v1.forecasts.ForecastsService.PreviewWhatIf
+   */
+  previewWhatIf: {
+    methodKind: "unary";
+    input: typeof PreviewWhatIfRequestSchema;
+    output: typeof PreviewWhatIfResponseSchema;
+  },
   /**
    * @generated from rpc vrooli.personal_planner.v1.forecasts.ForecastsService.GetForecast
    */

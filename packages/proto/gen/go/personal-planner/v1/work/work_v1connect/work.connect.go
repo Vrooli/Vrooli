@@ -33,6 +33,18 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// WorkServiceGetWorkPrerequisitesProcedure is the fully-qualified name of the WorkService's
+	// GetWorkPrerequisites RPC.
+	WorkServiceGetWorkPrerequisitesProcedure = "/vrooli.personal_planner.v1.work.WorkService/GetWorkPrerequisites"
+	// WorkServiceSetWorkPrerequisitesProcedure is the fully-qualified name of the WorkService's
+	// SetWorkPrerequisites RPC.
+	WorkServiceSetWorkPrerequisitesProcedure = "/vrooli.personal_planner.v1.work.WorkService/SetWorkPrerequisites"
+	// WorkServiceGetWorkSessionPolicyProcedure is the fully-qualified name of the WorkService's
+	// GetWorkSessionPolicy RPC.
+	WorkServiceGetWorkSessionPolicyProcedure = "/vrooli.personal_planner.v1.work.WorkService/GetWorkSessionPolicy"
+	// WorkServiceSetWorkSessionPolicyProcedure is the fully-qualified name of the WorkService's
+	// SetWorkSessionPolicy RPC.
+	WorkServiceSetWorkSessionPolicyProcedure = "/vrooli.personal_planner.v1.work.WorkService/SetWorkSessionPolicy"
 	// WorkServiceListWorkItemsProcedure is the fully-qualified name of the WorkService's ListWorkItems
 	// RPC.
 	WorkServiceListWorkItemsProcedure = "/vrooli.personal_planner.v1.work.WorkService/ListWorkItems"
@@ -48,6 +60,10 @@ const (
 
 // WorkServiceClient is a client for the vrooli.personal_planner.v1.work.WorkService service.
 type WorkServiceClient interface {
+	GetWorkPrerequisites(context.Context, *connect.Request[work.GetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error)
+	SetWorkPrerequisites(context.Context, *connect.Request[work.SetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error)
+	GetWorkSessionPolicy(context.Context, *connect.Request[work.GetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error)
+	SetWorkSessionPolicy(context.Context, *connect.Request[work.SetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error)
 	ListWorkItems(context.Context, *connect.Request[work.ListWorkItemsRequest]) (*connect.Response[work.ListWorkItemsResponse], error)
 	CreateWorkItem(context.Context, *connect.Request[work.CreateWorkItemRequest]) (*connect.Response[work.CreateWorkItemResponse], error)
 	GetWorkItem(context.Context, *connect.Request[work.GetWorkItemRequest]) (*connect.Response[work.GetWorkItemResponse], error)
@@ -65,6 +81,30 @@ func NewWorkServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	workServiceMethods := work.File_personal_planner_v1_work_work_proto.Services().ByName("WorkService").Methods()
 	return &workServiceClient{
+		getWorkPrerequisites: connect.NewClient[work.GetWorkPrerequisitesRequest, work.WorkPrerequisitesView](
+			httpClient,
+			baseURL+WorkServiceGetWorkPrerequisitesProcedure,
+			connect.WithSchema(workServiceMethods.ByName("GetWorkPrerequisites")),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkPrerequisites: connect.NewClient[work.SetWorkPrerequisitesRequest, work.WorkPrerequisitesView](
+			httpClient,
+			baseURL+WorkServiceSetWorkPrerequisitesProcedure,
+			connect.WithSchema(workServiceMethods.ByName("SetWorkPrerequisites")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkSessionPolicy: connect.NewClient[work.GetWorkSessionPolicyRequest, work.WorkSessionPolicyView](
+			httpClient,
+			baseURL+WorkServiceGetWorkSessionPolicyProcedure,
+			connect.WithSchema(workServiceMethods.ByName("GetWorkSessionPolicy")),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkSessionPolicy: connect.NewClient[work.SetWorkSessionPolicyRequest, work.WorkSessionPolicyView](
+			httpClient,
+			baseURL+WorkServiceSetWorkSessionPolicyProcedure,
+			connect.WithSchema(workServiceMethods.ByName("SetWorkSessionPolicy")),
+			connect.WithClientOptions(opts...),
+		),
 		listWorkItems: connect.NewClient[work.ListWorkItemsRequest, work.ListWorkItemsResponse](
 			httpClient,
 			baseURL+WorkServiceListWorkItemsProcedure,
@@ -94,10 +134,34 @@ func NewWorkServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // workServiceClient implements WorkServiceClient.
 type workServiceClient struct {
-	listWorkItems  *connect.Client[work.ListWorkItemsRequest, work.ListWorkItemsResponse]
-	createWorkItem *connect.Client[work.CreateWorkItemRequest, work.CreateWorkItemResponse]
-	getWorkItem    *connect.Client[work.GetWorkItemRequest, work.GetWorkItemResponse]
-	getTodayPlan   *connect.Client[work.GetTodayPlanRequest, work.GetTodayPlanResponse]
+	getWorkPrerequisites *connect.Client[work.GetWorkPrerequisitesRequest, work.WorkPrerequisitesView]
+	setWorkPrerequisites *connect.Client[work.SetWorkPrerequisitesRequest, work.WorkPrerequisitesView]
+	getWorkSessionPolicy *connect.Client[work.GetWorkSessionPolicyRequest, work.WorkSessionPolicyView]
+	setWorkSessionPolicy *connect.Client[work.SetWorkSessionPolicyRequest, work.WorkSessionPolicyView]
+	listWorkItems        *connect.Client[work.ListWorkItemsRequest, work.ListWorkItemsResponse]
+	createWorkItem       *connect.Client[work.CreateWorkItemRequest, work.CreateWorkItemResponse]
+	getWorkItem          *connect.Client[work.GetWorkItemRequest, work.GetWorkItemResponse]
+	getTodayPlan         *connect.Client[work.GetTodayPlanRequest, work.GetTodayPlanResponse]
+}
+
+// GetWorkPrerequisites calls vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites.
+func (c *workServiceClient) GetWorkPrerequisites(ctx context.Context, req *connect.Request[work.GetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error) {
+	return c.getWorkPrerequisites.CallUnary(ctx, req)
+}
+
+// SetWorkPrerequisites calls vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites.
+func (c *workServiceClient) SetWorkPrerequisites(ctx context.Context, req *connect.Request[work.SetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error) {
+	return c.setWorkPrerequisites.CallUnary(ctx, req)
+}
+
+// GetWorkSessionPolicy calls vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy.
+func (c *workServiceClient) GetWorkSessionPolicy(ctx context.Context, req *connect.Request[work.GetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error) {
+	return c.getWorkSessionPolicy.CallUnary(ctx, req)
+}
+
+// SetWorkSessionPolicy calls vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy.
+func (c *workServiceClient) SetWorkSessionPolicy(ctx context.Context, req *connect.Request[work.SetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error) {
+	return c.setWorkSessionPolicy.CallUnary(ctx, req)
 }
 
 // ListWorkItems calls vrooli.personal_planner.v1.work.WorkService.ListWorkItems.
@@ -123,6 +187,10 @@ func (c *workServiceClient) GetTodayPlan(ctx context.Context, req *connect.Reque
 // WorkServiceHandler is an implementation of the vrooli.personal_planner.v1.work.WorkService
 // service.
 type WorkServiceHandler interface {
+	GetWorkPrerequisites(context.Context, *connect.Request[work.GetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error)
+	SetWorkPrerequisites(context.Context, *connect.Request[work.SetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error)
+	GetWorkSessionPolicy(context.Context, *connect.Request[work.GetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error)
+	SetWorkSessionPolicy(context.Context, *connect.Request[work.SetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error)
 	ListWorkItems(context.Context, *connect.Request[work.ListWorkItemsRequest]) (*connect.Response[work.ListWorkItemsResponse], error)
 	CreateWorkItem(context.Context, *connect.Request[work.CreateWorkItemRequest]) (*connect.Response[work.CreateWorkItemResponse], error)
 	GetWorkItem(context.Context, *connect.Request[work.GetWorkItemRequest]) (*connect.Response[work.GetWorkItemResponse], error)
@@ -136,6 +204,30 @@ type WorkServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewWorkServiceHandler(svc WorkServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	workServiceMethods := work.File_personal_planner_v1_work_work_proto.Services().ByName("WorkService").Methods()
+	workServiceGetWorkPrerequisitesHandler := connect.NewUnaryHandler(
+		WorkServiceGetWorkPrerequisitesProcedure,
+		svc.GetWorkPrerequisites,
+		connect.WithSchema(workServiceMethods.ByName("GetWorkPrerequisites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceSetWorkPrerequisitesHandler := connect.NewUnaryHandler(
+		WorkServiceSetWorkPrerequisitesProcedure,
+		svc.SetWorkPrerequisites,
+		connect.WithSchema(workServiceMethods.ByName("SetWorkPrerequisites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceGetWorkSessionPolicyHandler := connect.NewUnaryHandler(
+		WorkServiceGetWorkSessionPolicyProcedure,
+		svc.GetWorkSessionPolicy,
+		connect.WithSchema(workServiceMethods.ByName("GetWorkSessionPolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workServiceSetWorkSessionPolicyHandler := connect.NewUnaryHandler(
+		WorkServiceSetWorkSessionPolicyProcedure,
+		svc.SetWorkSessionPolicy,
+		connect.WithSchema(workServiceMethods.ByName("SetWorkSessionPolicy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workServiceListWorkItemsHandler := connect.NewUnaryHandler(
 		WorkServiceListWorkItemsProcedure,
 		svc.ListWorkItems,
@@ -162,6 +254,14 @@ func NewWorkServiceHandler(svc WorkServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/vrooli.personal_planner.v1.work.WorkService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case WorkServiceGetWorkPrerequisitesProcedure:
+			workServiceGetWorkPrerequisitesHandler.ServeHTTP(w, r)
+		case WorkServiceSetWorkPrerequisitesProcedure:
+			workServiceSetWorkPrerequisitesHandler.ServeHTTP(w, r)
+		case WorkServiceGetWorkSessionPolicyProcedure:
+			workServiceGetWorkSessionPolicyHandler.ServeHTTP(w, r)
+		case WorkServiceSetWorkSessionPolicyProcedure:
+			workServiceSetWorkSessionPolicyHandler.ServeHTTP(w, r)
 		case WorkServiceListWorkItemsProcedure:
 			workServiceListWorkItemsHandler.ServeHTTP(w, r)
 		case WorkServiceCreateWorkItemProcedure:
@@ -178,6 +278,22 @@ func NewWorkServiceHandler(svc WorkServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedWorkServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedWorkServiceHandler struct{}
+
+func (UnimplementedWorkServiceHandler) GetWorkPrerequisites(context.Context, *connect.Request[work.GetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) SetWorkPrerequisites(context.Context, *connect.Request[work.SetWorkPrerequisitesRequest]) (*connect.Response[work.WorkPrerequisitesView], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) GetWorkSessionPolicy(context.Context, *connect.Request[work.GetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy is not implemented"))
+}
+
+func (UnimplementedWorkServiceHandler) SetWorkSessionPolicy(context.Context, *connect.Request[work.SetWorkSessionPolicyRequest]) (*connect.Response[work.WorkSessionPolicyView], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy is not implemented"))
+}
 
 func (UnimplementedWorkServiceHandler) ListWorkItems(context.Context, *connect.Request[work.ListWorkItemsRequest]) (*connect.Response[work.ListWorkItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.work.WorkService.ListWorkItems is not implemented"))

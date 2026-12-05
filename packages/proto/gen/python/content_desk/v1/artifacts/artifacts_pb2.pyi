@@ -7,7 +7,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Draft(_message.Message):
-    __slots__ = ("id", "campaign_id", "status", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id")
+    __slots__ = ("id", "campaign_id", "status", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id", "one_off")
     ID_FIELD_NUMBER: _ClassVar[int]
     CAMPAIGN_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -19,6 +19,7 @@ class Draft(_message.Message):
     SKU_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
     PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    ONE_OFF_FIELD_NUMBER: _ClassVar[int]
     id: str
     campaign_id: str
     status: str
@@ -30,7 +31,8 @@ class Draft(_message.Message):
     sku: str
     scenario_name: str
     project_id: str
-    def __init__(self, id: _Optional[str] = ..., campaign_id: _Optional[str] = ..., status: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ...) -> None: ...
+    one_off: bool
+    def __init__(self, id: _Optional[str] = ..., campaign_id: _Optional[str] = ..., status: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ..., one_off: _Optional[bool] = ...) -> None: ...
 
 class ListDraftsRequest(_message.Message):
     __slots__ = ()
@@ -43,7 +45,7 @@ class ListDraftsResponse(_message.Message):
     def __init__(self, drafts: _Optional[_Iterable[_Union[Draft, _Mapping]]] = ...) -> None: ...
 
 class CreateDraftRequest(_message.Message):
-    __slots__ = ("campaign_id", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id", "idempotency_key")
+    __slots__ = ("campaign_id", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id", "idempotency_key", "one_off")
     CAMPAIGN_ID_FIELD_NUMBER: _ClassVar[int]
     POST_TYPE_ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
@@ -54,6 +56,7 @@ class CreateDraftRequest(_message.Message):
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
     PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    ONE_OFF_FIELD_NUMBER: _ClassVar[int]
     campaign_id: str
     post_type_id: str
     body: str
@@ -64,7 +67,8 @@ class CreateDraftRequest(_message.Message):
     scenario_name: str
     project_id: str
     idempotency_key: str
-    def __init__(self, campaign_id: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    one_off: bool
+    def __init__(self, campaign_id: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., one_off: _Optional[bool] = ...) -> None: ...
 
 class CreateDraftResponse(_message.Message):
     __slots__ = ("draft",)
@@ -273,7 +277,7 @@ class ApproveDraftResponse(_message.Message):
     def __init__(self, draft: _Optional[_Union[Draft, _Mapping]] = ...) -> None: ...
 
 class DraftCurrentRevision(_message.Message):
-    __slots__ = ("draft_id", "status", "body", "revision_id", "revision_actor_kind", "revision_capacity", "created_at", "review_run_id", "review_at", "approval_actor_kind", "approval_capacity", "approved_at", "has_stored_revision", "has_applicable_review", "has_applicable_approval")
+    __slots__ = ("draft_id", "status", "body", "revision_id", "revision_actor_kind", "revision_capacity", "created_at", "review_run_id", "review_at", "approval_actor_kind", "approval_capacity", "approved_at", "has_stored_revision", "has_applicable_review", "has_applicable_approval", "body_sha256")
     DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
@@ -289,6 +293,7 @@ class DraftCurrentRevision(_message.Message):
     HAS_STORED_REVISION_FIELD_NUMBER: _ClassVar[int]
     HAS_APPLICABLE_REVIEW_FIELD_NUMBER: _ClassVar[int]
     HAS_APPLICABLE_APPROVAL_FIELD_NUMBER: _ClassVar[int]
+    BODY_SHA256_FIELD_NUMBER: _ClassVar[int]
     draft_id: str
     status: str
     body: str
@@ -304,7 +309,8 @@ class DraftCurrentRevision(_message.Message):
     has_stored_revision: bool
     has_applicable_review: bool
     has_applicable_approval: bool
-    def __init__(self, draft_id: _Optional[str] = ..., status: _Optional[str] = ..., body: _Optional[str] = ..., revision_id: _Optional[str] = ..., revision_actor_kind: _Optional[str] = ..., revision_capacity: _Optional[str] = ..., created_at: _Optional[str] = ..., review_run_id: _Optional[str] = ..., review_at: _Optional[str] = ..., approval_actor_kind: _Optional[str] = ..., approval_capacity: _Optional[str] = ..., approved_at: _Optional[str] = ..., has_stored_revision: _Optional[bool] = ..., has_applicable_review: _Optional[bool] = ..., has_applicable_approval: _Optional[bool] = ...) -> None: ...
+    body_sha256: str
+    def __init__(self, draft_id: _Optional[str] = ..., status: _Optional[str] = ..., body: _Optional[str] = ..., revision_id: _Optional[str] = ..., revision_actor_kind: _Optional[str] = ..., revision_capacity: _Optional[str] = ..., created_at: _Optional[str] = ..., review_run_id: _Optional[str] = ..., review_at: _Optional[str] = ..., approval_actor_kind: _Optional[str] = ..., approval_capacity: _Optional[str] = ..., approved_at: _Optional[str] = ..., has_stored_revision: _Optional[bool] = ..., has_applicable_review: _Optional[bool] = ..., has_applicable_approval: _Optional[bool] = ..., body_sha256: _Optional[str] = ...) -> None: ...
 
 class GetDraftCurrentRevisionRequest(_message.Message):
     __slots__ = ("id",)

@@ -45,6 +45,12 @@ class DecisionQuestionType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     DECISION_QUESTION_TYPE_SCORE: _ClassVar[DecisionQuestionType]
     DECISION_QUESTION_TYPE_NOUL: _ClassVar[DecisionQuestionType]
 
+class ResidencyLeaseStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RESIDENCY_LEASE_STATUS_UNSPECIFIED: _ClassVar[ResidencyLeaseStatus]
+    RESIDENCY_LEASE_STATUS_ACQUIRED: _ClassVar[ResidencyLeaseStatus]
+    RESIDENCY_LEASE_STATUS_REFUSED: _ClassVar[ResidencyLeaseStatus]
+
 class DecisionMethod(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     DECISION_METHOD_UNSPECIFIED: _ClassVar[DecisionMethod]
@@ -83,6 +89,9 @@ DECISION_QUESTION_TYPE_UNSPECIFIED: DecisionQuestionType
 DECISION_QUESTION_TYPE_CHOICE: DecisionQuestionType
 DECISION_QUESTION_TYPE_SCORE: DecisionQuestionType
 DECISION_QUESTION_TYPE_NOUL: DecisionQuestionType
+RESIDENCY_LEASE_STATUS_UNSPECIFIED: ResidencyLeaseStatus
+RESIDENCY_LEASE_STATUS_ACQUIRED: ResidencyLeaseStatus
+RESIDENCY_LEASE_STATUS_REFUSED: ResidencyLeaseStatus
 DECISION_METHOD_UNSPECIFIED: DecisionMethod
 DECISION_METHOD_DECISION_MODEL: DecisionMethod
 DECISION_METHOD_LLM_ENUM: DecisionMethod
@@ -381,7 +390,7 @@ class DecisionQuestion(_message.Message):
     def __init__(self, id: _Optional[str] = ..., type: _Optional[_Union[DecisionQuestionType, str]] = ..., instructions: _Optional[str] = ..., options: _Optional[_Iterable[_Union[DecisionOption, _Mapping]]] = ..., levels: _Optional[_Iterable[str]] = ..., true_description: _Optional[str] = ..., false_description: _Optional[str] = ...) -> None: ...
 
 class DecideRequest(_message.Message):
-    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance", "pin_resource_role")
+    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance", "pin_resource_role", "residency_lease_id")
     ROLE_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     STATE_JSON_FIELD_NUMBER: _ClassVar[int]
@@ -390,6 +399,7 @@ class DecideRequest(_message.Message):
     PRIVACY_CLASS_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     PIN_RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    RESIDENCY_LEASE_ID_FIELD_NUMBER: _ClassVar[int]
     role: str
     state: str
     state_json: str
@@ -398,7 +408,80 @@ class DecideRequest(_message.Message):
     privacy_class: _gateway_pb2.PrivacyClass
     privacy_provenance: str
     pin_resource_role: str
-    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ...) -> None: ...
+    residency_lease_id: str
+    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ..., residency_lease_id: _Optional[str] = ...) -> None: ...
+
+class AcquireLeaseRequest(_message.Message):
+    __slots__ = ("resource_role", "max_dwell_ms", "queue_timeout_ms")
+    RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    MAX_DWELL_MS_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_TIMEOUT_MS_FIELD_NUMBER: _ClassVar[int]
+    resource_role: str
+    max_dwell_ms: int
+    queue_timeout_ms: int
+    def __init__(self, resource_role: _Optional[str] = ..., max_dwell_ms: _Optional[int] = ..., queue_timeout_ms: _Optional[int] = ...) -> None: ...
+
+class AcquireLeaseResponse(_message.Message):
+    __slots__ = ("status", "reason", "lease_id", "resource_role", "model", "digest", "expires_at_unix_ms", "declared_vram_bytes", "resident_before_acquire", "residency_memory_observed", "ensure_resident_ms", "observed_vram_bytes")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    DIGEST_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_UNIX_MS_FIELD_NUMBER: _ClassVar[int]
+    DECLARED_VRAM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    RESIDENT_BEFORE_ACQUIRE_FIELD_NUMBER: _ClassVar[int]
+    RESIDENCY_MEMORY_OBSERVED_FIELD_NUMBER: _ClassVar[int]
+    ENSURE_RESIDENT_MS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_VRAM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    status: ResidencyLeaseStatus
+    reason: str
+    lease_id: str
+    resource_role: str
+    model: str
+    digest: str
+    expires_at_unix_ms: int
+    declared_vram_bytes: int
+    resident_before_acquire: bool
+    residency_memory_observed: bool
+    ensure_resident_ms: int
+    observed_vram_bytes: int
+    def __init__(self, status: _Optional[_Union[ResidencyLeaseStatus, str]] = ..., reason: _Optional[str] = ..., lease_id: _Optional[str] = ..., resource_role: _Optional[str] = ..., model: _Optional[str] = ..., digest: _Optional[str] = ..., expires_at_unix_ms: _Optional[int] = ..., declared_vram_bytes: _Optional[int] = ..., resident_before_acquire: _Optional[bool] = ..., residency_memory_observed: _Optional[bool] = ..., ensure_resident_ms: _Optional[int] = ..., observed_vram_bytes: _Optional[int] = ...) -> None: ...
+
+class RenewLeaseRequest(_message.Message):
+    __slots__ = ("lease_id", "max_dwell_ms")
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    MAX_DWELL_MS_FIELD_NUMBER: _ClassVar[int]
+    lease_id: str
+    max_dwell_ms: int
+    def __init__(self, lease_id: _Optional[str] = ..., max_dwell_ms: _Optional[int] = ...) -> None: ...
+
+class RenewLeaseResponse(_message.Message):
+    __slots__ = ("status", "reason", "lease_id", "resource_role", "expires_at_unix_ms")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_UNIX_MS_FIELD_NUMBER: _ClassVar[int]
+    status: ResidencyLeaseStatus
+    reason: str
+    lease_id: str
+    resource_role: str
+    expires_at_unix_ms: int
+    def __init__(self, status: _Optional[_Union[ResidencyLeaseStatus, str]] = ..., reason: _Optional[str] = ..., lease_id: _Optional[str] = ..., resource_role: _Optional[str] = ..., expires_at_unix_ms: _Optional[int] = ...) -> None: ...
+
+class ReleaseLeaseRequest(_message.Message):
+    __slots__ = ("lease_id",)
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    lease_id: str
+    def __init__(self, lease_id: _Optional[str] = ...) -> None: ...
+
+class ReleaseLeaseResponse(_message.Message):
+    __slots__ = ("released",)
+    RELEASED_FIELD_NUMBER: _ClassVar[int]
+    released: bool
+    def __init__(self, released: _Optional[bool] = ...) -> None: ...
 
 class DecisionProbability(_message.Message):
     __slots__ = ("option", "probability")

@@ -61,10 +61,23 @@ message ReadSet {
 // reports it.
 message Workstream {
   string id = 1;
+  // open, active, landed, proposed, paused, declined or retired.
   string status = 2;
   string showcase = 3;
-  // The row's destination: what the workstream lands.
+  // The workstream's title: what it lands.
   string title = 4;
-  // The row's magnitude, e.g. "60–120 agent-hours".
+  // Its size, e.g. "60–120 agent-hours".
   string magnitude = 5;
+  // climb, reach, answer, run or define.
+  string shape = 6;
+  // The model's next move (measure, fix, push, …); empty when none.
+  string next_move = 7;
+  // Why the rule chose that move.
+  string why = 8;
+  // Whether the model's pace says it is behind its needed-by date.
+  bool behind = 9;
+  // The date it is needed by (YYYY-MM-DD); empty when none is set.
+  string needed_by = 10;
+  // Its finish state: open, finished, watching, handed-over or n/a.
+  string finish = 11;
 }

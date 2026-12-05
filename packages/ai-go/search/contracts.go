@@ -325,9 +325,10 @@ type HybridQuery struct {
 // empty and reads its corpus-specific fields from Payload, which is always the
 // full vector-store payload.
 type SearchResult struct {
-	ID      string
-	Score   float64
-	Payload map[string]any
+	ProviderID string
+	ID         string
+	Score      float64
+	Payload    map[string]any
 	// Projection fields, filled by a Projector after rerank + floor + weak-label.
 	RelativePath string
 	Snippet      string

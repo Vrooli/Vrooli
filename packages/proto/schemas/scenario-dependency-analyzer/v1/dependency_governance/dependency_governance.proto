@@ -131,6 +131,9 @@ message RemoveDependencyRequest {
   repeated string package_names = 4;
   // apply=false (the default) previews the removal and its lockfile change.
   bool apply = 5;
+  // Remove only peer declarations and their metadata. Preserve any runtime,
+  // optional, and development declarations for the same packages.
+  bool peer_only = 6;
 }
 
 message RemoveDependencyResponse {

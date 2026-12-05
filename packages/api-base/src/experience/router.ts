@@ -13,6 +13,7 @@
 
 import express, { type Request, type Response, type NextFunction, type Router } from 'express'
 import * as fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import {
   EXPERIENCE_PROTOCOL_VERSION,
@@ -38,6 +39,7 @@ function readPayload(req: Request): unknown {
 interface ParsedBatch {
   sessionId: string
   build?: string
+  automation?: boolean
   events: ExperienceEvent[]
 }
 
@@ -60,7 +62,12 @@ function parseBatchRequest(input: unknown, maxEvents: number): ParsedBatch | { e
   }
 
   const build = typeof body.build === 'string' && body.build.length <= 128 ? body.build : undefined
-  return { sessionId: body.sessionId, events, ...(build ? { build } : {}) }
+  return {
+    sessionId: body.sessionId,
+    events,
+    ...(build ? { build } : {}),
+    ...(typeof body.automation === 'boolean' ? { automation: body.automation } : {}),
+  }
 }
 
 function resolveAgentFile(resolved: ResolvedExperienceTelemetry): string | null {
@@ -95,6 +102,17 @@ function readAgent(resolved: ResolvedExperienceTelemetry): string | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Identity of the capture agent. Findings made by an older resolver (for
+ * example, before semantic target resolution) cannot be trusted as evidence
+ * about the current UI, so every batch records which agent produced it.
+ */
+function agentVersion(resolved: ResolvedExperienceTelemetry): string | undefined {
+  const source = readAgent(resolved)
+  if (source === null) return undefined
+  return `agent-${createHash('sha256').update(source).digest('hex').slice(0, 16)}`
 }
 
 export function createExperienceTelemetryRouter(resolved: ResolvedExperienceTelemetry): Router {
@@ -133,12 +151,14 @@ export function createExperienceTelemetryRouter(resolved: ResolvedExperienceTele
       return
     }
 
+    const agent = agentVersion(resolved)
     const batch: ExperienceBatch = {
       v: EXPERIENCE_PROTOCOL_VERSION,
       sessionId: parsed.sessionId,
       scenario: resolved.scenario,
       receivedAt: Date.now(),
       ...(parsed.build ? { build: parsed.build } : {}),
+      ...(agent ? { agent } : {}),
       events: parsed.events,
     }
 
@@ -175,6 +195,7 @@ export function createExperienceTelemetryRouter(resolved: ResolvedExperienceTele
       enabled: resolved.enabled,
       configuredBy: resolved.source,
       scenario: resolved.scenario,
+      agent: agentVersion(resolved) ?? null,
       sessionDir: status.sessionDir,
       sessions: status.sessions,
       bytes: status.bytes,

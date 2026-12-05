@@ -71,6 +71,9 @@ describe('experience telemetry router', () => {
     const line = JSON.parse(fs.readFileSync(path.join(dataDir, files[0]!), 'utf-8').trim())
     expect(line.scenario).toBe('demo')
     expect(line.events).toHaveLength(1)
+    // The server, not the page, identifies the capture agent so a stale
+    // resolver can never be mistaken for current evidence.
+    expect(line.agent).toMatch(/^agent-[a-f0-9]{16}$/)
   })
 
   it('rejects invalid ids, empty batches, and unknown protocol versions', async () => {

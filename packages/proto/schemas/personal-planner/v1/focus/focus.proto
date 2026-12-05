@@ -11,6 +11,7 @@ service FocusService {
   rpc StartFocus(StartFocusRequest) returns (FocusSessionResponse);
   rpc PauseFocus(TransitionFocusRequest) returns (FocusSessionResponse);
   rpc ResumeFocus(TransitionFocusRequest) returns (FocusSessionResponse);
+  rpc StartBreak(TransitionFocusRequest) returns (FocusSessionResponse);
   rpc EndFocus(EndFocusRequest) returns (FocusSessionResponse);
   rpc RecordManualActual(RecordManualActualRequest) returns (ActualResponse);
   rpc ListActuals(ListActualsRequest) returns (ListActualsResponse);
@@ -28,6 +29,10 @@ message Actual {
   string note = 7;
   int64 created_at_unix_seconds = 8;
   int64 revision = 9;
+  int64 interval_start_unix_seconds = 10;
+  int64 interval_end_unix_seconds = 11;
+  string overlap_resolution = 12;
+  string session_id = 13;
 }
 
 message RecordManualActualRequest {
@@ -37,11 +42,29 @@ message RecordManualActualRequest {
   int64 reported_minutes = 4;
   string certainty = 5;
   string note = 6;
+  int64 interval_start_unix_seconds = 7;
+  int64 interval_end_unix_seconds = 8;
+  string overlap_resolution = 9;
+  string session_id = 10;
+  int64 expected_session_revision = 11;
+  string idempotency_key = 12;
 }
 
 message ListActualsRequest { string local_date = 1; }
 
-message ListActualsResponse { repeated Actual actuals = 1; }
+message ListActualsResponse {
+  repeated Actual actuals = 1;
+  repeated FocusSession unconfirmed_sessions = 2;
+}
+
+message FocusOverlapCandidate {
+  string session_id = 1;
+  int64 revision = 2;
+}
+
+message FocusActualOverlap {
+  repeated FocusOverlapCandidate sessions = 1;
+}
 
 message ActualCorrection {
   string id = 1;
@@ -68,6 +91,7 @@ message CorrectActualRequest {
   int64 reported_minutes = 3;
   string certainty = 4;
   string note = 5;
+  string idempotency_key = 6;
 }
 
 message ActualResponse { Actual actual = 1; }
@@ -84,6 +108,17 @@ message FocusSession {
   int64 wall_seconds = 9;
   int64 revision = 10;
   int64 active_started_at_unix_seconds = 11;
+  int64 work_seconds = 12;
+  int64 break_seconds = 13;
+  int64 cycle_count = 14;
+  int64 cycle_index = 15;
+  string phase = 16;
+  int64 phase_started_at_unix_seconds = 17;
+  int64 phase_elapsed_seconds = 18;
+  int64 server_now_unix_seconds = 19;
+  bool needs_actual_review = 20;
+  int64 unconfirmed_seconds = 21;
+  int64 review_after_seconds = 22;
 }
 
 message GetCurrentSessionRequest {}
@@ -97,17 +132,26 @@ message StartFocusRequest {
   string work_item_id = 1;
   string title = 2;
   string mode = 3;
+  int64 work_seconds = 4;
+  int64 break_seconds = 5;
+  int64 cycle_count = 6;
+  string idempotency_key = 7;
+  int64 review_after_seconds = 8;
 }
 
 message TransitionFocusRequest {
   string session_id = 1;
   int64 expected_revision = 2;
+  string idempotency_key = 3;
+  // Optional user classification for a manual PauseFocus command.
+  string pause_reason = 4;
 }
 
 message EndFocusRequest {
   string session_id = 1;
   int64 expected_revision = 2;
   int64 reported_remaining_minutes = 3;
+  string idempotency_key = 4;
 }
 
 message FocusSessionResponse {

@@ -33,6 +33,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ReviewServiceGetLearningReviewProcedure is the fully-qualified name of the ReviewService's
+	// GetLearningReview RPC.
+	ReviewServiceGetLearningReviewProcedure = "/vrooli.personal_planner.v1.review.ReviewService/GetLearningReview"
+	// ReviewServiceRecordLearningEvidenceProcedure is the fully-qualified name of the ReviewService's
+	// RecordLearningEvidence RPC.
+	ReviewServiceRecordLearningEvidenceProcedure = "/vrooli.personal_planner.v1.review.ReviewService/RecordLearningEvidence"
+	// ReviewServiceDecideLearningAdjustmentProcedure is the fully-qualified name of the ReviewService's
+	// DecideLearningAdjustment RPC.
+	ReviewServiceDecideLearningAdjustmentProcedure = "/vrooli.personal_planner.v1.review.ReviewService/DecideLearningAdjustment"
 	// ReviewServiceGetDailySummaryProcedure is the fully-qualified name of the ReviewService's
 	// GetDailySummary RPC.
 	ReviewServiceGetDailySummaryProcedure = "/vrooli.personal_planner.v1.review.ReviewService/GetDailySummary"
@@ -49,6 +58,9 @@ const (
 
 // ReviewServiceClient is a client for the vrooli.personal_planner.v1.review.ReviewService service.
 type ReviewServiceClient interface {
+	GetLearningReview(context.Context, *connect.Request[review.GetLearningReviewRequest]) (*connect.Response[review.LearningReview], error)
+	RecordLearningEvidence(context.Context, *connect.Request[review.RecordLearningEvidenceRequest]) (*connect.Response[review.LearningEvidence], error)
+	DecideLearningAdjustment(context.Context, *connect.Request[review.DecideLearningAdjustmentRequest]) (*connect.Response[review.LearningDecision], error)
 	GetDailySummary(context.Context, *connect.Request[review.GetDailySummaryRequest]) (*connect.Response[review.GetDailySummaryResponse], error)
 	GetWeeklySummary(context.Context, *connect.Request[review.GetWeeklySummaryRequest]) (*connect.Response[review.GetWeeklySummaryResponse], error)
 	GetReflection(context.Context, *connect.Request[review.GetReflectionRequest]) (*connect.Response[review.GetReflectionResponse], error)
@@ -67,6 +79,24 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	reviewServiceMethods := review.File_personal_planner_v1_review_review_proto.Services().ByName("ReviewService").Methods()
 	return &reviewServiceClient{
+		getLearningReview: connect.NewClient[review.GetLearningReviewRequest, review.LearningReview](
+			httpClient,
+			baseURL+ReviewServiceGetLearningReviewProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetLearningReview")),
+			connect.WithClientOptions(opts...),
+		),
+		recordLearningEvidence: connect.NewClient[review.RecordLearningEvidenceRequest, review.LearningEvidence](
+			httpClient,
+			baseURL+ReviewServiceRecordLearningEvidenceProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("RecordLearningEvidence")),
+			connect.WithClientOptions(opts...),
+		),
+		decideLearningAdjustment: connect.NewClient[review.DecideLearningAdjustmentRequest, review.LearningDecision](
+			httpClient,
+			baseURL+ReviewServiceDecideLearningAdjustmentProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("DecideLearningAdjustment")),
+			connect.WithClientOptions(opts...),
+		),
 		getDailySummary: connect.NewClient[review.GetDailySummaryRequest, review.GetDailySummaryResponse](
 			httpClient,
 			baseURL+ReviewServiceGetDailySummaryProcedure,
@@ -96,10 +126,30 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // reviewServiceClient implements ReviewServiceClient.
 type reviewServiceClient struct {
-	getDailySummary  *connect.Client[review.GetDailySummaryRequest, review.GetDailySummaryResponse]
-	getWeeklySummary *connect.Client[review.GetWeeklySummaryRequest, review.GetWeeklySummaryResponse]
-	getReflection    *connect.Client[review.GetReflectionRequest, review.GetReflectionResponse]
-	saveReflection   *connect.Client[review.SaveReflectionRequest, review.SaveReflectionResponse]
+	getLearningReview        *connect.Client[review.GetLearningReviewRequest, review.LearningReview]
+	recordLearningEvidence   *connect.Client[review.RecordLearningEvidenceRequest, review.LearningEvidence]
+	decideLearningAdjustment *connect.Client[review.DecideLearningAdjustmentRequest, review.LearningDecision]
+	getDailySummary          *connect.Client[review.GetDailySummaryRequest, review.GetDailySummaryResponse]
+	getWeeklySummary         *connect.Client[review.GetWeeklySummaryRequest, review.GetWeeklySummaryResponse]
+	getReflection            *connect.Client[review.GetReflectionRequest, review.GetReflectionResponse]
+	saveReflection           *connect.Client[review.SaveReflectionRequest, review.SaveReflectionResponse]
+}
+
+// GetLearningReview calls vrooli.personal_planner.v1.review.ReviewService.GetLearningReview.
+func (c *reviewServiceClient) GetLearningReview(ctx context.Context, req *connect.Request[review.GetLearningReviewRequest]) (*connect.Response[review.LearningReview], error) {
+	return c.getLearningReview.CallUnary(ctx, req)
+}
+
+// RecordLearningEvidence calls
+// vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence.
+func (c *reviewServiceClient) RecordLearningEvidence(ctx context.Context, req *connect.Request[review.RecordLearningEvidenceRequest]) (*connect.Response[review.LearningEvidence], error) {
+	return c.recordLearningEvidence.CallUnary(ctx, req)
+}
+
+// DecideLearningAdjustment calls
+// vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment.
+func (c *reviewServiceClient) DecideLearningAdjustment(ctx context.Context, req *connect.Request[review.DecideLearningAdjustmentRequest]) (*connect.Response[review.LearningDecision], error) {
+	return c.decideLearningAdjustment.CallUnary(ctx, req)
 }
 
 // GetDailySummary calls vrooli.personal_planner.v1.review.ReviewService.GetDailySummary.
@@ -125,6 +175,9 @@ func (c *reviewServiceClient) SaveReflection(ctx context.Context, req *connect.R
 // ReviewServiceHandler is an implementation of the vrooli.personal_planner.v1.review.ReviewService
 // service.
 type ReviewServiceHandler interface {
+	GetLearningReview(context.Context, *connect.Request[review.GetLearningReviewRequest]) (*connect.Response[review.LearningReview], error)
+	RecordLearningEvidence(context.Context, *connect.Request[review.RecordLearningEvidenceRequest]) (*connect.Response[review.LearningEvidence], error)
+	DecideLearningAdjustment(context.Context, *connect.Request[review.DecideLearningAdjustmentRequest]) (*connect.Response[review.LearningDecision], error)
 	GetDailySummary(context.Context, *connect.Request[review.GetDailySummaryRequest]) (*connect.Response[review.GetDailySummaryResponse], error)
 	GetWeeklySummary(context.Context, *connect.Request[review.GetWeeklySummaryRequest]) (*connect.Response[review.GetWeeklySummaryResponse], error)
 	GetReflection(context.Context, *connect.Request[review.GetReflectionRequest]) (*connect.Response[review.GetReflectionResponse], error)
@@ -138,6 +191,24 @@ type ReviewServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	reviewServiceMethods := review.File_personal_planner_v1_review_review_proto.Services().ByName("ReviewService").Methods()
+	reviewServiceGetLearningReviewHandler := connect.NewUnaryHandler(
+		ReviewServiceGetLearningReviewProcedure,
+		svc.GetLearningReview,
+		connect.WithSchema(reviewServiceMethods.ByName("GetLearningReview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceRecordLearningEvidenceHandler := connect.NewUnaryHandler(
+		ReviewServiceRecordLearningEvidenceProcedure,
+		svc.RecordLearningEvidence,
+		connect.WithSchema(reviewServiceMethods.ByName("RecordLearningEvidence")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceDecideLearningAdjustmentHandler := connect.NewUnaryHandler(
+		ReviewServiceDecideLearningAdjustmentProcedure,
+		svc.DecideLearningAdjustment,
+		connect.WithSchema(reviewServiceMethods.ByName("DecideLearningAdjustment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	reviewServiceGetDailySummaryHandler := connect.NewUnaryHandler(
 		ReviewServiceGetDailySummaryProcedure,
 		svc.GetDailySummary,
@@ -164,6 +235,12 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/vrooli.personal_planner.v1.review.ReviewService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ReviewServiceGetLearningReviewProcedure:
+			reviewServiceGetLearningReviewHandler.ServeHTTP(w, r)
+		case ReviewServiceRecordLearningEvidenceProcedure:
+			reviewServiceRecordLearningEvidenceHandler.ServeHTTP(w, r)
+		case ReviewServiceDecideLearningAdjustmentProcedure:
+			reviewServiceDecideLearningAdjustmentHandler.ServeHTTP(w, r)
 		case ReviewServiceGetDailySummaryProcedure:
 			reviewServiceGetDailySummaryHandler.ServeHTTP(w, r)
 		case ReviewServiceGetWeeklySummaryProcedure:
@@ -180,6 +257,18 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedReviewServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedReviewServiceHandler struct{}
+
+func (UnimplementedReviewServiceHandler) GetLearningReview(context.Context, *connect.Request[review.GetLearningReviewRequest]) (*connect.Response[review.LearningReview], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.GetLearningReview is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) RecordLearningEvidence(context.Context, *connect.Request[review.RecordLearningEvidenceRequest]) (*connect.Response[review.LearningEvidence], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.RecordLearningEvidence is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) DecideLearningAdjustment(context.Context, *connect.Request[review.DecideLearningAdjustmentRequest]) (*connect.Response[review.LearningDecision], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.DecideLearningAdjustment is not implemented"))
+}
 
 func (UnimplementedReviewServiceHandler) GetDailySummary(context.Context, *connect.Request[review.GetDailySummaryRequest]) (*connect.Response[review.GetDailySummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.personal_planner.v1.review.ReviewService.GetDailySummary is not implemented"))

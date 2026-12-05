@@ -18,6 +18,8 @@ export interface ExperienceInjectionConfig {
   performance: boolean
   maxEvents: number
   build?: string
+  /** Server-side hint that the request came from a headless browser. */
+  automation?: boolean
 }
 
 function escapeAttribute(value: string): string {
@@ -43,6 +45,9 @@ export function buildExperienceScriptTag(config: ExperienceInjectionConfig): str
   ]
   if (config.build) {
     attributes.push(`data-build="${escapeAttribute(config.build)}"`)
+  }
+  if (config.automation) {
+    attributes.push('data-automation="1"')
   }
   return `<script ${attributes.join(' ')}></script>`
 }

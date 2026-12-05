@@ -104,6 +104,10 @@ type Response struct {
 	// response. The control plane uses it to reject a healthy HTTP responder
 	// that belongs to an older source revision.
 	BuildIdentity string `json:"build_identity,omitempty"`
+	// ArtifactBuildIdentity is the source fingerprint embedded into the
+	// executable at build time. It is independent of lifecycle environment
+	// values, which a stale process could otherwise echo as proof of freshness.
+	ArtifactBuildIdentity string `json:"artifact_build_identity,omitempty"`
 
 	RuntimeReleaseID          string `json:"runtime_release_id,omitempty"`
 	RuntimeReleaseOperationID string `json:"runtime_release_operation_id,omitempty"`
@@ -189,6 +193,7 @@ type Builder struct {
 	service                   string
 	version                   string
 	buildIdentity             string
+	artifactBuildIdentity     string
 	runtimeReleaseID          string
 	runtimeReleaseOperationID string
 	startOperationID          string
@@ -279,6 +284,13 @@ func (b *Builder) BuildIdentity(identity string) *Builder {
 	return b
 }
 
+// ArtifactBuildIdentity reports an immutable build-time fingerprint. Unlike
+// BuildIdentity, this value is not sourced from the lifecycle environment.
+func (b *Builder) ArtifactBuildIdentity(identity string) *Builder {
+	b.artifactBuildIdentity = identity
+	return b
+}
+
 // RuntimeRelease overrides immutable runtime provenance reported by /health.
 func (b *Builder) RuntimeRelease(id, selectionOperationID, startOperationID string) *Builder {
 	b.runtimeReleaseID = id
@@ -360,6 +372,7 @@ func (b *Builder) buildResponse(ctx context.Context) Response {
 		Readiness:                 true,
 		Version:                   b.version,
 		BuildIdentity:             b.buildIdentity,
+		ArtifactBuildIdentity:     b.artifactBuildIdentity,
 		RuntimeReleaseID:          b.runtimeReleaseID,
 		RuntimeReleaseOperationID: b.runtimeReleaseOperationID,
 		StartOperationID:          b.startOperationID,

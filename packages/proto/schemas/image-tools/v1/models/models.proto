@@ -359,10 +359,13 @@ message ListModelsResponse {
 
 message GetModelRequest {
   string id = 1;
+  // Read and verify the installed artifact tree against catalog pins.
+  bool verify_composition = 2;
 }
 
 message GetModelResponse {
   Model model = 1;
+  string verified_composition_sha256 = 2;
 }
 
 message ListOperationsRequest {}

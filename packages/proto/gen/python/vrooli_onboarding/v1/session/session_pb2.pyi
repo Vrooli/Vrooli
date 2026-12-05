@@ -32,16 +32,18 @@ class GetStepModelRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ...) -> None: ...
 
 class GetSessionResponse(_message.Message):
-    __slots__ = ("step", "step_id", "first_unsatisfied_step", "completion")
+    __slots__ = ("step", "step_id", "first_unsatisfied_step", "completion", "furthest_step_id")
     STEP_FIELD_NUMBER: _ClassVar[int]
     STEP_ID_FIELD_NUMBER: _ClassVar[int]
     FIRST_UNSATISFIED_STEP_FIELD_NUMBER: _ClassVar[int]
     COMPLETION_FIELD_NUMBER: _ClassVar[int]
+    FURTHEST_STEP_ID_FIELD_NUMBER: _ClassVar[int]
     step: int
     step_id: str
     first_unsatisfied_step: int
     completion: bool
-    def __init__(self, step: _Optional[int] = ..., step_id: _Optional[str] = ..., first_unsatisfied_step: _Optional[int] = ..., completion: _Optional[bool] = ...) -> None: ...
+    furthest_step_id: str
+    def __init__(self, step: _Optional[int] = ..., step_id: _Optional[str] = ..., first_unsatisfied_step: _Optional[int] = ..., completion: _Optional[bool] = ..., furthest_step_id: _Optional[str] = ...) -> None: ...
 
 class Step(_message.Message):
     __slots__ = ("id", "ordinal", "title", "route", "deferred")

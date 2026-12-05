@@ -25,6 +25,8 @@ export interface ExperienceRequestLike {
   method: string
   path: string
   headers: Record<string, string | string[] | undefined>
+  /** TCP peer address, when the server can supply it. */
+  remoteAddress?: string
 }
 
 function header(headers: ExperienceRequestLike['headers'], name: string): string | undefined {
@@ -67,6 +69,17 @@ function optionalNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
+function optionalStrings(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const parsed = value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
+  return parsed.length > 0 ? parsed : undefined
+}
+
+function hostListFrom(value: string | undefined): string[] | undefined {
+  if (!value) return undefined
+  return optionalStrings(value.split(','))
+}
+
 function optionalCapabilities(value: unknown): ExperienceCapabilityDeclaration[] | undefined {
   if (!Array.isArray(value)) return undefined
   const parsed: ExperienceCapabilityDeclaration[] = []
@@ -103,28 +116,36 @@ export function readExperiencePolicy(explicitPath?: string): ExperiencePolicy | 
       path.resolve(process.cwd(), '.vrooli', 'experience.json'),
       path.resolve(process.cwd(), '..', '.vrooli', 'experience.json'),
       path.resolve(process.cwd(), '..', '..', '.vrooli', 'experience.json'),
+      // Last, so one user-level file can cover every scenario.
+      path.join(os.homedir(), '.vrooli', 'experience.json'),
     ].filter((candidate): candidate is string => Boolean(candidate))
 
+  const parsedFiles: ExperiencePolicy[] = []
   for (const candidate of candidates) {
     try {
       if (!fs.statSync(candidate).isFile()) continue
       const parsed = JSON.parse(fs.readFileSync(candidate, 'utf-8')) as Record<string, unknown>
       if (!parsed || typeof parsed !== 'object') continue
-      return {
+      parsedFiles.push({
         ...(optionalBoolean(parsed.enabled) !== undefined ? { enabled: optionalBoolean(parsed.enabled)! } : {}),
         ...(optionalNumber(parsed.sample) !== undefined ? { sample: optionalNumber(parsed.sample)! } : {}),
         ...(optionalBoolean(parsed.captureLabels) !== undefined ? { captureLabels: optionalBoolean(parsed.captureLabels)! } : {}),
         ...(optionalBoolean(parsed.performance) !== undefined ? { performance: optionalBoolean(parsed.performance)! } : {}),
         ...(optionalBoolean(parsed.allowRemoteHosts) !== undefined ? { allowRemoteHosts: optionalBoolean(parsed.allowRemoteHosts)! } : {}),
+        ...(optionalStrings(parsed.localHosts) !== undefined ? { localHosts: optionalStrings(parsed.localHosts)! } : {}),
         ...(optionalNumber(parsed.maxAgeDays) !== undefined ? { maxAgeDays: optionalNumber(parsed.maxAgeDays)! } : {}),
         ...(optionalNumber(parsed.maxSessions) !== undefined ? { maxSessions: optionalNumber(parsed.maxSessions)! } : {}),
         ...(optionalCapabilities(parsed.capabilities) !== undefined ? { capabilities: optionalCapabilities(parsed.capabilities)! } : {}),
-      }
+      })
     } catch {
       // Try the next location; a broken policy file is not a startup failure.
     }
   }
-  return null
+
+  if (parsedFiles.length === 0) return null
+  // Earlier (nearer) files win; merge so a user-level file still supplies keys
+  // the scenario file did not set.
+  return parsedFiles.reduceRight<ExperiencePolicy>((merged, next) => ({ ...merged, ...next }), {})
 }
 
 /**
@@ -133,10 +154,19 @@ export function readExperiencePolicy(explicitPath?: string): ExperiencePolicy | 
  */
 export function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return false
+  const value = bareHost(host)
+  return value === 'localhost'
+    || value === '127.0.0.1'
+    || value === '::1'
+    || value === '0.0.0.0'
+    || value.endsWith('.localhost')
+}
+
+function bareHost(host: string): string {
   let value = host.trim().toLowerCase()
   if (value.startsWith('[')) {
     const end = value.indexOf(']')
-    if (end === -1) return false
+    if (end === -1) return value
     value = value.slice(1, end)
   } else {
     const firstColon = value.indexOf(':')
@@ -144,11 +174,37 @@ export function isLoopbackHost(host: string | undefined): boolean {
       value = value.slice(0, firstColon)
     }
   }
-  return value === 'localhost'
-    || value === '127.0.0.1'
-    || value === '::1'
-    || value === '0.0.0.0'
-    || value.endsWith('.localhost')
+  return value.replace(/\.$/, '')
+}
+
+/** Loopback peer addresses, including IPv4-mapped IPv6. */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false
+  const value = address.trim().toLowerCase()
+  if (value === '::1' || value === 'localhost') return true
+  const ipv4 = value.startsWith('::ffff:') ? value.slice(7) : value
+  return /^127(?:\.\d{1,3}){3}$/.test(ipv4)
+}
+
+/**
+ * Loopback hostnames, plus any host the operator explicitly trusts. The
+ * allowlist exists because a local reverse proxy or tunnel (for example
+ * `*.mydevdomain.com` through cloudflared) forwards a public Host header to a
+ * server that is still local. Only list hostnames you control.
+ */
+export function isTrustedLocalHost(host: string | undefined, localHosts: string[]): boolean {
+  if (!host) return false
+  if (isLoopbackHost(host)) return true
+  const value = bareHost(host)
+  return localHosts.some((pattern) => {
+    const normalized = pattern.trim().toLowerCase().replace(/\.$/, '')
+    if (!normalized) return false
+    if (normalized.startsWith('*.')) {
+      const suffix = normalized.slice(2)
+      return value === suffix || value.endsWith(`.${suffix}`)
+    }
+    return value === normalized
+  })
 }
 
 /**
@@ -209,6 +265,10 @@ export function resolveExperienceTelemetry(
     maxAgeDays: options.maxAgeDays ?? policy?.maxAgeDays ?? EXPERIENCE_DEFAULTS.maxAgeDays,
     maxSessions: options.maxSessions ?? policy?.maxSessions ?? EXPERIENCE_DEFAULTS.maxSessions,
     allowRemoteHosts: options.allowRemoteHosts ?? booleanFromEnv(env.VROOLI_EXPERIENCE_ALLOW_REMOTE) ?? policy?.allowRemoteHosts ?? false,
+    localHosts: optionalStrings(options.localHosts)
+      ?? hostListFrom(env.VROOLI_EXPERIENCE_LOCAL_HOSTS)
+      ?? policy?.localHosts
+      ?? [],
     verbose: options.verbose ?? false,
     ...(options.assetFile ? { assetFile: options.assetFile } : {}),
   }
@@ -221,6 +281,18 @@ function optedOut(headers: ExperienceRequestLike['headers']): boolean {
   if (marker && FALSE_VALUES.has(marker.toLowerCase())) return true
   const optOut = header(headers, 'x-vrooli-experience-opt-out')
   return Boolean(optOut && TRUE_VALUES.has(optOut.toLowerCase()))
+}
+
+/**
+ * A headless browser is reported in client hints even when a driver does not
+ * set `navigator.webdriver`. The value is read only to produce a boolean hint;
+ * the user agent is never stored.
+ */
+export function looksAutomated(headers: ExperienceRequestLike['headers']): boolean {
+  const hints = header(headers, 'sec-ch-ua')
+  if (hints && /headlesschrome/i.test(hints)) return true
+  const agent = header(headers, 'user-agent')
+  return Boolean(agent && /headlesschrome/i.test(agent))
 }
 
 /**
@@ -238,7 +310,12 @@ export function shouldInstrumentRequest(
   const pathname = req.path.split('?')[0] || '/'
   if (pathname === resolved.assetPath || pathname === resolved.ingestPath || pathname === resolved.statusPath) return false
 
-  if (!resolved.allowRemoteHosts && !isLoopbackHost(header(req.headers, 'host'))) return false
+  if (!resolved.allowRemoteHosts) {
+    if (!isTrustedLocalHost(header(req.headers, 'host'), resolved.localHosts)) return false
+    // A trusted public hostname is only local when the peer is the proxy or
+    // tunnel on this machine. Synthetic calls with no address are allowed.
+    if (req.remoteAddress && !isLoopbackAddress(req.remoteAddress)) return false
+  }
 
   const destination = header(req.headers, 'sec-fetch-dest')
   if (destination && destination !== 'document' && destination !== 'iframe' && destination !== 'frame') return false

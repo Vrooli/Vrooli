@@ -360,7 +360,52 @@ message DecideRequest {
   // declared candidate of the role is an invalid request. Empty means the
   // normal ordered walk.
   string pin_resource_role = 8;
+  // residency_lease_id references an active, caller-owned local model lease.
+  // The gateway still applies the role walk, locality, privacy, rights and
+  // candidate admission rules; the lease only keeps the exact resident warm.
+  string residency_lease_id = 9;
 }
+
+enum ResidencyLeaseStatus {
+  RESIDENCY_LEASE_STATUS_UNSPECIFIED = 0;
+  RESIDENCY_LEASE_STATUS_ACQUIRED = 1;
+  RESIDENCY_LEASE_STATUS_REFUSED = 2;
+}
+
+// AcquireLease resolves resource_role through the local decision policy. The
+// caller identity is observed by the gateway and is never supplied here.
+message AcquireLeaseRequest {
+  string resource_role = 1;
+  int64 max_dwell_ms = 2;
+  int64 queue_timeout_ms = 3;
+}
+message AcquireLeaseResponse {
+  ResidencyLeaseStatus status = 1;
+  string reason = 2;
+  string lease_id = 3;
+  string resource_role = 4;
+  string model = 5;
+  string digest = 6;
+  int64 expires_at_unix_ms = 7;
+  int64 declared_vram_bytes = 8;
+  bool resident_before_acquire = 9;
+  bool residency_memory_observed = 10;
+  int64 ensure_resident_ms = 11;
+  int64 observed_vram_bytes = 12;
+}
+message RenewLeaseRequest {
+  string lease_id = 1;
+  int64 max_dwell_ms = 2;
+}
+message RenewLeaseResponse {
+  ResidencyLeaseStatus status = 1;
+  string reason = 2;
+  string lease_id = 3;
+  string resource_role = 4;
+  int64 expires_at_unix_ms = 5;
+}
+message ReleaseLeaseRequest { string lease_id = 1; }
+message ReleaseLeaseResponse { bool released = 1; }
 
 message DecisionProbability {
   // option is the CHOICE label, or the SCORE level index ("0", "1", ...).
@@ -487,4 +532,10 @@ service InferenceService {
 	// Decide answers typed choice, score and noul questions about one state.
 	rpc Decide(DecideRequest) returns (DecideResponse);
 	rpc DecideBatch(DecideBatchRequest) returns (DecideBatchResponse);
+}
+
+service ResidencyService {
+  rpc AcquireLease(AcquireLeaseRequest) returns (AcquireLeaseResponse);
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
+  rpc ReleaseLease(ReleaseLeaseRequest) returns (ReleaseLeaseResponse);
 }

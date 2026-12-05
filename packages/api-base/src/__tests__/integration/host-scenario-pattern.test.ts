@@ -125,6 +125,7 @@ describe('Host Scenario Pattern Integration', () => {
   const testMessages: string[] = []
   let childHtmlRequestCount = 0
   let childDeepRouteRequestCount = 0
+  let childUpgradeHeaders: http.IncomingHttpHeaders
 
   beforeAll(async () => {
     // Allocate ports
@@ -175,6 +176,7 @@ describe('Host Scenario Pattern Integration', () => {
 
     childApiServer.on('upgrade', (request, socket, head) => {
       if (request.url?.startsWith('/api/v1/ws')) {
+        childUpgradeHeaders = request.headers
         childWsServer.handleUpgrade(request, socket, head, (ws) => {
           childWsServer.emit('connection', ws, request)
         })
@@ -674,6 +676,28 @@ describe('Host Scenario Pattern Integration', () => {
 
     expect(messages).toContain('child-welcome')
     expect(messages).toContain('child-echo:child-test')
+  })
+
+  it('keeps the browser-facing origin on a child API WebSocket through the host', async () => {
+    const authority = `127.0.0.1:${hostUiPort}`
+    const ws = new WebSocket(`ws://${authority}/apps/${childId}/proxy/api/v1/ws`, {
+      headers: { Origin: `http://${authority}`, 'Sec-Fetch-Site': 'same-origin' },
+    })
+    try {
+      const welcome = await new Promise<string>((resolve, reject) => {
+        ws.once('message', (data) => resolve(data.toString()))
+        ws.once('error', reject)
+      })
+      expect(welcome).toBe('child-welcome')
+      expect(childUpgradeHeaders).toMatchObject({
+        origin: `http://${authority}`,
+        'x-forwarded-host': authority,
+        host: `127.0.0.1:${childApiPort}`,
+      })
+      expect(childUpgradeHeaders['sec-fetch-site']).toBeUndefined()
+    } finally {
+      ws.close()
+    }
   })
 
   // ========================================

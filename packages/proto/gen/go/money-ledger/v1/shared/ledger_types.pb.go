@@ -81,29 +81,347 @@ func (Basis) EnumDescriptor() ([]byte, []int) {
 	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{0}
 }
 
-// MoneyEvent is the normalized event shape at the single ingestion door and
-// the durable journal boundary.
-type MoneyEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ExternalId    string                 `protobuf:"bytes,2,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
-	AdapterId     string                 `protobuf:"bytes,3,opt,name=adapter_id,json=adapterId,proto3" json:"adapter_id,omitempty"`
-	AccountId     string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	BookId        string                 `protobuf:"bytes,5,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
-	AmountMinor   int64                  `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
-	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
-	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	FetchedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
-	Basis         Basis                  `protobuf:"varint,10,opt,name=basis,proto3,enum=vrooli.money_ledger.v1.shared.Basis" json:"basis,omitempty"`
-	Description   string                 `protobuf:"bytes,11,opt,name=description,proto3" json:"description,omitempty"`
-	Category      string                 `protobuf:"bytes,12,opt,name=category,proto3" json:"category,omitempty"`
+// CreditLotRail identifies the payment rail that originated a customer credit lot.
+type CreditLotRail int32
+
+const (
+	CreditLotRail_CREDIT_LOT_RAIL_UNSPECIFIED CreditLotRail = 0
+	CreditLotRail_CREDIT_LOT_RAIL_STRIPE      CreditLotRail = 1
+	CreditLotRail_CREDIT_LOT_RAIL_CRYPTO      CreditLotRail = 2
+)
+
+// Enum value maps for CreditLotRail.
+var (
+	CreditLotRail_name = map[int32]string{
+		0: "CREDIT_LOT_RAIL_UNSPECIFIED",
+		1: "CREDIT_LOT_RAIL_STRIPE",
+		2: "CREDIT_LOT_RAIL_CRYPTO",
+	}
+	CreditLotRail_value = map[string]int32{
+		"CREDIT_LOT_RAIL_UNSPECIFIED": 0,
+		"CREDIT_LOT_RAIL_STRIPE":      1,
+		"CREDIT_LOT_RAIL_CRYPTO":      2,
+	}
+)
+
+func (x CreditLotRail) Enum() *CreditLotRail {
+	p := new(CreditLotRail)
+	*p = x
+	return p
+}
+
+func (x CreditLotRail) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CreditLotRail) Descriptor() protoreflect.EnumDescriptor {
+	return file_money_ledger_v1_shared_ledger_types_proto_enumTypes[1].Descriptor()
+}
+
+func (CreditLotRail) Type() protoreflect.EnumType {
+	return &file_money_ledger_v1_shared_ledger_types_proto_enumTypes[1]
+}
+
+func (x CreditLotRail) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CreditLotRail.Descriptor instead.
+func (CreditLotRail) EnumDescriptor() ([]byte, []int) {
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{1}
+}
+
+// CreditLotRecourse keeps chargeback protection separate from refund policy.
+type CreditLotRecourse int32
+
+const (
+	CreditLotRecourse_CREDIT_LOT_RECOURSE_UNSPECIFIED   CreditLotRecourse = 0
+	CreditLotRecourse_CREDIT_LOT_RECOURSE_CHARGEBACK    CreditLotRecourse = 1
+	CreditLotRecourse_CREDIT_LOT_RECOURSE_NO_CHARGEBACK CreditLotRecourse = 2
+)
+
+// Enum value maps for CreditLotRecourse.
+var (
+	CreditLotRecourse_name = map[int32]string{
+		0: "CREDIT_LOT_RECOURSE_UNSPECIFIED",
+		1: "CREDIT_LOT_RECOURSE_CHARGEBACK",
+		2: "CREDIT_LOT_RECOURSE_NO_CHARGEBACK",
+	}
+	CreditLotRecourse_value = map[string]int32{
+		"CREDIT_LOT_RECOURSE_UNSPECIFIED":   0,
+		"CREDIT_LOT_RECOURSE_CHARGEBACK":    1,
+		"CREDIT_LOT_RECOURSE_NO_CHARGEBACK": 2,
+	}
+)
+
+func (x CreditLotRecourse) Enum() *CreditLotRecourse {
+	p := new(CreditLotRecourse)
+	*p = x
+	return p
+}
+
+func (x CreditLotRecourse) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CreditLotRecourse) Descriptor() protoreflect.EnumDescriptor {
+	return file_money_ledger_v1_shared_ledger_types_proto_enumTypes[2].Descriptor()
+}
+
+func (CreditLotRecourse) Type() protoreflect.EnumType {
+	return &file_money_ledger_v1_shared_ledger_types_proto_enumTypes[2]
+}
+
+func (x CreditLotRecourse) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CreditLotRecourse.Descriptor instead.
+func (CreditLotRecourse) EnumDescriptor() ([]byte, []int) {
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{2}
+}
+
+type CreditLotTransition_Kind int32
+
+const (
+	CreditLotTransition_KIND_UNSPECIFIED        CreditLotTransition_Kind = 0
+	CreditLotTransition_KIND_ORIGIN             CreditLotTransition_Kind = 1
+	CreditLotTransition_KIND_REFUND             CreditLotTransition_Kind = 2
+	CreditLotTransition_KIND_DISPUTE            CreditLotTransition_Kind = 3
+	CreditLotTransition_KIND_DISPUTE_SETTLEMENT CreditLotTransition_Kind = 4
+	CreditLotTransition_KIND_FEE                CreditLotTransition_Kind = 5
+	CreditLotTransition_KIND_CORRECTION         CreditLotTransition_Kind = 6
+	CreditLotTransition_KIND_HOLD               CreditLotTransition_Kind = 7
+	CreditLotTransition_KIND_HOLD_RELEASE       CreditLotTransition_Kind = 8
+	CreditLotTransition_KIND_SPEND_ALLOCATION   CreditLotTransition_Kind = 9
+)
+
+// Enum value maps for CreditLotTransition_Kind.
+var (
+	CreditLotTransition_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "KIND_ORIGIN",
+		2: "KIND_REFUND",
+		3: "KIND_DISPUTE",
+		4: "KIND_DISPUTE_SETTLEMENT",
+		5: "KIND_FEE",
+		6: "KIND_CORRECTION",
+		7: "KIND_HOLD",
+		8: "KIND_HOLD_RELEASE",
+		9: "KIND_SPEND_ALLOCATION",
+	}
+	CreditLotTransition_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED":        0,
+		"KIND_ORIGIN":             1,
+		"KIND_REFUND":             2,
+		"KIND_DISPUTE":            3,
+		"KIND_DISPUTE_SETTLEMENT": 4,
+		"KIND_FEE":                5,
+		"KIND_CORRECTION":         6,
+		"KIND_HOLD":               7,
+		"KIND_HOLD_RELEASE":       8,
+		"KIND_SPEND_ALLOCATION":   9,
+	}
+)
+
+func (x CreditLotTransition_Kind) Enum() *CreditLotTransition_Kind {
+	p := new(CreditLotTransition_Kind)
+	*p = x
+	return p
+}
+
+func (x CreditLotTransition_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CreditLotTransition_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_money_ledger_v1_shared_ledger_types_proto_enumTypes[3].Descriptor()
+}
+
+func (CreditLotTransition_Kind) Type() protoreflect.EnumType {
+	return &file_money_ledger_v1_shared_ledger_types_proto_enumTypes[3]
+}
+
+func (x CreditLotTransition_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CreditLotTransition_Kind.Descriptor instead.
+func (CreditLotTransition_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{0, 0}
+}
+
+// CreditLotTransition links an immutable accounting posting to the exact
+// customer lot, original payment and provider/chain event that caused it.
+// Monetary amount and currency remain on the containing MoneyEvent; exact
+// token quantity is carried separately for crypto and is never valuation.
+type CreditLotTransition struct {
+	state           protoimpl.MessageState   `protogen:"open.v1"`
+	CreditLotId     string                   `protobuf:"bytes,1,opt,name=credit_lot_id,json=creditLotId,proto3" json:"credit_lot_id,omitempty"`
+	CreditLotOwner  string                   `protobuf:"bytes,2,opt,name=credit_lot_owner,json=creditLotOwner,proto3" json:"credit_lot_owner,omitempty"`
+	Rail            CreditLotRail            `protobuf:"varint,3,opt,name=rail,proto3,enum=vrooli.money_ledger.v1.shared.CreditLotRail" json:"rail,omitempty"`
+	Recourse        CreditLotRecourse        `protobuf:"varint,4,opt,name=recourse,proto3,enum=vrooli.money_ledger.v1.shared.CreditLotRecourse" json:"recourse,omitempty"`
+	Kind            CreditLotTransition_Kind `protobuf:"varint,5,opt,name=kind,proto3,enum=vrooli.money_ledger.v1.shared.CreditLotTransition_Kind" json:"kind,omitempty"`
+	OriginPaymentId string                   `protobuf:"bytes,6,opt,name=origin_payment_id,json=originPaymentId,proto3" json:"origin_payment_id,omitempty"`
+	SourceEventId   string                   `protobuf:"bytes,7,opt,name=source_event_id,json=sourceEventId,proto3" json:"source_event_id,omitempty"`
+	SourceEventType string                   `protobuf:"bytes,8,opt,name=source_event_type,json=sourceEventType,proto3" json:"source_event_type,omitempty"`
+	// Signed atomic quantity delta for crypto, in the named asset's decimals.
+	// Empty for Stripe and for transitions that do not move token quantity.
+	AtomicDelta string `protobuf:"bytes,9,opt,name=atomic_delta,json=atomicDelta,proto3" json:"atomic_delta,omitempty"`
+	AssetId     string `protobuf:"bytes,10,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	Decimals    uint32 `protobuf:"varint,11,opt,name=decimals,proto3" json:"decimals,omitempty"`
+	// Stable producer transition key, distinct from the source provider event.
+	TransitionId  string `protobuf:"bytes,12,opt,name=transition_id,json=transitionId,proto3" json:"transition_id,omitempty"`
+	Livemode      bool   `protobuf:"varint,13,opt,name=livemode,proto3" json:"livemode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
+func (x *CreditLotTransition) Reset() {
+	*x = CreditLotTransition{}
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreditLotTransition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreditLotTransition) ProtoMessage() {}
+
+func (x *CreditLotTransition) ProtoReflect() protoreflect.Message {
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreditLotTransition.ProtoReflect.Descriptor instead.
+func (*CreditLotTransition) Descriptor() ([]byte, []int) {
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *CreditLotTransition) GetCreditLotId() string {
+	if x != nil {
+		return x.CreditLotId
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetCreditLotOwner() string {
+	if x != nil {
+		return x.CreditLotOwner
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetRail() CreditLotRail {
+	if x != nil {
+		return x.Rail
+	}
+	return CreditLotRail_CREDIT_LOT_RAIL_UNSPECIFIED
+}
+
+func (x *CreditLotTransition) GetRecourse() CreditLotRecourse {
+	if x != nil {
+		return x.Recourse
+	}
+	return CreditLotRecourse_CREDIT_LOT_RECOURSE_UNSPECIFIED
+}
+
+func (x *CreditLotTransition) GetKind() CreditLotTransition_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return CreditLotTransition_KIND_UNSPECIFIED
+}
+
+func (x *CreditLotTransition) GetOriginPaymentId() string {
+	if x != nil {
+		return x.OriginPaymentId
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetSourceEventId() string {
+	if x != nil {
+		return x.SourceEventId
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetSourceEventType() string {
+	if x != nil {
+		return x.SourceEventType
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetAtomicDelta() string {
+	if x != nil {
+		return x.AtomicDelta
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetAssetId() string {
+	if x != nil {
+		return x.AssetId
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetDecimals() uint32 {
+	if x != nil {
+		return x.Decimals
+	}
+	return 0
+}
+
+func (x *CreditLotTransition) GetTransitionId() string {
+	if x != nil {
+		return x.TransitionId
+	}
+	return ""
+}
+
+func (x *CreditLotTransition) GetLivemode() bool {
+	if x != nil {
+		return x.Livemode
+	}
+	return false
+}
+
+// MoneyEvent is the normalized event shape at the single ingestion door and
+// the durable journal boundary.
+type MoneyEvent struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Id                  string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExternalId          string                 `protobuf:"bytes,2,opt,name=external_id,json=externalId,proto3" json:"external_id,omitempty"`
+	AdapterId           string                 `protobuf:"bytes,3,opt,name=adapter_id,json=adapterId,proto3" json:"adapter_id,omitempty"`
+	AccountId           string                 `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	BookId              string                 `protobuf:"bytes,5,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
+	AmountMinor         int64                  `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Currency            string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
+	OccurredAt          *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	FetchedAt           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
+	Basis               Basis                  `protobuf:"varint,10,opt,name=basis,proto3,enum=vrooli.money_ledger.v1.shared.Basis" json:"basis,omitempty"`
+	Description         string                 `protobuf:"bytes,11,opt,name=description,proto3" json:"description,omitempty"`
+	Category            string                 `protobuf:"bytes,12,opt,name=category,proto3" json:"category,omitempty"`
+	CreditLotTransition *CreditLotTransition   `protobuf:"bytes,13,opt,name=credit_lot_transition,json=creditLotTransition,proto3" json:"credit_lot_transition,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
 func (x *MoneyEvent) Reset() {
 	*x = MoneyEvent{}
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[0]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -115,7 +433,7 @@ func (x *MoneyEvent) String() string {
 func (*MoneyEvent) ProtoMessage() {}
 
 func (x *MoneyEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[0]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -128,7 +446,7 @@ func (x *MoneyEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoneyEvent.ProtoReflect.Descriptor instead.
 func (*MoneyEvent) Descriptor() ([]byte, []int) {
-	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{0}
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *MoneyEvent) GetId() string {
@@ -215,6 +533,13 @@ func (x *MoneyEvent) GetCategory() string {
 	return ""
 }
 
+func (x *MoneyEvent) GetCreditLotTransition() *CreditLotTransition {
+	if x != nil {
+		return x.CreditLotTransition
+	}
+	return nil
+}
+
 type AuditEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -230,7 +555,7 @@ type AuditEntry struct {
 
 func (x *AuditEntry) Reset() {
 	*x = AuditEntry{}
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[1]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -242,7 +567,7 @@ func (x *AuditEntry) String() string {
 func (*AuditEntry) ProtoMessage() {}
 
 func (x *AuditEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[1]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -255,7 +580,7 @@ func (x *AuditEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditEntry.ProtoReflect.Descriptor instead.
 func (*AuditEntry) Descriptor() ([]byte, []int) {
-	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{1}
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AuditEntry) GetId() string {
@@ -325,7 +650,7 @@ type Posting struct {
 
 func (x *Posting) Reset() {
 	*x = Posting{}
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[2]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +662,7 @@ func (x *Posting) String() string {
 func (*Posting) ProtoMessage() {}
 
 func (x *Posting) ProtoReflect() protoreflect.Message {
-	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[2]
+	mi := &file_money_ledger_v1_shared_ledger_types_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +675,7 @@ func (x *Posting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Posting.ProtoReflect.Descriptor instead.
 func (*Posting) Descriptor() ([]byte, []int) {
-	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{2}
+	return file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Posting) GetId() string {
@@ -399,7 +724,36 @@ var File_money_ledger_v1_shared_ledger_types_proto protoreflect.FileDescriptor
 
 const file_money_ledger_v1_shared_ledger_types_proto_rawDesc = "" +
 	"\n" +
-	")money-ledger/v1/shared/ledger_types.proto\x12\x1dvrooli.money_ledger.v1.shared\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x91\x04\n" +
+	")money-ledger/v1/shared/ledger_types.proto\x12\x1dvrooli.money_ledger.v1.shared\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x89\a\n" +
+	"\x13CreditLotTransition\x12+\n" +
+	"\rcredit_lot_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\vcreditLotId\x121\n" +
+	"\x10credit_lot_owner\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0ecreditLotOwner\x12L\n" +
+	"\x04rail\x18\x03 \x01(\x0e2,.vrooli.money_ledger.v1.shared.CreditLotRailB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04rail\x12X\n" +
+	"\brecourse\x18\x04 \x01(\x0e20.vrooli.money_ledger.v1.shared.CreditLotRecourseB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\brecourse\x12W\n" +
+	"\x04kind\x18\x05 \x01(\x0e27.vrooli.money_ledger.v1.shared.CreditLotTransition.KindB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04kind\x123\n" +
+	"\x11origin_payment_id\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0foriginPaymentId\x12/\n" +
+	"\x0fsource_event_id\x18\a \x01(\tB\a\xbaH\x04r\x02\x10\x01R\rsourceEventId\x123\n" +
+	"\x11source_event_type\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0fsourceEventType\x12!\n" +
+	"\fatomic_delta\x18\t \x01(\tR\vatomicDelta\x12\x19\n" +
+	"\basset_id\x18\n" +
+	" \x01(\tR\aassetId\x12\x1a\n" +
+	"\bdecimals\x18\v \x01(\rR\bdecimals\x12,\n" +
+	"\rtransition_id\x18\f \x01(\tB\a\xbaH\x04r\x02\x10\x01R\ftransitionId\x12\x1a\n" +
+	"\blivemode\x18\r \x01(\bR\blivemode\"\xd1\x01\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vKIND_ORIGIN\x10\x01\x12\x0f\n" +
+	"\vKIND_REFUND\x10\x02\x12\x10\n" +
+	"\fKIND_DISPUTE\x10\x03\x12\x1b\n" +
+	"\x17KIND_DISPUTE_SETTLEMENT\x10\x04\x12\f\n" +
+	"\bKIND_FEE\x10\x05\x12\x13\n" +
+	"\x0fKIND_CORRECTION\x10\x06\x12\r\n" +
+	"\tKIND_HOLD\x10\a\x12\x15\n" +
+	"\x11KIND_HOLD_RELEASE\x10\b\x12\x19\n" +
+	"\x15KIND_SPEND_ALLOCATION\x10\t\"\xf9\x04\n" +
 	"\n" +
 	"MoneyEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12(\n" +
@@ -419,7 +773,8 @@ const file_money_ledger_v1_shared_ledger_types_proto_rawDesc = "" +
 	"\x05basis\x18\n" +
 	" \x01(\x0e2$.vrooli.money_ledger.v1.shared.BasisB\f\xbaH\t\x82\x01\x06\x10\x01 \x00 \x04R\x05basis\x12 \n" +
 	"\vdescription\x18\v \x01(\tR\vdescription\x12\x1a\n" +
-	"\bcategory\x18\f \x01(\tR\bcategory\"\xe4\x01\n" +
+	"\bcategory\x18\f \x01(\tR\bcategory\x12f\n" +
+	"\x15credit_lot_transition\x18\r \x01(\v22.vrooli.money_ledger.v1.shared.CreditLotTransitionR\x13creditLotTransition\"\xe4\x01\n" +
 	"\n" +
 	"AuditEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
@@ -445,7 +800,15 @@ const file_money_ledger_v1_shared_ledger_types_proto_rawDesc = "" +
 	"\x13BASIS_AUTHORITATIVE\x10\x01\x12\x11\n" +
 	"\rBASIS_DERIVED\x10\x02\x12\x1b\n" +
 	"\x17BASIS_OPERATOR_ASSERTED\x10\x03\x12\x13\n" +
-	"\x0fBASIS_PROJECTED\x10\x04BQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared;shared_v1b\x06proto3"
+	"\x0fBASIS_PROJECTED\x10\x04*h\n" +
+	"\rCreditLotRail\x12\x1f\n" +
+	"\x1bCREDIT_LOT_RAIL_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16CREDIT_LOT_RAIL_STRIPE\x10\x01\x12\x1a\n" +
+	"\x16CREDIT_LOT_RAIL_CRYPTO\x10\x02*\x83\x01\n" +
+	"\x11CreditLotRecourse\x12#\n" +
+	"\x1fCREDIT_LOT_RECOURSE_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eCREDIT_LOT_RECOURSE_CHARGEBACK\x10\x01\x12%\n" +
+	"!CREDIT_LOT_RECOURSE_NO_CHARGEBACK\x10\x02BQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared;shared_v1b\x06proto3"
 
 var (
 	file_money_ledger_v1_shared_ledger_types_proto_rawDescOnce sync.Once
@@ -459,27 +822,35 @@ func file_money_ledger_v1_shared_ledger_types_proto_rawDescGZIP() []byte {
 	return file_money_ledger_v1_shared_ledger_types_proto_rawDescData
 }
 
-var file_money_ledger_v1_shared_ledger_types_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_money_ledger_v1_shared_ledger_types_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_money_ledger_v1_shared_ledger_types_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_money_ledger_v1_shared_ledger_types_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_money_ledger_v1_shared_ledger_types_proto_goTypes = []any{
 	(Basis)(0),                    // 0: vrooli.money_ledger.v1.shared.Basis
-	(*MoneyEvent)(nil),            // 1: vrooli.money_ledger.v1.shared.MoneyEvent
-	(*AuditEntry)(nil),            // 2: vrooli.money_ledger.v1.shared.AuditEntry
-	(*Posting)(nil),               // 3: vrooli.money_ledger.v1.shared.Posting
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(CreditLotRail)(0),            // 1: vrooli.money_ledger.v1.shared.CreditLotRail
+	(CreditLotRecourse)(0),        // 2: vrooli.money_ledger.v1.shared.CreditLotRecourse
+	(CreditLotTransition_Kind)(0), // 3: vrooli.money_ledger.v1.shared.CreditLotTransition.Kind
+	(*CreditLotTransition)(nil),   // 4: vrooli.money_ledger.v1.shared.CreditLotTransition
+	(*MoneyEvent)(nil),            // 5: vrooli.money_ledger.v1.shared.MoneyEvent
+	(*AuditEntry)(nil),            // 6: vrooli.money_ledger.v1.shared.AuditEntry
+	(*Posting)(nil),               // 7: vrooli.money_ledger.v1.shared.Posting
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_money_ledger_v1_shared_ledger_types_proto_depIdxs = []int32{
-	4, // 0: vrooli.money_ledger.v1.shared.MoneyEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	4, // 1: vrooli.money_ledger.v1.shared.MoneyEvent.fetched_at:type_name -> google.protobuf.Timestamp
-	0, // 2: vrooli.money_ledger.v1.shared.MoneyEvent.basis:type_name -> vrooli.money_ledger.v1.shared.Basis
-	4, // 3: vrooli.money_ledger.v1.shared.AuditEntry.created_at:type_name -> google.protobuf.Timestamp
-	1, // 4: vrooli.money_ledger.v1.shared.Posting.event:type_name -> vrooli.money_ledger.v1.shared.MoneyEvent
-	2, // 5: vrooli.money_ledger.v1.shared.Posting.audit:type_name -> vrooli.money_ledger.v1.shared.AuditEntry
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	1,  // 0: vrooli.money_ledger.v1.shared.CreditLotTransition.rail:type_name -> vrooli.money_ledger.v1.shared.CreditLotRail
+	2,  // 1: vrooli.money_ledger.v1.shared.CreditLotTransition.recourse:type_name -> vrooli.money_ledger.v1.shared.CreditLotRecourse
+	3,  // 2: vrooli.money_ledger.v1.shared.CreditLotTransition.kind:type_name -> vrooli.money_ledger.v1.shared.CreditLotTransition.Kind
+	8,  // 3: vrooli.money_ledger.v1.shared.MoneyEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	8,  // 4: vrooli.money_ledger.v1.shared.MoneyEvent.fetched_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: vrooli.money_ledger.v1.shared.MoneyEvent.basis:type_name -> vrooli.money_ledger.v1.shared.Basis
+	4,  // 6: vrooli.money_ledger.v1.shared.MoneyEvent.credit_lot_transition:type_name -> vrooli.money_ledger.v1.shared.CreditLotTransition
+	8,  // 7: vrooli.money_ledger.v1.shared.AuditEntry.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: vrooli.money_ledger.v1.shared.Posting.event:type_name -> vrooli.money_ledger.v1.shared.MoneyEvent
+	6,  // 9: vrooli.money_ledger.v1.shared.Posting.audit:type_name -> vrooli.money_ledger.v1.shared.AuditEntry
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_money_ledger_v1_shared_ledger_types_proto_init() }
@@ -492,8 +863,8 @@ func file_money_ledger_v1_shared_ledger_types_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_money_ledger_v1_shared_ledger_types_proto_rawDesc), len(file_money_ledger_v1_shared_ledger_types_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   3,
+			NumEnums:      4,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

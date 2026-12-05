@@ -7,6 +7,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk
 // LedgerService owns append-oriented publish history and its read surface.
 service LedgerService {
   rpc ListPublishRecords(ListPublishRecordsRequest) returns (ListPublishRecordsResponse);
+  rpc ListPublishRecordsForDrafts(ListPublishRecordsForDraftsRequest) returns (ListPublishRecordsForDraftsResponse);
   rpc ListContaminatedPublishRecords(ListContaminatedPublishRecordsRequest) returns (ListContaminatedPublishRecordsResponse);
   rpc ListCoverage(ListCoverageRequest) returns (ListCoverageResponse);
   rpc IngestMetricSample(IngestMetricSampleRequest) returns (IngestMetricSampleResponse);
@@ -27,6 +28,17 @@ message ListPublishRecordsRequest {}
 
 message ListPublishRecordsResponse {
   repeated PublishRecord publish_records = 1;
+}
+
+// ListPublishRecordsForDrafts is a privacy-scoped read for an explicit small
+// set of known draft IDs. It does not expose unrelated account publication rows.
+message ListPublishRecordsForDraftsRequest {
+  repeated string draft_ids = 1;
+}
+message ListPublishRecordsForDraftsResponse {
+  repeated PublishRecord publish_records = 1;
+  repeated string draft_ids = 2;
+  bool truncated = 3;
 }
 
 message ListContaminatedPublishRecordsRequest {

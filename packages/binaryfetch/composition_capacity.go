@@ -43,15 +43,25 @@ func PlanCompositionCapacity(steps []ComposeStep) (CompositionCapacity, error) {
 	}
 	// Reserve the same conservative three-copy envelope used for single-source
 	// archives, summed over every step, plus one bounded resolver allowance.
-	total, err := addCapacity(plan.DownloadBytes, plan.ExpandedBytes)
+	peak, err := PlanManagedRuntimePeak(plan.DownloadBytes, plan.ExpandedBytes)
 	if err != nil {
-		return CompositionCapacity{}, fmt.Errorf("compose total byte sum: %w", err)
+		return CompositionCapacity{}, fmt.Errorf("composed staging peak: %w", err)
 	}
-	if total > (maxInt64-(1<<20))/3 {
-		return CompositionCapacity{}, errors.New("composed staging peak overflows int64")
-	}
-	plan.PeakBytes = 3*total + (1 << 20)
+	plan.PeakBytes = peak
 	return plan, nil
+}
+
+// PlanManagedRuntimePeak bounds the managed runtime staging copies and
+// allowance for metadata. Callers must validate each input's acquisition bounds.
+func PlanManagedRuntimePeak(download, expanded int64) (int64, error) {
+	if download <= 0 || expanded < 0 {
+		return 0, errors.New("invalid managed runtime byte bounds")
+	}
+	total, err := addCapacity(download, expanded)
+	if err != nil || total > (maxInt64-(1<<20))/3 {
+		return 0, errors.New("managed runtime staging peak overflows int64")
+	}
+	return 3*total + (1 << 20), nil
 }
 
 func addCapacity(left, right int64) (int64, error) {

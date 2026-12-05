@@ -131,6 +131,11 @@ func TestLLMRerankerRerankBadResponse(t *testing.T) {
 	}
 }
 
+type teiRankFixture struct {
+	Index int     `json:"index"`
+	Score float64 `json:"score"`
+}
+
 func TestCrossEncoderRerankerRerank(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path != "/rerank" {
@@ -142,7 +147,7 @@ func TestCrossEncoderRerankerRerank(t *testing.T) {
 			t.Errorf("texts len = %d, want 2", len(body.Texts))
 		}
 		// TEI returns score-sorted: candidate index 1 is most relevant.
-		_ = json.NewEncoder(w).Encode([]teiRankResult{{Index: 1, Score: 0.88}, {Index: 0, Score: 0.01}})
+		_ = json.NewEncoder(w).Encode([]teiRankFixture{{Index: 1, Score: 0.88}, {Index: 0, Score: 0.01}})
 	}))
 	defer srv.Close()
 
@@ -170,9 +175,9 @@ func TestCrossEncoderRerankerChunksLargeShortlist(t *testing.T) {
 			return
 		}
 		batchSizes = append(batchSizes, len(body.Texts))
-		out := make([]teiRankResult, len(body.Texts))
+		out := make([]teiRankFixture, len(body.Texts))
 		for i := range body.Texts {
-			out[i] = teiRankResult{Index: i, Score: 0.5}
+			out[i] = teiRankFixture{Index: i, Score: 0.5}
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))
@@ -197,6 +202,46 @@ func TestCrossEncoderRerankerChunksLargeShortlist(t *testing.T) {
 	// IDs must map back correctly across chunk boundaries.
 	if scores[maxCrossEncoderBatch].ID != fmt.Sprintf("c%d", maxCrossEncoderBatch) {
 		t.Fatalf("chunk-boundary ID mismap: %q", scores[maxCrossEncoderBatch].ID)
+	}
+}
+
+func TestCrossEncoderRerankerRejectsInvalidBatch(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"missing result", `[{"index":0,"score":0.5}]`},
+		{"duplicate index", `[{"index":0,"score":0.5},{"index":0,"score":0.4}]`},
+		{"missing index", `[{"score":0.5},{"index":1,"score":0.4}]`},
+		{"missing score", `[{"index":0},{"index":1,"score":0.4}]`},
+		{"null score", `[{"index":0,"score":null},{"index":1,"score":0.4}]`},
+		{"out of range", `[{"index":0,"score":0.5},{"index":2,"score":0.4}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				var body teiRerankRequest
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if len(body.Texts) == 2 {
+					fmt.Fprint(w, tc.body)
+					return
+				}
+				results := make([]teiRankFixture, len(body.Texts))
+				for i := range results {
+					results[i] = teiRankFixture{Index: i, Score: 0.5}
+				}
+				_ = json.NewEncoder(w).Encode(results)
+			}))
+			defer srv.Close()
+			r := NewCrossEncoderRerankerWithClient(srv.URL, srv.Client())
+			candidates := make([]RerankCandidate, maxCrossEncoderBatch+2)
+			scores, err := r.Rerank(context.Background(), "q", candidates)
+			if err == nil || scores != nil {
+				t.Fatalf("Rerank returned %d scores, err=%v; want no scores and an error", len(scores), err)
+			}
+		})
 	}
 }
 

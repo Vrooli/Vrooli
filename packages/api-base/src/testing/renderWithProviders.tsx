@@ -55,7 +55,7 @@ export function configureTestProviders(provider: TestProvider | undefined): void
 
 const defaultI18n = createInstance();
 void defaultI18n.init({
-  initImmediate: false,
+  initAsync: false,
   lng: "cimode",
   fallbackLng: false,
   resources: {},
@@ -111,11 +111,12 @@ export function renderWithProviders(
   const Wrapper = ({ children }: { children: ReactNode }) => {
 		const providerTree = extraProviders ? extraProviders(children) : children;
 		const wrapped = LegacyWrapper ? <LegacyWrapper>{providerTree}</LegacyWrapper> : providerTree;
+		// Router 6 consumes these transition flags; router 7 ignores them.
 		const routed = resolvedWithoutRouter ? wrapped : (
       <MemoryRouter
         initialEntries={resolvedRouterEntries}
         initialIndex={initialIndex}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        {...{ future: { v7_startTransition: true, v7_relativeSplatPath: true } }}
       >
 			{wrapped}
       </MemoryRouter>
