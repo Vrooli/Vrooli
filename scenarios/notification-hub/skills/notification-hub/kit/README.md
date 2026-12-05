@@ -6,7 +6,7 @@ data; the Hub embeds the data and shows the page sealed above the answer bar.
 
 | Template | Kind | Producer | Schema | Sample data |
 |---|---|---|---|---|
-| `evidence-decision` | Decision | Evidence comparisons and reviews of pinned deliverables, including social posts | `schemas/evidence-decision.schema.json` | `samples/evidence-decision.json`, `samples/evidence-decision-comparison.json`, `samples/evidence-decision-post.json` |
+| `evidence-decision` | Decision | Evidence comparisons and reviews of pinned deliverables, including social posts and documents | `schemas/evidence-decision.schema.json` | `samples/evidence-decision.json`, `samples/evidence-decision-comparison.json`, `samples/evidence-decision-documents.json`, `samples/evidence-decision-post.json` |
 | `operational-decision` | Decision | Research Desk operational unblocks | `schemas/operational-decision.schema.json` | `samples/operational-decision.json` |
 | `usage-mode` | decision | Agent Manager usage forecast | `schemas/usage-mode.schema.json` | `samples/usage-mode.json` |
 | `daily-briefing` | status | Portfolio steward, daily | `schemas/daily-briefing.schema.json` | `samples/daily-briefing.json` |
@@ -57,6 +57,15 @@ available width, pauses it when the reader switches clips, and lets the reader
 open each exact file in the Hub viewer. Inline playback uses the Hub's 12 MiB
 per-entry limit. Larger files can open directly in the viewer. For screenshot
 comparisons, use `format: "ui"` and record each side's fidelity.
+
+For a Markdown comparison, use `format: "markdown"`; each side has an attached
+source in `src` and matching source text in `text`. The Hub renders that text as
+a readable document page and opens the attached source from the same preview.
+Keep the rendered text aligned with the attachment. For a PDF comparison, use
+`format: "pdf"` and put each attached PDF path in `src`; the selected PDF opens
+in an embedded page preview, with a link to the Hub's full attachment viewer.
+Both formats use a side selector on a phone and show a document surface instead
+of a slide or file card. See `samples/evidence-decision-documents.json`.
 
 ```bash
 node kit/tools/render.mjs evidence-decision kit/samples/evidence-decision-comparison.json --out page.html

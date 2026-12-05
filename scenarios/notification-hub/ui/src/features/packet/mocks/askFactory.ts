@@ -16,9 +16,20 @@ import {
 } from "@vrooli/proto-types/notification-hub/v1/conversations/conversations_pb";
 
 
+/**
+ * Whether the Hub would report this ask answerable (`Ask.answerable`, set by the server):
+ * open, defaulted, or expired with an answer window that stays open until answered.
+ */
+function serverAnswerable(state: string, answerWindow: string): boolean {
+  if (state === "pending" || state === "escalated" || state === "defaulted") return true;
+  return state === "expired" && answerWindow !== "deadline";
+}
+
 /** A pending decision whose sender answers questions, with options and a recommendation; override what a test is about. */
 export function makeAsk(overrides: Partial<Omit<Ask, "$typeName" | "options">> & { options?: { key: string; label: string }[] } = {}): Ask {
   const { options, ...rest } = overrides;
+  const state = rest.state ?? "pending";
+  const answerWindow = rest.answerWindow ?? "until_answered";
   return create(AskSchema, {
     id: "ask-1",
     question: "Close the BAS goal or re-aim at quality?",
@@ -27,8 +38,10 @@ export function makeAsk(overrides: Partial<Omit<Ask, "$typeName" | "options">> &
     defaultAnswer: "re-aim",
     reversible: true,
     canRequestContext: true,
-    state: "pending",
+    answerWindow,
+    answerable: serverAnswerable(state, answerWindow),
     ...rest,
+    state,
     options: (options ?? [
       { key: "close", label: "Close the goal" },
       { key: "re-aim", label: "Re-aim at quality" },

@@ -73,3 +73,27 @@ CREATE TABLE IF NOT EXISTS crypto_submissions (
   observed_at TEXT NOT NULL,
   PRIMARY KEY(check_id, occurrence_key)
 );
+
+-- Source-linked customer credit-lot events are retained alongside their exact
+-- journal posting. A producer's stable transition ID cannot post twice.
+CREATE TABLE IF NOT EXISTS credit_lot_transitions (
+  transition_id TEXT PRIMARY KEY,
+  posting_id TEXT NOT NULL UNIQUE REFERENCES postings(id),
+  credit_lot_id TEXT NOT NULL,
+  credit_lot_owner TEXT NOT NULL,
+  rail INTEGER NOT NULL CHECK(rail IN (1,2)),
+  recourse INTEGER NOT NULL CHECK(recourse IN (1,2)),
+  kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 9),
+  origin_payment_id TEXT NOT NULL,
+  source_event_id TEXT NOT NULL,
+  source_event_type TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  atomic_delta TEXT NOT NULL DEFAULT '',
+  asset_id TEXT NOT NULL DEFAULT '',
+  decimals INTEGER NOT NULL DEFAULT 0,
+  livemode INTEGER NOT NULL CHECK(livemode IN (0,1)),
+  payload BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS credit_lot_transitions_source ON credit_lot_transitions(rail,livemode,source_event_id,source_event_type);
+CREATE INDEX IF NOT EXISTS credit_lot_transitions_lot ON credit_lot_transitions(credit_lot_owner,credit_lot_id,posting_id);

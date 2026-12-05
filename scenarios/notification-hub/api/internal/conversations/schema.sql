@@ -78,7 +78,11 @@ CREATE TABLE IF NOT EXISTS asks (
   -- Producer-supplied impact: what starts once answered, and what degrades
   -- while it waits. Both are plain phrases, '' when not supplied.
   unblocks TEXT NOT NULL DEFAULT '',
-  cost_of_waiting TEXT NOT NULL DEFAULT ''
+  cost_of_waiting TEXT NOT NULL DEFAULT '',
+  -- until_answered: an ask that expired unanswered still takes one late
+  -- answer; deadline: its requester closed it at the deadline. '' on rows
+  -- written before answer windows existed reads as until_answered.
+  answer_window TEXT NOT NULL DEFAULT ''
 );
 -- Optional semantic index over decisions. A row is a rebuildable cache: the
 -- ask and its text stay authoritative. model/dimensions guard a changed

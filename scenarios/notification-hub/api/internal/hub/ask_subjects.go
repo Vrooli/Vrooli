@@ -176,9 +176,9 @@ func insertAskTx(ctx context.Context, tx dbTx, id, notificationID string, spec A
 	if !spec.Deadline.IsZero() {
 		deadline = storedTime(spec.Deadline)
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO asks (id, notification_id, question, allowed_answers, deadline, state, reason, created_at, updated_at, options_json, recommended, recommendation_reason, default_answer, reversible, urgency, context_url, big_picture, technical_details, source, source_event_type, requester_ref, correlation_json, subject_key, last_asserted_at, reassert_within_seconds, current_event_id, questions_json, accepts_context_requests, created_by, created_conversation, created_subject, sender, packet, kind, template_name, template_data_json, decision_family, decision_cause, decision_kind) VALUES (?, ?, ?, ?, ?, 'pending', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := tx.ExecContext(ctx, `INSERT INTO asks (id, notification_id, question, allowed_answers, deadline, state, reason, created_at, updated_at, options_json, recommended, recommendation_reason, default_answer, reversible, urgency, context_url, big_picture, technical_details, source, source_event_type, requester_ref, correlation_json, subject_key, last_asserted_at, reassert_within_seconds, current_event_id, questions_json, accepts_context_requests, created_by, created_conversation, created_subject, sender, packet, kind, template_name, template_data_json, decision_family, decision_cause, decision_kind, answer_window) VALUES (?, ?, ?, ?, ?, 'pending', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, notificationID, spec.Question, enc.allowed, deadline, now, now, enc.options, spec.Recommended, strings.TrimSpace(spec.RecommendationReason), spec.DefaultAnswer, dbvalue.BoolInt(spec.Reversible), spec.Urgency, strings.TrimSpace(spec.ContextURL), spec.BigPicture, spec.TechnicalDetails, spec.Source, strings.TrimSpace(spec.SourceEventType), spec.IdempotencyKey, enc.correlation,
-		spec.SubjectKey, asserted, int(spec.ReassertWithin/time.Second), spec.IdempotencyKey, enc.questions, dbvalue.BoolInt(spec.AcceptsContextRequests), spec.CreatedBy, spec.CreatedConversation, spec.CreatedSubject, spec.Sender, spec.Packet, spec.Kind, spec.TemplateName, string(templateData), spec.DecisionFamily, spec.DecisionCause, spec.DecisionKind)
+		spec.SubjectKey, asserted, int(spec.ReassertWithin/time.Second), spec.IdempotencyKey, enc.questions, dbvalue.BoolInt(spec.AcceptsContextRequests), spec.CreatedBy, spec.CreatedConversation, spec.CreatedSubject, spec.Sender, spec.Packet, spec.Kind, spec.TemplateName, string(templateData), spec.DecisionFamily, spec.DecisionCause, spec.DecisionKind, effectiveAnswerWindow(spec.AnswerWindow, spec.ProviderDecisionContext))
 	return err
 }
 
@@ -357,7 +357,10 @@ func sameSubjectMenu(existing AskRecord, n Notification, spec AskSpec) bool {
 }
 
 // sameSubjectContent reports whether a request says the same thing: title,
-// question, reasons, links, explanations, option labels and correlation.
+// question, reasons, links, explanations, option labels, correlation and answer
+// window. The window is updated in place rather than replacing the ask: it
+// governs only a late answer, so a producer that starts declaring it does not
+// push its open decisions to the operator again.
 func sameSubjectContent(existing AskRecord, n Notification, spec AskSpec) bool {
 	if len(existing.Options) != len(spec.Options) {
 		return false
@@ -376,6 +379,7 @@ func sameSubjectContent(existing AskRecord, n Notification, spec AskSpec) bool {
 		existing.AcceptsContextRequests == spec.AcceptsContextRequests &&
 		existing.AttachmentsDigest == attachmentDigest(spec.Attachments) && existing.Packet == spec.Packet &&
 		existing.DecisionFamily == spec.DecisionFamily && existing.DecisionCause == spec.DecisionCause && existing.DecisionKind == spec.DecisionKind &&
+		existing.AnswerWindow == spec.AnswerWindow &&
 		sameCorrelation(existing.Correlation, spec.Correlation)
 }
 
@@ -844,8 +848,8 @@ func updateSubjectAskTx(ctx context.Context, tx *sql.Tx, open AskRecord, n Notif
 		return err
 	}
 	templateData, _ := json.Marshal(spec.TemplateData)
-	if _, err := tx.ExecContext(ctx, `UPDATE asks SET question=?, recommendation_reason=?, context_url=?, big_picture=?, technical_details=?, options_json=?, questions_json=?, accepts_context_requests=?, correlation_json=?, packet=?, deadline=?, kind=?, template_name=?, template_data_json=?, decision_family=?, decision_cause=?, decision_kind=?, quality_grade='', quality_report='', revision_count=revision_count+1, requester_ref=?, current_event_id=?, last_asserted_at=?, reassert_within_seconds=?, updated_at=? WHERE id=? AND state IN ('pending','escalated')`,
-		spec.Question, strings.TrimSpace(spec.RecommendationReason), strings.TrimSpace(spec.ContextURL), spec.BigPicture, spec.TechnicalDetails, enc.options, enc.questions, dbvalue.BoolInt(spec.AcceptsContextRequests), enc.correlation, spec.Packet, deadline, spec.Kind, spec.TemplateName, string(templateData), spec.DecisionFamily, spec.DecisionCause, spec.DecisionKind, spec.IdempotencyKey, spec.IdempotencyKey, subjectTime(asserted), int(spec.ReassertWithin/time.Second), nowText, open.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE asks SET question=?, recommendation_reason=?, context_url=?, big_picture=?, technical_details=?, options_json=?, questions_json=?, accepts_context_requests=?, correlation_json=?, packet=?, deadline=?, kind=?, template_name=?, template_data_json=?, decision_family=?, decision_cause=?, decision_kind=?, answer_window=?, quality_grade='', quality_report='', revision_count=revision_count+1, requester_ref=?, current_event_id=?, last_asserted_at=?, reassert_within_seconds=?, updated_at=? WHERE id=? AND state IN ('pending','escalated')`,
+		spec.Question, strings.TrimSpace(spec.RecommendationReason), strings.TrimSpace(spec.ContextURL), spec.BigPicture, spec.TechnicalDetails, enc.options, enc.questions, dbvalue.BoolInt(spec.AcceptsContextRequests), enc.correlation, spec.Packet, deadline, spec.Kind, spec.TemplateName, string(templateData), spec.DecisionFamily, spec.DecisionCause, spec.DecisionKind, effectiveAnswerWindow(spec.AnswerWindow, spec.ProviderDecisionContext), spec.IdempotencyKey, spec.IdempotencyKey, subjectTime(asserted), int(spec.ReassertWithin/time.Second), nowText, open.ID); err != nil {
 		return err
 	}
 	// The revision answers every context request still open.

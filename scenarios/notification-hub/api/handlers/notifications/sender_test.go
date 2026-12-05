@@ -54,6 +54,7 @@ func newSenderFixture(t *testing.T) producerFixture {
 	tokens := senderTokens{
 		"snd-treasury":   senderPrincipal("treasury-notification-hub"),
 		"snd-desk":       senderPrincipal("research-desk-notification-hub"),
+		"snd-planner":    senderPrincipal("personal-planner-notification-hub"),
 		"snd-wrong-aud":  {Kind: apiidentity.ActorService, Subject: "treasury-notification-hub", Verified: true, Audience: "scenario-authenticator:notification-hub-ask-reader", Scopes: []string{hubsender.Scope}},
 		"snd-no-scope":   {Kind: apiidentity.ActorService, Subject: "treasury-notification-hub", Verified: true, Audience: hubsender.Audience},
 		"snd-other-name": {Kind: apiidentity.ActorService, Subject: "treasury", Verified: true, Audience: hubsender.Audience, Scopes: []string{hubsender.Scope}},

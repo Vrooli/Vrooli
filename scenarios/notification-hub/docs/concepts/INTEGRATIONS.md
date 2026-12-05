@@ -294,7 +294,7 @@ defaults, branding, catalog and preference behavior.
 ### Ask resolution (`notification_hub.ask.resolved.v1`)
 
 Every terminal transition of an ask (answered, defaulted, expired, withdrawn,
-dismissed, and a late answer after a default) publishes one event through Vrooli Events with source
+dismissed, and a late answer after a default or after an expiry) publishes one event through Vrooli Events with source
 `notification-hub`. The payload carries `ask_id`, `state`, `answer`,
 `answer_label`, `note`, `answered_by` (`default` for a default),
 `answered_at`, `by_default`, `late`, `default_answer`, `reason`, `source`,

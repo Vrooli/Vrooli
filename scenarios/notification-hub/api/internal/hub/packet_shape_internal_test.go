@@ -16,15 +16,16 @@ func shapeCodes(warnings []PacketWarning) []string {
 	return codes
 }
 
-func TestEveryDecisionWithoutAPageIsToldToAddOne(t *testing.T) {
+func TestDecisionWithoutCustomPageCanBeSentOnTheHubPage(t *testing.T) {
 	plain := coverSpec()
 	warnings := CheckPacket(plain, nil, nil)
 	require.Equal(t, []string{WarnExplainerMissing}, shapeCodes(warnings))
 	for _, warning := range warnings {
 		if warning.Code == WarnExplainerMissing {
 			require.Equal(t, WarningAdvice, warning.Severity, "a missing page never blocks an ask")
-			require.Contains(t, warning.Message, "--explainer")
-			require.Contains(t, warning.Message, "examples/")
+			require.Contains(t, warning.Message, "can be sent now")
+			require.Contains(t, warning.Message, "Do not wait")
+			require.Contains(t, warning.Message, "--explainer page.html")
 		}
 	}
 }

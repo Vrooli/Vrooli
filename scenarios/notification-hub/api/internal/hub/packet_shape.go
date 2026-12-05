@@ -35,7 +35,6 @@ func checkShape(hasExplainer bool) []PacketWarning {
 		return nil
 	}
 	return []PacketWarning{advice(WarnExplainerMissing, "attachments",
-		"no page of its own: the operator gets the Hub's plain page, which only repeats your question and options. "+
-			"Make a real one from a starter (ls \"$VROOLI_ROOT/scenarios/notification-hub/skills/notification-hub/examples/\") that shows the situation and what happens on approval, "+
-			"and send it with --explainer page.html; it replaces the Hub's page (skill section \"Make the page\")")}
+		"no custom page was supplied: the Hub already made a decision page from the question, context and options, so this ask can be sent now. "+
+			"Do not wait for a custom page; when a richer page is ready, revise the ask with --explainer page.html (skill section \"Make the page\")")}
 }

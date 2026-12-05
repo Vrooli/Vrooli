@@ -214,13 +214,63 @@ func (s *Service) ReadAttachmentBlob(ctx context.Context, sha string, max int64)
 	if hash == "" {
 		return nil, fmt.Errorf("%w: sha256 must be 64 lowercase hex characters", ErrInvalidArgument)
 	}
-	store, err := s.blobStore(ctx)
+	return s.readStoredBlob(ctx, hash, max, true)
+}
+
+// AnswerImage reads one image already included in a recipient's stored answer.
+func (s *Service) AnswerImage(ctx context.Context, askID, recipient, name string) (AnswerImage, []byte, error) {
+	return readAnswerBlob(s, ctx, askID, recipient, name, func(ask AskRecord) []AnswerImage { return ask.AnswerImages })
+}
+
+// AnswerFile reads one file already included in a recipient's stored answer.
+func (s *Service) AnswerFile(ctx context.Context, askID, recipient, name string) (AnswerAttachment, []byte, error) {
+	return readAnswerBlob(s, ctx, askID, recipient, name, func(ask AskRecord) []AnswerAttachment { return ask.AnswerAttachments })
+}
+
+type answerBlobReference interface {
+	answerBlobFields() (name, hash string, size int64)
+}
+
+func (a AnswerImage) answerBlobFields() (string, string, int64) {
+	return a.Name, a.SHA256, a.SizeBytes
+}
+
+func (a AnswerAttachment) answerBlobFields() (string, string, int64) {
+	return a.Name, a.SHA256, a.SizeBytes
+}
+
+func readAnswerBlob[T answerBlobReference](s *Service, ctx context.Context, askID, recipient, name string, selectAttachments func(AskRecord) []T) (T, []byte, error) {
+	var zero T
+	ask, err := s.GetAskForRecipient(ctx, askID, recipient)
 	if err != nil {
-		return nil, err
+		return zero, nil, err
 	}
-	reader, _, err := store.Get(ctx, blobKey(hash))
+	for _, attachment := range selectAttachments(ask) {
+		attachmentName, hash, size := attachment.answerBlobFields()
+		if attachmentName != name {
+			continue
+		}
+		content, err := s.ReadAttachmentBlob(ctx, hash, maxAnswerAttachmentBytes)
+		if err != nil || int64(len(content)) != size {
+			return zero, nil, ErrNotFound
+		}
+		return attachment, content, nil
+	}
+	return zero, nil, ErrNotFound
+}
+
+// sniffBlob returns the first bytes of a blob for content classification.
+func (s *Service) sniffBlob(ctx context.Context, sha string) ([]byte, error) {
+	return s.readStoredBlob(ctx, sha, sniffBlobBytes, false)
+}
+
+func (s *Service) readStoredBlob(ctx context.Context, sha string, max int64, missingAsNotFound bool) ([]byte, error) {
+	reader, missing, err := s.openStoredBlob(ctx, sha)
 	if err != nil {
-		return nil, fmt.Errorf("%w: attachment content is not stored", ErrNotFound)
+		if missing && missingAsNotFound {
+			return nil, fmt.Errorf("%w: attachment content is not stored", ErrNotFound)
+		}
+		return nil, err
 	}
 	defer reader.Close()
 	data, err := io.ReadAll(io.LimitReader(reader, max+1))
@@ -233,56 +283,13 @@ func (s *Service) ReadAttachmentBlob(ctx context.Context, sha string, max int64)
 	return data, nil
 }
 
-// AnswerImage reads one image already included in a recipient's stored answer.
-func (s *Service) AnswerImage(ctx context.Context, askID, recipient, name string) (AnswerImage, []byte, error) {
-	ask, err := s.GetAskForRecipient(ctx, askID, recipient)
-	if err != nil {
-		return AnswerImage{}, nil, err
-	}
-	for _, image := range ask.AnswerImages {
-		if image.Name != name {
-			continue
-		}
-		content, err := s.ReadAttachmentBlob(ctx, image.SHA256, maxAnswerAttachmentBytes)
-		if err != nil || int64(len(content)) != image.SizeBytes {
-			return AnswerImage{}, nil, ErrNotFound
-		}
-		return image, content, nil
-	}
-	return AnswerImage{}, nil, ErrNotFound
-}
-
-// AnswerFile reads one file already included in a recipient's stored answer.
-func (s *Service) AnswerFile(ctx context.Context, askID, recipient, name string) (AnswerAttachment, []byte, error) {
-	ask, err := s.GetAskForRecipient(ctx, askID, recipient)
-	if err != nil {
-		return AnswerAttachment{}, nil, err
-	}
-	for _, file := range ask.AnswerAttachments {
-		if file.Name != name {
-			continue
-		}
-		content, err := s.ReadAttachmentBlob(ctx, file.SHA256, maxAnswerAttachmentBytes)
-		if err != nil || int64(len(content)) != file.SizeBytes {
-			return AnswerAttachment{}, nil, ErrNotFound
-		}
-		return file, content, nil
-	}
-	return AnswerAttachment{}, nil, ErrNotFound
-}
-
-// sniffBlob returns the first bytes of a blob for content classification.
-func (s *Service) sniffBlob(ctx context.Context, sha string) ([]byte, error) {
+func (s *Service) openStoredBlob(ctx context.Context, sha string) (io.ReadCloser, bool, error) {
 	store, err := s.blobStore(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	reader, _, err := store.Get(ctx, blobKey(sha))
-	if err != nil {
-		return nil, err
-	}
-	defer reader.Close()
-	return io.ReadAll(io.LimitReader(reader, sniffBlobBytes))
+	return reader, err != nil, err
 }
 
 // touchBlobs looks up hashes in the inventory and marks the ones found as

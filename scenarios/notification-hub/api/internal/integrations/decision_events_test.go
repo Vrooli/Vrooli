@@ -72,6 +72,28 @@ func TestDecisionAskSpecCarriesTheProducersContextRequestDeclaration(t *testing.
 	require.True(t, build().AcceptsContextRequests)
 }
 
+// A producer whose authority ends at the deadline says so in the payload
+// operatordecision.Facts builds; one that says nothing keeps the default window.
+func TestDecisionAskSpecCarriesTheProducersAnswerWindow(t *testing.T) {
+	facts := operatordecision.Facts{
+		Question: "Pay this held charge?", Options: []operatordecision.Option{{Key: "approve", Label: "Approve"}, {Key: "decline", Label: "Decline"}},
+		Urgency: "high",
+	}
+	build := func() hub.AskSpec {
+		require.NoError(t, facts.Validate())
+		encoded, err := json.Marshal(facts.Payload())
+		require.NoError(t, err)
+		spec, err := DecisionAskSpec("operator", "treasury", "treasury.approval.decision_requested.v1", "event-1", encoded, time.Now().UTC())
+		require.NoError(t, err)
+		return spec
+	}
+	require.Empty(t, build().AnswerWindow, "an undeclared window takes the Hub's default")
+	facts.AnswerWindow = operatordecision.AnswerWindowDeadline
+	require.Equal(t, operatordecision.AnswerWindowDeadline, build().AnswerWindow)
+	facts.AnswerWindow = "sometimes"
+	require.Error(t, facts.Validate())
+}
+
 func TestDecisionAskSpecNeedsNoRecommendation(t *testing.T) {
 	encoded, err := json.Marshal(map[string]any{
 		"question": "Retry the backup?",

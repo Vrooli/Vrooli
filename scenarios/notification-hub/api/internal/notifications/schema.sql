@@ -28,3 +28,13 @@ CREATE TABLE IF NOT EXISTS notification_events (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notification_events_notification ON notification_events(notification_id, id);
+
+CREATE TABLE IF NOT EXISTS scoped_notifications (
+  notification_id TEXT PRIMARY KEY REFERENCES notifications(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scoped_notification_attempts (
+  notification_id TEXT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+  target_key TEXT NOT NULL,
+  PRIMARY KEY(notification_id, target_key)
+);

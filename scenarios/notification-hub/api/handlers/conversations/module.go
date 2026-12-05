@@ -872,6 +872,7 @@ func (h *handler) toProto(ask hub.AskRecord) *v1.Ask {
 		SupersededByAskId: ask.SupersededByAskID, AttachmentCount: int32(ask.AttachmentCount),
 		AnswerSummary: ask.AnswerSummary, QuestionCount: int32(len(ask.Questions)), OpenContextRequestCount: int32(ask.OpenContextRequestCount),
 		CanRequestContext: ask.CanRequestContext(), Correlation: maps.Clone(ask.Correlation),
+		AnswerWindow: ask.AnswerWindow, Answerable: ask.Answerable(),
 		Sender:      ask.Sender,
 		ClosingSoon: ask.ClosingSoon,
 		Packet:      ask.Packet, ApprovalUrl: ask.NativeApprovalURL(),

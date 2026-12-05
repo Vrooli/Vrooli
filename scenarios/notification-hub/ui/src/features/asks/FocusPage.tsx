@@ -136,7 +136,7 @@ function FocusCard({ ask, queueAsks, subject, position, total, onNext }: { ask: 
   const canAccept = Boolean(recommended) && blockerFor(full, recommendedDraft) === null;
   const canSend = blockerFor(full, draft) === null;
   const open = full.state === "pending" || full.state === "escalated";
-  const canAnswer = Boolean(detail.data) && !detail.isError && (open || full.state === "defaulted");
+  const canAnswer = Boolean(detail.data) && !detail.isError && full.answerable;
   const due = formatDueIn(full.deadline, now);
   const urgency = urgencyLabel(full.urgency);
   const finished = flow.outcome === "recorded" || flow.outcome === "dismissed";

@@ -219,7 +219,20 @@ func (s *Service) chimesailGroups(ctx context.Context, recipient string) (map[st
 // the source scenario's own app when that app is paired and healthy and the
 // scenario still has its permanent address. It never adds a second copy on a
 // device: the replaced Chimesail targets become the app target's fallback.
-func (s *Service) applyAppDelivery(ctx context.Context, n Notification, targets []channelTarget) ([]channelTarget, error) {
+func (s *Service) applyAppDelivery(ctx context.Context, n Notification, targets []channelTarget, scoped bool) ([]channelTarget, error) {
+	var groups map[string]string
+	if scoped {
+		var err error
+		groups, err = s.chimesailGroups(ctx, n.RequestedBy)
+		if err != nil {
+			return nil, err
+		}
+		for i := range targets {
+			if isLocalWebPush(targets[i]) {
+				targets[i].PushGroup = groups[targets[i].Address]
+			}
+		}
+	}
 	source := strings.TrimSpace(n.SourceScenario)
 	if source == "" {
 		return targets, nil
@@ -251,9 +264,11 @@ func (s *Service) applyAppDelivery(ctx context.Context, n Notification, targets 
 		s.log.Printf("app delivery for %s skipped; using Chimesail: %v", source, eligErr)
 		return targets, nil
 	}
-	groups, err := s.chimesailGroups(ctx, n.RequestedBy)
-	if err != nil {
-		return nil, err
+	if groups == nil {
+		groups, err = s.chimesailGroups(ctx, n.RequestedBy)
+		if err != nil {
+			return nil, err
+		}
 	}
 	appByGroup := map[string]AppSubscription{}
 	for _, app := range apps {
@@ -267,7 +282,7 @@ func (s *Service) applyAppDelivery(ctx context.Context, n Notification, targets 
 	replaced := map[string][]channelTarget{}
 	out := make([]channelTarget, 0, len(targets)+len(appByGroup))
 	for _, target := range targets {
-		if target.Channel == "web_push" && (target.MachineID == "" || target.MachineID == "local") {
+		if isLocalWebPush(target) {
 			if group, ok := groups[target.Address]; ok {
 				if _, paired := appByGroup[group]; paired {
 					replaced[group] = append(replaced[group], target)
@@ -287,9 +302,14 @@ func (s *Service) applyAppDelivery(ctx context.Context, n Notification, targets 
 			// The app inherits the device's approved sensitivity labels.
 			labels = fallback[0].ApprovedLabels
 		}
-		out = append(out, channelTarget{Channel: "web_push", Address: app.Endpoint, MachineID: "local", ApprovedLabels: labels, App: source, Fallback: replaced[app.DeviceGroup]})
+		out = append(out, channelTarget{Channel: "web_push", Address: app.Endpoint, MachineID: "local", ApprovedLabels: labels,
+			App: source, Fallback: replaced[app.DeviceGroup], PushGroup: app.DeviceGroup})
 	}
 	return out, nil
+}
+
+func isLocalWebPush(target channelTarget) bool {
+	return target.Channel == "web_push" && (target.MachineID == "" || target.MachineID == "local")
 }
 
 // RegisterApp stores a scenario app's subscription and pairs it with one

@@ -154,9 +154,11 @@
             "text",
             "fields",
             "ui",
-            "measure"
+            "measure",
+            "markdown",
+            "pdf"
           ],
-          "description": "Viewer format."
+          "description": "Viewer format. Markdown compares readable document previews; PDF embeds the attached PDF pages."
         },
         "decidedBy": {
           "type": "string",

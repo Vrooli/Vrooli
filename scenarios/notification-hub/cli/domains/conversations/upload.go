@@ -8,12 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/connectretry"
 	"github.com/vrooli/cli-core/cliapp"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
 	connectv1 "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations/conversations_v1connect"
@@ -219,11 +218,11 @@ func withRetry[T any](ctx context.Context, pause time.Duration, call func() (*co
 
 // retryAfter reads the Hub's Retry-After seconds, within sane bounds.
 func retryAfter(err *connect.Error) time.Duration {
-	seconds, convErr := strconv.Atoi(strings.TrimSpace(err.Meta().Get("Retry-After")))
-	if convErr != nil || seconds <= 0 {
+	wait := connectretry.RetryAfter(err)
+	if wait <= 0 {
 		return defaultRetryPause
 	}
-	return min(time.Duration(seconds)*time.Second, maxRetryPause)
+	return min(wait, maxRetryPause)
 }
 
 // uploadError says in plain words why the Hub refused an attachment transfer.

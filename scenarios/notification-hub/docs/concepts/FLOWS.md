@@ -403,9 +403,22 @@ stateDiagram-v2
     pending --> expired: deadline reached, no chain
     pending --> defaulted: reversible default, deadline passed, floor elapsed since first delivered receipt
     defaulted --> answered: one late operator answer supersedes the default
+    expired --> answered: one late operator answer, unless the requester declared answer_window=deadline
     answered --> [*]
     expired --> [*]
 ```
+
+**Answers after the deadline.** An expired ask takes one late answer by default:
+it is recorded with `late=true` and the reason "answered by the operator after
+the ask expired; the answer still counts", and the answered resolution is
+published after the expired one. A requester whose authority ends at the
+deadline (a payment, a grant, a deletion, a release) declares
+`answer_window: deadline` on its request (`operatordecision.Facts.AnswerWindow`,
+`AskRequest.answer_window`); its expired ask refuses the answer and the packet
+page says who closed it and to ask them again. A root rebaseline decision is
+always `deadline`, whatever it declared. A defaulted ask takes one late answer
+under either window. The ask's `answerable` field is the Hub's word on whether
+it takes an answer now; the UI shows the answer form only when it is true.
 
 A reversible ask with a default never escalates or expires while it is
 reachable. The one-minute
@@ -442,7 +455,7 @@ already accepted or eliminate a concurrent resolution after routing starts.
 |---|---|---|---|
 | notifications | `pending`, `held`, `routed`, `delivered`, `failed`, `unroutable`, `suppressed` | `pending` to `delivered` without a routing decision; any terminal state to any other state; remaining in `pending` past the sweeper interval | `flow.json` contract, generated model, replay tests, plus a sweeper test that proves no record stays `pending` |
 | delivery attempt | `scheduled`, `in_flight`, `delivered`, `retry_scheduled`, `failed` | `retry_scheduled` after the retry budget is spent; `in_flight` without a parent routing decision | `flow.json` contract and replay tests |
-| ask | `pending`, `escalated`, `answered`, `defaulted`, `expired` | `answered` after `expired`; `defaulted` without a delivered receipt or for a non-reversible ask; a second answer after a late answer; escalation past the end of the chain | deadline sweeper and ask tests (`internal/hub/asks_test.go`) |
+| ask | `pending`, `escalated`, `answered`, `defaulted`, `expired` | `answered` after `expired` when the ask's answer window is `deadline` (or it is a root rebaseline); `defaulted` without a delivered receipt or for a non-reversible ask; a second answer after a late answer; escalation past the end of the chain | deadline sweeper and ask tests (`internal/hub/asks_test.go`) |
 | push subscription | `active`, `stale`, `gone` | `gone` back to `active` without a new subscribe; sending to `gone` | Repository constraint plus a delivery-path guard |
 | hold | `held`, `released` | Releasing twice; releasing before the window closes | Unique release record per hold |
 

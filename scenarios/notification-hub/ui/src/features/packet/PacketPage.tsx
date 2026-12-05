@@ -159,7 +159,8 @@ function PacketBody({ ask, subject, attemptSubject, signedIn, rootRead = false, 
   const isRootDecision = ask.source === "root-rebaseline" && ask.sourceEventType === "root.rebaseline.decision_requested.v1";
 
   const open = ask.state === "pending" || ask.state === "escalated";
-  const canAnswer = open || ask.state === "defaulted";
+  // The Hub says whether it takes an answer now: open, defaulted, or expired while the requester still accepts one.
+  const canAnswer = ask.answerable;
   const explainer = explainerOf(ask.attachments);
   const hasPacket = ask.attachments.length > 0 || ask.questions.length > 0 || Boolean(ask.templateName);
   // A sent answer is shown as one stacked, read-only form, never as steps.

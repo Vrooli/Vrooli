@@ -47,7 +47,8 @@ export function PacketStatus({ ask, now, links }: { ask: Ask; now: number; links
     return (
       <StatusLine icon={<CheckCircle2 size={20} className="text-app-success" />} title={t(strings.packet.status.answered, { option: ambiguous ? `${answered} (${ask.answer})` : answered })}>
         {facts.length > 0 && <Facts items={facts} />}
-        {ask.late && ask.defaultAnswer && (
+        {ask.late && !ask.defaultAppliedAt && <p className="text-app-muted-foreground">{t(strings.packet.status.lateAfterExpiry, { sender: senderName(ask) })}</p>}
+        {ask.late && ask.defaultAppliedAt && (
           <div className="flex flex-col gap-2">
             <p className="font-medium">{t(strings.packet.status.lateRecorded)}</p>
             <Facts
@@ -76,7 +77,7 @@ export function PacketStatus({ ask, now, links }: { ask: Ask; now: number; links
       </StatusLine>
     );
   }
-  if (ask.state === "expired") return <StatusLine icon={<Clock size={20} className={MUTED_ICON} />} title={t(strings.packet.status.expired)} />;
+  if (ask.state === "expired") return <ExpiredStatus ask={ask} />;
   if (ask.state === "withdrawn") return <WithdrawnStatus ask={ask} links={links} />;
   if (ask.state === "dismissed") {
     return <StatusLine icon={<XCircle size={20} className={MUTED_ICON} />} title={t(strings.packet.status.dismissed, { reason: ask.reason })} />;
@@ -89,6 +90,33 @@ export function PacketStatus({ ask, now, links }: { ask: Ask; now: number; links
       <p>{remaining ? t(strings.packet.status.defaultIn, { time: remaining }) : t(strings.packet.status.defaultWaiting)}</p>
       <p dir="auto" className="mt-1 font-medium">{option}</p>
     </div>
+  );
+}
+
+/** Who asked, as the operator reads it; the Hub always names one, and a legacy record falls back to its source. */
+function senderName(ask: Ask): string {
+  return ask.sender || ask.source;
+}
+
+/**
+ * A decision whose deadline passed without an answer. By default it still takes
+ * the operator's answer, and the form stays below this line; a requester whose
+ * authority ended at the deadline closed it, and the line says who and what to do.
+ */
+function ExpiredStatus({ ask }: { ask: Ask }) {
+  const { t } = useTranslation();
+  const sender = senderName(ask);
+  if (ask.answerable) {
+    return (
+      <StatusLine icon={<Clock size={20} className="text-app-warning" />} title={t(strings.packet.status.expiredAnswerable)}>
+        <p className="text-app-muted-foreground">{t(strings.packet.status.expiredAnswerableDetail, { sender })}</p>
+      </StatusLine>
+    );
+  }
+  return (
+    <StatusLine icon={<Ban size={20} className={MUTED_ICON} />} title={t(strings.packet.status.expiredClosed, { sender })}>
+      <p>{t(strings.packet.status.expiredClosedNext, { sender })}</p>
+    </StatusLine>
   );
 }
 

@@ -249,6 +249,10 @@
               "description": "Operator work type: judge, approve, review, or do."
             },
             {
+              "name": "answer-window",
+              "description": "until_answered (default): the operator can still answer once after the deadline; deadline: the ask closes at its deadline, for authority that ends then."
+            },
+            {
               "name": "template",
               "description": "Hub kit template name. Give this with --data-file; the Hub renders the page from the embedded object."
             },
@@ -1284,6 +1288,11 @@
   },
   "exceptions": [],
   "omitted": [
+    {
+      "service": "NotificationsService",
+      "method": "SendScoped",
+      "reason": "Producer-only recipient assertion using a verified scenario sender. Planner dispatch supplies the relevant deadline and durable idempotency key."
+    },
     {
       "service": "ConversationsService",
       "method": "AnswerRootWithPassword",

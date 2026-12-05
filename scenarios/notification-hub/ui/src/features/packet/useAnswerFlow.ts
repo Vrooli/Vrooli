@@ -42,7 +42,8 @@ export function useAnswerFlow({ ask, subject, attemptSubject, draft }: { ask: As
         setOutcome("recorded");
         setRecordedLabel(current.answerLabel || current.answer);
         clearAskDraft(subject, ask.id);
-      } else if (current.state === "pending" || current.state === "escalated") {
+      } else if (current.state === "pending" || current.state === "escalated" || (current.state === "expired" && current.answerable)) {
+        // Nothing was recorded yet and the decision still takes the answer.
         setOutcome("open");
       } else if (current.state === "defaulted") {
         setOutcome("defaulted");

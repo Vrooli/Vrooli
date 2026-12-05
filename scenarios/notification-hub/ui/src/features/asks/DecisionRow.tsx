@@ -80,7 +80,8 @@ export function DecisionRow({ ask, queue, search, from, onOpen }: {
           <RequestPacketMeta ask={ask} />
         </div>
         {ask.state === "defaulted" && ask.reversible && ask.defaultAnswer && <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.pages.history.lateAnswerAvailable)}</p>}
-        {ask.state === "expired" && <span className="sr-only">{t(strings.pages.history.expiredNoReopen)}</span>}
+        {ask.state === "expired" && ask.answerable && <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.pages.history.expiredAnswerable)}</p>}
+        {ask.state === "expired" && !ask.answerable && <span className="sr-only">{t(strings.pages.history.expiredNoReopen, { sender: ask.sender || ask.source })}</span>}
       </ListRow>
     </ListItem>
   );

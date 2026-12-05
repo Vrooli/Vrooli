@@ -269,7 +269,7 @@ test("each daily tier with known slots has a contingency schedule with the same 
 const CHROME = ["google-chrome", "chromium", "chromium-browser"].find((c) => spawnSync(c, ["--version"]).status === 0);
 
 // Runs the page in headless Chrome. `act` runs after load; it writes its findings with report(obj).
-function runPage(name, { data, width = 400, act = "", hub = null, assets = {}, theme = null } = {}) {
+function runPage(name, { data, width = 400, act = "", hub = null, assets = {}, theme = null, forceDark = false } = {}) {
   const probe = `<script>
     window.__errors = [];
     window.addEventListener("error", function (e) { window.__errors.push(String(e.message)); });
@@ -299,7 +299,7 @@ function runPage(name, { data, width = 400, act = "", hub = null, assets = {}, t
     const file = join(dir, "page.html");
     for (const [name, contents] of Object.entries(assets)) { const dest = join(dir, name); mkdirSync(dest.slice(0, dest.lastIndexOf("/")), { recursive: true }); writeFileSync(dest, contents); }
     writeFileSync(file, page);
-    const dom = execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", `--window-size=${width},2000`, "--virtual-time-budget=4000", "--dump-dom", "file://" + file], { encoding: "utf8", timeout: 90000, stdio: ["ignore", "pipe", "ignore"] });
+    const dom = execFileSync(CHROME, [...(forceDark ? ["--force-dark-mode", "--blink-settings=preferredColorScheme=0"] : []), "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", `--window-size=${width},2000`, "--virtual-time-budget=4000", "--dump-dom", "file://" + file], { encoding: "utf8", timeout: 90000, stdio: ["ignore", "pipe", "ignore"] });
     const m = dom.match(/<pre id="__result">([\s\S]*?)<\/pre>/);
     assert.ok(m, `${name}: page did not finish`);
     return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
@@ -852,6 +852,63 @@ test("evidence kit renders each viewer with real image, audio and video attachme
   assert.ok(comparison.right <= comparison.viewport);
   assert.deepEqual(comparison.log.filter(([type]) => type === "asset"), [["asset", a.src], ["asset", b.src]]);
   assert.ok(comparison.log.some(([type, field, key]) => type === "prefill" && field === "answer" && key === data.options[1].key));
+});
+
+test("document comparison renders attached Markdown and PDF in document context", browser, () => {
+  const data = loadSample("evidence-decision-documents");
+  assert.deepEqual(validate(loadSchema("evidence-decision"), data), []);
+  const { a, b } = data.record.sides;
+  const markdown = runPage("evidence-decision", { data, width: 320, theme: "dark", forceDark: true,
+    hub: { assets: {}, context: {} }, act: `
+      document.documentElement.style.width = "320px";
+      var tabs = [...document.querySelectorAll(".ev-document-viewer [role=tab]")];
+      var paper = document.querySelector(".ev-markdown-page");
+      var first = { heading: paper.querySelector("h1").textContent, listItems: paper.querySelectorAll("li").length,
+        source: document.querySelector(".ev-document-paper .ev-open").textContent,
+        headingColor: getComputedStyle(paper.querySelector("h1")).color, paragraphColor: getComputedStyle(paper.querySelector("p")).color,
+        visibility: getComputedStyle(paper.querySelector("p")).visibility, opacity: getComputedStyle(paper.querySelector("p")).opacity,
+        visible: paper.getBoundingClientRect().height > 0 };
+      tabs[1].click();
+      var second = document.querySelector(".ev-markdown-page");
+      report({ first: first, secondHeading: second.querySelector("h1").textContent,
+        quote: second.querySelector("blockquote").textContent, emphasis: second.querySelector("strong").textContent, labels: tabs.map(tab => tab.textContent),
+        documentColor: getComputedStyle(second).color,
+        width: document.body.scrollWidth, viewport: document.documentElement.clientWidth });` });
+  assert.deepEqual(markdown.errors, []);
+  assert.equal(markdown.first.heading, "Getting started");
+  assert.equal(markdown.first.listItems, 3);
+  assert.equal(markdown.first.headingColor, "rgb(248, 250, 252)");
+  assert.equal(markdown.first.paragraphColor, "rgb(248, 250, 252)");
+  assert.equal(markdown.first.visibility, "visible");
+  assert.ok(markdown.first.visible);
+  assert.equal(markdown.first.source, "Open source in Hub viewer");
+  assert.equal(markdown.secondHeading, "Your first hour");
+  assert.equal(markdown.emphasis, "clear path");
+  assert.equal(markdown.documentColor, "rgb(248, 250, 252)");
+  assert.match(markdown.quote, /whole system/);
+  assert.deepEqual(markdown.labels, [a.label, b.label]);
+  assert.ok(markdown.width <= markdown.viewport, `Markdown preview overflows on phone: ${markdown.width}/${markdown.viewport}`);
+
+  const pdfData = structuredClone(data);
+  pdfData.record.format = "pdf";
+  delete pdfData.record.sides.a.text;
+  delete pdfData.record.sides.b.text;
+  assert.deepEqual(validate(loadSchema("evidence-decision"), pdfData), []);
+  const pdf = "data:text/html,PDF%20preview";
+  const result = runPage("evidence-decision", { data: pdfData, width: 320,
+    hub: { assets: { [a.src]: pdf, [b.src]: pdf } }, act: `
+      var tabs = [...document.querySelectorAll(".ev-document-viewer [role=tab]")];
+      tabs[1].click();
+      var frame = document.querySelector(".ev-pdf-page");
+      report({ title: frame.title, source: document.querySelector(".ev-document-paper .ev-open").textContent,
+        labels: tabs.map(tab => tab.textContent), assetCalls: window.__log.filter(entry => entry[0] === "asset").map(entry => entry[1]) });
+      setTimeout(function(){report({ src: document.querySelector(".ev-pdf-page").getAttribute("src") });},100);` });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.title, `${b.label} PDF preview`);
+  assert.equal(result.src, pdf, JSON.stringify(result));
+  assert.equal(result.source, "Open source in Hub viewer");
+  assert.deepEqual(result.labels, [a.label, b.label]);
+  assert.deepEqual(result.assetCalls, [a.src, b.src]);
 });
 
 test("operator review shows the pinned preview and drafts an answer on a phone", browser, () => {

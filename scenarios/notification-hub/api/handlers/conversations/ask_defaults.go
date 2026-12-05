@@ -115,6 +115,7 @@ func askSpecFromProto(msg *v1.AskRequest, producer identity.Producer, now time.T
 		RemoveQuestions:         msg.GetRemoveQuestions(),
 		ContextResponse:         msg.GetContextResponse(),
 		Packet:                  msg.GetPacket(),
+		AnswerWindow:            msg.GetAnswerWindow(),
 	}, nil
 }
 
@@ -137,6 +138,7 @@ func askKeepFromProto(msg *v1.AskRequest) hub.AskKeep {
 		ReassertWithin:         msg.ReassertWithinSeconds == nil,
 		AcceptsContextRequests: msg.AcceptsContextRequests == nil,
 		Packet:                 msg.Packet == nil,
+		AnswerWindow:           msg.AnswerWindow == nil,
 		DecisionFamily:         msg.DecisionFamily == nil,
 		DecisionCause:          msg.DecisionCause == nil,
 		DecisionKind:           msg.DecisionKind == nil,

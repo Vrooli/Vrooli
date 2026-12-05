@@ -678,12 +678,42 @@ describe("decision states", () => {
     expect(screen.queryByRole("link", { name: text.status.replacedBy })).not.toBeInTheDocument();
   });
 
-  it("shows an expired decision as read-only", async () => {
-    vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: makeAsk({ state: "expired" }) } as never);
+  it("lets the operator answer an expired decision and says the answer still counts", async () => {
+    const user = userEvent.setup();
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({ ask: makeAsk({ state: "expired", defaultAnswer: "", reversible: false, sender: "Research Desk" }) } as never);
+    vi.mocked(conversationsClient.answer).mockResolvedValue({} as never);
     renderAsk();
 
-    expect(await screen.findByText(text.status.expired)).toBeInTheDocument();
+    const status = await screen.findByTestId(selectors.asks.status);
+    expect(status).toHaveTextContent(text.status.expiredAnswerable);
+    expect(status).toHaveTextContent(text.status.expiredAnswerableDetail.replace("{{sender}}", "Research Desk"));
+    await user.click(await optionByKey("close"));
+    await user.click(send());
+    await waitFor(() => expect(conversationsClient.answer).toHaveBeenCalledWith(expect.objectContaining({ askId: "ask-1", answer: "close" }), expect.anything()));
+  });
+
+  it("says who closed an expired decision and what to do when its sender refuses a late answer", async () => {
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({ state: "expired", answerWindow: "deadline", defaultAnswer: "", reversible: false, sender: "Treasury" }),
+    } as never);
+    renderAsk();
+
+    const status = await screen.findByTestId(selectors.asks.status);
+    expect(status).toHaveTextContent(text.status.expiredClosed.replace("{{sender}}", "Treasury"));
+    expect(status).toHaveTextContent(text.status.expiredClosedNext.replace("{{sender}}", "Treasury"));
     expect(screen.queryAllByTestId(selectors.asks.option)).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: text.form.submit })).not.toBeInTheDocument();
+  });
+
+  it("marks an answer given after the deadline as late", async () => {
+    vi.mocked(conversationsClient.getAsk).mockResolvedValue({
+      ask: makeAsk({ state: "answered", answer: "close", answerLabel: "Close the goal", defaultAnswer: "", late: true, sender: "Research Desk" }),
+    } as never);
+    renderAsk();
+
+    const status = await screen.findByTestId(selectors.asks.status);
+    expect(status).toHaveTextContent(text.status.lateAfterExpiry.replace("{{sender}}", "Research Desk"));
+    expect(status).not.toHaveTextContent(text.status.recordedDefault);
   });
 
   it("shows an answered decision with the operator's note as a fact, no answer controls, and no repeat of the answer", async () => {

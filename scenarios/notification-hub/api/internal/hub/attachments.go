@@ -910,13 +910,12 @@ func (s *Service) openAskAttachment(ctx context.Context, ask AskRecord, name, en
 	default:
 		return AttachmentContent{}, ErrNotFound
 	}
-	store, err := s.blobStore(ctx)
+	reader, missing, err := s.openStoredBlob(ctx, sha)
 	if err != nil {
+		if missing {
+			return AttachmentContent{}, fmt.Errorf("%w: attachment content is not stored", ErrNotFound)
+		}
 		return AttachmentContent{}, err
-	}
-	reader, _, err := store.Get(ctx, blobKey(sha))
-	if err != nil {
-		return AttachmentContent{}, fmt.Errorf("%w: attachment content is not stored", ErrNotFound)
 	}
 	return AttachmentContent{FileName: fileName, SHA256: sha, SizeBytes: size, MediaType: mediaType, Content: seekable(reader)}, nil
 }

@@ -297,6 +297,9 @@ func keepOpenTerms(spec AskSpec, open AskRecord) AskSpec {
 	if keep.Packet {
 		spec.Packet = open.Packet
 	}
+	if keep.AnswerWindow {
+		spec.AnswerWindow = open.AnswerWindow
+	}
 	if keep.DecisionFamily {
 		spec.DecisionFamily = open.DecisionFamily
 	}

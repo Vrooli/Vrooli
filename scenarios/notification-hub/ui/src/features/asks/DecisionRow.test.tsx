@@ -73,6 +73,17 @@ describe("DecisionRow", () => {
     expect(screen.queryByText(en.asks.row.readiness.returned)).not.toBeInTheDocument();
   });
 
+  it("tells the operator an expired decision can still be answered", () => {
+    renderRow(makeAsk({ state: "expired", sender: "Research Desk" }));
+    expect(screen.getByText(en.pages.history.expiredAnswerable)).toBeVisible();
+  });
+
+  it("names who closed an expired decision that takes no late answer", () => {
+    renderRow(makeAsk({ state: "expired", answerWindow: "deadline", sender: "Treasury" }));
+    expect(screen.queryByText(en.pages.history.expiredAnswerable)).not.toBeInTheDocument();
+    expect(screen.getByText(en.pages.history.expiredNoReopen.split("{{sender}}").join("Treasury"))).toHaveClass("sr-only");
+  });
+
   it("keeps the close time in the compact meta line", () => {
     renderRow(makeAsk({
       closingSoon: true,

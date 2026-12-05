@@ -372,13 +372,21 @@ func (s *Store) Ingest(ctx context.Context, e *sharedpb.MoneyEvent, actor string
 	}
 	var p sharedpb.Posting
 	var eventID, adapterID, accountID, bookID, currency, occurred, fetched, rev, desc, cat, act, created string
+	var transitionPayload []byte
 	var amount int64
 	var basis int32
-	err := s.db.QueryRowContext(ctx, `SELECT id,external_id,adapter_id,account_id,book_id,amount_minor,currency,occurred_at,fetched_at,basis,description,category,reversal_of,actor,created_at FROM postings WHERE adapter_id=? AND external_id=?`, e.AdapterId, e.ExternalId).Scan(&p.Id, &eventID, &adapterID, &accountID, &bookID, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &act, &created)
+	err := s.db.QueryRowContext(ctx, `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,p.created_at,COALESCE(t.payload,'') FROM postings p LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id WHERE p.adapter_id=? AND p.external_id=?`, e.AdapterId, e.ExternalId).Scan(&p.Id, &eventID, &adapterID, &accountID, &bookID, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &act, &created, &transitionPayload)
 	if err == nil {
 		ot, _ := time.Parse(time.RFC3339Nano, occurred)
 		ft, _ := time.Parse(time.RFC3339Nano, fetched)
 		p.Event = &sharedpb.MoneyEvent{Id: p.Id, ExternalId: eventID, AdapterId: adapterID, AccountId: accountID, BookId: bookID, AmountMinor: amount, Currency: currency, OccurredAt: timestamppb.New(ot), FetchedAt: timestamppb.New(ft), Basis: sharedpb.Basis(basis), Description: desc, Category: cat}
+		if len(transitionPayload) > 0 {
+			transition := &sharedpb.CreditLotTransition{}
+			if err := proto.Unmarshal(transitionPayload, transition); err != nil {
+				return nil, false, fmt.Errorf("decode accepted credit-lot transition: %w", err)
+			}
+			p.Event.CreditLotTransition = transition
+		}
 		p.ReversalOf, p.Actor = rev, act
 		if !sameIngestPayload(p.Event, e) {
 			return nil, false, ErrExternalIDPayloadConflict
@@ -436,15 +444,17 @@ func sameIngestPayload(accepted, incoming *sharedpb.MoneyEvent) bool {
 		accepted.OccurredAt.AsTime().Equal(incoming.OccurredAt.AsTime()) &&
 		accepted.Basis == incoming.Basis &&
 		accepted.Description == incoming.Description &&
-		accepted.Category == incoming.Category
+		accepted.Category == incoming.Category &&
+		proto.Equal(accepted.CreditLotTransition, incoming.CreditLotTransition)
 }
 
 func (s *Store) GetPosting(ctx context.Context, id string) (*sharedpb.Posting, error) {
 	var p sharedpb.Posting
 	var external, adapter, account, book, currency, occurred, fetched, rev, desc, cat, actor string
+	var transitionPayload []byte
 	var amount int64
 	var basis int32
-	if err := s.db.QueryRowContext(ctx, `SELECT id,external_id,adapter_id,account_id,book_id,amount_minor,currency,occurred_at,fetched_at,basis,description,category,reversal_of,actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=postings.id),'') FROM postings WHERE id=?`, id).Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=p.id),''),COALESCE(t.payload,'') FROM postings p LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id WHERE p.id=?`, id).Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId, &transitionPayload); err != nil {
 		return nil, fmt.Errorf("posting %q not found: %w", id, err)
 	}
 	ot, err := time.Parse(time.RFC3339Nano, occurred)
@@ -456,6 +466,13 @@ func (s *Store) GetPosting(ctx context.Context, id string) (*sharedpb.Posting, e
 		return nil, err
 	}
 	p.Event = &sharedpb.MoneyEvent{Id: p.Id, ExternalId: external, AdapterId: adapter, AccountId: account, BookId: book, AmountMinor: amount, Currency: currency, OccurredAt: timestamppb.New(ot), FetchedAt: timestamppb.New(ft), Basis: sharedpb.Basis(basis), Description: desc, Category: cat}
+	if len(transitionPayload) > 0 {
+		transition := &sharedpb.CreditLotTransition{}
+		if err := proto.Unmarshal(transitionPayload, transition); err != nil {
+			return nil, fmt.Errorf("decode accepted credit-lot transition: %w", err)
+		}
+		p.Event.CreditLotTransition = transition
+	}
 	p.ReversalOf, p.Actor = rev, actor
 	p.Audit, err = s.loadAudit(ctx, id)
 	return &p, err
@@ -469,7 +486,7 @@ func (s *Store) ListPostings(ctx context.Context, accountID, bookID, from, to st
 	// already excludes them, so returning them here made the journal page show
 	// retired drill data as though it were the live ledger — one surface
 	// disagreeing with another about what exists.
-	q := `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=p.id),'') FROM postings p JOIN books b ON b.id=p.book_id`
+	q := `SELECT p.id,p.external_id,p.adapter_id,p.account_id,p.book_id,p.amount_minor,p.currency,p.occurred_at,p.fetched_at,p.basis,p.description,p.category,p.reversal_of,p.actor,COALESCE((SELECT id FROM crypto_receipts WHERE posting_id=p.id),''),COALESCE(t.payload,'') FROM postings p JOIN books b ON b.id=p.book_id LEFT JOIN credit_lot_transitions t ON t.posting_id=p.id`
 	conditions := []string{}
 	args := []any{}
 	if bookID == "" {
@@ -507,13 +524,21 @@ func (s *Store) ListPostings(ctx context.Context, accountID, bookID, from, to st
 	for rows.Next() {
 		var p sharedpb.Posting
 		var external, adapter, account, book, currency, occurred, fetched, desc, cat, rev, actor string
+		var transitionPayload []byte
 		var amount, basis int64
-		if err := rows.Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId); err != nil {
+		if err := rows.Scan(&p.Id, &external, &adapter, &account, &book, &amount, &currency, &occurred, &fetched, &basis, &desc, &cat, &rev, &actor, &p.CryptoReceiptId, &transitionPayload); err != nil {
 			return nil, err
 		}
 		ot, _ := time.Parse(time.RFC3339Nano, occurred)
 		ft, _ := time.Parse(time.RFC3339Nano, fetched)
 		p.Event = &sharedpb.MoneyEvent{Id: p.Id, ExternalId: external, AdapterId: adapter, AccountId: account, BookId: book, AmountMinor: amount, Currency: currency, OccurredAt: timestamppb.New(ot), FetchedAt: timestamppb.New(ft), Basis: sharedpb.Basis(basis), Description: desc, Category: cat}
+		if len(transitionPayload) > 0 {
+			transition := &sharedpb.CreditLotTransition{}
+			if err := proto.Unmarshal(transitionPayload, transition); err != nil {
+				return nil, fmt.Errorf("decode accepted credit-lot transition: %w", err)
+			}
+			p.Event.CreditLotTransition = transition
+		}
 		p.ReversalOf = rev
 		p.Actor = actor
 		out = append(out, &p)
@@ -651,6 +676,25 @@ func (s *Store) Transfer(ctx context.Context, fromAccount, toAccount string, amo
 	return posts, nil
 }
 
+// Operator burn observations and LPBS funding deltas were published as
+// positive costs before reports used signed movements. Keep those source
+// conventions, including linked corrections, without changing journal entries.
+var legacyCostPostings = fmt.Sprintf(`WITH RECURSIVE legacy_cost_postings(id) AS (
+ SELECT p.id FROM postings p JOIN accounts a ON a.id=p.account_id
+ WHERE p.book_id=? AND upper(a.kind)='EXPENSE' AND (
+   (p.basis=%d AND p.actor='operator' AND p.category GLOB 'monthlyBurn.*'
+     AND p.external_id='operator-inputs:'||p.category)
+   OR (p.basis=%d AND p.actor='landing-page-business-suite'
+     AND p.external_id GLOB 'lpbs-funding:*' AND p.category GLOB 'funding.*')
+ )
+ UNION
+ SELECT p.id FROM postings p JOIN legacy_cost_postings legacy ON p.reversal_of=legacy.id
+)`, sharedpb.Basis_BASIS_OPERATOR_ASSERTED, sharedpb.Basis_BASIS_DERIVED)
+
+const expenseMinorSQL = `CASE WHEN legacy.id IS NULL THEN -p.amount_minor ELSE p.amount_minor END`
+const postingsWithCostConvention = ` FROM postings p JOIN accounts a ON a.id=p.account_id LEFT JOIN legacy_cost_postings legacy ON legacy.id=p.id`
+const reportAmountSQL = `CASE WHEN upper(a.kind)='EXPENSE' THEN ` + expenseMinorSQL + ` ELSE p.amount_minor END`
+
 func (s *Store) Position(ctx context.Context, bookID string) (*ledgerpb.PositionResponse, error) {
 	var cash, revenue, expense int64
 	var currency string
@@ -661,7 +705,7 @@ func (s *Store) Position(ctx context.Context, bookID string) (*ledgerpb.Position
 	if archived != 0 {
 		return nil, fmt.Errorf("book %q is archived and excluded from position", bookID)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT a.kind,COALESCE(SUM(p.amount_minor),0) FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.book_id=? GROUP BY a.kind`, bookID)
+	rows, err := s.db.QueryContext(ctx, legacyCostPostings+` SELECT a.kind,COALESCE(SUM(`+reportAmountSQL+`),0)`+postingsWithCostConvention+` WHERE p.book_id=? GROUP BY a.kind`, bookID, bookID)
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +783,7 @@ func (s *Store) Statement(ctx context.Context, bookID, from, to string) (*ledger
 		return nil, err
 	}
 	period := "p.book_id=?"
-	periodArgs := []any{bookID}
+	periodArgs := []any{bookID, bookID}
 	if from != "" {
 		period += " AND p.occurred_at>=?"
 		periodArgs = append(periodArgs, from)
@@ -749,7 +793,11 @@ func (s *Store) Statement(ctx context.Context, bookID, from, to string) (*ledger
 		periodArgs = append(periodArgs, to)
 	}
 	var inflow, outflow, revenue, expense int64
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN p.amount_minor > 0 THEN p.amount_minor ELSE 0 END),0), COALESCE(SUM(CASE WHEN p.amount_minor < 0 THEN -p.amount_minor ELSE 0 END),0), COALESCE(SUM(CASE WHEN upper(a.kind)='REVENUE' THEN p.amount_minor ELSE 0 END),0), COALESCE(SUM(CASE WHEN upper(a.kind)='EXPENSE' THEN -p.amount_minor ELSE 0 END),0) FROM postings p JOIN accounts a ON a.id=p.account_id WHERE `+period, periodArgs...).Scan(&inflow, &outflow, &revenue, &expense); err != nil {
+	if err := s.db.QueryRowContext(ctx, legacyCostPostings+` SELECT
+ COALESCE(SUM(CASE WHEN p.amount_minor > 0 THEN p.amount_minor ELSE 0 END),0),
+ COALESCE(SUM(CASE WHEN p.amount_minor < 0 THEN -p.amount_minor ELSE 0 END),0),
+ COALESCE(SUM(CASE WHEN upper(a.kind)='REVENUE' THEN p.amount_minor ELSE 0 END),0),
+ COALESCE(SUM(CASE WHEN upper(a.kind)='EXPENSE' THEN `+expenseMinorSQL+` ELSE 0 END),0)`+postingsWithCostConvention+` WHERE `+period, periodArgs...).Scan(&inflow, &outflow, &revenue, &expense); err != nil {
 		return nil, err
 	}
 	ending := to
@@ -999,7 +1047,7 @@ func (s *Store) sustainedGoalPeriods(ctx context.Context, bookID string, goal *l
 		}
 		return sustained, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT substr(p.occurred_at,1,7), lower(a.kind), COALESCE(SUM(p.amount_minor),0) FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.book_id=? GROUP BY substr(p.occurred_at,1,7), lower(a.kind)`, bookID)
+	rows, err := s.db.QueryContext(ctx, legacyCostPostings+` SELECT substr(p.occurred_at,1,7),lower(a.kind),COALESCE(SUM(`+reportAmountSQL+`),0)`+postingsWithCostConvention+` WHERE p.book_id=? GROUP BY substr(p.occurred_at,1,7),lower(a.kind)`, bookID, bookID)
 	if err != nil {
 		return 0, err
 	}
@@ -1181,6 +1229,11 @@ func (s *Store) appendMoneyEvent(ctx context.Context, tx *sql.Tx, event *sharedp
 			return false, err
 		}
 		return false, nil
+	}
+	if event.CreditLotTransition != nil {
+		if err := insertCreditLotTransition(ctx, tx, event, event.Id); err != nil {
+			return false, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO ledger_audit(id,entity_type,entity_id,actor,reason,prior_value,created_at) VALUES(?,?,?,?,?,?,?)`, uuid.NewString(), "posting", event.Id, actor, "ingested money event", reversalOf, created)
 	return err == nil, err

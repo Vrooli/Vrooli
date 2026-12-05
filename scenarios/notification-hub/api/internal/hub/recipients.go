@@ -41,8 +41,9 @@ type channelTarget struct {
 	// App is set when the target is a scenario's own installed app (app
 	// delivery); Fallback holds the Chimesail targets on the same device that
 	// it replaced, used if the app does not accept the notification.
-	App      string
-	Fallback []channelTarget
+	App       string
+	Fallback  []channelTarget
+	PushGroup string
 }
 
 func (s *Service) channelTargets(ctx context.Context, recipient string) ([]channelTarget, error) {

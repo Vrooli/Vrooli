@@ -2,15 +2,10 @@ package integrations
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"slices"
-	"strings"
 
 	"github.com/vrooli/api-core/authn"
-	apiidentity "github.com/vrooli/api-core/identity"
 	"notification-hub/internal/hub"
 )
 
@@ -24,28 +19,11 @@ type rootRebaselineRetirer interface {
 // disclose or alter a consumed approval that may still be needed for recovery.
 func RootRebaselineRetireHandler(store rootRebaselineRetirer, verifier authn.TokenVerifier) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		in, ok := rootRebaselineRequestFrom(w, r, verifier, store != nil)
+		if !ok {
 			return
 		}
-		if store == nil || verifier == nil {
-			http.Error(w, "decision service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		principal, err := providerDecisionPrincipal(r, verifier)
-		if err != nil || !principal.Verified || principal.Kind != apiidentity.ActorService || principal.Subject != RootRebaselineSubject || principal.Audience != RootRebaselineAudience || !slices.Contains(principal.Scopes, RootRebaselineScope) {
-			http.Error(w, "service identity required", http.StatusUnauthorized)
-			return
-		}
-		var in rootRebaselineRequest
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&in) != nil {
-			http.Error(w, "invalid decision request", http.StatusBadRequest)
-			return
-		}
-		var extra any
-		if err := dec.Decode(&extra); !errors.Is(err, io.EOF) || in.RequesterRef == "" || strings.TrimSpace(in.RequesterRef) != in.RequesterRef || len(in.RequesterRef) > 128 || !validProviderDecisionDigest(in.Digest) || in.Version != 0 || in.Operation != "" || in.Deadline != "" || in.CandidateSHA != "" || in.ServingSHA != "" || in.WatchdogSHA != "" || in.BundleSHA != "" || in.CandidateContract != "" || in.ServingContract != "" || len(in.Changes) != 0 {
+		if !in.identityOnly() {
 			http.Error(w, "invalid decision request", http.StatusBadRequest)
 			return
 		}

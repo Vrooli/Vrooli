@@ -209,6 +209,54 @@ func TestPositionChangesForBackdatedPostingAndReportsBasis(t *testing.T) { // [R
 	require.EqualValues(t, 150, position.CashMinor)
 }
 
+func TestExpenseReportsJoinSignedMovementsAndLegacyFundingCosts(t *testing.T) {
+	s, ctx := testStore(t)
+	b, err := s.CreateBook(ctx, "Operating", "USD")
+	require.NoError(t, err)
+	a, err := s.CreateAccount(ctx, b.Id, "Payment fees", ledgerpb.AccountKind_EXPENSE)
+	require.NoError(t, err)
+	when := time.Date(2026, time.January, 1, 10, 0, 0, 0, time.UTC)
+	post := func(id, category, actor string, amount int64) *sharedpb.Posting {
+		t.Helper()
+		posting, _, ingestErr := s.Ingest(ctx, &sharedpb.MoneyEvent{
+			ExternalId: id, AdapterId: "fixture", AccountId: a.Id, BookId: b.Id, Category: category,
+			AmountMinor: amount, Currency: "USD", OccurredAt: timestamppb.New(when), Basis: sharedpb.Basis_BASIS_DERIVED,
+		}, actor)
+		require.NoError(t, ingestErr)
+		return posting
+	}
+	ledgerFee := post("fee-txn", "service.fee", "operator", -192)
+	legacyCharge := post("lpbs-funding:lot:1", "funding.credit_topup.fee", "landing-page-business-suite", 1500)
+	post("lpbs-funding:lot:2", "funding.credit_topup.fee", "landing-page-business-suite", -500)
+	assertExpense := func(want int64) {
+		t.Helper()
+		position, readErr := s.Position(ctx, b.Id)
+		require.NoError(t, readErr)
+		require.Equal(t, want, position.ExpenseMinor)
+		require.Equal(t, want, position.BurnMinor)
+		statement, readErr := s.Statement(ctx, b.Id, "2026-01-01T00:00:00Z", "2026-01-31T23:59:59Z")
+		require.NoError(t, readErr)
+		require.Equal(t, want, statement.ExpenseMinor)
+	}
+	assertExpense(1192)
+	goal, err := s.DeclareGoal(ctx, b.Id, &ledgerpb.Goal{Name: "Expense maximum", Metric: "expense", Comparator: "<=", ThresholdMinor: 1100, SustainPeriods: 1})
+	require.NoError(t, err)
+	periods, err := s.sustainedGoalPeriods(ctx, b.Id, goal)
+	require.NoError(t, err)
+	require.Zero(t, periods)
+	correction, err := s.Reverse(ctx, ledgerFee.Id, "Processor returned the fee", "operator")
+	require.NoError(t, err)
+	require.EqualValues(t, 192, correction.Event.AmountMinor)
+	assertExpense(1000)
+	periods, err = s.sustainedGoalPeriods(ctx, b.Id, goal)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, periods)
+	legacyCorrection, err := s.Reverse(ctx, legacyCharge.Id, "Funding cost corrected", "operator")
+	require.NoError(t, err)
+	require.EqualValues(t, -1500, legacyCorrection.Event.AmountMinor)
+	assertExpense(-500)
+}
+
 func TestGoalVerdictRequiresItsDeclaredSustainWindow(t *testing.T) { // [REQ:POS-002]
 	s, ctx := testStore(t)
 	b, err := s.CreateBook(ctx, "Operating", "USD")

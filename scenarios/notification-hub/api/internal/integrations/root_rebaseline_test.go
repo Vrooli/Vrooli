@@ -29,6 +29,14 @@ func (s *rootStore) GetAskByRequester(context.Context, string, string, string) (
 }
 func (s *rootStore) RootRebaselineConsumedAt(context.Context, string) (string, error) { return "", nil }
 
+type rootGateStore struct{ rootStore }
+
+func (*rootGateStore) ConsumeRootRebaseline(context.Context, string, string) (hub.AskRecord, string, error) {
+	return hub.AskRecord{}, "", nil
+}
+
+func (*rootGateStore) RetireRootRebaseline(context.Context, string, string) error { return nil }
+
 type rootVerifier struct{ p apiidentity.Principal }
 
 func (v rootVerifier) Verify(context.Context, string) (apiidentity.Principal, error) { return v.p, nil }
@@ -87,6 +95,35 @@ func TestRootRebaselineLookupBindsExactRequest(t *testing.T) {
 	s.ask.ProviderDecisionContext.CanonicalTermsSHA256 = strings.Repeat("b", 64)
 	if w := rootCall(s, rootPrincipal(), false, body); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code)
+	}
+}
+
+func TestRootRebaselineRoutesShareStrictRequestGate(t *testing.T) {
+	store := &rootGateStore{}
+	digest := strings.Repeat("a", 64)
+	base := `{"requester_ref":"req","canonical_terms_sha256":"` + digest + `"}`
+	for _, tc := range []struct {
+		name, body string
+	}{
+		{"unknown-field", strings.TrimSuffix(base, "}") + `,"unexpected":true}`},
+		{"trailing-value", base + ` {}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := []http.Handler{
+				RootRebaselineHandler(store, rootVerifier{rootPrincipal()}, false),
+				RootRebaselineConsumeHandler(store, rootVerifier{rootPrincipal()}),
+				RootRebaselineRetireHandler(store, rootVerifier{rootPrincipal()}),
+			}
+			for index, handler := range calls {
+				r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+				r.Header.Set("Authorization", "Bearer token")
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != http.StatusBadRequest {
+					t.Fatalf("route %d accepted malformed request: status=%d body=%s", index, w.Code, w.Body.String())
+				}
+			}
+		})
 	}
 }
 

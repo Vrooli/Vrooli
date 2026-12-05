@@ -151,7 +151,10 @@ func TestAskAnonymousOmitsInheritedIdentity(t *testing.T) {
 	require.Equal(t, "Updated context.", seen.GetBigPicture())
 }
 
-type notificationIngressStub struct{ sendCalled *bool }
+type notificationIngressStub struct {
+	notificationsconnect.UnimplementedNotificationsServiceHandler
+	sendCalled *bool
+}
 
 func (s notificationIngressStub) Send(_ context.Context, req *connect.Request[notificationsv1.SendRequest]) (*connect.Response[notificationsv1.SendResponse], error) {
 	if req.Header().Get("Authorization") != "" || req.Header().Get(cliutil.HeaderAgentIdentityToken) != "" {
@@ -159,18 +162,6 @@ func (s notificationIngressStub) Send(_ context.Context, req *connect.Request[no
 	}
 	*s.sendCalled = true
 	return connect.NewResponse(&notificationsv1.SendResponse{Notification: &shared.Notification{Id: "host-send-test", RequestedBy: "configured-owner"}}), nil
-}
-
-func (notificationIngressStub) Relay(context.Context, *connect.Request[notificationsv1.RelayRequest]) (*connect.Response[notificationsv1.RelayResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (notificationIngressStub) Get(context.Context, *connect.Request[notificationsv1.GetRequest]) (*connect.Response[notificationsv1.GetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (notificationIngressStub) List(context.Context, *connect.Request[notificationsv1.ListRequest]) (*connect.Response[notificationsv1.ListResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
 }
 
 type conversationIngressStub struct {

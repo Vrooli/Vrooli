@@ -377,6 +377,14 @@
       "category": "notifications"
     },
     {
+      "id": "notifications_send_scoped",
+      "path": "/vrooli.notification_hub.v1.notifications.NotificationsService/SendScoped",
+      "method": "POST",
+      "summary": "Accept an expiring notification for the asserted recipient",
+      "description": "",
+      "category": "notifications"
+    },
+    {
       "id": "notifications_relay",
       "path": "/vrooli.notification_hub.v1.notifications.NotificationsService/Relay",
       "method": "POST",

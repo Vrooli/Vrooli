@@ -22,7 +22,8 @@ import (
 
 // Ask states. pending and escalated are open; answered, defaulted, expired,
 // and withdrawn are resolved. A defaulted ask still accepts one late operator
-// answer, which supersedes the default.
+// answer, which supersedes the default; so does an expired ask unless its
+// requester declared that its answer window closes at the deadline.
 const (
 	AskPending   = "pending"
 	AskEscalated = "escalated"
@@ -63,6 +64,13 @@ const (
 	// neverDeliveredExpiredReason closes an ask whose default was withheld for
 	// lack of a delivered receipt for a week after its deadline.
 	neverDeliveredExpiredReason = "expired: never delivered to the operator, 7 days after its deadline; default not applied"
+)
+
+// Answer windows: whether an ask that expired unanswered still takes one late
+// answer. The values are the operatordecision contract's.
+const (
+	AnswerWindowUntilAnswered = operatordecision.AnswerWindowUntilAnswered
+	AnswerWindowDeadline      = operatordecision.AnswerWindowDeadline
 )
 
 var (
@@ -134,6 +142,10 @@ type AskSpec struct {
 	// decisions. Its canonical JSON is persisted inside the ask's correlation
 	// record and is compared during idempotent retries.
 	ProviderDecisionContext *ProviderDecisionContext
+	// AnswerWindow says whether the ask still takes one late answer after it
+	// expired unanswered: AnswerWindowUntilAnswered (the default) or
+	// AnswerWindowDeadline. See effectiveAnswerWindow.
+	AnswerWindow string
 	// SubjectKey names the ongoing situation the ask is about. With a key the
 	// hub keeps at most one open ask per (Source, SourceEventType, SubjectKey):
 	// a repeat re-asserts it, a text change updates it in place, a changed
@@ -238,7 +250,7 @@ type AskKeep struct {
 	Urgency, ContextURL                         bool
 	BigPicture, TechnicalDetails                bool
 	ReassertWithin, AcceptsContextRequests      bool
-	Packet                                      bool
+	Packet, AnswerWindow                        bool
 	DecisionFamily, DecisionCause, DecisionKind bool
 }
 
@@ -348,10 +360,52 @@ type AskRecord struct {
 	// within AttentionClosingWindow of the page's reference time. It is false on
 	// every other read.
 	ClosingSoon bool
+	// AnswerWindow is the requester's answer window; never empty on a record
+	// read from the store (see effectiveAnswerWindow).
+	AnswerWindow string
 }
 
 // Open reports whether the ask still waits for an answer.
 func (r AskRecord) Open() bool { return r.State == AskPending || r.State == AskEscalated }
+
+// AcceptsLateAnswer reports whether the ask closed without an operator answer
+// and still takes one: a defaulted ask always does (a default exists only on a
+// reversible decision), and an expired one unless its requester declared that
+// its answer window closes at the deadline.
+func (r AskRecord) AcceptsLateAnswer() bool {
+	switch r.State {
+	case AskDefaulted:
+		return true
+	case AskExpired:
+		return r.AnswerWindow != AnswerWindowDeadline
+	}
+	return false
+}
+
+// Answerable reports whether AnswerAsk would take an answer now: the ask is
+// open, or it accepts a late answer.
+func (r AskRecord) Answerable() bool { return r.Open() || r.AcceptsLateAnswer() }
+
+// lateAnswerRefusal says, for the operator, why an expired ask whose window
+// closed at its deadline takes no answer, and what to do instead.
+func (r AskRecord) lateAnswerRefusal() string {
+	return r.Sender + " closed this decision at its deadline, so a late answer would not take effect. If it still matters, ask " + r.Sender + " to send it again."
+}
+
+// effectiveAnswerWindow is the answer window an ask keeps. A root rebaseline
+// decision is authority for one time-bounded transition, so it closes at its
+// deadline whatever was declared (this also covers asks stored before answer
+// windows existed). Any other ask keeps its requester's declaration, and one
+// that declared none stays answerable until answered.
+func effectiveAnswerWindow(declared string, decision *ProviderDecisionContext) string {
+	if decision != nil && decision.Scope == ProviderDecisionScopeRootRebaseline {
+		return AnswerWindowDeadline
+	}
+	if declared == "" {
+		return AnswerWindowUntilAnswered
+	}
+	return declared
+}
 
 // CanRequestContext reports whether the operator may ask this ask's requester a
 // question: the ask is open and its requester declared it answers by revising the
@@ -558,6 +612,10 @@ func normalizeAskSpec(spec AskSpec) (AskSpec, error) {
 		return spec, err
 	}
 	spec.ProviderDecisionContext = decisionContext
+	spec.AnswerWindow = strings.ToLower(strings.TrimSpace(spec.AnswerWindow))
+	if !operatordecision.ValidAnswerWindow(spec.AnswerWindow) {
+		return spec, fmt.Errorf("%w: answer_window must be %q or %q", ErrInvalidArgument, AnswerWindowUntilAnswered, AnswerWindowDeadline)
+	}
 	if err := normalizeSubject(&spec); err != nil {
 		return spec, err
 	}
@@ -578,6 +636,7 @@ func normalizeAskSpec(spec AskSpec) (AskSpec, error) {
 		// that ask (found by Source and SubjectKey) and then normalizes the whole.
 		return spec, nil
 	}
+	spec.AnswerWindow = effectiveAnswerWindow(spec.AnswerWindow, spec.ProviderDecisionContext)
 	if spec.Kind == "status" {
 		if spec.Question == "" {
 			return spec, fmt.Errorf("%w: a status update needs a summary", ErrInvalidArgument)
@@ -1052,6 +1111,7 @@ func sameAskTerms(existing AskRecord, notification Notification, spec AskSpec) b
 		existing.BigPicture != spec.BigPicture || existing.TechnicalDetails != spec.TechnicalDetails ||
 		existing.DecisionFamily != spec.DecisionFamily || existing.DecisionCause != spec.DecisionCause || existing.DecisionKind != spec.DecisionKind ||
 		existing.Packet != spec.Packet || existing.SourceEventType != spec.SourceEventType || len(existing.Options) != len(spec.Options) ||
+		existing.AnswerWindow != spec.AnswerWindow ||
 		!sameProviderDecisionContext(existing.ProviderDecisionContext, spec.ProviderDecisionContext) ||
 		!sameQuestions(existing.Questions, spec.Questions) ||
 		!sameCorrelation(existing.Correlation, spec.Correlation) {
@@ -1104,7 +1164,8 @@ const askSelect = `SELECT a.id, a.notification_id, a.question, a.allowed_answers
   COALESCE((SELECT MIN(r.delivered_at) FROM receipts r WHERE r.notification_id = a.notification_id), ''),
   COALESCE((SELECT n.requested_by FROM notifications n WHERE n.id = a.notification_id), ''),
   COALESCE((SELECT n.title FROM notifications n WHERE n.id = a.notification_id), ''),
-  a.kind, a.template_name, a.template_data_json, COALESCE(ans.changes_json, ''), COALESCE(ans.images_json, ''), COALESCE(ans.attachments_json, '')
+  a.kind, a.template_name, a.template_data_json, COALESCE(ans.changes_json, ''), COALESCE(ans.images_json, ''), COALESCE(ans.attachments_json, ''),
+  a.answer_window
 FROM asks a LEFT JOIN answers ans ON ans.ask_id = a.id LEFT JOIN answer_identity ai ON ai.ask_id = a.id`
 
 func scanAsk(row rowScanner) (AskRecord, error) {
@@ -1118,7 +1179,8 @@ func scanAsk(row rowScanner) (AskRecord, error) {
 		&questionsJSON, &acceptsContext, &responsesJSON, &notesJSON, &record.OpenContextRequestCount,
 		&record.AttachmentCount, &record.AttachmentsDigest, &record.CreatedBy, &record.CreatedConversation, &record.CreatedSubject, &record.Sender, &record.Packet,
 		&record.Answer, &record.AnsweredBy, &record.AnsweredAt, &record.Note, &late, &record.AnsweredByIdentityKind, &record.AnsweredByIdentitySource, &record.FirstDeliveredAt, &record.Recipient, &record.Title,
-		&record.Kind, &record.TemplateName, &templateDataJSON, &changesJSON, &imagesJSON, &attachmentsJSON)
+		&record.Kind, &record.TemplateName, &templateDataJSON, &changesJSON, &imagesJSON, &attachmentsJSON,
+		&record.AnswerWindow)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AskRecord{}, ErrNotFound
 	}
@@ -1171,6 +1233,7 @@ func scanAsk(row rowScanner) (AskRecord, error) {
 		record.ProviderDecisionContext = decodeProviderDecisionContext(encoded)
 		delete(record.Correlation, providerDecisionCorrelationKey)
 	}
+	record.AnswerWindow = effectiveAnswerWindow(record.AnswerWindow, record.ProviderDecisionContext)
 	if record.State == AskDefaulted {
 		record.Answer = record.DefaultAnswer
 		record.AnsweredBy = DefaultAnsweredBy
@@ -1263,7 +1326,8 @@ func (s *Service) askByNotification(ctx context.Context, notificationID string) 
 }
 
 // AnswerAsk records an operator answer. An open ask becomes answered; a
-// defaulted ask accepts one late answer that supersedes the default.
+// defaulted ask, or an expired one whose answer window is still open, accepts
+// one late answer (see AcceptsLateAnswer).
 func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, error) {
 	record, err := s.GetAsk(ctx, in.AskID)
 	if err != nil {
@@ -1282,7 +1346,10 @@ func (s *Service) AnswerAsk(ctx context.Context, in AnswerInput) (AskRecord, err
 	late := false
 	switch record.State {
 	case AskPending, AskEscalated:
-	case AskDefaulted:
+	case AskDefaulted, AskExpired:
+		if !record.AcceptsLateAnswer() {
+			return AskRecord{}, fmt.Errorf("%w: %s", ErrAskResolved, record.lateAnswerRefusal())
+		}
 		late = true
 	default:
 		return AskRecord{}, fmt.Errorf("%w: ask is already %s", ErrAskResolved, record.State)
@@ -1485,7 +1552,10 @@ type answerPlan struct {
 // nothing is stored and the caller gets ErrAskChanged.
 func (s *Service) commitAnswer(ctx context.Context, record AskRecord, plan answerPlan) (AskRecord, error) {
 	reason := "answered by the operator"
-	if plan.late {
+	switch {
+	case plan.late && record.State == AskExpired:
+		reason = "answered by the operator after the ask expired; the answer still counts"
+	case plan.late:
 		reason = "operator answer after the default supersedes it"
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

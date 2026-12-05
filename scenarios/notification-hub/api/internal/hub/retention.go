@@ -21,7 +21,7 @@ const (
 )
 
 // notificationDependents are the tables whose rows exist only for a notification.
-var notificationDependents = []string{"notification_events", "delivery_attempts", "receipts", "routing_decisions", "holds", "suppressions"}
+var notificationDependents = []string{"notification_events", "delivery_attempts", "receipts", "routing_decisions", "holds", "suppressions", "scoped_notification_attempts", "scoped_notifications"}
 
 // askDependents are the tables whose rows exist only for an ask, leaves first.
 // ask_attachments and ask_attachment_entries are the references that keep an

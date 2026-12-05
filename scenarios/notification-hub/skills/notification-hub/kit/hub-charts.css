@@ -569,6 +569,15 @@
 @media(max-width:520px){.ev-assessment{padding-inline:.8rem}.ev-video-variants .ev-seg,.ev-open-video{margin-inline:.8rem}}
 
 .ev-open { display:inline-flex; align-items:center; min-height:2.2rem; margin-top:.35rem; padding:.3rem .6rem; border:1px solid var(--hub-border); border-radius:.45rem; background:var(--hub-surface); color:var(--kc-accent); cursor:pointer; }
+.ev-document-viewer { gap:.65rem; }
+.ev-document-viewer > .ev-seg { align-self:flex-start; }
+.ev-document-paper { display:flex; flex-direction:column; align-items:center; gap:.75rem; min-width:0; min-height:16rem; padding:clamp(.75rem,3vw,1.25rem); border:1px solid var(--hub-border); border-radius:.8rem; background:var(--hub-surface-muted); color:var(--hub-fg); }
+.ev-markdown-page { width:min(100%,48rem); min-height:14rem; padding:clamp(1.1rem,5vw,3.5rem); background:var(--hub-surface); color:var(--hub-fg); border:1px solid var(--hub-border); box-shadow:var(--kc-shadow); font:1rem/1.7 Georgia,"Times New Roman",serif; overflow-wrap:anywhere; }
+.ev-markdown-page h1,.ev-markdown-page h2,.ev-markdown-page h3 { margin:.3em 0 .55em; color:var(--hub-fg); font-family:var(--kc-display); line-height:1.2; }
+.ev-markdown-page h1 { font-size:clamp(1.45rem,5vw,2rem); }.ev-markdown-page h2 { font-size:1.3rem; }.ev-markdown-page h3 { font-size:1.08rem; }
+.ev-markdown-page p { margin:.5em 0 .85em; white-space:pre-wrap; }.ev-markdown-page ul,.ev-markdown-page ol { padding-inline-start:1.5rem; margin:.5em 0 .85em; }.ev-markdown-page blockquote { margin:.8rem 0; padding:.25rem .9rem; border-inline-start:3px solid var(--kc-accent); color:var(--hub-muted); }
+.ev-pdf-page { display:block; width:min(100%,52rem); min-height:clamp(24rem,78vh,56rem); border:1px solid var(--hub-border); border-radius:.35rem; background:#fff; }
+@media(max-width:520px){.ev-document-paper{padding:.55rem}.ev-markdown-page{padding:1rem}.ev-pdf-page{min-height:70vh}}
 .ev-stage-image { display:flex; flex-direction:column; }
 .ev-stage-image > .ev-image[hidden] { display:none; }
 .ev-stage-image > .ev-empty { order:1; padding:.6rem; line-height:1.45; }

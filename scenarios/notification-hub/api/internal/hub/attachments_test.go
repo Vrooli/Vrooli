@@ -992,6 +992,31 @@ func TestSweepAttachmentBlobs_KeepsItemNoteFilesReferencedByAnswerChanges(t *tes
 	require.Equal(t, "note attachment", string(content))
 }
 
+func TestAnswerAttachmentReadsFailClosedWhenStoredBytesDrift(t *testing.T) {
+	env := newAttachmentEnv(t)
+	ctx := context.Background()
+	imageBytes, fileBytes := string([]byte{0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0}), "file bytes"
+	imageHash, fileHash := env.put(t, imageBytes), env.put(t, fileBytes)
+	ask := env.ask(t, "answer-blob-drift", env.file(t, "brief.md", "brief"))
+	_, err := env.service.AnswerAsk(ctx, hub.AnswerInput{
+		AskID: ask.Ask.ID, Answer: "retry", Actor: "alice",
+		Images:      []hub.AnswerImage{{Name: "plot.png", SHA256: imageHash, MediaType: "image/png", SizeBytes: int64(len(imageBytes))}},
+		Attachments: []hub.AnswerAttachment{{Name: "report.txt", SHA256: fileHash, MediaType: "text/plain", SizeBytes: int64(len(fileBytes))}},
+	})
+	require.NoError(t, err)
+
+	// Model a corrupt on-disk blob that no longer matches the stored inventory
+	// length. Both answer readers must hide the damaged bytes from the recipient.
+	for _, hash := range []string{imageHash, fileHash} {
+		path := filepath.Join(env.root, "sha256", hash[:2], hash)
+		require.NoError(t, os.WriteFile(path, []byte("changed bytes with another length"), 0o600))
+	}
+	_, _, err = env.service.AnswerImage(ctx, ask.Ask.ID, "alice", "plot.png")
+	require.ErrorIs(t, err, hub.ErrNotFound)
+	_, _, err = env.service.AnswerFile(ctx, ask.Ask.ID, "alice", "report.txt")
+	require.ErrorIs(t, err, hub.ErrNotFound)
+}
+
 func TestSweepAttachmentBlobs_ConfirmingOrReferencingABlobRestartsItsGracePeriod(t *testing.T) {
 	env := newAttachmentEnv(t)
 	ctx := context.Background()

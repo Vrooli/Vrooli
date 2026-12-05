@@ -408,6 +408,9 @@ func TestOperatorInputsRouteToTheAccountKindPositionReads(t *testing.T) {
 	require.EqualValues(t, 2500, position.RevenueMinor)
 	require.EqualValues(t, 3000, position.BurnMinor)
 	require.True(t, position.RunwayAvailable, "runway must be computable once cash and burn are both observed")
+	statement, err := s.journal.Statement(ctx, book.Id, "", "")
+	require.NoError(t, err)
+	require.Equal(t, position.ExpenseMinor, statement.ExpenseMinor, "legacy operator burn amounts are reported consistently")
 }
 
 func TestOperatorImportRejectsFractionalMinorUnitsAndKeepsIntegerInputs(t *testing.T) {

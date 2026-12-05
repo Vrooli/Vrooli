@@ -165,6 +165,9 @@ type decisionFacts struct {
 	TemplateData map[string]any `json:"template_data"`
 	// Packet is the decision's ready-to-run packet path (operatordecision.Facts.Packet).
 	Packet string `json:"packet"`
+	// AnswerWindow is operatordecision.Facts.AnswerWindow: empty or
+	// "until_answered" keeps an expired ask answerable once; "deadline" closes it.
+	AnswerWindow string `json:"answer_window"`
 	// Questions is the decision's answer form (operatordecision.Facts.Questions).
 	// The Hub validates it as it does an agent's --form: a broken question is
 	// dropped with a warning and the ask is still created. The answers return on
@@ -283,5 +286,6 @@ func DecisionAskSpecWithDefaults(recipient, sourceScenario, eventType, eventID s
 		TemplateData:           facts.TemplateData,
 		Packet:                 facts.Packet,
 		Questions:              facts.Questions,
+		AnswerWindow:           facts.AnswerWindow,
 	}, nil
 }

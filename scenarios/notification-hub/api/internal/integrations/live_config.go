@@ -73,7 +73,7 @@ func NewPersistentLiveConfigStore(ctx context.Context, db *database.RoutedDB, in
 			return nil, fmt.Errorf("decode event sensitivity mapping: %w", unmarshalErr)
 		}
 	}
-	store.setMemory(initial)
+	store.Set(initial)
 	if err == sql.ErrNoRows {
 		if persistErr := store.persist(ctx, store.Get()); persistErr != nil {
 			return nil, persistErr
@@ -89,12 +89,6 @@ func (s *LiveConfigStore) Set(config LiveConfig) {
 	s.mu.Unlock()
 }
 
-func (s *LiveConfigStore) setMemory(config LiveConfig) {
-	s.mu.Lock()
-	s.config = normalizedConfig(config)
-	s.mu.Unlock()
-}
-
 // Apply changes the live value and persists it before returning.
 func (s *LiveConfigStore) Apply(ctx context.Context, config LiveConfig) error {
 	config = normalizedConfig(config)
@@ -103,7 +97,7 @@ func (s *LiveConfigStore) Apply(ctx context.Context, config LiveConfig) error {
 			return err
 		}
 	}
-	s.setMemory(config)
+	s.Set(config)
 	return nil
 }
 

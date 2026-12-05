@@ -105,6 +105,9 @@ func (s *Store) IngestEvent(ctx context.Context, event *sharedpb.MoneyEvent, act
 	if event == nil {
 		return nil, false, nil, errors.New("money event is required")
 	}
+	if err := validateCreditLotTransition(event); err != nil {
+		return nil, false, nil, err
+	}
 	a, err := s.adapter(ctx, event.AdapterId)
 	if err != nil {
 		return nil, false, nil, err

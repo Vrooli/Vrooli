@@ -40,28 +40,11 @@ type rootRebaselineConsumer interface {
 // RootRebaselineConsumeHandler spends exactly one verified human approval.
 func RootRebaselineConsumeHandler(store rootRebaselineConsumer, verifier authn.TokenVerifier) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		in, ok := rootRebaselineRequestFrom(w, r, verifier, store != nil)
+		if !ok {
 			return
 		}
-		if store == nil || verifier == nil {
-			http.Error(w, "decision service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		principal, err := providerDecisionPrincipal(r, verifier)
-		if err != nil || !principal.Verified || principal.Kind != apiidentity.ActorService || principal.Subject != RootRebaselineSubject || principal.Audience != RootRebaselineAudience || !slices.Contains(principal.Scopes, RootRebaselineScope) {
-			http.Error(w, "service identity required", http.StatusUnauthorized)
-			return
-		}
-		var in rootRebaselineRequest
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&in) != nil {
-			http.Error(w, "invalid decision request", http.StatusBadRequest)
-			return
-		}
-		var extra any
-		if err := dec.Decode(&extra); !errors.Is(err, io.EOF) || in.RequesterRef == "" || strings.TrimSpace(in.RequesterRef) != in.RequesterRef || len(in.RequesterRef) > 128 || !validProviderDecisionDigest(in.Digest) || in.Version != 0 || in.Operation != "" || in.Deadline != "" || in.CandidateSHA != "" || in.ServingSHA != "" || in.WatchdogSHA != "" || in.BundleSHA != "" || in.CandidateContract != "" || in.ServingContract != "" || len(in.Changes) != 0 {
+		if !in.identityOnly() {
 			http.Error(w, "invalid decision request", http.StatusBadRequest)
 			return
 		}
@@ -93,35 +76,51 @@ type rootRebaselineRequest struct {
 	Changes           []string `json:"changes,omitempty"`
 }
 
+func (in rootRebaselineRequest) identityOnly() bool {
+	return in.Version == 0 && in.Operation == "" && in.Deadline == "" && in.CandidateSHA == "" && in.ServingSHA == "" && in.WatchdogSHA == "" && in.BundleSHA == "" && in.CandidateContract == "" && in.ServingContract == "" && len(in.Changes) == 0
+}
+
+// rootRebaselineRequestFrom owns the shared route contract: method, service
+// readiness, exact caller identity, strict bounded JSON, and stable request
+// identity. Operation-specific term rules remain with the route owner.
+func rootRebaselineRequestFrom(w http.ResponseWriter, r *http.Request, verifier authn.TokenVerifier, serviceReady bool) (rootRebaselineRequest, bool) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return rootRebaselineRequest{}, false
+	}
+	if !serviceReady || verifier == nil {
+		http.Error(w, "decision service unavailable", http.StatusServiceUnavailable)
+		return rootRebaselineRequest{}, false
+	}
+	principal, err := providerDecisionPrincipal(r, verifier)
+	if err != nil || !principal.Verified || principal.Kind != apiidentity.ActorService || principal.Subject != RootRebaselineSubject || principal.Audience != RootRebaselineAudience || !slices.Contains(principal.Scopes, RootRebaselineScope) {
+		http.Error(w, "service identity required", http.StatusUnauthorized)
+		return rootRebaselineRequest{}, false
+	}
+	var in rootRebaselineRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil {
+		http.Error(w, "invalid decision request", http.StatusBadRequest)
+		return rootRebaselineRequest{}, false
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) || strings.TrimSpace(in.RequesterRef) != in.RequesterRef || in.RequesterRef == "" || len(in.RequesterRef) > 128 || !validProviderDecisionDigest(in.Digest) {
+		http.Error(w, "invalid decision request", http.StatusBadRequest)
+		return rootRebaselineRequest{}, false
+	}
+	return in, true
+}
+
 // RootRebaselineHandler owns the presentation and reads back the exact immutable
 // decision. A service credential can request a decision; it cannot answer one.
 func RootRebaselineHandler(store rootRebaselineStore, verifier authn.TokenVerifier, publish bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		in, ok := rootRebaselineRequestFrom(w, r, verifier, store != nil)
+		if !ok {
 			return
 		}
-		if store == nil || verifier == nil {
-			http.Error(w, "decision service unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		principal, err := providerDecisionPrincipal(r, verifier)
-		if err != nil || !principal.Verified || principal.Kind != apiidentity.ActorService || principal.Subject != RootRebaselineSubject || principal.Audience != RootRebaselineAudience || !slices.Contains(principal.Scopes, RootRebaselineScope) {
-			http.Error(w, "service identity required", http.StatusUnauthorized)
-			return
-		}
-		var in rootRebaselineRequest
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&in) != nil {
-			http.Error(w, "invalid decision request", http.StatusBadRequest)
-			return
-		}
-		var extra any
-		if err := dec.Decode(&extra); !errors.Is(err, io.EOF) || strings.TrimSpace(in.RequesterRef) != in.RequesterRef || in.RequesterRef == "" || len(in.RequesterRef) > 128 || !validProviderDecisionDigest(in.Digest) {
-			http.Error(w, "invalid decision request", http.StatusBadRequest)
-			return
-		}
+		var err error
 		if publish {
 			deadline, err := time.Parse(time.RFC3339, in.Deadline)
 			now := time.Now()
@@ -159,7 +158,7 @@ func RootRebaselineHandler(store rootRebaselineStore, verifier authn.TokenVerifi
 			writeJSON(w, http.StatusAccepted, map[string]string{"ask_id": ask.ID, "requester_ref": in.RequesterRef})
 			return
 		}
-		if in.Version != 0 || in.Operation != "" || in.Deadline != "" || in.CandidateSHA != "" || in.ServingSHA != "" || in.WatchdogSHA != "" || in.BundleSHA != "" || in.CandidateContract != "" || in.ServingContract != "" || len(in.Changes) != 0 {
+		if !in.identityOnly() {
 			http.Error(w, "invalid lookup", http.StatusBadRequest)
 			return
 		}

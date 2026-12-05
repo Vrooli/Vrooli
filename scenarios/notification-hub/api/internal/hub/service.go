@@ -450,6 +450,7 @@ func (s *Service) ensureAdditiveColumns(ctx context.Context) {
 		`ALTER TABLE asks ADD COLUMN quality_report TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN unblocks TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE asks ADD COLUMN cost_of_waiting TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE asks ADD COLUMN answer_window TEXT NOT NULL DEFAULT ''`,
 		`CREATE TABLE IF NOT EXISTS ask_embeddings (
 			ask_id TEXT PRIMARY KEY REFERENCES asks(id) ON DELETE CASCADE,
 			model TEXT NOT NULL, dimensions INTEGER NOT NULL, text_hash TEXT NOT NULL,
@@ -862,31 +863,36 @@ func (s *Service) listNotifications(ctx context.Context, recipient string, scope
 }
 
 func (s *Service) recoverPending(ctx context.Context) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM notifications ORDER BY created_at ASC`)
+	rows, err := s.db.QueryContext(ctx, `SELECT n.id,sc.notification_id IS NOT NULL FROM notifications n
+		LEFT JOIN scoped_notifications sc ON sc.notification_id=n.id ORDER BY n.created_at ASC`)
 	if err != nil {
 		return
 	}
 	defer rows.Close()
-	var ids []string
+	type recoveryItem struct {
+		id     string
+		scoped bool
+	}
+	var items []recoveryItem
 	for rows.Next() {
-		var id string
-		if rows.Scan(&id) != nil {
+		var item recoveryItem
+		if rows.Scan(&item.id, &item.scoped) != nil {
 			continue
 		}
-		ids = append(ids, id)
+		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
 		return
 	}
 	_ = rows.Close()
-	for _, id := range ids {
+	for _, item := range items {
 		if s.closing() {
 			return
 		}
-		n, _, getErr := s.Get(ctx, id)
-		if getErr == nil && (n.State == "pending" || n.State == "held") {
-			if processErr := s.Process(ctx, id); processErr != nil {
-				s.log.Printf("recover notification %s: %v", id, processErr)
+		n, _, getErr := s.Get(ctx, item.id)
+		if getErr == nil && (n.State == "pending" || n.State == "held" || (item.scoped && n.State == "routed")) {
+			if processErr := s.Process(ctx, item.id); processErr != nil {
+				s.log.Printf("recover notification %s: %v", item.id, processErr)
 			}
 		}
 	}
@@ -931,6 +937,23 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 	retrying := deliveryRecipient != "" && n.State == "unroutable" && len(receipts) == 0
 	if isTerminal(n.State) && !retrying {
 		return nil
+	}
+	expires, err := s.scopedExpiry(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !expires.IsZero() && !s.clock.Now().Before(expires) {
+		if len(receipts) > 0 {
+			return s.appendEvent(ctx, id, "delivered", "scoped delivery confirmed before expiry", storedTime(s.clock.Now()))
+		}
+		var attempted bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM scoped_notification_attempts WHERE notification_id=?)`, id).Scan(&attempted); err != nil {
+			return err
+		}
+		if attempted {
+			return s.appendEvent(ctx, id, "failed", "no scoped delivery was confirmed before expiry", storedTime(s.clock.Now()))
+		}
+		return s.appendEvent(ctx, id, "suppressed", "notification relevance window expired", storedTime(s.clock.Now()))
 	}
 	ask, askErr := s.askByNotification(ctx, n.ID)
 	if askErr != nil && !errors.Is(askErr, ErrNotFound) {
@@ -1030,6 +1053,10 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 			targets = append(targets, channelTarget{Channel: "web_push", Address: sub.Endpoint, MachineID: "local", ApprovedLabels: []string{"public", "private", "sensitive", "critical"}})
 		}
 	}
+	targets, err = s.applyAppDelivery(ctx, n, targets, !expires.IsZero())
+	if err != nil {
+		return err
+	}
 	if suppressDevicePush {
 		filtered := targets[:0]
 		for _, target := range targets {
@@ -1050,10 +1077,6 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 		}
 		return s.appendEvent(ctx, n.ID, "unroutable", reason, now)
 	}
-	targets, err = s.applyAppDelivery(ctx, n, targets)
-	if err != nil {
-		return err
-	}
 	_ = s.appendEvent(ctx, n.ID, "routed", "channel targets selected from recipient registry", storedTime(s.clock.Now()))
 	s.mu.RLock()
 	sender := s.push
@@ -1063,8 +1086,25 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 	s.mu.RUnlock()
 	var lastErr error
 	delivered := 0
+	if !expires.IsZero() {
+		delivered = len(receipts)
+	}
 	for i := 0; i < len(targets); i++ {
 		target := targets[i]
+		maxAttempts := MaxAttempts
+		if !expires.IsZero() {
+			if !s.clock.Now().Before(expires) {
+				break
+			}
+			claimed, err := s.claimScopedTarget(ctx, n.ID, target)
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				continue
+			}
+			maxAttempts = 1
+		}
 		deliveredForTarget := false
 		approved := approvedLabel(target.ApprovedLabels, n.SensitivityLabel)
 		contentMode := "body"
@@ -1090,12 +1130,18 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 			}
 			return "channel not approved; content-free pointer used"
 		}(), storedTime(s.clock.Now()))
-		for attempt := 1; attempt <= MaxAttempts; attempt++ {
+		for attempt := 1; attempt <= maxAttempts; attempt++ {
+			if !expires.IsZero() && !s.clock.Now().Before(expires) {
+				break
+			}
 			started := storedTime(s.clock.Now())
 			provider, sendErr := s.deliverTarget(ctx, target, delivery, body, sender, emailSender, desktopSender, remoteSender)
 			outcome, reason := "delivered", ""
 			if sendErr != nil {
 				outcome, reason, lastErr = "failed", safeReason(sendErr), sendErr
+				if !expires.IsZero() {
+					reason = "provider delivery did not confirm acceptance"
+				}
 			}
 			_, _ = s.db.ExecContext(ctx, `INSERT INTO delivery_attempts (notification_id, channel, machine_id, attempt_number, outcome, reason, next_attempt_at, created_at) VALUES (?, ?, ?, ?, ?, ?, '', ?)`, n.ID, target.Channel, target.MachineID, attempt, outcome, reason, started)
 			if sendErr == nil {
@@ -1111,7 +1157,7 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 			if target.Channel == "web_push" && isSubscriptionGone(sendErr) {
 				break
 			}
-			if attempt < MaxAttempts {
+			if attempt < maxAttempts {
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
@@ -1124,13 +1170,16 @@ func (s *Service) process(ctx context.Context, id, deliveryRecipient string) err
 		}
 		// A scenario app that is gone or kept failing hands its device back to
 		// Chimesail in the same pass, so the notification is never lost.
-		if target.App != "" && len(target.Fallback) > 0 {
+		if expires.IsZero() && target.App != "" && len(target.Fallback) > 0 {
 			_ = s.appendEvent(ctx, n.ID, "routed", "the "+target.App+" app did not accept the notification; delivering to Chimesail on that device", storedTime(s.clock.Now()))
 			targets = append(targets, target.Fallback...)
 		}
 	}
 	if delivered > 0 {
 		return s.appendEvent(ctx, n.ID, "delivered", "at least one approved channel accepted the payload", storedTime(s.clock.Now()))
+	}
+	if !expires.IsZero() {
+		return s.appendEvent(ctx, n.ID, "failed", "no scoped delivery was confirmed", storedTime(s.clock.Now()))
 	}
 	return s.appendEvent(ctx, n.ID, "failed", fmt.Sprintf("retry budget exhausted: %s", safeReason(lastErr)), storedTime(s.clock.Now()))
 }

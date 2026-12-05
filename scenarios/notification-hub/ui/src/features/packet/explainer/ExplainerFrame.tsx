@@ -14,7 +14,7 @@ import { buildExplainerDocument } from "./document";
 import kitCss from "./kit/kit.css?raw";
 import kitJs from "./kit/kit.js?raw";
 import { pageColorScheme, pageTheme } from "./theme";
-import { useExplainerPage } from "./useExplainerPage";
+import { blobToDataUrl, useExplainerPage } from "./useExplainerPage";
 import { renderKitTemplate, type KitTemplateError } from "./kitTemplate";
 import { conversationsClient } from "../../../api/notifications";
 
@@ -226,15 +226,6 @@ export function ExplainerFrame({ askId, subject = "", kind, recurrence, template
       }} />}
     </section>
   );
-}
-
-function blobToDataUrl(blob: Blob, mediaType: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error ?? new Error("could not read attachment"));
-    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-    reader.readAsDataURL(blob.type ? blob : new Blob([blob], { type: mediaType }));
-  });
 }
 
 type NoteAttachment = { name: string; sha256: string; mediaType: string; sizeBytes: number };

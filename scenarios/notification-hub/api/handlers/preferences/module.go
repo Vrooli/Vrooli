@@ -102,9 +102,10 @@ type sourceView struct {
 	Categories     []categoryView `json:"categories"`
 }
 
-// preferenceView is one stored per-recipient preference row. ScopeKey is empty
-// for a global preference and set for a per-instance (e.g. per-session) override.
-type preferenceView struct {
+// preferencePayload is the JSON request and response form of one stored
+// per-recipient preference. ScopeKey is empty for a global preference and set
+// for a per-instance (e.g. per-session) override.
+type preferencePayload struct {
 	SourceScenario  string `json:"source_scenario"`
 	Category        string `json:"category"`
 	ScopeKey        string `json:"scope_key"`
@@ -114,21 +115,12 @@ type preferenceView struct {
 }
 
 type catalogResponse struct {
-	Sources     []sourceView     `json:"sources"`
-	Preferences []preferenceView `json:"preferences"`
+	Sources     []sourceView        `json:"sources"`
+	Preferences []preferencePayload `json:"preferences"`
 }
 
 type preferencesResponse struct {
-	Preferences []preferenceView `json:"preferences"`
-}
-
-type putPreferenceRequest struct {
-	SourceScenario  string `json:"source_scenario"`
-	Category        string `json:"category"`
-	ScopeKey        string `json:"scope_key"`
-	Enabled         bool   `json:"enabled"`
-	MinUrgency      string `json:"min_urgency"`
-	ChannelOverride string `json:"channel_override"`
+	Preferences []preferencePayload `json:"preferences"`
 }
 
 // sourceFilter parses the optional `source_scenario` query parameter that
@@ -223,7 +215,7 @@ func (h *handler) putPreference(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "preference body is too large", http.StatusRequestEntityTooLarge)
 		return
 	}
-	var body putPreferenceRequest
+	var body preferencePayload
 	decoder := json.NewDecoder(bytes.NewReader(rawBody))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
@@ -247,7 +239,7 @@ func (h *handler) putPreference(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, preferenceView{
+	writeJSON(w, preferencePayload{
 		SourceScenario:  strings.TrimSpace(body.SourceScenario),
 		Category:        strings.TrimSpace(body.Category),
 		ScopeKey:        strings.TrimSpace(body.ScopeKey),
@@ -283,10 +275,10 @@ func sourceViews(sources []preferences.Source) []sourceView {
 	return out
 }
 
-func preferenceViews(prefs []preferences.Preference) []preferenceView {
-	out := make([]preferenceView, 0, len(prefs))
+func preferenceViews(prefs []preferences.Preference) []preferencePayload {
+	out := make([]preferencePayload, 0, len(prefs))
 	for _, p := range prefs {
-		out = append(out, preferenceView{
+		out = append(out, preferencePayload{
 			SourceScenario:  p.SourceScenario,
 			Category:        p.Category,
 			ScopeKey:        p.ScopeKey,
