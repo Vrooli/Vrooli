@@ -1,0 +1,185 @@
+{
+  "$schema": "../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-config",
+  "contract": {
+    "kind": "ui-catalog",
+    "schema": "catalog-asset/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "adoptionMaturityFloor": "scaffolded",
+  "gateTiers": [
+    { "id": "release-integrity", "description": "Source, dependency, version, and package invariants required for a trustworthy release." },
+    { "id": "asset-quality", "description": "Behavior, accessibility, responsive layout, composition, and quality checks for each asset." },
+    { "id": "consumer-use", "description": "Checks that the library and adopting scenarios use the published assets correctly." }
+  ],
+  "description": "Vocabularies and per-kind defaults for the desired-state UI asset catalog. Domains organize; kinds carry dependency rank and select gates. Nothing here records what exists.",
+  "x-token-fallback-exemptions": [
+    { "token": "--rcl-safe-top", "reason": "Host viewport contract: standalone surfaces use the safe-area environment until the host supplies its inset." },
+    { "token": "--rcl-safe-right", "reason": "Host viewport contract: standalone surfaces use the safe-area environment until the host supplies its inset." },
+    { "token": "--rcl-safe-bottom", "reason": "Host viewport contract: standalone surfaces use the safe-area environment until the host supplies its inset." },
+    { "token": "--rcl-safe-left", "reason": "Host viewport contract: standalone surfaces use the safe-area environment until the host supplies its inset." },
+    { "token": "--rcl-keyboard-inset", "reason": "Host viewport contract: zero is the correct standalone value until focus-qualified keyboard geometry is supplied." },
+    { "token": "--rcl-viewport-height", "reason": "Host viewport contract: the layout viewport is the standalone value until the host supplies its usable height." },
+    { "token": "--rcl-viewport-width", "reason": "Host viewport contract: the layout viewport is the standalone value until the host supplies its usable width." },
+    { "token": "--rcl-viewport-offset-left", "reason": "Host viewport contract: zero is the standalone offset until the host supplies a visual-viewport offset." },
+    { "token": "--rcl-viewport-offset-top", "reason": "Host viewport contract: zero is the standalone offset until the host supplies a visual-viewport offset." },
+    { "token": "--rcl-app-shell-block-size", "reason": "Host shell contract: 100dvh is the standalone shell size until a host-owned shell constrains it." },
+    { "token": "--rcl-slider-pct", "reason": "Component interaction contract: zero is the initial slider fill until pointer or keyboard interaction supplies a value." },
+    { "token": "--rcl-responsive-panel-width", "reason": "Component layout contract: the declared sidebar width is the standalone value until the host overrides it." },
+    { "token": "--rcl-presence-exit-duration", "reason": "Optional motion override: the enter duration remains the correct standalone exit duration unless a caller supplies one." },
+    { "token": "--rcl-switch-x", "reason": "Component interaction contract: the switch thumb starts at zero translation until motion state supplies travel." },
+    { "token": "--rcl-banner-region-max", "reason": "Component layout contract: 40vh bounds an unconfigured banner region so standalone content remains usable." },
+    { "token": "--rcl-panel-size", "reason": "Hook interaction contract: the committed panel size is the fallback while a drag has not supplied a live value." },
+    { "token": "--rcl-motion-demo-offset", "reason": "Story-only interaction contract: zero keeps the motion specimen at rest before a demo offset is supplied." },
+    { "token": "--rcl-status-fill", "reason": "Host status contract: transparent is the correct standalone chrome strip until the host supplies a status colour." }
+  ],
+  "domains": [
+    {
+      "id": "foundations",
+      "order": 10,
+      "description": "Tokens, themes, recipes, providers, base styles, icon registry, and capability detection — the layer every other asset styles and composes against."
+    },
+    {
+      "id": "hooks",
+      "order": 20,
+      "description": "Reusable behavior primitives for state, async work, DOM measurement, interaction, and accessibility."
+    },
+    {
+      "id": "services",
+      "order": 30,
+      "description": "Scoped stores and global coordinators: layers, toasts, commands, background tasks, announcements, selection, and undo."
+    },
+    {
+      "id": "primitives",
+      "order": 40,
+      "description": "Layout, surface, typography, and small visual building blocks with no domain knowledge."
+    },
+    {
+      "id": "motion",
+      "order": 50,
+      "description": "Presence, transition, and layout-animation primitives that render the kit's declared transition classes."
+    },
+    {
+      "id": "controls",
+      "order": 60,
+      "description": "Interactive controls: buttons, toggles, sliders, steppers, toolbars, and pagination."
+    },
+    {
+      "id": "forms",
+      "order": 70,
+      "description": "Fields, form coordination, validation presentation, and schema-driven form generation."
+    },
+    {
+      "id": "overlays",
+      "order": 80,
+      "description": "Floating and modal surfaces: popovers, tooltips, menus, dialogs, drawers, sheets, and command palettes."
+    },
+    {
+      "id": "navigation",
+      "order": 90,
+      "description": "Application shell, navigation surfaces, tabs, breadcrumbs, and structural layout."
+    },
+    {
+      "id": "feedback",
+      "order": 100,
+      "description": "Alerts, toasts, progress, async boundaries, and the empty, error, offline, and permission state compositions."
+    },
+    {
+      "id": "data-display",
+      "order": 110,
+      "description": "Lists, trees, tables, grids, filters, and collection presentation."
+    },
+    {
+      "id": "visualization",
+      "order": 120,
+      "description": "Charts and data-visualization families, lazily loaded and adapter-backed."
+    },
+    {
+      "id": "media",
+      "order": 130,
+      "description": "Galleries, players, viewers, and file preview surfaces."
+    },
+    {
+      "id": "manipulation",
+      "order": 140,
+      "description": "Direct-manipulation interactions: drag, sort, resize, selection tools, and spatial canvases."
+    },
+    {
+      "id": "ai",
+      "order": 150,
+      "description": "Agent-interface surfaces: conversation, streaming, tool activity, approvals, plans, artifacts, and citations."
+    },
+    {
+      "id": "patterns",
+      "order": 160,
+      "description": "Behavior-complete workflows that own state coordination, responsive behavior, async feedback, and recovery."
+    },
+    {
+      "id": "templates",
+      "order": 170,
+      "description": "Controller-driven route-level surfaces that own their generic states and expose regions for domain content."
+    },
+    {
+      "id": "fixtures",
+      "order": 180,
+      "description": "Reusable adversarial mock data that stands in for a data source so surfaces can be validated without a scenario."
+    },
+    {
+      "id": "generators",
+      "order": 190,
+      "description": "Schema-to-UI compilers that emit configurations using the same public assets a human would use."
+    },
+    {
+      "id": "adapters",
+      "order": 200,
+      "description": "Ports to replaceable implementations: router, validation, icons, motion, positioning, virtualization, editors, storage, and telemetry."
+    }
+  ],
+  "avoidVocabulary": [
+    {
+      "id": "uniform-card-grid",
+      "lintable": false,
+      "description": "Every item wrapped in an identical rounded rectangle, where alignment and typography would carry the structure better."
+    },
+    {
+      "id": "card-wrapping-page-sections",
+      "lintable": true,
+      "description": "Whole page sections framed as floating cards, which DESIGN.md forbids in every kit."
+    },
+    {
+      "id": "modal-for-routine-inspection",
+      "lintable": false,
+      "description": "A modal used for inspecting an item the user inspects constantly, where a contextual panel preserves position and flow."
+    },
+    {
+      "id": "color-without-semantic-purpose",
+      "lintable": false,
+      "description": "Color applied decoratively rather than to carry status, selection, or hierarchy."
+    },
+    {
+      "id": "decorative-gradient-background",
+      "lintable": true,
+      "description": "Gradient blobs, bokeh, or atmospheric backgrounds as default visual identity."
+    },
+    {
+      "id": "hover-only-affordance",
+      "lintable": true,
+      "description": "An action discoverable only on hover, unreachable on touch."
+    },
+    {
+      "id": "ambient-motion-competing-with-status",
+      "lintable": false,
+      "description": "Background animation that draws attention away from live operational state."
+    },
+    {
+      "id": "toast-as-only-error-record",
+      "lintable": false,
+      "description": "A blocking failure recorded only in a transient toast the user can miss entirely."
+    },
+    {
+      "id": "icon-without-accessible-name",
+      "lintable": true,
+      "description": "An icon-only control whose meaning exists solely in the glyph."
+    }
+  ]
+}

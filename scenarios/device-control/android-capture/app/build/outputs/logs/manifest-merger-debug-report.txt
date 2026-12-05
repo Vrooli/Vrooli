@@ -1,0 +1,91 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:1:1-34:12
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:1:1-34:12
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:1:1-34:12
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:1:1-34:12
+	package
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:1:11-69
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:2:5-71
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:2:22-68
+uses-permission#android.permission.FOREGROUND_SERVICE
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:3:5-77
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:3:22-74
+uses-permission#android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:4:5-94
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:4:22-91
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:5:5-77
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:5:22-74
+application
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:7:5-33:19
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:7:5-33:19
+	android:extractNativeLibs
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	android:supportsRtl
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:10:9-35
+	android:label
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:9:9-47
+	android:allowBackup
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:8:9-36
+	android:theme
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:11:9-66
+activity#com.vrooli.devicecontrol.capture.CaptureActivity
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:12:9-17:47
+	android:excludeFromRecents
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:14:13-46
+	android:launchMode
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:17:13-44
+	android:exported
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:15:13-36
+	android:finishOnTaskLaunch
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:16:13-46
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:13:13-44
+service#com.vrooli.devicecontrol.capture.CaptureService
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:18:9-21:63
+	android:exported
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:20:13-37
+	android:foregroundServiceType
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:21:13-60
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:19:13-43
+service#com.vrooli.devicecontrol.capture.SemanticAccessibilityService
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:22:9-32:19
+	android:exported
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:24:13-36
+	android:permission
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:25:13-79
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:23:13-57
+intent-filter#action:name:android.accessibilityservice.AccessibilityService
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:26:13-28:29
+action#android.accessibilityservice.AccessibilityService
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:27:17-92
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:27:25-89
+meta-data#android.accessibilityservice
+ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:29:13-31:74
+	android:resource
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:31:17-71
+	android:name
+		ADDED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml:30:17-60
+uses-sdk
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/AndroidManifest.xml

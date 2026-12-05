@@ -1,0 +1,208 @@
+{
+  "_metadata": {
+    "description": "Namespaced native import/export, semantic round-trip, legacy migration, recoverable restore, and printable PDF/CSV output.",
+    "module": "portability-and-printing",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0",
+    "auto_sync_enabled": false
+  },
+  "requirements": [
+    {
+      "id": "PORT-001",
+      "title": "Native formats are namespaced and versioned",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "contract",
+      "criticality": "P0",
+      "description": "The scenario shall export native namespaced formats such as daily.recipes and daily.workspace with an independent schema version, a scope, a manifest of included record kinds and omissions, and records identified by kind, id, and positive revision.",
+      "tags": [
+        "export",
+        "format",
+        "versioning"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Checks the native recipe export envelope, namespace, and truthful unknown fields. Full workspace manifest completeness and immutable-reference resolution are separate obligations.",
+          "ref": "api/internal/portability/export_test.go::TestNativeRecipeExportIsNamespacedAndHonest"
+        }
+      ]
+    },
+    {
+      "id": "PORT-002",
+      "title": "Import stages, reviews, and applies atomically",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "service",
+      "criticality": "P0",
+      "description": "The scenario shall detect format and version before parsing into the live model, produce a review with counts, duplicates, conflicts, missing dependencies, unsupported fields, and validation paths, and apply only selected valid changes in a transaction exactly once.",
+      "tags": [
+        "import",
+        "review",
+        "transaction"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/export_test.go::TestImportRecipesStagesAndRejectsDuplicateRevisions",
+          "notes": "Checks staged recipe import and duplicate revision rejection. It does not cover all workspace conflict policies or semantic round-trip equality."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: staging or cancelling changes nothing, exact canonical duplicates are skipped, and same-ID different-content conflicts use the chosen policy with references remapped (ACT-026, ACT-027)."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: a semantic round-trip into an empty workspace re-exported and canonicalized equals the original including null and unknown states (ACT-029)."
+        }
+      ]
+    },
+    {
+      "id": "PORT-003",
+      "title": "Legacy prototype data migrates explicitly",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "adapter",
+      "criticality": "P0",
+      "description": "The scenario shall import legacy prototype recipes and workspaces only through a named legacy adapter that preserves source text and links, retains the reviewed flag and empty allergen lists as assertions rather than clearance, and never turns seven index-based choices into invented dated intake.",
+      "tags": [
+        "legacy",
+        "migration",
+        "provenance"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/legacy_test.go::TestLegacyRecipeShapesPreserveTheSameDraft",
+          "notes": "FIX-08 accepts supported legacy recipe shapes as the same draft; malformed/unidentified inputs are covered in a separate test in this file."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/portability/legacy_import_test.go::TestMountedLegacyImportReviewsSourceAssertionsAndKeepsHistoryUndated",
+          "notes": "Mounted legacy import requires review before apply and preserves source assertions, yields, and undated history."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/transfer/DataTransferPage.test.tsx::reviews legacy source flags and undated workspace history before adding drafts",
+          "notes": "The transfer UI reviews legacy source flags and undated history before creating drafts; dated choices still require explicit review."
+        }
+      ]
+    },
+    {
+      "id": "PORT-004",
+      "title": "Restore is recoverable and never carries authority",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "security",
+      "criticality": "P0",
+      "description": "A full restore shall validate references, show removal and replacement counts, create a recoverable checkpoint, compare the expected workspace revision, remap identity into the currently authorized workspace, and exclude secrets, authentication state, entitlements, and billing instruments.",
+      "tags": [
+        "restore",
+        "checkpoint",
+        "security"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "An invalid imported plan rolls back workspace replacement and leaves existing state intact. Authority preservation and excluded credentials are not asserted by this test.",
+          "ref": "api/internal/portability/restore_test.go::TestApplyWorkspaceRollsBackWhenImportedPlanIsInvalid"
+        }
+      ]
+    },
+    {
+      "id": "PORT-005",
+      "title": "Printables are real vector PDFs and safe CSV",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "reporting",
+      "criticality": "P0",
+      "description": "The scenario shall generate real text and vector recipe, week, and grocery PDFs in the light print theme even when the app is in Evening, with fonts bundled with the scenario rather than read from the host, scaled quantities, labeled scope, repeated headers, page numbers, Unicode and fractions, and printable A4 and US Letter layouts, plus CSV that keeps known numeric columns numeric and neutralizes formula interpretation for user-controlled text.",
+      "tags": [
+        "pdf",
+        "csv",
+        "printing"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/export_test.go::TestGroceriesCSVQuotesAndNeutralizesFormulaCells",
+          "notes": "Decodes CSV output to verify quoting, Unicode, literal formula-like text, and unknown evidence. It does not exercise PDFs or all CSV export columns."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: recipe and weekly PDFs download and open with legible long text, Unicode, branches, and open slots; CSV survives commas, quotes, line breaks, non-ASCII, and formula-like cells (ACT-031, ACT-032, ACT-033)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: long recipe, week, and grocery PDFs open on A4 and Letter with no clipped map or UI chrome on a host without system fonts (AT-048, blocker B14)."
+        }
+      ]
+    },
+    {
+      "id": "PORT-006",
+      "title": "A complete backup covers every record kind or says what it omits",
+      "status": "planned",
+      "prd_ref": "OT-P0-013",
+      "category": "contract",
+      "criticality": "P0",
+      "description": "The default workspace export shall be structured data with an explicit manifest, required food/stock/intake records and session history including pinned method/scale, steps and timer facts; a bounded opt-in archive may include supported original media. Restore shall disclose omissions, validate references transactionally with a recoverable checkpoint, exclude secrets/credentials/access grants, and require honest session resume review without silently restarting alarms, asserting real cooking conditions or generating assets (ND-021).",
+      "tags": [
+        "portability",
+        "backup",
+        "completeness"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/meal_journey_test.go::TestMountedMealJourneyReconcilesPlanStockAndIntake",
+          "notes": "Mounted workspace restore preserves profile equipment, linked portions, measured prepared intake, and stock events in a second workspace."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/stock_test.go::TestWorkspaceStockRoundTripPreservesBatchesAndReceiptRecovery",
+          "notes": "SQLite stock round-trip preserves quantities, prepared batches, receipt recovery, and pinned-recipe remapping; checkpoint recovery restores prior stock evidence."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/portability/cooking_test.go::TestCookingArchivePreservesFactsAndFreezesTimersAtCapture",
+          "notes": "Cooking archive preserves pinned recipe/method/scale/steps and measured yield; running timers are captured paused with recorded intervals."
+        },
+        {
+          "type": "test",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Given the selected 2026-10-03 contract, when PORT-006 behavior is exercised on persisted isolated fixtures, then the selected amendment and unchanged domain invariants hold. Exact test reference must be earned; no validation claimed."
+        }
+      ]
+    }
+  ]
+}

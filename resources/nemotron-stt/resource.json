@@ -1,0 +1,176 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "nemotron-stt",
+  "display_name": "Nemotron STT",
+  "description": "Local live speech recognition with NVIDIA Nemotron 3.5 ASR and NeMo-Speech.cpp.",
+  "category": "ai",
+  "driver": "managed-service",
+  "bundling": "vendorable",
+  "privilege": "user",
+  "template_version": "2",
+  "cli": {
+    "enabled": true,
+    "command": "resource-nemotron-stt",
+    "adapter": { "kind": "go_module", "module_dir": "cli" },
+    "artifacts": { "manifest": { "location": "sibling" }, "build_metadata": { "location": "sibling" } },
+    "distribution": { "kind": "prebuilt_artifact", "artifact_name": "resource-nemotron-stt_${os}_${arch}" },
+    "invoke": { "kind": "installed_command", "command": "resource-nemotron-stt" },
+    "freshness": { "inputs": ["cli/**", "resource.json", "README.md"] },
+    "source_build": { "kind": "go_module" }
+  },
+  "storage": {
+    "entries": {
+      "models": {
+        "subpath": "models",
+        "rung": "pinned",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "platforms": ["linux"],
+        "budget": { "max_bytes": "1GiB", "rationale": "One exact Q8_0 model artifact is staged at a time." },
+        "rationale": "Stores the digest-pinned NVIDIA GGUF available from its immutable upstream revision."
+      }
+    }
+  },
+  "managed_service": {
+    "artifact_role": "managed-service",
+    "provenance_class": "upstream-digest",
+    "provider_policy": {
+      "target_defaults": { "control-plane": "managed-private", "desktop-bundle": "managed-private" },
+      "allowed_modes": ["managed-private"],
+      "external_management": "forbidden"
+    },
+    "artifact": {
+      "path": "nemo-speech",
+      "version": "0.3.0",
+      "layout": "dir",
+      "entry_path": "nemo-speech-0.3.0-linux-x86_64-vulkan/bin/nemo-speech",
+      "sha256_by_platform": { "linux-amd64": "c1bfd5707520ea03c2d4fb1f57295fa55be82d7de87750b033f2058a2e57395e" },
+      "bundle_artifact": "nemo-speech_${os}_${arch}"
+    },
+    "acquisition": {
+      "kind": "url",
+      "license": "Apache-2.0",
+      "provenance": { "kind": "none" },
+      "targets": [
+        {
+          "when": { "os": "linux", "arch": "amd64" },
+          "url": "https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v0.3.0/nemo-speech-0.3.0-linux-x86_64-vulkan.tar.gz",
+          "sha256": "2a8b2ca4610b6ea5d659ba10794526f6e5a77fb1623d52c35272a9fd1f74abac",
+          "archive": "tar.gz",
+          "layout": "dir",
+          "bin_path": "nemo-speech-0.3.0-linux-x86_64-vulkan/bin/nemo-speech",
+          "download_bytes": 19482397,
+          "max_expanded_bytes": 57068734,
+          "max_entries": 126
+        },
+        { "unsupported": "The managed NeMo-Speech.cpp Vulkan and CPU runtime is qualified for Linux x86-64." }
+      ]
+    },
+    "data_artifacts": [
+      {
+        "name": "nemotron-3.5-asr-streaming-0.6b-q8_0",
+        "path": "models/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
+        "acquisition": {
+          "kind": "url",
+          "license": "NVIDIA Open Model License (OpenMDW 1.1)",
+          "provenance": { "kind": "none" },
+          "targets": [
+            {
+              "when": { "os": "linux", "arch": "amd64" },
+              "url": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/resolve/1c8deaecc64b91f034d73e08dd8b64625eb3395d/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
+              "sha256": "a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae",
+              "download_bytes": 741548352,
+              "layout": "file"
+            }
+          ]
+        }
+      }
+    ],
+    "arguments": [
+      "serve", "--host", "127.0.0.1", "--port", "${RESOURCE_PORT_UPSTREAM}", "--no-ui",
+      "--asr.model.path", "${RESOURCE_DATA_DIR}/models/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
+      "--asr.model.name", "nemotron-3.5-asr-streaming-0.6b", "--asr.batching.enabled=false",
+      "--asr.endpointing.enable=true"
+    ],
+    "attach_health_path": "/ready",
+    "shutdown": { "signal": "terminate" }
+  },
+  "acceleration": {
+    "backends": ["vulkan", "cpu"],
+    "require": "preferred",
+    "vulkan": { "arguments": ["--device", "vulkan:0"] },
+    "cpu": { "arguments": ["--device", "cpu"] },
+    "claim": {
+      "resource_kind": "vram",
+      "default_preferred_bytes": 1610612736,
+      "floor_bytes": 0,
+      "default_priority": "service",
+      "confidence": "estimated",
+      "yield_when_idle": true,
+      "idle_grace_seconds": 900,
+      "profile": {
+        "model": {
+          "name": "nemotron-3.5-asr-streaming-0.6b-q8_0",
+          "digest": "sha256:a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae"
+        },
+        "steps": [
+          { "label": "vulkan", "default_amount_bytes": 1610612736 },
+          { "label": "cpu", "default_amount_bytes": 0 }
+        ],
+        "apply": { "verb": "capacity", "argv": ["degrade", "--to", "{label}"] }
+      }
+    }
+  },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "bundled-service",
+          "architectures": ["amd64"],
+          "requires": [],
+          "limitations": ["Linux x86-64 with glibc 2.29, libstdc++ with GLIBCXX_3.4.26, and the system Vulkan loader. Vulkan acceleration requires a usable host device. CPU execution uses the same runtime and model."],
+          "evidence": ["manifest-validation", "artifact-checksum"]
+        },
+        "macos": { "support": "unsupported", "mode": "bundled-service", "limitations": ["The pinned NeMo-Speech.cpp resource artifact targets Linux amd64."], "reason": "No Vrooli-qualified macOS runtime." },
+        "windows": { "support": "unsupported", "mode": "bundled-service", "limitations": ["The pinned NeMo-Speech.cpp resource artifact targets Linux amd64."], "reason": "No Vrooli-qualified Windows runtime." }
+      }
+    }
+  },
+  "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
+  "requirements": {
+    "ram_mb": 2048, "disk_mb": 2048, "cpu_cores": 4, "network": "optional",
+    "bucket": "medium", "source": "estimated", "confidence": "medium", "class": "ai", "weight": 2
+  },
+  "ports": [
+    { "name": "http", "container": 0, "host": 8096, "protocol": "tcp" },
+    { "name": "upstream", "container": 18096, "host": 0, "protocol": "tcp" }
+  ],
+  "activity_network": { "edge_port": "http", "upstream_port": "upstream" },
+  "companions": [
+    { "name": "activity-edge", "command": "resource-nemotron-stt", "args": ["activity-edge"], "port": 8096, "required": true },
+    { "name": "upstream-bridge", "command": "resource-nemotron-stt", "args": ["upstream-bridge"], "required": true }
+  ],
+  "environment_exports": {
+    "static": { "NEMOTRON_STT_HOST": "127.0.0.1" },
+    "from_ports": { "NEMOTRON_STT_PORT": "http" },
+    "derived": { "NEMOTRON_STT_URL": { "template": "http://${NEMOTRON_STT_HOST}:${NEMOTRON_STT_PORT}" } }
+  },
+  "health_checks": [
+    {
+      "type": "command", "kind": "readiness", "interval_seconds": 10, "timeout_seconds": 5,
+      "command": ["resource-nemotron-stt", "ready", "nemotron-3.5-asr-streaming-0.6b"]
+    },
+    {
+      "type": "http", "kind": "liveness", "interval_seconds": 30,
+      "timeout_seconds": 5, "target": "http://127.0.0.1:${RESOURCE_PORT_HTTP}/health", "expected_status": [200]
+    }
+  ],
+  "orchestration": {
+    "startup_order": 555, "startup_timeout_seconds": 420, "startup_time_estimate": "1–5s after first-run artifact download",
+    "dependencies": [], "recovery_attempts": 2, "priority": "medium"
+  },
+  "lifecycle": { "start_timeout_seconds": 420, "stop_timeout_seconds": 15 },
+  "capabilities": { "supports_logs": true }
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "scenario": "chain-forensics",
+  "input_digest": "sha256:68d9a03edcb64165ef5cb90cbceb05fd108988c947cf016f17b9fd9a695b11e3",
+  "input_files": [
+    "schemas/chain-forensics/v1/cases/cases.proto",
+    "schemas/chain-forensics/v1/shared/errors.proto",
+    "schemas/chain-forensics/v1/shared/health.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/chain-forensics/v1/cases/cases.pb.go": "sha256:31a806fbb7a001cc109d4db21bd3390f47b446913f814c558f870f9e48b5101a",
+    "gen/go/chain-forensics/v1/cases/cases_v1connect/cases.connect.go": "sha256:f26a737ec835f6d1f74c95f9f9eb11440418cf910f512096a3121f9bb3cb1253",
+    "gen/go/chain-forensics/v1/shared/errors.pb.go": "sha256:e53d00c84266557664d792b799ed66ee9ca77ef9e6bb357430ab4175f3024e1b",
+    "gen/go/chain-forensics/v1/shared/health.pb.go": "sha256:c5a093b82a0b56c0c6f7954a1783c9b5fab4e0a50f7aba6b26ad552312a70246",
+    "gen/python/chain_forensics/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/chain_forensics/v1/cases/cases_pb2.py": "sha256:76801bd0b935e6d98f054d91070ec376ee0db0168d1e32b041bf039dd39f684c",
+    "gen/python/chain_forensics/v1/cases/cases_pb2.pyi": "sha256:c147086fa7131eea7651c5b6dc93e21c636bdf27c7ffef11810b53335c74501e",
+    "gen/python/chain_forensics/v1/cases/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/chain_forensics/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/chain_forensics/v1/shared/errors_pb2.py": "sha256:b9954ef54d69909feee87c224925f4ca75a3eaa7db8d4c8b7ffe4f9943c9c3cd",
+    "gen/python/chain_forensics/v1/shared/errors_pb2.pyi": "sha256:4fab4b85533131b72b50e57a69d84a6878a0c10aa64e5b6791a598b7b9716dd1",
+    "gen/python/chain_forensics/v1/shared/health_pb2.py": "sha256:3420543a6ac769a5a5787a6580a5f2fd5bed946526e02492e529fd9583dff1ed",
+    "gen/python/chain_forensics/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
+    "gen/python/chain_forensics/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/chain-forensics/v1/cases/cases_pb.ts": "sha256:f5981686cc9d51d788ff3b8a9a7229f07f0c98138b2c4cbbba52986902ed26cb",
+    "gen/typescript/chain-forensics/v1/shared/errors_pb.ts": "sha256:d99e7577c476ec48c1af138454c1578905226221f8ed6d72155c3d2ae174ad6f",
+    "gen/typescript/chain-forensics/v1/shared/health_pb.ts": "sha256:9ca6d39d354df1f7df24553bedab22144223f77fc4491880009a89562f8809b0",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
+  }
+}

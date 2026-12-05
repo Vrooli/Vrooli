@@ -1,0 +1,143 @@
+{
+  "binary": "resource-roblox-studio",
+  "bundling": "host-required",
+  "cli": {
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "command": "resource-roblox-studio",
+    "distribution": {
+      "artifact_name": "resource-roblox-studio_${os}_${arch}",
+      "kind": "prebuilt_artifact"
+    },
+    "enabled": true,
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        "README.md",
+        "resource.json"
+      ]
+    },
+    "invoke": {
+      "command": "resource-roblox-studio",
+      "kind": "installed_command"
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "artifacts": {
+      "manifest": {
+        "location": "sibling"
+      },
+      "build_metadata": {
+        "location": "sibling"
+      }
+    }
+  },
+  "description": "Interactive Roblox Studio authoring on Linux x86-64 through a per-user Wine runtime and isolated Wine prefix.",
+  "display_name": "Roblox Studio",
+  "driver": "external-cli",
+  "name": "roblox-studio",
+  "privilege": "user",
+  "requirements": {
+    "class": "developer-tooling",
+    "confidence": "low",
+    "source": "estimated",
+    "weight": 1,
+    "ram_mb": 8192,
+    "disk_mb": 8192,
+    "cpu_cores": 2,
+    "network": "required",
+    "bucket": "large"
+  },
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "category": "developer-tooling",
+  "version_args": [
+    "version"
+  ],
+  "platforms": {
+    "linux": "supported",
+    "macos": "unsupported",
+    "windows": "unsupported"
+  },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": [
+            "amd64"
+          ],
+          "limitations": [
+            "Requires an accessible X11 user session, Wine, xdotool, and xdpyinfo. Roblox publishes Windows and macOS builds.",
+            "Wine compatibility varies with the Studio build, the Wine runtime, and graphics hardware. Roblox account sign-in is interactive."
+          ],
+          "evidence": [
+            "manifest-validation",
+            "host-tool-preflight",
+            "swarminator X11 desktop smoke"
+          ]
+        },
+        "windows": {
+          "support": "unsupported",
+          "limitations": [
+            "The Vrooli adapter is qualified on Linux x86-64 through Wine. Vendor-native Windows lifecycle is outside this adapter."
+          ],
+          "mode": "manual",
+          "reason": "The Vrooli adapter is qualified on Linux x86-64 through Wine. Vendor-native Windows lifecycle is outside this adapter."
+        },
+        "macos": {
+          "support": "unsupported",
+          "limitations": [
+            "Vendor-native macOS lifecycle is outside this adapter."
+          ],
+          "mode": "manual",
+          "reason": "Vendor-native macOS lifecycle is outside this adapter."
+        }
+      }
+    }
+  },
+  "install": {
+    "platforms": {
+      "linux": [
+        "resource-roblox-studio",
+        "install"
+      ]
+    }
+  },
+  "capabilities": {
+    "supports_logs": true
+  },
+  "storage": {
+    "entries": {
+      "prefix": {
+        "rung": "pinned",
+        "path": "$USER_HOME/.local/share/vrooli/roblox-studio/prefix",
+        "kind": "dir",
+        "class": "data",
+        "sensitive": true,
+        "regenerable": false,
+        "rationale": "Dedicated Wine prefix holds the Studio installation, user settings, and saved sign-in state. The existing durable installation is adopted in place.",
+        "budget": {
+          "max_bytes": "12GiB",
+          "rationale": "The adopted prefix occupies 3.2 GiB. Keep room for Roblox updates, local settings, and retained builds."
+        }
+      },
+      "runtime": {
+        "rung": "pinned",
+        "path": "$USER_HOME/.local/share/vrooli/roblox-studio/runtime",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "rationale": "Contains versioned Kombucha Wine release archives unpacked after digest verification.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "One installed build occupies about 141 MiB. Allow room for staging and a previous build during a qualified upgrade."
+        }
+      }
+    }
+  },
+  "template_version": "2"
+}

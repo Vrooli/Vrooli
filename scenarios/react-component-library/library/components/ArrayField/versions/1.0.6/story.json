@@ -1,0 +1,461 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          "Ravi Shah"
+        ],
+        "label": "Reviewers",
+        "maxItems": 5,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A labelled list of editable items with add, move, duplicate and remove actions.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Reviewers",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Add reviewer",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "2 / 5"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reviewer list",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An empty list says so and keeps the add action beside the message.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "No reviewers yet."
+        },
+        {
+          "kind": "role",
+          "name": "Add reviewer",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No items",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen"
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 1
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A lone item at the minimum count cannot be removed.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-action][aria-label^='Remove'][disabled]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One item at the minimum",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          "Ravi Shah",
+          "Ada Lovelace",
+          "Noah Williams",
+          "Grace Hopper",
+          "Alan Turing"
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long list keeps one row per item.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "6"
+        },
+        {
+          "kind": "text",
+          "value": "6 / 8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many items",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          "Ravi Shah",
+          "Ada Lovelace"
+        ],
+        "label": "Reviewers",
+        "maxItems": 3,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "At the maximum count the add and duplicate actions are unavailable.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-add][disabled]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-action][aria-label^='Duplicate'][disabled]",
+          "value": "3"
+        }
+      ],
+      "id": "max-reached",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Maximum reached",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": true,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          "Ravi Shah"
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A disabled field blocks every action.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-add][disabled]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-action][disabled]",
+          "value": "8"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          ""
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A blank item shows its message beside its field.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Enter a name for this reviewer."
+        }
+      ],
+      "id": "item-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Item with an error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen"
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Pressing add appends one new, blank item.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "2"
+        }
+      ],
+      "id": "add-item",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Add reviewer",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Add an item",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "People asked to approve this change.",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen",
+          "Ravi Shah"
+        ],
+        "label": "Reviewers",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Pressing remove drops that item and leaves the other.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-array-item]",
+          "value": "1"
+        }
+      ],
+      "id": "remove-item",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Remove reviewers 1",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Remove an item",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "addLabel": "Add reviewer",
+        "description": "A deliberately long description that explains who may be listed here, why the list is limited, and what happens to anyone who is removed, including https://example.test/policies/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "disabled": false,
+        "emptyState": "No reviewers yet.",
+        "items": [
+          "Maya Chen-Rodriguez of the regional operations review board: https://example.test/people/0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        "label": "Reviewers appointed by the regional operations review board for the quarterly planning cycle",
+        "maxItems": 8,
+        "minItems": 0
+      },
+      "composition": {
+        "specimen": {
+          "export": "Reviewers",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long text wraps inside the field and no row spills out of it.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "list"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-array-field]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label, description and item",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ArrayField"
+}

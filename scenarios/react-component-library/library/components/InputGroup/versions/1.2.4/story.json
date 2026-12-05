@@ -1,0 +1,433 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "joined-steppers",
+      "reason": "A stateful stepper demo with an inline-styled input; steppers are the NumberField component's job and are fixtured there.",
+      "replacedBy": "prefix-and-segment"
+    },
+    {
+      "id": "invalid",
+      "reason": "Same tone render as tone-invalid, now an axis story over args instead of a specimen with a framing div.",
+      "replacedBy": "tone-invalid"
+    },
+    {
+      "id": "pill-at-rest",
+      "reason": "Pill shape with one inline action; the shape is covered by the shape-pill axis story and the action lane by composer-actions.",
+      "replacedBy": "shape-pill"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "rounded"
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "md"
+        },
+        {
+          "kind": "role",
+          "name": "Message",
+          "role": "textbox"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Group around a single field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "pill",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "pill"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group][data-grown]",
+          "value": "0"
+        }
+      ],
+      "id": "shape-pill",
+      "name": "Pill shape",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "sm",
+        "tone": "default"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "lg",
+        "tone": "default"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "invalid"
+      },
+      "axis": "tone",
+      "composition": {
+        "specimen": {
+          "export": "Field",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "tone": [
+          "invalid"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "invalid"
+        }
+      ],
+      "id": "tone-invalid",
+      "name": "Invalid tone recolours the shared border",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Launcher",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-side",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group-adornment]",
+          "value": "leading"
+        },
+        {
+          "attribute": "aria-hidden",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group-adornment]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-side",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group-segment]",
+          "value": "trailing"
+        },
+        {
+          "attribute": "data-emphasis",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group-segment]",
+          "value": "solid"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group] [data-rcl-input]",
+          "value": "1"
+        }
+      ],
+      "id": "prefix-and-segment",
+      "name": "Leading adornment and joined trailing segment",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group-action][data-align='start']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group-action]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Send",
+          "role": "button"
+        }
+      ],
+      "id": "composer-actions",
+      "name": "Two actions anchored to opposite corners",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": true,
+        "shape": "pill",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Composer",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-grown",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group-action]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Expand",
+          "role": "button"
+        }
+      ],
+      "id": "grown-actions",
+      "name": "Grown field moves actions beneath the text",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": true,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Launcher",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group-segment]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled group blocks every part",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "LongValue",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Message",
+          "role": "textbox"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-input-group]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long unbroken value stays inside the group",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "disabled": false,
+        "grown": false,
+        "shape": "rounded",
+        "size": "md",
+        "tone": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EmptyGroup",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-input-group]",
+          "value": "rounded"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group] [data-rcl-input]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Group with nothing inside",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "InputGroup"
+}

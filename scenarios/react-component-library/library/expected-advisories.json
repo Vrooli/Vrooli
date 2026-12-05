@@ -1,0 +1,24 @@
+{
+  "components/OverlayActionBar/versions/1.0.1": {
+    "reason": "The story pushes the component past a limit it declares (more actions than the maximum, labels longer than allowed, a missing id) so the usage-contract advisory is the behaviour under test.",
+    "stories": [
+      "five-german-actions",
+      "missing-ids",
+      "pseudo-localised-labels",
+      "overflow-open"
+    ]
+  },
+  "components/OverlayActionBar/versions/1.0.2-draft.1": {
+    "reason": "The story pushes the component past a limit it declares (more actions than the maximum, labels longer than allowed, a missing id) so the usage-contract advisory is the behaviour under test.",
+    "stories": [
+      "five-german-actions",
+      "missing-ids",
+      "pseudo-localised-labels",
+      "overflow-open"
+    ]
+  },
+  "components/AlertDialog/versions/2.0.13-draft.1": {
+    "reason": "At 390 px the German confirmation actions exceed the action label limit of the OverlayActionBar it composes, so the advisory fires by design.",
+    "stories": ["long-actions"]
+  }
+}

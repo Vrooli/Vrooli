@@ -1,0 +1,338 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "card",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Active workspaces"
+        },
+        {
+          "kind": "text",
+          "value": "42"
+        },
+        {
+          "kind": "text",
+          "value": "+12.4%"
+        },
+        {
+          "kind": "text",
+          "value": "vs. last month"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat'] [data-rcl-stat-trend]",
+          "value": "positive"
+        },
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "measured"
+        }
+      ],
+      "id": "default",
+      "name": "Positive trend",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "caption": "vs. last week",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "card",
+        "trend": "-4.8%",
+        "trendTone": "negative",
+        "value": "2h 14m"
+      },
+      "axis": "trendTone",
+      "covers": {
+        "trendTone": [
+          "negative"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat'] [data-rcl-stat-trend]",
+          "value": "negative"
+        },
+        {
+          "kind": "text",
+          "value": "-4.8%"
+        }
+      ],
+      "id": "trend-negative",
+      "name": "Negative trend",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "card",
+        "trend": "0.0%",
+        "trendTone": "neutral",
+        "value": "42"
+      },
+      "axis": "trendTone",
+      "covers": {
+        "trendTone": [
+          "neutral"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat'] [data-rcl-stat-trend]",
+          "value": "neutral"
+        },
+        {
+          "kind": "text",
+          "value": "0.0%"
+        }
+      ],
+      "id": "trend-neutral",
+      "name": "Neutral trend",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "cached",
+        "scale": "card",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "axis": "provenance",
+      "covers": {
+        "provenance": [
+          "cached"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "cached"
+        }
+      ],
+      "id": "provenance-cached",
+      "name": "Cached reading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "sample",
+        "scale": "card",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "axis": "provenance",
+      "covers": {
+        "provenance": [
+          "sample"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "sample"
+        }
+      ],
+      "id": "provenance-sample",
+      "name": "Sample reading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "absent",
+        "scale": "card",
+        "trendTone": "positive",
+        "value": "—"
+      },
+      "axis": "provenance",
+      "covers": {
+        "provenance": [
+          "absent"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "absent"
+        }
+      ],
+      "id": "provenance-absent",
+      "name": "Absent reading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "hero",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "axis": "scale",
+      "covers": {
+        "scale": [
+          "hero"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-scale",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "hero"
+        }
+      ],
+      "id": "scale-hero",
+      "name": "Hero scale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "vs. last month",
+        "label": "Active workspaces",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "wall",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "axis": "scale",
+      "covers": {
+        "scale": [
+          "wall"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-scale",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "wall"
+        }
+      ],
+      "id": "scale-wall",
+      "name": "Wall scale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Pipeline value",
+        "loading": true,
+        "value": "$—"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading metric",
+          "role": "status"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.stat']",
+          "value": "true"
+        }
+      ],
+      "id": "loading",
+      "name": "Loading",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "label": "Support response",
+        "value": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Support response"
+        }
+      ],
+      "id": "empty",
+      "name": "No value",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "caption": "A deliberately long metric label that names every workspace, scenario and deployment target it summarises across the board",
+        "label": "A deliberately long metric label that names every workspace, scenario and deployment target it summarises across the board",
+        "loading": false,
+        "provenance": "measured",
+        "scale": "card",
+        "trend": "+12.4%",
+        "trendTone": "positive",
+        "value": "42"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long metric label"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.stat']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label and caption wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Stat"
+}

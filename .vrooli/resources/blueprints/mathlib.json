@@ -1,0 +1,55 @@
+{
+  "$schema": "../schemas/resource-blueprint.schema.json",
+  "name": "mathlib",
+  "display_name": "Mathlib (Lean)",
+  "category": "formal-methods",
+  "summary": "Lean and Mathlib environment for formal theorem proving, proof checking, and mathematically rigorous automation.",
+  "why_it_matters": "Vrooli's math research workflow needs a pinned local environment that can elaborate and replay Lean proofs.",
+  "when_to_use": [
+    "A scenario needs formal proof checking or theorem exploration.",
+    "Operators want a Lean-based workflow for mathematical verification.",
+    "The workflow depends on the Mathlib ecosystem rather than generic symbolic math."
+  ],
+  "example_scenarios": [
+    "Formal verification assistants",
+    "Math research tooling",
+    "Proof-backed educational systems"
+  ],
+  "integration_kind": "native-cli",
+  "platform_support": {
+    "notes": "The Lean and Mathlib profile has run on Linux amd64. Native validation on macOS and Windows is pending.",
+    "linux": "supported",
+    "macos": "unknown",
+    "windows": "unknown"
+  },
+  "prerequisites": [
+    "Elan",
+    "Git",
+    "curl"
+  ],
+  "dependencies": [],
+  "suggested_template": "native-cli",
+  "implementation_notes": [
+    "The native resource pins Lean and Mathlib and verifies the locked Lake package revisions.",
+    "The profile command returns the Lean and leanchecker executables and the library search paths for proof runners."
+  ],
+  "operational_notes": [
+    "The readiness check elaborates and replays a small Mathlib proof.",
+    "The initial cache and toolchain download are opt-in."
+  ],
+  "risks": [
+    "Toolchain and Mathlib revisions must move together. The compiled cache uses several gigabytes."
+  ],
+  "status": "validated",
+  "references": [
+    {
+      "kind": "doc",
+      "value": "resources/mathlib/README.md"
+    },
+    {
+      "kind": "resource",
+      "value": "resources/mathlib"
+    }
+  ],
+  "last_reviewed": "2026-11-28"
+}

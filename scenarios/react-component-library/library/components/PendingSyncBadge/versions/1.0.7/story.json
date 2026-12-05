@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "error",
+      "reason": "Forced an error state through a hand-built specimen; the badge takes only a count, so there is no error state to show.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "loading-boundary",
+      "reason": "Wrapped the badge in a loading boundary specimen; the badge is the component itself and has no loading state.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "pending",
+      "reason": "Rendered the count through a page specimen; the default story now shows the pending count from args.",
+      "replacedBy": "default"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "pending": 3
+      },
+      "description": "A count of changes waiting to sync is announced as a status.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "3 pending sync"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Three pending",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "pending": 0
+      },
+      "description": "With nothing waiting the badge renders nothing.",
+      "expect": [],
+      "id": "none",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Nothing pending",
+      "reason": "The badge exists only to report waiting changes; with none it renders no element rather than an empty status.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "pending": 987654321098
+      },
+      "description": "A very large count stays on one readable line.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "987654321098 pending sync"
+        }
+      ],
+      "id": "large",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A very large backlog",
+      "role": "boundary"
+    }
+  ],
+  "title": "PendingSyncBadge"
+}

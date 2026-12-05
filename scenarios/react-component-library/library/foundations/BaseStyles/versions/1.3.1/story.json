@@ -1,0 +1,96 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Mounted",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Control",
+          "role": "button"
+        },
+        {
+          "kind": "exists",
+          "selector": "style[data-rcl-sheet^='react-component-library-basestyles-']"
+        }
+      ],
+      "id": "mounted",
+      "name": "Mounted",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "ViewportContractOverridden",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Host-sized region"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 480,
+          "selector": "[data-testid='foundations.base-styles'] \u003e div"
+        }
+      ],
+      "id": "viewport-contract-overridden",
+      "name": "Viewport contract overridden",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "UnlayeredOverride",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "padding=7px; radius=8px"
+        }
+      ],
+      "id": "unlayered-override",
+      "name": "Unlayered scenario override",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "CanonicalTokenDefaults",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "padding=24px; radius=8px"
+        }
+      ],
+      "id": "canonical-token-defaults",
+      "name": "Canonical token defaults",
+      "role": "boundary"
+    }
+  ],
+  "title": "Base Styles"
+}

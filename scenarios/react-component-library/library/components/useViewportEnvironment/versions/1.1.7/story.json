@@ -1,0 +1,215 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "The provider and hook render no markup of their own: children is the consumer subtree, so there is no empty state of the asset itself; a zero-sized viewport is the zero-size story.",
+    "overflow": "The provider renders no markup of its own, so nothing can overflow; the consumer's own layout is outside this asset."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Consumer",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With no provider the readout reflects the live browser viewport.",
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-viewport-environment]"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Browser viewport snapshot",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "value": {
+          "keyboardInset": 0,
+          "keyboardVisible": false,
+          "layoutHeight": 0,
+          "layoutWidth": 0,
+          "offsetLeft": 0,
+          "offsetTop": 0,
+          "reachesScreenBottom": true,
+          "scale": 1,
+          "visibleHeight": 0,
+          "visibleWidth": 0
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Consumer",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An overriding snapshot with no size reports zeros without breaking consumers.",
+      "expect": [
+        {
+          "attribute": "data-layout-width",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-visible-height",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "0"
+        }
+      ],
+      "id": "zero-size",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Zero-sized viewport",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "value": {
+          "frameHeight": 844,
+          "keyboardInset": 344,
+          "keyboardVisible": true,
+          "layoutHeight": 844,
+          "layoutWidth": 390,
+          "offsetLeft": 0,
+          "offsetTop": 0,
+          "reachesScreenBottom": false,
+          "scale": 1,
+          "visibleHeight": 500,
+          "visibleWidth": 390
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Consumer",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With the on-screen keyboard up the visible height shrinks and the flag is set.",
+      "expect": [
+        {
+          "attribute": "data-keyboard-visible",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-visible-height",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "500"
+        }
+      ],
+      "id": "keyboard-visible",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard visible",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "value": {
+          "keyboardInset": 0,
+          "keyboardVisible": false,
+          "layoutHeight": 844,
+          "layoutWidth": 390,
+          "offsetLeft": 20,
+          "offsetTop": 32,
+          "reachesScreenBottom": true,
+          "scale": 1.1,
+          "visibleHeight": 780,
+          "visibleWidth": 350
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Consumer",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A pinch-zoomed visual viewport reports its offset and scale.",
+      "expect": [
+        {
+          "attribute": "data-offset-left",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "20"
+        },
+        {
+          "attribute": "data-keyboard-visible",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "false"
+        }
+      ],
+      "id": "offset-viewport",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Offset visual viewport",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "value": {
+          "frameHeight": 1080,
+          "keyboardInset": 0,
+          "keyboardVisible": false,
+          "layoutHeight": 1080,
+          "layoutWidth": 1920,
+          "offsetLeft": 0,
+          "offsetTop": 0,
+          "reachesScreenBottom": true,
+          "scale": 1,
+          "visibleHeight": 1080,
+          "visibleWidth": 1920
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Consumer",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A desktop-sized snapshot reports its full layout width.",
+      "expect": [
+        {
+          "attribute": "data-layout-width",
+          "kind": "attribute",
+          "selector": "[data-rcl-viewport-environment]",
+          "value": "1920"
+        }
+      ],
+      "id": "wide-layout",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Wide layout viewport",
+      "role": "boundary"
+    }
+  ],
+  "title": "Viewport environment"
+}

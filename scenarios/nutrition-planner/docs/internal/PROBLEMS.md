@@ -1,0 +1,283 @@
+# Problems — Nutrition Planner
+
+Persistent register of known issues, tech debt, and deferred work
+specific to **this** scenario. Future agents read this file to avoid
+re-discovering the same constraint.
+
+Entries are appended as they appear, so they are not rediscovered.
+
+## What belongs here
+
+- **Known bugs** that are real but not yet worth fixing
+- **Tech debt** — workarounds that need a real fix later
+- **Deferred work** — features descoped from a phase, with the reason
+- **Architecture drift** — code/docs/tests that no longer line up with
+  the intended capability map or boundary model
+- **Constraints discovered the hard way** that aren't visible from
+  the code (e.g., "this resource needs warm-up before the first call;
+  see commit X")
+
+## What does NOT belong here
+
+- **Generic template issues** — those go in
+  [`../guides/troubleshooting.md`](../guides/troubleshooting.md)
+- **Open feature requests** — track those in PRD operational targets
+- **Code comments** — if the constraint is local to one file, a
+  comment there is more discoverable
+- **Test failures** — fix them, don't document them
+
+## Entry template
+
+Use this shape so entries are scannable. Append newest at the bottom.
+
+```markdown
+### YYYY-MM-DD — short title
+
+**Symptom:** What goes wrong, observable from outside the system.
+
+**Root cause:** What actually causes it (or "unknown" if not yet diagnosed).
+
+**Workaround:** What to do today to keep moving.
+
+**Real fix:** What needs to happen for this entry to be deleted.
+
+**Owner:** Who should drive the fix (or "unassigned").
+
+**Refs:** Code paths, related issues, prior commits.
+```
+
+## Entries
+### 2026-12-03 — Meal media and generation provenance are not fully portable
+
+**Symptom:** Generated artwork and captured recipe-source images are stored as SQLite BLOBs, while structured workspace exports explicitly omit artwork/attachments. The generation prompt is composed in code without a stored prompt-template version, and the media records do not yet provide the complete provenance described by the data contract. The local workspace owner check also does not establish multi-user isolation for a shared deployment.
+
+**Root cause:** `artwork_jobs.content` and `meal_capture_imports.source_image` hold image bytes in domain tables; the portability manifest lists artwork as omitted; `artwork.buildPrompt` has hard-coded composition/lighting strings; the local runtime uses `LocalOwnerSubject` without a declared authenticated principal.
+
+**Workaround:** Keep the existing SQLite database intact. Treat its workspace export as structured-data portability with explicit media omissions; do not treat workspace IDs as an access-control boundary on a shared instance. Image generation remains an optional Image Tools capability routed through ai-gateway, with credentials owned outside Nooch.
+
+**Real fix:** Keep curated public assets versioned and bundled; move private originals and generated renditions behind the scenario's media/blob-store domain using `api-core/storage` filesystem storage for local installs and a compatible blob backend where deployment needs it. Store ownership, content hash, media metadata, recipe revision, theme/scene version, prompt version and exact rendered prompt in domain-owned metadata/job records. Define versioned structured prompt templates and bounded theme values; archive selected private media with hash-checked staged restore. Establish the authentication profile before claiming shared multi-user privacy. Refresh the stale DATA/SEAMS snapshots against current code.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `api/internal/artwork/schema.sql`, `api/internal/artwork/service.go`, `api/internal/assistance/schema.sql`, `api/internal/portability/history.go`, `api/internal/portability/export.go`, `docs/concepts/DATA.md`, `docs/internal/SEAMS.md`, `docs/internal/SECURITY.md`, `.vrooli/service.json`.
+
+### 2026-09-18 — PRD was authored directly, not through the business-health wizard
+
+> **Status 2026-09-22:** still accurate; direct authoring was repeated for the v2.0 redesign (D-025).
+
+**Symptom:** `PRD.md` is conformant and scenario-specific, but it was not produced by the canonical `business-health wizard` path that `docs/START-HERE.md` Gate 1 prescribes. The registry was authored directly from the PRD instead (`vrooli scenario requirements validate nutrition-planner` passes with the `requirements_registry` capability at L3).
+
+**Root cause:** The PRD, requirements registry, concepts, and experience contract were written from the canonical product specification as one deliberate documentation/planning step rather than through the wizard interview. This is a **process divergence, not a product defect**; the resulting PRD validates, carries real `OT-P0/P1/P2` targets, and every target has at least one requirement.
+
+**Workaround:** Treat `PRD.md` and the direct registry as authoritative. Keep them reconciled with `business-health validate scenario nutrition-planner --json` and `vrooli scenario requirements validate nutrition-planner --json`.
+
+**Real fix:** Decide whether direct authoring remains the convention for PRD-spec-driven scenarios or whether to reconcile through `business-health wizard` / `business-health fix preview/apply`; record the decision in `docs/internal/DECISIONS.md`. No registry action is outstanding — the starter `requirements/01-foundation/` module has been removed.
+
+**Owner:** unassigned (next implementation/orientation agent).
+
+**Refs:** `PRD.md`, `requirements/index.json`, `requirements/README.md`, `docs/START-HERE.md` Gates 1–2.
+
+### 2026-09-18 — Historical scaffold orientation gaps
+
+> **Status 2026-11-30:** `make orient` reports 8 of 9 complete, with `design-language` next. The baseline below is retained as historical context.
+
+**Symptom:** The scaffold starts, reports status, and passes the generated lifecycle test (Gate 0 / `scaffold-health`). The following orientation steps remain unsatisfied: `design-language` (the home placeholder and `DESIGN.md` rationale are untouched), `first-real-vertical-slice` (no real product domain), and `example-domain-removed`.
+
+**Root cause:** Documentation work ran ahead of implementation. Replacing the home placeholder and building a real domain are implementation tasks, not doc tasks, and were intentionally not attempted.
+
+**Workaround:** Use `make orient` as the current progress check. Read the documentation set as intent; read the code as the actual, still-scaffold state.
+
+**Real fix:** Complete Gate 5 (design decision / home placeholder) and Gate 6 (first real vertical slice), then Gate 7 (`template-manager detemplate`). Do not flip `docs/manifest.json` maturity values to reflect implementation that does not exist.
+
+**Owner:** unassigned (next implementation agent).
+
+**Refs:** `.vrooli/orientation.json` step ids `scaffold-health`, `design-language`, `first-real-vertical-slice`, `example-domain-removed`, `progress-handoff`; `docs/concepts/EXPERIENCE.md`, `ui/src/pages/DashboardPage.tsx`.
+
+### 2026-09-18 — Historical `notes` example domain
+
+> **Status 2026-11-30:** The current endpoint and CLI registries expose Nutrition Planner domains. The example-domain removal gate is complete in `make orient`. The September redesign plan records the original cleanup.
+
+**Symptom:** The `notes` domain still exists across proto, API, CLI, UI, schema, and docs (fenced with `EXAMPLE-DOMAIN` markers), and its page remains in `experience/index.json`. It carries placeholder data and is not product scope.
+
+**Root cause:** The template ships one worked vertical slice to copy, then delete. It is removed by `template-manager detemplate nutrition-planner` only after a real domain is green (Gate 7), which has not happened.
+
+**Workaround:** Treat every `notes` surface as reference only; do not extend it, and do not let its schema or UI patterns be mistaken for the product's domain model.
+
+**Real fix:** Build the first real product domain beside it, prove that domain green across API/CLI/UI, then run `template-manager detemplate nutrition-planner` and confirm the `example-domain-removed` gate passes.
+
+**Owner:** unassigned (next implementation agent).
+
+**Refs:** `docs/START-HERE.md` Gates 6–7; `docs/concepts/DOMAINS.md`; `docs/concepts/DATA.md`; `experience/index.json`.
+
+### 2026-09-18 — Historical scaffold reference documentation
+
+> **Status 2026-11-30:** The [API reference](../reference/api-endpoints.md) and [CLI reference](../reference/cli-commands.md) describe the current scenario and link to their machine-readable registries. Later documentation checks are recorded in [`PROGRESS.md`](PROGRESS.md).
+
+**Symptom:** `docs/reference/api-endpoints.md` and `docs/reference/cli-commands.md` document the example `notes` domain (correct for the current code) but their headings do not match the `docs/manifest.json` contract (`Notes (CRUD reference)` and `Scenario commands — notes (CRUD reference)`). Those two required headings are therefore unsatisfied.
+
+**Root cause:** The reference docs are generated from the scaffold's example domain, and the manifest's required-heading expectations drifted from the generated heading text. Both are inherited template artifacts, not product decisions.
+
+**Workaround:** Treat the reference docs as accurate to the current code and leave the heading mismatch until the first real domain replaces `notes`.
+
+**Real fix:** Build the first real domain (Gate 6), run `template-manager detemplate`, then regenerate `.vrooli/endpoints.json`, `docs/reference/api-endpoints.md`, and `docs/reference/cli-commands.md` and reconcile their headings with the manifest in one pass.
+
+**Owner:** unassigned (next implementation agent).
+
+**Refs:** `docs/manifest.json` reference section; `docs/reference/api-endpoints.md`; `docs/reference/cli-commands.md`; `docs/START-HERE.md` Gates 6–7.
+
+### 2026-09-18 — Baseline comprehensive test run fails on inherited scaffold debt (docs phase included)
+
+> **Status 2026-09-22: superseded** by the runs in the evidence index of [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md).
+
+**Symptom:** `test-genie execute nutrition-planner` (default preset, 27 phases; run `20260918-145731-c1c08d4f`) returns FAIL. Passing phases include `structure`, `api`, `architecture`, `quality`, `performance`, `business`, `experience`, `tidiness`, `security`, `programs`, `proto`, `branding`, `templates`, `code-facts`, and both code-graph phases. Failing phases: `portability`, `contracts`, `ui-health`, `dependencies`, `docs`, `unit`, `storage`, `workflow`, `measures`, `skill-set`.
+
+**Root cause:** The failures are inherited scaffold/template conditions, not this documentation milestone. Examples: `ui-health` blocks on `standard_shell_ownership` / `standard_component_adoption_contracts` (the home placeholder has not been replaced and the shell has not been configured — intended Gate 5 work); `contracts` on `binding.scalar_bound_to_message`; `storage` on `STORAGE_ACCOUNTABILITY_UNDECLARED`; `unit` on `TEST_MISCONFIGURATION`; `docs` on `broken_command_snippet` in `bas/README.md` and `docs/QUICKSTART.md` plus `broken_marked_ref` in template guides and reference docs; `branding`, `portability`, `dependencies`, `workflow`, `measures`, and `skill-set` carry their own template debt.
+
+**Workaround:** None required for the documentation milestone; none of the failing findings point at `PRD.md`, `requirements/`, `docs/concepts/`, `docs/business/`, `docs/operations/`, `docs/internal/`, or `experience/`. Validate the documentation contract directly with `business-health validate scenario nutrition-planner`, `vrooli scenario requirements validate nutrition-planner`, `experience-manager spec validate nutrition-planner`, and `knowledge-observatory docs audit nutrition-planner`.
+
+**Real fix:** Address each inherited finding as part of the implementation milestones: Gate 5 for ui-health/design, Gate 6 for contracts/storage/unit, and the template-owned reference/snippet debt as the scaffold is replaced. The remaining `docs` reference debt (12 markers in `docs/guides/choosing-ui.md`, `docs/guides/troubleshooting.md`, `docs/reference/cli-commands.md`, `docs/reference/component-library-gaps.md`, and `docs/reference/configuration.md`) is fleet-wide: the `path:` markers resolve at repository root while the auditor resolves them scenario-relative, and mature scenarios carry the same pattern.
+
+**Owner:** unassigned (next implementation agent).
+
+**Refs:** test-genie run `20260918-145731-c1c08d4f`; `docs/START-HERE.md` Gates 5–7; `knowledge-observatory docs audit nutrition-planner --json`.
+
+### 2026-09-22 — Historical audit of the original release blocker
+
+> **Status 2026-11-30:** The anonymous synthetic serving workspace has a saved week, and isolated Chromium runs exercise plan save and reload, groceries, cooking, and stock recovery. Exact-build receipts and the remaining selected-design and integration gates are in [`PROGRESS.md`](PROGRESS.md).
+
+**Symptom (historical audit, 2026-09-22):** Every workspace RPC returned `401 unauthenticated`, the live database had 29 tables and zero rows, a fresh workspace hit profile/plan/swap Internal errors, Today and Week overwrote each other's plan, ~1.1k lines of domain logic were reachable only from tests, and the UI lacked redesign surfaces. This is historical evidence, not a current runtime measurement; the redesign remains incomplete.
+
+**Root cause:** The scenario declares no authentication profile, so no principal reaches the handlers (B1); remaining defects and their statuses are listed in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.2. Earlier progress entries recorded code that compiled and unit-tested, not behaviour that ran.
+
+**Workaround:** None for users. Do not treat the 2026-09-18 "implemented" entries in [`PROGRESS.md`](PROGRESS.md) or the archived plan's "done" phases as evidence (D-035).
+
+**Real fix:** Execute the redesign goal ([`REDESIGN_GOAL.md`](REDESIGN_GOAL.md)) starting with milestone D0 in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §5; delete this entry when D0's exit proof and the redesign's definition of done are recorded in [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md).
+
+**Rung record (`scenario-work-ladder`, 2026-09-22):**
+- **W0 contract** — repaired: `PRD.md` regenerated for the v2.0 redesign against the operator-supplied specification and mockups (D-025). `business-health validate` reports the contract shape clean.
+- **W1 obligations** — repaired in the same change: requirement modules updated and 20–29 added so every operational target has requirements.
+- **W2 evidence** — broken: zero validation refs to real tests; every status is `planned`. This is the rung the redesign goal must raise, surface by surface, through `[REQ:ID]`-tagged tests.
+- **W3 implementation** — broken at the foundation (B1–B14) and absent for most redesign surfaces.
+
+**Owner:** the redesign goal.
+
+**Refs:** [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3; audit of 2026-09-22 summarized there; `api/main.go`, `.vrooli/service.json`, `api/internal/profile/sqlite.go`, `api/internal/planning/`, `ui/src/features/`.
+
+**Owner updates 2026-11-24:** B2 maps missing profiles to `ErrNotFound`; B6 uses the REST diagnostics route; B9 decodes identical JSON list columns independently. The new B9 regression failed before the fix (`active=[]`, `excluded=["shared"]`) and now passes. Focused profile and profile-handler Go suites pass. These close only B2, B6, and B9; the broader redesign remains open and has not been re-audited. See [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.2 and [`PROGRESS.md`](PROGRESS.md).
+
+### 2026-09-22 — Requirements sync promotes ref-less validations from a phase-level pass
+
+**Symptom:** After the comprehensive Test Genie run `20260922-205742-7edb0e18`, 93 requirements became `complete`, 143 validation entries became `implemented`, and six PRD targets were checked, although no test references any requirement and the app does not work.
+
+**Root cause:** test-genie's requirement matcher (`scenarios/test-genie/api/internal/requirements/enrichment/matcher.go`, `matchByPhase`) folds the phase-level `__phase__<phase>` record and every record without a requirement id into the candidates for any validation that declares that phase. The schema makes `phase` mandatory and `ref` optional, so every ref-less validation inherits its phase's overall pass.
+
+**Workaround:** Statuses reverted to `planned` and PRD boxes cleared; auto-sync disabled for every module (D-037).
+
+**Real fix:** test-genie must require per-requirement evidence (a `ref` whose test carries `[REQ:<ID>]`, a manual attestation, or a record naming the requirement) before promoting a validation. Here, re-enable sync per module once its validations carry real refs. Delete this entry when both hold.
+
+**Owner:** test-genie (scenario-qa bug `knw-1790111426711964967`); the redesign goal for the per-module re-enable.
+
+**Refs:** D-037; [`REDESIGN_LEDGER.md`](REDESIGN_LEDGER.md) F-015.
+
+**Update 2026-12-01**. Test Genie's `TestMatcherDoesNotUsePhaseVerdictAsIndividualTestResult` and `TestEnricherHonorsIndexAutoSyncOptOut` passed. The current matcher requires evidence for the individual test. The Nooch index still opts out of automatic promotion. The requirements validator passed and reported that the aggregate snapshot predates the latest unit run. The timer and offline grocery modules point to the scoped regressions that ran for this release.
+
+### 2026-10-22 - Applied public icons are still template placeholders
+
+Operator observed a gray Nooch card on TV. Applied icon-192.png is 591 bytes, SHA256 8a251d975c3484cfc7d6eebb35b2e28360f6f4cdcf18502d2f642b73aad7b602; logo.svg explicitly says Placeholder logo. Running UI serves the same PNG. No approved Nooch mark found in Brand Manager; AppShell uses text wordmark. Portal suppresses explicit template artwork and uses a wordmark card. Owner: nutrition-planner branding through Brand Manager. Apply an approved mark through that owner. The operator chose the existing Nooch wordmark for now in the active conversation. This is a known-owner branding gap, not a native decoding fault.
+## Architecture Drift
+
+Use this section for deferred findings from `architecture-lenses`.
+Do not create a standalone architecture-audit report unless the work is
+a migration handoff with a planned retirement path back into
+`ARCHITECTURE.md`, `SEAMS.md`, or this file.
+
+| Area | Drift | Maturity Impact | Real Fix |
+|---|---|---|---|
+| Documentation and implementation | The September baseline remains in the [redesign plan](REDESIGN_PLAN.md). Current behavior and build evidence are recorded in the [progress log](PROGRESS.md). | Acceptance depends on the recorded scope and serving artifact of each run. | Link remaining gaps to a current failed or incomplete gate. |
+| Selected designs | The December 1 serving receipts show the first full day above phone navigation in Week Nutrition and Time & cost at 320, 360 and 390 px. The progress log records the evidence and remaining state-specific gaps. | Full selected-state acceptance remains open. | Follow the [visual acceptance contract](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for each remaining state and appearance. |
+| Experience evidence | The runtime journeys use synthetic workspaces. Comprehensive run `20261201-061811-6b9b5c89` returned an authenticated Browser Automation Studio account requirement for all seven workflows. | Scope-specific mounted receipts establish the covered journeys. The formal provider phase remains open. | Qualify the managed phase with its supported account and bind requirement evidence per journey. |
+
+### Comprehensive certification findings from December 1
+
+Test Genie run `20261201-061811-6b9b5c89` passed unit, storage, portability, performance, business and experience-contract. The terminal verdict is `FAIL`. The phase receipt distinguishes failed, unavailable, skipped, and not-evaluated evidence. Use the Test Genie run ID for the original receipts and `/tmp/nooch-release-gates/acceptance-crosswalk.md` for case-level coverage.
+
+- Documentation reported 198 frozen research or approved design reference findings. Active documentation repairs passed the separate link, heading, and CLI checks. The provider still scans the archival paths. A provenance-aware review needs to keep the live visual acceptance index in scope. [Documentation triage](/tmp/nooch-release-gates/docs-repair/REPORT.md)
+- The security recheck eliminated the active planner finding. Thirty candidate secret detections in the frozen design snapshot and one deterministic random-number finding in an ignored historical research capture remain. The source material needs review by its owner before any redacted replacement or retention decision. [Redacted security evidence](/tmp/nooch-release-gates/security-repair/REPORT.md)
+- Corrected Calendar and Artwork REST payload declarations removed three protobuf errors. Three protobuf placement findings concern already published V1 names. `PreparedCoverageGroup` belongs in a shared domain at a compatible versioned boundary. The Catalog and curated recipe types expose their existing domain owners. [Protobuf compatibility findings](/tmp/nooch-release-gates/proto-repair/REPORT.md)
+- Program Runtime's empty portfolio aggregate returned a nullable sum. The owner query now returns zero counts and the mounted provider passed Nooch validation. The live provider still needs the repaired build. [Program Runtime repair](/tmp/nooch-release-gates/programs-repair/REPORT.md)
+- The comprehensive catalog admitted the Landing Page Business Suite Stripe phase for Nooch. Its receipt reported 12 test catalog verification reads, zero catalog changes, and unknown payment outcomes. The owner descriptor and service now enforce phase scope in source. The existing running Test Genie loaded the earlier descriptor. [Redacted phase receipt](/tmp/nooch-release-gates/stripe-nonowner-receipt.json) · [Source applicability regression](/tmp/nooch-release-gates/stripe-descriptor-tests.log)
+
+### Refreshed comprehensive validation — 2026-12-01
+
+Fresh Test Genie run `20261201-122050-8a72b944` used the current 30-phase catalog after the Test Genie lifecycle refresh. **23 passed, four failed, one skipped, and two were not evaluated.** Unit, dependencies, quality, docs, performance, business, experience-contract, storage, programs, proto, AI conformance, branding, and the other local gates passed. The LPBS Stripe phase was correctly `not_applicable` for Nooch.
+
+- `workflow` failed seven BAS cases because workflow execution requires an authenticated BAS account. The execution receipt is `effbc2ab-b882-4a8a-abda-5b0f8cbd57ee`; no account was added or configured.
+- `security` remains failed with 30 redacted Gitleaks matches in the preserved, hash-pinned `docs/reference/selected-2026-10-03/selected-dossier-native-snapshot.json:1`, 12 advisory warnings, and 184 informational findings. Current Gosec code findings are cleared, including those inside retained source archives. Gitleaks scanning remains active. Do not rewrite the pinned snapshot without its owner’s disposition.
+- `channel-conformance` and `launch-video-media` are provider-unavailable. `experience` and `credential-leak-proof` are not evaluated because runtime evidence depends on BAS. Static UI health now has zero errors for the repaired API-base resolver and Week Prep shell findings; its full run records 155 warnings and 174 infos.
+- Architecture was skipped. The refreshed run’s exact terminal summary is retained at `/tmp/nooch-final2-findings.json`; per-phase artifacts remain cataloged by run ID.
+
+The targeted changes and current run are recorded in [`PROGRESS.md`](PROGRESS.md). No Nooch server restart, deployment, public/demo database mutation, provider installation, or provider configuration occurred. The selected visual matrix, production artwork, personal timed baseline, and required provider receipts remain open.
+
+
+### 2026-12-01 — Cooking timers across tabs and reconnects
+
+Two tabs announced one untouched deadline. Pausing, resetting, or dismissing a timer in one tab left the second tab counting toward the old deadline. Its dismissal returned HTTP 409 and preserved the authoritative revision. After reconnect and focus, the second tab made no session read during the 2.5-second observation and still showed the stale elapsed state. Reload restored the saved timer. The failed offline Pause was never replayed.
+
+Qualification requires an authoritative refresh across tabs and on reconnect, a single in-app expiry announcement for a deadline, and explicit recovery from a stale action. The six-case reproducer used the December 1 UI candidate and the previous serving API in disposable SQLite. Evidence is in `/tmp/nooch-timer-recovery/REPORT.md` and Vrooli Memory observations `669f50ab-b056-4a8f-b1de-e0085c966a96` and `5a9569b8-8bd4-471e-a064-1ca5be5ea256`.
+
+The December 1 serving build repaired the illustrated failures. Nine disposable Chromium runs verified one durable expiry and announcement, sibling timer changes, stale-write refresh, unchanged-base offline replay, changed-base review, and clock-jump recovery. The running UI and API hashes are in [the progress log](PROGRESS.md). Browser evidence and the clock policy are in `/tmp/nooch-offline-shopping/REPORT.md` and [`FLOWS.md`](../concepts/FLOWS.md).
+
+## Current-state clarification
+
+The superseded 2026-09-18 scaffold implementation entry was retired on 2026-11-24 because its status already pointed to the fuller 2026-09-22 audit above. Its historical state remains in `PROGRESS.md` and `REDESIGN_PLAN.md` §3; this does not close the redesign entry.
+
+### 2026-09-18 — Historical scaffold entries require supersession context
+
+**Symptom:** Earlier entries in this file state that implementation had not started and that the notes example remained present. Those statements describe the documentation handoff state, not the current worktree.
+
+**Root cause:** The implementation progressed substantially after the entries were authored, but the persistent problem register intentionally keeps historical entries unchanged.
+
+**Workaround:** Read the current code, `PROGRESS.md`, and the active plan evidence as authoritative for present implementation state.
+
+**Real fix:** Retire or annotate historical entries when the scenario’s documentation lifecycle permits a consolidated problem-register cleanup; do not use them as current product claims.
+
+**Update 2026-09-22:** Superseded by the 2026-09-22 entry above; the active Plan Manager execution referenced below belonged to a plan that is now archived (D-026).
+
+**Owner:** nutrition-planner implementation
+
+**Refs:** `PROGRESS.md`, active Plan Manager execution `27e8a38e-18d9-47c4-9bd9-d5925c91c002`.
+
+## Cross-references
+
+- [`PROGRESS.md`](PROGRESS.md) — lifecycle log (forward-looking)
+- [`DECISIONS.md`](DECISIONS.md) — durable decisions and tradeoffs
+- [`SEAMS.md`](SEAMS.md) — boundary registry (load-bearing for tests)
+- [`TESTING.md`](TESTING.md) — test patterns
+- [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — generic-template issues
+- [`../reference/product-specification.md`](../reference/product-specification.md) — canonical product/implementation specification
+
+
+## Work ladder — 2026-10-13 startup reconciliation
+
+- Rung: W3, localized startup defect with established expected behavior. Existing populated databases must reach declared additive schema without data loss before API startup records its native schema version.
+- Evidence: extended `TestInitializeDatabaseUpgradesPopulatedPredecessorAndReopensIdempotently` reproduced startup refusal for six inventory evidence columns and three profile equipment columns on a populated predecessor. The failure was in `internal/modules/registry.go`'s read-only `VerifyDeclaredColumns`, before repository-local repairs could run; the earlier Claude report's `database/system.go` path was imprecise.
+- Repair: native bootstrap now calls the existing shared `api-core/database.ReconcileDeclaredColumns` after native plan migration and before recording `PRAGMA user_version`. Domain schema declarations remain the authority; no new migration engine or domain-column list was added. The shared substrate refuses unsafe additions and preserves its read-only verification API.
+- Verified: Proto `make verify-committed-gen` passed. Both native initialization regressions passed; the predecessor test verifies inventory amount, profile revision/appliances/draft, plan and recipe history, declared defaults, repeat initialization and on-disk reopening. Shared additive repair, read-only verification, unaddable-column refusal and constraint-string tests passed (four selected tests plus subcases).
+- Scenario phases: run `20261013-182448-2ab26407` completed at 2026-10-13T18:26:31Z, unit PASS / storage FAIL. Nine storage errors and three warnings remain; full evidence is in `docs/internal/delivery-operations/2026-10-12/sources/execution-evidence/2026-10-13/nooch-unit-storage-findings.json`. No certification or destructive browser workflow is authorized by this failed gate.
+- Remaining: storage qualification, qualified serving adoption, existing-owner acknowledgment and original-consumer startup recovery. Product E30, connected identity, exact-build selected-design/visual and backup–upgrade–restore acceptance remain separate.
+- Tracking: scenario-qa `knw-1791815963552476308`; owner feedback `SUP-FOLLOWUP-20261013`. This is source/test qualification, not whole-product acceptance.
+- Guidance discrepancy: storage-steer §5 still describes EnsureSchemas as incapable of additive column repair; the current shared owner implementation explicitly provides additive reconciliation. This repair reuses that substrate and introduces no schema changes, credentials, destructive operations or one-off product-data migration.
+
+- Storage-validator tracking: `knw-1791916274834471865` (qualified split-bootstrap recognition); original startup defect `knw-1791815963552476308` has source/test repair but no serving closure.
+
+
+### 2026-10-13T23:21:28.406231+00:00 — startup/storage repair qualification update
+
+The earlier unit PASS/storage FAIL is preserved as historical evidence. Shared analyzer defects have now been repaired without modifying the Nooch query code or suppressing safety gates: checked Close initializers and the qualified split bootstrap are recognized. Source package regressions and storage-manager unit run `20261013-231238-5ce819c4` pass; the supported detector restart is healthy; live validation reports zero errors and two startup raw-handle warnings. Nooch storage run `20261013-231714-b3c867ad` passes. Remaining: acknowledge and qualify Nooch's repaired API build through the existing owner, then finish E30/connected/exact-build visual/restore acceptance. Product acceptance and native team continuation are not inferred from this repair.
+
+Final adversarial tightening: return-before-reconciliation and pool rebinding regressions also pass; final storage-manager unit run `20261013-232826-4ca9559f` PASS, final deployed detector build `c878fd39…` healthy and live Nooch validation still has zero errors/two warnings. Summary: `docs/internal/delivery-operations/2026-10-12/sources/execution-evidence/2026-10-13/storage-repair-final-summary.json`.
+
+
+### Instruction conflict — plan execution — 2026-12-01
+
+The repository's `implementation-plan-execution` skill requires Plan Manager reads, execution logs, and boundary extensions. Nutrition Planner's active redesign plan §10 explicitly prohibits Plan Manager, and the operator's standing constraint repeats that prohibition. The more specific project authorization governs this work; no Plan Manager command was run. This is an unresolved skill/workflow conflict, not a product finding. Follow the active Nooch prohibition until its owner changes it.

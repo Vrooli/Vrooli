@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.hosted;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/hosted;hosted_v1";
+
+// Hosted speech operation lifecycle and runtime options for Audio Tools callers.
+// @stability beta
+
+service HostedSpeechService {
+  // CancelBatch requests cancellation through the owner of a hosted speech operation.
+  rpc CancelBatch(CancelBatchRequest) returns (CancelBatchResponse);
+
+  // GetOptions reports runtime-known hosted speech routes for an authenticated caller.
+  rpc GetOptions(GetOptionsRequest) returns (GetOptionsResponse);
+}
+
+// HostedSpeechFeature selects the hosted route that owns the operation.
+enum HostedSpeechFeature {
+  HOSTED_SPEECH_FEATURE_UNSPECIFIED = 0;
+  HOSTED_SPEECH_FEATURE_TRANSCRIPTION = 1;
+  HOSTED_SPEECH_FEATURE_PRESET_SYNTHESIS = 2;
+}
+
+message CancelBatchRequest {
+  // Hosted route that accepted the operation.
+  HostedSpeechFeature feature = 1;
+
+  // Operation ID supplied when the hosted request was created.
+  string operation_id = 2;
+}
+
+message CancelBatchResponse {}
+
+message GetOptionsRequest {}
+
+message GetOptionsResponse {
+  // Whether the runtime has a hosted transcription route configured.
+  bool transcription_available = 1;
+
+  // Hosted preset voice IDs declared by the runtime.
+  repeated string preset_voice_ids = 2;
+}

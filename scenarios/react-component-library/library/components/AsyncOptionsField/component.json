@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "forms.async-options-field",
+  "deprecatedVersions": [
+    "1.0.3",
+    "1.0.5",
+    "1.0.4",
+    "1.0.6",
+    "1.0.7",
+    "1.0.0"
+  ],
+  "description": "The reusable controller for remote choices with query debouncing, cancellation, caching, pagination, error handling, retry, and stale-result protection.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "AsyncOptionsField",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.5",
+    "1.0.3",
+    "1.0.4",
+    "1.0.6",
+    "1.0.7",
+    "1.0.0",
+    "1.0.8",
+    "1.0.11",
+    "1.0.9"
+  ],
+  "latest": "1.0.15",
+  "libraryId": "react-component-library:AsyncOptionsField",
+  "tags": []
+}

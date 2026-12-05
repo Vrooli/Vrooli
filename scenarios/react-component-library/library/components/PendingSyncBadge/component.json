@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "monetization.pending-sync-badge",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4"
+  ],
+  "description": "A concise live status for pending account synchronization.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "PendingSyncBadge",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4"
+  ],
+  "latest": "1.0.7",
+  "libraryId": "react-component-library:PendingSyncBadge",
+  "tags": []
+}

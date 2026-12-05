@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "scenario": "decentralized-deploy",
+  "input_digest": "sha256:f51e32ceed291db9e929e05290090d41d7346540b289eff20d3beae8d3cf0203",
+  "input_files": [
+    "schemas/decentralized-deploy/v1/deployment/deployment.proto",
+    "schemas/decentralized-deploy/v1/notes/attachments.proto",
+    "schemas/decentralized-deploy/v1/notes/notes.proto",
+    "schemas/decentralized-deploy/v1/shared/errors.proto",
+    "schemas/decentralized-deploy/v1/shared/health.proto",
+    "schemas/measures/v1/measures.proto",
+    "vendor/protovalidate/buf/validate/validate.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/decentralized-deploy/v1/deployment/deployment.pb.go": "sha256:9ce56899f3a33252c5d9ebbaf0eef671b60306b4ded3bc7a808a2807416e2702",
+    "gen/go/decentralized-deploy/v1/deployment/deployment_v1connect/deployment.connect.go": "sha256:e50fc60088233e3bd895d226862e0cd78c8a19ae442c4fcf0b1e3ee7190a7c1b",
+    "gen/go/decentralized-deploy/v1/notes/attachments.pb.go": "sha256:5fe5c695a446f6ee9afb551b651391b1564f33cf2212f78610bbbb2f77c21377",
+    "gen/go/decentralized-deploy/v1/notes/notes.pb.go": "sha256:16610533d6e298b7c60358b87842e48affa434ccaaf2c3b590eadf0f52bfaf84",
+    "gen/go/decentralized-deploy/v1/notes/notes_v1connect/notes.connect.go": "sha256:c616cc7ab6f57a17ad47f95cedbc1491aa69b21f1e51cb63ce424a00b078aa74",
+    "gen/go/decentralized-deploy/v1/shared/errors.pb.go": "sha256:3ec9d33f98e27d854f4a28fd103df692a31b9420d549858f022c2d91ca3067b5",
+    "gen/go/decentralized-deploy/v1/shared/health.pb.go": "sha256:0e461fff487529bfdb05ce0fae08f6c20da653c662c8706b56525b7d750356ea",
+    "gen/python/decentralized_deploy/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/decentralized_deploy/v1/deployment/deployment_pb2.py": "sha256:6ed52eeff89240695686729d1469b03844bf45c269d8821d491fcd2776a7a483",
+    "gen/python/decentralized_deploy/v1/deployment/deployment_pb2.pyi": "sha256:1d814bb3fa1b577fcee21f4a6958ac5aa4b59e12a18e3c886590555e2b2a6ab6",
+    "gen/python/decentralized_deploy/v1/deployment/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/decentralized_deploy/v1/notes/attachments_pb2.py": "sha256:81a6f748448aad94462d94cf81703a7762afab787d68be0bf3efba8f27cf0e2f",
+    "gen/python/decentralized_deploy/v1/notes/attachments_pb2.pyi": "sha256:5594188beec26dac8bb0ab7d1ece27e28d425bc57b7544c9e509610cbb5e37fa",
+    "gen/python/decentralized_deploy/v1/notes/notes_pb2.py": "sha256:e7b64f62b452276f8e021f842ec0b04ebbddf9e5ee23edea4643f53910a64620",
+    "gen/python/decentralized_deploy/v1/notes/notes_pb2.pyi": "sha256:359aac5d47799ae41e88608988e03caee63bd56ec270e6b9959e4bcd3b139386",
+    "gen/python/decentralized_deploy/v1/notes/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/decentralized_deploy/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/decentralized_deploy/v1/shared/errors_pb2.py": "sha256:9ab81c6ca304ab8861bda455fab12abf254c5196a80fb9adb81cd8304464eed0",
+    "gen/python/decentralized_deploy/v1/shared/errors_pb2.pyi": "sha256:4fab4b85533131b72b50e57a69d84a6878a0c10aa64e5b6791a598b7b9716dd1",
+    "gen/python/decentralized_deploy/v1/shared/health_pb2.py": "sha256:4597433e12ef619cfa59c9e4636a0ebeb561d4c69db0ba620432a78f3fa835f2",
+    "gen/python/decentralized_deploy/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
+    "gen/python/decentralized_deploy/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/decentralized-deploy/v1/deployment/deployment_pb.ts": "sha256:b013061de12999177c35c5e51a9197f798c8c092371fea0c1f2ad46d6bec78d0",
+    "gen/typescript/decentralized-deploy/v1/notes/attachments_pb.ts": "sha256:43f18c42b4f98a3d3eeab2dee8f0b0f2dd7dcf7d83a13044bb56dd4c98dd8940",
+    "gen/typescript/decentralized-deploy/v1/notes/notes_pb.ts": "sha256:ea579fa594cd48d8c3f2f242504275a1319c8d9aa38bc442a04269c9fbcba0db",
+    "gen/typescript/decentralized-deploy/v1/shared/errors_pb.ts": "sha256:d4d312cda9d6dd52f4585cd138d9fe605be3cfad948f855ab1d6c4f4fa5d34b9",
+    "gen/typescript/decentralized-deploy/v1/shared/health_pb.ts": "sha256:c24ff174db6b3f741c7265fc85b8648cf7be0948d64c5ba71114af51f86fb44c",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
+  }
+}

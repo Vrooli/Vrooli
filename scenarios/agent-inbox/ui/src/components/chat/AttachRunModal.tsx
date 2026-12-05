@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link2, Loader2, AlertCircle, RefreshCw, ArrowLeft } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "../ui/dialog";
-import { Button } from "../ui/button";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
 import type { AgentEvent, AgentRunSummary } from "../../lib/api";
 import { listAgentRuns, getRunEvents } from "../../lib/api";
 import { AgentEventList } from "./agent/AgentEventList";
@@ -67,13 +67,13 @@ export function AttachRunModal({
       setSelectedRun(null);
       setPreviewEvents([]);
       setPreviewError(null);
-      fetchRuns(statusFilter);
+      void fetchRuns(statusFilter);
     }
   }, [isOpen, statusFilter, fetchRuns]);
 
   useEffect(() => {
     if (selectedRun) {
-      fetchPreview(selectedRun.run_id);
+      void fetchPreview(selectedRun.run_id);
     }
   }, [selectedRun, fetchPreview]);
 
@@ -84,22 +84,36 @@ export function AttachRunModal({
   };
 
   return (
-    <Dialog open={isOpen} onClose={onClose} className="max-w-lg max-h-[80vh]">
-      <DialogHeader onClose={onClose}>
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-blue-500/10">
+    <ResponsiveDialog
+      open={isOpen}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title={(
+        <span className="flex items-center gap-3">
+          <span className="p-2 rounded-lg bg-blue-500/10">
             <Link2 className="h-5 w-5 text-blue-400" />
-          </div>
-          <div>
-            <span className="text-lg font-semibold text-white">Attach to Run</span>
-            <p className="text-sm text-slate-400 font-normal">
+          </span>
+          <span>
+            <span className="block text-lg font-semibold text-white">Attach to Run</span>
+            <span className="block text-sm text-slate-400 font-normal">
               {selectedRun ? "Preview run before attaching" : "Select an existing agent-manager run"}
-            </p>
-          </div>
-        </div>
-      </DialogHeader>
+            </span>
+          </span>
+        </span>
+      )}
+      ariaLabel="Attach to Run"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="attach-run-dialog"
+      panelClassName="max-w-lg max-h-[80vh]"
+      contentClassName="space-y-3 min-h-0 p-4"
+      footer={<OverlayActionBar actions={[
+        { id: "attach", label: isLoading ? "Attaching..." : "Attach", onSelect: () => { if (selectedRun) onAttach(selectedRun); }, disabled: isLoading || !selectedRun, primary: true },
+        { id: "cancel", label: "Cancel", onSelect: onClose, disabled: isLoading },
+      ]} />}
+    >
 
-      <DialogBody className="space-y-3 min-h-0">
+      <div className="space-y-3 min-h-0">
         {selectedRun ? (
           <>
             <div className="space-y-2">
@@ -155,7 +169,7 @@ export function AttachRunModal({
               </select>
               <button
                 type="button"
-                onClick={() => fetchRuns(statusFilter)}
+                onClick={() => { void fetchRuns(statusFilter); }}
                 disabled={isFetching}
                 className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
                 title="Refresh"
@@ -185,15 +199,8 @@ export function AttachRunModal({
             </div>
           </>
         )}
-      </DialogBody>
-
-      <DialogFooter>
-        <Button variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</Button>
-        <Button onClick={() => selectedRun && onAttach(selectedRun)} disabled={isLoading || !selectedRun}>
-          {isLoading ? "Attaching..." : "Attach"}
-        </Button>
-      </DialogFooter>
-    </Dialog>
+      </div>
+    </ResponsiveDialog>
   );
 }
 

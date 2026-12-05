@@ -2,6 +2,7 @@ package enrichment
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -43,130 +44,67 @@ func TestMatcher_FindBestMatch_NilInputs(t *testing.T) {
 	}
 }
 
-func TestMatcher_FindBestMatch_ByRef(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LivePassed,
-		Phase:         "unit",
-		SourcePath:    "src/components/Button.test.ts",
-		UpdatedAt:     time.Now(),
-	})
-
-	val := &types.Validation{
-		Type: types.ValTypeTest,
-		Ref:  "src/components/Button.test.ts",
+func TestMatcher_FindBestMatchUsesDeclaredLocator(t *testing.T) {
+	tests := []struct {
+		name              string
+		validation        types.Validation
+		record            types.EvidenceRecord
+		wantRequirementID string
+		wantStatus        types.LiveStatus
+		wantPhase         string
+		wantSourcePath    string
+		wantMetadata      map[string]any
+	}{
+		{
+			name:              "exact validation reference",
+			validation:        types.Validation{Type: types.ValTypeTest, Phase: "unit", Ref: "src/components/Button.test.ts"},
+			record:            types.EvidenceRecord{RequirementID: "REQ-OTHER", Status: types.LivePassed, Phase: "unit", SourcePath: "src/components/Button.test.ts"},
+			wantRequirementID: "REQ-OTHER", wantStatus: types.LivePassed, wantPhase: "unit", wantSourcePath: "src/components/Button.test.ts",
+		},
+		{
+			name:              "normalized validation reference",
+			validation:        types.Validation{Type: types.ValTypeTest, Phase: "unit", Ref: "src/components/Button.test.ts"},
+			record:            types.EvidenceRecord{RequirementID: "REQ-OTHER", Status: types.LiveFailed, Phase: "unit", SourcePath: "./src/components/Button.test.ts"},
+			wantRequirementID: "REQ-OTHER", wantStatus: types.LiveFailed, wantPhase: "unit", wantSourcePath: "./src/components/Button.test.ts",
+		},
+		{
+			name:              "workflow identity",
+			validation:        types.Validation{Type: types.ValTypeAutomation, WorkflowID: "user-login"},
+			record:            types.EvidenceRecord{RequirementID: "REQ-OTHER", Status: types.LivePassed, Phase: "playbooks", SourcePath: "bas/cases/user-login.json", Metadata: map[string]any{"workflow_id": "user-login"}},
+			wantRequirementID: "REQ-OTHER", wantStatus: types.LivePassed, wantPhase: "playbooks", wantSourcePath: "bas/cases/user-login.json",
+			wantMetadata: map[string]any{"workflow_id": "user-login"},
+		},
+		{
+			name:              "phase identity",
+			validation:        types.Validation{Type: types.ValTypeTest, Phase: "integration"},
+			record:            types.EvidenceRecord{RequirementID: "REQ-001", Status: types.LiveSkipped, Phase: "integration", SourcePath: "api/integration.test.ts"},
+			wantRequirementID: "REQ-001", wantStatus: types.LiveSkipped, wantPhase: "integration", wantSourcePath: "api/integration.test.ts",
+		},
+		{
+			name:              "requirement identity for automation",
+			validation:        types.Validation{Type: types.ValTypeAutomation},
+			record:            types.EvidenceRecord{RequirementID: "REQ-001", Status: types.LivePassed, Phase: "playbooks", SourcePath: "bas/cases/user-login.json"},
+			wantRequirementID: "REQ-001", wantStatus: types.LivePassed, wantPhase: "playbooks", wantSourcePath: "bas/cases/user-login.json",
+		},
 	}
 
-	result := m.FindBestMatch(val, "REQ-001", evidence)
-
-	if result == nil {
-		t.Fatal("expected non-nil result")
-	}
-	if result.Status != types.LivePassed {
-		t.Errorf("expected status passed, got: %s", result.Status)
-	}
-}
-
-func TestMatcher_FindBestMatch_ByRefNormalized(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LiveFailed,
-		Phase:         "unit",
-		SourcePath:    "./src/components/Button.test.ts",
-	})
-
-	// Validation ref without leading ./
-	val := &types.Validation{
-		Type: types.ValTypeTest,
-		Ref:  "src/components/Button.test.ts",
-	}
-
-	result := m.FindBestMatch(val, "REQ-001", evidence)
-
-	if result == nil {
-		t.Fatal("expected match with normalized path")
-	}
-	if result.Status != types.LiveFailed {
-		t.Errorf("expected status failed, got: %s", result.Status)
-	}
-}
-
-func TestMatcher_FindBestMatch_ByWorkflowID(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LivePassed,
-		Phase:         "playbooks",
-		SourcePath:    "bas/cases/user-login.json",
-		Metadata:      map[string]any{"workflow_id": "user-login"},
-	})
-
-	val := &types.Validation{
-		Type:       types.ValTypeAutomation,
-		WorkflowID: "user-login",
-	}
-
-	result := m.FindBestMatch(val, "REQ-001", evidence)
-
-	if result == nil {
-		t.Fatal("expected match by workflow ID")
-	}
-	if result.Status != types.LivePassed {
-		t.Errorf("expected status passed, got: %s", result.Status)
-	}
-}
-
-func TestMatcher_FindBestMatch_ByPhase(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LiveSkipped,
-		Phase:         "integration",
-	})
-
-	val := &types.Validation{
-		Type:  types.ValTypeTest,
-		Phase: "integration",
-	}
-
-	result := m.FindBestMatch(val, "REQ-001", evidence)
-
-	if result == nil {
-		t.Fatal("expected match by phase")
-	}
-	if result.Status != types.LiveSkipped {
-		t.Errorf("expected status skipped, got: %s", result.Status)
-	}
-}
-
-func TestMatcher_FindBestMatch_ByRequirementID(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LivePassed,
-		Phase:         "unit",
-	})
-
-	val := &types.Validation{
-		Type: types.ValTypeTest,
-	}
-
-	result := m.FindBestMatch(val, "REQ-001", evidence)
-
-	if result == nil {
-		t.Fatal("expected match by requirement ID")
+	matcher := NewMatcher()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			evidence := types.NewEvidenceBundle()
+			evidence.PhaseResults.Add(tt.record)
+			got := matcher.FindBestMatch(&tt.validation, "REQ-001", evidence)
+			if got == nil {
+				t.Fatal("expected matching evidence")
+			}
+			want := types.EvidenceRecord{
+				RequirementID: tt.wantRequirementID, Status: tt.wantStatus, Phase: tt.wantPhase,
+				SourcePath: tt.wantSourcePath, Metadata: tt.wantMetadata,
+			}
+			if !reflect.DeepEqual(*got, want) {
+				t.Fatalf("match = %#v, want %#v", *got, want)
+			}
+		})
 	}
 }
 
@@ -196,6 +134,39 @@ func TestMatcher_FindBestMatch_ManualValidation(t *testing.T) {
 	}
 	if result.Evidence != "Manually verified" {
 		t.Errorf("expected evidence notes, got: %s", result.Evidence)
+	}
+}
+
+func TestMatcher_ManualValidationRequiresExplicitManualEvidence(t *testing.T) {
+	m := NewMatcher()
+	evidence := types.NewEvidenceBundle()
+	evidence.PhaseResults.Add(types.EvidenceRecord{
+		RequirementID: "REQ-MANUAL",
+		Status:        types.LivePassed,
+		Phase:         "api",
+		SourcePath:    "api/internal/handlers/handlers_test.go::TestCheckConflictsSuccess",
+	})
+	val := &types.Validation{
+		Type:  types.ValTypeManual,
+		Phase: "api",
+		Ref:   "api/internal/handlers/handlers_test.go::TestCheckConflictsSuccess",
+	}
+
+	if match := m.FindBestMatch(val, "REQ-MANUAL", evidence); match != nil {
+		t.Fatalf("test execution promoted a manual attestation: %+v", match)
+	}
+
+	evidence.ManualValidations = types.NewManualManifest("")
+	evidence.ManualValidations.Add(types.ManualValidation{
+		RequirementID: "REQ-MANUAL",
+		Status:        "passed",
+		ValidatedAt:   time.Now(),
+		ValidatedBy:   "operator",
+		Notes:         "Reviewed the operator-visible behavior",
+	})
+	match := m.FindBestMatch(val, "REQ-MANUAL", evidence)
+	if match == nil || match.Phase != "manual" || match.Status != types.LivePassed {
+		t.Fatalf("explicit manual attestation was not accepted: %+v", match)
 	}
 }
 
@@ -246,7 +217,7 @@ func TestMatcher_FindBestMatch_SelectsBestByPriority(t *testing.T) {
 	})
 
 	val := &types.Validation{
-		Type: types.ValTypeTest,
+		Type: types.ValTypeAutomation,
 	}
 
 	result := m.FindBestMatch(val, "REQ-001", evidence)
@@ -286,7 +257,7 @@ func TestMatcher_FindBestMatch_SelectsMoreRecentForSamePriority(t *testing.T) {
 	})
 
 	val := &types.Validation{
-		Type: types.ValTypeTest,
+		Type: types.ValTypeAutomation,
 	}
 
 	result := m.FindBestMatch(val, "REQ-001", evidence)
@@ -309,73 +280,63 @@ func TestMatcher_FindDirectEvidence_NilEvidence(t *testing.T) {
 	}
 }
 
-func TestMatcher_FindDirectEvidence_FromPhaseResults(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LivePassed,
-		Phase:         "unit",
-	})
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-001",
-		Status:        types.LiveFailed,
-		Phase:         "integration",
-	})
-	evidence.PhaseResults.Add(types.EvidenceRecord{
-		RequirementID: "REQ-002",
-		Status:        types.LivePassed,
-		Phase:         "unit",
-	})
-
-	result := m.FindDirectEvidence("REQ-001", evidence)
-
-	if len(result) != 2 {
-		t.Errorf("expected 2 evidence records, got: %d", len(result))
+func TestMatcher_FindDirectEvidencePreservesEvidenceBySource(t *testing.T) {
+	validatedAt := time.Date(2026, time.November, 27, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name     string
+		populate func(*types.EvidenceBundle)
+		want     []types.EvidenceRecord
+	}{
+		{
+			name: "phase results",
+			populate: func(evidence *types.EvidenceBundle) {
+				evidence.PhaseResults.Add(types.EvidenceRecord{RequirementID: "REQ-001", Status: types.LivePassed, Phase: "unit"})
+				evidence.PhaseResults.Add(types.EvidenceRecord{RequirementID: "REQ-001", Status: types.LiveFailed, Phase: "integration"})
+				evidence.PhaseResults.Add(types.EvidenceRecord{RequirementID: "REQ-002", Status: types.LivePassed, Phase: "unit"})
+			},
+			want: []types.EvidenceRecord{
+				{RequirementID: "REQ-001", Status: types.LivePassed, Phase: "unit"},
+				{RequirementID: "REQ-001", Status: types.LiveFailed, Phase: "integration"},
+			},
+		},
+		{
+			name: "vitest results",
+			populate: func(evidence *types.EvidenceBundle) {
+				evidence.VitestEvidence["REQ-001"] = []types.VitestResult{
+					{FilePath: "test1.test.ts", Status: "passed"},
+					{FilePath: "test2.test.ts", Status: "failed"},
+				}
+			},
+			want: []types.EvidenceRecord{
+				{RequirementID: "REQ-001", Status: types.LivePassed, Phase: "unit", SourcePath: "test1.test.ts"},
+				{RequirementID: "REQ-001", Status: types.LiveFailed, Phase: "unit", SourcePath: "test2.test.ts"},
+			},
+		},
+		{
+			name: "manual validations",
+			populate: func(evidence *types.EvidenceBundle) {
+				evidence.ManualValidations = types.NewManualManifest("")
+				evidence.ManualValidations.Add(types.ManualValidation{
+					RequirementID: "REQ-001", Status: "passed", ValidatedAt: validatedAt, Notes: "Manually verified",
+				})
+			},
+			want: []types.EvidenceRecord{{
+				RequirementID: "REQ-001", Status: types.LivePassed, Phase: "manual",
+				Evidence: "Manually verified", UpdatedAt: validatedAt,
+			}},
+		},
 	}
-}
 
-func TestMatcher_FindDirectEvidence_FromVitestEvidence(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.VitestEvidence["REQ-001"] = []types.VitestResult{
-		{FilePath: "test1.test.ts", Status: "passed"},
-		{FilePath: "test2.test.ts", Status: "passed"},
-	}
-
-	result := m.FindDirectEvidence("REQ-001", evidence)
-
-	if len(result) != 2 {
-		t.Errorf("expected 2 evidence records, got: %d", len(result))
-	}
-	for _, r := range result {
-		if r.Phase != "unit" {
-			t.Errorf("expected phase 'unit' for vitest evidence, got: %s", r.Phase)
-		}
-	}
-}
-
-func TestMatcher_FindDirectEvidence_FromManualValidations(t *testing.T) {
-	m := NewMatcher()
-
-	evidence := types.NewEvidenceBundle()
-	evidence.ManualValidations = types.NewManualManifest("")
-	evidence.ManualValidations.Add(types.ManualValidation{
-		RequirementID: "REQ-001",
-		Status:        "passed",
-		ValidatedAt:   time.Now(),
-		Notes:         "Manually verified",
-	})
-
-	result := m.FindDirectEvidence("REQ-001", evidence)
-
-	if len(result) != 1 {
-		t.Errorf("expected 1 evidence record, got: %d", len(result))
-	}
-	if result[0].Phase != "manual" {
-		t.Errorf("expected phase 'manual', got: %s", result[0].Phase)
+	matcher := NewMatcher()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			evidence := types.NewEvidenceBundle()
+			tt.populate(evidence)
+			got := matcher.FindDirectEvidence("REQ-001", evidence)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("FindDirectEvidence() = %#v, want %#v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -432,8 +393,9 @@ func TestPathContains(t *testing.T) {
 		{"/src/components/Button.test.ts", "Button.test.ts", true},
 		{"/src/components/Button.test.ts", "components/Button.test.ts", true},
 		{"/src/components/Button.test.ts", "other.test.ts", false},
+		{"other/validator_test.go", "pkg/a/validator_test.go", false},
 		{"./src/Button.test.ts", "src/Button.test.ts", true},
-		{"", "", true},
+		{"", "", false},
 	}
 
 	for _, tt := range tests {
@@ -458,111 +420,90 @@ func TestAggregator_AggregateRequirement_Nil(t *testing.T) {
 	a.AggregateRequirement(nil)
 }
 
-func TestAggregator_AggregateRequirement_NoValidations(t *testing.T) {
-	a := NewAggregator()
-
-	req := &types.Requirement{
-		ID:     "REQ-001",
-		Status: types.StatusInProgress,
-	}
-
-	a.AggregateRequirement(req)
-
-	if req.LiveStatus != "" {
-		t.Errorf("expected empty live status, got: %s", req.LiveStatus)
-	}
-}
-
-func TestAggregator_AggregateRequirement_WithValidations(t *testing.T) {
-	a := NewAggregator()
-
-	req := &types.Requirement{
-		ID:     "REQ-001",
-		Status: types.StatusInProgress,
-		Validations: []types.Validation{
-			{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
-			{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
+func TestAggregator_AggregateRequirementDerivesExpectedRollups(t *testing.T) {
+	tests := []struct {
+		name           string
+		requirement    types.Requirement
+		liveStatus     types.LiveStatus
+		declaredRollup types.DeclaredStatus
+		liveRollup     types.LiveStatus
+		summary        types.ValidationSummary
+	}{
+		{
+			name:           "no validations preserve declared status",
+			requirement:    types.Requirement{ID: "REQ-NONE", Status: types.StatusPending},
+			declaredRollup: types.StatusPending,
+		},
+		{
+			name: "implemented validation completes in progress requirement",
+			requirement: types.Requirement{
+				ID: "REQ-COMPLETE", Status: types.StatusInProgress,
+				Validations: []types.Validation{{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed}},
+			},
+			liveStatus:     types.LivePassed,
+			declaredRollup: types.StatusComplete,
+			liveRollup:     types.LivePassed,
+			summary:        types.ValidationSummary{Total: 1, Implemented: 1},
+		},
+		{
+			name: "failure takes live precedence and declared work remains open",
+			requirement: types.Requirement{
+				ID: "REQ-MIXED", Status: types.StatusInProgress,
+				Validations: []types.Validation{
+					{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
+					{Status: types.ValStatusFailing, LiveStatus: types.LiveFailed},
+					{Status: types.ValStatusPlanned},
+					{Status: types.ValStatusNotImplemented},
+				},
+			},
+			liveStatus:     types.LiveFailed,
+			declaredRollup: types.StatusInProgress,
+			liveRollup:     types.LiveFailed,
+			summary:        types.ValidationSummary{Total: 4, Implemented: 1, Failing: 1, Planned: 1, NotImplemented: 1},
+		},
+		{
+			name: "known live status survives alongside unknown evidence",
+			requirement: types.Requirement{
+				ID: "REQ-KNOWN-UNKNOWN", Status: types.StatusInProgress,
+				Validations: []types.Validation{
+					{Status: types.ValStatusImplemented, LiveStatus: types.LiveUnknown},
+					{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
+				},
+			},
+			liveStatus:     types.LivePassed,
+			declaredRollup: types.StatusComplete,
+			liveRollup:     types.LivePassed,
+			summary:        types.ValidationSummary{Total: 2, Implemented: 2},
+		},
+		{
+			name: "unknown evidence is counted but not promoted to live status",
+			requirement: types.Requirement{
+				ID: "REQ-UNKNOWN", Status: types.StatusInProgress,
+				Validations: []types.Validation{{Status: types.ValStatusImplemented, LiveStatus: types.LiveUnknown}},
+			},
+			declaredRollup: types.StatusComplete,
+			summary:        types.ValidationSummary{Total: 1, Implemented: 1},
 		},
 	}
 
-	a.AggregateRequirement(req)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := tt.requirement
+			NewAggregator().AggregateRequirement(&req)
 
-	if req.LiveStatus != types.LivePassed {
-		t.Errorf("expected live status passed, got: %s", req.LiveStatus)
-	}
-}
-
-func TestAggregator_AggregateRequirement_FailedTakesPrecedence(t *testing.T) {
-	a := NewAggregator()
-
-	req := &types.Requirement{
-		ID:     "REQ-001",
-		Status: types.StatusInProgress,
-		Validations: []types.Validation{
-			{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
-			{Status: types.ValStatusFailing, LiveStatus: types.LiveFailed},
-			{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
-		},
-	}
-
-	a.AggregateRequirement(req)
-
-	if req.LiveStatus != types.LiveFailed {
-		t.Errorf("expected live status failed (highest priority), got: %s", req.LiveStatus)
-	}
-}
-
-func TestAggregator_AggregateRequirement_SkipsUnknownStatus(t *testing.T) {
-	a := NewAggregator()
-
-	req := &types.Requirement{
-		ID:     "REQ-001",
-		Status: types.StatusInProgress,
-		Validations: []types.Validation{
-			{Status: types.ValStatusImplemented, LiveStatus: types.LiveUnknown},
-			{Status: types.ValStatusImplemented, LiveStatus: types.LivePassed},
-		},
-	}
-
-	a.AggregateRequirement(req)
-
-	// Should only consider the non-unknown status
-	if req.LiveStatus != types.LivePassed {
-		t.Errorf("expected live status passed (ignoring unknown), got: %s", req.LiveStatus)
-	}
-}
-
-func TestAggregator_AggregateRequirement_ValidationSummary(t *testing.T) {
-	a := NewAggregator()
-
-	req := &types.Requirement{
-		ID:     "REQ-001",
-		Status: types.StatusInProgress,
-		Validations: []types.Validation{
-			{Status: types.ValStatusImplemented},
-			{Status: types.ValStatusFailing},
-			{Status: types.ValStatusPlanned},
-			{Status: types.ValStatusNotImplemented},
-		},
-	}
-
-	a.AggregateRequirement(req)
-
-	summary := req.AggregatedStatus.ValidationSummary
-	if summary.Total != 4 {
-		t.Errorf("expected total 4, got: %d", summary.Total)
-	}
-	if summary.Implemented != 1 {
-		t.Errorf("expected implemented 1, got: %d", summary.Implemented)
-	}
-	if summary.Failing != 1 {
-		t.Errorf("expected failing 1, got: %d", summary.Failing)
-	}
-	if summary.Planned != 1 {
-		t.Errorf("expected planned 1, got: %d", summary.Planned)
-	}
-	if summary.NotImplemented != 1 {
-		t.Errorf("expected not_implemented 1, got: %d", summary.NotImplemented)
+			if req.LiveStatus != tt.liveStatus {
+				t.Errorf("live status = %q, want %q", req.LiveStatus, tt.liveStatus)
+			}
+			if req.AggregatedStatus.DeclaredRollup != tt.declaredRollup {
+				t.Errorf("declared rollup = %q, want %q", req.AggregatedStatus.DeclaredRollup, tt.declaredRollup)
+			}
+			if req.AggregatedStatus.LiveRollup != tt.liveRollup {
+				t.Errorf("live rollup = %q, want %q", req.AggregatedStatus.LiveRollup, tt.liveRollup)
+			}
+			if req.AggregatedStatus.ValidationSummary != tt.summary {
+				t.Errorf("validation summary = %+v, want %+v", req.AggregatedStatus.ValidationSummary, tt.summary)
+			}
+		})
 	}
 }
 
@@ -1136,6 +1077,24 @@ func TestEnricher_Enrich_MatchesEvidence(t *testing.T) {
 	if req.Validations[0].Status != types.ValStatusImplemented {
 		t.Errorf("expected validation Status implemented, got: %s",
 			req.Validations[0].Status)
+	}
+}
+
+func TestEnricher_DoesNotPromoteReflessTestValidation(t *testing.T) {
+	e := New()
+	index := parsing.NewModuleIndex()
+	module := &types.RequirementModule{FilePath: "/test/module.json", Requirements: []types.Requirement{{
+		ID: "REQ-REFLESS", Validations: []types.Validation{{Type: types.ValTypeTest}},
+	}}}
+	mustAddModule(t, index, module)
+	evidence := types.NewEvidenceBundle()
+	evidence.PhaseResults.Add(types.EvidenceRecord{RequirementID: "REQ-REFLESS", Status: types.LivePassed, Phase: "unit"})
+	if err := e.Enrich(context.Background(), index, evidence); err != nil {
+		t.Fatal(err)
+	}
+	validation := index.GetRequirement("REQ-REFLESS").Validations[0]
+	if validation.Status == types.ValStatusImplemented || validation.LiveStatus != "" {
+		t.Fatalf("refless test validation was promoted from requirement-level evidence: %+v", validation)
 	}
 }
 

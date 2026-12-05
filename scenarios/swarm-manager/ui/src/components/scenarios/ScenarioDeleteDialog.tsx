@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { InlineLoadingIndicator } from "../ui/loading-states";
 import { Select } from "../ui/select";
@@ -11,6 +11,8 @@ import type { SpecSyncPhase } from "../../hooks/useScenarioDetailData";
 
 interface ScenarioDeleteDialogProps {
   isOpen: boolean;
+  /** When true (strong level), the user must type the scenario name to confirm. */
+  requireNameConfirmation: boolean;
   scenarioDisplayName: string;
   scenarioName: string | undefined;
   isDeleteLoading: boolean;
@@ -48,6 +50,7 @@ interface ScenarioDeleteDialogProps {
 
 export function ScenarioDeleteDialog({
   isOpen,
+  requireNameConfirmation,
   scenarioDisplayName,
   scenarioName,
   isDeleteLoading,
@@ -87,7 +90,7 @@ export function ScenarioDeleteDialog({
         onConfirm={onConfirm}
         title="Delete Scenario"
         description={`Are you sure you want to delete "${scenarioDisplayName}"? This will remove the scenario from the catalog.`}
-        confirmationText={scenarioName}
+        confirmationText={requireNameConfirmation ? scenarioName : undefined}
         confirmLabel={specSyncEnabled && archiveOnDelete ? "Sync & Archive" : "Delete Scenario"}
         isLoading={isDeleteLoading || isSpecSyncInProgress}
         checkboxContent={{
@@ -111,7 +114,7 @@ export function ScenarioDeleteDialog({
                       An agent is updating docs to match the implementation. This may take several minutes.
                     </p>
                     <Button
-                      variant="outline"
+                      variant="ghost" data-swarm-outline="true"
                       size="sm"
                       className="mt-1"
                       onClick={onSpecSyncCancel}
@@ -140,13 +143,13 @@ export function ScenarioDeleteDialog({
                     </div>
                     <p className="text-xs text-red-300/80">{specSyncError}</p>
                     <div className="flex gap-2 pt-1">
-                      <Button variant="outline" size="sm" onClick={onSpecSyncRetry}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onSpecSyncRetry}>
                         Retry
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onArchiveWithoutSync}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onArchiveWithoutSync}>
                         Archive Without Sync
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onClose}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose}>
                         Cancel
                       </Button>
                     </div>
@@ -247,6 +250,7 @@ export function ScenarioDeleteDialog({
           dialog: selectors.scenarioDetails.deleteDialog,
           confirmButton: selectors.scenarioDetails.deleteConfirmButton,
           cancelButton: selectors.scenarioDetails.deleteCancelButton,
+          copyButton: selectors.scenarioDetails.deleteCopyButton,
         }}
       />
 

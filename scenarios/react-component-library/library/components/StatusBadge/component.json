@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "react-component-library:StatusBadge",
+  "deprecatedVersions": [
+    "1.2.0",
+    "1.1.0",
+    "1.2.1"
+  ],
+  "description": "Reusable status badge component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Status Badge",
+  "draft": "",
+  "evictedVersions": [
+    "1.2.1",
+    "1.2.3"
+  ],
+  "latest": "1.2.8",
+  "libraryId": "react-component-library:StatusBadge",
+  "tags": []
+}

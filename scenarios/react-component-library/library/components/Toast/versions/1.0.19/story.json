@@ -1,0 +1,219 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Notifications"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Single",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A single error notice with its message and a dismiss control.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-testid='feedback.toast.viewport']",
+          "value": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='feedback.toast']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toast-icon] svg",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Dismiss notification",
+          "role": "button"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Toast renders the notices its ToastManagerProvider holds; without the provider there is nothing to show."
+      },
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One notice",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Notifications"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Tones",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Info, success, warning and error each carry their own icon.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='feedback.toast']",
+          "value": "4"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-toast-icon] svg",
+          "value": "4"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Toast renders the notices its ToastManagerProvider holds; without the provider there is nothing to show."
+      },
+      "id": "tones",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One notice per tone",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Notifications"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithAction",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A notice can offer one action beside its dismiss control.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Dismiss notification",
+          "role": "button"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Toast renders the notices its ToastManagerProvider holds; without the provider there is nothing to show."
+      },
+      "id": "action",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Notice with an action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Notifications"
+      },
+      "composition": {
+        "specimen": {
+          "export": "LongMessage",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "One unbroken token longer than the viewport must wrap rather than run past the edge.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='feedback.toast']"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='feedback.toast.viewport']"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='feedback.toast.action']"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Toast renders the notices its ToastManagerProvider holds; without the provider there is nothing to show."
+      },
+      "id": "long-message",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unbroken long message",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "label": "Notifications"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Empty",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With nothing pushed the region exists and is empty.",
+      "expect": [
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-testid='feedback.toast.viewport']",
+          "value": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='feedback.toast']",
+          "value": "0"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Toast renders the notices its ToastManagerProvider holds; without the provider there is nothing to show."
+      },
+      "id": "no-notices",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No notices",
+      "reason": "An empty queue is a fixed-position region with no children, so it has no painted size by design.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "Toast"
+}

@@ -1,0 +1,133 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "data-display-tree-view",
+    "title": "TreeView",
+    "purpose": "A navigable hierarchical surface for files and structured resources.",
+    "storyRef": "../../library/components/TreeView/versions/1.0.9/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "Expanded folders reveal their children with clear hierarchy and selection affordances."
+    },
+    {
+      "id": "simple-nodes",
+      "example": "simple-nodes",
+      "description": "Plain string nodes render as a flat tree."
+    },
+    {
+      "id": "expanded-ids",
+      "example": "expanded-ids",
+      "description": "Nodes named by id start expanded."
+    },
+    {
+      "id": "collapsed",
+      "example": "collapsed",
+      "description": "Toggling a disclosure hides the node's children."
+    },
+    {
+      "id": "disabled",
+      "example": "disabled",
+      "description": "A disabled node stays visible and is not selectable."
+    },
+    {
+      "id": "empty",
+      "example": "empty",
+      "description": "An empty tree explains that there is nothing to display."
+    },
+    {
+      "id": "one",
+      "example": "one",
+      "description": "A single node still reads as a tree."
+    },
+    {
+      "id": "many",
+      "example": "many",
+      "description": "A long flat list stays navigable."
+    },
+    {
+      "id": "overflow",
+      "example": "overflow",
+      "description": "Long labels wrap without clipping or horizontal overflow."
+    }
+  ],
+  "elements": [
+    {
+      "id": "tree",
+      "role": "x-tree",
+      "description": "The semantic hierarchy container."
+    },
+    {
+      "id": "treeitem",
+      "role": "x-treeitem",
+      "description": "A selectable node in the hierarchy."
+    },
+    {
+      "id": "empty",
+      "role": "x-status",
+      "description": "The empty-tree announcement."
+    }
+  ],
+  "claims": [
+    {
+      "id": "semantic-hierarchy",
+      "type": "element-present",
+      "statement": "The surface exposes a named tree with level-aware treeitems and groups for nested content.",
+      "tier": "machine",
+      "elements": [
+        "tree",
+        "treeitem"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "keyboard-navigation",
+      "type": "manual-review",
+      "statement": "Arrow, Home, End, Enter, and Space keys provide predictable navigation, disclosure, and selection behavior.",
+      "tier": "manual",
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "responsive-legibility",
+      "type": "manual-review",
+      "statement": "Long labels wrap without collapsing the hierarchy or introducing horizontal overflow.",
+      "tier": "manual",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "id": "empty-communication",
+      "type": "element-present",
+      "statement": "The empty state is announced through a status region.",
+      "tier": "machine",
+      "elements": [
+        "empty"
+      ],
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "tree": {
+        "selector": "[data-rcl-tree]"
+      },
+      "treeitem": {
+        "selector": "[role='treeitem']"
+      },
+      "empty": {
+        "selector": "[role='status']"
+      }
+    }
+  }
+}

@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package vrooli.web_search.v1.scholarly;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/scholarly;scholarly_v1";
+
+// ScholarlyService queries public bibliographic indexes and theorem corpora.
+service ScholarlyService {
+  // SearchPapers retrieves prior-work leads. Query text is sent to public providers.
+  rpc SearchPapers(SearchPapersRequest) returns (SearchPapersResponse);
+  // LookupPaper retrieves a specific arXiv version, the latest version when
+  // unversioned, or an exact DOI.
+  rpc LookupPaper(LookupPaperRequest) returns (LookupPaperResponse);
+  // SearchLemmas retrieves reusable theorem statements. Query text is sent to
+  // public providers.
+  rpc SearchLemmas(SearchLemmasRequest) returns (SearchLemmasResponse);
+}
+
+message SearchPapersRequest {
+  string query = 1;
+  // The default queries arXiv, OpenAlex, and Delphi.
+  string provider = 2;
+  // Caps the combined results at 1–20. Defaults to 10.
+  int32 limit = 3;
+  // Inclusive publication date bounds (YYYY-MM-DD).
+  string published_from = 4;
+  string published_to = 5;
+  // Optional exact category slug from the arXiv taxonomy, e.g. math.NT.
+  string arxiv_category = 6;
+}
+
+message LookupPaperRequest {
+  string id = 1;
+  // Defaults to arXiv for arXiv identifiers and OpenAlex for DOI identifiers.
+  string provider = 2;
+}
+
+message SearchLemmasRequest {
+  string query = 1;
+  // The default is theoremsearch. Matlas is available on explicit request.
+  string provider = 2;
+  // Caps results at 1–20. Defaults to 10.
+  int32 limit = 3;
+  // TheoremSearch supports explicit formal and both via its graph index.
+  string formality = 4;
+}
+
+message ProviderCoverage {
+  string provider = 1;
+  // One of ok, empty, unavailable, timeout, or quota.
+  string status = 2;
+  google.protobuf.Timestamp retrieved_at = 3;
+  // Valid, distinct results returned by this provider before the combined cap.
+  int32 count = 4;
+  string detail = 5;
+  string arxiv_category = 6;
+}
+
+message ProviderDegradation {
+  string reason = 1;
+  string leg = 2;
+  string detail = 3;
+  bool retryable = 4;
+}
+
+message ProviderRecord {
+  string provider = 1;
+  string provider_id = 2;
+  string canonical_url = 3;
+  google.protobuf.Timestamp retrieved_at = 4;
+}
+
+message PaperCandidate {
+  // Normalized identity, versioned when the source identifies an arXiv version.
+  string id = 1;
+  string provider = 2;
+  string provider_id = 3;
+  string canonical_url = 4;
+  google.protobuf.Timestamp retrieved_at = 5;
+  // One of paper, proof_registry, submission, problem, or webpage.
+  string kind = 6;
+  string source = 7;
+  string title = 8;
+  string abstract = 9;
+  repeated string authors = 10;
+  // Base arXiv identifier without version suffix.
+  string arxiv_id = 11;
+  string doi = 12;
+  int32 version = 13;
+  google.protobuf.Timestamp published_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  // One-based rank from the selected provider.
+  int32 rank = 16;
+  // Reciprocal provider rank for deterministic ranking.
+  double score = 17;
+  // Other provider records merged into this candidate by exact identity.
+  repeated ProviderRecord alternate_records = 18;
+  // Upstream annotation for the selected version.
+  string comment = 19;
+  // True when the provider explicitly marks the selected version withdrawn.
+  bool withdrawn = 20;
+  repeated string categories = 21;
+}
+
+message LemmaCandidate {
+  string id = 1;
+  string provider = 2;
+  string provider_id = 3;
+  string canonical_url = 4;
+  google.protobuf.Timestamp retrieved_at = 5;
+  string name = 6;
+  string statement = 7;
+  string library = 8;
+  string module = 9;
+  string prover = 10;
+  string source = 11;
+  string formality = 12;
+  int32 rank = 13;
+  // Native similarity when available, otherwise reciprocal provider rank.
+  double score = 14;
+  string arxiv_id = 15;
+  string doi = 16;
+  string source_title = 17;
+  string kind = 18;
+}
+
+message SearchPapersResponse {
+  repeated PaperCandidate papers = 1;
+  repeated ProviderCoverage coverage = 2;
+  repeated ProviderDegradation degradations = 3;
+}
+
+message LookupPaperResponse {
+  repeated PaperCandidate papers = 1;
+  repeated ProviderCoverage coverage = 2;
+  repeated ProviderDegradation degradations = 3;
+}
+
+message SearchLemmasResponse {
+  repeated LemmaCandidate lemmas = 1;
+  repeated ProviderCoverage coverage = 2;
+  repeated ProviderDegradation degradations = 3;
+}

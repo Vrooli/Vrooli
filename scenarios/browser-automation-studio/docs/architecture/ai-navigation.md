@@ -1,453 +1,165 @@
 # AI Navigation Architecture
 
-_Last reviewed: 2026-01-30_
+_Last reviewed: 2026-11-25_
 
-## Overview
+## Purpose and ownership
 
-The AI navigation feature (also called "autopilot") enables users to control browser sessions using natural language prompts. A vision-language model observes the browser state via annotated screenshots and decides what actions to take to accomplish the user's goal.
+AI navigation accepts a user goal, observes a leased browser session, chooses
+and applies actions, then reports progress and a result. It is asynchronous and
+session-scoped. The [BAS architecture map](../concepts/ARCHITECTURE.md) points to
+this spoke for the focused behavior; the [owner map](owner-map.md) records its
+current API, broker, driver and UI ownership boundaries.
 
-## Navigator Abstraction
+Production composition currently registers one navigator:
+[CODE: api/main.go] creates the Playwright implementation with the session
+broker. The registry remains a selection interface, not a claim that several
+production backends are installed. Its contract and source-policy behavior are
+owned by [CODE: api/services/vision/navigator.go],
+[CODE: api/services/vision/policy.go], and
+[CODE: api/services/vision/registry.go].
 
-The AI navigation system uses a pluggable navigator architecture that allows multiple navigation backends with different capabilities, credit policies, and client source restrictions.
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                     VisionNavigationHandler                                 │
-│                              │                                              │
-│                    NavigatorRegistry.SelectNavigator()                      │
-│                              │                                              │
-│           ┌──────────────────┼──────────────────┐                           │
-│           ▼                                     ▼                           │
-│  PlaywrightVisionNavigator          ClaudeCodeVisionNavigator               │
-│  (UI, CLI, API)                     (CLI only, future)                      │
-│           │                                     │                           │
-│           ▼                                     ▼                           │
-│  playwright-driver                  claude CLI --chrome                     │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### VisionNavigator Interface
-
-Each navigator implements the `VisionNavigator` interface:
-
-```go
-type VisionNavigator interface {
-    Navigate(ctx context.Context, req NavigationRequest) (NavigationHandle, error)
-    CreditPolicy() CreditPolicy
-    ClientSourcePolicy() ClientSourcePolicy
-    Type() NavigatorType
-    IsAvailable(ctx context.Context) bool
-    Description() string
-    UnavailableReason(ctx context.Context) string
-}
+```mermaid
+flowchart LR
+  UI[AI navigation UI] -->|Connect-RPC request| API[VisionNavigationService]
+  API -->|broker-routed operation| DRIVER[Playwright driver]
+  DRIVER -->|provider-neutral inference| GW[AI Gateway]
+  DRIVER -->|step/completion webhook| API
+  API -->|WebSocket events| UI
 ```
 
-### Available Navigators
-
-| Navigator | Status | Description | Allowed Sources |
-|-----------|--------|-------------|-----------------|
-| `playwright` | Available | Vision navigation via playwright-driver | UI, CLI, API |
-| `claude_code` | Stub (future) | Navigation via Claude Code CLI with Chrome | CLI only |
-
-## Visual Architecture Diagram
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              UI LAYER (React)                               │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌──────────────────┐    ┌────────────────────┐    ┌──────────────────────┐ │
-│  │    AutoTab.tsx   │───▶│ useAIConversation  │───▶│   useAINavigation    │ │
-│  │  (Chat Interface)│    │ (Message History)  │    │  (State + API Calls) │ │
-│  └──────────────────┘    └────────────────────┘    └──────────┬───────────┘ │
-│         ▲                                                      │            │
-│         │                    WebSocket Events                  │            │
-│         └──────────────────────────────────────────────────────┼────────────│
-└─────────────────────────────────────────────────────────────────────────────┘
-                                                                 │
-                              HTTP POST /api/v1/ai-navigate      │
-                                                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           API LAYER (Go Backend)                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌────────────────────────────┐      ┌────────────────────────────────────┐ │
-│  │  VisionNavigationHandler   │      │        Credit Service              │ │
-│  │  - Selects navigator       │◀────▶│  - Policy-based checking           │ │
-│  │  - Validates entitlements  │      │  - Per-step charging               │ │
-│  │  - Broadcasts WebSocket    │      └────────────────────────────────────┘ │
-│  └─────────────┬──────────────┘                                             │
-│                │                                                            │
-│    ┌───────────┴───────────┐                                                │
-│    ▼                       ▼                                                │
-│  NavigatorRegistry    CreditPolicy                                          │
-│  - SelectNavigator()  - ShouldChargeCredits()                               │
-│  - ListNavigators()   - BypassConditions                                    │
-│                                                                             │
-│                │  Forward to driver         Callback from driver            │
-│                ▼                                    ▲                       │
-│  ┌────────────────────────┐         ┌───────────────┴────────────────────┐  │
-│  │ POST /session/:id/     │         │ POST /api/v1/internal/ai-navigate/ │  │
-│  │      ai-navigate       │         │           callback                 │  │
-│  └────────────────────────┘         └────────────────────────────────────┘  │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                                                 ▲
-                              HTTP Forward                       │ Callbacks
-                                     │                           │
-                                     ▼                           │
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                      PLAYWRIGHT DRIVER (Node.js)                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌──────────────────────────────────────────────────────────────────────┐   │
-│  │                         Vision Agent                                  │   │
-│  │  ┌────────────────────────────────────────────────────────────────┐  │   │
-│  │  │                    Observe-Decide-Act Loop                     │  │   │
-│  │  │                                                                │  │   │
-│  │  │   ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐    │  │   │
-│  │  │   │ OBSERVE │───▶│ DECIDE  │───▶│   ACT   │───▶│  EMIT   │────│  │   │
-│  │  │   │         │    │         │    │         │    │         │    │  │   │
-│  │  │   │Screenshot│   │ Vision  │    │Execute  │    │Callback │    │  │   │
-│  │  │   │+Elements │   │ Model   │    │ Action  │    │  POST   │    │  │   │
-│  │  │   └─────────┘    └─────────┘    └─────────┘    └─────────┘    │  │   │
-│  │  │        ▲                                            │         │  │   │
-│  │  │        └────────────────────────────────────────────┘         │  │   │
-│  │  │                      Loop until goal or max steps             │  │   │
-│  │  └────────────────────────────────────────────────────────────────┘  │   │
-│  │                                                                       │   │
-│  │  Supporting Components:                                               │   │
-│  │  - Screenshot Capture    - Element Annotator                          │   │
-│  │  - Action Executor       - Loop Detection                             │   │
-│  │  - CAPTCHA Detection     - Callback Emitter                           │   │
-│  └──────────────────────────────────────────────────────────────────────┘   │
-│                                                                             │
-│                                    │                                        │
-│                                    ▼                                        │
-│                          ┌─────────────────┐                                │
-│                          │  Playwright     │                                │
-│                          │  Browser Page   │                                │
-│                          └─────────────────┘                                │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-## Credit Policies
-
-Each navigator declares its own credit policy, which the handler checks before execution.
-
-### CreditPolicy Structure
-
-```go
-type CreditPolicy struct {
-    RequiresCredits  bool
-    OperationType    credits.OperationType
-    PerStepCharging  bool
-    CreditsPerStep   int
-    BypassConditions []BypassCondition
-}
-```
-
-### Navigator Credit Policies
-
-| Navigator | RequiresCredits | CreditsPerStep | Bypass Conditions |
-|-----------|-----------------|----------------|-------------------|
-| Playwright | Yes | 2 | `byok`, `resource_openrouter` |
-| ClaudeCode | No | 0 | `local_execution` |
-
-### Bypass Conditions
-
-| Condition | Description |
-|-----------|-------------|
-| `byok` | User provided their own API key (Bring Your Own Key) |
-| `resource_openrouter` | Using resource openrouter (server-provided key) |
-| `local_execution` | Running locally without external API calls |
-
-## Client Source Restriction
-
-The system tracks client sources via the `X-Client-Source` header to restrict certain navigators.
-
-### ClientSource Values
-
-| Source | Description | Header Value |
-|--------|-------------|--------------|
-| `ui` | Web UI client | `ui` |
-| `cli` | Command-line interface | `cli` |
-| `api` | Direct API call | `api` (default) |
-
-### Navigator Allowed Sources
-
-| Navigator | Allowed Sources |
-|-----------|-----------------|
-| Playwright | All (UI, CLI, API) |
-| ClaudeCode | CLI only |
-
-## Data Flow Sequence
-
-```
-User types prompt
-       │
-       ▼
-┌──────────────────┐
-│ 1. UI sends POST │ ──────────────────────────────────────┐
-│    to /ai-navigate│                                       │
-└──────────────────┘                                       │
-       │                                                   │
-       ▼                                                   │
-┌──────────────────┐                                       │
-│ 2. Handler selects│                                       │
-│    navigator from │                                       │
-│    registry       │                                       │
-└──────────────────┘                                       │
-       │                                                   │
-       ▼                                                   │
-┌──────────────────┐                                       │
-│ 3. Checks credit │                                       │
-│    policy and    │                                       │
-│    entitlements  │                                       │
-└──────────────────┘                                       │
-       │                                                   │
-       ▼                                                   │
-┌──────────────────┐     ┌─────────────────────────────────┤
-│ 4. Navigator     │     │                                 │
-│    forwards to   │     │  Returns 202 Accepted           │
-│    driver        │     │  immediately                    │
-└──────────────────┘     └─────────────────────────────────┘
-       │
-       ▼
-┌────────────────────────────────────────────────────────────────────┐
-│                    VISION AGENT LOOP                                │
-├────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  ┌────────────┐   ┌────────────┐   ┌────────────┐   ┌────────────┐ │
-│  │  OBSERVE   │   │   DECIDE   │   │    ACT     │   │    EMIT    │ │
-│  │            │   │            │   │            │   │            │ │
-│  │ -Screenshot│──▶│ -Send to   │──▶│ -Execute   │──▶│ -POST step │ │
-│  │ -Annotate  │   │  vision LLM│   │  action    │   │  callback  │ │
-│  │  elements  │   │ -Get next  │   │ -Wait for  │   │  to backend│ │
-│  │ -Check for │   │  action    │   │  page load │   │            │ │
-│  │  CAPTCHA   │   │            │   │            │   │            │ │
-│  └────────────┘   └────────────┘   └────────────┘   └─────┬──────┘ │
-│                                                           │        │
-│        ▲                                                  │        │
-│        └──────────────────────────────────────────────────┘        │
-│                    (repeat until goal/max/loop/human)              │
-│                                                                     │
-└────────────────────────────────────────────────────────────────────┘
-       │
-       ▼ (Callbacks)
-┌──────────────────┐
-│ 5. Navigator     │
-│    handles step  │
-│    callbacks     │
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│ 6. Charges       │
-│    credits per   │
-│    policy        │
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│ 7. Broadcasts    │──────────▶  WebSocket  ──────────▶  UI updates
-│    via WebSocket │                                     in real-time
-└──────────────────┘
-```
-
-## Key Files
-
-### Vision Service Package
-
-| Layer | File | Purpose |
-|-------|------|---------|
-| **API** | `api/services/vision/navigator.go` | VisionNavigator interface, NavigationHandle |
-| **API** | `api/services/vision/types.go` | NavigationRequest, NavigationStep, NavigationResult |
-| **API** | `api/services/vision/policy.go` | CreditPolicy, ClientSourcePolicy, BypassCondition |
-| **API** | `api/services/vision/registry.go` | NavigatorRegistry (discovery + selection) |
-| **API** | `api/services/vision/playwright_navigator.go` | Playwright implementation |
-| **API** | `api/services/vision/claudecode_navigator.go` | Claude Code stub (future) |
-
-### UI Layer
-
-| File | Purpose |
-|------|---------|
-| [CODE: ui/src/domains/recording/sidebar/AutoTab.tsx] | Chat interface for AI navigation |
-| [CODE: ui/src/domains/recording/ai-conversation/useAIConversation.ts] | Message history management |
-| [CODE: ui/src/domains/recording/ai-navigation/useAINavigation.ts] | Navigation state & API calls |
-| [CODE: ui/src/domains/recording/ai-navigation/types.ts] | TypeScript type definitions |
-| [CODE: ui/src/domains/recording/ai-navigation/HumanInterventionOverlay.tsx] | Human intervention UI |
-
-### API Layer (Go)
-
-| File | Purpose |
-|------|---------|
-| [CODE: api/handlers/ai/vision_navigation.go] | Handler using navigator registry |
-| [CODE: api/handlers/handler.go] | Route registration |
-| [CODE: api/main.go] | Registry initialization |
-
-### Playwright Driver (Node.js)
-
-| File | Purpose |
-|------|---------|
-| [CODE: playwright-driver/src/routes/session-ai-navigate.ts] | Route handlers |
-| [CODE: playwright-driver/src/ai/vision-agent/agent.ts] | Core vision agent loop |
-
-## Navigation State Machine
-
-```
-     ┌─────────┐
-     │  idle   │
-     └────┬────┘
-          │ start
-          ▼
-   ┌────────────────┐          ┌───────────────────┐
-   │   navigating   │─────────▶│  awaiting_human   │
-   └───────┬────────┘  captcha └─────────┬─────────┘
-           │                             │ resume
-           │◀────────────────────────────┘
-           │
-     ┌─────┴─────┬──────────────┬──────────────┬───────────────┐
-     ▼           ▼              ▼              ▼               ▼
-┌─────────┐ ┌────────┐ ┌──────────────┐ ┌─────────────┐ ┌──────────┐
-│completed│ │ failed │ │max_steps_    │ │loop_detected│ │ aborted  │
-│         │ │        │ │reached       │ │             │ │          │
-└─────────┘ └────────┘ └──────────────┘ └─────────────┘ └──────────┘
-```
-
-### Status Definitions
-
-| Status | Description |
-|--------|-------------|
-| `idle` | No navigation in progress |
-| `navigating` | Actively processing steps |
-| `awaiting_human` | Paused for human intervention (CAPTCHA, verification) |
-| `completed` | Goal achieved successfully |
-| `failed` | Error occurred during navigation |
-| `max_steps_reached` | Hit configured step limit |
-| `loop_detected` | Agent stuck in repetitive actions |
-| `aborted` | User cancelled the navigation |
-
-## API Endpoints
-
-### Public Endpoints
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| GET | `/api/v1/ai-navigate/navigators` | List available navigators |
-| POST | `/api/v1/ai-navigate` | Start AI navigation (accepts `navigator_type`) |
-| GET | `/api/v1/ai-navigate/:id/status` | Get navigation status |
-| POST | `/api/v1/ai-navigate/:id/abort` | Abort navigation |
-| POST | `/api/v1/ai-navigate/:id/resume` | Resume after human intervention |
-
-### Internal Endpoints
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/api/v1/internal/ai-navigate/callback` | Receive step/completion callbacks from driver |
-
-### Playwright Driver Endpoints
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| POST | `/session/:id/ai-navigate` | Start vision agent |
-| POST | `/session/:id/ai-navigate/abort` | Abort vision agent |
-| POST | `/session/:id/ai-navigate/resume` | Resume vision agent |
-| GET | `/session/:id/ai-navigate/status` | Get agent status |
-
-## CLI Commands
-
-The CLI provides commands for AI navigation:
-
-```bash
-# List available navigation backends
-browser-automation-studio ai navigators
-
-# Start AI navigation with specific navigator
-browser-automation-studio ai navigate \
-    --session abc123 \
-    --prompt "Click the login button" \
-    --navigator playwright
-```
-
-## WebSocket Events
-
-| Event Type | Direction | Description |
-|------------|-----------|-------------|
-| `ai_navigation_step` | Server → Client | Step completed with action details |
-| `ai_navigation_awaiting_human` | Server → Client | Paused for human intervention |
-| `ai_navigation_resumed` | Server → Client | Resumed after human action |
-| `ai_navigation_complete` | Server → Client | Navigation finished (with status) |
-
-## Vision Agent Loop Detail
-
-The core loop in [CODE: playwright-driver/src/ai/vision-agent/agent.ts] follows an **Observe-Decide-Act** pattern:
-
-### 1. OBSERVE Phase
-
-- Capture screenshot of current browser state
-- Annotate interactive elements with labels/bounding boxes
-- Check for CAPTCHA indicators programmatically
-- Return image + element list for vision model
-
-### 2. DECIDE Phase
-
-- Send screenshot + prompt + element labels to vision LLM
-- Model returns:
-  - Next action to take (click, type, scroll, navigate, etc.)
-  - Reasoning for the action
-  - Whether goal is achieved
-  - Whether human intervention is needed
-
-### 3. ACT Phase
-
-- Execute the decided action on browser
-- Wait for page to settle (network idle, animations complete)
-- Track action in history for loop detection
-
-### 4. EMIT Phase
-
-- Create NavigationStep with action details, reasoning, screenshot, tokens
-- POST callback to backend
-- Backend broadcasts via WebSocket to UI
-
-## Supported Vision Models
-
-| Model | Tier | Notes |
-|-------|------|-------|
-| Qwen3-VL-30B | Budget | Recommended for cost efficiency |
-| GPT-4o | Standard | Recommended for accuracy |
-| GPT-4o Mini | Budget | Lower cost option |
-| Claude Sonnet 4 | Premium | Highest quality |
-
-## Human Intervention
-
-The system supports pausing for human input when:
-
-1. **CAPTCHA detected** - Programmatic detection before screenshot
-2. **Verification required** - Login, 2FA, age gates
-3. **Complex interaction** - AI determines human needed
-4. **Screenshot failures** - Indicating blocked content
-
-The UI shows [CODE: ui/src/domains/recording/ai-navigation/HumanInterventionOverlay.tsx] with:
-- Intervention reason and type
-- "I'm Done" button to resume
-
-## Architectural Decisions
-
-1. **Navigator Abstraction**: Pluggable navigator pattern enables different backends with distinct policies
-2. **Policy-Based Credit Gating**: Each navigator declares its own credit policy, handler enforces uniformly
-3. **Client Source Restriction**: `X-Client-Source` header enables CLI-only features
-4. **Async Background Processing**: Navigation runs in background (202 Accepted), events pushed via WebSocket
-5. **Callback-based Progress**: Driver POSTs to callback URL, backend broadcasts via WebSocket
-6. **Session Tracking**: Navigator tracks per-session state for abort/resume
-7. **Human-in-the-Loop**: Automatic CAPTCHA detection + AI-requested pauses support human intervention
-8. **Loop Detection**: Prevents infinite action repetition by tracking action history
-
-## Related Documentation
-
-- [DOC: docs/architecture/driver-interface.md] - Driver interface and navigator architecture
-- [DOC: docs/architecture/recording.md] - Manual recording architecture (contrast with AI navigation)
-- [DOC: docs/plans/vision-agent-implementation-plan.md] - Original implementation plan
-- [DOC: docs/architecture/execution.md] - Workflow execution architecture
-- [DOC: docs/research/ai-browser-automation-research.md] - Research on AI browser automation approaches
+The API owns admission, navigation identity, session routing, status, and
+recording callbacks. `PlaywrightVisionNavigator` routes start, abort, and resume
+to the caller's exact BAS-owned session. The driver owns the observe/decide/act
+loop and browser effects. AI Gateway owns concrete model choice, credentials,
+provider request formats, retries, privacy/usage reservation, and reported
+usage. BAS passes a provider-neutral route profile and keeps browser-specific
+behavior in its own navigator and driver.
+
+## Inference and credit boundary
+
+The UI currently offers two provider-neutral routing profiles: `local_first`
+and `remote_only`, defined in
+[CODE: ui/src/domains/recording/ai-navigation/types.ts]. These names describe
+routing preference, not concrete model IDs. The driver sends multimodal turns
+and inline screenshots to AI Gateway; previous frames stay attached to their
+original turns. Do not add a BAS-owned model/pricing table here.
+
+For account-backed requests, the API checks the signed AI feature and consent
+path; AI Gateway validates account source and consent, reserves usage, and
+reports the final receipt. BAS does not precheck balances or charge from
+callbacks. Local inference does not use account-backed authorization. The
+Connect handler owns these admission rules in
+[CODE: api/handlers/vision_navigation/connect_handler.go].
+
+The `X-Client-Source` header is parsed as `ui`, `cli`, or `api`; missing or
+unknown values default to `api`. The navigator's `ClientSourcePolicy` determines
+which sources can use it. The current Playwright navigator allows all three.
+These rules live in [CODE: api/services/vision/policy.go] and the navigator
+implementation.
+
+## Request and callback path
+
+Public AI navigation uses the proto `VisionNavigationService` mounted by API
+composition. Its operations list navigators, start navigation, get status,
+abort, and resume; the service implementation is
+[CODE: api/handlers/vision_navigation/connect_handler.go] and its contract is
+[CODE: packages/proto/schemas/browser-automation-studio/v1/ai/ai.proto]. The
+former `/ai-navigate/*` public REST routes were removed during the proto/Connect
+migration. The only AI-navigation REST exception is the driver webhook
+`POST /api/v1/internal/ai-navigate/callback`, registered in
+[CODE: api/main.go].
+
+The driver exposes session-scoped start, abort, resume, and status operations in
+[CODE: playwright-driver/src/routes/session-ai-navigate.ts]. The start request
+is admitted only for a ready or recording session, is bound to its owner lease,
+and runs asynchronously. It validates the provider route and a bounded step
+limit before starting. The CLI's old `ai navigators` / `ai navigate` commands
+were replaced by the `vision-navigation` command group, bound from the same
+proto service in [CODE: cli/vision_navigation/register.go].
+
+Progress and terminal projections are delivered over the WebSocket events
+`ai_navigation_step`, `ai_navigation_awaiting_human`,
+`ai_navigation_resumed`, and `ai_navigation_complete`. The UI event types are
+owned by the AI-navigation domain types; the API admits one callback projection,
+redacts it once, and reuses it for bounded history, recording callbacks, and
+WebSocket fan-out. Do not make each consumer reinterpret the same callback
+payload.
+
+## Navigation lifecycle
+
+The API tracker owns these statuses (source:
+[CODE: api/services/vision/navigator.go]):
+
+| Status | Meaning |
+|---|---|
+| `idle` | No active navigation |
+| `navigating` | The driver is processing steps |
+| `awaiting_human` | Progress pauses for user input; waiters wake to observe the pause |
+| `completed` | The goal completed |
+| `failed` | Navigation failed |
+| `aborted` | The user stopped it |
+| `max_steps_reached` | The configured step cap was reached |
+| `loop_detected` | Repeated behavior stopped the run |
+
+Resume returns a paused operation to `navigating`. Although `awaiting_human` is
+not an operation-complete state, it is terminal for a waiter until the user
+resumes. Status authority remains on the server.
+
+### Current lifecycle ownership and recovery contract
+
+The browser callback is admitted and normalized once by
+`api/services/vision/playwright_navigator.go`. Under the session owner it
+rejects terminal or duplicate steps, creates one redacted event projection,
+then reuses that projection for bounded history, recording callbacks and
+WebSocket fan-out. Consumers must not independently redact or reinterpret the
+same callback envelope.
+
+The UI has deliberately separate observation responsibilities:
+
+- `navigationEvents.ts` parses the wire envelope and recovery snapshot.
+- `useAINavigationEvents.ts` admits low-latency WebSocket events and fences
+  stale generations.
+- `useAINavigationRuntime.ts` owns identity refs, cancellation controllers,
+  reset lifecycle and the shared command/event ref contract. It is the only
+  owner that creates those refs; consumers use the same fenced object.
+- `useAINavigation.ts` sends start/abort/resume through the API, projects the
+  server-assigned navigation identity, and waits on server status after transport
+  loss. WebSocket and recovery projections remain separate transport owners but
+  share the same identity and generation fences.
+- `useAIConversation.ts` owns conversation-message projection.
+- `utils/actionDisplay.ts` is the presentation redaction boundary; it does not
+  replace API-side redaction.
+
+WebSocket delivery is the low-latency path. A status-wait failure means
+`observation_unavailable`, not that navigation failed. The identity remains
+available for stop/recovery, and a successor cannot start until the server
+operation settles. A valid current-session live step restores `navigating` and
+clears only the stale observer error. Abort, replacement and unmount cancel the
+status wait. Managed shutdown gives HTTP drain and owner cleanup separate
+budgets; cleanup remains mandatory after a drain deadline and active requests
+are force-closed so browser and sidecar owners cannot outlive the process.
+
+This recovery boundary is source- and focused-test verified, but a fresh
+managed build and runtime qualification receipt have not been run.
+
+## Driver loop and human intervention
+
+The driver follows the observe/decide/act/emit loop in
+[CODE: playwright-driver/src/ai/vision-agent/agent.ts]: capture a screenshot and
+annotate elements; request the next action from the vision client; apply it to
+the leased page; then emit the redacted progress callback. Its action executor,
+loop detection and screenshot capture remain driver-owned.
+
+Human intervention can pause for CAPTCHA, verification/login, complex
+interaction, or another explicitly reported reason. The overlay is
+[CODE: ui/src/domains/recording/ai-navigation/HumanInterventionOverlay.tsx]; the
+wire type and supported reason values are owned by
+[CODE: ui/src/domains/recording/ai-navigation/types.ts]. Resume continues the
+same server-owned navigation identity.
+
+## Further reading
+
+- [Driver interface](driver-interface.md) — session and driver contracts.
+- [Execution architecture](execution.md) — workflow run ownership and evidence.
+- [Recording architecture](recording.md) — action and page-event history.
+- [System architecture index](../SYSTEM_ARCHITECTURE.md) — product component map.

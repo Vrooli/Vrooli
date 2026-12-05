@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +74,48 @@ func mustAddModule(t *testing.T, index *parsing.ModuleIndex, module *types.Requi
 	t.Helper()
 	if err := index.AddModule(module); err != nil {
 		t.Fatalf("add module: %v", err)
+	}
+}
+
+func TestSyncerHonorsIndexAndModuleAutoSyncOptOut(t *testing.T) {
+	falseValue := false
+	for _, tc := range []struct {
+		name         string
+		indexOptOut  bool
+		moduleOptOut bool
+		wantChanged  int
+	}{
+		{name: "index opt-out", indexOptOut: true, wantChanged: 0},
+		{name: "module opt-out", moduleOptOut: true, wantChanged: 0},
+		{name: "enabled by default", wantChanged: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := parsing.NewModuleIndex()
+			if tc.indexOptOut {
+				mustAddModule(t, index, &types.RequirementModule{FilePath: "/req/index.json", RelativePath: "index.json", IsIndex: true, Metadata: types.ModuleMetadata{AutoSyncEnabled: &falseValue}})
+			}
+			autoSync := (*bool)(nil)
+			if tc.moduleOptOut {
+				autoSync = &falseValue
+			}
+			module := &types.RequirementModule{FilePath: "/req/module.json", Metadata: types.ModuleMetadata{AutoSyncEnabled: autoSync}, Requirements: []types.Requirement{{
+				ID: "REQ-001", Status: types.StatusInProgress, Validations: []types.Validation{{Type: types.ValTypeTest, Ref: "test.go", Status: types.ValStatusPlanned, LiveStatus: types.LivePassed}},
+			}}}
+			mustAddModule(t, index, module)
+			writer := newMemWriter()
+			syncer := New(newMemReader(), writer)
+			result, err := syncer.Sync(context.Background(), index, types.NewEvidenceBundle(), DefaultOptions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantStatuses := tc.wantChanged
+			if wantStatuses > 0 {
+				wantStatuses++
+			} // validation and requirement rollup
+			if result.StatusesChanged != wantStatuses || result.FilesUpdated != tc.wantChanged {
+				t.Fatalf("sync result changed=%d files=%d, want statuses=%d files=%d", result.StatusesChanged, result.FilesUpdated, wantStatuses, tc.wantChanged)
+			}
+		})
 	}
 }
 
@@ -689,75 +730,81 @@ func TestDesiredOperationalTargetCheckboxes_NilModule(t *testing.T) {
 	}
 }
 
-func TestUpdateOperationalTargetChecklistLines_CheckOn(t *testing.T) {
-	content := `## 🎯 Operational Targets
-
-### 🔴 P0 – Must ship for viability
-- [ ] OT-P0-001 | Something | Outcome
-- [ ] OT-P0-002 | Another | Result
-`
-	desired := map[string]bool{
-		"OT-P0-001": true,
-		"OT-P0-002": false,
+func TestUpdateOperationalTargetChecklistLinesAppliesExactDesiredState(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		desired map[string]bool
+		want    string
+		changed bool
+	}{
+		{
+			name:    "check completed target and leave incomplete target clear",
+			content: "- [ ] OT-P0-001 | Something | Outcome\n- [ ] OT-P0-002 | Another | Result\n",
+			desired: map[string]bool{"OT-P0-001": true, "OT-P0-002": false},
+			want:    "- [x] OT-P0-001 | Something | Outcome\n- [ ] OT-P0-002 | Another | Result\n",
+			changed: true,
+		},
+		{
+			name:    "clear lower and upper case checked marks on regression",
+			content: "- [x] OT-P0-001 | Something | Outcome\n- [X] OT-P0-002 | Another | Result\n",
+			desired: map[string]bool{"OT-P0-001": false, "OT-P0-002": false},
+			want:    "- [ ] OT-P0-001 | Something | Outcome\n- [ ] OT-P0-002 | Another | Result\n",
+			changed: true,
+		},
+		{
+			name:    "leave already satisfied target states unchanged",
+			content: "- [x] OT-P0-001 | Something | Outcome\n- [ ] OT-P0-002 | Another | Result\n",
+			desired: map[string]bool{"OT-P0-001": true, "OT-P0-002": false},
+			want:    "- [x] OT-P0-001 | Something | Outcome\n- [ ] OT-P0-002 | Another | Result\n",
+		},
+		{
+			name:    "preserve leading indentation",
+			content: "  - [ ] OT-P0-001 | Title\n",
+			desired: map[string]bool{"OT-P0-001": true},
+			want:    "  - [x] OT-P0-001 | Title\n",
+			changed: true,
+		},
+		{
+			name:    "accept lowercase priority marker and normalize lookup key",
+			content: "- [ ] OT-p0-001 | Title\n",
+			desired: map[string]bool{"OT-P0-001": true},
+			want:    "- [x] OT-p0-001 | Title\n",
+			changed: true,
+		},
+		{
+			name:    "preserve repeated spacing after checkbox",
+			content: "- [ ]  OT-P0-001 | Title\n",
+			desired: map[string]bool{"OT-P0-001": true},
+			want:    "- [x]  OT-P0-001 | Title\n",
+			changed: true,
+		},
+		{
+			name:    "update P1 target",
+			content: "- [ ] OT-P1-042 | Enhancement\n",
+			desired: map[string]bool{"OT-P1-042": true},
+			want:    "- [x] OT-P1-042 | Enhancement\n",
+			changed: true,
+		},
+		{
+			name:    "clear P2 target",
+			content: "- [x] OT-P2-013 | Future idea\n",
+			desired: map[string]bool{"OT-P2-013": false},
+			want:    "- [ ] OT-P2-013 | Future idea\n",
+			changed: true,
+		},
 	}
 
-	updated, changed := updateOperationalTargetChecklistLines(content, desired)
-
-	if !changed {
-		t.Fatal("expected changes to be made")
-	}
-	if !strings.Contains(updated, "- [x] OT-P0-001") {
-		t.Errorf("expected OT-P0-001 to be checked")
-	}
-	if !strings.Contains(updated, "- [ ] OT-P0-002") {
-		t.Errorf("expected OT-P0-002 to remain unchecked")
-	}
-}
-
-func TestUpdateOperationalTargetChecklistLines_CheckOff(t *testing.T) {
-	content := `## 🎯 Operational Targets
-
-### 🔴 P0 – Must ship for viability
-- [x] OT-P0-001 | Something | Outcome
-- [X] OT-P0-002 | Another | Result
-`
-	desired := map[string]bool{
-		"OT-P0-001": false,
-		"OT-P0-002": false,
-	}
-
-	updated, changed := updateOperationalTargetChecklistLines(content, desired)
-
-	if !changed {
-		t.Fatal("expected changes to be made")
-	}
-	if !strings.Contains(updated, "- [ ] OT-P0-001") {
-		t.Errorf("expected OT-P0-001 to be unchecked")
-	}
-	if !strings.Contains(updated, "- [ ] OT-P0-002") {
-		t.Errorf("expected OT-P0-002 to be unchecked (was uppercase X)")
-	}
-}
-
-func TestUpdateOperationalTargetChecklistLines_NoChangeNeeded(t *testing.T) {
-	content := `## 🎯 Operational Targets
-
-### 🔴 P0 – Must ship for viability
-- [x] OT-P0-001 | Something | Outcome
-- [ ] OT-P0-002 | Another | Result
-`
-	desired := map[string]bool{
-		"OT-P0-001": true,  // already checked
-		"OT-P0-002": false, // already unchecked
-	}
-
-	updated, changed := updateOperationalTargetChecklistLines(content, desired)
-
-	if changed {
-		t.Errorf("expected no changes (already in desired state)")
-	}
-	if updated != content {
-		t.Errorf("content should be unchanged")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, changed := updateOperationalTargetChecklistLines(tt.content, tt.desired)
+			if got != tt.want {
+				t.Errorf("updated content = %q, want %q", got, tt.want)
+			}
+			if changed != tt.changed {
+				t.Errorf("changed = %v, want %v", changed, tt.changed)
+			}
+		})
 	}
 }
 
@@ -802,78 +849,6 @@ More content here.
 	}
 	if !strings.Contains(updated, "- [x] OT-P0-001") {
 		t.Error("P0 target not updated")
-	}
-}
-
-func TestUpdateOperationalTargetChecklistLines_HandlesVariousFormats(t *testing.T) {
-	tests := []struct {
-		name     string
-		line     string
-		wantLine string
-		check    bool
-	}{
-		{
-			name:     "standard format",
-			line:     "- [ ] OT-P0-001 | Title | Outcome",
-			wantLine: "- [x] OT-P0-001 | Title | Outcome",
-			check:    true,
-		},
-		{
-			name:     "with leading spaces",
-			line:     "  - [ ] OT-P0-001 | Title",
-			wantLine: "  - [x] OT-P0-001 | Title",
-			check:    true,
-		},
-		{
-			// Note: lowercase P is supported (OT-p0-001), but lowercase OT is not.
-			// PRD template uses uppercase OT format consistently.
-			name:     "lowercase priority",
-			line:     "- [ ] OT-p0-001 | Title",
-			wantLine: "- [x] OT-p0-001 | Title",
-			check:    true,
-		},
-		{
-			name:     "extra spaces after bracket",
-			line:     "- [ ]  OT-P0-001 | Title",
-			wantLine: "- [x]  OT-P0-001 | Title",
-			check:    true,
-		},
-		{
-			name:     "P1 target",
-			line:     "- [ ] OT-P1-042 | Enhancement",
-			wantLine: "- [x] OT-P1-042 | Enhancement",
-			check:    true,
-		},
-		{
-			name:     "P2 target",
-			line:     "- [x] OT-P2-013 | Future idea",
-			wantLine: "- [ ] OT-P2-013 | Future idea",
-			check:    false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Extract OT ID from line for the desired map (case-insensitive)
-			otPattern := regexp.MustCompile(`(?i)OT-P[0-2]-\d{3}`)
-			match := otPattern.FindString(tt.line)
-			if match == "" {
-				t.Fatalf("no OT pattern found in test line")
-			}
-
-			desired := map[string]bool{
-				strings.ToUpper(match): tt.check,
-			}
-
-			updated, changed := updateOperationalTargetChecklistLines(tt.line+"\n", desired)
-
-			if !changed {
-				t.Errorf("expected change to be made")
-			}
-			if !strings.Contains(updated, tt.wantLine) {
-				t.Errorf("expected line:\n%s\ngot:\n%s", tt.wantLine, updated)
-			}
-		})
 	}
 }
 
@@ -938,11 +913,12 @@ func TestSyncer_Sync_UpdatesPRDOperationalTargets_Uncheck(t *testing.T) {
 
 	scenarioRoot := "/test/scenario"
 	prdPath := filepath.Join(scenarioRoot, "PRD.md")
-	reader.files[prdPath] = []byte(`## 🎯 Operational Targets
+	originalPRD := []byte(`## 🎯 Operational Targets
 
 ### 🔴 P0 – Must ship for viability
 - [x] OT-P0-001 | Something | Outcome
 `)
+	reader.files[prdPath] = originalPRD
 
 	evidence := types.NewEvidenceBundle()
 	opts := DefaultOptions()
@@ -960,8 +936,26 @@ func TestSyncer_Sync_UpdatesPRDOperationalTargets_Uncheck(t *testing.T) {
 	if !ok {
 		t.Fatal("expected PRD.md to be written")
 	}
-	if !strings.Contains(string(updated), "- [ ] OT-P0-001") {
-		t.Errorf("expected OT-P0-001 to be unchecked, got:\n%s", string(updated))
+	wantPRD := `## 🎯 Operational Targets
+
+### 🔴 P0 – Must ship for viability
+- [ ] OT-P0-001 | Something | Outcome
+`
+	if string(updated) != wantPRD {
+		t.Errorf("persisted PRD = %q, want %q", string(updated), wantPRD)
+	}
+	backupDir := filepath.Join(scenarioRoot, "coverage", "requirements-sync", "prd-backups")
+	foundBackup := false
+	for path, contents := range writer.files {
+		if filepath.Dir(path) == backupDir {
+			foundBackup = true
+			if string(contents) != string(originalPRD) {
+				t.Errorf("PRD backup = %q, want pre-rewrite content %q", string(contents), string(originalPRD))
+			}
+		}
+	}
+	if !foundBackup {
+		t.Errorf("no pre-rewrite PRD backup written under %s", backupDir)
 	}
 }
 
@@ -1104,6 +1098,7 @@ func TestSyncer_Integration(t *testing.T) {
 
 	opts := DefaultOptions()
 	opts.ScenarioRoot = scenarioDir
+	opts.ArtifactRoot = filepath.Join(tmpDir, "artifacts", "scenario")
 	opts.TestCommands = []string{"go test ./..."}
 
 	result, err := syncer.Sync(context.Background(), index, evidence, opts)
@@ -1112,7 +1107,7 @@ func TestSyncer_Integration(t *testing.T) {
 	}
 
 	// Verify metadata was written (this always happens when ScenarioRoot is set)
-	metadataPath := filepath.Join(scenarioDir, "coverage", "sync", "latest.json")
+	metadataPath := filepath.Join(opts.ArtifactRoot, "coverage", "sync", "latest.json")
 	metadataData, err := os.ReadFile(metadataPath)
 	if err != nil {
 		t.Fatalf("read metadata: %v", err)

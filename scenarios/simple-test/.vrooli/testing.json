@@ -1,17 +1,92 @@
 {
-  "$schema": "../../../../scripts/scenarios/testing/schemas/testing.schema.json",
+  "$schema": "../../test-genie/schemas/testing.schema.json",
   "_metadata": {
     "description": "Testing configuration for simple-test",
-    "generated_from": "test/phases/test-unit.sh",
     "last_updated": "2025-11-06T23:58:54-05:00"
   },
   "version": "1.0.0",
+  "phases": {
+    "tidiness": {
+      "budgets": {
+        "duplication_line_debt": 0,
+        "baseline_duplication_line_debt": 1,
+        "ratchet": true
+      }
+    }
+  },
   "unit": {
-    "languages": {
-      "node": {}
-    },
     "options": {
       "verbose": false
+    },
+    "policy_profile": {
+      "version": "2.0.0",
+      "template": {
+        "id": "simple-test",
+        "scenario_class": "node-jest"
+      },
+      "required_roles": [
+        {
+          "role": "api",
+          "policy_class": "node_jest",
+          "match": {
+            "surface_id": "api",
+            "kind": "api",
+            "path": ".",
+            "language": "javascript",
+            "framework": "jest"
+          }
+        }
+      ],
+      "policy_classes": {
+        "node_jest": {
+          "language": "javascript",
+          "framework": "jest",
+          "package_manager": "npm",
+          "coverage": {
+            "minimum_percent": 80,
+            "mode": "both",
+            "provider": "v8",
+            "reporters": [
+              "text",
+              "json-summary"
+            ]
+          },
+          "projection": {
+            "required_scripts": [
+              "test",
+              "test:unit",
+              "test:integration"
+            ]
+          },
+          "runner_profile": "default",
+          "test_kind": "unit",
+          "adapter": {
+            "id": "node-jest",
+            "version": "1.0.0"
+          },
+          "hermetic": {
+            "network": "allow",
+            "filesystem": "workspace",
+            "restore_environment": true
+          }
+        }
+      },
+      "customization": {
+        "mode": "monotonic",
+        "waivers": []
+      },
+      "runner_profiles": {
+        "default": {
+          "cpu_weight": 1,
+          "memory_bytes": 536870912,
+          "max_workers": 1,
+          "timeout_seconds": 600,
+          "no_output_timeout_seconds": 60,
+          "sharding": "none",
+          "network": "allow",
+          "filesystem": "workspace"
+        }
+      }
     }
   }
 }

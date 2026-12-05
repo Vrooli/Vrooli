@@ -1,0 +1,453 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Choose a color",
+          "role": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-swatch]",
+          "value": "5"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.color-picker-color-picker-palette-#4dabf7']",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-color-picker-transparent]",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Palette with a selected swatch",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [],
+        "recentColors": [],
+        "value": "transparent"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-swatch]",
+          "value": "0"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-color-picker-transparent]",
+          "value": "true"
+        }
+      ],
+      "id": "empty",
+      "name": "No palette colors",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-swatch]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One palette color",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7",
+          "#20c997",
+          "#f06595",
+          "#ff922b",
+          "#339af0",
+          "#94d82d",
+          "#e64980",
+          "#495057"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-swatch]",
+          "value": "12"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.color-picker']"
+        }
+      ],
+      "id": "many",
+      "name": "Twelve palette colors",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Pick the accent color used for every highlighted element across the workspace, including charts, badges and links"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Pick the accent color used for every highlighted element"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.color-picker']"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long heading",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#12b886"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-selected",
+          "kind": "attribute",
+          "selector": "[data-rcl-color-picker-custom]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-swatch][data-selected='true']",
+          "value": "0"
+        }
+      ],
+      "id": "custom-value",
+      "name": "Color outside the palette",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowGradient": true,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7|#ff6b6b"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-slot]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Remove gradient",
+          "role": "button"
+        }
+      ],
+      "id": "gradient",
+      "name": "Two-color gradient",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [
+          "#ff6b6b",
+          "#51cf66"
+        ],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Recent colors"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-recents] [data-rcl-color-picker-swatch]",
+          "value": "2"
+        }
+      ],
+      "id": "recents",
+      "name": "Recent colors",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.color-picker-color-picker-palette-#51cf66']",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.color-picker-color-picker-palette-#4dabf7']",
+          "value": "false"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-color-picker-recents] [data-rcl-color-picker-swatch]",
+          "value": "1"
+        }
+      ],
+      "id": "choose-swatch",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='forms.color-picker-color-picker-palette-#51cf66']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Choosing a swatch selects it",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "allowGradient": false,
+        "labels": {
+          "heading": "Choose a color"
+        },
+        "palette": [
+          "#4dabf7",
+          "#51cf66",
+          "#ff6b6b",
+          "#fcc419",
+          "#845ef7"
+        ],
+        "recentColors": [],
+        "value": "#4dabf7"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Picker",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Recent colors"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.color-picker-color-picker-recent-#ff6b6b']",
+          "value": "true"
+        }
+      ],
+      "id": "recents-commit-on-blur",
+      "interactions": [
+        {
+          "kind": "type",
+          "target": {
+            "selector": "[data-testid='forms.color-picker-color-picker-custom-input']"
+          },
+          "text": "#ff6b6b"
+        },
+        {
+          "kind": "blur",
+          "target": {
+            "selector": "[data-testid='forms.color-picker-color-picker-custom-input']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Native picker records a recent color on blur",
+      "role": "boundary"
+    }
+  ],
+  "title": "ColorPicker"
+}

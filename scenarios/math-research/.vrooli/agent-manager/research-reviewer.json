@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "Math and Physics Research Reviewer",
+  "profileKey": "math-research/research-reviewer",
+  "description": "Independently assess the supplied exact draft, claim and replay evidence.",
+  "roleRef": "code.judgment",
+  "roleReason": "Independently identify scientific scope, correctness and evidence defects.",
+  "createdBy": "math-research",
+  "effort": "high",
+  "maxTurns": 8,
+  "timeout": "190s",
+  "allowedTools": [],
+  "toolRestrictionPolicy": "enforced",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_NONE",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "manualReview": false,
+    "autoApply": false,
+    "applyOnFailure": false,
+    "networkMode": "NETWORK_ACCESS_FULL",
+    "writePolicy": {"paths": []}
+  }
+}

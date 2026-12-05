@@ -108,35 +108,13 @@ This document tracks known limitations, issues, and areas for future improvement
 
 ---
 
-### Issue #2: CLI Exit Codes
-**Status**: Design decision, not a bug
-**Impact**: Low - CLI usability
-**Severity**: Low - Error handling trade-off
+### Issue #2: CLI Exit Codes — resolved 2026-11-24
 
-**Symptoms**:
-- CLI list command returns exit code 0 even when API unreachable
-- Error messages shown but script continues
-- May confuse automated scripts expecting non-zero exit
-
-**Root Cause**:
-- Shell function returns within function scope
-- Design choice: show error but don't break pipelines
-- User experience prioritized over strict error propagation
-
-**Workaround**:
-- Check CLI output for error messages
-- Use `make status` or `vrooli scenario status notes` for health checks
-- API health endpoint is authoritative source of status
-
-**Technical Details**:
-- cli/notes:51-67 - list_notes function error handling
-- Function returns 1 but doesn't exit main script
-- Shell best practices conflict with CLI UX goals
-
-**Resolution Plan**:
-- Document behavior in CLI help text
-- Add --strict flag for automation use cases
-- Consider separate "notes status" command for health checks
+The former shell `list_notes` path no longer exists. The current Go CLI returns
+folder-list API failures from `App.Run`; `main.go` prints the error and exits 1.
+`TestFolderListPropagatesAPIError` verifies error propagation for an HTTP 500,
+and `GOWORK=off go test ./...` passes in `cli/`. The old exit-code claim is
+retired; no `--strict` mode is needed for this path.
 
 ---
 
@@ -258,30 +236,19 @@ This document tracks known limitations, issues, and areas for future improvement
 
 ---
 
-## Non-Issues (False Alarms)
+## Historical audit interpretation
 
-### Auditor Violations - All False Positives
-**Status**: Analyzed and dismissed
-**Impact**: None - Tool accuracy issue
-**Severity**: N/A
+The 2025-10-25 audit's blanket "all false positives" conclusion is not a standing
+waiver or current production-readiness verdict. Its exact violation analysis is
+preserved beneath runtime home at
+`plan-artifacts/docs-cleanup-20260907-final-txumdx73/scenarios/notes/AUDIT_ANALYSIS.md`.
 
-**Summary**:
-- Scenario auditor reports 34 standards violations
-- Comprehensive analysis in AUDIT_ANALYSIS.md
-- All violations confirmed as false positives or acceptable practices
-
-**Categories**:
-1. Makefile documentation (6 high) - auditor parsing error
-2. Structured logging (1 medium) - auditor context error
-3. Environment variables (16 medium) - acceptable usage
-4. Default values with env override (5 medium) - best practice
-5. CDN URLs (3 medium) - standard web practice
-
-**Resolution**: No action required for scenario. Auditor tool needs improvements.
-
-**Reference**: See AUDIT_ANALYSIS.md for detailed analysis
-
----
+The report proposed improvements to Makefile-comment parsing, structured-logging
+recognition, default-value detection, CDN classification, and environment-variable
+severity. These are historical hypotheses: evaluate each current finding against
+its owning rule and source context. An environment override or public CDN alone
+does not prove a finding is harmless. Preserve the old report as evidence of the
+observation, not authority to dismiss new findings.
 
 ## Performance Considerations
 
@@ -368,7 +335,7 @@ This document tracks known limitations, issues, and areas for future improvement
 ### Internal Documentation
 - `/scenarios/notes/PRD.md` - Product requirements and progress
 - `/scenarios/notes/README.md` - User-facing documentation
-- `/scenarios/notes/AUDIT_ANALYSIS.md` - Security audit details
+- [Historical audit interpretation](#historical-audit-interpretation) - Dated source and current triage boundary
 - `/docs/testing/architecture/PHASED_TESTING.md` - Testing standards
 
 ### Related Issues
@@ -388,7 +355,7 @@ If you discover a new issue:
 
 1. **Check this document first** - Issue may already be known
 2. **Verify it's reproducible** - Document steps to reproduce
-3. **Check AUDIT_ANALYSIS.md** - May be auditor false positive
+3. **Check the current rule and source context** - Use the historical audit only as investigation context
 4. **Add to this document** - Use the template below
 
 ### Issue Template

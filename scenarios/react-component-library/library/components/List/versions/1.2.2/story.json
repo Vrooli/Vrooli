@@ -1,0 +1,339 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Title",
+        "path": "title"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Description",
+        "path": "description"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Accessible name",
+        "path": "label"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Empty message",
+        "path": "empty"
+      },
+      {
+        "default": "surface",
+        "kind": "enum",
+        "label": "Variant",
+        "options": [
+          "surface",
+          "plain"
+        ],
+        "path": "variant"
+      },
+      {
+        "kind": "array",
+        "label": "Items",
+        "path": "items"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "Changes across the design workspace",
+        "items": [
+          {
+            "description": "Production · web-console",
+            "id": "deploy",
+            "meta": "2m ago",
+            "title": "Deploy completed",
+            "tone": "success"
+          },
+          {
+            "description": "3 comments",
+            "id": "review",
+            "meta": "18m ago",
+            "title": "Design system review",
+            "tone": "warning"
+          },
+          {
+            "description": "Workspace archive",
+            "id": "backup",
+            "meta": "1h ago",
+            "title": "Backup queued"
+          }
+        ],
+        "label": "Recent activity",
+        "title": "Recent activity",
+        "variant": "surface"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Deploy completed"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-list-item]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-list]",
+          "value": "surface"
+        }
+      ],
+      "id": "default",
+      "name": "Activity list",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "description": "research/topics/example/OPERATOR.md",
+            "id": "operator",
+            "title": "Permission denied"
+          },
+          {
+            "id": "ledger",
+            "title": "research/topics/example/LEDGER.md"
+          }
+        ],
+        "label": "Unreadable file evidence",
+        "variant": "plain"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "plain"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Unreadable file evidence",
+          "role": "list"
+        },
+        {
+          "kind": "text",
+          "value": "Permission denied"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-list]",
+          "value": "plain"
+        }
+      ],
+      "id": "plain",
+      "name": "Compact evidence list",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "Changes across the design workspace",
+        "empty": "No activity has been recorded yet.",
+        "items": [],
+        "label": "Recent activity",
+        "title": "Recent activity"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "No activity has been recorded yet."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-list-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty collection",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "Changes across the design workspace",
+        "items": [
+          {
+            "description": "Production · web-console",
+            "id": "deploy",
+            "meta": "2m ago",
+            "title": "Deploy completed",
+            "tone": "success"
+          }
+        ],
+        "label": "Recent activity",
+        "title": "Recent activity"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Deploy completed"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-list-item]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One item",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "description": "Changes across the design workspace",
+        "items": [
+          {
+            "id": "item-1",
+            "meta": "3m ago",
+            "title": "Deploy completed"
+          },
+          {
+            "id": "item-2",
+            "meta": "6m ago",
+            "title": "Review queued"
+          },
+          {
+            "id": "item-3",
+            "meta": "9m ago",
+            "title": "Evidence captured"
+          },
+          {
+            "id": "item-4",
+            "meta": "12m ago",
+            "title": "Release published"
+          },
+          {
+            "id": "item-5",
+            "meta": "15m ago",
+            "title": "Backup queued"
+          },
+          {
+            "id": "item-6",
+            "meta": "18m ago",
+            "title": "Index rebuilt"
+          },
+          {
+            "id": "item-7",
+            "meta": "21m ago",
+            "title": "Alert acknowledged"
+          },
+          {
+            "id": "item-8",
+            "meta": "24m ago",
+            "title": "Report generated"
+          }
+        ],
+        "label": "Recent activity",
+        "title": "Recent activity"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release published"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-list-item]",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "name": "Many items",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "description": "Changes across the design workspace, including long-running reviews whose descriptions are deliberately verbose so the header has to wrap rather than clip",
+        "items": [
+          {
+            "description": "Design system review · 3 comments across the shared component library and its consumers",
+            "id": "review",
+            "meta": "18m ago",
+            "title": "A descriptive activity with a longer label that still needs to wrap gracefully inside the list row without clipping",
+            "tone": "warning"
+          }
+        ],
+        "label": "Recent activity",
+        "title": "Recent activity across every workspace, scenario, and shared library the design system touches"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "still needs to wrap gracefully"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-list]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long header and label wrap inside the list",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "ComposedRow",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "listitem"
+        },
+        {
+          "kind": "text",
+          "value": "Commission title"
+        },
+        {
+          "kind": "text",
+          "value": "Running"
+        }
+      ],
+      "host": {
+        "element": "ul",
+        "reason": "A list row renders an li, which is only valid inside a list element."
+      },
+      "id": "composed-row",
+      "name": "Composed semantic row",
+      "role": "boundary"
+    }
+  ],
+  "title": "List"
+}

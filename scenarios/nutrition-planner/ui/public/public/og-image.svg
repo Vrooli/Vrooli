@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Nooch meal planning</title>
+  <desc id="desc">Plan meals around your kitchen, then shop and cook with a clear view of what's next.</desc>
+  <rect width="1200" height="630" fill="#f7f4ee"/>
+  <path d="M0 0h1200v20H0z" fill="#19372a"/>
+  <rect x="72" y="78" width="106" height="106" rx="28" fill="#19372a"/>
+  <path d="M125 151v-36" fill="none" stroke="#f7f4ee" stroke-width="6" stroke-linecap="round"/>
+  <path d="M124 126c-16 0-24-8-25-23 15-1 25 7 25 23Z" fill="#df8158"/>
+  <path d="M127 120c4-15 15-22 28-18-4 14-14 21-28 18Z" fill="#b8c79e"/>
+  <path d="M100 146h52c-1 8-5 15-12 20h-28c-7-5-11-12-12-20Z" fill="#f7f4ee"/>
+  <text x="210" y="159" fill="#19372a" font-family="Georgia, 'Times New Roman', serif" font-size="82" letter-spacing="-4">Nooch</text>
+  <text x="76" y="264" fill="#19372a" font-family="Georgia, 'Times New Roman', serif" font-size="49">Plan meals around your kitchen.</text>
+  <text x="78" y="311" fill="#596358" font-family="Arial, sans-serif" font-size="24">Keep nutrition, shopping, and prep connected through the week.</text>
+  <rect x="76" y="372" width="332" height="177" rx="24" fill="#fffdfa" stroke="#dcd9cf" stroke-width="2"/>
+  <rect x="434" y="372" width="332" height="177" rx="24" fill="#fffdfa" stroke="#dcd9cf" stroke-width="2"/>
+  <rect x="792" y="372" width="332" height="177" rx="24" fill="#fffdfa" stroke="#dcd9cf" stroke-width="2"/>
+  <text x="106" y="420" fill="#596358" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="2">TODAY · WEEK</text>
+  <text x="106" y="462" fill="#19372a" font-family="Georgia, 'Times New Roman', serif" font-size="29">A plan you can adjust</text>
+  <path d="M108 495h108m16 0h85m16 0h42" stroke="#b8c79e" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="125" cy="495" r="8" fill="#a9472d"/><circle cx="248" cy="495" r="8" fill="#19372a"/><circle cx="337" cy="495" r="8" fill="#19372a"/>
+  <text x="464" y="420" fill="#596358" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="2">MEALS · RECIPES</text>
+  <text x="464" y="462" fill="#19372a" font-family="Georgia, 'Times New Roman', serif" font-size="29">See how each meal works</text>
+  <rect x="466" y="489" width="82" height="35" rx="10" fill="#f1eee6" stroke="#dcd9cf"/>
+  <rect x="575" y="489" width="78" height="35" rx="10" fill="#f1eee6" stroke="#dcd9cf"/>
+  <rect x="680" y="489" width="56" height="35" rx="10" fill="#f1eee6" stroke="#dcd9cf"/>
+  <path d="M548 507h27m78 0h27" stroke="#718768" stroke-width="3"/>
+  <text x="822" y="420" fill="#596358" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="2">GROCERIES · KITCHEN</text>
+  <text x="822" y="462" fill="#19372a" font-family="Georgia, 'Times New Roman', serif" font-size="29">Know what comes next</text>
+  <circle cx="839" cy="500" r="11" fill="#dce6d2" stroke="#718768" stroke-width="2"/><path d="m834 500 4 4 7-9" fill="none" stroke="#19372a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M867 500h218" stroke="#dcd9cf" stroke-width="3"/><circle cx="839" cy="530" r="11" fill="#fffdfa" stroke="#dcd9cf" stroke-width="2"/><path d="M867 530h165" stroke="#dcd9cf" stroke-width="3"/>
+  <text x="78" y="594" fill="#596358" font-family="Arial, sans-serif" font-size="16">A calmer way to plan, shop, and cook.</text>
+  <text x="1098" y="594" text-anchor="end" fill="#718768" font-family="Arial, sans-serif" font-size="16" font-weight="700">NOOCH</text>
+</svg>

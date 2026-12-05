@@ -1,0 +1,258 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "creditsLimit": 50,
+        "creditsUsed": 50,
+        "errorType": "subscription_required",
+        "plan": "Free",
+        "resetDate": "Resets Dec 1",
+        "title": "Subscription access unavailable"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "subscription_required"
+        },
+        {
+          "kind": "text",
+          "value": "An active subscription is required."
+        },
+        {
+          "kind": "text",
+          "value": "Current plan: Free"
+        },
+        {
+          "kind": "text",
+          "value": "50 / 50 credits used"
+        },
+        {
+          "kind": "text",
+          "value": "Resets Dec 1"
+        }
+      ],
+      "id": "subscription-required",
+      "name": "Subscription required",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "errorType": "unauthorized"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "unauthorized"
+        },
+        {
+          "kind": "text",
+          "value": "Sign in to use this feature."
+        }
+      ],
+      "id": "unauthorized",
+      "name": "Unauthorized",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "creditsLimit": 10,
+        "creditsUsed": 10,
+        "errorType": "credits_required"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "credits_required"
+        },
+        {
+          "kind": "text",
+          "value": "More credits are required for this operation."
+        }
+      ],
+      "id": "credits-required",
+      "name": "Credits required",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "authority_unavailable"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "authority_unavailable"
+        },
+        {
+          "kind": "text",
+          "value": "Subscription service is temporarily unavailable."
+        }
+      ],
+      "id": "authority-unavailable",
+      "name": "Authority unavailable",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "rate_limited"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "rate_limited"
+        },
+        {
+          "kind": "text",
+          "value": "This operation is temporarily rate limited."
+        }
+      ],
+      "id": "rate-limited",
+      "name": "Rate limited",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "rank_required"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "attribute": "data-error-type",
+          "kind": "attribute",
+          "selector": "[role='alert']",
+          "value": "rank_required"
+        },
+        {
+          "kind": "text",
+          "value": "Your current plan does not include this feature."
+        }
+      ],
+      "id": "rank-required",
+      "name": "Rank required",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "payment-required",
+        "message": "Update your payment method to continue.",
+        "title": "Payment needed"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Payment needed"
+        },
+        {
+          "kind": "text",
+          "value": "Update your payment method to continue."
+        }
+      ],
+      "id": "unknown-type",
+      "name": "Unknown error type",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "credits_required",
+        "plan": "Pro"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Manageable",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Manage subscription",
+          "role": "button"
+        }
+      ],
+      "id": "manageable",
+      "name": "With a manage action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "payment-required",
+        "message": ""
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "errorType": "payment-required",
+        "message": "Subscription access is unavailable for every connected workspace, scenario and deployment target on this account until billing is resolved Subscription access is unavailable for every connected workspace, scenario and deployment target on this account until billing is resolved ",
+        "title": "Subscription access is unavailable for every connected workspace, scenario and deployment target on this account until billing is resolved Subscription access is unavailable for every connected workspace, scenario and deployment target on this account until billing is resolved "
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Subscription access is unavailable for every"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[role='alert']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long message wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "EntitlementErrorCard"
+}

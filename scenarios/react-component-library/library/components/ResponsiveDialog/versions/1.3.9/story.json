@@ -1,0 +1,324 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Rename pane",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "A bounded decision keeps the surface underneath it visible and intact."
+        },
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "md"
+        },
+        {
+          "attribute": "data-content-padding",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "none"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title, content and the viewport's dismiss control",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "sm",
+        "title": "Rename pane"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "name": "Small card",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "lg",
+        "title": "Rename pane"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large card",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "grabber",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "axis": "dismissAffordance",
+      "covers": {
+        "dismissAffordance": [
+          "grabber"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.responsive-dialog.grabber']"
+        }
+      ],
+      "id": "dismiss-grabber",
+      "name": "Grabber dismisses",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "close",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "axis": "dismissAffordance",
+      "covers": {
+        "dismissAffordance": [
+          "close"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.responsive-dialog.close']"
+        }
+      ],
+      "id": "dismiss-close",
+      "name": "Close button dismisses",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "comfortable",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "axis": "contentPadding",
+      "covers": {
+        "contentPadding": [
+          "comfortable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-content-padding",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "comfortable"
+        }
+      ],
+      "id": "content-padding-comfortable",
+      "name": "Comfortable content padding",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "subheader": "Scope of the rename",
+        "title": "Rename pane"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='overlays.responsive-dialog.subheader']"
+        },
+        {
+          "kind": "text",
+          "value": "Scope of the rename"
+        }
+      ],
+      "id": "with-subheader",
+      "name": "Full-bleed subheader above the content",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "footer": "The rename applies at once",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "The rename applies at once"
+        },
+        {
+          "attribute": "data-has-footer",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": ""
+        }
+      ],
+      "id": "with-footer",
+      "name": "Footer holds the committing action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "avoidKeyboard": true,
+        "children": "A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "expect": [
+        {
+          "attribute": "data-avoid-keyboard",
+          "kind": "attribute",
+          "selector": "[data-rcl-responsive-dialog]",
+          "value": "true"
+        }
+      ],
+      "id": "avoid-keyboard",
+      "name": "Lifts above the software keyboard",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "title": "Rename pane"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Rename pane",
+          "role": "dialog"
+        },
+        {
+          "kind": "count",
+          "selector": ".rcl-responsive-dialog__content:empty",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "name": "Dialog without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact. A bounded decision keeps the surface underneath it visible and intact.",
+        "closeLabel": "Close dialog",
+        "contentPadding": "none",
+        "dismissAffordance": "auto",
+        "open": true,
+        "size": "md",
+        "title": "Rename every selected pane and notify all collaborators who are subscribed to this workspace"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Rename every selected pane and notify all collaborators who are subscribed to this workspace"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='overlays.responsive-dialog']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and content stay inside the dialog",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ResponsiveDialog"
+}

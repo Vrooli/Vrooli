@@ -2,9 +2,16 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
+import { installChunkReloadGuard } from '@vrooli/api-base'
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
 import App from './App'
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import './index.css'
+
+// Code-split routes use lazy(); after a rebuild the old hashed chunks are
+// gone, so a tab opened before the deploy would crash on its next
+// navigation. This guard reloads once (rate-limited) instead.
+installChunkReloadGuard()
 
 declare global {
   interface Window {
@@ -37,6 +44,9 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

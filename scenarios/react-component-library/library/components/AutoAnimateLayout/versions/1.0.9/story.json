@@ -1,0 +1,141 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "Empty state: the children prop is the caller's keyed rows, and with none the boundary is a zero-size element the harness cannot sample, so it paints nothing and exposes nothing to assert."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": [
+          "Research",
+          "Design",
+          "Launch"
+        ],
+        "disabled": false,
+        "duration": 180
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Keyed rows sit inside the layout boundary.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Research"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-layout-key]",
+          "value": "3"
+        },
+        {
+          "attribute": "data-rcl-auto-animate-layout",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.auto-animate-layout']",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyed rows",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": [
+          "Research",
+          "Design",
+          "Launch"
+        ],
+        "disabled": true,
+        "duration": 180
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With animation disabled the rows still lay out inside the boundary.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-layout-key]",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Launch"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Movement disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "children": [
+          "A deliberately long row label that must wrap cleanly inside its keyed row without widening the layout boundary",
+          "Short",
+          "Ref req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15"
+        ],
+        "disabled": false,
+        "duration": 180
+      },
+      "composition": {
+        "specimen": {
+          "export": "Rows",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long row labels wrap inside their rows instead of widening the boundary.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "text",
+          "value": "req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='motion.auto-animate-layout']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long row labels",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AutoAnimateLayout"
+}

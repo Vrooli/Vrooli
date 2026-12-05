@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.visual_captures;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/visual_captures;visual_captures_v1";
+
+// VisualCaptureService owns typed metadata reads for GCT's local capture
+// catalog. Screenshot and video bodies remain separate HTTP byte streams.
+service VisualCaptureService {
+  rpc ListCaptures(ListCapturesRequest) returns (ListCapturesResponse);
+  rpc GetCaptureDetail(GetCaptureDetailRequest) returns (GetCaptureDetailResponse);
+  rpc GetStorageStats(GetStorageStatsRequest) returns (StorageStats);
+  rpc GetScreenshotPath(GetScreenshotPathRequest) returns (GetScreenshotPathResponse);
+}
+
+message ListCapturesRequest {
+  int64 repository_id = 1;
+  string scenario_slug = 2;
+}
+message ListCapturesResponse {
+  repeated SnapshotMeta snapshots = 1;
+  int32 total = 2;
+  SnapshotStalenessInfo staleness = 3;
+}
+message GetCaptureDetailRequest {
+  int64 repository_id = 1;
+  string scenario_slug = 2;
+  string capture_id = 3;
+}
+message GetCaptureDetailResponse {
+  SnapshotMeta snapshot = 1;
+  repeated SnapshotFile screenshots = 2;
+  repeated SnapshotFile videos = 3;
+}
+message GetStorageStatsRequest { int64 repository_id = 1; }
+message StorageStats {
+  int64 total_size_bytes = 1;
+  int32 snapshot_count = 2;
+  repeated ScenarioStorageBreakdown per_scenario = 3;
+}
+message ScenarioStorageBreakdown {
+  string scenario_slug = 1;
+  int32 snapshot_count = 2;
+  int64 size_bytes = 3;
+}
+message GetScreenshotPathRequest {
+  int64 repository_id = 1;
+  string scenario_slug = 2;
+  string capture_id = 3;
+  string filename = 4;
+}
+message GetScreenshotPathResponse { string path = 1; }
+
+message SnapshotMeta {
+  string id = 1;
+  string scenario_slug = 2;
+  string role = 3;
+  string commit_hash = 4;
+  string trigger_type = 5;
+  repeated string pages = 6;
+  int32 screenshot_count = 7;
+  int32 video_count = 8;
+  string video_status = 9;
+  string created_at = 10;
+  int64 size_bytes = 11;
+  string status = 12;
+  string error = 13;
+  repeated CapturePreset presets = 14;
+  string page_discovery_method = 15;
+}
+message CapturePreset {
+  string name = 1;
+  int32 width = 2;
+  int32 height = 3;
+  string theme = 4;
+}
+message SnapshotStalenessInfo {
+  bool is_stale = 1;
+  string last_file_change = 2;
+  string capture_created_at = 3;
+}
+message SnapshotFile {
+  string filename = 1;
+  string page_path = 2;
+  string page_label = 3;
+  int32 width = 4;
+  int32 height = 5;
+  int32 viewport_width = 6;
+  int32 viewport_height = 7;
+  string theme = 8;
+  int64 size_bytes = 9;
+}

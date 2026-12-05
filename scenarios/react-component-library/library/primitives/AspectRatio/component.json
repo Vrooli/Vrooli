@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "primitives.aspect-ratio",
+  "deprecatedVersions": [
+    "1.0.0",
+    "1.0.1"
+  ],
+  "description": "The media-layout primitive reserving stable space ahead of content so a loading image or embed cannot shift the surrounding layout.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "AspectRatio",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.1",
+    "1.0.0",
+    "1.0.2"
+  ],
+  "latest": "1.0.5",
+  "libraryId": "react-component-library:AspectRatio",
+  "tags": []
+}

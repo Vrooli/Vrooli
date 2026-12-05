@@ -1,0 +1,398 @@
+.week-page .week-route-header {
+  min-block-size: 44px;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-block-end: 0;
+}
+
+.week-route-header [data-rcl-page-header-actions] {
+  inline-size: auto;
+  justify-content: flex-end;
+}
+
+.week-route-header [data-rcl-page-header-title] {
+  font: 500 clamp(1.85rem, 5vw, 2.875rem)/1.1 var(--font-display);
+}
+
+.week-save-row {
+  margin-block-start: var(--space-xs);
+}
+
+.week-tools-trigger {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-foreground);
+  background: transparent;
+}
+
+.week-tools-trigger svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.week-tools-sheet .rcl-bottom-sheet__grabber {
+  inset-inline: 0;
+  margin-inline: auto;
+  translate: none;
+}
+
+.week-tools-sheet .rcl-bottom-sheet__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 60px;
+  align-items: center;
+  padding: var(--space-sm) var(--space-md) 0;
+  border: 0;
+}
+
+.week-tools-sheet .rcl-bottom-sheet__header:has([data-rcl-icon-button]) {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2xs);
+  padding-inline-start: var(--space-xs);
+}
+
+.week-tools-sheet .rcl-bottom-sheet__header > :last-child {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.week-tools-sheet .rcl-bottom-sheet__header > :first-child {
+  grid-row: 1;
+  grid-column: -2;
+}
+
+.week-tools-sheet-title:focus {
+  outline: none;
+}
+
+.week-tools-sheet-body {
+  padding: var(--space-2xs) var(--space-sm) var(--space-sm);
+}
+
+.week-tools-list {
+  display: grid;
+  gap: 2px;
+}
+
+.week-tools-list > button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: 48px;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-control);
+  color: var(--color-foreground);
+  font-weight: 550;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.week-tools-list svg {
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--color-muted-foreground);
+}
+
+.week-tools-list .week-tools-chevron {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.week-tools-list > button:hover:not(:disabled),
+.week-tools-trigger:hover,
+.week-tools-trigger[aria-expanded="true"],
+.week-scope-link:hover {
+  background: var(--color-surface-muted);
+}
+
+.week-tools-list > button:disabled {
+  opacity: .55;
+}
+
+.week-workspace {
+  display: grid;
+  gap: var(--space-2xs);
+  padding-block-start: var(--space-2xs);
+}
+
+.week-workspace.has-calendar-rail {
+  grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-lg);
+  padding-block-start: var(--space-sm);
+}
+
+.has-calendar-rail .week-calendar {
+  padding: var(--space-2xs) var(--space-xs) var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.week-period,
+.week-stepper {
+  display: flex;
+  align-items: center;
+}
+
+.week-period {
+  min-block-size: 44px;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.week-period-copy {
+  font-size: .875rem;
+}
+
+.week-stepper {
+  flex: none;
+}
+
+.week-stepper [data-rcl-icon-button] {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.week-calendar-dates {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.week-calendar-dates button {
+  position: relative;
+  display: grid;
+  min-block-size: 48px;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--color-muted-foreground);
+  font-size: .6875rem;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+
+.week-calendar-dates button strong {
+  color: var(--color-foreground);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-calendar-dates button:hover {
+  background: var(--color-surface-muted);
+}
+
+.week-calendar-dates button[aria-pressed="true"] {
+  border-color: var(--color-focus);
+  background: color-mix(in srgb, var(--color-focus) 12%, var(--color-surface));
+}
+
+.week-calendar-dates button[aria-pressed="true"] strong {
+  color: var(--color-focus);
+}
+
+.week-calendar-evidence {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.week-agenda-content {
+  display: grid;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.week-agenda-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.week-agenda-heading h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 5.5vw, 1.65rem);
+  line-height: 1.15;
+}
+
+.week-scope-link {
+  min-block-size: 44px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-inline: var(--space-2xs);
+  border-radius: var(--radius-control);
+  text-align: end;
+}
+
+.week-scope-link svg {
+  inline-size: .9375rem;
+  block-size: .9375rem;
+  flex: none;
+}
+
+.week-phone-agenda > li > .week-agenda-day-meta {
+  margin: 0;
+}
+
+.week-agenda-day-meta:has(.is-assigned-only) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 767px) {
+  .app-page-frame:has(.week-page) {
+    padding: 12px 16px 24px;
+  }
+
+  .week-page [data-rcl-tabs] [data-rcl-tab] {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: var(--space-2xs);
+  }
+
+  .week-calendar-dates {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    overflow-x: auto;
+  }
+
+  .week-agenda-content {
+    gap: var(--space-2xs);
+  }
+}
+
+@media (max-width: 360px) {
+  .app-page-frame:has(.week-page) {
+    padding-inline: 6px;
+  }
+
+  .week-calendar-dates {
+    gap: 0;
+  }
+}
+
+.has-calendar-rail .week-phone-agenda {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.has-calendar-rail .week-agenda-meals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-xs);
+}
+
+.week-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-board-day {
+  min-inline-size: 0;
+}
+
+.week-board-day h3 {
+  margin: 0 0 var(--space-2xs);
+  font-size: 1.125rem;
+}
+
+.week-board-meals {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.week-board-slot + .week-board-slot {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.week-board .week-meal-card,
+.week-board .week-no-occurrence {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-2xs);
+  min-block-size: 72px;
+  block-size: auto;
+  padding: var(--space-2xs);
+  border: 0;
+  border-radius: 0;
+}
+
+.week-board .week-no-occurrence,
+.week-board .week-meal-card:not(:has(.week-meal-art)) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+  align-content: center;
+}
+
+.week-board .week-meal-art {
+  min-block-size: 0;
+  block-size: 42px;
+}
+
+.week-board .week-meal-copy {
+  min-block-size: 0;
+  gap: 2px;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-board .week-meal-copy strong {
+  font-size: 1rem;
+}
+
+.week-board .week-meal-slot {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: .625rem;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.week-board .week-meal-card > :is(.week-allocation-links, .week-more-allocations, .week-meal-review, .week-allocation-handoffs) {
+  grid-column: 1 / -1;
+}
+
+.week-board .week-meal-disclosure > summary {
+  padding-inline: 0;
+}
+
+.week-board-slot[data-meal-drop-ready] .week-meal-card {
+  opacity: .7;
+}
+
+@media (pointer: coarse) {
+  .week-calendar-dates {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    overflow-x: auto;
+  }
+}

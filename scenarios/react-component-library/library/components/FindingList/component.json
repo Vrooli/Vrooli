@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "data-display.finding-list",
+  "deprecatedVersions": [
+    "1.0.8",
+    "1.0.10",
+    "1.0.9"
+  ],
+  "description": "An actionable list of gate findings with severity, identity, and remediation.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "FindingList",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.8",
+    "1.0.10",
+    "1.0.9",
+    "1.0.7"
+  ],
+  "latest": "1.0.13",
+  "libraryId": "react-component-library:FindingList",
+  "tags": []
+}

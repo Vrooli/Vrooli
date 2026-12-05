@@ -1,0 +1,192 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Surface content",
+        "elevation": "flat"
+      },
+      "description": "A flat surface carries its content with no shadow.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Surface content"
+        },
+        {
+          "attribute": "data-elevation",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.surface']",
+          "value": "flat"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Flat surface",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Surface content",
+        "elevation": "raised"
+      },
+      "axis": "elevation",
+      "covers": {
+        "elevation": [
+          "raised"
+        ]
+      },
+      "description": "The raised elevation draws its own shadow.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Surface content"
+        },
+        {
+          "attribute": "data-elevation",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.surface']",
+          "value": "raised"
+        }
+      ],
+      "id": "elevation-raised",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Raised",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Surface content",
+        "elevation": "floating"
+      },
+      "axis": "elevation",
+      "covers": {
+        "elevation": [
+          "floating"
+        ]
+      },
+      "description": "The floating elevation draws its own shadow.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Surface content"
+        },
+        {
+          "attribute": "data-elevation",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.surface']",
+          "value": "floating"
+        }
+      ],
+      "id": "elevation-floating",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Floating",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Surface content",
+        "elevation": "overlay"
+      },
+      "axis": "elevation",
+      "covers": {
+        "elevation": [
+          "overlay"
+        ]
+      },
+      "description": "The overlay elevation draws its own shadow.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Surface content"
+        },
+        {
+          "attribute": "data-elevation",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.surface']",
+          "value": "overlay"
+        }
+      ],
+      "id": "elevation-overlay",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overlay",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "",
+        "elevation": "flat"
+      },
+      "description": "A surface with no content collapses to its border.",
+      "expect": [
+        {
+          "attribute": "data-elevation",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.surface']",
+          "value": "flat"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty surface",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A deliberately long run of surface content that must wrap across several lines inside the surface without widening it or spilling past its edge",
+        "elevation": "flat"
+      },
+      "description": "Long text wraps inside the surface instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap across several lines"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.surface']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Surface"
+}

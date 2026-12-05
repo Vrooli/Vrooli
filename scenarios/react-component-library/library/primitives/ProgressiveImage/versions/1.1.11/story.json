@@ -1,0 +1,335 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Image source",
+        "path": "src",
+        "required": true
+      },
+      {
+        "default": "Blue landscape",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Alternative text",
+        "path": "alt",
+        "required": true
+      },
+      {
+        "kind": "enum",
+        "label": "Display state",
+        "options": [
+          "loading",
+          "loaded",
+          "error"
+        ],
+        "path": "displayState"
+      },
+      {
+        "default": "16 / 9",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Aspect ratio",
+        "path": "ratio"
+      },
+      {
+        "kind": "array",
+        "label": "Art-directed sources",
+        "path": "sources"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Placeholder",
+        "path": "placeholder"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Error message",
+        "path": "errorFallback"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loaded",
+        "ratio": "16 / 9",
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "description": "The image fills a frame whose shape was reserved up front.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Blue landscape",
+          "role": "img"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='primitives.progressive-image'][aria-busy]",
+          "value": "0"
+        },
+        {
+          "attribute": "data-loaded",
+          "kind": "attribute",
+          "selector": "img",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loaded image",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loading",
+        "ratio": "16 / 9",
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "axis": "displayState",
+      "covers": {
+        "displayState": [
+          "loading"
+        ]
+      },
+      "description": "While the image resolves, the frame stays put and shows a placeholder.",
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progressive-image']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Loading image"
+        },
+        {
+          "attribute": "data-loaded",
+          "kind": "attribute",
+          "selector": "img",
+          "value": "false"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reserved loading frame",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "error",
+        "ratio": "16 / 9",
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "axis": "displayState",
+      "covers": {
+        "displayState": [
+          "error"
+        ]
+      },
+      "description": "A failed request keeps the frame and announces the failure.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Image unavailable."
+        },
+        {
+          "attribute": "data-visible",
+          "kind": "attribute",
+          "selector": "[data-rcl-progressive-image-error]",
+          "value": "true"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Legible error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loading",
+        "placeholder": "",
+        "ratio": "16 / 9",
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "description": "A blank placeholder still reserves the frame while loading.",
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progressive-image']",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 40,
+          "selector": "[data-testid='primitives.progressive-image']"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty placeholder",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loading",
+        "placeholder": "Preparing a deliberately long placeholder description that must wrap cleanly inside the reserved frame",
+        "ratio": "16 / 9",
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "description": "A long placeholder wraps inside the reserved frame.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.progressive-image']",
+          "value": "true"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long placeholder",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loaded",
+        "ratio": "16 / 9",
+        "sources": [
+          {
+            "srcSet": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3Crect width='4' height='3' fill='%230f766e'/%3E%3C/svg%3E",
+            "type": "image/svg+xml"
+          }
+        ],
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "description": "A single alternative source sits ahead of the fallback image.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Blue landscape",
+          "role": "img"
+        },
+        {
+          "kind": "count",
+          "selector": "picture \u003e source",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One art-directed source",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "alt": "Blue landscape",
+        "displayState": "loaded",
+        "ratio": "16 / 9",
+        "sources": [
+          {
+            "media": "(min-width: 900px)",
+            "srcSet": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3Crect width='4' height='3' fill='%230f766e'/%3E%3C/svg%3E",
+            "type": "image/svg+xml"
+          },
+          {
+            "media": "(min-width: 600px)",
+            "srcSet": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3Crect width='4' height='3' fill='%237c3aed'/%3E%3C/svg%3E",
+            "type": "image/svg+xml"
+          }
+        ],
+        "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%231d4ed8'/%3E%3C/svg%3E"
+      },
+      "description": "Media-conditioned sources are offered in order before the fallback.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Blue landscape",
+          "role": "img"
+        },
+        {
+          "kind": "count",
+          "selector": "picture \u003e source",
+          "value": "2"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Several art-directed sources",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    }
+  ],
+  "title": "ProgressiveImage"
+}

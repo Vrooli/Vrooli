@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/ux-region-feedback-v1.schema.json",
+  "title": "Vrooli local UX region feedback v1 correction",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kind", "correction_id", "origin", "owner_scenario", "corpus", "storage", "private", "text", "capture", "region"],
+  "properties": {
+    "schema": {"const": "ux-region-feedback/v1"},
+    "kind": {"const": "correction"},
+    "correction_id": {"$ref": "#/$defs/id"},
+    "origin": {"oneOf": [
+      {"type": "object", "additionalProperties": false, "required": ["kind", "id"], "properties": {"kind": {"const": "served-page"}, "id": {"$ref": "#/$defs/id"}}},
+      {"type": "object", "additionalProperties": false, "required": ["kind", "id", "attachment"], "properties": {"kind": {"const": "hub-packet"}, "id": {"$ref": "#/$defs/id"}, "attachment": {"$ref": "#/$defs/id"}}}
+    ]},
+    "owner_scenario": {"$ref": "#/$defs/id"},
+    "corpus": {"$ref": "#/$defs/id"},
+    "storage": {"const": "local"},
+    "private": {"const": true},
+    "text": {"type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\r\\n]+$"},
+    "capture": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "build_id", "route", "state_id", "data_id", "fidelity", "viewport", "image"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "build_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "route": {"type": "string", "maxLength": 1024, "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$"},
+        "state_id": {"$ref": "#/$defs/id"}, "data_id": {"$ref": "#/$defs/id"},
+        "fidelity": {"enum": ["captured", "composited", "rendered", "sketch"]},
+        "viewport": {"type": "object", "additionalProperties": false, "required": ["width", "height"],
+          "properties": {"width": {"type": "integer", "minimum": 1, "maximum": 10000}, "height": {"type": "integer", "minimum": 1, "maximum": 10000}}},
+        "image": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+          "properties": {"path": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9._~!$&'()*+,;=@%/-]+$"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}
+      }
+    },
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "node_id", "label", "component", "evidence_id", "crop", "bounds"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "node_id": {"$ref": "#/$defs/id"}, "label": {"type": "string", "minLength": 1, "maxLength": 256},
+        "component": {"$ref": "#/$defs/id"}, "evidence_id": {"$ref": "#/$defs/id"},
+        "crop": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+          "properties": {"path": {"type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9._~!$&'()*+,;=@%/-]+$"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+        "bounds": {"type": "object", "additionalProperties": false, "required": ["x", "y", "width", "height"],
+          "properties": {"x": {"type": "number", "minimum": 0, "maximum": 1}, "y": {"type": "number", "minimum": 0, "maximum": 1}, "width": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "height": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}}}
+      }
+    }
+  },
+  "$defs": {"id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"}}
+}

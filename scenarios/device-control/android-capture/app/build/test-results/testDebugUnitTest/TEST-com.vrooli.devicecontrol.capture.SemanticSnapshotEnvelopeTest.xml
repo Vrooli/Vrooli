@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vrooli.devicecontrol.capture.SemanticSnapshotEnvelopeTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-03T07:23:38" hostname="swarminator" time="0.916">
+  <properties/>
+  <testcase name="malformedBodyIsReturnedUnchangedLikeTheOldFallback" classname="com.vrooli.devicecontrol.capture.SemanticSnapshotEnvelopeTest" time="0.0"/>
+  <testcase name="ordinaryPublishOmitsRequestIDAndClampsNegativeFreshness" classname="com.vrooli.devicecontrol.capture.SemanticSnapshotEnvelopeTest" time="0.0"/>
+  <testcase name="appendsFreshnessWithoutChangingTheSnapshotBody" classname="com.vrooli.devicecontrol.capture.SemanticSnapshotEnvelopeTest" time="0.0"/>
+  <testcase name="profileDeliveryMetadataForMaximumBoundedSnapshot" classname="com.vrooli.devicecontrol.capture.SemanticSnapshotEnvelopeTest" time="0.915"/>
+  <system-out><![CDATA[semantic delivery envelope host microprofile (200 nodes, 201 paired samples): old p50=1060us, append p50=11us, payload bytes=76271
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

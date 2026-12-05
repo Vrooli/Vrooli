@@ -128,6 +128,94 @@ func TestProjectionCacheCoalescesConcurrentBuilds(t *testing.T) {
 	}
 }
 
+type invalidateDuringBuildProjector struct {
+	started chan struct{}
+	release chan struct{}
+	mu      sync.Mutex
+	calls   int
+}
+
+func (p *invalidateDuringBuildProjector) Project(_ context.Context, params ProjectionParams) (GraphResponse, error) {
+	p.mu.Lock()
+	p.calls++
+	call := p.calls
+	p.mu.Unlock()
+
+	if call == 1 {
+		close(p.started)
+		<-p.release
+		return NewGraphResponse(params.Lens, []Node{{ID: "before-invalidation"}}, nil), nil
+	}
+	return NewGraphResponse(params.Lens, []Node{{ID: "after-invalidation"}}, nil), nil
+}
+
+func TestProjectionCacheInvalidationDoesNotReuseOrCacheInFlightBuild(t *testing.T) {
+	projector := &invalidateDuringBuildProjector{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	cache := NewProjectionCache(ProjectionCacheConfig{Projector: projector, TTL: time.Minute})
+
+	firstResult := make(chan GraphResponse, 1)
+	firstError := make(chan error, 1)
+	go func() {
+		response, err := cache.Project(context.Background(), ProjectionParams{Lens: LensTopology})
+		firstResult <- response
+		firstError <- err
+	}()
+	<-projector.started
+
+	cache.Invalidate(LensTopology)
+
+	secondResult := make(chan GraphResponse, 1)
+	secondError := make(chan error, 1)
+	go func() {
+		response, err := cache.Project(context.Background(), ProjectionParams{Lens: LensTopology})
+		secondResult <- response
+		secondError <- err
+	}()
+
+	var second GraphResponse
+	select {
+	case second = <-secondResult:
+		if err := <-secondError; err != nil {
+			t.Fatalf("post-invalidation project failed: %v", err)
+		}
+	case <-time.After(time.Second):
+		close(projector.release)
+		<-firstResult
+		<-firstError
+		t.Fatal("post-invalidation request waited on the pre-invalidation build")
+	}
+
+	if len(second.Nodes) != 1 || second.Nodes[0].ID != "after-invalidation" {
+		close(projector.release)
+		<-firstResult
+		<-firstError
+		t.Fatalf("post-invalidation request got stale projection: %#v", second.Nodes)
+	}
+
+	close(projector.release)
+	if err := <-firstError; err != nil {
+		t.Fatalf("original project failed: %v", err)
+	}
+	<-firstResult
+
+	cached, err := cache.Project(context.Background(), ProjectionParams{Lens: LensTopology})
+	if err != nil {
+		t.Fatalf("cached project failed: %v", err)
+	}
+	if len(cached.Nodes) != 1 || cached.Nodes[0].ID != "after-invalidation" {
+		t.Fatalf("old in-flight result replaced fresh cache entry: %#v", cached.Nodes)
+	}
+	projector.mu.Lock()
+	calls := projector.calls
+	projector.mu.Unlock()
+	if calls != 2 {
+		t.Fatalf("expected one pre- and one post-invalidation build, got %d", calls)
+	}
+}
+
 func TestProjectionCacheServesStaleResponseOnRebuildError(t *testing.T) {
 	projector := &stubProjector{
 		responses: map[Lens]GraphResponse{

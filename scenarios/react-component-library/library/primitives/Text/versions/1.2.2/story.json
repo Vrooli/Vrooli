@@ -1,0 +1,534 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Good interface writing gives people enough context to move with confidence, then gets out of the way.",
+        "textStyle": "body",
+        "tone": "default"
+      },
+      "description": "Body text in the default tone.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Good interface writing gives people enough context to move with confidence, then gets out of the way."
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "body"
+        },
+        {
+          "attribute": "data-text-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "default"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Body text",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Make the important thing unmistakable.",
+        "textStyle": "display",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "display"
+        ]
+      },
+      "description": "The display text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Make the important thing unmistakable."
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "display"
+        }
+      ],
+      "id": "style-display",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Display style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "A considered hierarchy makes every decision easier.",
+        "textStyle": "title",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "title"
+        ]
+      },
+      "description": "The title text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A considered hierarchy makes every decision easier."
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "title"
+        }
+      ],
+      "id": "style-title",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Typography that carries the product's point of view.",
+        "textStyle": "heading",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "heading"
+        ]
+      },
+      "description": "The heading text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Typography that carries the product's point of view."
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "heading"
+        }
+      ],
+      "id": "style-heading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Heading style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Workspace identity",
+        "textStyle": "label",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "label"
+        ]
+      },
+      "description": "The label text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Workspace identity"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "label"
+        }
+      ],
+      "id": "style-label",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Label style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Updated a moment ago, visible to your team",
+        "textStyle": "caption",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "caption"
+        ]
+      },
+      "description": "The caption text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Updated a moment ago, visible to your team"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "caption"
+        }
+      ],
+      "id": "style-caption",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Caption style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "const result = await workspace.publish();",
+        "textStyle": "code",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "code"
+        ]
+      },
+      "description": "The code text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "const result = await workspace.publish();"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "code"
+        }
+      ],
+      "id": "style-code",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Code style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "TYPE SCALE / 08 STYLES",
+        "textStyle": "overline",
+        "tone": "default"
+      },
+      "axis": "textStyle",
+      "covers": {
+        "textStyle": [
+          "overline"
+        ]
+      },
+      "description": "The overline text style.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "TYPE SCALE / 08 STYLES"
+        },
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "overline"
+        }
+      ],
+      "id": "style-overline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overline style",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Muted text for supporting context.",
+        "textStyle": "body",
+        "tone": "muted"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "muted"
+        ]
+      },
+      "description": "The muted tone.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Muted text for supporting context."
+        },
+        {
+          "attribute": "data-text-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "muted"
+        }
+      ],
+      "id": "tone-muted",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Muted tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Accent text for a deliberate emphasis.",
+        "textStyle": "body",
+        "tone": "accent"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "accent"
+        ]
+      },
+      "description": "The accent tone.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Accent text for a deliberate emphasis."
+        },
+        {
+          "attribute": "data-text-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "accent"
+        }
+      ],
+      "id": "tone-accent",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Accent tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Danger text for a recoverable warning.",
+        "textStyle": "body",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The danger tone.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Danger text for a recoverable warning."
+        },
+        {
+          "attribute": "data-text-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "danger"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "balance": true,
+        "children": "Good interface writing gives people enough context to move with confidence, then gets out of the way.",
+        "textStyle": "body",
+        "tone": "default"
+      },
+      "description": "Balanced text spreads its lines evenly.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Good interface writing gives people enough context to move with confidence, then gets out of the way."
+        },
+        {
+          "attribute": "data-text-balance",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "true"
+        }
+      ],
+      "id": "balance",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Balanced wrapping",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "01 / 08",
+        "numeric": true,
+        "textStyle": "code",
+        "tone": "default"
+      },
+      "description": "Numeric text uses tabular figures and does not wrap.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "01 / 08"
+        },
+        {
+          "attribute": "data-text-numeric",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "true"
+        }
+      ],
+      "id": "numeric",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Numeric alignment",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A deliberately long line of text that cannot fit in a narrow viewport and so is cut off",
+        "textStyle": "body",
+        "tone": "default",
+        "truncate": true
+      },
+      "description": "Truncated text ends in an ellipsis at the edge of a narrow viewport.",
+      "expect": [
+        {
+          "attribute": "data-text-truncate",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "cannot fit in a narrow viewport"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "truncate",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Truncated text",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "textStyle": "body",
+        "tone": "default"
+      },
+      "description": "With no children the element has no content and so no box.",
+      "expect": [
+        {
+          "attribute": "data-text-style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.text']",
+          "value": "body"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty text",
+      "reason": "An empty Text holds no content, so it paints nothing and has no size.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Good interface writing gives people enough context to move with confidence, then gets out of the way. Good interface writing gives people enough context to move with confidence, then gets out of the way. Keep reading until the line has wrapped more than once.",
+        "textStyle": "body",
+        "tone": "default"
+      },
+      "description": "Long text wraps across lines instead of widening its container.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "wrapped more than once"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.text']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long text",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Text"
+}

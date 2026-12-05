@@ -1,0 +1,339 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.workspace;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace;workspace_v1";
+
+// WorkspaceService owns the durable composition aggregate: a workspace contains
+// pages, a page contains device displays, and a display contains named states.
+// It replaces the separate design and template stores.
+service WorkspaceService {
+  // ListWorkspaces returns summaries newest-updated first.
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+  // GetWorkspace returns the full aggregate including pages, displays and states.
+  rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
+  // CreateWorkspace creates an authored workspace at revision 1.
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  // SaveWorkspace replaces the aggregate and appends a revision snapshot.
+  rpc SaveWorkspace(SaveWorkspaceRequest) returns (SaveWorkspaceResponse);
+  // DeleteWorkspace removes the aggregate and its revisions.
+  rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteWorkspaceResponse);
+  // ForkWorkspace copies a workspace into an editable fork and keeps origin provenance.
+  rpc ForkWorkspace(ForkWorkspaceRequest) returns (ForkWorkspaceResponse);
+  // ValidateWorkspace checks ids, ordering, devices and addressability without writing.
+  rpc ValidateWorkspace(ValidateWorkspaceRequest) returns (ValidateWorkspaceResponse);
+  // ListWorkspaceRevisions returns bounded revision snapshots newest-first.
+  rpc ListWorkspaceRevisions(ListWorkspaceRevisionsRequest) returns (ListWorkspaceRevisionsResponse);
+  // AssistWorkspace asks the AI gateway for a validated patch against one page.
+  // It never writes: the proposal is returned for the studio to apply as one
+  // undoable command or discard.
+  rpc AssistWorkspace(AssistWorkspaceRequest) returns (AssistWorkspaceResponse);
+  rpc ListWorkspaceAssets(ListWorkspaceAssetsRequest) returns (ListWorkspaceAssetsResponse);
+  rpc ListAllWorkspaceAssets(ListAllWorkspaceAssetsRequest) returns (ListAllWorkspaceAssetsResponse);
+  rpc CreateWorkspaceAsset(CreateWorkspaceAssetRequest) returns (CreateWorkspaceAssetResponse);
+  rpc DeleteWorkspaceAsset(DeleteWorkspaceAssetRequest) returns (DeleteWorkspaceAssetResponse);
+  rpc CaptureWorkspaceState(CaptureWorkspaceStateRequest) returns (CaptureWorkspaceStateResponse);
+  rpc GetWorkspaceStateCapture(GetWorkspaceStateCaptureRequest) returns (CaptureWorkspaceStateResponse);
+  rpc ListWorkspaceCaptureReceipts(ListWorkspaceCaptureReceiptsRequest) returns (ListWorkspaceCaptureReceiptsResponse);
+  rpc ListWorkspaceSourceBaselines(ListWorkspaceSourceBaselinesRequest) returns (ListWorkspaceSourceBaselinesResponse);
+  rpc CreateWorkspaceSourceBaseline(CreateWorkspaceSourceBaselineRequest) returns (WorkspaceSourceBaseline);
+  rpc AcceptWorkspaceSourceBaseline(AcceptWorkspaceSourceBaselineRequest) returns (WorkspaceSourceBaseline);
+}
+
+// WorkspaceProvenance records who owns the composition's lifecycle.
+enum WorkspaceProvenance {
+  WORKSPACE_PROVENANCE_UNSPECIFIED = 0;
+  WORKSPACE_PROVENANCE_AUTHORED = 1;
+  WORKSPACE_PROVENANCE_CURATED = 2;
+  WORKSPACE_PROVENANCE_IMPORTED = 3;
+  WORKSPACE_PROVENANCE_FORKED = 4;
+}
+
+// DisplayDevice is the one device vocabulary shared by canvas, capture and search.
+enum DisplayDevice {
+  DISPLAY_DEVICE_UNSPECIFIED = 0;
+  DISPLAY_DEVICE_DESKTOP = 1;
+  DISPLAY_DEVICE_TABLET = 2;
+  DISPLAY_DEVICE_PHONE = 3;
+}
+
+// StateStatus is the authoring state of one named variant.
+enum StateStatus {
+  STATE_STATUS_UNSPECIFIED = 0;
+  STATE_STATUS_DRAFT = 1;
+  STATE_STATUS_READY = 2;
+  STATE_STATUS_CAPTURED = 3;
+}
+
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string summary = 3;
+  WorkspaceProvenance provenance = 4;
+  repeated string tags = 5;
+  // Optional binding to a scenario experience intent page.
+  string binding_scenario = 6;
+  string binding_page = 7;
+  // Opaque client-owned JSON: theme tokens and workspace chrome.
+  string theme_json = 8;
+  string options_json = 9;
+  int32 revision = 10;
+  string created_at = 11;
+  string updated_at = 12;
+  repeated WorkspacePage pages = 13;
+  // Set only when provenance is forked.
+  string origin_workspace_id = 14;
+}
+
+message WorkspaceSummary {
+  string id = 1;
+  string name = 2;
+  string summary = 3;
+  WorkspaceProvenance provenance = 4;
+  repeated string tags = 5;
+  string binding_scenario = 6;
+  string binding_page = 7;
+  int32 page_count = 8;
+  int32 display_count = 9;
+  int32 state_count = 10;
+  int32 revision = 11;
+  string created_at = 12;
+  string updated_at = 13;
+  string origin_workspace_id = 14;
+}
+
+message WorkspacePage {
+  string id = 1;
+  string name = 2;
+  // Route this page realizes, for example "/onboarding/welcome".
+  string route = 3;
+  // Optional catalog page type id, for example "templates.landing-page".
+  string page_type_id = 4;
+  int32 sort_order = 5;
+  // Opaque client-owned page composition JSON.
+  string spec_json = 6;
+  repeated WorkspaceDisplay displays = 7;
+}
+
+message WorkspaceDisplay {
+  string id = 1;
+  DisplayDevice device = 2;
+  int32 width = 3;
+  int32 height = 4;
+  int32 sort_order = 5;
+  repeated WorkspaceState states = 6;
+}
+
+message WorkspaceState {
+  string id = 1;
+  string name = 2;
+  // Opaque props/variant JSON for the design.
+  string args_json = 3;
+  // Opaque captured scenario data used as evidence.
+  string scenario_data_json = 4;
+  StateStatus status = 5;
+  string capture_id = 6;
+  int32 sort_order = 7;
+}
+
+// WorkspaceSourceBaseline is an immutable image reference for one state.
+// Uploading creates a candidate; acceptance is recorded only by the explicit
+// AcceptWorkspaceSourceBaseline operation.
+message WorkspaceSourceBaseline {
+  string id = 1;
+  string workspace_id = 2;
+  string state_id = 3;
+  string asset_id = 4;
+  string sha256 = 5;
+  string source_locator = 6;
+  string created_at = 7;
+  string accepted_at = 8;
+  string accepted_by = 9;
+}
+message ListWorkspaceSourceBaselinesRequest { string workspace_id = 1; string state_id = 2; }
+message ListWorkspaceSourceBaselinesResponse {
+  repeated WorkspaceSourceBaseline candidates = 1;
+  WorkspaceSourceBaseline accepted = 2;
+}
+message CreateWorkspaceSourceBaselineRequest {
+  string workspace_id = 1;
+  string state_id = 2;
+  string asset_id = 3;
+  string source_locator = 4;
+}
+message AcceptWorkspaceSourceBaselineRequest {
+  string workspace_id = 1;
+  string state_id = 2;
+  string baseline_id = 3;
+  // Human supplied attribution recorded with the explicit acceptance event.
+  string accepted_by = 4;
+}
+
+message ListWorkspacesRequest {
+  // Optional provenance filter; unspecified returns every provenance.
+  WorkspaceProvenance provenance = 1;
+  // Optional case-insensitive name/tag substring.
+  string query = 2;
+  int32 limit = 3;
+}
+
+message ListWorkspacesResponse {
+  repeated WorkspaceSummary workspaces = 1;
+}
+
+message GetWorkspaceRequest {
+  string id = 1;
+}
+
+message GetWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message CreateWorkspaceRequest {
+  string name = 1;
+  string summary = 2;
+  WorkspaceProvenance provenance = 3;
+  repeated string tags = 4;
+  string binding_scenario = 5;
+  string binding_page = 6;
+  // Optional initial pages; ids are assigned when empty.
+  repeated WorkspacePage pages = 7;
+  string theme_json = 8;
+  string options_json = 9;
+}
+
+message CreateWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message SaveWorkspaceRequest {
+  Workspace workspace = 1;
+  // Required optimistic-concurrency base revision.
+  int32 base_revision = 2;
+  // Recorded on the revision snapshot.
+  string actor = 3;
+}
+
+message SaveWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message DeleteWorkspaceRequest {
+  string id = 1;
+}
+
+message DeleteWorkspaceResponse {
+  bool deleted = 1;
+}
+
+message ForkWorkspaceRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message ForkWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message ValidateWorkspaceRequest {
+  Workspace workspace = 1;
+}
+
+message ValidationIssue {
+  string path = 1;
+  string message = 2;
+}
+
+message ValidateWorkspaceResponse {
+  bool valid = 1;
+  repeated ValidationIssue issues = 2;
+}
+
+message WorkspaceRevision {
+  int32 revision = 1;
+  string snapshot_json = 2;
+  string actor = 3;
+  string created_at = 4;
+}
+
+message ListWorkspaceRevisionsRequest {
+  string id = 1;
+  int32 limit = 2;
+}
+
+message ListWorkspaceRevisionsResponse {
+  repeated WorkspaceRevision revisions = 1;
+}
+
+// Which compositions the person is looking at. A display has several named
+// states; the proposal must be computed against the one on screen.
+message WorkspaceAssistState {
+  string display_id = 1;
+  string state_id = 2;
+}
+
+// WorkspaceAssistScope names what the proposal may touch. kind is "design",
+// "frame" or "layer"; frame maps to one display and layer to one node inside
+// the active state on that display.
+message WorkspaceAssistScope {
+  string kind = 1;
+  string display_id = 2;
+  string node_id = 3;
+}
+
+message AssistWorkspaceRequest {
+  string id = 1;
+  // Required optimistic base: a proposal computed against another revision
+  // could target layers this client no longer sees.
+  int32 base_revision = 2;
+  // Page to read; empty means the first page.
+  string page_id = 3;
+  // Active state per display; empty means each display's first state.
+  repeated WorkspaceAssistState active_states = 4;
+  string prompt = 5;
+  WorkspaceAssistScope scope = 6;
+  string idempotency_key = 7;
+}
+
+// WorkspaceAssistOperation is the durable inference receipt.
+message WorkspaceAssistOperation {
+  string id = 1;
+  string state = 2;
+  string provider = 3;
+  string model = 4;
+  string detail = 5;
+}
+
+message AssistWorkspaceResponse {
+  int32 revision = 1;
+  WorkspaceAssistOperation operation = 2;
+  // Opaque client-owned patch JSON, already validated against the page.
+  string proposal_json = 3;
+}
+
+
+message WorkspaceAsset {
+  string id = 1; string workspace_id = 2; string name = 3; string mime = 4; int64 bytes = 5;
+  int32 width = 6; int32 height = 7; string fidelity = 8; string added_at = 9; string url = 10;
+}
+message ListWorkspaceAssetsRequest { string workspace_id = 1; }
+message ListWorkspaceAssetsResponse { repeated WorkspaceAsset assets = 1; }
+message ListAllWorkspaceAssetsRequest {}
+message ListAllWorkspaceAssetsResponse { repeated WorkspaceAsset assets = 1; }
+message CreateWorkspaceAssetRequest { string workspace_id = 1; string name = 2; string mime = 3; bytes data = 4; string fidelity = 5; }
+message CreateWorkspaceAssetResponse { WorkspaceAsset asset = 1; }
+message DeleteWorkspaceAssetRequest { string workspace_id = 1; string asset_id = 2; }
+message DeleteWorkspaceAssetResponse { bool deleted = 1; }
+
+message CaptureWorkspaceStateRequest { string workspace_id = 1; int32 expected_revision = 2; string page_id = 3; string display_id = 4; string state_id = 5; string attempt_id = 6; }
+message WorkspaceCaptureEvidence {
+  string schema_version = 1; string request_token = 2; string attempt_id = 3; int32 source_revision = 4;
+  string page_id = 5; string display_id = 6; string state_id = 7; string execution_id = 8; string captured_at = 9;
+  WorkspaceCaptureArtifact screenshot = 10; WorkspaceCaptureArtifact accessibility = 11;
+}
+message WorkspaceCaptureArtifact { string reference = 1; int32 width = 2; int32 height = 3; string scope = 4; }
+message CaptureWorkspaceStateResponse { int32 workspace_revision = 1; string capture_id = 2; WorkspaceCaptureEvidence evidence = 3; }
+message GetWorkspaceStateCaptureRequest { string workspace_id = 1; string state_id = 2; }
+message WorkspaceCaptureReceipt { string id = 1; string workspace_id = 2; string state_id = 3; int32 source_revision = 4; string capture_id = 5; string attempt_id = 6; string captured_at = 7; WorkspaceCaptureEvidence evidence = 8; }
+message ListWorkspaceCaptureReceiptsRequest { string workspace_id = 1; string state_id = 2; }
+message ListWorkspaceCaptureReceiptsResponse { repeated WorkspaceCaptureReceipt receipts = 1; }

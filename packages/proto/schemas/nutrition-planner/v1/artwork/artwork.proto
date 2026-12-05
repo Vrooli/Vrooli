@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package vrooli.nutrition_planner.v1.artwork;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/artwork;artwork_v1";
+
+service ArtworkService {
+  rpc GetArtworkSettings(ArtworkScope) returns (ArtworkSettings);
+  rpc SetArtworkPermission(SetArtworkPermissionRequest) returns (ArtworkSettings);
+  rpc QuoteArtwork(QuoteArtworkRequest) returns (ArtworkJob);
+  rpc UpdateArtwork(UpdateArtworkRequest) returns (ArtworkJob);
+  rpc ListActiveArtwork(ArtworkScope) returns (ListActiveArtworkResponse);
+}
+
+message ArtworkScope {
+  string workspace_id = 1;
+}
+
+enum ArtworkKind {
+  ARTWORK_KIND_UNSPECIFIED = 0;
+  ARTWORK_KIND_MEAL = 1;
+  ARTWORK_KIND_SCENE = 2;
+}
+
+enum ArtworkAppearance {
+  ARTWORK_APPEARANCE_UNSPECIFIED = 0;
+  ARTWORK_APPEARANCE_LIGHT = 1;
+  ARTWORK_APPEARANCE_EVENING = 2;
+}
+
+enum ArtworkState {
+  ARTWORK_STATE_UNSPECIFIED = 0;
+  ARTWORK_STATE_QUOTED = 1;
+  ARTWORK_STATE_QUEUED = 2;
+  ARTWORK_STATE_SUBMITTING = 3;
+  ARTWORK_STATE_RUNNING = 4;
+  ARTWORK_STATE_AWAITING_REVIEW = 5;
+  ARTWORK_STATE_APPROVED = 6;
+  ARTWORK_STATE_AVAILABLE = 7;
+  ARTWORK_STATE_REJECTED = 8;
+  ARTWORK_STATE_FAILED = 9;
+  ARTWORK_STATE_CANCELED = 10;
+  ARTWORK_STATE_CANCEL_PENDING = 11;
+}
+
+enum ArtworkAction {
+  ARTWORK_ACTION_UNSPECIFIED = 0;
+  ARTWORK_ACTION_ACCEPT = 1;
+  ARTWORK_ACTION_CONTINUE = 2;
+  ARTWORK_ACTION_CANCEL = 3;
+  ARTWORK_ACTION_APPROVE = 4;
+  ARTWORK_ACTION_REJECT = 5;
+  ARTWORK_ACTION_ACTIVATE = 6;
+  ARTWORK_ACTION_DEACTIVATE = 7;
+}
+
+message ArtworkTarget {
+  string recipe_id = 1;
+  int64 recipe_revision = 2;
+  ArtworkKind kind = 3;
+  ArtworkAppearance appearance = 4;
+}
+
+message ArtworkJob {
+  string id = 1;
+  ArtworkTarget target = 2;
+  string recipe_name = 3;
+  string visual_prompt = 4;
+  string model_id = 5;
+  ArtworkState state = 6;
+  string quote_expires_at = 7;
+  // The hard local-only route has a maximum provider charge of zero.
+  int32 maximum_provider_charge_cents = 8;
+  string detail = 9;
+  string content_sha256 = 10;
+  int32 width = 11;
+  int32 height = 12;
+  string execution_tier = 13;
+  string image_tools_job_id = 14;
+  string rights_basis = 15;
+  string content_type = 16;
+}
+
+message ArtworkSettings {
+  bool local_generation_enabled = 1;
+  bool local_model_ready = 2;
+  string capability_detail = 3;
+  repeated ArtworkJob jobs = 4;
+}
+
+message SetArtworkPermissionRequest {
+  string workspace_id = 1;
+  bool local_generation_enabled = 2;
+}
+
+message QuoteArtworkRequest {
+  string workspace_id = 1;
+  ArtworkTarget target = 2;
+  // Only the approved visual description is sent to Image Tools.
+  string visual_summary = 3;
+  // Explicit identity for another version with otherwise identical inputs.
+  string variation_id = 4;
+}
+
+message UpdateArtworkRequest {
+  string workspace_id = 1;
+  string job_id = 2;
+  ArtworkAction action = 3;
+}
+
+message ListActiveArtworkResponse {
+  repeated ArtworkJob assets = 1;
+}

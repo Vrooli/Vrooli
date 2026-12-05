@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.setup;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup;setup_v1";
+
+message ConsoleStep {
+  string id = 1;
+  string title = 2;
+  string instructions = 3;
+  string url = 4;
+  string decision = 5;
+  string state = 6;
+}
+message Probe {
+  string id = 1;
+  string method = 2;
+  string path = 3;
+  string permission = 4;
+  bool read_only = 5;
+}
+message Offer {
+  string id = 1;
+  string label = 2;
+  string cpu = 3;
+  string memory = 4;
+  repeated string regions = 5;
+}
+message Provider {
+  string id = 1;
+  string name = 2;
+  string console_url = 3;
+  string credential_logical_id = 4;
+  string credential_field = 5;
+  string credential_label = 6;
+  repeated string credential_scopes = 7;
+  repeated ConsoleStep console_steps = 8;
+  repeated Probe probes = 9;
+  repeated Offer offers = 10;
+  map<string, string> billing_facts = 11;
+}
+message ReadinessEvidence {
+  string id = 1;
+  string state = 2;
+  bool verified = 3;
+  string detail = 4;
+  google.protobuf.Timestamp checked_at = 5;
+  string source_url = 6;
+  string source_version = 7;
+}
+message PriceFact {
+  string provider = 1;
+  string offer_id = 2;
+  string region = 3;
+  string size = 4;
+  string currency = 5;
+  int64 server_minor_per_month = 6;
+  int64 ipv4_minor_per_month = 7;
+  string tax_basis = 8;
+  string source_url = 9;
+  string source_version = 10;
+  google.protobuf.Timestamp observed_at = 11;
+  google.protobuf.Timestamp expires_at = 12;
+}
+message ProviderReadiness {
+  string provider_id = 1;
+  string current = 2;
+  repeated ReadinessEvidence evidence = 3;
+  string credential_status = 4;
+  string active_step = 5;
+  string ask_id = 6;
+  string last_answer = 7;
+  bool purchase_enabled = 8;
+  repeated PriceFact prices = 9;
+  string market_source_credential_status = 10;
+}
+message ListProvidersRequest {}
+message ListProvidersResponse { repeated Provider providers = 1; }
+message BeginSetupStepRequest { string provider_id = 1; string step_id = 2; }
+message BeginSetupStepResponse { string ask_id = 1; string state = 2; }
+message GetReadinessRequest { string provider_id = 1; }
+message GetReadinessResponse { ProviderReadiness readiness = 1; }
+message VerifyProviderRequest { string provider_id = 1; string region = 2; string size = 3; }
+message VerifyProviderResponse { ProviderReadiness readiness = 1; }
+
+service SetupService {
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc BeginSetupStep(BeginSetupStepRequest) returns (BeginSetupStepResponse);
+  rpc GetReadiness(GetReadinessRequest) returns (GetReadinessResponse);
+  rpc VerifyProvider(VerifyProviderRequest) returns (VerifyProviderResponse);
+}

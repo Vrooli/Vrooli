@@ -1,0 +1,21 @@
+{
+  "catalogId": "templates.collection-page",
+  "deprecatedVersions": [],
+  "description": "The responsive collection workspace with page actions, filtering, a record collection, selected-item inspection, bulk actions, generic data states, and mobile collection-to-detail navigation.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "CollectionPage",
+  "draft": "",
+  "entry": "CollectionPage.tsx",
+  "evictedVersions": [
+    "1.7.2"
+  ],
+  "latest": "1.7.6",
+  "libraryId": "react-component-library:CollectionPage",
+  "tags": []
+}

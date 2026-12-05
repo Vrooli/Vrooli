@@ -3,6 +3,9 @@ import { Search, Database, Tag, DollarSign, AlertCircle, CheckCircle, XCircle, P
 import axios from 'axios';
 import './App.css';
 import { resolveApiBase, buildApiUrl as composeApiUrl } from '@vrooli/api-base';
+import { AppShell as LibraryAppShell } from '@vrooli/react-component-library/AppShell/2';
+import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1';
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 const DEFAULT_API_PORT = process.env.REACT_APP_API_PORT || '15100';
 
@@ -284,45 +287,41 @@ function App() {
     return `status-${status.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   };
 
+  const shellItems = [
+    { id: 'search', label: 'Search APIs', href: '#search', icon: <Search size={16} />, current: activeTab === 'search' },
+    { id: 'configured', label: `Configured (${configuredAPIs.length})`, href: '#configured', icon: <Key size={16} />, current: activeTab === 'configured' },
+    { id: 'research', label: 'Request Research', href: '#research', icon: <Globe size={16} />, current: activeTab === 'research' },
+  ];
+
   return (
-    <div className="app">
-      <header className="header">
-        <div className="header-content">
-          <div className="logo">
-            <Database />
-            <h1>API Library</h1>
-          </div>
-          <div className="header-subtitle">
-            Discover, track, and manage external APIs with institutional knowledge
-          </div>
-        </div>
-      </header>
-
-      <nav className="nav-tabs">
-        <button 
-          className={`nav-tab ${activeTab === 'search' ? 'active' : ''}`}
-          onClick={() => setActiveTab('search')}
+    <>
+      <BaseStyles />
+    <LibraryAppShell
+      brand="API Library"
+      brandMark={<Database aria-hidden="true" />}
+      items={shellItems}
+      density="sidebar"
+      mobileNav="tabs"
+      mainMode="scroll"
+      header={<span className="header-subtitle">Discover, track, and manage external APIs with institutional knowledge</span>}
+      utility={<span className="text-sm">{configuredAPIs.length} configured</span>}
+      onNavigate={(item) => setActiveTab(item.id)}
+      renderLink={(item, { href, children, ...props }) => (
+        <a
+          href={href}
+          {...props}
+          onClick={(event) => {
+            event.preventDefault();
+            setActiveTab(item.id);
+          }}
         >
-          <Search size={16} />
-          Search APIs
-        </button>
-        <button 
-          className={`nav-tab ${activeTab === 'configured' ? 'active' : ''}`}
-          onClick={() => setActiveTab('configured')}
-        >
-          <Key size={16} />
-          Configured ({configuredAPIs.length})
-        </button>
-        <button 
-          className={`nav-tab ${activeTab === 'research' ? 'active' : ''}`}
-          onClick={() => setActiveTab('research')}
-        >
-          <Globe size={16} />
-          Request Research
-        </button>
-      </nav>
-
-      <main className="main-content">
+          {children}
+        </a>
+      )}
+      testId="api-library-shell"
+      mainClassName="main-content"
+    >
+      <>
         {activeTab === 'search' && (
           <div className="search-section">
             <form onSubmit={handleSearch} className="search-form">
@@ -335,9 +334,9 @@ function App() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="search-input"
                 />
-                <button type="submit" className="search-button" disabled={loading}>
+                <Button type="submit" className="search-button" variant="primary" disabled={loading}>
                   {loading ? 'Searching...' : 'Search'}
-                </button>
+                </Button>
               </div>
             </form>
 
@@ -385,7 +384,7 @@ function App() {
                   </span>
                 </div>
                 {isCompactView ? (
-                  <ul className="results-list" role="list">
+                  <ul className="results-list">
                     {searchResults.map((api) => (
                       <li key={api.id} className="results-list-item">
                         <button
@@ -576,14 +575,14 @@ function App() {
                 className="research-input"
                 rows={4}
               />
-              <button type="submit" className="research-button" disabled={loading}>
+              <Button type="submit" className="research-button" variant="primary" disabled={loading}>
                 <Globe size={16} />
                 {loading ? 'Requesting...' : 'Request Research'}
-              </button>
+              </Button>
             </form>
           </div>
         )}
-      </main>
+      </>
 
       {selectedAPI && (
         <div className="modal-overlay" onClick={() => setSelectedAPI(null)}>
@@ -591,7 +590,7 @@ function App() {
             <div className="modal-header">
               <h2>{selectedAPI.api.name}</h2>
               {getStatusBadge(selectedAPI.api.status)}
-              <button className="close-button" onClick={() => setSelectedAPI(null)}>×</button>
+              <Button className="close-button" variant="ghost" size="icon" aria-label="Close API details" onClick={() => setSelectedAPI(null)}>×</Button>
             </div>
             
             <div className="modal-body">
@@ -655,12 +654,13 @@ function App() {
               <div className="notes-section">
                 <div className="notes-header">
                   <h3>Notes & Gotchas</h3>
-                  <button 
+                  <Button
                     className="add-note-button"
+                    variant="primary"
                     onClick={() => setShowAddNote(!showAddNote)}
                   >
                     <Plus size={16} /> Add Note
-                  </button>
+                  </Button>
                 </div>
                 
                 {showAddNote && (
@@ -685,8 +685,8 @@ function App() {
                       rows={3}
                     />
                     <div className="note-actions">
-                      <button onClick={handleAddNote} className="save-note-button">Save</button>
-                      <button onClick={() => setShowAddNote(false)} className="cancel-note-button">Cancel</button>
+                      <Button onClick={handleAddNote} className="save-note-button" variant="primary">Save</Button>
+                      <Button onClick={() => setShowAddNote(false)} className="cancel-note-button" variant="secondary">Cancel</Button>
                     </div>
                   </div>
                 )}
@@ -715,8 +715,9 @@ function App() {
           </div>
         </div>
       )}
-    </div>
-  );
+    </LibraryAppShell>
+  </>
+);
 }
 
 export default App;

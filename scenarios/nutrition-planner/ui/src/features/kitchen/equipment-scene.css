@@ -1,0 +1,53 @@
+.kitchen-equipment-scene {
+  min-inline-size: 0;
+}
+.kitchen-equipment-scene { margin: 0; }
+.kitchen-equipment-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: .75rem;
+  background: var(--color-surface-muted);
+}
+.kitchen-equipment-photo > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+}
+.kitchen-equipment-photo > p,
+.kitchen-equipment-scene figcaption {
+  color: var(--color-muted-foreground);
+  font-size: .8125rem;
+}
+.kitchen-equipment-photo > p { padding: .75rem; }
+.kitchen-equipment-scene figcaption { margin-block-start: .5rem; }
+.kitchen-cooktop-hotspot {
+  position: absolute;
+  left: 63%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 2rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  box-shadow: 0 3px 13px #130e0a3b;
+  font-size: .8125rem;
+  font-weight: 650;
+}
+.kitchen-cooktop-hotspot[data-selected="true"] { border-color: var(--color-primary); }
+.kitchen-cooktop-hotspot:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+@media (max-width: 767px) {
+  .kitchen-equipment-layout .kitchen-equipment-photo { aspect-ratio: 2.3 / 1; }
+}

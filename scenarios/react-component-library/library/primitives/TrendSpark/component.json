@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "data-display.trend-spark",
+  "deprecatedVersions": [
+    "1.0.0"
+  ],
+  "description": "Accessible compact trend visualization with a text alternative for version history and adoption signals.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "TrendSpark",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.0",
+    "1.0.1"
+  ],
+  "latest": "1.0.4",
+  "libraryId": "react-component-library:TrendSpark",
+  "tags": []
+}

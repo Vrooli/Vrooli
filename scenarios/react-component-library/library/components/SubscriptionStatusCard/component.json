@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "monetization.subscription-status-card",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4"
+  ],
+  "description": "A readable account plan, status, and balance summary.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "SubscriptionStatusCard",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4"
+  ],
+  "latest": "1.0.6",
+  "libraryId": "react-component-library:SubscriptionStatusCard",
+  "tags": []
+}

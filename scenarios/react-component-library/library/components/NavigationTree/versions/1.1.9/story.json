@@ -1,0 +1,153 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "currentIndex": 0,
+        "items": [
+          "Overview",
+          "Activity",
+          "Reports"
+        ],
+        "title": "Workspace"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-navigation-tree-item]",
+          "value": "3"
+        },
+        {
+          "attribute": "href",
+          "kind": "attribute",
+          "selector": "[aria-current='page']",
+          "value": "#overview"
+        }
+      ],
+      "id": "default",
+      "name": "Titled list with the current page marked",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "currentIndex": 0,
+        "items": [],
+        "title": "Workspace"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Primary navigation",
+          "role": "navigation"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-navigation-tree-item]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Tree without destinations",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "currentIndex": 0,
+        "items": [
+          "Overview"
+        ],
+        "title": "Workspace"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-navigation-tree-item]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "A single destination",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "currentIndex": 0,
+        "items": [
+          "Section 1",
+          "Section 2",
+          "Section 3",
+          "Section 4",
+          "Section 5",
+          "Section 6",
+          "Section 7",
+          "Section 8",
+          "Section 9",
+          "Section 10",
+          "Section 11",
+          "Section 12"
+        ],
+        "title": "Workspace"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-navigation-tree-item]",
+          "value": "12"
+        }
+      ],
+      "id": "many",
+      "name": "Many destinations",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "currentIndex": 0,
+        "items": [
+          "Quarterly adoption review for every workspace owned by the platform operations team and archived reports",
+          "Activity"
+        ],
+        "title": "Quarterly adoption review for every workspace owned by the platform operations team"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quarterly adoption review for every workspace owned by the platform operations team"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.navigation-tree']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and labels stay inside the tree",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "NavigationTree"
+}

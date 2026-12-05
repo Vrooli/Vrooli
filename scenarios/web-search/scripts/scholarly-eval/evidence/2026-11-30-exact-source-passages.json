@@ -1,0 +1,105 @@
+{
+  "recorded_at": "2026-11-30T14:48:12.405731+00:00",
+  "owner": "web-search",
+  "surface": "ResearchService.PinSourcePassages",
+  "cli": "web-search research pin-source <exact-versioned-url> --json",
+  "runtime": "isolated Web Search canary",
+  "build_identity": "sha256:6878810d32da025f7190f91ec8a6cc73dc3eff50b29e3405738f183ba1f343db",
+  "observations": [
+    {
+      "access_status": "SOURCE_ACCESS_STATUS_READABLE",
+      "requested_url": "https://arxiv.org/abs/2607.07851v1",
+      "fetched_url": "https://arxiv.org/abs/2607.07851v1",
+      "receipt": {
+        "receipt_id": "412cddac-17c3-4004-af47-86343fb87141",
+        "observation_id": "a46261f5-be22-4e62-a02e-bd1a6d737759",
+        "original_url": "https://arxiv.org/abs/2607.07851v1",
+        "retrieved_at": "2026-11-30T14:48:01.29042357Z",
+        "content_sha256": "885d442e973103a4c9d01a24727cff49718e48c7bb26bd63617053f802e23c0b",
+        "artifact_id": "eadabf12-8be5-4c87-8c31-89bdb1a76be8",
+        "extraction_revision": "readable-text-v1",
+        "retention": "metadata-and-extracted-content",
+        "final_url": "https://arxiv.org/abs/2607.07851v1"
+      },
+      "passages": [
+        {
+          "passage_id": "a4bbb269-e4b1-4105-bbe5-0f4246a0278f",
+          "receipt_id": "412cddac-17c3-4004-af47-86343fb87141",
+          "end_byte": 4096,
+          "content_sha256": "9a4534ae0ee774586f334e0b25a6da3c5a9698a2edb1e38d0a1c672df6377eed"
+        }
+      ],
+      "passage_truncated": true,
+      "http_status": 200,
+      "case": "versioned_landing",
+      "observation": "The versioned landing page returned the paper title and opening metadata.",
+      "receipt_readback_equal": true,
+      "passage_readback_equal": true,
+      "passage_hash_recomputed": true
+    },
+    {
+      "access_status": "SOURCE_ACCESS_STATUS_READABLE",
+      "requested_url": "https://arxiv.org/html/2607.07851v1#S3.Thmtheorem11",
+      "fetched_url": "https://arxiv.org/html/2607.07851v1",
+      "locator": "S3.Thmtheorem11",
+      "receipt": {
+        "receipt_id": "70118567-76c1-4a19-82e9-2997f9c4fafc",
+        "observation_id": "72da783a-ddfb-4893-b9b1-ee9f6e8b6057",
+        "original_url": "https://arxiv.org/html/2607.07851v1#S3.Thmtheorem11",
+        "retrieved_at": "2026-11-30T14:48:05.196906459Z",
+        "content_sha256": "afb5a527763b4c8c0600c699f02eab96c768c1b0ee8717441110fd4fa6407e66",
+        "artifact_id": "0a476b36-bb9c-4d25-9e7e-154c5c3569be",
+        "extraction_revision": "readable-text-v1",
+        "retention": "metadata-and-extracted-content",
+        "final_url": "https://arxiv.org/html/2607.07851v1"
+      },
+      "passages": [
+        {
+          "passage_id": "b2231a1b-48ac-4754-8cc1-4dd1ff869576",
+          "receipt_id": "70118567-76c1-4a19-82e9-2997f9c4fafc",
+          "start_byte": 42442,
+          "end_byte": 43662,
+          "content_sha256": "56d093e078d8458335b003682c969bbc39be10ef2ec4d53c63ee3d718af88390"
+        }
+      ],
+      "http_status": 200,
+      "case": "theorem_3_11",
+      "observation": "The selected element states the theorem with the geometric-mean bracket correction.",
+      "receipt_readback_equal": true,
+      "passage_readback_equal": true,
+      "passage_hash_recomputed": true
+    },
+    {
+      "access_status": "SOURCE_ACCESS_STATUS_READABLE",
+      "requested_url": "https://arxiv.org/html/2607.07851v1#S3.Thmtheorem12",
+      "fetched_url": "https://arxiv.org/html/2607.07851v1",
+      "locator": "S3.Thmtheorem12",
+      "receipt": {
+        "receipt_id": "5c105cea-691d-434d-9c1d-37a1b16705cf",
+        "observation_id": "5de4e832-11d4-42a9-8c1e-9cc7e9e19255",
+        "original_url": "https://arxiv.org/html/2607.07851v1#S3.Thmtheorem12",
+        "retrieved_at": "2026-11-30T14:48:09.682243615Z",
+        "content_sha256": "afb5a527763b4c8c0600c699f02eab96c768c1b0ee8717441110fd4fa6407e66",
+        "artifact_id": "0a476b36-bb9c-4d25-9e7e-154c5c3569be",
+        "extraction_revision": "readable-text-v1",
+        "retention": "metadata-and-extracted-content",
+        "final_url": "https://arxiv.org/html/2607.07851v1"
+      },
+      "passages": [
+        {
+          "passage_id": "543dbae5-e193-4379-b74c-942289a9cb71",
+          "receipt_id": "5c105cea-691d-434d-9c1d-37a1b16705cf",
+          "start_byte": 43870,
+          "end_byte": 45005,
+          "content_sha256": "26d61c89cfa20524d1bb154e338ed37a9cdb9f2d041ca5d64d66d9e4812bb7b7"
+        }
+      ],
+      "http_status": 200,
+      "case": "problem_3_12",
+      "observation": "The selected element presents the stronger expected-bracket form as an open problem.",
+      "receipt_readback_equal": true,
+      "passage_readback_equal": true,
+      "passage_hash_recomputed": true
+    }
+  ]
+}

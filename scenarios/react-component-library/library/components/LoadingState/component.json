@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "feedback.loading-state",
+  "deprecatedVersions": [
+    "1.0.4",
+    "1.0.6",
+    "1.0.5",
+    "1.0.7"
+  ],
+  "description": "The full-region loading composition selecting skeletons, placeholders, or progress based on the expected content structure and the operation's likely duration.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "LoadingState",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.6",
+    "1.0.5",
+    "1.0.4",
+    "1.0.7"
+  ],
+  "latest": "1.0.9",
+  "libraryId": "react-component-library:LoadingState",
+  "tags": []
+}

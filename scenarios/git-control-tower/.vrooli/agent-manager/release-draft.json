@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "git-control-tower",
+  "key": "git-control-tower/release-draft",
+  "version": "1.0.1",
+  "description": "Strong-model release notes in the style of earlier releases, every block citing area claims. Text only; no repository access or writes.",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "format_version": {
+        "type": "integer",
+        "const": 1
+      },
+      "kind": {
+        "type": "string",
+        "const": "draft"
+      },
+      "packet": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "required": [
+      "format_version",
+      "kind",
+      "packet"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "result": {
+        "type": "string",
+        "maxLength": 49152,
+        "description": "Raw final text containing exactly one Release Desk XML element. Git Control Tower extracts it, checks every citation against the packet and discards it on any failure."
+      }
+    },
+    "required": [
+      "result"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "write",
+      "kind": "run",
+      "run": {
+        "profileKey": "git-control-tower/release-writer",
+        "promptRef": {
+          "skillId": "git-control-tower-release-draft"
+        },
+        "bindings": [
+          {
+            "name": "packet",
+            "source": "workflow_input",
+            "selector": "$.packet",
+            "limit": 1,
+            "maxBytes": 49152,
+            "renderAs": "text",
+            "missingPolicy": "error"
+          }
+        ],
+        "sandboxConfig": {
+          "mode": "protected",
+          "writePolicy": {
+            "paths": []
+          },
+          "networkMode": "none",
+          "manualReview": false,
+          "autoApply": false,
+          "applyOnFailure": false
+        },
+        "maxTurns": 2,
+        "timeoutSeconds": 300
+      }
+    },
+    {
+      "id": "done",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {
+            "name": "result",
+            "source": "final_handoff",
+            "selector": "node=write;$.text",
+            "order": "desc",
+            "limit": 1,
+            "maxBytes": 49152,
+            "renderAs": "text",
+            "missingPolicy": "error"
+          }
+        ]
+      }
+    }
+  ],
+  "budgets": {
+    "wallTimeSeconds": 360,
+    "maxTurns": 2,
+    "maxTokens": 250000,
+    "maxChargeMicroUsd": 2000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 60,
+    "enforcement": "metered-cancellation"
+  },
+  "metadata": {
+    "consumerMutationOwner": "git-control-tower",
+    "operation": "release-desk-text-only",
+    "toolRestriction": "enforced empty tool allowlist; protected sandbox with an empty write policy; no network; no API scopes. The packet is the only input and the text result is the only output."
+  },
+  "entryNode": "write",
+  "edges": [
+    {
+      "from": "write",
+      "to": "done"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+.kitchen-on-hand {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(16rem, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.kitchen-ingredients { min-width: 0; padding: 1.375rem; border: 1px solid var(--color-border); border-radius: .875rem; background: var(--color-surface); }
+.kitchen-ingredients-heading > div { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; }
+.kitchen-ingredients-heading h2 { margin: 0; font: 500 1.625rem/1.15 var(--font-display); }
+.kitchen-ingredients-heading p { margin: 0; color: var(--color-muted-foreground); font-size: .8rem; }
+.kitchen-batches-jump { display: none; }
+#kitchen-batches-heading { scroll-margin-block-start: 6rem; }
+
+.kitchen-stock-primary, .kitchen-stock-secondary, .kitchen-storage-filters button, .kitchen-stock-actions > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .45rem .85rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.kitchen-stock-primary { background: var(--color-primary); color: var(--color-primary-foreground); border-color: var(--color-primary); }
+.kitchen-stock-primary:hover:enabled { filter: brightness(1.09); }
+.kitchen-stock-secondary:hover:enabled, .kitchen-storage-filters button:hover { background: var(--color-surface-raised); }
+.kitchen-stock-primary:disabled, .kitchen-stock-secondary:disabled { opacity: .55; cursor: default; }
+.kitchen-stock-primary svg, .kitchen-stock-actions svg, .kitchen-stock-search svg { inline-size: 1rem; block-size: 1rem; flex: none; }
+.kitchen-page :is(.kitchen-tabs, .kitchen-category-tabs) button { min-block-size: 2.75rem; }
+.kitchen-stock-trigger:focus-visible, .kitchen-page :is(.kitchen-tabs, .kitchen-equipment-panel, .kitchen-on-hand) :is(button, input, select, summary, a):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.kitchen-stock-form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface-raised);
+}
+
+.kitchen-stock-form h3 { margin: 0; font: 500 1.25rem/1.15 var(--font-display); }
+.kitchen-stock-fields, .kitchen-stock-number { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.kitchen-stock-field { display: grid; gap: .3rem; min-width: 0; font-size: .8rem; font-weight: 650; }
+.kitchen-stock-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .5rem .7rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 1rem;
+  font-weight: 450;
+}
+.kitchen-stock-check { display: flex; gap: .5rem; align-items: center; align-self: end; min-height: 2.75rem; font-size: .875rem; }
+.kitchen-stock-check input { inline-size: 1.1rem; block-size: 1.1rem; accent-color: var(--color-primary); }
+.kitchen-stock-action-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.kitchen-stock-filters { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem 1rem; margin-block: 1rem; }
+.kitchen-stock-filters .kitchen-stock-field { flex: 1 1 13rem; }
+.kitchen-stock-search { position: relative; }
+.kitchen-stock-search svg { position: absolute; inset-inline-start: .65rem; inset-block-start: 50%; transform: translateY(-50%); color: var(--color-muted-foreground); pointer-events: none; }
+.kitchen-stock-search input { padding-inline-start: 2rem; }
+.kitchen-storage-filters { display: flex; gap: .25rem; flex-wrap: wrap; }
+.kitchen-storage-filters button { min-width: 2.75rem; border-color: transparent; background: var(--color-surface-muted); }
+.kitchen-storage-filters button[aria-pressed="true"] { border-color: var(--color-focus); color: var(--color-primary); }
+
+.kitchen-use-soon { margin-block: 1rem; padding: .85rem; border: 1px solid var(--color-border); border-inline-start: 3px solid var(--color-focus); border-radius: .55rem; background: var(--color-surface-muted); }
+.kitchen-use-soon > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.kitchen-use-soon h3, .kitchen-use-soon p { margin: 0; }
+.kitchen-use-soon p, .kitchen-use-soon li { color: var(--color-muted-foreground); font-size: .8rem; }
+.kitchen-use-soon ul { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
+.kitchen-use-soon a { color: var(--color-primary); font-weight: 650; }
+.kitchen-stock-groups > section > h3 { margin: 1rem 0 0; padding: .55rem .7rem; border-radius: .45rem; background: var(--color-surface-muted); font-size: .825rem; font-weight: 650; }
+.kitchen-stock-groups ul { padding: 0; margin: 0; list-style: none; }
+
+.kitchen-stock-groups .kitchen-stock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(4.5rem, min(34%, 13rem)) auto;
+  column-gap: .9rem;
+  align-items: center;
+  padding: .75rem .4rem;
+  border-block-end: 1px solid var(--color-border);
+  font-size: .875rem;
+}
+.kitchen-stock-name, .kitchen-stock-quantity { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+.kitchen-stock-quantity { text-align: end; font-variant-numeric: tabular-nums; }
+.kitchen-stock-name > span, .kitchen-stock-quantity > span { display: block; color: var(--color-muted-foreground); font-size: .75rem; }
+.kitchen-stock-name > span:first-of-type { text-transform: capitalize; }
+.kitchen-stock-name .kitchen-stock-status[data-use-soon="true"] { color: var(--color-primary); font-weight: 650; }
+.kitchen-stock-actions { display: contents; }
+.kitchen-stock-actions > summary { justify-self: end; list-style: none; font-size: .775rem; }
+.kitchen-stock-actions > summary::-webkit-details-marker { display: none; }
+.kitchen-stock-actions[open] > summary svg { transform: rotate(180deg); }
+.kitchen-stock-actions-content { grid-column: 1 / -1; margin-block-start: .6rem; display: flex; align-items: start; flex-wrap: wrap; gap: .65rem; padding: .75rem; border-radius: .55rem; background: var(--color-surface-muted); }
+.kitchen-stock-actions-content > details { flex-basis: 100%; color: var(--color-muted-foreground); }
+.kitchen-stock-actions-content > details summary { padding-block: .55rem; cursor: pointer; }
+.kitchen-stock-move { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.kitchen-stock-footer { margin-block-start: 1rem; color: var(--color-muted-foreground); font-size: .8rem; }
+.kitchen-stock-footer p { margin: 0 0 .55rem; }
+.kitchen-stock-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-primary); font-weight: 650; }
+.kitchen-on-hand .kitchen-stock > ul > li:last-child { border-block-end: 0; padding-block-end: 0; }
+.kitchen-on-hand .kitchen-stock li > strong { max-width: 48%; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .kitchen-on-hand { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .kitchen-page:has(.kitchen-stock-trigger) .kitchen-heading { align-items: start; flex-direction: column; gap: .75rem; }
+  .kitchen-stock-trigger { width: 100%; }
+  .kitchen-ingredients { padding: 1rem; }
+  .kitchen-ingredients-heading { display: flex; align-items: start; justify-content: space-between; gap: .5rem; }
+  .kitchen-ingredients-heading > div { display: grid; }
+  .kitchen-batches-jump { display: inline-flex; flex: none; align-items: center; min-block-size: 2.75rem; color: var(--color-primary); font-size: .8rem; font-weight: 650; }
+  .kitchen-stock-filters { align-items: stretch; flex-direction: column; }
+  .kitchen-stock-filters .kitchen-stock-field { flex-basis: auto; }
+  .kitchen-storage-filters button { flex: 1; padding-inline: .5rem; }
+  .kitchen-stock-groups .kitchen-stock-row { grid-template-columns: minmax(0, 1fr) minmax(4.5rem, min(42%, 8.5rem)); gap: .35rem .65rem; padding-inline: 0; }
+  .kitchen-stock-actions > summary { grid-column: 2; padding-inline: .6rem; }
+}
+
+@media (max-width: 440px) {
+  .kitchen-stock-fields { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  .kitchen-stock-form { padding: .75rem; }
+}

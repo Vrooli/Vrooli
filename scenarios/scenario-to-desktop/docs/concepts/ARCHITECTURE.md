@@ -31,7 +31,7 @@ This document provides a visual guide to the scenario-to-desktop system architec
 ## Directory Structure
 
 ```
-scenario-to-desktop/
+scenario root
 ├── api/                          # Go API server (port 15000-19999)
 │   ├── generation/               # Desktop wrapper generation logic
 │   ├── build/                    # Build orchestration
@@ -79,10 +79,10 @@ scenario-to-desktop/
 │   │
 │   └── build-tools/              # Template generator system
 │
-├── runtime/                      # Bundled runtime for offline apps (production-ready)
+├── runtime/                      # Bundled runtime for eligible offline apps
 │
 └── docs/                         # Documentation
-    ├── OVERVIEW.md               # Current vs roadmap
+    ├── OVERVIEW.md               # Scope, modes, and current support
     ├── QUICKSTART.md             # Getting started
     ├── concepts/                 # Architecture, glossary
     ├── reference/                # API, pipeline docs
@@ -300,52 +300,10 @@ const WINDOW_WIDTH = 1200;
 
 ## Deployment Modes
 
-### Mode 1: Bundled App (Recommended Default)
-
-```
-┌───────────────────────────────────────────┐
-│              Desktop App                  │
-│  ┌─────────────────────────────────────┐ │
-│  │  UI  │  API Binary  │  Runtime      │ │
-│  └─────────────────────────────────────┘ │
-│         Everything runs locally           │
-└───────────────────────────────────────────┘
-```
-
-**How It Works:**
-1. Complete offline package (UI + API + runtime supervisor)
-2. No server required—everything runs locally
-3. Automatic service health monitoring and restart
-4. Uses deployment-manager orchestration
-
-**Use When:**
-- Users need offline operation (most scenarios)
-- Full independence from central server
-- Best end-user experience with no server dependencies
-
-**Status:** Production-ready, **strongly recommended default**
-
-### Mode 2: Thin Client (Alternative)
-
-```
-┌─────────────────┐         ┌────────────────────────────┐
-│  Desktop App    │ ──HTTP──▶  Remote Vrooli Server      │
-│  (UI only)      │         │  (API + Database + etc)    │
-└─────────────────┘         └────────────────────────────┘
-```
-
-**How It Works:**
-1. Desktop app connects to a running Vrooli scenario (LAN or Cloudflare tunnel)
-2. UI files copied from scenario's `ui/dist/`
-3. All API calls proxy to remote server
-4. Zero offline capability
-
-**Use When:**
-- Multiple users need to connect to the same backend
-- Real-time data sharing between users
-- You already have server infrastructure
-
-**Status:** Production-ready, for shared-server scenarios
+Choose `bundled`, `external-server`, or reserved modes and review their
+support and evidence requirements in the canonical
+[`deployment-modes.md`](deployment-modes.md) reference. This architecture map
+does not duplicate deployment policy or readiness claims.
 
 ---
 
@@ -587,11 +545,27 @@ Desktop apps write telemetry to track deployment health:
 
 ---
 
+## UI automation contract
+
+The management UI exposes a canonical semantic-selector registry at
+`ui/src/consts/selectors.ts`. Its generated
+`ui/src/consts/selectors.manifest.json` is the contract consumed by Browser
+Automation Studio playbooks: a playbook uses `@selector/group.name`, and BAS
+resolves that reference to the matching `data-testid` selector. The manifest is
+regenerated before UI build, type-check, and test commands, so a renamed UI
+control cannot leave automation using an unreviewed stale selector.
+
+This keeps evidence workflows portable across local Linux desktop launches and
+future bridge-backed remote hosts: the workflow describes product intent rather
+than CSS structure or a machine-specific endpoint.
+
+---
+
 ## Related Documentation
 
 - [DOC: templates/vanilla/README.md] - Complete module documentation
 - [DOC: docs/QUICKSTART.md] - Getting started with thin client generation
 - [DOC: deployment-modes.md] - Choosing deployment_mode and server_type
-- [DOC: ../guides/desktop-integration.md] - Feature cookbook (file system, menus, tray)
+- [DOC: docs/guides/desktop-integration.md] - Feature cookbook (file system, menus, tray)
 - [DOC: docs/internal/SEAMS.md] - Integration boundaries and testability
 - [DOC: docs/concepts/GLOSSARY.md] - Term definitions

@@ -1,0 +1,329 @@
+.purchase-review {
+  --purchase-review-padding: clamp(18px, 2vw, 26px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-rows: auto max-content max-content 1fr;
+  column-gap: clamp(20px, 2.5vw, 36px);
+}
+
+.purchase-review-messages {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 8px;
+  margin-block-end: 18px;
+}
+
+.purchase-review > .groceries-purchase-entries {
+  grid-area: 2 / 1 / span 3;
+  align-content: start;
+  gap: 16px;
+}
+
+.purchase-review .purchase-review-entry {
+  padding: var(--purchase-review-padding);
+}
+
+.purchase-review-entry[data-reviewed-pickup] .groceries-purchase-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.purchase-review-entry[data-reviewed-pickup] .groceries-purchase-price {
+  grid-column: 1 / -1;
+}
+
+.purchase-review-choice {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.purchase-review-unit-note {
+  border-inline-start: 2px solid var(--color-warning);
+  padding-inline-start: 10px;
+}
+
+.purchase-review-line-impact {
+  margin: 12px 0 0;
+}
+
+.purchase-review-line-impact > div,
+.purchase-review-untouched > li,
+.purchase-review-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-block-start: 1px solid var(--color-border);
+  font-size: 14px;
+}
+
+.purchase-review-line-impact dt,
+.purchase-review-untouched strong {
+  font-weight: 650;
+}
+
+.purchase-review-line-impact small {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.purchase-review-line-impact dd,
+.purchase-review-counts dd,
+.purchase-review-untouched span {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  text-align: end;
+}
+
+.purchase-review-untouched {
+  margin: 0;
+  padding-inline: var(--purchase-review-padding);
+  list-style: none;
+}
+
+.purchase-review-effects,
+.purchase-review-footer {
+  grid-column: 2;
+  min-inline-size: 0;
+  padding-inline: var(--purchase-review-padding);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.purchase-review-effects {
+  grid-row: 2;
+  padding-block: var(--purchase-review-padding) 0;
+  border-block-end: 0;
+  border-radius: 13px 13px 0 0;
+}
+
+.purchase-review-effects h2 {
+  margin: 0;
+  font: 500 clamp(23px, 2.4vw, 30px)/1.1 var(--font-display);
+}
+
+.purchase-review-effects > p {
+  margin: 10px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+}
+
+.purchase-review-measurement {
+  margin-block-start: 8px;
+}
+
+.purchase-review-measurement summary {
+  width: fit-content;
+  align-content: center;
+  min-block-size: 44px;
+  cursor: pointer;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.purchase-review-measurement form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-background);
+}
+
+.purchase-review-measurement label {
+  display: grid;
+  gap: 4px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.purchase-review-measurement input {
+  min-block-size: 44px;
+  inline-size: min(100%, 11rem);
+  padding-inline: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 16px;
+}
+
+.purchase-review-projection {
+  margin-block-start: 18px;
+}
+
+.purchase-review-projection h3 {
+  margin: 0 0 5px;
+  font: 650 14px/1.3 var(--font-sans);
+}
+
+.purchase-review-projection dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.purchase-review-projection dt {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.purchase-review-projection dd {
+  margin: 4px 0 0;
+  font: 500 clamp(21px, 2.1vw, 30px)/1.1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.purchase-review-compact-shortage {
+  display: none;
+}
+
+.purchase-review .purchase-review-inventory,
+.purchase-review-counts {
+  margin-block-start: 18px;
+}
+
+.purchase-review-footer {
+  grid-row: 3;
+  display: grid;
+  gap: 8px;
+  padding-block: 18px var(--purchase-review-padding);
+  border-block-start: 0;
+  border-radius: 0 0 13px 13px;
+}
+
+.purchase-review-footer button {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: 6px;
+}
+
+.purchase-review-footer svg {
+  flex: none;
+}
+
+.purchase-review-discard {
+  grid-area: 4 / 2;
+  align-self: start;
+  justify-self: center;
+}
+
+@media (max-width: 767px) {
+  .nooch-shell[data-rcl-app-shell] [data-rcl-app-shell-main]:has(.purchase-review) {
+    padding-block-end: 0;
+  }
+
+  .purchase-review {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .purchase-review-messages {
+    margin-block-end: 0;
+  }
+
+  .purchase-review:not([data-typed-review]) > .groceries-purchase-entries {
+    order: 1;
+  }
+
+  .purchase-review:not([data-typed-review]) > .purchase-review-effects {
+    order: 2;
+  }
+
+  .purchase-review .purchase-review-entry,
+  .purchase-review-effects {
+    padding: 0 0 14px;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .purchase-review-untouched {
+    padding-inline: 0;
+  }
+
+  .purchase-review-effects {
+    border-block-end: 0;
+  }
+
+  .purchase-review[data-typed-review] > .purchase-review-effects {
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+  }
+
+  .purchase-review-projection {
+    margin-block-start: 10px;
+  }
+
+  .purchase-review-line-impact > .purchase-review-desktop-shortage {
+    display: none;
+  }
+
+  .purchase-review-compact-shortage {
+    display: block;
+    margin: 9px 0 0;
+    color: var(--color-muted-foreground);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .purchase-review .purchase-review-inventory {
+    margin-block-start: 12px;
+  }
+
+  .purchase-review-discard {
+    order: 3;
+  }
+
+  /* The shell scrolls its main pane and lays out navigation separately. */
+  .purchase-review-footer {
+    position: sticky;
+    z-index: var(--layer-sticky, 2);
+    inset-block-end: 0;
+    order: 4;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: stretch;
+    margin-inline: -18px;
+    padding: 8px 18px;
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-background);
+  }
+
+  .purchase-review-footer button {
+    block-size: 100%;
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+
+  .purchase-review :is(input, select, .purchase-review-discard button) {
+    scroll-margin-block-end: 76px;
+  }
+}
+
+@media (max-width: 360px) {
+  .purchase-review-projection dl {
+    gap: 6px;
+  }
+
+  .purchase-review-projection dt {
+    font-size: 11px;
+  }
+}

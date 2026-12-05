@@ -1,7 +1,9 @@
+import { openModalDialog } from "../lib/openModalDialog";
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, ChevronRight, ChevronLeft, X, AlertCircle, Copy, Check } from "lucide-react";
 import type { TidinessLightScanResult, TidinessStalenessInfo } from "../lib/api";
+import { useGlobalKeydown } from "../hooks/useGlobalKeydown";
 
 // Shared utilities extracted from ScenarioReviewPanel
 
@@ -36,11 +38,7 @@ export function MediaLightbox({
     if (e.key === "ArrowRight") setIndex(i => Math.min(items.length - 1, i + 1));
   }, [onClose, items.length]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleKeyDown]);
+  useGlobalKeydown(handleKeyDown, { disabled: !isOpen, target: document });
 
   if (!isOpen || items.length === 0) return null;
 
@@ -51,8 +49,11 @@ export function MediaLightbox({
   const hasNext = clampedIndex < items.length - 1;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex flex-col bg-black/95"
+    <dialog
+      ref={openModalDialog}
+      aria-modal="true"
+      aria-label="Review media"
+      className="m-0 h-full max-h-none w-full max-w-none text-inherit fixed inset-0 z-[60] flex flex-col bg-black/95"
       onClick={onClose}
     >
       {/* Top info bar */}
@@ -143,7 +144,7 @@ export function MediaLightbox({
           </button>
         </div>
       )}
-    </div>,
+    </dialog>,
     document.body,
   );
 }

@@ -1,0 +1,605 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.release;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/release;release_v1";
+
+// ReleaseDeskService drafts pull-request and release text for the net change
+// between two refs. Every read is pinned by commit ID and runs only read-only
+// Git commands. AI work starts only on an explicit Start, Propose, Write or
+// Regenerate call, runs on the durable advisory job owner, and returns text.
+// The desk never fetches, checks out, merges, commits, pushes, tags or
+// publishes. SaveReleaseFile is the only repository writer: it is
+// human-authorized, create-only and leaves the new file unstaged.
+service ReleaseDeskService {
+  // Pins both refs and builds (or reuses) the no-AI snapshot.
+  rpc OpenDesk(OpenDeskRequest) returns (ReleaseDesk);
+  rpc GetDesk(GetDeskRequest) returns (ReleaseDesk);
+  rpc ListDesks(ListDesksRequest) returns (ListDesksResponse);
+  // Resolves the pinned refs again without fetching and reports movement.
+  rpc CheckDesk(GetDeskRequest) returns (DeskMovement);
+  // Lists the commits that arrived on a ref after it was pinned.
+  rpc ListMovedCommits(GetDeskRequest) returns (ListMovedCommitsResponse);
+  // Re-pins to the current refs. Operator work is kept; only areas whose
+  // content fingerprint changed need new summaries.
+  rpc RefreshDesk(RefreshDeskRequest) returns (ReleaseDesk);
+  rpc GetArea(GetAreaRequest) returns (ReleaseArea);
+  rpc ReadAreaEvidence(ReadAreaEvidenceRequest) returns (ReadAreaEvidenceResponse);
+
+  // Operator edits change only the desk document, never the repository.
+  rpc MarkArea(MarkAreaRequest) returns (ReleaseDesk);
+  rpc UpdateThemes(UpdateThemesRequest) returns (ReleaseDesk);
+  rpc EditSection(EditSectionRequest) returns (ReleaseDesk);
+  rpc ResolveSectionProposal(ResolveSectionProposalRequest) returns (ReleaseDesk);
+  rpc ResolvePrivacyFinding(ResolvePrivacyFindingRequest) returns (ReleaseDesk);
+  rpc SetReleaseVersion(SetReleaseVersionRequest) returns (ReleaseDesk);
+
+  // Explicit, text-only AI jobs.
+  rpc StartAreaSummaries(StartAreaSummariesRequest) returns (ReleaseDesk);
+  rpc CancelAreaSummaries(GetDeskRequest) returns (ReleaseDesk);
+  rpc ProposeThemes(ProposeThemesRequest) returns (ReleaseDesk);
+  rpc WriteDraft(WriteDraftRequest) returns (ReleaseDesk);
+  rpc RegenerateSection(RegenerateSectionRequest) returns (ReleaseDesk);
+
+  // Handoff projection: exact title and body, privacy gate, compare link and
+  // publication capability. Reading it never contacts a host.
+  rpc GetHandoff(GetDeskRequest) returns (ReleaseHandoff);
+  // Human-only writer for docs/releases/vX.Y.Z.md.
+  rpc SaveReleaseFile(SaveReleaseFileRequest) returns (SaveReleaseFileResponse);
+}
+
+message OpenDeskRequest {
+  string repository_id = 1;
+  // Target branch the release merges into, for example "master".
+  string base_ref = 2;
+  // Branch being released, for example "agi".
+  string head_ref = 3;
+}
+
+message GetDeskRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+}
+
+message ListDesksRequest { string repository_id = 1; }
+
+message ListDesksResponse { repeated ReleaseDeskSummary desks = 1; }
+
+message ReleaseDeskSummary {
+  string id = 1;
+  string base_ref = 2;
+  string head_ref = 3;
+  string head_commit = 4;
+  string updated_at = 5;
+  string opened_at = 6;
+}
+
+message RefreshDeskRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  uint64 expected_revision = 3;
+}
+
+message ReleaseRefPin {
+  string ref = 1;
+  string commit = 2;
+  // Release label at this commit when known, for example "v3.2.0".
+  string version = 3;
+}
+
+message ReleaseTotals {
+  int32 commits = 1;
+  int32 areas = 2;
+  int32 new_areas = 3;
+  int32 changed_areas = 4;
+  int32 removed_areas = 5;
+  int32 files_changed = 6;
+  int64 lines_added = 7;
+  int64 lines_removed = 8;
+  int32 commits_without_description = 9;
+  int32 behind_commits = 10;
+}
+
+message ReleaseDesk {
+  string id = 1;
+  string repository_id = 2;
+  uint64 revision = 3;
+  ReleaseRefPin base = 4;
+  ReleaseRefPin head = 5;
+  string merge_base = 6;
+  // "fast_forward" when base is an ancestor of head, otherwise "diverged".
+  string merge_state = 7;
+  string merge_detail = 8;
+  ReleaseTotals totals = 9;
+  string snapshot_id = 10;
+  int64 snapshot_millis = 11;
+  string pinned_at = 12;
+  repeated ReleaseAreaRow areas = 13;
+  ReleaseRun run = 14;
+  ReleaseThemeSet themes = 15;
+  ReleaseDraft draft = 16;
+  ReleasePrivacy privacy = 17;
+  repeated ReleaseStyleExample style_examples = 18;
+  DeskMovement movement = 19;
+  string version = 20;
+  string updated_at = 21;
+}
+
+message ReleaseAreaRow {
+  string key = 1;
+  // Repository path prefix of the area, for example "scenarios/research-desk".
+  string path = 2;
+  string label = 3;
+  // scenario, package, resource or other.
+  string kind = 4;
+  // new, changed or removed.
+  string change = 5;
+  int32 files_changed = 6;
+  int64 lines_added = 7;
+  int64 lines_removed = 8;
+  int32 commits = 9;
+  string tagline = 10;
+  // pending, queued, running, succeeded, failed, cancelled, manual or stale.
+  string summary_state = 11;
+  bool highlighted = 12;
+  bool excluded = 13;
+  string fingerprint = 14;
+  // The summary was written for an earlier fingerprint of this area.
+  bool stale = 15;
+  string theme_id = 16;
+  // Impact rank used for the default ordering (larger first).
+  int64 impact = 17;
+}
+
+message ReleaseStage {
+  // idle, ready, running, succeeded, partial, failed or cancelled.
+  string state = 1;
+  string detail = 2;
+  string started_at = 3;
+  string finished_at = 4;
+  string job_id = 5;
+  string error = 6;
+  bool retryable = 7;
+}
+
+message AreaRunProgress {
+  string state = 1;
+  int32 total = 2;
+  int32 succeeded = 3;
+  int32 running = 4;
+  int32 queued = 5;
+  int32 failed = 6;
+  int32 cached = 7;
+  int32 concurrency = 8;
+  // fast or strong.
+  string tier = 9;
+  string started_at = 10;
+  string finished_at = 11;
+  int64 tokens_used = 12;
+  int64 charge_micro_usd = 13;
+  bool charge_known = 14;
+  int32 cancelled = 15;
+  // Estimated seconds remaining from completed job durations; 0 when unknown.
+  int32 eta_seconds = 16;
+  // Why the run is not advancing for this reader, empty when it is. Agent
+  // Manager accepts work only with the reader's own credentials, which GCT
+  // never stores, so runs advance while an authenticated reader has the desk
+  // open (or calls `release get`).
+  string waiting = 17;
+}
+
+message ReleaseRun {
+  ReleaseStage snapshot = 1;
+  AreaRunProgress areas = 2;
+  ReleaseStage themes = 3;
+  ReleaseStage draft = 4;
+}
+
+message ReleaseStyleExample {
+  string version = 1;
+  // Where the example came from, for example "docs/releases/v3.2.0.md" or
+  // "builtin:pr-309".
+  string source = 2;
+  string description = 3;
+}
+
+message ReleaseTheme {
+  string id = 1;
+  string name = 2;
+  string tagline = 3;
+  repeated string area_keys = 4;
+  bool edited = 5;
+}
+
+message ReleaseThemeSet {
+  repeated ReleaseTheme themes = 1;
+  repeated string unassigned_area_keys = 2;
+  string proposed_at = 3;
+  string note = 4;
+  int32 operator_moves = 5;
+}
+
+message ReleaseDraftBlock {
+  string id = 1;
+  // paragraph or bullet.
+  string kind = 2;
+  // Bold label of a bullet, without the trailing colon.
+  string label = 3;
+  string text = 4;
+  repeated string source_ids = 5;
+}
+
+message ReleaseSectionProposal {
+  string heading = 1;
+  string markdown = 2;
+  repeated ReleaseDraftBlock blocks = 3;
+  string created_at = 4;
+  string note = 5;
+}
+
+message ReleaseDraftSection {
+  string id = 1;
+  // overview, theme, retired, getting_started, road_ahead or contributors.
+  string kind = 2;
+  string theme_id = 3;
+  string heading = 4;
+  // Current Markdown body without the heading.
+  string markdown = 5;
+  // Evidence-bearing blocks for generated text. Empty once the operator edits.
+  repeated ReleaseDraftBlock blocks = 6;
+  bool edited_by_operator = 7;
+  string edited_at = 8;
+  string generated_at = 9;
+  // A regenerated version waiting for the operator's compare decision.
+  ReleaseSectionProposal proposal = 10;
+  // idle, running or failed.
+  string regenerate_state = 11;
+  string regenerate_error = 12;
+  repeated string area_keys = 13;
+  // Areas behind this section changed after it was written.
+  bool stale = 14;
+}
+
+message ReleaseDraftVersion {
+  int32 number = 1;
+  // ai or operator.
+  string author = 2;
+  string created_at = 3;
+  string label = 4;
+}
+
+message ReleaseDraft {
+  string title = 1;
+  repeated ReleaseDraftSection sections = 2;
+  int32 word_count = 3;
+  string style_version = 4;
+  string written_at = 5;
+  repeated ReleaseDraftVersion versions = 6;
+  int32 edited_sections = 7;
+}
+
+message ReleaseSource {
+  string id = 1;
+  // file, doc, commit_series, commits, sessions, plan, journal or facts.
+  string kind = 2;
+  string reference = 3;
+  string title = 4;
+  string detail = 5;
+  string excerpt = 6;
+}
+
+message ReleaseClaim {
+  string text = 1;
+  repeated string source_ids = 2;
+}
+
+message ReleaseAreaSummary {
+  string state = 1;
+  string tier = 2;
+  string tagline = 3;
+  repeated ReleaseClaim claims = 4;
+  repeated string unknowns = 5;
+  string job_id = 6;
+  string error = 7;
+  string error_code = 8;
+  bool retryable = 9;
+  int64 duration_ms = 10;
+  string completed_at = 11;
+  bool manual = 12;
+  string fingerprint = 13;
+  bool cached = 14;
+}
+
+message ReleaseCountDelta {
+  int32 before = 1;
+  int32 after = 2;
+  repeated string added = 3;
+  repeated string removed = 4;
+}
+
+message ReleaseDocDelta {
+  string path = 1;
+  // added, modified, removed, unchanged or absent.
+  string change = 2;
+  string tagline = 3;
+  repeated string headings_added = 4;
+  repeated string headings_removed = 5;
+  string excerpt = 6;
+  int32 lines_added = 7;
+  int32 lines_removed = 8;
+}
+
+message ReleaseCommitSeries {
+  string title = 1;
+  int32 count = 2;
+  string first_commit = 3;
+  string last_commit = 4;
+  string first_at = 5;
+  string last_at = 6;
+  int32 without_description = 7;
+}
+
+message ReleaseActivityBucket {
+  string week_start = 1;
+  int32 commits = 2;
+}
+
+message ReleaseFactSheet {
+  int32 files_added = 1;
+  int32 files_modified = 2;
+  int32 files_deleted = 3;
+  int64 lines_added = 4;
+  int64 lines_removed = 5;
+  int32 commits = 6;
+  int32 commits_without_description = 7;
+  ReleaseCountDelta cli_commands = 8;
+  ReleaseCountDelta api_methods = 9;
+  ReleaseCountDelta ui_pages = 10;
+  ReleaseCountDelta tests = 11;
+  ReleaseDocDelta readme = 12;
+  ReleaseDocDelta prd = 13;
+  repeated ReleaseCommitSeries series = 14;
+  repeated ReleaseActivityBucket activity = 15;
+  string first_commit_at = 16;
+  string last_commit_at = 17;
+  int32 files_renamed = 18;
+}
+
+message ReleaseOmission {
+  string path = 1;
+  string reason = 2;
+}
+
+message ReleaseArea {
+  ReleaseAreaRow row = 1;
+  ReleaseFactSheet facts = 2;
+  ReleaseAreaSummary summary = 3;
+  repeated ReleaseSource sources = 4;
+  repeated ReleaseOmission omissions = 5;
+  string manual_summary = 6;
+}
+
+message GetAreaRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string area_key = 3;
+}
+
+message ReadAreaEvidenceRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string area_key = 3;
+  // files, commits, or patch for one file in the pinned area.
+  string kind = 4;
+  string page_token = 5;
+  int32 page_size = 6;
+  string file_path = 7;
+  string expected_merge_base = 8;
+  string expected_head = 9;
+}
+
+message ReleaseEvidenceFile {
+  string path = 1;
+  string old_path = 2;
+  // A, M, D, R, C or T.
+  string status = 3;
+  int64 lines_added = 4;
+  int64 lines_removed = 5;
+  bool binary = 6;
+}
+
+message ReleaseEvidenceCommit {
+  string commit = 1;
+  string title = 2;
+  string author = 3;
+  string authored_at = 4;
+  bool has_description = 5;
+}
+
+message ReadAreaEvidenceResponse {
+  repeated ReleaseEvidenceFile files = 1;
+  repeated ReleaseEvidenceCommit commits = 2;
+  string next_page_token = 3;
+  int32 total = 4;
+  string patch = 5;
+}
+
+message MarkAreaRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string area_key = 3;
+  optional bool highlighted = 4;
+  optional bool excluded = 5;
+  // Operator-written summary; an empty value with clear_manual_summary removes it.
+  optional string manual_summary = 6;
+  bool clear_manual_summary = 7;
+  uint64 expected_revision = 8;
+}
+
+message UpdateThemesRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  uint64 expected_revision = 3;
+  // The complete ordered theme list after the operator's change.
+  repeated ReleaseTheme themes = 4;
+}
+
+message EditSectionRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string section_id = 3;
+  string heading = 4;
+  string markdown = 5;
+  uint64 expected_revision = 6;
+  // Set the draft title instead of a section (section_id is ignored).
+  bool title_only = 7;
+  string title = 8;
+}
+
+message ResolveSectionProposalRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string section_id = 3;
+  // true uses the regenerated version; false keeps the current text.
+  bool accept = 4;
+  uint64 expected_revision = 5;
+}
+
+message ReleasePrivacyFinding {
+  string id = 1;
+  // internal_id, money, private_plan, partner, contact or local_path.
+  string category = 2;
+  string excerpt = 3;
+  string section_id = 4;
+  string section_heading = 5;
+  string message = 6;
+  // open, removed, kept or reworded.
+  string resolution = 7;
+  // remove, keep or reword.
+  string suggested_action = 8;
+}
+
+message ReleasePrivacy {
+  bool passed = 1;
+  int32 open = 2;
+  repeated ReleasePrivacyFinding findings = 3;
+  string checked_at = 4;
+  string body_digest = 5;
+}
+
+message ResolvePrivacyFindingRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string finding_id = 3;
+  // remove (deletes the flagged text from the draft) or keep.
+  string action = 4;
+  uint64 expected_revision = 5;
+}
+
+message SetReleaseVersionRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string version = 3;
+  uint64 expected_revision = 4;
+}
+
+message StartAreaSummariesRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string request_key = 3;
+  // fast (default) or strong.
+  string tier = 4;
+  // Empty means every included area without a current summary.
+  repeated string area_keys = 5;
+}
+
+message ProposeThemesRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string request_key = 3;
+  // Optional regrouping note, for example "Put the business bundle first".
+  string note = 4;
+}
+
+message WriteDraftRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string request_key = 3;
+  string note = 4;
+}
+
+message RegenerateSectionRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string section_id = 3;
+  string request_key = 4;
+  string note = 5;
+}
+
+message DeskMovement {
+  bool moved = 1;
+  string head_ref = 2;
+  string pinned_head = 3;
+  string current_head = 4;
+  int32 new_commits = 5;
+  repeated string affected_area_keys = 6;
+  bool base_moved = 7;
+  string pinned_base = 8;
+  string current_base = 9;
+  string checked_at = 10;
+  // Set when the pinned commit is no longer an ancestor (history rewritten).
+  bool rewritten = 11;
+  string detail = 12;
+}
+
+message ListMovedCommitsResponse {
+  repeated ReleaseEvidenceCommit commits = 1;
+  bool truncated = 2;
+}
+
+message PublishCapability {
+  bool available = 1;
+  // locked or available.
+  string state = 2;
+  string reason = 3;
+  string connection_state = 4;
+}
+
+message ReleaseHandoff {
+  string title = 1;
+  string body_markdown = 2;
+  string version = 3;
+  string suggested_version = 4;
+  string version_reason = 5;
+  string alternative_version = 6;
+  string alternative_reason = 7;
+  string destination = 8;
+  string compare_url = 9;
+  bool copy_unlocked = 10;
+  string copy_locked_reason = 11;
+  string release_path = 12;
+  bool release_file_exists = 13;
+  string body_digest = 14;
+  PublishCapability github_publish = 15;
+  int32 word_count = 16;
+  ReleasePrivacy privacy = 17;
+  string repository_name = 18;
+}
+
+message SaveReleaseFileRequest {
+  string repository_id = 1;
+  string desk_id = 2;
+  string intent_id = 3;
+  string version = 4;
+  // Digest of the body the operator confirmed; a changed draft refuses.
+  string expected_body_digest = 5;
+}
+
+message SaveReleaseFileResponse {
+  string path = 1;
+  string content_hash = 2;
+  int32 bytes_written = 3;
+  // Always false: the file arrives unstaged.
+  bool staged = 4;
+  string timestamp = 5;
+}

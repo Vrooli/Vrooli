@@ -1,0 +1,142 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": "4 / 3",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Ratio",
+        "path": "ratio"
+      },
+      {
+        "default": "4:3 media frame",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Content",
+        "path": "children"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "4:3 media frame",
+        "ratio": "4 / 3"
+      },
+      "description": "The frame takes its height from the ratio before any content arrives.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "4:3 media frame"
+        },
+        {
+          "attribute": "style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.aspect-ratio']",
+          "value": "aspect-ratio: 4 / 3;"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reserved media frame",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "21:9 media frame",
+        "ratio": "21 / 9"
+      },
+      "description": "A deliberate ratio reshapes the reserved space without any layout maths from the caller.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "21:9 media frame"
+        },
+        {
+          "attribute": "style",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.aspect-ratio']",
+          "value": "aspect-ratio: 21 / 9;"
+        }
+      ],
+      "id": "wide",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Wide frame",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "ratio": "4 / 3"
+      },
+      "description": "With no content the frame still holds its space, so a slow image cannot shift the page.",
+      "expect": [
+        {
+          "kind": "layout",
+          "minHeight": 100,
+          "selector": "[data-testid='primitives.aspect-ratio']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-aspect-ratio-content]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty frame",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "A deliberately long media frame caption that must wrap cleanly inside the reserved space",
+        "ratio": "4 / 3"
+      },
+      "description": "Long text wraps inside the frame instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='primitives.aspect-ratio']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AspectRatio"
+}

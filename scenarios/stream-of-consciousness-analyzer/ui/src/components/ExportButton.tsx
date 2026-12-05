@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Download, Check, AlertTriangle } from "lucide-react";
+import { Button } from "@vrooli/react-component-library/Button/2.2.14";
 import { exportScheme } from "../lib/api";
 import { downloadJSON, slugify } from "../lib/download";
 
@@ -40,7 +41,7 @@ export function ExportButton({ schemeId, schemeName }: Props) {
   );
 
   return (
-    <button
+    <Button
       data-testid="export-btn"
       onClick={() => {
         exportMut.reset();
@@ -51,6 +52,6 @@ export function ExportButton({ schemeId, schemeName }: Props) {
       aria-label={exportMut.isError ? "Export failed — click to retry" : "Export scheme"}
     >
       {icon}
-    </button>
+    </Button>
   );
 }

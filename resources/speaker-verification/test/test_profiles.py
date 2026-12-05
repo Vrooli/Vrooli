@@ -1,0 +1,306 @@
+"""Unit tests for max-over-clips scoring + self-consistency.
+
+These exercise ``server._best_match`` and ``server._self_consistency``, which
+use torch, so the whole module is skipped when torch is unavailable. It runs
+inside the resource image:
+
+    python -m unittest test_profiles
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import threading
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+try:  # importing server pulls torch + constructs the VAD; container-only.
+    import server
+
+    _HAVE = True
+except Exception:  # noqa: BLE001
+    _HAVE = False
+
+
+def _unit(*components: float):
+    """A simple (unnormalized) embedding; cosine handles normalization."""
+    return list(components)
+
+
+@unittest.skipUnless(_HAVE, "torch/server unavailable on host")
+class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def request(disconnected=False):
+        async def receive():
+            if disconnected:
+                return {"type": "http.disconnect"}
+            await asyncio.Future()
+
+        return server.Request({"type": "http"}, receive)
+
+    @staticmethod
+    def upload():
+        return server.UploadFile(io.BytesIO(b"fixture upload"))
+
+    async def wait_for(self, predicate):
+        async def wait():
+            while not predicate():
+                await asyncio.sleep(0.001)
+
+        await asyncio.wait_for(wait(), timeout=2)
+
+    async def test_shared_queue_limit_and_abandoned_waiters_keep_single_worker(self):
+        queue = server._InferenceQueue(5)
+        entered = threading.Event()
+        release = threading.Event()
+        observed = []
+
+        def infer(value):
+            observed.append(value)
+            if value == "active":
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError("test did not release active inference")
+            return value
+
+        tasks = []
+        clips = [{"embedding": [1.0]}]
+        profiles = {"deleted": {"clips": clips}, "emptied": {"clips": clips}}
+        with (
+            patch.object(server, "_embedding_queue", queue),
+            patch.object(server, "_extraction_queue", queue),
+            patch.object(server, "_load_profile", side_effect=profiles.get),
+            patch.object(server, "_voiced_embedding") as embed,
+            patch.object(server, "_decode_to_waveform") as decode,
+        ):
+            try:
+                tasks.append(asyncio.create_task(queue.run(self.request(), infer, "active")))
+                await self.wait_for(entered.is_set)
+                tasks.append(asyncio.create_task(queue.run(self.request(disconnected=True), infer, "gone")))
+                tasks.append(asyncio.create_task(server.verify(self.request(), "deleted", "0.5", self.upload())))
+                tasks.append(asyncio.create_task(server.extract(self.request(), "emptied", audio=self.upload())))
+                tasks.append(asyncio.create_task(queue.run(self.request(), infer, "next")))
+                await self.wait_for(lambda: queue.requests.borrowed_tokens == 5)
+                with self.assertRaises(server.HTTPException) as refused:
+                    await queue.run(self.request(), infer, "above limit")
+                self.assertEqual(refused.exception.status_code, 503)
+                self.assertEqual(observed, ["active"])
+                del profiles["deleted"]
+                profiles["emptied"] = {"clips": []}
+            finally:
+                release.set()
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+            embed.assert_not_called()
+            decode.assert_not_called()
+
+        self.assertEqual(results[0], "active")
+        self.assertIsInstance(results[1], server.HTTPException)
+        self.assertEqual(results[1].status_code, 499)
+        self.assertEqual(results[2].status_code, 404)
+        self.assertEqual(results[3].status_code, 409)
+        self.assertEqual(results[4], "next")
+        self.assertEqual(observed, ["active", "next"])
+        self.assertEqual(queue.requests.borrowed_tokens, 0)
+        self.assertEqual(queue.worker.borrowed_tokens, 0)
+
+    async def test_cpu_verification_has_room_during_extract_overload(self):
+        if server.DEVICE != "cpu":
+            self.skipTest("CPU overlap gate")
+        embedding = server._embedding_queue
+        extraction = server._extraction_queue
+        entered = threading.Event()
+        release = threading.Event()
+
+        def separate(_raw, _profile):
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test did not release extraction")
+            return b"test pcm", 1.0, 4.0
+
+        profile = {"clips": [{"embedding": [1.0]}]}
+        tasks = []
+        with (
+            patch.object(server, "_load_profile", return_value=profile),
+            patch.object(server, "_extract_audio", side_effect=separate),
+            patch.object(server, "_voiced_embedding", return_value=([1.0], 4.0, 4.0)),
+            patch.object(server, "_get_vad", return_value=SimpleNamespace(name="fixture")),
+        ):
+            try:
+                for _ in range(extraction.requests.total_tokens):
+                    tasks.append(asyncio.create_task(server.extract(self.request(), "target", audio=self.upload())))
+                await self.wait_for(
+                    lambda: entered.is_set() and extraction.requests.borrowed_tokens == extraction.requests.total_tokens
+                )
+                refused = await server.extract(self.request(), "target", audio=self.upload())
+                self.assertEqual(refused.status_code, 503)
+                verified = await asyncio.wait_for(
+                    server.verify(self.request(), "target", "0.5", self.upload()), timeout=2
+                )
+                self.assertEqual(verified.status_code, 200)
+                self.assertIn(b'"matched":true', verified.body)
+            finally:
+                release.set()
+                completed = await asyncio.gather(*tasks)
+
+        self.assertTrue(all(response.status_code == 200 for response in completed))
+        self.assertEqual(extraction.requests.total_tokens + embedding.requests.total_tokens, 8)
+        self.assertEqual(extraction.requests.borrowed_tokens, 0)
+        self.assertEqual(embedding.requests.borrowed_tokens, 0)
+
+    async def test_batch_matches_single_with_one_embedding_and_keeps_slots(self):
+        clips = [
+            {"embedding": [0.0, 1.0], "label": "other", "clip_id": "b"},
+            {"embedding": [1.0, 0.0], "label": "target", "clip_id": "a"},
+        ]
+        profiles = {"target": {"clips": clips}, "empty": {"clips": []}}
+        ids = ["empty", "", "missing", " target ", "target"]
+        for embedding in (([1.0, 0.0], 4.0, 3.0), (None, 4.0, 0.0)):
+            with (
+                self.subTest(embedding=embedding),
+                patch.object(server, "_load_profile", side_effect=profiles.get) as load,
+                patch.object(server, "_voiced_embedding", return_value=embedding) as embed,
+                patch.object(server, "_get_vad", return_value=SimpleNamespace(name="fixture")),
+            ):
+                batch = await server.verify_batch(self.request(), json.dumps(ids), "0.5", self.upload())
+                self.assertEqual(batch.status_code, 200)
+                results = json.loads(batch.body)["results"]
+                self.assertEqual(len(results), len(ids))
+                self.assertIsNone(results[1])
+                self.assertIsNone(results[2])
+                self.assertEqual(results[3], results[4])
+                self.assertEqual([call.args[0] for call in load.call_args_list], ["empty", "missing", "target"])
+                embed.assert_called_once_with(b"fixture upload")
+                for index, profile_id in ((0, "empty"), (3, "target")):
+                    single = await server.verify(self.request(), profile_id, "0.5", self.upload())
+                    self.assertEqual(single.status_code, 200)
+                    expected = json.loads(single.body)
+                    del expected["duration_ms"]
+                    result = dict(results[index])
+                    del result["duration_ms"]
+                    self.assertEqual(result, expected)
+
+    async def test_missing_batch_skips_embedding_and_validation_bounds_work(self):
+        with (
+            patch.object(server, "_load_profile", return_value=None) as load,
+            patch.object(server, "_voiced_embedding") as embed,
+        ):
+            batch = await server.verify_batch(self.request(), json.dumps(["", "unknown"] * 16), "0.5", self.upload())
+            self.assertEqual(batch.status_code, 200)
+            self.assertEqual(json.loads(batch.body), {"results": [None] * 32})
+            load.assert_called_once_with("unknown")
+            load.reset_mock()
+            for ids in ("invalid JSON", "[1,2]", '["one"]', json.dumps(["x"] * 33), '["x","../outside"]'):
+                with self.subTest(ids=ids):
+                    response = await server.verify_batch(self.request(), ids, "0.5", self.upload())
+                    self.assertEqual(response.status_code, 400)
+            for threshold in ("not numeric", "nan", "inf"):
+                response = await server.verify_batch(self.request(), '["a","b"]', threshold, self.upload())
+                self.assertEqual(response.status_code, 400)
+            load.assert_not_called()
+            embed.assert_not_called()
+
+    async def test_queued_batch_uses_latest_profiles_at_worker_admission(self):
+        queue = server._InferenceQueue(2)
+        entered = threading.Event()
+        release = threading.Event()
+        profiles = {"deleted": {"clips": []}, "target": {"clips": []}}
+
+        def hold():
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test did not release active inference")
+
+        tasks = []
+        with (
+            patch.object(server, "_embedding_queue", queue),
+            patch.object(server, "_load_profile", side_effect=profiles.get) as load,
+            patch.object(server, "_voiced_embedding", return_value=([1.0, 0.0], 4.0, 3.0)) as embed,
+            patch.object(server, "_get_vad", return_value=SimpleNamespace(name="fixture")),
+        ):
+            try:
+                tasks.append(asyncio.create_task(queue.run(self.request(), hold)))
+                await self.wait_for(entered.is_set)
+                tasks.append(asyncio.create_task(
+                    server.verify_batch(self.request(), '["deleted","target"]', "0.5", self.upload())
+                ))
+                await self.wait_for(lambda: queue.requests.borrowed_tokens == 2)
+                load.assert_not_called()
+                embed.assert_not_called()
+                del profiles["deleted"]
+                profiles["target"]["clips"] = [{"embedding": [1.0, 0.0], "label": "new"}]
+            finally:
+                release.set()
+                completed = await asyncio.gather(*tasks)
+            embed.assert_called_once()
+
+        self.assertEqual(completed[1].status_code, 200)
+        deleted, target = json.loads(completed[1].body)["results"]
+        self.assertIsNone(deleted)
+        self.assertEqual(target["best_clip_label"], "new")
+        self.assertTrue(target["matched"])
+
+
+@unittest.skipUnless(_HAVE, "torch/server unavailable on host")
+class BestMatchTest(unittest.TestCase):
+    def test_empty_profile_returns_negative(self):
+        score, label, clip_id = server._best_match(_unit(1.0, 0.0), [])
+        self.assertEqual(score, -1.0)
+        self.assertEqual(label, "")
+        self.assertEqual(clip_id, "")
+
+    def test_max_over_clips_picks_best_label_and_id(self):
+        clips = [
+            {"embedding": _unit(1.0, 0.0), "label": "normal", "clip_id": "n1"},
+            {"embedding": _unit(0.0, 1.0), "label": "whisper", "clip_id": "w1"},
+        ]
+        # A test vector aligned with whisper: per-clip cosine = 1.0
+        score, label, clip_id = server._best_match(_unit(0.0, 1.0), clips)
+        self.assertAlmostEqual(score, 1.0, places=5)
+        self.assertEqual(label, "whisper")
+        self.assertEqual(clip_id, "w1")
+
+    def test_max_over_clips_picks_better_of_two(self):
+        clips = [
+            {"embedding": _unit(1.0, 0.0), "label": "normal", "clip_id": "n1"},
+            {"embedding": _unit(0.5, 0.5), "label": "mixed", "clip_id": "m1"},
+        ]
+        # Vector closer to "normal" than "mixed"
+        score, label, _id = server._best_match(_unit(0.9, 0.1), clips)
+        self.assertEqual(label, "normal")
+        self.assertGreater(score, 0.95)
+
+
+@unittest.skipUnless(_HAVE, "torch/server unavailable on host")
+class SelfConsistencyTest(unittest.TestCase):
+    def test_no_existing_clips_returns_negative(self):
+        score, label, clip_id = server._self_consistency(_unit(1.0, 0.0), [])
+        self.assertEqual(score, -1.0)
+        self.assertEqual(label, "")
+        self.assertEqual(clip_id, "")
+
+    def test_consistent_clip_scores_high(self):
+        existing = [{"embedding": _unit(1.0, 0.0), "label": "normal", "clip_id": "n1"}]
+        # New clip extremely similar to existing
+        score, label, _id = server._self_consistency(_unit(0.99, 0.05), existing)
+        self.assertGreater(score, 0.95)
+        self.assertEqual(label, "normal")
+
+    def test_divergent_clip_scores_low(self):
+        existing = [{"embedding": _unit(1.0, 0.0), "label": "normal", "clip_id": "n1"}]
+        # Orthogonal new clip
+        score, _label, _id = server._self_consistency(_unit(0.0, 1.0), existing)
+        self.assertLess(score, 0.1)
+
+
+@unittest.skipUnless(_HAVE, "torch/server unavailable on host")
+class TotalVoicedTest(unittest.TestCase):
+    def test_sum(self):
+        clips = [{"voiced_seconds": 3.0}, {"voiced_seconds": 1.5}, {}]
+        self.assertAlmostEqual(server._total_voiced_seconds(clips), 4.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

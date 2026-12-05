@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Search, Filter, Copy, Save, Download, X, AlertTriangle } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import type { FilterMode } from "./types";
 
 interface ManifestToolbarProps {
@@ -103,12 +103,12 @@ export function ManifestToolbar({
         {onCopyFromTier && otherTiers.length > 0 && (
           <div className="relative">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setShowCopyDropdown(!showCopyDropdown)}
               disabled={isCopying}
               className="gap-1.5"
-            >
+             style={({ background: "transparent" })}>
               <Copy className="h-3.5 w-3.5" />
               {isCopying ? "Copying..." : "Copy from tier"}
             </Button>
@@ -142,11 +142,17 @@ export function ManifestToolbar({
             {isSaving ? "Saving..." : "Save All"}
           </Button>
         )}
-        <Button variant="outline" size="sm" onClick={onExport} className="gap-1.5">
+        <Button variant="secondary" size="sm" onClick={onExport} className="gap-1.5" style={({ background: "transparent" })}>
           <Download className="h-3.5 w-3.5" />
           Export
         </Button>
-        <Button variant="ghost" size="sm" onClick={onClose} className="text-white/60 hover:text-white">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          aria-label="Close manifest editor"
+          className="text-white/60 hover:text-white"
+        >
           <X className="h-4 w-4" />
         </Button>
       </div>

@@ -108,13 +108,16 @@ func TestPerformSEOAudit(t *testing.T) {
 		}
 
 		// Validate performance audit
-		if result.PerformanceAudit.PageSpeed < 0 || result.PerformanceAudit.PageSpeed > 100 {
-			t.Errorf("Expected page speed between 0-100, got %d", result.PerformanceAudit.PageSpeed)
+		if result.PerformanceAudit.PageSpeed != nil || result.PerformanceAudit.MobileScore != nil || result.PerformanceAudit.DOMContentLoad != nil {
+			t.Error("Browser performance values must stay missing without a browser-backed measurement")
+		}
+		if result.PerformanceAudit.FirstByte == nil || result.PerformanceAudit.Status != "partial" {
+			t.Error("Expected observed HTTP response timing and partial measurement status")
 		}
 
 		// Validate score
-		if result.Score < 0 || result.Score > 100 {
-			t.Errorf("Expected score between 0-100, got %d", result.Score)
+		if result.Score == nil || *result.Score < 0 || *result.Score > 100 {
+			t.Error("Expected an audit heuristic score between 0-100 for a fetched page")
 		}
 
 		// Validate timestamp
@@ -171,8 +174,8 @@ func TestPerformSEOAudit(t *testing.T) {
 			t.Error("Expected issues to be reported for invalid URL")
 		}
 
-		if result.Score != 0 {
-			t.Errorf("Expected score 0 for failed audit, got %d", result.Score)
+		if result.Score != nil {
+			t.Error("A failed fetch must not return a numeric audit score")
 		}
 	})
 
@@ -356,96 +359,6 @@ func TestOptimizeContent(t *testing.T) {
 	})
 }
 
-// TestResearchKeywords tests keyword research functionality
-func TestResearchKeywords(t *testing.T) {
-	processor := NewSEOProcessor()
-	ctx := context.Background()
-
-	t.Run("Success", func(t *testing.T) {
-		result, err := processor.ResearchKeywords(ctx, "content marketing", "United States", "en")
-		if err != nil {
-			t.Fatalf("Expected no error, got: %v", err)
-		}
-
-		if result.SeedKeyword != "content marketing" {
-			t.Errorf("Expected seed keyword 'content marketing', got '%s'", result.SeedKeyword)
-		}
-
-		if result.Status != "success" {
-			t.Errorf("Expected status 'success', got '%s'", result.Status)
-		}
-
-		// Validate keywords
-		if len(result.Keywords) == 0 {
-			t.Error("Expected keyword suggestions")
-		}
-
-		for _, kw := range result.Keywords {
-			if kw.Keyword == "" {
-				t.Error("Keyword should not be empty")
-			}
-			if kw.Volume == "" {
-				t.Error("Volume should not be empty")
-			}
-			if kw.Competition == "" {
-				t.Error("Competition should not be empty")
-			}
-			if kw.Difficulty < 0 || kw.Difficulty > 100 {
-				t.Errorf("Expected difficulty 0-100, got %d", kw.Difficulty)
-			}
-			if kw.Relevance < 0 || kw.Relevance > 1 {
-				t.Errorf("Expected relevance 0-1, got %.2f", kw.Relevance)
-			}
-		}
-
-		// Validate related terms
-		if len(result.RelatedTerms) == 0 {
-			t.Error("Expected related terms")
-		}
-
-		// Validate long-tail keywords
-		if len(result.LongTail) == 0 {
-			t.Error("Expected long-tail keywords")
-		}
-
-		// Validate questions
-		if len(result.Questions) == 0 {
-			t.Error("Expected question keywords")
-		}
-	})
-
-	t.Run("DefaultValues", func(t *testing.T) {
-		result, err := processor.ResearchKeywords(ctx, "test", "", "")
-		if err != nil {
-			t.Fatalf("Expected no error, got: %v", err)
-		}
-
-		if result.Status != "success" {
-			t.Error("Expected success with default values")
-		}
-
-		// Should still generate results
-		if len(result.Keywords) == 0 {
-			t.Error("Expected keyword suggestions with default values")
-		}
-	})
-
-	t.Run("DifferentLanguages", func(t *testing.T) {
-		languages := []string{"en", "es", "fr", "de"}
-
-		for _, lang := range languages {
-			result, err := processor.ResearchKeywords(ctx, "test", "Global", lang)
-			if err != nil {
-				t.Errorf("Expected no error for language %s, got: %v", lang, err)
-			}
-
-			if result.Status != "success" {
-				t.Errorf("Expected success for language %s", lang)
-			}
-		}
-	})
-}
-
 // TestAnalyzeCompetitor tests competitor analysis functionality
 func TestAnalyzeCompetitor(t *testing.T) {
 	processor := NewSEOProcessor()
@@ -507,11 +420,11 @@ func TestAnalyzeCompetitor(t *testing.T) {
 			t.Error("Expected SEO score comparison to determine winner")
 		}
 
-		if result.Comparison.SEOScore.Yours < 0 {
+		if result.Comparison.SEOScore.Yours == nil || *result.Comparison.SEOScore.Yours < 0 {
 			t.Error("Expected non-negative score for your site")
 		}
 
-		if result.Comparison.SEOScore.Competitor < 0 {
+		if result.Comparison.SEOScore.Competitor == nil || *result.Comparison.SEOScore.Competitor < 0 {
 			t.Error("Expected non-negative score for competitor")
 		}
 
@@ -521,8 +434,8 @@ func TestAnalyzeCompetitor(t *testing.T) {
 		}
 
 		// Validate threats
-		if len(result.Threats) == 0 {
-			t.Error("Expected threats to be identified")
+		if len(result.Threats) != 0 {
+			t.Error("Expected unsupported generic threats to remain unclaimed")
 		}
 
 		// Validate recommendations
@@ -531,8 +444,8 @@ func TestAnalyzeCompetitor(t *testing.T) {
 		}
 
 		// Validate overall score
-		if result.OverallScore.Overall < 0 || result.OverallScore.Overall > 100 {
-			t.Errorf("Expected overall score 0-100, got %d", result.OverallScore.Overall)
+		if result.OverallScore.Overall == nil || *result.OverallScore.Overall < 0 || *result.OverallScore.Overall > 100 {
+			t.Errorf("Expected overall score 0-100 when the heuristic denominator is nonzero")
 		}
 	})
 
@@ -552,9 +465,9 @@ func TestAnalyzeCompetitor(t *testing.T) {
 			t.Fatalf("Expected no error, got: %v", err)
 		}
 
-		// Should default to comprehensive analysis
-		if len(result.Opportunities) == 0 {
-			t.Error("Expected opportunities with default analysis type")
+		if result.Comparison.SEOScore.Status != "observed" || result.Comparison.SEOScore.Winner != "tie" ||
+			len(result.Opportunities) != 0 || len(result.OverallScore.Weaknesses) != 0 {
+			t.Fatalf("identical pages should yield an observed tie with no comparative weakness: %+v", result)
 		}
 	})
 
@@ -589,93 +502,6 @@ func TestAnalyzeCompetitor(t *testing.T) {
 			t.Log("AnalyzeCompetitor handles invalid URLs gracefully")
 		}
 	})
-}
-
-// TestHelperFunctions tests utility and helper functions
-func TestExtractMetaTags(t *testing.T) {
-	processor := NewSEOProcessor()
-
-	t.Run("AllMetaTags", func(t *testing.T) {
-		html := `
-			<html>
-			<head>
-				<title>Test Page Title</title>
-				<meta name="description" content="Test description for the page">
-				<meta name="keywords" content="test, seo, meta">
-			</head>
-			</html>
-		`
-
-		meta := processor.extractMetaTags(html)
-
-		if meta.Title != "Test Page Title" {
-			t.Errorf("Expected title 'Test Page Title', got '%s'", meta.Title)
-		}
-
-		if meta.Description != "Test description for the page" {
-			t.Errorf("Expected description, got '%s'", meta.Description)
-		}
-
-		if meta.Keywords != "test, seo, meta" {
-			t.Errorf("Expected keywords, got '%s'", meta.Keywords)
-		}
-
-		if meta.TitleLength != len("Test Page Title") {
-			t.Errorf("Expected title length %d, got %d", len("Test Page Title"), meta.TitleLength)
-		}
-
-		if meta.DescLength != len("Test description for the page") {
-			t.Errorf("Expected desc length %d, got %d", len("Test description for the page"), meta.DescLength)
-		}
-	})
-
-	t.Run("MissingMetaTags", func(t *testing.T) {
-		html := "<html><body>No meta tags</body></html>"
-
-		meta := processor.extractMetaTags(html)
-
-		if meta.Title != "" {
-			t.Errorf("Expected empty title, got '%s'", meta.Title)
-		}
-
-		if meta.TitleLength != 0 {
-			t.Errorf("Expected title length 0, got %d", meta.TitleLength)
-		}
-	})
-}
-
-func TestExtractHeaders(t *testing.T) {
-	processor := NewSEOProcessor()
-
-	html := `
-		<html>
-		<body>
-			<h1>Main Heading</h1>
-			<h2>Subheading One</h2>
-			<h2>Subheading Two</h2>
-			<h3>Tertiary Heading</h3>
-		</body>
-		</html>
-	`
-
-	headers := processor.extractHeaders(html)
-
-	if len(headers) != 4 {
-		t.Errorf("Expected 4 headers, got %d", len(headers))
-	}
-
-	expectedHeaders := map[string]bool{
-		"H1: Main Heading":       true,
-		"H2: Subheading One":     true,
-		"H2: Subheading Two":     true,
-		"H3: Tertiary Heading":   true,
-	}
-
-	for _, header := range headers {
-		if !expectedHeaders[header] {
-			t.Errorf("Unexpected header: %s", header)
-		}
-	}
 }
 
 func TestStripHTML(t *testing.T) {

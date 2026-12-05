@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "navigation.page-header",
+  "deprecatedVersions": [
+    "1.0.4",
+    "1.0.6",
+    "1.0.5",
+    "1.0.7",
+    "1.0.0"
+  ],
+  "description": "The unframed title region every routed page opens with: optional eyebrow, leading element, title at level one or two, description, and right-aligned actions that wrap under the copy on a phone. Compact density for headers inside panes.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "PageHeader",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.6",
+    "1.0.4",
+    "1.0.5",
+    "1.0.7",
+    "1.0.0",
+    "2.0.0",
+    "1.0.8"
+  ],
+  "latest": "2.0.3",
+  "libraryId": "react-component-library:PageHeader",
+  "tags": []
+}

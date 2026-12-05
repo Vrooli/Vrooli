@@ -1,3 +1,4 @@
+import { ConditionOutcomeSchema, type ConditionOutcome } from '@vrooli/proto-types/browser-automation-studio/v1/base/shared_pb';
 /**
  * Outcome Builder
  *
@@ -16,6 +17,7 @@
 
 import { create, toJson } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { JsonListSchema, JsonObjectSchema, JsonValueSchema, type JsonValue } from '@vrooli/proto-types/common/v1/types_pb';
 import {
   StepOutcomeSchema,
   DriverScreenshotSchema,
@@ -83,6 +85,8 @@ export interface HandlerResult extends Omit<BaseExecutionResult, 'error'> {
   networkEvents?: NetworkEvent[];
   /** Assertion outcome for assert instructions */
   assertion?: HandlerAssertionOutcome;
+  /** Completed predicate; absent when evaluation itself failed. */
+  condition?: Omit<ConditionOutcome, '$typeName' | 'actual' | 'expected'> & { actual?: unknown; expected?: unknown };
 }
 
 // =============================================================================
@@ -125,6 +129,9 @@ export interface Screenshot {
   from_cache?: boolean;
   truncated?: boolean;
   source?: string;
+  requested_extent?: string;
+  actual_extent?: string;
+  degraded?: boolean;
 }
 
 /**
@@ -197,7 +204,7 @@ const PAYLOAD_VERSION = '1';
 // BUILD PARAMS TYPE
 // =============================================================================
 
-import type { HandlerInstruction } from '../proto';
+import { getActionType, type HandlerInstruction } from '../proto';
 
 /**
  * Parameters for building a step outcome
@@ -248,15 +255,22 @@ export function buildStepOutcome(params: BuildOutcomeParams): StepOutcome {
     schemaVersion: SCHEMA_VERSION,
     payloadVersion: PAYLOAD_VERSION,
     stepIndex: validatedIndex,
-    attempt: 1, // TODO: Track actual attempt number when retry logic is implemented
+    attempt: instruction.attempt ?? 1,
     nodeId: instruction.nodeId,
-    stepType: instruction.type,
+		stepType: getActionType(instruction),
     success: result.success,
     startedAt: timestampFromDate(startedAt),
     completedAt: timestampFromDate(completedAt),
     durationMs,
     finalUrl,
-    notes: {},
+    notes: {
+      ...(instruction.invocationId ? { invocation_id: instruction.invocationId } : {}),
+      ...(instruction.operationSequence ? { operation_sequence: String(instruction.operationSequence) } : {}),
+      ...(screenshot?.requested_extent ? { screenshot_requested_extent: screenshot.requested_extent } : {}),
+      ...(screenshot?.actual_extent ? { screenshot_actual_extent: screenshot.actual_extent } : {}),
+      ...(screenshot?.media_type ? { screenshot_media_type: screenshot.media_type } : {}),
+      ...(screenshot ? { screenshot_degraded: String(screenshot.degraded ?? false) } : {}),
+    },
   });
 
   // Add screenshot telemetry
@@ -320,6 +334,12 @@ export function buildStepOutcome(params: BuildOutcomeParams): StepOutcome {
   }
 
   // Add extracted data
+  if (result.condition) {
+    const { actual, expected, ...condition } = result.condition;
+    const values = objectToJsonValueMap(safeSerializable({ actual, expected }, 'condition'));
+    outcome.condition = create(ConditionOutcomeSchema, { ...condition, actual: values.actual, expected: values.expected });
+  }
+
   if (result.extracted_data) {
     const safeData = safeSerializable(result.extracted_data, 'extracted_data');
     outcome.extractedData = objectToJsonValueMap(safeData);
@@ -436,54 +456,47 @@ function base64ToUint8Array(base64: string): Uint8Array {
 /**
  * Convert a plain object to a map of proto JsonValue messages.
  */
-function objectToJsonValueMap(obj: Record<string, unknown>): Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> {
-  // Dynamic require to avoid circular dependency issues
-  // eslint-disable-next-line @typescript-eslint/no-var-requires -- avoid circular dependency issues
-  const { create: createProto } = require('@bufbuild/protobuf') as typeof import('@bufbuild/protobuf');
-  // eslint-disable-next-line @typescript-eslint/no-var-requires -- avoid circular dependency issues
-  const protoSchemas = require('@vrooli/proto-types/common/v1/types_pb') as typeof import('@vrooli/proto-types/common/v1/types_pb');
-  const { JsonValueSchema: JVS, JsonObjectSchema: JOS, JsonListSchema: JLS } = protoSchemas;
-
-  function toJsonValue(value: unknown): import('@vrooli/proto-types/common/v1/types_pb').JsonValue {
+function objectToJsonValueMap(obj: Record<string, unknown>): Record<string, JsonValue> {
+  function toJsonValue(value: unknown): JsonValue {
     if (value === null || value === undefined) {
-      return createProto(JVS, { kind: { case: 'nullValue', value: 0 } });
+      return create(JsonValueSchema, { kind: { case: 'nullValue', value: 0 } });
     }
     if (typeof value === 'boolean') {
-      return createProto(JVS, { kind: { case: 'boolValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'boolValue', value } });
     }
     if (typeof value === 'number') {
       if (Number.isInteger(value)) {
-        return createProto(JVS, { kind: { case: 'intValue', value: BigInt(value) } });
+        return create(JsonValueSchema, { kind: { case: 'intValue', value: BigInt(value) } });
       }
-      return createProto(JVS, { kind: { case: 'doubleValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'doubleValue', value } });
     }
     if (typeof value === 'string') {
-      return createProto(JVS, { kind: { case: 'stringValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'stringValue', value } });
     }
     if (Array.isArray(value)) {
-      return createProto(JVS, {
+      return create(JsonValueSchema, {
         kind: {
           case: 'listValue',
-          value: createProto(JLS, { values: value.map(toJsonValue) }),
+          value: create(JsonListSchema, { values: value.map(toJsonValue) }),
         },
       });
     }
     if (typeof value === 'object') {
-      const fields: Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> = {};
+      const fields: Record<string, JsonValue> = {};
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
         fields[k] = toJsonValue(v);
       }
-      return createProto(JVS, {
+      return create(JsonValueSchema, {
         kind: {
           case: 'objectValue',
-          value: createProto(JOS, { fields }),
+          value: create(JsonObjectSchema, { fields }),
         },
       });
     }
-    return createProto(JVS, { kind: { case: 'stringValue', value: String(value) } });
+    return create(JsonValueSchema, { kind: { case: 'stringValue', value: String(value) } });
   }
 
-  const result: Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> = {};
+  const result: Record<string, JsonValue> = {};
   for (const [key, value] of Object.entries(obj)) {
     result[key] = toJsonValue(value);
   }

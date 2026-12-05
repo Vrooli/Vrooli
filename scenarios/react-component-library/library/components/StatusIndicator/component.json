@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "primitives.status-indicator",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.0",
+    "1.0.3"
+  ],
+  "description": "The compact status component combining icon, text, shape, and animation policy to express certainty and urgency independently rather than as one flat variant set.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "StatusIndicator",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.2",
+    "1.0.0",
+    "1.0.3"
+  ],
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:StatusIndicator",
+  "tags": []
+}

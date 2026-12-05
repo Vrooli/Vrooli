@@ -1,0 +1,432 @@
+syntax = "proto3";
+
+package vrooli.web_console.v1.conversation;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/conversation;conversation_v1";
+
+// =============================================================================
+// CONVERSATION DOMAIN — per-session conversation history, cursor, summarization
+// =============================================================================
+//
+// @layer 5  (api surface)
+// @domain conversation
+// @stability stable
+//
+// Wire contract for ConversationService. Mirrors three legacy REST routes:
+//   GET  /api/v1/sessions/{id}/conversation
+//   PUT  /api/v1/sessions/{id}/conversation/cursor
+//   POST /api/v1/sessions/{id}/conversation/{eventId}/summarize
+//
+// File-reference resolution/preview moved out to its own domain
+// (vrooli.web_console.v1.file_preview.FilePreviewService) so the conversation
+// domain stays semantic conversation state and the preview subsystem is
+// reusable by other surfaces.
+//
+// Consumed by:
+//   - API: handlers/conversation/connect_handler.go
+//   - UI:  ui/src/api/conversation.ts (Connect-Web client)
+//   - CLI: cli/domains/conversation/register.go (Connect-Go client)
+// =============================================================================
+
+service ConversationService {
+  rpc Get(GetRequest) returns (GetResponse);
+  rpc Search(SearchRequest) returns (SearchResponse);
+  rpc SearchArchived(SearchArchivedRequest) returns (SearchArchivedResponse);
+  rpc SearchSemantic(SearchSemanticRequest) returns (SearchSemanticResponse);
+  rpc SearchNodeArchive(SearchNodeArchiveRequest) returns (SearchNodeArchiveResponse);
+  rpc GetRange(GetRangeRequest) returns (GetResponse);
+  rpc ResolveEvents(ResolveEventsRequest) returns (ResolveEventsResponse);
+  rpc UpdateCursor(UpdateCursorRequest) returns (UpdateCursorResponse);
+  rpc SummarizeEvent(SummarizeEventRequest) returns (SummarizeEventResponse);
+}
+
+// ConversationSearchMode chooses how a search query is read. All modes run
+// over the full-text mirror of the whole history.
+enum ConversationSearchMode {
+  // Literal text: the query's words narrow the index, then the exact text
+  // (punctuation included) is matched. Words match as prefixes unless
+  // whole_word is set.
+  CONVERSATION_SEARCH_MODE_TEXT = 0;
+  // RE2 regular expression. Literal runs narrow the index when they can;
+  // otherwise only the newest rows are scanned and the response is truncated.
+  CONVERSATION_SEARCH_MODE_REGEX = 1;
+  // Word prefixes near each other.
+  CONVERSATION_SEARCH_MODE_FUZZY = 2;
+}
+
+// TextRange is a highlighted span of an excerpt, in UTF-16 code units (what a
+// browser string indexes by), end exclusive.
+message TextRange {
+  int32 start = 1;
+  int32 end = 2;
+}
+
+message SearchRequest {
+  string session_id = 1;
+  string query = 2;
+  int32 limit = 3;
+  // "user" | "assistant" | "" (both).
+  string role_filter = 4;
+  ConversationSearchMode mode = 5;
+  bool case_sensitive = 6;
+  bool whole_word = 7;
+  // Continue a session search after this event sequence.
+  int64 after_sequence = 8;
+  // Row kinds to search (ConversationEvent.kind). Empty searches every kind;
+  // the Messages view sends the conversation kinds by default and drops the
+  // filter when the reader asks to search tool calls and context too.
+  repeated string kinds = 9;
+}
+
+message SearchMatch {
+  string event_id = 1;
+  int64 sequence = 2;
+  string excerpt = 3;
+  // Where the query matched inside excerpt.
+  repeated TextRange ranges = 4;
+  // Who wrote it and when (RFC 3339), so a hit outside the loaded window can
+  // still be listed honestly.
+  string role = 5;
+  string created_at = 6;
+  string occurred_at = 7;
+  // What the hit is and which agent thread it belongs to ("" = main), so a
+  // hit inside collapsed work or a subagent thread can be opened there.
+  string kind = 8;
+  string thread_id = 9;
+}
+
+message SearchResponse {
+  repeated SearchMatch matches = 1;
+  bool truncated = 2;
+  int64 total_matches = 3;
+  // Set instead of a transport error when the query cannot be run as asked
+  // (an invalid or oversized regular expression).
+  string error = 4;
+  bool has_more = 5;
+  int64 next_after_sequence = 6;
+}
+
+message SearchArchivedRequest {
+  string query = 1;
+  int32 limit = 2;
+  string agent_type = 3;
+  string role = 4;
+  string created_after = 5;
+  ConversationSearchMode mode = 6;
+  bool case_sensitive = 7;
+  bool whole_word = 8;
+}
+
+message ArchivedSearchMatch {
+  string event_id = 1;
+  string session_id = 2;
+  int64 sequence = 3;
+  string role = 4;
+  string created_at = 5;
+  string excerpt = 6;
+  repeated TextRange ranges = 7;
+  string occurred_at = 8;
+}
+
+message SearchArchivedResponse {
+  repeated ArchivedSearchMatch matches = 1;
+  bool truncated = 2;
+  int64 total_matches = 3;
+  int64 distinct_sessions = 4;
+  string error = 5;
+}
+
+// SearchSemanticRequest queries Web Console's own archive first and requests
+// an optional Agent Manager semantic leg. The local result is authoritative
+// and remains available when Agent Manager is absent.
+message SearchSemanticRequest {
+  string query = 1;
+  repeated string harnesses = 2;
+  int32 limit = 3;
+}
+
+message SemanticSearchHit {
+  string stable_hit_id = 1;
+  string run_id = 2;
+  string event_id = 3;
+  string role = 4;
+  string occurred_at = 5;
+  string snippet = 6;
+  string harness = 7;
+  string source_session_id = 8;
+  bool weak = 9;
+}
+
+message SemanticSearchCoverage {
+  uint64 canonical_visible_messages = 1;
+  uint64 catalog_documents = 2;
+  uint64 lexical_documents = 3;
+  uint64 semantic_documents = 4;
+  uint64 pending_documents = 5;
+  uint64 deleted_documents = 6;
+  double lexical_ratio = 7;
+  double semantic_ratio = 8;
+  uint64 freshness_lag_ms = 9;
+}
+
+message SemanticSearchDegradation {
+  string reason = 1;
+  string leg = 2;
+  string detail = 3;
+  bool retryable = 4;
+}
+
+message SearchSemanticResponse {
+  SearchArchivedResponse local = 1;
+  repeated SemanticSearchHit semantic_hits = 2;
+  SemanticSearchCoverage coverage = 3;
+  repeated SemanticSearchDegradation degradations = 4;
+  uint64 semantic_took_ms = 5;
+  bool semantic_available = 6;
+  string semantic_error = 7;
+}
+
+// SearchNodeArchiveRequest sends only a query to one explicitly selected
+// fleet node over Bridge's authorized, target-aware Connect path.
+message SearchNodeArchiveRequest {
+  string node_id = 1;
+  string query = 2;
+  string harness = 3;
+  string role = 4;
+  int32 limit = 5;
+}
+
+message SearchNodeArchiveResponse {
+  string node_id = 1;
+  bool available = 2;
+  SearchArchivedResponse search = 3;
+  string degradation = 4;
+}
+
+message GetRangeRequest {
+  string session_id = 1;
+  int64 from_sequence = 2;
+  int64 to_sequence = 3;
+  // WORK returns only thread_id's work rows in the range, text cut to a
+  // preview (ConversationEvent.text_truncated), to expand one collapsed span.
+  // ALL (the default) keeps the full-row legacy response.
+  ConversationProjection projection = 4;
+  string thread_id = 5;
+}
+
+// ConversationProjection chooses which rows a read returns.
+enum ConversationProjection {
+  // Every stored row, in full (legacy; export, archive, CLI).
+  CONVERSATION_PROJECTION_ALL = 0;
+  // The Messages view: one thread's conversation rows (kind message,
+  // attachment, notice) interleaved with "work" rows summarising the hidden
+  // rows between them. limit counts conversation rows only.
+  CONVERSATION_PROJECTION_MESSAGES = 1;
+  // One thread's hidden work rows with preview text.
+  CONVERSATION_PROJECTION_WORK = 2;
+}
+
+// ConversationWorkSpan summarises one thread's rows hidden between two
+// conversation rows. from_sequence..to_sequence covers every sequence in the
+// gap (other threads' rows included) so paging stays contiguous; the counts
+// and times are this thread's own.
+message ConversationWorkSpan {
+  int64 from_sequence = 1;
+  int64 to_sequence = 2;
+  int32 tool_calls = 3;
+  int32 tool_results = 4;
+  int32 reasoning = 5;
+  int32 context = 6;
+  string started_at = 7; // RFC3339; empty when no row carried a time
+  string ended_at = 8;
+}
+
+// ConversationThread is an agent thread inside a session (a subagent, a
+// teammate, or the approval reviewer) with what its rows add up to.
+message ConversationThread {
+  string thread_id = 1;
+  string kind = 2; // "subagent" | "teammate" | "review"
+  string label = 3; // the agent's name
+  string description = 4; // what it was asked to do, or its agent path
+  string parent_thread_id = 5;
+  int64 first_sequence = 6;
+  int64 last_sequence = 7;
+  int32 message_count = 8;
+  int32 work_count = 9;
+  string started_at = 10;
+  string ended_at = 11;
+}
+
+// ResolveEvents returns complete authoritative records for stable event IDs.
+// Missing IDs are reported explicitly so callers never mistake a partial
+// selection for a complete one.
+message ResolveEventsRequest {
+  string session_id = 1;
+  repeated string event_ids = 2;
+}
+
+message ResolveEventsResponse {
+  repeated ConversationEvent events = 1;
+  repeated string missing_event_ids = 2;
+}
+
+// ConversationEvent is one stored entry in a session's transcript. Mirrors the
+// legacy JSON shape exactly so the WS forwarder doesn't have to fork wire types.
+message ConversationEvent {
+  string id = 1;
+  string session_id = 2;
+  string source = 3;
+  string role = 4; // "assistant" | "user"
+  string text = 5;
+  repeated string speech_paragraphs = 6;
+  repeated string original_speech_paragraphs = 7;
+  bool summarized = 8;
+  string created_at = 9; // RFC3339
+  int64 sequence = 10;
+  string delivery_state = 11; // "pending" | "received" | "seen"
+  string tts_state = 12; // "idle" | "playing" | "played" | "rejected" | "failed"
+  string consumption_state = 13; // "unseen" | "seen" | "listening" | "listened"
+  // Optional harness-owned identity. Display ids and projection sequences
+  // remain authoritative for rendering; control operations require these
+  // fields and must refuse display-only events.
+  NativeProvenance native_provenance = 14;
+  // Source-native message time. Empty when the transcript format does not
+  // provide an occurrence timestamp; created_at remains local ingest time.
+  string occurred_at = 15;
+  // What the row is: "message" | "attachment" | "notice" | "context" |
+  // "tool_call" | "tool_result" | "reasoning", or "work" for a projection row
+  // summarising hidden rows (work is then set).
+  string kind = 16;
+  // Who wrote the text: "human" | "agent" | "harness" | "automation" |
+  // "peer" (another agent). Role is only the channel it arrived on.
+  string author = 17;
+  // The author's name when it is not the human or this agent.
+  string author_name = 18;
+  // The tool name for tool rows; the recogniser's reason for injected rows.
+  string label = 19;
+  // The agent thread the row belongs to; empty is the session's own thread.
+  string thread_id = 20;
+  ConversationWorkSpan work = 21;
+  // Set on WORK projection rows whose text is a preview.
+  bool text_truncated = 22;
+}
+
+message NativeProvenance {
+  string provider = 1;
+  string session_id = 2;
+  string turn_id = 3;
+  string message_id = 4;
+  string boundary_id = 5;
+  string compaction_lineage = 6;
+}
+
+message ConversationCursor {
+  int64 last_seen_sequence = 1;
+  int64 last_listened_sequence = 2;
+}
+
+// GetRequest fetches the conversation history for one session.
+// since_sequence (when > 0) limits the response to events with
+// sequence > since_sequence — used by reconnect/refresh to fetch only the gap.
+message GetRequest {
+  string session_id = 1;
+  int64 since_sequence = 2;
+  // Zero preserves the legacy full-history response.
+  int32 limit = 3;
+  // Zero starts at the newest event; otherwise only earlier events are returned.
+  int64 before_sequence = 4;
+  // MESSAGES reads the Messages projection of thread_id ("" = the session's
+  // main thread); ALL (the default) keeps the legacy every-row response.
+  ConversationProjection projection = 5;
+  string thread_id = 6;
+}
+
+message GetResponse {
+  string session_id = 1;
+  repeated ConversationEvent events = 2;
+  ConversationCursor cursor = 3;
+  bool has_more = 4;
+  int64 oldest_sequence = 5;
+  int64 newest_sequence = 6;
+  int64 total_count = 7;
+  // Why the event list looks the way it does. An empty list is ambiguous on
+  // its own — a brand-new session and a session whose transcript can never be
+  // read produce the same zero events — so every Get carries the explanation
+  // alongside the data.
+  MessageCaptureStatus capture = 8;
+  // MESSAGES projection of the main thread's newest page only: the session's
+  // agent threads, placed in the timeline at first_sequence.
+  repeated ConversationThread threads = 9;
+}
+
+// MessageCaptureState says whether Web Console can record this session's
+// messages at all. It is deliberately separate from the event list: callers
+// render CAPTURING with zero events as "nothing said yet", and UNAVAILABLE
+// with zero events as a fault with a cause and a remedy.
+enum MessageCaptureState {
+  MESSAGE_CAPTURE_STATE_UNSPECIFIED = 0;
+  // The session's transcript is being read; events flow as they are produced.
+  MESSAGE_CAPTURE_STATE_CAPTURING = 1;
+  // The session runs no agent, so there is no conversation to capture.
+  MESSAGE_CAPTURE_STATE_NOT_APPLICABLE = 2;
+  // Capture is wired but the agent has not produced anything to identify it
+  // by yet. This resolves on its own once the session is used.
+  MESSAGE_CAPTURE_STATE_PENDING = 3;
+  // Capture cannot proceed. reason_code says why and remediation says what
+  // would fix it. This is the state that must never be shown as "no messages".
+  MESSAGE_CAPTURE_STATE_UNAVAILABLE = 4;
+}
+
+// MessageCaptureStatus is the per-session diagnosis behind the event list.
+// It replaces a class of silent failure: before it existed, a session whose
+// transcript was never discovered was indistinguishable from an empty one.
+message MessageCaptureStatus {
+  MessageCaptureState state = 1;
+  // Stable machine-readable cause, e.g. "agent_unidentified", "hook_stale",
+  // "transcript_unreadable". Empty when state is CAPTURING.
+  string reason_code = 2;
+  // One sentence, written for the person reading the Messages view.
+  string summary = 3;
+  // Operator-facing specifics — a path, a hook status, a settings location.
+  // Surfaces behind a disclosure, never as the primary sentence.
+  string detail = 4;
+  // The action that would fix this, when one exists.
+  string remediation = 5;
+  // Resolved transcript path when capture has identified one.
+  string transcript_path = 6;
+  // RFC3339 timestamp of the most recent captured message; empty if never.
+  string last_captured_at = 7;
+}
+
+// UpdateCursorRequest applies a partial update to the session's cursor.
+// Only fields with has_* = true are applied.
+message UpdateCursorRequest {
+  string session_id = 1;
+
+  int64 last_seen_sequence = 2;
+  bool has_last_seen_sequence = 3;
+
+  int64 last_listened_sequence = 4;
+  bool has_last_listened_sequence = 5;
+}
+
+message UpdateCursorResponse {
+  ConversationCursor cursor = 1;
+}
+
+// SummarizeEventRequest triggers on-demand TTS summarization for a specific
+// assistant-authored event in the session's transcript.
+message SummarizeEventRequest {
+  string session_id = 1;
+  string event_id = 2;
+}
+
+// SummarizeEventResponse mirrors the legacy shape: summarized=false plus an
+// error string is the soft-failure path (model unavailable, empty output).
+// Hard validation failures (missing event, non-assistant role) come back as
+// Connect errors.
+message SummarizeEventResponse {
+  bool summarized = 1;
+  repeated string speech_paragraphs = 2;
+  string error = 3;
+}

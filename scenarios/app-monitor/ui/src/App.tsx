@@ -35,6 +35,12 @@ function RouteLoadingFallback() {
   );
 }
 
+function DefaultHomeRedirect() {
+  const location = useLocation();
+  const target = location.search ? `/apps/workspace${location.search}` : '/apps/workspace';
+  return <Navigate to={target} replace />;
+}
+
 function TabOverlayRedirect({ segment }: { segment?: 'apps' | 'resources' }) {
   const location = useLocation();
   const nextParams = new URLSearchParams(location.search);
@@ -202,7 +208,7 @@ function App() {
           <div className="app">
             <Routes>
               <Route element={<Shell isConnected={isConnected} />}>
-                <Route index element={<Navigate to="/apps/workspace" replace />} />
+                <Route index element={<DefaultHomeRedirect />} />
                 <Route path="apps" element={<TabOverlayRedirect segment="apps" />} />
                 <Route path="resources" element={<TabOverlayRedirect segment="resources" />} />
                 <Route path="tabs" element={<TabOverlayRedirect />} />

@@ -34,10 +34,10 @@ function AttachmentThumbnail({
   attachment: AttachmentState;
   onRemove: () => void;
 }) {
-  const isPending = attachment.uploadStatus === "pending";
+  const isPending = attachment.uploadStatus === "pending" || !!attachment.cleaning;
   const isUploading = attachment.uploadStatus === "uploading";
-  const isError = attachment.uploadStatus === "error";
-  const isUploaded = attachment.uploadStatus === "uploaded";
+  const isError = attachment.uploadStatus === "error" || !!attachment.cleanupError;
+  const isUploaded = attachment.uploadStatus === "uploaded" && !attachment.cleaning && !attachment.cleanupError;
 
   return (
     <div className="relative group shrink-0">
@@ -78,15 +78,16 @@ function AttachmentThumbnail({
       <button
         type="button"
         onClick={onRemove}
+        aria-label={attachment.cleanupError ? `Retry removing ${attachment.file.name}` : `Remove ${attachment.file.name}`}
         className="absolute -top-1.5 -right-1.5 bg-slate-800 border border-slate-600 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500/20 hover:border-red-500/50"
       >
         <X className="h-3 w-3 text-white" />
       </button>
 
-      {isError && attachment.error && (
+      {isError && (attachment.cleanupError || attachment.error) && (
         <div className="absolute -bottom-5 left-0 right-0">
           <div className="text-[10px] text-red-400 truncate text-center">
-            {attachment.error}
+            {attachment.cleanupError ?? attachment.error}
           </div>
         </div>
       )}

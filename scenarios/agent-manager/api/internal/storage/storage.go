@@ -3,9 +3,26 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"mime/multipart"
 	"time"
 )
+
+var ErrAttachmentNotFound = errors.New("attachment not found")
+
+type attachmentOwnerKey struct{}
+
+// WithOwnerSubject binds an uploaded attachment to the verified human caller.
+// The owner is recorded by the storage implementation before the item is
+// visible to readers.
+func WithOwnerSubject(ctx context.Context, subject string) context.Context {
+	return context.WithValue(ctx, attachmentOwnerKey{}, subject)
+}
+
+func ownerSubjectFromContext(ctx context.Context) string {
+	subject, _ := ctx.Value(attachmentOwnerKey{}).(string)
+	return subject
+}
 
 // Service defines the interface for file storage operations.
 type Service interface {
@@ -29,10 +46,11 @@ type Service interface {
 
 // AttachmentMeta contains metadata about a stored file.
 type AttachmentMeta struct {
-	ID          string
-	FileName    string
-	ContentType string
-	FileSize    int64
-	StoragePath string // Relative path within storage root
-	CreatedAt   time.Time
+	ID           string
+	OwnerSubject string
+	FileName     string
+	ContentType  string
+	FileSize     int64
+	StoragePath  string // Relative path within storage root
+	CreatedAt    time.Time
 }

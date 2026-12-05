@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.stt;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt;stt_v1";
+
+// RecordingUploadsService stages an immutable recording for local transcription.
+// Uploading and sealing bytes do not start transcription.
+service RecordingUploadsService {
+  rpc BeginRecordingUpload(BeginRecordingUploadRequest) returns (RecordingUpload);
+  rpc GetRecordingUpload(GetRecordingUploadRequest) returns (RecordingUpload);
+  rpc AppendRecordingUploadChunk(AppendRecordingUploadChunkRequest) returns (RecordingUpload);
+  rpc SealRecordingUpload(SealRecordingUploadRequest) returns (RecordingUpload);
+  rpc DeleteRecordingUpload(DeleteRecordingUploadRequest) returns (DeleteRecordingUploadResponse);
+}
+
+message BeginRecordingUploadRequest {
+  // Reuse this UUID with the same declared bytes and SHA-256 when retrying.
+  string request_key = 1;
+  int64 total_bytes = 2;
+  // Exactly 32 raw bytes.
+  bytes sha256 = 3;
+}
+
+message GetRecordingUploadRequest { string upload_id = 1; }
+
+message AppendRecordingUploadChunkRequest {
+  string upload_id = 1;
+  // Zero based. Resend the same sequence and bytes after an uncertain response.
+  int32 sequence = 2;
+  // Exactly 4 MiB except the final chunk, which contains the remaining bytes.
+  bytes data = 3;
+  // Exactly 32 raw bytes.
+  bytes sha256 = 4;
+}
+
+message SealRecordingUploadRequest { string upload_id = 1; }
+message DeleteRecordingUploadRequest { string upload_id = 1; }
+message DeleteRecordingUploadResponse {}
+
+message RecordingUpload {
+  string upload_id = 1;
+  int64 total_bytes = 2;
+  int64 received_bytes = 3;
+  int32 next_sequence = 4;
+  bool sealed = 5;
+  // Open uploads expire 24 hours after creation. A successful seal grants
+  // 48 more hours for local consumption. Retries do not extend either window.
+  google.protobuf.Timestamp expires_at = 6;
+  // The SHA-256 declared at creation and verified at seal.
+  bytes sha256 = 7;
+  // Completed or canceled jobs leave a metadata receipt for up to 48 hours.
+  // The original upload ID can replay the job submission, and its bytes
+  // have been removed. A consumed receipt is also sealed.
+  bool consumed = 8;
+}

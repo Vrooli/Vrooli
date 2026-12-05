@@ -1,0 +1,54 @@
+{
+  "_metadata": {
+    "description": "Requirement stubs scaffolded from the P0 operational targets.",
+    "module": "P0-targets",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "criticality": "P0",
+      "description": "Import an editable planner and a fixed-layout picture book. Verify every listed hash and leave the existing edition available when a file is missing or changed.",
+      "id": "BOOK-P0-001",
+      "prd_ref": "OT-P0-001",
+      "status": "planned",
+      "title": "Import exact editions",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/tests/test_edition_review.py",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Focused tests exercise both manifest types and reject missing or altered artifacts without publishing a new edition. Scenario-level intake remains open."
+        },
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:BOOK-P0-001] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "After restart, authorized reviewers reopen notes at the original logical block or PDF page and download PDFs and EPUBs matching the selected edition hashes. Unauthorized callers receive no private bytes.",
+      "id": "BOOK-P0-002",
+      "prd_ref": "OT-P0-002",
+      "status": "planned",
+      "title": "Reopen anchored notes and proofs",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/tests/test_edition_review.py",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Focused tests exercise repository reopening, anchor isolation and proof integrity. Authenticated transport and lifecycle restart evidence remain open."
+        },
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:BOOK-P0-002] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    }
+  ]
+}

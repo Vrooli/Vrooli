@@ -1,0 +1,27 @@
+{
+  "comparison": {
+    "question": "Which clip should open the rehearsal cut?",
+    "context": "Sample decision. Compare whether the title earns its place before or after the first image.",
+    "noAnswer": "If unanswered, the editor will use Image first for the next rehearsal."
+  },
+  "record": {
+    "id": "rehearsal-opening",
+    "title": "Rehearsal openings",
+    "format": "video",
+    "decidedBy": "operator",
+    "sides": {
+      "a": { "label": "Image first", "src": "clips/image-first.webm" },
+      "b": { "label": "Title first", "src": "clips/title-first.webm" }
+    },
+    "verdict": {
+      "text": "The first image gives the title something concrete to name.",
+      "recommendation": "Image first"
+    },
+    "method": ["Play both attached clips from the beginning."],
+    "limits": ["The clips stop before the next scene."]
+  },
+  "options": [
+    { "key": "image_first", "label": "Open with the image", "effect": "Put the title after the first image in the rehearsal cut." },
+    { "key": "title_first", "label": "Open with the title", "effect": "Keep the title before the first image." }
+  ]
+}

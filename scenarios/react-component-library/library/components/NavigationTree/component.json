@@ -1,0 +1,32 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "navigation.navigation-tree",
+  "deprecatedVersions": [
+    "1.1.4",
+    "1.1.6",
+    "1.1.5",
+    "1.1.7",
+    "1.1.0"
+  ],
+  "description": "The hierarchical navigation collection with expansion, selection, keyboard traversal, lazily loaded children, filtering, virtualization, persisted open state, and accessible tree semantics.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "NavigationTree",
+  "draft": "",
+  "evictedVersions": [
+    "1.1.6",
+    "1.1.4",
+    "1.1.5",
+    "1.1.7",
+    "1.1.0"
+  ],
+  "latest": "1.1.9",
+  "libraryId": "react-component-library:NavigationTree",
+  "tags": []
+}

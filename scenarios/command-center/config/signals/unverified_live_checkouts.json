@@ -1,0 +1,23 @@
+{
+  "id": "unverified_live_checkouts",
+  "label": "Live checkouts without paid evidence",
+  "description": "Recent live-mode completions with no verified positive payment. Includes free, historical, and conflicting amounts.",
+  "source": {
+    "team": "director-swarm",
+    "binding": "scenario:landing-page-business-suite",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
+    "select": "unverified_live_checkouts",
+    "ttlSeconds": 300,
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "featureId": "unverified_live_checkouts",
+    "contractVersion": "revenue-summary.v2",
+    "selector": "unverified_live_checkouts",
+    "expectedUnit": "count",
+    "sourceTimePolicy": "producer_required"
+  },
+  "coverage": "NOW",
+  "unit": "count",
+  "format": "integer",
+  "shape": "series"
+}

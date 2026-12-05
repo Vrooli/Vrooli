@@ -1,0 +1,7 @@
+[
+  {"id":"positive_all_reused","left":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"},"right":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"}},
+  {"id":"rotate_item_only","left":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"},"right":{"signer_pseudonym":"signer-A","item_id":"item-B","content_digest":"digest-A"}},
+  {"id":"rotate_signer_only","left":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"},"right":{"signer_pseudonym":"signer-B","item_id":"item-A","content_digest":"digest-A"}},
+  {"id":"rotate_signer_and_item_same_content","left":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"},"right":{"signer_pseudonym":"signer-B","item_id":"item-B","content_digest":"digest-A"}},
+  {"id":"negative_control_all_unique","left":{"signer_pseudonym":"signer-A","item_id":"item-A","content_digest":"digest-A"},"right":{"signer_pseudonym":"signer-B","item_id":"item-B","content_digest":"digest-B"}}
+]

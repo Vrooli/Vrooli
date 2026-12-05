@@ -1,0 +1,1241 @@
+[
+  {
+    "id": "graph-reconciled",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Reports catalog, manifest, and TypeScript import dependency drift without repairing manifests.",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "generator",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates graph-reconciled"
+    }
+  },
+  {
+    "id": "dependency-rank",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Generated dependency locks obey the library composition rank and never target fixtures or generators.",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "primitive",
+      "component",
+      "pattern",
+      "navigation",
+      "page-template"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates dependency-rank"
+    }
+  },
+  {
+    "id": "self-hosting",
+    "tier": "consumer-use",
+    "rung": "production-ready",
+    "description": "The catalog application consumes the published library surface and reports uncovered assets explicitly.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "navigation",
+      "page-template"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates self-hosting"
+    }
+  },
+  {
+    "id": "bas-genericity",
+    "tier": "consumer-use",
+    "rung": "verified",
+    "description": "Browser workflows select assets through generic capabilities and runner parameters, never embedded component names or versions.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "pattern",
+      "navigation",
+      "page-template"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates bas-genericity"
+    }
+  },
+  {
+    "id": "token-vocabulary",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Active library source uses the single retained CSS custom-property vocabulary.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates token-vocabulary"
+    }
+  },
+  {
+    "id": "fallback-parity",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Authored fallbacks for shared design properties equal the canonical base values.",
+    "appliesTo": [
+      "component"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates fallback-parity"
+    }
+  },
+  {
+    "id": "token-fallback-literal",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Library CSS does not hide missing design declarations behind literal fallback values, except named host/runtime contracts.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates token-fallback-literal"
+    }
+  },
+  {
+    "id": "kit-compatibility",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Every active component token contract is satisfiable by at least one registered design kit.",
+    "appliesTo": [
+      "component"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates kit-compatibility"
+    }
+  },
+  {
+    "id": "affinity-compatible",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Authored kit affinity never claims a kit outside the component's derived compatibility set.",
+    "appliesTo": [
+      "component"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates affinity-compatible"
+    }
+  },
+  {
+    "id": "token-ramp-complete",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Every externally required literal custom property is published by the canonical reference ramp.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates token-ramp-complete"
+    }
+  },
+  {
+    "id": "scenario-token-requirements",
+    "tier": "consumer-use",
+    "rung": "implemented",
+    "description": "Every scenario managed token region covers the active React Component Library releases imported by that scenario, excluding host-owned Contract-tier properties.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates scenario-token-requirements"
+    }
+  },
+  {
+    "id": "scenario-canonical-layer",
+    "tier": "consumer-use",
+    "rung": "implemented",
+    "description": "Every scenario that imports React Component Library assets mounts the canonical BaseStyles provider at its application root.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates scenario-canonical-layer"
+    }
+  },
+  {
+    "id": "released-version-immutable",
+    "tier": "release-integrity",
+    "rung": "verified",
+    "description": "Every indexed released version still matches its on-disk source bytes.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "navigation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "generator",
+      "fixture"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates released-version-immutable"
+    }
+  },
+  {
+    "id": "release-provenance",
+    "tier": "release-integrity",
+    "rung": "verified",
+    "description": "Every materialized release was published from a draft or carries an explicit historical backfill marker.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates release-provenance"
+    }
+  },
+  {
+    "id": "version-mirror-integrity",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Every evicted version retains readable file-mirror bytes for safe retention and restoration.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates version-mirror-integrity"
+    }
+  },
+  {
+    "id": "version-liveness",
+    "tier": "release-integrity",
+    "rung": "verified",
+    "description": "Every live library import resolves to a surviving published version entry and no source edge crosses directly into another version directory.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates version-liveness"
+    }
+  },
+  {
+    "id": "specifier-shape",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Newly published intra-library imports use major-line selectors and keep exact resolution in dependencies.json.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates specifier-shape"
+    }
+  },
+  {
+    "id": "version-shape",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Newly published versions contain only the declared authored and generated files.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates version-shape"
+    }
+  },
+  {
+    "id": "usage-contract",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Every TypeScript-prop collection eligible for a usage contract has one version-matched declaration with valid fields and budgets.",
+    "appliesTo": [
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates usage-contract"
+    }
+  },
+  {
+    "id": "field-ownership",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "description": "Catalog-owned metadata is not duplicated in generated manifests or source headers.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates field-ownership"
+    }
+  },
+  {
+    "id": "types",
+    "tier": "asset-quality",
+    "rung": "scaffolded",
+    "description": "Strict compilation with exported public types, no accidental any, and a stable entrypoint.",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation",
+      "fixture",
+      "generator"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "pnpm run catalog:check"
+    }
+  },
+  {
+    "id": "api",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "description": "Declared variants, modes, and parts match what the implementation actually exports.",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "generator",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates api"
+    }
+  },
+  {
+    "id": "unit",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "description": "Pure logic, state transitions, parsing, formatting, and edge cases.",
+    "appliesTo": [
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation",
+      "generator"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library components test {assetId} --version {version} --json"
+    }
+  },
+  {
+    "id": "interaction",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "description": "Pointer, touch, keyboard, interruption, cancellation, nested use, and disabled behavior.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library components test {assetId} --version {version} --json"
+    }
+  },
+  {
+    "id": "accessibility",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "The version-pinned browser story renders and satisfies its role, name, focus, keyboard, and state assertions. A failed story is a gate finding.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library components test {assetId} --version {version} --json"
+    },
+    "experienceClaimTypes": [
+      "element-present",
+      "element-absent",
+      "keyboard-reachable",
+      "affordance-present",
+      "reading-order",
+      "state-covered"
+    ],
+    "runnerConfig": {
+      "requireAxeResults": true
+    }
+  },
+  {
+    "id": "responsive",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Every rendered fixture of the version-pinned asset is measured in the component test at each required viewport width and neither spills outside the component nor cuts text off. A fixture whose natural subject is narrower than the width is not applicable. Stories never need to be authored at a width.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library components test {assetId} --version {version} --json"
+    },
+    "experienceClaimTypes": [
+      "visible-without-scroll",
+      "reading-order",
+      "size-parity"
+    ],
+    "runnerConfig": {
+      "minimumViewports": 2,
+      "requiredViewportWidthsPx": [
+        320,
+        390
+      ]
+    }
+  },
+  {
+    "id": "fixture-checks",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "What the component test's harness measured of each story's fixture holds on the latest release and the open draft: text meets its contrast floor, controls are large enough to hit, nothing is clipped or pushed past the component, and ordinary words stay whole, at the fixture's natural size, with a long word appended to every text, and squeezed in its row. Readings at a viewport width belong to the responsive gate. A version with no current report, a story with no natural reading, or a check the harness did not answer is unmeasured, never a pass.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates fixture-checks"
+    }
+  },
+  {
+    "id": "visual",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Approved fixture matrix and screenshot regression coverage in light and dark.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "ui-health capture --scenario react-component-library --surface {assetId} --json --fail-on error"
+    },
+    "experienceClaimTypes": [
+      "single-dominant-action",
+      "visible-without-scroll",
+      "spacing",
+      "state-contrast",
+      "size-parity"
+    ],
+    "runnerConfig": {
+      "requiresCapture": true
+    }
+  },
+  {
+    "id": "rtl",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Direction-aware layout, keyboard movement, gestures, icon direction, and transitions.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates rtl"
+    },
+    "evidenceKinds": [
+      "bounds"
+    ]
+  },
+  {
+    "id": "reduced-motion",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Reduced or disabled motion with no meaning lost and no broken lifecycle.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates reduced-motion"
+    },
+    "evidenceKinds": [
+      "computed-style"
+    ]
+  },
+  {
+    "id": "performance",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Bundle profile, render benchmark, interaction latency, layout stability, and listener cleanup.",
+    "appliesTo": [
+      "runtime-service",
+      "component",
+      "pattern",
+      "page-template",
+      "generator"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates performance"
+    },
+    "evidenceKinds": [
+      "performance"
+    ]
+  },
+  {
+    "id": "console-clean",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Successful story renders emit no console errors, uncaught page errors, or failed network requests.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates console-clean"
+    },
+    "evidenceKinds": [
+      "console"
+    ]
+  },
+  {
+    "id": "surface-discipline",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Declared surface elevation agrees with both static ramp usage and captured computed box-shadow.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates surface-discipline"
+    },
+    "evidenceKinds": [
+      "computed-style"
+    ]
+  },
+  {
+    "id": "composition",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Scores the stamped rendered tree on shared composition and records explicitly reasoned bespoke escapes.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates composition"
+    }
+  },
+  {
+    "id": "composition-contract",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "description": "Reconciles declared shared context providers and consumers and rejects hard-coded context values.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates composition-contract"
+    }
+  },
+  {
+    "id": "documentation",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Description, usage, API, behavior, accessibility, performance notes, and anti-patterns.",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation",
+      "generator"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates documentation"
+    }
+  },
+  {
+    "id": "examples",
+    "tier": "asset-quality",
+    "rung": "production-ready",
+    "description": "Named specimens covering every required state, authored as story contract data.",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates examples"
+    }
+  },
+  {
+    "id": "fixture-adversarial",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "The fixture supplies its declared data shapes and includes overflowing text, absent optional fields, at least one RTL string, a failure record where status is modeled, and a volume variant.",
+    "appliesTo": [
+      "fixture"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates fixture-adversarial"
+    }
+  },
+  {
+    "id": "tokens",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Every declared design ramp is present, spacing values stay on the approved grid, contrast pairs meet their floor, and component source does not bypass an available token.",
+    "appliesTo": [
+      "foundation"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates tokens"
+    }
+  },
+  {
+    "id": "conformance",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Reports design-system type scale, ramp adherence, icon scale, and elevation/radius conformance separately from defect floors.",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": false,
+    "runner": {
+      "react-vite": "react-component-library catalog gates conformance"
+    }
+  },
+  {
+    "id": "lifecycle",
+    "tier": "asset-quality",
+    "rung": "verified",
+    "description": "Hooks and services clean up listeners and observers, abort superseded work, and access browser capabilities safely during SSR.",
+    "appliesTo": [
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "generator"
+    ],
+    "blocking": true,
+    "runner": {
+      "react-vite": "react-component-library catalog gates lifecycle"
+    }
+  },
+  {
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "id": "i18n",
+    "tier": "asset-quality",
+    "description": "Requires user-facing library strings to resolve through the host locale bridge.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates i18n"
+    }
+  },
+  {
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "id": "selector-coverage",
+    "tier": "asset-quality",
+    "description": "Requires native interactive elements to expose selectors rooted at their catalog asset id.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates selector-coverage"
+    }
+  },
+  {
+    "id": "restyle-contract",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": true,
+    "description": "Every published component exposes a consumer-winning className pass-through contract.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates restyle-contract"
+    }
+  },
+  {
+    "id": "manifest-identity",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Every library manifest declares a stable catalog identity.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates manifest-identity"
+    }
+  },
+  {
+    "id": "manifest-uniqueness",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "No two library manifests share a catalogId or displayName, so every asset resolves to exactly itself.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates manifest-uniqueness"
+    }
+  },
+  {
+    "id": "manifest-metadata",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "runtime-hook",
+      "runtime-service",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Every library manifest has a usable description and no transitional supplemental or self-referential catalog metadata.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates manifest-metadata"
+    }
+  },
+  {
+    "id": "declaration-coverage",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Every implemented library asset has a matching catalog declaration.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates declaration-coverage"
+    }
+  },
+  {
+    "id": "overlay-surface-composition",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "component",
+      "pattern"
+    ],
+    "blocking": true,
+    "description": "Overlay dialog, alertdialog, and menu roles compose the shared overlay behavior substrate or carry a reviewed opt-out reason.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates overlay-surface-composition"
+    }
+  },
+  {
+    "id": "shared-style-ownership",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Cross-cutting focus, motion, forced-colors, and visually-hidden rules belong to the shared foundation.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates shared-style-ownership"
+    }
+  },
+  {
+    "id": "style-injection",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Library components use the idempotent head-mounted stylesheet injector.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates style-injection"
+    }
+  },
+  {
+    "id": "style-ownership",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "runtime-hook",
+      "runtime-service",
+      "adapter",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Runtime source may import only an authored local CSS companion; the package generator inlines it into the emitted module.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates style-ownership"
+    }
+  },
+  {
+    "id": "stylesheet-key",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Every stylesheet injection uses the asset library identity and exact version instead of a hand-typed page-global name.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates stylesheet-key"
+    }
+  },
+  {
+    "id": "stylesheet-key-duplicate",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "No two version directories of one asset compute the same page-global stylesheet key.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates stylesheet-key-duplicate"
+    }
+  },
+  {
+    "id": "foreign-token-classes",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Published assets do not emit consumer-specific palette classes.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates foreign-token-classes"
+    }
+  },
+  {
+    "id": "utility-class",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Published assets emit no library-owned utility classes; temporary debt is bounded by a shrink-only allowlist.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates utility-class"
+    }
+  },
+  {
+    "id": "consumer-pin",
+    "tier": "consumer-use",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Every scenario pin resolves to a present, supported, portable library version.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates consumer-pin"
+    }
+  },
+  {
+    "id": "deprecated-import",
+    "tier": "consumer-use",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Library source does not pin a dependency to its deprecated version.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates deprecated-import"
+    }
+  },
+  {
+    "id": "provenance-stamp",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Component source stamps identify the asset actually owned or adopted by the file.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates provenance-stamp"
+    }
+  },
+  {
+    "id": "story-grammar",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": true,
+    "description": "Story contracts keep the typed composition grammar (no tag names encoded as text) and, on the latest release and the open draft, carry exactly one anatomy story, an axis story per enum field, meaningful expectations, and non-redundant boundary stories; deprecated mode/evidence, page-chrome context wrappers and stale waivers are reported as informational findings.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates story-grammar"
+    }
+  },
+  {
+    "id": "story-distinctness",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": true,
+    "description": "Stories on the latest release and the open draft answer distinct rendered questions: two stories that render the same composition, args (defaults applied), environment, interactions and host are duplicates whatever they expect.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates story-distinctness"
+    }
+  },
+  {
+    "id": "story-coverage",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Required story states (empty, one, many, overflow, loading, error, disabled and one axis story per enum prop) are derived from the public props of the latest release and the open draft; each is met by a distinct rendering story or waived with a truthful notApplicable reason.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates story-coverage"
+    }
+  },
+  {
+    "id": "story-args-fields",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "The preview read model derives prop fields from TypeScript and exposes hand-authored drift.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates story-args-fields"
+    }
+  },
+  {
+    "id": "raw-tone-text",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation"
+    ],
+    "blocking": true,
+    "description": "Text is painted with a tone's readable text token (--color-danger-foreground, --color-primary-text), never the tone's fill token, which is not guaranteed readable on the surface it sits on.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates raw-tone-text"
+    }
+  },
+  {
+    "id": "dist-resolution",
+    "tier": "release-integrity",
+    "rung": "implemented",
+    "appliesTo": [
+      "foundation",
+      "primitive",
+      "component",
+      "pattern",
+      "page-template",
+      "navigation",
+      "runtime-hook",
+      "runtime-service",
+      "adapter"
+    ],
+    "blocking": true,
+    "description": "Every published bundle import resolves through the package manifest or exports map.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates dist-resolution"
+    }
+  },
+  {
+    "id": "harness-manifest",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": true,
+    "description": "Preview harness registrations, implementations, and story references remain valid and side-effect free.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates harness-manifest"
+    }
+  },
+  {
+    "id": "evidence-freshness",
+    "tier": "asset-quality",
+    "rung": "implemented",
+    "appliesTo": [
+      "primitive",
+      "component",
+      "pattern",
+      "page-template"
+    ],
+    "blocking": true,
+    "description": "Every live version has non-blocked test evidence newer than its story contract.",
+    "runner": {
+      "react-vite": "react-component-library catalog gates evidence-freshness"
+    }
+  }
+]

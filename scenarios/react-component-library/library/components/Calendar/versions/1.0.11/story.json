@@ -1,0 +1,308 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "The label is the region's accessible name and is never painted, so a calendar without one is not a supported state.",
+    "overflow": "The label is exposed only as the region's aria-label; no visible text can overflow, and month and weekday names come from the locale formatter."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultValue": "2026-09-15",
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "single",
+        "month": "2026-09-01"
+      },
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Appointment date",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "September 2026"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-selected='true']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "1 date selected"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Single date",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultValue": [
+          "2026-09-08",
+          "2026-09-15",
+          "2026-09-22"
+        ],
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "multiple",
+        "month": "2026-09-01"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "multiple"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-selected='true']",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "3 dates selected"
+        }
+      ],
+      "id": "mode-multiple",
+      "name": "Several dates",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": {
+          "end": "2026-09-17",
+          "start": "2026-09-10"
+        },
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "range",
+        "month": "2026-09-01"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "range"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-range-edge='true']",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-in-range='true']",
+          "value": "8"
+        }
+      ],
+      "id": "mode-range",
+      "name": "Date range",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": {
+          "end": "2026-09-19",
+          "start": "2026-09-13"
+        },
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "week",
+        "month": "2026-09-01"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "week"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-in-range='true']",
+          "value": "7"
+        },
+        {
+          "kind": "text",
+          "value": "Choose week"
+        }
+      ],
+      "id": "mode-week",
+      "name": "Whole week",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": {
+          "end": "2026-09-30",
+          "start": "2026-09-01"
+        },
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "month",
+        "month": "2026-09-01"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "month"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-selected='true']",
+          "value": "30"
+        },
+        {
+          "kind": "text",
+          "value": "Choose month"
+        }
+      ],
+      "id": "mode-month",
+      "name": "Whole month",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": "2026-09-15",
+        "firstDayOfWeek": 1,
+        "label": "Appointment date",
+        "mode": "single",
+        "month": "2026-09-01"
+      },
+      "axis": "firstDayOfWeek",
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "firstDayOfWeek": [
+          1
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-rcl-calendar-weekday]:first-child",
+          "value": "columnheader"
+        },
+        {
+          "kind": "text",
+          "value": "Mon"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-selected='true']",
+          "value": "1"
+        }
+      ],
+      "id": "first-day-monday",
+      "name": "Week starts on Monday",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": null,
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "mode": "single",
+        "month": "2026-09-01"
+      },
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No date selected"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-selected='true']",
+          "value": "0"
+        }
+      ],
+      "id": "no-selection",
+      "name": "No date selected",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultValue": "2026-09-15",
+        "firstDayOfWeek": 0,
+        "label": "Appointment date",
+        "maxDate": "2026-09-24",
+        "minDate": "2026-09-08",
+        "mode": "single",
+        "month": "2026-09-01"
+      },
+      "composition": {
+        "specimen": {
+          "export": "DatedCalendar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.calendar'][data-rcl-calendar-day]:disabled",
+          "value": "25"
+        }
+      ],
+      "id": "constrained",
+      "name": "Dates outside the allowed window",
+      "role": "boundary"
+    }
+  ],
+  "title": "Calendar"
+}

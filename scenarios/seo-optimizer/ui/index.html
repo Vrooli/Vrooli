@@ -24,6 +24,7 @@
                     <button class="nav-item" data-view="content">Content</button>
                     <button class="nav-item" data-view="competitors">Competitors</button>
                     <button class="nav-item" data-view="rankings">Rankings</button>
+                    <button class="nav-item" data-view="measurement">Measurement</button>
                 </nav>
             </div>
         </header>
@@ -32,19 +33,13 @@
             <!-- SEO Audit View -->
             <div class="view-panel active" id="audit-view">
                 <div class="view-header">
-                    <h2>Website SEO Audit</h2>
-                    <p class="view-description">Comprehensive analysis of on-page and technical SEO factors</p>
+                    <h2>Page SEO audit</h2>
+                    <p class="view-description">Inspect the HTTP response, raw HTML and crawler directives for one URL.</p>
                 </div>
 
                 <div class="audit-controls">
                     <div class="input-group">
                         <input type="url" id="audit-url" placeholder="Enter website URL (e.g., https://example.com)" class="url-input">
-                        <select id="audit-depth" class="depth-select">
-                            <option value="1">1 page</option>
-                            <option value="3" selected>3 pages</option>
-                            <option value="5">5 pages</option>
-                            <option value="10">10 pages</option>
-                        </select>
                         <button class="btn-primary" id="start-audit">Analyze</button>
                     </div>
                 </div>
@@ -60,26 +55,27 @@
                                 <div class="score-value">--</div>
                             </div>
                             <h3>Overall SEO Score</h3>
+                            <p class="measurement-status" id="audit-score-basis">Scores are unavailable until an audit runs.</p>
                         </div>
 
                         <div class="metrics-grid">
                             <div class="metric-card">
-                                <div class="metric-label">Performance</div>
+                                <div class="metric-label">HTTP status</div>
                                 <div class="metric-value">--</div>
                                 <div class="metric-bar"><div class="metric-fill"></div></div>
                             </div>
                             <div class="metric-card">
-                                <div class="metric-label">Accessibility</div>
+                                <div class="metric-label">Response transfer</div>
                                 <div class="metric-value">--</div>
                                 <div class="metric-bar"><div class="metric-fill"></div></div>
                             </div>
                             <div class="metric-card">
-                                <div class="metric-label">Best Practices</div>
+                                <div class="metric-label">Visible words</div>
                                 <div class="metric-value">--</div>
                                 <div class="metric-bar"><div class="metric-fill"></div></div>
                             </div>
                             <div class="metric-card">
-                                <div class="metric-label">SEO</div>
+                                <div class="metric-label">Browser vitals</div>
                                 <div class="metric-value">--</div>
                                 <div class="metric-bar"><div class="metric-fill"></div></div>
                             </div>
@@ -99,11 +95,17 @@
             <div class="view-panel" id="keywords-view">
                 <div class="view-header">
                     <h2>Keyword Research</h2>
-                    <p class="view-description">Discover high-value keywords and search opportunities</p>
+                    <p class="view-description">Use sourced search evidence; missing sources stay visibly missing.</p>
                 </div>
 
                 <div class="keyword-controls">
                     <div class="input-group">
+                        <select id="target-line" class="location-select">
+                            <option value="" selected disabled>Choose income line</option>
+                            <option value="O14">O14</option>
+                            <option value="O3">O3</option>
+                        </select>
+                        <input type="text" id="target-name" placeholder="Candidate name (optional)" class="keyword-input">
                         <input type="text" id="seed-keyword" placeholder="Enter seed keyword" class="keyword-input">
                         <select id="target-location" class="location-select">
                             <option value="United States">United States</option>
@@ -113,29 +115,53 @@
                             <option value="Global">Global</option>
                         </select>
                         <button class="btn-primary" id="research-keywords">Research</button>
+                        <button class="btn-secondary" id="load-demand-history" type="button">Load recent</button>
                     </div>
                 </div>
 
                 <div class="keywords-results" id="keywords-results">
+                    <div id="keyword-source-status" class="measurement-status" aria-live="polite">No research has been requested.</div>
                     <div class="keywords-table">
                         <table>
                             <thead>
                                 <tr>
-                                    <th>Keyword</th>
-                                    <th>Search Volume</th>
-                                    <th>Competition</th>
-                                    <th>CPC</th>
-                                    <th>Intent</th>
-                                    <th>Actions</th>
+                                    <th>Demand source</th>
+                                    <th>Status</th>
+                                    <th>Reason</th>
                                 </tr>
                             </thead>
                             <tbody id="keywords-tbody">
                                 <tr class="placeholder-row">
-                                    <td colspan="6">Enter a seed keyword to start research</td>
+                                    <td colspan="3">Enter a query to inspect connected sources.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+                    <div id="keyword-evidence" class="keyword-evidence" aria-label="Current search and community evidence"></div>
+                    <details class="demand-score-panel">
+                        <summary>Record evidence-backed targeting score</summary>
+                        <p class="measurement-status">Method SP2-target-score/1.2-2026-11-21. Formula: 100 × demand × intent × winnability × line value × (1 − AI absorption risk). Each factor is audited against its source class; unsupported values are cleared and remain unscored. The result is a provisional ordering aid, not a probability or forecast.</p>
+                        <ul class="demand-score-guidance">
+                            <li><strong>Demand:</strong> log-normalized monthly volume across at least two candidates measured by the same provider, region and window. Fewer than two candidates or any missing volume leaves this factor unscored; Search Console impressions are site observations.</li>
+                            <li><strong>Intent:</strong> informational 0.25; problem-solving 0.50; commercial comparison 0.75; explicit purchase or action 1.00.</li>
+                            <li><strong>Winnability:</strong> 1 minus the share of the top ten SERP results that solve the exact job through established products or authoritative sources; the archive must contain all ten results.</li>
+                            <li><strong>Line value:</strong> sourced contribution per conversion after variable fees and fulfillment costs, normalized across at least two candidates; one candidate has no comparison range.</li>
+                            <li><strong>AI absorption risk:</strong> 0 when the need requires external action or unique data; 1 when a generic agent answer can satisfy it.</li>
+                        </ul>
+                        <p class="measurement-status">Each saved factor needs a rationale and an archived reference for the same line, candidate and query. Do not set go/no-go thresholds until the dated 60-day check calibrates this method.</p>
+                        <label for="score-candidate-count">Candidate alternatives in the archived comparison plan (0 loads the plan)</label>
+                        <input id="score-candidate-count" type="number" min="0" step="1" value="0">
+                        <div id="demand-score-factors"></div>
+                        <button class="btn-primary" id="save-demand-score" type="button">Save score</button>
+                        <button class="btn-secondary" id="load-demand-scores" type="button">Load recent scores</button>
+                        <div id="demand-score-status" class="measurement-status" aria-live="polite"></div>
+                        <hr>
+                        <h3>Dated candidate forecast plans</h3>
+                        <p class="measurement-status">Creates a 60-day comparison date for both O14 opportunity candidates and all three current O3 leads. Candidate counts come from the saved comparison plan; the audit separately checks whether each required factor has compatible evidence for every candidate. Until comparable volume, a Search Console baseline, and the missing factor inputs exist, expected and actual metrics stay blank and the plan is marked awaiting inputs.</p>
+                        <button class="btn-secondary" id="create-candidate-forecast-plans" type="button">Create dated forecast plans</button>
+                        <button class="btn-secondary" id="load-candidate-forecast-plans" type="button">Load forecast plans</button>
+                        <pre id="candidate-forecast-plans" class="measurement-status" aria-live="polite"></pre>
+                    </details>
                 </div>
             </div>
 
@@ -267,6 +293,47 @@
                     </div>
                 </div>
             </div>
+
+            <section class="view-panel" id="measurement-view" aria-labelledby="measurement-title">
+                <div class="view-header">
+                    <p class="measurement-eyebrow">SEARCH MEASUREMENT · ARCHIVED DAILY</p>
+                    <h2 id="measurement-title">Property measurement hub</h2>
+                    <p class="view-description">Yesterday's source-attributed readings. Fixture data is labeled; missing connections stay missing.</p>
+                </div>
+                <div class="measurement-toolbar">
+                    <label>Property
+                        <select id="measurement-property">
+                            <option value="vrooli.com">vrooli.com</option>
+                            <option value="o14-first-site">First O14 site (not launched)</option>
+                        </select>
+                    </label>
+                    <span id="measurement-date" class="measurement-date">Loading archive…</span>
+                    <button class="btn-secondary" id="measurement-refresh">Refresh archive</button>
+                </div>
+                <div id="measurement-status" class="measurement-status" role="status"></div>
+                <div class="measurement-cards">
+                    <article class="measurement-card"><span>Indexed pages</span><strong id="measurement-indexed">—</strong><small id="measurement-index-state">Index status unavailable</small></article>
+                    <article class="measurement-card"><span>Sessions</span><strong id="measurement-sessions">—</strong><small id="measurement-engaged">Engagement unavailable</small></article>
+                    <article class="measurement-card"><span>Search clicks</span><strong id="measurement-clicks">—</strong><small id="measurement-impressions">Impressions unavailable</small></article>
+                    <article class="measurement-card"><span>AI citations</span><strong id="measurement-citations">—</strong><small id="measurement-citations-status">Citation status unavailable</small></article>
+                </div>
+                <div class="measurement-grid">
+                    <article class="measurement-panel">
+                        <div class="measurement-panel-heading"><h3>Search queries</h3><span id="measurement-provider" class="source-pill">Provider: —</span></div>
+                        <div class="measurement-table-wrap"><table><thead><tr><th>Query</th><th>Clicks</th><th>Impressions</th><th>Position</th></tr></thead><tbody id="measurement-queries"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+                    </article>
+                    <article class="measurement-panel">
+                        <div class="measurement-panel-heading"><h3>Citation sources</h3><span id="measurement-analytics-source" class="source-pill">Analytics: —</span></div>
+                        <ul id="measurement-citation-list" class="citation-list"><li>Loading…</li></ul>
+                        <div class="provider-drill"><label for="provider-select">Provider swap drill</label><select id="provider-select"><option value="fixture-v1">Fixture provider A</option><option value="fixture-v2">Fixture provider B</option></select><button class="btn-secondary" id="provider-swap">Swap adapter</button></div>
+                    </article>
+                </div>
+                <article class="measurement-panel url-check-panel">
+                    <div class="measurement-panel-heading"><div><h3>404 monitor</h3><p>Checks the URL you provide and records a durable alert if the server returns a real 404.</p></div></div>
+                    <div class="url-check-controls"><input type="url" id="measurement-check-url" placeholder="https://example.com/missing-page"><button class="btn-primary" id="measurement-check">Check URL</button></div>
+                    <div id="measurement-alert" class="measurement-alert" role="status" aria-live="polite"></div>
+                </article>
+            </section>
         </main>
 
         <div class="loading-overlay" id="loading">

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "state_contract": "bas-sqlite-profiles-v1",
+  "paths": [
+    "api/bin",
+    "ui/dist",
+    "ui/server.js",
+    "ui/server-dist-path.js",
+    "ui/package.json",
+    "ui/node_modules",
+    "playwright-driver/dist",
+    "playwright-driver/package.json",
+    "playwright-driver/node_modules"
+  ],
+  "interpreters": ["node"]
+}

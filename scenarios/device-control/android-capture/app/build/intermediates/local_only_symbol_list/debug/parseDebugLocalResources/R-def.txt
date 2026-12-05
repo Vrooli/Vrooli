@@ -1,0 +1,4 @@
+R_DEF: Internal format may change without notice
+local
+string semantic_accessibility_description
+xml semantic_accessibility_service

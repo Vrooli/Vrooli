@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "scenario": "template-validation-python-uv-react-vite-deep-1796104971977243120",
+  "input_digest": "sha256:fe7cda43a7ee9aa2aac864bba5b5a55cb205eb5b8358446e3c16e843153f3a6d",
+  "input_files": [
+    "schemas/measures/v1/measures.proto",
+    "schemas/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/attachments.proto",
+    "schemas/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/notes.proto",
+    "schemas/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/errors.proto",
+    "schemas/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/health.proto",
+    "vendor/protovalidate/buf/validate/validate.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/attachments.pb.go": "sha256:f7cacbd2d1755101a889be3420aa6d2113eebcb56cad0e36b83a634339c53f54",
+    "gen/go/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/notes.pb.go": "sha256:55183e4a2453867979c6c8d01ec3d30da8d5b540478cd8abe8cc160fbd0d880f",
+    "gen/go/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/notes_v1connect/notes.connect.go": "sha256:2f4eb80eff513fb7ae0cbdd0ccc2c7b8465a2adfeba0a9ce562165b4dff5eb6f",
+    "gen/go/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/errors.pb.go": "sha256:293331fd6ff6669b380bdb3e18d0b3c7d520693e5f2e74be56f70ba49fc197b5",
+    "gen/go/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/health.pb.go": "sha256:5d721f3ba4312100b52ef07cabcc703ed09b88b1c092445802f619417fd265ba",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/notes/attachments_pb2.py": "sha256:73fa744d0da32e720226935b8f1b23c04bb6820b00c8a45874c665359eb52c80",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/notes/attachments_pb2.pyi": "sha256:5594188beec26dac8bb0ab7d1ece27e28d425bc57b7544c9e509610cbb5e37fa",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/notes/notes_pb2.py": "sha256:3db2c1bfa595e707c13687a23af2010b6f761733b5f7dccdc01cd798c159a2a8",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/notes/notes_pb2.pyi": "sha256:359aac5d47799ae41e88608988e03caee63bd56ec270e6b9959e4bcd3b139386",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/notes/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/shared/errors_pb2.py": "sha256:ff711483a05e87dcca7ea8ace692552bbadd3583202a6078a49ce9131cc63019",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/shared/errors_pb2.pyi": "sha256:4fab4b85533131b72b50e57a69d84a6878a0c10aa64e5b6791a598b7b9716dd1",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/shared/health_pb2.py": "sha256:ed323223f311ec12b2486b2eba0e67e11e10ed68a44a131f6e8c1bf065452cbd",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
+    "gen/python/template_validation_python_uv_react_vite_deep_1796104971977243120/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
+    "gen/typescript/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/attachments_pb.ts": "sha256:d29d6899a3083289947ee86ed7553d9645268cfeaf7cab72a691d733eb127bba",
+    "gen/typescript/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/notes/notes_pb.ts": "sha256:9618cc9577836121b99a41b9ff226a6c80bcf4e79df00492bb06b8cb7af18058",
+    "gen/typescript/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/errors_pb.ts": "sha256:8cfeddac30f1280c49204c9698390c4893820f67263ba66b49d89ba8433c8b3d",
+    "gen/typescript/template-validation-python-uv-react-vite-deep-1796104971977243120/v1/shared/health_pb.ts": "sha256:c44fd8481d7cd8781f814c248b3dc9bb4aa198764cc2c0b502619dcaed740b3b"
+  }
+}

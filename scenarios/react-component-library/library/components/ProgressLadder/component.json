@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "data-display.progress-ladder",
+  "deprecatedVersions": [
+    "1.0.4",
+    "1.0.5"
+  ],
+  "description": "A rung-by-rung maturity ladder showing achieved and target states.",
+  "designStyles": [
+    {
+      "affinity": "compatible",
+      "reason": "The ladder is suitable for readiness and maturity panel beats.",
+      "styleId": "vrooli-command-display"
+    }
+  ],
+  "displayName": "ProgressLadder",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.4",
+    "1.0.5",
+    "1.0.7",
+    "1.0.6",
+    "1.0.0",
+    "1.0.8"
+  ],
+  "latest": "1.0.11",
+  "libraryId": "react-component-library:ProgressLadder",
+  "tags": []
+}

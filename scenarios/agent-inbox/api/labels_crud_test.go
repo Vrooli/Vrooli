@@ -19,8 +19,7 @@ func TestLabels(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Important", "color": "#ef4444"}`))
 	req := httptest.NewRequest("POST", "/api/v1/labels", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -37,8 +36,7 @@ func TestLabels(t *testing.T) {
 
 	// List labels
 	req = httptest.NewRequest("GET", "/api/v1/labels", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var labels []domain.Label
 	if err := json.Unmarshal(w.Body.Bytes(), &labels); err != nil {
@@ -58,8 +56,7 @@ func TestCreateLabelDefaultColor(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Default Color Label"}`))
 	req := httptest.NewRequest("POST", "/api/v1/labels", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -83,8 +80,7 @@ func TestCreateLabelRequiresName(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"color": "#ef4444"}`))
 	req := httptest.NewRequest("POST", "/api/v1/labels", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -103,8 +99,7 @@ func TestCreateDuplicateLabel(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"name": "Duplicate"}`))
 	req := httptest.NewRequest("POST", "/api/v1/labels", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusConflict {
 		t.Errorf("Expected status 409, got %d", w.Code)
@@ -121,8 +116,7 @@ func TestAssignLabel(t *testing.T) {
 
 	// Assign label
 	req := httptest.NewRequest("PUT", "/api/v1/chats/"+chat.ID+"/labels/"+label.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d: %s", w.Code, w.Body.String())
@@ -130,8 +124,7 @@ func TestAssignLabel(t *testing.T) {
 
 	// Verify label is assigned
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat domain.Chat `json:"chat"`
@@ -163,18 +156,15 @@ func TestAssignMultipleLabels(t *testing.T) {
 
 	// Assign first label
 	req := httptest.NewRequest("PUT", "/api/v1/chats/"+chat.ID+"/labels/"+label1.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	// Assign second label
 	req = httptest.NewRequest("PUT", "/api/v1/chats/"+chat.ID+"/labels/"+label2.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	// Verify both labels are assigned
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat domain.Chat `json:"chat"`
@@ -196,8 +186,7 @@ func TestAssignLabelToNonexistentChat(t *testing.T) {
 	label := createTestLabel(t, ts, "Test", "#ef4444")
 
 	req := httptest.NewRequest("PUT", "/api/v1/chats/00000000-0000-0000-0000-000000000000/labels/"+label.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -212,8 +201,7 @@ func TestAssignNonexistentLabel(t *testing.T) {
 	chat := createTestChat(t, ts)
 
 	req := httptest.NewRequest("PUT", "/api/v1/chats/"+chat.ID+"/labels/00000000-0000-0000-0000-000000000000", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -230,13 +218,11 @@ func TestRemoveLabel(t *testing.T) {
 
 	// Assign label
 	req := httptest.NewRequest("PUT", "/api/v1/chats/"+chat.ID+"/labels/"+label.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	// Remove label
 	req = httptest.NewRequest("DELETE", "/api/v1/chats/"+chat.ID+"/labels/"+label.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Errorf("Expected status 204, got %d", w.Code)
@@ -244,8 +230,7 @@ func TestRemoveLabel(t *testing.T) {
 
 	// Verify label is removed
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat domain.Chat `json:"chat"`

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "visualization.cartesian-charts",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.4",
+    "1.0.5"
+  ],
+  "description": "The line, area, bar, stacked bar, scatter, and histogram family sharing one data, axis, interaction, animation, and accessibility model.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "CartesianCharts",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.4",
+    "1.0.5",
+    "1.0.6"
+  ],
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:CartesianCharts",
+  "tags": []
+}

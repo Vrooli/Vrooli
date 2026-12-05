@@ -1,0 +1,31 @@
+ingredient,fdc_id,fdc_description,energy_kcal:kcal,protein:g,fat:g,carbohydrate:g,fiber:g,calcium:mg,iron:mg,magnesium:mg,potassium:mg,sodium:mg,vitamin_a:ug,vitamin_d:ug,vitamin_c:mg,vitamin_b12:ug,folate_equivalents:ug
+apple,171688,"Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",52,0.26,0.17,13.81,2.4,6,0.12,5,107,1,3,0,4.6,0,3
+black-pepper,170931,"Spices, pepper, black",251,10.39,3.26,63.95,25.3,443,9.71,171,1329,20,27,0,0,0,17
+broccoli,170379,"Broccoli, raw",34,2.82,0.37,6.64,2.6,47,0.73,21,316,33,31,0,89.2,0,63
+brown-rice,169704,"Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",123,2.74,0.97,25.58,1.6,3,0.56,39,86,4,0,0,0,0,9
+canned-tomatoes,170138,"Tomatoes, red, ripe, canned, packed in tomato juice, no salt added",16,0.79,0.25,3.47,1.9,33,0.57,10,191,10,22,0,12.6,0,8
+carrot,170393,"Carrots, raw",41,0.93,0.24,9.58,2.8,33,0.3,12,320,69,835,0,5.9,0,19
+chia,170554,"Seeds, chia seeds, dried",486,16.54,30.74,42.12,34.4,631,7.72,335,407,16,,,1.6,0,
+chickpeas,173801,"Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained, rinsed in tap water",138,7.04,2.47,22.87,6.3,43,0.98,24,109,212,1,0,0.1,0,41
+chili-powder,171319,"Spices, chili powder",282,13.46,14.28,49.7,34.8,330,17.3,149,1950,2867,1483,0,0.7,0,28
+cinnamon,171320,"Spices, cinnamon, ground",247,3.99,1.24,80.59,53.1,1002,8.32,60,431,10,15,0,3.8,0,6
+cucumber,168409,"Cucumber, with peel, raw",15,0.65,0.11,3.63,0.5,16,0.28,13,147,2,5,0,2.8,0,7
+fresh-tomato,170457,"Tomatoes, red, ripe, raw, year round average",18,0.88,0.2,3.89,1.2,10,0.27,11,237,5,42,0,13.7,0,15
+garlic,169230,"Garlic, raw",149,6.36,0.5,33.06,2.1,181,1.7,25,401,17,0,0,31.2,0,3
+greek-yogurt,170894,"Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",59,10.19,0.39,3.6,0,110,0.07,11,141,36,1,0,0,0.75,7
+kidney-beans,175243,"Beans, kidney, red, mature seeds, canned, drained solids, rinsed in tap water",121,8.12,0.93,20.8,6,58,1.5,29,250,208,0,0,0.2,0,23
+lemon-juice,167747,"Lemon juice, raw",22,0.35,0.24,6.9,0.3,6,0.08,6,103,1,0,0,38.7,0,20
+maple-syrup,169661,"Syrups, maple",260,0.04,0.06,67.04,0,102,0.11,21,212,12,0,0,0,0,0
+milk,171267,"Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",50,3.3,1.98,4.8,0,120,0.02,11,140,47,55,1.2,0.2,0.53,5
+oats,173904,"Cereals, oats, regular and quick, not fortified, dry",379,13.15,6.52,67.7,10.1,52,4.25,138,362,6,0,0,0,0,32
+olive-oil,171413,"Oil, olive, salad or cooking",884,0,100,0,0,1,0.56,0,1,2,0,0,0,0,0
+onion,170000,"Onions, raw",40,1.1,0.1,9.34,1.7,23,0.21,10,146,4,0,0,7.4,0,19
+paprika,171329,"Spices, paprika",282,14.14,12.89,53.99,34.9,229,21.14,178,2280,68,2463,0,0.9,0,49
+parsley,170416,"Parsley, fresh",36,2.97,0.79,6.33,3.3,138,6.2,50,554,56,421,0,133,0,152
+pear,169118,"Pears, raw",57,0.36,0.14,15.23,3.1,9,0.18,7,116,1,1,0,4.3,0,7
+salmon,175167,"Fish, salmon, Atlantic, farmed, raw",208,20.42,13.42,0,0,9,0.34,27,363,59,58,11,3.9,3.23,26
+salt,173468,"Salt, table",0,0,0,0,0,24,0.33,1,8,38758,0,0,0,0,0
+sweet-potato,168482,"Sweet potato, raw, unprepared (Includes foods for USDA's Food Distribution Program)",86,1.57,0.05,20.12,3,30,0.61,25,337,55,709,0,2.4,0,11
+tamari,174278,Soy sauce made from soy (tamari),60,10.51,0.1,5.57,0.8,20,2.38,40,212,5586,0,0,0,0,18
+tofu,172475,"Tofu, raw, firm, prepared with calcium sulfate",144,17.27,8.72,2.78,2.3,683,2.66,58,237,14,,0,0.2,0,29
+walnuts,170187,"Nuts, walnuts, english",654,15.23,65.21,13.71,6.7,98,2.91,158,441,2,1,0,1.3,0,98

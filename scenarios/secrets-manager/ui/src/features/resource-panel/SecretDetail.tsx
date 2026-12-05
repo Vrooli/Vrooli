@@ -1,4 +1,4 @@
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { HelpDialog } from "../../components/ui/HelpDialog";
 import type { ResourceSecretDetail, UpdateResourceSecretPayload, ScenarioSecretOverride } from "../../lib/api";
 
@@ -84,10 +84,10 @@ export const SecretDetail = ({
         <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white">
           <span>Required secret</span>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => onUpdateSecret(selectedSecret.secret_key, { required: !selectedSecret.required })}
-          >
+           style={({ background: "transparent" })}>
             {selectedSecret.required ? "Mark optional" : "Mark required"}
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   FolderOpen,
   Loader2,
@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
   DialogClose,
 } from "./ui/dialog";
 import { Button } from "./ui/button";
@@ -25,6 +24,7 @@ import { Select } from "./ui/select";
 import type { CreateRequest, OwnerType, Sandbox } from "../lib/api";
 import { validatePath } from "../lib/api";
 import { SELECTORS } from "../consts/selectors";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 interface CreateSandboxDialogProps {
   open: boolean;
@@ -162,7 +162,12 @@ function useReservedPathValidation(
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [reservedPath, projectRoot, defaultProjectRoot, existingReservedPaths, existingReservedPathsKey]);
+    // existingReservedPaths is read via existingReservedPathsKey, which is a
+    // stable string derived from the array contents. Including the array
+    // directly would cause an infinite re-render loop because callers pass a
+    // freshly-constructed array each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reservedPath, projectRoot, defaultProjectRoot, existingReservedPathsKey]);
 
   return validation;
 }
@@ -342,6 +347,7 @@ export function CreateSandboxDialog({
   existingReservedPaths = [],
   defaultProjectRoot = "",
 }: CreateSandboxDialogProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [reservedPathInput, setReservedPathInput] = useState("");
   const [reservedPaths, setReservedPaths] = useState<string[]>([]);
   const [projectRoot, setProjectRoot] = useState("");
@@ -546,7 +552,7 @@ export function CreateSandboxDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Name - Optional */}
           <div className="space-y-2">
             <Label htmlFor="name">Name (optional)</Label>
@@ -763,34 +769,10 @@ export function CreateSandboxDialog({
             </div>
           )}
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isCreating}
-              data-testid={SELECTORS.cancelCreate}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={!canSubmit}
-              data-testid={SELECTORS.submitCreate}
-            >
-              {isCreating ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Sandbox
-                </>
-              )}
-            </Button>
-          </DialogFooter>
+          <OverlayActionBar className="flex-row-reverse" actions={[
+            { id: "create", label: isCreating ? "Creating…" : "Create sandbox", onSelect: () => formRef.current?.requestSubmit(), disabled: !canSubmit, primary: true, testId: SELECTORS.submitCreate },
+            { id: "cancel", label: "Cancel", onSelect: handleClose, disabled: isCreating },
+          ]} />
         </form>
       </DialogContent>
     </Dialog>

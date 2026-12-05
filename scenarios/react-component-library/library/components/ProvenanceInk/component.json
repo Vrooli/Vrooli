@@ -1,0 +1,23 @@
+{
+  "catalogId": "data-display.provenance-ink",
+  "deprecatedVersions": [
+    "0.1.1",
+    "0.1.0"
+  ],
+  "description": "The honesty system for ambient displays: one resolver turns a reading's coverage and trust into one of four material inks — solid, dimmed, hollow, dotted — plus the ink stylesheet, chip and legend swatch.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "Encodes measured, cached, sample, and absent provenance for the board.",
+      "styleId": "vrooli-command-display"
+    }
+  ],
+  "displayName": "ProvenanceInk",
+  "draft": "",
+  "evictedVersions": [
+    "0.1.0"
+  ],
+  "latest": "0.1.7",
+  "libraryId": "react-component-library:ProvenanceInk",
+  "tags": []
+}

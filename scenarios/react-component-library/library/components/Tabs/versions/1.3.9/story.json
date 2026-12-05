@@ -1,0 +1,628 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "density": "comfortable",
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.tabs']"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Overflowing",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.tabs.Links']"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "overflowing",
+      "name": "Overflowing",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "WithIconsAndBadges",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-tab-icon]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-tab-icon] svg path",
+          "value": "2"
+        },
+        {
+          "kind": "layout",
+          "maxHeight": 24,
+          "maxWidth": 24,
+          "minHeight": 12,
+          "minWidth": 12,
+          "selector": "[data-testid=\"navigation.tabs.sessions\"] [data-rcl-tab-icon] svg"
+        },
+        {
+          "kind": "layout",
+          "maxHeight": 24,
+          "maxWidth": 24,
+          "minHeight": 12,
+          "minWidth": 12,
+          "selector": "[data-testid=\"navigation.tabs.workspace\"] [data-rcl-tab-icon] svg"
+        }
+      ],
+      "id": "with-icons-and-badges",
+      "name": "With icons and badges",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "mode": "controlled"
+      },
+      "composition": {
+        "specimen": {
+          "export": "ControlledWithPanels",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Sessions",
+          "role": "tabpanel"
+        },
+        {
+          "kind": "text",
+          "value": "Session settings"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-tab-panel]:not([hidden])",
+          "value": "1"
+        }
+      ],
+      "id": "controlled-with-panels",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Sessions",
+            "role": "tab"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Settings panel follows the selected tab",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "CustomItemTestIds",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='settings-tab-sessions']"
+        }
+      ],
+      "id": "custom-item-test-ids",
+      "name": "Custom item test ids",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "density": "compact"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Compact",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-tabs-density='compact']"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "compact",
+      "name": "Compact",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "density": "compact",
+        "variant": "segmented"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Segmented",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-tabs-variant='segmented']"
+        },
+        {
+          "attribute": "data-rcl-tabs-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-tabs]",
+          "value": "segmented"
+        },
+        {
+          "kind": "role",
+          "name": "Diff",
+          "role": "tab"
+        },
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-rcl-tab][aria-selected='true']",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "segmented",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Segmented",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Empty",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role=tablist]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty tabs",
+      "reason": "A workspace with zero available sections has no tab navigation to render.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "One",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role=tab]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Summary",
+          "role": "tabpanel"
+        }
+      ],
+      "id": "one",
+      "name": "One tab",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Many",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role=tab]",
+          "value": "7"
+        },
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-testid=\"navigation.tabs.Output\"]",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "many",
+      "name": "Select a middle section in a longer strip",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "ResponsiveNavigation",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-tab][aria-selected='true']"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "responsive-navigation",
+      "name": "Responsive navigation",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "KeyboardNavigation",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "End selects Artifacts and reveals its panel.",
+      "expect": [
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-rcl-tab][tabindex=\"0\"]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "selector": "[data-rcl-tab][aria-selected=\"true\"]",
+          "value": "Artifacts"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "role",
+          "name": "Artifacts",
+          "role": "tabpanel"
+        }
+      ],
+      "id": "keyboard-navigation",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Overview",
+            "role": "tab"
+          },
+          "text": "End"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard reaches the last run section",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "RightToLeft",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Left arrow follows the visual reading order in an Arabic tab strip.",
+      "expect": [
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-rcl-tab][tabindex=\"0\"]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "selector": "[data-rcl-tab][aria-selected=\"true\"]",
+          "value": "النشاط"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        }
+      ],
+      "id": "rtl-navigation",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "نظرة عامة",
+            "role": "tab"
+          },
+          "text": "ArrowLeft"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Right-to-left workspace navigation",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "LongSegmentedLabels",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The track can scroll without compressing labels or widening the page.",
+      "expect": [
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-rcl-tab][tabindex=\"0\"]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "selector": "[data-rcl-tab][aria-selected=\"true\"]",
+          "value": "Source"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-tab-viewport][data-overflow-end]",
+          "value": "0"
+        }
+      ],
+      "id": "long-segmented-labels",
+      "name": "Long segmented labels in a narrow column",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "NotificationCount",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The shared NotificationBadge adds an unread count to the Inbox tab. Its accessible name includes the count.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Inbox (3 unread)",
+          "role": "tab"
+        },
+        {
+          "kind": "role",
+          "name": "Inbox (3 unread)",
+          "role": "tabpanel"
+        },
+        {
+          "kind": "text",
+          "selector": "[data-rcl-notification-badge-indicator]",
+          "value": "3"
+        },
+        {
+          "centered": true,
+          "contentSelector": "[data-rcl-notification-badge]",
+          "kind": "layout",
+          "minInset": 3,
+          "selector": "[data-testid=\"navigation.tabs.inbox\"]"
+        }
+      ],
+      "id": "notification-count",
+      "name": "Inbox with an unread count",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "PlannerSavedWeek",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A saved day’s meals sit immediately after the view tabs.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "text",
+          "selector": "[role=\"tabpanel\"]",
+          "value": "Smoky bean chili"
+        }
+      ],
+      "id": "planner-saved-week",
+      "name": "Meal planner · saved week",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "PlannerEmptyWeek",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An empty view gives the user a clear way to start a plan.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "role",
+          "name": "Plan my week",
+          "role": "button"
+        }
+      ],
+      "id": "planner-empty-week",
+      "name": "Meal planner · empty week",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "PlannerUnsavedDraft",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Save remains visible after switching to Nutrition.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "role",
+          "name": "Save plan",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Nutrition",
+          "role": "tabpanel"
+        }
+      ],
+      "id": "planner-unsaved-draft",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Nutrition",
+            "role": "tab"
+          }
+        }
+      ],
+      "name": "Meal planner · unsaved draft",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "PlannerTranslatedLabels",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A constrained planner keeps long translated tabs in a scrollable strip and reveals the keyboard-selected panel.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-tabs]"
+        },
+        {
+          "kind": "role",
+          "name": "Zubereitungszeit und Kosten",
+          "role": "tabpanel"
+        }
+      ],
+      "id": "planner-translated-labels",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Geplante Mahlzeiten",
+            "role": "tab"
+          },
+          "text": "End"
+        }
+      ],
+      "name": "Meal planner · long German labels",
+      "role": "boundary"
+    }
+  ],
+  "title": "Tabs"
+}

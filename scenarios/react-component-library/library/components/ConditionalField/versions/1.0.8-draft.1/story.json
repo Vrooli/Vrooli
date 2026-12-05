@@ -1,0 +1,154 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "reset-on-hide",
+      "reason": "It clicked a hide button inside a Showcase of sibling inputs; the hidden outcome paints none of the component's own element, so it cannot be a fixture of the component itself."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Tax registration number",
+        "field": "taxId",
+        "mode": "hide"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Satisfied",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-visible",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.conditional-field']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Tax registration number"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Condition met",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Tax registration number",
+        "field": "taxId",
+        "mode": "disable"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "Unsatisfied",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "disable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.conditional-field']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Tax registration number"
+        }
+      ],
+      "id": "mode-disable",
+      "name": "Disabled while the condition fails",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Tax registration number",
+        "field": "taxId",
+        "mode": "reset"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "Satisfied",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "reset"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-visible",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.conditional-field']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Tax registration number"
+        }
+      ],
+      "id": "mode-reset",
+      "inert": {
+        "reason": "Reset only clears the guarded value when the condition turns false; with the condition met it draws exactly what the anatomy draws.",
+        "sameAs": "default"
+      },
+      "name": "Reset mode with the condition met",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Tax registration number issued by the authority of the country where the billing entity is incorporated, including any regional prefix or suffix such as DE-VAT-REGISTRATION-0123456789-EXTENDED-FORMAT-IDENTIFIER",
+        "field": "taxId",
+        "mode": "hide"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Satisfied",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Tax registration number issued by the authority"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.conditional-field']"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long guarded content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ConditionalField"
+}

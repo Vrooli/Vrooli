@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "monetization.entitlement-error-card",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4"
+  ],
+  "description": "An explicit recovery-oriented entitlement error surface.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "EntitlementErrorCard",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.2",
+    "1.0.3",
+    "1.0.4",
+    "1.0.6"
+  ],
+  "latest": "1.0.9",
+  "libraryId": "react-component-library:EntitlementErrorCard",
+  "tags": []
+}

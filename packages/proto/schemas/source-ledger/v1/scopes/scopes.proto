@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package vrooli.source_ledger.v1.scopes;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes;scopesv1";
+
+service ScopesService {
+  rpc CreateScope(CreateScopeRequest) returns (CreateScopeResponse);
+  rpc ListScopes(ListScopesRequest) returns (ListScopesResponse);
+  rpc GetPolicy(GetPolicyRequest) returns (GetPolicyResponse);
+  rpc SetPolicy(SetPolicyRequest) returns (SetPolicyResponse);
+  rpc ResetPolicy(ResetPolicyRequest) returns (ResetPolicyResponse);
+  rpc GetCorpusAccess(GetCorpusAccessRequest) returns (GetCorpusAccessResponse);
+  rpc ReplaceCorpusAccess(ReplaceCorpusAccessRequest) returns (ReplaceCorpusAccessResponse);
+}
+
+message FacetSpec {
+  string id = 1;
+  string label = 2;
+  string guidance = 3;
+  string retention_policy = 4;
+  bool compaction_eligible = 5;
+  int32 resident_budget = 6;
+}
+
+message Scope {
+  string id = 1;
+  string label = 2;
+  int32 frontier_target = 3;
+  int32 wake_budget = 4;
+  int32 max_entry_lines = 5;
+  repeated FacetSpec facets = 6;
+  int32 wake_budget_chars = 7;
+  int32 max_entry_chars = 8;
+}
+
+message CreateScopeRequest {
+  Scope scope = 1;
+}
+
+message CreateScopeResponse {
+  Scope scope = 1;
+}
+
+message ListScopesRequest {
+  string scope = 1;
+}
+
+message ListScopesResponse {
+  repeated Scope scopes = 1;
+}
+
+message PolicySnapshot {
+  int32 frontier_target = 1;
+  int32 wake_budget_lines = 2;
+  int32 wake_budget_chars = 3;
+  int32 max_entry_lines = 4;
+  int32 max_entry_chars = 5;
+  string frontier_target_origin = 6;
+  string wake_budget_lines_origin = 7;
+  string wake_budget_chars_origin = 8;
+  string max_entry_lines_origin = 9;
+  string max_entry_chars_origin = 10;
+}
+
+message GetPolicyRequest {
+  string scope = 1;
+}
+message GetPolicyResponse {
+  PolicySnapshot effective = 1;
+  PolicySnapshot defaults = 2;
+  CompactionLiveness liveness = 3;
+  EnrichmentLiveness enrichment = 4;
+}
+
+message EnrichmentLiveness {
+  int64 pending_embeddings = 1;
+  int64 pending_classifications = 2;
+  string oldest_pending_entry_at = 3;
+  int64 deferred_embeddings = 4;
+  int64 deferred_classifications = 5;
+}
+
+message CompactionLiveness {
+  int32 unsummarized_leaf_count = 1;
+  string oldest_unsummarized_leaf_at = 2;
+  string last_summary_at = 3;
+}
+
+message SetPolicyRequest {
+  string scope = 1;
+  optional int32 frontier_target = 2;
+  optional int32 wake_budget_lines = 3;
+  optional int32 wake_budget_chars = 4;
+  optional int32 max_entry_lines = 5;
+  optional int32 max_entry_chars = 6;
+}
+message SetPolicyResponse {
+  PolicySnapshot effective = 1;
+  PolicySnapshot defaults = 2;
+  CompactionLiveness liveness = 3;
+}
+
+message ResetPolicyRequest {
+  string scope = 1;
+}
+message ResetPolicyResponse {
+  PolicySnapshot effective = 1;
+  PolicySnapshot defaults = 2;
+  CompactionLiveness liveness = 3;
+}
+
+message CorpusGrant {
+  string principal_kind = 1;
+  string subject = 2;
+  repeated string permissions = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  string provider = 5;
+  string issuer = 6;
+  string realm = 7;
+}
+
+message CorpusAccessPolicy {
+  string mode = 1;
+  string tenant = 2;
+  string owner = 3;
+  google.protobuf.Timestamp valid_until = 4;
+  repeated CorpusGrant grants = 5;
+  string owner_provider = 6;
+  string owner_issuer = 7;
+  string owner_realm = 8;
+}
+
+message GetCorpusAccessRequest {
+  string scope = 1;
+}
+message GetCorpusAccessResponse {
+  CorpusAccessPolicy policy = 1;
+  int64 revision = 2;
+}
+
+message ReplaceCorpusAccessRequest {
+  string scope = 1;
+  CorpusAccessPolicy policy = 2;
+  int64 expected_revision = 3;
+  string reason = 4;
+}
+message ReplaceCorpusAccessResponse {
+  int64 revision = 1;
+}

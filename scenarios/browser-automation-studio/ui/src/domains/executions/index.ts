@@ -52,7 +52,6 @@ export type {
 
 // Main components
 export { default as ExecutionHistory } from "./history/ExecutionHistory";
-export { ExecutionLimitModal } from "./viewer/ExecutionLimitModal";
 export { ExecutionsTab } from "./history/ExecutionsTab";
 export { ExecutionCard } from "./history/ExecutionCard";
 export type { ExecutionCardData, ExecutionCardProps, ExecutionStatus } from "./history/ExecutionCard";

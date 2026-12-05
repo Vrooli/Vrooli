@@ -1,0 +1,23 @@
+{
+  "id": "unclassified_checkouts",
+  "label": "Unclassified checkouts",
+  "description": "Recently completed checkout sessions without a consistent signed Stripe mode receipt.",
+  "source": {
+    "team": "director-swarm",
+    "binding": "scenario:landing-page-business-suite",
+    "read": "/api/v1/admin/dashboard/revenue/summary",
+    "select": "unclassified_checkouts",
+    "ttlSeconds": 300,
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "featureId": "unclassified_checkouts",
+    "contractVersion": "revenue-summary.v2",
+    "selector": "unclassified_checkouts",
+    "expectedUnit": "count",
+    "sourceTimePolicy": "producer_required"
+  },
+  "coverage": "NOW",
+  "unit": "count",
+  "format": "integer",
+  "shape": "series"
+}

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -17,12 +16,13 @@ type SyncStatusDeps struct {
 // GetSyncStatus retrieves the push/pull status for the repository.
 // [REQ:GCT-OT-P0-006] Push/pull status
 func GetSyncStatus(ctx context.Context, deps SyncStatusDeps, req SyncStatusRequest) (*SyncStatusResponse, error) {
-	if deps.Git == nil {
-		return nil, fmt.Errorf("git runner is required")
-	}
-	repoDir := strings.TrimSpace(deps.RepoDir)
-	if repoDir == "" {
-		return nil, fmt.Errorf("repo dir is required")
+	return getSyncStatus(ctx, deps, req, nil)
+}
+
+func getSyncStatus(ctx context.Context, deps SyncStatusDeps, req SyncStatusRequest, status *RepoStatus) (*SyncStatusResponse, error) {
+	repoDir, err := validateGitRepoDeps(deps.Git, deps.RepoDir)
+	if err != nil {
+		return nil, err
 	}
 
 	remote := req.Remote
@@ -51,13 +51,13 @@ func GetSyncStatus(ctx context.Context, deps SyncStatusDeps, req SyncStatusReque
 		resp.RemoteURL = remoteURL
 	}
 
-	// Get repository status (includes branch info and file changes)
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{
-		Git:     deps.Git,
-		RepoDir: repoDir,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to get repo status: %w", err)
+	// Sync controls need branch metadata and status counts only. Avoid loading
+	// diff metrics and scanning each untracked file for line counts here.
+	if status == nil || req.Fetch {
+		status, err = readRepoStatusSnapshot(ctx, deps.Git, repoDir)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get repo status: %w", err)
+		}
 	}
 
 	// Populate branch info

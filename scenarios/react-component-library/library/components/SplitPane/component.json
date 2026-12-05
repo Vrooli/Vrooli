@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "manipulation.split-pane",
+  "deprecatedVersions": [
+    "1.1.2",
+    "1.1.4",
+    "1.1.5",
+    "1.1.3",
+    "2.0.0",
+    "2.0.1",
+    "2.0.2",
+    "2.0.3",
+    "2.0.4"
+  ],
+  "description": "The polished resizable-region component with collapse, double-click reset, persistence, keyboard operation, responsive stacking, and coordination between nested panes.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "SplitPane",
+  "draft": "",
+  "evictedVersions": [
+    "1.1.5",
+    "1.1.4",
+    "1.1.3",
+    "1.1.2",
+    "2.0.0",
+    "2.0.1",
+    "2.0.2",
+    "2.0.3",
+    "2.0.4"
+  ],
+  "latest": "2.0.7",
+  "libraryId": "react-component-library:SplitPane",
+  "tags": []
+}

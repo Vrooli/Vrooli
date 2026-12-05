@@ -1,0 +1,354 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "kind": "object",
+        "label": "Reading",
+        "path": "reading"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Empty reason",
+        "path": "emptyReason"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "reading": {
+          "coverage": "NOW",
+          "id": "swarm-runs",
+          "label": "Runs in flight",
+          "observedAt": "2099-01-01T00:00:00.000Z",
+          "sample": null,
+          "source": {
+            "binding": "scenario:swarm-manager",
+            "team": "director-swarm"
+          },
+          "trust": "VALID",
+          "ttlSeconds": 60,
+          "value": 1284
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "solid"
+        },
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "measured"
+        },
+        {
+          "kind": "text",
+          "value": "Runs in flight"
+        },
+        {
+          "kind": "text",
+          "value": "swarm-manager · observed 0s ago"
+        }
+      ],
+      "id": "default",
+      "name": "Measured reading",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "NOW",
+          "id": "swarm-runs",
+          "label": "Runs in flight",
+          "observedAt": "2026-01-01T00:00:00.000Z",
+          "sample": null,
+          "source": {
+            "binding": "scenario:swarm-manager",
+            "team": "director-swarm"
+          },
+          "trust": "CACHED",
+          "trustReason": "connection refused",
+          "ttlSeconds": 60,
+          "value": 1284
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "dimmed"
+        },
+        {
+          "kind": "text",
+          "value": "connection refused"
+        }
+      ],
+      "id": "cached",
+      "name": "Cached reading",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "NOW",
+          "id": "swarm-runs",
+          "label": "Runs in flight",
+          "observedAt": "2099-01-01T00:00:00.000Z",
+          "sample": null,
+          "source": {
+            "binding": "scenario:swarm-manager",
+            "team": "director-swarm"
+          },
+          "trust": "UNTRUSTED",
+          "trustReason": "counter went backwards",
+          "ttlSeconds": 60,
+          "value": 1284
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "solid"
+        },
+        {
+          "kind": "text",
+          "value": "cannot be believed: counter went backwards"
+        }
+      ],
+      "id": "untrusted",
+      "name": "Untrusted reading",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "NOW",
+          "id": "swarm-runs",
+          "label": "Runs in flight",
+          "observedAt": null,
+          "sample": null,
+          "source": {
+            "binding": "scenario:swarm-manager",
+            "team": "director-swarm"
+          },
+          "trust": "UNAVAILABLE",
+          "trustReason": "timed out",
+          "ttlSeconds": 60,
+          "value": null
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "unavailable"
+        },
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "absent"
+        },
+        {
+          "kind": "text",
+          "value": "timed out"
+        }
+      ],
+      "id": "unavailable",
+      "name": "Source not answering",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "IN-REACH",
+          "id": "revenue",
+          "label": "Monthly revenue",
+          "observedAt": null,
+          "sample": {
+            "basis": "hand-authored",
+            "series": [
+              8100,
+              12400
+            ],
+            "value": 12400
+          },
+          "source": {
+            "team": "monetization"
+          },
+          "trust": "UNAVAILABLE",
+          "value": null,
+          "whatIsNeeded": "a revenue surface on the monetization instrument"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "hollow"
+        },
+        {
+          "attribute": "data-provenance",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "sample"
+        },
+        {
+          "kind": "text",
+          "value": "needs a revenue surface on the monetization instrument"
+        }
+      ],
+      "id": "in-reach",
+      "name": "Illustrative, in reach",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "MISSING",
+          "gapOpenDays": 14,
+          "id": "leads",
+          "label": "Qualified leads",
+          "observedAt": null,
+          "owner": "marketing-crew",
+          "sample": {
+            "basis": "hand-authored",
+            "series": [
+              3200,
+              5400
+            ],
+            "value": 5400
+          },
+          "source": {
+            "team": "marketing-crew"
+          },
+          "trust": "UNAVAILABLE",
+          "value": null
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "dotted"
+        },
+        {
+          "kind": "text",
+          "value": "no substrate · marketing-crew · open 14 days"
+        }
+      ],
+      "id": "missing",
+      "name": "Illustrative, missing",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "UNREGISTERED",
+          "id": "future",
+          "label": "Future metric",
+          "observedAt": null,
+          "sample": null,
+          "trust": "UNAVAILABLE",
+          "value": null
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "none"
+        },
+        {
+          "kind": "text",
+          "value": "not registered"
+        }
+      ],
+      "id": "unregistered",
+      "name": "Not registered",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "emptyReason": "Nothing in this room is measured yet.",
+        "reading": null
+      },
+      "expect": [
+        {
+          "attribute": "data-ink",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.hero-readout']",
+          "value": "none"
+        },
+        {
+          "kind": "text",
+          "value": "No measured reading"
+        },
+        {
+          "kind": "text",
+          "value": "Nothing in this room is measured yet."
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing measured",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "reading": {
+          "coverage": "NOW",
+          "id": "swarm-runs",
+          "label": "Runs in flight across every connected workspace, scenario and deployment target that reports to the swarm",
+          "observedAt": "2099-01-01T00:00:00.000Z",
+          "sample": null,
+          "source": {
+            "binding": "scenario:swarm-manager",
+            "team": "director-swarm"
+          },
+          "trust": "UNTRUSTED",
+          "trustReason": "Runs in flight across every connected workspace, scenario and deployment target that reports to the swarm",
+          "ttlSeconds": 60,
+          "value": 1284
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Runs in flight across every connected"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.hero-readout']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "HeroReadout"
+}
