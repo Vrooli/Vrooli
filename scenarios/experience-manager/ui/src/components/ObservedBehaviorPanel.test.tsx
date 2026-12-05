@@ -1,5 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 
@@ -38,6 +40,27 @@ async function bundleWithEnvelopeChange(change: (envelope: Record<string, unknow
   return { ...files, envelope: JSON.stringify(envelope) };
 }
 
+async function bundleWithoutSessions() {
+  const files = await fixtureFiles();
+  const report = JSON.parse(files.report) as Record<string, any>;
+  report.builds = [];
+  report.sessionRefs = [];
+  report.totals.sessions = 0;
+  report.window = { from: null, to: null, sessions: 0 };
+  delete report.reportDigest;
+  const digest = `sha256:${Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(report)))), (part) => part.toString(16).padStart(2, "0")).join("")}`;
+  report.reportDigest = digest;
+  const envelope = JSON.parse(files.envelope) as Record<string, any>;
+  Object.assign(envelope, { state: "absent", build: null, builds: [], sessions: [], window: report.window, reportDigest: digest });
+  const packet = JSON.parse(files.packet) as Record<string, any>;
+  Object.assign(packet, { build: null, sessions: [], window: report.window, reportDigest: digest });
+  const findings = JSON.parse(files.findings) as Record<string, any>;
+  findings.findings.forEach((finding: Record<string, unknown>) => { finding.reportDigest = digest; });
+  const candidates = JSON.parse(files.candidates) as Record<string, any>;
+  candidates.candidates.forEach((candidate: Record<string, unknown>) => { candidate.reportDigest = digest; });
+  return { ...files, report: JSON.stringify(report), envelope: JSON.stringify(envelope), packet: JSON.stringify(packet), findings: JSON.stringify(findings), candidates: JSON.stringify(candidates) };
+}
+
 async function selectBundle(files: Awaited<ReturnType<typeof fixtureFiles>>) {
   await userEvent.type(screen.getByLabelText("Expected build identity"), files.build);
   for (const [label, key] of [["Friction report file", "report"], ["Observed behavior file", "envelope"], ["Advisory findings file", "findings"], ["Correction candidates file", "candidates"], ["Observed packet file", "packet"]] as const) {
@@ -60,10 +83,32 @@ describe("ObservedBehaviorPanel", () => {
     expect(await screen.findByRole("region", { name: "Evaluated advisory evidence" })).toBeInTheDocument();
     expect(screen.getByText("Repeated control")).toBeInTheDocument();
     expect(screen.getByText("medium · advisory only")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent?.includes("Build sha256:build-a") === true && element.textContent.includes("session-1") && element.textContent.includes("report sha256:") )).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Optional observed packet block" })).toBeInTheDocument();
     expect(screen.getByText(/Not a verdict/)).toBeInTheDocument();
     expect(screen.getByText("Correction candidates · review required")).toBeInTheDocument();
     expect(screen.getByText("Repeated action on save.")).toBeInTheDocument();
+  });
+
+  it.skipIf(!process.env.OBS1_REAL_REPORT_DIR)("renders real OBS1 report findings with their session and build references", async () => {
+    const reportDir = process.env.OBS1_REAL_REPORT_DIR!;
+    const read = (name: string) => readFileSync(join(reportDir, name), "utf8");
+    const envelope = JSON.parse(read("observed-behavior.json")) as { build: string };
+    const files = {
+      build: envelope.build,
+      report: read("friction-report.json"),
+      envelope: read("observed-behavior.json"),
+      findings: read("advisory-findings.json"),
+      candidates: read("correction-candidates.json"),
+      packet: read("packet-observed.json"),
+    };
+    renderWithProviders(<ObservedBehaviorPanel scenario="web-console" />);
+    await selectBundle(files);
+    expect(await screen.findByRole("region", { name: "Evaluated advisory evidence" })).toBeInTheDocument();
+    expect(screen.getByText(/Not a verdict/)).toBeInTheDocument();
+    expect(screen.getAllByText(/advisory only/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("note")).toHaveTextContent("Attribution is unknown");
+    expect(screen.getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes(`Build ${envelope.build}`) === true && element.textContent.includes("session reference(s):") && element.textContent.includes("report sha256:")).length).toBeGreaterThan(0);
   });
 
   it("fails closed on a missing build identity", async () => {
@@ -71,6 +116,14 @@ describe("ObservedBehaviorPanel", () => {
     renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
     await selectBundle({ ...files, build: "sha256:other" });
     expect(await screen.findByRole("status")).toHaveTextContent("Not evaluated");
+    expect(screen.queryByRole("region", { name: "Evaluated advisory evidence" })).not.toBeInTheDocument();
+  });
+
+  it("marks a valid report with no sessions as not evaluated", async () => {
+    const files = await bundleWithoutSessions();
+    renderWithProviders(<ObservedBehaviorPanel scenario="demo" />);
+    await selectBundle(files);
+    expect(await screen.findByRole("status")).toHaveTextContent("Not evaluated: Evidence is not evaluated for the expected build.");
     expect(screen.queryByRole("region", { name: "Evaluated advisory evidence" })).not.toBeInTheDocument();
   });
 

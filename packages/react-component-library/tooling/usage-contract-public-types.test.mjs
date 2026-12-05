@@ -44,7 +44,7 @@ test("public version alias applies its versioned collection contract", async () 
   );
   assert.match(
     aliasDeclaration,
-    /ContractedComponent<typeof __rclSource\.BottomNav, "react-component-library:BottomNav@1\.5\.8", "items">/,
+    /ContractedComponent<typeof __rclSource\.BottomNav, "react-component-library:BottomNav@1\.5\.8", "items", "items", true>/,
     "the emitted public alias selects the contract for its own exact version",
   );
   const fixtureRoot = await mkdtemp(
@@ -122,18 +122,54 @@ void [valid, tooMany, propsStillAvailable];
   }
 });
 
+test("collection-only public aliases enforce each declared collection", async () => {
+  const aliasDeclaration = await readFile(
+    join(packageRoot, "dist", "exports", "DataTable", "1.4.10.d.ts"),
+    "utf8",
+  );
+  for (const property of ["rows", "columns", "filters", "rowActions"]) {
+    assert.ok(aliasDeclaration.includes(`"${property}", "collection"`), `${property} gets its collection contract`);
+  }
+  const fixtureRoot = await mkdtemp(join(packageRoot, ".rcl-collection-contract-consumer-"));
+  const fixturePath = join(fixtureRoot, "consumer.tsx");
+  try {
+    await writeFile(fixturePath, `
+import { DataTable } from "@vrooli/react-component-library/DataTable/1.4.10";
+const row = { name: "Alpha" };
+const valid = <DataTable rows={[row]} getRowKey={(item) => item.name} caption="Records" columns={[{ id: "name", header: "Name", accessor: (item) => item.name }]} filters={[{ id: "all", label: "All", predicate: (item) => item.name === "Alpha" }]} rowActions={[{ id: "open", label: "Open", onSelect: (item) => { item.name; } }]} />;
+// @ts-expect-error Collection contracts require the declared filter id and label.
+const invalid = <DataTable rows={[row]} getRowKey={(item) => item.name} caption="Records" columns={[{ id: "name", header: "Name", accessor: (item) => item.name }]} filters={[{ label: "All", predicate: (item) => item.name === "Alpha" }]} rowActions={[{ id: "open", label: "Open", onSelect: (item) => { item.name; } }]} />;
+void [valid, invalid];
+`);
+    const program = ts.createProgram([fixturePath], {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      jsx: ts.JsxEmit.ReactJSX,
+      strict: true,
+      skipLibCheck: true,
+      noEmit: true,
+      baseUrl: packageRoot,
+    });
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    assert.deepEqual(diagnostics.map((item) => ts.flattenDiagnosticMessageText(item.messageText, "\n")), []);
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});
+
 test("coverage-cohort public aliases and generated contract keys retain exact directory identity", async () => {
   const cohort = [
-    { name: "AppShell", version: "2.1.8", draft: "2.1.9-draft.1" },
-    { name: "AsyncBoundary", version: "1.0.12", draft: "1.0.13-draft.1" },
-    { name: "BottomNav", version: "1.5.8", draft: "1.5.9-draft.1" },
-    { name: "List", version: "1.2.0", draft: "1.2.1-draft.1" },
+    { name: "AppShell", version: "2.1.10", contractVersion: "2.1.10" },
+    { name: "AsyncBoundary", version: "1.0.12", contractVersion: "1.0.12" },
+    { name: "BottomNav", version: "1.5.8", contractVersion: "1.5.8" },
+    { name: "List", version: "1.2.2", contractVersion: "1.2.2" },
     {
       name: "AppNotificationSettings",
-      version: "1.0.6",
-      draft: "1.0.7-draft.1",
+      version: "1.0.7",
+      contractVersion: "1.0.7",
     },
-    { name: "page-section", version: "0.1.0", draft: "0.1.1-draft.1" },
+    { name: "page-section", version: "0.1.1", contractVersion: "0.1.1" },
   ];
   for (const { name, version } of cohort) {
     const declaration = await readFile(
@@ -165,10 +201,10 @@ test("coverage-cohort public aliases and generated contract keys retain exact di
     ),
     "utf8",
   );
-  for (const { name, draft } of cohort) {
+  for (const { name, contractVersion } of cohort) {
     assert.ok(
-      generatedLimits.includes(`"react-component-library:${name}@${draft}"`),
-      `${name} active draft contract is generated under its exact directory identity`,
+      generatedLimits.includes(`"react-component-library:${name}@${contractVersion}"`),
+      `${name} active contract is generated under its exact version directory identity`,
     );
   }
 });
@@ -244,7 +280,7 @@ export const BottomNav = (_props: BottomNavProps) => null;
     await writeFile(declarationPath, declaration);
     assert.match(
       declaration,
-      /ContractedComponent<typeof __rclSource\.BottomNav, "react-component-library:BottomNav@1\.5\.8", "items">/,
+      /ContractedComponent<typeof __rclSource\.BottomNav, "react-component-library:BottomNav@1\.5\.8", "items", "items", true>/,
     );
     const generatedLimits = await readFile(
       join(

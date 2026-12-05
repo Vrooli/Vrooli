@@ -2516,6 +2516,18 @@
       "publishedAt": "2026-11-27T09:36:29Z"
     },
     {
+      "libraryId": "react-component-library:CollectionList",
+      "version": "1.3.10",
+      "draftVersion": "1.3.10-draft.1",
+      "publishedAt": "2026-12-04T04:16:13Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionList",
+      "version": "1.3.11",
+      "draftVersion": "1.3.11-draft.1",
+      "publishedAt": "2026-12-04T04:24:48Z"
+    },
+    {
       "libraryId": "react-component-library:CollectionPage",
       "version": "1.0.4",
       "publishedAt": "2026-08-27T00:00:00Z",
@@ -2622,6 +2634,30 @@
       "version": "1.7.6",
       "draftVersion": "1.7.6-draft.1",
       "publishedAt": "2026-12-03T21:45:13Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionPage",
+      "version": "1.7.7",
+      "draftVersion": "1.7.7-draft.1",
+      "publishedAt": "2026-12-04T03:39:06Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionPage",
+      "version": "1.7.7",
+      "draftVersion": "1.7.7-draft.1",
+      "publishedAt": "2026-12-04T03:53:46Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionPage",
+      "version": "1.7.8",
+      "draftVersion": "1.7.8-draft.1",
+      "publishedAt": "2026-12-04T04:17:19Z"
+    },
+    {
+      "libraryId": "react-component-library:CollectionPage",
+      "version": "1.7.9",
+      "draftVersion": "1.7.9-draft.1",
+      "publishedAt": "2026-12-04T04:28:05Z"
     },
     {
       "libraryId": "react-component-library:ColorPicker",

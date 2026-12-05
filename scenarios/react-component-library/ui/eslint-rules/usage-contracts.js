@@ -3,7 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const overlayNames = new Set(["Dialog", "BottomSheet", "FullPageDrawer", "DrawerShell"]);
+const overlayNames = new Set([
+  "Dialog",
+  "BottomSheet",
+  "FullPageDrawer",
+  "DrawerShell",
+  "ResponsiveDialog",
+]);
 const sharedBar = "OverlayActionBar";
 const libraryRoot = path.join(repo, "scenarios/react-component-library/library/components");
 const releasedContracts = new Map();
@@ -233,11 +239,20 @@ const propertyValue = (object, name) =>
           (property.key?.name ?? property.key?.value) === name,
       )?.value
     : undefined;
-const objectAlternatives = (node) => {
+const objectAlternatives = (node, declarations, seen = new Set()) => {
   node = unwrapExpression(node);
   if (node?.type === "ObjectExpression") return [node];
   if (node?.type === "ConditionalExpression")
-    return [...objectAlternatives(node.consequent), ...objectAlternatives(node.alternate)];
+    return [
+      ...objectAlternatives(node.consequent, declarations, new Set(seen)),
+      ...objectAlternatives(node.alternate, declarations, new Set(seen)),
+    ];
+  if (node?.type === "Identifier" && declarations && !seen.has(node.name)) {
+    const declaration = declarations.get(node.name);
+    if (!declaration) return [];
+    seen.add(node.name);
+    return objectAlternatives(declaration, declarations, seen);
+  }
   return [];
 };
 const propertyValues = (object, name) =>
@@ -427,7 +442,7 @@ export default {
       }
       if (contract.itemShape === "component-owned") return;
       for (const [index, action] of actions.entries()) {
-        const alternatives = objectAlternatives(action);
+        const alternatives = objectAlternatives(action, declarations);
         if (alternatives.length === 0) continue;
         const idField =
           contract.stableIdField ??
@@ -520,7 +535,7 @@ export default {
       if (contract.mobileMaximumCount !== undefined) {
         const mobileField = contract.mobileField ?? "mobile";
         const mobileCount = actions.filter((action) => {
-          const alternatives = objectAlternatives(action);
+          const alternatives = objectAlternatives(action, declarations);
           // Unknown expressions remain conservatively phone-visible. Do not
           // let a dynamic item erase itself from the mobile budget.
           return (
@@ -539,7 +554,7 @@ export default {
       }
       const primaryCounts = (array.branches ?? [actions]).map((branch) =>
         branch.reduce((count, action) => {
-          const alternatives = objectAlternatives(action);
+          const alternatives = objectAlternatives(action, declarations);
           return count + Math.max(
             0,
             ...alternatives.map(

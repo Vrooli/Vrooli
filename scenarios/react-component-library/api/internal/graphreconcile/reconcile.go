@@ -20,7 +20,6 @@ import (
 	apicodefacts "github.com/vrooli/api-core/codefacts"
 	"github.com/vrooli/api-core/factgraph"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"github.com/vrooli/vrooli/packages/react-component-library/libspec"
 )
 
@@ -476,15 +475,12 @@ func extractImports(parent context.Context, repoRoot string, sourceImpls, allImp
 // and assetForPath further limits retained edges to those owned implementations.
 func importEdgesByAsset(report *factsv1.CodeFactsReport, assetForPath func(string) string) map[string][]string {
 	imports := map[string][]string{}
-	for _, unit := range factgraph.NewIndex(report).Units() {
+	for _, unit := range factgraph.NewImportIndex(report).Units() {
 		nodePath := map[string]string{}
 		for _, node := range unit.Nodes() {
 			nodePath[node.ID()] = filepath.ToSlash(node.Path())
 		}
 		for _, edge := range unit.Edges() {
-			if edge.Kind() != commonv1.EdgeKind_EDGE_KIND_IMPORT.String() {
-				continue
-			}
 			from := assetForPath(nodePath[edge.From()])
 			to := assetForPath(nodePath[edge.To()])
 			if from != "" && to != "" && from != to {

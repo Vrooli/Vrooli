@@ -4,11 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OverlayActionBar,
   type OverlayActionList,
-} from "../../../library/components/OverlayActionBar/versions/1.0.1/OverlayActionBar";
-import {
-  OverlayActionBar as DraftOverlayActionBar,
-  type OverlayActionList as DraftOverlayActionList,
-} from "../../../library/components/OverlayActionBar/versions/1.0.2-draft.1/OverlayActionBar";
+} from "../../../library/components/OverlayActionBar/versions/1.0.4/OverlayActionBar";
 import { LibraryStringsProvider } from "../../../library/hooks/useLocale/versions/1.1.2/useLocale";
 import {
   fiveGermanOverlayActions,
@@ -67,14 +63,13 @@ describe("OverlayActionBar usage contract", () => {
     );
   });
 
-  it("reports the active draft version in contract warnings", () => {
+  it("reports the published asset version in contract warnings", () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const draftActions = fiveGermanOverlayActions as unknown as DraftOverlayActionList;
-    renderWithProviders(<DraftOverlayActionBar actions={draftActions} />);
+    renderWithProviders(<OverlayActionBar actions={unsafeFiveGermanActions} />);
 
     expect(warning).toHaveBeenCalledWith(
-      expect.stringContaining("react-component-library:OverlayActionBar@1.0.2-draft.1"),
-      expect.objectContaining({ version: "1.0.2-draft.1" }),
+      expect.stringContaining("react-component-library:OverlayActionBar@1.0.4"),
+      expect.objectContaining({ version: "1.0.4" }),
     );
   });
 

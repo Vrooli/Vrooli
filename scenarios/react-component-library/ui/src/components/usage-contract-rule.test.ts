@@ -57,6 +57,22 @@ describe("RCL usage-contract ESLint rule", () => {
     expect(findings).toContain("primaryCount");
   });
 
+  it("flags five long German actions on the drawer call site", () => {
+    const findings = check(`
+      const actions = [
+        { id: "save", label: "Änderungen dauerhaft speichern", onSelect: save, primary: true },
+        { id: "leave", label: "Arbeitsbereich sicher verlassen", onSelect: leave },
+        { id: "reset", label: "Einstellungen zurücksetzen", onSelect: reset },
+        { id: "review", label: "Änderungen zur Überprüfung senden", onSelect: review },
+        { id: "close", label: "Diese Sitzung schließen und verwerfen", onSelect: close },
+      ];
+      const view = <OverlayActionBar actions={actions} />;
+    `);
+    expect(findings).toContain("tooMany");
+    expect(findings).toContain("longLabel");
+    expect(findings).not.toContain("primaryCount");
+  });
+
   it("checks required primary actions independently in each conditional collection branch", () => {
     expect(
       check(`
@@ -76,6 +92,21 @@ describe("RCL usage-contract ESLint rule", () => {
     ).toContain("primaryCount");
   });
 
+  it("resolves conditional item variables inside collection literals", () => {
+    expect(
+      check(`
+        const primary = review
+          ? { id: "apply", label: "Apply", onSelect: apply, primary: true }
+          : { id: "review", label: "Review", onSelect: preview, primary: true };
+        const actions = [
+          primary,
+          { id: "cancel", label: "Cancel", onSelect: cancel },
+        ];
+        const view = <OverlayActionBar actions={actions} />;
+      `),
+    ).toEqual([]);
+  });
+
   it("flags custom overlay footers that rebuild shared action controls", () => {
     const findings = check(`
       function DrawerActions() { return <div><button>Save</button></div>; }
@@ -83,6 +114,25 @@ describe("RCL usage-contract ESLint rule", () => {
     `);
     expect(findings).toContain("customRebuild");
     expect(findings).toContain("rebuild");
+  });
+
+  it("flags raw action buttons passed to ResponsiveDialog's footer wrapper", () => {
+    const findings = check(`
+      const view = <ResponsiveDialog footer={<div><button>Cancel</button></div>} />;
+    `);
+    expect(findings).toContain("rebuild");
+  });
+
+  it("accepts ResponsiveDialog footers composed with the shared action bar", () => {
+    expect(
+      check(`
+        const actions = [
+          { id: "save", label: "Save", onSelect: save, primary: true },
+          { id: "cancel", label: "Cancel", onSelect: cancel },
+        ];
+        const view = <ResponsiveDialog footer={<OverlayActionBar actions={actions} />} />;
+      `),
+    ).toEqual([]);
   });
 
   it("flags shared DialogFooter composition that renders buttons without the action bar", () => {

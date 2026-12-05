@@ -48,18 +48,38 @@ export async function publicContractAliasDeclaration({
     throw error;
   }
   const items = contract.items ?? {};
-  const property = items.property;
-  const hasLimits = Number.isInteger(items.maximumCount) ||
+  const properties = [];
+  const hasItemLimits = Number.isInteger(items.maximumCount) ||
     (Array.isArray(items.requiredFields) && items.requiredFields.length > 0) ||
     typeof items.stableIdField === "string" || typeof items.labelField === "string";
-  if (typeof property !== "string" || !hasLimits) return null;
+  if (typeof items.property === "string" && hasItemLimits) {
+    properties.push({ property: items.property, kind: "items", rebindCallbacks: true });
+  }
+  for (const collection of contract.collections ?? []) {
+    const hasCollectionLimits = Number.isInteger(collection.maximumCount) ||
+      (Array.isArray(collection.requiredFields) && collection.requiredFields.length > 0) ||
+      typeof collection.stableIdField === "string" || typeof collection.labelField === "string";
+    if (typeof collection.property === "string" && hasCollectionLimits) {
+      properties.push({
+        property: collection.property,
+        kind: "collection",
+        rebindCallbacks: typeof collection.identityCallbackProp === "string",
+      });
+    }
+  }
+  // Legacy contracts may flatten one collection onto the root object.
+  if (typeof contract.property === "string" && Number.isInteger(contract.maximumCount)) {
+    properties.push({ property: contract.property, kind: "collection", rebindCallbacks: false });
+  }
+  const uniqueProperties = [...new Map(properties.map((entry) => [entry.property, entry])).values()];
+  if (uniqueProperties.length === 0) return null;
 
   const sourcePath = join(libraryRoot, resolution.source);
   const source = await readFile(sourcePath, "utf8");
   const preferredExport = pascalCase(resolution.name);
   if (!exportedValueNames(source, sourcePath).has(preferredExport)) {
     throw new Error(
-      `${relative(libraryRoot, sourcePath)} has a usage contract for ${property}, but does not export ${preferredExport}; add an explicit public-contract adapter`,
+      `${relative(libraryRoot, sourcePath)} has a usage contract for ${uniqueProperties.map(({ property }) => property).join(", ")}, but does not export ${preferredExport}; add an explicit public-contract adapter`,
     );
   }
 
@@ -72,11 +92,18 @@ export async function publicContractAliasDeclaration({
   const contractId = `${componentId}@${resolution.version}`;
   const declarationSourceSpecifier = sourceSpecifier.replace(/\.js$/, "");
 
+  const orderedProperties = [...uniqueProperties].sort(
+    (left, right) => Number(right.rebindCallbacks) - Number(left.rebindCallbacks),
+  );
+  const wrapped = orderedProperties.reduceRight(
+    (component, { property, kind, rebindCallbacks }) => `ContractedComponent<${component}, ${JSON.stringify(contractId)}, ${JSON.stringify(property)}, ${JSON.stringify(kind)}, ${rebindCallbacks}>`,
+    `typeof __rclSource.${preferredExport}`,
+  );
   return [
     `export * from "${declarationSourceSpecifier}";`,
     `import * as __rclSource from "${declarationSourceSpecifier}";`,
     `import type { ContractedComponent } from "${helperSpecifier}";`,
-    `export declare const ${preferredExport}: ContractedComponent<typeof __rclSource.${preferredExport}, ${JSON.stringify(contractId)}, ${JSON.stringify(property)}>;`,
+    `export declare const ${preferredExport}: ${wrapped};`,
     "",
   ].join("\n");
 }

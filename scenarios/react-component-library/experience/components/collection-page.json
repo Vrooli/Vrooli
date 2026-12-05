@@ -6,7 +6,7 @@
     "id": "collection-page",
     "title": "CollectionPage",
     "purpose": "Browse a collection and act on its selected detail without losing navigation context.",
-    "storyRef": "../../library/components/CollectionPage/versions/1.7.6/story.json"
+    "storyRef": "../../library/components/CollectionPage/versions/1.7.9/story.json"
   },
   "states": [
     {

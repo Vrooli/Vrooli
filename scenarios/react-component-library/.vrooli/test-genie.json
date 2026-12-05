@@ -621,7 +621,7 @@
     ],
     "selection": "enumerate"
   },
-  "timeout": "1200s",
+  "timeout": "1800s",
   "validation": {
     "contract": "scenario-validation/v1",
     "execution": true

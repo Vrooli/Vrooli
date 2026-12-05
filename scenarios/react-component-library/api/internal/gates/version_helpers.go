@@ -207,12 +207,18 @@ func hasBrowserAccessOutsideEffects(text string) bool {
 func effectCallbackRanges(text string) [][2]int {
 	var ranges [][2]int
 	for offset := 0; offset < len(text); {
-		match := strings.Index(text[offset:], "useEffect")
+		name := "useEffect"
+		match := strings.Index(text[offset:], name)
+		layoutMatch := strings.Index(text[offset:], "useLayoutEffect")
+		if layoutMatch >= 0 && (match < 0 || layoutMatch < match) {
+			name = "useLayoutEffect"
+			match = layoutMatch
+		}
 		if match < 0 {
 			break
 		}
 		start := offset + match
-		after := start + len("useEffect")
+		after := start + len(name)
 		if after < len(text) && isIdentifierPart(text[after]) {
 			offset = after
 			continue

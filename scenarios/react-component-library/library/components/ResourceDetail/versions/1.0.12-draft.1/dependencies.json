@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "libraryId": "react-component-library:ResourceDetail",
   "version": "1.0.12-draft.1",
-  "resolvedAt": "2026-11-27T08:12:23.529Z",
+  "resolvedAt": "2026-12-04T04:11:39.054Z",
   "dependencies": [
     {
       "libraryId": "react-component-library:AsyncBoundary",
@@ -13,7 +13,7 @@
     {
       "libraryId": "react-component-library:AuditTrail",
       "major": 1,
-      "observed": "1.0.9",
+      "observed": "1.0.10",
       "rank": 4
     },
     {
@@ -31,7 +31,7 @@
     {
       "libraryId": "react-component-library:PageHeader",
       "major": 2,
-      "observed": "2.0.2",
+      "observed": "2.0.3",
       "rank": 4
     },
     {

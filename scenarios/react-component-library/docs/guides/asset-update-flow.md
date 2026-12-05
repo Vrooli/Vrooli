@@ -51,7 +51,7 @@ Use a version-local story that renders the real component with representative pr
 
 A `layout` expectation selects the outer element with `selector`. Set `contentSelector` to a descendant and use `centered` to compare the opposing insets on both axes (2px tolerance), or `minInset` to set a floor on all four edges. Set `ellipsized` on a separate expectation that selects the text element. It verifies the computed single-line ellipsis styles and that the text is wider than its rendered box. These checks use the shared preview evaluator and require a real browser.
 
-The canonical experience file records portable claims. Its `storyRef` selects an exact specimen version for reconciliation. Update that reference as part of promoting the experience proof to a new release. Major Button imports follow the supported major version while exact imports need a version change to pick up a release.
+The canonical experience file records portable claims. Its `storyRef` selects an exact specimen version for reconciliation. Update that reference as part of promoting the experience proof to a new release. Before advancing CollectionPage's reference, retain the prior file at `experience/components/history/collection-page/<version>.json` so running consumers of that release keep their contract. Experience Manager reports a missing version as unverified. Major Button imports follow the supported major version while exact imports need a version change to pick up a release.
 
 ### Review Button in context
 

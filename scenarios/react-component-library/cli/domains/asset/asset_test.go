@@ -3,6 +3,7 @@ package asset
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,7 +50,8 @@ func TestBuildDerivedCatalogPropagatesCommandFailure(t *testing.T) {
 	t.Setenv("PATH", bin)
 	root := filepath.Join(t.TempDir(), "scenarios", "react-component-library")
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "..", "..", "packages", "react-component-library"), 0o700))
-	err := buildDerivedCatalog(root)
+	writeImplementation(t, root, "One", "asset.one")
+	err := buildDerivedCatalog(root, "asset.one")
 	require.Error(t, err)
 	var exitErr *exec.ExitError
 	require.ErrorAs(t, err, &exitErr)
@@ -60,7 +62,8 @@ func TestBuildDerivedCatalogReportsMissingExecutable(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	root := filepath.Join(t.TempDir(), "scenarios", "react-component-library")
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "..", "..", "packages", "react-component-library"), 0o700))
-	err := buildDerivedCatalog(root)
+	writeImplementation(t, root, "One", "asset.one")
+	err := buildDerivedCatalog(root, "asset.one")
 	require.Error(t, err)
 	require.True(t, errors.Is(err, exec.ErrNotFound))
 }
@@ -181,7 +184,7 @@ func TestRecordCheckAssetStopsAtEachFailedStep(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			catalog := &assetCatalogStub{checkResp: tc.checkResp, checkErr: tc.checkErr, recordResp: tc.recordResp, recordErr: tc.recordErr}
-			h := &handlers{catalog: catalog, buildCatalog: func(string) error { return tc.buildErr }}
+			h := &handlers{catalog: catalog, buildCatalog: func(string, string) error { return tc.buildErr }}
 			err := h.recordCheckAsset("asset.one", t.TempDir(), false)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), tc.want)
@@ -191,7 +194,7 @@ func TestRecordCheckAssetStopsAtEachFailedStep(t *testing.T) {
 
 func TestRecordCheckAssetRendersJSONAfterSuccessfulWrite(t *testing.T) {
 	catalog := &assetCatalogStub{recordResp: &catalogv1.RunGateResponse{EvidenceRowsWritten: 3}, checkResp: &catalogv1.CheckAssetResponse{AssetId: "asset.one", Verdict: "PUBLISHABLE"}}
-	h := &handlers{catalog: catalog, buildCatalog: func(string) error { return nil }}
+	h := &handlers{catalog: catalog, buildCatalog: func(string, string) error { return nil }}
 	require.NoError(t, h.recordCheckAsset("asset.one", t.TempDir(), true))
 	require.Equal(t, 1, catalog.recordCalls)
 	require.Equal(t, 1, catalog.checkCalls)
@@ -206,7 +209,7 @@ func TestRecordCheckRefreshesAndPersistsEvidence(t *testing.T) {
 	generated := filepath.Join(root, "generated", "component-manifest.json")
 	h := &handlers{
 		catalog: &recordingCatalog{store: store, ctx: ctx, t: t},
-		buildCatalog: func(_ string) error {
+		buildCatalog: func(_, _ string) error {
 			if err := os.MkdirAll(filepath.Dir(generated), 0o700); err != nil {
 				return err
 			}
@@ -223,4 +226,41 @@ func TestRecordCheckRefreshesAndPersistsEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Equal(t, "types", rows[0].Gate)
+}
+
+func writeImplementation(t *testing.T, root, name, id string) {
+	t.Helper()
+	dir := filepath.Join(root, "library", "components", name)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "component.json"), []byte(`{"catalogId":"`+id+`","libraryId":"react-component-library:`+name+`"}`), 0o600))
+}
+
+func TestBuildDerivedCatalogScopesRefreshToRequestedAsset(t *testing.T) {
+	bin := t.TempDir()
+	args := filepath.Join(bin, "args")
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "node"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RCL_TEST_ARGS\"\nprintf 'generator output\\n'\n"), 0o700))
+	t.Setenv("PATH", bin)
+	t.Setenv("RCL_TEST_ARGS", args)
+	root := filepath.Join(t.TempDir(), "scenarios", "react-component-library")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "..", "..", "packages", "react-component-library"), 0o700))
+	writeImplementation(t, root, "One", "asset.one")
+	writeImplementation(t, root, "Other", "asset.other")
+	readStdout, writeStdout, err := os.Pipe()
+	require.NoError(t, err)
+	previousStdout := os.Stdout
+	os.Stdout = writeStdout
+	buildErr := buildDerivedCatalog(root, "asset.one")
+	os.Stdout = previousStdout
+	require.NoError(t, writeStdout.Close())
+	output, err := io.ReadAll(readStdout)
+	require.NoError(t, err)
+	require.NoError(t, readStdout.Close())
+	require.NoError(t, buildErr)
+	require.Empty(t, output, "generator output must not corrupt the JSON verdict")
+	got, err := os.ReadFile(args)
+	require.NoError(t, err)
+	require.Equal(t, "tooling/catalog-build.mjs\n--asset\nOne\n--releases\n", string(got))
+	require.ErrorContains(t, buildDerivedCatalog(root, "asset.missing"), "no library implementation")
+	writeImplementation(t, root, "Duplicate", "asset.one")
+	require.ErrorContains(t, buildDerivedCatalog(root, "asset.one"), "multiple implementations")
 }

@@ -18,12 +18,21 @@ const reactScenarioRoots = () => fs.readdirSync(path.join(repo, "scenarios"), { 
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .filter((name) => {
+    // Hidden scenario copies are temporary work directories, not registered
+    // consumers. They may carry a UI package but must not affect the fleet or
+    // its ratchet denominator.
+    if (name.startsWith(".")) return false;
     const uiRoot = path.join(repo, "scenarios", name, "ui");
     const packagePath = path.join(uiRoot, "package.json");
     if (!fs.existsSync(path.join(uiRoot, "src")) || !fs.existsSync(packagePath)) return false;
     try {
       const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
-      return Boolean(pkg.dependencies?.react || pkg.devDependencies?.react || pkg.peerDependencies?.react);
+      const dependencies = {
+        ...pkg.dependencies,
+        ...pkg.devDependencies,
+        ...pkg.peerDependencies,
+      };
+      return Boolean(dependencies.react && dependencies["react-dom"]);
     } catch { return false; }
   })
   .sort()

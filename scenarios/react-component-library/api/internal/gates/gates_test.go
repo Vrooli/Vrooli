@@ -969,6 +969,15 @@ func TestLifecycleGateRejectsRenderTimeBrowserAccess(t *testing.T) {
 	}
 }
 
+func TestLifecycleRecognizesLayoutEffectWithoutHidingRenderAccess(t *testing.T) {
+	if hasBrowserAccessOutsideEffects(`function Example() { useLayoutEffect(() => { document.body.focus(); }, []); return null; }`) {
+		t.Fatal("layout effects do not run during server rendering")
+	}
+	if !hasBrowserAccessOutsideEffects(`function Example() { useLayoutEffect(() => { document.body.focus(); }, []); return document.title; }`) {
+		t.Fatal("render-time access must still be reported")
+	}
+}
+
 func TestLifecycleGateAcceptsDocumentGuard(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "scenarios", "react-component-library", "library", "hooks", "useLocale", "versions", "1.0.0")

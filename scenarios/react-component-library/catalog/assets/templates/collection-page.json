@@ -19,12 +19,7 @@
     "kits": ["vrooli-default", "switchboard-console"]
   },
   "dependencies": {
-    "requires": [
-      { "asset": "navigation.page", "reason": "Route boundary, metadata, responsive gutters, and focus placement belong to the shared page." },
-      { "asset": "navigation.page-header", "reason": "Title, context, and actions use the shared page-header contract when the adopting scenario composes one." },
-      { "asset": "hooks.use-collection", "reason": "Collection selection and keyed interaction remain data-source-owned." },
-      { "asset": "feedback.async-boundary", "reason": "Loading, stale, empty, partial-error, fatal-error, and offline states are explicit template states." }
-    ]
+    "requires": []
   },
   "expects": [
     { "capability": "router-adapter" },

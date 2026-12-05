@@ -15,13 +15,14 @@ import (
 	catalogconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/catalog/catalog_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"react-component-library/cli/internal/scenariopath"
+	"react-component-library/internal/catalogcoverage"
 )
 
 const GroupName = "asset"
 
 type handlers struct {
 	catalog      catalogClient
-	buildCatalog func(string) error
+	buildCatalog func(string, string) error
 }
 
 type catalogClient interface {
@@ -109,7 +110,7 @@ func (h *handlers) recordCheckAsset(assetID, root string, jsonOutput bool) error
 	if build == nil {
 		build = buildDerivedCatalog
 	}
-	if err := build(root); err != nil {
+	if err := build(root, assetID); err != nil {
 		return exitError{code: 2, message: fmt.Sprintf("refresh derived catalog files: %v", err)}
 	}
 	resp, err := h.catalog.RecordGate(context.Background(), connect.NewRequest(&catalogv1.RunGateRequest{All: true, AssetId: assetID}))
@@ -145,10 +146,28 @@ func (h *handlers) recordCheckAsset(assetID, root string, jsonOutput bool) error
 	return exitError{code: 1, message: fmt.Sprintf("asset %s: %s", assetID, checked.Msg.GetVerdict())}
 }
 
-func buildDerivedCatalog(root string) error {
-	cmd := exec.CommandContext(context.Background(), "node", "tooling/catalog-build.mjs")
+func buildDerivedCatalog(root, assetID string) error {
+	implementations, err := catalogcoverage.LoadImplementations(filepath.Join(root, "library"))
+	if err != nil {
+		return err
+	}
+	var name string
+	for _, implementation := range implementations {
+		if implementation.CatalogID != assetID && implementation.LibraryID != assetID && implementation.Name != assetID {
+			continue
+		}
+		if name != "" {
+			return fmt.Errorf("asset %q has multiple implementations; cannot scope catalog refresh", assetID)
+		}
+		name = implementation.Name
+	}
+	if name == "" {
+		return fmt.Errorf("asset %q has no library implementation; cannot scope catalog refresh", assetID)
+	}
+	cmd := exec.CommandContext(context.Background(), "node", "tooling/catalog-build.mjs", "--asset", name, "--releases")
 	cmd.Dir = filepath.Join(root, "..", "..", "packages", "react-component-library")
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	// The command's stdout is reserved for the final verdict, including JSON.
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	return cmd.Run()
 }
 
