@@ -81,6 +81,16 @@ func WriteOwnedFileAtomic(path string, data []byte, perm os.FileMode) error {
 	})
 }
 
+// WriteOwnedFileAtomicLocked publishes into an existing directory. The caller
+// must hold the same cross-process lock as every other writer of this path.
+// It is suitable for a file domain that already owns its serialization.
+func WriteOwnedFileAtomicLocked(path string, data []byte, perm os.FileMode) error {
+	return publishOwnedFile(path, perm, func(dst io.Writer) error {
+		_, err := io.Copy(dst, bytes.NewReader(data))
+		return err
+	})
+}
+
 func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Writer) error) error {
 	if path == "" {
 		return fmt.Errorf("config: empty file path")
@@ -93,6 +103,10 @@ func writeOwnedFileAtomicStream(path string, perm os.FileMode, write func(io.Wri
 		return err
 	}
 	defer release()
+	return publishOwnedFile(path, perm, write)
+}
+
+func publishOwnedFile(path string, perm os.FileMode, write func(io.Writer) error) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".vrooli-owned-*")
 	if err != nil {
 		return err

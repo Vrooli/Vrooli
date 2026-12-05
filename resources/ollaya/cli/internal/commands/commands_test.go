@@ -755,3 +755,24 @@ func TestModelStoreSampleToleratesEntriesThatVanishMidWalk(t *testing.T) {
 		t.Fatal("a missing store root must still be an error")
 	}
 }
+
+func TestPullPlanDoesNotContactManagedOwner(t *testing.T) {
+	h, stdout, _ := handlers(t, nil, "")
+	h.PrepareModelPull = func(context.Context) (string, *upstream.Client, func(context.Context) error, func(), error) {
+		t.Fatal("pull plan contacted the managed owner")
+		return "", nil, nil, nil, nil
+	}
+	if err := h.PullModels([]string{"--model", "snap:2b-q4_k_m", "--plan", "--json"}); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Pins map[string]string `json:"pinned_models"`
+		Peak int64             `json:"cold_store_peak_bytes"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Peak != 2018772591 || result.Pins["snap:2b-q4_k_m"] != "a19db7952873b56351a1a1e820fa571c65a8f50b4e9862addbf0dda063661036" {
+		t.Fatalf("unexpected cold-store plan: %+v", result)
+	}
+}

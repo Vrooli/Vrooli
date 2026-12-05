@@ -222,7 +222,7 @@ func TestManagedServiceRestartPreservesServingProcessWhenCandidateCannotBeVerifi
 		t.Fatal(err)
 	}
 	sum := fmt.Sprintf("%x", sha256.Sum256(body))
-	for _, failure := range []string{"installed checksum", "acquired checksum"} {
+	for _, failure := range []string{"installed checksum", "acquired checksum", "directory adapter checksum", "missing data group"} {
 		t.Run(failure, func(t *testing.T) {
 			root := t.TempDir()
 			t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", filepath.Join(root, "runtime"))
@@ -269,6 +269,37 @@ func TestManagedServiceRestartPreservesServingProcessWhenCandidateCannotBeVerifi
 			candidate.ManagedService = &service
 			candidate.ManagedService.Artifact.Version = "2.0.0"
 			candidate.ManagedService.Artifact.SHA256 = strings.Repeat("a", 64)
+			if failure == "missing data group" {
+				candidate.ManagedService.Artifact = manifest.ManagedService.Artifact
+				candidate.ManagedService.MinimumDataGroups = 1
+				candidate.ManagedService.DataArtifacts = []resourcedeployment.ManagedServiceDataArtifact{{
+					Name: "model", Path: "models/weights.bin", Group: "model", AcquisitionMode: "on-demand",
+				}}
+			}
+			if failure == "directory adapter checksum" {
+				tree := filepath.Join(resourceRoot, "candidate")
+				if err := os.Mkdir(tree, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(tree, "service"), body, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				adapter := filepath.Join(tree, "server.py")
+				if err := os.WriteFile(adapter, []byte("declared adapter"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				treeDigest, err := binaryfetch.TreeDigest(tree)
+				if err != nil {
+					t.Fatal(err)
+				}
+				candidate.ManagedService.Artifact.Path = "bin/candidate"
+				candidate.ManagedService.Artifact.Layout = "dir"
+				candidate.ManagedService.Artifact.EntryPath = "service"
+				candidate.ManagedService.Artifact.SHA256 = treeDigest
+				if err := os.WriteFile(adapter, []byte("changed adapter"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if failure == "acquired checksum" {
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("invalid candidate")) }))
 				defer server.Close()
@@ -276,6 +307,10 @@ func TestManagedServiceRestartPreservesServingProcessWhenCandidateCannotBeVerifi
 			}
 			if err := driver.Run(ctx, controller, item, candidate, "restart", nil, io.Discard, io.Discard); err == nil {
 				t.Fatal("unverified candidate restarted successfully")
+			} else if failure == "directory adapter checksum" && !strings.Contains(err.Error(), "checksum mismatch") {
+				t.Fatalf("directory candidate refused for an unexpected reason: %v", err)
+			} else if failure == "missing data group" && !strings.Contains(err.Error(), "requires 1 acquired data group(s), found 0") {
+				t.Fatalf("missing model group refused for an unexpected reason: %v", err)
 			}
 			after, running, err := supervisor.Status()
 			if err != nil || !running || after.PID != before.PID || after.InstanceID != before.InstanceID || after.ArtifactSHA256 != before.ArtifactSHA256 {

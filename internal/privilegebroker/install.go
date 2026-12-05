@@ -210,6 +210,9 @@ After=network.target user@%d.service
 Type=simple
 User=root
 Environment=LC_ALL=C TMPDIR=/run/vrooli
+# Provision UFW's one writable lock in the host namespace before mounting the
+# broker sandbox. /run is fresh after reboot, so this belongs to unit startup.
+ExecStartPre=+/usr/bin/touch -- /run/ufw.lock
 ExecStart=%s __privilege-broker serve --socket %s --allowed-uid %d --socket-gid %d --audit-path %s%s
 Restart=on-failure
 RestartSec=2s
@@ -228,10 +231,9 @@ PrivateTmp=false
 ReadOnlyPaths=/tmp /var/tmp
 ProtectHome=false
 ProtectSystem=strict
-# UFW creates this lock even for read-only status requests, and writes its
-# managed rules below /etc/ufw. The lock does not exist until UFW is used, so
-# its path must be optional or systemd refuses to start the broker.
-ReadWritePaths=/run/vrooli -/run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission
+# UFW opens the precreated lock for write even during a read-only status
+# request. Keep the exception scoped to the file and managed rule storage.
+ReadWritePaths=/run/vrooli /run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission
 
 [Install]
 WantedBy=multi-user.target

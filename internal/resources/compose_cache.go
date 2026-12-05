@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,7 +21,7 @@ import (
 // wrapper edit leaves unchanged runtime/wheel parts reusable; changing the
 // owner recipe invalidates them without a second hand-maintained version pin.
 //
-//go:embed managed_service_acquisition.go
+//go:embed managed_compose_recipe.go
 var composeRecipe []byte
 
 type (
@@ -39,12 +40,32 @@ func WithOfflineCompose(ctx context.Context) context.Context {
 }
 
 func composeManagedServiceArtifactWithCache(ctx context.Context, name string, target binaryfetch.AcquisitionTarget, resourceRoot, artifactRoot string) error {
+	if admitted, _ := ctx.Value(admittedArtifactStageKey{}).(bool); admitted {
+		// The gateway reserves bulk disk space beside the installed artifact.
+		// Compose there directly so an independently mounted cache stays metadata-only.
+		if _, err := binaryfetch.PlanCompositionCapacity(target.Compose); err != nil {
+			return err
+		}
+		return composeManagedServiceArtifact(ctx, target, resourceRoot, artifactRoot)
+	}
 	paths, err := resourceStoragePaths(name)
 	if err != nil {
 		return err
 	}
+	lockRoot := filepath.Join(paths.StateDir, "compose-locks")
+	unlock, err := acquireComposeCacheOwnerLock(ctx, lockRoot)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	offline, _ := ctx.Value(offlineComposeKey{}).(bool)
-	return composeManagedServiceArtifactCached(ctx, target, resourceRoot, artifactRoot, &composeStepCache{root: filepath.Join(paths.CacheDir, "compose"), resource: name, offline: offline, lockRoot: filepath.Join(paths.StateDir, "compose-locks")})
+	return composeManagedServiceArtifactCached(ctx, target, resourceRoot, artifactRoot, &composeStepCache{root: filepath.Join(paths.CacheDir, "compose"), resource: name, offline: offline, lockRoot: lockRoot})
+}
+
+func acquireComposeCacheOwnerLock(ctx context.Context, lockRoot string) (func(), error) {
+	return artifactlock.AcquireWithPathContext(ctx, "compose-owner:"+lockRoot, func(string) (string, error) {
+		return filepath.Join(lockRoot, "owner.lock"), nil
+	})
 }
 
 func (cache composeStepCache) key(step binaryfetch.ComposeStep, resourceRoot string) (resourcedeployment.ArtifactCacheKey, error) {
@@ -123,6 +144,7 @@ type ComposePartPreview struct {
 	Kind                  string `json:"kind"`
 	CacheState            string `json:"cache_state"`
 	SourceIdentity        string `json:"source_identity"`
+	ArchiveDownloadBytes  *int64 `json:"archive_download_bytes,omitempty"`
 	NetworkBytes          *int64 `json:"network_bytes"`
 	NetworkCapEnforceable bool   `json:"network_cap_enforceable"`
 	// The network bound is conditional on offline execution. An online caller
@@ -152,6 +174,11 @@ func PreviewComposeCache(ctx context.Context, name string, target binaryfetch.Ac
 			return nil, err
 		}
 		preview := ComposePartPreview{Role: step.Role, Kind: step.Kind, CacheState: "miss", SourceIdentity: key.SourceIdentity, NetworkBoundMode: "offline"}
+		// This is the expected identity-encoded payload on an online miss.
+		// It excludes transport overhead and is distinct from offline bytes.
+		if step.Kind == "url" && step.DownloadBytes > 0 {
+			preview.ArchiveDownloadBytes = &step.DownloadBytes
+		}
 		if hit {
 			zero := int64(0)
 			preview.CacheState = "hit"
@@ -161,4 +188,88 @@ func PreviewComposeCache(ctx context.Context, name string, target binaryfetch.Ac
 		previews = append(previews, preview)
 	}
 	return previews, nil
+}
+
+func (c *Controller) manageComposeDuplicates(ctx context.Context, manifest ResourceManifest, apply bool) ([]resourcedeployment.DuplicateCachedTree, int64, error) {
+	if manifest.ManagedService.Acquisition.Kind != "composed" {
+		return nil, 0, nil
+	}
+	target, _, err := c.managedServiceAcquisitionTargetWithFacts(ctx, manifest)
+	if err != nil || target.Unsupported != "" {
+		return nil, 0, err
+	}
+	paths, err := resourceStoragePaths(manifest.Name)
+	if err != nil {
+		return nil, 0, err
+	}
+	cache := composeStepCache{root: filepath.Join(paths.CacheDir, "compose"), resource: manifest.Name, lockRoot: filepath.Join(paths.StateDir, "compose-locks")}
+	var keys []resourcedeployment.ArtifactCacheKey
+	for _, step := range target.Compose {
+		if step.Kind != "url" && step.Kind != "python-wheels" {
+			continue
+		}
+		key, err := cache.key(step, filepath.Join(c.Root, "resources", manifest.Name))
+		if err != nil {
+			return nil, 0, err
+		}
+		keys = append(keys, key)
+	}
+	unlock, err := acquireComposeCacheOwnerLock(ctx, cache.lockRoot)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer unlock()
+	duplicates, err := resourcedeployment.PreviewDuplicateCachedTrees(ctx, cache.root, keys)
+	if err != nil {
+		return nil, 0, err
+	}
+	uses := map[artifactInode]*artifactFileUse{}
+	if !apply {
+		for _, duplicate := range duplicates {
+			artifactTreeUsage(duplicate.Path, uses)
+		}
+		return duplicates, reclaimableArtifactBytes(uses), nil
+	}
+	var removed []resourcedeployment.DuplicateCachedTree
+	for _, duplicate := range duplicates {
+		if err := cache.removeDuplicate(ctx, duplicate, uses); err != nil {
+			return removed, reclaimableArtifactBytes(uses), err
+		}
+		removed = append(removed, duplicate)
+	}
+	return removed, reclaimableArtifactBytes(uses), nil
+}
+
+func (cache composeStepCache) removeDuplicate(ctx context.Context, duplicate resourcedeployment.DuplicateCachedTree, removedUses map[artifactInode]*artifactFileUse) error {
+	for _, key := range []resourcedeployment.ArtifactCacheKey{duplicate.ActiveKey, duplicate.Key} {
+		if digest, err := hex.DecodeString(key.SourceIdentity); err != nil || len(digest) != sha256.Size {
+			return fmt.Errorf("invalid compose cache source identity")
+		}
+		unlock, err := artifactlock.AcquireWithPathContext(ctx, "compose-"+key.SourceIdentity, func(string) (string, error) {
+			return filepath.Join(cache.lockRoot, key.SourceIdentity+".lock"), nil
+		})
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	if !resourcedeployment.VerifyDuplicateCachedTree(ctx, cache.root, duplicate) {
+		return fmt.Errorf("compose cache duplicate changed before removal: %s", duplicate.Path)
+	}
+	uses := map[artifactInode]*artifactFileUse{}
+	artifactTreeUsage(duplicate.Path, uses)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(duplicate.Path); err != nil {
+		return err
+	}
+	for inode, use := range uses {
+		if previous := removedUses[inode]; previous != nil {
+			previous.found += use.found
+		} else {
+			removedUses[inode] = use
+		}
+	}
+	return nil
 }

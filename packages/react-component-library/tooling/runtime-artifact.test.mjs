@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -95,6 +95,23 @@ test("retention never removes the current or rollback artifact", async () => {
   assert.equal((await store.verify(ids[0])).valid, false);
 });
 
+test("retention dry run reports removals without deleting them", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rcl-artifacts-"));
+  const store = new ArtifactStore(root);
+  const ids = [];
+  for (const letter of ["a", "b", "c"]) {
+    ids.push((await store.publish(await candidateRoot(), {
+      sourceDigest: digest(letter),
+      packageLockDigest: digest(letter),
+      toolchainDigest: digest(letter),
+    })).id);
+  }
+  const preview = await store.prune(1, { dryRun: true });
+  assert.ok(preview.dryRun);
+  assert.ok(preview.removed.includes(ids[0]));
+  assert.equal((await store.verify(ids[0])).valid, true, "dry run keeps the artifact");
+});
+
 test("publication interruption leaves the previous current pointer intact", async () => {
   const root = await mkdtemp(join(tmpdir(), "rcl-artifacts-"));
   const store = new ArtifactStore(root);
@@ -177,11 +194,16 @@ test("a build waiting on a held store lock fails with a clear, attributable erro
     return true;
   });
 
-  // A holder that died without releasing the lock.
-  await writeFile(join(root, ".lock"), "2147483646\n");
-  await assert.rejects(store.withLock(async () => "never"), /held by pid 2147483646 \(not running: the lock is stale, remove .*\.lock\)/);
-
   // Released: the next build proceeds.
   await rm(join(root, ".lock"));
   assert.equal(await store.withLock(async () => "ran"), "ran");
+});
+
+test("a lock left by a holder that died is reclaimed instead of blocking every later build", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rcl-artifacts-stale-lock-"));
+  const store = new ArtifactStore(root, { lockTimeoutMs: 150 });
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, ".lock"), "2147483646\n");
+  assert.equal(await store.withLock(async () => "ran"), "ran");
+  assert.deepEqual((await readdir(root)).filter((name) => name.startsWith(".lock")), []);
 });

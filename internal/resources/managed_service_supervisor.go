@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"debug/elf"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,6 +67,7 @@ type ManagedServiceState struct {
 	Incarnation             string                       `json:"incarnation,omitempty"`
 	ArtifactPath            string                       `json:"artifact_path"`
 	ArtifactSHA256          string                       `json:"artifact_sha256"`
+	EntryExecutableSHA256   string                       `json:"entry_executable_sha256,omitempty"`
 	ArtifactVersion         string                       `json:"artifact_version"`
 	PreviousArtifactSHA256  string                       `json:"previous_artifact_sha256,omitempty"`
 	PreviousArtifactVersion string                       `json:"previous_artifact_version,omitempty"`
@@ -258,6 +260,19 @@ func (s *ManagedServiceSupervisor) startContextWithLauncher(ctx context.Context,
 	if running {
 		return existing, nil
 	}
+	var entryDigest string
+	if runtime.GOOS == "linux" && strings.EqualFold(strings.TrimSpace(artifact.Layout), "dir") &&
+		launcherPath == launchPath && strings.TrimSpace(managedServiceEnvValues(env)["VROOLI_MANAGED_SERVICE_RUN_AS_USER"]) == "" {
+		// With a script entry, /proc/PID/exe refers to the interpreter rather
+		// than the entry file. Only native ELF entries support this proof.
+		if executable, elfErr := elf.Open(launchPath); elfErr == nil {
+			_ = executable.Close()
+			entryDigest, err = binaryfetch.FileDigestContext(ctx, launchPath)
+			if err != nil {
+				return ManagedServiceState{}, fmt.Errorf("fingerprint managed-service directory entry: %w", err)
+			}
+		}
+	}
 	if existing.InitialLaunch != nil {
 		if err := s.stopManagedInitialServing(ctx, existing); err != nil {
 			return ManagedServiceState{}, err
@@ -352,6 +367,16 @@ func (s *ManagedServiceSupervisor) startContextWithLauncher(ctx context.Context,
 		abandon()
 		return ManagedServiceState{}, fmt.Errorf("execute held managed-service artifact: %w", err)
 	}
+	if entryDigest != "" {
+		if err := awaitManagedServiceDirectoryEntry(ctx, cmd.Process.Pid, incarnation, launchPath, entryDigest); err != nil {
+			abandon()
+			return ManagedServiceState{}, err
+		}
+		if err := artifact.VerifyFileContext(ctx, artifactPath); err != nil {
+			abandon()
+			return ManagedServiceState{}, fmt.Errorf("verify directory runtime after launch: %w", err)
+		}
+	}
 	instanceID := existing.InstanceID
 	if instanceID == "" {
 		instanceID, err = newManagedServiceInstanceID()
@@ -376,6 +401,7 @@ func (s *ManagedServiceSupervisor) startContextWithLauncher(ctx context.Context,
 		Incarnation:             incarnation,
 		ArtifactPath:            artifactPath,
 		ArtifactSHA256:          artifactDigest,
+		EntryExecutableSHA256:   entryDigest,
 		ArtifactVersion:         artifact.Version,
 		PreviousArtifactSHA256:  existing.ArtifactSHA256,
 		PreviousArtifactVersion: existing.ArtifactVersion,

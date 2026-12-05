@@ -59,11 +59,12 @@ func (s *setupSessionStub) InstallPrivilegeBroker(_ context.Context, root string
 	return SetupStatus{Available: true, Supported: true, Capabilities: capabilities()}, nil
 }
 
-func TestSystemdUnitRunsOnlyInternalBrokerWithExplicitCallerIdentity(t *testing.T) {
+func TestSystemdUnitPinsBrokerInvocationAndWritePaths(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	unit := systemdUnit("/usr/local/lib/vrooli/vrooli-privilege-broker", 1000, 1000)
 	for _, want := range []string{
 		"User=root",
+		"ExecStartPre=+/usr/bin/touch -- /run/ufw.lock\nExecStart=",
 		"__privilege-broker serve",
 		"--socket /run/vrooli/privilege-broker.sock",
 		"--allowed-uid 1000",
@@ -77,7 +78,7 @@ func TestSystemdUnitRunsOnlyInternalBrokerWithExplicitCallerIdentity(t *testing.
 		"PrivateTmp=false",
 		"ReadOnlyPaths=/tmp /var/tmp",
 		"LogsDirectory=vrooli",
-		"ReadWritePaths=/run/vrooli -/run/ufw.lock /etc/ufw /var/log/vrooli",
+		"\nReadWritePaths=/run/vrooli /run/ufw.lock /etc/ufw /var/log/vrooli /var/lib/vrooli/local-service-admission\n",
 	} {
 		if !strings.Contains(unit, want) {
 			t.Fatalf("unit missing %q:\n%s", want, unit)

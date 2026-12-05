@@ -107,7 +107,9 @@ func Write(home string, record Record) error {
 	if err != nil {
 		return err
 	}
-	return config.WriteOwnedFileAtomic(Path(home, target), payload, tuning.PermSecret)
+	// acquireRecordLock already serializes publication and removal across tiers.
+	// A bundled desktop has a user peer directory but may have no source checkout.
+	return config.WriteOwnedFileAtomicLocked(Path(home, target), payload, tuning.PermSecret)
 }
 
 func Read(home, name string) (Record, error) {

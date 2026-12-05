@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import React from "react";
-import { inspectUsageContract } from "./usage-contract-runtime.mjs";
+import { inspectUsageContract, wrapUsageContract } from "./usage-contract-runtime.mjs";
 
 const contract = {
   componentId: "react-component-library:ActionList",
@@ -107,6 +108,11 @@ test("valid collections pass and localized label caps count grapheme clusters", 
         item.limit === "maximumLabelCharacters <= 8",
     ),
   );
+});
+
+test("a hook passes through the DEV contract wrapper unchanged", () => {
+  const useThing = () => "value";
+  assert.equal(wrapUsageContract(useThing, contract), useThing);
 });
 
 test("structured action slots and named slots use the same versioned contract evaluator", () => {
@@ -304,4 +310,40 @@ test("an optional primary count means at most N, not exactly N", () => {
     }).map(({ limit }) => limit),
     ["primaryCount <= 1"],
   );
+});
+
+test("the DEV wrapper preserves compound-component parts", () => {
+  const Compound = React.forwardRef(function Compound(_props, _ref) {
+    return null;
+  });
+  const Part = () => null;
+  Compound.Action = Part;
+  Compound.Field = Part;
+
+  const Wrapped = wrapUsageContract(Compound, contract);
+
+  assert.equal(Wrapped.Action, Part);
+  assert.equal(Wrapped.Field, Part);
+});
+
+
+test("BottomNav boundary stories exercise the same count rule as consumer arrays", () => {
+  const library = "../../../scenarios/react-component-library/library/components/BottomNav/";
+  const readJSON = (relative) =>
+    JSON.parse(readFileSync(new URL(library + relative, import.meta.url), "utf8"));
+  const metadata = readJSON("component.json");
+  const directory = `versions/${metadata.draft ?? metadata.latest}/`;
+  const contract = readJSON(directory + "usage-contract.json");
+  const { stories } = readJSON(directory + "story.json");
+  for (const [id, expected] of [
+    ["empty", ["minimumCount"]],
+    ["one", []],
+    ["many", []],
+    ["too-many", ["maximumCount"]],
+  ]) {
+    const story = stories.find((candidate) => candidate.id === id);
+    assert.ok(story, id);
+    const limits = inspectUsageContract(contract, story.args).map(({ limit }) => limit.split(" ")[0]);
+    assert.deepEqual(limits, expected, id);
+  }
 });

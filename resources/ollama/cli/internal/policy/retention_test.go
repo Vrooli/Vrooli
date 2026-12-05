@@ -1,6 +1,9 @@
 package policy
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestRequiredModelsKeepsPrimariesAndPinsButNotFallbacks(t *testing.T) {
 	p := Policy{
@@ -42,5 +45,22 @@ func TestRetentionPinsMustNameCatalogModels(t *testing.T) {
 	errs := p.Retention.validate(p)
 	if len(errs) != 1 {
 		t.Fatalf("errs = %v, want one for the uncataloged pin", errs)
+	}
+}
+
+func TestRetentionColdAfterMustBeAPositiveAge(t *testing.T) {
+	p := Policy{Models: map[string]Model{"a:1b": {}}}
+	for _, raw := range []string{"soon", "-1d", "0d"} {
+		p.Retention = Retention{ColdAfter: raw}
+		if errs := p.Retention.validate(p); len(errs) != 1 {
+			t.Errorf("cold_after %q errs = %v, want one", raw, errs)
+		}
+	}
+	p.Retention = Retention{ColdAfter: "24h"}
+	if errs := p.Retention.validate(p); len(errs) != 0 {
+		t.Fatalf("valid cold_after errs = %v", errs)
+	}
+	if got, err := p.Retention.ColdAfterDuration(); err != nil || got != 24*time.Hour {
+		t.Fatalf("ColdAfterDuration = %v, %v", got, err)
 	}
 }

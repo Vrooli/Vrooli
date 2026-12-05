@@ -1,5 +1,3 @@
-import type { Plugin } from "vite";
-
 export interface ResolvedLibrarySpecifier {
   name: string;
   kind: string;
@@ -32,4 +30,21 @@ export interface SourceLibraryResolverOptions {
   usageContractsInTests?: boolean;
 }
 
-export function sourceLibraryResolver(options?: SourceLibraryResolverOptions): Plugin;
+/**
+ * The resolver is a small Vite plugin, but consumers may use a different Vite
+ * major from this tooling package. Keep its public type structural so the
+ * plugin can be used across compatible Vite majors without importing this
+ * package's private Vite types into the consumer's config.
+ */
+export interface SourceLibraryResolverPlugin {
+  name: string;
+  enforce?: "pre" | "post";
+  apply?: "serve" | "build";
+  configResolved?: (config: { command: "build" | "serve"; mode: string; root: string }) => void;
+  resolveId?: (this: {
+    resolve(id: string, importer?: string, options?: { skipSelf?: boolean }): Promise<string | { id: string } | null>;
+  }, id: string, importer?: string, options?: unknown) => string | { id: string } | null | Promise<string | { id: string } | null>;
+  load?: (id: string) => string | null | Promise<string | null>;
+}
+
+export function sourceLibraryResolver(options?: SourceLibraryResolverOptions): SourceLibraryResolverPlugin;

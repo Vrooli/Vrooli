@@ -2,11 +2,17 @@ package artifactcodecs
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
@@ -155,4 +161,64 @@ func corruptXZFooter(input []byte) []byte {
 		corrupt[len(corrupt)-1] ^= 0x01
 	}
 	return corrupt
+}
+
+func TestSeekableZstdDataRequiresBothIdentitiesAndExactBounds(t *testing.T) {
+	encoder, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer encoder.Close()
+	first, second := []byte("token "), []byte("fixture\n")
+	frames := [][]byte{encoder.EncodeAll(first, nil), encoder.EncodeAll(second, nil)}
+	var object, table bytes.Buffer
+	for i, frame := range frames {
+		object.Write(frame)
+		binary.Write(&table, binary.LittleEndian, uint32(len(frame)))
+		binary.Write(&table, binary.LittleEndian, uint32(len([][]byte{first, second}[i])))
+	}
+	binary.Write(&table, binary.LittleEndian, uint32(len(frames)))
+	table.WriteByte(0)
+	binary.Write(&table, binary.LittleEndian, uint32(0x8f92eab1))
+	binary.Write(&object, binary.LittleEndian, uint32(0x184d2a5e))
+	binary.Write(&object, binary.LittleEndian, uint32(table.Len()))
+	object.Write(table.Bytes())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(object.Bytes())
+	}))
+	defer server.Close()
+	plain := append(first, second...)
+	spec := binaryfetch.Target{
+		Archive: binaryfetch.SingleZstdFile, URL: server.URL, Name: "tokens.txt", Layout: "file",
+		SHA256: fmt.Sprintf("%x", sha256.Sum256(object.Bytes())), ExpandedSHA256: fmt.Sprintf("%x", sha256.Sum256(plain)),
+		DownloadBytes: int64(object.Len()), MaxExpandedBytes: int64(len(plain)), MaxEntries: 1,
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*binaryfetch.Target)
+	}{
+		{"valid", nil},
+		{"compressed length", func(x *binaryfetch.Target) { x.DownloadBytes-- }},
+		{"expanded length below", func(x *binaryfetch.Target) { x.MaxExpandedBytes-- }},
+		{"expanded length above", func(x *binaryfetch.Target) { x.MaxExpandedBytes++ }},
+		{"source digest", func(x *binaryfetch.Target) { x.SHA256 = strings.Repeat("0", 64) }},
+		{"output digest", func(x *binaryfetch.Target) { x.ExpandedSHA256 = strings.Repeat("0", 64) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			candidate := spec
+			if tc.change != nil {
+				tc.change(&candidate)
+			}
+			_, err := binaryfetch.FetchData(t.Context(), candidate, dir, nil)
+			got, readErr := os.ReadFile(filepath.Join(dir, spec.Name))
+			if tc.change == nil {
+				if err != nil || readErr != nil || !bytes.Equal(got, plain) {
+					t.Fatalf("installed %q, fetch error %v, read error %v", got, err, readErr)
+				}
+			} else if err == nil || !os.IsNotExist(readErr) {
+				t.Fatalf("invalid input published %q, fetch error %v, read error %v", got, err, readErr)
+			}
+		})
+	}
 }

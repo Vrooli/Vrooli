@@ -77,7 +77,11 @@ func writeResourceAcquisitionExplanation(w io.Writer, format cliout.Format, resu
 			_, _ = fmt.Fprintf(w, "- #%d when=%v: %s%s\n", candidate.Index, candidate.When, candidate.Reason, selection)
 		}
 		for _, part := range result.ComposeCache {
-			_, _ = fmt.Fprintf(w, "Compose part %s (%s): cache=%s; network bytes unknown on miss; use --offline to forbid acquisition\n", part.Role, part.Kind, part.CacheState)
+			miss := "download size unknown on miss"
+			if part.ArchiveDownloadBytes != nil {
+				miss = fmt.Sprintf("archive download=%d bytes on miss", *part.ArchiveDownloadBytes)
+			}
+			_, _ = fmt.Fprintf(w, "Compose part %s (%s): cache=%s; %s; use --offline to forbid acquisition\n", part.Role, part.Kind, part.CacheState, miss)
 		}
 		if result.Closure != nil {
 			_, _ = fmt.Fprintf(w, "Runtime closure: %s\n", result.Closure.State)

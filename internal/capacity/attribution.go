@@ -78,12 +78,19 @@ type DockerNameSource interface {
 	ContainerName(ctx context.Context, containerID string) (string, bool)
 }
 
-// DockerAttributor attributes PIDs by chaining the cgroup seam (PID -> container
-// ID) and the docker seam (container ID -> name), then normalizing the name to
-// an owner id.
+// NativeResourceSource resolves a PID to a Vrooli resource running in a
+// service-manager scope. Native resource workers do not have a Docker
+// container, but their systemd cgroup still carries an exact resource owner.
+type NativeResourceSource interface {
+	ResourceOwnerID(pid int) (string, bool)
+}
+
+// DockerAttributor attributes PIDs through Docker cgroups and, for native
+// resource workers, through their exact Vrooli systemd service scope.
 type DockerAttributor struct {
-	Cgroup CgroupSource
-	Docker DockerNameSource
+	Cgroup         CgroupSource
+	Docker         DockerNameSource
+	NativeResource NativeResourceSource
 }
 
 // NewDockerAttributor builds the production attributor for the current platform.
@@ -91,8 +98,9 @@ type DockerAttributor struct {
 // to unknown (honest, not a crash).
 func NewDockerAttributor() DockerAttributor {
 	return DockerAttributor{
-		Cgroup: newProcCgroupSource(),
-		Docker: dockerCLINameSource{},
+		Cgroup:         newProcCgroupSource(),
+		Docker:         dockerCLINameSource{},
+		NativeResource: newProcSystemdResourceSource(),
 	}
 }
 
@@ -101,11 +109,11 @@ func NewDockerAttributor() DockerAttributor {
 func (a DockerAttributor) Attribute(ctx context.Context, pid int) Attribution {
 	out := Attribution{PID: pid, OwnerID: OwnerUnknown}
 	if a.Cgroup == nil {
-		return out
+		return a.attributeNativeResource(out, pid)
 	}
 	containerID, ok := a.Cgroup.ContainerID(pid)
 	if !ok || strings.TrimSpace(containerID) == "" {
-		return out
+		return a.attributeNativeResource(out, pid)
 	}
 	out.ContainerID = containerID
 	if a.Docker == nil {
@@ -119,6 +127,17 @@ func (a DockerAttributor) Attribute(ctx context.Context, pid int) Attribution {
 	}
 	out.ContainerName = name
 	out.OwnerID = NormalizeOwnerName(name)
+	return out
+}
+
+func (a DockerAttributor) attributeNativeResource(out Attribution, pid int) Attribution {
+	if a.NativeResource == nil {
+		return out
+	}
+	if ownerID, ok := a.NativeResource.ResourceOwnerID(pid); ok && strings.TrimSpace(ownerID) != "" {
+		out.OwnerKind = OwnerKindResource
+		out.OwnerID = ownerID
+	}
 	return out
 }
 

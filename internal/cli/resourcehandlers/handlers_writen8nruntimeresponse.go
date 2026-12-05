@@ -424,6 +424,7 @@ func orUnknown(value string) string {
 
 func buildResourceAcquisitionCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[rootcli.ResourceHandler[C]] {
 	return []commandtree.Spec[rootcli.ResourceHandler[C]]{
+		{Name: string(resourcecli.AcquisitionCommandRuntimePlan), Summary: "Preview managed runtime disk needs", Args: resourcecli.AcquisitionRuntimePlanArgs(), Handler: resourceRuntimePlanHandler(deps)},
 		{Name: string(resourcecli.AcquisitionCommandRuntimeProbe), Summary: "Qualify managed Python imports", Args: resourcecli.AcquisitionRuntimeProbeArgs(), Handler: resourceRuntimeProbeHandler(deps)},
 		{Name: string(resourcecli.AcquisitionCommandComposeCandidate), Summary: "Prepare an uninstalled composed candidate", Args: resourcecli.AcquisitionComposeCandidateArgs(), Handler: resourceComposeCandidateHandler(deps)},
 		{Name: string(resourcecli.AcquisitionCommandDataGroup), Summary: "Acquire one declared data group", Args: resourcecli.AcquisitionDataGroupArgs(), Handler: resourceDataGroupHandler(deps)},

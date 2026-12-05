@@ -68,6 +68,31 @@ func TestEdgeStampsTheShippedPolicyOnEveryDecision(t *testing.T) {
 	}
 }
 
+func TestEdgeUsesOnlyBoundedValidatedLeaseKeepAliveMarker(t *testing.T) {
+	edge := &Edge{KeepAlive: func(string) (int, bool) { return 12, true }}
+	tests := []struct{ name, seconds, want string }{
+		{name: "active lease marker", seconds: "90", want: "90"},
+		{name: "over owner limit", seconds: "301", want: "12"},
+		{name: "invalid marker", seconds: `"forever"`, want: "12"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			body := `{"model":"laya:en","state":"x","questions":{"q":{"type":"noul"}},"residency_lease_keep_alive_seconds":` + tc.seconds + `}`
+			got := rewritten(t, edge, decideRequest(t, decidePath, body))
+			var keepAlive string
+			if err := json.Unmarshal(got["keep_alive"], &keepAlive); err != nil {
+				keepAlive = string(got["keep_alive"])
+			}
+			if keepAlive != tc.want {
+				t.Fatalf("keep_alive=%q want %q", keepAlive, tc.want)
+			}
+			if _, present := got["residency_lease_keep_alive_seconds"]; present {
+				t.Fatal("private lease marker reached Ollaya")
+			}
+		})
+	}
+}
+
 func TestEdgeLeavesUnloadsOtherRoutesAndUnreadableBodiesAlone(t *testing.T) {
 	edge := &Edge{KeepAlive: func(string) (int, bool) { return 300, true }}
 	for _, unload := range []string{`0`, `"0"`, `"0s"`} {

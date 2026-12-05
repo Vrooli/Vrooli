@@ -133,6 +133,39 @@ func TestManagedDataDownloadUsesAuthAndAcceptsTinyVerifiedJSON(t *testing.T) {
 	}
 }
 
+func TestInspectDataVerifiesDeclaredPublicMetadata(t *testing.T) {
+	root := t.TempDir()
+	manifest := testresource.ResourceManifest("public-fixture", testresource.WithResourceDriver("managed-service"))
+	const url = "https://origin.test/config.json"
+	const body = "valid"
+	target := binaryfetch.AcquisitionTarget{URL: url, SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(body))), DownloadBytes: int64(len(body))}
+	manifest.ManagedService.DataArtifacts = []resourcedeployment.ManagedServiceDataArtifact{{Name: "config", Path: "config.json", Acquisition: &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{target}}}}
+	testresource.WriteResourceManifest(t, root, manifest.Name, manifest)
+	old := binaryfetch.HTTPClient
+	binaryfetch.HTTPClient = &http.Client{Transport: gatedRoundTrip(func(req *http.Request) (*http.Response, error) {
+		if req.Header.Get("Authorization") != "" {
+			t.Fatal("public inspection attached credentials")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
+	})}
+	t.Cleanup(func() { binaryfetch.HTTPClient = old })
+	req := ResourceDataInspection{URL: url, GitBlobSHA1: fmt.Sprintf("%x", sha1.Sum([]byte("blob 5\x00"+body))), MaxBytes: 1024, Destination: filepath.Join(t.TempDir(), "config")}
+	controller := NewController(root, t.TempDir())
+	got, err := controller.InspectData(t.Context(), manifest.Name, req)
+	if err != nil || got.SHA256 != target.SHA256 || got.Bytes != int64(len(body)) {
+		t.Fatalf("public inspection = %+v, %v", got, err)
+	}
+	manifest.ManagedService.DataArtifacts[0].Acquisition.Targets[0].SHA256 = strings.Repeat("0", 64)
+	testresource.WriteResourceManifest(t, root, manifest.Name, manifest)
+	req.Destination = filepath.Join(t.TempDir(), "mismatch")
+	if _, err := controller.InspectData(t.Context(), manifest.Name, req); err == nil {
+		t.Fatal("public metadata passed despite incorrect declared SHA-256")
+	}
+	if _, err := os.Stat(req.Destination); !os.IsNotExist(err) {
+		t.Fatalf("mismatched metadata was published: %v", err)
+	}
+}
+
 func TestInspectDataRequiresExactDeclaredURLBeforeCredentialResolution(t *testing.T) {
 	authority := withCredentialStore(t, testenv.NewCredentialStore(securestore.ErrNotFound))
 	if err := authority.Put("vrooli/gated-fixture", "token", "secret-local-test"); err != nil {

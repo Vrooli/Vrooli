@@ -75,3 +75,20 @@ test("supplemental manifests retain a null catalog identity", async (t) => {
   assert.equal(manifest.supplemental, true);
   assert.equal(manifest.catalogId, null);
 });
+
+test("a scoped derivation touches only the named assets", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "rcl-manifest-scoped-"));
+  t.after(async () => rm(root, { recursive: true, force: true }));
+  // Unsorted keys make a manifest stale until it is projected.
+  const mine = await writeFixture(root, "Mine", { libraryId: "react-component-library:mine", assetKind: "component" });
+  const theirs = await writeFixture(root, "Theirs", { libraryId: "react-component-library:theirs", assetKind: "component" });
+  const theirBytes = await readFile(theirs, "utf8");
+
+  const scopedCheck = await generateManifests({ root, check: true, only: ["Mine"] });
+  assert.equal(scopedCheck.stale.length, 1, "only the named asset is judged");
+  assert.ok(scopedCheck.stale[0].endsWith("components/Mine/component.json"));
+
+  await generateManifests({ root, only: ["Mine"] });
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(mine, "utf8"))), ["assetKind", "catalogId", "libraryId"]);
+  assert.equal(await readFile(theirs, "utf8"), theirBytes, "another asset's manifest is never rewritten");
+});

@@ -1,6 +1,7 @@
 package resources
 
 import (
+	"context"
 	"debug/elf"
 	"debug/macho"
 	"errors"
@@ -97,7 +98,7 @@ var defaultLibraryDirs = map[string][]string{
 // the host's own: a target that bundles its libraries beside the executable
 // must not be rejected because the host lacks them system-wide.
 func VerifyRuntimeClosure(artifactPath string, extraDirs []string) ClosureVerdict {
-	needed, verdict := declaredDependencies(artifactPath)
+	needed, embeddedDirs, verdict := declaredDependencies(artifactPath)
 	if verdict.State == ClosureUnknown {
 		return verdict
 	}
@@ -105,7 +106,7 @@ func VerifyRuntimeClosure(artifactPath string, extraDirs []string) ClosureVerdic
 		return ClosureVerdict{State: ClosureOK, Reason: "the artifact declares no dynamic dependencies"}
 	}
 
-	searched := closureSearchDirs(artifactPath, extraDirs)
+	searched := closureSearchDirs(artifactPath, append(append([]string(nil), extraDirs...), embeddedDirs...))
 	result := ClosureVerdict{State: ClosureOK, Needed: needed, Searched: searched}
 	for _, library := range needed {
 		if !libraryResolves(library, searched) {
@@ -190,13 +191,13 @@ func providedByDyldSharedCache(library, goos string) bool {
 }
 
 // declaredDependencies reads the binary's own headers. Nothing is executed.
-func declaredDependencies(artifactPath string) ([]string, ClosureVerdict) {
+func declaredDependencies(artifactPath string) ([]string, []string, ClosureVerdict) {
 	info, err := os.Stat(artifactPath)
 	if err != nil {
-		return nil, ClosureVerdict{State: ClosureUnknown, Reason: fmt.Sprintf("cannot read the staged artifact: %v", err)}
+		return nil, nil, ClosureVerdict{State: ClosureUnknown, Reason: fmt.Sprintf("cannot read the staged artifact: %v", err)}
 	}
 	if info.IsDir() {
-		return nil, ClosureVerdict{State: ClosureUnknown, Reason: "the staged artifact is a directory; the closure check inspects a single executable"}
+		return nil, nil, ClosureVerdict{State: ClosureUnknown, Reason: "the staged artifact is a directory; the closure check inspects a single executable"}
 	}
 
 	if file, err := elf.Open(artifactPath); err == nil {
@@ -205,24 +206,38 @@ func declaredDependencies(artifactPath string) ([]string, ClosureVerdict) {
 		if err != nil {
 			// A static binary has no dynamic section at all, which is a
 			// satisfied closure rather than an unreadable one.
-			return nil, ClosureVerdict{State: ClosureOK, Reason: "the ELF artifact has no dynamic section, so it is statically linked"}
+			return nil, nil, ClosureVerdict{State: ClosureOK, Reason: "the ELF artifact has no dynamic section, so it is statically linked"}
 		}
-		return needed, ClosureVerdict{State: ClosureOK}
+		runpaths, _ := file.DynString(elf.DT_RUNPATH)
+		if len(runpaths) == 0 {
+			runpaths, _ = file.DynString(elf.DT_RPATH)
+		}
+		var dirs []string
+		origin := filepath.Dir(artifactPath)
+		for _, list := range runpaths {
+			for _, path := range strings.Split(list, ":") {
+				path = strings.NewReplacer("${ORIGIN}", origin, "$ORIGIN", origin).Replace(path)
+				if filepath.IsAbs(path) && !strings.Contains(path, "$") {
+					dirs = append(dirs, path)
+				}
+			}
+		}
+		return needed, dirs, ClosureVerdict{State: ClosureOK}
 	}
 
 	if file, err := macho.Open(artifactPath); err == nil {
 		defer file.Close()
 		libraries, err := file.ImportedLibraries()
 		if err != nil {
-			return nil, ClosureVerdict{State: ClosureUnknown, Reason: fmt.Sprintf("cannot read Mach-O load commands: %v", err)}
+			return nil, nil, ClosureVerdict{State: ClosureUnknown, Reason: fmt.Sprintf("cannot read Mach-O load commands: %v", err)}
 		}
-		return libraries, ClosureVerdict{State: ClosureOK}
+		return libraries, nil, ClosureVerdict{State: ClosureOK}
 	}
 
 	// Windows PE import tables name DLLs resolved through a search order this
 	// check does not model. Reporting unknown is honest; blocking a Windows
 	// install on an unimplemented check would not be.
-	return nil, ClosureVerdict{
+	return nil, nil, ClosureVerdict{
 		State:  ClosureUnknown,
 		Reason: fmt.Sprintf("the staged artifact is not an ELF or Mach-O executable, so its runtime closure cannot be read on %s", runtime.GOOS),
 	}
@@ -243,5 +258,9 @@ func (c *Controller) StagedArtifactClosure(manifest ResourceManifest) (ClosureVe
 	if _, err := os.Stat(path); err != nil {
 		return ClosureVerdict{}, false
 	}
-	return verifyManagedServiceRuntimeClosure(manifest, path), true
+	artifact, err := managedServiceArtifactForLaunch(context.Background(), c, manifest, path)
+	if err != nil {
+		return ClosureVerdict{State: ClosureUnknown, Reason: err.Error()}, true
+	}
+	return verifyManagedServiceRuntimeClosure(manifest, artifact, path), true
 }

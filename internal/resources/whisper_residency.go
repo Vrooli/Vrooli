@@ -281,11 +281,9 @@ func stopWhisperForCapacityUnload(ctx context.Context, controller *Controller, m
 
 func (t *whisperResidencyTransition) completeUnload(ctx context.Context, supervisor *ManagedServiceSupervisor) error {
 	transition := t.request.Transition
-	completedAt := time.Now().UTC()
-	transition.CompletedAt = &completedAt
 	transition.Observed = capacityengine.ResidencyPlacement{Known: false, Reason: "Whisper server absence has not been verified"}
 	transition.EffectsVerified = false
-	transition.Footprint = capacityengine.ResidencyFootprint{ObservedAt: completedAt}
+	transition.Footprint = capacityengine.ResidencyFootprint{}
 	_, running, statusErr := supervisor.Status()
 	if statusErr != nil {
 		return fmt.Errorf("verify Whisper server exit: %w", statusErr)
@@ -294,6 +292,7 @@ func (t *whisperResidencyTransition) completeUnload(ctx context.Context, supervi
 	if sampleErr != nil {
 		return fmt.Errorf("sample owner-attributed GPU use after Whisper unload: %w", sampleErr)
 	}
+	completedAt := time.Now().UTC()
 	if observed, observedAt, ok := freshWhisperVRAMSample(observation, t.request.ClaimID, t.request.ClaimGeneration, transition.StartedAt, completedAt); ok {
 		transition.Footprint = capacityengine.ResidencyFootprint{Bytes: observed, Source: capacityengine.FootprintSourceMeasured, ObservedAt: observedAt, Verified: true}
 		if !running && observed == 0 {
@@ -301,6 +300,7 @@ func (t *whisperResidencyTransition) completeUnload(ctx context.Context, supervi
 			transition.EffectsVerified = true
 		}
 	}
+	transition.CompletedAt = &completedAt
 	req := t.request
 	req.Revision = t.started.Revision
 	req.Transition = transition

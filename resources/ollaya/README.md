@@ -45,6 +45,8 @@ vrooli resource stop ollaya
 
 Models live in `${RESOURCE_DATA_DIR}/models` (relocatable, regenerable cache).
 Every model in `model-policy.json` is pinned by its registry manifest digest;
+Use `models pull --model <name> --plan --json` to read the pinned digest and cold-store disk reservation without contacting the daemon. The live pull checks installation state and requests capacity for missing models.
+
 `models pull` pulls `name@sha256:<digest>` and fails if the daemon then holds a
 different digest. The daemon itself verifies each weight blob's sha256 and
 fetches weights from the model author's Hugging Face repository. Before any
@@ -76,9 +78,13 @@ resource-ollaya models evict <name> --digest <sha256> --size <bytes> --json
 
 Ollaya models are regenerable: every one is digest-pinned in
 `model-policy.json`, and `resource-ollaya models pull --model <name>` restores
-the exact digest. Default pulls and route targets are required and never
-eligible; a model whose installed digest differs from its pin, or that has no
-pin, is refused because it could not be restored exactly. `models evict` holds
+the exact digest. Retention always protects default pulls and their route
+targets. A local role marked `retain_installed: true` protects existing
+weights without scheduling a pull while its last request or pull is inside
+`retention.cold_after`; once the role is cold beyond that window it becomes
+eviction-eligible and is re-pulled on demand. Unknown usage fails closed.
+Eviction also requires an installed digest that matches the policy pin for
+exact recovery. `models evict` holds
 the managed lifecycle lock and the per-model request fence that the activity
 edge holds for every request, re-checks digest, size, residency and the policy
 under them, and appends the reacquire command and expected size to

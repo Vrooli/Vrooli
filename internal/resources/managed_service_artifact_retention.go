@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/internal/artifactlock"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
 // DefaultArtifactKeepPrevious is the rollback depth kept beside the active
@@ -32,8 +33,9 @@ const (
 // dry run that keeps no rollback versions; callers normally start from
 // DefaultArtifactKeepPrevious.
 type ArtifactRetentionOptions struct {
-	KeepPrevious int
-	Apply        bool
+	KeepPrevious           int
+	Apply                  bool
+	ApplyComposeDuplicates bool
 }
 
 // ArtifactVersionDecision is one version directory and why it stays or goes.
@@ -49,14 +51,18 @@ type ArtifactVersionDecision struct {
 
 // ArtifactRetentionPlan is the full decision for one resource's version store.
 type ArtifactRetentionPlan struct {
-	Resource         string                    `json:"resource"`
-	Root             string                    `json:"root"`
-	ActiveVersion    string                    `json:"active_version"`
-	KeepPrevious     int                       `json:"keep_previous"`
-	Applied          bool                      `json:"applied"`
-	Versions         []ArtifactVersionDecision `json:"versions"`
-	ReclaimableBytes int64                     `json:"reclaimable_bytes"` // bytes not linked from any kept file
-	RemovedBytes     int64                     `json:"removed_bytes"`
+	ComposeDuplicatesApplied bool                                     `json:"compose_duplicates_applied,omitempty"`
+	ComposeRemovedBytes      int64                                    `json:"compose_removed_bytes,omitempty"`
+	ComposeDuplicates        []resourcedeployment.DuplicateCachedTree `json:"verified_compose_duplicates,omitempty"`
+	ComposeDuplicateBytes    int64                                    `json:"verified_compose_duplicate_bytes,omitempty"`
+	Resource                 string                                   `json:"resource"`
+	Root                     string                                   `json:"root"`
+	ActiveVersion            string                                   `json:"active_version"`
+	KeepPrevious             int                                      `json:"keep_previous"`
+	Applied                  bool                                     `json:"applied"`
+	Versions                 []ArtifactVersionDecision                `json:"versions"`
+	ReclaimableBytes         int64                                    `json:"reclaimable_bytes"` // bytes not linked from any kept file
+	RemovedBytes             int64                                    `json:"removed_bytes"`
 }
 
 // artifactVersionsInUse reports which version directories under root hold the
@@ -87,8 +93,27 @@ func (c *Controller) PruneManagedServiceArtifacts(name string, opts ArtifactRete
 	if manifest.ManagedService == nil || manifest.ManagedService.Acquisition == nil {
 		return ArtifactRetentionPlan{Resource: manifest.Name}, nil
 	}
+	if opts.ApplyComposeDuplicates {
+		if opts.Apply {
+			return ArtifactRetentionPlan{}, fmt.Errorf("compose cache cleanup and installed artifact cleanup require separate operations")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		removed, bytes, err := c.manageComposeDuplicates(ctx, manifest, true)
+		return ArtifactRetentionPlan{Resource: name, ComposeDuplicates: removed, ComposeDuplicatesApplied: true, ComposeRemovedBytes: bytes}, err
+	}
 	if !opts.Apply {
-		return planManagedServiceArtifactRetention(c, manifest, opts)
+		plan, err := planManagedServiceArtifactRetention(c, manifest, opts)
+		if err != nil {
+			return plan, err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		plan.ComposeDuplicates, plan.ComposeDuplicateBytes, err = c.manageComposeDuplicates(ctx, manifest, false)
+		if err != nil {
+			return plan, err
+		}
+		return plan, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

@@ -202,8 +202,8 @@ func TestVariantBuildRefusedWhileLiveServesSharedOutputs(t *testing.T) {
 		_ = runner.Stop("alpha", StopOptions{Variant: "presentation"})
 		t.Fatal("variant rebuild was admitted while live alpha serves the shared build outputs")
 	}
-	if !strings.Contains(err.Error(), "shares build outputs with running instance(s) alpha") {
-		t.Fatalf("variant rebuild error = %v, want the shared-build-output refusal", err)
+	if !strings.Contains(err.Error(), "cannot build safely alongside active instance(s) alpha") || !strings.Contains(err.Error(), "declared build outputs are not staged and distinct") {
+		t.Fatalf("variant rebuild error = %v, want the precise output-overlap fence", err)
 	}
 	_ = runner.Stop("alpha", StopOptions{Variant: "presentation"})
 
@@ -449,12 +449,16 @@ func TestVariantBuildAllowsMissingGoInstallStateButRejectsUnsafeInstall(t *testi
 		if err := os.MkdirAll(filepath.Join(root, "ui"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		component := scenario.Component{Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/dist/{variant}"}}
+		component := scenario.Component{Build: scenario.ComponentBuild{Kind: "pnpm_vite", Dir: "ui", Output: "ui/dist-{variant}/index.html"}}
 		item := scenario.Scenario{Slug: "alpha", Variant: "lab", Path: root, Manifest: scenario.ServiceManifest{
 			Components: map[string]scenario.Component{"ui": component},
 		}}
-		if isolatedVariantBuild(item, root, "live", root, false) {
+		reason := isolatedVariantBuildReason(item, root, "live", root, false)
+		if reason == "" {
 			t.Fatal("missing pnpm install state was admitted beside a serving variant")
+		}
+		if !strings.Contains(reason, "component ui requires an install") || !strings.Contains(reason, "shared dependency tree safely") {
+			t.Fatalf("isolation reason = %q, want the unsafe UI install cause", reason)
 		}
 	})
 }

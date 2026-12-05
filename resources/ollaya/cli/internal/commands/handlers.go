@@ -13,9 +13,10 @@ import (
 	"time"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
-	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 	"github.com/vrooli/vrooli/internal/cliout"
+	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/policy"
+	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/residency"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/upstream"
 )
 
@@ -47,6 +48,9 @@ type Handlers struct {
 	CapacityAdmit func(context.Context, string, int64) (bool, string, error)
 	// LoadSlot takes the per-daemon model-load slot (tests inject a recorder).
 	LoadSlot func(context.Context) (func(), error)
+	// Leases is the shared durable Ollaya residency registry. Lease holders are
+	// excluded from idle eviction until release or expiry.
+	Leases *residency.LeaseRegistry
 	// RunControlPlane runs a control-plane command (tests inject a recorder).
 	RunControlPlane func(context.Context, string, ...string) ([]byte, error)
 	// RetentionPaths and ModelRoot locate the eviction fence, usage, receipts

@@ -9,7 +9,7 @@ import (
 	"github.com/vrooli/vrooli/internal/stateformat"
 )
 
-// resourcesSchemaDigest pins the v2 stored shape of the resource control plane's
+// resourcesSchemaDigest pins the v3 stored shape of the resource control plane's
 // records: the managed-update ledger, journal, fences, credential snapshots and
 // input cleanup receipts; managed-service state, install facts and compose
 // provenance; broker, model-cache, liveness and qualification state; and the
@@ -19,7 +19,8 @@ import (
 // with its original digest because resource manifests and external state outlive
 // this binary.
 const resourcesSchemaDigestV1 = "34a6755d7894c616c6db8f49eaa0232d3d3f961610a7a9944cdca74b8c5444d6"
-const resourcesSchemaDigest = "5bbd14a7569a0e0538cc6b76e2f138aa8105b456bf08f9fa91be90cda9735443"
+const resourcesSchemaDigestV2 = "5bbd14a7569a0e0538cc6b76e2f138aa8105b456bf08f9fa91be90cda9735443"
+const resourcesSchemaDigest = "3a4b3926367285bdcb189f05defa307fc72931db7aeecab2e9363edeb442fcf9"
 
 // StateFormat describes the resource control plane's durable records.
 //
@@ -72,11 +73,12 @@ func StateFormat() (stateformat.Store, error) {
 	}
 	return stateformat.Store{
 		Name:  "resources",
-		Write: 2,
-		Reads: []stateformat.Version{1, 2},
+		Write: 3,
+		Reads: []stateformat.Version{1, 2, 3},
 		Schemas: map[stateformat.Version]string{
 			1: resourcesSchemaDigestV1,
-			2: digest,
+			2: resourcesSchemaDigestV2,
+			3: digest,
 		},
 		Vocabulary: stateformat.CanonicalVocabulary(
 			string(ClosureUnknown),
@@ -195,6 +197,7 @@ func StateFormat() (stateformat.Store, error) {
 			openRGBDeviceSetupAppliedState,
 			openRGBDeviceSetupRolledBackState,
 			openRGBResourceName,
+			pumpkinResourceName,
 			openRGBSealedAppDir,
 			openRGBSealedEnvelope,
 			openRGBSealedStagesDir,

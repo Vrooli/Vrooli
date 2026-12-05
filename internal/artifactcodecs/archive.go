@@ -23,6 +23,13 @@ func init() {
 		return decoder.IOReadCloser(), nil
 	})
 	binaryfetch.RegisterArchiveDecompressor("tar.xz", newXZDecoder)
+	binaryfetch.RegisterArchiveDecompressor(binaryfetch.SingleZstdFile, func(reader io.Reader) (io.ReadCloser, error) {
+		decoder, err := zstd.NewReader(reader, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(64<<20))
+		if err != nil {
+			return nil, err
+		}
+		return decoder.IOReadCloser(), nil
+	})
 }
 
 func newXZDecoder(reader io.Reader) (io.ReadCloser, error) {

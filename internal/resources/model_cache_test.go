@@ -459,3 +459,77 @@ func TestSelectiveModelCacheRequiresVersionedOwnerRoute(t *testing.T) {
 		t.Fatal("fixture unexpectedly matches legacy lifecycle recorder")
 	}
 }
+
+func TestModelCacheSelectiveUsageSurvivesUnrelatedManifestChanges(t *testing.T) {
+	store, _, now := whisperModelCacheFixture(t)
+	if err := store.note(modelCacheEventStopped); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(31 * 24 * time.Hour)
+	previous, err := store.preview()
+	if err != nil || !previous.Eligible {
+		t.Fatalf("initial preview = %+v, %v", previous, err)
+	}
+
+	store.manifest.ManagedService.DataArtifacts = append(store.manifest.ManagedService.DataArtifacts,
+		resourcedeployment.ManagedServiceDataArtifact{Name: "new-variant", Path: "models/variant.bin"})
+	current, err := store.preview()
+	if err != nil || !current.Eligible || current.Snapshot == previous.Snapshot {
+		t.Fatalf("unrelated addition lost usage or retained an obsolete snapshot: %+v, %v", current, err)
+	}
+	if result, err := store.apply(previous); err == nil || result.Removed {
+		t.Fatalf("pre-change snapshot could still remove weights: %+v, %v", result, err)
+	}
+
+	for i := range store.manifest.ManagedService.DataArtifacts {
+		artifact := &store.manifest.ManagedService.DataArtifacts[i]
+		if artifact.Name == "medium-model" {
+			artifact.SizeBytes++
+		}
+	}
+	changed, err := store.preview()
+	if err != nil || changed.Eligible || changed.Reason != "usage or model identity is unknown" {
+		t.Fatalf("changed selected identity inherited usage: %+v, %v", changed, err)
+	}
+}
+
+func TestModelCacheTierAcquisitionDoesNotRefreshOtherTier(t *testing.T) {
+	fixture, _, _ := whisperModelCacheFixture(t)
+	root := t.TempDir()
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", root)
+	manifest := fixture.manifest
+
+	medium, err := newModelCacheStore(manifest, "medium-model-cache")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turbo, err := newModelCacheStore(manifest, "turbo-model-cache")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, store := range []*modelCacheStore{medium, turbo} {
+		relative, err := filepath.Rel(root, store.state)
+		if err != nil || !filepath.IsLocal(relative) {
+			t.Fatalf("fixture state escaped %s: %s (%v)", root, store.state, err)
+		}
+	}
+	legacy := ModelCacheUsage{Event: modelCacheEventStopped, LastActivity: time.Unix(100, 0).UTC(), Content: turbo.usageContent()}
+	if err := turbo.save(legacy); err != nil {
+		t.Fatal(err)
+	}
+	declarations := selectDataArtifacts(manifest, "medium-model")
+	if len(declarations) != 1 {
+		t.Fatalf("unexpected medium declarations: %+v", declarations)
+	}
+	if err := noteModelCachesLocked(manifest, modelCacheEventInstalled, declarations); err != nil {
+		t.Fatal(err)
+	}
+	acquired, err := medium.usage()
+	if err != nil || acquired.Event != modelCacheEventInstalled || !medium.knownContent(acquired.Content) {
+		t.Fatalf("selected tier did not record acquisition: %+v (%v)", acquired, err)
+	}
+	unrelated, err := turbo.usage()
+	if err != nil || unrelated != legacy {
+		t.Fatalf("unrelated tier refreshed: %+v (%v)", unrelated, err)
+	}
+}

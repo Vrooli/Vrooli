@@ -23,6 +23,18 @@ async function filesUnder(root, depth = 0) {
   return files;
 }
 
+// The tree is shared with running dev servers and test runners, which create
+// and delete transient files (e.g. `vite.config.ts.timestamp-*.mjs`) between
+// the directory listing and the read. A file that is gone is not a consumer.
+async function readIfPresent(file) {
+  try {
+    return await readFile(file, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 export async function findBrokenVersionImports(availableSubpaths, repoRoot) {
   // Capture the whole subpath, however many segments it has. The previous
   // two-segment pattern could not see a `Name/<major>/<version>` import at all,
@@ -38,13 +50,14 @@ export async function findBrokenVersionImports(availableSubpaths, repoRoot) {
       // old exact pins may intentionally point at retired releases; consumer
       // and template imports are the reachability contract checked here.
       if (file.startsWith(join(repoRoot, "scenarios", "react-component-library", "library") + sep)) continue;
-      const source = await readFile(file, "utf8");
       if (file.includes(join("catalog", "calibration")) || file.includes(join("tools", "testdata"))) continue;
       // Test files name specifiers as fixtures — including deliberately absent
       // ones, to prove the resolver rejects them. A genuinely broken import in
       // a test fails when the test runs, which is a faster signal than this
       // scan, so they are out of scope here rather than a permanent finding.
       if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)) continue;
+      const source = await readIfPresent(file);
+      if (source === null) continue;
       for (const match of source.matchAll(importRE)) {
         const key = `./${match[2]}`;
         if (!availableSubpaths.has(key)) broken.push({ file: relative(repoRoot, file), specifier: match[1], key });

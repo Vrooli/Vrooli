@@ -511,6 +511,7 @@ func (r *Runner) bindRetainedRuntime(item scenario.Scenario, release retainedrun
 	}
 	item.RetainedReleaseID = release.ID
 	item.RetainedBuildIdentity = "sha256:" + release.ID
+	item.RetainedArtifactBuildIdentity = release.BuildIdentity
 	return item, nil
 }
 

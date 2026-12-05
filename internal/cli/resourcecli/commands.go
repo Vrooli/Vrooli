@@ -77,6 +77,7 @@ const (
 )
 
 const (
+	AcquisitionCommandRuntimePlan         AcquisitionCommandID = "runtime-plan"
 	AcquisitionCommandRuntimeProbe        AcquisitionCommandID = "runtime-probe"
 	AcquisitionCommandExplain             AcquisitionCommandID = "explain"
 	AcquisitionCommandInspectData         AcquisitionCommandID = "inspect-data"
@@ -302,6 +303,7 @@ func taskRuntimeArgs(companion bool) commandtree.ArgSchema {
 
 func AcquisitionCommandSpecs() []commandtree.Spec[AcquisitionCommandID] {
 	return []commandtree.Spec[AcquisitionCommandID]{
+		{Name: string(AcquisitionCommandRuntimePlan), Summary: "Preview managed runtime disk needs", Args: AcquisitionRuntimePlanArgs(), Handler: AcquisitionCommandRuntimePlan},
 		{Name: string(AcquisitionCommandRuntimeProbe), Summary: "Qualify managed Python imports in an owned offline read-only runtime", Args: AcquisitionRuntimeProbeArgs(), Handler: AcquisitionCommandRuntimeProbe},
 		{Name: string(AcquisitionCommandComposeCandidate), Summary: "Prepare an uninstalled composed artifact candidate and actual digest", Args: AcquisitionComposeCandidateArgs(), Handler: AcquisitionCommandComposeCandidate},
 		{Name: string(AcquisitionCommandInspectData), Summary: "Verify bounded pinned upstream metadata and report its SHA-256 (never admit execution)", Args: AcquisitionInspectDataArgs(), Handler: AcquisitionCommandInspectData},
@@ -444,11 +446,12 @@ func AcquisitionPruneArgs() commandtree.ArgSchema {
 		commandtree.JSONOption(),
 		{Name: "--keep-previous", ValueName: "n", Description: "Previous versions kept for rollback beside the active one (default 1)"},
 		{Name: "--apply", Description: "Remove the versions the preview marks superseded; without it nothing is deleted"},
+		{Name: "--apply-compose-duplicates", Description: "Remove verified duplicate compose layers for one named resource"},
 	}}
 }
 
 func AcquisitionDataGroupArgs() commandtree.ArgSchema {
-	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{{Name: "--group", ValueName: "group", Description: "Exact declared data group; never start a resource"}}}
+	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{{Name: "--group", ValueName: "group", Description: "Exact declared data group; never start a resource"}, {Name: "--plan", Description: "Report fresh data disk bounds from pinned metadata without downloading or reserving space"}, {Name: "--reuse-installed", Description: "With --plan, verify local copies and report remaining disk needs"}}}
 }
 
 func resourceStartArgs() commandtree.ArgSchema {
@@ -461,4 +464,10 @@ func resourceStartArgs() commandtree.ArgSchema {
 
 func AcquisitionRuntimeProbeArgs() commandtree.ArgSchema {
 	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{{Name: "--imports", ValueName: "modules", Description: "Comma-separated import-only Python modules"}, {Name: "--out", ValueName: "directory", Description: "New receipt directory outside the artifact"}}}
+}
+
+func AcquisitionRuntimePlanArgs() commandtree.ArgSchema {
+	args := nameArgSchema("name")
+	args.Options = append(args.Options, commandtree.OptionArg{Name: "--reuse-installed", Description: "Check the installed runtime digest before estimating remaining disk needs"}, commandtree.OptionArg{Name: "--oci-metadata", Description: "For cold OCI targets, fetch pinned manifests and report compressed bytes with an unknown disk peak"})
+	return args
 }

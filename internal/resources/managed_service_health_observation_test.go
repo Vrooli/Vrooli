@@ -68,7 +68,7 @@ func TestHealthObservationDoesNotAuditRuntimeTreeOrAuthorizeLaunch(t *testing.T)
 		if err != nil || audited.Healthy == nil || *audited.Healthy || audited.ArtifactVerification != "failed" {
 			t.Fatalf("default audit failed to detect changed bytes: %+v %v", audited, err)
 		}
-		if want := "restart it with `vrooli resource restart " + m.Name + "`"; !strings.Contains(audited.Message, want) {
+		if want := "verify a replacement with the resource owner before restarting"; !strings.Contains(audited.Message, want) {
 			t.Fatalf("audit message %q does not name the remedy %q", audited.Message, want)
 		}
 	}

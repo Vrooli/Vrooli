@@ -23,8 +23,8 @@ const (
 // Every Ollaya model in model-policy.json is pinned by manifest digest and
 // `models pull --model <name>` reproduces exactly that digest, so a pinned
 // model whose installed digest matches is regenerable. Default pulls (and the
-// targets a default router needs) are required; opt-in and bake-off models
-// are eviction-eligible when idle.
+// targets a required router needs) and roles that retain installed weights
+// are protected. Other opt-in models are eviction-eligible when idle.
 
 func (h *Handlers) retentionPaths() (modelretention.Paths, error) {
 	if h.RetentionPaths != nil {
@@ -40,15 +40,55 @@ func (h *Handlers) retentionModelRoot() (string, error) {
 	return ollayaModelRoot(h.GetEnv)
 }
 
-// requiredModels maps installed names disk eviction must keep to why.
-func requiredModels(p policy.Policy) map[string]string {
+// requiredModels maps installed names disk eviction must keep to why. Default
+// pulls are always required. A role marked retain_installed is required only
+// while its last request or pull is inside retention.cold_after; once cold it
+// becomes eviction-eligible and is re-pulled on demand.
+func requiredModels(p policy.Policy, usage modelretention.UsageDocument, lastByKey map[string]time.Time, now time.Time) map[string]string {
 	out := map[string]string{}
+	coldAfter, _ := p.Retention.ColdAfterDuration()
+	cold := func(key string) bool {
+		if coldAfter <= 0 || usage.TrackingSince.IsZero() {
+			return false
+		}
+		last := lastByKey[key]
+		if last.IsZero() {
+			last = usage.TrackingSince
+		}
+		return now.Sub(last) >= coldAfter
+	}
 	for _, name := range p.DefaultPulls() {
 		out[modelretention.CanonicalName(upstream.InstalledName(name))] = "default pull"
 		for _, route := range p.Models[name].Routes {
 			key := modelretention.CanonicalName(upstream.InstalledName(route))
 			if _, ok := out[key]; !ok {
 				out[key] = "route target of default pull " + name
+			}
+		}
+	}
+	roles := make([]string, 0, len(p.Roles))
+	for name, role := range p.Roles {
+		if role.RetainInstalled && p.Upstreams[role.Upstream].Locality == policy.LocalityLocal {
+			roles = append(roles, name)
+		}
+	}
+	sort.Strings(roles)
+	for _, name := range roles {
+		model := p.Roles[name].Model
+		key := modelretention.CanonicalName(upstream.InstalledName(model))
+		if cold(key) {
+			continue
+		}
+		if _, ok := out[key]; !ok {
+			out[key] = "retained for role " + name
+		}
+		for _, route := range p.Models[model].Routes {
+			key := modelretention.CanonicalName(upstream.InstalledName(route))
+			if cold(key) {
+				continue
+			}
+			if _, ok := out[key]; !ok {
+				out[key] = "route target of retained role " + name
 			}
 		}
 	}
@@ -137,12 +177,25 @@ func (h *Handlers) retentionInventory(ctx context.Context) (modelretention.Inven
 	if err != nil {
 		return modelretention.Inventory{}, err
 	}
-	required := requiredModels(p)
-	now := time.Now
-	if h.Now != nil {
-		now = h.Now
+	paths, err := h.retentionPaths()
+	if err != nil {
+		return modelretention.Inventory{}, err
 	}
-	inv := modelretention.Inventory{Schema: modelretention.InventorySchema, Resource: retentionResource, ModelRoot: root, StoreBytes: footprint.StoreBytes, ObservedAt: now().UTC()}
+	usage, err := modelretention.ReadUsage(paths.UsageFile)
+	if err != nil {
+		return modelretention.Inventory{}, err
+	}
+	lastByKey := make(map[string]time.Time, len(installed))
+	for _, m := range installed {
+		key := modelretention.CanonicalName(m.Name)
+		last := usage.LastActivity(key)
+		if m.ModifiedAt.After(last) {
+			last = m.ModifiedAt
+		}
+		lastByKey[key] = last
+	}
+	required := requiredModels(p, usage, lastByKey, h.now().UTC())
+	inv := modelretention.Inventory{Schema: modelretention.InventorySchema, Resource: retentionResource, ModelRoot: root, StoreBytes: footprint.StoreBytes, ObservedAt: h.now().UTC()}
 	for _, m := range installed {
 		key := modelretention.CanonicalName(m.Name)
 		reason, isRequired := required[key]
@@ -208,7 +261,7 @@ func (h *Handlers) EvictModel(args []string) error {
 }
 
 // checkEvictable applies every refusal in a fixed order: residency (re-read
-// now), the policy (re-read now, so a route or default-pull change wins),
+// now), the policy (re-read now, so a retention change wins),
 // identity, then exact reacquisition. It fills result's model and reacquire.
 func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, key string, req modelretention.EvictionRequest, result *modelretention.EvictResult) (string, *upstream.InstalledModel, error) {
 	residents, err := client.Residents(ctx)
@@ -224,9 +277,6 @@ func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, 
 	if err != nil {
 		return "", nil, err
 	}
-	if why, ok := requiredModels(p)[key]; ok {
-		return "model is required: " + why, nil, nil
-	}
 	installed, err := client.Installed(ctx)
 	if err != nil {
 		return "", nil, err
@@ -237,6 +287,21 @@ func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, 
 		}
 		target := installed[i]
 		result.Model = target.Name
+		paths, err := h.retentionPaths()
+		if err != nil {
+			return "", nil, err
+		}
+		usage, err := modelretention.ReadUsage(paths.UsageFile)
+		if err != nil {
+			return "", nil, err
+		}
+		last := usage.LastActivity(key)
+		if target.ModifiedAt.After(last) {
+			last = target.ModifiedAt
+		}
+		if why, ok := requiredModels(p, usage, map[string]time.Time{key: last}, h.now().UTC())[key]; ok {
+			return "model is required: " + why, &target, nil
+		}
 		if !req.InstalledAt.IsZero() && !target.ModifiedAt.Equal(req.InstalledAt) {
 			return "installed model revision changed since the decision", &target, nil
 		}

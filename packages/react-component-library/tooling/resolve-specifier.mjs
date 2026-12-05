@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { isBuiltin, createRequire } from "node:module";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -35,6 +35,11 @@ async function findAsset(libraryRoot, name) {
   throw new Error(`unknown intra-library asset ${JSON.stringify(name)}`);
 }
 
+function declaredEntry(entries, declared) {
+  if (typeof declared !== "string" || !declared) return undefined;
+  return entries.find((candidate) => candidate.name === declared);
+}
+
 export async function resolveLibrarySpecifier(specifier, { libraryRoot, draftOverrides = {} } = {}) {
   const root = resolve(libraryRoot);
   assertSourceRoot(root);
@@ -66,9 +71,11 @@ export async function resolveLibrarySpecifier(specifier, { libraryRoot, draftOve
     if (!existsSync(draftRoot)) throw new Error(`${specifier}: active draft source is missing at ${draftRoot}`);
     const draftEntries = (await readdir(draftRoot, { withFileTypes: true }))
       .filter((entry) => entry.isFile() && /\.(?:ts|tsx)$/.test(entry.name));
-    const draftEntry = draftEntries.find((candidate) =>
-      candidate.name.replace(/\.(?:ts|tsx)$/, "") === name,
-    ) ?? (draftEntries.length === 1 ? draftEntries[0] : undefined);
+    const draftEntry = declaredEntry(draftEntries, asset.manifest.entry)
+      ?? draftEntries.find((candidate) =>
+        candidate.name.replace(/\.(?:ts|tsx)$/, "") === name,
+      )
+      ?? (draftEntries.length === 1 ? draftEntries[0] : undefined);
     if (!draftEntry) throw new Error(`${specifier}: ${draftOverride} has no public entry module`);
     return {
       name,
@@ -110,12 +117,15 @@ export async function resolveLibrarySpecifier(specifier, { libraryRoot, draftOve
 
   const entries = (await readdir(join(versionsRoot, version), { withFileTypes: true }))
     .filter((candidate) => candidate.isFile() && /\.(?:ts|tsx)$/.test(candidate.name));
-  // A legacy release may have a single public module whose filename predates
-  // the catalog asset name. Keep exact historical selectors resolvable while
-  // still rejecting ambiguous versions with no canonical entry.
-  const entry = entries.find((candidate) =>
-    candidate.name.replace(/\.(?:ts|tsx)$/, "") === name,
-  ) ?? (entries.length === 1 ? entries[0] : undefined);
+  // The component manifest's `entry` is authoritative when it names a source
+  // file in this version. Legacy releases may instead have a single public
+  // module whose filename predates the catalog asset name; keep those
+  // resolvable while still rejecting truly ambiguous versions.
+  const entry = declaredEntry(entries, asset.manifest.entry)
+    ?? entries.find((candidate) =>
+      candidate.name.replace(/\.(?:ts|tsx)$/, "") === name,
+    )
+    ?? (entries.length === 1 ? entries[0] : undefined);
   if (!entry) throw new Error(`${specifier}: ${version} has no public entry module`);
   return {
     name,
@@ -125,7 +135,36 @@ export async function resolveLibrarySpecifier(specifier, { libraryRoot, draftOve
     majorSpecifier: `${packagePrefix}${name}/${version.split(".")[0]}`,
     sourcePath: join(versionsRoot, version, entry.name),
     libraryId: String(asset.manifest.libraryId),
+    displayName: typeof asset.manifest.displayName === "string" ? asset.manifest.displayName : "",
   };
+}
+
+const identifierPattern = /^[A-Za-z_$][\w$]*$/;
+const pascalCase = (name) => name.split(/[^A-Za-z0-9]+/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join("");
+
+// The names a module exports, read from its source: `export const|let|var|
+// function|class X` and the exported side of `export { a, b as c }`.
+export function exportedNames(source) {
+  const names = new Set();
+  for (const match of source.matchAll(/\bexport\s+(?:declare\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(match[1]);
+  for (const match of source.matchAll(/\bexport\s*(?:type\s*)?\{([^}]*)\}/g)) {
+    for (const item of match[1].split(",")) {
+      const exported = item.trim().split(/\s+as\s+/).at(-1)?.trim();
+      if (exported && identifierPattern.test(exported)) names.add(exported);
+    }
+  }
+  return names;
+}
+
+// The export a usage-contract wrapper stands in for: the asset's component, as
+// consumers import it by name. A folder name is not always an identifier
+// (code-block, mermaid-diagram), so the component's export is found among the
+// asset's names, in order: the folder name, the manifest display name, the
+// folder name in PascalCase. Null when the module exports none of them; the
+// wrapper then covers the default export only.
+export function componentExportName({ name, displayName }, source) {
+  const exported = exportedNames(source);
+  return [name, displayName, pascalCase(name)].find((candidate) => candidate && identifierPattern.test(candidate) && exported.has(candidate)) ?? null;
 }
 
 export function classifyLibrarySpecifier(specifier) {
@@ -149,6 +188,7 @@ export function sourceLibraryResolver({
 } = {}) {
   const root = resolve(libraryRoot);
   assertSourceRoot(root);
+  const realRoot = realpathSync(root);
   const wrappers = new Map();
   let nextWrapperId = 0;
   let serving = false;
@@ -167,18 +207,42 @@ export function sourceLibraryResolver({
       if (serving && this?.resolve && consumerRoot && !id.startsWith(packagePrefix)) {
         const cleanImporter = String(importer ?? "").split("?")[0];
         const importerPath = resolve(cleanImporter || ".");
-        const relativeImporter = relative(root, importerPath);
-        const importerIsRclSource =
-          (relativeImporter === "" || (!relativeImporter.startsWith(`..${sep}`) && relativeImporter !== ".." && !isAbsolute(relativeImporter)));
+        let realImporterPath = importerPath;
+        try {
+          realImporterPath = realpathSync(importerPath);
+        } catch {
+          // Keep the unresolved path; virtual or not-yet-created imports are
+          // not expected to be authored component-library source.
+        }
+        const importerIsRclSource = [root, realRoot].some((sourceRoot) => {
+          const relativeImporter = relative(sourceRoot, importerPath);
+          const relativeRealImporter = relative(sourceRoot, realImporterPath);
+          return [relativeImporter, relativeRealImporter].some((candidate) =>
+            candidate === "" || (!candidate.startsWith(`..${sep}`) && candidate !== ".." && !isAbsolute(candidate)),
+          );
+        });
         const isBarePackage = !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("#") && !isBuiltin(id);
         if (importerIsRclSource && isBarePackage) {
           const consumerImporter = join(consumerRoot, "__rcl-usage-contract-dependency__.mjs");
           const fromConsumer = await this.resolve(id, consumerImporter, { skipSelf: true });
-          if (fromConsumer) return fromConsumer.id;
+          // Vite may preserve an unresolved bare specifier when the importer
+          // is outside its root. Keep concrete aliases/virtual IDs, but do not
+          // return that unresolved name and make the importer resolve it again.
+          if (fromConsumer && fromConsumer.id !== id && (isAbsolute(fromConsumer.id) || fromConsumer.id.startsWith("\0") || fromConsumer.external)) {
+            return fromConsumer.id;
+          }
           try {
-            return packageRequire.resolve(id);
+            // Vite's resolver can return null for authored source reached
+            // through a frozen-worktree symlink. Resolve the dependency from
+            // the consumer's package context before falling back to this
+            // shared tooling package's own dependencies.
+            return createRequire(join(consumerRoot, "package.json")).resolve(id);
           } catch {
-            return null;
+            try {
+              return packageRequire.resolve(id);
+            } catch {
+              return null;
+            }
           }
         }
       }
@@ -203,10 +267,16 @@ export function sourceLibraryResolver({
       const entry = wrappers.get(id);
       if (!entry) return null;
       this?.addWatchFile?.(entry.contractPath);
-      const original = `${entry.sourcePath}?__rcl_usage_contract_original`;
-      const component = entry.name;
-      const runtime = fileURLToPath(new URL("./usage-contract-runtime.mjs", import.meta.url));
-      return `import * as __rclOriginal from ${JSON.stringify(original)};\nimport { wrapUsageContract } from ${JSON.stringify(runtime)};\nexport * from ${JSON.stringify(original)};\nconst __rclComponent = __rclOriginal[${JSON.stringify(component)}] ?? __rclOriginal.default;\nconst __rclWrapped = wrapUsageContract(__rclComponent, ${JSON.stringify(entry.contract)});\nexport { __rclWrapped as ${component} };\nexport default __rclOriginal.default === __rclOriginal[${JSON.stringify(component)}] || !__rclOriginal.default ? __rclWrapped : __rclOriginal.default;\n`;
+      return usageContractWrapper(entry);
     },
   };
+}
+
+async function usageContractWrapper(entry) {
+  const original = `${entry.sourcePath}?__rcl_usage_contract_original`;
+  const component = componentExportName(entry, await readFile(entry.sourcePath, "utf8"));
+  const runtime = fileURLToPath(new URL("./usage-contract-runtime.mjs", import.meta.url));
+  const named = component ? `__rclOriginal[${JSON.stringify(component)}] ?? __rclOriginal.default` : "__rclOriginal.default";
+  const ownsDefault = component ? `__rclOriginal.default === __rclOriginal[${JSON.stringify(component)}] || !__rclOriginal.default` : "!__rclOriginal.default";
+  return `import * as __rclOriginal from ${JSON.stringify(original)};\nimport { wrapUsageContract } from ${JSON.stringify(runtime)};\nexport * from ${JSON.stringify(original)};\nconst __rclComponent = ${named};\nconst __rclWrapped = wrapUsageContract(__rclComponent, ${JSON.stringify(entry.contract)});\n${component ? `export { __rclWrapped as ${component} };\n` : ""}export default ${ownsDefault} ? __rclWrapped : __rclOriginal.default;\n`;
 }

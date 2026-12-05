@@ -152,8 +152,13 @@ resource-ollama models reacquire <name>      # bring an evicted model back
 `models retention` lists each installed tag with its digest, total bytes and
 unique bytes (blobs no other tag references, read from the manifests), pull
 time, whether it is loaded, and whether it is required. Required means a
-role's primary model or a name in `retention.pinned` in `model-policy.json`;
-fallbacks and models no role names are eligible once idle.
+role's primary model whose last request or pull is inside
+`retention.cold_after` in `model-policy.json`, or a name in
+`retention.pinned`. A role primary cold beyond `cold_after` is demoted to
+eviction-eligible (storage-manager's pressure ramp still decides whether it is
+actually selected) and is re-pulled on demand. Fallbacks and models no role
+names are eligible once idle. An empty `cold_after` keeps every role primary
+required indefinitely, and unknown usage fails closed.
 
 `models evict` holds the `resource-lifecycle:ollama` lock and the per-model
 request fence (`~/.vrooli/processes/resources/ollama/model-fence/`), which

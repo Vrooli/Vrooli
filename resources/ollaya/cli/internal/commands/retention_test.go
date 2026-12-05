@@ -72,6 +72,7 @@ func retentionFixture(t *testing.T) (*Handlers, *fakeOllayaStore, modelretention
 		{Name: "laya:latest", Digest: p.Models["laya"].Digest, Size: 10730},
 		{Name: "laya:en", Digest: p.Models["laya:en"].Digest, Size: 852602879},
 		{Name: "coba:1b", Digest: strings.Repeat("e", 64), Size: 4445352537},
+		{Name: "winnow:e4b", Digest: p.Models["winnow:e4b"].Digest, Size: 8005451502},
 		{Name: "mystery:1b", Digest: strings.Repeat("f", 64), Size: 100},
 	}}
 	server := store.server(t)
@@ -116,6 +117,9 @@ func TestOllayaRetentionKeepsDefaultPullsAndBlocksUnreproducibleModels(t *testin
 	if m := byName["laya:en"]; !m.Required || !m.Loaded {
 		t.Fatalf("router target = %+v", m)
 	}
+	if m := byName["winnow:e4b"]; !m.Required || m.RequiredReason != "retained for role decide.local.accurate" {
+		t.Fatalf("opt-in retained role = %+v", m)
+	}
 	if m := byName["coba:1b"]; !strings.Contains(m.Blocked, "differs from the pinned digest") || m.ReacquireExact {
 		t.Fatalf("digest drift = %+v", m)
 	}
@@ -133,6 +137,9 @@ func TestOllayaEvictRefusesLoadedRequiredAndUnreproducibleModels(t *testing.T) {
 	}
 	if got, _ := h.evict(ctx, modelretention.EvictionRequest{Name: "laya", Digest: p.Models["laya"].Digest, Size: 10730}); got.Refused != "model is required: default pull" {
 		t.Fatalf("required: %+v", got)
+	}
+	if got, err := h.evict(ctx, modelretention.EvictionRequest{Name: "winnow:e4b", Digest: p.Models["winnow:e4b"].Digest, Size: 8005451502}); err != nil || got.Refused != "model is required: retained for role decide.local.accurate" {
+		t.Fatalf("opt-in retained role: %+v %v", got, err)
 	}
 	if got, _ := h.evict(ctx, modelretention.EvictionRequest{Name: "coba:1b", Digest: strings.Repeat("e", 64), Size: 4445352537}); !strings.Contains(got.Refused, "cannot be reacquired exactly") {
 		t.Fatalf("drift: %+v", got)
@@ -167,5 +174,46 @@ func TestOllayaEvictWritesTheReceiptThenDeletes(t *testing.T) {
 	if err != nil || !ok || receipt.Status != modelretention.ReceiptEvicted || receipt.OperationID != req.OperationID ||
 		!receipt.InstalledAt.Equal(req.InstalledAt) || strings.Join(receipt.Reacquire, " ") != "resource-ollaya models pull --model kev:4b" || receipt.RequestedBy != "storage-manager" {
 		t.Fatalf("receipt = %+v ok=%t err=%v", receipt, ok, err)
+	}
+}
+
+func TestRequiredModelsDemotesColdRetainedRoleButKeepsDefaultPulls(t *testing.T) {
+	now := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	p := policy.Policy{
+		Upstreams: map[string]policy.Upstream{"local": {Locality: policy.LocalityLocal}},
+		Roles: map[string]policy.Role{
+			"decide.hot":  {Upstream: "local", Model: "hot:1b", RetainInstalled: true},
+			"decide.cold": {Upstream: "local", Model: "cold:1b", RetainInstalled: true},
+		},
+		Models: map[string]policy.Model{
+			"router":    {DefaultPull: true, Routes: []string{"router:en"}},
+			"router:en": {},
+			"hot:1b":    {},
+			"cold:1b":   {},
+		},
+		Retention: policy.Retention{ColdAfter: "24h"},
+	}
+	usage := modelretention.UsageDocument{TrackingSince: now.Add(-30 * 24 * time.Hour)}
+	last := map[string]time.Time{
+		"router:latest": now.Add(-48 * time.Hour),
+		"router:en":     now.Add(-48 * time.Hour),
+		"hot:1b":        now.Add(-time.Hour),
+		"cold:1b":       now.Add(-48 * time.Hour),
+	}
+	required := requiredModels(p, usage, last, now)
+	if _, ok := required["cold:1b"]; ok {
+		t.Fatal("a retained role cold beyond cold_after must be demoted")
+	}
+	if _, ok := required["hot:1b"]; !ok {
+		t.Fatal("a recently used retained role must stay required")
+	}
+	if _, ok := required["router:latest"]; !ok {
+		t.Fatal("a default pull must stay required")
+	}
+	if _, ok := required["router:en"]; !ok {
+		t.Fatal("a default pull route target must stay required")
+	}
+	if unknown := requiredModels(p, modelretention.UsageDocument{}, last, now); unknown["cold:1b"] == "" {
+		t.Fatal("unknown usage must fail closed and keep the retained role")
 	}
 }

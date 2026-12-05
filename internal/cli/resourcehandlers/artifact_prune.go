@@ -30,6 +30,10 @@ func resourceArtifactPruneHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Re
 			return rootcli.UsageErrorf("resource acquisition prune", "resource acquisition prune accepts at most one resource name")
 		}
 		opts := resources.ArtifactRetentionOptions{KeepPrevious: resources.DefaultArtifactKeepPrevious, Apply: parsed.HasFlag("--apply")}
+		opts.ApplyComposeDuplicates = parsed.HasFlag("--apply-compose-duplicates")
+		if opts.ApplyComposeDuplicates && (opts.Apply || len(parsed.Positionals) != 1) {
+			return rootcli.UsageErrorf("resource acquisition prune", "--apply-compose-duplicates requires one resource name and cannot be combined with --apply")
+		}
 		if parsed.HasFlag("--keep-previous") {
 			keep, err := strconv.Atoi(parsed.FlagValue("--keep-previous"))
 			if err != nil || keep < 0 {
@@ -58,11 +62,11 @@ func resourceArtifactPruneHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Re
 			if err != nil {
 				return err
 			}
-			if len(plan.Versions) > 0 {
+			if len(plan.Versions) > 0 || len(plan.ComposeDuplicates) > 0 || plan.ComposeDuplicatesApplied {
 				plans = append(plans, plan)
 			}
 		}
-		if parsed.HasFlag("--json") {
+		if parsed.HasFlag("--json") || (deps.Globals != nil && deps.Globals(ctx).JSON) {
 			return json.NewEncoder(deps.Stdout(ctx)).Encode(plans)
 		}
 		return writeArtifactRetentionPlans(deps.Stdout(ctx), plans, opts.Apply)
@@ -73,6 +77,10 @@ func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentio
 	var rows [][]string
 	var total int64
 	for _, plan := range plans {
+		if plan.ComposeDuplicatesApplied {
+			_, err := fmt.Fprintf(w, "%s removed %d verified duplicate compose entries (%s reclaimable allocated file bytes)\n", plan.Resource, len(plan.ComposeDuplicates), artifactBytes(plan.ComposeRemovedBytes))
+			return err
+		}
 		for _, version := range plan.Versions {
 			decision := "keep"
 			if !version.Keep {
@@ -95,6 +103,13 @@ func writeArtifactRetentionPlans(w io.Writer, plans []resources.ArtifactRetentio
 	if applied {
 		_, err := fmt.Fprintf(w, "removed %s of superseded artifact versions\n", artifactBytes(total))
 		return err
+	}
+	for _, plan := range plans {
+		if len(plan.ComposeDuplicates) > 0 {
+			if _, err := fmt.Fprintf(w, "%s has %d verified duplicate compose entries (%s); this preview does not schedule their removal\n", plan.Resource, len(plan.ComposeDuplicates), artifactBytes(plan.ComposeDuplicateBytes)); err != nil {
+				return err
+			}
+		}
 	}
 	_, err := fmt.Fprintf(w, "dry run: %s reclaimable; re-run with --apply to remove\n", artifactBytes(total))
 	return err

@@ -9,11 +9,40 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/binaryfetch"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
+
+func TestVerifyManagedServiceRunningDirectoryRejectsAdapterDrift(t *testing.T) {
+	root := t.TempDir()
+	entry := filepath.Join(root, "interpreter")
+	adapter := filepath.Join(root, "server.py")
+	entryBytes := []byte("unchanged interpreter")
+	if err := os.WriteFile(entry, entryBytes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(adapter, []byte("original adapter"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := binaryfetch.TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := ManagedServiceState{ArtifactPath: root, ArtifactSHA256: digest}
+	if err := verifyManagedServiceRunningArtifact(context.Background(), state); err != nil {
+		t.Fatalf("verified launch tree rejected: %v", err)
+	}
+	if err := os.WriteFile(adapter, []byte("changed adapter"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyManagedServiceRunningArtifact(context.Background(), state); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("changed adapter with unchanged entry produced %v, want checksum mismatch", err)
+	}
+}
 
 func TestManagedServiceArtifactOwnerStagesVerifiesAndNeverStarts(t *testing.T) {
 	root := t.TempDir()
@@ -83,6 +112,53 @@ func TestManagedServiceArtifactOwnerStagesVerifiesAndNeverStarts(t *testing.T) {
 	}
 }
 
+func TestAdmittedArtifactStageLeavesDeclaredDataToDataOwner(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("VROOLI_RESOURCE_STORAGE_ROOT", filepath.Join(root, "runtime"))
+	t.Setenv("VROOLI_RESOURCE_ARTIFACT_DIR", filepath.Join(root, "artifacts"))
+	body, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/runtime" {
+			t.Errorf("artifact stage made an unexpected acquisition request: %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	digest := fmt.Sprintf("%x", sha256.Sum256(body))
+	m := managedServiceTestManifest(digest)
+	m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
+	m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
+	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{
+		{URL: server.URL + "/runtime", SHA256: digest, DownloadBytes: int64(len(body)), Layout: "file", Archive: "none"},
+	}}
+	m.ManagedService.DataArtifacts = []resourcedeployment.ManagedServiceDataArtifact{{
+		Name: "model", Path: "model.bin",
+		Acquisition: &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{
+			{URL: server.URL + "/model", SHA256: digest, DownloadBytes: int64(len(body)), Layout: "file", Archive: "none"},
+		}},
+	}}
+	writeResourceManifest(t, root, m.Name, m)
+	raw, err := os.ReadFile(filepath.Join(root, "resources", m.Name, "resource.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256(raw))
+	controller := NewController(root, filepath.Join(root, "home"))
+	plan, err := controller.PlanManagedServiceArtifactStage(t.Context(), m.Name, "1.0.0", hash)
+	if err != nil || plan.DownloadBytes != int64(len(body)) {
+		t.Fatalf("runtime plan: %+v %v", plan, err)
+	}
+	staged, err := controller.StageManagedServiceArtifactSnapshot(t.Context(), m.Name, "1.0.0", hash)
+	if err != nil || staged.SHA256 != digest {
+		t.Fatalf("runtime stage: %+v %v", staged, err)
+	}
+}
+
 func TestArchiveStagePlanCarriesCompressedExpandedAndPeakBounds(t *testing.T) {
 	root := t.TempDir()
 	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture artifact")))
@@ -105,6 +181,46 @@ func TestArchiveStagePlanCarriesCompressedExpandedAndPeakBounds(t *testing.T) {
 	wantPeak := int64(3*(10<<20) + (1 << 20))
 	if err != nil || plan.DownloadBytes != 2<<20 || plan.ExpandedBytes != 8<<20 || plan.PeakBytes != wantPeak {
 		t.Fatalf("archive bounds not carried to stage plan: %+v err=%v wantPeak=%d", plan, err, wantPeak)
+	}
+	preview, err := NewController(root, filepath.Join(root, "home")).PreviewManagedRuntimeDisk(t.Context(), m.Name, true, false)
+	if err != nil || preview.Reused || preview.PeakBytes == nil || *preview.PeakBytes != wantPeak || preview.Path != plan.Path {
+		t.Fatalf("runtime preview without installed bundle: %+v, %v", preview, err)
+	}
+}
+
+func TestRuntimeDiskPreviewOnlyReusesVerifiedBytes(t *testing.T) {
+	root := t.TempDir()
+	payload := []byte("fixture runtime")
+	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
+	m := managedServiceTestManifest(digest)
+	m.ManagedService.ProviderPolicy.AllowedModes = m.ManagedService.ProviderPolicy.AllowedModes[:1]
+	m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
+	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "url", Targets: []binaryfetch.AcquisitionTarget{{
+		URL: "https://example.test/runtime", SHA256: digest, DownloadBytes: int64(len(payload)),
+	}}}
+	writeResourceManifest(t, root, m.Name, m)
+	c := NewController(root, filepath.Join(root, "home"))
+	fresh, err := c.PreviewManagedRuntimeDisk(t.Context(), m.Name, false, false)
+	if err != nil || fresh.PeakBytes == nil || *fresh.PeakBytes <= 0 || fresh.ArtifactSHA256 != digest {
+		t.Fatalf("fresh runtime preview: %+v, %v", fresh, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(fresh.Path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fresh.Path, payload, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reuse, err := c.PreviewManagedRuntimeDisk(t.Context(), m.Name, true, false)
+	if err != nil || !reuse.Reused || reuse.PeakBytes == nil || *reuse.PeakBytes != 0 || reuse.ArtifactSHA256 != digest {
+		t.Fatalf("verified runtime preview: %+v, %v", reuse, err)
+	}
+	payload[0] ^= 1
+	if err := os.WriteFile(fresh.Path, payload, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reuse, err = c.PreviewManagedRuntimeDisk(t.Context(), m.Name, true, false)
+	if err != nil || reuse.Reused || reuse.PeakBytes == nil || *reuse.PeakBytes != *fresh.PeakBytes {
+		t.Fatalf("corrupt runtime preview: %+v, %v", reuse, err)
 	}
 }
 
@@ -255,5 +371,71 @@ func TestManagedServiceStatusPreservesVerifiedRunningReleaseWhenDesiredChanges(t
 	}
 	if err := sup.writeState(before); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAdmittedComposeStagesWithoutWritingBulkCache(t *testing.T) {
+	root := t.TempDir()
+	cacheRoot := filepath.Join(root, "separate-cache")
+	t.Setenv("XDG_CACHE_HOME", cacheRoot)
+	data := []byte("managed runtime fixture")
+	archive := makeDataGroupTarGz(t, "runtime-file", data)
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_, _ = w.Write(archive)
+	}))
+	defer server.Close()
+
+	ctx := context.WithValue(context.Background(), admittedArtifactStageKey{}, true)
+	target := binaryfetch.AcquisitionTarget{Compose: []binaryfetch.ComposeStep{{
+		Kind: "url", Role: "runtime", Dest: "runtime", URL: server.URL,
+		SHA256: fmt.Sprintf("%x", sha256.Sum256(archive)), Archive: "tar.gz",
+		DownloadBytes: int64(len(archive)), MaxExpandedBytes: int64(len(data)), MaxEntries: 1,
+	}}}
+	artifact := filepath.Join(root, "stage")
+	if err := composeManagedServiceArtifactWithCache(ctx, "fixture", target, root, artifact); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(artifact, "runtime", "runtime-file"))
+	if err != nil || string(got) != string(data) {
+		t.Fatalf("staged runtime = %q, %v", got, err)
+	}
+	if _, err := os.Stat(cacheRoot); !os.IsNotExist(err) {
+		t.Fatalf("admitted composition wrote to the cache root: %v", err)
+	}
+
+	target.Compose[0].DownloadBytes = 0
+	target.Compose[0].MaxExpandedBytes = 0
+	target.Compose[0].MaxEntries = 0
+	if err := composeManagedServiceArtifactWithCache(ctx, "fixture", target, root, artifact); err == nil {
+		t.Fatal("admitted staging accepted an unbounded recipe")
+	}
+	if calls != 1 {
+		t.Fatalf("HTTP requests = %d, want 1", calls)
+	}
+}
+
+func TestComposePreviewReportsDeclaredArchivePayloadWithoutFetching(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture")))
+	const size = 1024
+	bounded := binaryfetch.ComposeStep{
+		Role: "runtime", Kind: "url", Dest: "runtime", URL: "https://example.invalid/archive",
+		Archive: "tar.gz", SHA256: digest, DownloadBytes: size, MaxExpandedBytes: 4096, MaxEntries: 10,
+	}
+	unbounded := bounded
+	unbounded.Role = "source"
+	unbounded.DownloadBytes, unbounded.MaxExpandedBytes, unbounded.MaxEntries = 0, 0, 0
+	parts, err := PreviewComposeCache(context.Background(), "fixture", binaryfetch.AcquisitionTarget{
+		Compose: []binaryfetch.ComposeStep{bounded, unbounded},
+	}, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parts) != 2 || parts[0].CacheState != "miss" || parts[0].ArchiveDownloadBytes == nil ||
+		*parts[0].ArchiveDownloadBytes != size || parts[0].NetworkBytes != nil || parts[1].ArchiveDownloadBytes != nil {
+		t.Fatalf("unexpected archive previews: %+v", parts)
 	}
 }

@@ -7,6 +7,13 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
+// RefreshNvidiaGPUProcesses observes current GPU process occupancy while
+// reusing the host's stable GPU identities and tool inventory. Unlike Collect,
+// this deliberately bypasses the host-facts cache for process rows.
+func RefreshNvidiaGPUProcesses(ctx context.Context, snapshot Snapshot) (Snapshot, error) {
+	return SystemCollector().RefreshNvidiaGPUProcesses(ctx, snapshot)
+}
+
 // RefreshNvidiaGPUProcesses reuses stable inventory but observes current process
 // occupancy. It does not write the shared hardware cache or run unrelated probes.
 // NVIDIA is currently the collector that populates GPUProcesses; other backends

@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,20 +27,34 @@ func startupHealthItem(target string) scenario.Scenario {
 
 func TestStartupHealthWaitsForReadinessAndPersistsExactAcceptedSample(t *testing.T) {
 	var probes atomic.Int32
+	var buildIdentity string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		ready := probes.Add(1) >= 3
-		_ = json.NewEncoder(w).Encode(apihealth.Response{Status: apihealth.StatusHealthy, Service: "alpha", Timestamp: time.Now().Format(time.RFC3339), Readiness: ready})
+		_ = json.NewEncoder(w).Encode(apihealth.Response{Status: apihealth.StatusHealthy, Service: "alpha", Timestamp: time.Now().Format(time.RFC3339), Readiness: ready, BuildIdentity: buildIdentity, StartOperationID: "start-current"})
 	}))
 	defer server.Close()
 	clock := newFakeAwaitClock()
 	runner := &Runner{deps: lifecycleDeps{now: clock.Now, sleep: clock.Sleep}}
 	item := startupHealthItem(server.URL)
-	status, snapshot, err := runner.waitForHealthSnapshot(t.Context(), item, nil)
+	item.Path = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(item.Path, "api", "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	buildIdentity, err = scenarioBuildIdentity(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Bind the health sample to this selected source build and this exact start.
+	status, snapshot, err := runner.waitForHealthSnapshot(t.Context(), item, map[string]string{buildIdentityEnv: buildIdentity, startOperationIDEnv: "start-current"})
 	if err != nil || status != scenarioruntime.HealthStatusHealthy || snapshot.Readiness == nil || !*snapshot.Readiness || probes.Load() != 3 {
 		t.Fatalf("startup accepted status=%s snapshot=%+v err=%v probes=%d", status, snapshot, err, probes.Load())
 	}
 	store := openWaitTestStore(t, t.TempDir())
-	instance, err := store.CreateInstance(t.Context(), scenarioruntime.Instance{Scenario: "alpha"})
+	instance, err := store.CreateInstance(t.Context(), scenarioruntime.Instance{Scenario: "alpha", BuildIdentity: buildIdentity, StartOperationID: "start-current", Status: scenarioruntime.StatusStarting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,9 +62,230 @@ func TestStartupHealthWaitsForReadinessAndPersistsExactAcceptedSample(t *testing
 	if err := session.recordHealth(t.Context(), item, snapshot); err != nil {
 		t.Fatal(err)
 	}
+	if err := session.markRunning(t.Context(), item); err != nil {
+		t.Fatal(err)
+	}
 	stored, err := store.GetHealthSnapshot(t.Context(), instance.InstanceID)
 	if err != nil || stored.Readiness == nil || !*stored.Readiness || stored.ResponseJSON != snapshot.ResponseJSON || probes.Load() != 3 {
 		t.Fatalf("recording changed accepted observation: %+v, %v, probes=%d", stored, err, probes.Load())
+	}
+	running, err := store.GetInstance(t.Context(), instance.InstanceID)
+	if err != nil || running.Status != scenarioruntime.StatusRunning {
+		t.Fatalf("matching candidate was not marked running: %+v %v", running, err)
+	}
+}
+
+func TestSelectedLifecycleIdentityFlowsThroughApiCoreHealthToRunning(t *testing.T) {
+	item := startupHealthItem("http://placeholder")
+	item.Manifest.Components = map[string]scenario.Component{
+		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", SourceIdentitySymbol: "device-control/internal/buildidentity.SourceIdentity"}},
+	}
+	item.Path = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(item.Path, "api", "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const operationID = "startop-api-core-health-contract"
+	runner := &Runner{Root: t.TempDir(), Home: t.TempDir(), deps: lifecycleDeps{now: time.Now, sleep: func(time.Duration) {}}}
+	selected, err := runner.beginRuntimeRegistryStart(t.Context(), item, false, operationID)
+	if err != nil {
+		t.Fatalf("select lifecycle source identity: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := selected.close(); err != nil {
+			t.Errorf("close lifecycle runtime registry: %v", err)
+		}
+	})
+	buildIdentity := selected.instance.BuildIdentity
+	if buildIdentity == "" || selected.instance.StartOperationID != operationID {
+		t.Fatalf("lifecycle selection omitted build/start identity: %+v", selected.instance)
+	}
+	env := map[string]string{}
+	selected.injectEnv(env)
+	for name, value := range env {
+		t.Setenv(name, value)
+	}
+	// Simulate the immutable -X value embedded into the selected API artifact.
+	// The lifecycle-selected value is still carried separately by the process
+	// environment, so both identities must independently agree.
+	server := httptest.NewServer(apihealth.New("alpha").ArtifactBuildIdentity(buildIdentity).Handler())
+	defer server.Close()
+	item.Manifest.Lifecycle.Health.Checks[0].Target = server.URL
+
+	probeItem := item
+	probeItem.Manifest.Components = nil // this health-contract test uses the lifecycle handler, not a child-process double.
+	status, snapshot, err := runner.waitForHealthSnapshot(t.Context(), probeItem, env)
+	if err != nil || status != scenarioruntime.HealthStatusHealthy {
+		t.Fatalf("actual api-core handler did not satisfy identity health: status=%q snapshot=%+v err=%v", status, snapshot, err)
+	}
+	if snapshot.BuildIdentity != buildIdentity || snapshot.StartOperationID != operationID {
+		t.Fatalf("probe lost served lifecycle identity: build=%q start=%q", snapshot.BuildIdentity, snapshot.StartOperationID)
+	}
+	if snapshot.BuildIdentity != selected.instance.BuildIdentity || snapshot.StartOperationID != selected.instance.StartOperationID {
+		t.Fatalf("served identity differs from exact lifecycle selection: selected=(%q,%q) served=(%q,%q)", selected.instance.BuildIdentity, selected.instance.StartOperationID, snapshot.BuildIdentity, snapshot.StartOperationID)
+	}
+	var servedArtifact struct {
+		ArtifactBuildIdentity string `json:"artifact_build_identity"`
+	}
+	if err := json.Unmarshal([]byte(snapshot.ResponseJSON), &servedArtifact); err != nil || servedArtifact.ArtifactBuildIdentity != buildIdentity {
+		t.Fatalf("served artifact fingerprint=%q err=%v, want %q", servedArtifact.ArtifactBuildIdentity, err, buildIdentity)
+	}
+	if err := selected.recordHealth(t.Context(), item, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := selected.markRunning(t.Context(), item); err != nil {
+		t.Fatalf("matching source and actual served identity did not promote: %v", err)
+	}
+	if selected.instance.Status != scenarioruntime.StatusRunning {
+		t.Fatalf("selected lifecycle instance status=%q, want running", selected.instance.Status)
+	}
+}
+
+func TestCandidateRejectsStaleEmbeddedArtifactIdentityDespiteMatchingLifecycleEnvironment(t *testing.T) {
+	item := startupHealthItem("http://127.0.0.1/health")
+	item.Manifest.Components = map[string]scenario.Component{
+		"api": {Build: scenario.ComponentBuild{Kind: "go_module", Dir: "api", SourceIdentitySymbol: "device-control/internal/buildidentity.SourceIdentity"}},
+	}
+	item.Path = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(item.Path, "api", "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runner := &Runner{Root: t.TempDir(), Home: t.TempDir(), deps: lifecycleDeps{now: time.Now, sleep: func(time.Duration) {}}}
+	selected, err := runner.beginRuntimeRegistryStart(t.Context(), item, false, "startop-artifact-identity")
+	if err != nil {
+		t.Fatalf("select candidate: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := selected.close(); err != nil {
+			t.Errorf("close runtime registry: %v", err)
+		}
+	})
+	ready := true
+	body, err := json.Marshal(apihealth.Response{
+		Status: apihealth.StatusHealthy, Service: item.Slug, Readiness: true,
+		BuildIdentity: selected.instance.BuildIdentity, StartOperationID: selected.instance.StartOperationID,
+		ArtifactBuildIdentity: "sha256:stale-binary-source",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := scenarioruntime.HealthSnapshot{
+		InstanceID: selected.instance.InstanceID, Scenario: item.Slug,
+		Status: scenarioruntime.HealthStatusHealthy, Readiness: &ready,
+		BuildIdentity: selected.instance.BuildIdentity, StartOperationID: selected.instance.StartOperationID,
+		ResponseJSON: string(body),
+	}
+	if err := selected.recordHealth(t.Context(), item, snapshot); err == nil || !strings.Contains(err.Error(), "served API artifact identity") {
+		t.Fatalf("stale embedded binary accepted despite matching env identity: %v", err)
+	}
+	if err := selected.markRunning(t.Context(), item); err == nil {
+		t.Fatal("stale embedded artifact transitioned to running")
+	}
+	current, err := selected.store.GetInstance(t.Context(), selected.instance.InstanceID)
+	if err != nil || current.Status != scenarioruntime.StatusStarting {
+		t.Fatalf("stale artifact instance status=%q err=%v, want starting", current.Status, err)
+	}
+}
+
+func TestCandidateIdentityAndReadinessMismatchCannotTransitionToRunning(t *testing.T) {
+	tests := []struct {
+		name            string
+		retainedRelease bool
+		mutate          func(*scenario.Scenario, *scenarioruntime.Instance, *scenarioruntime.HealthSnapshot) error
+	}{
+		{name: "missing selected source identity", mutate: func(_ *scenario.Scenario, instance *scenarioruntime.Instance, _ *scenarioruntime.HealthSnapshot) error {
+			instance.BuildIdentity = ""
+			return nil
+		}},
+		{name: "missing selected start operation", mutate: func(_ *scenario.Scenario, instance *scenarioruntime.Instance, _ *scenarioruntime.HealthSnapshot) error {
+			instance.StartOperationID = ""
+			return nil
+		}},
+		{name: "current source changed", mutate: func(item *scenario.Scenario, _ *scenarioruntime.Instance, _ *scenarioruntime.HealthSnapshot) error {
+			return os.WriteFile(filepath.Join(item.Path, "api", "main.go"), []byte("package main\n// changed after selection\n"), 0o644)
+		}},
+		{name: "missing served identity", mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			snapshot.BuildIdentity = ""
+			return nil
+		}},
+		{name: "stale served identity", mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			snapshot.BuildIdentity = "sha256:stale"
+			return nil
+		}},
+		{name: "mismatched start operation", mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			snapshot.StartOperationID = "start-old"
+			return nil
+		}},
+		{name: "mismatched release-selection operation", retainedRelease: true, mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			snapshot.RuntimeReleaseOperationID = "select-old"
+			return nil
+		}},
+		{name: "missing readiness", mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			snapshot.Readiness = nil
+			return nil
+		}},
+		{name: "negative readiness", mutate: func(_ *scenario.Scenario, _ *scenarioruntime.Instance, snapshot *scenarioruntime.HealthSnapshot) error {
+			ready := false
+			snapshot.Readiness = &ready
+			return nil
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			item := startupHealthItem("http://127.0.0.1/health")
+			if tt.retainedRelease {
+				item.RetainedReleaseID = "release-current"
+				item.RetainedBuildIdentity = "sha256:release-current"
+			}
+			item.Path = t.TempDir()
+			if err := os.MkdirAll(filepath.Join(item.Path, "api"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(item.Path, "api", "main.go"), []byte("package main\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			selected, err := scenarioBuildIdentity(item)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := openWaitTestStore(t, t.TempDir())
+			instanceSpec := scenarioruntime.Instance{Scenario: item.Slug, BuildIdentity: selected, StartOperationID: "start-current", Status: scenarioruntime.StatusStarting}
+			if tt.retainedRelease {
+				instanceSpec.RuntimeReleaseID = "release-current"
+				instanceSpec.RuntimeReleaseOperationID = "select-current"
+			}
+			instance, err := store.CreateInstance(t.Context(), instanceSpec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ready := true
+			snapshot := scenarioruntime.HealthSnapshot{Status: scenarioruntime.HealthStatusHealthy, Readiness: &ready, BuildIdentity: selected, StartOperationID: "start-current"}
+			if tt.retainedRelease {
+				snapshot.RuntimeReleaseID = "release-current"
+				snapshot.RuntimeReleaseOperationID = "select-current"
+			}
+			if err := tt.mutate(&item, &instance, &snapshot); err != nil {
+				t.Fatal(err)
+			}
+			session := runtimeRegistrySession{enabled: true, store: store, instance: instance}
+			if err := session.recordHealth(t.Context(), item, snapshot); err == nil {
+				t.Fatal("mismatched or incomplete candidate proof was accepted")
+			}
+			// Even if a caller proceeds after recordHealth reports an error, the
+			// final registry transition independently re-reads and checks proof.
+			if err := session.markRunning(t.Context(), item); err == nil {
+				t.Fatal("candidate was marked running after proof mismatch")
+			}
+			current, err := store.GetInstance(t.Context(), instance.InstanceID)
+			if err != nil || current.Status != scenarioruntime.StatusStarting {
+				t.Fatalf("mismatched candidate status=%q err=%v, want starting", current.Status, err)
+			}
+		})
 	}
 }
 

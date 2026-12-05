@@ -240,13 +240,111 @@ func copyCachedArtifacts(ctx context.Context, cacheDir, outputRoot string, artif
 			// The output root is a union of independently staged artifacts. A
 			// changed directory artifact must replace its prior tree so entries
 			// removed by normalization cannot survive as stale bundle inputs.
-			if err := os.RemoveAll(dest); err != nil {
-				return fmt.Errorf("replace staged resource artifact %s: %w", artifact.Name, err)
+			if err := stageVerifiedArtifactTree(ctx, source, dest, artifact.SHA256, true); err != nil {
+				return fmt.Errorf("stage cached resource artifact %s: %w", artifact.Name, err)
 			}
+			continue
 		}
 		if err := copyCacheEntry(ctx, cacheDir, source, dest); err != nil {
 			return fmt.Errorf("copy cached resource artifact %s: %w", artifact.Name, err)
 		}
+	}
+	return nil
+}
+
+// StageVerifiedArtifactTree copies a directory to a private sibling and
+// publishes it at an absent destination only after the tree matches its pin.
+// Callers serialize publication through their artifact owner lock.
+func StageVerifiedArtifactTree(ctx context.Context, source, destination, digest string) error {
+	return stageVerifiedArtifactTree(ctx, source, destination, digest, false)
+}
+
+func stageVerifiedArtifactTree(ctx context.Context, source, destination, digest string, replace bool) error {
+	info, err := os.Lstat(source)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("artifact tree source is not a directory")
+	}
+	rel, err := filepath.Rel(source, destination)
+	if err != nil {
+		return err
+	}
+	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("artifact tree destination is inside the source")
+	}
+	parent := filepath.Dir(destination)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(parent, ".artifact-tree-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	tree := filepath.Join(stage, "tree")
+	if err := copyCacheEntry(ctx, source, source, tree); err != nil {
+		return err
+	}
+	if err := binaryfetch.VerifyArtifactContext(ctx, tree, "dir", digest); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if replace {
+		return ReplaceArtifact(tree, destination)
+	}
+	if _, err := os.Lstat(destination); !os.IsNotExist(err) {
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("artifact tree destination already exists: %s", destination)
+	}
+	return os.Rename(tree, destination)
+}
+
+// ReplaceArtifact swaps a validated candidate (file or tree)
+// into destination, restoring the previous artifact if the swap fails.
+func ReplaceArtifact(candidate, destination string) error {
+	return replaceArtifactWithRename(candidate, destination, os.Rename)
+}
+
+func replaceArtifactWithRename(candidate, destination string, rename func(string, string) error) error {
+	parent := filepath.Dir(destination)
+	base := filepath.Base(destination)
+	backupPath, err := os.MkdirTemp(parent, "."+base+".previous-")
+	if err != nil {
+		return fmt.Errorf("reserve previous artifact path: %w", err)
+	}
+	if err := os.Remove(backupPath); err != nil {
+		return fmt.Errorf("prepare previous artifact path: %w", err)
+	}
+	keepBackup := false
+	defer func() {
+		if !keepBackup {
+			_ = os.RemoveAll(backupPath)
+		}
+	}()
+
+	hadPrevious := false
+	if _, err := os.Lstat(destination); err == nil {
+		if err := rename(destination, backupPath); err != nil {
+			return fmt.Errorf("preserve previous artifact: %w", err)
+		}
+		hadPrevious = true
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("inspect previous artifact: %w", err)
+	}
+	if err := rename(candidate, destination); err != nil {
+		if hadPrevious {
+			if restoreErr := rename(backupPath, destination); restoreErr != nil {
+				keepBackup = true
+				return fmt.Errorf("commit staged artifact: %w (restore previous artifact from %s: %w)", err, backupPath, restoreErr)
+			}
+		}
+		return fmt.Errorf("commit staged artifact: %w", err)
 	}
 	return nil
 }
@@ -302,6 +400,9 @@ func copyCacheEntry(ctx context.Context, root, source, dest string) error {
 		}
 		return nil
 	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("unsupported artifact entry %q", source)
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
@@ -354,6 +455,89 @@ func InspectCachedArtifacts(ctx context.Context, cacheRoot string, key ArtifactC
 		return nil, false, err
 	}
 	return artifacts, hit, nil
+}
+
+type DuplicateCachedTree struct {
+	Path       string           `json:"path"`
+	Key        ArtifactCacheKey `json:"key"`
+	ActiveKey  ArtifactCacheKey `json:"active_key"`
+	TreeSHA256 string           `json:"tree_sha256"`
+}
+
+// VerifyDuplicateCachedTree rechecks both keys after the caller has locked
+// them. The candidate must still be a distinct directory under the same root.
+func VerifyDuplicateCachedTree(ctx context.Context, root string, duplicate DuplicateCachedTree) bool {
+	path, err := artifactCacheDirectory(root, duplicate.Key)
+	if err != nil || path != duplicate.Path || duplicate.Key == duplicate.ActiveKey {
+		return false
+	}
+	for _, key := range []ArtifactCacheKey{duplicate.Key, duplicate.ActiveKey} {
+		artifacts, ok, err := InspectCachedArtifacts(ctx, root, key)
+		if err != nil || !ok || len(artifacts) != 1 || artifacts[0].Name != "payload" || artifacts[0].SHA256 != duplicate.TreeSHA256 {
+			return false
+		}
+	}
+	return true
+}
+
+// PreviewDuplicateCachedTrees lists inactive keys with the same verified
+// payload as an active key. It does not authorize deletion.
+func PreviewDuplicateCachedTrees(ctx context.Context, root string, active []ArtifactCacheKey) ([]DuplicateCachedTree, error) {
+	if len(active) == 0 {
+		return nil, nil
+	}
+	protected := map[string]bool{}
+	payloads := map[string]ArtifactCacheKey{}
+	for _, key := range active {
+		path, err := artifactCacheDirectory(root, key)
+		if err != nil {
+			return nil, err
+		}
+		protected[path] = true
+		if artifacts, hit := verifyArtifactCache(ctx, path, key); hit && len(artifacts) == 1 && artifacts[0].Name == "payload" {
+			payloads[artifacts[0].SHA256] = key
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var duplicates []DuplicateCachedTree
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		path := filepath.Join(root, entry.Name())
+		if !entry.IsDir() || protected[path] {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(path, artifactCacheManifestName))
+		var manifest artifactCacheManifest
+		if err != nil || json.Unmarshal(data, &manifest) != nil || len(manifest.Artifacts) != 1 ||
+			manifest.Artifacts[0].Name != "payload" {
+			continue
+		}
+		digest := manifest.Artifacts[0].SHA256
+		activeKey, matches := payloads[digest]
+		if !matches {
+			continue
+		}
+		key := manifest.Key
+		if key.Resource != active[0].Resource || key.Version != active[0].Version || key.Platform != active[0].Platform {
+			continue
+		}
+		expectedPath, err := artifactCacheDirectory(root, key)
+		if err != nil || expectedPath != path {
+			continue
+		}
+		if _, hit := verifyArtifactCache(ctx, path, key); hit {
+			duplicates = append(duplicates, DuplicateCachedTree{Path: path, Key: key, ActiveKey: activeKey, TreeSHA256: digest})
+		}
+	}
+	return duplicates, ctx.Err()
 }
 
 type cacheContextReader struct {

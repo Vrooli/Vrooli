@@ -31,7 +31,7 @@ func ModelCommands(h *Handlers) cliapp.SubcommandGroup {
 		Description: "Pull and inspect digest-pinned decision models in the managed daemon",
 		Subcommands: []cliapp.Command{
 			{Name: "list", Description: "List pinned models and whether the daemon holds the pinned digest", Usage: "resource-ollaya models list [--json]", Run: h.ListModels},
-			{Name: "pull", Description: "Pull pinned models by digest (default: every default_pull model)", Usage: "resource-ollaya models pull [--model <name>] [--timeout 30m] [--json]", Run: h.PullModels},
+			{Name: "pull", Description: "Pull pinned models by digest (default: every default_pull model)", Usage: "resource-ollaya models pull [--model <name>] [--timeout 30m] [--plan] [--json]", Run: h.PullModels},
 			{Name: "retention", Description: "Report each installed model's size, unique bytes, residency and whether disk eviction must keep it", Usage: "resource-ollaya models retention [--json]", Run: h.RetentionInventory},
 			{Name: "evict", Description: "Fenced disk eviction of one idle, non-required, digest-pinned model; records the reacquire command first", Usage: "resource-ollaya models evict <name> --digest <digest> --size <bytes> [--reason <text>] [--requested-by <who>] [--json]", Run: h.EvictModel},
 		},
@@ -80,6 +80,7 @@ func (h *Handlers) PullModels(args []string) error {
 	model := fs.String("model", "", "Pinned model name; omitted means every default_pull model")
 	timeout := fs.Duration("timeout", 30*time.Minute, "Overall pull deadline")
 	jsonOutput := fs.Bool("json", false, "Emit JSON")
+	plan := fs.Bool("plan", false, "Show the cold-store disk reservation without contacting the daemon")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -94,6 +95,24 @@ func (h *Handlers) PullModels(args []string) error {
 			return fmt.Errorf("model %q is not pinned in model-policy.json", name)
 		}
 		names = append([]string{name}, pinned.Routes...)
+	}
+	if *plan {
+		peak, err := modelPullPeakBytes(names, p)
+		if err != nil {
+			return err
+		}
+		pins := make(map[string]string, len(names))
+		for _, name := range names {
+			pins[name] = p.Models[name].Digest
+		}
+		if *jsonOutput {
+			return writeJSON(h.Stdout, map[string]any{"pinned_models": pins, "cold_store_peak_bytes": peak})
+		}
+		for _, name := range names {
+			fmt.Fprintf(h.Stdout, "%s @ sha256:%s\n", name, pins[name])
+		}
+		_, err = fmt.Fprintf(h.Stdout, "Cold-store disk reservation: %d bytes\n", peak)
+		return err
 	}
 	// Resolve the complete model set before obtaining admission. The initial
 	// inventory is read-only; no pull endpoint is reachable until the shared
@@ -263,6 +282,26 @@ func newModelDiskAdmission(ctx context.Context, root string, verify func(context
 	return &modelDiskAdmission{broker: broker, root: root, verify: verify}, broker.Close, nil
 }
 
+func modelPullPeakBytes(names []string, p policy.Policy) (int64, error) {
+	if len(names) == 0 {
+		return 0, nil
+	}
+	var peak int64
+	for _, name := range names {
+		bytes := p.Models[name].DiskBytes
+		if bytes <= 0 || peak > math.MaxInt64-bytes {
+			return 0, fmt.Errorf("model %s has no bounded disk estimate; refusing admission", name)
+		}
+		peak += bytes
+	}
+	// Allow 25% for manifest/index/temporary duplication plus a fixed 64 MiB
+	// metadata margin. Unknown/overflowing estimates fail closed.
+	if peak > math.MaxInt64-(64<<20)-peak/4 {
+		return 0, errors.New("Ollaya pull estimate overflows disk admission")
+	}
+	return peak + peak/4 + (64 << 20), nil
+}
+
 func (a *modelDiskAdmission) Admit(ctx context.Context, names []string, p policy.Policy) (*modelDiskLease, error) {
 	if a == nil || a.broker == nil {
 		return nil, errors.New("shared Ollaya disk admission is unavailable")
@@ -273,20 +312,10 @@ func (a *modelDiskAdmission) Admit(ctx context.Context, names []string, p policy
 	if err := a.verify(ctx); err != nil {
 		return nil, fmt.Errorf("verify managed Ollaya process before reservation: %w", err)
 	}
-	var peak int64
-	for _, name := range names {
-		bytes := p.Models[name].DiskBytes
-		if bytes <= 0 || peak > math.MaxInt64-bytes {
-			return nil, fmt.Errorf("model %s has no bounded disk estimate; refusing admission", name)
-		}
-		peak += bytes
+	peak, err := modelPullPeakBytes(names, p)
+	if err != nil {
+		return nil, err
 	}
-	// Allow 25% for manifest/index/temporary duplication plus a fixed 64 MiB
-	// metadata margin. Unknown/overflowing estimates fail closed.
-	if peak > (math.MaxInt64-(64<<20))*4/5 {
-		return nil, errors.New("Ollaya pull estimate overflows disk admission")
-	}
-	peak = peak + peak/4 + (64 << 20)
 	baseline, err := modelDirectoryBytes(a.root)
 	if err != nil {
 		return nil, fmt.Errorf("sample Ollaya model store before admission: %w", err)

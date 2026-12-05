@@ -14,18 +14,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/vrooli/internal/hostreqspec"
-	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/binaryfetch"
-	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/vrooli/internal/accel"
 	_ "github.com/vrooli/vrooli/internal/artifactcodecs" // register the caller-owned tar.zst archive decoder
 	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/packages/capacity"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -266,10 +264,13 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		return err
 	}
 	if verified, err := verifyManagedServiceTargetArtifact(ctx, pending, artifact, target); err == nil {
+		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, pending); verdict.State == ClosureUnresolved {
+			return &RuntimeClosureError{Resource: manifest.Name, Artifact: pending, Verdict: verdict}
+		}
 		if running {
 			return ensureManagedServiceDataArtifacts(ctx, controller, manifest)
 		}
-		if err := replaceManagedServiceArtifact(pending, path); err != nil {
+		if err := resourcedeployment.ReplaceArtifact(pending, path); err != nil {
 			return fmt.Errorf("apply staged %s artifact: %w", manifest.Name, err)
 		}
 		_ = writeInstallFacts(path, manifest.Name, facts, target, artifact, verified, time.Now())
@@ -352,7 +353,7 @@ func ensureManagedServiceAcquiredArtifact(ctx context.Context, controller *Contr
 		// host can start them. An artifact that passes the first and fails the
 		// second is worse than a missing one: it installs clean and then refuses
 		// to run, with no signal until someone reads the service log.
-		if verdict := verifyManagedServiceRuntimeClosure(manifest, candidate); verdict.State == ClosureUnresolved {
+		if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, candidate); verdict.State == ClosureUnresolved {
 			return &RuntimeClosureError{Resource: manifest.Name, Artifact: path, Verdict: verdict}
 		}
 		return nil
@@ -417,7 +418,7 @@ func acquireManagedServiceArtifact(destination string, acquire func(string) erro
 	if err := validate(candidate); err != nil {
 		return err
 	}
-	return replaceManagedServiceArtifact(candidate, destination)
+	return resourcedeployment.ReplaceArtifact(candidate, destination)
 }
 
 // acquireManagedServiceDirectory is acquireManagedServiceArtifact for a tree
@@ -429,179 +430,6 @@ func acquireManagedServiceDirectory(path string, acquire func(string) error, val
 		}
 		return acquire(candidate)
 	}, validate)
-}
-
-// replaceManagedServiceArtifact swaps a validated candidate (file or tree)
-// into destination, restoring the previous artifact if the swap fails.
-func replaceManagedServiceArtifact(candidate, destination string) error {
-	parent := filepath.Dir(destination)
-	base := filepath.Base(destination)
-	backupPath, err := os.MkdirTemp(parent, "."+base+".previous-")
-	if err != nil {
-		return fmt.Errorf("reserve previous artifact path: %w", err)
-	}
-	if err := os.Remove(backupPath); err != nil {
-		return fmt.Errorf("prepare previous artifact path: %w", err)
-	}
-	defer os.RemoveAll(backupPath)
-
-	hadPrevious := false
-	if _, err := os.Lstat(destination); err == nil {
-		if err := os.Rename(destination, backupPath); err != nil {
-			return fmt.Errorf("preserve previous artifact: %w", err)
-		}
-		hadPrevious = true
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("inspect previous artifact: %w", err)
-	}
-	if err := os.Rename(candidate, destination); err != nil {
-		if hadPrevious {
-			if restoreErr := os.Rename(backupPath, destination); restoreErr != nil {
-				return fmt.Errorf("commit staged artifact: %w (restore previous artifact: %v)", err, restoreErr)
-			}
-		}
-		return fmt.Errorf("commit staged artifact: %w", err)
-	}
-	return nil
-}
-
-//nolint:gocyclo // managed artifact composition preserves archive, binary, checksum, and filesystem outcomes.
-func composeManagedServiceArtifact(ctx context.Context, target binaryfetch.AcquisitionTarget, resourceRoot, artifactRoot string) error {
-	return composeManagedServiceArtifactCached(ctx, target, resourceRoot, artifactRoot, nil)
-}
-
-func composeManagedServiceArtifactCached(ctx context.Context, target binaryfetch.AcquisitionTarget, resourceRoot, artifactRoot string, cache *composeStepCache) error {
-	if err := os.RemoveAll(artifactRoot); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(artifactRoot, tuning.PermDir); err != nil {
-		return err
-	}
-	for index, step := range target.Compose {
-		step.Kind = strings.ToLower(strings.TrimSpace(step.Kind))
-		if err := step.Validate(); err != nil {
-			return fmt.Errorf("compose step %d (%s): %w", index, step.Role, err)
-		}
-		dest := filepath.Clean(filepath.Join(artifactRoot, filepath.FromSlash(step.Dest)))
-		if dest != artifactRoot && !strings.HasPrefix(dest, artifactRoot+string(filepath.Separator)) {
-			return fmt.Errorf("compose step %d destination escapes artifact root", index)
-		}
-		build := func(destination string) error { return composeManagedServiceStep(ctx, step, resourceRoot, destination) }
-		if (step.Kind == "url" || step.Kind == "python-wheels") && cache != nil && dest != artifactRoot {
-			if err := cache.stage(ctx, step, resourceRoot, dest, build); err != nil {
-				return err
-			}
-		} else {
-			offline, _ := ctx.Value(offlineComposeKey{}).(bool)
-			if offline && step.Kind != "local" {
-				return fmt.Errorf("offline compose cannot acquire uncached/overlay step %q", step.Role)
-			}
-			if err := build(dest); err != nil {
-				return err
-			}
-		}
-
-	}
-	platformOS := runtime.GOOS
-	if platformOS == string(hostreqspec.PlatformDarwin) {
-		platformOS = "macos"
-	}
-	return writeManagedComposeManifest(ctx, target, artifactRoot, platformOS+"-"+runtime.GOARCH, resourceRoot)
-}
-
-// PythonWheelsCommand builds the governed wheel-only installation command for
-// a composed resource target. Release staging and runtime acquisition share
-// this path so index, hash, and source-distribution policy cannot drift.
-func PythonWheelsCommand(ctx context.Context, step binaryfetch.ComposeStep, dest, lockfile, platform string) (*exec.Cmd, error) {
-	// The lock is the complete resolved closure. Installing without dependency
-	// re-resolution is important here: it prevents a package metadata edge from
-	// reintroducing an unqualified source distribution after the lock has
-	// selected a replacement wheel (Kokoro uses pyopenjtalk-plus for Linux).
-	args := []string{"pip", "install", "--no-deps", "--target", dest, "--requirement", lockfile, "--python-version", "3.12", "--python-platform", platform}
-	if !step.AllowSDists {
-		args = append(args, "--only-binary", ":all:")
-	}
-	if index := strings.TrimSpace(step.IndexURL); index != "" {
-		args = append(args, "--index-url", index)
-	}
-	for _, index := range step.ExtraIndexURLs {
-		args = append(args, "--extra-index-url", strings.TrimSpace(index))
-	}
-	// A CUDA wheel index and PyPI both publish packages such as torch. The
-	// default first-index strategy can reject a lock containing a local CUDA
-	// version after it sees the PyPI project page. The lock carries hashes, so
-	// considering all declared indexes is deterministic and still refuses any
-	// byte not present in that lock.
-	if strings.TrimSpace(step.IndexURL) != "" && len(step.ExtraIndexURLs) > 0 {
-		args = append(args, "--index-strategy", "unsafe-best-match")
-	}
-	data, err := os.ReadFile(lockfile)
-	if err != nil {
-		return nil, fmt.Errorf("read python wheel lockfile: %w", err)
-	}
-	hashed := strings.Contains(string(data), "--hash=sha256:")
-	if (strings.TrimSpace(step.IndexURL) != "" || len(step.ExtraIndexURLs) > 0) && !hashed {
-		return nil, fmt.Errorf("python-wheels index requires a hash-pinned lockfile")
-	}
-	if hashed {
-		args = append(args, "--require-hashes")
-	}
-	return shell.NewCommandContext(ctx, "uv", args...), nil
-}
-
-func copyManagedComposeSource(source, destination string) error {
-	info, err := os.Stat(source)
-	if err != nil {
-		return err
-	}
-	if info.IsDir() {
-		return fmt.Errorf("local compose source must be a file")
-	}
-	if err := os.MkdirAll(filepath.Dir(destination), tuning.PermDir); err != nil {
-		return err
-	}
-	input, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-	defer input.Close()
-	output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, tuning.PermFile)
-	if err != nil {
-		return err
-	}
-	defer output.Close()
-	if _, err := io.Copy(output, input); err != nil {
-		return err
-	}
-	return output.Close()
-}
-
-func flattenManagedComposePrefix(root, prefix string) error {
-	prefixPath := filepath.Join(root, filepath.FromSlash(prefix))
-	info, err := os.Stat(prefixPath)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("compose archive root %q is not a directory", prefix)
-	}
-	flat := root + ".flat"
-	if err := os.Rename(root, flat); err != nil { //nolint:forbidigo // intentional directory flattening
-		return err
-	}
-	if err := os.MkdirAll(root, tuning.PermDir); err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(filepath.Join(flat, filepath.FromSlash(prefix)))
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if err := os.Rename(filepath.Join(flat, filepath.FromSlash(prefix), entry.Name()), filepath.Join(root, entry.Name())); err != nil { //nolint:forbidigo // intentional directory flattening
-			return err
-		}
-	}
-	return os.RemoveAll(flat)
 }
 
 // managedComposeManifest is the provenance record written beside a composed
@@ -723,7 +551,89 @@ func (c *Controller) AcquireManagedServiceDataGroup(ctx context.Context, name, g
 	return len(selected), nil
 }
 
+// ManagedDataGroupPreview describes the additional disk request for a declared group.
+type ManagedDataGroupPreview struct {
+	Resource  string                 `json:"resource"`
+	Group     string                 `json:"group"`
+	Status    string                 `json:"status"`
+	Artifacts int                    `json:"artifacts"`
+	Paths     []capacity.DiskJobPath `json:"paths"`
+}
+
+// PreviewManagedServiceDataGroup calculates the owner's fresh disk request
+// without a network probe, installation or capacity reservation.
+func (c *Controller) PreviewManagedServiceDataGroup(ctx context.Context, name, group string) (ManagedDataGroupPreview, error) {
+	return c.previewManagedServiceDataGroup(ctx, name, group, managedDataFreshPreview, "fresh_data_preview")
+}
+
+// PreviewManagedServiceDataGroupReuse checks existing artifacts by digest and
+// calculates the disk request for remaining data without changing local state.
+func (c *Controller) PreviewManagedServiceDataGroupReuse(ctx context.Context, name, group string) (ManagedDataGroupPreview, error) {
+	return c.previewManagedServiceDataGroup(ctx, name, group, managedDataReusePreview, "reuse_data_preview")
+}
+
+func (c *Controller) previewManagedServiceDataGroup(ctx context.Context, name, group string, mode managedDataPlanMode, status string) (ManagedDataGroupPreview, error) {
+	var preview ManagedDataGroupPreview
+	if strings.TrimSpace(group) == "" {
+		return preview, fmt.Errorf("a declared data group is required")
+	}
+	manifest, err := c.ResourceManifest(name)
+	if err != nil {
+		return preview, err
+	}
+	selected := selectDataArtifacts(manifest, group)
+	if len(selected) == 0 {
+		return preview, fmt.Errorf("resource %s has no declared data group %q", name, group)
+	}
+	dataRoot := strings.TrimSpace(managedServiceEnvValues(resourceEnvForResource(c.Root, c.Home, name))["RESOURCE_DATA_DIR"])
+	if dataRoot == "" {
+		return preview, fmt.Errorf("managed-service data artifacts require RESOURCE_DATA_DIR")
+	}
+	snapshot, err := hostinventory.Collect(ctx)
+	if err != nil {
+		return preview, fmt.Errorf("collect host facts for %s data artifacts: %w", name, err)
+	}
+	facts := c.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts())
+	plans, err := planManagedDataArtifactsWithMode(ctx, c.Root, manifest, dataRoot, selected, facts, mode)
+	if err != nil {
+		return preview, err
+	}
+	paths, err := managedDataDiskPaths(plans)
+	if err != nil {
+		return preview, err
+	}
+	return ManagedDataGroupPreview{Resource: name, Group: group, Status: status, Artifacts: len(plans), Paths: paths}, nil
+}
+
 func verifyManagedServiceDataGroupAvailability(ctx context.Context, manifest ResourceManifest) error {
+	return checkManagedServiceDataGroups(ctx, manifest, nil)
+}
+
+func verifyManagedRestartDataGroups(ctx context.Context, c *Controller, manifest ResourceManifest) error {
+	if manifest.ManagedService == nil || manifest.ManagedService.MinimumDataGroups == 0 {
+		return nil
+	}
+	snapshot, err := hostinventory.Collect(ctx)
+	if err != nil {
+		return err
+	}
+	facts := c.AcquisitionFactsWithOperatorPreference(ctx, snapshot.AcceleratorFacts())
+	return checkManagedServiceDataGroups(ctx, manifest, func(path string, artifact resourcedeployment.ManagedServiceDataArtifact) error {
+		if artifact.Acquisition == nil {
+			return errors.New("missing data acquisition declaration")
+		}
+		target, err := artifact.Acquisition.Resolve(facts)
+		if err != nil {
+			return err
+		}
+		if target.Unsupported != "" || artifact.Acquisition.EffectiveKind(target) != "url" {
+			return errors.New("unsupported data acquisition target")
+		}
+		return verifyManagedServiceDataArtifact(ctx, path, strings.ToLower(strings.TrimSpace(target.Layout)), target)
+	})
+}
+
+func checkManagedServiceDataGroups(ctx context.Context, manifest ResourceManifest, verify func(string, resourcedeployment.ManagedServiceDataArtifact) error) error {
 	if manifest.ManagedService == nil || manifest.ManagedService.MinimumDataGroups == 0 {
 		return nil
 	}
@@ -737,6 +647,7 @@ func verifyManagedServiceDataGroupAvailability(ctx context.Context, manifest Res
 		return err
 	}
 	groups := map[string]bool{}
+	var verificationFailure error
 	for _, artifact := range manifest.ManagedService.DataArtifacts {
 		if artifact.Group == "" || artifact.AcquisitionMode != "on-demand" {
 			continue
@@ -744,10 +655,30 @@ func verifyManagedServiceDataGroupAvailability(ctx context.Context, manifest Res
 		if _, seen := groups[artifact.Group]; !seen {
 			groups[artifact.Group] = true
 		}
-		stat, err := os.Lstat(filepath.Join(paths.DataDir, filepath.FromSlash(artifact.Path)))
+		if !groups[artifact.Group] {
+			continue
+		}
+		path := filepath.Join(paths.DataDir, filepath.FromSlash(artifact.Path))
+		stat, err := os.Lstat(path)
 		if err != nil || stat.Mode()&os.ModeSymlink != 0 || !(stat.IsDir() || stat.Mode().IsRegular()) || (artifact.SizeBytes > 0 && stat.Size() != artifact.SizeBytes) {
 			groups[artifact.Group] = false
+			continue
 		}
+		if verify != nil {
+			err := validateManagedDataPath(paths.DataDir, path)
+			if err == nil {
+				err = verify(path, artifact)
+			}
+			if err != nil {
+				groups[artifact.Group] = false
+				if verificationFailure == nil {
+					verificationFailure = fmt.Errorf("verify data group %q artifact %q: %w", artifact.Group, artifact.Name, err)
+				}
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	available := 0
 	for _, complete := range groups {
@@ -756,7 +687,7 @@ func verifyManagedServiceDataGroupAvailability(ctx context.Context, manifest Res
 		}
 	}
 	if available < manifest.ManagedService.MinimumDataGroups {
-		return fmt.Errorf("resource %s requires %d acquired data group(s), found %d; use vrooli resource acquisition data %s --group GROUP before start", manifest.Name, manifest.ManagedService.MinimumDataGroups, available, manifest.Name)
+		return errors.Join(fmt.Errorf("resource %s requires %d acquired data group(s), found %d; use vrooli resource acquisition data %s --group GROUP before start", manifest.Name, manifest.ManagedService.MinimumDataGroups, available, manifest.Name), verificationFailure)
 	}
 	return nil
 }
@@ -809,7 +740,7 @@ func acquireManagedServiceDataArtifacts(ctx context.Context, controller *Control
 			return err
 		}
 	}
-	if err := noteModelCachesLocked(manifest, modelCacheEventInstalled); err != nil {
+	if err := noteModelCachesLocked(manifest, modelCacheEventInstalled, declarations); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "warning: model-cache usage not recorded; cleanup remains protected: %s\n", err)
 	}
 	return nil
@@ -1205,7 +1136,11 @@ func acquisitionTargetRuntimeEnv(ctx context.Context, controller *Controller, ma
 // library paths its selected backend declares. A resource that declares no
 // accelerator still gets the check: an unsatisfiable closure is a broken
 // artifact whatever the reason for its selection.
-func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, path string) ClosureVerdict {
+func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, artifact resourcedeployment.ServiceArtifact, path string) ClosureVerdict {
+	entry, err := artifact.LaunchPath(path)
+	if err != nil {
+		return ClosureVerdict{State: ClosureUnknown, Reason: err.Error()}
+	}
 	var libraryPaths []string
 	if declaration := manifest.EffectiveAcceleration(); declaration != nil {
 		for _, backend := range declaration.Backends {
@@ -1214,57 +1149,5 @@ func verifyManagedServiceRuntimeClosure(manifest ResourceManifest, path string) 
 			}
 		}
 	}
-	return VerifyRuntimeClosure(path, libraryPaths)
-}
-
-func composeManagedServiceStep(ctx context.Context, step binaryfetch.ComposeStep, resourceRoot, dest string) error {
-	switch strings.ToLower(strings.TrimSpace(step.Kind)) {
-	case "url":
-		if err := binaryfetch.FetchTree(ctx, binaryfetch.Target{
-			URL: step.URL, SHA256: step.SHA256, Archive: step.Archive,
-			DownloadBytes: step.DownloadBytes, MaxExpandedBytes: step.MaxExpandedBytes, MaxEntries: step.MaxEntries,
-		}, dest, nil); err != nil {
-			return err
-		}
-		if step.BinPath != "" {
-			if err := flattenManagedComposePrefix(dest, step.BinPath); err != nil {
-				return err
-			}
-		}
-	case "python-wheels":
-		lockfile := filepath.Join(resourceRoot, filepath.FromSlash(step.Lockfile))
-		if err := os.MkdirAll(dest, tuning.PermDir); err != nil {
-			return err
-		}
-		arch := runtime.GOARCH
-		if arch == "amd64" {
-			arch = "x86_64"
-		}
-		if arch == "arm64" {
-			arch = "aarch64"
-		}
-		platform := arch + "-unknown-linux-gnu"
-		if runtime.GOOS == string(hostreqspec.PlatformDarwin) {
-			platform = arch + "-apple-darwin"
-		}
-		if runtime.GOOS == string(hostreqspec.PlatformWindows) {
-			platform = arch + "-pc-windows-msvc"
-		}
-		command, err := PythonWheelsCommand(ctx, step, dest, lockfile, platform)
-		if err != nil {
-			return err
-		}
-		command.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.Resource, envkit.Env{"UV_NO_PROGRESS=1"})
-		if output, err := command.CombinedOutput(); err != nil {
-			return fmt.Errorf("uv wheel resolution failed: %w: %s (command: %s)", err, strings.TrimSpace(string(output)), strings.Join(command.Args, " "))
-		}
-	case "local":
-		source := filepath.Join(resourceRoot, filepath.FromSlash(step.Source))
-		if err := copyManagedComposeSource(source, dest); err != nil {
-			return fmt.Errorf("copy local compose source %q: %w", step.Source, err)
-		}
-	default:
-		return fmt.Errorf("unsupported compose step kind %q", step.Kind)
-	}
-	return nil
+	return VerifyRuntimeClosure(entry, libraryPaths)
 }

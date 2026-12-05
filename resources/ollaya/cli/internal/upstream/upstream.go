@@ -84,6 +84,9 @@ func (e *ProviderError) MarkerLine() string {
 type Request struct {
 	State     json.RawMessage `json:"state"`
 	Questions json.RawMessage `json:"questions"`
+	// ResidencyKeepAliveSeconds is set only after the CLI validates a live
+	// owner lease. It is deliberately absent from public request JSON.
+	ResidencyKeepAliveSeconds int `json:"-"`
 }
 
 // Result is the normalized answer the gateway adapter decodes.
@@ -145,6 +148,9 @@ func (c Client) Decide(ctx context.Context, resolution policy.Resolution, reques
 		model = InstalledName(model) + "@sha256:" + digest
 	}
 	body := map[string]any{"model": model, "state": request.State, "questions": request.Questions}
+	if request.ResidencyKeepAliveSeconds > 0 {
+		body["residency_lease_keep_alive_seconds"] = request.ResidencyKeepAliveSeconds
+	}
 	endpoint := resolution.Endpoint
 	if resolution.Protocol == policy.ProtocolOllaya {
 		// The activity edge behind LocalURL stamps the policy's keep_alive on
@@ -189,6 +195,22 @@ func (c Client) Decide(ctx context.Context, resolution policy.Resolution, reques
 		CostUSD: wire.Cost, LatencyMS: latency,
 		EvalMS: nanosToMillis(wire.EvalDuration), LoadMS: nanosToMillis(wire.LoadDuration),
 	}, nil
+}
+
+// EnsureLoaded warms an exact immutable local model identity without running a
+// decision. Ollaya treats an empty generate prompt as a load-only request.
+func (c Client) EnsureLoaded(ctx context.Context, model, digest string, keepAlive time.Duration) error {
+	decoded, err := hex.DecodeString(strings.TrimPrefix(strings.TrimSpace(digest), "sha256:"))
+	if err != nil || len(decoded) != 32 {
+		return &ProviderError{Code: CodeUnconfigured, Message: "residency requires an exact model manifest digest"}
+	}
+	body := map[string]any{
+		"model":  InstalledName(model) + "@sha256:" + hex.EncodeToString(decoded),
+		"prompt": "", "stream": false,
+		"keep_alive": int64(keepAlive.Seconds()),
+	}
+	_, err = c.post(ctx, LocalURL(c.GetEnv)+"/api/generate", "", body)
+	return err
 }
 
 // LocalModels lists the daemon's installed models by canonical name and

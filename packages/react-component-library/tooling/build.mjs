@@ -11,6 +11,7 @@ import { packageDependencyPaths as derivePackageDependencyPaths } from "./depend
 import { packageBuildEnvironmentDeclarations, packageBuildTypes } from "./build-environment.mjs";
 import { scanModuleSpecifiers } from "./resolve-imports.mjs";
 import { ArtifactStore, defaultArtifactStoreRoot, directoryDigest, fileDigest } from "./runtime-artifact.mjs";
+import { publicContractAliasDeclaration } from "./public-contract-types.mjs";
 
 const packageRoot = dirname(fileURLToPath(import.meta.url)).replace(/\/tooling$/, "");
 const sourceRoot = authoredRoot;
@@ -404,9 +405,10 @@ for (const [subpath, resolution] of Object.entries(exportResolutions)) {
     target: join(stagingRoot, "exports", `${alias}.js`),
     relativeSource,
     version: resolution.version,
+    resolution,
   });
 }
-const writeAlias = async (target, relativeSource) => {
+const writeAlias = async (target, relativeSource, resolution) => {
   await mkdir(dirname(target), { recursive: true });
   const fromAlias = relativePath(dirname(target), join(stagingRoot, relativeSource)).replaceAll("\\", "/");
   const specifier = fromAlias.startsWith(".") ? fromAlias : `./${fromAlias}`;
@@ -419,9 +421,19 @@ const writeAlias = async (target, relativeSource) => {
   const defaultLine = hasDefault ? `export { default } from "${specifier}";\n` : "";
   const defaultTypeLine = hasDefault ? `export { default } from "${specifier.replace(/\.js$/, "")}";\n` : "";
   await writeFile(target, `export * from "${specifier}";\n${defaultLine}`);
-  await writeFile(target.replace(/\.js$/, ".d.ts"), `export * from "${specifier.replace(/\.js$/, "")}";\n${defaultTypeLine}`);
+  const declaration = await publicContractAliasDeclaration({
+    libraryRoot: sourceRoot,
+    resolution,
+    sourceSpecifier: specifier,
+  });
+  await writeFile(
+    target.replace(/\.js$/, ".d.ts"),
+    declaration ?? `export * from "${specifier.replace(/\.js$/, "")}";\n${defaultTypeLine}`,
+  );
 };
-for (const { target, relativeSource } of aliasTargets.values()) await writeAlias(target, relativeSource);
+for (const { target, relativeSource, resolution } of aliasTargets.values()) {
+  await writeAlias(target, relativeSource, resolution);
+}
 await mkdir(join(stagingRoot, "exports"), { recursive: true });
 const bareAliases = [...aliasTargets.keys()]
   .filter((subpath) => subpath.slice(2).split("/").length === 1)
@@ -522,6 +534,17 @@ await artifactStore.writeStatus({
   compatibility: "verified",
   updatedAt: new Date().toISOString(),
 });
+// The store is a build cache, not a release archive: current and previous are
+// protected, and a few recent artifacts are enough for comparison. Pruning is
+// best-effort so a successful build is still reported if another builder holds
+// the store lock.
+try {
+  const keep = Number.parseInt(process.env.RCL_ARTIFACT_KEEP ?? "3", 10);
+  const pruned = await artifactStore.prune(Number.isInteger(keep) && keep > 0 ? keep : 3);
+  if (pruned.removed.length > 0) console.error(`react-component-library: pruned ${pruned.removed.length} superseded artifact(s)`);
+} catch (error) {
+  console.error(`react-component-library: artifact prune skipped: ${error.message}`);
+}
 await rm(candidateRoot, { recursive: true, force: true });
 
 console.log(JSON.stringify({

@@ -31,6 +31,7 @@ import (
 	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
+	setupassets "github.com/vrooli/vrooli/internal/setup/assets"
 	"github.com/vrooli/vrooli/internal/shell"
 	"github.com/vrooli/vrooli/internal/shell/shelltest"
 	"github.com/vrooli/vrooli/internal/testenv"
@@ -54,6 +55,84 @@ func TestRunSetupReportsFailureInsteadOfCompletion(t *testing.T) {
 	}
 	if strings.Contains(output, "SETUP  · Complete") {
 		t.Fatalf("progress = %q, must not report complete after failure", output)
+	}
+}
+
+func TestPlanScenarioAssetsSkipsScenariosWithoutAssetPlans(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "scenarios", "alpha", ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previewCalls := 0
+	flow := setupFlow{
+		service: &setupService{deps: setupDeps{ensureRequirements: func(vrooliruntime.EnsureOptions, hostreq.Resolution) (vrooliruntime.Report, error) {
+			previewCalls++
+			return vrooliruntime.Report{}, nil
+		}}},
+		root:   root,
+		opts:   Options{Scenarios: "alpha"},
+		stdout: io.Discard,
+	}
+	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, vrooliruntime.EnsureOptions{})
+	if err != nil {
+		t.Fatalf("planScenarioAssets: %v", err)
+	}
+	if len(plans) != 0 || previewCalls != 0 {
+		t.Fatalf("plans=%d preview calls=%d; scenarios without declared asset plans must not add setup work", len(plans), previewCalls)
+	}
+}
+
+func TestPlanScenarioAssetsUsesSelectedScenarioManifestAndToolPreview(t *testing.T) {
+	root := t.TempDir()
+	plan, _, found, err := setupassets.LoadScenarioPlan(filepath.Clean(filepath.Join("..", "..")), "compute-manager")
+	if err != nil || !found {
+		t.Fatalf("load source fixture plan: found=%v err=%v", found, err)
+	}
+	planPath := filepath.Join(root, "scenarios", "compute-manager", ".vrooli", "setup-assets.json")
+	if err := os.MkdirAll(filepath.Dir(planPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	planBytes, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(planPath, planBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	previewCalls, inspectCalls := 0, 0
+	toolPackages := []hostreqkit.ToolStatus{
+		{Name: "qemu", PackageName: "qemu-system-x86"},
+		{Name: "qemu-arm", PackageName: "qemu-system-arm"},
+		{Name: "cloud-localds", PackageName: "cloud-image-utils"},
+	}
+	flow := setupFlow{
+		service: &setupService{deps: setupDeps{
+			ensureRequirements: func(opts vrooliruntime.EnsureOptions, _ hostreq.Resolution) (vrooliruntime.Report, error) {
+				previewCalls++
+				if !opts.DryRun {
+					t.Fatal("asset tool validation must use a read-only host-tool preview")
+				}
+				return vrooliruntime.Report{Host: hostreqkit.Host{OS: "linux", PackageManager: "apt"}, Tools: toolPackages}, nil
+			},
+			inspectSetupAssetPlan: func(_ context.Context, gotRoot string, gotPlan setupassets.Plan, gotPath string) (setupassets.Inspection, error) {
+				inspectCalls++
+				if gotRoot != root || gotPath != planPath || len(gotPlan.Images) != 2 {
+					t.Fatalf("inspected wrong selected asset plan: root=%q path=%q images=%d", gotRoot, gotPath, len(gotPlan.Images))
+				}
+				return setupassets.Inspection{DestinationFreeBytes: 120_000_000_000, GrowthHeadroomBytes: 25_000_000_000}, nil
+			},
+		}},
+		root:   root,
+		opts:   Options{Context: context.Background(), Scenarios: "compute-manager"},
+		stdout: io.Discard,
+	}
+	plans, err := flow.planScenarioAssets(hostreq.Resolution{}, vrooliruntime.EnsureOptions{})
+	if err != nil {
+		t.Fatalf("planScenarioAssets: %v", err)
+	}
+	if len(plans) != 1 || plans[0].name != "compute-manager" || previewCalls != 1 || inspectCalls != 1 {
+		t.Fatalf("plans=%+v previewCalls=%d inspectCalls=%d", plans, previewCalls, inspectCalls)
 	}
 }
 

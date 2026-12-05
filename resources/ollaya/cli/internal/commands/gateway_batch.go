@@ -82,16 +82,29 @@ func (h *Handlers) DecideBatch(args []string) error {
 	}
 	prepareCtx, cancelPrepare := context.WithTimeout(context.Background(), flags.timeout)
 	resolution, release, err := h.prepareDecision(prepareCtx, flags)
-	cancelPrepare()
 	if err != nil {
+		cancelPrepare()
 		return h.fail(err)
 	}
+	if _, err := h.residencyLeaseKeepAlive(prepareCtx, flags, resolution); err != nil {
+		cancelPrepare()
+		release()
+		return h.fail(err)
+	}
+	cancelPrepare()
 	client := h.client()
 	results := make([]BatchItem, len(request.States))
 	decide := func(index int) {
 		ctx, cancel := context.WithTimeout(context.Background(), flags.timeout)
 		defer cancel()
-		result, err := client.Decide(ctx, resolution, upstream.Request{State: request.States[index], Questions: request.Questions})
+		req := upstream.Request{State: request.States[index], Questions: request.Questions}
+		if leaseSeconds, err := h.residencyLeaseKeepAlive(ctx, flags, resolution); err != nil {
+			results[index] = BatchItem{Error: batchError(err)}
+			return
+		} else if leaseSeconds > 0 {
+			req.ResidencyKeepAliveSeconds = leaseSeconds
+		}
+		result, err := client.Decide(ctx, resolution, req)
 		if err != nil {
 			results[index] = BatchItem{Error: batchError(err)}
 			return

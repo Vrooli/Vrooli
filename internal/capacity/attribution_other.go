@@ -10,3 +10,9 @@ type nilCgroupSource struct{}
 func newProcCgroupSource() CgroupSource { return nilCgroupSource{} }
 
 func (nilCgroupSource) ContainerID(int) (string, bool) { return "", false }
+
+type nilNativeResourceSource struct{}
+
+func newProcSystemdResourceSource() NativeResourceSource { return nilNativeResourceSource{} }
+
+func (nilNativeResourceSource) ResourceOwnerID(int) (string, bool) { return "", false }

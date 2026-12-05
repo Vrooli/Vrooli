@@ -16,12 +16,76 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/binaryfetch"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
+
+func TestComposeCacheOwnerLockSerializesOneResource(t *testing.T) {
+	root := t.TempDir()
+	release, err := acquireComposeCacheOwnerLock(t.Context(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Millisecond)
+	defer cancel()
+	if unlock, err := acquireComposeCacheOwnerLock(ctx, root); !errors.Is(err, context.DeadlineExceeded) {
+		if unlock != nil {
+			unlock()
+		}
+		t.Fatalf("same cache lock result = %v, want deadline", err)
+	}
+	other, err := acquireComposeCacheOwnerLock(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other()
+}
+
+func TestComposeCacheRemovesOnlyReverifiedDuplicate(t *testing.T) {
+	cache := composeStepCache{root: t.TempDir(), lockRoot: t.TempDir()}
+	active := resourcedeployment.ArtifactCacheKey{Resource: "fixture", Version: "compose-part", Platform: resourcedeployment.Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}, SourceIdentity: strings.Repeat("a", 64)}
+	old := active
+	old.SourceIdentity = strings.Repeat("b", 64)
+	for _, key := range []resourcedeployment.ArtifactCacheKey{active, old} {
+		if _, err := resourcedeployment.StageCachedArtifacts(t.Context(), cache.root, t.TempDir(), key, func(_ context.Context, dir string) error {
+			path := filepath.Join(dir, "payload")
+			if err := os.Mkdir(path, 0o700); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(path, "runtime"), []byte("identical runtime"), 0o600)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	duplicates, err := resourcedeployment.PreviewDuplicateCachedTrees(t.Context(), cache.root, []resourcedeployment.ArtifactCacheKey{active})
+	if err != nil || len(duplicates) != 1 {
+		t.Fatalf("duplicate preview = %v, %v", duplicates, err)
+	}
+	duplicate := duplicates[0]
+	removedUses := map[artifactInode]*artifactFileUse{}
+	changed := duplicate
+	changed.TreeSHA256 = strings.Repeat("0", 64)
+	if err := cache.removeDuplicate(t.Context(), changed, removedUses); err == nil || len(removedUses) != 0 {
+		t.Fatal("stale checksum allowed deletion")
+	}
+	if err := cache.removeDuplicate(t.Context(), duplicate, removedUses); err != nil {
+		t.Fatal(err)
+	}
+	if reclaimableArtifactBytes(removedUses) <= 0 {
+		t.Fatal("successful deletion did not account for removed files")
+	}
+	if _, hit, err := resourcedeployment.InspectCachedArtifacts(t.Context(), cache.root, active); err != nil || !hit {
+		t.Fatalf("active cache no longer verifies: hit=%t err=%v", hit, err)
+	}
+	if _, err := os.Stat(duplicate.Path); !os.IsNotExist(err) {
+		t.Fatalf("duplicate still exists: %v", err)
+	}
+}
 
 func candidateFixture(t *testing.T) (ResourceManifest, []byte, binaryfetch.AcquisitionTarget, string) {
 	t.Helper()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -145,6 +146,78 @@ func TestDemandLeaseExpiryReleaseAndConflict(t *testing.T) {
 	}
 	if has, err := store.HasActiveDemand(ctx, "visited-tracker", "live"); err != nil || has {
 		t.Fatalf("expired demand remains active: %v, %v", has, err)
+	}
+}
+
+func TestProgramDemandRenewAfterInterruptionWritesExpiryReceipt(t *testing.T) {
+	ctx := context.Background()
+	clk := testenv.NewClock(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC))
+	dbPath := filepath.Join(t.TempDir(), "runtime.db")
+	openStore := func() (*SQLiteStore, error) {
+		return NewSQLiteStore(ctx, Config{DBPath: dbPath, Clock: clk})
+	}
+	store, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// program-runtime.typed-inference calls ai-gateway/inference/run-batch.
+	// Model that actual program hold in the isolated runtime registry.
+	lease := DemandLease{
+		LeaseID:    "program-demand-typed-inference",
+		Scenario:   "ai-gateway",
+		ConsumerID: "session-typed-inference",
+		Kind:       DemandLeaseProgram,
+		RequestID:  "typed-inference-run-1",
+	}
+	granted, err := store.AcquireDemandLease(ctx, lease, time.Minute)
+	if err != nil || granted.Status != DemandLeaseActive {
+		t.Fatalf("grant = %+v, %v", granted, err)
+	}
+
+	// A runtime interruption prevents renewal. The next owner reconnect sees
+	// typed expiry and must reacquire the same lease identity before work resumes.
+	clk.Advance(time.Minute + time.Second)
+	if _, err := store.RenewDemandLease(ctx, lease.LeaseID, time.Minute); !errors.Is(err, ErrDemandLeaseExpired) {
+		t.Fatalf("renew expired owner hold = %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Reopen the same isolated registry to model a control-plane process restart.
+	store, err = openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	expiredRows, err := store.ListDemandLeases(ctx, DemandLeaseFilter{
+		Scenario: "ai-gateway", ConsumerID: lease.ConsumerID, Statuses: []string{DemandLeaseExpired},
+	})
+	if err != nil || len(expiredRows) != 1 || expiredRows[0].LeaseID != lease.LeaseID {
+		t.Fatalf("expired owner row did not survive store restart: %+v, %v", expiredRows, err)
+	}
+	transitions, err := store.ListDemandTransitions(ctx, "ai-gateway", DefaultVariant, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(transitions) != 2 || transitions[0].Operation != "expired" || transitions[1].Operation != "acquired" {
+		t.Fatalf("expiry must leave a durable owner receipt before reconnect: %+v", transitions)
+	}
+	if transitions[0].LeaseID != lease.LeaseID || transitions[0].ConsumerID != lease.ConsumerID || transitions[0].Kind != DemandLeaseProgram {
+		t.Fatalf("expiry receipt lost the real consumer identity: %+v", transitions[0])
+	}
+
+	reconnected, err := store.AcquireDemandLease(ctx, lease, time.Minute)
+	if err != nil || reconnected.LeaseID != lease.LeaseID || reconnected.Status != DemandLeaseActive || reconnected.RequestID != lease.RequestID {
+		t.Fatalf("reconnect grant = %+v, %v", reconnected, err)
+	}
+	active, err := store.ListDemandLeases(ctx, DemandLeaseFilter{Scenario: "ai-gateway", ConsumerID: lease.ConsumerID, Statuses: []string{DemandLeaseActive}})
+	if err != nil || len(active) != 1 || active[0].LeaseID != lease.LeaseID {
+		t.Fatalf("reconnect duplicated or lost the owner hold: %+v, %v", active, err)
+	}
+	transitions, err = store.ListDemandTransitions(ctx, "ai-gateway", DefaultVariant, 10)
+	if err != nil || len(transitions) != 3 || transitions[0].Operation != "acquired" || transitions[1].Operation != "expired" || transitions[2].Operation != "acquired" {
+		t.Fatalf("owner receipts lost or duplicated across restart/reconnect: %+v, %v", transitions, err)
 	}
 }
 

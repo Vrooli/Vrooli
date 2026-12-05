@@ -15,15 +15,15 @@ import (
 // lock. Operator data and independently installed host tools are outside this
 // store and are deliberately preserved.
 func uninstallManagedServiceArtifact(ctx context.Context, controller *Controller, manifest ResourceManifest) error {
+	name := strings.TrimSpace(manifest.Name)
+	if err := validateManagedServiceArtifactResourceName(name); err != nil {
+		return fmt.Errorf("refuse to uninstall unsafe resource artifact name %q: %w", manifest.Name, err)
+	}
 	if manifest.ManagedService == nil || manifest.ManagedService.Acquisition == nil {
 		return nil
 	}
 	if strings.EqualFold(strings.TrimSpace(manifest.ManagedService.Artifact.Verification), "host-tool") {
 		return nil
-	}
-	name := strings.TrimSpace(manifest.Name)
-	if err := validateManagedServiceArtifactResourceName(name); err != nil {
-		return fmt.Errorf("refuse to uninstall unsafe resource artifact name %q", manifest.Name)
 	}
 	storeRoot, err := managedServiceArtifactStoreRoot(controller.Home)
 	if err != nil {

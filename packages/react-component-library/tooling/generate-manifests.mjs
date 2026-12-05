@@ -1,7 +1,7 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { authoredRoot } from "./catalog-source.mjs";
+import { assetFilter, authoredRoot } from "./catalog-source.mjs";
 
 const roots = ["foundations", "hooks", "services", "primitives", "components"];
 
@@ -16,13 +16,15 @@ async function projection(path) {
   return `${JSON.stringify(stable, null, 2)}\n`;
 }
 
-export async function generateManifests({ root = authoredRoot, check = false } = {}) {
+// `only` limits the derivation to the named asset directories (a draft
+// operation re-derives just the asset it touched); omitted means every asset.
+export async function generateManifests({ root = authoredRoot, check = false, only = null } = {}) {
   const pending = [];
   for (const kind of roots) {
     const kindRoot = join(root, kind);
     if (!existsSync(kindRoot)) continue;
     for (const asset of await readdir(kindRoot, { withFileTypes: true })) {
-      if (!asset.isDirectory()) continue;
+      if (!asset.isDirectory() || (only && !only.includes(asset.name))) continue;
       const path = join(kindRoot, asset.name, "component.json");
       if (!existsSync(path)) continue;
       pending.push({ path, content: await projection(path) });
@@ -37,7 +39,7 @@ export async function generateManifests({ root = authoredRoot, check = false } =
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
-  const result = await generateManifests({ check: process.argv.includes("--check") });
+  const result = await generateManifests({ check: process.argv.includes("--check"), only: assetFilter(process.argv) });
   if (process.argv.includes("--check") && result.stale.length > 0) {
     console.error(JSON.stringify({ staleManifests: result.stale }, null, 2));
     process.exitCode = 1;

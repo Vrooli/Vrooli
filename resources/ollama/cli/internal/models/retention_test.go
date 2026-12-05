@@ -155,6 +155,41 @@ func (h *retentionHarness) assertNothingDeleted(t *testing.T) {
 	}
 }
 
+func TestRequiredAtDemotesColdRolePrimariesButKeepsPins(t *testing.T) {
+	now := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	p := policy.Policy{
+		Roles: map[string]policy.Role{
+			"hot":    {Model: "hot:1b"},
+			"cold":   {Model: "cold:1b"},
+			"pinned": {Model: "pin:1b"},
+		},
+		Models:    map[string]policy.Model{"hot:1b": {}, "cold:1b": {}, "pin:1b": {}},
+		Retention: policy.Retention{Pinned: []string{"pin:1b"}, ColdAfter: "24h"},
+	}
+	last := map[string]time.Time{
+		"hot:1b":  now.Add(-time.Hour),
+		"cold:1b": now.Add(-48 * time.Hour),
+		"pin:1b":  now.Add(-48 * time.Hour),
+	}
+	required := requiredAt(p, last, now.Add(-30*24*time.Hour), now)
+	if _, ok := required["hot:1b"]; !ok {
+		t.Fatal("a recently used role primary must stay required")
+	}
+	if _, ok := required["cold:1b"]; ok {
+		t.Fatal("a role primary cold beyond cold_after must be demoted")
+	}
+	if _, ok := required["pin:1b"]; !ok {
+		t.Fatal("a pinned model must never be demoted")
+	}
+	if unknown := requiredAt(p, last, time.Time{}, now); len(unknown) != 3 {
+		t.Fatalf("unknown usage must fail closed, got %v", unknown)
+	}
+	p.Retention.ColdAfter = ""
+	if all := requiredAt(p, last, now.Add(-30*24*time.Hour), now); len(all) != 3 {
+		t.Fatalf("an empty cold_after must keep every static requirement, got %v", all)
+	}
+}
+
 func TestEvictRefusesALoadedModel(t *testing.T) {
 	h := newRetentionHarness(t)
 	h.store.loaded = []string{"llama3.1:8b"}

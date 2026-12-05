@@ -1,4 +1,4 @@
-import { cp, mkdir, open, readFile, readdir, rm, stat, writeFile, rename } from "node:fs/promises";
+import { cp, link, mkdir, open, readFile, readdir, rm, stat, writeFile, rename } from "node:fs/promises";
 import { constants } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { join, relative, resolve, sep } from "node:path";
@@ -103,6 +103,10 @@ async function copyCandidate(candidateRoot, targetRoot) {
   }
 }
 
+async function readLockHolder(path) {
+  return Number.parseInt(await readFile(path, "utf8").catch(() => ""), 10);
+}
+
 function processIsAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -135,6 +139,7 @@ export class ArtifactStore {
         handle = await open(this.lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
+        if (await this.reclaimStaleLock()) continue;
         if (Date.now() - started >= this.lockTimeoutMs) throw await this.lockTimeoutError(started);
         await new Promise((resolveDelay) => setTimeout(resolveDelay, lockWaitMs));
       }
@@ -148,13 +153,34 @@ export class ArtifactStore {
     }
   }
 
-  // The error names the holder so a stuck build is attributable; a holder that
-  // is no longer running means the lock is stale and its file can be removed.
+  // reclaimStaleLock removes a lock whose recorded holder is no longer running,
+  // so a build killed mid-publish does not block every later build. The lock is
+  // first renamed aside (atomic, so only one waiter wins) and re-checked: if a
+  // live builder had taken the lock in between, it is put back untouched.
+  async reclaimStaleLock() {
+    const holder = await readLockHolder(this.lockPath);
+    if (!Number.isInteger(holder) || processIsAlive(holder)) return false;
+    const aside = this.lockPath + ".stale-" + process.pid + "-" + randomUUID();
+    try {
+      await rename(this.lockPath, aside);
+    } catch (error) {
+      if (error.code === "ENOENT") return true;
+      throw error;
+    }
+    const moved = await readLockHolder(aside);
+    if (Number.isInteger(moved) && moved !== holder && processIsAlive(moved)) {
+      await link(aside, this.lockPath).catch(() => {});
+    }
+    await rm(aside, { force: true });
+    return true;
+  }
+
+  // The error names the holder so a stuck build is attributable.
   async lockTimeoutError(started) {
-    const holder = Number.parseInt(await readFile(this.lockPath, "utf8").catch(() => ""), 10);
+    const holder = await readLockHolder(this.lockPath);
     const waited = Math.round((Date.now() - started) / 1000);
     const who = Number.isInteger(holder)
-      ? "held by pid " + holder + (processIsAlive(holder) ? " (still running)" : " (not running: the lock is stale, remove " + this.lockPath + ")")
+      ? "held by pid " + holder + (processIsAlive(holder) ? " (still running)" : " (not running)")
       : "holder unknown";
     return new Error("artifact store lock timeout after " + waited + "s: " + who);
   }
@@ -304,7 +330,7 @@ export class ArtifactStore {
     }
   }
 
-  async prune(maxArtifacts = 3) {
+  async prune(maxArtifacts = 3, options = {}) {
     if (!Number.isInteger(maxArtifacts) || maxArtifacts < 1) throw new Error("maxArtifacts must be a positive integer");
     return this.withLock(async () => {
       const current = await this.readCurrent();
@@ -326,10 +352,10 @@ export class ArtifactStore {
       const removed = [];
       for (const record of records) {
         if (keep.has(record.id)) continue;
-        await rm(record.path, { recursive: true, force: true });
+        if (!options.dryRun) await rm(record.path, { recursive: true, force: true });
         removed.push(record.id);
       }
-      return { kept: records.filter((record) => keep.has(record.id)).map((record) => record.id), removed };
+      return { kept: records.filter((record) => keep.has(record.id)).map((record) => record.id), removed, dryRun: Boolean(options.dryRun) };
     });
   }
 

@@ -65,7 +65,14 @@ func newApp() (*cliapp.ResourceApp, error) {
 				Run:         capacitysync.Command(nil),
 			}, activityedge.Command(edge), activityedge.BridgeCommand()},
 		}),
-		[]cliapp.SubcommandGroup{gateway.Commands(nil), models.Commands(nil), companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{Resource: appName, Steps: companion.DeviceSteps("gpu")})},
+		[]cliapp.SubcommandGroup{gateway.Commands(nil), models.Commands(nil), companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{Resource: appName, Steps: capacitySteps()})},
 	)
 	return app, nil
+}
+
+func capacitySteps() []companion.LifecycleStep {
+	return []companion.LifecycleStep{
+		{Label: "gpu", Action: "restart", Env: []string{"VROOLI_GPU=on"}, Description: "Run on the accelerator, holding its declared VRAM"},
+		{Label: "unloaded", Action: "stop", Env: []string{"VROOLI_CAPACITY_UNLOAD=1"}, Description: "Stop the idle reranker and release its GPU reservation"},
+	}
 }

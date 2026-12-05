@@ -47,7 +47,7 @@ func (c *Controller) ExplainAcceleration(ctx context.Context, manifest ResourceM
 		return explanation, err
 	}
 	explanation.Placement = placement
-	if placement != nil && placement.State == accel.StateDrift && explanation.Remediation == "" {
+	if placement != nil && placement.State == accel.StateDrift && readiness.Drift && explanation.Remediation == "" {
 		explanation.Remediation = accel.RemediationFor(spec.Backends)
 	}
 	return explanation, nil

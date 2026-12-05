@@ -28,6 +28,9 @@ func (c *Controller) InspectData(ctx context.Context, name string, request Resou
 	if err := ctx.Err(); err != nil {
 		return empty, err
 	}
+	if request.MaxBytes < 1 || request.MaxBytes > binaryfetch.MaxInspectionBytes {
+		return empty, errors.New("inspection max_bytes must be 1–1048576")
+	}
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") {
 		return empty, errors.New("inspection requires one resource name")
 	}
@@ -45,7 +48,13 @@ func (c *Controller) InspectData(ctx context.Context, name string, request Resou
 			continue
 		}
 		for _, candidate := range data.Acquisition.Targets {
-			if data.Acquisition.EffectiveKind(candidate) == "url" && candidate.URL == request.URL && candidate.Auth != nil && candidate.Auth.Scheme == "bearer" && candidate.Auth.LogicalID == request.LogicalID && candidate.Auth.Field == request.Field {
+			if data.Acquisition.EffectiveKind(candidate) != "url" || candidate.URL != request.URL {
+				continue
+			}
+			public := candidate.Auth == nil && request.LogicalID == "" && request.Field == "" &&
+				updateDigest(strings.ToLower(candidate.SHA256)) && candidate.DownloadBytes > 0 && candidate.DownloadBytes <= binaryfetch.MaxInspectionBytes
+			gated := candidate.Auth != nil && candidate.Auth.Scheme == "bearer" && candidate.Auth.LogicalID == request.LogicalID && candidate.Auth.Field == request.Field
+			if public || gated {
 				target = candidate
 				matched = true
 				break
@@ -62,7 +71,12 @@ func (c *Controller) InspectData(ctx context.Context, name string, request Resou
 	if err != nil {
 		return empty, err
 	}
-	return binaryfetch.InspectData(ctx, binaryfetch.DataInspection{URL: request.URL, GitBlobSHA1: request.GitBlobSHA1, MaxBytes: request.MaxBytes, Authorization: auth}, request.Destination)
+	spec := binaryfetch.DataInspection{URL: request.URL, GitBlobSHA1: request.GitBlobSHA1, MaxBytes: request.MaxBytes, Authorization: auth}
+	if target.Auth == nil {
+		spec.ExpectedSHA256 = target.SHA256
+		spec.MaxBytes = min(spec.MaxBytes, target.DownloadBytes)
+	}
+	return binaryfetch.InspectData(ctx, spec, request.Destination)
 }
 
 func resolveAcquisitionAuthorization(ctx context.Context, manifest ResourceManifest, target binaryfetch.AcquisitionTarget) (*binaryfetch.BearerAuthorization, error) {

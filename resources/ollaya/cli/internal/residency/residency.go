@@ -146,8 +146,23 @@ func (e *Edge) apply(body []byte) []byte {
 	if isExplicitUnload(caller) {
 		return body
 	}
+	// The local Gateway adds this private marker only after validating a live
+	// owner lease. Consume it here and apply its bounded keep_alive to the daemon
+	// request; the daemon never sees the lease marker itself.
+	leaseMarker := bytes.TrimSpace(top["residency_lease_keep_alive_seconds"])
+	if len(leaseMarker) > 0 {
+		delete(top, "residency_lease_keep_alive_seconds")
+		var seconds int
+		if err := json.Unmarshal(leaseMarker, &seconds); err == nil && seconds > 0 && seconds <= 300 {
+			top["keep_alive"] = json.RawMessage(strconv.Itoa(seconds))
+			return encodeBody(top, body)
+		}
+	}
 	want, ok := e.KeepAlive(model)
 	if !ok {
+		if len(leaseMarker) > 0 {
+			return encodeBody(top, body)
+		}
 		return body
 	}
 	wantRaw := json.RawMessage(strconv.Itoa(want))
@@ -155,11 +170,15 @@ func (e *Edge) apply(body []byte) []byte {
 		return body
 	}
 	top["keep_alive"] = wantRaw
+	return encodeBody(top, body)
+}
+
+func encodeBody(top map[string]json.RawMessage, fallback []byte) []byte {
 	var out bytes.Buffer
 	encoder := json.NewEncoder(&out)
 	encoder.SetEscapeHTML(false)
 	if err := encoder.Encode(top); err != nil {
-		return body
+		return fallback
 	}
 	return bytes.TrimSpace(out.Bytes())
 }

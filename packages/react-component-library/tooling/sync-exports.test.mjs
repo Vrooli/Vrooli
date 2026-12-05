@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { authoredRoot } from "./catalog-source.mjs";
-import { resolveCatalogExports } from "./export-resolution.mjs";
+import { ownsExport, projectExports, resolveCatalogExports } from "./export-resolution.mjs";
 import { findBrokenVersionImports } from "./version-import-scan.mjs";
 
 const scriptsRoot = dirname(fileURLToPath(import.meta.url));
@@ -93,6 +93,19 @@ test("active source imports remain checked below nested docs directories", async
   ]);
   assert.ok(broken.every((entry) => entry.specifier === "@vrooli/react-component-library/DefinitelyMissingForScannerTest/9.9.9"));
   assert.ok(broken.every((entry) => entry.key === "./DefinitelyMissingForScannerTest/9.9.9"));
+});
+
+test("a file deleted between listing and reading is skipped, not a scan failure", async () => {
+  // Dev servers create and delete transient files (vite.config.ts.timestamp-*.mjs)
+  // while the scan runs. A dangling link reproduces "listed, then gone" exactly.
+  const broken = await withScannerRepoFixture((root) => {
+    const ui = join(root, "scenarios", "demo", "ui");
+    mkdirSync(ui, { recursive: true });
+    symlinkSync(join(ui, "already-deleted.mjs"), join(ui, "vite.config.ts.timestamp-1-abc.mjs"));
+    writeFileSync(join(ui, "BrokenConsumer.tsx"), 'import { Missing } from "@vrooli/react-component-library/DefinitelyMissingForScannerTest/9.9.9";\n');
+  });
+
+  assert.deepEqual(broken.map((entry) => entry.file), [join("scenarios", "demo", "ui", "BrokenConsumer.tsx")]);
 });
 
 test("every advertised subpath has a declaration in the built artifact", () => {
@@ -262,4 +275,33 @@ test("whole-asset retirement archives never become public exports", async () => 
     assert.equal(result.assets.length, 0);
     assert.deepEqual(result.resolutions, {});
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+const entry = (name) => ({ types: `./dist/exports/${name}.d.ts`, import: `./dist/exports/${name}.js` });
+
+test("a scoped projection rewrites only the named assets' entries and equals the whole one over a current map", () => {
+  const resolutions = { "./Badge": {}, "./Badge/1.0.1": {}, "./Panel": {}, "./Panel/1.0.0": {} };
+  const whole = projectExports({}, resolutions);
+  assert.deepEqual(Object.keys(whole), [".", "./Badge", "./Badge/1.0.1", "./Panel", "./Panel/1.0.0"]);
+
+  // Panel's entry is missing from the current map; a Badge-scoped projection must
+  // neither invent it nor touch the rest.
+  const current = { ...whole };
+  delete current["./Panel/1.0.0"];
+  delete current["./Badge/1.0.1"];
+  const scoped = projectExports(current, { "./Badge": {}, "./Badge/1.0.1": {} }, ["Badge"]);
+  assert.ok(scoped["./Badge/1.0.1"], "the scoped asset's new entry is derived");
+  assert.equal(scoped["./Panel/1.0.0"], undefined, "another asset's missing entry is not this asset's to repair");
+  assert.deepEqual(scoped["./Panel"], entry("Panel"));
+
+  // Scoped over an otherwise current map is the whole derivation.
+  assert.deepEqual(projectExports(whole, { "./Badge": {}, "./Badge/1.0.1": {} }, ["Badge"]), whole);
+});
+
+test("an export belongs to an asset by its first path segment, never by a name prefix", () => {
+  assert.equal(ownsExport("./Badge", ["Badge"]), true);
+  assert.equal(ownsExport("./Badge/1.0.1", ["Badge"]), true);
+  assert.equal(ownsExport("./Badge/1/1.0.1", ["Badge"]), true);
+  assert.equal(ownsExport("./BadgeGroup", ["Badge"]), false);
+  assert.equal(ownsExport("./BadgeGroup/1.0.0", ["Badge"]), false);
 });

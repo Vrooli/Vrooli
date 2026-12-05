@@ -14,6 +14,19 @@ const toolingRoot = dirname(fileURLToPath(import.meta.url));
 export const packageRoot = toolingRoot.replace(/[\\/]tooling$/, "");
 export const authoredRoot = join(packageRoot, "..", "..", "scenarios", "react-component-library", "library");
 
+// `--asset <directory name>` (repeatable) scopes a per-asset derivation to the
+// named assets; null means the whole library.
+export function assetFilter(argv) {
+  const names = [];
+  argv.forEach((arg, index) => {
+    if (arg === "--asset") names.push(argv[index + 1]);
+  });
+  if (names.some((name) => !name || name.startsWith("--") || /[\\/]/.test(name))) {
+    throw new Error("--asset requires an asset directory name");
+  }
+  return names.length > 0 ? names : null;
+}
+
 const directoriesMatch = async (left, right) => {
   const entries = await readdir(left, { withFileTypes: true });
   for (const entry of entries) {

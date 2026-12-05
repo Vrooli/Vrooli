@@ -91,6 +91,7 @@ func TestManagedUpdateAdmissionRejectsComposedTreeBeforeEffects(t *testing.T) {
 			m := managedServiceTestManifest(digest)
 			m.Name = name
 			m.ManagedService.ProviderPolicy.AllowedModes = []resourcedeployment.ProviderMode{resourcedeployment.ProviderManagedPrivate}
+			m.ManagedService.ProviderPolicy.ExternalAccessCapabilities = nil
 			m.ManagedService.Artifact.Path = "runtime"
 			m.ManagedService.Artifact.Layout = "dir"
 			m.ManagedService.Artifact.EntryPath = "bin/service"
@@ -104,7 +105,7 @@ func TestManagedUpdateAdmissionRejectsComposedTreeBeforeEffects(t *testing.T) {
 				Kind: "composed", Layout: "dir", ArtifactSHA256: digest, Compose: []binaryfetch.ComposeStep{step},
 			}}}
 			m.Ports = []ResourcePort{{Name: "http", Host: 18080, Container: 18080}}
-			m.HealthChecks = []ResourceHealthCheck{{Type: manifestpkg.HealthCheckHTTP, Kind: manifestpkg.HealthCheckReadiness, Target: "http://127.0.0.1:${RESOURCE_PORT_HTTP}/ready", ExpectedStatus: []int{200}}}
+			m.HealthChecks[0] = ResourceHealthCheck{Type: manifestpkg.HealthCheckHTTP, Kind: manifestpkg.HealthCheckReadiness, Target: "http://127.0.0.1:${RESOURCE_PORT_HTTP}/ready", ExpectedStatus: []int{200}, IntervalSeconds: 10, TimeoutSeconds: 10}
 			writeResourceManifest(t, root, name, m)
 
 			wantDigest := digest

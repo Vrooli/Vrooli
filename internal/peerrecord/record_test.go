@@ -45,6 +45,24 @@ func TestWriteReadRoundTripUsesTypedJSONContract(t *testing.T) {
 	}
 }
 
+func TestStandaloneDesktopPublishesPeerWithoutSourceCheckout(t *testing.T) {
+	t.Setenv("VROOLI_ROOT", "")
+	t.Setenv("VROOLI_SOURCE_ROOT", "")
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+	record := Record{Scenario: "web-console", Tier: 2, OwnerPID: os.Getpid(), Ports: map[string]int{"api": 17573}}
+	if err := Write(home, record); err != nil {
+		t.Fatalf("publish desktop discovery record: %v", err)
+	}
+	stored, err := Read(home, record.Scenario)
+	if err != nil || stored.Ports["api"] != 17573 {
+		t.Fatalf("read desktop discovery record: %#v, %v", stored, err)
+	}
+	if err := Remove(home, record.Scenario, record.OwnerPID); err != nil {
+		t.Fatalf("remove desktop discovery record: %v", err)
+	}
+}
+
 func TestReadRejectsLivePIDWithStaleProcessIncarnation(t *testing.T) {
 	home := t.TempDir()
 	record := Record{

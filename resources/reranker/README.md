@@ -53,7 +53,10 @@ runtime therefore rejects that target before installation instead of leaving
 an artifact that cannot start.
 
 The resource remains optional. Consumers fall back to the LLM reranker or fused
-retrieval order when no validated reranker target is available. A future CPU
+retrieval order when no validated reranker target is available. The capacity
+profile therefore degrades from GPU directly to `unloaded`; it does not advertise
+or attempt the unsupported CPU target. The idle capacity callback uses the
+managed resource stop operation and releases the GPU reservation. A future CPU
 target must be shipped as a checksum-pinned executable tree (or a self-
 contained executable) and pass runtime-closure and startup smoke tests before
 the manifest can advertise CPU support.

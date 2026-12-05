@@ -156,6 +156,22 @@ func decode(b []byte, v any) error {
 	return nil
 }
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func runtimePathsForVariant(paths []string, variant string) ([]string, error) {
+	variant = strings.TrimSpace(variant)
+	if !names.MatchString(variant) || variant == "." || variant == ".." {
+		return nil, fmt.Errorf("invalid runtime variant %q", variant)
+	}
+	resolved := make([]string, len(paths))
+	for i, path := range paths {
+		resolved[i] = strings.ReplaceAll(path, "{variant}", variant)
+		if !validPath(resolved[i]) {
+			return nil, fmt.Errorf("invalid runtime path %q for variant %q", path, variant)
+		}
+	}
+	return resolved, nil
+}
+
 func fileHash(path string) (string, error) {
 	f, e := os.Open(path)
 	if e != nil {
@@ -368,7 +384,11 @@ func (s *Store) Capture(ctx context.Context, spec CaptureSpec) (Release, error) 
 	if c.Version != 1 || len(c.Paths) == 0 || strings.TrimSpace(c.StateContract) == "" {
 		return fail(fmt.Errorf("complete version 1 runtime closure required"))
 	}
-	files, e := scan(ctx, artifactRoot, c.Paths, spec.ForbiddenPaths)
+	paths, e := runtimePathsForVariant(c.Paths, spec.Variant)
+	if e != nil {
+		return fail(e)
+	}
+	files, e := scan(ctx, artifactRoot, paths, spec.ForbiddenPaths)
 	if e != nil {
 		return fail(e)
 	}
@@ -455,7 +475,7 @@ func (s *Store) Capture(ctx context.Context, spec CaptureSpec) (Release, error) 
 	if s.afterCopy != nil {
 		s.afterCopy()
 	}
-	after, e := scan(ctx, artifactRoot, c.Paths, spec.ForbiddenPaths)
+	after, e := scan(ctx, artifactRoot, paths, spec.ForbiddenPaths)
 	if e != nil {
 		return fail(e)
 	}

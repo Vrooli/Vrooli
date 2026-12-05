@@ -1,5 +1,9 @@
 {
   "schema_version": "2026-10-30",
+  "retention": {
+    "cold_after": "24h",
+    "rationale": "Default pulls stay required. A local role marked retain_installed stays required while its last request or pull is inside cold_after; once cold it becomes eviction-eligible and resource-ollaya models pull restores the exact pinned digest."
+  },
   "upstreams": {
     "local": {
       "locality": "local",
@@ -70,6 +74,7 @@
     "decide.local.accurate": {
       "upstream": "local",
       "model": "winnow:e4b",
+      "retain_installed": true,
       "description": "Local Winnow-E4B (Gemma 4 fine-tune, Q8_0 GGUF on llama.cpp): Ollaya's recommended open model. Opt-in: an 8 GB pull that needs about 9 GB of free VRAM to run on the GPU."
     },
     "decide.jev.edenai": {
@@ -592,6 +597,58 @@
         "license_id": "Apache-2.0",
         "classification": "unknown",
         "unverified_reason": "training_data_license_manifest_not_reviewed_and_model_repo_gated",
+        "review_triggers": [
+          "artifact_changed",
+          "license_source_changed",
+          "review_due"
+        ]
+      }
+    },
+    "snap:2b-q4_k_m": {
+      "digest": "a19db7952873b56351a1a1e820fa571c65a8f50b4e9862addbf0dda063661036",
+      "default_pull": false,
+      "placement": {
+        "device": "cpu",
+        "ram_bytes": 3221225472
+      },
+      "limits": {
+        "context_tokens": 8192,
+        "max_options": 26
+      },
+      "license": "Apache-2.0 (logitlab Snap weights); MIT (Snap prompt)",
+      "disk_bytes": 1561330982,
+      "rights": {
+        "artifact_id": "ollaya/snap:2b-q4_k_m",
+        "revision": "a19db7952873b56351a1a1e820fa571c65a8f50b4e9862addbf0dda063661036",
+        "sha256": "a19db7952873b56351a1a1e820fa571c65a8f50b4e9862addbf0dda063661036",
+        "license_id": "Apache-2.0 AND MIT",
+        "classification": "unknown",
+        "unverified_reason": "training_data_rights_not_reviewed",
+        "evidence": {
+          "url": "https://ollaya.dev/blobs/sha256-50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822",
+          "revision": "sha256:50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822",
+          "sha256": "50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822",
+          "observed_at": "2026-12-02"
+        },
+        "lineage": [
+          {
+            "kind": "registry_manifest",
+            "identity": "ollaya.dev/library/snap/2b-q4_k_m",
+            "revision": "a19db7952873b56351a1a1e820fa571c65a8f50b4e9862addbf0dda063661036"
+          },
+          {
+            "kind": "model_weights",
+            "identity": "logitlab/snap1-2b-GGUF",
+            "revision": "39321915452e54428e18558ba882c771bc856110",
+            "sha256": "0bee5ed145f7d6db8427a68ca2b331083be6dc09347253fd279bec7ddeaece6a"
+          },
+          {
+            "kind": "license_text",
+            "identity": "https://ollaya.dev/blobs/sha256-50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822",
+            "revision": "sha256:50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822",
+            "sha256": "50f3b1f52af36412a38f46d0d88f51f9b6c89be08741c44916b1e7c34708f822"
+          }
+        ],
         "review_triggers": [
           "artifact_changed",
           "license_source_changed",

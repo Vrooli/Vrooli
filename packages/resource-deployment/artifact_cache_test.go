@@ -6,11 +6,117 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+func TestReplaceArtifactRetainsTreeIfRestorationFails(t *testing.T) {
+	root := t.TempDir()
+	destination := filepath.Join(root, "runtime")
+	candidate := filepath.Join(root, "candidate")
+	for path, body := range map[string]string{destination: "previous adapter", candidate: "replacement adapter"} {
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "server.py"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installFailure := errors.New("cannot install candidate")
+	restoreFailure := errors.New("cannot restore previous tree")
+	var backup string
+	err := replaceArtifactWithRename(candidate, destination, func(from, to string) error {
+		switch from {
+		case destination:
+			backup = to
+			return os.Rename(from, to)
+		case candidate:
+			return installFailure
+		case backup:
+			return restoreFailure
+		default:
+			t.Fatalf("unexpected rename from %s to %s", from, to)
+			return nil
+		}
+	})
+	if !errors.Is(err, installFailure) || !errors.Is(err, restoreFailure) || backup == "" || !strings.Contains(err.Error(), backup) {
+		t.Fatalf("replacement error should identify both failures and retained tree: %v", err)
+	}
+	body, err := os.ReadFile(filepath.Join(backup, "server.py"))
+	if err != nil || string(body) != "previous adapter" {
+		t.Fatalf("previous tree lost after failed restore: %q, %v", body, err)
+	}
+}
+
+func TestStageVerifiedArtifactTreeKeepsMismatchUnpublished(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	destination := filepath.Join(root, "destination")
+	if err := os.Mkdir(source, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "server.py"), []byte("adapter"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := StageVerifiedArtifactTree(t.Context(), source, destination, strings.Repeat("0", 64))
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("unexpected stage result: %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "source" {
+		t.Fatalf("failed staging left a publication or scratch: %v, %v", entries, err)
+	}
+	if err := os.Mkdir(destination, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	previous := filepath.Join(destination, "server.py")
+	if err := os.WriteFile(previous, []byte("previous adapter"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = stageVerifiedArtifactTree(t.Context(), source, destination, strings.Repeat("0", 64), true)
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("unexpected replacement result: %v", err)
+	}
+	if body, err := os.ReadFile(previous); err != nil || string(body) != "previous adapter" {
+		t.Fatalf("previous adapter lost after invalid replacement: %q, %v", body, err)
+	}
+}
+
+func TestPreviewDuplicateCachedTreesRequiresVerifiedActivePayload(t *testing.T) {
+	root := t.TempDir()
+	active := ArtifactCacheKey{Resource: "fixture", Version: "compose-part", Platform: Platform{OS: "linux", Arch: "amd64"}, SourceIdentity: "current"}
+	old := active
+	old.SourceIdentity = "old"
+	for _, key := range []ArtifactCacheKey{active, old} {
+		if _, err := StageCachedArtifacts(t.Context(), root, t.TempDir(), key, func(_ context.Context, output string) error {
+			payload := filepath.Join(output, "payload")
+			if err := os.Mkdir(payload, 0o700); err != nil {
+				return err
+			}
+			return os.WriteFile(filepath.Join(payload, "adapter"), []byte("model"), 0o600)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldPath, err := artifactCacheDirectory(root, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := PreviewDuplicateCachedTrees(t.Context(), root, []ArtifactCacheKey{active})
+	if err != nil || len(got) != 1 || got[0].Path != oldPath || got[0].Key != old || got[0].ActiveKey != active || len(got[0].TreeSHA256) != 64 {
+		t.Fatalf("duplicates = %v, %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(oldPath, "payload", "adapter"), []byte("stale"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = PreviewDuplicateCachedTrees(t.Context(), root, []ArtifactCacheKey{active})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("corrupt cache was reported as a verified duplicate: %v, %v", got, err)
+	}
+}
 
 func TestCacheArtifactDigestRejectsAbsoluteLinkWithInTreeLookalike(t *testing.T) {
 	root := t.TempDir()

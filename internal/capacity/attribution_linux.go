@@ -5,6 +5,7 @@ package capacity
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -21,6 +22,46 @@ type procCgroupSource struct {
 
 func newProcCgroupSource() CgroupSource {
 	return procCgroupSource{procRoot: "/proc"}
+}
+
+type procSystemdResourceSource struct {
+	procRoot string
+}
+
+func newProcSystemdResourceSource() NativeResourceSource {
+	return procSystemdResourceSource{procRoot: "/proc"}
+}
+
+var vrooliResourceScopePattern = regexp.MustCompile(`^vrooli-service-resource-([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)-service-[0-9a-f]{16}\.scope$`)
+
+func (s procSystemdResourceSource) ResourceOwnerID(pid int) (string, bool) {
+	root := s.procRoot
+	if root == "" {
+		root = "/proc"
+	}
+	data, err := os.ReadFile(filepath.Join(root, strconv.Itoa(pid), "cgroup"))
+	if err != nil {
+		return "", false
+	}
+	return parseSystemdResourceOwnerID(string(data))
+}
+
+// parseSystemdResourceOwnerID accepts only the exact scope naming convention
+// created for native Vrooli resource workers; unrelated systemd services stay
+// unattributed.
+func parseSystemdResourceOwnerID(contents string) (string, bool) {
+	for _, line := range strings.Split(contents, "\n") {
+		parts := strings.SplitN(strings.TrimSpace(line), ":", cgroupFieldCount)
+		if len(parts) != cgroupFieldCount {
+			continue
+		}
+		for _, segment := range strings.Split(parts[2], "/") {
+			if match := vrooliResourceScopePattern.FindStringSubmatch(segment); len(match) == 2 {
+				return match[1], true
+			}
+		}
+	}
+	return "", false
 }
 
 func (s procCgroupSource) ContainerID(pid int) (string, bool) {

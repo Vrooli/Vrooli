@@ -18,6 +18,11 @@ import (
 // statically linked artifact looks like.
 func writeELFWithNeeded(t *testing.T, dir string, libraries ...string) string {
 	t.Helper()
+	return writeELFWithRunpath(t, dir, "", libraries...)
+}
+
+func writeELFWithRunpath(t *testing.T, dir, runpath string, libraries ...string) string {
+	t.Helper()
 
 	// .dynstr: a NUL-terminated string table, offset 0 reserved for "".
 	var dynstr bytes.Buffer
@@ -34,6 +39,12 @@ func writeELFWithNeeded(t *testing.T, dir string, libraries ...string) string {
 	for _, offset := range offsets {
 		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(1)) // DT_NEEDED
 		_ = binary.Write(&dynamic, binary.LittleEndian, offset)
+	}
+	if runpath != "" {
+		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(29)) // DT_RUNPATH
+		_ = binary.Write(&dynamic, binary.LittleEndian, uint64(dynstr.Len()))
+		dynstr.WriteString(runpath)
+		dynstr.WriteByte(0)
 	}
 	_ = binary.Write(&dynamic, binary.LittleEndian, uint64(0)) // DT_NULL
 	_ = binary.Write(&dynamic, binary.LittleEndian, uint64(0))

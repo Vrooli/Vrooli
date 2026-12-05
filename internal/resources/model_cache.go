@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -169,8 +171,27 @@ func (s *modelCacheStore) content(selectionAware bool) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
+// usageContent binds selective idle evidence to the selected artifacts and
+// owned storage entry. The preview snapshot still includes the full manifest
+// declaration so changes affecting which paths are safe to remove force review.
+func (s *modelCacheStore) usageContent() string {
+	entry := s.manifest.Storage.Entries[s.entryName]
+	if len(entry.Reclaim.ArtifactNames) == 0 {
+		return s.content(true)
+	}
+	var selected []resourcedeployment.ManagedServiceDataArtifact
+	for _, artifact := range s.manifest.ManagedService.DataArtifacts {
+		if slices.Contains(entry.Reclaim.ArtifactNames, artifact.Name) {
+			selected = append(selected, artifact)
+		}
+	}
+	sort.Slice(selected, func(i, j int) bool { return selected[i].Name < selected[j].Name })
+	data, _ := json.Marshal([]any{"selective-model-cache-v1", s.manifest.Name, s.entryName, entry.Subpath, selected})
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
 func (s *modelCacheStore) knownContent(content string) bool {
-	return content == s.content(true) ||
+	return content == s.usageContent() || content == s.content(true) ||
 		len(s.manifest.Storage.Entries[s.entryName].Reclaim.ArtifactNames) == 0 && content == s.content(false)
 }
 
@@ -228,7 +249,7 @@ func (s *modelCacheStore) note(event string) error {
 	if running {
 		event = modelCacheEventStarted
 	}
-	usage.LastActivity, usage.Content, usage.Event = s.now().UTC(), s.content(true), event
+	usage.LastActivity, usage.Content, usage.Event = s.now().UTC(), s.usageContent(), event
 	return s.save(usage)
 }
 
@@ -553,12 +574,18 @@ func (c *Controller) modelCache(ctx context.Context, name, entry string, pin *bo
 
 // Caller already holds resource-data. A successful acquisition starts a fresh
 // window even when weights were reacquired after an earlier retention sweep.
-func noteModelCachesLocked(manifest ResourceManifest, event string) error {
+func noteModelCachesLocked(manifest ResourceManifest, event string, acquired []resourcedeployment.ManagedServiceDataArtifact) error {
 	if manifest.Storage == nil {
 		return nil
 	}
 	for name, entry := range manifest.Storage.Entries {
 		if entry.Reclaim == nil || (entry.Reclaim.Command != modelCacheOwnerCommand+" "+manifest.Name && entry.Reclaim.Command != modelCacheArtifactsOwnerCommand+" "+manifest.Name) {
+			continue
+		}
+		if len(acquired) > 0 && len(entry.Reclaim.ArtifactNames) > 0 &&
+			!slices.ContainsFunc(acquired, func(artifact resourcedeployment.ManagedServiceDataArtifact) bool {
+				return slices.Contains(entry.Reclaim.ArtifactNames, artifact.Name)
+			}) {
 			continue
 		}
 		store, err := newModelCacheStore(manifest, name)
@@ -578,7 +605,7 @@ func noteModelCaches(ctx context.Context, manifest ResourceManifest, event strin
 		return err
 	}
 	defer release()
-	return noteModelCachesLocked(manifest, event)
+	return noteModelCachesLocked(manifest, event, nil)
 }
 
 // Called while the selected member's group lock is held. Retention is an

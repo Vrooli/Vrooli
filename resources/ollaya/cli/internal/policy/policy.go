@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
+	coreRetention "github.com/vrooli/api-core/retention"
 )
 
 const (
@@ -49,7 +50,34 @@ type Policy struct {
 	Roles         map[string]Role     `json:"roles"`
 	Models        map[string]Model    `json:"models"`
 	Residency     Residency           `json:"residency"`
+	Retention     Retention           `json:"retention"`
 	LoadedSHA256  string              `json:"-"`
+}
+
+// Retention controls when a retained local model stops being required.
+type Retention struct {
+	// ColdAfter demotes a role marked retain_installed from required to
+	// eviction-eligible once its last request or pull is older than this.
+	// Empty keeps every retained role required indefinitely.
+	ColdAfter string `json:"cold_after,omitempty"`
+	Rationale string `json:"rationale,omitempty"`
+}
+
+// ColdAfterDuration parses ColdAfter. An empty value means retained roles are
+// required indefinitely.
+func (r Retention) ColdAfterDuration() (time.Duration, error) {
+	raw := strings.TrimSpace(r.ColdAfter)
+	if raw == "" {
+		return 0, nil
+	}
+	age, err := coreRetention.ParseAge(raw)
+	if err != nil {
+		return 0, fmt.Errorf("retention.cold_after: %w", err)
+	}
+	if age <= 0 {
+		return 0, fmt.Errorf("retention.cold_after must be positive")
+	}
+	return age, nil
 }
 
 type Upstream struct {
@@ -72,9 +100,10 @@ type Credential struct {
 }
 
 type Role struct {
-	Upstream    string `json:"upstream"`
-	Model       string `json:"model"`
-	Description string `json:"description"`
+	Upstream        string `json:"upstream"`
+	Model           string `json:"model"`
+	Description     string `json:"description"`
+	RetainInstalled bool   `json:"retain_installed,omitempty"`
 }
 
 // Model is a locally served decision model pinned by its registry manifest
@@ -260,6 +289,9 @@ func Load(path string) (Policy, error) {
 func (p Policy) Validate() error {
 	if strings.TrimSpace(p.SchemaVersion) == "" || len(p.Roles) == 0 || len(p.Upstreams) == 0 {
 		return errors.New("ollaya model policy requires schema_version, upstreams, and roles")
+	}
+	if _, err := p.Retention.ColdAfterDuration(); err != nil {
+		return err
 	}
 	for name, upstream := range p.Upstreams {
 		if err := upstream.validate(name); err != nil {

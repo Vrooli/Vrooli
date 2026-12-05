@@ -64,14 +64,8 @@ func (m ManagedService) ValidateUpdatePolicy() error {
 		}
 		seen[key] = true
 	}
-	if layout := strings.ToLower(strings.TrimSpace(m.Artifact.Layout)); layout != "" && layout != "file" {
-		return fmt.Errorf("managed updates cannot admit directory artifacts until serving identity binds both the entry executable and whole-tree digest, and rollback retention preserves that exact tree")
-	}
-	if m.Acquisition != nil && strings.EqualFold(strings.TrimSpace(m.Acquisition.Kind), "composed") {
-		return fmt.Errorf("managed updates cannot admit composed artifacts until serving identity and rollback retention support the exact directory tree")
-	}
-	if strings.EqualFold(strings.TrimSpace(m.Artifact.Verification), "host-tool") || m.Acquisition == nil || !strings.EqualFold(strings.TrimSpace(m.Acquisition.Kind), "url") {
-		return fmt.Errorf("managed updates require resource-owned checksum-pinned URL acquisition")
+	if err := m.ValidateUpdateArtifact(); err != nil {
+		return err
 	}
 	if m.Bootstrap != nil || len(m.DataArtifacts) > 0 || m.MinimumDataGroups > 0 || m.EnvironmentFile != "" || m.RunAsUser != "" || m.ProcessLimits != nil {
 		return fmt.Errorf("managed updates do not support bootstrap, data artifacts, environment files, account switching or legacy process limits")
@@ -128,6 +122,21 @@ func (m ManagedService) ValidateUpdatePolicy() error {
 		if unknown {
 			return fmt.Errorf("managed update launch contract depends on undeclared caller environment")
 		}
+	}
+	return nil
+}
+
+// ValidateUpdateArtifact checks whether the artifact shape can be served and
+// retained by the managed update protocol, independently of owner opt-in.
+func (m ManagedService) ValidateUpdateArtifact() error {
+	if layout := strings.ToLower(strings.TrimSpace(m.Artifact.Layout)); layout != "" && layout != "file" {
+		return fmt.Errorf("managed updates cannot admit directory artifacts until serving identity binds both the entry executable and whole-tree digest, and rollback retention preserves that exact tree")
+	}
+	if m.Acquisition != nil && strings.EqualFold(strings.TrimSpace(m.Acquisition.Kind), "composed") {
+		return fmt.Errorf("managed updates cannot admit composed artifacts until serving identity and rollback retention support the exact directory tree")
+	}
+	if strings.EqualFold(strings.TrimSpace(m.Artifact.Verification), "host-tool") || m.Acquisition == nil || !strings.EqualFold(strings.TrimSpace(m.Acquisition.Kind), "url") {
+		return fmt.Errorf("managed updates require resource-owned checksum-pinned URL acquisition")
 	}
 	return nil
 }

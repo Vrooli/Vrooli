@@ -76,9 +76,10 @@ type Scenario struct {
 	// RetainedReleaseID and RetainedBuildIdentity are populated only by the
 	// lifecycle's verified artifact resolver. They are runtime descriptors,
 	// not authored manifest settings or claims that data was rolled back.
-	RetainedReleaseID            string
-	RetainedBuildIdentity        string
-	RetainedSelectionOperationID string
+	RetainedReleaseID             string
+	RetainedBuildIdentity         string
+	RetainedArtifactBuildIdentity string
+	RetainedSelectionOperationID  string
 }
 
 // SourcePath returns the directory this instance builds and runs from: its

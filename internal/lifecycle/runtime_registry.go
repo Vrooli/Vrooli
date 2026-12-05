@@ -482,34 +482,85 @@ func (s runtimeRegistrySession) injectEnv(env map[string]string) {
 	}
 }
 
+func (s runtimeRegistrySession) validateCandidateHealth(item scenario.Scenario, snapshot scenarioruntime.HealthSnapshot) error {
+	if !s.enabled {
+		return nil
+	}
+	expectedBuild := strings.TrimSpace(s.instance.BuildIdentity)
+	if expectedBuild == "" {
+		return fmt.Errorf("scenario %q candidate has no selected source build identity", item.Slug)
+	}
+	if strings.TrimSpace(item.SourcePath()) == "" {
+		return fmt.Errorf("scenario %q candidate has no current source path to verify", item.Slug)
+	}
+	currentBuild, err := scenarioBuildIdentity(item)
+	if err != nil {
+		return fmt.Errorf("recompute scenario %q current source identity: %w", item.Slug, err)
+	}
+	if !buildIdentityMatches(expectedBuild, currentBuild) {
+		return fmt.Errorf("scenario %q current source identity changed during startup: selected %q, current %q", item.Slug, expectedBuild, currentBuild)
+	}
+	if snapshot.InstanceID != s.instance.InstanceID || snapshot.Scenario != item.Slug {
+		return fmt.Errorf("scenario %q health sample belongs to instance %q / scenario %q, expected %q / %q", item.Slug, snapshot.InstanceID, snapshot.Scenario, s.instance.InstanceID, item.Slug)
+	}
+	health := item.Manifest.HealthConfig()
+	if health == nil || len(health.Checks) == 0 {
+		return nil
+	}
+	if snapshot.Readiness == nil || !*snapshot.Readiness {
+		return fmt.Errorf("scenario %q startup health snapshot has no positive readiness proof", item.Slug)
+	}
+	if snapshot.Status != scenarioruntime.HealthStatusHealthy && snapshot.Status != scenarioruntime.HealthStatusDegraded {
+		return fmt.Errorf("scenario %q startup health status %q is not acceptable", item.Slug, snapshot.Status)
+	}
+	if strings.TrimSpace(s.instance.StartOperationID) == "" {
+		return fmt.Errorf("scenario %q candidate has no start-operation identity", item.Slug)
+	}
+	if !buildIdentityMatches(expectedBuild, snapshot.BuildIdentity) {
+		return fmt.Errorf("scenario %q served build identity %q, expected %q", item.Slug, snapshot.BuildIdentity, expectedBuild)
+	}
+	if apiComponent, ok := item.Manifest.Components["api"]; ok && strings.TrimSpace(apiComponent.Build.SourceIdentitySymbol) != "" {
+		expectedArtifactBuild := currentBuild
+		if item.RetainedReleaseID != "" {
+			expectedArtifactBuild = strings.TrimSpace(item.RetainedArtifactBuildIdentity)
+		}
+		if expectedArtifactBuild == "" {
+			return fmt.Errorf("scenario %q candidate has no expected embedded API artifact identity", item.Slug)
+		}
+		var served struct {
+			ArtifactBuildIdentity string `json:"artifact_build_identity"`
+		}
+		if err := json.Unmarshal([]byte(snapshot.ResponseJSON), &served); err != nil {
+			return fmt.Errorf("scenario %q startup health response has invalid artifact identity payload: %w", item.Slug, err)
+		}
+		if !buildIdentityMatches(expectedArtifactBuild, served.ArtifactBuildIdentity) {
+			return fmt.Errorf("scenario %q served API artifact identity %q, expected embedded source identity %q", item.Slug, served.ArtifactBuildIdentity, expectedArtifactBuild)
+		}
+	}
+	if s.instance.RuntimeReleaseID != "" && (strings.TrimSpace(s.instance.RuntimeReleaseOperationID) == "" || snapshot.RuntimeReleaseID != s.instance.RuntimeReleaseID) {
+		return fmt.Errorf("scenario %q served runtime release %q, expected %q", item.Slug, snapshot.RuntimeReleaseID, s.instance.RuntimeReleaseID)
+	}
+	if s.instance.RuntimeReleaseOperationID != "" && snapshot.RuntimeReleaseOperationID != s.instance.RuntimeReleaseOperationID {
+		return fmt.Errorf("scenario %q reported runtime release selection operation %q, expected %q", item.Slug, snapshot.RuntimeReleaseOperationID, s.instance.RuntimeReleaseOperationID)
+	}
+	if s.instance.StartOperationID != "" && snapshot.StartOperationID != s.instance.StartOperationID {
+		return fmt.Errorf("scenario %q reported start operation %q, expected %q", item.Slug, snapshot.StartOperationID, s.instance.StartOperationID)
+	}
+	return nil
+}
+
 func (s runtimeRegistrySession) recordHealth(ctx context.Context, item scenario.Scenario, snapshot scenarioruntime.HealthSnapshot) error {
 	if !s.enabled {
 		return nil
 	}
-	// Persist the exact sample accepted by the startup wait. A second probe
-	// can contradict that verdict and publish a not-ready instance as healthy.
+	// Persist the exact sample for diagnosis, including a rejected observation;
+	// the final running transition re-reads and validates it before readiness.
 	snapshot.InstanceID = s.instance.InstanceID
 	snapshot.Scenario = item.Slug
 	if _, err := s.store.UpsertHealthSnapshot(ctx, snapshot); err != nil {
 		return fmt.Errorf("write scenario runtime health snapshot: %w", err)
 	}
-	if health := item.Manifest.HealthConfig(); health != nil && len(health.Checks) > 0 &&
-		!buildIdentityMatches(s.instance.BuildIdentity, snapshot.BuildIdentity) {
-		return fmt.Errorf("scenario %q served build identity %q, expected %q", item.Slug, snapshot.BuildIdentity, s.instance.BuildIdentity)
-	}
-	if health := item.Manifest.HealthConfig(); health != nil && len(health.Checks) > 0 &&
-		s.instance.RuntimeReleaseID != "" && snapshot.RuntimeReleaseID != s.instance.RuntimeReleaseID {
-		return fmt.Errorf("scenario %q served runtime release %q, expected %q", item.Slug, snapshot.RuntimeReleaseID, s.instance.RuntimeReleaseID)
-	}
-	if health := item.Manifest.HealthConfig(); health != nil && len(health.Checks) > 0 &&
-		s.instance.RuntimeReleaseOperationID != "" && snapshot.RuntimeReleaseOperationID != s.instance.RuntimeReleaseOperationID {
-		return fmt.Errorf("scenario %q reported runtime release selection operation %q, expected %q", item.Slug, snapshot.RuntimeReleaseOperationID, s.instance.RuntimeReleaseOperationID)
-	}
-	if health := item.Manifest.HealthConfig(); health != nil && len(health.Checks) > 0 &&
-		s.instance.StartOperationID != "" && snapshot.StartOperationID != s.instance.StartOperationID {
-		return fmt.Errorf("scenario %q reported start operation %q, expected %q", item.Slug, snapshot.StartOperationID, s.instance.StartOperationID)
-	}
-	return nil
+	return s.validateCandidateHealth(item, snapshot)
 }
 
 // recordReusedHealth refreshes the profile-specific observation for an
@@ -571,9 +622,16 @@ func (s *runtimeRegistrySession) boundClaim(ctx context.Context, claimID string)
 	return scenarioruntime.PortClaim{}, scenarioruntime.ErrNotFound
 }
 
-func (s *runtimeRegistrySession) markRunning(ctx context.Context) error {
+func (s *runtimeRegistrySession) markRunning(ctx context.Context, item scenario.Scenario) error {
 	if !s.enabled {
 		return nil
+	}
+	snapshot, err := s.store.GetHealthSnapshot(ctx, s.instance.InstanceID)
+	if err != nil {
+		return fmt.Errorf("refuse to mark scenario %q ready without its accepted health sample: %w", item.Slug, err)
+	}
+	if err := (runtimeRegistrySession(*s)).validateCandidateHealth(item, snapshot); err != nil {
+		return fmt.Errorf("refuse to mark scenario %q ready: %w", item.Slug, err)
 	}
 	updated, err := s.store.UpdateInstanceStatus(ctx, s.instance.InstanceID, s.instance.Generation, scenarioruntime.StatusRunning, "develop")
 	if err != nil {

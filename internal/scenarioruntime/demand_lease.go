@@ -165,7 +165,9 @@ func (s *SQLiteStore) RenewDemandLease(ctx context.Context, leaseID string, ttl 
 	now := s.now()
 	deadline := now.Add(NormalizeDemandLeaseTTL(ttl))
 	var out DemandLease
+	var outcomeErr error
 	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
+		outcomeErr = nil
 		current, err := getDemandLeaseTx(ctx, tx, leaseID)
 		if err != nil {
 			return err
@@ -190,11 +192,18 @@ WHERE lease_id = ? AND status = ? AND expires_at > ?`,
 				return getErr
 			}
 			if current.Status == DemandLeaseExpired {
-				return ErrDemandLeaseExpired
+				outcomeErr = ErrDemandLeaseExpired
+				return nil
 			}
 			if current.Status == DemandLeaseActive && !current.ExpiresAt.After(now) {
-				_, _ = tx.ExecContext(ctx, `UPDATE runtime_demand_leases SET status = ?, stop_reason = ? WHERE lease_id = ? AND status = ?`, DemandLeaseExpired, demandLeaseExpiredReason, leaseID, DemandLeaseActive)
-				return ErrDemandLeaseExpired
+				if _, err := tx.ExecContext(ctx, `UPDATE runtime_demand_leases SET status = ?, stop_reason = ? WHERE lease_id = ? AND status = ?`, DemandLeaseExpired, demandLeaseExpiredReason, leaseID, DemandLeaseActive); err != nil {
+					return fmt.Errorf("expire demand lease during renewal: %w", err)
+				}
+				if err := s.auditDemandLeaseTx(ctx, tx, demandAuditExpired, current); err != nil {
+					return err
+				}
+				outcomeErr = ErrDemandLeaseExpired
+				return nil
 			}
 			return ErrDemandLeaseConflict
 		}
@@ -206,6 +215,9 @@ WHERE lease_id = ? AND status = ? AND expires_at > ?`,
 	})
 	if err != nil {
 		return DemandLease{}, err
+	}
+	if outcomeErr != nil {
+		return DemandLease{}, outcomeErr
 	}
 	return out, nil
 }

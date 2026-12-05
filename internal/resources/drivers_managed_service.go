@@ -149,11 +149,10 @@ func (d managedServiceDriver) Status(ctx context.Context, controller *Controller
 			status.ArtifactVerification = "failed"
 			healthy := false
 			status.Healthy = &healthy
-			// Kept strict: a process whose image cannot be proven to be the
-			// bytes it launched from is not admitted as a dependency. The
-			// remedy is one command, so the message names it.
+			// A process whose artifact cannot be verified stays unavailable
+			// to dependent services.
 			status.StatusCode, status.ProbeError = StatusCodeUnavailable, err.Error()
-			status.Message = managedServiceUnverifiableImageMessage(manifest.Name)
+			status.Message = managedServiceUnverifiableImageMessage(manifest.Name, manifest.ManagedService.Artifact.Layout)
 			return status, nil
 		}
 		status.ArtifactVerification = "verified"

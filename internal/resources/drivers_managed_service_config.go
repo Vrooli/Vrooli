@@ -413,6 +413,9 @@ func managedServiceDriverError(resource, operation, category string, err error) 
 // managedServiceUnverifiableImageMessage names the remedy when a running
 // service's on-disk image no longer matches the digest recorded at launch,
 // typically because its artifact path was replaced underneath it.
-func managedServiceUnverifiableImageMessage(name string) string {
+func managedServiceUnverifiableImageMessage(name, layout string) string {
+	if strings.EqualFold(strings.TrimSpace(layout), "dir") {
+		return fmt.Sprintf("running %s runtime tree differs from its launch fingerprint; verify a replacement with the resource owner before restarting", name)
+	}
 	return fmt.Sprintf("running %s image differs from its launch fingerprint; restart it with `vrooli resource restart %s`", name, name)
 }

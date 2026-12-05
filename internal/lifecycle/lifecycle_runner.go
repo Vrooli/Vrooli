@@ -90,13 +90,12 @@ func (r *Runner) cleanupFixedPortOrphans(item scenario.Scenario) error {
 	return r.killManagedScenarioListenersContext(context.Background(), portsToCheck, key)
 }
 
-// admitVariantBuild refuses to rebuild a non-live instance while another
-// instance of the same scenario is active. Without a Baseline Modes engagement
-// every instance runs from the working tree (locationForVariant), so they share
-// one set of build outputs: a variant's setup replaces the binaries and UI
-// bundle that the live instance is serving. RunSetupIfStopped applies the same
-// rule to a standalone setup. An engaged shadow is admitted because its serving
-// instance is routed to the restore-point copy.
+// admitVariantBuild refuses a non-live build when a sibling is serving from a
+// source tree that the build cannot safely isolate. Staged, variant-distinct
+// artifacts and already-safe dependency installs may share the source tree;
+// otherwise the refusal reports the concrete fence. RunSetupIfStopped applies
+// the same rule to a standalone setup. An engaged shadow is admitted because
+// its serving instance is routed to the restore-point copy.
 func (r *Runner) admitVariantBuild(ctx context.Context, item scenario.Scenario, forceSetup ...bool) error {
 	key := scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}.Normalize()
 	if key.IsLive() {
@@ -124,14 +123,17 @@ func (r *Runner) admitVariantBuild(ctx context.Context, item scenario.Scenario, 
 		return fmt.Errorf("admit %s build: %w", key.Slug(), err)
 	}
 	var sharing []string
+	var blockers []string
 	force := len(forceSetup) > 0 && forceSetup[0]
 	for _, instance := range instances {
 		other := scenarioruntime.InstanceKey{Scenario: instance.Scenario, Variant: instance.Variant}.Normalize()
 		if other.Variant != key.Variant {
-			if isolatedVariantBuild(item, instance.WorkingDir, other.Variant, r.Root, force) {
+			reason := isolatedVariantBuildReason(item, instance.WorkingDir, other.Variant, r.Root, force)
+			if reason == "" {
 				continue
 			}
 			sharing = append(sharing, other.Slug())
+			blockers = append(blockers, other.Slug()+": "+reason)
 		}
 	}
 	if len(sharing) == 0 {
@@ -139,8 +141,9 @@ func (r *Runner) admitVariantBuild(ctx context.Context, item scenario.Scenario, 
 	}
 	slices.Sort(sharing)
 	sharing = slices.Compact(sharing)
-	return fmt.Errorf("%s needs a rebuild, but it shares build outputs with running instance(s) %s; rebuilding would replace the files they serve. Restart %s first so the build is fresh, then start %s",
-		key.Slug(), strings.Join(sharing, ", "), item.Slug, key.Slug())
+	slices.Sort(blockers)
+	return fmt.Errorf("%s needs a rebuild, but cannot build safely alongside active instance(s) %s: %s; use an independent --path or wait until the serving instance is stopped",
+		key.Slug(), strings.Join(sharing, ", "), strings.Join(blockers, "; "))
 }
 
 // An explicit --path can supply an independent component tree. A shared source
@@ -150,39 +153,56 @@ func (r *Runner) admitVariantBuild(ctx context.Context, item scenario.Scenario, 
 // Resolve symlinks on existing parents because a missing artifact can still
 // escape through its existing parent directory.
 func isolatedVariantBuild(item scenario.Scenario, servingRoot, servingVariant, repoRoot string, forceSetup bool) bool {
+	return isolatedVariantBuildReason(item, servingRoot, servingVariant, repoRoot, forceSetup) == ""
+}
+
+// isolatedVariantBuildReason returns why a same-source variant build cannot
+// safely proceed while a sibling is serving. Keeping output overlap separate
+// from shared-install freshness avoids telling operators that staged artifacts
+// collide when the actual fence is an unsafe install into the serving tree.
+func isolatedVariantBuildReason(item scenario.Scenario, servingRoot, servingVariant, repoRoot string, forceSetup bool) string {
 	if len(item.Manifest.Components) == 0 || strings.TrimSpace(servingRoot) == "" {
-		return false
+		return "scenario components or serving source root are unavailable"
 	}
 	if setup, ok := lookupPhase(item.Manifest, phasesSetup); ok && len(setup.Steps) != 0 {
-		return false
+		return "scenario setup has steps that may mutate shared source state"
 	}
 	root, err := filepath.EvalSymlinks(item.SourcePath())
 	if err != nil {
-		return false
+		return "candidate source root cannot be resolved"
 	}
 	serving, err := filepath.EvalSymlinks(servingRoot)
 	if err != nil {
-		return false
+		return "serving source root cannot be resolved"
 	}
 	if root == serving {
-		if !variantOutputsAreDistinct(item, servingVariant) || forceSetup {
-			return false
+		if !variantOutputsAreDistinct(item, servingVariant) {
+			return "declared build outputs are not staged and distinct for the candidate variant"
+		}
+		if forceSetup {
+			return "forced setup is unsafe while another variant serves from this source tree"
 		}
 		deps := defaultHostProbeDeps()
-		for _, component := range item.Manifest.Components {
+		for name, component := range item.Manifest.Components {
 			spec, ok := builderRegistry[strings.TrimSpace(component.Build.Kind)]
 			if !ok || len(spec.Install) == 0 {
 				continue
 			}
-			needed, _, installErr := installNeeded(repoRoot, item.SourcePath(), component, spec, &deps)
-			if installErr != nil || (needed && !spec.SharedSourceInstallSafe) {
-				return false
+			needed, reason, installErr := installNeeded(repoRoot, item.SourcePath(), component, spec, &deps)
+			if installErr != nil {
+				return fmt.Sprintf("component %s install safety could not be verified: %v", name, installErr)
+			}
+			if needed && !spec.SharedSourceInstallSafe {
+				if reason == "" {
+					reason = "install is required"
+				}
+				return fmt.Sprintf("component %s requires an install (%s), but its builder cannot refresh the shared dependency tree safely", name, reason)
 			}
 		}
-		return true
+		return ""
 	}
 	if pathUnderRoot(root, serving) || pathUnderRoot(serving, root) {
-		return false
+		return "candidate and serving source roots overlap"
 	}
 	confined := func(path string) bool {
 		var tail []string
@@ -210,26 +230,26 @@ func isolatedVariantBuild(item scenario.Scenario, servingRoot, servingVariant, r
 		}
 		spec, ok := builderRegistry[component.Build.Kind]
 		if !ok || spec.Reserved {
-			return false
+			return fmt.Sprintf("component %s uses a builder without an independent output contract", name)
 		}
 		dir := filepath.Join(root, component.Build.Dir)
 		if filepath.IsAbs(component.Build.Dir) {
 			dir = component.Build.Dir
 		}
 		if !confined(dir) || !confined(filepath.Join(dir, "node_modules")) {
-			return false
+			return fmt.Sprintf("component %s build or install directory escapes the candidate source tree", name)
 		}
 		targets, err := componentBuildTargets(name, root, item.Slug, component, spec, "", item.Variant)
 		if err != nil {
-			return false
+			return fmt.Sprintf("component %s output paths cannot be resolved: %v", name, err)
 		}
 		for _, target := range targets {
 			if !confined(target.Output) {
-				return false
+				return fmt.Sprintf("component %s output escapes the candidate source tree", name)
 			}
 		}
 	}
-	return true
+	return ""
 }
 
 func variantOutputsAreDistinct(item scenario.Scenario, servingVariant string) bool {

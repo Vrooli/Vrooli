@@ -7,15 +7,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/accel"
 	"github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/gpuaccess"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/internal/resources/activitynetwork"
 	resourcecontrol "github.com/vrooli/vrooli/internal/resources/control"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -126,6 +129,30 @@ func placementTargetFor(ctx context.Context, controller *Controller, manifest Re
 			if state, running, statusErr := supervisor.Status(); statusErr == nil && running {
 				process.PID = state.PID
 				process.Serving = true
+				if isActivityNetworkResource(manifest.Name) {
+					executable, err := platform.ProcessExecutablePath(state.PID)
+					if err != nil {
+						return nil, false, fmt.Errorf("inspect %s placement process: %w", manifest.Name, err)
+					}
+					if filepath.Base(strings.TrimSuffix(executable, " (deleted)")) == "rootlesskit" {
+						artifact, err := managedServiceArtifactForLaunch(ctx, controller, manifest, state.ArtifactPath)
+						if err != nil {
+							return nil, false, err
+						}
+						launch, err := artifact.LaunchPath(state.ArtifactPath)
+						if err != nil {
+							return nil, false, err
+						}
+						stateDir := filepath.Join(os.TempDir(), "vra-"+manifest.Name)
+						if _, err := activityNetworkOwnerChildPID(manifest.Name, stateDir, state.PID); err != nil {
+							return nil, false, err
+						}
+						process.PID, err = activitynetwork.ResolveChildPID(stateDir, launch, 4)
+						if err != nil {
+							return nil, false, fmt.Errorf("resolve %s worker for placement: %w", manifest.Name, err)
+						}
+					}
+				}
 			}
 		}
 		if process.Serving && manifest.Acceleration != nil && manifest.Acceleration.IdleProbe != "" {

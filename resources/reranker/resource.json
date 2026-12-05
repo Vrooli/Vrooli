@@ -239,7 +239,7 @@
             "default_amount_bytes": 1447034880
           },
           {
-            "label": "cpu",
+            "label": "unloaded",
             "default_amount_bytes": 0
           }
         ],

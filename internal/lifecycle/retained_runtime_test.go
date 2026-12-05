@@ -212,6 +212,9 @@ func TestRetainedRuntimeBinding(t *testing.T) {
 		if bound.RetainedBuildIdentity != "sha256:"+release.ID || bound.RetainedReleaseID != release.ID || bound.RetainedBuildIdentity == release.BuildIdentity {
 			t.Fatalf("build/release identities conflated: %#v", bound)
 		}
+		if bound.RetainedArtifactBuildIdentity != release.BuildIdentity {
+			t.Fatalf("retained embedded source identity=%q, want original artifact source %q", bound.RetainedArtifactBuildIdentity, release.BuildIdentity)
+		}
 		if got := bound.Manifest.Components["worker"].Run.Argv[0]; got != release.Interpreters[0].Path {
 			t.Fatalf("interpreter not pinned: %q", got)
 		}

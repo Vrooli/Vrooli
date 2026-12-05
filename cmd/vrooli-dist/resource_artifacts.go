@@ -341,7 +341,10 @@ func stageAcquisitionTarget(ctx context.Context, declaredKind string, target bin
 		_, err := binaryfetch.FetchOCIFileForPlatform(ctx, target, path, artifactOS(platform.OS), platform.Arch, nil)
 		return err
 	}
-	spec := binaryfetch.Target{Name: name, URL: target.URL, SHA256: target.SHA256, Archive: target.Archive, Layout: layout, BinPath: target.BinPath, Mode: target.Mode}
+	spec := binaryfetch.Target{
+		Name: name, URL: target.URL, SHA256: target.SHA256, Archive: target.Archive, Layout: layout, BinPath: target.BinPath, Mode: target.Mode,
+		DownloadBytes: target.DownloadBytes, MaxExpandedBytes: target.MaxExpandedBytes, MaxEntries: target.MaxEntries,
+	}
 	if layout == literalResourceArtifactsDir {
 		_, err := binaryfetch.FetchDir(ctx, spec, path, nil)
 		return err
@@ -557,7 +560,9 @@ func stageResourceTargetCachedWithBuilder(ctx context.Context, resourceDir, outD
 		if resolveErr != nil {
 			return stagedManagedServiceArtifact{}, fmt.Errorf("resolve cache inputs for %s/%s: %w", target.Resource, target.Platform, resolveErr)
 		}
+		boundedSource := acquisitionTarget.DownloadBytes > 0
 		for _, step := range acquisitionTarget.Compose {
+			boundedSource = boundedSource || step.DownloadBytes > 0
 			if strings.EqualFold(strings.TrimSpace(step.Kind), "local") {
 				if err := step.Validate(); err != nil {
 					return stagedManagedServiceArtifact{}, fmt.Errorf("validate %s local compose input: %w", target.Resource, err)
@@ -576,6 +581,10 @@ func stageResourceTargetCachedWithBuilder(ctx context.Context, resourceDir, outD
 				return stagedManagedServiceArtifact{}, fmt.Errorf("hash %s lockfile %s: %w", target.Resource, step.Lockfile, hashErr)
 			}
 			sourceIdentityParts = append(sourceIdentityParts, "lockfile="+step.Lockfile+":"+lockDigest)
+		}
+		if boundedSource {
+			// Older release stagers did not apply manifest bounds to URL fetches.
+			sourceIdentityParts = append(sourceIdentityParts, "archive-bounds=v1")
 		}
 	}
 	sourceDigest := strings.Join(sourceIdentityParts, "|")
@@ -981,7 +990,7 @@ func runComposeStep(ctx context.Context, step binaryfetch.ComposeStep, resourceR
 	}
 	switch strings.ToLower(strings.TrimSpace(step.Kind)) {
 	case "url":
-		if err := binaryfetch.FetchTree(ctx, binaryfetch.Target{URL: step.URL, SHA256: step.SHA256, Archive: step.Archive}, dest, nil); err != nil {
+		if err := binaryfetch.FetchTree(ctx, step.ArchiveTarget(), dest, nil); err != nil {
 			return err
 		}
 		if strings.TrimSpace(step.BinPath) != "" {
@@ -1006,7 +1015,7 @@ func runComposeStep(ctx context.Context, step binaryfetch.ComposeStep, resourceR
 		if err != nil {
 			return fmt.Errorf("uv wheel resolution failed: %w: %s (command: %s)", err, strings.TrimSpace(string(output)), strings.Join(command.Args, " "))
 		}
-		return nil
+		return resourceacquisition.FinalizePythonWheels(step, dest)
 	case "local":
 		return copyLocalComposeFile(ctx, resourceRoot, artifactRoot, step)
 	default:

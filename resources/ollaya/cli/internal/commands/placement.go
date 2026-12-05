@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/policy"
+	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/residency"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/upstream"
 )
 
@@ -150,6 +151,44 @@ func (h *Handlers) checkModelPlacement(ctx context.Context, p policy.Policy, res
 	return h.placementGate(ctx, p, resolution, false)
 }
 
+// leasePlacementAdmission is a side-effect-free capacity check for lease
+// acquisition. Unlike ordinary pressure placement it never unloads a resident
+// to make the lease fit: refusal must leave all service state unchanged.
+func (h *Handlers) leasePlacementAdmission(ctx context.Context, p policy.Policy, resolution policy.Resolution) error {
+	if resolution.Locality != policy.LocalityLocal {
+		return fmt.Errorf("lease candidate is not local")
+	}
+	placement := p.EffectivePlacement(resolution.Model)
+	if placement == nil || placement.VRAMBytes <= 0 || placement.Device != policy.PlacementDeviceGPU {
+		return fmt.Errorf("local lease candidate has no GPU VRAM declaration")
+	}
+	targets := residentTargets(p, resolution.Model)
+	residents, err := h.residents(ctx)
+	if err != nil {
+		return fmt.Errorf("resident inventory unavailable: %w", err)
+	}
+	bytes := placement.VRAMBytes
+	for _, resident := range residents {
+		if residentIsTarget(resident.Name, targets) {
+			if !isAcceleratorDevice(resident.Device) {
+				return fmt.Errorf("resident model is not on the required GPU")
+			}
+			continue
+		}
+		if isAcceleratorDevice(resident.Device) && resident.SizeVRAM > 0 {
+			bytes += resident.SizeVRAM
+		}
+	}
+	admitted, reason, err := h.admit(ctx, admitKindVRAM, bytes)
+	if err != nil {
+		return fmt.Errorf("capacity broker unavailable: %w", err)
+	}
+	if !admitted {
+		return fmt.Errorf("capacity broker refused admission: %s", reason)
+	}
+	return nil
+}
+
 func (h *Handlers) placementGate(ctx context.Context, p policy.Policy, resolution policy.Resolution, mayUnload bool) error {
 	if resolution.Locality != policy.LocalityLocal {
 		return nil
@@ -216,7 +255,7 @@ func (h *Handlers) admitAccelerator(ctx context.Context, model string, placement
 	var others []upstream.ResidentModel
 	if residentsErr == nil && mayUnload {
 		for _, resident := range residents {
-			if isAcceleratorDevice(resident.Device) && resident.SizeVRAM > 0 && !residentIsTarget(resident.Name, targets) {
+			if isAcceleratorDevice(resident.Device) && resident.SizeVRAM > 0 && !residentIsTarget(resident.Name, targets) && !h.modelLeased(ctx, resident.Name) {
 				others = append(others, resident)
 			}
 		}
@@ -250,6 +289,18 @@ func (h *Handlers) admitAccelerator(ctx context.Context, model string, placement
 		}
 		others = others[1:]
 	}
+}
+
+// modelLeased protects a resident from pressure eviction while any scenario
+// holds a valid bounded lease. An unreadable lease store fails closed for
+// eviction: keeping a model warm is safer than invalidating an active lease.
+func (h *Handlers) modelLeased(ctx context.Context, model string) bool {
+	registry := h.Leases
+	if registry == nil {
+		registry = &residency.LeaseRegistry{Path: residency.StorePath(h.GetEnv)}
+	}
+	leases, err := registry.Active(model)
+	return err != nil || len(leases) > 0
 }
 
 // residentTarget is a model name the policy serves and the manifest digest it is

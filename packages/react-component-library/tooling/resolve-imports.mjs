@@ -51,8 +51,12 @@ const astMatches = (roots, language, pattern) => {
         : `ast-grep could not run for ${language} pattern ${JSON.stringify(pattern)}: ${result.error.message}`,
     );
   }
-  if (result.status !== 0 && (result.stdout ?? "").trim() === "") {
-    throw new Error(`ast-grep failed for ${language} pattern ${JSON.stringify(pattern)}:\n${result.stderr.trim()}`);
+  const stderr = (result.stderr ?? "").trim();
+  // ast-grep 0.42 reports an empty search as exit 1, with no output.
+  if (result.status === 1 && !result.stdout.trim() && !stderr) return [];
+  if (result.status !== 0) {
+    const reason = stderr || (result.signal ? `signal ${result.signal}` : `exit status ${result.status}`);
+    throw new Error(`ast-grep failed for ${language} pattern ${JSON.stringify(pattern)}:\n${reason}`);
   }
   return result.stdout.split("\n").filter(Boolean).map((line) => JSON.parse(line));
 };

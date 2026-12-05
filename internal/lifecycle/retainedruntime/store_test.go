@@ -63,6 +63,51 @@ func TestRetainsExactNativeAndNodeBytes(t *testing.T) {
 	}
 }
 
+func TestRuntimeClosureCapturesOnlyTheSelectedVariantArtifacts(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	put(t, filepath.Join(source, "api/device-control-api-live"), "live-api", 0o755)
+	put(t, filepath.Join(source, "api/device-control-api-candidate"), "candidate-api", 0o755)
+	put(t, filepath.Join(source, "ui/dist-live/index.html"), "live-ui", 0o644)
+	put(t, filepath.Join(source, "ui/dist-candidate/index.html"), "candidate-ui", 0o644)
+	put(t, filepath.Join(source, ".vrooli/runtime-release.json"), `{"version":1,"state_contract":"fixture-v1","paths":["api/device-control-api-{variant}","ui/dist-{variant}"],"interpreters":[]}`, 0o600)
+	store := NewStore(filepath.Join(root, "store"))
+	spec := CaptureSpec{Scenario: "sample", Variant: "candidate", SourceDir: source, BuildIdentity: "candidate-build", SourceRuntimeIdentity: "candidate-instance", ServiceManifest: []byte(`{"lifecycle":{}}`)}
+	release, err := store.Capture(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("Capture(candidate): %v", err)
+	}
+	for path, want := range map[string]string{
+		"api/device-control-api-candidate": "candidate-api",
+		"ui/dist-candidate/index.html":     "candidate-ui",
+	} {
+		got, err := os.ReadFile(filepath.Join(release.RuntimeDir, filepath.FromSlash(path)))
+		if err != nil || string(got) != want {
+			t.Fatalf("candidate release %s = %q, %v; want %q", path, got, err, want)
+		}
+	}
+	for _, path := range []string{"api/device-control-api-live", "ui/dist-live"} {
+		if _, err := os.Lstat(filepath.Join(release.RuntimeDir, filepath.FromSlash(path))); !os.IsNotExist(err) {
+			t.Fatalf("candidate release contains sibling live artifact %s (err=%v)", path, err)
+		}
+	}
+	if _, err := store.Verify(context.Background(), spec.Scenario, spec.Variant, release.ID); err != nil {
+		t.Fatalf("Verify(candidate): %v", err)
+	}
+}
+
+func TestRuntimeClosureVariantExpansionRejectsUnsafeValues(t *testing.T) {
+	for _, variant := range []string{"../live", "nested/candidate", ""} {
+		if _, err := runtimePathsForVariant([]string{"api/app-{variant}"}, variant); err == nil {
+			t.Errorf("runtimePathsForVariant(%q) unexpectedly succeeded", variant)
+		}
+	}
+	paths, err := runtimePathsForVariant([]string{"api/app-{variant}"}, "dc1-slice")
+	if err != nil || len(paths) != 1 || paths[0] != "api/app-dc1-slice" {
+		t.Fatalf("runtimePathsForVariant(candidate) = %v, %v", paths, err)
+	}
+}
+
 func TestStagedCaptureKeepsCanonicalPolicyAndCopiesOnlyDeclaredArtifacts(t *testing.T) {
 	s, spec := fixture(t)
 	stage := filepath.Join(filepath.Dir(spec.SourceDir), "staged")

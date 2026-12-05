@@ -80,6 +80,47 @@ func TestWhisperOwnerRecoveryAuditsUnknownAndKeepsClaimLocked(t *testing.T) {
 	}
 }
 
+func TestWhisperCompleteUnloadSamplesBeforeCompletionTimestamp(t *testing.T) {
+	ctx := context.Background()
+	service, store, claim, started, _ := newWhisperRecoveryFixture(t, 128)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	setWhisperRecoveryInventory(&service, nil)
+	supervisor := newManagedServiceSupervisor(filepath.Join(t.TempDir(), "missing.json"), filepath.Join(t.TempDir(), "service.log"))
+	transition := &whisperResidencyTransition{
+		service: service,
+		request: capacityapp.ResidencyRequest{
+			OwnerID: "whisper", ClaimID: claim.ClaimID, ClaimGeneration: claim.Generation,
+			Transition: started.Transition,
+		},
+		started: started,
+	}
+	if err := transition.completeUnload(ctx, supervisor); err != nil {
+		t.Fatalf("complete verified Whisper unload from fresh post-stop sample: %v", err)
+	}
+
+	reopened, err := service.OpenStore(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	after, err := reopened.GetClaim(ctx, claim.ClaimID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Status != capacityengine.StatusReleased || after.Generation != claim.Generation+1 {
+		t.Fatalf("claim after completed unload = status %s generation %d; want released/%d", after.Status, after.Generation, claim.Generation+1)
+	}
+	completed, err := service.ResidencyGet(ctx, started.Transition.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !completed.Transition.VerifiedUnload() || completed.Transition.CompletedAt.Before(completed.Transition.Footprint.ObservedAt) {
+		t.Fatalf("unload evidence timestamps or verification = %+v", completed.Transition)
+	}
+}
+
 func TestWhisperOwnerRecoverySensingFailureLeavesStartedTransitionAndClaimLocked(t *testing.T) {
 	ctx := context.Background()
 	service, store, claim, started, _ := newWhisperRecoveryFixture(t, 17)

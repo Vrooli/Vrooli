@@ -18,11 +18,10 @@ import (
 )
 
 const (
-	managedDataHeartbeat            = 15 * time.Second
-	managedDataLedgerTimeout        = 10 * time.Second
-	managedDataProbeTimeout         = 30 * time.Second
-	managedDataFileOverhead         = 64 << 10
-	managedDataArchiveEntryOverhead = 8 << 10
+	managedDataHeartbeat     = 15 * time.Second
+	managedDataLedgerTimeout = 10 * time.Second
+	managedDataProbeTimeout  = 30 * time.Second
+	managedDataFileOverhead  = binaryfetch.ManagedDataFileOverhead
 	// Existing archive declarations predate expansion bounds. Allow for model
 	// compression and small highly compressed support files when sizing them.
 	legacyModelArchiveExpansion = 8
@@ -37,10 +36,22 @@ type managedDataArtifactPlan struct {
 	installedBytes, stagingBytes int64
 }
 
+type managedDataPlanMode uint8
+
+const (
+	managedDataAcquire managedDataPlanMode = iota
+	managedDataFreshPreview
+	managedDataReusePreview
+)
+
 func planManagedDataArtifacts(ctx context.Context, root string, manifest ResourceManifest, dataRoot string, declarations []resourcedeployment.ManagedServiceDataArtifact, facts binaryfetch.Facts) ([]managedDataArtifactPlan, error) {
+	return planManagedDataArtifactsWithMode(ctx, root, manifest, dataRoot, declarations, facts, managedDataAcquire)
+}
+
+func planManagedDataArtifactsWithMode(ctx context.Context, root string, manifest ResourceManifest, dataRoot string, declarations []resourcedeployment.ManagedServiceDataArtifact, facts binaryfetch.Facts, mode managedDataPlanMode) ([]managedDataArtifactPlan, error) {
 	var plans []managedDataArtifactPlan
 	for _, artifact := range declarations {
-		plan, err := planManagedDataArtifact(ctx, root, manifest, dataRoot, artifact, facts)
+		plan, err := planManagedDataArtifact(ctx, root, manifest, dataRoot, artifact, facts, mode)
 		if err != nil {
 			return nil, fmt.Errorf("plan %s data artifact: %w", artifact.Name, err)
 		}
@@ -51,7 +62,7 @@ func planManagedDataArtifacts(ctx context.Context, root string, manifest Resourc
 	return plans, nil
 }
 
-func planManagedDataArtifact(ctx context.Context, root string, manifest ResourceManifest, dataRoot string, artifact resourcedeployment.ManagedServiceDataArtifact, facts binaryfetch.Facts) (*managedDataArtifactPlan, error) {
+func planManagedDataArtifact(ctx context.Context, root string, manifest ResourceManifest, dataRoot string, artifact resourcedeployment.ManagedServiceDataArtifact, facts binaryfetch.Facts, mode managedDataPlanMode) (*managedDataArtifactPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -76,7 +87,10 @@ func planManagedDataArtifact(ctx context.Context, root string, manifest Resource
 	if layout == "" {
 		layout = managedServiceAcquisitionFile
 	}
-	if err := verifyManagedServiceDataArtifact(ctx, path, layout, target); err == nil {
+	if mode != managedDataFreshPreview && verifyManagedServiceDataArtifact(ctx, path, layout, target) == nil {
+		if mode == managedDataReusePreview {
+			return nil, nil
+		}
 		digest := target.SHA256
 		if target.ArtifactSHA256 != "" {
 			digest = target.ArtifactSHA256
@@ -91,6 +105,7 @@ func planManagedDataArtifact(ctx context.Context, root string, manifest Resource
 		Name: filepath.Base(path), URL: target.URL, SHA256: target.SHA256,
 		Archive: target.Archive, Layout: layout, BinPath: target.BinPath, Mode: target.Mode,
 		DownloadBytes: target.DownloadBytes, MaxExpandedBytes: target.MaxExpandedBytes, MaxEntries: target.MaxEntries,
+		ExpandedSHA256: target.ArtifactSHA256,
 	}}
 	archive := strings.ToLower(strings.TrimSpace(target.Archive))
 	archived := archive != "" && archive != "none"
@@ -99,7 +114,7 @@ func planManagedDataArtifact(ctx context.Context, root string, manifest Resource
 	}
 	if !archived && layout == managedServiceAcquisitionFile {
 		source := filepath.Join(root, "resources", manifest.Name, "artifacts", filepath.Base(path))
-		if info, err := os.Lstat(source); err == nil && info.Mode().IsRegular() && info.Size() > 0 &&
+		if info, err := os.Lstat(source); mode != managedDataFreshPreview && err == nil && info.Mode().IsRegular() && info.Size() > 0 &&
 			binaryfetch.VerifyArtifactContext(ctx, source, layout, target.SHA256) == nil {
 			plan.source = source
 			if plan.spec.DownloadBytes == 0 {
@@ -113,7 +128,14 @@ func planManagedDataArtifact(ctx context.Context, root string, manifest Resource
 			plan.spec.DownloadBytes = artifact.SizeBytes
 		}
 	}
-	if plan.source == "" {
+	if mode != managedDataAcquire && plan.source == "" {
+		if plan.spec.DownloadBytes <= 0 {
+			return nil, errors.New("data preview requires a declared download size")
+		}
+		if archived && (plan.spec.MaxExpandedBytes <= 0 || plan.spec.MaxEntries <= 0) {
+			return nil, errors.New("archived data preview requires declared extraction bounds")
+		}
+	} else if mode == managedDataAcquire && plan.source == "" {
 		auth, err := resolveAcquisitionAuthorization(ctx, manifest, target)
 		if err != nil {
 			return nil, err
@@ -160,7 +182,7 @@ func (p *managedDataArtifactPlan) size(archived bool) error {
 		return errors.New("download size must be positive")
 	}
 	if !archived {
-		installedBytes, err := addManagedDataBytes(p.spec.DownloadBytes, managedDataFileOverhead)
+		installedBytes, err := binaryfetch.PlanRawManagedDataFile(p.spec.DownloadBytes)
 		p.installedBytes = installedBytes
 		return err
 	}
@@ -171,22 +193,10 @@ func (p *managedDataArtifactPlan) size(archived bool) error {
 		p.spec.MaxExpandedBytes = max(legacyModelArchiveMinimum, p.spec.DownloadBytes*legacyModelArchiveExpansion)
 		p.spec.MaxEntries = legacyModelArchiveEntries
 	}
-	if p.spec.MaxExpandedBytes <= 0 || p.spec.MaxEntries <= 0 || p.spec.MaxEntries > math.MaxInt64/managedDataArchiveEntryOverhead {
-		return errors.New("archive requires bounded expanded bytes and entry count")
-	}
-	bound, err := addManagedDataBytes(p.spec.MaxExpandedBytes, p.spec.MaxEntries*managedDataArchiveEntryOverhead)
-	if err != nil {
-		return err
-	}
-	p.installedBytes, err = addManagedDataBytes(bound, managedDataFileOverhead)
-	if err != nil {
-		return err
-	}
-	p.stagingBytes = p.spec.DownloadBytes
-	if p.spec.Layout == managedServiceAcquisitionFile {
-		// File extraction may retain a separate copy until atomic placement.
-		p.stagingBytes, err = addManagedDataBytes(p.stagingBytes, p.spec.MaxExpandedBytes)
-	}
+	var err error
+	p.installedBytes, p.stagingBytes, err = binaryfetch.PlanArchivedManagedData(
+		p.spec.DownloadBytes, p.spec.MaxExpandedBytes, p.spec.MaxEntries,
+		p.spec.Layout == managedServiceAcquisitionFile && p.spec.Archive != binaryfetch.SingleZstdFile)
 	return err
 }
 

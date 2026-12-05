@@ -145,6 +145,13 @@ function itemViolations(contract, props) {
       });
       continue;
     }
+    if (Number.isInteger(rule.minimumCount) && value.length < rule.minimumCount) {
+      violations.push({
+        field,
+        limit: `minimumCount >= ${rule.minimumCount}`,
+        actual: value.length,
+      });
+    }
     if (
       Number.isInteger(rule.maximumCount) &&
       value.length > rule.maximumCount
@@ -491,7 +498,18 @@ function callSite() {
   );
 }
 
+/**
+ * Hooks follow the `use*` naming contract and are called directly, not rendered.
+ * Wrapping one in a forwardRef would replace it with a component and break
+ * every call, so a hook passes through untouched. Contracts describe component
+ * props; they have nothing to inspect on a hook call.
+ */
+function isHook(value) {
+  return typeof value === "function" && /^use[A-Z0-9]/.test(value.name ?? "");
+}
+
 export function wrapUsageContract(Component, contract) {
+  if (isHook(Component)) return Component;
   if (typeof Component !== "function" && typeof Component !== "object")
     return Component;
   const identity = `${contract.componentId}@${contract.version}`;
@@ -516,5 +534,17 @@ export function wrapUsageContract(Component, contract) {
   });
   Wrapped.rclUsageComponentName = contract.componentId.split(":").at(-1);
   Wrapped.displayName = `${contract.componentId.split(":").at(-1)}ContractDEV`;
+  // Compound components attach their parts as static fields (InputGroup.Action,
+  // InputGroup.Field, ...). The DEV wrapper is a new forwardRef, so it starts
+  // with none of them; copy every own enumerable field before returning it or a
+  // wrapped compound renders `undefined` as an element type.
+  for (const key of Object.keys(Component)) {
+    if (key in Wrapped || key === "displayName") continue;
+    try {
+      Wrapped[key] = Component[key];
+    } catch {
+      // A frozen or accessor-only field is not usable by a wrapper anyway.
+    }
+  }
   return Wrapped;
 }

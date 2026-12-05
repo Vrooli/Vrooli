@@ -31,6 +31,59 @@ preserves the decision; `--clear-retired-major-aliases` explicitly reverses it.
 Regenerate exports and rebuild the package after changing this metadata.
 SidebarShell/1 is retired; use SidebarShell/2 for current compositions.
 
+## Page component identity from source and build metadata
+
+`tooling/page-component-identity.mjs` maps JSX-used components on one page to
+source/build evidence. It resolves local custom imports and follows their local
+source dependencies, so a wrapper can remain identified as custom while its
+RCL children resolve to exact versioned artifacts in the build freshness
+manifest. It checks input hashes and links source to emitted JavaScript through
+a source map or stable emitted marker. The result distinguishes
+`known`, `partial`, `stale`, and `unknown`; it is source/build evidence and
+does not claim that a page was served or that a conditional branch rendered.
+It uses no capture route or running service.
+
+Current evidence order is: an emitted source map that names the module, then
+an emitted RCL marker backed by the exact versioned artifact, then source/build
+input identity without an emitted link (`partial`). A changed source hash is
+`stale`; a missing page input or build stamp is `unknown`. `--kind` records the
+page kind for later policy expansion; this initial helper applies one source
+evidence order across dashboard, collection, detail, settings, and workbench
+pages and does not infer conditional runtime rendering.
+
+From the repository root:
+
+```sh
+node packages/react-component-library/tooling/page-component-identity-cli.mjs \
+  "$PWD" \
+  scenarios/compute-manager/ui/src/pages/DashboardPage.tsx \
+  scenarios/compute-manager/ui/dist/index.html.freshness.json \
+  scenarios/react-component-library/library \
+  --kind dashboard --route /
+```
+
+The helper resolves the actual package version recorded in the build, including
+when the page imports a major alias such as `PageHeader/2`. Other page kinds can
+use the same input shape; missing build metadata is reported as unknown and a
+page input without a directly resolved RCL component remains partial.
+
+`tooling/page-component-identity-census.mjs` applies the same evidence ladder to
+an explicit list of routed pages and reports state/evidence counts by supplied
+page kind. The current ladder is source map → emitted stable marker → matching
+source/build input without an output link (`partial`); changed inputs are
+`stale`, and missing build evidence is `unknown`. Page kind scopes the measured
+coverage; it does not change the evidence rules or imply which conditional UI
+was rendered.
+
+From the repository root:
+
+```sh
+node packages/react-component-library/tooling/page-component-identity-census-cli.mjs \
+  "$PWD" \
+  /path/to/PAGE-IDENTITY-INPUTS.json \
+  scenarios/react-component-library/library
+```
+
 ## Runtime artifact contract
 
 The authored catalog is mutable workbench input. It is never the runtime
@@ -79,6 +132,13 @@ Lifecycle freshness hashes that selected-artifact pointer alongside package
 inputs. Draft catalog edits therefore remain isolated from running consumers;
 when a new artifact is published and selected, the pointer changes and the
 compatibility facade is eligible for refresh.
+
+When building a consumer directly instead of through its scenario lifecycle,
+pnpm may retain a previously installed copy of a `file:` dependency even after
+this package has been rebuilt. Refresh the consumer's install with
+`pnpm install --ignore-workspace --force` in its UI directory before building,
+and verify the selected component version in the resulting application. The
+scenario lifecycle remains the preferred path for managed builds.
 
 Operator checks:
 

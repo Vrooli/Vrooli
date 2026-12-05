@@ -30,6 +30,11 @@ func (c *Controller) InspectManagedServiceUpdate(ctx context.Context, name strin
 	}
 	if err := manifestpkg.ValidateManagedServiceUpdate(m); err != nil {
 		r.Reasons = append(r.Reasons, err.Error())
+		if m.ManagedService.UpdatePolicy == nil {
+			if artifactErr := m.ManagedService.ValidateUpdateArtifact(); artifactErr != nil {
+				r.Reasons = append(r.Reasons, artifactErr.Error())
+			}
+		}
 	} else {
 		r.DeclarationEligible = true
 	}

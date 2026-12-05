@@ -135,6 +135,8 @@ type setupDeps struct {
 	resolveHostRequirements     func(root, home string, opts hostreq.ResolveOptions) (hostreq.Resolution, error)
 	inspectRequirements         func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error)
 	ensureRequirements          func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error)
+	inspectSetupAssetPlan       func(context.Context, string, setupassets.Plan, string) (setupassets.Inspection, error)
+	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer) error
 	ensureBootstrapTools        func(home string, opts vrooliruntime.EnsureOptions) error
 	elevationFacts              func() hostreqkit.ElevationFacts
 	newPortsManager             func(root, home string) (*ports.Manager, error)
@@ -462,6 +464,12 @@ type resolvedSetup struct {
 	ensure       vrooliruntime.EnsureOptions
 	report       vrooliruntime.Report
 	brokerStatus *privilegebroker.SetupStatus
+	assetPlans   []scenarioAssetPlan
+}
+
+type scenarioAssetPlan struct {
+	name     string
+	baseline setupassets.Inspection
 }
 
 type setupCompletion struct {
@@ -531,7 +539,93 @@ func (f setupFlow) resolveRequirements() (resolvedSetup, error) {
 		session := setupprivilege.NewSession(f.opts.Context, executable, f.stdout, f.stderr)
 		ensure.SetupPrivilegeSession = session
 	}
-	return resolvedSetup{requirements: requirements, executable: executable, ensure: ensure}, nil
+	assetPlans, err := f.planScenarioAssets(requirements, ensure)
+	if err != nil {
+		return resolvedSetup{}, err
+	}
+	return resolvedSetup{requirements: requirements, executable: executable, ensure: ensure, assetPlans: assetPlans}, nil
+}
+
+// planScenarioAssets inspects signed asset plans declared by the selected
+// scenarios before setup mutates the host. Generic setup leaves unselected
+// scenarios untouched; a selected scenario's host tools and assets therefore
+// converge through the same setup invocation.
+func (f setupFlow) planScenarioAssets(requirements hostreq.Resolution, ensure vrooliruntime.EnsureOptions) ([]scenarioAssetPlan, error) {
+	selector := strings.TrimSpace(f.opts.Scenarios)
+	if selector == "" || strings.EqualFold(selector, setupNone) {
+		return nil, nil
+	}
+	var names []string
+	if strings.EqualFold(selector, "all") {
+		report, err := scenario.DiscoverReport(f.root, scenario.SandboxEnv{})
+		if err != nil {
+			return nil, fmt.Errorf("discover selected scenarios for setup assets: %w", err)
+		}
+		for _, item := range report.Items {
+			names = append(names, item.Slug)
+		}
+	} else {
+		for _, name := range strings.Split(selector, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	type candidate struct {
+		name string
+		plan setupassets.Plan
+		path string
+	}
+	candidates := make([]candidate, 0, 1)
+	for _, name := range names {
+		plan, path, found, err := setupassets.LoadScenarioPlan(f.root, name)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		if len(candidates) > 0 {
+			return nil, fmt.Errorf("selected scenarios declare multiple setup asset plans; select one asset-owning scenario per setup invocation")
+		}
+		candidates = append(candidates, candidate{name: name, plan: plan, path: path})
+	}
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	previewOptions := ensure
+	previewOptions.DryRun = true
+	preview, err := f.service.deps.ensureRequirements(previewOptions, requirements)
+	if err != nil {
+		return nil, fmt.Errorf("preview selected scenario host tools for asset plans: %w", err)
+	}
+	plans := make([]scenarioAssetPlan, 0, len(candidates))
+	for _, candidate := range candidates {
+		if err := setupassets.ValidateToolPreview(candidate.plan, preview); err != nil {
+			return nil, err
+		}
+		inspect := f.service.deps.inspectSetupAssetPlan
+		if inspect == nil {
+			inspect = setupassets.Inspect
+		}
+		inspection, err := inspect(f.opts.Context, f.root, candidate.plan, candidate.path)
+		if err != nil {
+			return nil, err
+		}
+		inspectionJSON, _ := json.MarshalIndent(inspection, "", "  ")
+		_, _ = fmt.Fprintf(f.stdout, "[INFO]    Scenario asset plan for %s (review only):\n%s\n", candidate.name, inspectionJSON)
+		if len(inspection.Stops) > 0 {
+			return nil, fmt.Errorf("asset plan stop condition for scenario %s: %s", candidate.name, strings.Join(inspection.Stops, "; "))
+		}
+		if err := setupassets.ValidateInitialHeadroom(candidate.plan, inspection); err != nil {
+			return nil, err
+		}
+		plans = append(plans, scenarioAssetPlan{name: candidate.name, baseline: inspection})
+	}
+	return plans, nil
 }
 
 func shouldCreateSetupPrivilegeSession(sudoMode string, elevation hostreqkit.ElevationFacts) bool {
@@ -589,6 +683,15 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 	if f.opts.BootstrapOnly {
 		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Bootstrap-only setup applied host requirements; native CLI finalization is still required")
 		return completion, nil
+	}
+	for _, plan := range resolved.assetPlans {
+		apply := f.service.deps.applySetupAssetPlan
+		if apply == nil {
+			apply = setupassets.ApplyScenarioPlan
+		}
+		if err := apply(f.opts.Context, f.root, plan.name, f.opts.SudoMode, plan.baseline, f.stdout, f.stderr); err != nil {
+			return completion, fmt.Errorf("apply declared assets for scenario %s: %w", plan.name, err)
+		}
 	}
 	f.progress.StartPhase(PhaseGeneratedPackages)
 	f.progress.Operation("Generating repository packages")

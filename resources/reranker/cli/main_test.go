@@ -26,6 +26,12 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 			Claim struct {
 				IdleGraceSeconds     int `json:"idle_grace_seconds"`
 				IdleUnloadTTLSeconds int `json:"idle_unload_ttl_seconds"`
+				Profile              struct {
+					Steps []struct {
+						Label              string `json:"label"`
+						DefaultAmountBytes int64  `json:"default_amount_bytes"`
+					} `json:"steps"`
+				} `json:"profile"`
 			} `json:"claim"`
 		} `json:"acceleration"`
 		Ports []struct {
@@ -49,6 +55,10 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 	if got := manifest.Acceleration.Claim; got.IdleGraceSeconds != 900 || got.IdleUnloadTTLSeconds != 900 {
 		t.Fatalf("resource claim idle policy = grace %ds/unload %ds, want shared capacity policy", got.IdleGraceSeconds, got.IdleUnloadTTLSeconds)
 	}
+	steps := manifest.Acceleration.Claim.Profile.Steps
+	if len(steps) != 2 || steps[0].Label != "gpu" || steps[1].Label != "unloaded" || steps[1].DefaultAmountBytes != 0 {
+		t.Fatalf("capacity profile = %+v, want GPU and zero-byte unloaded steps (CPU target is unsupported)", steps)
+	}
 	for _, port := range manifest.Ports {
 		if port.Name == "upstream" {
 			if port.Host != 0 {
@@ -58,6 +68,16 @@ func TestResourceManifestDeclaresAuditedResidencyAndThreadBudgets(t *testing.T) 
 		}
 	}
 	t.Fatal("resource manifest has no private upstream port")
+}
+
+func TestCapacityStepsUseSupportedUnloadLifecycleAction(t *testing.T) {
+	steps := capacitySteps()
+	if len(steps) != 2 || steps[0].Label != "gpu" || steps[0].Action != "restart" || steps[1].Label != "unloaded" || steps[1].Action != "stop" {
+		t.Fatalf("capacity lifecycle steps = %+v, want GPU restart and managed unload stop", steps)
+	}
+	if len(steps[1].Env) != 1 || steps[1].Env[0] != "VROOLI_CAPACITY_UNLOAD=1" {
+		t.Fatalf("unloaded step environment = %v, want VROOLI_CAPACITY_UNLOAD=1", steps[1].Env)
+	}
 }
 
 func TestNewAppConfiguresResourceApp(t *testing.T) {

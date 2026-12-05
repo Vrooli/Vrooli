@@ -2,7 +2,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { authoredRoot } from "./catalog-source.mjs";
+import { assetFilter, authoredRoot } from "./catalog-source.mjs";
 import { entryForVersion } from "./export-resolution.mjs";
 import { resolveVersionImports, scanModuleSpecifiers } from "./resolve-imports.mjs";
 
@@ -10,6 +10,23 @@ const prefix = "@vrooli/react-component-library/";
 const semver = /^\d+\.\d+\.\d+$/;
 const major = /^\d+$/;
 const compareVersions = (left, right) => left.localeCompare(right, undefined, { numeric: true });
+
+// The materialized releases of an asset: exact x.y.z directories, oldest first.
+// A draft (any prerelease directory) is never one: it is a lock consumer, not a
+// dependency resolution target.
+export const releasesOf = (directoryNames) => directoryNames.filter((name) => semver.test(name)).sort(compareVersions);
+
+// The release an `<Asset>/<major>` import resolves to for anything that is not
+// frozen: the newest release on that major that is neither deprecated nor
+// evicted, or null when there is none. api/internal/components
+// (ActiveReleaseOnMajor) implements the same rule; both are pinned by
+// library/dependency-resolution-cases.json.
+export function activeReleaseOnMajor(releases, manifest, majorVersion) {
+  const deprecated = new Set(manifest.deprecatedVersions ?? []);
+  const evicted = new Set(manifest.evictedVersions ?? []);
+  const active = releases.filter((version) => !deprecated.has(version) && !evicted.has(version));
+  return active.filter((version) => version.startsWith(`${majorVersion}.`)).at(-1) ?? null;
+}
 const rankByRoot = new Map([
   ["foundations", 1],
   ["hooks", 2],
@@ -35,7 +52,7 @@ async function assetIndex(libraryRoot) {
       const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
       const versionsRoot = join(kindRoot, assetEntry.name, "versions");
       const versions = existsSync(versionsRoot)
-        ? (await readdir(versionsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory() && semver.test(entry.name)).map((entry) => entry.name).sort(compareVersions)
+        ? releasesOf((await readdir(versionsRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name))
         : [];
       byName.set(assetEntry.name, {
         kind: rootEntry.name,
@@ -61,7 +78,7 @@ function resolveTarget(asset, requested) {
     return requested;
   }
   if (major.test(requested)) {
-    const match = active.filter((version) => version.startsWith(`${requested}.`)).at(-1);
+    const match = activeReleaseOnMajor(asset.versions, asset.manifest, requested);
     if (!match) throw new Error(`dependency has no active release on major ${requested}`);
     return match;
   }
@@ -94,13 +111,17 @@ function lockDependency(specifier, assets, libraryRoot) {
   return { libraryId: String(asset.manifest.libraryId), major: Number(version.split(".")[0]), observed: version, rank: asset.rank };
 }
 
-export async function generateLocks({ libraryRoot = authoredRoot, resolvedAt = new Date().toISOString(), check = false } = {}) {
+// `only` limits the derivation to the named asset directories. Resolution
+// still sees every asset's manifest, and the import scan covers just the named
+// assets' own sources, which is all a version's lock is derived from.
+export async function generateLocks({ libraryRoot = authoredRoot, resolvedAt = new Date().toISOString(), check = false, only = null } = {}) {
   const root = resolve(libraryRoot);
   const assets = await assetIndex(root);
-  const specifiersByFile = scanModuleSpecifiers(root);
+  const scoped = only ? [...assets.entries()].filter(([name]) => only.includes(name)) : [...assets.entries()];
+  const specifiersByFile = scanModuleSpecifiers(only ? scoped.map(([name, asset]) => join(root, asset.kind, name)) : root);
   const pendingWrites = [];
 
-  for (const [name, asset] of [...assets.entries()].sort(([left], [right]) => left.localeCompare(right))) {
+  for (const [name, asset] of scoped.sort(([left], [right]) => left.localeCompare(right))) {
     for (const version of [...asset.versions, ...(asset.draft ? [asset.draft] : [])]) {
       // Evicted and deprecated releases are durable history, not active
       // package inputs. Their sources can legitimately pin a cold release
@@ -136,23 +157,23 @@ export async function generateLocks({ libraryRoot = authoredRoot, resolvedAt = n
       pendingWrites.push({ path: lockPath, content: `${JSON.stringify(lock, null, 2)}\n` });
     }
   }
-	if (check) {
-		const stale = [];
-		for (const pending of pendingWrites) {
-			if (!existsSync(pending.path) || await readFile(pending.path, "utf8") !== pending.content) stale.push(pending.path);
-		}
-		return { written: 0, stale };
-	}
-	for (const pending of pendingWrites) await writeFile(pending.path, pending.content);
-	return { written: pendingWrites.length, stale: [] };
+  const changed = [];
+  for (const pending of pendingWrites) {
+    if (!existsSync(pending.path) || await readFile(pending.path, "utf8") !== pending.content) changed.push(pending);
+  }
+  if (check) return { written: 0, stale: changed.map(({ path }) => path) };
+  for (const pending of changed) await writeFile(pending.path, pending.content);
+  return { written: changed.length, stale: [] };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const result = await generateLocks({ check: process.argv.includes("--check") });
+	const result = await generateLocks({ check: process.argv.includes("--check"), only: assetFilter(process.argv) });
 	if (result.stale.length > 0) {
 		console.error(JSON.stringify({ staleLocks: result.stale.map((path) => relative(process.cwd(), path)) }, null, 2));
 		process.exitCode = 1;
 	} else {
-		console.log(`${process.argv.includes("--check") ? "Checked" : "Generated"} ${result.written || "all"} dependency locks from the authored TypeScript graph.`);
+		console.log(process.argv.includes("--check")
+			? "Checked dependency locks against the authored TypeScript graph."
+			: `Updated ${result.written} dependency lock(s) from the authored TypeScript graph.`);
 	}
 }

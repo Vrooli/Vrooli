@@ -60,6 +60,7 @@ var hostCommands = [...]hostCommandBinding{
 	{"renderer-cache-repair", runRendererCacheRepair},
 	{"wireless", runHostWireless},
 	{"go-cache", runHostGoCache},
+	{"artifacts", runHostArtifacts},
 }
 
 // RegisteredCommandPaths returns the child paths bound by the host handler.

@@ -208,6 +208,29 @@ func TestComposedAcquisitionIsDeterministicAndNamesUnavailableStep(t *testing.T)
 	if firstDigest != secondDigest {
 		t.Fatalf("composed tree digest changed across runs: %s != %s", firstDigest, secondDigest)
 	}
+	platform := resourcedeployment.Platform{OS: "linux", Arch: "amd64"}
+	bounded := target.Compose[0]
+	bounded.DownloadBytes = int64(len(archiveBytesA))
+	bounded.MaxExpandedBytes = int64(len("alpha"))
+	bounded.MaxEntries = 1
+	if err := runComposeStep(context.Background(), bounded, resourceRoot, t.TempDir(), platform); err != nil {
+		t.Fatalf("exact archive bounds rejected: %v", err)
+	}
+	shortDownload := bounded
+	shortDownload.DownloadBytes--
+	shortExpansion := bounded
+	shortExpansion.MaxExpandedBytes--
+	for name, step := range map[string]binaryfetch.ComposeStep{"download": shortDownload, "expansion": shortExpansion} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := runComposeStep(context.Background(), step, resourceRoot, root, platform); err == nil {
+				t.Fatal("over-limit archive was accepted")
+			}
+			if _, err := os.Stat(filepath.Join(root, step.Dest)); !os.IsNotExist(err) {
+				t.Fatalf("over-limit archive published the destination: %v", err)
+			}
+		})
+	}
 	bad := target
 	bad.Compose = []binaryfetch.ComposeStep{{Role: "missing", Kind: "url", Dest: ".", URL: server.URL + "/missing", SHA256: strings.Repeat("f", 64), Archive: "tar.gz"}}
 	err := composeAcquisitionTarget(context.Background(), bad, t.TempDir(), t.TempDir(), resourcedeployment.Platform{OS: "windows", Arch: "amd64"})
@@ -458,6 +481,10 @@ func TestStageManagedServiceArtifactAcquiresAndVerifiesDirectoryTree(t *testing.
 		t.Fatal(err)
 	}
 
+	var expandedBytes int64
+	for _, contents := range entries {
+		expandedBytes += int64(len(contents))
+	}
 	archiveSum := sha256.Sum256(archive.Bytes())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(archive.Bytes())
@@ -496,6 +523,7 @@ func TestStageManagedServiceArtifactAcquiresAndVerifiesDirectoryTree(t *testing.
 					When: map[string]string{"os": "linux", "arch": "amd64"}, URL: server.URL,
 					SHA256: hex.EncodeToString(archiveSum[:]), ArtifactSHA256: treeDigest,
 					Archive: "tar.gz", Layout: "dir", BinPath: "server/sherpa-onnx-server",
+					DownloadBytes: int64(archive.Len()), MaxExpandedBytes: expandedBytes, MaxEntries: int64(len(entries)),
 				}},
 			},
 		},
@@ -513,6 +541,16 @@ func TestStageManagedServiceArtifactAcquiresAndVerifiesDirectoryTree(t *testing.
 	}
 	if got, err := binaryfetch.TreeDigest(filepath.Join(out, staged.File)); err != nil || got != treeDigest {
 		t.Fatalf("staged tree digest = %q, %v; want %q", got, err, treeDigest)
+	}
+	manifest.ManagedService.Acquisition.Targets[0].MaxEntries--
+	rejected := t.TempDir()
+	_, err = stageManagedServiceArtifact(context.Background(), manifest, t.TempDir(), rejected, resourcedeployment.Platform{OS: "linux", Arch: "amd64"})
+	var violation *binaryfetch.ArchiveError
+	if !errors.As(err, &violation) {
+		t.Fatalf("expected archive entry limit error, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(rejected, staged.File)); !os.IsNotExist(err) {
+		t.Fatalf("over-limit release published an artifact: %v", err)
 	}
 }
 

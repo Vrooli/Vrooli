@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/vrooli/binaryfetch"
+	platform "github.com/vrooli/platform-go"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 )
 
@@ -131,6 +133,8 @@ func (c *Controller) managedServiceArtifactManifestSnapshot(name, expectedManife
 	return manifest, nil
 }
 
+type admittedArtifactStageKey struct{}
+
 // StageManagedServiceArtifactSnapshot retains the exact admitted source
 // declaration through acquisition. It performs no lifecycle operation.
 func (c *Controller) StageManagedServiceArtifactSnapshot(ctx context.Context, name, expectedVersion, manifestSHA256 string) (ManagedServiceArtifact, error) {
@@ -144,7 +148,12 @@ func (c *Controller) StageManagedServiceArtifactSnapshot(ctx context.Context, na
 	if err != nil {
 		return ManagedServiceArtifact{}, err
 	}
-	return c.stageManagedServiceArtifact(ctx, manifest, expectedVersion)
+	// The artifact-stage lease covers only the runtime. Data acquisition has
+	// its own reservation and must run through the data owner.
+	service := *manifest.ManagedService
+	service.DataArtifacts = nil
+	manifest.ManagedService = &service
+	return c.stageManagedServiceArtifact(context.WithValue(ctx, admittedArtifactStageKey{}, true), manifest, expectedVersion)
 }
 
 func (c *Controller) inspectManagedServiceArtifact(ctx context.Context, manifest ResourceManifest) (ManagedServiceArtifact, error) {
@@ -216,5 +225,59 @@ func verifyManagedServiceRunningArtifact(ctx context.Context, state ManagedServi
 	if info.IsDir() {
 		layout = "dir"
 	}
-	return binaryfetch.VerifyArtifactContext(ctx, state.ArtifactPath, layout, state.ArtifactSHA256)
+	if err := binaryfetch.VerifyArtifactContext(ctx, state.ArtifactPath, layout, state.ArtifactSHA256); err != nil {
+		return err
+	}
+	if state.EntryExecutableSHA256 == "" {
+		return nil
+	}
+	return verifyManagedServiceDirectoryEntry(ctx, state.PID, state.Incarnation, state.EntryExecutableSHA256)
+}
+
+func verifyManagedServiceDirectoryEntry(ctx context.Context, pid int, incarnation, expected string) error {
+	executable, err := platform.OpenProcessExecutable(pid)
+	if err != nil {
+		return fmt.Errorf("open running directory entry: %w", err)
+	}
+	defer executable.Close()
+	digest, err := managedUpdateImageDigest(ctx, executable)
+	if err != nil {
+		return fmt.Errorf("verify running directory entry: %w", err)
+	}
+	if digest != expected {
+		return fmt.Errorf("running directory entry checksum mismatch: got %s want %s", digest, expected)
+	}
+	if actual, err := managedServiceProcessIncarnation(pid); err != nil || actual != incarnation {
+		return fmt.Errorf("running directory entry process incarnation changed during verification")
+	}
+	return nil
+}
+
+func awaitManagedServiceDirectoryEntry(ctx context.Context, pid int, incarnation, path, expected string) error {
+	entry, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("resolve directory entry: %w", err)
+	}
+	wait, cancel := context.WithTimeout(ctx, platform.HeldReleaseBudget)
+	defer cancel()
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if err := wait.Err(); err != nil {
+			return fmt.Errorf("observe managed-service directory entry: %w", err)
+		}
+		actual, err := managedServiceProcessIncarnation(pid)
+		if err != nil || actual != incarnation {
+			return fmt.Errorf("directory entry process exited or changed before launch verification")
+		}
+		executable, err := managedServiceExecutablePath(pid)
+		if err == nil && executable == entry {
+			return verifyManagedServiceDirectoryEntry(wait, pid, incarnation, expected)
+		}
+		select {
+		case <-wait.Done():
+			return fmt.Errorf("observe managed-service directory entry: %w", wait.Err())
+		case <-ticker.C:
+		}
+	}
 }

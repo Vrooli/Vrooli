@@ -40,6 +40,24 @@ func GatewayCommands(h *Handlers) cliapp.SubcommandGroup {
 				Run:         h.DecideBatch,
 			},
 			{
+				Name:        "lease-acquire",
+				Description: "Acquire a bounded lease for a policy-resolved local decision model",
+				Usage:       "resource-ollaya gateway lease-acquire --input-stdin --json",
+				Run:         h.AcquireResidencyLease,
+			},
+			{
+				Name:        "lease-renew",
+				Description: "Renew an owner-checked bounded model residency lease",
+				Usage:       "resource-ollaya gateway lease-renew --input-stdin --json",
+				Run:         h.RenewResidencyLease,
+			},
+			{
+				Name:        "lease-release",
+				Description: "Release an owner-checked model residency lease",
+				Usage:       "resource-ollaya gateway lease-release --input-stdin --json",
+				Run:         h.ReleaseResidencyLease,
+			},
+			{
 				Name:        "health",
 				Description: "Probe the local daemon (GET /api/version)",
 				Usage:       "resource-ollaya gateway health [--json]",
@@ -69,6 +87,11 @@ func (h *Handlers) Decide(args []string) error {
 		return h.fail(err)
 	}
 	defer release()
+	if leaseSeconds, leaseErr := h.residencyLeaseKeepAlive(ctx, flags, resolution); leaseErr != nil {
+		return h.fail(leaseErr)
+	} else if leaseSeconds > 0 {
+		request.ResidencyKeepAliveSeconds = leaseSeconds
+	}
 	result, err := h.client().Decide(ctx, resolution, request)
 	if err != nil {
 		return h.fail(err)
@@ -85,6 +108,7 @@ func (h *Handlers) Decide(args []string) error {
 type decisionFlags struct {
 	role, expectedModel, expectedDigest, expectedRightsSHA   string
 	expectedRightsEvaluatedAt, expectedReceiptSHA, policySHA string
+	residencyLeaseID, residencyLeaseOwner                    string
 	timeout                                                  time.Duration
 	json                                                     bool
 	concurrency                                              int
@@ -101,6 +125,8 @@ func (h *Handlers) parseDecisionFlags(name string, args []string, extra ...func(
 	fs.StringVar(&out.expectedRightsEvaluatedAt, "expected-rights-evaluated-at", "", "Expected canonical rights evaluation timestamp")
 	fs.StringVar(&out.expectedReceiptSHA, "expected-rights-receipt-sha256", "", "Expected canonical persisted rights receipt digest")
 	fs.StringVar(&out.policySHA, "expected-policy-file-sha256", "", "Expected exact resource model-policy file digest")
+	fs.StringVar(&out.residencyLeaseID, "residency-lease-id", "", "Owner-validated local residency lease")
+	fs.StringVar(&out.residencyLeaseOwner, "residency-lease-owner", "", "Gateway-observed scenario owner bound to the lease")
 	inputStdin := fs.Bool("input-stdin", false, "Read the request body from stdin")
 	fs.DurationVar(&out.timeout, "timeout", 90*time.Second, "Deadline of one decision, model load included")
 	fs.BoolVar(&out.json, "json", false, "Emit the normalized result as JSON")
@@ -113,8 +139,11 @@ func (h *Handlers) parseDecisionFlags(name string, args []string, extra ...func(
 	if strings.TrimSpace(out.role) == "" || !*inputStdin {
 		return decisionFlags{}, fmt.Errorf("%s requires --role and --input-stdin", name)
 	}
-	for _, value := range []*string{&out.role, &out.expectedModel, &out.expectedDigest, &out.expectedRightsSHA, &out.expectedRightsEvaluatedAt, &out.expectedReceiptSHA, &out.policySHA} {
+	for _, value := range []*string{&out.role, &out.expectedModel, &out.expectedDigest, &out.expectedRightsSHA, &out.expectedRightsEvaluatedAt, &out.expectedReceiptSHA, &out.policySHA, &out.residencyLeaseID, &out.residencyLeaseOwner} {
 		*value = strings.TrimSpace(*value)
+	}
+	if (out.residencyLeaseID == "") != (out.residencyLeaseOwner == "") {
+		return decisionFlags{}, fmt.Errorf("%s requires both residency lease id and owner", name)
 	}
 	return out, nil
 }
@@ -150,6 +179,11 @@ func (h *Handlers) prepareDecision(ctx context.Context, flags decisionFlags) (po
 	resolution, err = h.authorizeLocalDecision(ctx, p, flags.role, resolution, flags.expectedModel, flags.expectedDigest, flags.expectedRightsSHA, flags.expectedRightsEvaluatedAt, flags.expectedReceiptSHA, flags.policySHA)
 	if err != nil {
 		return policy.Resolution{}, noop, err
+	}
+	if flags.residencyLeaseID != "" {
+		if _, err := h.residencyLeaseKeepAlive(ctx, flags, resolution); err != nil {
+			return policy.Resolution{}, noop, err
+		}
 	}
 	release, err := h.requireModelPlacement(ctx, p, resolution)
 	if err != nil {

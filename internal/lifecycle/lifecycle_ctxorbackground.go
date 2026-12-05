@@ -159,7 +159,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 	if err := runtimeSession.bindPorts(ctx); err != nil {
 		return Result{}, err
 	}
-	if err := runtimeSession.markRunning(ctx); err != nil {
+	if err := runtimeSession.markRunning(ctx, item); err != nil {
 		return Result{}, err
 	}
 	if err := r.ensureRuntimeSupervisor(ctx, runtimeSession); err != nil {

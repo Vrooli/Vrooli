@@ -140,9 +140,10 @@ type DegradedAcknowledgement struct {
 }
 
 type Session struct {
-	Step    int             `json:"step"`
-	StepID  string          `json:"step_id,omitempty"`
-	Profile *ProfileSession `json:"profile,omitempty"`
+	Step           int             `json:"step"`
+	StepID         string          `json:"step_id,omitempty"`
+	FurthestStepID string          `json:"furthest_step_id,omitempty"`
+	Profile        *ProfileSession `json:"profile,omitempty"`
 }
 
 // ProfileSession is the durable, non-secret guided/manual selection context.

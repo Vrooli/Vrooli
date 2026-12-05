@@ -34,6 +34,31 @@ func TestVerifyRuntimeClosureAcceptsAStaticBinary(t *testing.T) {
 	}
 }
 
+func TestVerifyRuntimeClosureFindsOriginRelativeELFLibrary(t *testing.T) {
+	root := t.TempDir()
+	bin, lib := filepath.Join(root, "bin"), filepath.Join(root, "lib")
+	for _, dir := range []string{bin, lib} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const library = "libvrooli_bundled_fixture.so"
+	binary := writeELFWithRunpath(t, bin, "$ORIGIN/../lib", library)
+	manifest := managedServiceTestManifest(strings.Repeat("a", 64))
+	artifact := manifest.ManagedService.Artifact
+	artifact.Layout = "dir"
+	artifact.EntryPath = "bin/" + filepath.Base(binary)
+	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root); verdict.State != ClosureUnresolved {
+		t.Fatalf("missing library: %+v", verdict)
+	}
+	if err := os.WriteFile(filepath.Join(lib, library), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if verdict := verifyManagedServiceRuntimeClosure(manifest, artifact, root); verdict.State != ClosureOK || !slices.Contains(verdict.Searched, lib) {
+		t.Fatalf("bundled library: %+v", verdict)
+	}
+}
+
 // Scenario: a declared library the host cannot provide is named.
 //
 // This is the reranker CPU target: libiomp5.so is absent from every default

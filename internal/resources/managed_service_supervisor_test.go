@@ -13,9 +13,70 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/binaryfetch"
 	"github.com/vrooli/vrooli/internal/process"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
+
+func TestManagedServiceSupervisorVerifiesDirectDirectoryEntry(t *testing.T) {
+	if runtime.GOOS != "linux" || testing.Short() {
+		t.Skip("uses a Linux helper process and its executable handle")
+	}
+	dir := t.TempDir()
+	tree := filepath.Join(dir, "runtime")
+	if err := os.Mkdir(tree, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tree, "entry"), body, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := binaryfetch.TreeDigest(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact := resourcedeployment.ServiceArtifact{Path: "runtime", Version: "1.0.0", Layout: "dir", EntryPath: "entry", SHA256: digest}
+	supervisor := newManagedServiceSupervisor(filepath.Join(dir, "state.json"), filepath.Join(dir, "service.log"))
+	state, err := supervisor.Start(tree, artifact, []string{"-test.run=TestManagedServiceFixtureProcess", "--"}, append(os.Environ(), "VROOLI_MANAGED_SERVICE_FIXTURE=1"), dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := supervisor.Stop(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	if state.ArtifactSHA256 != digest || state.EntryExecutableSHA256 != fmt.Sprintf("%x", sha256.Sum256(body)) {
+		t.Fatal("launch did not record both the tree and entry fingerprints")
+	}
+	if err := verifyManagedServiceRunningArtifact(t.Context(), state); err != nil {
+		t.Fatalf("matching running entry rejected: %v", err)
+	}
+	state.EntryExecutableSHA256 = strings.Repeat("0", 64)
+	if err := verifyManagedServiceRunningArtifact(t.Context(), state); err == nil || !strings.Contains(err.Error(), "entry checksum mismatch") {
+		t.Fatalf("mismatched entry with valid tree was not rejected: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := supervisor.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	supervisor.place = func(int) error {
+		return os.WriteFile(filepath.Join(tree, "unexpected.py"), []byte("directory changed during startup"), 0o600)
+	}
+	_, err = supervisor.Start(tree, artifact, []string{"-test.run=TestManagedServiceFixtureProcess", "--"}, append(os.Environ(), "VROOLI_MANAGED_SERVICE_FIXTURE=1"), dir, nil)
+	if err == nil || !strings.Contains(err.Error(), "verify directory runtime after launch") || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("directory drift during startup was not rejected: %v", err)
+	}
+	if _, running, err := supervisor.Status(); err != nil || running {
+		t.Fatalf("failed launch was recorded as serving: running=%t err=%v", running, err)
+	}
+}
 
 func TestManagedServiceSupervisorStartsVerifiedArtifactAndStops(t *testing.T) {
 	t.Setenv("VROOLI_AGENT_IDENTITY_TOKEN", "original-requester-secret")

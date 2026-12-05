@@ -30,7 +30,40 @@ export async function entryForVersion(libraryRoot, kind, name, version, declared
   };
 }
 
-export async function resolveCatalogExports({ libraryRoot, manifestRoot = libraryRoot }) {
+/**
+ * Whether a package subpath belongs to one of the named assets: the bare
+ * alias, a major alias or an exact release (`./Card`, `./Card/1`,
+ * `./Card/1.2.3`). Matching is on whole path segments, so `Card` never owns
+ * `./CardShell`.
+ */
+export const ownsExport = (subpath, assetNames) =>
+  assetNames.some((name) => subpath === `./${name}` || subpath.startsWith(`./${name}/`));
+
+/**
+ * The package `exports` map for a set of resolutions. Without `only` it is the
+ * whole map, derived from the catalog alone. With `only` (asset directory
+ * names) it is the current map with just those assets' entries re-derived, so
+ * one asset's publication neither depends on nor rewrites any other asset's
+ * entries. Keys are ordered as a whole-library derivation would order them, so
+ * a scoped result over an otherwise current map equals the whole one.
+ */
+export function projectExports(currentExports, resolutions, only = null) {
+  const exportsMap = { ".": { types: "./dist/exports/index.d.ts", import: "./dist/exports/index.js" } };
+  const entries = new Map();
+  if (only) {
+    for (const [subpath, value] of Object.entries(currentExports ?? {})) {
+      if (subpath !== "." && !ownsExport(subpath, only)) entries.set(subpath, value);
+    }
+  }
+  for (const subpath of Object.keys(resolutions)) {
+    const alias = subpath.slice(2);
+    entries.set(subpath, { types: `./dist/exports/${alias}.d.ts`, import: `./dist/exports/${alias}.js` });
+  }
+  for (const subpath of [...entries.keys()].sort()) exportsMap[subpath] = entries.get(subpath);
+  return exportsMap;
+}
+
+export async function resolveCatalogExports({ libraryRoot, manifestRoot = libraryRoot, only = null }) {
   const resolutions = {};
   const assets = [];
   const failures = [];
@@ -40,7 +73,7 @@ export async function resolveCatalogExports({ libraryRoot, manifestRoot = librar
     const kind = kindEntry.name;
     const kindRoot = join(manifestRoot, kind);
     for (const assetEntry of await readdir(kindRoot, { withFileTypes: true })) {
-      if (!assetEntry.isDirectory()) continue;
+      if (!assetEntry.isDirectory() || (only && !only.includes(assetEntry.name))) continue;
       const name = assetEntry.name;
       const manifestPath = join(kindRoot, name, "component.json");
       if (!existsSync(manifestPath)) continue;

@@ -22,10 +22,13 @@ func resourceInspectDataHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Reso
 			}
 			return err
 		}
-		for _, flag := range []string{"--url", "--git-blob-sha1", "--max-bytes", "--out", "--logical-id", "--field"} {
+		for _, flag := range []string{"--url", "--git-blob-sha1", "--max-bytes", "--out"} {
 			if parsed.FlagValue(flag) == "" {
 				return fmt.Errorf("resource acquisition inspect-data requires %s", flag)
 			}
+		}
+		if (parsed.FlagValue("--logical-id") == "") != (parsed.FlagValue("--field") == "") {
+			return fmt.Errorf("resource acquisition inspect-data requires both credential flags when either is supplied")
 		}
 		maxBytes, err := strconv.ParseInt(parsed.FlagValue("--max-bytes"), 10, 64)
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -108,5 +109,78 @@ func TestEnsureStagesReplacementBesideARunningArtifact(t *testing.T) {
 	}
 	if _, err := os.Stat(pending); !os.IsNotExist(err) {
 		t.Fatalf("applied replacement left its staged copy: %v", err)
+	}
+}
+
+func TestEnsureRechecksPendingRuntimeClosure(t *testing.T) {
+	controller, manifest, path, _, server := runningArtifactFixture(t)
+	server.Close()
+	ctx := context.Background()
+	candidate := writeELFWithNeeded(t, t.TempDir(), "libvrooli_pending_fixture_missing.so")
+	body, err := os.ReadFile(candidate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(body)
+	manifest.ManagedService.Artifact.SHA256 = hex.EncodeToString(digest[:])
+	manifest.ManagedService.Acquisition.Targets[0].SHA256 = manifest.ManagedService.Artifact.SHA256
+	pending := managedServiceArtifactPendingPath(path)
+	if err := os.WriteFile(pending, body, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err = ensureManagedServiceArtifact(ctx, controller, manifest)
+	if !errors.Is(err, ErrRuntimeClosure) || !strings.Contains(err.Error(), "libvrooli_pending_fixture_missing.so") {
+		t.Fatalf("pending artifact was not refused for its missing library: %v", err)
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != "launched image" {
+		t.Fatalf("running artifact changed: %q, %v", body, err)
+	}
+}
+
+func TestEnsureRechecksPendingDirectoryEntryClosure(t *testing.T) {
+	controller, manifest, path, _, server := runningArtifactFixture(t)
+	server.Close()
+	ctx := context.Background()
+	pending := managedServiceArtifactPendingPath(path)
+	bin := filepath.Join(pending, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const needed = "libvrooli_pending_directory_fixture.so"
+	entry := writeELFWithRunpath(t, bin, "$ORIGIN/../lib", needed)
+	artifact := &manifest.ManagedService.Artifact
+	artifact.Layout = "dir"
+	artifact.EntryPath = "bin/" + filepath.Base(entry)
+	target := &manifest.ManagedService.Acquisition.Targets[0]
+	target.Layout = "dir"
+	pinTree := func() {
+		t.Helper()
+		digest, err := binaryfetch.TreeDigest(pending)
+		if err != nil {
+			t.Fatal(err)
+		}
+		artifact.SHA256 = digest
+		target.ArtifactSHA256 = digest
+	}
+	pinTree()
+	if err := ensureManagedServiceArtifact(ctx, controller, manifest); !errors.Is(err, ErrRuntimeClosure) || !strings.Contains(err.Error(), needed) {
+		t.Fatalf("pending tree was not refused for its missing library: %v", err)
+	}
+	lib := filepath.Join(pending, "lib")
+	if err := os.Mkdir(lib, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lib, needed), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pinTree()
+	if err := ensureManagedServiceArtifact(ctx, controller, manifest); err != nil {
+		t.Fatalf("pending tree with bundled library was refused: %v", err)
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != "launched image" {
+		t.Fatalf("running artifact changed during preflight: %q, %v", body, err)
+	}
+	if err := binaryfetch.VerifyArtifact(pending, "dir", artifact.SHA256); err != nil {
+		t.Fatalf("verified replacement is no longer staged: %v", err)
 	}
 }

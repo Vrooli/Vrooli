@@ -94,6 +94,9 @@ func ensureManagedRestartArtifacts(ctx context.Context, c *Controller, manifest 
 	if err := ensureManagedServiceArtifact(ctx, c, manifest); err != nil {
 		return err
 	}
+	if err := verifyManagedRestartDataGroups(ctx, c, manifest); err != nil {
+		return err
+	}
 	if manifest.Name != "whisper" || manifest.ManagedService == nil {
 		return nil
 	}

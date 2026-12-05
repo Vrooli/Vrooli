@@ -220,7 +220,24 @@ func buildRetentionInventory(ctx context.Context, deps RetentionDeps) (modelrete
 	if err != nil {
 		return modelretention.Inventory{}, err
 	}
-	required := canonicalRequired(p)
+	paths, err := deps.Paths()
+	if err != nil {
+		return modelretention.Inventory{}, err
+	}
+	usage, err := modelretention.ReadUsage(paths.UsageFile)
+	if err != nil {
+		return modelretention.Inventory{}, fmt.Errorf("read %s model usage: %w", retentionResource, err)
+	}
+	lastByKey := make(map[string]time.Time, len(tags))
+	for _, tag := range tags {
+		key := modelretention.CanonicalName(tag.Name)
+		last := usage.LastActivity(key)
+		if tag.ModifiedAt.After(last) {
+			last = tag.ModifiedAt
+		}
+		lastByKey[key] = last
+	}
+	required := requiredAt(p, lastByKey, usage.TrackingSince, deps.Now().UTC())
 	inv := modelretention.Inventory{Schema: modelretention.InventorySchema, Resource: retentionResource, ModelRoot: root, StoreBytes: footprint.StoreBytes, ObservedAt: deps.Now().UTC()}
 	for _, tag := range tags {
 		key := modelretention.CanonicalName(tag.Name)
@@ -246,6 +263,37 @@ func canonicalRequired(p policy.Policy) map[string]string {
 		out[modelretention.CanonicalName(model)] = reason
 	}
 	return out
+}
+
+// requiredAt applies retention.cold_after to the static required set. A role
+// primary stays required while its last request or pull is inside the window;
+// once cold it becomes eviction-eligible and is re-pulled on demand. Pinned
+// models are never demoted. An empty cold_after or unknown usage fails closed
+// and keeps every static requirement.
+func requiredAt(p policy.Policy, lastByKey map[string]time.Time, trackingSince, now time.Time) map[string]string {
+	required := canonicalRequired(p)
+	coldAfter, err := p.Retention.ColdAfterDuration()
+	if err != nil || coldAfter <= 0 || trackingSince.IsZero() {
+		return required
+	}
+	pinned := make(map[string]struct{}, len(p.Retention.Pinned))
+	for _, model := range p.Retention.Pinned {
+		pinned[modelretention.CanonicalName(model)] = struct{}{}
+	}
+	for key := range required {
+		if _, ok := pinned[key]; ok {
+			continue
+		}
+		last, ok := lastByKey[key]
+		if !ok || last.IsZero() {
+			last = trackingSince
+		}
+		if now.Sub(last) < coldAfter {
+			continue
+		}
+		delete(required, key)
+	}
+	return required
 }
 
 // errRefused exits non-zero after the JSON result already named the refusal.
@@ -482,6 +530,9 @@ func recoveryManifestPath(receiptsPath, digest string) string {
 
 // checkEvictable applies every refusal in a fixed order: residency (re-read
 // now), the policy (re-read now, so a role reassignment wins), then identity.
+// The policy check uses the same cold_after demotion as the inventory, so a
+// model the decision saw as eligible cannot become required merely because it
+// was demoted there and re-read here.
 func checkEvictable(ctx context.Context, store *StoreClient, deps RetentionDeps, key string, req evictRequest) (string, *storeTag, error) {
 	loaded, err := store.loaded(ctx)
 	if err != nil {
@@ -494,9 +545,6 @@ func checkEvictable(ctx context.Context, store *StoreClient, deps RetentionDeps,
 	if err != nil {
 		return "", nil, err
 	}
-	if reason, ok := canonicalRequired(p)[key]; ok {
-		return "model is required: " + reason, nil, nil
-	}
 	tags, err := store.tags(ctx)
 	if err != nil {
 		return "", nil, err
@@ -506,6 +554,21 @@ func checkEvictable(ctx context.Context, store *StoreClient, deps RetentionDeps,
 			continue
 		}
 		installed := tags[i]
+		paths, err := deps.Paths()
+		if err != nil {
+			return "", nil, err
+		}
+		usage, err := modelretention.ReadUsage(paths.UsageFile)
+		if err != nil {
+			return "", nil, fmt.Errorf("read %s model usage: %w", retentionResource, err)
+		}
+		last := usage.LastActivity(key)
+		if installed.ModifiedAt.After(last) {
+			last = installed.ModifiedAt
+		}
+		if reason, ok := requiredAt(p, map[string]time.Time{key: last}, usage.TrackingSince, deps.Now().UTC())[key]; ok {
+			return "model is required: " + reason, &installed, nil
+		}
 		if !req.InstalledAt.IsZero() && !installed.ModifiedAt.Equal(req.InstalledAt) {
 			return "installed model revision changed since the decision", &installed, nil
 		}
