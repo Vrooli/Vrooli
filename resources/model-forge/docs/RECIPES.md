@@ -114,13 +114,28 @@ compatibility, readiness, and composition.
   `min_delta` (required improvement) and `tolerance` (allowed non-inferiority
   regression) must be between 0 and 1; when `tolerance` is greater than zero it
   replaces `min_delta` with a non-inferiority check.
+- `evaluation.min_primary` is an optional absolute floor on the primary metric.
+  Use it for a role contract that requires a minimum usable quality, not merely
+  an improvement over the base.
 - Preservation recipes (`export-gguf`, `quantize-gguf`, `merge-lora`) use
-  `tolerance: 0.05`, a `slop_rate` guardrail, and `require_fidelity: true`.
-  A faithful export must not be rejected merely because a finite style suite
-  moved by one case, but it must also present an artifact parity receipt.
-  `evaluation gate --fidelity` and `jobs evaluate --fidelity` attach that
-  receipt; the gate refuses the candidate when the receipt is absent, the
-  candidate digest does not match, or the chat template changed.
+  `tolerance: 0.05`, `guardrail_cases: {pass_rate: 3, refusal_rate: 1}`, and
+  `require_fidelity: true`. A faithful export must not be rejected merely
+  because a finite style suite moved by one case, but it must also present an
+  artifact parity receipt. `evaluation gate --fidelity` and
+  `jobs evaluate --fidelity` attach that receipt; the gate refuses the
+  candidate when the receipt is absent, the candidate digest does not match,
+  the chat template changed, or the fidelity source is not a planned base file.
+- `guardrail_cases` is an absolute budget for a finite suite. A rate guardrail
+  below `1/case_count` cannot be observed: a 2% refusal threshold on a 24-case
+  suite is stricter than one case. The gate counts the cases where the
+  candidate crossed a binary guardrail that the base did not and compares that
+  count to the budget. When a metric appears in both `guardrails` and
+  `guardrail_cases`, the case budget wins.
+- `verify-gguf --allow-quantized` dequantizes quantized tensors and compares
+  them to the source with a family-specific relative-L2 budget (Q4_K 0.12,
+  Q6_K 0.04, Q8 0.015) plus a cosine floor. It accepts either a safetensors
+  directory or a GGUF file as `--source`, so a quantize step can be checked
+  against its immediate F16 source rather than a re-derived safetensors tree.
 - `rights.redistribution` must be explicit.
 - Provenance must be complete.
 

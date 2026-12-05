@@ -3,6 +3,7 @@ package serving
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,24 +16,26 @@ const VerificationSchema = "model-variant-serving-verification/v1"
 // Verification reports whether a serving plan can still be applied and
 // rolled back. It never writes, restarts, or routes.
 type Verification struct {
-	Schema          string    `json:"schema"`
-	Target          string    `json:"target"`
-	Role            string    `json:"role"`
-	VariantID       string    `json:"variant_id"`
-	PolicyPath      string    `json:"policy_path"`
-	CandidatePath   string    `json:"candidate_path"`
-	BackupPath      string    `json:"backup_path"`
-	PolicyMatches   bool      `json:"policy_matches"`
-	CandidateMatch  bool      `json:"candidate_matches"`
-	CandidateValid  bool      `json:"candidate_valid"`
-	ArtifactPresent bool      `json:"artifact_present"`
-	ArtifactMatches bool      `json:"artifact_matches"`
-	BackupPresent   bool      `json:"backup_present"`
-	BackupMatches   bool      `json:"backup_matches"`
-	RollbackReady   bool      `json:"rollback_ready"`
-	Ready           bool      `json:"ready"`
-	Warnings        []string  `json:"warnings,omitempty"`
-	CheckedAt       time.Time `json:"checked_at"`
+	Schema          string           `json:"schema"`
+	Target          string           `json:"target"`
+	Role            string           `json:"role"`
+	VariantID       string           `json:"variant_id"`
+	PolicyPath      string           `json:"policy_path"`
+	CandidatePath   string           `json:"candidate_path"`
+	BackupPath      string           `json:"backup_path"`
+	PolicyMatches   bool             `json:"policy_matches"`
+	CandidateMatch  bool             `json:"candidate_matches"`
+	CandidateValid  bool             `json:"candidate_valid"`
+	ArtifactPresent bool             `json:"artifact_present"`
+	ArtifactMatches bool             `json:"artifact_matches"`
+	BackupPresent   bool             `json:"backup_present"`
+	BackupMatches   bool             `json:"backup_matches"`
+	RollbackReady   bool             `json:"rollback_ready"`
+	Companions      []CompanionCheck `json:"companions,omitempty"`
+	CompanionsReady bool             `json:"companions_ready"`
+	Ready           bool             `json:"ready"`
+	Warnings        []string         `json:"warnings,omitempty"`
+	CheckedAt       time.Time        `json:"checked_at"`
 }
 
 // Verify checks the exact preconditions Apply and Rollback rely on. A missing
@@ -82,8 +85,22 @@ func Verify(plan Plan, now time.Time) (Verification, error) {
 		verification.RollbackReady = verification.PolicyMatches && (!verification.BackupPresent || verification.BackupMatches)
 	}
 
+	verification.CompanionsReady = true
+	for _, companion := range plan.Companions {
+		check, err := verifyCompanion(companion)
+		if err != nil {
+			return verification, err
+		}
+		verification.Companions = append(verification.Companions, check)
+		if !check.Ready {
+			verification.CompanionsReady = false
+			verification.Warnings = append(verification.Warnings, fmt.Sprintf("companion %s is neither the planned before state nor the candidate", companion.Path))
+		}
+	}
+
 	verification.Ready = verification.PolicyMatches && verification.CandidateMatch && verification.CandidateValid &&
-		(plan.ArtifactPath == "" || (verification.ArtifactPresent && verification.ArtifactMatches)) && verification.RollbackReady
+		(plan.ArtifactPath == "" || (verification.ArtifactPresent && verification.ArtifactMatches)) &&
+		verification.RollbackReady && verification.CompanionsReady
 	if !verification.PolicyMatches {
 		verification.Warnings = append(verification.Warnings, "policy bytes changed since the serving plan was written")
 	}

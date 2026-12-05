@@ -613,6 +613,7 @@ def ready() -> JSONResponse:
 
 @app.get("/v1/info")
 def info() -> Dict[str, Any]:
+    vad = _get_vad()
     return {
         "backend": "speechbrain",
         "model": MODEL_NAME,
@@ -623,8 +624,9 @@ def info() -> Dict[str, Any]:
         "sample_rate": SAMPLE_RATE,
         "version": SERVER_VERSION,
         "embedding_dim": EMBEDDING_DIM,
-        "vad": _get_vad().name,
-        "vad_model": _get_vad().name,
+        "vad": vad.name,
+        "vad_model": vad.name,
+        "vad_threshold": getattr(vad, "threshold", None),
         "score_agg": "max",
         "embed_denoise": EMBED_DENOISE,
         "min_enroll_voiced_seconds": MIN_ENROLL_VOICED_SECONDS,

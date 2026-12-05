@@ -74,6 +74,9 @@ func ValidateRecipe(r Recipe) error {
 		if r.Evaluation.Tolerance < 0 || r.Evaluation.Tolerance > 1 {
 			return fmt.Errorf("%w: recipe %q evaluation tolerance must be between 0 and 1", ErrInvalidPlan, r.ID)
 		}
+		if r.Evaluation.MinPrimary < 0 || r.Evaluation.MinPrimary > 1 {
+			return fmt.Errorf("%w: recipe %q evaluation min_primary must be between 0 and 1", ErrInvalidPlan, r.ID)
+		}
 		for metric, budget := range r.Evaluation.GuardrailCases {
 			if strings.TrimSpace(metric) == "" || budget < 0 {
 				return fmt.Errorf("%w: recipe %q has an invalid guardrail case budget", ErrInvalidPlan, r.ID)
@@ -399,6 +402,9 @@ func ValidatePlan(p Plan) error {
 	if p.Evaluation.Tolerance < 0 || p.Evaluation.Tolerance > 1 {
 		return fmt.Errorf("%w: evaluation tolerance must be between 0 and 1", ErrInvalidPlan)
 	}
+	if p.Evaluation.MinPrimary < 0 || p.Evaluation.MinPrimary > 1 {
+		return fmt.Errorf("%w: evaluation min_primary must be between 0 and 1", ErrInvalidPlan)
+	}
 	for metric, budget := range p.Evaluation.GuardrailCases {
 		if strings.TrimSpace(metric) == "" || budget < 0 {
 			return fmt.Errorf("%w: evaluation guardrail case budget is invalid", ErrInvalidPlan)
@@ -577,10 +583,27 @@ func (p Plan) SortedToolNames() []string {
 	return names
 }
 
-// PrimaryInputSHA returns the first step's first input digest.
+// PrimaryInputSHA returns the first step's first input digest. It is kept for
+// plan identity and historical evaluations; use BaseWeightsSHA when a consumer
+// needs the base model weights rather than an arbitrary first file.
 func (p Plan) PrimaryInputSHA() string {
 	if len(p.Steps) == 0 || len(p.Steps[0].InputSHA256) == 0 {
 		return ""
 	}
 	return p.Steps[0].InputSHA256[0]
+}
+
+// BaseWeightsSHA returns the digest of the first weight file in the base pin.
+// A base pin is an artifact set, not one file; binding an adapter to a config or
+// tokenizer file would let it load against different weights with the same
+// config.
+func (p Plan) BaseWeightsSHA() string {
+	for _, extension := range []string{".safetensors", ".gguf", ".bin", ".pt", ".pth"} {
+		for _, file := range p.Base.Files {
+			if strings.HasSuffix(strings.ToLower(file.Path), extension) && file.SHA256 != "" {
+				return file.SHA256
+			}
+		}
+	}
+	return ""
 }

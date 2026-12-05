@@ -527,6 +527,7 @@ type ExtractOptions struct {
 	MaxEntryBytes    int64
 	Deadline         time.Time
 	Context          context.Context
+	RejectLinks      bool
 }
 
 func (o ExtractOptions) checkTime(entry string) error {
@@ -761,6 +762,9 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 				return b.summary, err
 			}
 		case tar.TypeSymlink:
+			if opts.RejectLinks {
+				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "link entries are forbidden"}
+			}
 			b.summary.Symlinks++
 			if _, err := resolveSafeSymlink(destDir, hdr.Name, hdr.Linkname); err != nil {
 				return b.summary, err
@@ -771,6 +775,9 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 				}
 			}
 		case tar.TypeLink:
+			if opts.RejectLinks {
+				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "link entries are forbidden"}
+			}
 			b.summary.Hardlinks++
 			linkTarget, err := safeJoin(destDir, hdr.Linkname)
 			if err != nil {
@@ -805,6 +812,9 @@ func walkZip(files []*zip.File, destDir string, opts ExtractOptions, write bool)
 			return b.summary, err
 		}
 		if zf.Mode()&os.ModeSymlink != 0 {
+			if opts.RejectLinks {
+				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: zf.Name, Detail: "link entries are forbidden"}
+			}
 			// A zip symlink stores its target as the entry's content. macOS
 			// application bundles (Ollama.app) rely on them for versioned
 			// dylibs, so they get the same containment check as tar symlinks.

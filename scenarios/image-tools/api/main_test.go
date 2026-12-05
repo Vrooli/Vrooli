@@ -71,8 +71,12 @@ func TestHostModelRuntimeReadinessIgnoresRoutedTestDatabase(t *testing.T) {
 		t.Fatal("sd-1.5 missing from seed registry")
 	}
 	modelPath := t.TempDir()
+	checksum := "host-artifact"
+	if model.Source.Checksum.Status == "pinned" && model.Source.Checksum.Value != "" {
+		checksum = model.Source.Checksum.Value
+	}
 	state := internalmodels.NewInstallStore(db)
-	if err := state.Set(ctx, internalmodels.InstallRecord{ID: model.ID, Installed: true, Path: modelPath, Checksum: "host-artifact"}); err != nil {
+	if err := state.Set(ctx, internalmodels.InstallRecord{ID: model.ID, Installed: true, Path: modelPath, Checksum: checksum}); err != nil {
 		t.Fatal(err)
 	}
 	installer := &internalmodels.Installer{Root: t.TempDir(), Reg: registry, State: state}

@@ -632,3 +632,56 @@ func TestGateCaseBudgetHandlesFiniteSuiteResolution(t *testing.T) {
 		t.Fatalf("a zero-case budget should reject one-case movements: %+v", decision)
 	}
 }
+
+func TestBaseWeightsSHAPrefersWeightsOverConfig(t *testing.T) {
+	plan := Plan{Base: ArtifactPin{Files: []FilePin{
+		{Path: "/base/config.json", SHA256: strings.Repeat("a", 64)},
+		{Path: "/base/model.safetensors", SHA256: strings.Repeat("b", 64)},
+	}}}
+	if got := plan.BaseWeightsSHA(); got != strings.Repeat("b", 64) {
+		t.Fatalf("BaseWeightsSHA = %s, want the model weights digest", got)
+	}
+	plan.Base.Files = []FilePin{{Path: "/base/config.json", SHA256: strings.Repeat("a", 64)}}
+	if got := plan.BaseWeightsSHA(); got != "" {
+		t.Fatalf("BaseWeightsSHA = %s, want empty when no weight file is pinned", got)
+	}
+}
+
+func TestGateMinPrimaryFloor(t *testing.T) {
+	input := testBuildInput(t, KindLoRASFT, time.Now().UTC())
+	plan, err := BuildPlan(input)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	e := EvaluationResult{
+		Schema: EvaluationSchema, JobID: plan.JobID, SuiteID: plan.Evaluation.SuiteID,
+		SuiteRevision: plan.Evaluation.SuiteRevision, CaseManifestSHA: plan.Evaluation.CaseManifestSHA,
+		Split: "heldout", GraderRevision: plan.Evaluation.GraderRevision,
+		BaseDigest: plan.PrimaryInputSHA(), CandidateDigest: sha256Hex([]byte("candidate")),
+		BaseMetrics:      map[string]float64{"pass_rate": 0.30},
+		CandidateMetrics: map[string]float64{"pass_rate": 0.55},
+		Decision:         "pass", RecordedAt: time.Now().UTC(),
+	}
+	policy := GatePolicy{PrimaryMetric: "pass_rate", MinDelta: 0.03, MinPrimary: 0.70}
+	decision, err := Gate(e, plan, policy)
+	if err != nil {
+		t.Fatalf("Gate: %v", err)
+	}
+	if decision.Pass {
+		t.Fatalf("an improved but below-floor candidate passed: %+v", decision)
+	}
+	found := false
+	for _, reason := range decision.Reasons {
+		if strings.Contains(reason, "production floor") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("floor reason missing from %v", decision.Reasons)
+	}
+	e.CandidateMetrics["pass_rate"] = 0.74
+	decision, err = Gate(e, plan, policy)
+	if err != nil || !decision.Pass {
+		t.Fatalf("above-floor gate = %+v, %v", decision, err)
+	}
+}

@@ -46,6 +46,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--min-rows", type=int, default=40, help="Fail when fewer rows are produced")
     parser.add_argument("--imperative-only", action="store_true", help="Keep only subjects that start with an imperative verb and look like a finished summary")
     parser.add_argument("--max-per-verb", type=int, default=0, help="Cap rows per leading verb when --imperative-only is set (0 disables)")
+    parser.add_argument("--classification", action="store_true", help="Emit commit-type classification rows (one of add/fix/update/refactor/remove)")
+    parser.add_argument("--max-per-label", type=int, default=0, help="Cap rows per classification label (0 disables)")
     return parser.parse_args(argv)
 
 
@@ -83,6 +85,34 @@ IMPERATIVE_VERBS = {
 }
 PROGRESS_SUFFIX = re.compile(r"\bp\d+\b", re.IGNORECASE)
 
+# Canonical commit-type classes. The mapping is deliberately small and stable so
+# the classifier has a closed vocabulary and an exact-match grader.
+COMMIT_TYPE_LABELS = ("add", "fix", "update", "refactor", "remove")
+CLASS_MAP = {}
+for _verb in ("add", "added", "adds", "allow", "allowed", "allows", "build", "builds",
+              "create", "created", "creates", "enable", "enabled", "enables", "expand",
+              "expanded", "implement", "implemented", "implements", "introduce",
+              "introduced", "introduces", "route", "routed", "support", "supported",
+              "supports", "wire", "wired"):
+    CLASS_MAP[_verb] = "add"
+for _verb in ("correct", "corrected", "fix", "fixed", "fixes", "harden", "hardened",
+              "repair", "repaired", "resolve", "resolved", "validate", "validated"):
+    CLASS_MAP[_verb] = "fix"
+for _verb in ("adjust", "adjusted", "bump", "bumped", "improve", "improved", "improves",
+              "polish", "polished", "tune", "tuned", "update", "updated", "updates",
+              "upgrade", "upgraded"):
+    CLASS_MAP[_verb] = "update"
+for _verb in ("clean", "cleanup", "clean up", "consolidate", "consolidated", "dedupe",
+              "deduplicate", "extract", "extracted", "migrate", "migrated", "move",
+              "moved", "refactor", "refactored", "rename", "renamed", "replace",
+              "replaced", "restructure", "restructured", "rework", "reworked",
+              "simplify", "simplified", "split"):
+    CLASS_MAP[_verb] = "refactor"
+for _verb in ("delete", "deleted", "deprecate", "deprecated", "drop", "dropped",
+              "remove", "removed", "removes"):
+    CLASS_MAP[_verb] = "remove"
+
+
 
 def leading_verb(subject: str) -> str:
     parts = re.split(r"[^a-z0-9]+", subject.lower())
@@ -115,6 +145,26 @@ def area_for(files: list[str]) -> str:
     for area in areas:
         counts[area] += 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
+
+
+def render_classification_prompt(files: list[str], diff_excerpt: str) -> str:
+    shown = "\n".join(f"- {path}" for path in files[:30])
+    if len(files) > 30:
+        shown += f"\n- ... and {len(files) - 30} more"
+    return (
+        "Classify one commit into exactly one label: add, fix, update, refactor, "
+        "or remove.\n"
+        "Return only the single lowercase label. Do not explain or add punctuation.\n\n"
+        "Rules:\n"
+        "- add: a new capability, file, dependency, or supported behavior\n"
+        "- fix: a defect, regression, or validation correction\n"
+        "- update: a version bump, tuning, improvement, or behavior change\n"
+        "- refactor: a structural change without a behavior change\n"
+        "- remove: deletion or deprecation\n\n"
+        f"Changed files ({len(files)}):\n{shown}\n\n"
+        f"Diff excerpt:\n{diff_excerpt}\n\n"
+        "Label:"
+    )
 
 
 def render_prompt(files: list[str], diff_excerpt: str) -> str:
@@ -153,6 +203,7 @@ def main(argv: list[str]) -> int:
     skipped = defaultdict(int)
     per_area: dict[str, int] = defaultdict(int)
     per_verb: dict[str, int] = defaultdict(int)
+    per_label: dict[str, int] = defaultdict(int)
     for block in raw.split("@@COMMIT@@")[1:]:
         header, _, body = block.partition("\n")
         sha, _, subject = header.partition("\t")
@@ -194,18 +245,29 @@ def main(argv: list[str]) -> int:
             skipped["area-cap"] += 1
             continue
         verb = leading_verb(subject)
+        label = ""
+        if args.classification:
+            label = CLASS_MAP.get(verb, "")
+            if not label:
+                skipped["unmapped-label"] += 1
+                continue
         if args.max_per_verb and per_verb[verb] >= args.max_per_verb:
             skipped["verb-cap"] += 1
             continue
+        if args.max_per_label and label and per_label[label] >= args.max_per_label:
+            skipped["label-cap"] += 1
+            continue
         per_area[area] += 1
         per_verb[verb] += 1
+        if label:
+            per_label[label] += 1
         rows.append(
             {
                 "id": sha[:12],
                 "repo": area,
-                "task_family": "commit-subject-quality" if args.imperative_only else "commit-subject",
-                "prompt": render_prompt(files, excerpt),
-                "response": subject,
+                "task_family": "commit-type" if args.classification else ("commit-subject-quality" if args.imperative_only else "commit-subject"),
+                "prompt": render_classification_prompt(files, excerpt) if args.classification else render_prompt(files, excerpt),
+                "response": label if args.classification else subject,
             }
         )
     rows.sort(key=lambda row: row["id"])
@@ -219,6 +281,10 @@ def main(argv: list[str]) -> int:
     with out.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, sort_keys=True) + "\n")
+    label_counts: dict[str, int] = defaultdict(int)
+    if args.classification:
+        for row in rows:
+            label_counts[row["response"]] += 1
     report = {
         "schema": "model-forge.commit-dataset-build/v1",
         "repo": str(repo),
@@ -226,6 +292,7 @@ def main(argv: list[str]) -> int:
         "areas": len(per_area),
         "per_area": dict(sorted(per_area.items())),
         "per_verb": dict(sorted(per_verb.items())),
+        "per_label": dict(sorted(label_counts.items())),
         "skipped": dict(sorted(skipped.items())),
         "out": str(out),
     }

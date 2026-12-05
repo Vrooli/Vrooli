@@ -185,6 +185,9 @@ type EvaluationPin struct {
 	GraderRevision  string  `json:"grader_revision"`
 	PrimaryMetric   string  `json:"primary_metric"`
 	MinDelta        float64 `json:"min_delta"`
+	// MinPrimary is the absolute production floor the candidate must meet on
+	// the primary metric. A relative improvement alone is not adoption proof.
+	MinPrimary float64 `json:"min_primary,omitempty"`
 	// Tolerance switches the primary check to non-inferiority: the candidate
 	// may regress by at most this amount. It exists for preservation recipes
 	// (export, quantize, merge) where a strict improvement is not the goal.
@@ -327,6 +330,9 @@ type RecipeEvaluation struct {
 	SuiteKinds    []string `json:"suite_kinds,omitempty"`
 	PrimaryMetric string   `json:"primary_metric,omitempty"`
 	MinDelta      float64  `json:"min_delta,omitempty"`
+	// MinPrimary is an absolute floor for the primary metric. It prevents
+	// promoting a candidate that improved but is still unusable for the role.
+	MinPrimary float64 `json:"min_primary,omitempty"`
 	// Tolerance is the allowed non-inferiority regression for preservation
 	// recipes. When set, MinDelta is ignored: the primary metric must stay
 	// within Tolerance of the base, but does not need to improve.

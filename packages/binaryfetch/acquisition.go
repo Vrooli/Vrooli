@@ -77,6 +77,21 @@ type ComposeStep struct {
 	AllowSDists      bool     `json:"allow_sdists,omitempty"`
 	// ModuleOnly omits installed wheel scripts. The service invokes Python modules.
 	ModuleOnly bool `json:"module_only,omitempty"`
+	// Wheels is the complete, platform-selected wheel catalog for python-wheels.
+	// Each entry pins one exact wheel URL, compressed digest and byte ceiling;
+	// indexes remain useful for development but do not qualify for admission.
+	Wheels []WheelArtifact `json:"wheels,omitempty"`
+}
+
+// WheelArtifact is an exact archive input to a bounded python-wheels step.
+// Catalog entries are consumed directly; the executor never resolves package
+// names through an index during managed acquisition.
+type WheelArtifact struct {
+	URL              string `json:"url"`
+	SHA256           string `json:"sha256"`
+	DownloadBytes    int64  `json:"download_bytes"`
+	MaxExpandedBytes int64  `json:"max_expanded_bytes"`
+	MaxEntries       int64  `json:"max_entries"`
 }
 
 // ArchiveTarget converts a URL compose step to a tree fetch with its declared bounds.
@@ -351,7 +366,12 @@ func (s ComposeStep) Validate() error {
 	if s.DownloadBytes < 0 || s.MaxExpandedBytes < 0 || s.MaxEntries < 0 {
 		return errors.New("compose step capacity limits cannot be negative")
 	}
-	if (s.DownloadBytes != 0 || s.MaxExpandedBytes != 0 || s.MaxEntries != 0) && (s.DownloadBytes <= 0 || s.MaxExpandedBytes <= 0 || s.MaxEntries <= 0) {
+	kind := strings.ToLower(strings.TrimSpace(s.Kind))
+	if kind == "local" {
+		if s.DownloadBytes != 0 || (s.MaxExpandedBytes != 0 || s.MaxEntries != 0) && (s.MaxExpandedBytes <= 0 || s.MaxEntries != 1) {
+			return errors.New("local compose capacity requires max_expanded_bytes and max_entries=1, without download_bytes")
+		}
+	} else if (s.DownloadBytes != 0 || s.MaxExpandedBytes != 0 || s.MaxEntries != 0) && (s.DownloadBytes <= 0 || s.MaxExpandedBytes <= 0 || s.MaxEntries <= 0) {
 		return errors.New("compose step capacity limits require positive download_bytes, max_expanded_bytes, and max_entries together")
 	}
 	if s.ModuleOnly && strings.ToLower(strings.TrimSpace(s.Kind)) != "python-wheels" {
@@ -386,10 +406,25 @@ func (s ComposeStep) Validate() error {
 				return fmt.Errorf("python-wheels extra_index_url[%d]: %w", index, err)
 			}
 		}
+		for index, wheel := range s.Wheels {
+			parsed, err := url.Parse(wheel.URL)
+			if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
+				return fmt.Errorf("python-wheels wheel[%d] requires an exact HTTPS URL", index)
+			}
+			if !isDigest(wheel.SHA256) || wheel.DownloadBytes <= 0 || wheel.MaxExpandedBytes <= 0 || wheel.MaxEntries <= 0 {
+				return fmt.Errorf("python-wheels wheel[%d] requires digest and positive compressed, expanded, and entry bounds", index)
+			}
+		}
+		if len(s.Wheels) > 0 && (s.IndexURL != "" || len(s.ExtraIndexURLs) != 0 || s.AllowSDists) {
+			return errors.New("catalogued python-wheels cannot also resolve indexes or allow source distributions")
+		}
 	case "local":
 		source := filepath.Clean(filepath.FromSlash(strings.TrimSpace(s.Source)))
 		if source == "." || source == ".." || filepath.IsAbs(s.Source) || strings.HasPrefix(source, ".."+string(filepath.Separator)) {
 			return errors.New("local compose step source must remain under the resource root")
+		}
+		if s.MaxExpandedBytes > 0 && s.MaxEntries != 1 {
+			return errors.New("local compose source is one file and requires max_entries=1")
 		}
 	default:
 		return fmt.Errorf("compose step kind %q is invalid", s.Kind)

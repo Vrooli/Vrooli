@@ -10,6 +10,7 @@ import (
 type CompositionCapacity struct {
 	DownloadBytes int64
 	ExpandedBytes int64
+	Entries       int64
 	PeakBytes     int64
 }
 
@@ -25,20 +26,58 @@ func PlanCompositionCapacity(steps []ComposeStep) (CompositionCapacity, error) {
 		if err := step.Validate(); err != nil {
 			return CompositionCapacity{}, fmt.Errorf("compose step %d (%s): %w", index, step.Role, err)
 		}
-		if step.Kind != "url" {
+		var download, expanded, entries int64
+		switch step.Kind {
+		case "url":
+			if step.DownloadBytes <= 0 || step.MaxExpandedBytes <= 0 || step.MaxEntries <= 0 {
+				return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) requires positive download_bytes, max_expanded_bytes, and max_entries", index, step.Role)
+			}
+			download, expanded, entries = step.DownloadBytes, step.MaxExpandedBytes, step.MaxEntries
+		case "local":
+			if step.MaxExpandedBytes <= 0 || step.MaxEntries != 1 {
+				return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) requires bounded single-file local copy", index, step.Role)
+			}
+			expanded, entries = step.MaxExpandedBytes, 1
+		case "python-wheels":
+			if len(step.Wheels) == 0 {
+				return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) requires exact wheel catalog for capacity admission", index, step.Role)
+			}
+			if !step.ModuleOnly {
+				return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) wheel catalog requires module_only execution contract", index, step.Role)
+			}
+			for wheelIndex, wheel := range step.Wheels {
+				if !isDigest(wheel.SHA256) || wheel.DownloadBytes <= 0 || wheel.MaxExpandedBytes <= 0 || wheel.MaxEntries <= 0 {
+					return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) wheel[%d] has no complete enforced bounds", index, step.Role, wheelIndex)
+				}
+				var err error
+				download, err = addCapacity(download, wheel.DownloadBytes)
+				if err != nil {
+					return CompositionCapacity{}, fmt.Errorf("compose wheel download byte sum: %w", err)
+				}
+				expanded, err = addCapacity(expanded, wheel.MaxExpandedBytes)
+				if err != nil {
+					return CompositionCapacity{}, fmt.Errorf("compose wheel expanded byte sum: %w", err)
+				}
+				entries, err = addCapacity(entries, wheel.MaxEntries)
+				if err != nil {
+					return CompositionCapacity{}, fmt.Errorf("compose wheel entry sum: %w", err)
+				}
+			}
+		default:
 			return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) kind %q has no enforceable capacity bound", index, step.Role, step.Kind)
 		}
-		if step.DownloadBytes <= 0 || step.MaxExpandedBytes <= 0 || step.MaxEntries <= 0 {
-			return CompositionCapacity{}, fmt.Errorf("compose step %d (%s) requires positive download_bytes, max_expanded_bytes, and max_entries", index, step.Role)
-		}
 		var err error
-		plan.DownloadBytes, err = addCapacity(plan.DownloadBytes, step.DownloadBytes)
+		plan.DownloadBytes, err = addCapacity(plan.DownloadBytes, download)
 		if err != nil {
 			return CompositionCapacity{}, fmt.Errorf("compose download byte sum: %w", err)
 		}
-		plan.ExpandedBytes, err = addCapacity(plan.ExpandedBytes, step.MaxExpandedBytes)
+		plan.ExpandedBytes, err = addCapacity(plan.ExpandedBytes, expanded)
 		if err != nil {
 			return CompositionCapacity{}, fmt.Errorf("compose expanded byte sum: %w", err)
+		}
+		plan.Entries, err = addCapacity(plan.Entries, entries)
+		if err != nil {
+			return CompositionCapacity{}, fmt.Errorf("compose entry sum: %w", err)
 		}
 	}
 	// Reserve the same conservative three-copy envelope used for single-source
@@ -54,7 +93,7 @@ func PlanCompositionCapacity(steps []ComposeStep) (CompositionCapacity, error) {
 // PlanManagedRuntimePeak bounds the managed runtime staging copies and
 // allowance for metadata. Callers must validate each input's acquisition bounds.
 func PlanManagedRuntimePeak(download, expanded int64) (int64, error) {
-	if download <= 0 || expanded < 0 {
+	if download < 0 || expanded < 0 || download == 0 && expanded == 0 {
 		return 0, errors.New("invalid managed runtime byte bounds")
 	}
 	total, err := addCapacity(download, expanded)

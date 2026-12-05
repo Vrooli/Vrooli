@@ -43,5 +43,55 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		Args:        cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "license", Required: true, Description: "License id, e.g. openrail-m"}}},
 		RunCtx:      h.terms,
 	})
+	group.Subcommands = append(group.Subcommands, cliapp.Command{
+		Name:        "import-bundle",
+		Description: "Verify a Model Forge image-adapter handoff, import it, and write an owner receipt",
+		NeedsAPI:    true,
+		Args: cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "path", Required: true, Description: "Canonical path to image-adapter-handoff.json"}},
+			Flags: []cliapp.Flag{
+				{Name: "attest-commercial-rights", Bool: true, Description: "Operator attestation that lifts the public/BYOK serving block"},
+				{Name: "wait", Bool: true, Description: "Block once until the install job completes"},
+				{Name: "receipt", Description: "Import receipt path (default: <bundle>.import-receipt.json)"},
+			},
+		},
+		RunCtx: h.importBundle,
+	})
+	group.Subcommands = append(group.Subcommands, cliapp.Command{
+		Name:        "attest-readiness",
+		Description: "Record an operator attestation for a verified attended adapter execution proof",
+		Args: cliapp.ArgSchema{
+			Flags: []cliapp.Flag{
+				{Name: "adapter", Description: "Adapter id the proof covers"},
+				{Name: "proof", Description: "Canonical path to the execution proof JSON"},
+				{Name: "operator", Description: "Operator making the attended decision"},
+				{Name: "out", Description: "Attestation output path (default: <proof>.attestation.json)"},
+			},
+		},
+		RunCtx: h.attestReadiness,
+	})
+	group.Subcommands = append(group.Subcommands, cliapp.Command{
+		Name:        "verify-readiness",
+		Description: "Verify that a seed ready flip is backed by a valid operator attestation",
+		Args: cliapp.ArgSchema{
+			Flags: []cliapp.Flag{
+				{Name: "adapter", Description: "Adapter id to verify"},
+				{Name: "seed", Description: "Adapters seed JSON path"},
+				{Name: "attestation", Description: "Readiness attestation JSON path"},
+			},
+		},
+		RunCtx: h.verifyReadiness,
+	})
+	group.Subcommands = append(group.Subcommands, cliapp.Command{
+		Name:        "readiness-report",
+		Description: "Check that every ready adapter has a valid operator attestation",
+		Args: cliapp.ArgSchema{
+			Flags: []cliapp.Flag{
+				{Name: "seed", Description: "Adapters seed JSON path"},
+				{Name: "attestations", Description: "Directory of *.json readiness attestations"},
+			},
+		},
+		RunCtx: h.readinessReport,
+	})
 	return group, nil
 }

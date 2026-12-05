@@ -54,6 +54,36 @@ func TestPlanCompositionCapacityRejectsDeclarativeOnlyWheelBounds(t *testing.T) 
 	}
 }
 
+func TestPlanCompositionCapacityConsumesExactWheelCatalogBounds(t *testing.T) {
+	step := ComposeStep{Role: "wheels", Kind: "python-wheels", Dest: "wheels", Lockfile: "requirements.lock", ModuleOnly: true, Wheels: []WheelArtifact{
+		{URL: "https://files.pythonhosted.org/packages/a.whl", SHA256: strings.Repeat("a", 64), DownloadBytes: 100, MaxExpandedBytes: 1000, MaxEntries: 10},
+		{URL: "https://files.pythonhosted.org/packages/b.whl", SHA256: strings.Repeat("b", 64), DownloadBytes: 200, MaxExpandedBytes: 2000, MaxEntries: 20},
+	}}
+	plan, err := PlanCompositionCapacity([]ComposeStep{step})
+	wantPeak := int64(3*(300+3000) + 1<<20)
+	if err != nil || plan.DownloadBytes != 300 || plan.ExpandedBytes != 3000 || plan.Entries != 30 || plan.PeakBytes != wantPeak {
+		t.Fatalf("catalog plan = %+v, %v; want download=300 expanded=3000 entries=30 peak=%d", plan, err, wantPeak)
+	}
+}
+
+func TestPlanCompositionCapacityRejectsCatalogWithoutModuleOnlyExecutor(t *testing.T) {
+	step := ComposeStep{Role: "wheels", Kind: "python-wheels", Dest: "wheels", Lockfile: "requirements.lock", Wheels: []WheelArtifact{{
+		URL: "https://files.pythonhosted.org/packages/a.whl", SHA256: strings.Repeat("a", 64),
+		DownloadBytes: 100, MaxExpandedBytes: 1000, MaxEntries: 10,
+	}}}
+	if _, err := PlanCompositionCapacity([]ComposeStep{step}); err == nil || !strings.Contains(err.Error(), "module_only") {
+		t.Fatalf("wheel plan without module-only enforcement = %v", err)
+	}
+}
+
+func TestPlanCompositionCapacityIncludesBoundedLocalCopy(t *testing.T) {
+	step := ComposeStep{Role: "adapter", Kind: "local", Source: "server.py", Dest: "source/server.py", MaxExpandedBytes: 4096, MaxEntries: 1}
+	plan, err := PlanCompositionCapacity([]ComposeStep{step})
+	if err != nil || plan.DownloadBytes != 0 || plan.ExpandedBytes != 4096 || plan.Entries != 1 {
+		t.Fatalf("bounded local plan = %+v, %v", plan, err)
+	}
+}
+
 func TestPlanCompositionCapacityRejectsOverflow(t *testing.T) {
 	for name, steps := range map[string][]ComposeStep{
 		"sum overflow":  {boundedComposeStep("runtime", math.MaxInt64, 1, 1)},

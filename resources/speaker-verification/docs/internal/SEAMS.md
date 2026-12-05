@@ -19,7 +19,7 @@ renames should update the row.
 |---|---|
 | **Seam** | `VoiceActivityDetector` in `server/vad.py` — `trim(waveform, sr) -> (voiced_waveform, voiced_seconds)`, selected by `SPEAKER_VAD` (`silero`\|`energy`\|`none`). |
 | **Production wiring** | `_voiced_embedding` routes both enrollment and verification through the same VAD trim before ECAPA. Silero is the default and is fixed on CPU; failure to load it falls back to `EnergyVAD`. ECAPA and SepFormer retain the configured serving device. |
-| **Test fake** | Pure helpers are tested on lists of frame RMS; `EnergyVAD.trim` is exercised on synthetic torch tensors (skipped when torch is absent). `SPEAKER_VAD=none` is a passthrough `NoOpVAD`. Tests live in `tests/test_vad.py`. |
+| **Test fake** | Pure helpers are tested on lists of frame RMS; `EnergyVAD.trim` and the Silero wrapper contract are exercised with synthetic torch tensors (skipped when torch is absent). `SPEAKER_VAD=none` is a passthrough `NoOpVAD`. Tests live in `test/test_vad.py`. |
 | **Why it exists** | CPU-only Silero removes the CPU-input/GPU-model mismatch class while keeping the small VAD real-time for clip-sized audio. |
 
 ## Score aggregation (multi-clip maximum)

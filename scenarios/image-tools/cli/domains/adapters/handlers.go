@@ -2,11 +2,13 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	adaptersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters"
@@ -339,6 +341,76 @@ func (h *handlers) importAdapter(ctx cliapp.RunContext) error {
 	})
 }
 
+// importBundle verifies a Model Forge image-adapter handoff, delegates the
+// registration to the existing import flow, and writes an owner import receipt.
+func (h *handlers) importBundle(ctx cliapp.RunContext) error {
+	path := strings.TrimSpace(ctx.Positional("path"))
+	bundle, handoffDigest, err := LoadBundle(path, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	attest := ctx.BoolFlag("attest-commercial-rights")
+	resp, err := h.client.ImportAdapter(context.Background(), connect.NewRequest(&adaptersv1.ImportAdapterRequest{
+		Source:                 bundle.Import.Path,
+		Id:                     bundle.Adapter.ID,
+		Name:                   bundle.Adapter.Name,
+		Kind:                   bundle.Adapter.Kind,
+		Architecture:           bundle.Adapter.Architecture,
+		AttestCommercialRights: attest,
+	}))
+	if err != nil {
+		return cliapp.WrapAPIError(fmt.Sprintf("import adapter bundle %q", path), err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.Adapter == nil {
+		return fmt.Errorf("server returned no adapter")
+	}
+	jobID := resp.Msg.JobId
+	if ctx.BoolFlag("wait") && jobID != "" {
+		if _, err := h.waitJob(jobID); err != nil {
+			return err
+		}
+	}
+	receipt := BundleReceipt{
+		Schema: BundleReceiptSchema, HandoffPath: path, HandoffSHA256: handoffDigest,
+		AdapterID: resp.Msg.Adapter.GetId(), Registered: true,
+		AlreadyInstalled: resp.Msg.AlreadyInstalled, JobID: jobID,
+		Ready: false, Attested: attest, ImportedAt: time.Now().UTC(),
+	}
+	receiptPath := strings.TrimSpace(ctx.Flag("receipt"))
+	if receiptPath == "" {
+		receiptPath = path + ".import-receipt.json"
+	}
+	if err := WriteReceipt(receiptPath, receipt); err != nil {
+		return err
+	}
+	if ctx.JSON() {
+		body, err := json.MarshalIndent(map[string]any{"receipt": receipt, "receipt_path": receiptPath, "adapter": bundle.Adapter}, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(ctx.Stdout(), string(body))
+		return err
+	}
+	result := fmt.Sprintf("Imported bundle %s as adapter %s.", path, receipt.AdapterID)
+	next := []string{
+		fmt.Sprintf("`adapters get %s` — confirm the registered entry", receipt.AdapterID),
+		"Readiness remains false until an attended GPU run proves this kind×architecture.",
+	}
+	if jobID != "" {
+		result = fmt.Sprintf("Imported bundle %s as adapter %s (install job %s).", path, receipt.AdapterID, jobID)
+		next = append([]string{fmt.Sprintf("`jobs wait %s` — block once until the download finishes", jobID)}, next...)
+	}
+	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+		Result: []string{result, fmt.Sprintf("Import receipt: %s", receiptPath)},
+		Changes: []string{
+			fmt.Sprintf("handoff sha256: %s", handoffDigest),
+			fmt.Sprintf("artifact sha256: %s (%d bytes)", bundle.Import.SHA256, bundle.Import.Bytes),
+			fmt.Sprintf("architecture: %s, ready: false", bundle.Adapter.Architecture),
+		},
+		NextCommand: next,
+	})
+}
+
 // waitJob blocks once on JobsService.WaitJob and returns the terminal job.
 func (h *handlers) waitJob(jobID string) (*jobsv1.Job, error) {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
@@ -445,4 +517,96 @@ func findingSeverityLabel(s adaptersv1.CatalogFindingSeverity) string {
 	default:
 		return "unknown"
 	}
+}
+
+// attestReadiness records an operator decision for one verified proof. It never
+// edits the seed: the operator still makes the ready flip.
+func (h *handlers) attestReadiness(ctx cliapp.RunContext) error {
+	adapterID := strings.TrimSpace(ctx.Flag("adapter"))
+	proofPath := strings.TrimSpace(ctx.Flag("proof"))
+	if proofPath == "" {
+		return fmt.Errorf("--proof is required")
+	}
+	attestation, err := AttestReadiness(proofPath, ctx.Flag("operator"), strings.TrimSpace(ctx.Flag("out")), time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if adapterID != "" && adapterID != attestation.AdapterID {
+		return fmt.Errorf("proof is for adapter %q, not %q", attestation.AdapterID, adapterID)
+	}
+	if ctx.JSON() {
+		body, err := json.MarshalIndent(attestation, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(ctx.Stdout(), string(body))
+		return err
+	}
+	_, err = fmt.Fprintf(ctx.Stdout(), "attested readiness for %s (%s)\nproof: %s\noperator: %s\nThis is evidence only; flip ready in the adapter seed to finish.\n",
+		attestation.AdapterID, attestation.Architecture, attestation.ProofPath, attestation.Operator)
+	return err
+}
+
+func (h *handlers) verifyReadiness(ctx cliapp.RunContext) error {
+	check, err := VerifyReadiness(ctx.Flag("seed"), ctx.Flag("adapter"), ctx.Flag("attestation"), time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if ctx.JSON() {
+		body, err := json.MarshalIndent(check, "", "  ")
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(ctx.Stdout(), string(body)); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(ctx.Stdout(), "adapter %s (%s)\nready: %t\nproof valid: %t\noutput valid: %t\nseed ready: %t\n",
+			check.AdapterID, check.Architecture, check.Ready, check.ProofValid, check.OutputValid, check.SeedReady); err != nil {
+			return err
+		}
+		for _, problem := range check.Errors {
+			if _, err := fmt.Fprintf(ctx.Stdout(), "  problem: %s\n", problem); err != nil {
+				return err
+			}
+		}
+	}
+	if !check.Ready {
+		return fmt.Errorf("adapter %s is not readiness-verified", check.AdapterID)
+	}
+	return nil
+}
+
+func (h *handlers) readinessReport(ctx cliapp.RunContext) error {
+	report, err := ReadinessReport(ctx.Flag("seed"), ctx.Flag("attestations"), time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if ctx.JSON() {
+		body, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(ctx.Stdout(), string(body)); err != nil {
+			return err
+		}
+	} else {
+		if _, err := fmt.Fprintf(ctx.Stdout(), "ready adapters: %d, verified: %d\n", len(report["ready_adapters"].([]string)), len(report["verified"].([]string))); err != nil {
+			return err
+		}
+		if missing, ok := report["missing_attestation"].([]string); ok && len(missing) > 0 {
+			if _, err := fmt.Fprintf(ctx.Stdout(), "missing attestation: %s\n", strings.Join(missing, ", ")); err != nil {
+				return err
+			}
+		}
+		if invalid, ok := report["invalid_attestation"].([]string); ok && len(invalid) > 0 {
+			if _, err := fmt.Fprintf(ctx.Stdout(), "invalid attestation: %s\n", strings.Join(invalid, ", ")); err != nil {
+				return err
+			}
+		}
+	}
+	if ok, _ := report["ok"].(bool); !ok {
+		return fmt.Errorf("readiness report failed: a ready adapter has no valid attestation")
+	}
+	return nil
 }

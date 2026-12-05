@@ -30,6 +30,9 @@ except ImportError:  # on a host without torch.
     torch = None  # type: ignore[assignment]
 
 
+DEFAULT_SILERO_THRESHOLD = 0.25
+
+
 # ---------------------------------------------------------------------------
 # Pure helpers (no torch) — independently unit-testable
 # ---------------------------------------------------------------------------
@@ -206,7 +209,7 @@ class SileroVAD:
 
     def __init__(
         self,
-        threshold: float = 0.5,
+        threshold: float = DEFAULT_SILERO_THRESHOLD,
         min_speech_ms: float = 250.0,
         min_silence_ms: float = 200.0,
         speech_pad_ms: float = 50.0,
@@ -218,6 +221,8 @@ class SileroVAD:
         # CUDA/CPU mismatch failures before an embedding request reaches ECAPA.
         self.device = "cpu"
         self.threshold = float(threshold)
+        if not 0.0 <= self.threshold <= 1.0:
+            raise ValueError("Silero threshold must be between 0 and 1")
         self.min_speech_ms = float(min_speech_ms)
         self.min_silence_ms = float(min_silence_ms)
         self.speech_pad_ms = float(speech_pad_ms)

@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-CN-001",
       "title": "Conditioning-adapter catalog + resolution",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "Functional Requirements \u003e Conditioning Adapters",
       "category": "feature.conditioning",
       "description": "A first-class adapter catalog (internal/adapters) of LoRA / ControlNet / IP-Adapter entries that modify an existing operation on a compatible base model. Adapters carry a single compatible architecture, a consent weight, a scale range, and a Ready gate; compatibility is data (adapter.architecture == model.architecture). A generation request carries a typed, ordered adapter stack; the resolver validates each adapter (architecture, enabled, installed, Ready), orders the stack LoRA→ControlNet→IP-Adapter, elevates the consent weight to max(op, adapters...), and fails closed on an incompatible / not-Ready / uninstalled adapter or a missing required reference image. No vaporware: every adapter ships Ready=false until an attended GPU run proves its kind×architecture.",

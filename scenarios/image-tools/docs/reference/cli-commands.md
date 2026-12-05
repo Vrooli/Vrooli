@@ -614,6 +614,42 @@ gate as model import.
 image-tools adapters import h94/IP-Adapter --kind ip-adapter --architecture sd15
 ```
 
+### `image-tools adapters import-bundle <path> [--attest-commercial-rights] [--wait] [--receipt <path>] [--json]`
+
+Verify a Model Forge `model-variant-image-adapter-handoff/v1` bundle and import
+it through the same add-only flow. The command checks the schema, rights,
+kind/architecture, artifact size and SHA-256, and rejects any bundle that claims
+`ready: true` before touching the catalog. It writes an immutable
+`image-tools.adapter-bundle-import/v1` receipt next to the bundle (or at
+`--receipt`) and keeps readiness false until an attended GPU execution proof.
+
+```bash
+image-tools adapters import-bundle /path/to/image-adapter-handoff.json --wait
+```
+
+### `image-tools adapters attest-readiness --proof <path> --operator <name> [--adapter <id>] [--out <path>] [--json]`
+
+Validate an `image-tools.adapter-execution-proof/v1` file and write an
+`image-tools.adapter-readiness-attestation/v1` record. The proof must exit 0,
+name a supported architecture, and bind an existing output file by size and
+SHA-256. This command never edits the adapter seed and never flips `ready`.
+
+```bash
+image-tools adapters attest-readiness --proof ./gpu-e2e-lora-proof.json --operator matthew
+```
+
+### `image-tools adapters verify-readiness --seed <path> --adapter <id> --attestation <path> [--json]`
+
+Check that an operator's `ready: true` seed flip is backed by a verified proof
+and attestation. It fails closed when the proof bytes, output digest, adapter id,
+architecture, or seed state disagree. Use it after the operator makes the flip.
+
+### `image-tools adapters readiness-report --seed <path> --attestations <dir> [--json]`
+
+Audit every `model-forge*` adapter that is `ready: true` and require a valid
+attestation. Curated adapters that predate the Model Forge proof pipeline keep
+their existing manual-validation story.
+
 ### `image-tools adapters doctor`
 
 Catalog integrity check — enabled adapters must declare a concrete fetch

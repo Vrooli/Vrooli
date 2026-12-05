@@ -22,7 +22,7 @@ func variantsCommands(deps Deps) cliapp.SubcommandGroup {
 		{Name: "current", Description: "Show the current variant for a role", Usage: "resource-model-forge variants current --role ROLE [--root PATH] [--json]", Run: func(args []string) error { return runVariantsCurrent(deps, args) }},
 		{Name: "promote", Description: "Promote a qualified job and write its serving projection", Usage: "resource-model-forge variants promote --job ID [--role ROLE] [--id VARIANT_ID] [--root PATH] [--json]", Run: func(args []string) error { return runVariantsPromote(deps, args) }},
 		{Name: "rollback", Description: "Restore the variant a role replaced", Usage: "resource-model-forge variants rollback --role ROLE --reason TEXT [--root PATH] [--json]", Run: func(args []string) error { return runVariantsRollback(deps, args) }},
-		{Name: "serve-plan", Description: "Build an owner-specific serving candidate (llama.cpp, Ollama, or AI Gateway)", Usage: "resource-model-forge variants serve-plan --role ROLE --policy PATH [--target llama-cpp|ollama|ai-gateway] [--out DIR] [--variant ID] [--json]", Run: func(args []string) error { return runVariantsServePlan(deps, args) }},
+		{Name: "serve-plan", Description: "Build an owner-specific serving candidate (llama.cpp, Ollama, or AI Gateway)", Usage: "resource-model-forge variants serve-plan --role ROLE --policy PATH [--target llama-cpp|ollama|ai-gateway] [--out DIR] [--variant ID] [--resource-manifest PATH --sync-acceleration] [--json]", Run: func(args []string) error { return runVariantsServePlan(deps, args) }},
 		{Name: "serve-verify", Description: "Verify a serving plan without applying or restarting anything", Usage: "resource-model-forge variants serve-verify --plan PATH [--json]", Run: func(args []string) error { return runVariantsServeVerify(deps, args) }},
 		{Name: "serve-apply", Description: "Apply a serving plan with an exact before-digest guard", Usage: "resource-model-forge variants serve-apply --plan PATH [--json]", Run: func(args []string) error { return runVariantsServeApply(deps, args) }},
 		{Name: "serve-rollback", Description: "Restore the policy backup recorded by a serving plan", Usage: "resource-model-forge variants serve-rollback --plan PATH [--json]", Run: func(args []string) error { return runVariantsServeRollback(deps, args) }},
@@ -327,6 +327,9 @@ func runVariantsServePlan(deps Deps, args []string) error {
 	target := fs.String("target", "llama-cpp", "Serving target: llama-cpp, ollama, ai-gateway")
 	policyPath := fs.String("policy", "", "Live owner policy or gateway catalog path")
 	outDir := fs.String("out", "", "Directory for the plan/candidate/backup")
+	resourceManifest := fs.String("resource-manifest", "", "Owner resource manifest to sync (Ollama acceleration claim)")
+	syncAcceleration := fs.Bool("sync-acceleration", false, "Apply the Ollama acceleration claim step with the policy")
+	accelerationBytes := fs.Int64("acceleration-bytes", 0, "Explicit acceleration claim step in bytes (default derives from --vram-gb)")
 	modelID := fs.String("model-id", "", "Exact serving model id or Ollama tag")
 	residentBytes := fs.Int64("resident-bytes", 0, "Measured resident bytes (llama.cpp default: artifact bytes)")
 	contextTokens := fs.Int("context-tokens", 0, "Context window to record (0 preserves or defaults)")
@@ -421,6 +424,8 @@ func runVariantsServePlan(deps Deps, args []string) error {
 			ArtifactID: *artifactID, License: *license, Classification: *classification,
 			Obligations: splitObligations(*obligations), EvidenceURL: *evidenceURL, RightsRef: *rightsRef, RightsSHA256: *rightsSHA,
 			ObservedAt: *observedAt, CreateRole: *createRole, Now: deps.Now,
+			ResourceManifestPath: *resourceManifest, SyncAcceleration: *syncAcceleration,
+			AccelerationAmountBytes: *accelerationBytes,
 		}, deps.OllamaInventory)
 	case serving.TargetAIGateway:
 		gateway := strings.TrimSpace(*gatewayRole)
@@ -516,7 +521,7 @@ func runVariantsServeVerify(deps Deps, args []string) error {
 		}
 		return writeJSON(deps.Stdout, verification)
 	}
-	if _, err := fmt.Fprintf(deps.Stdout, "serving plan %s -> %s (%s)\nready: %t\npolicy matches: %t\ncandidate matches: %t\ncandidate valid: %t\nartifact matches: %t\nrollback ready: %t\n", plan.VariantID, plan.Target, plan.Role, verification.Ready, verification.PolicyMatches, verification.CandidateMatch, verification.CandidateValid, verification.ArtifactMatches, verification.RollbackReady); err != nil {
+	if _, err := fmt.Fprintf(deps.Stdout, "serving plan %s -> %s (%s)\nready: %t\npolicy matches: %t\ncandidate matches: %t\ncandidate valid: %t\nartifact matches: %t\nrollback ready: %t\ncompanions ready: %t\n", plan.VariantID, plan.Target, plan.Role, verification.Ready, verification.PolicyMatches, verification.CandidateMatch, verification.CandidateValid, verification.ArtifactMatches, verification.RollbackReady, verification.CompanionsReady); err != nil {
 		return err
 	}
 	for _, warning := range verification.Warnings {

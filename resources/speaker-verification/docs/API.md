@@ -21,6 +21,11 @@ a clip with its own embedding. Both enroll and verify embed only the **voiced**
 span of the clip (Silero VAD by default, automatic fallback to energy VAD when
 the model load fails — see `SPEAKER_VAD`) and enforce a minimum voiced duration
 (`SPEAKER_MIN_ENROLL_VOICED_SECONDS` / `SPEAKER_MIN_VERIFY_VOICED_SECONDS`).
+Silero uses a 0.25 speech-probability threshold, selected after a diagnostic
+comparison on the resource's whisper and non-speech controls; this improves
+quiet-speech recall while keeping the existing duration floors. The diagnostic
+is limited to one speaker and one source dataset and is not a broad VAD
+qualification result.
 Embeddings are L2-normalized; the verify `score` is the **max** cosine across
 the profile's clips, in `[-1, 1]` (in practice `[0, 1]`). A clip is `matched`
 when `score >= threshold`.
@@ -108,6 +113,7 @@ saturation does not change readiness.
   "embedding_dim": 192,
   "vad": "silero",
   "vad_model": "silero",
+  "vad_threshold": 0.25,
   "score_agg": "max",
   "embed_denoise": false,
   "min_enroll_voiced_seconds": 3.0,

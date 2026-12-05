@@ -2,15 +2,23 @@ package forge
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/vrooli/packages/modelvariant"
 	"github.com/vrooli/vrooli/packages/modelvariant/worker"
 )
 
@@ -24,6 +32,12 @@ func workersCommands(deps Deps) cliapp.SubcommandGroup {
 		{Name: "dispatch", Description: "Assign a job to a worker", Usage: "resource-model-forge workers dispatch --job ID --worker ID [--ttl 2m] [--force] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersDispatch(deps, args) }},
 		{Name: "release", Description: "Release a job's worker assignment", Usage: "resource-model-forge workers release --job ID [--root PATH] [--json]", Run: func(args []string) error { return runWorkersRelease(deps, args) }},
 		{Name: "assignments", Description: "List job assignments", Usage: "resource-model-forge workers assignments [--root PATH] [--json]", Run: func(args []string) error { return runWorkersAssignments(deps, args) }},
+		{Name: "schedule", Description: "Schedule a job onto a capability-matching worker", Usage: "resource-model-forge workers schedule --job ID [--worker ID] [--require-label LABEL ...] [--min-gpu N] [--platform OS/ARCH] [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersSchedule(deps, args) }},
+		{Name: "serve", Description: "Run the authenticated HTTP worker coordinator", Usage: "resource-model-forge workers serve --token TOKEN [--addr 127.0.0.1:18099] [--root PATH]", Run: func(args []string) error { return runWorkersServe(deps, args) }},
+		{Name: "join", Description: "Join a coordinator as a remote execution agent", Usage: "resource-model-forge workers join --coordinator URL --token TOKEN --id ID [--label LABEL ...] [--gpu-count N] [--once] [--remote] [--work-root PATH] [--admit] [--allow-reclaim] [--root PATH]", Run: func(args []string) error { return runWorkersJoin(deps, args) }},
+		{Name: "collect", Description: "Collect a worker's uploaded artifacts and verify them locally", Usage: "resource-model-forge workers collect --job ID [--out DIR] [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersCollect(deps, args) }},
+		{Name: "result", Description: "Show a worker's reported result manifest", Usage: "resource-model-forge workers result --job ID [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersResult(deps, args) }},
+		{Name: "publish-tools", Description: "Publish a job's pinned executables into the coordinator blob store", Usage: "resource-model-forge workers publish-tools --job ID [--root PATH] [--json]", Run: func(args []string) error { return runWorkersPublishTools(deps, args) }},
 	}}
 }
 
@@ -281,4 +295,505 @@ func runWorkersAssignments(deps Deps, args []string) error {
 		}
 	}
 	return nil
+}
+
+func runWorkersSchedule(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers schedule", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	jobID := fs.String("job", "", "Job id")
+	workerID := fs.String("worker", "", "Pin the assignment to one worker")
+	platform := fs.String("platform", "", "Required platform prefix, for example linux")
+	minGPU := fs.Int("min-gpu", 0, "Minimum GPU count")
+	ttl := fs.Duration("ttl", 2*time.Minute, "Assignment lease")
+	coordinator := fs.String("coordinator", "", "Coordinator URL; omit to schedule in the local root")
+	token := fs.String("token", "", "Coordinator bearer token")
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	var labels multiFlag
+	fs.Var(&labels, "require-label", "Repeatable required worker label")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*jobID) == "" {
+		return errors.New("--job is required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	store, err := openStore(deps, root)
+	if err != nil {
+		return err
+	}
+	record, err := store.Get(context.Background(), *jobID)
+	if err != nil {
+		return err
+	}
+	requirements := worker.Requirements{WorkerID: *workerID, Labels: labels, MinGPU: *minGPU, Platform: *platform}
+	assignment := worker.Assignment{JobID: *jobID, PlanSHA256: record.PlanSHA256, Role: record.Plan.Role}
+	var scheduled worker.Assignment
+	if strings.TrimSpace(*coordinator) != "" {
+		client, clientErr := worker.NewClient(*coordinator, *token)
+		if clientErr != nil {
+			return clientErr
+		}
+		scheduled, err = client.Schedule(context.Background(), assignment, requirements, *ttl)
+	} else {
+		scheduled, err = worker.Schedule(root, assignment, requirements, *ttl, deps.Now())
+	}
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, scheduled)
+	}
+	_, err = fmt.Fprintf(deps.Stdout, "job %s scheduled on worker %s until %s\n", scheduled.JobID, scheduled.WorkerID, scheduled.ExpiresAt.Format(time.RFC3339))
+	return err
+}
+
+func runWorkersServe(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers serve", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	addr := fs.String("addr", "127.0.0.1:18099", "Listen address")
+	token := fs.String("token", "", "Required bearer token (16+ characters)")
+	rootFlag := fs.String("root", "", "Data root override")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*token) == "" {
+		return errors.New("--token is required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	server, err := worker.NewServer(root, *token)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	_, _ = fmt.Fprintf(deps.Stdout, "worker coordinator listening on %s (root %s)\n", *addr, root)
+	return server.ListenAndServe(ctx, *addr)
+}
+
+func runWorkersJoin(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers join", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	coordinator := fs.String("coordinator", "", "Coordinator URL")
+	token := fs.String("token", "", "Coordinator bearer token")
+	id := fs.String("id", "", "Worker id")
+	hostname := fs.String("hostname", "", "Worker hostname")
+	platform := fs.String("platform", runtime.GOOS+"/"+runtime.GOARCH, "Host platform as OS/ARCH")
+	gpuCount := fs.Int("gpu-count", 0, "GPU count")
+	ttl := fs.Duration("ttl", 120*time.Second, "Worker lease")
+	poll := fs.Duration("poll", 2*time.Second, "Assignment poll interval")
+	once := fs.Bool("once", false, "Claim and run at most one assignment, then exit")
+	remote := fs.Bool("remote", false, "Fetch the plan and inputs by digest, then upload the artifact to the coordinator")
+	workRoot := fs.String("work-root", "", "Worker-local materialization root (default: <root>/work/remote)")
+	admit := fs.Bool("admit", true, "Pass --admit to jobs run")
+	allowReclaim := fs.Bool("allow-reclaim", true, "Pass --allow-reclaim to jobs run")
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON for --once")
+	var labels multiFlag
+	fs.Var(&labels, "label", "Repeatable worker label")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*coordinator) == "" || strings.TrimSpace(*token) == "" || strings.TrimSpace(*id) == "" {
+		return errors.New("--coordinator, --token, and --id are required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	client, err := worker.NewClient(*coordinator, *token)
+	if err != nil {
+		return err
+	}
+	host := strings.TrimSpace(*hostname)
+	if host == "" {
+		host, _ = os.Hostname()
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	materializeRoot := strings.TrimSpace(*workRoot)
+	if materializeRoot == "" {
+		materializeRoot = filepath.Join(root, "work", "remote")
+	}
+	executor := func(ctx context.Context, assignment worker.Assignment) error {
+		if *remote {
+			return runRemoteAssignment(ctx, deps, client, executable, root, materializeRoot, *id, assignment, *admit, *allowReclaim)
+		}
+		return runLocalAssignment(ctx, deps, executable, root, assignment, *admit, *allowReclaim, *asJSON)
+	}
+	agent := &worker.Agent{
+		Worker: worker.Worker{ID: *id, Hostname: host, Platform: *platform, Labels: labels, GPUCount: *gpuCount},
+		Client: client, TTL: *ttl, PollInterval: *poll, Executor: executor,
+		Logf: func(format string, values ...any) { _, _ = fmt.Fprintf(deps.Stderr, format+"\n", values...) },
+	}
+	if *once {
+		if _, err := agent.Register(context.Background()); err != nil {
+			return err
+		}
+		assignment, ran, err := agent.Once(context.Background())
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSON(deps.Stdout, map[string]any{"ran": ran, "assignment": assignment})
+		}
+		if !ran {
+			_, err = fmt.Fprintln(deps.Stdout, "no assignment available")
+			return err
+		}
+		_, err = fmt.Fprintf(deps.Stdout, "worker %s ran job %s\n", agent.Worker.ID, assignment.JobID)
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return agent.Run(ctx)
+}
+
+func runLocalAssignment(ctx context.Context, deps Deps, executable, root string, assignment worker.Assignment, admit, allowReclaim, quiet bool) error {
+	argv := []string{"jobs", "run", "--id", assignment.JobID, "--worker", assignment.WorkerID, "--root", root, "--json"}
+	if admit {
+		argv = append(argv, "--admit")
+	}
+	if allowReclaim {
+		argv = append(argv, "--allow-reclaim")
+	}
+	// #nosec G204 -- executable is our own os.Executable and argv is fixed
+	// flags plus the validated job id and worker id.
+	command := exec.CommandContext(ctx, executable, argv...)
+	if quiet {
+		// Keep stdout reserved for the final agent receipt; stream the nested
+		// job output to stderr so the JSON stays parseable.
+		command.Stdout = deps.Stderr
+	} else {
+		command.Stdout = deps.Stdout
+	}
+	command.Stderr = deps.Stderr
+	command.Env = os.Environ()
+	if err := command.Run(); err != nil {
+		return fmt.Errorf("jobs run %s: %w", assignment.JobID, err)
+	}
+	return nil
+}
+
+// runRemoteAssignment materializes a coordinator plan into the worker's own
+// data root, runs it locally, and uploads the result artifact by digest. The
+// worker never needs the coordinator's filesystem or ledger.
+func runRemoteAssignment(ctx context.Context, deps Deps, client *worker.Client, executable, root, materializeRoot, workerID string, assignment worker.Assignment, admit, allowReclaim bool) error {
+	plan, err := client.JobPlan(ctx, assignment.JobID)
+	if err != nil {
+		return fmt.Errorf("fetch plan %s: %w", assignment.JobID, err)
+	}
+	jobWork := filepath.Join(materializeRoot, assignment.JobID)
+	if err := os.MkdirAll(jobWork, 0o700); err != nil {
+		return err
+	}
+	localPlan, materialization, err := worker.MaterializePlan(ctx, client, plan, root, jobWork)
+	if err != nil {
+		return fmt.Errorf("materialize plan %s: %w", assignment.JobID, err)
+	}
+	planPath := filepath.Join(jobWork, "plan.json")
+	if err := writeJSONFile(planPath, localPlan); err != nil {
+		return err
+	}
+	if err := writeJSONFile(filepath.Join(jobWork, "materialization.json"), materialization); err != nil {
+		return err
+	}
+	if _, logErr := fmt.Fprintf(deps.Stderr, "worker %s materialized job %s: %d inputs, local plan %s\n", workerID, assignment.JobID, len(materialization.Files), localPlan.PlanSHA256[:12]); logErr != nil {
+		return logErr
+	}
+	store, err := modelvariant.NewFileStore(filepath.Join(root, "ledger"))
+	if err != nil {
+		return err
+	}
+	if _, err := store.Get(ctx, assignment.JobID); err != nil {
+		if err := runCLICommand(ctx, deps, executable, nil, "jobs", "create", "--plan", planPath, "--root", root); err != nil {
+			return fmt.Errorf("create local job %s: %w", assignment.JobID, err)
+		}
+	}
+	runArgs := []string{"jobs", "run", "--id", assignment.JobID, "--root", root}
+	if admit {
+		runArgs = append(runArgs, "--admit")
+	}
+	if allowReclaim {
+		runArgs = append(runArgs, "--allow-reclaim")
+	}
+	runErr := runCLICommand(ctx, deps, executable, worker.ToolEnvironment(localPlan.Tools), runArgs...)
+	upload := worker.ResultUpload{
+		WorkerID: workerID, State: "failed", LocalPlanSHA256: localPlan.PlanSHA256, ReportedAt: time.Now().UTC(),
+	}
+	if runErr != nil {
+		upload.Message = runErr.Error()
+	}
+	if record, getErr := store.Get(ctx, assignment.JobID); getErr == nil {
+		upload.State = string(record.State)
+		if runErr != nil && (record.State == modelvariant.StatePlanned || record.State == modelvariant.StateAdmitted) {
+			// The engine never reached a terminal transition; report the local
+			// attempt as failed rather than echoing an unreached state.
+			upload.State = string(modelvariant.StateFailed)
+		}
+		if record.Result != nil && record.Result.Artifact != nil {
+			for _, file := range record.Result.Artifact.Files {
+				if err := uploadResultFile(ctx, client, &upload, file); err != nil {
+					if runErr == nil {
+						runErr = err
+					}
+					upload.Message = strings.TrimSpace(upload.Message + " " + err.Error())
+				}
+			}
+		}
+	}
+	artifactDir := filepath.Join(root, "artifacts", assignment.JobID)
+	// #nosec G304 -- artifactDir is root plus a validated job id.
+	if body, readErr := os.ReadFile(filepath.Join(artifactDir, "run-receipt.json")); readErr == nil {
+		upload.RunReceipt = body
+		upload.RunReceiptSHA256 = sha256Hex(body)
+	}
+	if _, postErr := client.PostResult(ctx, assignment.JobID, upload); postErr != nil {
+		if runErr == nil {
+			runErr = fmt.Errorf("report result: %w", postErr)
+		}
+	}
+	return runErr
+}
+
+func uploadResultFile(ctx context.Context, client *worker.Client, upload *worker.ResultUpload, file modelvariant.FilePin) error {
+	handle, err := os.Open(file.Path)
+	if err != nil {
+		return fmt.Errorf("open artifact %s: %w", file.Path, err)
+	}
+	defer handle.Close()
+	info, err := handle.Stat()
+	if err != nil {
+		return err
+	}
+	bytes := file.Bytes
+	if bytes <= 0 {
+		bytes = info.Size()
+	}
+	if _, err := client.PutBlob(ctx, file.SHA256, bytes, handle); err != nil {
+		return fmt.Errorf("upload artifact %s: %w", file.Path, err)
+	}
+	upload.Artifacts = append(upload.Artifacts, worker.ArtifactUpload{
+		Path: filepath.Base(file.Path), SHA256: file.SHA256, Bytes: bytes,
+	})
+	return nil
+}
+
+func runCLICommand(ctx context.Context, deps Deps, executable string, extraEnv map[string]string, args ...string) error {
+	// #nosec G204 -- executable is our own os.Executable; callers pass fixed
+	// subcommands plus validated ids and paths.
+	command := exec.CommandContext(ctx, executable, args...)
+	command.Stdout = deps.Stderr
+	command.Stderr = deps.Stderr
+	command.Env = os.Environ()
+	for name, value := range extraEnv {
+		command.Env = append(command.Env, name+"="+value)
+	}
+	if err := command.Run(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func runWorkersResult(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers result", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	jobID := fs.String("job", "", "Job id")
+	coordinator := fs.String("coordinator", "", "Coordinator URL; omit to read the local transfer store")
+	token := fs.String("token", "", "Coordinator bearer token")
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*jobID) == "" {
+		return errors.New("--job is required and positional arguments are not accepted")
+	}
+	manifest, err := loadResultManifest(context.Background(), *coordinator, *token, *rootFlag, deps, *jobID)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, manifest)
+	}
+	_, err = fmt.Fprintf(deps.Stdout, "job %s: worker %s reported %s at %s\n", manifest.JobID, manifest.WorkerID, manifest.State, manifest.ReportedAt.Format(time.RFC3339))
+	if err != nil {
+		return err
+	}
+	for _, artifact := range manifest.Artifacts {
+		if _, err := fmt.Fprintf(deps.Stdout, "  artifact %s %d bytes sha256 %s\n", artifact.Path, artifact.Bytes, artifact.SHA256); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func runWorkersCollect(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers collect", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	jobID := fs.String("job", "", "Job id")
+	outDir := fs.String("out", "", "Destination directory (default: <root>/work/collected/<job>)")
+	coordinator := fs.String("coordinator", "", "Coordinator URL; omit to use the local transfer store")
+	token := fs.String("token", "", "Coordinator bearer token")
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*jobID) == "" {
+		return errors.New("--job is required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	manifest, err := loadResultManifest(context.Background(), *coordinator, *token, *rootFlag, deps, *jobID)
+	if err != nil {
+		return err
+	}
+	destination := strings.TrimSpace(*outDir)
+	if destination == "" {
+		destination = filepath.Join(root, "work", "collected", *jobID)
+	}
+	if !filepath.IsAbs(destination) {
+		return errors.New("--out must be an absolute path")
+	}
+	var client *worker.Client
+	if strings.TrimSpace(*coordinator) != "" {
+		client, err = worker.NewClient(*coordinator, *token)
+		if err != nil {
+			return err
+		}
+	}
+	collected := make([]worker.ArtifactUpload, 0, len(manifest.Artifacts))
+	for _, artifact := range manifest.Artifacts {
+		name := filepath.Base(artifact.Path)
+		if name == "" || name == "." || name == string(filepath.Separator) {
+			name = artifact.SHA256
+		}
+		dest := filepath.Join(destination, name)
+		if client != nil {
+			err = client.GetBlob(context.Background(), artifact.SHA256, dest)
+		} else {
+			err = worker.ExportBlob(root, artifact.SHA256, dest)
+		}
+		if err != nil {
+			return fmt.Errorf("collect %s: %w", artifact.Path, err)
+		}
+		collected = append(collected, artifact)
+	}
+	receipt := map[string]any{
+		"schema": "model-variant-worker-collection/v1", "job_id": manifest.JobID,
+		"worker_id": manifest.WorkerID, "source_plan_sha256": manifest.SourcePlanSHA256,
+		"local_plan_sha256": manifest.LocalPlanSHA256, "artifacts": collected,
+		"destination": destination, "collected_at": deps.Now().UTC(),
+	}
+	receiptPath := filepath.Join(destination, "collection-receipt.json")
+	if err := writeJSONFile(receiptPath, receipt); err != nil {
+		return err
+	}
+	if client != nil {
+		if _, err := client.MarkResultCollected(context.Background(), *jobID); err != nil {
+			// The artifact is already verified locally; a failed marker is a
+			// bookkeeping warning, not a collection failure.
+			if _, writeErr := fmt.Fprintf(deps.Stderr, "warning: result collected but not marked: %v\n", err); writeErr != nil {
+				return writeErr
+			}
+		}
+	} else {
+		manifest.Collected = true
+		at := deps.Now().UTC()
+		manifest.CollectedAt = &at
+		if err := writeJSONFile(worker.ResultPath(root, *jobID), manifest); err != nil {
+			return err
+		}
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, receipt)
+	}
+	_, err = fmt.Fprintf(deps.Stdout, "collected %d artifact(s) for %s into %s\nreceipt: %s\n", len(collected), manifest.JobID, destination, receiptPath)
+	return err
+}
+
+func loadResultManifest(ctx context.Context, coordinator, token, rootFlag string, deps Deps, jobID string) (worker.ResultManifest, error) {
+	if strings.TrimSpace(coordinator) != "" {
+		client, err := worker.NewClient(coordinator, token)
+		if err != nil {
+			return worker.ResultManifest{}, err
+		}
+		return client.Result(ctx, jobID)
+	}
+	root, err := resolveRoot(deps, rootFlag)
+	if err != nil {
+		return worker.ResultManifest{}, err
+	}
+	body, err := os.ReadFile(worker.ResultPath(root, jobID))
+	if err != nil {
+		return worker.ResultManifest{}, fmt.Errorf("read result manifest: %w", err)
+	}
+	var manifest worker.ResultManifest
+	if err := json.Unmarshal(body, &manifest); err != nil {
+		return worker.ResultManifest{}, err
+	}
+	return manifest, nil
+}
+
+func sha256Hex(body []byte) string {
+	sum := sha256.Sum256(body)
+	return hex.EncodeToString(sum[:])
+}
+
+func runWorkersPublishTools(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers publish-tools", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	jobID := fs.String("job", "", "Job id")
+	rootFlag := fs.String("root", "", "Coordinator data root")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*jobID) == "" {
+		return errors.New("--job is required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	store, err := openStore(deps, root)
+	if err != nil {
+		return err
+	}
+	record, err := store.Get(context.Background(), *jobID)
+	if err != nil {
+		return err
+	}
+	published := make([]worker.Blob, 0, len(record.Plan.Tools))
+	for _, tool := range record.Plan.Tools {
+		if strings.TrimSpace(tool.Executable) == "" || strings.TrimSpace(tool.SHA256) == "" {
+			continue
+		}
+		handle, err := os.Open(tool.Executable)
+		if err != nil {
+			return fmt.Errorf("open pinned tool %s: %w", tool.Executable, err)
+		}
+		blob, publishErr := worker.PutBlob(root, tool.SHA256, tool.Bytes, handle)
+		_ = handle.Close()
+		if publishErr != nil {
+			return fmt.Errorf("publish pinned tool %s: %w", tool.Name, publishErr)
+		}
+		published = append(published, blob)
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, map[string]any{"job_id": *jobID, "published": published})
+	}
+	_, err = fmt.Fprintf(deps.Stdout, "published %d pinned tool(s) for %s\n", len(published), *jobID)
+	return err
 }

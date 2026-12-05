@@ -36,11 +36,12 @@ type Target struct {
 	// binary's path relative to the extracted opt dir.
 	BinPath string
 	// Mode is the octal file mode for the placed binary; defaults to 0755.
-	Mode             string
-	DownloadBytes    int64
-	ExpandedSHA256   string
-	MaxExpandedBytes int64
-	MaxEntries       int64
+	Mode               string
+	DownloadBytes      int64
+	ExpandedSHA256     string
+	MaxExpandedBytes   int64
+	MaxEntries         int64
+	RejectArchiveLinks bool
 	// ScratchDir places temporary downloads and extraction under a path covered
 	// by the caller's capacity admission. Bounded fetches default to the
 	// destination filesystem. Unbounded fetches default to the platform temp directory.
@@ -59,7 +60,7 @@ func makeFetchScratch(spec Target, destinationParent, pattern string) (string, e
 }
 
 func targetExtractOptions(ctx context.Context, spec Target) ExtractOptions {
-	return ExtractOptions{MaxExpandedBytes: spec.MaxExpandedBytes, MaxEntries: spec.MaxEntries, Context: ctx}
+	return ExtractOptions{MaxExpandedBytes: spec.MaxExpandedBytes, MaxEntries: spec.MaxEntries, Context: ctx, RejectLinks: spec.RejectArchiveLinks}
 }
 
 func downloadTarget(ctx context.Context, spec Target, path string, progress ProgressFunc) error {

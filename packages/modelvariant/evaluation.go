@@ -16,6 +16,7 @@ import (
 type GatePolicy struct {
 	PrimaryMetric   string             `json:"primary_metric"`
 	MinDelta        float64            `json:"min_delta"`
+	MinPrimary      float64            `json:"min_primary,omitempty"`
 	Tolerance       float64            `json:"tolerance,omitempty"`
 	RequireFidelity bool               `json:"require_fidelity,omitempty"`
 	GuardrailCases  map[string]int     `json:"guardrail_cases,omitempty"`
@@ -28,6 +29,7 @@ func GatePolicyFor(plan Plan) GatePolicy {
 	return GatePolicy{
 		PrimaryMetric:   plan.Evaluation.PrimaryMetric,
 		MinDelta:        plan.Evaluation.MinDelta,
+		MinPrimary:      plan.Evaluation.MinPrimary,
 		Tolerance:       plan.Evaluation.Tolerance,
 		RequireFidelity: plan.Evaluation.RequireFidelity,
 		GuardrailCases:  plan.Evaluation.GuardrailCases,
@@ -77,6 +79,9 @@ func Gate(e EvaluationResult, plan Plan, policy GatePolicy) (GateDecision, error
 		delta = -delta
 	}
 	decision.Deltas[metric] = delta
+	if policy.MinPrimary > 0 && candidateValue < policy.MinPrimary-1e-9 {
+		decision.Reasons = append(decision.Reasons, fmt.Sprintf("primary metric %q is %.6g, below the required production floor %.6g", metric, candidateValue, policy.MinPrimary))
+	}
 	if e.Decision != "pass" {
 		decision.Reasons = append(decision.Reasons, "the grader marked the candidate failed")
 	}

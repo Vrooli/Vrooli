@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P0-011",
       "title": "Graceful Fallback with Clear Messaging",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-011",
       "category": "core",
       "description": "Local-GPU -\u003e Local-CPU -\u003e BYOK-cloud fallback is automatic with explicit user-visible messaging at each transition, including hardware-fit and pre-op BYOK cost estimate.",

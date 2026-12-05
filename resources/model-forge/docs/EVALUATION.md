@@ -75,6 +75,32 @@ A grader returning false is a normal candidate miss. A missing tool, invalid
 regex/schema, transport failure, or unparseable response is an execution error
 and makes the evaluation result `decision: fail`.
 
+## Gate policy
+
+The plan's evaluation pin is the source of truth:
+
+- `min_delta` is the required improvement on the primary metric.
+- `min_primary` is an absolute floor on the primary metric. It prevents
+  promoting a candidate that improved but is still unusable for the role. A
+  relative win alone is not adoption proof.
+- `tolerance` replaces `min_delta` with a non-inferiority check for preservation
+  recipes. A candidate may regress by at most this amount.
+- `require_fidelity` requires an artifact parity receipt. `evaluation gate
+  --fidelity` and `jobs evaluate --fidelity` attach it; the gate rejects a
+  missing receipt, a candidate-digest mismatch, a chat-template mismatch, or a
+  source that is not one of the plan's base files.
+- `guardrails` maps a metric to the maximum tolerated rate regression.
+- `guardrail_cases` maps a binary metric to an absolute number of additional
+  failing cases. It exists because a rate threshold below `1/case_count` cannot
+  be observed: a 2% refusal threshold on a 24-case suite is stricter than one
+  case. When a metric appears in both maps, the case budget wins.
+
+The quantized fidelity receipt uses the same schema as the F16 receipt, with
+`quantized: true`, `dequantized_tensor_count`, per-type relative L2, and a
+cosine floor. `verify-gguf --allow-quantized` accepts either a safetensors
+directory or a GGUF file as the source, so a quantize step is checked against
+its immediate source rather than a re-derived tree.
+
 ## Targets
 
 | Kind | Required fields |

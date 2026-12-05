@@ -163,6 +163,18 @@
           "rationale": "Measured qualification evidence: ledger, catalog, datasets, receipts, adapters, and the promoted artifact. Large rejected/unpromoted weights are pruned after their receipts are preserved."
         },
         "rationale": "Self-contained measured-run evidence bundle. It is durable evidence, not a serving store; prune weights only with an explicit receipt."
+      },
+      "transfer": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "transfer",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "16GiB",
+          "rationale": "Content-addressed worker uploads and result manifests. They are verified on collection and deleted after the artifact is retained in the owning root."
+        },
+        "rationale": "Remote worker artifact exchange. The coordinator stores only uploaded blobs and result manifests; plan inputs are served from the existing ledger and artifact pins."
       }
     },
     "rationale": "Model Forge owns transformation state and derived artifacts. It never owns the serving model store; base models live in the regenerable models cache, and all plan outputs belong under artifacts or the qualification evidence bundle."

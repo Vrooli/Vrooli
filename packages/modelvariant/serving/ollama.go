@@ -61,6 +61,16 @@ type OllamaOptions struct {
 
 	CreateRole bool
 	Now        func() time.Time
+
+	// ResourceManifestPath is the owner resource.json that carries the
+	// acceleration claim profile. It is required when SyncAcceleration is set.
+	ResourceManifestPath string
+	// SyncAcceleration adds or updates the candidate tag's VRAM claim step so
+	// the capacity broker and the serving policy agree.
+	SyncAcceleration bool
+	// AccelerationAmountBytes overrides the derived claim step. Zero derives it
+	// from the measured VRAM estimate (GiB).
+	AccelerationAmountBytes int64
 }
 
 // PlanOllama builds a candidate Ollama model policy. The candidate adds the
@@ -380,6 +390,26 @@ func PlanOllama(ctx context.Context, policyPath string, projection Projection, o
 	if opts.RAMGB <= 0 || opts.VRAMGB <= 0 {
 		warnings = append(warnings, "RAM/VRAM estimates were inherited from the cloned base model entry; pass measured values when known.")
 	}
+	var companions []Companion
+	if opts.SyncAcceleration {
+		if strings.TrimSpace(opts.ResourceManifestPath) == "" {
+			return Plan{}, errors.New("--sync-acceleration needs the owner resource manifest path")
+		}
+		amount := opts.AccelerationAmountBytes
+		if amount <= 0 {
+			amount = int64(vramGB * float64(int64(1)<<30))
+		}
+		companion, err := NewOllamaAccelerationCompanion(opts.ResourceManifestPath, modelID, amount, outputDir)
+		if err != nil {
+			return Plan{}, err
+		}
+		if companion != nil {
+			companions = append(companions, *companion)
+			warnings = append(warnings, "The plan also updates the Ollama acceleration claim step; apply and rollback move it with the policy.")
+		} else {
+			warnings = append(warnings, "The Ollama acceleration claim step already matches the candidate; no companion edit is needed.")
+		}
+	}
 	return Plan{
 		Schema: Schema, Target: TargetOllama, Role: role, VariantID: projection.VariantID, ModelID: modelID,
 		PolicyPath: policyPath, CandidatePath: candidatePath, BackupPath: backupPath,
@@ -390,7 +420,7 @@ func PlanOllama(ctx context.Context, policyPath string, projection Projection, o
 		ArtifactID: artifactID, RightsRevision: rightsRevision, RightsRef: rightsRef, RightsSHA256: rightsSHA,
 		License: license, Classification: classification, EvidenceURL: evidenceURL,
 		Obligations: obligations, BaseModelID: baseModel,
-		Warnings: warnings, CreatedAt: now,
+		Warnings: warnings, Companions: companions, CreatedAt: now,
 	}, nil
 }
 

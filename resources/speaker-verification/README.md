@@ -86,7 +86,7 @@ and [docs/USAGE_EXAMPLES.md](docs/USAGE_EXAMPLES.md) for worked examples.
 > devices / speaking styles). Enroll *appends* a clip and recomputes the L2
 > centroid; verify scores the test clip against the centroid and each clip and
 > returns the best (hybrid aggregation). Both enroll and verify embed only the
-> **voiced** span (energy VAD trim) and enforce a minimum voiced duration —
+> **voiced** span (Silero VAD by default) and enforce a minimum voiced duration —
 > verify returns `sufficient:false` rather than a fabricated score below it.
 
 > Target-speaker **extraction** (`/v1/extract`) is **implemented**: it isolates

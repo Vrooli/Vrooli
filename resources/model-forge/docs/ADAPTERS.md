@@ -16,7 +16,7 @@ failure explicit before a server is restarted.
 | Field | Meaning |
 |---|---|
 | `kind` | `lora`, `loha`, `dora`, or `ia3` |
-| `base_model_id`, `base_digest` | The exact base the adapter was trained against |
+| `base_model_id`, `base_digest` | The exact base **weights** the adapter was trained against (`model.safetensors` or the source GGUF, not a config or tokenizer file) |
 | `target_modules`, `rank`, `alpha` | The PEFT binding |
 | `format` | `safetensors` or `gguf` |
 | `artifact` | Files, digests, and the adapter rights record |
@@ -51,8 +51,8 @@ architecture/readiness gate.
 resource-model-forge variants promote --job job-lora
 ```
 
-Registration verifies the artifact bytes, copies the base digest, rights, rank,
-target modules, and the serving matrix, and writes:
+Registration verifies the artifact bytes, copies the base weight digest, rights,
+rank, target modules, and the serving matrix, and writes:
 
 ```
 <data-root>/adapters/<adapter-id>.json

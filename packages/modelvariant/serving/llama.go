@@ -98,25 +98,30 @@ type Plan struct {
 	Reason        string    `json:"reason,omitempty"`
 	Warnings      []string  `json:"warnings,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
+	// Companions are owner files that must change with the primary policy.
+	// They are applied and rolled back as one unit.
+	Companions []Companion `json:"companions,omitempty"`
 }
 
 // ApplyReceipt records one compare-and-swap application.
 type ApplyReceipt struct {
-	Schema     string    `json:"schema"`
-	PolicyPath string    `json:"policy_path"`
-	BackupPath string    `json:"backup_path"`
-	BeforeSHA  string    `json:"before_sha256"`
-	AfterSHA   string    `json:"after_sha256"`
-	AppliedAt  time.Time `json:"applied_at"`
+	Schema     string             `json:"schema"`
+	PolicyPath string             `json:"policy_path"`
+	BackupPath string             `json:"backup_path"`
+	BeforeSHA  string             `json:"before_sha256"`
+	AfterSHA   string             `json:"after_sha256"`
+	Companions []CompanionReceipt `json:"companions,omitempty"`
+	AppliedAt  time.Time          `json:"applied_at"`
 }
 
 // RollbackReceipt records one restore.
 type RollbackReceipt struct {
-	Schema       string    `json:"schema"`
-	PolicyPath   string    `json:"policy_path"`
-	BackupPath   string    `json:"backup_path"`
-	RestoredSHA  string    `json:"restored_sha256"`
-	RolledBackAt time.Time `json:"rolled_back_at"`
+	Schema       string             `json:"schema"`
+	PolicyPath   string             `json:"policy_path"`
+	BackupPath   string             `json:"backup_path"`
+	RestoredSHA  string             `json:"restored_sha256"`
+	Companions   []CompanionReceipt `json:"companions,omitempty"`
+	RolledBackAt time.Time          `json:"rolled_back_at"`
 }
 
 // LlamaOptions controls llama.cpp policy planning.
@@ -290,7 +295,9 @@ func PlanLlamaCPP(policyPath string, projection Projection, opts LlamaOptions) (
 	}, nil
 }
 
-// Apply installs the candidate policy with an exact before-digest guard.
+// Apply installs the candidate policy with an exact before-digest guard. When
+// the plan carries companions, they are applied first and restored if the
+// primary policy cannot be installed, so the owner files never disagree.
 func Apply(plan Plan, now time.Time) (ApplyReceipt, error) {
 	if err := validatePlan(plan); err != nil {
 		return ApplyReceipt{}, err
@@ -315,13 +322,26 @@ func Apply(plan Plan, now time.Time) (ApplyReceipt, error) {
 	if err := writeAtomic(plan.BackupPath, current); err != nil {
 		return ApplyReceipt{}, err
 	}
+	receipts := make([]CompanionReceipt, 0, len(plan.Companions))
+	applied := make([]Companion, 0, len(plan.Companions))
+	for _, companion := range plan.Companions {
+		receipt, companionErr := applyCompanion(companion)
+		if companionErr != nil {
+			restoreCompanions(applied)
+			return ApplyReceipt{}, companionErr
+		}
+		receipts = append(receipts, receipt)
+		applied = append(applied, companion)
+	}
 	if err := writeAtomic(plan.PolicyPath, candidate); err != nil {
 		// Best effort: put the original back if the rename partially failed.
+		restoreCompanions(applied)
 		_ = writeAtomic(plan.PolicyPath, current)
 		return ApplyReceipt{}, err
 	}
 	installed, err := readBounded(plan.PolicyPath)
 	if err != nil || sha256Hex(installed) != plan.CandidateSHA256 {
+		restoreCompanions(applied)
 		_ = writeAtomic(plan.PolicyPath, current)
 		return ApplyReceipt{}, errors.New("installed policy digest did not match the candidate; original restored")
 	}
@@ -330,11 +350,17 @@ func Apply(plan Plan, now time.Time) (ApplyReceipt, error) {
 	}
 	return ApplyReceipt{
 		Schema: "model-variant-serving-apply/v1", PolicyPath: plan.PolicyPath, BackupPath: plan.BackupPath,
-		BeforeSHA: plan.BeforeSHA256, AfterSHA: plan.CandidateSHA256, AppliedAt: now.UTC(),
+		BeforeSHA: plan.BeforeSHA256, AfterSHA: plan.CandidateSHA256, Companions: receipts, AppliedAt: now.UTC(),
 	}, nil
 }
 
-// Rollback restores the exact pre-plan policy bytes.
+func restoreCompanions(companions []Companion) {
+	for index := len(companions) - 1; index >= 0; index-- {
+		_, _ = restoreCompanion(companions[index])
+	}
+}
+
+// Rollback restores the exact pre-plan policy bytes and every companion.
 func Rollback(plan Plan, now time.Time) (RollbackReceipt, error) {
 	if err := validatePlan(plan); err != nil {
 		return RollbackReceipt{}, err
@@ -343,38 +369,41 @@ func Rollback(plan Plan, now time.Time) (RollbackReceipt, error) {
 	if err != nil {
 		return RollbackReceipt{}, err
 	}
-	if got := sha256Hex(current); got == plan.BeforeSHA256 {
-		if now.IsZero() {
-			now = time.Now().UTC()
+	currentSHA := sha256Hex(current)
+	policyApplied := currentSHA == plan.CandidateSHA256
+	if !policyApplied && currentSHA != plan.BeforeSHA256 {
+		return RollbackReceipt{}, fmt.Errorf("policy is neither the planned candidate nor the original (got %s)", currentSHA)
+	}
+	receipts := make([]CompanionReceipt, 0, len(plan.Companions))
+	for index := len(plan.Companions) - 1; index >= 0; index-- {
+		receipt, companionErr := restoreCompanion(plan.Companions[index])
+		if companionErr != nil {
+			return RollbackReceipt{}, companionErr
 		}
-		return RollbackReceipt{
-			Schema: "model-variant-serving-rollback/v1", PolicyPath: plan.PolicyPath, BackupPath: plan.BackupPath,
-			RestoredSHA: plan.BeforeSHA256, RolledBackAt: now.UTC(),
-		}, nil
+		receipts = append(receipts, receipt)
 	}
-	if got := sha256Hex(current); got != plan.CandidateSHA256 {
-		return RollbackReceipt{}, fmt.Errorf("policy is neither the planned candidate nor the original (got %s)", got)
-	}
-	backup, err := readBounded(plan.BackupPath)
-	if err != nil {
-		return RollbackReceipt{}, fmt.Errorf("read policy backup: %w", err)
-	}
-	if got := sha256Hex(backup); got != plan.BeforeSHA256 {
-		return RollbackReceipt{}, fmt.Errorf("backup digest mismatch (got %s)", got)
-	}
-	if err := writeAtomic(plan.PolicyPath, backup); err != nil {
-		return RollbackReceipt{}, err
-	}
-	restored, err := readBounded(plan.PolicyPath)
-	if err != nil || sha256Hex(restored) != plan.BeforeSHA256 {
-		return RollbackReceipt{}, errors.New("restored policy digest did not match the backup")
+	if policyApplied {
+		backup, err := readBounded(plan.BackupPath)
+		if err != nil {
+			return RollbackReceipt{}, fmt.Errorf("read policy backup: %w", err)
+		}
+		if got := sha256Hex(backup); got != plan.BeforeSHA256 {
+			return RollbackReceipt{}, fmt.Errorf("backup digest mismatch (got %s)", got)
+		}
+		if err := writeAtomic(plan.PolicyPath, backup); err != nil {
+			return RollbackReceipt{}, err
+		}
+		restored, err := readBounded(plan.PolicyPath)
+		if err != nil || sha256Hex(restored) != plan.BeforeSHA256 {
+			return RollbackReceipt{}, errors.New("restored policy digest did not match the backup")
+		}
 	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
 	return RollbackReceipt{
 		Schema: "model-variant-serving-rollback/v1", PolicyPath: plan.PolicyPath, BackupPath: plan.BackupPath,
-		RestoredSHA: plan.BeforeSHA256, RolledBackAt: now.UTC(),
+		RestoredSHA: plan.BeforeSHA256, Companions: receipts, RolledBackAt: now.UTC(),
 	}, nil
 }
 
@@ -409,6 +438,19 @@ func validatePlan(plan Plan) error {
 		if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 			return errors.New("serving plan paths must be canonical absolute paths")
 		}
+	}
+	seen := map[string]bool{}
+	for _, companion := range plan.Companions {
+		if err := companion.validate(); err != nil {
+			return fmt.Errorf("serving companion: %w", err)
+		}
+		if companion.Path == plan.PolicyPath {
+			return errors.New("a serving companion cannot be the primary policy path")
+		}
+		if seen[companion.Path] {
+			return fmt.Errorf("serving companion path %s is duplicated", companion.Path)
+		}
+		seen[companion.Path] = true
 	}
 	return nil
 }

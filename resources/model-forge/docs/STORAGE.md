@@ -19,6 +19,7 @@ the standard resource root (`$RESOURCE_DATA_DIR`, default
 | `leases` | `state` | no | Active capacity/disk leases used by admission |
 | `workers` | `state` | no | Shared-root worker registrations |
 | `assignments` | `state` | no | Job-to-worker assignments |
+| `transfer` | `data` | no | Content-addressed worker uploads and result manifests |
 | `work` | `state` | yes | Plan inputs, dataset source rows, suites, logs, smoke output |
 | `models` | `cache` | yes | Local base-model **input** cache for qualification/evaluation |
 | `toolchain` | `cache` | yes | Pinned Python venv and HF→GGUF converter source |
@@ -35,6 +36,8 @@ A plan's output must be inside a declared disk path. For new runs:
 - adapters and merged models: `<data>/artifacts/<job-id>/...`
 - datasets: `<data>/datasets/<dataset-id>/`
 - transient plan inputs, suites, and logs: `<data>/work/<run-id>/`
+- remote worker inputs and materialized plans: `<data>/work/remote/<job-id>/`
+- remote worker uploads and result manifests: `<data>/transfer/{blobs,results}/`
 - base-model inputs: `<data>/models/<model-name>/`
 
 `examples/measured-lora.sh` follows this layout. `examples/walkthrough.sh`
@@ -58,7 +61,9 @@ resource-model-forge storage prune --confirm
 
 `storage prune --confirm` writes `artifacts/storage-prune-receipt.json` with the
 deleted paths and byte count. It does not touch `modules`/`toolchain` caches,
-promoted variants, or the qualification evidence bundle.
+promoted variants, the qualification evidence bundle, or the `transfer` store.
+A collected transfer artifact is retained under `artifacts/`; the transfer blob
+is then safe to delete manually.
 
 The declared budgets and `max_age` values are the contract for Storage Manager
 and the resource's own hygiene. Entries marked `regenerable: true` are safe to
@@ -92,12 +97,20 @@ root:
 
 Those symlinks are pointers only. The bytes are all under the declared resource
 root. The qualification bundle is about **3.0 GiB**; the base-model cache is
-about **2.9 GiB**; the toolchain is about **0.6 GiB**; the qualified F16 export
-and its serving receipts are about **2.9 GiB** under `artifacts/`. The current
-total is **9.4 GiB** with no undeclared top-level paths. The earlier unmanaged
-workspace was 37 GiB.
+about **2.9 GiB**; the toolchain is about **0.7 GiB** (including the pinned
+llama.cpp quantizer release); the qualified F16 and Q4_K_M exports, the
+measured adapters, and their receipts are about **4.0 GiB** under `artifacts/`.
+The current total is **10.5 GiB** with no undeclared top-level paths. The earlier
+unmanaged workspace was 37 GiB.
 
 A qualified export is a durable artifact, not an intermediate. Duplicate
-exports, `*.merged` staging directories, and failed export outputs are removed
-after their receipts are copied to `qualification/measured-v1/evidence/receipts`
-and a prune receipt is written.
+exports, `*.merged` staging directories, failed export outputs, and temporary
+distributed-worker demo artifacts are removed after their receipts are copied to
+`qualification/measured-v1/evidence/` and a prune receipt is written. Adapter
+training leaves resumable optimizer state under `adapter/.checkpoints`; the
+artifact pin excludes dot-directories, so that state is removed after the run and
+recorded in `artifacts/checkpoint-prune-receipt.json` (1.4 GiB reclaimed in the
+measured run). The
+toolchain's `llama.cpp-b12224/build/bin` is a regenerable binary release copied
+from the pinned llama.cpp artifact so the quantizer is self-contained under the
+managed root.

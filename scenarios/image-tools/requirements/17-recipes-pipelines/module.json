@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P1-004",
       "title": "Recipes \u0026 Pipelines",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "feature",
       "description": "Save/name/replay multi-step op graphs where the UI op-stack and CLI pipeline are one representation; ComfyUI-style chaining without ComfyUI required.",

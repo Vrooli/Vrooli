@@ -113,14 +113,28 @@ never flip Ready):
 
 1. Prove the kind×architecture on a GPU host via the matching `make gpu-e2e-*`
    target (see [`../internal/TESTING.md`](../internal/TESTING.md)).
-2. The operator flips `ready: true` for that adapter in
+2. The operator records the execution proof and an attestation:
+   `image-tools adapters attest-readiness --proof proof.json --operator <name>`.
+   This writes evidence; it does not touch the seed.
+3. The operator flips `ready: true` for that adapter in
    `adapters.seed.json` and pins the repo revision (ControlNets).
-3. The operator stamps `last_validated_at` on the matching `type: manual`
+4. The operator verifies the flip:
+   `image-tools adapters verify-readiness --seed ... --adapter ... --attestation ...`,
+   then `adapters readiness-report` checks every model-forge-derived ready
+   adapter has a valid attestation.
+5. The operator stamps `last_validated_at` on the matching `type: manual`
    validation in the requirement module, then re-runs the target as the
    durable regression guard.
 
 Until then, a request that names the adapter is rejected with the adapter's
 `pending` reason.
+
+The proof schema is `image-tools.adapter-execution-proof/v1`. It records the
+adapter id, architecture, command, host, exit code, output path, output size and
+SHA-256, timestamp, and operator. The attestation schema is
+`image-tools.adapter-readiness-attestation/v1`; it binds the proof bytes and the
+output digest. Verification fails closed if the proof, output, adapter id,
+architecture, or seed flip does not agree.
 
 ## Scale range + consent weight
 
@@ -195,6 +209,7 @@ compatibility:
 | `image-tools adapters remove <id>` | Remove installed weights. |
 | `image-tools adapters inspect <source>` | Dry-run preview of an import source: inferred kind + architecture (with confidence + evidence), license, size, proposed id. Installs nothing. |
 | `image-tools adapters import <source> [--kind …] [--architecture …] [--preprocessor …] [--id …] [--name …] [--attest-commercial-rights]` | Register + install a custom adapter from an HF repo / URL / local path. |
+| `image-tools adapters import-bundle <path> [--attest-commercial-rights] [--wait] [--receipt <path>] [--json]` | Verify a Model Forge image-adapter handoff (schema, rights, architecture, artifact digest, no-vaporware) and import it with an owner receipt. |
 | `image-tools adapters doctor` | Catalog integrity check — enabled adapters must declare a concrete fetch strategy (assets / repo / local_path); exits non-zero on findings. |
 
 An imported adapter follows the same provenance + commercial-rights discipline

@@ -234,14 +234,36 @@ the host toolchain receipt next to the artifact.
 
 ## Worker placement
 
-`packages/modelvariant/worker` is a shared-root placement primitive, not a
-distributed consensus system. Workers register with a TTL, jobs are dispatched
-to a worker, and `jobs run --worker` must claim the active assignment before it
-touches the plan. Expired workers, expired assignments, wrong workers, and
-released assignments are refused. The studio projects workers and assignments
-with liveness and release controls. The data root and clocks must be coherent
-across hosts; multi-host scheduling semantics beyond placement remain owner
-work.
+`packages/modelvariant/worker` owns placement in two forms. The original form is
+a shared-root ledger: workers register with a TTL, jobs are dispatched to a
+worker, and `jobs run --worker` must claim the active assignment before it
+touches the plan. The transport form adds an authenticated HTTP coordinator
+(`workers serve`), capability scheduling (`workers schedule`), and a remote agent
+(`workers join`) that heartbeats, claims, executes, and releases. Scheduling
+matches required labels, GPU floor, platform, and an optional pinned worker, then
+prefers the least-loaded match. Expired workers, expired assignments, wrong
+workers, and released assignments are refused.
+
+`workers join --remote` goes one step further: it fetches the plan, materializes
+every pinned input into the worker's own root by digest, provisions pinned tool
+executables from the coordinator blob store when the host has no matching
+toolchain, rewrites input, output, and disk paths, recomputes the local plan
+digest, sets the engine tool environment from the materialized pins, runs the
+job, uploads the artifact to the coordinator's content-addressed `transfer/blobs`
+store, and posts a result manifest. `workers collect` verifies and copies the artifact into the
+coordinator root and marks the result collected. The source and local plan digests differ only because paths
+changed; `work/remote/<job>/materialization.json` records both.
+
+This is not a distributed consensus system. The transport removes the shared
+coordination directory, the shared artifact directory, and (for pinned tools)
+the shared toolchain path. A training worker still needs the Python/engine
+runtime; partitioned coordinator behavior and multi-job concurrency per GPU
+worker remain owner work.
+
+Serving plans can also carry **companions** — owner files that must change with
+the policy. The Ollama acceleration claim step is the first companion: plan,
+verify, apply, and rollback all treat the policy and `resource.json` as one unit
+with a before digest on each file.
 
 ## Progress and serving verification
 

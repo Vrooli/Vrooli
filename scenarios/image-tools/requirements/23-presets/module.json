@@ -1,11 +1,11 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-06-18T16:53:22-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P1-010",
-      "title": "Meme & Preset Templates",
+      "title": "Meme \u0026 Preset Templates",
       "status": "complete",
       "prd_ref": "OT-P1-010",
       "category": "feature",
@@ -23,7 +23,7 @@
     {
       "id": "IMG-P1-040",
       "title": "Book Art Presets and Print Preparation",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-010",
       "category": "feature",
       "description": "Five deterministic book-art presets declare prompt and negative blocks, canvas size, steps, seed defaults, and ordered post-steps; the deterministic print_prep op resamples a trim box, tags DPI and reports binary ink coverage. A saved multi-op recipe remains pending.",

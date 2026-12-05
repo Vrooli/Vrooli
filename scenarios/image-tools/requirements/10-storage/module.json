@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P0-010",
       "title": "Persistent Storage \u0026 Output Ownership",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-010",
       "category": "core",
       "description": "Image binaries stored via api-core storage/blobstore (outside repo) by default; save location overridable per request; outputs user-owned (copy/move/delete anywhere).",

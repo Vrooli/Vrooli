@@ -65,3 +65,11 @@ func TestZipSymlinkEscapingTheTreeIsRefused(t *testing.T) {
 		t.Fatalf("err = %v, want an ArchiveError", err)
 	}
 }
+
+func TestBoundedZipCanRejectAllLinkEntries(t *testing.T) {
+	_, err := ExtractArchiveBounded(writeZipWithSymlink(t, "libllama.0.0.1.dylib"), "zip", t.TempDir(), ExtractOptions{RejectLinks: true})
+	var archiveErr *ArchiveError
+	if !errors.As(err, &archiveErr) || archiveErr.Violation != ViolationUnsupportedEntry {
+		t.Fatalf("link rejection = %v, want unsupported entry", err)
+	}
+}

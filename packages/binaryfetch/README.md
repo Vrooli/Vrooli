@@ -34,6 +34,19 @@ Managed composed URL archives carry exact `download_bytes` and positive
 `max_expanded_bytes`/`max_entries` on each compose step. The shared capacity
 planner sums those per-step ceilings and reserves
 `3 * (sum(download_bytes) + sum(max_expanded_bytes)) + 1 MiB`. `FetchTree`
-enforces the same exact download and extraction limits. Composed Python-wheel
-and local-copy steps remain unsupported by managed capacity admission until
-their owners can enforce an equivalent write ceiling.
+enforces the same exact download and extraction limits. A managed
+`python-wheels` step may participate only when it provides a non-empty exact
+wheel catalog (`wheels`) whose HTTPS URL, SHA-256, compressed-byte ceiling,
+expanded-byte ceiling and entry ceiling are enforced per wheel. Cataloged
+wheels are extracted as ZIP archives with link entries rejected; their hashes
+must also occur in the declared lockfile. Index-driven resolution is never
+used for an admitted catalog. A local file-copy step may participate only with
+`max_expanded_bytes` and `max_entries: 1`; the executor rejects symlink paths,
+non-regular files, oversized input and destination collisions. Other local or
+wheel steps remain excluded from managed capacity admission.
+
+For Python runtime compositions, the wheel catalog is immutable managed input,
+not a hint to an index resolver. Regenerate it whenever the lock changes, for
+the target interpreter and platform; review each URL, lock-associated digest,
+compressed size, expanded size and entry count together. `module_only` must be
+explicit when script and data installation schemes are intentionally omitted.

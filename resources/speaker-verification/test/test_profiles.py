@@ -52,6 +52,16 @@ class InferenceAdmissionTest(unittest.IsolatedAsyncioTestCase):
 
         await asyncio.wait_for(wait(), timeout=2)
 
+    def test_info_reports_effective_silero_threshold(self):
+        with patch.object(
+            server,
+            "_get_vad",
+            return_value=SimpleNamespace(name="silero", threshold=0.25),
+        ):
+            payload = server.info()
+        self.assertEqual(payload["vad"], "silero")
+        self.assertEqual(payload["vad_threshold"], 0.25)
+
     async def test_shared_queue_limit_and_abandoned_waiters_keep_single_worker(self):
         queue = server._InferenceQueue(5)
         entered = threading.Event()

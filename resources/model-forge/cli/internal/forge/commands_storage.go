@@ -26,6 +26,7 @@ var declaredStorageEntries = []storageEntry{
 	{Name: "leases", Subpath: "leases", Class: "state", Regenerable: false},
 	{Name: "workers", Subpath: "workers", Class: "state", Regenerable: false},
 	{Name: "assignments", Subpath: "assignments", Class: "state", Regenerable: false},
+	{Name: "transfer", Subpath: "transfer", Class: "data", Regenerable: false},
 	{Name: "work", Subpath: "work", Class: "state", Regenerable: true},
 	{Name: "models", Subpath: "models", Class: "cache", Regenerable: true},
 	{Name: "toolchain", Subpath: "toolchain", Class: "cache", Regenerable: true},

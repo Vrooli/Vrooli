@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-BYO-001",
       "title": "Self-serve bring-your-own model import",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "Functional Requirements \u003e Bring-Your-Own Model Import",
       "category": "feature.import",
       "description": "A guided import flow (inspect → confirm → install) over CLI + RPC + UI accepts a Hugging Face repo id (gold path), direct URL, or local path; auto-detects single-file vs diffusers-repo layout (routed to Assets[] vs Repo); fetches metadata and infers the architecture (returning confidence + evidence) for the user to confirm; reads license / NSFW; installs via the shared internal/fetch spine with a pinned checksum; and registers add-only at local tier with a user-imported provenance label. Public/BYOK serving of an unverified-license import is refused unless commercial rights are attested (D4). The imported model immediately offers its native + proven-derived ops.",

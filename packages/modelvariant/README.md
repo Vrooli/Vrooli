@@ -32,6 +32,7 @@ Several subpackages own the surrounding work:
 | `variantcatalog` | promotion index, current-per-role tracking, rollback receipts, serving projection |
 | `serving` | owner-specific policy planning (llama.cpp, Ollama, AI Gateway), artifact/inventory verification, CAS apply, and rollback |
 | `studio` | read-only operator report over jobs, experiments, variants, serving plans, and pending repairs |
+| `worker` | shared-root placement plus an authenticated HTTP coordinator, capability scheduler, remote agent, content-addressed blob exchange, and separate-root plan materialization |
 
 `Qualify` adds a platform/GPU/toolchain preflight with typed issue codes. The
 package owns no model runtime, trainer, downloader, credential, or serving route.
@@ -73,6 +74,20 @@ rights or tool pins.
 - **Files are verified before execution.** `VerifyPlanFiles(plan, false)` checks
   existence and byte length; `true` also rehashes large inputs. Rights receipts
   are always rehashed because they are small evidence files.
+- **Coordination and data are separate.** The worker transport removes the need
+  for a shared coordination directory: a coordinator schedules over HTTP and an
+  agent claims the lease. `workers join --remote` also removes the shared data
+  root: it fetches the plan and pinned inputs by digest, materializes a local
+  plan with rewritten paths, runs the job, uploads the artifact to the
+  coordinator's blob store, and posts a result manifest. The content digests are
+  unchanged; only paths differ. A worker still needs the pinned toolchain
+  executables on its own host.
+- **Finite suites need case budgets.** `guardrail_cases` counts the cases where
+  a candidate crossed a binary guardrail that the base did not. A 2% rate
+  threshold on a 24-case suite is stricter than one case and is not meaningful.
+- **Improvement is not adoption.** `evaluation.min_primary` is an absolute floor
+  on the primary metric. It lets a gate reject a candidate that improved but is
+  still below the role contract, instead of promoting it on delta alone.
 
 ## Tests
 

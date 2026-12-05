@@ -160,6 +160,7 @@ class SileroVADFakeBackendTest(unittest.TestCase):
     def setUp(self):
         # Inject a fake silero_vad module so SileroVAD._load picks it up.
         self._injected = "silero_vad" not in sys.modules
+        self.thresholds = []
         fake = types.ModuleType("silero_vad")
 
         class _FakeModel:
@@ -167,6 +168,7 @@ class SileroVADFakeBackendTest(unittest.TestCase):
                 return self
 
         def fake_get_speech_timestamps(audio, _model, **_kwargs):
+            self.thresholds.append(_kwargs["threshold"])
             # Pretend the middle third of the clip is voiced.
             n = int(audio.numel())
             if n == 0:
@@ -197,6 +199,17 @@ class SileroVADFakeBackendTest(unittest.TestCase):
         self.assertEqual(voiced.size(0), 1)
         # Fake VAD claims middle third -> ~1.0s voiced
         self.assertAlmostEqual(secs, 1.0, delta=0.05)
+        self.assertEqual(self.thresholds, [vad.DEFAULT_SILERO_THRESHOLD])
+
+    def test_explicit_threshold_is_used(self):
+        det = vad.SileroVAD(threshold=0.4)
+        clip = torch.zeros(1, 16000)
+        det.trim(clip, 16000)
+        self.assertEqual(self.thresholds, [0.4])
+
+    def test_threshold_outside_probability_range_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            vad.SileroVAD(threshold=1.1)
 
     def test_empty_clip_yields_nothing(self):
         det = vad.SileroVAD()

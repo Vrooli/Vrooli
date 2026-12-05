@@ -122,6 +122,8 @@ resource-model-forge variants serve-plan --role code.local --target llama-cpp --
 resource-model-forge variants serve-plan --role code.local --target ollama --policy /path/to/resources/ollama/model-policy.json --model-id model-forge/code-local:lora-7 --out /path/to/serving-plan
 resource-model-forge variants serve-plan --role code.local --target ai-gateway --policy /path/to/inference-role-catalog.json --gateway-role chat.default --provider ollama --resource-role code.local --resource-policy /path/to/resources/ollama/model-policy.json --out /path/to/serving-plan
 resource-model-forge variants serve-plan --role chat.local.model-forge --target ollama --policy /path/to/resources/ollama/model-policy.json --model-id model-forge-code-local:ablit-s05-f16f --base-model qwen3:1.7b --family qwen2 --capabilities generate,chat --required-capabilities generate,chat --classification behavioral_restrictions --obligations "Retain base notices; Retain dataset lineage" --create-role --out /path/to/serving-plan
+# Keep the Ollama acceleration claim step in sync with the policy
+resource-model-forge variants serve-plan --role chat.local.model-forge-q4 --target ollama --policy /path/to/resources/ollama/model-policy.json --resource-manifest /path/to/resources/ollama/resource.json --sync-acceleration --vram-gb 2 --model-id model-forge-code-local:ablit-s05-q4k --create-role --out /path/to/serving-plan
 resource-model-forge variants serve-verify --plan /path/to/serving-plan/serving-plan.json
 resource-model-forge variants serve-apply --plan /path/to/serving-plan/serving-plan.json
 resource-model-forge variants serve-rollback --plan /path/to/serving-plan/serving-plan.json
@@ -130,6 +132,14 @@ resource-model-forge variants serve-rollback --plan /path/to/serving-plan/servin
 resource-model-forge jobs evaluate --id job-export-s05-f16f \
   --result /path/to/eval.json \
   --fidelity /path/to/export-fidelity.json --promote
+# Quantized artifacts are checked against their immediate F16 source.
+"$RESOURCE_DATA_DIR/toolchain/venv/bin/verify-gguf" \
+  --source /path/to/source-f16.gguf --gguf /path/to/model-q4.gguf \
+  --out /path/to/export-fidelity.json --allow-quantized
+# High-quality commit-subject dataset (imperative, non-progress subjects only)
+python resources/model-forge/tools/build_commit_dataset.py --repo . \
+  --out "$RESOURCE_DATA_DIR/work/commit-quality-rows.jsonl" \
+  --limit 20000 --max-per-area 400 --max-per-verb 120 --imperative-only
 # Text adapter inspection and target-specific materialization
 resource-model-forge adapters list
 resource-model-forge adapters check --id job-1 --target ollama
@@ -143,6 +153,25 @@ resource-model-forge workers register --id gpu-1 --platform linux/amd64 --gpu-co
 resource-model-forge workers dispatch --job job-1 --worker gpu-1
 resource-model-forge workers assignments
 resource-model-forge workers release --job job-1
+# HTTP coordinator + remote agent + capability scheduling
+resource-model-forge workers serve --addr 127.0.0.1:18099 --token "$TOKEN"
+resource-model-forge workers schedule --job job-1 \
+  --coordinator http://127.0.0.1:18099 --token "$TOKEN" \
+  --require-label linux --require-label model-forge --min-gpu 1
+resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
+  --token "$TOKEN" --id gpu-1 --label linux --label model-forge \
+  --gpu-count 1 --once --admit --allow-reclaim
+# A worker with its own data root: fetch plan/inputs by digest, then return the artifact
+resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
+  --token "$TOKEN" --id gpu-2 --label linux --label model-forge \
+  --remote --once --root /path/to/worker-root
+resource-model-forge workers publish-tools --job job-1 --root /path/to/coordinator-root
+resource-model-forge workers result --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN"
+resource-model-forge workers collect --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN" \
+  --root /path/to/coordinator-root --out /path/to/coordinator-root/collected/job-1
+
+# Two-root transport demo (fake copy engine, real HTTP/digest transfer)
+bash resources/model-forge/examples/remote-worker-demo.sh
 
 # Preflight a recipe's platform, GPU, and pinned toolchain
 resource-model-forge engines qualify --recipe lora-sft

@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P1-013",
       "title": "Smart-Select -\u003e Classify -\u003e Contextual Edit",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-013",
       "category": "feature",
       "description": "A built-in region-grow segment op + heuristic region classification feed a canvas selection tool that snaps to a region's silhouette, classifies the selected region, and offers a context-specific edit menu that compiles to an inpaint / object_removal / instruction-edit {mask + prompt}. A model-backed SAM path (mobilesam/sam-2.1/hq-sam, seeded) is the documented accuracy upgrade. Keyboard and file-upload fallbacks (auto-select + X/Y coordinate inputs) are preserved so no operation is pointer-only.",

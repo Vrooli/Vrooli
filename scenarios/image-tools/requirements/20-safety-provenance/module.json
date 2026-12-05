@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P1-007",
       "title": "Safety \u0026 Provenance",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-007",
       "category": "feature",
       "description": "C2PA content-credential signing of AI output (opt-in, off by default); BYOK cost tracking surfaces an estimate before any cloud op.",

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+// provider-free-exception: one case proves SensitiveImage's safe fallback when
+// no SettingsProvider is mounted; renderWithProviders always mounts one.
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 

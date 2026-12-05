@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "last_validated_at": "2026-12-05T14:27:13-05:00"
   },
   "requirements": [
     {
       "id": "IMG-P0-001",
       "title": "Deterministic Editor Ops",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-001",
       "category": "core",
       "description": "All deterministic editing ops (resize, crop, rotate/flip/straighten/deskew, format convert, compress/optimize incl. target file size, adjustments, filters/effects, canvas, composite/overlay, thumbnail, metadata) run zero-download and instant from the CLI with no UI and no ComfyUI.",

@@ -174,6 +174,14 @@ func newTestServerWithStore(t *testing.T, installed bool) (*mux.Router, *fakeSub
 	if err := backendReg.Register(&fakeProvider{name: def.Backend, ops: []string{"text_to_image", "edit_instruct"}}); err != nil {
 		t.Fatalf("register provider: %v", err)
 	}
+	// edit_instruct has its own default model/backend; register that provider
+	// too so the fixture matches the registry rather than assuming one backend
+	// owns every generation operation.
+	if editDef, ok := registry.DefaultFor("edit_instruct"); ok && editDef.Backend != def.Backend {
+		if err := backendReg.Register(&fakeProvider{name: editDef.Backend, ops: []string{"edit_instruct"}}); err != nil {
+			t.Fatalf("register edit provider: %v", err)
+		}
+	}
 	if err := backendReg.Register(&fakeProvider{name: "onnxruntime", ops: []string{"segment"}}); err != nil {
 		t.Fatal(err)
 	}

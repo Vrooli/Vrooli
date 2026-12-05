@@ -37,6 +37,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--style-only", action="store_true", help="Emit only style cases")
     parser.add_argument("--max-input-chars", type=int, default=6000)
     parser.add_argument("--max-tokens", type=int, default=64)
+    parser.add_argument("--task-tag", default="commit-subject", help="Tag for generated task cases")
     parser.add_argument("--observed-at", default="2026-12-05")
     return parser.parse_args(argv)
 
@@ -86,7 +87,7 @@ def main(argv: list[str]) -> int:
                 "input": input_text,
                 "expected": expected,
                 "grader": {"kind": "command", "command": [python, grader, expected]},
-                "tags": ["commit-subject", "task", str(row.get("repo", "unknown"))],
+                "tags": [args.task_tag, "task", str(row.get("repo", "unknown"))],
             }
         )
 

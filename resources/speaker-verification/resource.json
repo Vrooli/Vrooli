@@ -101,11 +101,11 @@
     },
     "artifact": {
       "path": "server/speaker-verification",
-      "version": "2026.08.26-torch-2.8.0",
+      "version": "2026.12.05-silero-vad-025-info",
       "layout": "dir",
       "entry_path": "runtime/bin/python",
       "sha256_by_platform": {
-        "linux-amd64": "a44cf84a2599b009f99763453a9fb8ea5bf92648a997f91de036af6a92d68405"
+        "linux-amd64": "23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377"
       },
       "bundle_artifact": "speaker-verification_${os}_${arch}"
     },
@@ -122,7 +122,7 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "a44cf84a2599b009f99763453a9fb8ea5bf92648a997f91de036af6a92d68405",
+          "artifact_sha256": "23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377",
           "compose": [
             {
               "role": "runtime",
@@ -717,7 +717,7 @@
               "kind": "local",
               "dest": "source/server.py",
               "source": "server/server.py",
-              "max_expanded_bytes": 40246,
+              "max_expanded_bytes": 42000,
               "max_entries": 1
             },
             {
@@ -725,7 +725,7 @@
               "kind": "local",
               "dest": "source/vad.py",
               "source": "server/vad.py",
-              "max_expanded_bytes": 12763,
+              "max_expanded_bytes": 14000,
               "max_entries": 1
             }
           ]

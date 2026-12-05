@@ -315,6 +315,33 @@ resource-model-forge datasets pin --file dataset.json --split train
 resource-model-forge datasets scan --json raw/rows.jsonl
 ```
 
+## Task-quality commit datasets
+
+A commit-subject dataset is only as meaningful as its labels. The repository's
+history contains many low-information `area pN` subjects; training and grading
+against those measures the ability to imitate a placeholder, not to write a
+useful subject.
+
+`build_commit_dataset.py --imperative-only` keeps subjects that:
+
+- start with a known imperative verb (`add`, `fix`, `improve`, `harden`,
+  `refactor`, `remove`, `document`, `test`, and similar);
+- are 10–100 characters;
+- do not contain a `pN` progress suffix.
+
+The build is still grouped by top-level area so a held-out area never appears in
+training. The measured `vrooli-commit-quality` dataset used 524 rows across 79
+areas, with 433 train and 91 held-out rows. `--max-per-verb` prevents one verb
+from dominating the split.
+
+`--classification` turns the same rows into a closed-vocabulary task: the
+response becomes one of `add`, `fix`, `update`, `refactor`, or `remove`, and the
+prompt asks for exactly one label. `--max-per-label` keeps the class balance from
+collapsing into `update`. The measured `vrooli-commit-type` dataset used 340
+rows, 303 train / 37 held-out, with labels capped at 120. This is a useful
+classifier target, but the label derives from the author's verb choice, so even a
+good adapter has a subjective ceiling.
+
 ## Limits and non-goals
 
 - A single source file is capped at 2 GiB.

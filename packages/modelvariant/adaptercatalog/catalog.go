@@ -551,6 +551,9 @@ func baseDigest(plan modelvariant.Plan) string {
 	if plan.BaseRuntimeIdentity != nil && plan.BaseRuntimeIdentity.ArtifactSHA != "" {
 		return plan.BaseRuntimeIdentity.ArtifactSHA
 	}
+	if digest := plan.BaseWeightsSHA(); digest != "" {
+		return digest
+	}
 	return plan.PrimaryInputSHA()
 }
 

@@ -51,6 +51,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--case-manifest-sha", required=True)
     parser.add_argument("--primary-metric", default="pass_rate")
     parser.add_argument("--min-delta", type=float, default=0.02)
+    parser.add_argument("--min-primary", type=float, default=0.0, help="Absolute production floor for the primary metric")
     parser.add_argument("--guardrails", default="{}", help="JSON object of metric -> allowed regression")
     parser.add_argument("--guardrail-cases", default="{}", help="JSON object of absolute per-metric case budgets")
     parser.add_argument("--tolerance", type=float, default=0.0, help="Allowed non-inferiority regression (preservation recipes)")
@@ -147,6 +148,7 @@ def main(argv: list[str]) -> int:
             "grader_revision": suite["grader_revision"],
             "primary_metric": args.primary_metric,
             "min_delta": args.min_delta,
+            "min_primary": args.min_primary,
             "tolerance": args.tolerance,
             "require_fidelity": args.require_fidelity,
             "guardrails": guardrails,
