@@ -1,0 +1,34 @@
+{
+  "principals": [
+    {
+      "name": "vrooli-mail-binding-resolver",
+      "resource": "integration-hub",
+      "audience": "scenario-authenticator:integration-hub",
+      "scopes": [
+        "integration-hub:mail.binding.resolve"
+      ]
+    },
+    {
+      "name": "vrooli-mail-gmail-reader",
+      "resource": "integration-hub",
+      "audience": "scenario-authenticator:integration-hub",
+      "scopes": [
+        "integration-hub:mail.read"
+      ]
+    },
+    {
+      "name": "vrooli-mail-gmail-sender",
+      "resource": "integration-hub",
+      "audience": "scenario-authenticator:integration-hub",
+      "scopes": ["integration-hub:mail.send"]
+    },
+    {
+      "name": "vrooli-mail-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": [
+        "notification-hub:send"
+      ]
+    }
+  ]
+}

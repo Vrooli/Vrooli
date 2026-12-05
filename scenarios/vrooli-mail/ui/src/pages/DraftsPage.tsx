@@ -1,0 +1,108 @@
+import { create } from "@bufbuild/protobuf";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Link, UNSAFE_DataRouterContext, useBlocker } from "react-router-dom";
+import { DraftContentSchema, type Draft, type DraftCursor } from "@vrooli/proto-types/vrooli-mail/v1/drafts/drafts_pb";
+import type { Account } from "@vrooli/proto-types/vrooli-mail/v1/accounts/accounts_pb";
+import { accountsClient, draftsClient } from "../api/drafts";
+import { ReviewRequestPanel } from "./ReviewRequestPanel";
+import { AttachmentPreview, useAttachmentPreview } from "./attachmentPreview";
+import { strings } from "../consts/strings";
+import { useTranslation } from "../i18n";
+import "./drafts.css";
+
+type Fields = { sender: string; to: string; cc: string; bcc: string; subject: string; textBody: string; htmlBody: string };
+const empty: Fields = { sender: "", to: "", cc: "", bcc: "", subject: "", textBody: "", htmlBody: "" };
+const lines = (value: string) => value.split("\n").map((x) => x.trim()).filter(Boolean);
+function fields(draft: Draft): Fields { const c = draft.content; return { sender: c?.sender ?? "", to: c?.to.join("\n") ?? "", cc: c?.cc.join("\n") ?? "", bcc: c?.bcc.join("\n") ?? "", subject: c?.subject ?? "", textBody: c?.textBody ?? "", htmlBody: c?.htmlBody ?? "" }; }
+
+function NavigationGuard({ dirty, busy }: { dirty: boolean; busy: boolean }) {
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (busy) { blocker.reset(); return; }
+    if (window.confirm("Discard unsaved edits? The last saved version will remain.")) blocker.proceed();
+    else blocker.reset();
+  }, [blocker, busy]);
+  return null;
+}
+
+export function DraftsPage() {
+  const { t } = useTranslation();
+  const dataRouter = useContext(UNSAFE_DataRouterContext);
+  const [accounts, setAccounts] = useState<Account[]>([]); const [account, setAccount] = useState("");
+  const [accountNotice, setAccountNotice] = useState("");
+  const [assignment, setAssignment] = useState("");
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
+  const [items, setItems] = useState<Draft[]>([]); const [cursor, setCursor] = useState<DraftCursor>();
+  const [selected, setSelected] = useState<Draft>(); const [comparison, setComparison] = useState<Draft>(); const [form, setForm] = useState<Fields>(empty);
+  const [refs, setRefs] = useState<string[]>([]);
+  const attachmentPreview = useAttachmentPreview(account, refs);
+  const [dirty, setDirty] = useState(false); const [saveFailed, setSaveFailed] = useState(false); const saveInFlight = useRef(false); const [busy, setBusy] = useState(false); const [includeDiscarded, setIncludeDiscarded] = useState(false);
+  const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const refresh = useCallback(async (scope: string, include: boolean) => { try { const result = await draftsClient.listDrafts({ accountId: scope, includeDiscarded: include }); setItems(result.drafts); setCursor(result.next); setListState("ready"); } catch (error) { setListState("error"); throw error; } }, []);
+  useEffect(() => { let active = true; accountsClient.listAccounts({}).then((r) => { if (active) { setAccounts(r.accounts); setAccountNotice(r.incomplete ? "Some mailboxes are unavailable. The list may be incomplete." : ""); } }).catch(() => { if (active) setAccountNotice("Accounts could not be loaded. Unassigned drafts are still available if you are signed in."); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; setListState("loading"); draftsClient.listDrafts({ accountId: account, includeDiscarded }).then((r) => { if (active) { setItems(r.drafts); setCursor(r.next); setListState("ready"); setError(""); } }).catch(() => { if (active) { setItems([]); setListState("error"); setError("Drafts could not be loaded. Check your access and try again."); } }); return () => { active = false; }; }, [account, includeDiscarded]);
+  useEffect(() => { const warn = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ""; } }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [dirty]);
+  useEffect(() => { if (dataRouter) return; const guard = (event: MouseEvent) => { if (!dirty || !(event.target instanceof Element)) return; const link = event.target.closest("a[href]"); if (link && !window.confirm("Discard unsaved edits? The last saved version will remain.")) { event.preventDefault(); event.stopPropagation(); } }; document.addEventListener("click", guard, true); return () => document.removeEventListener("click", guard, true); }, [dirty, dataRouter]);
+  const canLeave = () => !dirty || window.confirm("Discard unsaved edits? The last saved version will remain.");
+  const run = async (action: () => Promise<void>) => { setBusy(true); setError(""); setNotice(""); try { await action(); } catch { setError("The operation could not be completed. Your current edits are still here; check access or reload the saved version."); } finally { setBusy(false); } };
+  const open = (draft: Draft) => { if (!canLeave()) return; setSelected(draft); setRefs(draft.content?.attachmentRefs ?? []); setComparison(undefined); setSaveFailed(false); setForm(fields(draft)); setAssignment(""); setDirty(false); };
+  const createDraft = () => { if (!canLeave()) return; void run(async () => { const result = await draftsClient.createDraft({ accountId: account, id: crypto.randomUUID(), content: create(DraftContentSchema) }); if (!result.draft) throw new Error("missing draft"); setSelected(result.draft); setRefs(result.draft.content?.attachmentRefs ?? []); setForm(fields(result.draft)); setAssignment(""); setDirty(false); await refresh(account, includeDiscarded); }); };
+  const save = useCallback(async (replacement?: Draft) => {
+    const base = replacement ?? selected;
+    if (!base || !dirty || busy || saveInFlight.current) return;
+    saveInFlight.current = true; setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await draftsClient.saveDraft({ accountId: account, id: base.id, revision: base.revision, content: create(DraftContentSchema, { sender: form.sender, to: lines(form.to), cc: lines(form.cc), bcc: lines(form.bcc), subject: form.subject, textBody: form.textBody, htmlBody: form.htmlBody, attachmentRefs: refs }) });
+      if (!result.draft || result.draft.id !== base.id || result.draft.accountId !== account || result.draft.revision <= base.revision) throw new Error("invalid save receipt");
+      setSelected(result.draft); setComparison(undefined); setForm(fields(result.draft)); setDirty(false); setSaveFailed(false); setNotice("Saved locally.");
+      try { await refresh(account, includeDiscarded); } catch { setError("Draft saved, but the draft list could not be refreshed."); }
+    } catch {
+      setSaveFailed(true); setError("The draft could not be saved. Your current edits are still here; check access or reload the saved version.");
+    } finally { saveInFlight.current = false; setBusy(false); }
+  }, [account, busy, dirty, form, refs, includeDiscarded, refresh, selected]);
+  useEffect(() => {
+    if (!dirty || busy || saveFailed || !selected || selected.discarded) return;
+    const timer = window.setTimeout(() => { void save(); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [busy, dirty, save, saveFailed, selected]);
+  const compare = () => { if (!selected) return; void run(async () => { const result = await draftsClient.getDraft({ accountId: account, id: selected.id }); if (!result.draft || result.draft.id !== selected.id || result.draft.accountId !== account) throw new Error("invalid comparison"); setComparison(result.draft); }); };
+  const useSaved = () => { if (!comparison || !window.confirm("Replace your unsaved edits with the saved version?")) return; setSelected(comparison); setRefs(comparison.content?.attachmentRefs ?? []); setForm(fields(comparison)); setComparison(undefined); setSaveFailed(false); setDirty(false); setError(""); setNotice("Loaded the saved version."); };
+  const replaceSaved = () => { if (!comparison || comparison.discarded || JSON.stringify(comparison.content?.attachmentRefs ?? []) !== JSON.stringify(selected?.content?.attachmentRefs ?? [])) return; if (window.confirm("Replace the saved version with your current edits?")) void save(comparison); };
+  const discard = () => { if (!selected || !canLeave()) return; void run(async () => { const result = await draftsClient.setDiscarded({ accountId: account, id: selected.id, revision: selected.revision, discarded: !selected.discarded }); if (!result.draft) throw new Error("missing draft"); setSelected(result.draft); setRefs(result.draft.content?.attachmentRefs ?? []); setForm(fields(result.draft)); setDirty(false); setNotice(result.draft.discarded ? "Moved to discarded drafts. You can restore it here." : "Draft restored."); await refresh(account, includeDiscarded); }); };
+  const assign = () => { if (!selected || !assignment || dirty || selected.discarded) return; void run(async () => { const target = assignment; const result = await draftsClient.assignDraft({ id: selected.id, revision: selected.revision, accountId: target }); if (!result.draft || result.draft.id !== selected.id || result.draft.accountId !== target) throw new Error("invalid draft assignment"); setItems([]); setCursor(undefined); setSelected(result.draft); setForm(fields(result.draft)); setAccount(target); setAssignment(""); setNotice("Draft assigned to the selected mailbox."); }); };
+  const update = (key: keyof Fields, value: string) => { setForm((old) => ({ ...old, [key]: value })); if (!comparison) setSaveFailed(false); setDirty(true); };
+  const upload = async (files: File[]) => {
+    if (!account || !selected || busy || selected.discarded || comparison || !attachmentPreview.items) return;
+    if (files.length + refs.length > 16 || attachmentPreview.items.reduce((sum, item) => sum + item.sizeBytes, 0n) + files.reduce((sum, file) => sum + BigInt(file.size), 0n) > 64n * 1024n * 1024n) { setError(t(strings.outgoingFiles.limit)); return; }
+    setBusy(true); setError("");
+    try {
+      for (const file of files) {
+        const result = await draftsClient.uploadAttachment({ accountId: account, filename: file.name, mediaType: file.type || "application/octet-stream", content: new Uint8Array(await file.arrayBuffer()) });
+        if (!result.ref) throw new Error("missing attachment reference");
+        setRefs((old) => [...old, result.ref]); setDirty(true); setSaveFailed(false);
+      }
+    } catch { setError(t(strings.outgoingFiles.uploadError)); }
+    finally { setBusy(false); }
+  };
+  return <section className="draft-workspace" aria-labelledby="drafts-title">
+    {dataRouter && <NavigationGuard dirty={dirty} busy={busy} />}
+    <header className="draft-heading"><div><p className="draft-eyebrow">Vrooli Mail · Compose</p><h1 id="drafts-title">Your drafts</h1><p>Keep your thoughts here until you’re ready to review them.</p></div><Link to="/">Back to overview</Link></header>
+    <div className="draft-notice">Drafts are saved locally in Vrooli Mail. Request review on a saved account draft when it is ready.</div>
+    {accountNotice && <p role="status" className="draft-feedback">{accountNotice}</p>}{notice && <p role="status" className="draft-feedback">{notice}</p>}{error && <p role="alert" className="draft-error">{error}</p>}
+    <div className="draft-layout"><aside className="draft-list" aria-label="Saved drafts">
+      <label>Mailbox<select value={account} disabled={busy} onChange={(e) => { if (!canLeave()) return; setAccount(e.target.value); setSelected(undefined); setRefs([]); setComparison(undefined); setAssignment(""); setDirty(false); }}><option value="">Unassigned</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.displayName || a.address || a.id}</option>)}</select></label>
+      <button type="button" className="draft-primary" disabled={busy || listState !== "ready"} onClick={createDraft}>New draft</button>
+      <label className="draft-check"><input type="checkbox" checked={includeDiscarded} disabled={busy} onChange={(e) => setIncludeDiscarded(e.target.checked)} /> Include discarded</label>
+      <div className="draft-items">{listState === "loading" ? <p className="draft-muted">Loading drafts…</p> : listState === "error" ? <p className="draft-muted">Draft list unavailable.</p> : items.length === 0 ? <p className="draft-muted">No drafts in this view.</p> : items.map((d) => <button type="button" key={d.id} className={selected?.id === d.id ? "draft-item active" : "draft-item"} onClick={() => open(d)} disabled={busy}><strong>{d.content?.subject || "(No subject)"}</strong><span>{d.discarded ? "Discarded · " : ""}{d.content?.to.join(", ") || "No recipients"}</span></button>)}</div>
+      {cursor && <button type="button" disabled={busy} onClick={() => void run(async () => { const next = await draftsClient.listDrafts({ accountId: account, includeDiscarded, cursor }); setItems((old) => [...old, ...next.drafts]); setCursor(next.next); })}>Load more</button>}
+    </aside><main className="draft-editor" aria-label="Draft editor">{selected ? <><div className="draft-editor-head"><div><p className="draft-eyebrow">{account ? "Account draft" : "Unassigned draft"}</p><h2>{selected.discarded ? "Discarded draft" : "Write a message"}</h2></div><span role="status">{busy && dirty ? "Saving locally…" : saveFailed && dirty ? "Save failed" : dirty ? "Unsaved changes" : "Saved locally"}</span></div>
+      {!account && !selected.discarded && <div className="draft-assignment"><label>Choose a mailbox for this draft<select value={assignment} disabled={busy || accounts.length === 0} onChange={(e) => setAssignment(e.target.value)}><option value="">Choose a mailbox</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.displayName && a.address ? `${a.displayName} · ${a.address}` : a.address || a.displayName || a.id}</option>)}</select></label><button type="button" disabled={busy || dirty || !assignment} onClick={assign}>Assign mailbox</button><p>{dirty ? "Save your changes before assigning a mailbox." : "Assignment keeps this draft in the selected mailbox."}</p></div>}
+      <fieldset disabled={busy || selected.discarded}><label>From<input value={form.sender} onChange={(e) => update("sender", e.target.value)} placeholder="Choose a sender later" /></label><label>To <small>One address per line</small><textarea rows={2} value={form.to} onChange={(e) => update("to", e.target.value)} /></label><details><summary>Cc and Bcc</summary><label>Cc<textarea rows={2} value={form.cc} onChange={(e) => update("cc", e.target.value)} /></label><label>Bcc<textarea rows={2} value={form.bcc} onChange={(e) => update("bcc", e.target.value)} /></label></details><label>Subject<input value={form.subject} onChange={(e) => update("subject", e.target.value)} /></label><label>Message<textarea className="draft-message" value={form.textBody} onChange={(e) => update("textBody", e.target.value)} /></label><details><summary>HTML source</summary><label>HTML body<textarea rows={6} value={form.htmlBody} onChange={(e) => update("htmlBody", e.target.value)} /></label></details></fieldset>
+      {account && <section><h3>{t(strings.outgoingFiles.label)}</h3>{attachmentPreview.items ? <AttachmentPreview items={attachmentPreview.items} /> : <p role={attachmentPreview.error ? "alert" : "status"}>{t(attachmentPreview.error ? strings.outgoingFiles.unavailable : strings.outgoingFiles.loading)}</p>}{refs.map((ref, index) => <button type="button" key={`${ref}-${index}`} disabled={busy || selected.discarded || !!comparison} onClick={() => { setRefs((old) => old.filter((_, i) => i !== index)); setDirty(true); setSaveFailed(false); }}>{t(strings.outgoingFiles.remove)} {attachmentPreview.items?.[index]?.filename ?? ref}</button>)}<label>{t(strings.outgoingFiles.add)}<input type="file" multiple disabled={busy || selected.discarded || !!comparison || !attachmentPreview.items} onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; void upload(files); }} /></label></section>}
+      {saveFailed && dirty && <section className="draft-conflict" aria-labelledby="draft-conflict-title"><h3 id="draft-conflict-title">Check the saved version</h3><p>Your edits are still in the editor. Compare them with the latest saved draft before replacing either version.</p><button type="button" disabled={busy} onClick={compare}>Compare saved version</button>{comparison && <><p>Saved revision {comparison.revision.toString()}{comparison.discarded ? " · discarded" : ""}</p><dl>{Object.entries(fields(comparison)).map(([key, value]) => <div key={key}><dt>{key}</dt><dd><pre>{value || "(empty)"}</pre></dd></div>)}</dl><p>Saved attachment references: {(comparison.content?.attachmentRefs ?? []).join(", ") || "none"}</p><div className="draft-actions"><button type="button" disabled={busy} onClick={useSaved}>Use saved version</button><button type="button" disabled={busy || comparison.discarded || JSON.stringify(comparison.content?.attachmentRefs ?? []) !== JSON.stringify(selected.content?.attachmentRefs ?? [])} onClick={replaceSaved}>Replace saved version with my edits</button></div>{(comparison.discarded || JSON.stringify(comparison.content?.attachmentRefs ?? []) !== JSON.stringify(selected.content?.attachmentRefs ?? [])) && <p>Restore the draft or resolve attachment changes before replacing this version.</p>}</>}</section>}
+      <div className="draft-actions"><button type="button" className="draft-primary" disabled={busy || !dirty || selected.discarded || !!comparison} onClick={() => void save()}>Save draft</button><button type="button" disabled={busy} onClick={discard}>{selected.discarded ? "Restore draft" : "Discard draft"}</button></div>
+      <ReviewRequestPanel key={`${account}:${selected.id}`} account={account} draft={selected} dirty={dirty} busy={busy} />
+    </> : <div className="draft-empty"><p className="draft-eyebrow">A little space to think</p><h2>Start with a draft.</h2><p>Write now, choose a mailbox later. Your draft stays local until the provider connection is ready.</p><button type="button" className="draft-primary" onClick={createDraft} disabled={busy || listState !== "ready"}>New draft</button></div>}</main></div>
+  </section>;
+}

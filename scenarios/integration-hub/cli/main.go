@@ -23,7 +23,7 @@ func main() {
 	if strings.HasSuffix(base, ":") {
 		base += "15000"
 	}
-	identity := os.Getenv("VROOLI_IDENTITY")
+	accessAssertion := os.Getenv("CF_ACCESS_JWT_ASSERTION")
 	args := os.Args[1:]
 	if len(args) == 0 {
 		usage()
@@ -39,7 +39,7 @@ func main() {
 		connector := fs.String("connector", "", "connector id")
 		_ = fs.Parse(args[1:])
 		req := connect.NewRequest(&commonv1.ListConnectionsRequest{ConnectorId: *connector})
-		withIdentity(req, identity)
+		withAccessAssertion(req, accessAssertion)
 		response, callErr := client.ListConnections(ctx, req)
 		if callErr == nil {
 			result = response.Msg
@@ -56,7 +56,7 @@ func main() {
 			os.Exit(1)
 		}
 		request := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: *id, CredentialValue: value})
-		withIdentity(request, identity)
+		withAccessAssertion(request, accessAssertion)
 		result, err = mutation(ctx, client, args[0], request)
 	case "bind", "unbind":
 		fs := flag.NewFlagSet(args[0], flag.ExitOnError)
@@ -67,7 +67,7 @@ func main() {
 		fs.Var(&requiredScopes, "required-scope", "scope required by the target scenario; may be repeated")
 		_ = fs.Parse(args[1:])
 		request := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: *id, BindingScenarioSlug: *scenario, BindingContext: *bindingContext, RequiredScopes: requiredScopes})
-		withIdentity(request, identity)
+		withAccessAssertion(request, accessAssertion)
 		result, err = mutation(ctx, client, args[0], request)
 	case "create":
 		fs := flag.NewFlagSet("create", flag.ExitOnError)
@@ -81,7 +81,7 @@ func main() {
 			os.Exit(1)
 		}
 		request := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: *id, ConnectorId: "openrouter", DisplayName: *display, CredentialValue: value})
-		withIdentity(request, identity)
+		withAccessAssertion(request, accessAssertion)
 		response, callErr := client.CreateConnection(ctx, request)
 		if callErr == nil {
 			result = response.Msg
@@ -123,9 +123,9 @@ func credentialValue(fromStdin bool) (string, error) {
 	return strings.TrimSpace(string(value)), nil
 }
 
-func withIdentity[T any](request *connect.Request[T], identity string) {
-	if identity != "" {
-		request.Header().Set("X-Vrooli-Identity", identity)
+func withAccessAssertion[T any](request *connect.Request[T], assertion string) {
+	if assertion != "" {
+		request.Header().Set("Cf-Access-Jwt-Assertion", assertion)
 	}
 }
 func mutation(ctx context.Context, client commonv1connect.ConnectionServiceClient, operation string, request *connect.Request[commonv1.ConnectionMutationRequest]) (any, error) {
@@ -174,7 +174,7 @@ func mutation(ctx context.Context, client commonv1connect.ConnectionServiceClien
 		return response.Msg, nil
 	case "get":
 		getRequest := connect.NewRequest(&commonv1.GetConnectionRequest{ConnectionId: request.Msg.GetConnectionId()})
-		withIdentity(getRequest, request.Header().Get("X-Vrooli-Identity"))
+		withAccessAssertion(getRequest, request.Header().Get("Cf-Access-Jwt-Assertion"))
 		response, err := client.GetConnection(ctx, getRequest)
 		if err != nil {
 			return nil, err

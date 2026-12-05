@@ -1,0 +1,255 @@
+{
+  "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Vrooli Mail are uppercase-snake-case placeholders replaced by `template-manager generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
+  "app": {
+    "title": "Vrooli Mail"
+  },
+  "layout": {
+    "navigationLabel": "Primary navigation",
+    "mobileNavigationLabel": "Mobile navigation",
+    "skipToContent": "Skip to content",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "nav": {
+      "dashboard": "Home",
+      "notes": "Notes",
+      "settings": "Settings"
+    }
+  },
+  "theme": {
+    "switcherLabel": "Theme",
+    "choice": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    }
+  },
+  "pages": {
+    "dashboard": {
+      "title": "Home",
+      "description": "The first thing an operator sees. Decide what belongs here before you ship.",
+      "placeholderTitle": "This scenario has not decided its home surface yet",
+      "placeholderDescription": "Open START-HERE, Gate 5, and name the one question this page answers. Replace this placeholder with that surface. The health card beside it is the example of a scenario-owned feature built from library parts."
+    },
+    "notes": {
+      "title": "Notes",
+      "description": "A worked example domain: list, create, measure. Copy the shape once, then remove it with detemplate."
+    },
+    "settings": {
+      "title": "Settings",
+      "themeHeading": "Appearance",
+      "localeHeading": "Language",
+      "description": "Preferences for this browser. Add every setting your scenario actually needs; nothing else in the shell duplicates one.",
+      "preferences": "Preferences",
+      "themeHint": "Light, dark, or follow the system.",
+      "localeHint": "Applies to this console only."
+    }
+  },
+  "health": {
+    "title": "API Health",
+    "loading": "Checking API status…",
+    "error": "Unable to reach the API. Make sure the scenario is running through `vrooli scenario start`.",
+    "refresh": "Refresh",
+    "refreshCount": "Refreshed {{count}} times",
+    "refreshCount_one": "Refreshed once",
+    "serviceLabel": "Service:",
+    "timestampLabel": "Timestamp:",
+    "description": "Polls this scenario's API and reports what it says."
+  },
+  "notifications": {
+    "summary": "{{count}} notifications",
+    "summary_zero": "No notifications",
+    "summary_one": "1 notification"
+  },
+  "notes": {
+    "title": "Notes",
+    "loading": "Loading notes…",
+    "empty": "No notes yet.",
+    "create": "Create note",
+    "attachmentsLabel": "{{count}} attachments",
+    "attachmentsLabel_one": "1 attachment",
+    "table": {
+      "title": "Title",
+      "created": "Created",
+      "attachments": "Attachments",
+      "actions": "Actions",
+      "search": "Search notes"
+    },
+    "uploadAttachment": "Upload attachment",
+    "attachmentFileLabel": "Attachment file",
+    "uploadSuccess": "Uploaded {{name}}.",
+    "noFileSelected": "Select a file before uploading.",
+    "measure": {
+      "title": "Notes this week",
+      "loading": "Counting…",
+      "thisWeek": "{{count}} notes created this week"
+    }
+  },
+  "errors": {
+    "canceled": "Operation canceled.",
+    "unknown": "An unknown error occurred.",
+    "invalid_argument": "Invalid input: {{message}}",
+    "deadline_exceeded": "Operation timed out.",
+    "not_found": "Resource not found.",
+    "already_exists": "Already exists.",
+    "permission_denied": "Permission denied.",
+    "resource_exhausted": "Resource limit reached.",
+    "failed_precondition": "Cannot perform this action: {{message}}",
+    "aborted": "Operation aborted.",
+    "out_of_range": "Out of range.",
+    "unimplemented": "Not yet implemented.",
+    "internal": "Something went wrong. Please try again.",
+    "unavailable": "Service temporarily unavailable.",
+    "data_loss": "Data loss detected.",
+    "unauthenticated": "Please sign in to continue."
+  },
+  "locale": {
+    "switcherLabel": "Language"
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "message": "An unexpected error occurred while rendering the page. Try again, or reload if the problem persists.",
+    "retry": "Try again"
+  },
+  "followUps": {
+    "title": "Follow-ups",
+    "subtitle": "Sent mail and its next steps",
+    "intro": "Choose a mailbox to see its sent follow-up plans.",
+    "back": "Back to drafts",
+    "mailbox": "Mailbox",
+    "choose": "Choose a mailbox",
+    "loading": "Loading follow-ups…",
+    "loadError": "Follow-ups could not be loaded. Check account access and try again.",
+    "empty": "No sent follow-up plans in this mailbox.",
+    "more": "Load more",
+    "onReply": "On reply",
+    "onSilence": "On silence",
+    "checkReplies": "Check for possible replies",
+    "candidates": "Possible replies",
+    "checking": "Checking captured messages…",
+    "noMatches": "No matching messages in this captured page.",
+    "warning": "Message capture may be incomplete. Header matches are unverified; inspect the message before acting.",
+    "messageError": "Messages could not be loaded.",
+    "moreMessages": "Load more messages",
+    "thread": "Thread",
+    "incomplete": "Some mailboxes could not be checked. The list may be incomplete.",
+    "accountsError": "Mailboxes could not be loaded.",
+    "plan": "Review plan",
+    "choosePlan": "Choose a sent item to inspect its follow-up plan.",
+    "captured": "Captured message",
+    "detailError": "Message unavailable.",
+    "close": "Close message",
+    "noPlain": "Plain text is unavailable here.",
+    "retry": "Try again"
+  },
+  "sendApproved": {
+    "title": "Send approved email",
+    "instruction": "Approval in Notification Hub and a current send grant are required. Mail checks both before sending.",
+    "preview": "Saved message to send",
+    "from": "From",
+    "to": "To",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "subject": "Subject",
+    "message": "Message",
+    "html": "HTML source",
+    "attachments": "Outgoing attachments",
+    "none": "None",
+    "send": "Send if approved",
+    "confirm": "Send this saved message if its review is approved?",
+    "storage": "The delivery reference cannot be stored or read. Resolve browser storage before sending.",
+    "unknown": "Delivery may have been submitted. Check the same command before taking further action.",
+    "sent": "Provider receipt recorded.",
+    "check": "Check delivery status",
+    "checking": "Checking delivery…",
+    "reference": "Delivery reference",
+    "thread": "Provider thread",
+    "disabled": "The saved draft has changed or has unsaved edits.",
+    "attachmentUnavailable": "Outgoing attachments are not supported by this send flow yet.",
+    "providerMessage": "Provider message",
+    "blocked": "Approval or send access was unavailable. After resolving it, you can try the same command again.",
+    "retry": "Try sending again"
+  },
+  "replyNotice": {
+    "choice": "Request an alert to the verified account owner for possible replies",
+    "explanation": "Notification Hub must be configured for that owner. Header matches are unverified; the follow-up owner named above is a separate responsibility."
+  },
+  "outgoingFiles": {
+    "label": "Outgoing attachments",
+    "add": "Add outgoing files",
+    "remove": "Remove",
+    "none": "None",
+    "bytes": "bytes",
+    "loading": "Loading attachment details…",
+    "unavailable": "Attachment details are unavailable. Check access before review or sending.",
+    "limit": "Choose up to 16 files, with a combined size of at most 64 MiB.",
+    "uploadError": "The file could not be added. Your draft edits remain available."
+  },
+  "reviewFiles": {
+    "label": "Files for the reviewer",
+    "explanation": "These files are for the reviewer only; they will not be attached to the email. Up to 16 files, 64 MiB total.",
+    "limit": "Choose up to 16 review files, with a combined size of at most 64 MiB.",
+    "readError": "The selected review files could not be read. Select them again and retry."
+  },
+  "hubLink": {
+    "open": "Open decision in Notification Hub",
+    "unavailable": "Notification Hub is unavailable. Keep the review reference and try again later."
+  },
+  "capturedMail": {
+    "title": "Captured mail",
+    "intro": "Browse messages saved for an account.",
+    "back": "Back to overview",
+    "mailbox": "Mailbox",
+    "choose": "Choose a mailbox",
+    "loading": "Loading messages…",
+    "empty": "No captured messages in this view.",
+    "error": "Messages could not be loaded.",
+    "retry": "Try again",
+    "more": "Load more",
+    "incomplete": "Some mailboxes could not be checked; the list may be incomplete.",
+    "accountsError": "Mailboxes could not be loaded.",
+    "coverage": "Capture coverage is unknown. This list may not include all provider messages.",
+    "select": "Choose a message to read it.",
+    "messageLoading": "Loading message…",
+    "messageError": "Message could not be loaded.",
+    "noPlain": "Plain text is not available.",
+    "thread": "Captured thread",
+    "threadLoading": "Loading thread…",
+    "threadError": "Thread could not be loaded.",
+    "threadEmpty": "No captured messages in this thread.",
+    "moreThread": "Load more of the thread",
+    "from": "From",
+    "subject": "Subject",
+    "showThread": "Show captured thread",
+    "allAccounts": "All mailboxes",
+    "partial": "Some mailboxes could not be loaded:",
+    "view": "View",
+    "inbox": "Inbox",
+    "sent": "Sent",
+    "allMail": "All captured mail",
+    "searchLabel": "Search captured mail",
+    "searchAction": "Search",
+    "searchCoverage": "Search covers captured headers, snippets and bounded UTF-8 plain text. Attachments, HTML and large or unsupported bodies are not searched.",
+    "searchTooLong": "Search terms must be 256 UTF-8 bytes or fewer."
+  },
+  "mailSync": {
+    "title": "Synchronization",
+    "loading": "Checking status…",
+    "unavailable": "Synchronization status is unavailable.",
+    "refresh": "Check status",
+    "notStarted": "Not started",
+    "full": "Scanning captured mail",
+    "catchup": "Replaying mailbox changes",
+    "idle": "Idle",
+    "unknown": "Status unknown",
+    "count": "Messages captured",
+    "lastUpdated": "Last updated",
+    "fullNotice": "A full scan is being reconciled. Capture may remain incomplete until it finishes.",
+    "startFull": "Start full scan",
+    "startIncremental": "Start incremental refresh",
+    "advance": "Continue one step",
+    "working": "Working…",
+    "uncertain": "The operation may have changed sync state. Check status before trying again.",
+    "noTime": "Not yet updated",
+    "stepNote": "Each action processes one bounded step; it does not run in the background."
+  }
+}

@@ -2,12 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	requestidentity "github.com/vrooli/api-core/identity"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
@@ -23,7 +25,6 @@ const (
 	openRouterConnector = "openrouter"
 	openRouterName      = "OpenRouter"
 	credentialField     = "api-key"
-	identityHeader      = "X-Vrooli-Identity"
 )
 
 var (
@@ -49,6 +50,7 @@ type CredentialProvisionRequest struct {
 type CredentialStatus struct {
 	Configured    bool   `json:"configured"`
 	ProviderState string `json:"provider_state"`
+	Version       string `json:"version,omitempty"`
 }
 
 // ConnectionRecord is the durable metadata projection. Secret values are
@@ -67,11 +69,17 @@ type ConnectionRecord struct {
 	ReasonCode             string                        `json:"reason_code,omitempty"`
 	NextAction             string                        `json:"next_action,omitempty"`
 	CredentialAuthorityRef string                        `json:"credential_authority_ref"`
+	CredentialVersion      string                        `json:"credential_version,omitempty"`
+	GoogleCandidateID      string                        `json:"google_candidate_id,omitempty"`
+	GoogleProfileID        string                        `json:"google_profile_id,omitempty"`
+	MailBindingID          string                        `json:"mail_binding_id,omitempty"`
 }
 
 type durableState struct {
-	Connections map[string]ConnectionRecord `json:"connections"`
-	Requests    map[string]string           `json:"requests"`
+	Connections      map[string]ConnectionRecord    `json:"connections"`
+	Requests         map[string]string              `json:"requests"`
+	GoogleCandidates map[string]googleCandidate     `json:"google_candidates,omitempty"`
+	GoogleProfiles   map[string]googleProfileRecord `json:"google_profiles,omitempty"`
 }
 
 type Store struct {
@@ -101,11 +109,43 @@ func NewStore(path string) (*Store, error) {
 	if s.data.Requests == nil {
 		s.data.Requests = map[string]string{}
 	}
+	if s.data.GoogleCandidates == nil {
+		s.data.GoogleCandidates = map[string]googleCandidate{}
+	}
+	if s.data.GoogleProfiles == nil {
+		s.data.GoogleProfiles = map[string]googleProfileRecord{}
+	}
+	// Older pilot records used caller-supplied owner headers and globally
+	// addressed credential identities. Their owner attribution is not trusted
+	// after the authentication boundary changes, so quarantine them instead of
+	// silently assigning the old secret to a verified account.
+	normalized := make(map[string]ConnectionRecord, len(s.data.Connections))
+	legacyOwnershipFound := false
+	for key, record := range s.data.Connections {
+		if strings.TrimSpace(record.ID) == "" {
+			record.ID = key
+		}
+		validCredentialRef := record.CredentialAuthorityRef == authorityRef(record.Owner, record.ID) || (record.ConnectorID == "gmail" && validAttemptID(record.GoogleCandidateID) && record.ID == googleConnectionID(record.GoogleCandidateID) && record.CredentialAuthorityRef == googleCandidateCredential(record.Owner, record.GoogleCandidateID))
+		if record.Owner == "" || !validCredentialRef {
+			legacyOwnershipFound = true
+			record.Owner = ""
+			record.Status = commonv1.ConnectionStatus_CONNECTION_STATUS_DISCONNECTED
+			record.ReasonCode = "legacy_unverified_owner"
+			record.NextAction = "Reconnect this account under verified sign-in"
+		}
+		normalized[connectionStoreKey(record.Owner, record.ID)] = record
+	}
+	s.data.Connections = normalized
+	if legacyOwnershipFound {
+		// Idempotency keys from the pilot were partitioned by an unverified
+		// caller string. They cannot be safely rebound to verified principals.
+		s.data.Requests = map[string]string{}
+	}
 	return s, nil
 }
 
 func (s *Store) snapshot() durableState {
-	return durableState{Connections: s.data.Connections, Requests: s.data.Requests}
+	return durableState{Connections: s.data.Connections, Requests: s.data.Requests, GoogleCandidates: s.data.GoogleCandidates, GoogleProfiles: s.data.GoogleProfiles}
 }
 
 func (s *Store) saveLocked() error {
@@ -151,32 +191,33 @@ func NewHub(store *Store, credentials CredentialStore) *Hub {
 	return &Hub{store: store, credentials: credentials, now: time.Now}
 }
 
-func (h *Hub) identity(req interface{ Header() http.Header }) (string, error) {
-	identity := strings.TrimSpace(req.Header().Get(identityHeader))
-	if identity == "" {
-		auth := strings.TrimSpace(req.Header().Get("Authorization"))
-		if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
-			token := strings.TrimSpace(auth[len("Bearer "):])
-			digest := sha256.Sum256([]byte(token))
-			identity = "bearer-" + hex.EncodeToString(digest[:])
-		}
-	}
-	if identity == "" {
+func (h *Hub) identity(ctx context.Context) (string, error) {
+	principal, ok := requestidentity.PrincipalFromContext(ctx)
+	if !ok || !principal.IsHuman() || strings.TrimSpace(principal.Subject) == "" {
 		return "", errUnauthenticated
 	}
-	return identity, nil
+	if canonical := strings.TrimSpace(principal.CanonicalSubject); canonical != "" {
+		return canonical, nil
+	}
+	return principal.Subject, nil
 }
 
-func accountIdentity(owner string) string {
-	if strings.HasPrefix(owner, "bearer-") {
-		return "authenticated-user"
-	}
-	return owner
-}
+func accountIdentity(owner string) string { return owner }
 
 func connector(id string) bool { return strings.TrimSpace(id) == openRouterConnector }
 
-func authorityRef(id string) string { return "vrooli/integration-hub/" + id }
+func scopedDigest(value string) string {
+	digest := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(digest[:16])
+}
+
+func connectionStoreKey(owner, id string) string {
+	return scopedDigest(owner + "\x00" + id)
+}
+
+func authorityRef(owner, id string) string {
+	return "vrooli/integration-hub/owners/" + scopedDigest(owner) + "/connections/" + scopedDigest(id)
+}
 
 func (h *Hub) toProto(record ConnectionRecord) *commonv1.Connection {
 	actions := []commonv1.ConnectionActionKind{
@@ -191,8 +232,13 @@ func (h *Hub) toProto(record ConnectionRecord) *commonv1.Connection {
 	if record.Status == commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED || record.Status == commonv1.ConnectionStatus_CONNECTION_STATUS_DISCONNECTED {
 		actions = []commonv1.ConnectionActionKind{commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_CONNECT, commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_DELETE}
 	}
+	connectorName := openRouterName
+	if record.ConnectorID == "gmail" {
+		connectorName = "Gmail"
+		actions = []commonv1.ConnectionActionKind{commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_BIND, commonv1.ConnectionActionKind_CONNECTION_ACTION_KIND_UNBIND}
+	}
 	return &commonv1.Connection{
-		Id: record.ID, ConnectorId: record.ConnectorID, ConnectorName: openRouterName,
+		Id: record.ID, ConnectorId: record.ConnectorID, ConnectorName: connectorName,
 		DisplayName: record.DisplayName, AccountLabel: record.AccountLabel, AccountIdentity: accountIdentity(record.AccountIdentity),
 		Status: record.Status, Scopes: record.Scopes, Bindings: record.Bindings,
 		LastVerifiedAt: record.LastVerifiedAt, Freshness: freshness(record.LastVerifiedAt, h.now()),
@@ -213,7 +259,7 @@ func freshness(verified string, now time.Time) string {
 }
 
 func (h *Hub) authorizedRecord(identity, id string) (ConnectionRecord, error) {
-	record, ok := h.store.data.Connections[id]
+	record, ok := h.store.data.Connections[connectionStoreKey(identity, id)]
 	if !ok || record.Owner != identity {
 		return ConnectionRecord{}, errNotFound
 	}
@@ -233,7 +279,7 @@ func (h *Hub) idempotentLocked(req *commonv1.ConnectionMutationRequest, identity
 	if !ok {
 		return nil, false
 	}
-	record, ok := h.store.data.Connections[connectionID]
+	record, ok := h.store.data.Connections[connectionStoreKey(identity, connectionID)]
 	if !ok {
 		// A successful delete removes the metadata, but its request key remains
 		// as a replay tombstone so a client retry cannot repeat the authority
@@ -259,7 +305,7 @@ func mutationResponse(record ConnectionRecord, request string) *connect.Response
 }
 
 func (h *Hub) ListConnections(ctx context.Context, req *connect.Request[commonv1.ListConnectionsRequest]) (*connect.Response[commonv1.ListConnectionsResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -275,7 +321,7 @@ func (h *Hub) ListConnections(ctx context.Context, req *connect.Request[commonv1
 }
 
 func (h *Hub) GetConnection(ctx context.Context, req *connect.Request[commonv1.GetConnectionRequest]) (*connect.Response[commonv1.GetConnectionResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -289,7 +335,7 @@ func (h *Hub) GetConnection(ctx context.Context, req *connect.Request[commonv1.G
 }
 
 func (h *Hub) CreateConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -308,10 +354,11 @@ func (h *Hub) CreateConnection(ctx context.Context, req *connect.Request[commonv
 	if id == "" {
 		id = fmt.Sprintf("%s-%d", openRouterConnector, h.now().UnixNano())
 	}
-	if _, exists := h.store.data.Connections[id]; exists {
+	storeKey := connectionStoreKey(identity, id)
+	if _, exists := h.store.data.Connections[storeKey]; exists {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("connection id already exists"))
 	}
-	ref := authorityRef(id)
+	ref := authorityRef(identity, id)
 	if err := h.credentials.Provision(ctx, CredentialProvisionRequest{Identity: ref, Field: credentialField, Value: req.Msg.GetCredentialValue()}); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("credential authority unavailable"))
 	}
@@ -319,7 +366,7 @@ func (h *Hub) CreateConnection(ctx context.Context, req *connect.Request[commonv
 	if record.DisplayName == "" {
 		record.DisplayName = "OpenRouter connection"
 	}
-	h.store.data.Connections[id] = record
+	h.store.data.Connections[storeKey] = record
 	h.rememberLocked(req.Msg, identity, id)
 	if err := h.store.saveLocked(); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("persist connection metadata"))
@@ -336,7 +383,7 @@ func (h *Hub) RefreshConnection(ctx context.Context, req *connect.Request[common
 }
 
 func (h *Hub) RotateConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -353,6 +400,9 @@ func (h *Hub) RotateConnection(ctx context.Context, req *connect.Request[commonv
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
+	if record.ConnectorID != openRouterConnector {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("connector operation not yet supported"))
+	}
 	if err := h.credentials.Provision(ctx, CredentialProvisionRequest{Identity: record.CredentialAuthorityRef, Field: credentialField, Value: secret}); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("credential authority unavailable"))
 	}
@@ -360,7 +410,7 @@ func (h *Hub) RotateConnection(ctx context.Context, req *connect.Request[commonv
 	record.ReasonCode = ""
 	record.NextAction = "Test connection"
 	record.LastVerifiedAt = h.now().UTC().Format(time.RFC3339)
-	h.store.data.Connections[record.ID] = record
+	h.store.data.Connections[connectionStoreKey(identity, record.ID)] = record
 	h.rememberLocked(req.Msg, identity, record.ID)
 	if err := h.store.saveLocked(); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("persist connection metadata"))
@@ -369,7 +419,7 @@ func (h *Hub) RotateConnection(ctx context.Context, req *connect.Request[commonv
 }
 
 func (h *Hub) checkConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest], refresh bool) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -381,6 +431,9 @@ func (h *Hub) checkConnection(ctx context.Context, req *connect.Request[commonv1
 	record, err := h.authorizedRecord(identity, req.Msg.GetConnectionId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if record.ConnectorID != openRouterConnector {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("connector operation not yet supported"))
 	}
 	status, statusErr := h.credentials.Status(ctx, record.CredentialAuthorityRef, credentialField)
 	if statusErr != nil || status.ProviderState == "unavailable" || status.ProviderState == "absent" {
@@ -399,7 +452,7 @@ func (h *Hub) checkConnection(ctx context.Context, req *connect.Request[commonv1
 			record.LastVerifiedAt = h.now().UTC().Format(time.RFC3339)
 		}
 	}
-	h.store.data.Connections[record.ID] = record
+	h.store.data.Connections[connectionStoreKey(identity, record.ID)] = record
 	if requestID(req.Msg) != "" {
 		h.rememberLocked(req.Msg, identity, record.ID)
 	}
@@ -417,7 +470,7 @@ func (h *Hub) UnbindConnection(ctx context.Context, req *connect.Request[commonv
 }
 
 func (h *Hub) bind(reqCtx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest], add bool) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(reqCtx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -427,12 +480,56 @@ func (h *Hub) bind(reqCtx context.Context, req *connect.Request[commonv1.Connect
 	}
 	h.store.mu.Lock()
 	defer h.store.mu.Unlock()
-	if response, ok := h.idempotentLocked(req.Msg, identity); ok {
-		return response, nil
-	}
 	record, err := h.authorizedRecord(identity, req.Msg.GetConnectionId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
+	}
+	if record.ConnectorID != openRouterConnector && record.ConnectorID != "gmail" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("connector operation not yet supported"))
+	}
+	requestKey, fingerprint := "", ""
+	if record.ConnectorID == "gmail" {
+		owner, ownerErr := googleProfileOwner(reqCtx)
+		if ownerErr != nil || owner != identity {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verified owner required"))
+		}
+		if slug != "vrooli-mail" || strings.TrimSpace(req.Msg.GetBindingContext()) != "mailbox" || requestID(req.Msg) == "" || len(requestID(req.Msg)) > 128 || req.Msg.GetCredentialValue() != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Gmail binding requires the Mail mailbox target and request id"))
+		}
+		operation := "unbind"
+		if add {
+			operation = "bind"
+		}
+		keyBytes, _ := json.Marshal([]string{identity, requestID(req.Msg)})
+		terms, _ := json.Marshal(struct {
+			ConnectionID, Operation, Slug, Context string
+			Scopes                                 []string
+		}{record.ID, operation, slug, "mailbox", req.Msg.GetRequiredScopes()})
+		requestKey = "gmail-binding:" + scopedDigest(string(keyBytes))
+		fingerprint = scopedDigest(string(terms))
+		if prior, exists := h.store.data.Requests[requestKey]; exists {
+			if prior != fingerprint {
+				return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("binding request id reused with different terms"))
+			}
+			return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: h.toProto(record), RequestId: requestID(req.Msg)}), nil
+		}
+		if add {
+			status, statusErr := h.credentials.Status(reqCtx, record.CredentialAuthorityRef, googleRefreshField)
+			if statusErr != nil || !status.Configured || status.ProviderState != "available" || status.Version == "" || status.Version != record.CredentialVersion || record.Status != commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gmail credential unavailable or changed"))
+			}
+			readGranted := false
+			for _, scope := range record.Scopes {
+				if scope.GetName() == "https://www.googleapis.com/auth/gmail.readonly" && scope.GetGranted() {
+					readGranted = true
+				}
+			}
+			if !readGranted {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gmail read scope required"))
+			}
+		}
+	} else if response, ok := h.idempotentLocked(req.Msg, identity); ok {
+		return response, nil
 	}
 	if add {
 		granted := make(map[string]bool, len(record.Scopes))
@@ -463,19 +560,47 @@ func (h *Hub) bind(reqCtx context.Context, req *connect.Request[commonv1.Connect
 	if add && !found {
 		filtered = append(filtered, binding)
 	}
+	previous := record
 	record.Bindings = filtered
-	if err := h.store.saveLocked(); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("persist binding metadata"))
+	if record.ConnectorID == "gmail" {
+		if add && !found {
+			var value [32]byte
+			if _, err := rand.Read(value[:]); err != nil {
+				return nil, connect.NewError(connect.CodeInternal, errors.New("binding identity unavailable"))
+			}
+			record.MailBindingID = "mb-" + base64.RawURLEncoding.EncodeToString(value[:])
+		} else if add && record.MailBindingID == "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("binding identity requires recovery"))
+		} else if !add {
+			record.MailBindingID = ""
+		}
+		record.ReasonCode = "mailbox_sync_unavailable"
+		record.NextAction = "Mailbox synchronization is not yet available"
+		if !add {
+			record.NextAction = "Bind to Vrooli Mail"
+		}
 	}
-	h.rememberLocked(req.Msg, identity, record.ID)
+	storeKey := connectionStoreKey(identity, record.ID)
+	h.store.data.Connections[storeKey] = record
+	if requestKey != "" {
+		h.store.data.Requests[requestKey] = fingerprint
+	} else {
+		h.rememberLocked(req.Msg, identity, record.ID)
+	}
 	if err := h.store.saveLocked(); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("persist binding request"))
+		h.store.data.Connections[storeKey] = previous
+		if requestKey != "" {
+			delete(h.store.data.Requests, requestKey)
+		} else if id := requestID(req.Msg); id != "" {
+			delete(h.store.data.Requests, identity+":"+id)
+		}
+		return nil, connect.NewError(connect.CodeInternal, errors.New("persist binding metadata"))
 	}
 	return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: h.toProto(record), RequestId: requestID(req.Msg)}), nil
 }
 
 func (h *Hub) RevokeConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -488,13 +613,16 @@ func (h *Hub) RevokeConnection(ctx context.Context, req *connect.Request[commonv
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
+	if record.ConnectorID != openRouterConnector {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("connector operation not yet supported"))
+	}
 	if err := h.credentials.Delete(ctx, record.CredentialAuthorityRef, credentialField); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("credential authority unavailable"))
 	}
 	record.Status = commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED
 	record.ReasonCode = "revoked_by_user"
 	record.NextAction = "Reconnect or delete"
-	h.store.data.Connections[record.ID] = record
+	h.store.data.Connections[connectionStoreKey(identity, record.ID)] = record
 	h.rememberLocked(req.Msg, identity, record.ID)
 	if err := h.store.saveLocked(); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("persist connection metadata"))
@@ -503,7 +631,7 @@ func (h *Hub) RevokeConnection(ctx context.Context, req *connect.Request[commonv
 }
 
 func (h *Hub) DeleteConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
-	identity, err := h.identity(req)
+	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
@@ -516,11 +644,14 @@ func (h *Hub) DeleteConnection(ctx context.Context, req *connect.Request[commonv
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
+	if record.ConnectorID != openRouterConnector {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("connector operation not yet supported"))
+	}
 	if err := h.credentials.Delete(ctx, record.CredentialAuthorityRef, credentialField); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("credential authority unavailable"))
 	}
 	h.rememberLocked(req.Msg, identity, record.ID)
-	delete(h.store.data.Connections, record.ID)
+	delete(h.store.data.Connections, connectionStoreKey(identity, record.ID))
 	if err := h.store.saveLocked(); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("persist connection metadata"))
 	}

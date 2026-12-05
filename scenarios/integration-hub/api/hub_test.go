@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	requestidentity "github.com/vrooli/api-core/identity"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
@@ -86,14 +87,17 @@ func testHub(t *testing.T) (*Hub, *fakeCredentials) {
 	return hub, creds
 }
 func authed[T any](msg *T) *connect.Request[T] {
-	req := connect.NewRequest(msg)
-	req.Header().Set(identityHeader, "user@example.test")
-	return req
+	return connect.NewRequest(msg)
+}
+func humanContext(subject string) context.Context {
+	return requestidentity.WithPrincipal(context.Background(), requestidentity.Principal{
+		Kind: requestidentity.ActorHuman, Subject: subject, Verified: true,
+	})
 }
 
 func TestConnectionLifecycleIsMetadataOnlyAndIdempotent(t *testing.T) {
 	hub, creds := testHub(t)
-	created, err := hub.CreateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, DisplayName: "Team OpenRouter", CredentialValue: "super-secret", RequestId: "create-1"}))
+	created, err := hub.CreateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, DisplayName: "Team OpenRouter", CredentialValue: "super-secret", RequestId: "create-1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,54 +111,54 @@ func TestConnectionLifecycleIsMetadataOnlyAndIdempotent(t *testing.T) {
 	if strings.Contains(encoded, "super-secret") {
 		t.Fatal("secret leaked into response")
 	}
-	repeated, err := hub.CreateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "different-secret", RequestId: "create-1"}))
+	repeated, err := hub.CreateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "different-secret", RequestId: "create-1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if repeated.Msg.GetConnection().GetId() != "openrouter-main" || creds.provisions != 1 {
 		t.Fatal("request id was not idempotent")
 	}
-	probed, err := hub.ProbeConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main"}))
+	probed, err := hub.ProbeConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if probed.Msg.GetConnection().GetStatus() != commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
 		t.Fatal("probe did not report connected")
 	}
-	bound, err := hub.BindConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", BindingScenarioSlug: "web-console", BindingContext: "default"}))
+	bound, err := hub.BindConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", BindingScenarioSlug: "web-console", BindingContext: "default"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(bound.Msg.GetConnection().GetBindings()) != 1 {
 		t.Fatal("binding not persisted")
 	}
-	if _, err := hub.BindConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", BindingScenarioSlug: "blocked-scenario", RequiredScopes: []string{"write-models"}})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := hub.BindConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", BindingScenarioSlug: "blocked-scenario", RequiredScopes: []string{"write-models"}})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("missing scope code = %v", connect.CodeOf(err))
 	}
-	if _, err := hub.GetConnection(context.Background(), authed(&commonv1.GetConnectionRequest{ConnectionId: "openrouter-main"})); err != nil {
+	if _, err := hub.GetConnection(humanContext("user@example.test"), authed(&commonv1.GetConnectionRequest{ConnectionId: "openrouter-main"})); err != nil {
 		t.Fatal(err)
 	}
-	rotated, err := hub.RotateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", CredentialValue: "rotated-secret", RequestId: "rotate-1"}))
+	rotated, err := hub.RotateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", CredentialValue: "rotated-secret", RequestId: "rotate-1"}))
 	if err != nil || rotated.Msg.GetConnection().GetStatus() != commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED || creds.provisions != 2 {
 		t.Fatalf("rotation failed: err=%v response=%v provisions=%d", err, rotated, creds.provisions)
 	}
-	repeatedRotate, err := hub.RotateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", CredentialValue: "third-secret", RequestId: "rotate-1"}))
+	repeatedRotate, err := hub.RotateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", CredentialValue: "third-secret", RequestId: "rotate-1"}))
 	if err != nil || repeatedRotate.Msg.GetConnection().GetId() != "openrouter-main" || creds.provisions != 2 {
 		t.Fatalf("rotation replay was not idempotent: err=%v provisions=%d", err, creds.provisions)
 	}
-	revoked, err := hub.RevokeConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "revoke-1"}))
+	revoked, err := hub.RevokeConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "revoke-1"}))
 	if err != nil || revoked.Msg.GetConnection().GetStatus() != commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED {
 		t.Fatalf("revoke failed: err=%v response=%v", err, revoked)
 	}
-	repeatedRevoke, err := hub.RevokeConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "revoke-1"}))
+	repeatedRevoke, err := hub.RevokeConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "revoke-1"}))
 	if err != nil || repeatedRevoke.Msg.GetConnection().GetStatus() != commonv1.ConnectionStatus_CONNECTION_STATUS_REVOKED {
 		t.Fatalf("revoke replay was not idempotent: err=%v response=%v", err, repeatedRevoke)
 	}
-	deleted, err := hub.DeleteConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "delete-1"}))
+	deleted, err := hub.DeleteConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "delete-1"}))
 	if err != nil || deleted.Msg.GetConnection().GetId() != "openrouter-main" {
 		t.Fatalf("delete failed: err=%v response=%v", err, deleted)
 	}
-	repeatedDelete, err := hub.DeleteConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "delete-1"}))
+	repeatedDelete, err := hub.DeleteConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", RequestId: "delete-1"}))
 	if err != nil || repeatedDelete.Msg.GetConnection().GetId() != "openrouter-main" {
 		t.Fatalf("delete replay was not idempotent: err=%v response=%v", err, repeatedDelete)
 	}
@@ -166,17 +170,16 @@ func TestConnectionAuthorizationAndProviderFailure(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated code = %v", connect.CodeOf(err))
 	}
-	_, err = hub.CreateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "secret"}))
+	_, err = hub.CreateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "secret"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	other := connect.NewRequest(&commonv1.GetConnectionRequest{ConnectionId: "openrouter-main"})
-	other.Header().Set(identityHeader, "other@example.test")
-	if _, err := hub.GetConnection(context.Background(), other); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := hub.GetConnection(humanContext("other@example.test"), other); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross-owner code = %v", connect.CodeOf(err))
 	}
 	creds.unavailable = true
-	result, err := hub.ProbeConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main"}))
+	result, err := hub.ProbeConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +190,7 @@ func TestConnectionAuthorizationAndProviderFailure(t *testing.T) {
 
 func TestDurableStateContainsNoCredentialValue(t *testing.T) {
 	hub, _ := testHub(t)
-	_, err := hub.CreateConnection(context.Background(), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "secret-not-persisted"}))
+	_, err := hub.CreateConnection(humanContext("user@example.test"), authed(&commonv1.ConnectionMutationRequest{ConnectionId: "openrouter-main", ConnectorId: openRouterConnector, CredentialValue: "secret-not-persisted"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,12 +207,14 @@ func TestGeneratedConnectClientUsesMetadataOnlyWireContract(t *testing.T) {
 	hub, _ := testHub(t)
 	path, serviceHandler := commonv1connect.NewConnectionServiceHandler(hub)
 	mux := http.NewServeMux()
-	mux.Handle(path, serviceHandler)
+	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := requestidentity.WithPrincipal(r.Context(), requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "wire-user@example.test", Verified: true})
+		serviceHandler.ServeHTTP(w, r.WithContext(ctx))
+	}))
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	client := commonv1connect.NewConnectionServiceClient(server.Client(), server.URL)
 	request := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: "wire", ConnectorId: openRouterConnector, CredentialValue: "wire-secret"})
-	request.Header().Set(identityHeader, "wire-user@example.test")
 	response, err := client.CreateConnection(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
@@ -219,22 +224,11 @@ func TestGeneratedConnectClientUsesMetadataOnlyWireContract(t *testing.T) {
 	}
 }
 
-func TestBearerIdentityIsHashedBeforeDurableMetadata(t *testing.T) {
+func TestArbitraryBearerDoesNotAuthenticate(t *testing.T) {
 	hub, _ := testHub(t)
 	request := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: "bearer", ConnectorId: openRouterConnector, CredentialValue: "secret"})
 	request.Header().Set("Authorization", "Bearer bearer-token-that-must-not-persist")
-	response, err := hub.CreateConnection(context.Background(), request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.Msg.GetConnection().GetAccountIdentity() != "authenticated-user" || strings.Contains(response.Msg.String(), "bearer-token-that-must-not-persist") {
-		t.Fatalf("bearer identity leaked: %s", response.Msg)
-	}
-	raw, err := os.ReadFile(hub.store.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), "bearer-token-that-must-not-persist") {
-		t.Fatal("bearer token persisted in hub metadata")
+	if _, err := hub.CreateConnection(context.Background(), request); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("arbitrary bearer authentication code = %v", connect.CodeOf(err))
 	}
 }

@@ -1,0 +1,115 @@
+{
+  "_metadata": {
+    "description": "Requirement stubs scaffolded from the P0 operational targets.",
+    "module": "P0-targets",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "criticality": "P0",
+      "description": "Connect multiple Gmail accounts through Integration Hub and enforce independent account-scoped grants and state.",
+      "id": "MAIL-P0-001",
+      "prd_ref": "OT-P0-001",
+      "status": "planned",
+      "title": "Account isolation and connection",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-001] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Read account-scoped messages, threads, labels and attachments with safe rendering, resilient sync and truthful freshness.",
+      "id": "MAIL-P0-002",
+      "prd_ref": "OT-P0-002",
+      "status": "planned",
+      "title": "Mailbox and synchronization",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-002] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Prepare drafts and raise contextual Notification Hub decisions bound to the exact sender, recipients, body and attachments.",
+      "id": "MAIL-P0-003",
+      "prd_ref": "OT-P0-003",
+      "status": "planned",
+      "title": "Draft and send review",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-003] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Persist provider receipts, reconcile uncertain delivery before retry, and route replies and follow-up state to the work owner.",
+      "id": "MAIL-P0-004",
+      "prd_ref": "OT-P0-004",
+      "status": "planned",
+      "title": "Safe delivery and follow-through",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-004] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Provide exact and natural-language search with source provenance and access checks before private results are exposed.",
+      "id": "MAIL-P0-005",
+      "prd_ref": "OT-P0-005",
+      "status": "planned",
+      "title": "Scoped retrieval",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-005] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Provide evidence-backed summaries, classifications and proposed commitments that preserve source content and require appropriate acceptance.",
+      "id": "MAIL-P0-006",
+      "prd_ref": "OT-P0-006",
+      "status": "planned",
+      "title": "Assisted triage",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-006] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P0",
+      "description": "Support authorized reply, forwarding, draft recovery and reversible mailbox organization with per-account results.",
+      "id": "MAIL-P0-007",
+      "prd_ref": "OT-P0-007",
+      "status": "planned",
+      "title": "Full-client organization",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-007] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    }
+  ]
+}

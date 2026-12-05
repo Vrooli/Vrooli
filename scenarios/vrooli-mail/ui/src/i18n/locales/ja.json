@@ -1,0 +1,243 @@
+{
+  "_comment": "このファイルには2種類の補間があります。(1) 生成時: Vrooli Mail のような大文字スネークケースのプレースホルダーは、`template-manager generate` がシナリオビルド前に置換します。実行時にはリテラル表示値として扱われます。(2) 実行時: {{count}} のようなトークンは i18next の補間で、`t(key, { count })` によりレンダー時に置換されます。アンダースコアで始まるキー（このキーのような）はセンチネルで、コード生成・パリティテスト・未使用キー監査からスキップされます。",
+  "app": {
+    "title": "Vrooli Mail"
+  },
+  "layout": {
+    "navigationLabel": "メインナビゲーション",
+    "mobileNavigationLabel": "モバイルナビゲーション",
+    "skipToContent": "コンテンツへスキップ",
+    "openNavigation": "ナビゲーションを開く",
+    "closeNavigation": "ナビゲーションを閉じる",
+    "nav": {
+      "dashboard": "ホーム",
+      "notes": "ノート",
+      "settings": "設定"
+    }
+  },
+  "theme": {
+    "switcherLabel": "テーマ",
+    "choice": {
+      "light": "ライト",
+      "dark": "ダーク",
+      "system": "システム"
+    }
+  },
+  "pages": {
+    "dashboard": {
+      "title": "ホーム",
+      "description": "オペレーターが最初に目にする画面です。出荷前にここに何を置くか決めてください。",
+      "placeholderTitle": "このシナリオのホーム画面はまだ決まっていません",
+      "placeholderDescription": "START-HERE のゲート 5 を開き、このページが答える一つの問いを決めてください。このプレースホルダーをその画面に置き換えます。隣のヘルスカードは、ライブラリ部品で作ったシナリオ所有機能の例です。"
+    },
+    "notes": {
+      "title": "ノート",
+      "description": "動作するサンプルドメイン: 一覧、作成、計測。形を一度写したら detemplate で削除します。"
+    },
+    "settings": {
+      "title": "設定",
+      "themeHeading": "外観",
+      "localeHeading": "言語",
+      "description": "このブラウザーの設定です。シナリオに必要な設定をすべてここに追加します。シェルの他の場所で重複させません。",
+      "preferences": "環境設定",
+      "themeHint": "ライト、ダーク、またはシステムに従う。",
+      "localeHint": "このコンソールにのみ適用されます。"
+    }
+  },
+  "health": {
+    "title": "API ステータス",
+    "loading": "API のステータスを確認中…",
+    "error": "API に接続できません。`vrooli scenario start` でシナリオが起動していることを確認してください。",
+    "refresh": "再読み込み",
+    "refreshCount": "{{count}} 回更新しました",
+    "serviceLabel": "サービス:",
+    "timestampLabel": "タイムスタンプ:",
+    "description": "このシナリオの API をポーリングし、その応答を表示します。"
+  },
+  "notifications": {
+    "summary": "{{count}} 件の通知"
+  },
+  "notes": {
+    "title": "ノート",
+    "loading": "ノートを読み込み中…",
+    "empty": "まだノートはありません。",
+    "create": "ノートを作成",
+    "attachmentsLabel": "添付ファイル {{count}} 件",
+    "table": {
+      "title": "タイトル",
+      "created": "作成日",
+      "attachments": "添付",
+      "actions": "操作",
+      "search": "ノートを検索"
+    },
+    "uploadAttachment": "添付ファイルをアップロード",
+    "attachmentFileLabel": "添付ファイル",
+    "uploadSuccess": "{{name}} をアップロードしました。",
+    "noFileSelected": "アップロードするファイルを選択してください。",
+    "measure": {
+      "title": "今週のノート",
+      "loading": "集計中…",
+      "thisWeek": "今週作成されたノート: {{count}} 件"
+    }
+  },
+  "errors": {
+    "canceled": "Operation canceled.",
+    "unknown": "An unknown error occurred.",
+    "invalid_argument": "Invalid input: {{message}}",
+    "deadline_exceeded": "Operation timed out.",
+    "not_found": "Resource not found.",
+    "already_exists": "Already exists.",
+    "permission_denied": "Permission denied.",
+    "resource_exhausted": "Resource limit reached.",
+    "failed_precondition": "Cannot perform this action: {{message}}",
+    "aborted": "Operation aborted.",
+    "out_of_range": "Out of range.",
+    "unimplemented": "Not yet implemented.",
+    "internal": "Something went wrong. Please try again.",
+    "unavailable": "Service temporarily unavailable.",
+    "data_loss": "Data loss detected.",
+    "unauthenticated": "Please sign in to continue."
+  },
+  "locale": {
+    "switcherLabel": "言語"
+  },
+  "errorBoundary": {
+    "title": "問題が発生しました",
+    "message": "ページの表示中に予期しないエラーが発生しました。再試行するか、解決しない場合はページを再読み込みしてください。",
+    "retry": "再試行"
+  },
+  "followUps": {
+    "title": "フォローアップ",
+    "subtitle": "送信済みメールと次の対応",
+    "intro": "送信済みのフォローアップ計画を見るメールボックスを選択してください。",
+    "back": "下書きに戻る",
+    "mailbox": "メールボックス",
+    "choose": "メールボックスを選択",
+    "loading": "フォローアップを読み込み中…",
+    "loadError": "フォローアップを読み込めませんでした。アカウントへのアクセスを確認してください。",
+    "empty": "このメールボックスに送信済みのフォローアップ計画はありません。",
+    "more": "さらに読み込む",
+    "onReply": "返信があった場合",
+    "onSilence": "返信がない場合",
+    "checkReplies": "返信候補を確認",
+    "candidates": "返信候補",
+    "checking": "取得済みメッセージを確認中…",
+    "noMatches": "このページに一致するメッセージはありません。",
+    "warning": "取得が不完全な場合があります。ヘッダーの一致は未検証です。対応前にメッセージを確認してください。",
+    "messageError": "メッセージを読み込めませんでした。",
+    "moreMessages": "さらに読み込む",
+    "thread": "スレッド",
+    "incomplete": "一部のメールボックスを確認できず、一覧が不完全な場合があります。",
+    "accountsError": "メールボックスを読み込めませんでした。",
+    "plan": "対応計画",
+    "choosePlan": "送信済み項目を選択してフォローアップ計画を確認してください。",
+    "captured": "取得済みメッセージ",
+    "detailError": "メッセージを利用できません。",
+    "close": "メッセージを閉じる",
+    "noPlain": "ここではプレーンテキストを表示できません。",
+    "retry": "再試行"
+  },
+  "sendApproved": {
+    "title": "承認済みメールを送信",
+    "instruction": "Notification Hub での承認と現在の送信権限が必要です。送信前に両方を確認します。",
+    "preview": "送信する保存済みメッセージ",
+    "from": "差出人",
+    "to": "宛先",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "subject": "件名",
+    "message": "本文",
+    "html": "HTML ソース",
+    "attachments": "送信する添付ファイル",
+    "none": "なし",
+    "send": "承認済みなら送信",
+    "confirm": "この保存済みメッセージが承認されている場合、送信しますか？",
+    "storage": "送信参照を保存または読み取りできません。送信前にブラウザのストレージを確認してください。",
+    "unknown": "送信された可能性があります。次の操作の前に同じコマンドを確認してください。",
+    "sent": "プロバイダーの受領記録を保存しました。",
+    "check": "送信状況を確認",
+    "checking": "送信状況を確認中…",
+    "reference": "送信参照",
+    "thread": "プロバイダーのスレッド",
+    "disabled": "保存済みの下書きが変更されたか、未保存の編集があります。",
+    "attachmentUnavailable": "この送信手順では、送信する添付ファイルはまだサポートされていません。",
+    "providerMessage": "プロバイダーのメッセージ",
+    "blocked": "承認または送信権限を確認できませんでした。解決後、同じコマンドを再試行できます。",
+    "retry": "送信を再試行"
+  },
+  "replyNotice": {
+    "choice": "返信の可能性を確認済みアカウント所有者に通知する",
+    "explanation": "Notification Hub はその所有者向けに設定されている必要があります。ヘッダーの一致は未検証です。上記の担当者は別の責任者です。"
+  },
+  "outgoingFiles": {
+    "label": "送信する添付ファイル", "add": "送信ファイルを追加", "remove": "削除", "none": "なし", "bytes": "バイト", "loading": "添付ファイルの詳細を読み込み中…", "unavailable": "添付ファイルの詳細を取得できません。確認または送信の前にアクセスを確認してください。", "limit": "合計64 MiB以下のファイルを最大16件選択してください。", "uploadError": "ファイルを追加できませんでした。下書きの編集内容は保持されています。"
+  },
+  "reviewFiles": {
+    "label": "確認者向けファイル",
+    "explanation": "これらのファイルは確認者専用で、メールには添付されません。最大16ファイル、合計64 MiBまでです。",
+    "limit": "確認用ファイルは最大16件、合計64 MiB以内で選択してください。",
+    "readError": "選択した確認用ファイルを読み込めませんでした。再度選択してお試しください。"
+  },
+  "hubLink": {
+    "open": "Notification Hub で判断を開く",
+    "unavailable": "Notification Hub を利用できません。レビュー参照を保管し、後でもう一度お試しください。"
+  },
+  "capturedMail": {
+    "title": "取得済みメール",
+    "intro": "アカウントに保存されたメッセージを確認します。",
+    "back": "概要に戻る",
+    "mailbox": "メールボックス",
+    "choose": "メールボックスを選択",
+    "loading": "メッセージを読み込み中…",
+    "empty": "この表示に取得済みメッセージはありません。",
+    "error": "メッセージを読み込めませんでした。",
+    "retry": "再試行",
+    "more": "さらに読み込む",
+    "incomplete": "一部のメールボックスを確認できず、一覧が不完全な場合があります。",
+    "accountsError": "メールボックスを読み込めませんでした。",
+    "coverage": "取得範囲は不明です。プロバイダーのすべてのメッセージが含まれているとは限りません。",
+    "select": "メッセージを選択して表示します。",
+    "messageLoading": "メッセージを読み込み中…",
+    "messageError": "メッセージを読み込めませんでした。",
+    "noPlain": "プレーンテキストを表示できません。",
+    "thread": "取得済みスレッド",
+    "threadLoading": "スレッドを読み込み中…",
+    "threadError": "スレッドを読み込めませんでした。",
+    "threadEmpty": "このスレッドに取得済みメッセージはありません。",
+    "moreThread": "スレッドをさらに読み込む",
+    "from": "差出人",
+    "subject": "件名",
+    "showThread": "取得済みスレッドを表示",
+    "allAccounts": "すべてのメールボックス",
+    "partial": "読み込めなかったメールボックスがあります:",
+    "view": "表示",
+    "inbox": "受信トレイ",
+    "sent": "送信済み",
+    "allMail": "取得済みメールすべて",
+    "searchLabel": "取得済みメールを検索",
+    "searchAction": "検索",
+    "searchCoverage": "取得済みのヘッダー、抜粋、サイズ制限内の UTF-8 プレーンテキストを検索します。添付ファイル、HTML、大きい本文や未対応の本文は対象外です。",
+    "searchTooLong": "検索語は UTF-8 で 256 バイト以下にしてください。"
+  },
+  "mailSync": {
+    "title": "同期",
+    "loading": "状態を確認中…",
+    "unavailable": "同期状態を確認できません。",
+    "refresh": "状態を確認",
+    "notStarted": "未開始",
+    "full": "メールをスキャン中",
+    "catchup": "メールボックスの変更を反映中",
+    "idle": "待機中",
+    "unknown": "状態不明",
+    "count": "取得済みメッセージ",
+    "lastUpdated": "最終更新",
+    "fullNotice": "全スキャンを照合中です。完了するまで取得が不完全な場合があります。",
+    "startFull": "全スキャンを開始",
+    "startIncremental": "差分更新を開始",
+    "advance": "1 ステップ進める",
+    "working": "処理中…",
+    "uncertain": "操作によって同期状態が変わった可能性があります。再試行前に状態を確認してください。",
+    "noTime": "未更新",
+    "stepNote": "各操作は限られた 1 ステップを処理します。バックグラウンドでは実行されません。"
+  }
+}

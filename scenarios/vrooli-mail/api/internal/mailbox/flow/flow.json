@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "mail.sync.lifecycle",
+  "domain": "mail",
+  "description": "Account-scoped mailbox synchronization phase transitions; cursor and binding checks are enforced by the transactional store.",
+  "model": {
+    "module": "MailSyncLifecycle",
+    "seed": "20261205",
+    "maxSteps": 12,
+    "traceCount": 16,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "HistoryFinishRequiresCatchup",
+        "IncrementalRequiresIdle"
+      ]
+    }
+  },
+  "states": [
+    {
+      "id": "uninitialized",
+      "quint": "Uninitialized",
+      "initial": true
+    },
+    {
+      "id": "full",
+      "quint": "Full"
+    },
+    {
+      "id": "catchup",
+      "quint": "Catchup"
+    },
+    {
+      "id": "idle",
+      "quint": "Idle"
+    }
+  ],
+  "events": [
+    {
+      "id": "begin_full",
+      "quint": "BeginFull"
+    },
+    {
+      "id": "scan_more",
+      "quint": "ScanMore"
+    },
+    {
+      "id": "scan_finish",
+      "quint": "ScanFinish"
+    },
+    {
+      "id": "history_chunk",
+      "quint": "HistoryChunk"
+    },
+    {
+      "id": "history_page",
+      "quint": "HistoryPage"
+    },
+    {
+      "id": "history_finish",
+      "quint": "HistoryFinish"
+    },
+    {
+      "id": "begin_incremental",
+      "quint": "BeginIncremental"
+    }
+  ],
+  "transitionDefaults": {
+    "invalid": {
+      "to": "self",
+      "wantError": true
+    }
+  },
+  "transitions": [
+    {
+      "from": "uninitialized",
+      "event": "begin_full",
+      "to": "full"
+    },
+    {
+      "from": "full",
+      "event": "begin_full",
+      "to": "full"
+    },
+    {
+      "from": "catchup",
+      "event": "begin_full",
+      "to": "full"
+    },
+    {
+      "from": "idle",
+      "event": "begin_full",
+      "to": "full"
+    },
+    {
+      "from": "full",
+      "event": "scan_more",
+      "to": "full"
+    },
+    {
+      "from": "full",
+      "event": "scan_finish",
+      "to": "catchup"
+    },
+    {
+      "from": "catchup",
+      "event": "history_chunk",
+      "to": "catchup"
+    },
+    {
+      "from": "catchup",
+      "event": "history_page",
+      "to": "catchup"
+    },
+    {
+      "from": "catchup",
+      "event": "history_finish",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "begin_incremental",
+      "to": "catchup"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "type_ok",
+      "quint": "TypeOK",
+      "description": "State and event values remain within their declared sets."
+    },
+    {
+      "id": "history_finish_requires_catchup",
+      "quint": "HistoryFinishRequiresCatchup",
+      "description": "A history checkpoint can only complete catch-up.",
+      "expression": "not(isValid(status, HistoryFinish)) or status == Catchup"
+    },
+    {
+      "id": "incremental_requires_idle",
+      "quint": "IncrementalRequiresIdle",
+      "description": "Incremental replay starts only from a completed checkpoint.",
+      "expression": "not(isValid(status, BeginIncremental)) or status == Idle"
+    }
+  ],
+  "traces": [
+    {
+      "name": "full_then_incremental",
+      "initial": "uninitialized",
+      "steps": [
+        {
+          "event": "begin_full",
+          "want": "full",
+          "wantError": false
+        },
+        {
+          "event": "scan_more",
+          "want": "full",
+          "wantError": false
+        },
+        {
+          "event": "scan_finish",
+          "want": "catchup",
+          "wantError": false
+        },
+        {
+          "event": "history_chunk",
+          "want": "catchup",
+          "wantError": false
+        },
+        {
+          "event": "history_page",
+          "want": "catchup",
+          "wantError": false
+        },
+        {
+          "event": "history_finish",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "begin_incremental",
+          "want": "catchup",
+          "wantError": false
+        },
+        {
+          "event": "history_finish",
+          "want": "idle",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "no_premature_checkpoint",
+      "initial": "uninitialized",
+      "steps": [
+        {
+          "event": "history_finish",
+          "want": "uninitialized",
+          "wantError": true
+        },
+        {
+          "event": "begin_full",
+          "want": "full",
+          "wantError": false
+        },
+        {
+          "event": "history_finish",
+          "want": "full",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "Status",
+      "eventType": "Event",
+      "constantPrefix": "Sync"
+    },
+    "sideEffects": [
+      "Page content and cursor commit atomically.",
+      "Binding, revision, generation and staged pending IDs fence transactions.",
+      "Full-scan pruning happens only with a completed catch-up checkpoint."
+    ]
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionSync",
+      "stateType": "State",
+      "statusField": "Status"
+    }
+  }
+}

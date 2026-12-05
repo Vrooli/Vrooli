@@ -1,0 +1,481 @@
+{
+  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "version": "1.0.0",
+  "endpoints": [
+    {
+      "id": "health",
+      "path": "/health",
+      "method": "GET",
+      "summary": "Service health check",
+      "description": "Returns API readiness plus dependency status (also mounted at /api/v1/health for client callers).",
+      "category": "system",
+      "response": {
+        "type": "Response",
+        "properties": {
+          "dependencies": "object",
+          "readiness": "boolean",
+          "status": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Check health",
+          "curl": "curl http://localhost:${API_PORT}/health"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Plain GET /health for lifecycle systems, load balancers, and curl probes that cannot use a generated Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "proto_full_name": "vrooli.vrooli_mail.v1.shared.Response",
+            "transport": "json",
+            "conformance": "protojson"
+          },
+          "error": {
+            "proto_full_name": "vrooli.vrooli_mail.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "capabilities_describe",
+      "path": "/api/v1/capabilities/describe",
+      "method": "GET",
+      "summary": "Describe declared scenario dependencies and their current recovery actions.",
+      "description": "",
+      "category": "capabilities",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operational capability description probe returns a dynamic dependency and recovery report."
+      }
+    },
+    {
+      "id": "accounts_grant_draft",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantDraft",
+      "method": "POST",
+      "summary": "Grant account draft authority",
+      "description": "An independent owner grants bounded draft access to one actor.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_revoke_draft",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeDraft",
+      "method": "POST",
+      "summary": "Revoke account draft authority",
+      "description": "An independent owner revokes an actor's draft grant.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_grant_send",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantSend",
+      "method": "POST",
+      "summary": "Grant account send authority",
+      "description": "An independent owner grants a bounded actor and confirms the verified primary sender.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_revoke_send",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeSend",
+      "method": "POST",
+      "summary": "Revoke account send authority",
+      "description": "An independent owner revokes an actor's send grant.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_sync_start",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/StartSync",
+      "method": "POST",
+      "summary": "Start mailbox sync",
+      "description": "Starts an explicitly selected full or incremental sync.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_sync_advance",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/AdvanceSync",
+      "method": "POST",
+      "summary": "Advance mailbox sync",
+      "description": "Processes one bounded synchronization step.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_sync_status",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GetSyncStatus",
+      "method": "POST",
+      "summary": "Get mailbox sync status",
+      "description": "Reads authorized synchronization progress.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_register",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RegisterAccount",
+      "method": "POST",
+      "summary": "Register a connected mailbox",
+      "description": "Registers a current Hub binding with an explicit bounded read grant.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_rebind",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RebindAccount",
+      "method": "POST",
+      "summary": "Reconnect a mailbox",
+      "description": "Replaces a mailbox binding and invalidates its previous grants.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_list",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/ListAccounts",
+      "method": "POST",
+      "summary": "List permitted mail accounts",
+      "description": "Lists accounts covered by the caller's current object grants.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_get",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GetAccount",
+      "method": "POST",
+      "summary": "Get a permitted mail account",
+      "description": "Reads one account when the caller has an account-specific grant.",
+      "category": "accounts"
+    },
+    {
+      "id": "drafts_describe_attachments",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/DescribeAttachments",
+      "method": "POST",
+      "summary": "Describe outgoing draft attachments",
+      "description": "Reads account-scoped attachment metadata for a draft preview.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_upload_attachment",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/UploadAttachment",
+      "method": "POST",
+      "summary": "Store an outgoing draft attachment",
+      "description": "Stores account-scoped immutable bytes for a draft; does not send email.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_list",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/ListDrafts",
+      "method": "POST",
+      "summary": "List local drafts",
+      "description": "Lists drafts within the caller's authorized account scope.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_create",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/CreateDraft",
+      "method": "POST",
+      "summary": "Create a local draft",
+      "description": "Creates an authorized local compose buffer.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_get",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/GetDraft",
+      "method": "POST",
+      "summary": "Get a local draft",
+      "description": "Reads a draft within the caller's authorized scope.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_save",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/SaveDraft",
+      "method": "POST",
+      "summary": "Save a local draft",
+      "description": "Saves edits when the expected revision is current.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_assign",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/AssignDraft",
+      "method": "POST",
+      "summary": "Assign a draft account",
+      "description": "Assigns an unassigned buffer to an authorized account.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_discard",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/SetDiscarded",
+      "method": "POST",
+      "summary": "Discard or restore a draft",
+      "description": "Changes local recoverable discard state.",
+      "category": "drafts"
+    },
+    {
+      "id": "messages_list",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/ListMessages",
+      "method": "POST",
+      "summary": "List cached messages",
+      "description": "Lists authorized account-scoped captured messages with unknown coverage.",
+      "category": "messages"
+    },
+    {
+      "id": "messages_get",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/GetMessage",
+      "method": "POST",
+      "summary": "Get a cached message",
+      "description": "Retrieves an authorized untrusted MIME message.",
+      "category": "messages"
+    },
+    {
+      "id": "proposals_list_follow_ups",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/ListFollowUps",
+      "method": "POST",
+      "summary": "List sent follow-up plans",
+      "description": "Lists authorized sent commands with their saved follow-up plans.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_get_follow_up",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/GetFollowUp",
+      "method": "POST",
+      "summary": "Get sent follow-up context",
+      "description": "Reads the approved follow-up plan for a verified sent command.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_send_approved",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/SendApproved",
+      "method": "POST",
+      "summary": "Send an approved email",
+      "description": "Submits one exact approved draft with current account and sender authority.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_reconcile_send",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/ReconcileSend",
+      "method": "POST",
+      "summary": "Reconcile uncertain email delivery",
+      "description": "Checks Sent evidence and records a matching receipt; never sends or retries.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_reconcile_review",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/ReconcileReview",
+      "method": "POST",
+      "summary": "Reconcile email review",
+      "description": "Read-only recovery of a previously submitted review.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_request_review",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/RequestReview",
+      "method": "POST",
+      "summary": "Request email review",
+      "description": "Requests a decision on an exact saved draft revision; never sends email.",
+      "category": "proposals"
+    },
+    {
+      "id": "notes_list",
+      "path": "/vrooli.vrooli_mail.v1.notes.NotesService/ListNotes",
+      "method": "POST",
+      "summary": "List notes",
+      "description": "Returns up to 100 notes ordered newest-first by created_at through the generated Connect-RPC Notes service.",
+      "category": "notes",
+      "response": {
+        "type": "object",
+        "properties": {
+          "notes": "array<Note>"
+        }
+      },
+      "errors": [
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Repository read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "List notes",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_mail.v1.notes.NotesService/ListNotes -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "notes_create",
+      "path": "/vrooli.vrooli_mail.v1.notes.NotesService/CreateNote",
+      "method": "POST",
+      "summary": "Create a note",
+      "description": "Persists a new note. Title is required and validated by notes.Service; body is optional.",
+      "category": "notes",
+      "request": {
+        "type": "object",
+        "properties": {
+          "body": "string",
+          "title": "string (required, non-whitespace)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "note": "Note"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Missing or whitespace-only title"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Repository write failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Create note",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_mail.v1.notes.NotesService/CreateNote -H 'Content-Type: application/json' -d '{\"title\":\"first\",\"body\":\"hello\"}'"
+        }
+      ]
+    },
+    {
+      "id": "notes_get",
+      "path": "/vrooli.vrooli_mail.v1.notes.NotesService/GetNote",
+      "method": "POST",
+      "summary": "Get a note by id",
+      "description": "Returns the note matching the request id through the generated Connect-RPC Notes service.",
+      "category": "notes",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "note": "Note"
+        }
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No note with that id exists"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Repository read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Get note",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_mail.v1.notes.NotesService/GetNote -H 'Content-Type: application/json' -d '{\"id\":\"abc123\"}'"
+        }
+      ]
+    },
+    {
+      "id": "notes_count",
+      "path": "/vrooli.vrooli_mail.v1.notes.NotesService/CountNotes",
+      "method": "POST",
+      "summary": "Count notes in a time window",
+      "description": "Counts notes created within the requested canonical time window. Bound to the `notes count` measure (read-only, run-eligible) so search-hub can answer analytical questions like \"how many notes were created this week\".",
+      "category": "notes",
+      "request": {
+        "type": "object",
+        "properties": {
+          "window": "TimeWindow (vrooli.measures.v1; e.g. {\"token\":\"TIME_WINDOW_TOKEN_THIS_WEEK\"})"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "count": "int64 (notes created in the window)"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Unresolvable or malformed time window"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Repository read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Count this week",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_mail.v1.notes.NotesService/CountNotes -H 'Content-Type: application/json' -d '{\"window\":{\"token\":\"TIME_WINDOW_TOKEN_THIS_WEEK\"}}'"
+        }
+      ]
+    },
+    {
+      "id": "notes_attach",
+      "path": "/api/v1/notes/{id}/attachments",
+      "method": "POST",
+      "summary": "Upload a note attachment",
+      "description": "Uploads opaque file bytes through the documented REST multipart exception and returns proto-typed attachment metadata.",
+      "category": "notes",
+      "request": {
+        "type": "multipart/form-data",
+        "properties": {
+          "file": "file (required)"
+        }
+      },
+      "response": {
+        "type": "UploadAttachmentResponse",
+        "properties": {
+          "attachment": "Attachment"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_request",
+          "description": "Missing file or invalid multipart upload"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No note with that id exists"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "BlobStore or metadata persistence failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Attach file",
+          "curl": "curl -X POST http://localhost:${API_PORT}/api/v1/notes/abc123/attachments -F file=@./example.png"
+        }
+      ],
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "Multipart/form-data request transport cannot be expressed in proto. The response payload is still the proto-typed UploadAttachmentResponse message.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "proto_full_name": "vrooli.vrooli_mail.v1.notes.UploadAttachmentResponse",
+            "transport": "json",
+            "conformance": "protojson"
+          },
+          "error": {
+            "proto_full_name": "vrooli.vrooli_mail.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    }
+  ]
+}
