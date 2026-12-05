@@ -228,7 +228,15 @@ def inference_evidence(steps, terminal):
                             for key in fields if receipt.get(key) is not None})
         else:
             summary["outcome"] = "accounting_unknown"
-        summary["input_modalities"] = ["page_screenshot", "dom_interactive_elements", "task_goal", "conversation_history"]
+        selection = step.get("observationSelection")
+        modalities = ["task_goal", "conversation_history"]
+        if isinstance(selection, str):
+            if "accessibility" in selection:
+                modalities.append("dom_interactive_elements")
+            if "image" in selection:
+                modalities.append("page_screenshot")
+            if selection in ("accessibility", "accessibility+image", "image", "image_fallback"):
+                summary["input_modalities"] = modalities
         summaries.append(summary)
     if not count_known:
         return summaries, None
@@ -351,9 +359,9 @@ def step_act():  # ACT · at most one start, exactly one status read
         envelope["signals"]["inference_call_count"] = inference_call_count
         stages = observation_evidence(steps)
         envelope["signals"]["observation_stages"] = stages
-        if stages is not None and all("observation_ms" in row for row in stages):
+        if stages and all("observation_ms" in row for row in stages):
             envelope["signals"]["observation_ms_total"] = sum(row["observation_ms"] for row in stages)
-        if stages is not None and all("inference_ms" in row for row in stages):
+        if stages and all("inference_ms" in row for row in stages):
             envelope["signals"]["inference_ms_total"] = sum(row["inference_ms"] for row in stages)
         if str(s.get("status")) == "completed":
             flow = candidate_flow(steps)

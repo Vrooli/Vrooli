@@ -291,12 +291,13 @@ export function createVisionAgent(
 
           // OBSERVE: Capture screenshot and extract elements (only if no CAPTCHA detected)
           let screenshot: Buffer;
-          let elementLabels: ElementLabel[];
+          let elementLabels: ElementLabel[] = [];
           let observationMs = 0;
           let observationSelection = '';
           let observationReason = '';
           let includeImage = true;
           let observationStarted = Date.now();
+          const observationMode = navConfig.observationMode ?? 'hybrid';
 
           try {
             observationStarted = Date.now();
@@ -304,26 +305,47 @@ export function createVisionAgent(
               navConfig.page,
               deps,
               cfg,
-              navConfig.observationMode ?? 'hybrid'
+              observationMode
             );
             observationMs = Date.now() - observationStarted;
             screenshot = observeResult.screenshot;
             elementLabels = observeResult.elementLabels.slice(0, cfg.maxElementLabels);
 
-            const observationMode = navConfig.observationMode ?? 'hybrid';
+            const hasImage = screenshot.length > 0;
+            const hasAccessibility = elementLabels.length > 0;
+            includeImage = hasImage;
             switch (observationMode) {
               case 'hybrid':
-                observationSelection = 'accessibility+image';
-                observationReason = 'policy_selected_all_available';
+                if (hasAccessibility && hasImage) {
+                  observationSelection = 'accessibility+image';
+                  observationReason = 'policy_selected_all_available';
+                } else if (hasAccessibility) {
+                  observationSelection = 'accessibility';
+                  observationReason = 'image_unavailable_accessibility_fallback';
+                } else if (hasImage) {
+                  observationSelection = 'image';
+                  observationReason = 'accessibility_unavailable_image_fallback';
+                } else {
+                  observationReason = 'no_observation_modality_available';
+                  throw new Error('hybrid observation requires a non-empty accessibility snapshot or screenshot');
+                }
                 break;
               case 'accessibility-first':
-                includeImage = elementLabels.length === 0;
-                observationSelection = includeImage ? 'image_fallback' : 'accessibility';
-                observationReason = includeImage ? 'no_interactive_accessibility_elements' : 'accessibility_available_image_suppressed';
+                if (hasAccessibility) {
+                  includeImage = false;
+                  observationSelection = 'accessibility';
+                  observationReason = 'accessibility_available_image_suppressed';
+                } else if (hasImage) {
+                  observationSelection = 'image_fallback';
+                  observationReason = 'no_interactive_accessibility_elements';
+                } else {
+                  observationReason = 'accessibility_and_image_unavailable';
+                  throw new Error('accessibility-first observation requires accessible elements or a non-empty screenshot fallback');
+                }
                 break;
               case 'accessibility-only':
                 includeImage = false;
-                if (elementLabels.length === 0) {
+                if (!hasAccessibility) {
                   observationSelection = 'none';
                   observationReason = 'required_accessibility_unavailable';
                   throw new Error('accessibility-only policy requires interactive accessibility elements');
@@ -332,6 +354,12 @@ export function createVisionAgent(
                 observationReason = 'policy_requires_accessibility';
                 break;
               case 'image-only':
+                if (!hasImage) {
+                  observationSelection = 'none';
+                  observationReason = 'required_image_unavailable';
+                  throw new Error('image-only policy requires a non-empty screenshot');
+                }
+                elementLabels = [];
                 observationSelection = 'image';
                 observationReason = 'policy_requires_image';
                 break;
@@ -348,6 +376,7 @@ export function createVisionAgent(
             if (!observationReason) observationReason = 'observation_capture_failed';
             // Screenshot failed - this often happens with CAPTCHAs that block page capture
             const errMsg = observeErr instanceof Error ? observeErr.message : String(observeErr);
+            observationReason = 'screenshot_capture_failed';
             deps.logger.warn('Observe phase failed (screenshot error)', {
               navigationId: navConfig.navigationId,
               stepNumber,
@@ -357,6 +386,7 @@ export function createVisionAgent(
             // DECISION: Check if screenshot failure indicates CAPTCHA/verification
             // See decisions.ts for the patterns that trigger this
             if (isScreenshotBlockedByCaptcha(errMsg)) {
+              observationReason = 'screenshot_capture_blocked_possible_captcha';
               deps.logger.info('Screenshot blocked - treating as potential CAPTCHA/verification', {
                 navigationId: navConfig.navigationId,
               });
@@ -374,6 +404,13 @@ export function createVisionAgent(
                 } as RequestHumanAction,
                 reasoning: `Screenshot capture failed: ${errMsg}. This often indicates a CAPTCHA or iframe-based verification blocking page capture.`,
                 screenshot: Buffer.alloc(0),
+                ...observationEvidence(
+                  navConfig,
+                  elementLabels.length > 0 ? 'accessibility' : 'none',
+                  observationReason,
+                  observationMs,
+                  0
+                ),
                 currentUrl,
                 tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
                 inferenceAttempted: false,
@@ -419,20 +456,29 @@ export function createVisionAgent(
               continue;
             }
 
-            // Non-CAPTCHA screenshot failure - emit error and fail
-            const errorStep = createErrorStep(
-              navConfig.navigationId,
-              stepNumber,
-              Buffer.alloc(0),
-              currentUrl,
-              `Observation failed: ${errMsg}`,
-              Date.now() - stepStartTime
-            );
-            Object.assign(errorStep, observationEvidence(navConfig, observationSelection || 'none', observationReason, observationMs, 0));
-            await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
-            status = 'failed';
-            error = `Observation failed: ${errMsg}`;
-            break;
+            if (observationMode === 'hybrid' && elementLabels.length > 0) {
+              screenshot = Buffer.alloc(0);
+              includeImage = false;
+              observationSelection = 'accessibility';
+              observationReason = 'image_capture_failed_accessibility_fallback';
+            } else {
+
+              // A strict image policy or missing accessibility fallback cannot
+              // proceed without the observation its contract requires.
+              const errorStep = createErrorStep(
+                navConfig.navigationId,
+                stepNumber,
+                Buffer.alloc(0),
+                currentUrl,
+                `Observation failed: ${errMsg}`,
+                Date.now() - stepStartTime
+              );
+              Object.assign(errorStep, observationEvidence(navConfig, observationSelection || 'none', observationReason, observationMs, 0));
+              await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
+              status = 'failed';
+              error = `Observation failed: ${errMsg}`;
+              break;
+            }
           }
 
           // Build conversation history for context
@@ -886,16 +932,26 @@ async function observePhase(
   let elementLabels: ElementLabel[] = [];
 
   if (observationMode !== 'image-only') {
-    elementLabels = await extractInteractiveElements(page);
+    try {
+      elementLabels = await extractInteractiveElements(page);
+    } catch {
+      // The mode selector below will fall back to a screenshot when allowed,
+      // or fail closed when accessibility is the required observation.
+    }
   }
 
   const needsImage = observationMode === 'hybrid' || observationMode === 'image-only' ||
     (observationMode === 'accessibility-first' && elementLabels.length === 0);
   if (needsImage) {
-    screenshot = await deps.screenshotCapture.capture(page, {
-      quality: cfg.screenshotQuality,
-      fullPage: cfg.fullPageScreenshot,
-    });
+    try {
+      screenshot = await deps.screenshotCapture.capture(page, {
+        quality: cfg.screenshotQuality,
+        fullPage: cfg.fullPageScreenshot,
+      });
+    } catch {
+      // The caller applies the configured mode against the modalities that
+      // were actually captured and records a bounded fallback reason.
+    }
   }
 
   return { screenshot, elementLabels };

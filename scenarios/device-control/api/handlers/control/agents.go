@@ -55,6 +55,10 @@ type agentStartInput struct {
 }
 
 func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in agentStartInput) (internal.AgentRun, string, error) {
+	policy, err := internalflows.AgentPolicyWithRunBounds(in.MaxIterations, in.MaxDurationMS)
+	if err != nil {
+		return internal.AgentRun{}, "invalid_agent_bounds", err
+	}
 	identityValues := append(headers.Values(cliutil.HeaderAgentIdentityToken), headers.Values(cliutil.HeaderWorkspaceTargetCredential)...)
 	if len(identityValues) > 0 {
 		if len(identityValues) != 1 || strings.TrimSpace(identityValues[0]) == "" || strings.Contains(identityValues[0], ",") || h.authorizeAgentRun == nil {
@@ -95,8 +99,9 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 		routing.ProgramRuntimeSessionID = strings.TrimSpace(sessionIDs[0])
 		routing.ProgramRuntimeProgramID = strings.TrimSpace(programIDs[0])
 		routing.MaxSpendMicros = in.AIMaxSpendMicros
+		routing.MaxInferenceCalls = policy.MaxIterations
 	}
-	ctx, err := internalflows.WithInferenceRouting(ctx, routing)
+	ctx, err = internalflows.WithInferenceRouting(ctx, routing)
 	if err != nil {
 		return internal.AgentRun{}, "invalid_inference_routing", err
 	}
@@ -108,10 +113,6 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 			return internal.AgentRun{}, "invalid_semantic_calibration", errors.New("semantic calibration requires an independently asserted selected control")
 		}
 		ctx = internalflows.WithSemanticCalibrationMetadata(ctx, *in.SemanticCalibration)
-	}
-	policy, err := internalflows.AgentPolicyWithRunBounds(in.MaxIterations, in.MaxDurationMS)
-	if err != nil {
-		return internal.AgentRun{}, "invalid_agent_bounds", err
 	}
 	policy.ObservationPreference, err = internalflows.NormalizeObservationPreference(in.ObservationPreference)
 	if err != nil {

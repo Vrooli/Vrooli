@@ -475,6 +475,9 @@ func navigationStatusToProto(session *vision.NavigationSession) *aiv1.GetNavigat
 			At:                 timestamppb.New(st.At),
 			InferenceReceipt:   inferenceReceiptToProto(st.InferenceReceipt),
 			InferenceAttempted: st.InferenceAttempted,
+			ObservationMode:    st.ObservationMode, ObservationSelection: st.ObservationSelection,
+			ObservationReason: st.ObservationReason, ObservationMs: st.ObservationMs,
+			InferenceMs: st.InferenceMs,
 		})
 	}
 	data, _ := structpb.NewStruct(session.ExtractedData)

@@ -146,6 +146,7 @@
     "inference_source_policy_verified": "True when measured calls match the requested source; own-key requires at least one inference call, and local permits a verified zero-call run",
     "inference_calls": "Bounded per-call role, source, outcome, model/provider, latency, usage, cost provenance, privacy class, and input modality evidence; null means the owner omitted or malformed this measurement, [] means a known zero-call run; request and frame identifiers are omitted",
     "inference_call_count": "Count of owner-reported inference calls when available; unknown when the owner omits or malforms the call list",
+      "stage_metrics": "Bounded observation policy, selected modalities, fallback reasons, and semantic, visual capture, visual preparation, decision, action, and verification timings; null means owner stage evidence was omitted or malformed",
       "duration_ms": "Owner-reported agent duration; null when omitted, malformed, or negative",
       "planner_calls": "Owner-reported planner invocation count; null when omitted, malformed, or negative",
       "action_attempts": "Owner-reported action attempt count; null when omitted, malformed, or negative",

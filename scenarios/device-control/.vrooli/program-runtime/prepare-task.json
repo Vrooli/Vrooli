@@ -20,11 +20,6 @@
       "type": "boolean",
       "default": true,
       "description": "Set false when only exact device identity is needed"
-    },
-    "include_flows": {
-      "type": "boolean",
-      "default": true,
-      "description": "Set false when only exact device identity is needed"
     }
   },
   "assumptions": [

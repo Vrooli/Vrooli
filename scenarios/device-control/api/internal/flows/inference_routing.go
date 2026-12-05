@@ -33,6 +33,7 @@ type InferenceRouting struct {
 	ProgramRuntimeSessionID   string
 	ProgramRuntimeProgramID   string
 	MaxSpendMicros            int64
+	MaxInferenceCalls         int
 }
 
 type inferenceRoutingKey struct{}
@@ -140,6 +141,7 @@ func applyInferenceRouting[T any](ctx context.Context, req *connect.Request[T]) 
 		req.Header().Set("X-Vrooli-Program-Runtime-Program-ID", routing.ProgramRuntimeProgramID)
 	}
 	if req.Msg != nil {
+		perCallSpendLimit := runBoundPerCallSpendLimit(routing.MaxSpendMicros, routing.MaxInferenceCalls)
 		switch msg := any(req.Msg).(type) {
 		case *inferencev1.RunRequest:
 			msg.Profile = inferenceProfile(ctx)
@@ -147,13 +149,33 @@ func applyInferenceRouting[T any](ctx context.Context, req *connect.Request[T]) 
 				msg.RootOperationId = uuid.NewString()
 			}
 			if routing.AgentManagerIdentityToken != "" {
-				msg.SpendLimit = &inferencev1.SpendLimit{MaxCostMicros: routing.MaxSpendMicros, FundingRoute: "byok"}
+				msg.SpendLimit = &inferencev1.SpendLimit{MaxCostMicros: perCallSpendLimit, FundingRoute: "byok"}
 			}
 		case *inferencev1.DecideRequest:
 			msg.Profile = inferenceProfile(ctx)
-			if routing.Source == InferenceSourceVrooliCredit && strings.TrimSpace(msg.GetRootOperationId()) == "" {
+			if (routing.Source == InferenceSourceVrooliCredit || routing.AgentManagerIdentityToken != "") && strings.TrimSpace(msg.GetRootOperationId()) == "" {
 				msg.RootOperationId = uuid.NewString()
+			}
+			if routing.AgentManagerIdentityToken != "" {
+				msg.SpendLimit = &inferencev1.SpendLimit{MaxCostMicros: perCallSpendLimit, FundingRoute: "byok"}
 			}
 		}
 	}
+}
+
+func runBoundPerCallSpendLimit(totalMicros int64, maxCalls int) int64 {
+	if totalMicros <= 0 {
+		return 0
+	}
+	if maxCalls <= 0 {
+		maxCalls = 1
+	}
+	perCall := totalMicros / int64(maxCalls)
+	if totalMicros%int64(maxCalls) != 0 {
+		perCall++
+	}
+	if perCall < 1 {
+		return 1
+	}
+	return perCall
 }

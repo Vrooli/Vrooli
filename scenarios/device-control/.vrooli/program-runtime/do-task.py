@@ -45,6 +45,40 @@ def nonnegative_int_measurement(record, name):
     return value if type(value) is int and value >= 0 else None
 
 
+def stage_metrics_summary(value):
+    """Retain bounded policy and timing evidence without device state."""
+    if not isinstance(value, dict):
+        return None
+    result = {}
+    string_fields = ("observation_preference", "observation_policy", "observation_policy_revision", "semantic_source")
+    list_fields = (("selected_observation_modalities", 8, 80), ("observation_fallback_reasons", 8, 160))
+    int_fields = (
+        "visual_observation_calls", "visual_observation_us", "visual_observation_timing_unavailable_calls",
+        "visual_preparation_calls", "visual_preparation_us", "semantic_observation_calls",
+        "semantic_event_channel_observe_us", "semantic_uiautomator_standard_observe_us",
+        "semantic_uiautomator_compressed_observe_us", "semantic_other_source_observe_us",
+        "observation_ms", "state_observation_ms", "decision_ms", "semantic_decision_ms",
+        "action_ms", "verification_ms",
+    )
+    for name in string_fields:
+        if name in value:
+            if not isinstance(value[name], str):
+                return None
+            result[name] = value[name][:160]
+    for name, limit, width in list_fields:
+        if name in value:
+            items = value[name]
+            if not isinstance(items, list) or len(items) > limit or not all(isinstance(item, str) for item in items):
+                return None
+            result[name] = [item[:width] for item in items]
+    for name in int_fields:
+        if name in value:
+            if type(value[name]) is not int or value[name] < 0:
+                return None
+            result[name] = value[name]
+    return result or None
+
+
 try:
     raw_inputs = program.inputs()
     if not isinstance(raw_inputs, dict):
@@ -127,6 +161,7 @@ try:
             action_completions = nonnegative_int_measurement(record, "action_completions")
             inference_source = str(record.get("inference_source", "")).strip() or "unknown"
             inference_calls = inference_summary(record.get("inference_calls"))
+            stage_metrics = stage_metrics_summary(record.get("stage_metrics"))
             inference_call_count = len(inference_calls) if inference_calls is not None else None
             requested_source = inputs.get("ai_source", "local")
             source_policy_verified = None
@@ -171,7 +206,7 @@ try:
             "planner_calls": planner_calls, "action_attempts": action_attempts, "inference_source": inference_source,
             "inference_source_policy_verified": source_policy_verified,
             "action_completions": action_completions, "inference_calls": inference_calls,
-            "inference_call_count": inference_call_count},
+            "inference_call_count": inference_call_count, "stage_metrics": stage_metrics},
             evidence=run_evidence[:10], errors=run_errors)
     elif not inputs.get("flow_id") and not inputs.get("flow"):
         envelope.update(status="partial", signals={**prepared.get("signals", {}), "outcome": "unknown"},
@@ -231,6 +266,7 @@ if is_agent and envelope.get("signals", {}).get("agent_run_id"):
         "inference_source_policy_verified": envelope["signals"].get("inference_source_policy_verified"),
         "inference_calls": envelope["signals"].get("inference_calls", []),
         "inference_call_count": envelope["signals"].get("inference_call_count"),
+        "stage_metrics": envelope["signals"].get("stage_metrics"),
         "action_attempts": envelope["signals"].get("action_attempts"),
         "action_completions": envelope["signals"].get("action_completions")})
 learn.outcome(status if status in ("verified_success", "failed", "unavailable", "unknown") else "unknown",

@@ -20,6 +20,60 @@ type AgentObservationPolicy struct {
 	Revision string
 }
 
+// AgentObservationPlan is the single resolved sensing decision consumed by
+// the agent loop. The configured mode acts as the owner's boundary; the run
+// preference chooses priority only inside that boundary.
+type AgentObservationPlan struct {
+	ObserveAccessibility  bool
+	CaptureImage          bool
+	ImageFallback         bool
+	AccessibilityFallback bool
+}
+
+func ResolveAgentObservationPlan(policy AgentObservationPolicy, preference string) (AgentObservationPlan, error) {
+	if policy.Mode == "" {
+		policy = DefaultAgentObservationPolicy()
+	}
+	preference, err := NormalizeObservationPreference(preference)
+	if err != nil {
+		return AgentObservationPlan{}, err
+	}
+	plan := AgentObservationPlan{
+		ObserveAccessibility:  preference != ObservationImageFirst && preference != ObservationImageOnly,
+		CaptureImage:          preference == ObservationImageFirst || preference == ObservationImageOnly,
+		ImageFallback:         preference == ObservationSemanticFirst,
+		AccessibilityFallback: preference == ObservationImageFirst,
+	}
+	switch policy.Mode {
+	case "available":
+	case "accessibility-first":
+		if preference == ObservationImageFirst || preference == ObservationImageOnly {
+			return AgentObservationPlan{}, fmt.Errorf("observation preference %q conflicts with configured %q policy", preference, policy.Mode)
+		}
+		plan.ObserveAccessibility = true
+		plan.CaptureImage = false
+		plan.ImageFallback = preference != ObservationSemanticOnly
+	case "accessibility-only":
+		if preference == ObservationImageFirst || preference == ObservationImageOnly {
+			return AgentObservationPlan{}, fmt.Errorf("observation preference %q conflicts with configured %q policy", preference, policy.Mode)
+		}
+		plan = AgentObservationPlan{ObserveAccessibility: true}
+	case "image-only":
+		if preference == ObservationSemanticOnly {
+			return AgentObservationPlan{}, fmt.Errorf("observation preference %q conflicts with configured %q policy", preference, policy.Mode)
+		}
+		plan = AgentObservationPlan{CaptureImage: true}
+	case "text-only":
+		if preference == ObservationImageOnly || preference == ObservationSemanticOnly {
+			return AgentObservationPlan{}, fmt.Errorf("observation preference %q conflicts with configured %q policy", preference, policy.Mode)
+		}
+		plan = AgentObservationPlan{}
+	default:
+		return AgentObservationPlan{}, fmt.Errorf("unsupported agent observation policy mode %q", policy.Mode)
+	}
+	return plan, nil
+}
+
 type agentObservationPolicyFile struct {
 	Version int    `json:"version"`
 	Mode    string `json:"mode"`
@@ -103,11 +157,17 @@ func (p AgentObservationPolicy) Select(world AgentWorld) (AgentWorld, string, st
 			selection, reason = "text+image", "available_image"
 		}
 	case "accessibility-first":
-		if hasAccessibility {
+		if hasAccessibility && HasExecutableSemanticOptions(world) {
 			keepImage = false
 			selection, reason = "text+accessibility", "accessibility_preferred"
 		} else if hasImage {
-			selection, reason = "text+image", "accessibility_unavailable:image_fallback"
+			if hasAccessibility {
+				selection, reason = "text+accessibility+image", "no_executable_accessibility_target:image_fallback"
+			} else {
+				selection, reason = "text+image", "accessibility_unavailable:image_fallback"
+			}
+		} else if hasAccessibility {
+			selection, reason = "text+accessibility", "no_executable_accessibility_target:image_unavailable"
 		}
 	case "accessibility-only":
 		if !hasAccessibility {
