@@ -75,7 +75,7 @@ type Waiter interface {
 
 type browserPaneControlWaiter struct{}
 
-func NewBrowserPaneControlWaiter() Waiter { return browserPaneControlWaiter{} }
+func NewBrowserPaneControlWaiter() Waiter         { return browserPaneControlWaiter{} }
 func (browserPaneControlWaiter) Producer() string { return ProducerBrowserPaneControl }
 func (browserPaneControlWaiter) Wait(ctx context.Context, _ string) (string, error) {
 	<-ctx.Done()

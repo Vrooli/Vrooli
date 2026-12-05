@@ -14,6 +14,7 @@ import (
 
 	"agent-manager/internal/domain"
 	"agent-manager/internal/identity"
+	"agent-manager/internal/inferencecapability"
 	"agent-manager/internal/repository"
 
 	"github.com/google/uuid"
@@ -381,6 +382,16 @@ func sameRequesterContext(current *domain.AuthorizationRequesterContext, bigPict
 	return current.BigPicture == bigPicture && current.TechnicalDetails == technicalDetails
 }
 
+func sameInferenceScope(a, b *inferencecapability.Request) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	left, right := a.Canonicalize(), b.Canonicalize()
+	return left.Source == right.Source && left.ProviderAccountRef == right.ProviderAccountRef &&
+		left.ConsentRef == right.ConsentRef && left.MaxSpendMicros == right.MaxSpendMicros &&
+		slices.Equal(left.Roles, right.Roles) && slices.Equal(left.PrivacyClasses, right.PrivacyClasses)
+}
+
 func (o *Orchestrator) RequestAuthorization(ctx context.Context, req AuthorizationRequest) (*domain.AuthorizationGrant, error) {
 	if o.authorizations == nil || len(o.identitySecret) == 0 {
 		return nil, errors.New("authorization authority is not configured")
@@ -439,6 +450,20 @@ func (o *Orchestrator) RequestAuthorization(ctx context.Context, req Authorizati
 	if err := o.validateMathWorkflowReview(ctx, rules); err != nil {
 		return nil, err
 	}
+	var inferenceScope *inferencecapability.Request
+	if req.RunID != uuid.Nil {
+		run, runErr := o.runs.Get(ctx, req.RunID)
+		if runErr != nil || run == nil || run.ResolvedConfig == nil {
+			return nil, domain.NewValidationError("run_id", "run policy is unavailable for authorization review")
+		}
+		if admitted := run.ResolvedConfig.Features.InferenceCapability; admitted != nil {
+			if err := admitted.Validate(); err != nil {
+				return nil, domain.NewValidationError("inference_capability", "run inference policy is invalid")
+			}
+			clone := admitted.Clone()
+			inferenceScope = &clone
+		}
+	}
 	previous, err := o.authorizations.List(ctx, req.PID)
 	if err != nil {
 		return nil, err
@@ -451,7 +476,7 @@ func (o *Orchestrator) RequestAuthorization(ctx context.Context, req Authorizati
 		if grant.Binding != binding || grant.EffectiveState(o.now()) != domain.AuthorizationPending {
 			continue
 		}
-		if grant.RunID == req.RunID && grant.DurationSeconds == req.DurationSeconds && grant.HarnessKind == req.HarnessKind && grant.HarnessSession == req.HarnessSession && sameRequesterContext(grant.RequesterContext, req.BigPicture, req.TechnicalDetails) && slices.EqualFunc(grant.PolicyRules(), rules, func(a, b domain.AuthorizationRule) bool {
+		if grant.RunID == req.RunID && grant.DurationSeconds == req.DurationSeconds && grant.HarnessKind == req.HarnessKind && grant.HarnessSession == req.HarnessSession && sameRequesterContext(grant.RequesterContext, req.BigPicture, req.TechnicalDetails) && sameInferenceScope(grant.InferenceCapability, inferenceScope) && slices.EqualFunc(grant.PolicyRules(), rules, func(a, b domain.AuthorizationRule) bool {
 			return a.Policy == b.Policy && slices.Equal(a.Targets, b.Targets)
 		}) {
 			if grant.WebConsoleSessionID != "" && grant.WebConsoleSessionID != webConsoleSessionID {
@@ -476,7 +501,7 @@ func (o *Orchestrator) RequestAuthorization(ctx context.Context, req Authorizati
 	}
 	now := o.now().UTC()
 	policyName, targets := ruleSummary(rules)
-	grant := &domain.AuthorizationGrant{ID: uuid.New(), RunID: req.RunID, State: domain.AuthorizationPending, Policy: policyName, Targets: targets, DurationSeconds: req.DurationSeconds, Binding: binding, HarnessKind: req.HarnessKind, HarnessSession: req.HarnessSession, WebConsoleSessionID: webConsoleSessionID, RequesterContext: requesterContext(req.BigPicture, req.TechnicalDetails), CreatedAt: now, RequestExpiresAt: now.Add(AuthorizationReviewWindow)}
+	grant := &domain.AuthorizationGrant{ID: uuid.New(), RunID: req.RunID, State: domain.AuthorizationPending, Policy: policyName, Targets: targets, InferenceCapability: inferenceScope, DurationSeconds: req.DurationSeconds, Binding: binding, HarnessKind: req.HarnessKind, HarnessSession: req.HarnessSession, WebConsoleSessionID: webConsoleSessionID, RequesterContext: requesterContext(req.BigPicture, req.TechnicalDetails), CreatedAt: now, RequestExpiresAt: now.Add(AuthorizationReviewWindow)}
 	if len(rules) > 1 {
 		grant.Rules = rules
 	}
@@ -780,7 +805,15 @@ func (o *Orchestrator) ApproveAuthorization(ctx context.Context, id uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
-	claims := &identity.Claims{RunID: run.ID, TaskID: run.TaskID, Subject: p.Subject, Scopes: append([]string(nil), policy.Scopes...), ProfileKey: g.HarnessKind, IssuedAt: now.Unix(), ExpiresAt: expires.Unix(), Meta: map[string]string{"operation_grant": string(metadata), "authorization_id": g.ID.String()}}
+	claimMeta := map[string]string{"operation_grant": string(metadata), "authorization_id": g.ID.String()}
+	if g.InferenceCapability != nil {
+		inferenceScope, err := json.Marshal(g.InferenceCapability.Canonicalize())
+		if err != nil {
+			return nil, err
+		}
+		claimMeta["inference_capability"] = string(inferenceScope)
+	}
+	claims := &identity.Claims{RunID: run.ID, TaskID: run.TaskID, Subject: p.Subject, Scopes: append([]string(nil), policy.Scopes...), ProfileKey: g.HarnessKind, IssuedAt: now.Unix(), ExpiresAt: expires.Unix(), Meta: claimMeta}
 	payload, err := json.Marshal(claims)
 	if err != nil {
 		return nil, err
@@ -862,6 +895,14 @@ func (o *Orchestrator) verifyAuthorization(ctx context.Context, token string, cl
 	}
 	if g.State != "approved" || g.Grant == nil || g.RunID != claims.RunID || g.TokenHash != identity.HashToken(token) {
 		return &IdentityVerifyResult{Error: "invalid"}, nil
+	}
+	if g.InferenceCapability != nil {
+		inferenceScope, err := json.Marshal(g.InferenceCapability.Canonicalize())
+		if err != nil || claims.Meta["inference_capability"] != string(inferenceScope) {
+			return &IdentityVerifyResult{Error: "inference_scope_mismatch"}, nil
+		}
+	} else if claims.Meta["inference_capability"] != "" {
+		return &IdentityVerifyResult{Error: "inference_scope_mismatch"}, nil
 	}
 
 	live, err := cliutil.ObserveProcessBinding(g.Binding.PID)

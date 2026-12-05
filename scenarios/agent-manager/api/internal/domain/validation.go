@@ -263,6 +263,11 @@ func (p *AgentProfile) Validate() error {
 			return NewValidationErrorWithHint("features.browserCapability", err.Error(), "choose an eligible browser mode, permission profile and bounded budget")
 		}
 	}
+	if request := p.Features.InferenceCapability; request != nil {
+		if err := request.Validate(); err != nil {
+			return NewValidationErrorWithHint("features.inferenceCapability", err.Error(), "select an exact source, role and privacy allowlist, consent reference, and positive run spend ceiling")
+		}
+	}
 
 	return nil
 }

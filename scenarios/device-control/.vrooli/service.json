@@ -291,6 +291,7 @@
     "usage": {
       "source": "skills/device-control/SKILL.md",
       "programs": [
+        "device-control.do-task",
         "device-control.prepare-task",
         "device-control.replay-flow",
         "device-control.author-flow"

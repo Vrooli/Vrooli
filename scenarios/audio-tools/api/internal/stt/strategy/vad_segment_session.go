@@ -28,12 +28,14 @@ type vadRunState struct {
 	preRollBytes, trailingPadBytes  int
 	maxTextOverlapWords             int
 
-	buf            []byte
-	bufStartSample int64
-	segStart       int
-	nextFrame      int
-	silentFrames   int
-	hasVoiced      bool
+	buf              []byte
+	bufStartSample   int64
+	neural           *neuralVADSession
+	neuralFinalDrain bool
+	segStart         int
+	nextFrame        int
+	silentFrames     int
+	hasVoiced        bool
 
 	committed, lastPromptText        string
 	segmentOrdinal                   int
@@ -55,6 +57,30 @@ type vadRunState struct {
 	previewVoicedBytes   int
 	previewIntervalBytes int
 	previewWindowBytes   int
+}
+
+func (s *vadRunState) openNeuralScorer() {
+	if strings.TrimSpace(s.v.SpeechActivityURL) == "" {
+		s.logger.Printf("[stt-vad] speech activity source=energy fallback (endpoint not configured)")
+		return
+	}
+	client, err := openNeuralVAD(s.ctx, s.v.SpeechActivityURL)
+	if err != nil {
+		s.logger.Printf("[stt-vad] speech activity source=energy fallback (neural unavailable): %v", err)
+		return
+	}
+	s.neural = client
+	s.logger.Printf("[stt-vad] speech activity source=neural threshold=%.2f frame_samples=%d", s.v.neuralThreshold(), speechActivityFrameSamples)
+}
+
+func (s *vadRunState) closeNeuralScorer(ctx context.Context) {
+	if s.neural == nil {
+		return
+	}
+	if discarded := s.neural.close(ctx); discarded > 0 {
+		s.logger.Printf("[stt-vad] neural VAD close discarded incomplete_samples=%d", discarded)
+	}
+	s.neural = nil
 }
 
 func newVADRunState(ctx context.Context, v *VADSegmenter, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent, cursor *sttchain.ConsumptionCursor, logger logx.Logger) *vadRunState {

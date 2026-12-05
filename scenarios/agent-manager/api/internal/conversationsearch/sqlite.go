@@ -488,11 +488,13 @@ func projectionDocumentValues(d Document) ([]any, error) {
 	if d.Visible {
 		visible = 1
 	}
-	return []any{d.DocumentID, d.SourceRunID, d.SourceEventID, d.SourceMessageID, d.ChunkIndex, d.ChunkTotal,
+	return []any{
+		d.DocumentID, d.SourceRunID, d.SourceEventID, d.SourceMessageID, d.ChunkIndex, d.ChunkTotal,
 		d.StartByte, d.EndByte, d.EventSequence, d.NativeRecordSequence, d.Role, formatTime(d.OccurredAt), d.Content,
 		d.ContentClass, d.SourceHash, d.ContentHash, d.RecipeVersion, d.Harness, d.SourceSessionID, d.ProviderOrigin,
 		d.Importer, d.ProjectScope, d.CWDScope, d.Runner, d.Model, d.Profile, d.RunStatus, d.RunLabel,
-		string(tags), string(workloads), d.EvidenceRef, visible, formatTime(d.IndexedAt)}, nil
+		string(tags), string(workloads), d.EvidenceRef, visible, formatTime(d.IndexedAt),
+	}, nil
 }
 
 // BeginStagedGeneration clears only the named shadow. The active projection is

@@ -108,7 +108,8 @@ type (
 		PlannerCalls                            int                                    `json:"planner_calls"`
 		ActionAttempts                          int                                    `json:"action_attempts"`
 		ActionCompletions                       int                                    `json:"action_completions"`
-		InferenceCalls                          []internalflows.AgentInferenceEvidence `json:"inference_calls,omitempty"`
+		InferenceCalls                          []internalflows.AgentInferenceEvidence `json:"inference_calls"`
+		InferenceSource                         string                                 `json:"inference_source,omitempty"`
 		DryRun                                  bool                                   `json:"dry_run,omitempty"`
 		GoalVerified                            bool                                   `json:"goal_verified"`
 		ExpectedSelectedControl                 string                                 `json:"-"`
@@ -131,6 +132,12 @@ type (
 		Target string `json:"target,omitempty"`
 	}
 	AgentStageMetrics struct {
+		ObservationPreference                  string   `json:"observation_preference,omitempty"`
+		ObservationPolicy                      string   `json:"observation_policy,omitempty"`
+		ObservationPolicyRevision              string   `json:"observation_policy_revision,omitempty"`
+		SelectedObservationModalities          []string `json:"selected_observation_modalities,omitempty"`
+		ObservationFallbackReasons             []string `json:"observation_fallback_reasons,omitempty"`
+		VisualObservationCalls                 int      `json:"visual_observation_calls"`
 		ObservationMS                          int64    `json:"observation_ms"`
 		ObservationFreshnessMS                 int64    `json:"observation_freshness_ms"`
 		StateObservationMS                     int64    `json:"state_observation_ms"`

@@ -79,7 +79,7 @@ func TestConnectHandler_ClipRoundTrip(t *testing.T) {
 		NoiseCondition:   corpusv1.NoiseCondition_NOISE_CONDITION_NOISY,
 		SnrDb:            10,
 		TimedReference: &corpusv1.TimedReference{
-			Words:      []*corpusv1.TimedWord{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.3}, {Word: "world", StartSeconds: 0.31, EndSeconds: 0.6}},
+			Words:      []*corpusv1.TimedWord{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.5, SpeakerId: "speaker-a"}, {Word: "world", StartSeconds: 0.2, EndSeconds: 0.4, SpeakerId: "speaker-b"}},
 			Provenance: &corpusv1.TimingProvenance{Status: "human_reviewed", SourceReference: "source-1", AlignmentTool: "aligner", AlignmentModel: "model-1", Reviewer: "reviewer-1", ReviewMethod: "listen-and-correct", ReviewedAt: "2026-06-29T12:00:00Z"},
 		},
 		ReferenceReview: &corpusv1.ReferenceReview{Reviewer: "reviewer-1", Protocol: "listen-and-correct-v1", ReviewedAt: "2026-06-29T12:00:00Z"},
@@ -223,6 +223,35 @@ func TestConnectHandler_ReviewReferenceRequiresHumanFieldsAndRejectsStaleForms(t
 
 	_, err = h.ReviewReference(ctx, connect.NewRequest(&corpusv1.ReviewReferenceRequest{Id: id, ExpectedReferenceSha256: intcorpus.ReferenceDigest("old reference"), ReferenceText: "stale write", Reviewer: "human-2", Protocol: "listen-v1"}))
 	require.Error(t, err)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+}
+
+func TestConnectHandler_ReviewAttributionRequiresAuthenticatedOwnerAndExactDigest(t *testing.T) {
+	h := newHandler(t)
+	created, err := h.CreateClip(context.Background(), connect.NewRequest(&corpusv1.CreateClipRequest{
+		Audio: []byte{1, 2}, ReferenceText: "hello world", Format: "wav", DurationMs: 1000,
+		TimedReference: &corpusv1.TimedReference{Words: []*corpusv1.TimedWord{
+			{Word: "hello", StartSeconds: .1, EndSeconds: .5, SpeakerId: "a"},
+			{Word: "world", StartSeconds: .3, EndSeconds: .7, SpeakerId: "b"},
+		}, Provenance: &corpusv1.TimingProvenance{Status: "human_reviewed", SourceReference: "claimed", Reviewer: "claimed", ReviewMethod: "claimed", ReviewedAt: "2026-11-20T22:00:00Z"}},
+	}))
+	require.NoError(t, err)
+	clip := created.Msg.GetClip()
+	digest := clip.GetTimedReference().GetWordsSha256()
+	require.Len(t, digest, 64)
+	request := &corpusv1.ReviewAttributionRequest{Id: clip.GetId(), ExpectedTimedReferenceSha256: digest, Protocol: "listen-and-correct-speaker-labels-v1"}
+	_, err = h.ReviewAttribution(context.Background(), connect.NewRequest(request))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	saved, err := h.ReviewAttribution(corpustest.ReviewerContext(context.Background()), connect.NewRequest(request))
+	require.NoError(t, err)
+	require.Equal(t, "authenticated human", saved.Msg.GetClip().GetAttributionReview().GetReviewer())
+	require.Equal(t, digest, saved.Msg.GetClip().GetAttributionReview().GetTimedReferenceSha256())
+	require.Equal(t, "listen-and-correct-speaker-labels-v1", saved.Msg.GetClip().GetAttributionReview().GetProtocol())
+	require.NotEmpty(t, saved.Msg.GetClip().GetAttributionReview().GetReviewedAt())
+
+	request.ExpectedTimedReferenceSha256 = intcorpus.ReferenceDigest("stale")
+	_, err = h.ReviewAttribution(corpustest.ReviewerContext(context.Background()), connect.NewRequest(request))
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
 }
 

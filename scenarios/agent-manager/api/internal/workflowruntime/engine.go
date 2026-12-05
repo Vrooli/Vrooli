@@ -384,12 +384,24 @@ type waitIntent struct {
 	PayloadSchema  json.RawMessage `json:"payloadSchema,omitempty"`
 }
 
+// SignalSource identifies the external decision that supplied a workflow signal.
+type SignalSource struct {
+	AskID                    string `json:"ask_id"`
+	RequesterRef             string `json:"requester_ref"`
+	ResolutionState          string `json:"resolution_state,omitempty"`
+	ResolutionAt             string `json:"resolution_at,omitempty"`
+	AnsweredByIdentityKind   string `json:"answered_by_identity_kind,omitempty"`
+	AnsweredByIdentitySource string `json:"answered_by_identity_source,omitempty"`
+}
+
 type signalRecord struct {
-	Signal         string          `json:"signal"`
-	WaitNodeID     string          `json:"waitNodeId"`
-	CorrelationKey string          `json:"correlationKey"`
-	IdempotencyKey string          `json:"idempotencyKey"`
-	Payload        json.RawMessage `json:"payload"`
+	NotificationHub *SignalSource   `json:"notification_hub,omitempty"`
+	Signal          string          `json:"signal"`
+	WaitNodeID      string          `json:"waitNodeId"`
+	CorrelationKey  string          `json:"correlationKey"`
+	WaitStartedAt   *time.Time      `json:"waitStartedAt,omitempty"`
+	IdempotencyKey  string          `json:"idempotencyKey"`
+	Payload         json.RawMessage `json:"payload"`
 }
 
 // activeWaitIntent resolves the latest armed visit for a wait node. Completed
@@ -619,6 +631,19 @@ func (e *Engine) advanceAgent(ctx context.Context, x *domain.WorkflowExecution, 
 			state, err = e.Children.Continue(ctx, request)
 		}
 		if err != nil {
+			// A policy rejection at run creation is final for this pinned
+			// attempt. Transport errors still replay the stable request key.
+			var refusal *domain.ValidationError
+			if errors.As(err, &refusal) && refusal.Code() == domain.ErrCodePolicyRunner {
+				if transitionErr := active.TransitionStatus(domain.WorkflowAttemptFailed); transitionErr != nil {
+					return nil, transitionErr
+				}
+				active.ErrorCode = string(refusal.Code())
+				active.ValidationError = refusal.UserMessage()
+				active.UpdatedAt = e.now()
+				active.Version++
+				return e.commitFailure(ctx, x, active, nil, active.ErrorCode, active.ValidationError)
+			}
 			return x, err
 		}
 		now := e.now()

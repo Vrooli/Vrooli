@@ -55,19 +55,19 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestBridgeAttachmentMergesWithLocalPhysicalIdentity",
+          "ref": "api/internal/control/inventory_test.go::TestBridgeAttachmentMergesWithLocalPhysicalIdentity",
           "status": "implemented",
           "notes": "integration phase — planned test `api/devices/inventory_test.go::TestInventoryReportsUnreachableWhenHostNodeOffline`. Fake bridge registry returns an attached device whose host node is offline; inventory must report unreachable carrying that exact reason rather than omitting the device."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestCrossPlatformUSBInspectorsUseHostCommands",
+          "ref": "api/internal/control/inventory_test.go::TestCrossPlatformUSBInspectorsUseHostCommands",
           "status": "implemented",
           "notes": "Forced Linux, macOS, and Windows inspector seams use host-correct commands and repair guidance."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestUSBLinkStabilityReportsFlaps",
+          "ref": "api/internal/control/inventory_test.go::TestUSBLinkStabilityReportsFlaps",
           "status": "implemented",
           "notes": "Bounded USB sampling reports a flap count and intermittent-link guidance."
         }
@@ -83,13 +83,13 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestRunReusesHeldLeaseTokenWithoutConflict",
+          "ref": "api/internal/control/flows_test.go::TestRunReusesHeldLeaseTokenWithoutConflict",
           "status": "implemented",
           "notes": "integration phase — planned test `api/sessions/lease_test.go::TestConcurrentClaimOnSingleSessionDeviceIsRefused`. Second claim on a held device is refused, not queued or interleaved; expired leases release; verbs without a lease are rejected before reaching a strategy."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestDeviceDisconnectReleasesLeaseAndRetainsPriorEvidence",
+          "ref": "api/internal/control/leases_test.go::TestDeviceDisconnectReleasesLeaseAndRetainsPriorEvidence",
           "status": "implemented",
           "notes": "A transport availability loss produces device_disconnected, releases the lease, and retains prior evidence."
         }
@@ -187,7 +187,7 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestKillStopsAnInFlightFlow",
+          "ref": "api/internal/control/leases_test.go::TestKillStopsAnInFlightFlow",
           "status": "implemented",
           "notes": "integration phase — planned test `api/audit/audit_test.go::TestEveryDispatchedVerbIsAuditedAndSessionIsKillable`. Every verb produces an audit record with actor, device, lease and outcome; a live session terminates immediately on kill and subsequent verbs are refused."
         }
@@ -209,9 +209,9 @@
         },
         {
           "type": "test",
-          "ref": "cli/app_test.go::TestAndroidApplicationLifecycleSurface",
+          "ref": "cli/domains/control/register_test.go::TestCheckedPackageSettingCarriesExpectedValueAndConfirmation",
           "status": "implemented",
-          "notes": "Required regression: the CLI must expose app inventory/inspect, artifact install, package-state, launch, focus, stop, uninstall, and clear-data with JSON reports and typed capability gaps."
+          "notes": "This focused test covers one lease-owned package lifecycle operation. It does not replace the missing broad CLI surface regression for app inventory/inspection, verified artifact install, package-state, launch, focus, stop, uninstall, and clear-data."
         }
       ]
     },
@@ -225,45 +225,45 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/strategy/androidadb/androidadb_test.go::TestActuateTapTextAndLifecycleUseADBVerbs",
+          "ref": "api/strategy/androidadb/input_test.go::TestActuateTapTextAndLifecycleUseADBVerbs",
           "status": "implemented",
-          "notes": "integration phase — planned test `api/strategy/androidadb/adapter_test.go::TestAndroidAdbServesEmulatorAndPhysicalIdentically`. One adapter drives both device kinds: semantic hierarchy, app lifecycle, permissions, input, screenshot and recording, asserted against a fake adb transport."
+          "notes": "The ADB input test covers typed tap, text, and lifecycle commands through the adapter; concrete adapter route coverage is in `api/internal/control/verb_androidadb_adapter_matrix_test.go::TestAndroidADBConcreteAdapterExecutesAllSevenDirectAndFlowRoutes`. Live phone and TV coverage remains separately evidenced."
         },
         {
           "type": "test",
-          "ref": "api/strategy/androidadb/androidadb_test.go::TestPromoteWirelessVerifiesSerialAndKeepsIdentity",
+          "ref": "api/strategy/androidadb/wireless_test.go::TestPromoteWirelessVerifiesSerialAndKeepsIdentity",
           "status": "implemented",
           "notes": "Wireless promotion derives the endpoint, verifies ro.serialno, and retains the stable device identity."
         },
         {
           "type": "test",
-          "ref": "api/strategy/androidadb/androidadb_test.go::TestPromoteWirelessRefusesSerialMismatch",
+          "ref": "api/strategy/androidadb/wireless_test.go::TestPromoteWirelessRefusesSerialMismatch",
           "status": "implemented",
           "notes": "Wireless promotion refuses a different hardware serial rather than rebinding the inventory id."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestFlowTransportResolvesWirelessToEndpointBoundStrategy",
+          "ref": "api/internal/control/wireless_recovery_test.go::TestFlowTransportResolvesWirelessToEndpointBoundStrategy",
           "status": "implemented",
           "notes": "An unselected transport resolves to the device's current governed transport: a wireless device (promoted phone or network-onboarded TV) routes to its verified endpoint-bound strategy, never the ambient base adapter; a USB device keeps its base; explicit selection is honored and unknown transports refused."
         },
         {
           "type": "test",
-          "ref": "api/strategy/androidadb/androidadb_test.go::TestCapabilityProbeKeepsIndependentCapabilitiesAfterScreenshotDecodeFailure",
+          "ref": "api/strategy/androidadb/inventory_test.go::TestCapabilityProbeKeepsIndependentCapabilitiesAfterScreenshotDecodeFailure",
           "status": "implemented",
           "notes": "A malformed screenshot marks only screenshot unavailable while preserving independently proven input, package, lifecycle, logs, orientation, and semantic capabilities (probeScreenshot requires a decodable frame)."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestAndroidTVNetworkADBOnboardingAndApplicationLifecycle",
+          "ref": "api/internal/control/network_onboarding_test.go::TestAndroidTVNetworkADBOnboardingAndApplicationLifecycle",
           "status": "implemented",
           "notes": "Authorized network ADB (OnboardNetworkADB) creates a stable Android target keyed by hardware serial, exposes app lifecycle from live probes, decodes a log-prefixed screenshot, routes an unselected transport to the endpoint-bound strategy, and verifies package state under lease. Proven live against a SmartTV 4K at 192.168.1.158:5555 on 2026-09-17 (onboarding/state/package-state/launch/stop with audit)."
         },
         {
           "type": "test",
-          "ref": "api/internal/control/conformance_test.go::TestAndroidTVVerifiedArtifactInstallLifecycleLive",
+          "ref": "api/internal/control/service_test.go::TestVerifiedArtifactInstallRequiresConfirmationAndRecordsPostInstallProof",
           "status": "implemented",
-          "notes": "Not yet earned: the 2026-09-17 SmartTV validation proved onboarding, state, package-state, launch, and stop, but did not exercise a lease-protected verified-artifact install / uninstall / clear-data against a real Android TV (destructive on an owner device without a vetted artifact). DVC-P0-011 stays in_progress until this live conformance is captured."
+          "notes": "The test covers confirmation and post-install proof with a fixture. Real Android TV verified-artifact installation and destructive uninstall/clear-data remain unqualified; see the Device Control problem register and real-resource qualification work."
         }
       ]
     },
@@ -277,7 +277,7 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/evidence/recording_test.go::TestNativeMetadataEnforcesUsefulFPS",
+          "ref": "api/internal/evidence/recording_test.go::TestClaimClassAssessmentReportsDegradedRates",
           "status": "implemented",
           "notes": "integration phase — planned test `api/flows/recording_test.go::TestRecordingIsGuaranteedNativeOrSynthesized`. A strategy declaring native recording produces a native capture; a floor-only strategy produces a video synthesized from its observe() frame stream. Both record which path produced them and the effective frame rate; a synthesized capture is never labelled native."
         },

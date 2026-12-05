@@ -101,9 +101,11 @@ var fileWriteCases = map[string]providerIntegrationCase{
 func TestIntegration_ClaudeCode_FileWrite(t *testing.T) {
 	runFileWriteIntegration(t, fileWriteCases["ClaudeCode"])
 }
+
 func TestIntegration_Codex_FileWrite(t *testing.T) {
 	runFileWriteIntegration(t, fileWriteCases["Codex"])
 }
+
 func TestIntegration_OpenCode_FileWrite(t *testing.T) {
 	runFileWriteIntegration(t, fileWriteCases["OpenCode"])
 }
@@ -149,9 +151,11 @@ var sandboxDiffCases = map[string]providerIntegrationCase{
 func TestIntegration_ClaudeCode_SandboxDiff(t *testing.T) {
 	runSandboxDiffIntegration(t, sandboxDiffCases["ClaudeCode"])
 }
+
 func TestIntegration_Codex_SandboxDiff(t *testing.T) {
 	runSandboxDiffIntegration(t, sandboxDiffCases["Codex"])
 }
+
 func TestIntegration_OpenCode_SandboxDiff(t *testing.T) {
 	runSandboxDiffIntegration(t, sandboxDiffCases["OpenCode"])
 }

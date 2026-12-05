@@ -2,11 +2,12 @@ package main
 
 import (
 	"fmt"
+	"net/url"
+
 	"github.com/vrooli/cli-core/cliutil"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"google.golang.org/protobuf/encoding/protojson"
-	"net/url"
 )
 
 // Services aggregates all domain-specific services.

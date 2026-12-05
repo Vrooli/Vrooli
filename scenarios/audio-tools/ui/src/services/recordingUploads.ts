@@ -26,13 +26,14 @@ function cursor(upload: RecordingUpload, total: number, sha256: Uint8Array): num
 }
 
 export async function submitStagedRecording(file: File, requestKey: string, {
-  signal, onProgress, startNew, ownerScope,
-}: { signal: AbortSignal; onProgress: (received: number) => void; startNew: boolean; ownerScope?: string }) {
+  signal, onProgress, startNew, ownerScope, diarizeSpeakers, denoiseEnabled,
+}: { signal: AbortSignal; onProgress: (received: number) => void; startNew: boolean; ownerScope?: string; diarizeSpeakers?: boolean; denoiseEnabled?: boolean }) {
   if (file.size > STAGED_RECORDING_MAX_BYTES) throw new RangeError("Recording exceeds staged upload limit.");
   const sha256 = new Uint8Array(await digestAudioBlobInWorker(file, signal));
   signal.throwIfAborted();
   const fingerprint = recordingFingerprint(sha256);
-  const slot = `audio-tools.recording-upload.v1:${file.size}:${fingerprint}`;
+  const baseSlot = `audio-tools.recording-upload.v1:${file.size}:${fingerprint}:${!!diarizeSpeakers}`;
+  const slot = denoiseEnabled ? `${baseSlot}:denoise` : baseSlot;
   const submission = recordingSubmission(slot, ownerScope, startNew);
   const previous = submission.previous;
   const format = previous?.format ?? await readRecordingAudioFormat(file);
@@ -98,7 +99,7 @@ export async function submitStagedRecording(file: File, requestKey: string, {
     requestKey,
     checkpointed: true,
     sealedUploadId: upload.uploadId,
-    transcription: { format },
+    transcription: { format, diarizeSpeakers: !!diarizeSpeakers, denoiseEnabled: !!denoiseEnabled },
   }, options);
   signal.throwIfAborted();
   submission.complete(requestKey);

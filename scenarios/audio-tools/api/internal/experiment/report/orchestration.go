@@ -18,21 +18,35 @@ import (
 )
 
 func RunExperimentReport(ctx context.Context, evalDeps inteval.RunnerDeps, corpusSvc *intcorpus.Service, ttsSvc *inttts.Service, audioEngine *audioformat.Engine, recipe *experimentv1.ExperimentRecipe, emit func(int, string)) (inteval.EvalReport, map[string]any, error) {
+	if recipe.GetDenoiseEnabled() && (audioEngine == nil || !audioEngine.HasFfmpeg()) {
+		return inteval.EvalReport{}, nil, fmt.Errorf("experiment recipe requests denoising, but the FFT denoiser is unavailable (FFmpeg is required)")
+	}
 	modes := experimentModes(recipe)
-	if len(recipe.GetCells()) > 0 && (modes.augmentationEnabled || modes.speakerEnabled) {
-		return inteval.EvalReport{}, nil, fmt.Errorf("provider-neutral evaluation cells with augmentation or speaker ablation are not executable yet; do not relabel the legacy Whisper runner as provider-neutral")
-	}
+	var report inteval.EvalReport
+	var realized map[string]any
+	var err error
 	if !modes.longFormEnabled && !modes.augmentationEnabled && !modes.speakerEnabled {
-		return runDefaultExperimentReport(ctx, evalDeps, recipe, emit)
+		report, realized, err = runDefaultExperimentReport(ctx, evalDeps, recipe, emit)
+	} else {
+		if corpusSvc == nil {
+			return inteval.EvalReport{}, nil, fmt.Errorf("experiment recipe materialization requires corpus service")
+		}
+		var materialized *experimentMaterialization
+		materialized, err = materializeExperimentInputs(ctx, corpusSvc, ttsSvc, audioEngine, recipe, modes.longForm, modes.longFormEnabled, modes.augmentation, modes.augmentationEnabled, modes.speaker, modes.speakerEnabled, evalDeps.SpeakerResource)
+		if err == nil {
+			report, realized, err = runMaterializedExperimentReport(ctx, evalDeps, recipe, emit, modes.longForm, modes.speakerEnabled, materialized)
+		}
 	}
-	if corpusSvc == nil {
-		return inteval.EvalReport{}, nil, fmt.Errorf("experiment recipe materialization requires corpus service")
-	}
-	materialized, err := materializeExperimentInputs(ctx, corpusSvc, ttsSvc, audioEngine, recipe, modes.longForm, modes.longFormEnabled, modes.augmentation, modes.augmentationEnabled, modes.speaker, modes.speakerEnabled, evalDeps.SpeakerResource)
 	if err != nil {
 		return inteval.EvalReport{}, nil, err
 	}
-	return runMaterializedExperimentReport(ctx, evalDeps, recipe, emit, modes.longForm, modes.speakerEnabled, materialized)
+	state := "disabled"
+	if recipe.GetDenoiseEnabled() {
+		state = "enabled (FFT afftdn ingress stage)"
+	}
+	report.AddWarning(inteval.ReportWarning{Code: "denoise_configuration", Severity: "info", Message: "Recipe denoise setting: " + state + ". This identity records the requested setting; denoising runs only for compatible VAD/overlap streaming strategies."})
+	realized["denoise"] = map[string]any{"enabled": recipe.GetDenoiseEnabled(), "implementation": "ffmpeg afftdn ingress"}
+	return report, realized, nil
 }
 
 type experimentReportModes struct {
@@ -53,18 +67,18 @@ func experimentModes(recipe *experimentv1.ExperimentRecipe) experimentReportMode
 		augmentation:        augmentation,
 		speaker:             speaker,
 		longFormEnabled:     longForm != nil && (longForm.GetEnabled() || longForm.GetTargetDurationSeconds() > 0 || longForm.GetGapMs() > 0 || longForm.GetTagContains() != "" || len(longForm.GetSweepDurationsSeconds()) > 0),
-		augmentationEnabled: augmentation != nil && (len(augmentation.GetNoiseTypes()) > 0 || len(augmentation.GetCompetingVoiceIds()) > 0),
+		augmentationEnabled: augmentation != nil && (len(augmentation.GetNoiseTypes()) > 0 || len(augmentation.GetInputGainDb()) > 0 || len(augmentation.GetCompetingVoiceIds()) > 0 || augmentation.GetCrossNoiseWithInputGain()),
 		speakerEnabled:      speaker != nil && speakerConfigured(speaker),
 	}
 }
 
 func runDefaultExperimentReport(ctx context.Context, evalDeps inteval.RunnerDeps, recipe *experimentv1.ExperimentRecipe, emit func(int, string)) (inteval.EvalReport, map[string]any, error) {
-	progressUnits := evalWorkUnits(len(recipe.GetClipIds()), recipe.GetStrategies(), recipe.GetRealtimeRepeats())
+	progressUnits := evalWorkUnits(len(recipe.GetClipIds()), recipe.GetStrategies(), recipe.GetRealtimeRepeats(), recipe.GetVadProbabilityThresholds())
 	if len(recipe.GetCells()) > 0 {
-		progressUnits = cellRecipeWorkUnits(len(recipe.GetClipIds()), recipe.GetCells())
+		progressUnits = cellRecipeWorkUnits(len(recipe.GetClipIds()), recipe.GetCells(), recipe.GetVadProbabilityThresholds())
 	}
 	progress := newExperimentProgress(progressUnits, emit)
-	opts := inteval.EvalOptions{DroppedSpanThresholdWords: int(safetyThreshold(recipe)), LatencyTailSeconds: int(recipe.GetLatencyTailSeconds())}
+	opts := inteval.EvalOptions{DroppedSpanThresholdWords: int(safetyThreshold(recipe)), LatencyTailSeconds: int(recipe.GetLatencyTailSeconds()), DenoiseEnabled: recipe.GetDenoiseEnabled(), VADProbabilityThresholds: recipe.GetVadProbabilityThresholds()}
 	if progress != nil {
 		opts = progress.options("condition default", opts)
 	}
@@ -164,7 +178,7 @@ func applyExperimentAugmentation(ctx context.Context, evalClips []inteval.Clip, 
 	if !enabled {
 		return evalClips, nil, nil
 	}
-	augmented, conditions, err := exprecipe.ApplyAugmentation(ctx, evalClips, exprecipe.AugmentationSpec{Seed: recipe.GetSeed(), NoiseTypes: augmentation.GetNoiseTypes(), SNRDB: augmentation.GetSnrDb(), CompetingVoices: augmentation.GetCompetingVoiceIds(), CompetingText: augmentation.GetCompetingText(), SynthesizeVoice: synthesizeCanonicalVoice(ttsSvc, audioEngine)})
+	augmented, conditions, err := exprecipe.ApplyAugmentation(ctx, evalClips, exprecipe.AugmentationSpec{Seed: recipe.GetSeed(), NoiseTypes: augmentation.GetNoiseTypes(), SNRDB: augmentation.GetSnrDb(), InputGainDB: augmentation.GetInputGainDb(), CrossNoiseWithInputGain: augmentation.GetCrossNoiseWithInputGain(), CompetingVoices: augmentation.GetCompetingVoiceIds(), CompetingText: augmentation.GetCompetingText(), SynthesizeVoice: synthesizeCanonicalVoice(ttsSvc, audioEngine)})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -174,7 +188,7 @@ func applyExperimentAugmentation(ctx context.Context, evalClips []inteval.Clip, 
 	for _, c := range conditions {
 		recipe.RealizedAugmentationConditions = append(recipe.RealizedAugmentationConditions, &experimentv1.AugmentationCondition{Id: c.ID, Kind: c.Kind, Source: c.Source, SnrDb: c.SNRDB, Skipped: c.Skipped, Note: c.Note})
 	}
-	realized["augmentation"] = map[string]any{"noise_types": augmentation.GetNoiseTypes(), "snr_db": augmentation.GetSnrDb(), "competing_voices": augmentation.GetCompetingVoiceIds(), "condition_count": len(conditions), "evaluated_inputs": len(evalClips), "row_count": len(groups), "skipped_condition": countSkippedConditions(conditions)}
+	realized["augmentation"] = map[string]any{"noise_types": augmentation.GetNoiseTypes(), "snr_db": augmentation.GetSnrDb(), "input_gain_db": augmentation.GetInputGainDb(), "cross_noise_with_input_gain": augmentation.GetCrossNoiseWithInputGain(), "competing_voices": augmentation.GetCompetingVoiceIds(), "condition_count": len(conditions), "evaluated_inputs": len(evalClips), "row_count": len(groups), "skipped_condition": countSkippedConditions(conditions)}
 	return evalClips, groups, nil
 }
 
@@ -188,25 +202,20 @@ func writeSpeakerRealization(recipe *experimentv1.ExperimentRecipe, speaker *exp
 
 func runMaterializedExperimentReport(ctx context.Context, evalDeps inteval.RunnerDeps, recipe *experimentv1.ExperimentRecipe, emit func(int, string), longForm *experimentv1.LongFormRecipe, speakerEnabled bool, materialized *experimentMaterialization) (inteval.EvalReport, map[string]any, error) {
 	if len(recipe.GetCells()) > 0 {
-		if len(materialized.augGroups) != 0 || speakerEnabled {
-			return inteval.EvalReport{}, nil, fmt.Errorf("provider-neutral evaluation cells with augmentation or speaker ablation are not executable yet; do not relabel the legacy Whisper runner as provider-neutral")
-		}
-		progress := newExperimentProgress(cellExperimentWorkUnits(materialized.evalClips, recipe.GetCells()), emit)
-		opts := inteval.EvalOptions{LatencyTailSeconds: int(recipe.GetLatencyTailSeconds()), DroppedSpanThresholdWords: int(safetyThreshold(recipe)), RealtimeConcurrency: materialized.realtimeConcurrency}
-		if progress != nil {
-			opts = progress.options("provider cell", opts)
-		}
-		report, err := inteval.RunReportForCells(ctx, evalDeps, materialized.evalClips, recipe.GetCells(), recipe.GetChunkMs(), opts)
+		progress := newExperimentProgress(providerCellExperimentWorkUnits(materialized.evalClips, materialized.augGroups, recipe.GetCells(), materialized.speakerConditions, speakerEnabled, recipe.GetVadProbabilityThresholds()), emit)
+		opts := inteval.EvalOptions{LatencyTailSeconds: int(recipe.GetLatencyTailSeconds()), DroppedSpanThresholdWords: int(safetyThreshold(recipe)), RealtimeConcurrency: materialized.realtimeConcurrency, DenoiseEnabled: recipe.GetDenoiseEnabled(), VADProbabilityThresholds: recipe.GetVadProbabilityThresholds()}
+		report, err := runProviderCellConditionReports(ctx, evalDeps, materialized.evalClips, materialized.augGroups, recipe.GetCells(), recipe.GetChunkMs(), opts, materialized.speakerConditions, progress)
 		if err == nil {
 			if warning, ok := longFormSourceDurationWarning(longForm, materialized.clips); ok {
 				report.AddWarning(warning)
 			}
+			inteval.AttributeIngressByAblation(&report)
 		}
 		materialized.realized["provider_cells"] = true
 		return report, materialized.realized, err
 	}
-	progress := newExperimentProgress(experimentWorkUnits(materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), materialized.speakerConditions, speakerEnabled), emit)
-	report, err := runAugmentationSpeakerConditionReports(ctx, evalDeps, materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), recipe.GetChunkMs(), recipe.GetLatencyTailSeconds(), safetyThreshold(recipe), materialized.realtimeConcurrency, materialized.speakerConditions, speakerEnabled, progress)
+	progress := newExperimentProgress(experimentWorkUnits(materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), materialized.speakerConditions, speakerEnabled, recipe.GetVadProbabilityThresholds()), emit)
+	report, err := runAugmentationSpeakerConditionReports(ctx, evalDeps, materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), recipe.GetChunkMs(), recipe.GetLatencyTailSeconds(), safetyThreshold(recipe), materialized.realtimeConcurrency, recipe.GetDenoiseEnabled(), recipe.GetVadProbabilityThresholds(), materialized.speakerConditions, speakerEnabled, progress)
 	if err == nil {
 		if warning, ok := longFormSourceDurationWarning(longForm, materialized.clips); ok {
 			report.AddWarning(warning)

@@ -41,6 +41,7 @@ import (
 	intsession "audio-tools/internal/session"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/diarization"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	sttsession "audio-tools/internal/stt/session"
 	"audio-tools/internal/sttcapacity"
@@ -58,6 +59,7 @@ import (
 type (
 	Env struct {
 		OllamaURL           string
+		SpeechActivityURL   string
 		TTSCacheBackend     string
 		TestIsolationActive func() bool
 	}
@@ -89,6 +91,7 @@ type (
 		Chains                    Chains
 		ProviderRoutingLimits     *chains.Config
 		SpeakerResource           *sttpipeline.SpeakerClient
+		Diarization               diarization.Client
 		AudioEngine               *audioformat.Engine
 		EngineRegistry            *sttengine.Registry
 		EngineInventoryContext    context.Context
@@ -134,6 +137,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		return chains.STT != nil && chains.STT.LocalEngineServiceable(ctx, id)
 	})
 	selector := sttpkg.NewSelectorWithRegistry(chains.STT, audioEngine, engineRegistry)
+	selector.SpeechActivityURL = d.Env.SpeechActivityURL
 	selector.EngineResolver = engineResolver
 	defaultCredential := func(ctx context.Context, capability string) (string, string, bool) {
 		if stores.BYOK == nil {
@@ -163,6 +167,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		Registry:           engineRegistry,
 		EngineResolver:     engineResolver,
 		SpeakerResource:    speakerResource,
+		Diarization:        d.Diarization,
 		Engine:             audioEngine,
 		Logger:             logger,
 		Clock:              schedule.System(),

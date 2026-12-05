@@ -1,0 +1,38 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "modelvariant",
+    "display_name": "github.com/vrooli/vrooli/packages/modelvariant",
+    "description": "Engine-neutral contract for local model transformation: recipes, datasets, plans, lineage, jobs, gates, and model cards.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": [
+      "github.com/vrooli/vrooli/packages/modelvariant",
+      "github.com/vrooli/vrooli/packages/modelvariant/adaptercatalog",
+      "github.com/vrooli/vrooli/packages/modelvariant/datasetbuild",
+      "github.com/vrooli/vrooli/packages/modelvariant/evalgen",
+      "github.com/vrooli/vrooli/packages/modelvariant/evalrun",
+      "github.com/vrooli/vrooli/packages/modelvariant/experiment",
+      "github.com/vrooli/vrooli/packages/modelvariant/ingest",
+      "github.com/vrooli/vrooli/packages/modelvariant/serving",
+      "github.com/vrooli/vrooli/packages/modelvariant/studio",
+      "github.com/vrooli/vrooli/packages/modelvariant/variantcatalog"
+    ],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["resource_runtime", "internal_platform", "scenario_api", "scenario_cli", "scenario_test", "template_api", "template_cli"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {},
+    "module_boundary": {
+      "status": "intentional_exception",
+      "reason": "Package remains covered by the repository Go module; resources import it through the existing github.com/vrooli/vrooli replace."
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/modelvariant/README.md", "docs/package-governance.md"]
+  }
+}

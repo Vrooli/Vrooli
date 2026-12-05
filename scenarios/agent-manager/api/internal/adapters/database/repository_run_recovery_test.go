@@ -2,15 +2,16 @@
 package database
 
 import (
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
 	"agent-manager/internal/domain"
 	"agent-manager/internal/repository"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	_ "modernc.org/sqlite"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
 
 // TestTouchHeartbeat_StatusGuarded verifies the status-guarded heartbeat update:

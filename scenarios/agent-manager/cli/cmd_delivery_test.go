@@ -2,11 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/vrooli/cli-core/cliutil"
-	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 )
 
 func TestDeliveryCLIUsesExactEnrollmentAndOwnerClock(t *testing.T) {

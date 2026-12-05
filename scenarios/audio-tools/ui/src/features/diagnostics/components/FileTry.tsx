@@ -23,6 +23,7 @@ export function FileTry({ onTrace }: Props) {
   const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [hosted, setHosted] = useState(false);
+  const [denoiseEnabled, setDenoiseEnabled] = useState(false);
   const [result, setResult] = useState<TranscribeResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const { options, pending, stillProcessing, busy, canceling, cancel, start, finish } =
@@ -37,7 +38,13 @@ export function FileTry({ onTrace }: Props) {
     const { signal, operationId } = attempt;
     setError(null);
     setResult(null);
-    const r = await (operationId ? transcribe(file, signal, operationId) : transcribe(file, signal));
+    const r = operationId
+      ? denoiseEnabled
+        ? await transcribe(file, signal, operationId, true)
+        : await transcribe(file, signal, operationId)
+      : denoiseEnabled
+        ? await transcribe(file, signal, undefined, true)
+        : await transcribe(file, signal);
     if (!finish(signal, r.ok ? undefined : r.error)) return;
     if (!r.ok) {
       setError(r.error);
@@ -67,12 +74,20 @@ export function FileTry({ onTrace }: Props) {
             <Select id="file-transcribe-destination" value={hosted ? "hosted" : "standard"} disabled={busy || pending}
               onChange={(event) => {
                 setHosted(event.currentTarget.value === "hosted");
+                if (event.currentTarget.value === "hosted") setDenoiseEnabled(false);
                 setError(null);
                 setResult(null);
               }}>
               <option value="standard">{t(strings.diagnostics.processingStandard)}</option>
               <option value="hosted">{t(strings.diagnostics.processingHosted)}</option>
             </Select>
+          </label>
+        ) : null}
+        {!hosted ? (
+          <label className="inline-flex items-center gap-2 text-xs text-app-muted-foreground">
+            <input type="checkbox" checked={denoiseEnabled} disabled={busy || pending || !file}
+              onChange={(event) => setDenoiseEnabled(event.currentTarget.checked)} />
+            {t(strings.diagnostics.recordingJobs.enableDenoise)}
           </label>
         ) : null}
         {!hosted || !busy ? (

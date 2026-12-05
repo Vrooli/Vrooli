@@ -106,8 +106,8 @@ func TestValidateRecipeAllowsDefaultsAndOverlapStallDefault(t *testing.T) {
 
 func TestValidateRecipeAllowsProviderNeutralCell(t *testing.T) {
 	err := intexp.ValidateRecipe(&experimentv1.ExperimentRecipe{Cells: []*experimentv1.EvaluationCell{{
-		EngineId: "kyutai", Strategy: "passthrough", PolicyProfile: "speaker-filter",
-		ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_PRODUCT_PATH, FaultProfile: "dropped_connection", RepeatCount: 2,
+		EngineId: "kyutai", Strategy: "passthrough",
+		ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC, RepeatCount: 2,
 	}}})
 	require.NoError(t, err)
 }
@@ -153,8 +153,10 @@ func TestStartExperimentDryRunDoesNotSubmit(t *testing.T) {
 		Name:   "preview",
 		DryRun: true,
 		Recipe: &experimentv1.ExperimentRecipe{
-			Strategies:   []*evalv1.EvalStrategy{{Kind: "batch"}},
-			Augmentation: &experimentv1.AugmentationRecipe{NoiseTypes: []string{"white"}, SnrDb: []float64{-5}},
+			RealizedDurationMs:       1_000,
+			Strategies:               []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}},
+			VadProbabilityThresholds: []float64{0.25, 0.75},
+			Augmentation:             &experimentv1.AugmentationRecipe{NoiseTypes: []string{"white"}, SnrDb: []float64{-5}},
 		},
 	}))
 
@@ -164,6 +166,8 @@ func TestStartExperimentDryRunDoesNotSubmit(t *testing.T) {
 	require.Empty(t, resp.Msg.GetExperiment().GetId(), "preview has no persisted id")
 	require.Equal(t, "preview", resp.Msg.GetExperiment().GetName())
 	require.Equal(t, []float64{-5}, resp.Msg.GetExperiment().GetRecipe().GetAugmentation().GetSnrDb())
+	require.Equal(t, []float64{0.25, 0.75}, resp.Msg.GetExperiment().GetRecipe().GetVadProbabilityThresholds())
+	require.Equal(t, int32(6), resp.Msg.GetEstimatedSeconds(), "two VAD candidates plus one batch row across clean/noise conditions should estimate six seconds")
 }
 
 func TestStartExperimentDryRunStillValidates(t *testing.T) {
@@ -290,17 +294,18 @@ func TestStartExperimentComputesEstimatedSeconds(t *testing.T) {
 	resp, err := h.StartExperiment(context.Background(), connect.NewRequest(&experimentv1.StartExperimentRequest{
 		Name: "estimate",
 		Recipe: &experimentv1.ExperimentRecipe{
-			Strategies:      []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}},
-			RealtimeRepeats: 1,
-			LongForm:        &experimentv1.LongFormRecipe{Enabled: true, SweepDurationsSeconds: []int32{30, 60}},
-			Augmentation:    &experimentv1.AugmentationRecipe{NoiseTypes: []string{"white", "fan"}, SnrDb: []float64{6}},
-			Speaker:         &experimentv1.SpeakerExperimentRecipe{TargetProfileId: "profile-1", AblationEnabled: true},
+			Strategies:               []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}},
+			VadProbabilityThresholds: []float64{0.25, 0.75},
+			RealtimeRepeats:          1,
+			LongForm:                 &experimentv1.LongFormRecipe{Enabled: true, SweepDurationsSeconds: []int32{30, 60}},
+			Augmentation:             &experimentv1.AugmentationRecipe{NoiseTypes: []string{"white", "fan"}, SnrDb: []float64{6}},
+			Speaker:                  &experimentv1.SpeakerExperimentRecipe{TargetProfileId: "profile-1", AblationEnabled: true},
 		},
 	}))
 
 	require.NoError(t, err)
-	require.Equal(t, int32(2880), resp.Msg.GetEstimatedSeconds())
-	require.Equal(t, 2880, mgr.spec.EstimatedSeconds)
+	require.Equal(t, int32(6480), resp.Msg.GetEstimatedSeconds())
+	require.Equal(t, 6480, mgr.spec.EstimatedSeconds)
 }
 
 func TestStartExperimentComputesEstimatedSecondsFromClipIDs(t *testing.T) {
@@ -360,17 +365,48 @@ func TestEstimatedConditionCountCombinesDeclaredAndRealizedFactors(t *testing.T)
 	tests := []struct {
 		name   string
 		recipe *experimentv1.ExperimentRecipe
-		want   int
+		want   int64
 	}{
 		{
-			name: "augmentation cartesian product and speaker ablation",
+			name: "clean noise and voice conditions with speaker ablation",
 			recipe: &experimentv1.ExperimentRecipe{
 				Augmentation: &experimentv1.AugmentationRecipe{
 					NoiseTypes: []string{"noise-a", "noise-b"}, SnrDb: []float64{0, 5, 10}, CompetingVoiceIds: []string{"voice-a", "voice-b"},
 				},
 				Speaker: &experimentv1.SpeakerExperimentRecipe{AblationEnabled: true},
 			},
-			want: 48,
+			want: 52,
+		},
+		{
+			name: "gain and noise conditions without cross",
+			recipe: &experimentv1.ExperimentRecipe{Augmentation: &experimentv1.AugmentationRecipe{
+				NoiseTypes: []string{"noise-a", "noise-b"}, SnrDb: []float64{0, 5, 10},
+				InputGainDb: []float64{-20, -40}, CompetingVoiceIds: []string{"voice-a", "voice-b"},
+			}},
+			want: 15,
+		},
+		{
+			name: "gain and noise conditions with cross",
+			recipe: &experimentv1.ExperimentRecipe{Augmentation: &experimentv1.AugmentationRecipe{
+				NoiseTypes: []string{"noise-a", "noise-b"}, SnrDb: []float64{0, 5, 10},
+				InputGainDb: []float64{-20, -40}, CompetingVoiceIds: []string{"voice-a", "voice-b"}, CrossNoiseWithInputGain: true,
+			}},
+			want: 27,
+		},
+		{
+			name: "cross uses default SNR when none requested",
+			recipe: &experimentv1.ExperimentRecipe{Augmentation: &experimentv1.AugmentationRecipe{
+				NoiseTypes: []string{"noise-a"}, InputGainDb: []float64{-20}, CompetingVoiceIds: []string{"voice-a"}, CrossNoiseWithInputGain: true,
+			}},
+			want: 5,
+		},
+		{
+			name: "maximum admitted 16 cross combinations",
+			recipe: &experimentv1.ExperimentRecipe{Augmentation: &experimentv1.AugmentationRecipe{
+				NoiseTypes: []string{"n1", "n2", "n3", "n4"}, SnrDb: []float64{0, 5},
+				InputGainDb: []float64{-20, -40}, CrossNoiseWithInputGain: true,
+			}},
+			want: 27,
 		},
 		{
 			name: "realized factors override declared factors",
@@ -388,6 +424,63 @@ func TestEstimatedConditionCountCombinesDeclaredAndRealizedFactors(t *testing.T)
 			require.Equal(t, tc.want, estimatedConditionCount(tc.recipe))
 		})
 	}
+}
+
+func TestEstimateRecipeWorkSecondsSaturatesOnOverflow(t *testing.T) {
+	recipe := &experimentv1.ExperimentRecipe{
+		Cells:   []*experimentv1.EvaluationCell{{ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_REALTIME, RepeatCount: math.MaxInt32}},
+		Speaker: &experimentv1.SpeakerExperimentRecipe{AblationEnabled: true},
+	}
+	require.Equal(t, int64(math.MaxInt64), estimateRecipeWorkSeconds(recipe, math.MaxInt32))
+}
+
+func TestEstimateRecipeWorkSecondsCountsOnlyVADThresholdVariants(t *testing.T) {
+	thresholds := []float64{0.25, 0.75}
+	tests := []struct {
+		name   string
+		recipe *experimentv1.ExperimentRecipe
+		want   int64
+	}{
+		{
+			name: "legacy VAD row expands while batch stays single",
+			recipe: &experimentv1.ExperimentRecipe{
+				Strategies: []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}}, VadProbabilityThresholds: thresholds,
+			},
+			want: 30,
+		},
+		{
+			name:   "batch only ignores threshold grid",
+			recipe: &experimentv1.ExperimentRecipe{Strategies: []*evalv1.EvalStrategy{{Kind: "batch"}}, VadProbabilityThresholds: thresholds},
+			want:   10,
+		},
+		{
+			name:   "empty grid keeps one VAD run",
+			recipe: &experimentv1.ExperimentRecipe{Strategies: []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}}},
+			want:   20,
+		},
+		{
+			name: "provider cell VAD expands while batch stays single",
+			recipe: &experimentv1.ExperimentRecipe{
+				Cells: []*experimentv1.EvaluationCell{
+					{Strategy: "batch", RepeatCount: 1},
+					{Strategy: "overlap_agree", RepeatCount: 1},
+				}, VadProbabilityThresholds: thresholds,
+			},
+			want: 30,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, estimateRecipeWorkSeconds(test.recipe, 10))
+		})
+	}
+}
+
+func TestEstimatedLegacyStrategyRunsSaturatesThresholdGridExpansion(t *testing.T) {
+	grid := &experimentv1.ExperimentRecipe{Strategies: []*evalv1.EvalStrategy{{Kind: "batch"}, {Kind: "vad_segment"}}}
+	require.Equal(t, int64(math.MaxInt64), estimatedLegacyStrategyRuns(grid, math.MaxInt64))
+	batchOnly := &experimentv1.ExperimentRecipe{Strategies: []*evalv1.EvalStrategy{{Kind: "batch"}}}
+	require.Equal(t, int64(1), estimatedLegacyStrategyRuns(batchOnly, math.MaxInt64), "threshold grid must not inflate a strategy with no VAD path")
 }
 
 func TestStartExperimentEstimatedSecondsCannotUnderstateRecipe(t *testing.T) {

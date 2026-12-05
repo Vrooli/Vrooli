@@ -1809,7 +1809,10 @@
             },
             {
               "name": "device",
-              "required": true
+              "required": true,
+              "bind": {
+                "field": "device_id"
+              }
             },
             {
               "name": "actor",
@@ -1824,16 +1827,52 @@
               "bool": true
             },
             {
+              "name": "ai-source",
+              "default": "local",
+              "values": [
+                "local",
+                "own-key",
+                "vrooli-credits"
+              ],
+              "description": "Inference source: local, own-key, or vrooli-credits"
+            },
+            {
+              "name": "planning-mode",
+              "default": "automatic",
+              "values": [
+                "automatic",
+                "direct",
+                "decide_accurate_controller"
+              ],
+              "description": "Validated planning route"
+            },
+            {
+              "name": "max-iterations",
+              "default": "8",
+              "description": "Run iteration ceiling (1-8)"
+            },
+            {
+              "name": "max-duration-ms",
+              "default": "90000",
+              "description": "Run time ceiling in milliseconds (1-90000)"
+            },
+            {
               "name": "expect-selected",
               "description": "Independently verify this exact control is selected"
             },
             {
               "name": "expect-foreground-package",
               "description": "Independently verify this exact package is foreground"
+            },
+            {
+              "name": "expect-screen-state",
+              "description": "Independently verify screen power state (on or off)"
             }
           ],
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "AgentService",
+            "method": "StartAgent"
           },
           "governance": {
             "effect": "write",
@@ -1841,6 +1880,9 @@
             "permissions": [
               "network:internal"
             ]
+          },
+          "architecture": {
+            "primary_field": "agent"
           }
         },
         {

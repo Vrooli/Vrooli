@@ -14,6 +14,7 @@ import {
   createHistoryEntry,
   serializeAction,
   type VisionAgentDeps,
+  type LoggerInterface,
   type NavigationConfig,
   type NavigationStep,
   type VisionModelClientInterface,
@@ -284,6 +285,35 @@ function createNavConfig(overrides?: Partial<NavigationConfig>): NavigationConfi
 
 describe('VisionAgent', () => {
   describe('navigate', () => {
+    it('does not write the task prompt into driver logs', async () => {
+      const privatePrompt = 'Open my account settings and check the recovery email';
+      const entries: Array<{ message: string; metadata?: Record<string, unknown> }> = [];
+      const capture = (message: string, metadata?: Record<string, unknown>): void => {
+        entries.push({ message, metadata });
+      };
+      const logger: LoggerInterface = {
+        debug: capture,
+        info: capture,
+        warn: capture,
+        error: capture,
+      };
+      const visionClient = createMockVisionClient();
+      visionClient.setDefaultResponse({
+        action: { type: 'done', success: true, result: 'Finished' },
+        goalAchieved: true,
+      });
+      const agent = createVisionAgent(createMockDeps({ visionClient, logger }));
+
+      await agent.navigate(createNavConfig({ prompt: privatePrompt }));
+
+      const started = entries.find((entry) => entry.message === 'Vision navigation started');
+      expect(started?.metadata).toEqual(
+        expect.objectContaining({ promptLength: privatePrompt.length })
+      );
+      expect(JSON.stringify(entries)).not.toContain(privatePrompt);
+      expect(started?.metadata).not.toHaveProperty('prompt');
+    });
+
     it('completes successfully when goal is achieved', async () => {
       const mockClient = createMockVisionClient();
       mockClient.queueResponse({

@@ -29,6 +29,8 @@ func (a *App) cmdTask(args []string) error {
 		return a.taskDelete(args[1:])
 	case "cancel":
 		return a.taskCancel(args[1:])
+	case "planner-review":
+		return a.taskPlannerReview(args[1:])
 	case "help", "-h", "--help":
 		return nil
 	default:

@@ -9,7 +9,7 @@ import (
 func TestSnapshotVerificationRejectsRenameDuringRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "source.jsonl")
 	data := []byte("{\"type\":\"test\"}\n")
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -17,7 +17,7 @@ func TestSnapshotVerificationRejectsRenameDuringRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := path + ".new"
-	if err := os.WriteFile(other, data, 0600); err != nil {
+	if err := os.WriteFile(other, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	err = verifyPrefixWithHook(path, info, data, func() {

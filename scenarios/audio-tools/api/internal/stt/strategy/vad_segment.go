@@ -52,15 +52,17 @@ type VADSegmenter struct {
 	// SilenceMs is the minimum sustained silence window that closes a
 	// segment. Matches StreamConfig.VADSilenceMs (default 1200).
 	SilenceMs int
+	// SpeechActivityThreshold overrides the neural cutoff for experiments.
+	SpeechActivityThreshold    float64
+	SpeechActivityThresholdSet bool
 
 	// SampleRate of the inbound PCM. Default 16000.
 	SampleRate int
 
 	// SilenceRMS is the RMS amplitude threshold below which a frame is
-	// considered silent. Default 64. The browser capture path treats samples
-	// above 256 as signal, but host-device loopback can attenuate voiced frames
-	// substantially before they reach the server; 64 preserves a wide silence
-	// margin while allowing the preview lane to run on those valid frames.
+	// considered silent. The low default preserves quiet speech after capture
+	// attenuation; a VAD noise-floor estimate should replace fixed thresholds
+	// before this is tuned further for noisy microphones.
 	SilenceRMS float64
 
 	// FrameMs is the frame size used for RMS evaluation. Default 20 ms.
@@ -108,6 +110,9 @@ type VADSegmenter struct {
 	Clock schedule.Clock
 	// Logger records VAD lifecycle diagnostics through the scenario seam.
 	Logger logx.Logger
+	// SpeechActivityURL optionally enables neural speech likelihood scoring.
+	// An empty or unavailable endpoint keeps the energy VAD path active.
+	SpeechActivityURL string
 }
 
 // Kind reports the strategy kind for selector enforcement.
@@ -141,6 +146,8 @@ func (v *VADSegmenter) Run(
 	defer logger.Printf("[stt-vad] session end")
 
 	s := newVADRunState(ctx, &resolved, start, chunks, events, cursor, logger)
+	s.openNeuralScorer()
+	defer s.closeNeuralScorer(context.Background())
 	return s.run()
 }
 
@@ -190,7 +197,9 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 		return false
 	}
 	if strings.TrimSpace(res.Text) == "" {
-		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf("stt-vad: provider returned an empty transcript for %d bytes; retaining audio for retry", len(seg))}
+		// Low-context or noise-heavy windows commonly produce no text. Keep the
+		// audio buffered and retry with more context; surfacing an error here
+		// makes streaming clients terminate before that retry can happen.
 		return false
 	}
 	s.lastTier, s.lastProviderID, s.lastModelID = res.Tier, res.ProviderID, res.ModelID
@@ -276,6 +285,16 @@ func (s *vadRunState) scan() {
 	for s.nextFrame+s.frameBytes <= len(s.buf) {
 		rms := frameRMS(s.buf[s.nextFrame : s.nextFrame+s.frameBytes])
 		isSilent := rms < s.v.SilenceRMS
+		if s.neural != nil {
+			start := s.bufStartSample + int64(s.nextFrame/2)
+			probability, ready := s.neural.probability(start, start+int64(s.frameBytes/2))
+			if !ready && !s.neuralFinalDrain {
+				break
+			}
+			if ready {
+				isSilent = probability < s.v.neuralThreshold()
+			}
+		}
 		if isSilent {
 			s.silentFrames++
 		} else {
@@ -294,8 +313,18 @@ func (s *vadRunState) scan() {
 		s.emitVadTick(voicedNow, silenceElapsedMs, currentFrameIdx, timedOut)
 		s.applySegmentCut(isSilent, rms)
 		s.nextFrame += s.frameBytes
+		if s.neural != nil {
+			s.neural.discardBefore(s.bufStartSample + int64(s.nextFrame/2))
+		}
 	}
 	s.trimSilentPrefix()
+}
+
+func (v *VADSegmenter) neuralThreshold() float64 {
+	if v != nil && v.SpeechActivityThresholdSet {
+		return v.SpeechActivityThreshold
+	}
+	return speechActivityThreshold
 }
 
 func (s *vadRunState) emitVadTick(voiced bool, silenceElapsedMs int64, frameIdx int, timedOut bool) {
@@ -363,6 +392,7 @@ func (s *vadRunState) run() error {
 		case preview := <-s.previewResult:
 			s.acceptPreview(preview)
 		case <-s.ctx.Done():
+			s.neuralFinalDrain = true
 			s.scan()
 			if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
 				s.flushSegment(flushCtx, len(s.buf))
@@ -373,6 +403,7 @@ func (s *vadRunState) run() error {
 			return s.ctx.Err()
 		case ch, ok := <-s.chunks:
 			if !ok {
+				s.neuralFinalDrain = true
 				s.scan()
 				flushed := s.flushSegment(s.ctx, len(s.buf))
 				s.drainPreviews()
@@ -387,6 +418,15 @@ func (s *vadRunState) run() error {
 				s.logger.Printf("[stt-vad] chunk_received n=%d bytes=%d buffered_bytes=%d", s.chunkCount, len(ch.Audio), len(s.buf)+len(ch.Audio))
 			}
 			s.cursor.Observe(ch)
+			if s.chunkCount == 1 && len(s.buf) == 0 {
+				s.bufStartSample = ch.StartSample
+			}
+			if s.neural != nil {
+				if err := s.neural.add(s.ctx, ch.Audio, ch.StartSample); err != nil {
+					s.logger.Printf("[stt-vad] neural VAD unavailable; using energy fallback: %v", err)
+					s.closeNeuralScorer(context.Background())
+				}
+			}
 			s.buf = append(s.buf, ch.Audio...)
 			s.scan()
 			s.maybePreview()
@@ -420,7 +460,7 @@ func (v *VADSegmenter) applyDefaults() {
 		v.SilenceMs = 1200
 	}
 	if v.SilenceRMS == 0 {
-		v.SilenceRMS = 64
+		v.SilenceRMS = 8
 	}
 	if v.FrameMs == 0 {
 		v.FrameMs = 20

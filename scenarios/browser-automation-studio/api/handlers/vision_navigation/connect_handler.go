@@ -17,6 +17,7 @@ import (
 	aihandlers "github.com/vrooli/browser-automation-studio/handlers/ai"
 	"github.com/vrooli/browser-automation-studio/middleware"
 	"github.com/vrooli/browser-automation-studio/services/entitlement"
+	"github.com/vrooli/cli-core/cliutil"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -33,10 +34,11 @@ type service struct {
 }
 
 type normalizedStartNavigationRequest struct {
-	sessionID string
-	prompt    string
-	model     string
-	maxSteps  int
+	sessionID       string
+	prompt          string
+	model           string
+	maxSteps        int
+	observationMode string
 }
 
 func normalizeStartNavigationRequest(msg *aiv1.StartNavigationRequest) (normalizedStartNavigationRequest, error) {
@@ -60,10 +62,22 @@ func normalizeStartNavigationRequest(msg *aiv1.StartNavigationRequest) (normaliz
 	if maxSteps > 100 {
 		maxSteps = 100
 	}
-	return normalizedStartNavigationRequest{sessionID: sessionID, prompt: prompt, model: model, maxSteps: maxSteps}, nil
+	observationMode := strings.TrimSpace(msg.GetObservationMode())
+	if observationMode == "" {
+		observationMode = "hybrid"
+	}
+	switch observationMode {
+	case "hybrid", "accessibility-first", "accessibility-only", "image-only":
+	default:
+		return normalizedStartNavigationRequest{}, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported observation_mode"))
+	}
+	return normalizedStartNavigationRequest{sessionID: sessionID, prompt: prompt, model: model, maxSteps: maxSteps, observationMode: observationMode}, nil
 }
 
 func validateNavigationTaskContract(msg *aiv1.StartNavigationRequest, navigatorType vision.NavigatorType) error {
+	if msg.GetObservationMode() != "" && navigatorType != vision.NavigatorPlaywright {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("observation_mode is only supported by the Playwright navigator"))
+	}
 	if msg.EffectPolicy != "" && msg.EffectPolicy != "explicit" && msg.EffectPolicy != "read_only" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported effect_policy"))
 	}
@@ -159,8 +173,22 @@ func navigationOperationRootID(req connect.AnyRequest) (string, error) {
 	return hex.EncodeToString(value), nil
 }
 
-func navigationAISource(ctx context.Context, savedOpenRouterKey bool) (source, accessToken string, err error) {
+func validNavigationInvocationID(value string) bool {
+	return value != "" && len(value) <= 256 && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "\r\n")
+}
+
+func navigationAISource(ctx context.Context, savedOpenRouterKey bool, requestedSource string) (source, accessToken string, err error) {
 	accessToken = monetization.AccessTokenFromContext(ctx)
+	requestedSource = strings.ToLower(strings.TrimSpace(requestedSource))
+	if requestedSource != "" && requestedSource != "local" && requestedSource != "own-key" {
+		return "", "", connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported AI source selection"))
+	}
+	if requestedSource == "local" {
+		return "local", "", nil
+	}
+	if requestedSource == "own-key" && aihandlers.PrivacyConsentSourceFromContext(ctx) != "own-key" {
+		return "", "", connect.NewError(connect.CodePermissionDenied, errors.New("BAS own-key inference requires its source-scoped consent context"))
+	}
 	switch aihandlers.PrivacyConsentSourceFromContext(ctx) {
 	case "own-key":
 		if !savedOpenRouterKey {
@@ -258,12 +286,37 @@ func (s *service) StartNavigation(
 		return nil, s.mapSelectError(err, preferredType, source)
 	}
 
-	aiSource, accessToken, err := navigationAISource(ctx, s.hasSavedOpenRouterKey())
-	if err != nil {
-		return nil, err
+	identityTokens := req.Header().Values(cliutil.HeaderAgentIdentityToken)
+	operationTokens := req.Header().Values(cliutil.HeaderAgentOperationToken)
+	sessionIDs := req.Header().Values("X-Vrooli-Program-Runtime-Session-ID")
+	programIDs := req.Header().Values("X-Vrooli-Program-Runtime-Program-ID")
+	runBoundOwnKey := len(identityTokens) > 0 && strings.EqualFold(strings.TrimSpace(msg.GetAiSource()), "own-key")
+	aiSource, accessToken := "", ""
+	if runBoundOwnKey {
+		if len(identityTokens) != 1 || len(operationTokens) != 1 || len(sessionIDs) != 1 || len(programIDs) != 1 ||
+			strings.TrimSpace(identityTokens[0]) == "" || len(identityTokens[0]) > 16*1024 || strings.ContainsAny(identityTokens[0], "\r\n,") ||
+			strings.TrimSpace(operationTokens[0]) == "" || len(operationTokens[0]) > 16*1024 || strings.ContainsAny(operationTokens[0], "\r\n,") ||
+			!validNavigationInvocationID(strings.TrimSpace(sessionIDs[0])) || !validNavigationInvocationID(strings.TrimSpace(programIDs[0])) || msg.GetMaxSpendMicros() <= 0 {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("run-bound own-key inference proof, spend ceiling, and invocation metadata are required"))
+		}
+		if req.Header().Get("Authorization") != "" || req.Header().Get("X-Vrooli-AI-Consent-Grant") != "" {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("run-bound own-key inference cannot include a user bearer or standalone consent receipt"))
+		}
+		if model := strings.ToLower(strings.TrimSpace(msg.GetModel())); model != "remote_only" && model != "hosted" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("run-bound own-key inference requires the remote_only Gateway profile"))
+		}
+		aiSource = "own-key"
+	} else {
+		if len(identityTokens) > 1 || len(operationTokens) > 1 || len(sessionIDs) > 1 || len(programIDs) > 1 {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("Agent Manager inference headers must be unique"))
+		}
+		aiSource, accessToken, err = navigationAISource(ctx, s.hasSavedOpenRouterKey(), msg.GetAiSource())
+		if err != nil {
+			return nil, err
+		}
 	}
 	consentGrant := ""
-	if aiSource != "local" {
+	if aiSource != "local" && !runBoundOwnKey {
 		consentGrant = strings.TrimSpace(req.Header().Get("X-Vrooli-AI-Consent-Grant"))
 		if len(consentGrant) > 16384 || strings.ContainsAny(consentGrant, "\r\n") {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("AI consent grant header is invalid"))
@@ -284,6 +337,7 @@ func (s *service) StartNavigation(
 		Prompt:              input.prompt,
 		Model:               input.model,
 		MaxSteps:            input.maxSteps,
+		ObservationMode:     input.observationMode,
 		NavigatorType:       navigator.Type(),
 		CallbackURL:         s.resolveCallbackURL(req),
 		RootOperationID:     rootOperationID,
@@ -291,6 +345,13 @@ func (s *service) StartNavigation(
 		AISource:            aiSource,
 		PrivacyConsentGrant: consentGrant,
 		BrowserSession:      browserSessionBinding,
+	}
+	if runBoundOwnKey {
+		navReq.AgentManagerIdentityToken = strings.TrimSpace(identityTokens[0])
+		navReq.AgentOperationToken = strings.TrimSpace(operationTokens[0])
+		navReq.ProgramRuntimeSessionID = strings.TrimSpace(sessionIDs[0])
+		navReq.ProgramRuntimeProgramID = strings.TrimSpace(programIDs[0])
+		navReq.MaxSpendMicros = msg.GetMaxSpendMicros()
 	}
 
 	handle, err := navigator.Navigate(ctx, navReq)
@@ -403,16 +464,17 @@ func navigationStatusToProto(session *vision.NavigationSession) *aiv1.GetNavigat
 	steps := make([]*aiv1.NavigationStep, 0, len(session.Steps))
 	for _, st := range session.Steps {
 		steps = append(steps, &aiv1.NavigationStep{
-			Index:            int32(st.Index),
-			ActionType:       st.ActionType,
-			Selector:         st.Selector,
-			Value:            st.Value,
-			Url:              st.URL,
-			Description:      st.Description,
-			Success:          st.Success,
-			Error:            st.Error,
-			At:               timestamppb.New(st.At),
-			InferenceReceipt: inferenceReceiptToProto(st.InferenceReceipt),
+			Index:              int32(st.Index),
+			ActionType:         st.ActionType,
+			Selector:           st.Selector,
+			Value:              st.Value,
+			Url:                st.URL,
+			Description:        st.Description,
+			Success:            st.Success,
+			Error:              st.Error,
+			At:                 timestamppb.New(st.At),
+			InferenceReceipt:   inferenceReceiptToProto(st.InferenceReceipt),
+			InferenceAttempted: st.InferenceAttempted,
 		})
 	}
 	data, _ := structpb.NewStruct(session.ExtractedData)

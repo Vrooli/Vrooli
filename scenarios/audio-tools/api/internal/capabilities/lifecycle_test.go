@@ -17,7 +17,7 @@ func TestResourceSlugForProviderID(t *testing.T) {
 	}{
 		{"whisper-stt", "whisper", true},
 		{"kokoro-tts", "kokoro", true},
-		{"speaker-verification", "sherpa-onnx", true},
+		{"speaker-verification", "speaker-verification", true},
 		{"ollama", "ollama", true},
 		{"openrouter", "", false},
 		{"audio-tools", "", false},

@@ -220,6 +220,8 @@
       "recommended_workflow": "On search: {workflow_id, version, option_id, source(advice|default), why[]} from learn.choose over remembered preferences and avoids",
       "learning": "Durable feedback_ref identifies this task or exact artifact for later learn.feedback.",
       "navigation_id": "Navigation started or resumed; pass back as navigation_id to resume",
+      "inference_calls": "Up to 25 bounded, identifier-free Gateway call summaries from browser navigation, including source, provider/model, outcome, modalities, usage, and cost provenance; null means unavailable or malformed, [] means a known zero-call result",
+      "inference_call_count": "Owner-reported exact number of inference calls when known; null while in progress or when the owner cannot prove the count",
       "outcome": "unknown unless the child explicitly reports failed/unavailable or verified_success with an ok status and evidence; completed navigation is not verification",
       "reused_workflow": "Whether the selected route used an existing workflow",
       "output": "Named arrays extracted from the final page; bounded to 32768 bytes.",
@@ -268,7 +270,7 @@
   },
   "budget": {
     "wall_ms": 900000,
-    "inference_calls": 1,
+    "inference_calls": 25,
     "delegated_runs": 0,
     "materialize_limit": 100,
     "async": true,

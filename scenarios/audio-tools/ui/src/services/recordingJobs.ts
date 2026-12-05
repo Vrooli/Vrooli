@@ -8,12 +8,13 @@ import { recordingFingerprint, recordingRequestOptions, recordingSubmission } fr
 export const recordingJobs = createClient(RecordingJobsService, transport);
 const inlineRecordingJobs = createClient(RecordingJobsService, mediaTransport);
 
-export async function submitRecording(file: File, requestKey: string, checkpointed = false, signal?: AbortSignal, ownerScope?: string) {
+export async function submitRecording(file: File, requestKey: string, checkpointed = false, signal?: AbortSignal, ownerScope?: string, diarizeSpeakers = false, denoiseEnabled = false) {
   const { audio, format: detectedFormat } = await recordingTranscriptionInput(file);
   signal?.throwIfAborted();
   const fingerprint = recordingFingerprint(new Uint8Array(await digestAudio(audio.buffer)));
   signal?.throwIfAborted();
-  const slot = `audio-tools.recording-inline.v1:${checkpointed}:${audio.byteLength}:${fingerprint}`;
+  const baseSlot = `audio-tools.recording-inline.v1:${checkpointed}:${diarizeSpeakers}:${audio.byteLength}:${fingerprint}`;
+  const slot = denoiseEnabled ? `${baseSlot}:denoise` : baseSlot;
   const submission = recordingSubmission(slot, ownerScope);
   const previous = submission.previous;
   requestKey = previous?.requestKey ?? requestKey;
@@ -22,7 +23,7 @@ export async function submitRecording(file: File, requestKey: string, checkpoint
   const job = await inlineRecordingJobs.submitRecordingJob({
     requestKey,
     checkpointed,
-    transcription: { audio, format },
+    transcription: { audio, format, diarizeSpeakers, denoiseEnabled },
   }, recordingRequestOptions(signal, ownerScope));
   signal?.throwIfAborted();
   submission.complete(requestKey);

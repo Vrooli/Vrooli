@@ -227,7 +227,6 @@ func (s *Scheduler) run(ctx context.Context) {
 		s.persistLocked()
 		s.mu.Unlock()
 	}
-
 }
 
 func (s *Scheduler) load() {

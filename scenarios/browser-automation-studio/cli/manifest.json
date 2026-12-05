@@ -3317,6 +3317,21 @@
               "description": "Maximum navigation steps (1..100, default 20)"
             },
             {
+              "name": "ai-source",
+              "description": "Inference source: local by default, or own-key with an admitted Agent Manager run",
+              "bind": { "field": "ai_source" }
+            },
+            {
+              "name": "max-spend-micros",
+              "description": "Per-call own-key ceiling in micros, bounded by the admitted Agent Manager run policy",
+              "bind": { "field": "max_spend_micros" }
+            },
+            {
+              "name": "observation-mode",
+              "description": "Playwright observation policy: hybrid, accessibility-first, accessibility-only, or image-only",
+              "bind": { "field": "observation_mode" }
+            },
+            {
               "name": "api-key",
               "description": "BYOK API key (bypasses credit charging subject to navigator policy)"
             },

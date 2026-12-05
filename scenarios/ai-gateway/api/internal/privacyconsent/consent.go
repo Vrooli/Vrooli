@@ -111,10 +111,30 @@ func (s *Store) Verify(ctx context.Context, receipt, source string) error {
 		return ErrInvalidGrant
 	}
 	source = strings.ToLower(strings.TrimSpace(source))
+	if strings.HasPrefix(receipt, "privacy-consent:") {
+		grantID := strings.TrimPrefix(receipt, "privacy-consent:")
+		if grantID == "" || strings.TrimSpace(grantID) != grantID || len(grantID) > 128 || !validRemoteSource(source) {
+			return ErrInvalidGrant
+		}
+		return s.verifyStoredReference(ctx, grantID, source, principal.Subject)
+	}
 	if !validRemoteSource(source) || !validReceipt(receipt) {
 		return ErrInvalidGrant
 	}
 	return s.verifyStoredGrant(ctx, receipt, source, principal.Subject)
+}
+
+func (s *Store) verifyStoredReference(ctx context.Context, grantID, source, subject string) error {
+	var dbSource, expires, revoked string
+	err := s.db.QueryRowContext(ctx, `SELECT remote_source, expires_at, revoked_at FROM ai_remote_consent_grants WHERE grant_id=? AND user_subject=?`, grantID, subject).Scan(&dbSource, &expires, &revoked)
+	if err != nil || dbSource != source || revoked != "" {
+		return ErrInvalidGrant
+	}
+	expiry, err := time.Parse(time.RFC3339Nano, expires)
+	if err != nil || !s.now().Before(expiry) {
+		return ErrInvalidGrant
+	}
+	return nil
 }
 
 func validRemoteSource(source string) bool {

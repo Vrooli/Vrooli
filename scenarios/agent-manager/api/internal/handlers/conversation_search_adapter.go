@@ -135,11 +135,10 @@ func (a *ConversationSearchAdapter) SearchConversations(ctx context.Context, req
 			output.Coverage.PendingDocuments = status.PendingChanges
 			output.Coverage.DeletedDocuments = status.DeletedDocuments
 			output.Coverage.OrphanDocuments = status.OrphanDocuments
-			semanticBase := status.SemanticEligibleDocuments
-			if semanticBase == 0 {
-				semanticBase = status.CatalogDocuments
+			output.Coverage.SemanticRatio = coverageRatio(status.SemanticDocuments, status.SemanticEligibleDocuments)
+			if status.SemanticEligibilityKnown {
+				output.Coverage.SemanticEligibleDocuments = &status.SemanticEligibleDocuments
 			}
-			output.Coverage.SemanticRatio = coverageRatio(status.SemanticDocuments, semanticBase)
 			if !status.LastSuccessAt.IsZero() {
 				output.Coverage.LastReconciledAt = timestamppb.New(status.LastSuccessAt)
 				if lag := time.Since(status.LastSuccessAt); lag > 0 {
@@ -370,11 +369,10 @@ func (a *ConversationSearchAdapter) GetConversationIndexStatus(ctx context.Conte
 		response.Coverage.DeletedDocuments = status.DeletedDocuments
 		response.Coverage.OrphanDocuments = status.OrphanDocuments
 		response.Coverage.LexicalRatio = coverageRatio(status.LexicalDocuments, status.CatalogDocuments)
-		semanticBase := status.SemanticEligibleDocuments
-		if semanticBase == 0 {
-			semanticBase = status.CatalogDocuments
+		response.Coverage.SemanticRatio = coverageRatio(status.SemanticDocuments, status.SemanticEligibleDocuments)
+		if status.SemanticEligibilityKnown {
+			response.Coverage.SemanticEligibleDocuments = &status.SemanticEligibleDocuments
 		}
-		response.Coverage.SemanticRatio = coverageRatio(status.SemanticDocuments, semanticBase)
 		response.ActiveGeneration = status.ActiveGeneration
 		response.CandidateGeneration = status.CandidateGeneration
 		response.CollectionName = status.CollectionName

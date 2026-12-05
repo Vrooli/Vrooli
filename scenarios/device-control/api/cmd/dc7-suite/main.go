@@ -33,6 +33,7 @@ import (
 
 type suite struct {
 	Version       string            `yaml:"version"`
+	Principles    []string          `yaml:"principles"`
 	Routes        []string          `yaml:"routes"`
 	Targets       []suiteTarget     `yaml:"targets"`
 	Tasks         []task            `yaml:"tasks"`
@@ -1694,6 +1695,7 @@ func writeScorecardSummary(w io.Writer, version, target string, seed int64, task
 			continue
 		}
 		attempted, success, skipped, inferenceAttempts := 0, 0, 0, 0
+		inferenceCoverageKnown := true
 		semanticOptionDecisions, semanticGatewayAttempts, semanticSelections, semanticNonSelections := 0, 0, 0, 0
 		semanticOptionsKnown := true
 		directTyped, directHome, semanticLabels, memoryReplays := 0, 0, 0, 0
@@ -1757,6 +1759,9 @@ func writeScorecardSummary(w io.Writer, version, target string, seed int64, task
 				verify = append(verify, result.VerificationMS)
 			}
 			inferenceAttempts += result.InferenceAttempts
+			if !result.InferenceAttemptsKnown {
+				inferenceCoverageKnown = false
+			}
 			if strings.TrimSpace(result.CostUSD) == "" {
 				costKnown = false
 			} else if value, err := strconv.ParseFloat(result.CostUSD, 64); err != nil {
@@ -1783,6 +1788,22 @@ func writeScorecardSummary(w io.Writer, version, target string, seed int64, task
 		}
 		if _, err := fmt.Fprintf(w, "| %s | %d | %d | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %s |\n", route, success, attempted, skipped, medianLabel(wall), medianLabel(observe), medianLabel(decide), medianLabel(navigationMemory), medianLabel(semanticDecision), medianLabel(leaseWait), medianLabel(gatewayDecide), medianLabel(fallbackPlanner), medianLabel(act), medianLabel(verify), inferenceAttempts, attributionLabel, semanticOptionLabel, costLabel); err != nil {
 			return err
+		}
+		routeCoverageNote := ""
+		if attempted > 0 && inferenceCoverageKnown && inferenceAttempts == 0 {
+			switch route {
+			case "direct_agent_baseline":
+				routeCoverageNote = "This cohort recorded zero inference attempts for `direct_agent_baseline`. Its verified outcomes remain valid, but they do not measure the model-planner baseline; treat them as direct-route capability evidence. Include tasks that require baseline planning before making baseline accuracy or latency claims."
+			case "decide_accurate_controller":
+				if semanticOptionsKnown && semanticOptionDecisions == 0 {
+					routeCoverageNote = "This cohort recorded zero inference attempts and zero semantic-option decisions for `decide_accurate_controller`. Its verified outcomes remain valid, but they do not measure controller behavior; treat them as direct-route capability evidence. Include tasks that require controller planning before making controller accuracy or latency claims."
+				}
+			}
+		}
+		if routeCoverageNote != "" {
+			if _, err := fmt.Fprintf(w, "\nRoute coverage note: %s\n\n", routeCoverageNote); err != nil {
+				return err
+			}
 		}
 	}
 	if err := writePairedControllerComparison(w, rows); err != nil {

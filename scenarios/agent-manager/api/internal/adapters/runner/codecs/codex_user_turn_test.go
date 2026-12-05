@@ -24,7 +24,7 @@ func TestCodexDefaultParserNewUserTurnInvalidatesAcceptedGoal(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "transcript.jsonl")
-			if err := os.WriteFile(path, append(append([]byte{}, accepted...), []byte(record+"\n")...), 0600); err != nil {
+			if err := os.WriteFile(path, append(append([]byte{}, accepted...), []byte(record+"\n")...), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			runID := uuid.New()

@@ -25,9 +25,10 @@ const (
 var ErrDeviceKeyGenerationChanged = errors.New("hosted device credential generation changed; recovery fails closed")
 
 type (
-	sourceContextKey struct{}
-	gatewayHopKey    struct{}
-	consentGrantKey  struct{}
+	sourceContextKey   struct{}
+	gatewayHopKey      struct{}
+	consentGrantKey    struct{}
+	providerAccountKey struct{}
 )
 
 // WithSource restricts a request to the user's chosen source. It cannot grant
@@ -50,6 +51,17 @@ func WithPrivacyConsent(ctx context.Context, receipt string) context.Context {
 func PrivacyConsent(ctx context.Context) string {
 	receipt, _ := ctx.Value(consentGrantKey{}).(string)
 	return receipt
+}
+
+// WithProviderAccountRef binds a governed own-key invocation to the exact
+// resource-owned Credential Authority identity admitted by Agent Manager.
+func WithProviderAccountRef(ctx context.Context, accountRef string) context.Context {
+	return context.WithValue(ctx, providerAccountKey{}, strings.TrimSpace(accountRef))
+}
+
+func ProviderAccountRef(ctx context.Context) string {
+	accountRef, _ := ctx.Value(providerAccountKey{}).(string)
+	return accountRef
 }
 
 func WithGatewayHop(ctx context.Context, hop string) context.Context {

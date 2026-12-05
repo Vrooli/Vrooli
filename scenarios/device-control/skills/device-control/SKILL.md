@@ -9,9 +9,9 @@ metadata:
   tags: ["tv", "turn-on-tv", "press-home", "home-screen", "google-tv", "android", "phone", "screenshot", "screen-recording", "open-app", "wake-tv", "test-on-device", "adb", "volume"]
   icon: "play"
   status: "active"
-  revision: 62
+  revision: 63
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-11-09T15:10:00Z"
+  updatedAt: "2026-12-05T13:00:42Z"
   requires:
     scenarios: ["device-control", "program-runtime", "vrooli-memory"]
     commands: ["device-control", "program-runtime", "vrooli-memory"]
@@ -77,7 +77,7 @@ Read rows in order; the first matching row is the next step.
 | Need to inspect a candidate before reuse | Run `device-control flow get` with id and version. Verify its goal, device, context, preconditions and assertions. **[S1]** |
 | Have a new typed flow with an outcome assertion | Run `device-control.author-flow` with flow, device_id, context_key and actor. **[S3]** |
 | Have a repair candidate for a failed saved flow | Run `device-control.author-flow` with the same inputs plus flow_id and expected_version. **[S3]** |
-| No reusable flow exists and bounded AI control is appropriate | Run `device-control agent start` with the requested goal and exact device, using current help. Use `--expect-selected` for an exact selected control or `--expect-foreground-package` for an exact Android app package. **[S1]** |
+| No reusable flow exists and bounded AI control is appropriate | If the operator gives one independent terminal assertion, run `device-control.do-task` with `goal`, exact `device`, `actor`, and exactly one of `expect_selected`, `expect_foreground_package`, or `expect_screen_state`. This governed path defaults to local inference and limits runs to 8 iterations and 90 seconds; lower `max_iterations` or `max_duration_ms` for a task. Set `observation_preference` to `semantic-first` (default, image fallback), `image-first` (semantic fallback), `semantic-only`, or `image-only` when the task calls for a specific observation route. Set `planning_mode` to `automatic`, `direct`, or `decide_accurate_controller` to select a supported route; the last option requires the local `decide.accurate` controller. Use direct `device-control agent start` only when the operator selects a remote source and supplies `VROOLI_AI_AUTH_TOKEN` plus `VROOLI_AI_CONSENT_GRANT`. `own-key` currently means Gateway operator-configured provider credentials, not a per-user key. `vrooli-credits` also requires Device Control's LPBS service principal to be configured and issued; it currently fails closed until that operator grant is applied. The governed `device-control.do-task` path remains local-only until run-bound inference authority is implemented. **[S1]** |
 | Successful agent exploration should become reusable | Promotion requires independently verified goal completion and a terminal outcome assertion. If unavailable, author and validate a flow with an explicit assertion; do not treat the model's success claim as proof. **[S1]** |
 | Need the promoted candidate definition | Run `device-control flow export <run-id>`. Export alone does not save or validate a reusable library revision. **[S1]** |
 | Need one live state snapshot | Run `device-control device state <id>`. **[S1]** |
@@ -88,8 +88,13 @@ Read rows in order; the first matching row is the next step.
 Select capabilities per device/transport. Android TV Remote can supply directional
 and media input without a frame; never retry screenshot requests on a screenless
 transport. Use typed state where available. Use semantic targeting first, visual
-anchors next. The current Gateway agent receives typed state and semantics but no
-image pixels, so it cannot act as a vision fallback for image-only screens.
+anchors next. When semantic state is absent or truncated, the agent can use a
+bounded fresh screenshot for visual planning if the display is known awake and
+unlocked. The `device-control.visual-plan` role is local-only by default; remote
+inference requires an explicit source, caller credential, and consent grant.
+Visual targets are resolved against a fresh frame by Device Control before any
+lease-bound action. Screenless, sleeping, and locked displays do not use this
+fallback, and real-device qualification remains an open evidence requirement.
 A fast command acknowledgement does not prove the requested screen or media state.
 Agent run evidence reports elapsed duration, planner calls, executed action
 attempts/completions, and Gateway provider/model usage when available. Compare

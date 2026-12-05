@@ -51,14 +51,16 @@ const (
 	INSERT INTO corpus_clips (id, reference_text, tags, duration_ms, sample_rate_hz, format, blob_key, source, corpus_revision, license_reference, speaker_pseudonym, split, noise_condition, snr_db, content_sha256, source_id, accent_group, manifest_transcript_sha256, lineage_manifest_sha256, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
-	selectClipColumns       = `id, reference_text, tags, duration_ms, sample_rate_hz, format, blob_key, source, corpus_revision, license_reference, speaker_pseudonym, split, noise_condition, snr_db, content_sha256, source_id, accent_group, manifest_transcript_sha256, lineage_manifest_sha256, created_at`
-	selectClipByIDSQL       = `SELECT ` + selectClipColumns + ` FROM corpus_clips WHERE id = ?`
-	deleteClipSQL           = `DELETE FROM corpus_clips WHERE id = ?`
-	selectTimedReferenceSQL = `SELECT annotation_json FROM corpus_timed_references WHERE clip_id = ?`
-	countCreatedInWindowSQL = `SELECT COUNT(*) FROM corpus_clips WHERE created_at >= ? AND created_at < ?`
+	selectClipColumns          = `id, reference_text, tags, duration_ms, sample_rate_hz, format, blob_key, source, corpus_revision, license_reference, speaker_pseudonym, split, noise_condition, snr_db, content_sha256, source_id, accent_group, manifest_transcript_sha256, lineage_manifest_sha256, created_at`
+	selectClipByIDSQL          = `SELECT ` + selectClipColumns + ` FROM corpus_clips WHERE id = ?`
+	deleteClipSQL              = `DELETE FROM corpus_clips WHERE id = ?`
+	selectTimedReferenceSQL    = `SELECT annotation_json FROM corpus_timed_references WHERE clip_id = ?`
+	selectAttributionReviewSQL = `SELECT review_json FROM corpus_attribution_reviews WHERE clip_id = ?`
+	countCreatedInWindowSQL    = `SELECT COUNT(*) FROM corpus_clips WHERE created_at >= ? AND created_at < ?`
 )
 
 func (s *sqliteRepository) Create(ctx context.Context, c Clip) (created Clip, retErr error) {
+	c.AttributionReview = nil
 	if c.ReferenceReview != nil {
 		annotation := *c.ReferenceReview
 		annotation.Authority = nil
@@ -134,7 +136,54 @@ func (s *sqliteRepository) Get(ctx context.Context, id string) (Clip, error) {
 	if err := s.loadReferenceReview(ctx, &c); err != nil {
 		return Clip{}, err
 	}
+	if err := s.loadAttributionReview(ctx, &c); err != nil {
+		return Clip{}, err
+	}
 	return c, nil
+}
+
+func (s *sqliteRepository) ReviewAttribution(ctx context.Context, id, expectedDigest string, review AttributionReview) (Clip, error) {
+	current, err := s.Get(ctx, id)
+	if err != nil {
+		return Clip{}, err
+	}
+	digest, err := TimedReferenceDigest(current.TimedReference)
+	if err != nil {
+		return Clip{}, err
+	}
+	if digest != expectedDigest || review.TimedReferenceSHA256 != expectedDigest {
+		return Clip{}, ErrStaleTimedReference{ID: id}
+	}
+	if err := review.ValidateFor(current); err != nil {
+		return Clip{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Clip{}, fmt.Errorf("begin attribution review: %w", err)
+	}
+	defer tx.Rollback()
+	var annotationJSON string
+	if err := tx.QueryRowContext(ctx, selectTimedReferenceSQL, id).Scan(&annotationJSON); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Clip{}, fmt.Errorf("corpus: timed reference not found for %q", id)
+		}
+		return Clip{}, err
+	}
+	var annotation TimedReference
+	if err := json.Unmarshal([]byte(annotationJSON), &annotation); err != nil {
+		return Clip{}, fmt.Errorf("decode timed reference for attribution review: %w", err)
+	}
+	actual, err := TimedReferenceDigest(&annotation)
+	if err != nil || actual != expectedDigest {
+		return Clip{}, ErrStaleTimedReference{ID: id}
+	}
+	if err := s.storeAttributionReview(ctx, tx, id, &review); err != nil {
+		return Clip{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Clip{}, fmt.Errorf("commit attribution review for %q: %w", id, err)
+	}
+	return s.Get(ctx, id)
 }
 
 func (s *sqliteRepository) ReviewReference(ctx context.Context, id, expectedText, referenceText string, review ReferenceReview) (Clip, error) {
@@ -362,6 +411,9 @@ func (s *sqliteRepository) List(ctx context.Context, filter ListFilter) ([]Clip,
 		if err := s.loadReferenceReview(ctx, &clips[i]); err != nil {
 			return nil, err
 		}
+		if err := s.loadAttributionReview(ctx, &clips[i]); err != nil {
+			return nil, err
+		}
 	}
 	return clips, nil
 }
@@ -397,6 +449,9 @@ func (s *sqliteRepository) ListBySourceID(ctx context.Context, sourceID string) 
 		if err := s.loadReferenceReview(ctx, &clips[i]); err != nil {
 			return nil, err
 		}
+		if err := s.loadAttributionReview(ctx, &clips[i]); err != nil {
+			return nil, err
+		}
 	}
 	return clips, nil
 }
@@ -429,6 +484,9 @@ func (s *sqliteRepository) Delete(ctx context.Context, id string) (retErr error)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM corpus_reference_reviews WHERE clip_id = ?`, id); err != nil {
 		return fmt.Errorf("delete reference review for clip %q: %w", id, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM corpus_attribution_reviews WHERE clip_id = ?`, id); err != nil {
+		return fmt.Errorf("delete attribution review for clip %q: %w", id, err)
 	}
 	res, err := tx.ExecContext(ctx, deleteClipSQL, id)
 	if err != nil {
@@ -475,6 +533,35 @@ func (s *sqliteRepository) loadReferenceReview(ctx context.Context, clip *Clip) 
 		return fmt.Errorf("invalid stored reference review for clip %q: %w", clip.ID, err)
 	}
 	clip.ReferenceReview = &review
+	return nil
+}
+
+func (s *sqliteRepository) storeAttributionReview(ctx context.Context, writer sqlWriter, clipID string, review *AttributionReview) error {
+	encoded, err := json.Marshal(review)
+	if err != nil {
+		return fmt.Errorf("marshal attribution review for clip %q: %w", clipID, err)
+	}
+	_, err = writer.ExecContext(ctx, `INSERT INTO corpus_attribution_reviews (clip_id, review_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(clip_id) DO UPDATE SET review_json = excluded.review_json, updated_at = excluded.updated_at`, clipID, string(encoded), s.clock.Now().UTC().Format(clipTimeFormat))
+	if err != nil {
+		return fmt.Errorf("store attribution review for clip %q: %w", clipID, err)
+	}
+	return nil
+}
+
+func (s *sqliteRepository) loadAttributionReview(ctx context.Context, clip *Clip) error {
+	var encoded string
+	err := s.db.QueryRowContext(ctx, selectAttributionReviewSQL, clip.ID).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("load attribution review for clip %q: %w", clip.ID, err)
+	}
+	var review AttributionReview
+	if err := json.Unmarshal([]byte(encoded), &review); err != nil {
+		return fmt.Errorf("decode attribution review for clip %q: %w", clip.ID, err)
+	}
+	clip.AttributionReview = &review
 	return nil
 }
 

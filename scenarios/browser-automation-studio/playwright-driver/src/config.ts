@@ -489,6 +489,7 @@ function parseEnvFloat(envVar: string | undefined, defaultValue: number): number
 }
 
 export function loadConfig(): Config {
+  const browserArgs = (process.env.BROWSER_ARGS ?? '').split(',').map((arg) => arg.trim()).filter(Boolean);
   const config = {
     server: {
       port: parseRequiredEnvInt('PLAYWRIGHT_DRIVER_PORT'),
@@ -518,13 +519,11 @@ export function loadConfig(): Config {
       // current site-specific effects are unqualified.
       args: [
         '--headless=new',
-        ...(process.platform === 'linux' ? ['--ozone-platform=headless'] : []),
+        // Linux headless GPU initialization can stall page creation even when
+        // Chromium itself launches; use software rendering for this driver.
+        ...(process.platform === 'linux' ? ['--ozone-platform=headless', ...(!browserArgs.includes('--enable-gpu') ? ['--disable-gpu'] : [])] : []),
         '--disable-blink-features=AutomationControlled',
-        ...(process.env.BROWSER_ARGS
-          ? process.env.BROWSER_ARGS.split(',')
-              .map((arg) => arg.trim())
-              .filter((arg) => arg.length > 0)
-          : []),
+        ...browserArgs,
       ],
       ignoreHTTPSErrors: process.env.IGNORE_HTTPS_ERRORS === 'true',
       fakeMicrophoneFile: process.env.BAS_FAKE_MICROPHONE_FILE?.trim() || undefined,

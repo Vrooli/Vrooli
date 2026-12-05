@@ -223,7 +223,7 @@ type LaunchParams struct {
 	// NativeObjective is an optional harness-native completion objective. It is
 	// delivered before the task prompt only when the resolved runner capability
 	// explicitly supports it.
-	NativeObjective string
+	NativeObjective  string
 	NativeGoalOrigin webconsole.NativeGoalOrigin
 	// PromptCarriedFallback is the same task prompt with the complete finish line
 	// included. If native objective acknowledgement fails after command submission

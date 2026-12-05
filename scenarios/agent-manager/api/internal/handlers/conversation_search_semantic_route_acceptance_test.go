@@ -71,6 +71,7 @@ func newGeneratedDenseStore() *generatedDenseStore {
 func (store *generatedDenseStore) EnsureCollection(context.Context, aisearch.CollectionSpec) error {
 	return nil
 }
+
 func (store *generatedDenseStore) Upsert(_ context.Context, point aisearch.Point) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -78,6 +79,7 @@ func (store *generatedDenseStore) Upsert(_ context.Context, point aisearch.Point
 	store.points[point.ID] = point
 	return nil
 }
+
 func (store *generatedDenseStore) SetPayload(_ context.Context, id string, payload map[string]any) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -89,6 +91,7 @@ func (store *generatedDenseStore) SetPayload(_ context.Context, id string, paylo
 	store.points[id] = point
 	return nil
 }
+
 func (store *generatedDenseStore) BatchDelete(_ context.Context, ids []string) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
@@ -97,6 +100,7 @@ func (store *generatedDenseStore) BatchDelete(_ context.Context, ids []string) e
 	}
 	return nil
 }
+
 func (store *generatedDenseStore) Query(_ context.Context, query aisearch.HybridQuery) ([]aisearch.SearchResult, error) {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
@@ -118,11 +122,13 @@ func (store *generatedDenseStore) Query(_ context.Context, query aisearch.Hybrid
 	}
 	return results, nil
 }
+
 func (store *generatedDenseStore) CountPoints(context.Context) (int, error) {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
 	return len(store.points), nil
 }
+
 func (store *generatedDenseStore) ScrollIDs(context.Context) (map[string]aisearch.ScrollItem, error) {
 	store.mu.RLock()
 	defer store.mu.RUnlock()
@@ -306,6 +312,8 @@ func TestConversationSearchSemanticRouteGeneratedCoverageAndRecallAtTen(t *testi
 			responseMessage := response.Msg
 			require.Equal(t, uint64(total), responseMessage.GetCoverage().GetSemanticDocuments())
 			require.InDelta(t, 1, responseMessage.GetCoverage().GetSemanticRatio(), 1e-9)
+			require.NotNil(t, responseMessage.GetCoverage().SemanticEligibleDocuments)
+			require.Equal(t, uint64(total), responseMessage.GetCoverage().GetSemanticEligibleDocuments())
 			require.Len(t, responseMessage.GetHits(), 5)
 			queryRelevant := 0
 			for _, hit := range responseMessage.GetHits() {

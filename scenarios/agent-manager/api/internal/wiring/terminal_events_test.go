@@ -46,6 +46,7 @@ func terminalConfig(f terminalAcceptorFunc) *TerminalEventsConfig {
 		return fn()
 	}), BatchSize: 2, Interval: time.Hour}
 }
+
 func terminalDB(t *testing.T, path string) *database.DB {
 	t.Helper()
 	db, err := sqlx.Connect("sqlite", "file:"+path+"?_pragma=foreign_keys(ON)&_pragma=busy_timeout(10000)")
@@ -61,6 +62,7 @@ func terminalDB(t *testing.T, path string) *database.DB {
 	t.Cleanup(func() { _ = wrapped.Close() })
 	return wrapped
 }
+
 func terminalRun(t *testing.T, r *database.Repositories, status domain.RunStatus) *domain.Run {
 	t.Helper()
 	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning}
@@ -75,6 +77,7 @@ func terminalRun(t *testing.T, r *database.Repositories, status domain.RunStatus
 	}
 	return run
 }
+
 func terminalCount(t *testing.T, db *database.DB, table string) int {
 	t.Helper()
 	var n int
@@ -83,6 +86,7 @@ func terminalCount(t *testing.T, db *database.DB, table string) int {
 	}
 	return n
 }
+
 func terminalAck(_ context.Context, s, id string) (eventbus.DomainEventAcknowledgment, error) {
 	_, b, err := eventbus.RetainedDomainEventEnvelope(s, id)
 	if err != nil {
@@ -91,6 +95,7 @@ func terminalAck(_ context.Context, s, id string) (eventbus.DomainEventAcknowled
 	h := sha256.Sum256(b)
 	return eventbus.DomainEventAcknowledgment{Schema: eventbus.DomainEventAcknowledgmentSchema, EventID: id, CanonicalSHA256: hex.EncodeToString(h[:]), StoreID: 1}, nil
 }
+
 func terminalCompose(t *testing.T, db *database.DB, cfg *TerminalEventsConfig) (*database.Repositories, *TerminalEvents) {
 	t.Helper()
 	r, w, err := NewTerminalPersistence(db, logrus.New(), cfg)
@@ -100,6 +105,7 @@ func terminalCompose(t *testing.T, db *database.DB, cfg *TerminalEventsConfig) (
 	t.Cleanup(w.Stop)
 	return r, w
 }
+
 func waitTerminal(t *testing.T, w *TerminalEvents, fn func(TerminalEventsStatus) bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -115,6 +121,7 @@ func waitTerminal(t *testing.T, w *TerminalEvents, fn func(TerminalEventsStatus)
 		}
 	}
 }
+
 func TestTerminalCompositionDefaultOff(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	r, w := terminalCompose(t, db, nil)
@@ -132,6 +139,7 @@ func TestTerminalCompositionDefaultOff(t *testing.T) {
 	}
 	terminalRun(t, r, domain.RunStatusComplete)
 }
+
 func TestTerminalCompositionRejectsIncompleteOptions(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	cases := []func(*TerminalEventsConfig){func(c *TerminalEventsConfig) { c.Scope.SourceEpoch = "" }, func(c *TerminalEventsConfig) { c.Acceptor = nil }, func(c *TerminalEventsConfig) { c.Boundary = nil }, func(c *TerminalEventsConfig) { c.BatchSize = 0 }, func(c *TerminalEventsConfig) { c.BatchSize = 101 }, func(c *TerminalEventsConfig) { c.Interval = time.Nanosecond }, func(c *TerminalEventsConfig) { c.Interval = 2 * time.Hour }}
@@ -146,6 +154,7 @@ func TestTerminalCompositionRejectsIncompleteOptions(t *testing.T) {
 		t.Fatal("configuration wrote source binding")
 	}
 }
+
 func TestTerminalCompositionCaptureStartStopAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "am.sqlite")
 	db := terminalDB(t, path)
@@ -190,6 +199,7 @@ func TestTerminalCompositionCaptureStartStopAndRestart(t *testing.T) {
 		t.Fatal("reopen recreated intent")
 	}
 }
+
 func TestTerminalCompositionCurrentAuthorityAndSourceFence(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	var calls atomic.Int64
@@ -230,8 +240,8 @@ func TestTerminalCompositionCurrentAuthorityAndSourceFence(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatal("source preflight invoked transport")
 	}
-
 }
+
 func TestTerminalCompositionStopCancelsAndJoinsPendingDispatch(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	entered := make(chan struct{})
@@ -281,6 +291,7 @@ func TestTerminalCompositionStopCancelsAndJoinsPendingDispatch(t *testing.T) {
 		t.Fatal("pending intent not replayed")
 	}
 }
+
 func TestTerminalCompositionStopBeforeStartAndCancelledStart(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	_, w := terminalCompose(t, db, terminalConfig(terminalAck))
@@ -299,6 +310,7 @@ func TestTerminalCompositionStopBeforeStartAndCancelledStart(t *testing.T) {
 		t.Fatal("cancelled startup created worker")
 	}
 }
+
 func TestTerminalCompositionFiniteBatchAndFailedCallbackHold(t *testing.T) {
 	db := terminalDB(t, filepath.Join(t.TempDir(), "am.sqlite"))
 	cfg := terminalConfig(terminalAck)

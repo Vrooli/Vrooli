@@ -194,8 +194,10 @@ func (j *SignalJob) processRun(ctx context.Context, runID string, candidates []S
 	for _, c := range candidates {
 		turn, ok := run.turns[c.EventID]
 		if !ok || turn.initial {
-			records = append(records, SignalRecord{SignalCandidate: c, NextAttemptAt: retry(c),
-				Answer: SignalAnswer{Status: StatusUnclassified, Reason: "event_unavailable: the message is no longer a recorded operator turn"}})
+			records = append(records, SignalRecord{
+				SignalCandidate: c, NextAttemptAt: retry(c),
+				Answer: SignalAnswer{Status: StatusUnclassified, Reason: "event_unavailable: the message is no longer a recorded operator turn"},
+			})
 			continue
 		}
 		pending = append(pending, len(records))

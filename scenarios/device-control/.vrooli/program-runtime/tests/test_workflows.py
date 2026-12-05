@@ -28,8 +28,8 @@ class Step:
     def note(self, *_): pass
 
 class Learn:
-    def __init__(self): self.started = False; self.feedbacks = []; self.results = []; self.notes = []; self.outcomes = []
-    def task(self, **_): self.started = True; return {}
+    def __init__(self): self.started = False; self.feedbacks = []; self.results = []; self.notes = []; self.outcomes = []; self.tasks = []
+    def task(self, **kwargs): self.started = True; self.tasks.append(kwargs); return {}
     def result(self, name, artifact=None):
         self.started = True; self.results.append((name, artifact)); return "prt_feedback_v1_" + str(name)
     def step(self, *_args, **_kwargs): self.started = True; return Step()
@@ -155,6 +155,20 @@ class Programs(unittest.TestCase):
         self.assertEqual('selection_required',result['errors'][0]['class'])
         self.assertEqual('unknown',result['signals']['outcome'])
 
+    def test_non_object_task_inputs_return_bounded_invalid_input_envelope(self):
+        result = self.run_program('do-task', ['not', 'an', 'object'], None)
+        self.assertEqual('failed', result['status'])
+        self.assertEqual('report', result['phase'])
+        self.assertEqual('invalid_input', result['errors'][0]['class'])
+        self.assertEqual('unknown', result['signals']['outcome'])
+        self.assertEqual([], self.learning.tasks)
+
+    def test_incomplete_task_inputs_do_not_create_learning_attempt(self):
+        result = self.run_program('do-task', {'device': 'tv', 'actor': 'operator'}, None)
+        self.assertEqual('failed', result['status'])
+        self.assertEqual('invalid_input', result['errors'][0]['class'])
+        self.assertEqual([], self.learning.tasks)
+
     def test_task_preserves_verified_child_and_identity(self):
         calls=[]
         def replay(**kwargs):
@@ -182,6 +196,62 @@ class Programs(unittest.TestCase):
         result=self.run_program('do-task',{'device':'TV','context_key':'room:v1','actor':'test',
             'flow':{'steps':[{}]},'flow_id':'saved','version':1},None,None)
         self.assertEqual('invalid_input',result['errors'][0]['class'])
+
+    def test_agent_requires_assertion_and_never_calls_binding(self):
+        calls=[]
+        api=NS(agent=NS(start=lambda **kw:calls.append(kw)))
+        result=self.run_program('do-task',{'device':'tv','actor':'test','goal':'open settings'},api)
+        self.assertEqual('invalid_input',result['errors'][0]['class'])
+        self.assertEqual([],calls)
+
+    def test_agent_requires_exactly_one_assertion(self):
+        api=NS(agent=NS(start=lambda **kw:None))
+        result=self.run_program('do-task',{'device':'tv','actor':'test','goal':'open settings',
+            'expect_selected':'Settings','expect_foreground_package':'com.example.settings'},api)
+        self.assertEqual('invalid_input',result['errors'][0]['class'])
+
+    def test_agent_rejects_unknown_observation_preference_before_binding(self):
+        calls=[]
+        api=NS(agent=NS(start=lambda **kw:calls.append(kw)))
+        result=self.run_program('do-task',{'device':'tv','actor':'operator','goal':'open settings',
+            'expect_selected':'Settings','observation_preference':'unrestricted'},api)
+        self.assertEqual('invalid_input',result['errors'][0]['class'])
+        self.assertEqual([],calls)
+
+    def test_agent_success_requires_owner_pass_and_preserves_run_evidence(self):
+        calls=[]
+        prepared={'status':'ok','signals':{'device_id':'durable-tv'},'evidence':[]}
+        record={'id':'run-12','state':'completed','goal_verified':True,'duration_ms':3210,'planner_calls':2,
+                'action_attempts':1,'action_completions':1,
+                'result':{'disposition':'passed','evidence':[{'id':'ev-12'}]}}
+        api=NS(agent=NS(start=lambda **kw:(calls.append(kw) or Handle([{'agent':record}]))))
+        prep_calls=[]
+        library=NS(device_control=NS(prepare_task=lambda **kw:(prep_calls.append(kw) or Handle([prepared]))))
+        result=self.run_program('do-task',{'device':'tv','actor':'operator','goal':'turn screen off',
+            'expect_screen_state':'off','planning_mode':'decide_accurate_controller',
+            'observation_preference':'image-only'},api,library)
+        self.assertEqual('ok',result['status'])
+        self.assertEqual('verified_success',result['signals']['outcome'])
+        self.assertEqual('durable-tv',calls[0]['device_id'])
+        self.assertEqual(['agent-run:run-12','evidence:ev-12'],result['evidence'])
+        self.assertTrue(calls[0]['skill_available'])
+        self.assertEqual('decide_accurate_controller',calls[0]['planning_mode'])
+        self.assertEqual('image-only',calls[0]['observation_preference'])
+        self.assertEqual([{'device':'tv','include_flows':False}],prep_calls)
+        self.assertEqual({'device':'tv','context_key':'','goal':'turn screen off',
+                          'assertion':{'kind':'expect_screen_state','value':'off'}},
+                         self.learning.tasks[0]['key'])
+        self.assertEqual(3210,self.learning.outcomes[-1][1]['measurements']['duration_ms'])
+
+    def test_agent_completion_without_independent_pass_is_unknown(self):
+        prepared={'status':'ok','signals':{'device_id':'tv'},'evidence':[]}
+        record={'id':'run-13','state':'completed','goal_verified':False,'result':{'disposition':'passed'}}
+        api=NS(agent=NS(start=lambda **kw:Handle([{'agent':record}])))
+        library=NS(device_control=NS(prepare_task=lambda **kw:Handle([prepared])))
+        result=self.run_program('do-task',{'device':'tv','actor':'operator','goal':'open settings',
+            'expect_selected':'Settings'},api,library)
+        self.assertEqual('partial',result['status'])
+        self.assertEqual('unknown',result['signals']['outcome'])
 
     def test_volume_program_uses_one_semantic_binding(self):
         calls=[]

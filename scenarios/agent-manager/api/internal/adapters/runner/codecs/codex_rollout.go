@@ -39,10 +39,12 @@ const codexTranscriptVersion = 5
 // TranscriptVersion satisfies [runner.TranscriptVersioner].
 func (p *codexTranscriptParser) TranscriptVersion() int { return codexTranscriptVersion }
 
-type codexRolloutPayload = agenttranscript.CodexRolloutPayload
-type codexMessageMetadata = agenttranscript.CodexMessageMetadata
-type codexTokenCountInfo = agenttranscript.CodexTokenCountInfo
-type codexRateLimits = agenttranscript.CodexRateLimits
+type (
+	codexRolloutPayload  = agenttranscript.CodexRolloutPayload
+	codexMessageMetadata = agenttranscript.CodexMessageMetadata
+	codexTokenCountInfo  = agenttranscript.CodexTokenCountInfo
+	codexRateLimits      = agenttranscript.CodexRateLimits
+)
 
 // isCodexSubagentThread reports whether session_meta names a sub-agent
 // thread: thread_source "subagent", or a source object with a subagent key

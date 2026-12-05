@@ -44,32 +44,38 @@ func installTestProcess(rec *Reconciler, runner string, pid int, tag, command st
 	rec.processEffects = effects
 	return effects
 }
+
 func (f *controlledProcessEffects) ProcessStartTime(int) time.Time {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return f.started
 }
+
 func (f *controlledProcessEffects) ProcessTag(pid int) string {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return f.tags[pid]
 }
+
 func (f *controlledProcessEffects) ProcessAlive(pid int) bool {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return f.alive[pid]
 }
+
 func (f *controlledProcessEffects) AttachedIdentityAlive(hash string) bool {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	return f.attached[hash]
 }
+
 func (f *controlledProcessEffects) KillProcess(pid int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.killed = append(f.killed, pid)
 	return nil
 }
+
 func (f *controlledProcessEffects) CleanupRunnerResources(context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

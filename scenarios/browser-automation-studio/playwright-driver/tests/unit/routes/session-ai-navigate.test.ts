@@ -28,6 +28,7 @@ jest.mock('../../../src/ai/emitter', () => ({
 
 import { createVisionAgent } from '../../../src/ai/vision-agent';
 import { handleSessionAINavigate } from '../../../src/routes/session-ai-navigate';
+import { createNoOpLogger, setLogger } from '../../../src/utils';
 
 const ownerHeaders = {
   'x-bas-execution-id': 'execution-owner',
@@ -131,6 +132,54 @@ describe('AI navigation lifecycle ownership', () => {
     });
     await waiting;
     expect(session.aiNavigationCleanup).toBeUndefined();
+  });
+
+  it('does not write the task prompt into route logs', async () => {
+    const privatePrompt = 'Check the account recovery email address';
+    const info = jest.fn();
+    setLogger({ info } as never);
+    const agent = {
+      navigate: jest.fn().mockReturnValue(new Promise(() => undefined)),
+      abort: jest.fn(),
+      isNavigating: jest.fn().mockReturnValue(true),
+      resume: jest.fn(),
+      isPaused: jest.fn().mockReturnValue(false),
+    };
+    mockCreateVisionAgent.mockReturnValueOnce(agent as never);
+    const session = {
+      id: 'session-ai-private-prompt',
+      phase: 'ready',
+      page: createMockPage(),
+      context: {},
+    } as unknown as SessionState;
+    const sessionManager = { getSessionForLease: jest.fn().mockReturnValue(session) } as never;
+    const response = createMockHttpResponse();
+
+    await handleSessionAINavigate(
+      createMockHttpRequest({
+        method: 'POST',
+        headers: ownerHeaders,
+        body: {
+          prompt: privatePrompt,
+          model: 'fixture-model',
+          callback_url: 'http://callback.test',
+          root_operation_id: 'd'.repeat(32),
+          ai_source: 'local',
+        },
+      }),
+      response,
+      session.id,
+      sessionManager,
+      createTestConfig()
+    );
+
+    expect(response.statusCode).toBe(202);
+    expect(info).toHaveBeenCalledWith(
+      'Starting AI navigation',
+      expect.objectContaining({ promptLength: privatePrompt.length })
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain(privatePrompt);
+    setLogger(createNoOpLogger());
   });
 
   it('denies AI navigation for a missing or stale execution lease before touching the page', async () => {

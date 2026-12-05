@@ -432,6 +432,7 @@ func (j SQLiteCandidateJournal) Ensure(ctx context.Context) error {
 	_, err := j.DB.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS lm2_candidate_eval_receipts (evaluation_id TEXT PRIMARY KEY, request_sha256 TEXT NOT NULL, receipt_json TEXT NOT NULL, updated_at TEXT NOT NULL)`)
 	return err
 }
+
 func (j SQLiteCandidateJournal) Begin(ctx context.Context, req CandidateRequest, digest string) (CandidateReceipt, bool, error) {
 	if err := j.Ensure(ctx); err != nil {
 		return CandidateReceipt{}, false, err
@@ -458,6 +459,7 @@ func (j SQLiteCandidateJournal) Begin(ctx context.Context, req CandidateRequest,
 	_, err := j.DB.ExecContext(ctx, `INSERT INTO lm2_candidate_eval_receipts(evaluation_id,request_sha256,receipt_json,updated_at) VALUES(?,?,?,?)`, req.EvaluationID, digest, string(raw), rec.UpdatedAt.Format(time.RFC3339Nano))
 	return rec, false, err
 }
+
 func (j SQLiteCandidateJournal) Save(ctx context.Context, rec CandidateReceipt) error {
 	if j.DB == nil {
 		return errors.New("journal database unavailable")

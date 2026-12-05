@@ -168,8 +168,12 @@ func (e *Engine) inheritedChildGrant(ctx context.Context, parent *domain.Workflo
 		name  string
 		value int64
 	}{
-		{"turns", int64(remaining.MaxTurns)}, {"tokens", int64(remaining.MaxTokens)}, {"charge", remaining.MaxChargeMicroUSD},
-		{"wall_time", int64(remaining.WallTimeSeconds)}, {"node_attempts", int64(remaining.MaxNodeAttempts)}, {"children", int64(remaining.MaxChildren)},
+		{"turns", int64(remaining.MaxTurns)},
+		{"tokens", int64(remaining.MaxTokens)},
+		{"charge", remaining.MaxChargeMicroUSD},
+		{"wall_time", int64(remaining.WallTimeSeconds)},
+		{"node_attempts", int64(remaining.MaxNodeAttempts)},
+		{"children", int64(remaining.MaxChildren)},
 	} {
 		if dimension.value <= 0 {
 			return nil, &inheritedBudgetExhausted{dimension.name}

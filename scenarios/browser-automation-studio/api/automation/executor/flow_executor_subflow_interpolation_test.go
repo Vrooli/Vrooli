@@ -2,6 +2,9 @@ package executor
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 
@@ -18,7 +21,9 @@ import (
 	"github.com/vrooli/browser-automation-studio/internal/testutil/enginemocks"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
+	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
 	basworkflows "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/workflows"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func TestExecuteGraphReturnsNewSessionWhenItsFirstStepFails(t *testing.T) {
@@ -277,6 +282,8 @@ func TestExecutePlanStep_SubflowInterpolatesArgsBeforeExecution(t *testing.T) {
 		},
 	}
 
+	root := t.TempDir()
+	recorder := executionwriter.NewFileWriter(nil, nil, nil, executionwriter.NewStaticRoot(root))
 	req := Request{
 		Plan: contracts.ExecutionPlan{
 			ExecutionID: executionID,
@@ -285,7 +292,7 @@ func TestExecutePlanStep_SubflowInterpolatesArgsBeforeExecution(t *testing.T) {
 				Steps: []contracts.PlanStep{parentStep},
 			},
 		},
-		Recorder:         &stubExecutionWriter{},
+		Recorder:         recorder,
 		WorkflowResolver: &stubWorkflowResolver{workflows: map[uuid.UUID]*basapi.WorkflowSummary{childWorkflowID: childWorkflow}},
 		StartURL:         "https://example.com",
 	}
@@ -324,6 +331,23 @@ func TestExecutePlanStep_SubflowInterpolatesArgsBeforeExecution(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, outcome.Success)
 	assert.Equal(t, expectedCommand, lastInputValue)
+	resultPath := filepath.Join(root, executionID.String(), "result.json")
+	raw, err := os.ReadFile(resultPath)
+	require.NoError(t, err)
+	var result executionwriter.ExecutionResultData
+	require.NoError(t, json.Unmarshal(raw, &result))
+	assert.Equal(t, parentWorkflowID.String(), result.WorkflowID)
+	raw, err = os.ReadFile(filepath.Join(filepath.Dir(resultPath), "timeline.proto.json"))
+	require.NoError(t, err)
+	var timeline bastimeline.ExecutionTimeline
+	require.NoError(t, protojson.Unmarshal(raw, &timeline))
+	require.Len(t, timeline.Entries, 2)
+	assert.Equal(t, "type-command", timeline.Entries[0].GetNodeId())
+	assert.Equal(t, "parent-subflow", timeline.Entries[1].GetNodeId())
+	checkpoint, err := executionwriter.ReadCheckpoint(resultPath, executionID, parentWorkflowID)
+	require.NoError(t, err)
+	require.NotNil(t, checkpoint)
+	assert.Equal(t, "parent-subflow", checkpoint.NodeID)
 }
 
 type stubWorkflowResolver struct {

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/stt/ingress"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	sttspeaker "audio-tools/internal/stt/speaker"
 )
@@ -22,14 +23,18 @@ type extractionUploads struct {
 
 // fakeExtractResource records the original upload and the verification request
 // so assertions can bind the proof to the exact separated audio.
-func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpipeline.SpeakerVerifyResult) (*sttpipeline.SpeakerClient, *extractionUploads) {
+func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpipeline.SpeakerVerifyResult, minVerifySeconds ...float64) (*sttpipeline.SpeakerClient, *extractionUploads) {
 	t.Helper()
 	got := &extractionUploads{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/info" {
-			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerResourceInfo{
+			info := sttpipeline.SpeakerResourceInfo{
 				Backend: "speechbrain", ExtractionModel: "speechbrain/sepformer-wsj02mix",
-			})
+			}
+			if len(minVerifySeconds) > 0 {
+				info.MinVerifyVoicedSeconds = minVerifySeconds[0]
+			}
+			_ = json.NewEncoder(w).Encode(info)
 			return
 		}
 		f, _, err := r.FormFile("audio")
@@ -62,6 +67,26 @@ func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpi
 	}))
 	t.Cleanup(srv.Close)
 	return &sttpipeline.SpeakerClient{BaseURL: srv.URL, Doer: http.DefaultClient}, got
+}
+
+func TestSpeakerExtractionDefaultWindowMeetsResourceMinimum(t *testing.T) {
+	proof := sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: .88}
+	cleaned := make([]byte, ingress.DefaultExtractionWindowBytes)
+	client, uploads := fakeExtractResource(t, cleaned, true, proof, 1.0)
+	ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{
+		Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: .35, Mode: "filter",
+	}, client)
+
+	// The old 800 ms steady-state window was refused by the adapter before it
+	// reached the separator. The default window must be long enough to run.
+	_, err := ext.Extract(context.Background(), make([]byte, 16000*2*800/1000))
+	require.ErrorContains(t, err, "minimum voiced duration")
+	require.Empty(t, uploads.input)
+
+	out, err := ext.Extract(context.Background(), make([]byte, ingress.DefaultExtractionWindowBytes))
+	require.NoError(t, err)
+	require.Equal(t, cleaned, out)
+	require.NotEmpty(t, uploads.input)
 }
 
 // TestCurrentSpeakerExtraction_NilUnlessEnabled proves the ingress extractor is

@@ -111,3 +111,39 @@ func TestConfidentialRemoteConsentConformanceBeforeProviderDispatch(t *testing.T
 		require.NotContains(t, command.String(), " generate ")
 	}
 }
+
+func TestConfidentialRemoteConsentGrantReferenceBeforeProviderDispatch(t *testing.T) {
+	db, err := sql.Open("sqlite", "file:typed-consent-reference?mode=memory&cache=shared")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+	store, err := privacyconsent.New(db, time.Now)
+	require.NoError(t, err)
+	principalCtx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "reference-owner", Verified: true})
+	_, grant, err := store.Grant(principalCtx, "reference-owner", "own-key", time.Hour)
+	require.NoError(t, err)
+
+	runner := &providermocks.FakeRunner{Results: map[string]providers.Result{
+		"resource-openrouter policy resolve --role extract.structured --json": {Stdout: `{"role":"extract.structured","model":"hosted-fixture","locality":"remote"}`},
+	}, DefaultOK: true, Default: providers.Result{Stdout: `{"choices":[{"message":{"content":"{\"ok\":true}"}}],"usage":{"prompt_tokens":2,"completion_tokens":1}}`}}
+	catalog := rolecatalog.RoleCatalog{SchemaVersion: 1, Roles: map[string]rolecatalog.InferenceRole{
+		"extract.structured": {Candidates: []rolecatalog.Candidate{{Provider: providers.ProviderOpenRouter, ResourceRole: "extract.structured", Reason: "hosted"}}},
+	}}
+	repository, err := NewResourceRepository(catalog, []providers.Adapter{{Provider: providers.ProviderOpenRouter, Locality: "remote", CommandName: "resource-openrouter", Runner: runner}})
+	require.NoError(t, err)
+	repository.SetRemoteConsentVerifier(store)
+	ctx := providers.WithPrivacyConsent(providers.WithSource(principalCtx, "own-key"), "privacy-consent:"+grant.ID)
+	_, err = repository.Run(ctx, ProviderRequest{
+		PrivacyProvenance: "tests.confidential_user_input", Source: "fixture input", SchemaJSON: `{"type":"object"}`,
+		Role: "extract.structured", Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY,
+		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL,
+	})
+	require.NoError(t, err)
+	dispatches := 0
+	for _, command := range runner.Commands {
+		if strings.Contains(command.String(), " generate ") {
+			dispatches++
+		}
+	}
+	require.Equal(t, 1, dispatches)
+}

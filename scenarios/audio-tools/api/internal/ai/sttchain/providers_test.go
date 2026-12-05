@@ -58,6 +58,7 @@ func TestLocalProvider_PlumbsWords(t *testing.T) {
 	require.Equal(t, "alpha bravo", res.Text)
 	require.Equal(t, "whisper-local", res.ProviderID)
 	require.Equal(t, "en", res.DetectedLanguage)
+	require.InDelta(t, 1.0, res.DurationSeconds, 1e-9)
 	require.NotNil(t, res.Confidence)
 	require.InDelta(t, 0.1, res.Confidence.NoSpeechProb, 1e-9)
 	require.InDelta(t, -0.3, res.Confidence.AvgLogProb, 1e-9)
@@ -75,6 +76,46 @@ func TestLocalProvider_PlumbsWords(t *testing.T) {
 	require.Equal(t, res.Text, truncated.Text)
 	require.Equal(t, res.Confidence, truncated.Confidence)
 	require.Empty(t, truncated.Words)
+}
+
+func TestLocalProvider_WithholdsImpossibleSingleWordTiming(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"text":"I have more","duration":120.0,"segments":[
+			{"no_speech_prob":0.1,"avg_logprob":-0.3,"words":[
+				{"word":"I","start":10.0,"end":33.99,"probability":0.35},
+				{"word":" have","start":34.0,"end":34.2,"probability":0.9},
+				{"word":" more","start":34.2,"end":34.5,"probability":0.9}
+			]}]}`))
+	}))
+	defer srv.Close()
+
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	caps := capabilities.NewRegistry(
+		[]capabilities.Def{{ID: "whisper-stt", DependencyKind: capabilities.DependencyResource, DependencySlug: "whisper"}},
+		map[string]capabilities.Checker{"whisper-stt": stubChecker{capabilities.StatusAvailable}},
+		time.Minute,
+	)
+	svc := pipeline.NewWhisperTranscriber(
+		caps,
+		srv.URL+"/asr?output=json",
+		srv.Client(),
+		engine,
+	)
+	infoFake := &whisperinfomocks.FakeClient{Info: whisperinfo.Info{ModelID: "whisper-small"}}
+	provider := sttchain.NewLocalProviderWith(svc, nil, infoFake)
+
+	// A single token cannot occupy nearly 24 seconds. The transcript and
+	// confidence remain useful, but downstream captions and diarization must
+	// not receive this internally inconsistent timestamp sequence.
+	audio := make([]byte, 120*audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample)
+	audio[0] = 1
+	result, err := provider.Transcribe(context.Background(), sttchain.Request{
+		Audio: audio, Format: "pcm_s16le", Language: "en",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "I have more", result.Text)
+	require.NotNil(t, result.Confidence)
+	require.Empty(t, result.Words)
 }
 
 func TestLocalProvider_NilSvc(t *testing.T) {

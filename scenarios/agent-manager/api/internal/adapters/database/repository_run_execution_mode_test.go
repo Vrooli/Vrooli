@@ -53,9 +53,11 @@ func TestEffortSignalCursorIsPerRunMonotonicAndWakeReceiptIsAtomic(t *testing.T)
 	effortRef := "effort:cursor-owner"
 	run := &domain.Run{
 		ID: uuid.New(), Status: domain.RunStatusParked, Phase: domain.RunPhaseExecuting,
-		WorkReferences: []*eventdomain.WorkReference{{Kind: "effort", Id: effortRef, Relationship: "orchestrator", Verified: true,
+		WorkReferences: []*eventdomain.WorkReference{{
+			Kind: "effort", Id: effortRef, Relationship: "orchestrator", Verified: true,
 			Visibility: eventdomain.WorkReferenceVisibility_WORK_REFERENCE_VISIBILITY_PUBLIC,
-			State:      eventdomain.WorkReferenceState_WORK_REFERENCE_STATE_ACTIVE}},
+			State:      eventdomain.WorkReferenceState_WORK_REFERENCE_STATE_ACTIVE,
+		}},
 	}
 	if err := repos.Runs.Create(ctx, run); err != nil {
 		t.Fatal(err)
@@ -113,11 +115,13 @@ func TestInteractiveContinuationPolicyRepositoryRoundTrip(t *testing.T) {
 		ID: uuid.New(), Tag: "interactive-continuation-policy", RunMode: domain.RunModeInPlace,
 		Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting,
 		ExecutionMode: domain.ExecutionModeInteractive, InteractiveInvocationStartedAt: &started,
-		ResolvedConfig: &domain.RunConfig{RunnerType: domain.RunnerTypeClaudeCode, Until: "finish the current objective",
+		ResolvedConfig: &domain.RunConfig{
+			RunnerType: domain.RunnerTypeClaudeCode, Until: "finish the current objective",
 			InteractiveContinuation: &domain.InteractiveContinuationPolicy{
 				InvocationStartedAt: started, TranscriptStartCursor: &transcriptStart,
 				CompleteAfterFirstSuccessfulTurnWithoutGoalMarker: true,
-			}},
+			},
+		},
 	}
 	if err := repos.Runs.Create(ctx, run); err != nil {
 		t.Fatal(err)

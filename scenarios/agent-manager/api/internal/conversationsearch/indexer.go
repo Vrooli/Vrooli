@@ -1319,6 +1319,9 @@ func (i *Indexer) readStatusSnapshot(ctx context.Context) (ProjectionStatus, err
 		}
 		if eligible, eligibleErr := i.repository.CountSemanticEligible(ctx); eligibleErr == nil {
 			status.SemanticEligibleDocuments = eligible
+			status.SemanticEligibilityKnown = true
+		} else {
+			status.DegradedDependencies = append(status.DegradedDependencies, "semantic eligibility: "+eligibleErr.Error())
 		}
 	}
 	// Report generation health explicitly. A recovered or unverified catalog must

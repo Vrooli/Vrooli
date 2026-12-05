@@ -288,6 +288,120 @@ func browserEvidenceValueFingerprint(value string) string {
 	return hex.EncodeToString(digest[:])
 }
 
+type browserWorkflowScopeRequest struct {
+	ProjectID string `json:"project_id"`
+	Operation string `json:"operation"`
+}
+
+// AuthorizeBrowserWorkflowScope checks the BAS service's human-approved,
+// exact-project and exact-run operation grant. Missing authority raises the
+// existing owner-reviewed decision and returns approval pending; it never
+// trusts project or run identity from an HTTP header.
+func (h *Handler) AuthorizeBrowserWorkflowScope(w http.ResponseWriter, r *http.Request) {
+	if h == nil || h.svc.IdentityService == nil || h.svc.RunService == nil {
+		writeSimpleError(w, r, "unavailable", "browser workflow authorization is unavailable")
+		return
+	}
+	principal, ok := identity.PrincipalFromContext(r.Context())
+	if !ok || !principal.IsVerified() || principal.Kind != identity.ActorService || principal.Subject != orchestration.BrowserEvidenceServiceSubject {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "verified_browser_automation_studio_service_required"})
+		return
+	}
+	if _, err := authn.RequireCapability(r.Context(), "agent-manager:write"); err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_workflow_service_write_capability_required"})
+		return
+	}
+	var request browserWorkflowScopeRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&request) != nil || decoder.Decode(new(any)) != io.EOF {
+		writeSimpleError(w, r, "body", "project_id and workflow operation are required")
+		return
+	}
+	projectID := strings.TrimSpace(request.ProjectID)
+	operation := strings.TrimSpace(request.Operation)
+	policy, scope := "", "agent-manager:write"
+	switch operation {
+	case "browser.workflow.read":
+		policy = "browser-workflow-reading"
+	case "browser.workflow.write":
+		policy = "browser-workflow-writing"
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "unsupported_browser_workflow_operation"})
+		return
+	}
+	projectUUID, projectErr := uuid.Parse(projectID)
+	if projectErr != nil || projectUUID == uuid.Nil || projectID != projectUUID.String() {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "canonical_project_uuid_required"})
+		return
+	}
+	token := strings.TrimSpace(r.Header.Get(cliutil.HeaderAgentIdentityToken))
+	verified, err := h.svc.VerifyIdentityToken(r.Context(), token)
+	if err != nil || verified == nil || !verified.Valid || verified.Claims == nil || verified.Claims.RunID == uuid.Nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "active_run_identity_required"})
+		return
+	}
+	if verified.RunStatus != domain.RunStatusRunning {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "run_not_active"})
+		return
+	}
+	runID := verified.Claims.RunID
+	reader, ok := h.svc.RunService.(browserRunReader)
+	if !ok {
+		writeSimpleError(w, r, "unavailable", "Agent Manager cannot read the authorized run")
+		return
+	}
+	run, err := reader.GetRun(r.Context(), runID)
+	if err != nil || run == nil || run.ID != runID || run.Status != domain.RunStatusRunning || run.ResolvedConfig == nil || run.ResolvedConfig.Features.BrowserCapability == nil || browsercapability.Validate(*run.ResolvedConfig.Features.BrowserCapability) != nil {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "active_browser_capability_required"})
+		return
+	}
+	capability := run.ResolvedConfig.Features.BrowserCapability
+	if strings.TrimSpace(r.Header.Get(browserGrantReceiptHeader)) != browserGrantReceipt(capability) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "browser_grant_mismatch"})
+		return
+	}
+	target := "browser-automation-studio:project/" + projectID + "/run/" + runID.String()
+	if err := authn.ValidateInteractiveTarget(policy, target); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_browser_workflow_scope_target"})
+		return
+	}
+	if _, err := authn.RequireOperation(r.Context(), scope, operation, target); err == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	} else if !errors.Is(err, authn.ErrNeedsApproval) {
+		writeServiceAdmissionRefusal(w, http.StatusForbidden, "operation_not_admitted")
+		return
+	}
+	raiser, ok := ApprovalRaiserFromContext(r.Context())
+	if !ok {
+		writeServiceAdmissionRefusal(w, http.StatusForbidden, "approval_raiser_unavailable")
+		return
+	}
+	verifier, ok := raiser.(interface {
+		IsBrowserEvidenceRun(context.Context, uuid.UUID) bool
+	})
+	if !ok || !verifier.IsBrowserEvidenceRun(r.Context(), runID) {
+		writeServiceAdmissionRefusal(w, http.StatusForbidden, "active_browser_capability_required")
+		return
+	}
+	raised, raiseErr := raiser.RaiseAuthorizationApproval(r.Context(), orchestration.AuthorizationApprovalRequest{
+		Subject: principal.Subject, Operation: operation, Target: target, Kind: domain.PendingAuthorizationKindOneTime,
+	})
+	if errors.Is(raiseErr, orchestration.ErrAuthorizationFlood) {
+		writeServiceAdmissionRefusal(w, http.StatusTooManyRequests, "approval_raise_limited")
+		return
+	}
+	if raiseErr != nil || !raised {
+		writeServiceAdmissionRefusal(w, http.StatusForbidden, "approval_raise_failed")
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"status": "approval_pending", "operation": operation, "target": target,
+		"expires_in_seconds": int64(time.Hour.Seconds()),
+	})
+}
+
 // AuthorizeBrowserEvidence asks for or checks a one-run Agent Manager grant.
 // It records no evidence. Agent Manager requires a separate BAS broker proof
 // before any future trusted evidence ingestion can append or bill measurements.

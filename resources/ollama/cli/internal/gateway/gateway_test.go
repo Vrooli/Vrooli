@@ -1985,16 +1985,6 @@ func writeTestPolicy(t *testing.T, qualify bool, mutate func(map[string]any)) ma
 	return map[string]string{"OLLAMA_MODEL_POLICY_PATH": path, "VROOLI_MODEL_RIGHTS_CONTEXT_PATH": rightsContextPath}
 }
 
-func testRightsContext(t *testing.T) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "model-rights-context.json")
-	content := `{"schema_version":"1","context":{"id":"test-operator-context","version":"test-v1","entity_scope":"test-entity","revenue_status":"pre_revenue","as_of":"2026-11-10","source":"operator_statement"}}`
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatalf("write test rights context: %v", err)
-	}
-	return path
-}
-
 // A direct model exception has no role-owned cap, so a caller who sends
 // nothing keeps the explicit uncapped behavior. Normal role traffic is
 // bounded by the shipped role policy defaults.

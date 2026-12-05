@@ -1337,6 +1337,12 @@ flow's viewport and preserves that scale factor. Other interaction-flow
 settings remain outside this capture contract; the flow contributes only its
 viewport plus spliced nodes/edges.
 
+`post_readiness_delay_ms` requests an additional 0–30,000 ms after declared
+readiness (or an explicit `wait_for`) and before the capture interaction. It
+does not replace readiness. A successful capture acknowledges the applied delay
+in `readiness.post_readiness_delay_ms`; consumers that require the delay must
+treat a missing acknowledgement as unavailable evidence.
+
 **Tests:** `service_test.go` covers the HTTP/Connect contract, explicit dimensions, inherited and aliased workflow viewports, fallback dimensions, invalid geometry before effects, scenario shorthand, dry-run, and flow normalization/splicing.
 
 **Status:** Strong (proto-first contract, deps interface, mock-friendly).

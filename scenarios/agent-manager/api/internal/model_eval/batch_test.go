@@ -68,6 +68,7 @@ func (s *gatewayStub) Preview(_ context.Context, _ *sharedv1.GatewayRequest) (*r
 	s.previews++
 	return &routingv1.PreviewRouteResponse{Valid: true, SelectedProvider: "ollama", Candidates: []*routingv1.RouteCandidate{{Provider: "ollama", Role: "chat.default", Locality: "local", Selected: true}}}, nil
 }
+
 func (s *gatewayStub) Execute(_ context.Context, req *routingv1.ExecuteRouteRequest) (*routingv1.ExecuteRouteResponse, error) {
 	s.executions++
 	s.promptSeen = req.GetInputText()
@@ -88,6 +89,7 @@ func testRef(t *testing.T) SourceRef {
 	}
 	return SourceRef{EventID: eventID, RunID: runID, Sequence: 7, Timestamp: at.Format(time.RFC3339Nano), TaskRole: "code.default", RequestID: requestID, PolicyRole: "chat.default", Consumer: "agent-manager"}
 }
+
 func testRunner(t *testing.T, answer string) (Runner, *sourceStub, *diskStub, *capacityStub, *gatewayStub) {
 	t.Helper()
 	ref := testRef(t)

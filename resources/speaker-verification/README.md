@@ -13,11 +13,17 @@ enrollment and verification workflows.
 ## Model
 
 - Model: `speechbrain/spkrec-ecapa-voxceleb` (ECAPA-TDNN)
+- Revision: `0f99f2d0ebe89ac095bcc5903c4dd8f72b367286` (pinned)
 - Embedding dimension: **192**
 - Input sample rate: **16000 Hz** mono
 - Verification: cosine similarity vs a caller-supplied threshold
 - Reported EER: 0.8% on VoxCeleb1-test (cleaned)
 - GPU-accelerated when an NVIDIA GPU is detected; falls back to CPU automatically
+
+Target-speaker extraction uses `speechbrain/sepformer-wsj02mix` revision
+`3a2826343a10e2d2e8a75f79aeab5ff3a2473531`. Both immutable revisions are
+declared in `resource.json`; model startup cannot silently advance with upstream
+`main`.
 
 ## Use Cases
 
@@ -35,10 +41,10 @@ This resource follows the native `managed-service` structure.
   acquisition, ports, exports, health, storage, and freshness metadata.
 - `server/` holds the FastAPI contract and VAD implementation. The native
   artifact composes these sources with the checksum-pinned CPython runtime and
-  the CPU or CUDA hash-locked wheel set.
+  the lock-bound CUDA wheel set.
 - `requirements.lock` and `requirements-gpu.lock` are generated, hash-pinned
-  Python inputs. PyTorch and torchaudio are selected from the declared CPU or
-  CUDA index; no container image supplies the runtime.
+  Python inputs. The managed Linux amd64 artifact uses `requirements-gpu.lock`;
+  no container image supplies the runtime.
 - `cli/` is the thin binary entrypoint and delegated command wiring surface.
 - `cli/internal/` is the home for Speaker Verification-specific Go logic when the
   manifest and shared control plane are not enough.
@@ -87,6 +93,28 @@ and [docs/USAGE_EXAMPLES.md](docs/USAGE_EXAMPLES.md) for worked examples.
 > the enrolled speaker from a mixture via SepFormer source separation + ECAPA
 > target-selection against the profile centroid, returning cleaned 16 kHz mono
 > s16le PCM. See [docs/extraction.md](docs/extraction.md).
+
+## Managed acquisition bounds
+
+The managed artifact supports Linux amd64 with CPython 3.12.14. Its runtime
+archive is pinned to the Python-build-standalone release asset and has an exact
+109,169,709-byte download ceiling, 349,862,406 expanded-byte ceiling and 4,533
+entry ceiling. The exact `requirements-gpu.lock` closure has 81 immutable wheel
+URLs: PyTorch and torchaudio come from the official cu126 wheel index, and the
+remaining wheels come from PyPI. Each URL's SHA-256 is a hash pinned to that
+package and version in the lock. Catalog byte and entry ceilings were measured
+from bounded ZIP central-directory ranges: 3,486,431,487 compressed bytes,
+6,162,025,710 expanded bytes and 20,934 entries across all wheels. Acquisition
+downloads only the cataloged wheels; it does not resolve packages through a
+mutable index.
+
+The composition is `module_only`: scripts are omitted, and the sole wheel
+`.data` file outside Python module paths is SymPy's optional
+`share/man/man1/isympy.1` manual. Other unsupported `.data` sections and archive
+links fail closed. The two local Python source files have single-file byte
+ceilings in `resource.json`. Regenerate and review the exact platform catalog
+and per-wheel bounds whenever `requirements-gpu.lock` changes. CPU-only and
+non-Linux artifacts are not covered by this catalog.
 
 ## Notes
 

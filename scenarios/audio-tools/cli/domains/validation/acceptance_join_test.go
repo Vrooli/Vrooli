@@ -264,7 +264,7 @@ func TestCompositeRequiredRowsMatchCurrentSetpointInventory(t *testing.T) {
 
 	envelope["acceptance"] = map[string]any{"corpus-quality": claims["corpus-quality"]}
 	envelope["quality_measurement"] = map[string]any{
-		"schema_version": "corpus-quality-subgroups-v2", "passed": true,
+		"schema_version": "corpus-quality-subgroups-v3", "passed": true,
 		"corpus":        map[string]any{"eligible": true, "revision": "voice-pilot-en-v1"},
 		"provider_cell": map[string]any{"engine_id": "sherpa", "model_id": "zipformer", "strategy": "streaming", "capability": "stt", "policy_profile": "held-out"},
 	}

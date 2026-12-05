@@ -34,7 +34,7 @@ func TestMalformedDistributionStaysOutOfStoredClassificationSummary(t *testing.T
 	at := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	if err := store.Save(context.Background(), []Record{{
 		Candidate: Candidate{EventID: "event-1", RunID: "run-1", OccurredAt: "2026-11-01T11:00:00Z"},
-		Version: "v1", Answer: answer,
+		Version:   "v1", Answer: answer,
 	}}, at); err != nil {
 		t.Fatal(err)
 	}

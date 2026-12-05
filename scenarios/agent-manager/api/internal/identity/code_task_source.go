@@ -9,8 +9,10 @@ import (
 	"strings"
 )
 
-const CodeTaskSourceIdentityPurpose = "local-coding-benchmark-fixture/v1"
-const CodeTaskSourceSubjectDigestVersion = "agent-manager-source-author-hmac/v1"
+const (
+	CodeTaskSourceIdentityPurpose      = "local-coding-benchmark-fixture/v1"
+	CodeTaskSourceSubjectDigestVersion = "agent-manager-source-author-hmac/v1"
+)
 
 // CodeTaskSourceIdentityBinding is the exact metadata scope the owner receipt
 // attests. It intentionally contains hashes and repository references only.

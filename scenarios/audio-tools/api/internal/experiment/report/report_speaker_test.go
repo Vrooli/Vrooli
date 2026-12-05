@@ -76,7 +76,7 @@ func TestBuildSpeakerConditions_SkipsMissingTargetProfile(t *testing.T) {
 
 func TestExperimentEvalDeps_CarriesSpeakerResource(t *testing.T) {
 	client := &sttpipeline.SpeakerClient{}
-	deps := evaldeps.New(nil, nil, func(string) sttchain.Provider { return nil }, sttpkg.Defaults(), client)
+	deps := evaldeps.New(nil, nil, func(string) sttchain.Provider { return nil }, sttpkg.Defaults(), client, "", nil)
 
 	if deps.SpeakerResource != client {
 		t.Fatalf("SpeakerResource not wired into experiment eval deps")

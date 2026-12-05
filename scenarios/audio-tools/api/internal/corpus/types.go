@@ -79,8 +79,24 @@ type Clip struct {
 	SNRDB                    float64
 	ContentSHA256            string
 	CreatedAt                time.Time
-	TimedReference           *TimedReference  `json:"timed_reference,omitempty"`
-	ReferenceReview          *ReferenceReview `json:"reference_review,omitempty"`
+	TimedReference           *TimedReference    `json:"timed_reference,omitempty"`
+	ReferenceReview          *ReferenceReview   `json:"reference_review,omitempty"`
+	AttributionReview        *AttributionReview `json:"attribution_review,omitempty"`
+}
+
+// AttributionReview is an owner-issued receipt for the exact timed word and
+// speaker annotation. Import provenance is deliberately not sufficient.
+type AttributionReview struct {
+	Reviewer             string                      `json:"reviewer"`
+	Protocol             string                      `json:"protocol"`
+	ReviewedAt           string                      `json:"reviewed_at"`
+	TimedReferenceSHA256 string                      `json:"timed_reference_sha256"`
+	Authority            *attributionReviewAuthority `json:"authority,omitempty"`
+}
+
+type attributionReviewAuthority struct {
+	ReviewerSHA256 string `json:"reviewer_sha256"`
+	BindingSHA256  string `json:"binding_sha256"`
 }
 
 // ReferenceReview records transcript review metadata. Imported and legacy
@@ -115,9 +131,10 @@ func ReferenceDigest(reference string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// TimedReference stores word boundaries and the provenance needed to decide
-// whether they may be used as reviewed timing evidence. It stores metadata
-// only; audio remains in the existing blob store.
+// TimedReference stores word boundaries, optional anonymous speaker labels,
+// and the provenance needed to decide whether they may be used as reviewed
+// evidence. Intervals can overlap across speakers. Audio remains in the blob
+// store.
 type TimedReference struct {
 	Words      []TimedWord      `json:"words"`
 	Provenance TimingProvenance `json:"provenance"`
@@ -127,6 +144,7 @@ type TimedWord struct {
 	Word         string  `json:"word"`
 	StartSeconds float64 `json:"start_seconds"`
 	EndSeconds   float64 `json:"end_seconds"`
+	SpeakerID    string  `json:"speaker_id,omitempty"`
 }
 
 type TimingProvenance struct {
@@ -159,15 +177,15 @@ func (r *TimedReference) validate(limitSeconds float64, bounded bool) error {
 	if err := validateTimingProvenance(r.Provenance); err != nil {
 		return err
 	}
-	var priorStart, priorEnd float64
+	var priorStart float64
 	for i, word := range r.Words {
 		if err := validateTimedWord(i, word, limitSeconds, bounded); err != nil {
 			return err
 		}
-		if i > 0 && (word.StartSeconds < priorStart || word.EndSeconds < priorEnd) {
+		if i > 0 && word.StartSeconds < priorStart {
 			return fmt.Errorf("timed reference word %d is not monotonically ordered", i)
 		}
-		priorStart, priorEnd = word.StartSeconds, word.EndSeconds
+		priorStart = word.StartSeconds
 	}
 	return nil
 }
@@ -281,6 +299,7 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	ReviewReference(ctx context.Context, id, expectedText, referenceText string, review ReferenceReview) (Clip, error)
 	ReviewReferenceGroup(ctx context.Context, members []ReviewMember, sourceID, revision, speaker, accent, manifestTranscriptSHA256, lineageManifestSHA256, referenceText string, review ReferenceReview) ([]Clip, error)
+	ReviewAttribution(ctx context.Context, id, expectedDigest string, review AttributionReview) (Clip, error)
 	BackfillSourceLineage(ctx context.Context, entries []LineageEntry, dryRun bool) (int, error)
 }
 
@@ -303,4 +322,10 @@ type ErrStaleReference struct{ ID string }
 
 func (e ErrStaleReference) Error() string {
 	return fmt.Sprintf("corpus: clip %q reference changed since review began", e.ID)
+}
+
+type ErrStaleTimedReference struct{ ID string }
+
+func (e ErrStaleTimedReference) Error() string {
+	return fmt.Sprintf("corpus: clip %q timed reference changed since review began", e.ID)
 }

@@ -1,0 +1,92 @@
+// Package datasetbuild turns operator data into an immutable, rights-pinned
+// dataset manifest with deterministic splits and explicit scrub facts.
+//
+// It is intentionally conservative. A training split is refused unless the
+// operator attests that PII and secrets were handled, duplicates were removed,
+// and the license was reviewed. The builder can reject contaminated rows or
+// redact the detected spans; it never silently trains on them.
+package datasetbuild
+
+import (
+	"time"
+
+	"github.com/vrooli/vrooli/packages/modelvariant"
+)
+
+// SpecSchema is the dataset-build specification version.
+const SpecSchema = "model-variant-dataset-spec/v1"
+
+// Spec is one operator-authored dataset build request.
+type Spec struct {
+	Schema     string                  `json:"schema"`
+	ID         string                  `json:"id"`
+	Revision   string                  `json:"revision"`
+	Source     string                  `json:"source"`
+	License    string                  `json:"license"`
+	Rights     modelvariant.RightsPin  `json:"rights"`
+	OutputDir  string                  `json:"output_dir"`
+	Sources    []Source                `json:"sources"`
+	Split      SplitSpec               `json:"split"`
+	Scrub      ScrubSpec               `json:"scrub"`
+	Seed       int64                   `json:"seed,omitempty"`
+	Provenance modelvariant.Provenance `json:"provenance"`
+	Notes      []string                `json:"notes,omitempty"`
+}
+
+// Source is one input file or directory.
+type Source struct {
+	Path        string   `json:"path"`
+	Include     []string `json:"include,omitempty"`
+	Exclude     []string `json:"exclude,omitempty"`
+	Format      string   `json:"format,omitempty"` // jsonl (default) or json
+	GroupFields []string `json:"group_fields,omitempty"`
+}
+
+// SplitSpec controls deterministic group assignment.
+type SplitSpec struct {
+	// Strategy is "group_hash" (default) or "row_hash". Group hashing keeps all
+	// rows from one repository/task family in a single split, which prevents
+	// leakage across train and held-out.
+	Strategy string             `json:"strategy,omitempty"`
+	Ratios   map[string]float64 `json:"ratios"`
+	Salt     string             `json:"salt,omitempty"`
+}
+
+// ScrubSpec controls contamination handling.
+type ScrubSpec struct {
+	// Mode is "reject" (default) or "redact". A report-only mode belongs to the
+	// separate scan command, not to a training build.
+	Mode            string   `json:"mode,omitempty"`
+	Replacement     string   `json:"replacement,omitempty"`
+	AllowKinds      []string `json:"allow_kinds,omitempty"`
+	LicenseReviewed bool     `json:"license_reviewed"`
+	Reviewer        string   `json:"reviewer,omitempty"`
+}
+
+// Report is the durable build receipt.
+type Report struct {
+	Schema         string                 `json:"schema"`
+	DatasetID      string                 `json:"dataset_id"`
+	Revision       string                 `json:"revision"`
+	ManifestPath   string                 `json:"manifest_path"`
+	ManifestSHA256 string                 `json:"manifest_sha256"`
+	InputFiles     []string               `json:"input_files"`
+	RowsRead       int                    `json:"rows_read"`
+	RowsWritten    int                    `json:"rows_written"`
+	Duplicates     int                    `json:"duplicates_removed"`
+	Redactions     map[string]int         `json:"redactions,omitempty"`
+	RejectedKinds  map[string]int         `json:"rejected_kinds,omitempty"`
+	Splits         map[string]SplitReport `json:"splits"`
+	GroupCount     int                    `json:"group_count"`
+	Rebalanced     []string               `json:"rebalanced,omitempty"`
+	CreatedAt      time.Time              `json:"created_at"`
+}
+
+// SplitReport describes one written split.
+type SplitReport struct {
+	Rows   int    `json:"rows"`
+	Groups int    `json:"groups"`
+	File   string `json:"file"`
+	Bytes  int64  `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}

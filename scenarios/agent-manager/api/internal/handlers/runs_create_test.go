@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	requestidentity "github.com/vrooli/api-core/identity"
-	"github.com/vrooli/api-core/owneridentity"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	requestidentity "github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/owneridentity"
 
 	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/adapters/runner"

@@ -42,14 +42,18 @@ func TestDeviceTargetGrantForNormalWebConsoleLauncherAttachment(t *testing.T) {
 	})
 	observedSession := session
 	sessionProof := SessionBindingProofReaderFunc(func(_ context.Context, req SessionBindingRequest) (SessionBindingProof, error) {
-		return SessionBindingProof{ProofVersion: cliutil.AgentSessionBindingProofVersion,
-			RunID: req.RunID.String(), HarnessSessionID: req.HarnessSessionID, LeaseSessionID: req.HarnessSessionID,
-			WebConsoleSessionID: observedSession, HarnessKind: req.HarnessKind, OwnerKind: "web-console-session", Binding: binding}, nil
+		return SessionBindingProof{
+			ProofVersion: cliutil.AgentSessionBindingProofVersion,
+			RunID:        req.RunID.String(), HarnessSessionID: req.HarnessSessionID, LeaseSessionID: req.HarnessSessionID,
+			WebConsoleSessionID: observedSession, HarnessKind: req.HarnessKind, OwnerKind: "web-console-session", Binding: binding,
+		}, nil
 	})
 	o := New(nil, nil, repos.Runs, WithEvents(events), WithIdentitySecret([]byte("disposable-web-console-attached-device-key")),
 		WithSessionBindingProofReader(sessionProof), WithOwnerIdentity(ownerVerifier))
-	attached, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: thread,
-		WebConsoleSessionID: session, ProcessID: os.Getpid(), HumanOwnerDelegation: delegation})
+	attached, err := o.AttachRun(ctx, AttachRunRequest{
+		HarnessKind: "codex", HarnessSession: thread,
+		WebConsoleSessionID: session, ProcessID: os.Getpid(), HumanOwnerDelegation: delegation,
+	})
 	require.NoError(t, err)
 	require.Equal(t, actor, attached.Run.OwnerSubject)
 	require.Equal(t, domain.ExecutionModeAttached, attached.Run.ExecutionMode)

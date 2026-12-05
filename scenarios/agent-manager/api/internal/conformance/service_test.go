@@ -405,3 +405,19 @@ func TestValidateRejectsBelowMinimumWorkflowChargeBudget(t *testing.T) {
 		t.Fatalf("expected named charge budget diagnosis, got %#v", report.Findings)
 	}
 }
+
+func TestValidateConfinesScenarioSelection(t *testing.T) {
+	repo := t.TempDir()
+	base := filepath.Join(repo, "scenarios")
+	writeFile(t, filepath.Join(base, "consumer", ".vrooli", "service.json"), "{}")
+	if err := os.Symlink(t.TempDir(), filepath.Join(base, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, path string }{
+		{"", base}, {"other", filepath.Join(base, "consumer")}, {"alias", ""}, {"", filepath.Dir(base)},
+	} {
+		if _, err := (Service{RepoRoot: repo}).Validate(tc.name, tc.path); err == nil || strings.Contains(err.Error(), "role catalog") {
+			t.Errorf("expected target rejection for name %q and path %q, got %v", tc.name, tc.path, err)
+		}
+	}
+}

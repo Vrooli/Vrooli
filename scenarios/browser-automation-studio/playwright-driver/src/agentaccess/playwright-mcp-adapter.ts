@@ -4,9 +4,10 @@
 
 import { EventEmitter } from 'node:events';
 
-/** The subset of the existing BAS task surface that this adapter can call. */
+/** The subset of the existing BAS browser surface that this adapter can call. */
 export interface BrokerTaskTransport {
   runTask(sessionId: string, task: Record<string, unknown>): Promise<unknown>;
+  observe?(sessionId: string): Promise<unknown>;
   draftTrace?(sessionId: string, request: TraceDraftRequest): Promise<unknown>;
 }
 
@@ -39,10 +40,15 @@ async function readBrokerJSON(response: {
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let done = false;
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
+    while (!done) {
+      const result = await reader.read();
+      if (result.done) {
+        done = true;
+        continue;
+      }
+      const { value } = result;
       total += value.byteLength;
       if (total > MAX_BROKER_RESPONSE_BYTES) {
         await reader.cancel();
@@ -66,8 +72,8 @@ async function readBrokerJSON(response: {
   }
 }
 
-/** HTTP transport for BAS's existing Agent Access task route. Credentials stay
- * in the trusted request closure and never enter MCP tool arguments or task JSON. */
+/** HTTP transport for BAS Agent Access task and observation routes. Credentials
+ * stay in the trusted request closure and never enter MCP arguments or request bodies. */
 export class BASBrowserTaskHTTPTransport implements BrokerTaskTransport {
   private readonly baseURL: string;
   constructor(
@@ -103,6 +109,26 @@ export class BASBrowserTaskHTTPTransport implements BrokerTaskTransport {
     );
     if (response.status < 200 || response.status >= 300) {
       let code = 'BROKER_TASK_DENIED';
+      try {
+        const payload = (await readBrokerJSON(response)) as { error?: { code?: string } };
+        if (payload?.error?.code) code = payload.error.code;
+      } catch {
+        /* keep the safe generic code */
+      }
+      throw new Error(code);
+    }
+    return readBrokerJSON(response);
+  }
+
+  async observe(sessionId: string): Promise<unknown> {
+    if (sessionId !== this.sessionId)
+      throw new Error('BAS observation transport is bound to a different session');
+    const response = await this.authorizedPost(
+      `${this.baseURL}/api/v1/browser/sessions/${encodeURIComponent(sessionId)}/observe`,
+      {}
+    );
+    if (response.status < 200 || response.status >= 300) {
+      let code = 'BROKER_OBSERVATION_DENIED';
       try {
         const payload = (await readBrokerJSON(response)) as { error?: { code?: string } };
         if (payload?.error?.code) code = payload.error.code;
@@ -596,8 +622,26 @@ export class BrokerPageFacade extends EventEmitter {
   async clearConsoleMessages(): Promise<void> {}
   async clearPageErrors(): Promise<void> {}
 
-  async screenshot(): Promise<never> {
-    throw new Error('screenshots are not enabled in this Playwright MCP adapter');
+  async screenshot(): Promise<Buffer> {
+    if (!this.transport.observe) throw new Error('BAS observation transport is unavailable');
+    const observation = (await this.transport.observe(this.browserContext.sessionId)) as {
+      screenshot?: { data?: unknown; media_type?: unknown };
+    } | null;
+    const image = observation?.screenshot;
+    if (
+      !image ||
+      (image.media_type !== 'image/png' && image.media_type !== 'image/jpeg') ||
+      typeof image.data !== 'string' ||
+      image.data.length === 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(image.data)
+    ) {
+      throw new Error('BAS did not return a bounded PNG or JPEG screenshot');
+    }
+    const bytes = Buffer.from(image.data, 'base64');
+    if (bytes.length === 0 || bytes.length > MAX_BROKER_RESPONSE_BYTES) {
+      throw new Error('BAS screenshot is empty or exceeds the adapter size limit');
+    }
+    return bytes;
   }
   async reload(): Promise<never> {
     throw new Error('reload is outside the BAS task contract');

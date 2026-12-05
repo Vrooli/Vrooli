@@ -20,9 +20,10 @@ type NavigationExtraction struct {
 	Limit     int    `json:"limit"`
 }
 type NavigationRequest struct {
-	EffectPolicy   string                    `json:"effect_policy,omitempty"`
-	Postconditions []NavigationPostcondition `json:"postconditions,omitempty"`
-	Extraction     []NavigationExtraction    `json:"extraction,omitempty"`
+	ObservationMode string                    `json:"observation_mode,omitempty"`
+	EffectPolicy    string                    `json:"effect_policy,omitempty"`
+	Postconditions  []NavigationPostcondition `json:"postconditions,omitempty"`
+	Extraction      []NavigationExtraction    `json:"extraction,omitempty"`
 	// SessionID is the browser session to navigate.
 	SessionID string `json:"session_id"`
 
@@ -55,6 +56,13 @@ type NavigationRequest struct {
 	// PrivacyConsentGrant is an opaque Gateway-signed source-scoped receipt.
 	// It is carried in process memory only and never persisted or logged.
 	PrivacyConsentGrant string `json:"-"`
+	// Agent Manager inference proof is forwarded only through the local driver
+	// hop and then to AI Gateway; it is never serialized in navigation state.
+	AgentManagerIdentityToken string `json:"-"`
+	AgentOperationToken       string `json:"-"`
+	ProgramRuntimeSessionID   string `json:"-"`
+	ProgramRuntimeProgramID   string `json:"-"`
+	MaxSpendMicros            int64  `json:"-"`
 	// BrowserSession is resolved by the BAS broker from the authenticated AM
 	// identity and existing active session; callers cannot populate it directly.
 	BrowserSession *BrowserInferenceSessionBinding `json:"-"`
@@ -69,21 +77,27 @@ type BrowserInferenceSessionBinding struct {
 
 // NavigationStep represents a single step in the navigation process.
 type NavigationStep struct {
-	NavigationID        string                 `json:"navigationId"`
-	StepNumber          int                    `json:"stepNumber"`
-	Action              map[string]interface{} `json:"action"`
-	Reasoning           string                 `json:"reasoning"`
-	Screenshot          string                 `json:"screenshot"` // base64
-	AnnotatedScreenshot string                 `json:"annotatedScreenshot,omitempty"`
-	CurrentURL          string                 `json:"currentUrl"`
-	TokensUsed          TokenUsage             `json:"tokensUsed"`
-	InferenceReceipt    *InferenceReceipt      `json:"inferenceReceipt,omitempty"`
-	DurationMs          int64                  `json:"durationMs"`
-	GoalAchieved        bool                   `json:"goalAchieved"`
-	Error               string                 `json:"error,omitempty"`
-	ElementLabels       []interface{}          `json:"elementLabels,omitempty"`
-	AwaitingHuman       bool                   `json:"awaitingHuman,omitempty"`
-	HumanIntervention   *HumanInterventionInfo `json:"humanIntervention,omitempty"`
+	NavigationID         string                 `json:"navigationId"`
+	StepNumber           int                    `json:"stepNumber"`
+	Action               map[string]interface{} `json:"action"`
+	Reasoning            string                 `json:"reasoning"`
+	Screenshot           string                 `json:"screenshot"` // base64
+	AnnotatedScreenshot  string                 `json:"annotatedScreenshot,omitempty"`
+	CurrentURL           string                 `json:"currentUrl"`
+	TokensUsed           TokenUsage             `json:"tokensUsed"`
+	InferenceReceipt     *InferenceReceipt      `json:"inferenceReceipt,omitempty"`
+	InferenceAttempted   *bool                  `json:"inferenceAttempted,omitempty"`
+	ObservationMode      string                 `json:"observationMode,omitempty"`
+	ObservationSelection string                 `json:"observationSelection,omitempty"`
+	ObservationReason    string                 `json:"observationReason,omitempty"`
+	ObservationMs        int64                  `json:"observationMs,omitempty"`
+	InferenceMs          int64                  `json:"inferenceMs,omitempty"`
+	DurationMs           int64                  `json:"durationMs"`
+	GoalAchieved         bool                   `json:"goalAchieved"`
+	Error                string                 `json:"error,omitempty"`
+	ElementLabels        []interface{}          `json:"elementLabels,omitempty"`
+	AwaitingHuman        bool                   `json:"awaitingHuman,omitempty"`
+	HumanIntervention    *HumanInterventionInfo `json:"humanIntervention,omitempty"`
 }
 
 // InferenceReceipt retains Gateway accounting returned with one browser model

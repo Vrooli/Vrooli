@@ -61,6 +61,11 @@ type whisperBatchBackend struct {
 	info whisperinfo.Client
 }
 
+// Whisper word alignment can occasionally attach a long silence or neighboring
+// speech to one token. Five seconds is a conservative ceiling for one dictated
+// word; exceeding it invalidates the full timed sequence but not lexical text.
+const maxWhisperWordSpanSeconds = 5.0
+
 func (b *whisperBatchBackend) IsAvailable(ctx context.Context) bool {
 	return b != nil && b.svc != nil && b.svc.EnsureWhisperAvailable(ctx)
 }
@@ -84,7 +89,10 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 	if err != nil {
 		return BatchResult{}, err
 	}
-	result := BatchResult{Text: transcription.Text, DetectedLanguage: req.Language}
+	result := BatchResult{
+		Text: transcription.Text, DetectedLanguage: req.Language,
+		DurationSeconds: transcription.DecodedDurationSeconds,
+	}
 	if identity := transcription.ManagedWhisper; identity != nil {
 		result.ManagedWhisper = identity
 		result.ModelID = whisperinfo.ModelUnknown
@@ -120,7 +128,8 @@ func whisperWordGeometryValid(result voice.TranscriptionResult) bool {
 	previousStart := 0.0
 	for _, word := range result.Words {
 		if math.IsNaN(word.Start) || math.IsNaN(word.End) ||
-			word.Start < previousStart || word.End < word.Start || word.End > duration {
+			word.Start < previousStart || word.End < word.Start || word.End > duration ||
+			word.End-word.Start > maxWhisperWordSpanSeconds {
 			return false
 		}
 		previousStart = word.Start

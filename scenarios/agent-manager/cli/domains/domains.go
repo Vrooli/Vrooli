@@ -98,10 +98,19 @@ func workflowGroup(deps support.Dependencies) cliapp.SubcommandGroup {
 
 func taskGroup(deps support.Dependencies) cliapp.SubcommandGroup {
 	group := support.SubcommandGroup("task", "Manage tasks", deps.Task,
-		[2]string{"list", "List all tasks"}, [2]string{"get", "Get task details"}, [2]string{"create", "Create a task"}, [2]string{"update", "Update a task"}, [2]string{"delete", "Delete a cancelled task"}, [2]string{"cancel", "Cancel a queued or running task"})
+		[2]string{"list", "List all tasks"}, [2]string{"get", "Get task details"}, [2]string{"create", "Create a task"}, [2]string{"update", "Update a task"}, [2]string{"delete", "Delete a cancelled task"}, [2]string{"cancel", "Cancel a queued or running task"},
+		[2]string{"planner-review", "Export an observed task revision for Personal Planner"})
 	for i := range group.Subcommands {
 		command := &group.Subcommands[i]
 		switch command.Name {
+		case "planner-review":
+			command.Usage = "agent-manager task planner-review <id> [--minutes <minutes>] [--timezone <zone>] [--include-completion]"
+			command.Args.Positionals = []cliapp.Positional{{Name: "id", Required: true, Description: "Task ID"}}
+			command.Args.Flags = []cliapp.Flag{
+				{Name: "minutes", Description: "Estimated human review minutes from 1 to 480"},
+				{Name: "timezone", Description: "Planner's IANA timezone, defaults to UTC"},
+				{Name: "include-completion", Bool: true, Description: "Identify observed completion for Planner versions that support it"},
+			}
 		case "get":
 			command.Run = nil
 			command.RunCtx = deps.TaskGet

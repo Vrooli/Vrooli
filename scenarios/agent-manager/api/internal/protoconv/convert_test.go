@@ -10,6 +10,7 @@ import (
 
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
+	"agent-manager/internal/inferencecapability"
 	"agent-manager/internal/rolepolicy"
 
 	"github.com/google/uuid"
@@ -1148,6 +1149,15 @@ func TestFeatureFlagsRoundTrip(t *testing.T) {
 					AppMonitorMetrics: true, AppMonitorTrace: true, AppMonitorTraceMaxDurationMS: 30_000, AppMonitorTraceMaxBytes: 8 << 20,
 				},
 				Budget: browsercapability.Budget{SessionMinutes: 4, Actions: 50, Bytes: 1024},
+			}},
+		},
+		{
+			name: "bounded inference capability request",
+			flags: domain.FeatureFlags{InferenceCapability: &inferencecapability.Request{
+				Source: inferencecapability.SourceOwnKey, ProviderAccountRef: "provider-account:openrouter-main",
+				Roles:          []string{"browser.navigate", "device.plan"},
+				PrivacyClasses: []inferencecapability.PrivacyClass{inferencecapability.PrivacyConfidential, inferencecapability.PrivacyPublic},
+				ConsentRef:     "privacy-consent:grant_1", MaxSpendMicros: 250_000,
 			}},
 		},
 	}

@@ -29,16 +29,22 @@ var (
 
 func TestCodexOwnerWritePolicyOnEveryLaunchPath(t *testing.T) {
 	c := NewCodexForTest()
-	cfg := &domain.RunConfig{NetworkAccess: domain.NetworkAccessNone,
-		SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeProtected,
-			WritePolicy: &domain.WorkspaceWritePolicy{Paths: []string{"src"}}}}
+	cfg := &domain.RunConfig{
+		NetworkAccess: domain.NetworkAccessNone,
+		SandboxConfig: &domain.SandboxConfig{
+			Mode:        domain.SandboxModeProtected,
+			WritePolicy: &domain.WorkspaceWritePolicy{Paths: []string{"src"}},
+		},
+	}
 	control, err := c.ControlArgs(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{control,
+	for _, args := range [][]string{
+		control,
 		c.BuildArgs(c.NewState(), runner.ExecuteRequest{ResolvedConfig: cfg}),
-		c.BuildContinueArgs(c.NewState(), runner.ContinueRequest{ResolvedConfig: cfg, SessionID: "retained"})} {
+		c.BuildContinueArgs(c.NewState(), runner.ContinueRequest{ResolvedConfig: cfg, SessionID: "retained"}),
+	} {
 		joined := strings.Join(args, " ")
 		if !strings.Contains(joined, `default_permissions="vrooli-network-only"`) ||
 			!strings.Contains(joined, "enabled=false") || containsArg(args, "--sandbox") ||
@@ -59,7 +65,7 @@ func TestLiveCodexOwnerWritePolicy(t *testing.T) {
 	root := t.TempDir()
 	work, home := filepath.Join(root, "work"), filepath.Join(root, "codex")
 	for _, dir := range []string{work, filepath.Join(work, "src"), home} {
-		if err := os.Mkdir(dir, 0700); err != nil {
+		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,7 +75,7 @@ func TestLiveCodexOwnerWritePolicy(t *testing.T) {
 		filepath.Join(home, "config.toml"):       "sandbox_mode='workspace-write'\n[sandbox_workspace_write]\nnetwork_access=true\nwritable_roots=['/']\n",
 		filepath.Join(root, "requirements.toml"): "allowed_sandbox_modes=['read-only']\n",
 	} {
-		if err := os.WriteFile(path, []byte(value), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(value), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,13 +116,17 @@ func TestLiveCodexOwnerWritePolicy(t *testing.T) {
 		name, grant   string
 		adminReadOnly bool
 	}{
-		{"directory", "src", false}, {"file", "src/value", false}, {"empty", "", false},
+		{"directory", "src", false},
+		{"file", "src/value", false},
+		{"empty", "", false},
 		{"admin-read-only", "src", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			grant := tc.grant
-			cfg := &domain.RunConfig{NetworkAccess: domain.NetworkAccessNone,
-				SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeProtected, WritePolicy: &domain.WorkspaceWritePolicy{}}}
+			cfg := &domain.RunConfig{
+				NetworkAccess: domain.NetworkAccessNone,
+				SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeProtected, WritePolicy: &domain.WorkspaceWritePolicy{}},
+			}
 			// Like WSS, use a private namespace root with read-only host binds;
 			// Codex may create its own metadata masks in that private root.
 			outer := []string{"--unshare-user", "--unshare-pid", "--die-with-parent", "--tmpfs", "/tmp"}
@@ -172,11 +182,11 @@ func TestCodexWritePolicyHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = null.Close()
-	err = os.WriteFile(filepath.Join(*codexWriteWork, "src", "value"), []byte("changed"), 0600)
+	err = os.WriteFile(filepath.Join(*codexWriteWork, "src", "value"), []byte("changed"), 0o600)
 	if (err == nil) != *codexWriteAllowed {
 		t.Fatalf("source write, allowed=%v: %v", *codexWriteAllowed, err)
 	}
-	if err := os.WriteFile(filepath.Join(*codexWriteWork, "control"), []byte("forbidden"), 0600); err == nil {
+	if err := os.WriteFile(filepath.Join(*codexWriteWork, "control"), []byte("forbidden"), 0o600); err == nil {
 		t.Fatal("control write escaped")
 	}
 	conn, err := net.DialTimeout("tcp4", *codexWriteAddress, time.Second)

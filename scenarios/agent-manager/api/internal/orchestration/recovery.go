@@ -19,8 +19,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const missingRecoveryParser = "no transcript parser available; terminal outcome is unverified"
-const missingRecoveryTranscript = "runner is absent and no recovery transcript is available; terminal outcome is unverified"
+const (
+	missingRecoveryParser     = "no transcript parser available; terminal outcome is unverified"
+	missingRecoveryTranscript = "runner is absent and no recovery transcript is available; terminal outcome is unverified"
+)
 
 var errNoRecoveryTranscript = errors.New("no retained recovery transcript")
 

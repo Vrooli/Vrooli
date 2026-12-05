@@ -111,8 +111,11 @@ export interface TranscribeResult {
   trace: ProviderTrace;
   durationSeconds?: number;
   wordTimestamps?: WordTimestamp[];
+  diarizationTurns?: { speakerId: string; startSeconds: number; endSeconds: number }[];
   speakerExtraction?: "separated" | "original" | "rejected" | "mixed" | "incomplete";
   speakerAttributionUnavailable?: boolean;
+  speakerAttributionPartial?: boolean;
+  speakerAttributionAvailable?: boolean;
 }
 
 export function transcriptionResult(response: TranscribeResponse): TranscribeResult {
@@ -121,7 +124,10 @@ export function transcriptionResult(response: TranscribeResponse): TranscribeRes
     text: response.text,
     durationSeconds: response.durationSeconds,
     wordTimestamps: response.wordTimestamps,
+    diarizationTurns: response.diarizationTurns,
     speakerAttributionUnavailable: response.policyDetails?.recording_speaker_attribution === "unavailable",
+    speakerAttributionPartial: response.policyDetails?.recording_speaker_attribution === "partial",
+    speakerAttributionAvailable: response.policyDetails?.speaker_diarization === "available",
     speakerExtraction: disposition === "separated" || disposition === "original" || disposition === "rejected"
       || disposition === "mixed" || disposition === "incomplete"
       ? disposition
@@ -365,7 +371,7 @@ export async function getLastSuiteRun(): Promise<Result<SuiteRun>> {
   });
 }
 
-export async function transcribe(file: File, signal?: AbortSignal, hostedOperation?: string): Promise<Result<TranscribeResult>> {
+export async function transcribe(file: File, signal?: AbortSignal, hostedOperation?: string, denoiseEnabled = false): Promise<Result<TranscribeResult>> {
   return tryCall(async () => {
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -374,7 +380,7 @@ export async function transcribe(file: File, signal?: AbortSignal, hostedOperati
     let resp;
     try {
       signal?.throwIfAborted();
-      const input = await recordingTranscriptionInput(file);
+      const input = { ...await recordingTranscriptionInput(file), denoiseEnabled };
       controller.signal.throwIfAborted();
       resp = await sttClient.transcribe(
         input,

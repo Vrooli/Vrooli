@@ -22,9 +22,11 @@ func TestAttachedSessionRunResolverNamesTheEarliestLiveRunOfTheSession(t *testin
 	create := func(status domain.RunStatus, kind, session string, pid int, offset time.Duration) uuid.UUID {
 		t.Helper()
 		started := base.Add(offset)
-		run := &domain.Run{ID: uuid.New(), Tag: "attached-" + uuid.NewString()[:8], RunMode: domain.RunModeInPlace, ExecutionMode: domain.ExecutionModeAttached,
+		run := &domain.Run{
+			ID: uuid.New(), Tag: "attached-" + uuid.NewString()[:8], RunMode: domain.RunModeInPlace, ExecutionMode: domain.ExecutionModeAttached,
 			HarnessKind: kind, HarnessSessionID: session, Status: status, Phase: domain.RunPhaseExecuting, ApprovalState: domain.ApprovalStateNone,
-			RunnerPID: pid, StartedAt: &started, RequestedScopes: []string{}}
+			RunnerPID: pid, StartedAt: &started, RequestedScopes: []string{},
+		}
 		if err := repos.Runs.Create(ctx, run); err != nil {
 			t.Fatal(err)
 		}

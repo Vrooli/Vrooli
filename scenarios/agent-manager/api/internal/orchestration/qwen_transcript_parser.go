@@ -30,5 +30,7 @@ func (qwenTranscriptParser) ParseTranscriptLine(runID uuid.UUID, line string) ru
 
 func (qwenTranscriptParser) TranscriptVersion() int { return qwenTranscriptParserVersion }
 
-var _ runner.TranscriptParser = qwenTranscriptParser{}
-var _ runner.TranscriptVersioner = qwenTranscriptParser{}
+var (
+	_ runner.TranscriptParser    = qwenTranscriptParser{}
+	_ runner.TranscriptVersioner = qwenTranscriptParser{}
+)

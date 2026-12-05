@@ -53,6 +53,20 @@ type volumeStateFixture struct {
 	confidence float64
 }
 
+type propertyStateFixture struct {
+	id         string
+	state      strategy.DeviceState
+	properties []strategy.PropertyDescriptor
+}
+
+func (f *propertyStateFixture) ID() string { return f.id }
+func (f *propertyStateFixture) Describe(context.Context) (strategy.Declaration, error) {
+	return strategy.Declaration{StrategyID: f.id, Status: strategy.StatusAvailable, Properties: f.properties}, nil
+}
+func (f *propertyStateFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return f.state, nil
+}
+
 func (f *volumeStateFixture) ID() string { return f.id }
 func (f *volumeStateFixture) Describe(context.Context) (strategy.Declaration, error) {
 	return strategy.Declaration{StrategyID: f.id, Status: strategy.StatusAvailable, Properties: []strategy.PropertyDescriptor{{Name: "volume", ValueType: "number", StateClass: strategy.StateBearing, StateDomain: "physical_output"}}}, nil
@@ -270,6 +284,66 @@ func TestStatePropertyConflictReportsDisagreementAcrossVolumeTransports(t *testi
 	}
 	if reason != "volume observations disagree: android-tv-remote=0.650, google-cast=0.000" {
 		t.Fatalf("unexpected conflict reason: %q", reason)
+	}
+}
+
+func TestStatePropertyConflictDistinguishesMuteDomains(t *testing.T) {
+	t.Run("different domains", func(t *testing.T) {
+		reason, conflict := statePropertyConflict("muted", strategy.PropertyValue{
+			Value: false, Status: strategy.StatusAvailable, SourceTransport: "google-cast", StateDomain: "receiver_mute",
+		}, strategy.PropertyValue{
+			Value: true, Status: strategy.StatusAvailable, SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute",
+		})
+		if !conflict {
+			t.Fatal("expected ambiguity between receiver and physical-output mute domains")
+		}
+		if reason != "mute domains disagree: google-cast=receiver_mute, android-tv-remote=physical_output_mute" {
+			t.Fatalf("unexpected mute-domain conflict reason: %q", reason)
+		}
+	})
+
+	t.Run("same domain", func(t *testing.T) {
+		reason, conflict := statePropertyConflict("muted", strategy.PropertyValue{
+			Value: false, Status: strategy.StatusAvailable, SourceTransport: "google-cast", StateDomain: "physical_output_mute",
+		}, strategy.PropertyValue{
+			Value: true, Status: strategy.StatusAvailable, SourceTransport: "android-tv-remote", StateDomain: "physical_output_mute",
+		})
+		if !conflict || reason != "mute observations disagree: google-cast=false, android-tv-remote=true" {
+			t.Fatalf("expected same-domain mute disagreement, got conflict=%t reason=%q", conflict, reason)
+		}
+	})
+}
+
+func TestReadDeviceStateReportsMuteDomainAmbiguity(t *testing.T) {
+	cast := &propertyStateFixture{
+		id: "cast-mute",
+		state: strategy.DeviceState{Properties: map[string]strategy.PropertyValue{
+			"muted": {Value: false, Status: strategy.StatusAvailable, SourceTransport: "cast-mute", StateDomain: "receiver_mute", Confidence: 0.75},
+		}},
+		properties: []strategy.PropertyDescriptor{{Name: "muted", ValueType: "boolean", StateClass: strategy.StateBearing, StateDomain: "receiver_mute"}},
+	}
+	remote := &propertyStateFixture{
+		id: "remote-mute",
+		state: strategy.DeviceState{Properties: map[string]strategy.PropertyValue{
+			"muted": {Value: true, Status: strategy.StatusAvailable, SourceTransport: "remote-mute", StateDomain: "physical_output_mute", Confidence: 0.8},
+		}},
+		properties: []strategy.PropertyDescriptor{{Name: "muted", ValueType: "boolean", StateClass: strategy.StateBearing, StateDomain: "physical_output_mute"}},
+	}
+	svc := New(strategyregistry.New(cast, remote))
+	svc.devices.Upsert(devicedomain.Record{
+		ID: "mute-domain-tv", StrategyID: cast.ID(), Status: strategy.StatusAvailable, Health: strategy.StatusAvailable,
+		Transports: []strategy.DeviceTransport{
+			{StrategyID: cast.ID(), Name: "cast-mute", Health: strategy.StatusAvailable, Properties: cast.properties},
+			{StrategyID: remote.ID(), Name: "remote-mute", Health: strategy.StatusAvailable, Properties: remote.properties},
+		},
+	})
+
+	state, err := svc.ReadDeviceState(context.Background(), "mute-domain-tv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Conflicts["muted"] != "mute domains disagree: cast-mute=receiver_mute, remote-mute=physical_output_mute" {
+		t.Fatalf("unexpected aggregate mute conflict: %#v", state.Conflicts)
 	}
 }
 

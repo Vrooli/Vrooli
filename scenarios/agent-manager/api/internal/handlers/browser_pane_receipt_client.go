@@ -35,8 +35,10 @@ type DiscoveredBrowserPaneReceiptIssuer struct {
 }
 
 func NewDiscoveredBrowserPaneReceiptIssuer() *DiscoveredBrowserPaneReceiptIssuer {
-	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		MaxIdleConns: 8, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 5 * time.Second}
+	transport := &http.Transport{
+		DialContext:  (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		MaxIdleConns: 8, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 5 * time.Second,
+	}
 	tokens := servicetoken.New(servicetoken.Config{
 		Name: "agent-manager browser pane issuer",
 		Credential: func(context.Context) (string, error) {
@@ -53,11 +55,15 @@ func NewDiscoveredBrowserPaneReceiptIssuer() *DiscoveredBrowserPaneReceiptIssuer
 		Expect:        servicetoken.ExpectIdentity(browserPaneIssuerPrincipal, "scenario-authenticator:browser-automation-studio", browserPaneIssuerScope),
 		RefreshMargin: time.Minute,
 	})
-	return &DiscoveredBrowserPaneReceiptIssuer{Tokens: tokens, Client: &http.Client{Timeout: 8 * time.Second, Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	return &DiscoveredBrowserPaneReceiptIssuer{
+		Tokens: tokens, Client: &http.Client{
+			Timeout: 8 * time.Second, Transport: transport,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 		ResolveURL: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
-		}}
+		},
+	}
 }
 
 func (c *DiscoveredBrowserPaneReceiptIssuer) IssueBrowserPaneReceipt(ctx context.Context, runID uuid.UUID, grant, profileID, sessionID, role string) (BrowserPaneReceipt, error) {
@@ -85,7 +91,9 @@ func (c *DiscoveredBrowserPaneReceiptIssuer) issueBrowserPaneReceipt(ctx context
 		return BrowserPaneReceipt{}, errors.New("BAS pane issuer service identity unavailable")
 	}
 	requestBody := map[string]any{"run_id": runID.String(), "grant_receipt": grant, "profile_id": profileID, "session_id": sessionID, "role": role}
-	if !notAfter.IsZero() { requestBody["not_after"] = notAfter.UTC() }
+	if !notAfter.IsZero() {
+		requestBody["not_after"] = notAfter.UTC()
+	}
 	body, err := json.Marshal(requestBody)
 	if err != nil {
 		return BrowserPaneReceipt{}, errors.New("BAS pane receipt request invalid")

@@ -13,25 +13,25 @@ import (
 	"audio-tools/internal/stt/ingress/mocks"
 )
 
-func TestDefaultExtractionWindowIsInteractiveSized(t *testing.T) {
-	// Canonical PCM is 32,000 bytes per second. The default must not recreate
-	// the old ~3 s first-text stall when extraction is enabled for dictation.
-	require.Equal(t, 25_600, ingress.DefaultExtractionWindowBytes)
-	require.Equal(t, 16_000, ingress.DefaultInitialExtractionWindowBytes)
+func TestDefaultExtractionWindowMeetsSpeakerVerificationMinimum(t *testing.T) {
+	// Canonical PCM is 32,000 bytes per second. The speaker resource rejects
+	// streaming windows shorter than its 1 s minimum; the default includes
+	// 500 ms of headroom for pauses inside the window.
+	require.Equal(t, 48_000, ingress.DefaultExtractionWindowBytes)
 }
 
-func TestExtractionEnhancer_UsesShortInitialWindowThenSteadyState(t *testing.T) {
+func TestExtractionEnhancerUsesVerificationSizedWindows(t *testing.T) {
 	ext := &mocks.FakeTargetExtractor{}
 	enh := ingress.ExtractionEnhancer{Extractor: ext}
 
-	pcm := make([]byte, ingress.DefaultInitialExtractionWindowBytes+ingress.DefaultExtractionWindowBytes)
+	pcm := make([]byte, ingress.DefaultExtractionWindowBytes*2)
 	out, cleanup, err := enh.Process(context.Background(), feed(pcm))
 	require.NoError(t, err)
 	defer cleanup()
 	drain(t, out)
 
 	require.Equal(t, [][]byte{
-		make([]byte, ingress.DefaultInitialExtractionWindowBytes),
+		make([]byte, ingress.DefaultExtractionWindowBytes),
 		make([]byte, ingress.DefaultExtractionWindowBytes),
 	}, ext.Windows)
 }

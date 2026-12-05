@@ -47,6 +47,7 @@ func exactFixture(t *testing.T) (*EffortService, *Repository, *ExactVerifier, Ex
 	req.Enrollment.DisplayName = "after"
 	return s, r, v, p, key, ctx, req
 }
+
 func exactSigned(t *testing.T, v *ExactVerifier, p ExactPolicy, key ed25519.PrivateKey, ctx context.Context, req *pb.ReconcileEffortMetadataRequest, change func(*ExactEnvelope)) (string, string) {
 	t.Helper()
 	principal, _ := identity.PrincipalFromContext(ctx)
@@ -64,6 +65,7 @@ func exactSigned(t *testing.T, v *ExactVerifier, p ExactPolicy, key ed25519.Priv
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, raw))
 }
+
 func exactAuthorize(t *testing.T, v *ExactVerifier, p ExactPolicy, key ed25519.PrivateKey, ctx context.Context, req *pb.ReconcileEffortMetadataRequest) (context.Context, EffortActor) {
 	t.Helper()
 	raw, sig := exactSigned(t, v, p, key, ctx, req, nil)
@@ -77,6 +79,7 @@ func exactAuthorize(t *testing.T, v *ExactVerifier, p ExactPolicy, key ed25519.P
 	}
 	return sealed, actor
 }
+
 func TestExactAuthorityCompatibilityProvenanceAndReplay(t *testing.T) {
 	s, r, v, p, key, ctx, req := exactFixture(t)
 	sealed, actor := exactAuthorize(t, v, p, key, ctx, req)
@@ -165,6 +168,7 @@ func TestExactAuthorityCompatibilityProvenanceAndReplay(t *testing.T) {
 		t.Fatal("new agent borrowed human read")
 	}
 }
+
 func TestExactAuthorityRejectsWrongBindingsAndThinErasure(t *testing.T) {
 	s, r, v, p, key, ctx, req := exactFixture(t)
 	for name, change := range map[string]func(*ExactEnvelope){
@@ -280,6 +284,7 @@ func exactReadSigned(t *testing.T, v *ExactVerifier, p ExactPolicy, key ed25519.
 	raw, _ := json.Marshal(e)
 	return base64.RawURLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, raw))
 }
+
 func exactReadState(t *testing.T, r *Repository) string {
 	t.Helper()
 	var effects, receipts, policies string
@@ -297,6 +302,7 @@ func exactReadState(t *testing.T, r *Repository) string {
 	}
 	return effects + receipts + policies
 }
+
 func TestExactReceiptFutureReaderUsesCurrentReadAuthorityWithoutMutation(t *testing.T) {
 	s, r, v, p, key, ctx, req := exactReadFixture(t)
 	// Fresh reader uses the same original standing grant without new approval.
@@ -334,6 +340,7 @@ func TestExactReceiptFutureReaderUsesCurrentReadAuthorityWithoutMutation(t *test
 		t.Fatal("fresh read changed receipt", err)
 	}
 }
+
 func TestExactReceiptWrongBindingsAndOriginalIdentityRefuseZeroEffects(t *testing.T) {
 	for _, name := range []string{"owner", "key", "target", "reader", "purpose", "operation", "original executor", "original payload", "original key", "missing receipt", "mutation grant", "source grant", "future receipt epoch", "legacy reader", "legacy source", "expires", "unknown action"} {
 		t.Run(name, func(t *testing.T) {
@@ -406,6 +413,7 @@ func TestExactReceiptWrongBindingsAndOriginalIdentityRefuseZeroEffects(t *testin
 		})
 	}
 }
+
 func TestExactReceiptCurrentPolicyAndProvenanceRefuseZeroEffects(t *testing.T) {
 	for _, name := range []string{"revoked", "epoch", "key", "issuer", "key version", "owner", "reader", "deadline", "operations", "source", "context", "principal", "request"} {
 		t.Run(name, func(t *testing.T) {
@@ -466,6 +474,7 @@ func principalSubject(ctx context.Context) string {
 	p, _ := identity.PrincipalFromContext(ctx)
 	return p.Subject
 }
+
 func TestExactStandingGrantFreshReadersRotationAndImmutableMutation(t *testing.T) {
 	s, r, v, p, key, ctx, req := exactReadFixture(t)
 	originalOwner := p.Owner

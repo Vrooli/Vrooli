@@ -14,6 +14,7 @@ import (
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration"
 	"agent-manager/internal/protoconv"
+	"agent-manager/internal/workflowruntime"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -488,6 +489,27 @@ func workflowJournalToProto(entry *domain.WorkflowJournalEntry) *domainpb.Workfl
 	out := &domainpb.WorkflowJournalEntry{Id: entry.ID.String(), ExecutionId: entry.ExecutionID.String(), Sequence: entry.Sequence, Kind: string(entry.Kind), NodeId: entry.NodeID, PayloadDigest: fmt.Sprintf("sha256:%x", digest[:]), PayloadSizeBytes: int64(len(entry.Payload)), CreatedAt: timestamppb.New(entry.CreatedAt)}
 	if entry.AttemptID != nil {
 		out.AttemptId = entry.AttemptID.String()
+	}
+	if entry.Kind == domain.WorkflowJournalSignal {
+		var signal struct {
+			Receipt       *workflowruntime.SignalSource `json:"notification_hub"`
+			WaitStartedAt *time.Time                    `json:"waitStartedAt"`
+		}
+		if json.Unmarshal(entry.Payload, &signal) == nil && signal.Receipt != nil && signal.Receipt.AskID != "" {
+			receipt := signal.Receipt
+			out.ApprovalReceipt = &domainpb.WorkflowApprovalReceipt{
+				AskId: receipt.AskID, RequesterRef: receipt.RequesterRef,
+				ResolutionState: receipt.ResolutionState, ResolutionAt: receipt.ResolutionAt,
+				AnsweredByIdentityKind:   receipt.AnsweredByIdentityKind,
+				AnsweredByIdentitySource: receipt.AnsweredByIdentitySource,
+			}
+			if signal.WaitStartedAt != nil {
+				stamp := timestamppb.New(*signal.WaitStartedAt)
+				if stamp.IsValid() && !signal.WaitStartedAt.After(entry.CreatedAt) {
+					out.ApprovalReceipt.WaitStartedAt = stamp
+				}
+			}
+		}
 	}
 	return out
 }

@@ -376,6 +376,32 @@ func TestReportToProto_PersistsTimestampDriftAndUnavailableReason(t *testing.T) 
 	require.Equal(t, "aligner_only", clips[1].GetTimestampReference().GetStatus())
 }
 
+func TestReportToProtoSurfacesWordDiarizationMetricAndPolicy(t *testing.T) {
+	report := inteval.EvalReport{
+		NormalizationPolicy: inteval.NormalizationPolicy{WordDiarizationPolicy: "WDER policy"},
+		PerStrategy: []inteval.StrategyReport{{
+			WordDiarizationMeasured: true, WordDiarizationErrorRate: .5, DiarizationReferenceWords: 2, DiarizationErrors: 1,
+			PerClip: []inteval.ClipResult{{ClipID: "clip", WordDiarization: &inteval.WordDiarizationScore{ReferenceWords: 2, MatchedWords: 1, Errors: 1, ErrorRate: .5, Coverage: .5}}},
+		}},
+	}
+
+	full := ReportToProto(report)
+	require.Equal(t, "WDER policy", full.GetNormalizationPolicy().GetWordDiarizationPolicy())
+	row := full.GetPerStrategy()[0]
+	require.True(t, row.GetWordDiarizationMeasured())
+	require.Equal(t, .5, row.GetWordDiarizationErrorRate())
+	require.Equal(t, int32(2), row.GetDiarizationReferenceWords())
+	require.Equal(t, int32(1), row.GetDiarizationErrors())
+	clip := row.GetPerClip()[0]
+	require.NotNil(t, clip.GetWordDiarization())
+	require.Equal(t, int32(2), clip.GetWordDiarization().GetReferenceWords())
+	require.Equal(t, .5, clip.GetWordDiarization().GetErrorRate())
+
+	metricsOnly := MetricsOnlyReportToProto(report)
+	require.Equal(t, .5, metricsOnly.GetPerStrategy()[0].GetWordDiarizationErrorRate())
+	require.Equal(t, .5, metricsOnly.GetPerStrategy()[0].GetPerClip()[0].GetWordDiarization().GetErrorRate())
+}
+
 func TestMetricsOnlyReportToProtoRetainsReviewedMetricsAndRemovesTranscriptFields(t *testing.T) {
 	report := inteval.EvalReport{
 		QualityMeasured:     true,
@@ -385,7 +411,7 @@ func TestMetricsOnlyReportToProtoRetainsReviewedMetricsAndRemovesTranscriptField
 		NormalizationPolicy: inteval.NormalizationPolicy{WERPolicy: "private normalization policy"},
 		PromotionVerdicts:   []inteval.PromotionVerdict{{EngineID: "private engine", Stable: true, Reasons: []string{"private promotion reason"}}},
 		PerStrategy: []inteval.StrategyReport{{
-			Strategy: "passthrough", Label: "private label", EngineID: "whisper-stt", ModelID: "whisper-tiny.en",
+			Strategy: "vad_segment", Label: "PRIVATE-EVAL-TRANSCRIPT-SENTINEL [neural VAD threshold 0.25] / noise:fan/6db", EngineID: "whisper-stt", ModelID: "whisper-tiny.en",
 			WER: 0.125, RefWords: 8, Reasons: []string{"private strategy reason"},
 			PerClip: []inteval.ClipResult{{
 				ClipID: "private-clip", Reference: "private reference transcript", Hypothesis: "private hypothesis transcript",
@@ -409,7 +435,7 @@ func TestMetricsOnlyReportToProtoRetainsReviewedMetricsAndRemovesTranscriptField
 	require.Equal(t, 0.125, strategy.GetWer())
 	require.Equal(t, "whisper-stt", strategy.GetEngineId())
 	require.Equal(t, "whisper-tiny.en", strategy.GetModelId())
-	require.Empty(t, strategy.GetLabel())
+	require.Equal(t, "neural VAD threshold 0.25", strategy.GetLabel(), "threshold identity must survive while arbitrary label text is removed")
 	require.Empty(t, strategy.GetReasons())
 	require.Len(t, strategy.GetPerClip(), 1)
 	clip := strategy.GetPerClip()[0]
@@ -421,4 +447,10 @@ func TestMetricsOnlyReportToProtoRetainsReviewedMetricsAndRemovesTranscriptField
 	require.Empty(t, clip.GetHypothesis())
 	require.Empty(t, clip.GetNormalizedReference())
 	require.Empty(t, clip.GetNormalizedHypothesis())
+}
+
+func TestMetricsOnlyStrategyLabelRetainsOnlyValidatedThreshold(t *testing.T) {
+	require.Equal(t, "neural VAD threshold 0.5", metricsOnlyStrategyLabel("private prefix [neural VAD threshold default (0.5)] / noise condition"))
+	require.Empty(t, metricsOnlyStrategyLabel("private transcript content"))
+	require.Empty(t, metricsOnlyStrategyLabel("private prefix [neural VAD threshold 1.5]"))
 }

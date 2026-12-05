@@ -161,6 +161,13 @@ func (r *ResourceRepository) processCandidate(ctx context.Context, request Provi
 	if err != nil || disposition == candidateSkipped {
 		return disposition, ProviderResult{}, err
 	}
+	if source == "own-key" && providers.ProviderAccountRef(ctx) != "" {
+		adapter, ok := r.adapters[strings.ToLower(strings.TrimSpace(candidate.Provider))]
+		if !ok || !matchesProviderAccount(providers.ProviderAccountRef(ctx), adapter) {
+			state.failures = append(state.failures, candidate.Provider+": provider account reference does not match this resource credential")
+			return candidateSkipped, ProviderResult{}, nil
+		}
+	}
 	if r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered {
 		candidate.ResourceRole = providers.WebConsoleCreditRole
 	}
@@ -180,6 +187,22 @@ func (r *ResourceRepository) processCandidate(ctx context.Context, request Provi
 		return candidateFinished, result, err
 	}
 	return candidateSkipped, ProviderResult{}, nil
+}
+
+func matchesProviderAccount(accountRef string, adapter providers.Adapter) bool {
+	if strings.TrimSpace(accountRef) == "" {
+		return false
+	}
+	identity := adapter.CredentialIdentity()
+	accountRef = strings.TrimSpace(accountRef)
+	if identity != "" && accountRef == "provider-account:"+identity {
+		return true
+	}
+	connector, credentialIdentity, ok := strings.Cut(strings.TrimPrefix(accountRef, "provider-account:"), ":")
+	return ok && strings.TrimPrefix(accountRef, "provider-account:") != accountRef &&
+		strings.EqualFold(connector, adapter.Provider) &&
+		strings.HasPrefix(credentialIdentity, "vrooli/integration-hub/owners/") &&
+		strings.Contains(credentialIdentity, "/connections/")
 }
 
 func (r *ResourceRepository) startCandidateForRun(ctx context.Context, request ProviderRequest, index int, candidate rolecatalog.Candidate, adapter providers.Adapter, state *candidateRunState) (candidateDisposition, ProviderResult, attemptStart) {
@@ -218,6 +241,9 @@ type attemptStart struct {
 func (r *ResourceRepository) dispatchCandidate(ctx context.Context, request ProviderRequest, definition rolecatalog.InferenceRole, candidate rolecatalog.Candidate, plan candidatePlan, start attemptStart, calls *int32, usageIncomplete *bool, failures *[]string) (bool, ProviderResult, error) {
 	*calls++
 	meteredRootOperationID := browserRootOperationID(request)
+	if candidate.Provider == providers.ProviderMetered && strings.EqualFold(providers.Source(ctx), "vrooli-credits") {
+		meteredRootOperationID = request.RootOperationID
+	}
 	isConsumerCommand := r.isWebConsoleCreditsRequest(ctx, request.Role) && candidate.Provider == providers.ProviderMetered
 	if isConsumerCommand {
 		meteredRootOperationID = request.RootOperationID
@@ -511,7 +537,8 @@ func (r *ResourceRepository) prepareRun(ctx context.Context, request *ProviderRe
 	if definition.IsDecision() {
 		return definition, ProviderResult{}, true, fmt.Errorf("%w: inference role %q is a decision role; use Decide", ErrUnavailable, request.Role)
 	}
-	if err := validateGeometrySpendLimit(*request); err != nil {
+	governedOwnKey := strings.EqualFold(strings.TrimSpace(providers.Source(ctx)), "own-key") && providers.ProviderAccountRef(ctx) != ""
+	if err := validateSpendLimit(*request, governedOwnKey); err != nil {
 		return definition, ProviderResult{}, true, err
 	}
 	if request.RequestDigest == "" {

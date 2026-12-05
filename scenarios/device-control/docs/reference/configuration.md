@@ -28,6 +28,30 @@ scenario starts a separate listener process.
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 | `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy uses the existing same-host Web Console human write permission. A malformed policy denies all workspace Prepare requests. |
 | `DEVICE_CONTROL_ANDROID_UIAUTOMATOR_COMPRESSED` | `false` | Experimental measurement switch for compressed semantic hierarchy capture. Android may omit non-important nodes, so keep it off by default and only enable it on an isolated candidate with matched semantic-assertion coverage. Set it in the scenario manifest's lifecycle environment; caller-shell variables do not propagate to scenario processes. |
+| `DEVICE_CONTROL_SEMANTIC_OPTION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/semantic-option-policy.json` | Optional path override for the strict version 1 JSON policy for Device Control semantic decisions. When unset, Device Control reads that per-user config file if it exists, otherwise it uses compiled defaults. The policy sets warm, cold-start and fallback deadlines, warm-model TTL, default confidence threshold, and exact resolved-model overrides. Invalid policy prevents API startup. Restart Device Control to load changes. Each decision records `policy_revision` as the SHA-256 of the loaded file. |
+| `DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE` | `<OS user config dir>/vrooli/device-control/agent-observation-policy.json` | Optional path override for the strict version 1 agent observation-selection policy. JSON accepts `{"version":1,"mode":"available"}` with modes `available`, `accessibility-first`, `accessibility-only`, `image-only`, or `text-only`. The policy constrains capture as well as model input: excluded images or semantic snapshots are not collected, and an incompatible strict request preference is refused. Strict accessibility/image modes fail closed when the required live observation is unavailable. The default `available` mode preserves existing capture behavior. Agent stage metrics and each inference receipt record the selected modalities, policy mode, file revision, and selection reason. Invalid policy prevents API startup. Restart Device Control to load changes. |
+
+Example semantic decision policy:
+
+```json
+{
+  "version": 1,
+  "warm_timeout_ms": 2500,
+  "cold_start_timeout_ms": 20000,
+  "fallback_timeout_ms": 2500,
+  "warm_model_ttl_ms": 240000,
+  "default_acceptance_threshold": 0.75,
+  "models": {
+    "laya:8b-instruct-q4_K_M": {
+      "warm_timeout_ms": 900,
+      "cold_start_timeout_ms": 20000,
+      "acceptance_threshold": 0.8
+    }
+  }
+}
+```
+
+Model keys must match the model name returned by AI Gateway exactly. Confidence thresholds use the current response's model. Since deadlines must be chosen before inference returns, warm/cold overrides use the last resolved model or the model named by a valid residency lease; evidence records that deadline policy model separately from the current response model. Deadlines are bounded to 50–15,000 ms warm, 50–120,000 ms cold-start, and 50–15,000 ms fallback. Warm-model TTL is bounded to 1,000–3,600,000 ms. Confidence thresholds must be between 0.5 and 1. Use measured task cohorts to tune thresholds; an unconfigured model uses the explicit default and is not evidence of calibration.
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect

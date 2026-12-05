@@ -1,8 +1,9 @@
 package codecs
 
 import (
-	"agent-manager/internal/domain"
 	"testing"
+
+	"agent-manager/internal/domain"
 )
 
 func TestNativeCodexSettingsPreserveAdmittedControls(t *testing.T) {

@@ -1,13 +1,14 @@
 package event_test
 
 import (
-	"agent-manager/internal/adapters/runner"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"agent-manager/internal/adapters/runner"
 
 	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/domain"
@@ -110,7 +111,7 @@ func TestLiveTranscriptSurvivesSQLiteContentionAndReplay(t *testing.T) {
 	store := event.NewSQLiteStore(db, newTestLogger())
 	runID := uuid.New()
 	path := filepath.Join(t.TempDir(), "stdout")
-	if err = os.WriteFile(path, []byte("record\n"), 0600); err != nil {
+	if err = os.WriteFile(path, []byte("record\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	failed := make(chan error, 1)
@@ -176,7 +177,7 @@ func TestLiveTranscriptAmbiguousAppendAcknowledgesStoredReplay(t *testing.T) {
 	runID := uuid.New()
 	path := filepath.Join(t.TempDir(), "stdout")
 	const transcriptLine = `{"type":"assistant","message":"literal transcript record"}` + "\n"
-	if err := os.WriteFile(path, []byte(transcriptLine), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(transcriptLine), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var advances []struct {

@@ -1,12 +1,13 @@
 package wiring
 
 import (
-	"agent-manager/internal/runreport"
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"agent-manager/internal/runreport"
 
 	"agent-manager/internal/permissionpolicy"
 	"agent-manager/internal/rolepolicy"

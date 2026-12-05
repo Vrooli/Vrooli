@@ -235,6 +235,10 @@ func chooseActiveGeneration(actives []aisearch.GenerationRecord, authoritativeCo
 		}
 		return nil
 	}
+	if authoritativeCollection != "" && authoritative(ordered) == nil {
+		choice.Ambiguous = true
+		return choice, fmt.Errorf("Qdrant alias serves collection %q, which has no matching active conversation generation", authoritativeCollection)
+	}
 	switch {
 	case len(identified) == 0:
 		if kept := authoritative(ordered); kept != nil {

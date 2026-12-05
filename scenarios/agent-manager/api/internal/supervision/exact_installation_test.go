@@ -26,6 +26,7 @@ func installedExactFixture(t *testing.T) (*EffortService, *Repository, *ExactVer
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Verified: true, Subject: p.Owner, Scopes: []string{"agent-manager:write", "agent-manager:read"}, ExpiresAt: v.now().Add(time.Hour)})
 	return s, r, v, p, key, owner
 }
+
 func exactSetupState(t *testing.T, r *Repository) string {
 	t.Helper()
 	state := exactReadState(t, r)
@@ -38,11 +39,13 @@ func exactSetupState(t *testing.T, r *Repository) string {
 	}
 	return state
 }
+
 func exactActivateRequest(t *testing.T, receipt *ExactSetupReceipt, key ed25519.PrivateKey) ExactSetupRequest {
 	t.Helper()
 	raw, _ := json.Marshal(receipt.ActivationChallenge)
 	return ExactSetupRequest{Action: "activate", Grant: receipt.Grant, ExpectedEpoch: receipt.Epoch, PolicyDigest: receipt.PolicyDigest, KeyProof: base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, raw))}
 }
+
 func TestExactInstallationStagesActivatesRecoversAndRevokes(t *testing.T) {
 	s, r, v, p, key, owner := installedExactFixture(t)
 	if v.repo != s.repo {
@@ -97,6 +100,7 @@ func TestExactInstallationStagesActivatesRecoversAndRevokes(t *testing.T) {
 		t.Fatal("stage replay revived authority", err)
 	}
 }
+
 func TestExactInstallationRejectsInvalidAuthorityAndPoliciesWithoutEffects(t *testing.T) {
 	for _, name := range []string{"agent", "unverified", "foreign owner", "zero expiry", "expired", "missing capability", "bad operation", "legacy reader", "legacy source", "bad eligibility", "wrong epoch", "bad key", "long deadline", "missing effort", "foreign thin authority"} {
 		t.Run(name, func(t *testing.T) {
@@ -142,6 +146,7 @@ func TestExactInstallationRejectsInvalidAuthorityAndPoliciesWithoutEffects(t *te
 		})
 	}
 }
+
 func TestExactInstallationExpiryAfterFenceAndBeforeCommitRollsBack(t *testing.T) {
 	for _, boundary := range []int{3, 5} {
 		t.Run(string(rune('0'+boundary)), func(t *testing.T) {
@@ -163,6 +168,7 @@ func TestExactInstallationExpiryAfterFenceAndBeforeCommitRollsBack(t *testing.T)
 		})
 	}
 }
+
 func TestExactInstallationRotationCannotAdoptForeignOrOrphanAuthority(t *testing.T) {
 	_, r, v, p, key, ctx := installedExactFixture(t)
 	staged, err := v.Setup(ctx, ExactSetupRequest{Action: "stage", Policy: &p})

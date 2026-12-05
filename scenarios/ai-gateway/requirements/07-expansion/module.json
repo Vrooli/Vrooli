@@ -9,6 +9,30 @@
   },
   "requirements": [
     {
+      "id": "AIGW-GOVERNED-RUN-INFERENCE",
+      "title": "Non-local run inference requires a verified owner grant",
+      "status": "planned",
+      "prd_ref": "OT-P1-009",
+      "category": "authorization.run_inference",
+      "criticality": "P1",
+      "description": "For Agent Manager runs calling through Program Runtime, verify owner-issued proof bound to the active run, exact binding, role, source, privacy/consent scope, expiry, and spend before non-local dispatch. Reject missing, stale, replayed, revoked, or over-scoped proof; retain AI Gateway ownership of provider selection, consent, locality, billing, and usage evidence.",
+      "tags": [
+        "authorization",
+        "agent-manager",
+        "program-runtime",
+        "inference"
+      ],
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/architecture/agentic-browser-device-control.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "This requirement follows from the operator's approved outcome; the cross-owner design is recorded but not implemented. Acceptance requires negative evidence for missing, forged, cross-run, cross-binding, wrong-role/source, over-budget, expired, revoked, and replayed proofs, plus positive local and explicitly authorized remote routes."
+        }
+      ]
+    },
+    {
       "id": "AIGW-EMBEDDING-GOVERNANCE",
       "title": "Embedding governance reports dimension and retarget risks",
       "status": "complete",

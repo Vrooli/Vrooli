@@ -1421,7 +1421,7 @@ func (r *runRepository) Delete(ctx context.Context, id uuid.UUID, expectedStatus
 		return wrapDBError("delete", "Run", id.String(), err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET current_run_id = NULL WHERE current_run_id = ?`, id.String()); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET current_run_id = NULL, updated_at = ? WHERE current_run_id = ?`, SQLiteTime(time.Now()), id.String()); err != nil {
 		return wrapDBError("clear_task_attempt", "Run", id.String(), err)
 	}
 	result, err := tx.ExecContext(ctx, `DELETE FROM runs WHERE id = ? AND status = ? AND lifecycle_version = ?`, id, string(expectedStatus), expectedLifecycleVersion)

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	wsHub "github.com/vrooli/browser-automation-studio/websocket"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 // ActionRecordCallback is called when an AI navigation action should be recorded.
@@ -203,10 +204,14 @@ func (n *PlaywrightVisionNavigator) Navigate(ctx context.Context, req Navigation
 		"extraction":            req.Extraction,
 		"model":                 req.Model,
 		"max_steps":             maxSteps,
+		"observation_mode":      req.ObservationMode,
 		"callback_url":          req.CallbackURL,
 		"root_operation_id":     req.RootOperationID,
 		"ai_source":             req.AISource,
 		"privacy_consent_grant": req.PrivacyConsentGrant,
+	}
+	if req.AgentManagerIdentityToken != "" {
+		driverReq["max_spend_micros"] = req.MaxSpendMicros
 	}
 	if req.BrowserSession != nil {
 		driverReq["browser_session"] = req.BrowserSession
@@ -221,6 +226,12 @@ func (n *PlaywrightVisionNavigator) Navigate(ctx context.Context, req Navigation
 	headers := make(http.Header)
 	if req.AccessToken != "" {
 		headers.Set("Authorization", "Bearer "+req.AccessToken)
+	}
+	if req.AgentManagerIdentityToken != "" {
+		headers.Set(cliutil.HeaderAgentIdentityToken, req.AgentManagerIdentityToken)
+		headers.Set(cliutil.HeaderAgentOperationToken, req.AgentOperationToken)
+		headers.Set("X-Vrooli-Program-Runtime-Session-ID", req.ProgramRuntimeSessionID)
+		headers.Set("X-Vrooli-Program-Runtime-Program-ID", req.ProgramRuntimeProgramID)
 	}
 	resp, err := n.routeSession(ctx, req.SessionID, http.MethodPost, "/ai-navigate", body, headers)
 	if err != nil {
@@ -360,17 +371,22 @@ func (n *PlaywrightVisionNavigator) HandleStepCallback(ctx context.Context, even
 	// Broadcast via WebSocket
 	if n.wsHub != nil && session != nil {
 		wsEvent := map[string]interface{}{
-			"type":         "ai_navigation_step",
-			"navigationId": event.NavigationID,
-			"sessionId":    session.SessionID,
-			"stepNumber":   event.StepNumber,
-			"action":       safeAction,
-			"reasoning":    safeEvent.Reasoning,
-			"currentUrl":   safeEvent.CurrentURL,
-			"goalAchieved": event.GoalAchieved,
-			"tokensUsed":   event.TokensUsed,
-			"durationMs":   event.DurationMs,
-			"timestamp":    time.Now().UTC().Format(time.RFC3339),
+			"type":                 "ai_navigation_step",
+			"navigationId":         event.NavigationID,
+			"sessionId":            session.SessionID,
+			"stepNumber":           event.StepNumber,
+			"action":               safeAction,
+			"reasoning":            safeEvent.Reasoning,
+			"currentUrl":           safeEvent.CurrentURL,
+			"goalAchieved":         event.GoalAchieved,
+			"tokensUsed":           event.TokensUsed,
+			"durationMs":           event.DurationMs,
+			"observationMode":      event.ObservationMode,
+			"observationSelection": event.ObservationSelection,
+			"observationReason":    event.ObservationReason,
+			"observationMs":        event.ObservationMs,
+			"inferenceMs":          event.InferenceMs,
+			"timestamp":            time.Now().UTC().Format(time.RFC3339),
 		}
 		if safeEvent.InferenceReceipt != nil {
 			wsEvent["inferenceReceipt"] = safeEvent.InferenceReceipt.Clone()
@@ -502,13 +518,19 @@ func (n *PlaywrightVisionNavigator) GetSession(navigationID string) (*Navigation
 // redaction so history does not traverse the same payload a second time.
 func stepRecordFromEvent(event *NavigationStep, safeAction map[string]interface{}) NavigationStepRecord {
 	rec := NavigationStepRecord{
-		Index:            event.StepNumber,
-		URL:              event.CurrentURL,
-		Description:      event.Reasoning,
-		Success:          event.Error == "",
-		Error:            event.Error,
-		InferenceReceipt: event.InferenceReceipt.Clone(),
-		At:               time.Now(),
+		Index:                event.StepNumber,
+		URL:                  event.CurrentURL,
+		Description:          event.Reasoning,
+		Success:              event.Error == "",
+		Error:                event.Error,
+		InferenceReceipt:     event.InferenceReceipt.Clone(),
+		InferenceAttempted:   event.InferenceAttempted,
+		ObservationMode:      event.ObservationMode,
+		ObservationSelection: event.ObservationSelection,
+		ObservationReason:    event.ObservationReason,
+		ObservationMs:        event.ObservationMs,
+		InferenceMs:          event.InferenceMs,
+		At:                   time.Now(),
 	}
 	if t, ok := safeAction["type"].(string); ok {
 		rec.ActionType = t

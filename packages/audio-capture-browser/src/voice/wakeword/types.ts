@@ -4,6 +4,8 @@
 // seam that allows swapping MFCC+DTW for a neural embedding model later.
 // All consumers program to this interface, not to the concrete implementation.
 
+import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "../audioConstraints";
+
 /**
  * Feature vector extracted from an audio segment. The `kind` discriminator
  * enables runtime validation when loading persisted templates — if a future
@@ -163,11 +165,7 @@ export const UNCALIBRATED_SLOPE = SCORE_SLOPE;
  * variable the (now energy-normalized) score should not depend on, and the
  * enrollment/test paths previously requested none of these.
  */
-export const WAKE_WORD_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
-  echoCancellation: true,
-  noiseSuppression: true,
-  autoGainControl: true,
-};
+export const WAKE_WORD_AUDIO_CONSTRAINTS = VOICE_CAPTURE_AUDIO_CONSTRAINTS;
 
 /** Minimum number of enrollment samples required. */
 export const MIN_ENROLLMENT_SAMPLES = 3;

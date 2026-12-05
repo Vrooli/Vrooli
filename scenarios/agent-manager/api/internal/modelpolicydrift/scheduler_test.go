@@ -97,6 +97,7 @@ type failingReporter struct{}
 func (failingReporter) Report(context.Context, Report) (string, error) {
 	return "", errors.New("receiver paused")
 }
+
 func TestRunOnceRetainsDeliveryFailureAndBoundsNewModelReports(t *testing.T) {
 	root := t.TempDir()
 	scheduler := New(root, filepath.Join(root, "state.json"), time.Hour, failingReporter{})

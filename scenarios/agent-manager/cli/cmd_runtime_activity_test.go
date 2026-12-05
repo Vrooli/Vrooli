@@ -1,14 +1,16 @@
 package main
 
 import (
-	"connectrpc.com/connect"
 	"context"
-	"github.com/vrooli/cli-core/cliutil"
-	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
-	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"connectrpc.com/connect"
+
+	"github.com/vrooli/cli-core/cliutil"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 )
 
 type physicalActivityServer struct {
@@ -18,6 +20,7 @@ type physicalActivityServer struct {
 func (physicalActivityServer) GetRuntimeActivity(context.Context, *connect.Request[apipb.GetRuntimeActivityRequest]) (*connect.Response[apipb.GetRuntimeActivityResponse], error) {
 	return connect.NewResponse(&apipb.GetRuntimeActivityResponse{ObservedExecutingRuns: 2, LogicalQueuedRuns: 99, UnknownReasons: []string{"partial"}}), nil
 }
+
 func TestRunActivityPreservesUnknownTotalOnPublicTypedWire(t *testing.T) {
 	path, handler := apiconnect.NewAgentManagerServiceHandler(physicalActivityServer{})
 	mux := http.NewServeMux()

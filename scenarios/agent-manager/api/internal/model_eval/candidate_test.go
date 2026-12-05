@@ -17,8 +17,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const testDigestA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-const testDigestB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+const (
+	testDigestA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	testDigestB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
 
 func candidateFixture() CandidateRequest {
 	cases := []string{"case-1", "case-2"}
@@ -47,6 +49,7 @@ func gatewayReadinessFixture() map[string]any {
 		"caller_shape_coverage": []any{shape}, "observed_runtime_models": []any{},
 	}
 }
+
 func sealCandidateRequest(t *testing.T, r *CandidateRequest) {
 	t.Helper()
 	data, _ := json.Marshal(r.CaseIDs)
@@ -102,6 +105,7 @@ func (j *candidateMemJournal) Begin(_ context.Context, r CandidateRequest, d str
 	j.receipt = CandidateReceipt{RunID: r.RunID, EvaluationID: r.EvaluationID, RequestSHA256: d, State: "running", UpdatedAt: time.Now()}
 	return j.receipt, false, nil
 }
+
 func (j *candidateMemJournal) Save(_ context.Context, r CandidateReceipt) error {
 	j.receipt = r
 	return nil

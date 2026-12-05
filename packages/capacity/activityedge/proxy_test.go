@@ -575,6 +575,12 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 		if got := r.FormValue("language"); got != "en" {
 			t.Fatalf("language=%q, want en from query", got)
 		}
+		if got := r.FormValue("temperature"); got != "0" {
+			t.Fatalf("temperature=%q, want 0 from multipart form", got)
+		}
+		if got := r.FormValue("temperature_inc"); got != "0" {
+			t.Fatalf("temperature_inc=%q, want 0 from multipart form", got)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"text":"hello","segments":[]}`)
 	}))
@@ -599,6 +605,12 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = io.WriteString(part, "wav")
+	if err := writer.WriteField("temperature", "0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteField("temperature_inc", "0"); err != nil {
+		t.Fatal(err)
+	}
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}

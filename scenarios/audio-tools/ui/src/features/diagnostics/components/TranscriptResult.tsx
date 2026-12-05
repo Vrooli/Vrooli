@@ -13,6 +13,7 @@ const speakerExtractionCopy = {
   mixed: strings.diagnostics.speakerExtractionMixed,
   incomplete: strings.diagnostics.speakerExtractionIncomplete,
 };
+const recordingCopy = strings.diagnostics.recordingJobs;
 
 function downloadText(text: string, mime: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -29,11 +30,30 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   partial?: boolean;
 }) {
   const { t } = useTranslation();
-  const { text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerExtraction } = result;
+  const { text, wordTimestamps, durationSeconds, diarizationTurns, speakerAttributionUnavailable, speakerAttributionPartial, speakerAttributionAvailable, speakerExtraction } = result;
+  const labeledText = useMemo(() => {
+    if (!speakerAttributionAvailable || !wordTimestamps?.length) return text;
+    const expected = text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+    const actual = wordTimestamps.map(({ word }) => word).join("").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+    if (!expected || actual !== expected) return text;
+    let previous: string | undefined;
+    let output = "";
+    for (const word of wordTimestamps) {
+      const speakerChanged = word.speakerId !== previous;
+      if (speakerChanged) {
+        if (output) output += "\n";
+        const speaker = /^speaker_(\d+)$/u.exec(word.speakerId)?.[1];
+        output += `${speaker ? `Speaker ${speaker}` : "Speaker unclear"}: `;
+        previous = word.speakerId;
+      }
+      output += speakerChanged ? word.word.replace(/^\s+/u, "") : word.word;
+    }
+    return output;
+  }, [speakerAttributionAvailable, text, wordTimestamps]);
   const speakerStatus = speakerExtraction && t(speakerExtractionCopy[speakerExtraction]);
   const captions = useMemo(() => speakerExtraction === "rejected" ? null :
-    transcriptWebVtt(text, wordTimestamps ?? [], durationSeconds ?? 0, speakerAttributionUnavailable),
-  [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerExtraction]);
+    transcriptWebVtt(text, wordTimestamps ?? [], durationSeconds ?? 0, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial),
+  [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial, speakerExtraction]);
   if (!result.text || result.speakerExtraction === "rejected") {
     return speakerStatus ? (
       <p role="status" className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
@@ -46,7 +66,23 @@ export function TranscriptResult({ result, baseName, partial = false }: {
       <p className="mb-1 text-xs uppercase tracking-wide text-app-muted-foreground">
         {t(partial ? strings.diagnostics.recordingJobs.partialResult : strings.diagnostics.resultLabel)}
       </p>
-      <p className="whitespace-pre-wrap font-mono text-sm">{result.text}</p>
+      <p className="whitespace-pre-wrap font-mono text-sm">{labeledText}</p>
+      {speakerAttributionAvailable && diarizationTurns && diarizationTurns.length > 0 && (
+        <div className="mt-2 border-t border-app-border pt-2">
+          <p className="mb-1 text-xs font-semibold">{t(recordingCopy.speakerTurns)}</p>
+          <ul className="space-y-0.5 text-xs text-app-muted-foreground">
+            {diarizationTurns.map((turn, index) => {
+              const speaker = /^speaker_(\d+)$/u.exec(turn.speakerId)?.[1];
+              return <li key={`${turn.speakerId}-${turn.startSeconds}-${index}`}>
+                {t(recordingCopy.speakerTurn, {
+                  speaker: speaker ? t(recordingCopy.speakerNamed, { number: speaker }) : t(recordingCopy.speakerUnclear),
+                  start: turn.startSeconds.toFixed(2), end: turn.endSeconds.toFixed(2),
+                })}
+              </li>;
+            })}
+          </ul>
+        </div>
+      )}
       {speakerStatus && (
         <p role="status" className="mt-2 text-xs text-app-muted-foreground">
           {speakerStatus}
@@ -55,6 +91,11 @@ export function TranscriptResult({ result, baseName, partial = false }: {
       {result.speakerAttributionUnavailable && (
         <p className="mt-2 text-xs text-app-muted-foreground">
           {t(strings.diagnostics.recordingJobs.speakerAttributionUnavailable)}
+        </p>
+      )}
+      {speakerAttributionPartial && (
+        <p role="status" className="mt-2 text-xs text-app-muted-foreground">
+          {t(strings.diagnostics.recordingJobs.speakerAttributionPartial)}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

@@ -59,6 +59,10 @@ SERVER_VERSION = "0.4.0"
 MODEL_NAME = os.environ.get(
     "SPEAKER_VERIFICATION_MODEL", "speechbrain/spkrec-ecapa-voxceleb"
 )
+MODEL_REVISION = os.environ.get(
+    "SPEAKER_VERIFICATION_MODEL_REVISION",
+    "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+)
 EMBEDDING_DIM = 192
 SAMPLE_RATE = 16000
 
@@ -111,6 +115,10 @@ MAX_VERIFY_BATCH_PROFILES = 32
 # the default is the 8 kHz 2-speaker model and audio is resampled 16k<->8k.
 EXTRACTION_MODEL = os.environ.get(
     "SPEAKER_EXTRACTION_MODEL", "speechbrain/sepformer-wsj02mix"
+)
+EXTRACTION_MODEL_REVISION = os.environ.get(
+    "SPEAKER_EXTRACTION_MODEL_REVISION",
+    "3a2826343a10e2d2e8a75f79aeab5ff3a2473531",
 )
 EXTRACTION_SAMPLE_RATE = int(
     os.environ.get("SPEAKER_EXTRACTION_SAMPLE_RATE", "8000")
@@ -216,6 +224,7 @@ def _load_model():
 
     _classifier = EncoderClassifier.from_hparams(
         source=MODEL_NAME,
+        revision=MODEL_REVISION,
         savedir=str(MODEL_CACHE_DIR / "spkrec-ecapa-voxceleb"),
         run_opts={"device": DEVICE},
     )
@@ -258,6 +267,7 @@ def _load_separator():
 
     _separator = SepformerSeparation.from_hparams(
         source=EXTRACTION_MODEL,
+        revision=EXTRACTION_MODEL_REVISION,
         savedir=str(MODEL_CACHE_DIR / "sepformer-extraction"),
         run_opts={"device": DEVICE},
     )
@@ -606,6 +616,7 @@ def info() -> Dict[str, Any]:
     return {
         "backend": "speechbrain",
         "model": MODEL_NAME,
+        "model_revision": MODEL_REVISION,
         "device": DEVICE,
         "torch_version": torch.__version__,
         "cuda_available": _CUDA_AVAILABLE,
@@ -621,6 +632,7 @@ def info() -> Dict[str, Any]:
         "self_consistency_threshold": SELF_CONSISTENCY_THRESHOLD,
         "default_threshold": float(DEFAULT_VERIFY_THRESHOLD),
         "extraction_model": EXTRACTION_MODEL,
+        "extraction_model_revision": EXTRACTION_MODEL_REVISION,
         "extraction_sample_rate": EXTRACTION_SAMPLE_RATE,
         "extraction_match_threshold": EXTRACTION_MATCH_THRESHOLD,
     }

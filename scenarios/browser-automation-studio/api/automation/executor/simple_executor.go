@@ -1461,7 +1461,7 @@ func (e *SimpleExecutor) runWithRetries(ctx context.Context, req Request, sessio
 		outcome = e.normalizeOutcome(req.Plan, instruction, attempt, attemptStart, outcome, err)
 
 		if req.Recorder != nil && outcome.Failure != nil {
-			_ = req.Recorder.RecordTelemetry(ctx, req.Plan, contracts.StepTelemetry{
+			_ = req.Recorder.RecordTelemetry(ctx, req.recordingPlan(), contracts.StepTelemetry{
 				SchemaVersion:  contracts.TelemetrySchemaVersion,
 				PayloadVersion: contracts.PayloadVersion,
 				ExecutionID:    req.Plan.ExecutionID,
@@ -1690,12 +1690,19 @@ func computeDynamicTimeout(plan contracts.ExecutionPlan) time.Duration {
 	return timeout
 }
 
+func (req Request) recordingPlan() contracts.ExecutionPlan {
+	if req.rootRecordingPlan != nil {
+		return *req.rootRecordingPlan
+	}
+	return req.Plan
+}
+
 // recordOutcome owns the bounded persistence and completion-event boundary for
 // every execution shape. Cancellation stops actions, not their audit trail.
 func (e *SimpleExecutor) recordOutcome(ctx context.Context, req Request, outcome contracts.StepOutcome, execState *state.ExecutionState) error {
 	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	result, err := req.Recorder.RecordStepOutcome(persistCtx, req.Plan, outcome)
+	result, err := req.Recorder.RecordStepOutcome(persistCtx, req.recordingPlan(), outcome)
 	if err != nil {
 		return fmt.Errorf("record step outcome: %w", err)
 	}
@@ -1704,7 +1711,9 @@ func (e *SimpleExecutor) recordOutcome(ctx context.Context, req Request, outcome
 	if req.Plan.Graph != nil && len(req.Plan.Graph.Steps) > 0 {
 		totalSteps = len(req.Plan.Graph.Steps)
 	}
-	if outcome.Success {
+	// Only the parent plan can resume a root execution. Its subflow step
+	// checkpoints after the child returns and merges the store.
+	if outcome.Success && req.rootRecordingPlan == nil {
 		checkpoint := executionwriter.Checkpoint{SchemaVersion: executionwriter.CheckpointVersion, ExecutionID: req.Plan.ExecutionID, WorkflowID: req.Plan.WorkflowID, LastStepIndex: outcome.StepIndex, NodeID: outcome.NodeID, TotalSteps: totalSteps, Store: execState.GetNamespace(state.NamespaceStore)}
 		if err := req.Recorder.RecordCheckpoint(persistCtx, checkpoint); err != nil {
 			return fmt.Errorf("record execution checkpoint: %w", err)

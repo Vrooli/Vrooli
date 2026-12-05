@@ -205,6 +205,11 @@ func (o *Orchestrator) resolveRunConfig(ctx context.Context, req CreateRunReques
 	if err := o.validateToolRestriction(cfg); err != nil {
 		return nil, nil, err
 	}
+	if request := cfg.Features.InferenceCapability; request != nil {
+		if err := request.Validate(); err != nil {
+			return nil, nil, domain.NewValidationErrorWithHint("features.inferenceCapability", err.Error(), "select an exact source-scoped request; a run-bound grant is issued separately")
+		}
+	}
 	if capability := cfg.Features.BrowserCapability; capability != nil {
 		var eligibleHarnesses []string
 		if cfg.PolicySnapshot != nil {

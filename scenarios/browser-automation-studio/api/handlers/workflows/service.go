@@ -12,6 +12,7 @@ import (
 	"github.com/sirupsen/logrus"
 	aihandlers "github.com/vrooli/browser-automation-studio/handlers/ai"
 
+	agentaccess "github.com/vrooli/browser-automation-studio/automation/agentaccess"
 	contractvalues "github.com/vrooli/browser-automation-studio/automation/contracts"
 	autodriver "github.com/vrooli/browser-automation-studio/automation/driver"
 	"github.com/vrooli/browser-automation-studio/constants"
@@ -31,6 +32,30 @@ type service struct {
 }
 
 func (s *service) log() *logrus.Logger { return s.deps.Logger }
+
+func (s *service) authorizeProject(ctx context.Context, projectID string, write bool) error {
+	if !agentaccess.HasBrowserAgentCredentials(ctx) {
+		return nil
+	}
+	if s.deps.ProjectScopes == nil {
+		return errors.New("Agent Manager project-scope authorizer is unavailable")
+	}
+	if write {
+		return s.deps.ProjectScopes.AuthorizeProjectWrite(ctx, projectID)
+	}
+	return s.deps.ProjectScopes.AuthorizeProjectRead(ctx, projectID)
+}
+
+func (s *service) authorizeWorkflowProject(ctx context.Context, workflowID string, write bool) error {
+	if !agentaccess.HasBrowserAgentCredentials(ctx) {
+		return nil
+	}
+	loaded, err := s.deps.Catalog.GetWorkflowAPI(ctx, &basapi.GetWorkflowRequest{WorkflowId: workflowID})
+	if err != nil || loaded == nil || loaded.GetWorkflow() == nil || strings.TrimSpace(loaded.GetWorkflow().GetProjectId()) == "" {
+		return errors.New("workflow project is unavailable")
+	}
+	return s.authorizeProject(ctx, loaded.GetWorkflow().GetProjectId(), write)
+}
 
 func withGatewayOperationID(ctx context.Context, header http.Header) context.Context {
 	operationID := strings.TrimSpace(header.Get("X-Vrooli-Root-Operation-ID"))
@@ -71,6 +96,15 @@ func (s *service) ListWorkflows(
 	ctx context.Context,
 	req *connect.Request[basapi.ListWorkflowsRequest],
 ) (*connect.Response[basapi.ListWorkflowsResponse], error) {
+	if agentaccess.HasBrowserAgentCredentials(ctx) {
+		projectID := strings.TrimSpace(req.Msg.GetProjectId())
+		if projectID == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("agent workflow listing requires an exact project_id"))
+		}
+		if err := s.authorizeProject(ctx, projectID, false); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project read scope denied"))
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)
 	defer cancel()
 
@@ -104,6 +138,14 @@ func (s *service) GetWorkflow(
 		s.log().WithError(err).WithField("workflow_id", req.Msg.GetWorkflowId()).Error("get workflow failed")
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	if agentaccess.HasBrowserAgentCredentials(ctx) {
+		if resp == nil || resp.GetWorkflow() == nil || strings.TrimSpace(resp.GetWorkflow().GetProjectId()) == "" {
+			return nil, connect.NewError(connect.CodeNotFound, errWorkflowNotFound)
+		}
+		if err := s.authorizeProject(ctx, resp.GetWorkflow().GetProjectId(), false); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project read scope denied"))
+		}
+	}
 	return connect.NewResponse(resp), nil
 }
 
@@ -120,6 +162,9 @@ func (s *service) CreateWorkflow(
 	}
 	if strings.TrimSpace(req.Msg.GetName()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name is required"))
+	}
+	if err := s.authorizeProject(ctx, req.Msg.GetProjectId(), true); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project write scope denied"))
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)
@@ -150,6 +195,9 @@ func (s *service) UpdateWorkflow(
 ) (*connect.Response[basapi.UpdateWorkflowResponse], error) {
 	if _, err := parseWorkflowID(req.Msg.GetWorkflowId()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err := s.authorizeWorkflowProject(ctx, req.Msg.GetWorkflowId(), true); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project write scope denied"))
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)
@@ -183,6 +231,9 @@ func (s *service) DeleteWorkflow(
 ) (*connect.Response[basapi.DeleteWorkflowResponse], error) {
 	if _, err := parseWorkflowID(req.Msg.GetWorkflowId()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err := s.authorizeWorkflowProject(ctx, req.Msg.GetWorkflowId(), true); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project write scope denied"))
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)
@@ -396,6 +447,9 @@ func (s *service) ListWorkflowVersions(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if err := s.authorizeWorkflowProject(ctx, req.Msg.GetWorkflowId(), false); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project read scope denied"))
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)
 	defer cancel()
@@ -425,6 +479,9 @@ func (s *service) GetWorkflowVersion(
 	}
 	if req.Msg.GetVersion() <= 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("version must be >= 1"))
+	}
+	if err := s.authorizeWorkflowProject(ctx, req.Msg.GetWorkflowId(), false); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("BAS project read scope denied"))
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, constants.DefaultRequestTimeout)

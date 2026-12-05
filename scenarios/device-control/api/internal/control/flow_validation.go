@@ -157,9 +157,21 @@ func validateAgainstDeclarationDetailed(ctx context.Context, flow Flow, d strate
 			g.Runnable = false
 			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s uses unsupported kind %q", step.ID, step.Kind))
 		}
-		if step.Kind == "semantic-target" && decl.Capabilities[strategy.CapSemanticTree].Status != strategy.StatusAvailable {
+		if step.Kind == "semantic-target" && decl.Capabilities[strategy.CapSemanticTree].Status != strategy.StatusAvailable && (decl.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable || decl.Capabilities[strategy.CapInput].Status != strategy.StatusAvailable) {
 			g.Runnable = false
-			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s", step.ID, strategy.CapSemanticTree))
+			g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires %s or both %s and %s", step.ID, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput))
+		}
+		if step.Kind == "semantic-target" {
+			if _, ok := d.(strategy.InputActuator); !ok {
+				g.Runnable = false
+				g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires input actuation", step.ID))
+			}
+			if decl.Capabilities[strategy.CapSemanticTree].Status != strategy.StatusAvailable {
+				if _, ok := d.(strategy.Observer); !ok {
+					g.Runnable = false
+					g.Gaps = append(g.Gaps, fmt.Sprintf("step %s requires a screenshot observer for visual target resolution", step.ID))
+				}
+			}
 		}
 		if step.Kind == "observe" && decl.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable {
 			g.Runnable = false
@@ -203,6 +215,10 @@ func validateAgainstDeclarationDetailed(ctx context.Context, flow Flow, d strate
 
 func executableFlowRouteGap(step Step, adapter strategy.Strategy) string {
 	switch step.Kind {
+	case "semantic-target":
+		if _, ok := adapter.(strategy.InputActuator); !ok {
+			return "semantic target resolution requires an InputActuator"
+		}
 	case "observe", "screenshot":
 		if _, ok := adapter.(strategy.Observer); !ok {
 			return "screenshot capability is declared but the strategy has no Observer"

@@ -600,15 +600,20 @@ func TestBuildKaleTTSLiveProductRoute(t *testing.T) {
 	}
 }
 
-func TestLoadNativeSherpaEndpointFeedsSpeakerAndTTS(t *testing.T) {
+func TestLoadNativeSherpaAndSpeakerVerificationEndpointsIndependently(t *testing.T) {
 	t.Setenv("SHERPA_ONNX_URL", "")
 	t.Setenv("AUDIO_SHERPA_URL", "http://sherpa-native:8880")
+	t.Setenv("SPEAKER_VERIFICATION_URL", "http://speaker-resource:11452")
+	t.Setenv("AUDIO_SPEAKER_VERIFICATION_URL", "")
 	t.Setenv("AUDIO_TTS_BACKEND", "sherpa-onnx")
 	t.Setenv("VROOLI_VARIANT", "live")
 
 	env := bootstrap.Load()
 	if env.SherpaURL != "http://sherpa-native:8880" {
 		t.Fatalf("native sherpa endpoint was not loaded: sherpa=%q", env.SherpaURL)
+	}
+	if env.SpeakerVerificationURL != "http://speaker-resource:11452" {
+		t.Fatalf("speaker-verification resource endpoint was not loaded independently: speaker=%q", env.SpeakerVerificationURL)
 	}
 	if env.TTSBackend != "sherpa-onnx" {
 		t.Fatalf("sherpa TTS backend was not loaded: backend=%q", env.TTSBackend)

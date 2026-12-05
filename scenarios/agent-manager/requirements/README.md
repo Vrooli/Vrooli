@@ -45,6 +45,8 @@ Requirements are linked to PRD operational targets using the `prd_ref` field.
 | P1 | OT-P1-007 | Real-time Events | 1 |
 | P1 | OT-P1-008 | Run Artifacts | 1 |
 | P1 | OT-P1-009 | CLI Interface | 1 |
+| P1 | OT-P1-010 | Governed Browser and Device Runs | 1 |
+| P1 | OT-P1-011 | Configurable Surface Routes and Comparable Outcomes | 1 |
 | P2 | OT-P2-001 | Multi-phase Runs | 1 |
 | P2 | OT-P2-004 | Policy Templates | 0 |
 | P2 | OT-P2-005 | Webhook Notifications | 0 |

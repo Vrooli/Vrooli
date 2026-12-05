@@ -34,7 +34,7 @@ vi.mock("../api/client", async (importOriginal) => {
 
 const mib = 1024 * 1024;
 const size = 11 * mib;
-const slot = `audio-tools.recording-upload.v1:${size}:${"12".repeat(32)}`;
+const slot = `audio-tools.recording-upload.v1:${size}:${"12".repeat(32)}:false`;
 
 function fixtureFile(name = "recording.wav") {
   const bytes = new Uint8Array(size);
@@ -96,6 +96,28 @@ describe("staged recording uploads", () => {
     }), expect.anything());
     expect(staging.onProgress.mock.calls).toEqual([[8 * mib], [size]]);
     expect(sessionStorage.getItem(slot)).toBeNull();
+  });
+
+  it("carries the speaker diarization opt-in through staged submission", async () => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockReturnValue(upload(size, 3));
+    state.seal.mockReturnValue(upload(size, 3, true));
+    state.submit.mockReturnValue({ jobId: "speaker-job" });
+    await submitStagedRecording(fixtureFile(), "speaker-key", { ...options(), diarizeSpeakers: true });
+    expect(state.submit).toHaveBeenCalledWith(expect.objectContaining({
+      transcription: expect.objectContaining({ diarizeSpeakers: true }),
+    }), expect.anything());
+  });
+
+  it("carries the request-scoped denoise opt-in through staged submission", async () => {
+    state.begin.mockReturnValue(upload(0, 0));
+    state.append.mockReturnValue(upload(size, 3));
+    state.seal.mockReturnValue(upload(size, 3, true));
+    state.submit.mockReturnValue({ jobId: "denoise-job" });
+    await submitStagedRecording(fixtureFile(), "denoise-key", { ...options(), denoiseEnabled: true });
+    expect(state.submit).toHaveBeenCalledWith(expect.objectContaining({
+      transcription: expect.objectContaining({ denoiseEnabled: true }),
+    }), expect.anything());
   });
 
   it("never reuses a stored key when the current account cannot resolve the upload", async () => {

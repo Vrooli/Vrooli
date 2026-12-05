@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD)
 
 ## 🎯 Overview
-Purpose: Central orchestration and governance layer for running AI agents against codebases in a controlled, reviewable, and extensible way. Creates reusable patterns for safe agent execution, policy enforcement, event tracking, and approval workflows.
+Purpose: Central orchestration and governance layer for running AI agents against codebases and declared browser/device capabilities in a controlled, reviewable, and extensible way. Creates reusable patterns for safe agent execution, policy enforcement, event tracking, and approval workflows without reimplementing surface-specific control.
 
 Target users:
 - Developers requiring safe multi-agent codebase operations
@@ -42,6 +42,8 @@ Value proposition: Provides standardized, policy-driven agent execution manageme
 - [ ] OT-P1-007 | Real-time Events | Add WebSocket streaming for run events
 - [ ] OT-P1-008 | Run Artifacts | Store and manage run-related artifacts
 - [ ] OT-P1-009 | CLI Interface | Develop comprehensive command-line interface
+- [ ] OT-P1-010 | Governed Browser and Device Runs | When an Agent Manager run selects a BAS or Device Control operation, Agent Manager should preserve and revalidate the owner-issued grant, exact browser session or device identity, lease, expiry, and revocation state. The run should retain owner evidence and require an independent typed postcondition before it reports success; missing, stale, or out-of-scope authority should fail closed.
+- [ ] OT-P1-011 | Configurable Surface Routes and Comparable Outcomes | When a run selects an owner-declared browser or device route, Agent Manager should preserve the exact owner-issued operation grant and record the route, verified outcome, failure class, latency, action and inference counts, and measured usage; missing measurements should remain unknown. Run-scoped inference authority must be explicit and revocable, bound to the active run and Program Runtime binding, and constrain source, Gateway role, privacy/consent scope, expiry, and spend. Route comparisons should use frozen task cohorts and independent terminal assertions. AI Gateway retains model/provider selection, consent verification, locality enforcement, and billing; BAS and Device Control retain surface observations, actions, leases, and recovery.
 
 ### 🟢 P2 – Future / expansion
 - [ ] OT-P2-001 | Multi-phase Runs | Support sequential agent prompts
@@ -70,6 +72,8 @@ Non-goals:
 - Providing hardened security boundary
 - Replacing git branching workflows
 
+The browser/device capability boundary is owned by BAS and Device Control; AI Gateway owns inference source, privacy consent, locality, and usage; Program Runtime owns declared cross-scenario composition. Agent Manager owns outer-run selection, grants continuity, supervision, and outcome evidence. It does not implement a generic browser/device actuator or duplicate the owning loops.
+
 ## 🤝 Dependencies & Launch Plan
 Required resources:
 - workspace-sandbox scenario
@@ -77,6 +81,10 @@ Required resources:
 
 Scenario dependencies:
 - workspace-sandbox for isolation and diff management
+- browser-automation-studio for browser-owned sessions, grants, navigation, and evidence
+- device-control for device identity, capabilities, leases, actions, and evidence
+- program-runtime for declared cross-scenario composition
+- ai-gateway for provider-neutral inference routing, locality, privacy consent, and usage
 
 Operational risks:
 - Sandbox API availability

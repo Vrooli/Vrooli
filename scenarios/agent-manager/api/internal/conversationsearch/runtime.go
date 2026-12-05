@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -133,6 +134,14 @@ func verifyGenerationRecipe(metadata aisearch.GenerationMetadata) error {
 	if input.ModelID != metadata.Model || input.Dimensions != metadata.EmbeddingDimensions {
 		return errors.New("canonical embedding recipe model/dimensions disagree with generation metadata")
 	}
+	return verifyConversationInstructions(input, metadata.EmbeddingTaskPrefix)
+}
+
+func verifyConversationInstructions(input aisearch.EmbeddingRecipeInput, taskPrefix bool) error {
+	query, document := conversationTaskInstructions(input.ModelID, taskPrefix)
+	if input.QueryInstruction != query || input.DocumentInstruction != document {
+		return errors.New("canonical embedding recipe instructions disagree with the configured embedder")
+	}
 	return nil
 }
 
@@ -179,7 +188,7 @@ func tuningForGenerationRecipe(tuning aisearch.TuningConfig, metadata aisearch.G
 	return tuning
 }
 
-func engineFromGenerationRecipe(tuning aisearch.TuningConfig, deps aisearch.EngineDeps, metadata aisearch.GenerationMetadata) aisearch.TunedEngine {
+func engineFromGenerationRecipe(tuning aisearch.TuningConfig, deps aisearch.EngineDeps, metadata aisearch.GenerationMetadata) (aisearch.TunedEngine, error) {
 	tuning = tuningForGenerationRecipe(tuning, metadata)
 	deps.EmbedRole = metadata.EmbeddingRole
 	deps.EmbedModel = metadata.Model
@@ -188,7 +197,17 @@ func engineFromGenerationRecipe(tuning aisearch.TuningConfig, deps aisearch.Engi
 	engine := aisearch.NewServiceForTuning(tuning, deps)
 	engine.Spec.RecipeID = metadata.RecipeID
 	engine.Spec.RecipeCanonical = metadata.RecipeCanonical
-	return engine
+	if metadata.RecipeCanonical != "" {
+		recipe, err := aisearch.EmbeddingRecipeFromCanonical([]byte(metadata.RecipeCanonical), metadata.RecipeID)
+		if err != nil {
+			return aisearch.TunedEngine{}, err
+		}
+		engine.Embedder, err = aisearch.NewPinnedRecipeEmbedder(recipe)
+		if err != nil {
+			return aisearch.TunedEngine{}, err
+		}
+	}
+	return engine, nil
 }
 
 // EmbeddingRecipeRequest is the immutable identity required to construct a
@@ -596,7 +615,7 @@ func (r *SemanticRuntime) SemanticStatus(ctx context.Context) (uint64, string, s
 		vectorStore = r.fallbackCountStore(baseURL, apiKey, collection)
 	}
 	if vectorStore == nil {
-		healthErr := r.maintainGenerationHealth(ctx)
+		healthErr := r.semanticGenerationStatus(ctx)
 		return 0, collection, layout, model, errors.Join(ErrSemanticCoverageUnknown, configErr, healthErr)
 	}
 	// Read the cheap vector count before the generation reconciliation. A
@@ -604,7 +623,7 @@ func (r *SemanticRuntime) SemanticStatus(ctx context.Context) (uint64, string, s
 	// status budget under writer contention; it must not turn a serving 98.8%
 	// index into a reported zero.
 	count, known, probeErr := r.semanticPointCount(ctx, vectorStore)
-	healthErr := r.maintainGenerationHealth(ctx)
+	healthErr := r.semanticGenerationStatus(ctx)
 	var err error
 	switch {
 	case !known:
@@ -618,7 +637,7 @@ func (r *SemanticRuntime) SemanticStatus(ctx context.Context) (uint64, string, s
 		err = fmt.Errorf("%w: collection %s: %w", ErrSemanticCoverageUnknown, collection, cause)
 	case probeErr != nil:
 		// A later probe failed; the last observed count is still reported.
-		err = probeErr
+		err = fmt.Errorf("count semantic vectors in %s: %w", collection, probeErr)
 	case count == 0:
 		// Empty is never healthy. A generation can be structurally valid and still
 		// hold no vectors (an interrupted embed, a fresh promotion); say so instead
@@ -627,6 +646,13 @@ func (r *SemanticRuntime) SemanticStatus(ctx context.Context) (uint64, string, s
 	}
 	r.recordSemanticCoverage(ctx, count, known)
 	return count, collection, layout, model, errors.Join(configErr, err, healthErr)
+}
+
+func (r *SemanticRuntime) semanticGenerationStatus(ctx context.Context) error {
+	if err := r.maintainGenerationHealth(ctx); err != nil {
+		return fmt.Errorf("reconcile semantic generation health: %w", err)
+	}
+	return nil
 }
 
 // fallbackCountStore is a bare vector-store client on the serving alias, used
@@ -793,7 +819,7 @@ func (r *SemanticRuntime) maintainGenerationHealth(ctx context.Context) error {
 		return nil
 	}
 	r.recipeMu.RLock()
-	catalog, collection, serving := r.GenerationCatalog, r.Collection, r.servingCollection
+	catalog, collection := r.GenerationCatalog, r.Collection
 	r.recipeMu.RUnlock()
 	if catalog == nil {
 		return nil
@@ -810,10 +836,10 @@ func (r *SemanticRuntime) maintainGenerationHealth(ctx context.Context) error {
 	r.recipeMu.RUnlock()
 	// Refresh serving truth; a promotion may have happened since startup, and
 	// the alias is what settles a divergent catalog.
-	if resolved := resolveServingAliasCollection(ctx, baseURL, apiKey, collection); resolved != "" {
-		serving = resolved
+	serving := resolveServingAliasCollection(ctx, baseURL, apiKey, collection)
+	if serving != "" {
 		r.recipeMu.Lock()
-		r.servingCollection = resolved
+		r.servingCollection = serving
 		r.recipeMu.Unlock()
 	}
 	reconcileCtx, cancel := context.WithTimeout(ctx, generationReconcileTimeout)
@@ -1027,17 +1053,6 @@ func (r *SemanticRuntime) StageRecipe(ctx context.Context, generationID string, 
 		EmbedPolicySchemaVersion: recipe.PolicySchemaVersion,
 		RerankerURL:              rerankerURL, RerankerModel: rerankerModel, RerankRole: rerankRole,
 	}
-	// Check that the target role belongs to the current authoritative policy
-	// schema, while allowing its candidate model and dimensionality to differ
-	// from today's serving default. The shared engine still creates the embedder
-	// that calls resource-ollama's gateway.
-	resolved, err := aisearch.ResolveEmbeddingPolicy(ctx, recipe.Role)
-	if err != nil {
-		return GenerationMigrationRecord{}, fmt.Errorf("resolve candidate embedding role: %w", err)
-	}
-	if resolved.PolicySchemaVersion != recipe.PolicySchemaVersion {
-		return GenerationMigrationRecord{}, errors.New("requested recipe policy schema does not match the current owner policy")
-	}
 	engine := aisearch.NewServiceForTuning(tuning, deps)
 	engine.Spec.RecipeID = recipe.RecipeID
 	engine.Spec.RecipeCanonical = recipe.RecipeCanonical
@@ -1050,7 +1065,15 @@ func (r *SemanticRuntime) StageRecipe(ctx context.Context, generationID string, 
 	// Candidate recipes always read the canonical paged source. The staged
 	// projection is reserved for normal indexing transactions and can be partial.
 	binding.Source = r.Source
-	reconciler := aisearch.NewStreamingReconciler(engine.Embedder)
+	canonical, err := aisearch.EmbeddingRecipeFromCanonical([]byte(recipe.RecipeCanonical), recipe.RecipeID)
+	if err != nil {
+		return GenerationMigrationRecord{}, err
+	}
+	embedder, err := aisearch.NewPinnedRecipeEmbedder(canonical)
+	if err != nil {
+		return GenerationMigrationRecord{}, err
+	}
+	reconciler := aisearch.NewStreamingReconciler(embedder)
 	result, err := reconciler.RunFullStaged(ctx, binding, aisearch.GenerationMetadata{
 		ID: generationID, CreatedAt: time.Now().UTC(), Model: recipe.Model,
 		ChunkPolicy: recipe.ChunkPolicy, EmbeddingRole: recipe.Role,
@@ -1088,12 +1111,42 @@ func validateEmbeddingRecipe(ctx context.Context, recipe EmbeddingRecipeRequest)
 	if input.ModelID != recipe.Model || input.Dimensions != recipe.Dimensions {
 		return errors.New("canonical embedding recipe model/dimensions disagree with request fields")
 	}
+	if err := verifyConversationInstructions(input, recipe.TaskPrefix); err != nil {
+		return err
+	}
 	resolved, err := aisearch.ResolveEmbeddingPolicy(ctx, recipe.Role)
 	if err != nil {
 		return fmt.Errorf("resolve embedding role %q: %w", recipe.Role, err)
 	}
 	if resolved.PolicySchemaVersion != recipe.PolicySchemaVersion {
 		return fmt.Errorf("requested embedding recipe does not match the current role policy schema")
+	}
+	candidate, err := (ollamapolicy.Resolver{}).ResolveModel(ctx, recipe.Model)
+	if err != nil {
+		return fmt.Errorf("resolve candidate embedding model %q: %w", recipe.Model, err)
+	}
+	return verifyCandidateArtifact(candidate, input, recipe.PolicySchemaVersion)
+}
+
+func verifyCandidateArtifact(candidate ollamapolicy.ResolvedRole, input aisearch.EmbeddingRecipeInput, schemaVersion string) error {
+	identity := candidate.RuntimeIdentity
+	switch input.Projection {
+	case "", "none":
+		if candidate.EmbeddingDimensions != input.Dimensions {
+			return errors.New("canonical embedding recipe does not match the candidate model default dimensions")
+		}
+	case aisearch.OllamaDimensionsProjection:
+		if !slices.Contains(candidate.EmbeddingReducedDimensions, input.Dimensions) {
+			return errors.New("canonical embedding recipe requests an undeclared reduced dimension")
+		}
+	default:
+		return fmt.Errorf("unsupported candidate embedding projection %q", input.Projection)
+	}
+	if candidate.Model != input.ModelID ||
+		candidate.SchemaVersion != schemaVersion || identity == nil ||
+		identity.Provider != "ollama" || identity.Model != input.ModelID ||
+		identity.Digest != input.ArtifactSHA256 || identity.ArtifactRevision != input.ModelRevision {
+		return errors.New("canonical embedding recipe does not match the candidate model policy identity")
 	}
 	return nil
 }
@@ -1225,14 +1278,15 @@ func (r *SemanticRuntime) activateRecipeGeneration(ctx context.Context, generati
 	source, swapRetriever := r.Source, r.swapRetriever
 	r.recipeMu.RUnlock()
 
-	engine := aisearch.NewServiceForTuning(tuning, aisearch.EngineDeps{
+	engine, err := engineFromGenerationRecipe(tuning, aisearch.EngineDeps{
 		QdrantURL: qdrantURL, QdrantAPIKey: qdrantKey, Collection: collection,
 		EmbedRole: metadata.EmbeddingRole, EmbedModel: metadata.Model,
 		EmbedDimensions: metadata.EmbeddingDimensions, EmbedPolicySchemaVersion: metadata.PolicySchemaVersion,
 		RerankerURL: rerankerURL, RerankerModel: rerankerModel, RerankRole: rerankerRole,
-	})
-	engine.Spec.RecipeID = metadata.RecipeID
-	engine.Spec.RecipeCanonical = metadata.RecipeCanonical
+	}, metadata)
+	if err != nil {
+		return err
+	}
 	serviceOptions := engine.ServiceOptions()
 	serviceOptions.MaxLimit = maximumSearchPageSize
 	serviceOptions.DefaultLimit = defaultSearchPageSize

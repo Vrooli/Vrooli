@@ -44,11 +44,13 @@ func (m *memInvestigationSettings) Get(context.Context) (*domain.InvestigationSe
 	cp := *m.settings
 	return &cp, nil
 }
+
 func (m *memInvestigationSettings) Update(_ context.Context, s *domain.InvestigationSettings) error {
 	cp := *s
 	m.settings = &cp
 	return nil
 }
+
 func (m *memInvestigationSettings) Reset(context.Context) error {
 	m.settings = domain.DefaultInvestigationSettings()
 	return nil
@@ -176,12 +178,15 @@ func (p *partialAdmin) UpdateSkill(_ context.Context, id string, patch promptman
 	p.content[id] = *patch.Content
 	return promptmanager.PromptSkill{}, nil
 }
+
 func (p *partialAdmin) ListSkills(context.Context, string) ([]promptmanager.PromptSkill, error) {
 	return nil, nil
 }
+
 func (p *partialAdmin) GetSkill(context.Context, string) (promptmanager.PromptSkill, error) {
 	return promptmanager.PromptSkill{}, nil
 }
+
 func (p *partialAdmin) GetSkillVersions(context.Context, string) (promptmanager.PromptSkillVersions, error) {
 	return promptmanager.PromptSkillVersions{}, nil
 }

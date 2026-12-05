@@ -59,7 +59,7 @@ func TestLauncherQuotaOwner(t *testing.T) {
 		sample["observed_at"] = time.Now().UTC().Format(time.RFC3339Nano)
 		sample["session_id"] = "isolated-launcher-journey"
 		data, _ := json.Marshal(sample)
-		file, err := os.OpenFile(reader.Path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		file, err := os.OpenFile(reader.Path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
 			http.Error(w, err.Error(), 500)
 			return

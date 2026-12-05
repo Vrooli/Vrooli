@@ -40,10 +40,15 @@ func renderStartHuman(ctx cliapp.RunContext, msg *experimentv1.StartExperimentRe
 	changes := []string{
 		fmt.Sprintf("name=%q", exp.GetName()),
 		fmt.Sprintf("strategies=%s", strategyLabels(exp.GetRecipe().GetStrategies())),
+		fmt.Sprintf("cells=%s", evaluationCellLabels(exp.GetRecipe().GetCells())),
 		fmt.Sprintf("clip_ids=%s", strings.Join(exp.GetRecipe().GetClipIds(), ",")),
+		fmt.Sprintf("denoise=%t", exp.GetRecipe().GetDenoiseEnabled()),
+		fmt.Sprintf("vad_probability_thresholds=%s", vadProbabilityThresholdsLabel(exp.GetRecipe().GetVadProbabilityThresholds())),
 		fmt.Sprintf("long_form=%t", exp.GetRecipe().GetLongForm().GetEnabled()),
 		fmt.Sprintf("long_form_sweep=%s", int32sCSV(exp.GetRecipe().GetLongForm().GetSweepDurationsSeconds())),
 		fmt.Sprintf("augmentation_noise=%s", strings.Join(exp.GetRecipe().GetAugmentation().GetNoiseTypes(), ",")),
+		fmt.Sprintf("augmentation_input_gain_db=%s", float64sCSV(exp.GetRecipe().GetAugmentation().GetInputGainDb())),
+		fmt.Sprintf("augmentation_cross_noise_with_input_gain=%t", exp.GetRecipe().GetAugmentation().GetCrossNoiseWithInputGain()),
 		fmt.Sprintf("augmentation_voices=%s", strings.Join(exp.GetRecipe().GetAugmentation().GetCompetingVoiceIds(), ",")),
 		fmt.Sprintf("speaker_profile=%s", exp.GetRecipe().GetSpeaker().GetTargetProfileId()),
 		fmt.Sprintf("speaker_ablation=%t", exp.GetRecipe().GetSpeaker().GetAblationEnabled()),
@@ -60,6 +65,21 @@ func renderStartHuman(ctx cliapp.RunContext, msg *experimentv1.StartExperimentRe
 	return renderExperimentProtoMutation(ctx, msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("Started experiment %s (%s).", exp.GetId(), statusLabel(exp.GetStatus()))}, Changes: changes, NextCommand: []string{fmt.Sprintf("audio-tools experiment wait %s --json", exp.GetId()), fmt.Sprintf("audio-tools experiment report %s --json", exp.GetId())}})
 }
 
+func evaluationCellLabels(cells []*experimentv1.EvaluationCell) string {
+	if len(cells) == 0 {
+		return "none"
+	}
+	labels := make([]string, 0, len(cells))
+	for _, cell := range cells {
+		if cell == nil {
+			continue
+		}
+		lane := strings.ToLower(strings.TrimPrefix(cell.GetReplayLane().String(), "REPLAY_LANE_"))
+		labels = append(labels, fmt.Sprintf("%s/%s/%s", cell.GetEngineId(), cell.GetStrategy(), lane))
+	}
+	return strings.Join(labels, ",")
+}
+
 func buildStartRequest(ctx cliapp.OperationContext) (*experimentv1.StartExperimentRequest, error) {
 	recipe, err := loadBaseRecipe(ctx)
 	if err != nil {
@@ -67,8 +87,8 @@ func buildStartRequest(ctx cliapp.OperationContext) (*experimentv1.StartExperime
 	}
 	req := &experimentv1.StartExperimentRequest{Name: ctx.Flag("name"), Recipe: recipe}
 	steps := []func(cliapp.OperationContext, *experimentv1.StartExperimentRequest) error{
-		applySelectionFlags, applyBasicRecipeFlags, applyStrategyTuningFlags,
-		applySeedFlag, applyLongFormFlags, applyAugmentationFlags,
+		applySelectionFlags, applyExecutionCellFlags, applyBasicRecipeFlags, applyStrategyTuningFlags,
+		applySeedFlag, applyDenoiseFlag, applyVADProbabilityThresholdFlags, applyLongFormFlags, applyAugmentationFlags,
 		applySpeakerFlags, applyEstimatedSecondsFlag,
 	}
 	for _, step := range steps {
@@ -82,12 +102,97 @@ func buildStartRequest(ctx cliapp.OperationContext) (*experimentv1.StartExperime
 	return req, nil
 }
 
+func applyVADProbabilityThresholdFlags(ctx cliapp.OperationContext, req *experimentv1.StartExperimentRequest) error {
+	if value := strings.TrimSpace(ctx.Flag("vad-probability-thresholds")); value != "" {
+		thresholds, err := parseFloatCSVFlag("vad-probability-thresholds", value)
+		if err != nil {
+			return err
+		}
+		req.Recipe.VadProbabilityThresholds = thresholds
+	}
+	return nil
+}
+
+func applyDenoiseFlag(ctx cliapp.OperationContext, req *experimentv1.StartExperimentRequest) error {
+	if set, enabled, err := optionalBoolFlag(ctx, "denoise"); err != nil {
+		return err
+	} else if set {
+		req.Recipe.DenoiseEnabled = enabled
+	}
+	return nil
+}
+
 func applySelectionFlags(ctx cliapp.OperationContext, req *experimentv1.StartExperimentRequest) error {
 	if v := strings.TrimSpace(ctx.Flag("clip-ids")); v != "" {
 		req.Recipe.ClipIds = splitCSV(v)
 	}
 	if v := strings.TrimSpace(ctx.Flag("strategies")); v != "" {
 		req.Recipe.Strategies = strategiesFromFlag(v)
+		req.Recipe.Cells = nil
+	}
+	return nil
+}
+
+// applyExecutionCellFlags makes provider selection explicit for one cell. The
+// legacy --strategies path remains Whisper-oriented; it must not silently
+// stand in for an explicitly selected streaming engine.
+func applyExecutionCellFlags(ctx cliapp.OperationContext, req *experimentv1.StartExperimentRequest) error {
+	engineID := strings.TrimSpace(ctx.Flag("engine-id"))
+	strategy := strings.TrimSpace(ctx.Flag("cell-strategy"))
+	lane := strings.ToLower(strings.TrimSpace(ctx.Flag("replay-lane")))
+	repeatsRaw := strings.TrimSpace(ctx.Flag("cell-repeats"))
+	label := strings.TrimSpace(ctx.Flag("cell-label"))
+	requested := engineID != "" || strategy != "" || lane != "" || repeatsRaw != "" || label != ""
+	if !requested {
+		return nil
+	}
+	if engineID == "" {
+		return fmt.Errorf("--engine-id is required with provider-cell flags")
+	}
+	if strategy == "" {
+		return fmt.Errorf("--cell-strategy is required with --engine-id; choose batch, vad_segment, overlap_agree, or passthrough")
+	}
+	if len(req.Recipe.Cells) > 0 {
+		return fmt.Errorf("provider-cell flags cannot be combined with cells in --recipe-json/--recipe-file")
+	}
+	if len(req.Recipe.Strategies) > 0 {
+		return fmt.Errorf("provider-cell flags cannot be combined with --strategies or strategy-only recipe JSON")
+	}
+	switch strategy {
+	case "batch", "buffered_fallback", "vad_segment", "overlap_agree", "overlap", "passthrough":
+	default:
+		return fmt.Errorf("--cell-strategy %q is unsupported; choose batch, vad_segment, overlap_agree, or passthrough", strategy)
+	}
+	if lane == "" {
+		lane = "deterministic"
+	}
+	replayLane := experimentv1.ReplayLane_REPLAY_LANE_UNSPECIFIED
+	switch lane {
+	case "deterministic":
+		replayLane = experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC
+	case "realtime":
+		replayLane = experimentv1.ReplayLane_REPLAY_LANE_REALTIME
+	default:
+		return fmt.Errorf("--replay-lane must be deterministic or realtime: %q", lane)
+	}
+	repeats := int32(1)
+	if repeatsRaw != "" {
+		n, err := parseNonNegativeIntFlag("cell-repeats", repeatsRaw)
+		if err != nil {
+			return err
+		}
+		if n < 1 {
+			return fmt.Errorf("--cell-repeats must be at least 1")
+		}
+		repeats = n
+	}
+	req.Recipe.Strategies = nil
+	req.Recipe.Cells = []*experimentv1.EvaluationCell{{
+		EngineId: engineID, Strategy: strategy, ReplayLane: replayLane,
+		RepeatCount: repeats, Label: label,
+	}}
+	if req.Recipe.ReportRetentionMode == experimentv1.ReportRetentionMode_REPORT_RETENTION_MODE_UNSPECIFIED {
+		req.Recipe.ReportRetentionMode = experimentv1.ReportRetentionMode_REPORT_RETENTION_MODE_METRICS_ONLY
 	}
 	return nil
 }
@@ -212,6 +317,18 @@ func applyAugmentationFlags(ctx cliapp.OperationContext, req *experimentv1.Start
 			return err
 		}
 		a.SnrDb = values
+	}
+	if v := strings.TrimSpace(ctx.Flag("input-gain-db")); v != "" {
+		values, err := parseFloatCSVFlag("input-gain-db", v)
+		if err != nil {
+			return err
+		}
+		a.InputGainDb = values
+	}
+	if set, enabled, err := optionalBoolFlag(ctx, "cross-input-gain-with-noise"); err != nil {
+		return err
+	} else if set {
+		a.CrossNoiseWithInputGain = enabled
 	}
 	if v := strings.TrimSpace(ctx.Flag("competing-voices")); v != "" {
 		a.CompetingVoiceIds = splitCSV(v)

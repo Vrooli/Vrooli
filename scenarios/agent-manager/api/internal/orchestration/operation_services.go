@@ -156,6 +156,10 @@ type IdentityService interface {
 	VerifyIdentityToken(context.Context, string) (*IdentityVerifyResult, error)
 }
 
+type IdentityPairService interface {
+	VerifyIdentityPair(context.Context, string, string) (*IdentityPairVerifyResult, error)
+}
+
 type BrowserEvidenceService interface {
 	RecordBrowserEvidence(context.Context, uuid.UUID, eventlog.Payload) error
 }
@@ -219,6 +223,7 @@ type HandlerServices struct {
 	OrchestrationSettingsService
 	PathValidationService
 	IdentityService
+	IdentityPairService
 	BrowserEvidenceService
 	DelegationService
 	RunReportService
@@ -250,6 +255,7 @@ func NewHandlerServices(orchestrator *Orchestrator) HandlerServices {
 		OrchestrationSettingsService: orchestrator,
 		PathValidationService:        orchestrator,
 		IdentityService:              orchestrator,
+		IdentityPairService:          orchestrator,
 		BrowserEvidenceService:       orchestrator,
 		DelegationService:            orchestrator,
 		RunReportService:             orchestrator,

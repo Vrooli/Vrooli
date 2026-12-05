@@ -19,6 +19,7 @@ type RuntimeActivityReader interface {
 func WithRuntimeActivityReader(reader RuntimeActivityReader) HandlerOption {
 	return func(h *Handler) { h.runtimeActivity = reader }
 }
+
 func (h *Handler) runtimeActivityView(ctx context.Context) (*apipb.GetRuntimeActivityResponse, error) {
 	if h == nil || h.runtimeActivity == nil {
 		return nil, errors.New("physical runtime activity observer unavailable")
@@ -30,6 +31,7 @@ func (h *Handler) runtimeActivityView(ctx context.Context) (*apipb.GetRuntimeAct
 	}
 	return response, nil
 }
+
 func (h *Handler) GetRuntimeActivity(w http.ResponseWriter, r *http.Request) {
 	response, err := h.runtimeActivityView(r.Context())
 	if err != nil {
@@ -38,6 +40,7 @@ func (h *Handler) GetRuntimeActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	writeProtoJSON(w, http.StatusOK, response)
 }
+
 func (h *AgentManagerConnectHandler) GetRuntimeActivity(ctx context.Context, _ *connect.Request[apipb.GetRuntimeActivityRequest]) (*connect.Response[apipb.GetRuntimeActivityResponse], error) {
 	response, err := h.h.runtimeActivityView(ctx)
 	if err != nil {

@@ -247,8 +247,10 @@ func TestWorkflowExecutionAdmissionWaitsForWALWriter(t *testing.T) {
 				Status: domain.WorkflowExecutionRunning, CurrentNodeID: "start", Input: json.RawMessage(`{}`),
 				EdgeTraversals: map[string]int{}, Version: 1, IdempotencyKey: test.name, CreatedAt: now, UpdatedAt: now,
 			}
-			initial := &domain.WorkflowJournalEntry{ID: uuid.New(), ExecutionID: execution.ID, Sequence: 1,
-				Kind: domain.WorkflowJournalInput, Payload: execution.Input, CreatedAt: now}
+			initial := &domain.WorkflowJournalEntry{
+				ID: uuid.New(), ExecutionID: execution.ID, Sequence: 1,
+				Kind: domain.WorkflowJournalInput, Payload: execution.Input, CreatedAt: now,
+			}
 
 			writer, err := db.BeginTxx(ctx, nil)
 			if err != nil {

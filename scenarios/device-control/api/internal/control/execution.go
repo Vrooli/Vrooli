@@ -423,6 +423,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		return err
 	}
 	dispatch := func(stepctx context.Context, event strategy.Actuation) error {
+		if err := authorizeAgentRunOperation(stepctx); err != nil {
+			return err
+		}
 		if activeOutcome == nil {
 			activeOutcome = ptrOperationOutcome(executiondomain.NewOperationOutcome(event.Action))
 		}
@@ -477,6 +480,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		executeAttempt := func() error {
 			stepErr = nil
 			redactionVerified = false
+			if err := authorizeAgentRunOperation(stepctx); err != nil {
+				return err
+			}
 			if requiresVisibleSurface(step.Kind) {
 				if stateReader, stateOK := strat.(strategy.StateReader); stateOK {
 					state, stateErr := stateReader.ReadState(stepctx)
@@ -575,6 +581,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					observer, observerOK := strat.(strategy.Observer)
 					if !observerOK {
 						stepErr = &strategy.UnsupportedCapabilityError{Capability: strategy.CapScreenshot, Operation: "observe"}
+						break
+					}
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr != nil {
 						break
 					}
 					captureStartedAt := time.Now().UTC()
@@ -693,7 +702,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					if value, ok := step.Arguments["name"].(string); ok && value != "" {
 						name = value
 					}
-					_, stepErr = property.GetProperty(stepctx, name)
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr == nil {
+						_, stepErr = property.GetProperty(stepctx, name)
+					}
 				case "property-set":
 					property, ok := strat.(strategy.PropertyActuator)
 					if !ok {
@@ -708,9 +719,15 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					if !valueOK {
 						value = step.Target
 					}
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr != nil {
+						break
+					}
 					oldValue, oldErr := property.GetProperty(stepctx, name)
 					if oldErr != nil {
 						stepErr = oldErr
+						break
+					}
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr != nil {
 						break
 					}
 					stepErr = property.SetProperty(stepctx, strategy.PropertySet{Name: name, Value: value, CausationID: stepCausationID})
@@ -764,14 +781,16 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					} else if step.Target != "" {
 						value = step.Target
 					}
-					stepErr = media.ControlMedia(stepctx, strategy.MediaCommand{Action: action, Value: value, CausationID: stepCausationID})
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr == nil {
+						stepErr = media.ControlMedia(stepctx, strategy.MediaCommand{Action: action, Value: value, CausationID: stepCausationID})
+					}
 					if stepErr == nil {
 						s.EmitStateChange(strategy.StateChangeEvent{DeviceID: deviceID, Transport: flow.Transport, Attribute: "media." + action, NewValue: value, CausationID: stepCausationID, StateClass: strategy.EventBearing})
 					}
 				case "semantic-target":
-					semantic, ok := strat.(strategy.SemanticResolver)
-					if !ok {
-						stepErr = fmt.Errorf("strategy does not implement deterministic semantic resolution")
+					semantic, hasSemanticResolver := strat.(strategy.SemanticResolver)
+					if _, canActuate := strat.(strategy.InputActuator); !canActuate {
+						stepErr = fmt.Errorf("strategy does not implement input actuation for semantic target")
 						break
 					}
 					if snapshotResolver, ok := strat.(semanticSnapshotTargetResolver); ok {
@@ -781,6 +800,10 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						semanticObservationUS := int64(0)
 						if !available {
 							if semanticObserver, observes := strat.(strategy.SemanticObserver); observes {
+								if observeErr := authorizeAgentRunOperation(stepctx); observeErr != nil {
+									stepErr = observeErr
+									break
+								}
 								observationStarted := time.Now()
 								observed, observeErr := semanticObserver.ObserveSemantics(stepctx)
 								observationDuration := time.Since(observationStarted)
@@ -815,16 +838,29 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						stepErr = &strategy.UnsupportedCapabilityError{Capability: strategy.CapScreenshot, Operation: "semantic-target"}
 						break
 					}
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr != nil {
+						break
+					}
 					frame, observeErr := observer.Observe(stepctx)
 					if observeErr != nil {
 						stepErr = observeErr
 						break
 					}
-					resolver := internalflows.NewResolverWithAnchors(nil, s.anchors)
+					if stepErr = authorizeAgentRunOperation(stepctx); stepErr != nil {
+						break
+					}
+					s.mu.Lock()
+					visualInferenceRunner := s.visualInferenceRunner
+					s.mu.Unlock()
+					resolver := internalflows.NewResolverWithAnchors(visualInferenceRunner, s.anchors)
 					resolved, resolveErr := resolver.Resolve(stepctx, internalflows.Request{
-						Target: step.Target,
-						Frame:  internalflows.Frame{Bytes: frame.Bytes, MediaType: frame.MediaType, Width: frame.Width, Height: frame.Height, OriginalWidth: frame.Width, OriginalHeight: frame.Height},
+						Target:  step.Target,
+						Frame:   internalflows.Frame{Bytes: frame.Bytes, MediaType: frame.MediaType, Width: frame.Width, Height: frame.Height, OriginalWidth: frame.Width, OriginalHeight: frame.Height},
+						Anchors: s.anchors,
 						Semantic: func(ctx context.Context, target string) (internalflows.SemanticMatch, error) {
+							if !hasSemanticResolver {
+								return internalflows.SemanticMatch{}, fmt.Errorf("semantic target lookup unavailable")
+							}
 							match, err := semantic.ResolveSemantic(ctx, target)
 							return internalflows.SemanticMatch{Bounds: match.Bounds, Confidence: match.Confidence}, err
 						},
@@ -1099,7 +1135,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Package: packageName, Permission: permission, Value: value})
 					managedReadback, _ := step.Arguments["outcome_managed_by_agent"].(bool)
 					if !managedReadback && len(step.Postconditions) == 0 && (step.Kind == "install" || step.Kind == "launch" || step.Kind == "home-set") {
-						stepErr = verifyLifecycleFlowOutcome(stepctx, strat, step.Kind, packageName, activeOutcome, stepErr)
+						if stepErr = authorizeAgentRunOperation(stepctx); stepErr == nil {
+							stepErr = verifyLifecycleFlowOutcome(stepctx, strat, step.Kind, packageName, activeOutcome, stepErr)
+						}
 					}
 				case "install-artifact":
 					chapter.ArtifactInstall, stepErr = s.installVerifiedAndroidArtifact(stepctx, deviceID, sess, strat, step)
@@ -1111,6 +1149,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 						chapter.Message = fmt.Sprintf("installed and verified %s version %s from %s", proof.PackageName, proof.VersionName, proof.ImmutableRef)
 					}
 				}
+			}
+			if stepErr == nil {
+				stepErr = authorizeAgentRunOperation(stepctx)
 			}
 			if stepErr == nil {
 				for _, condition := range step.Postconditions {

@@ -16,6 +16,7 @@ export { voiceProtobufEvent } from "./voiceProtobufEvent";
 export * from "./pcmVoiceStreamProvider";
 export * from "./useVoiceCore";
 export * from "./voice/types";
+export { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./voice/audioConstraints";
 export { UnaryWhisperProvider } from "./voice/unaryWhisperProvider";
 export * from "./voice/activity";
 export * from "./voice/audioUtils";

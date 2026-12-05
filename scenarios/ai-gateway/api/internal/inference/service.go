@@ -479,7 +479,7 @@ func (s *Service) decide(ctx context.Context, request DecisionRequest) *inferenc
 }
 
 func (s *Service) decideValidated(ctx context.Context, request DecisionRequest) *inferencev1.DecideResponse {
-	if refusal := s.refuseDecision(request); refusal != nil {
+	if refusal := s.refuseDecision(ctx, request); refusal != nil {
 		return refusal
 	}
 	return s.decisions().DecideBatch(ctx, []DecisionItem{{Ctx: ctx, Request: request}}, s.run)[0]
@@ -487,9 +487,24 @@ func (s *Service) decideValidated(ctx context.Context, request DecisionRequest) 
 
 // refuseDecision answers a request that must not reach the walk, or returns
 // nil when the request may be walked.
-func (s *Service) refuseDecision(request DecisionRequest) *inferencev1.DecideResponse {
+func (s *Service) refuseDecision(ctx context.Context, request DecisionRequest) *inferencev1.DecideResponse {
 	if strings.TrimSpace(request.Role) == "" {
 		return decideError(&inferencev1.DecideResponse{Usage: &inferencev1.Usage{}}, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, "role is required", "role")
+	}
+	source := strings.ToLower(strings.TrimSpace(providers.Source(ctx)))
+	switch source {
+	case "", "local", "own-key":
+	case "vrooli-credits":
+		// A root operation ID is correlation, not billing authority. LPBS
+		// currently issues credit reservations and signed caller assertions for
+		// Run, but has no equivalent admission path for Decide. Refuse before
+		// route selection so a typed metered fallback cannot consume credits
+		// without an owner-bound reservation and method-scoped assertion.
+		return decideError(&inferencev1.DecideResponse{Usage: &inferencev1.Usage{}}, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE,
+			"Vrooli-credit Decide has no supported LPBS admission and assertion path; no inference was dispatched", "source")
+	default:
+		return decideError(&inferencev1.DecideResponse{Usage: &inferencev1.Usage{}}, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST,
+			"unsupported AI source", "source")
 	}
 	if strings.HasPrefix(strings.TrimSpace(request.Role), "browser.") {
 		// DecideRequest currently has no Gateway-verified AM/BAS browser binding.
@@ -519,6 +534,17 @@ func (s *Service) decisions() DecisionRepository {
 // alone while a bad question set fails the batch once.
 func (s *Service) DecideBatch(ctx context.Context, template DecisionRequest, items []DecisionRequest) *inferencev1.DecideBatchResponse {
 	response := &inferencev1.DecideBatchResponse{Usage: &inferencev1.Usage{}}
+	if strings.EqualFold(strings.TrimSpace(providers.Source(ctx)), "vrooli-credits") {
+		response.Results = make([]*inferencev1.DecideResponse, len(items))
+		for index := range response.Results {
+			response.Results[index] = decideError(&inferencev1.DecideResponse{Usage: &inferencev1.Usage{}},
+				inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE,
+				"Vrooli-credit decision batches require a per-item billing and recovery identity; no inference was dispatched", "items.root_operation_id")
+			addUsage(response.Usage, response.Results[index].GetUsage())
+		}
+		finalizeUsage(response.Usage)
+		return response
+	}
 	if err := validatePrivacyProvenance(template.PrivacyProvenance); err != nil {
 		response.Results = []*inferencev1.DecideResponse{decideError(&inferencev1.DecideResponse{Usage: &inferencev1.Usage{}}, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_INVALID_REQUEST, err.Error(), "privacy_provenance")}
 		return response
@@ -551,7 +577,7 @@ func (s *Service) DecideBatch(ctx context.Context, template DecisionRequest, ite
 		request.State, request.StateJSON = item.State, item.StateJSON
 		itemCtx, finish := s.beginRoute(ctx, decideRoute(request))
 		finishes[index] = finish
-		if refusal := s.refuseDecision(request); refusal != nil {
+		if refusal := s.refuseDecision(ctx, request); refusal != nil {
 			results[index] = refusal
 			continue
 		}

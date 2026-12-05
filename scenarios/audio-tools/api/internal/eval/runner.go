@@ -3,19 +3,24 @@
 package eval
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/audioformat"
 	"audio-tools/internal/protoint"
 	trustfloor "audio-tools/internal/qualification"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/diarization"
 	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/segmenter"
+	"audio-tools/internal/stt/strategy"
 
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/eval"
 	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
@@ -29,6 +34,10 @@ type RunnerDeps struct {
 	NewProvider          func() sttchain.Provider
 	NewProviderForEngine func(string) sttchain.Provider
 	Defaults             stt.StreamConfig
+	Diarization          diarization.Client
+	// SpeechActivityURL is the optional local neural VAD endpoint injected at
+	// composition. Empty preserves the energy-only fallback for every replay.
+	SpeechActivityURL    string
 	NewSpeakerIsolation  func() egress.SpeakerIsolation
 	NewSpeakerExtraction func() ingress.TargetExtractor
 	// Snapshot factories are used by experiment-condition runners. They keep
@@ -71,6 +80,7 @@ func RunReportWithOptions(ctx context.Context, deps RunnerDeps, clipIDs []string
 }
 
 func RunReportForClipsWithOptions(ctx context.Context, deps RunnerDeps, clips []Clip, strategies []*evalv1.EvalStrategy, realtimeRepeats, chunkMs int32, opts EvalOptions) (EvalReport, error) {
+	deps.Defaults.DenoiseEnabled = opts.DenoiseEnabled
 	h := reportRunner{deps: deps}
 	if h.deps.NewProvider == nil {
 		return EvalReport{}, errEvalNoProvider
@@ -78,15 +88,17 @@ func RunReportForClipsWithOptions(ctx context.Context, deps RunnerDeps, clips []
 	if len(clips) == 0 {
 		return EvalReport{}, errEvalEmptyCorpus
 	}
-	specs, err := h.buildSpecs(strategies)
+	specs, err := h.buildSpecs(strategies, opts.VADProbabilityThresholds)
 	if err != nil {
 		return EvalReport{}, fmt.Errorf("%w: %v", errEvalInvalidRequest, err)
 	}
+	clips = h.prepareDiarization(ctx, clips)
 	opts.ChunkMs, opts.QualityPass, opts.RealtimeRepeats = int(chunkMs), true, int(realtimeRepeats)
 	return RunReport(ctx, clips, specs, opts), nil
 }
 
 func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells []*experimentv1.EvaluationCell, chunkMs int32, opts EvalOptions) (EvalReport, error) {
+	deps.Defaults.DenoiseEnabled = opts.DenoiseEnabled
 	h := reportRunner{deps: deps}
 	if len(clips) == 0 {
 		return EvalReport{}, errEvalEmptyCorpus
@@ -94,15 +106,24 @@ func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells
 	if len(cells) == 0 {
 		return EvalReport{}, fmt.Errorf("%w: no evaluation cells", errEvalInvalidRequest)
 	}
-	reports := make([]EvalReport, 0, len(cells))
+	cellSpecs := make([][]StrategySpec, len(cells))
 	for i, cell := range cells {
 		if err := validateExecutableCell(cell); err != nil {
 			return EvalReport{}, fmt.Errorf("%w: cells[%d]: %v", errEvalInvalidRequest, i, err)
 		}
-		specs, err := h.buildCellSpecs([]*experimentv1.EvaluationCell{cell})
+		if opts.DenoiseEnabled && (cell.GetStrategy() == "batch" || cell.GetStrategy() == "buffered_fallback" || cell.GetStrategy() == "passthrough") {
+			return EvalReport{}, fmt.Errorf("%w: cells[%d] strategy %q does not run the FFT ingress denoiser; choose vad_segment or overlap_agree", errEvalInvalidRequest, i, cell.GetStrategy())
+		}
+		specs, err := h.buildCellSpecs([]*experimentv1.EvaluationCell{cell}, opts.VADProbabilityThresholds)
 		if err != nil {
 			return EvalReport{}, fmt.Errorf("%w: %v", errEvalInvalidRequest, err)
 		}
+		cellSpecs[i] = specs
+	}
+	clips = h.prepareDiarization(ctx, clips)
+	reports := make([]EvalReport, 0, len(cells))
+	for i, cell := range cells {
+		specs := cellSpecs[i]
 		cellOpts := opts
 		cellOpts.ChunkMs, cellOpts.QualityPass, cellOpts.RealtimeRepeats = int(chunkMs), true, 0
 		switch cell.GetReplayLane() {
@@ -149,6 +170,49 @@ func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells
 	report := CombineReports(reports...)
 	report.PromotionVerdicts = PromotionVerdicts(report)
 	return report, nil
+}
+
+func (h reportRunner) prepareDiarization(ctx context.Context, clips []Clip) []Clip {
+	for i := range clips {
+		clip := &clips[i]
+		if !hasSpeakerReference(clip.TimedReference) || clip.AttributionReviewSkipReason != "" || !clip.AttributionReviewValid {
+			continue
+		}
+		if h.deps.Diarization == nil {
+			clip.DiarizationSkipReason = "speaker_diarization_not_configured"
+			continue
+		}
+		if clip.SampleRate != audioformat.CanonicalSampleRate || len(clip.PCM)%audioformat.CanonicalBytesPerSample != 0 || !isCanonicalPCMFormat(clip.Format) {
+			clip.DiarizationSkipReason = "speaker_diarization_requires_canonical_pcm"
+			continue
+		}
+		wav := audioformat.WAVFromCanonicalPCM(clip.PCM)
+		turns, err := h.deps.Diarization.Diarize(ctx, bytes.NewReader(wav), "reference.wav")
+		if err != nil {
+			clip.DiarizationSkipReason = "speaker_diarization_unavailable"
+			continue
+		}
+		clip.DiarizationAttempted = true
+		clip.DiarizationTurns = make([]DiarizationTurn, 0, len(turns))
+		for _, turn := range turns {
+			if turn.Speaker < 1 || turn.Speaker > maxDiarizationHypothesisSpeakers {
+				continue
+			}
+			clip.DiarizationTurns = append(clip.DiarizationTurns, DiarizationTurn{
+				SpeakerID: fmt.Sprintf("speaker_%d", turn.Speaker), Start: turn.Start, End: turn.End,
+			})
+		}
+	}
+	return clips
+}
+
+func isCanonicalPCMFormat(format string) bool {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "pcm_s16le", "s16le", "pcm":
+		return true
+	default:
+		return false
+	}
 }
 
 func RunReportCellsWithOptions(ctx context.Context, deps RunnerDeps, clipIDs []string, cells []*experimentv1.EvaluationCell, chunkMs int32, opts EvalOptions) (EvalReport, error) {
@@ -209,7 +273,7 @@ func validateExecutableCell(cell *experimentv1.EvaluationCell) error {
 
 var defaultStrategyKinds = []string{"batch", "vad_segment", "overlap_agree"}
 
-func (h reportRunner) buildSpecs(requested []*evalv1.EvalStrategy) ([]StrategySpec, error) {
+func (h reportRunner) buildSpecs(requested []*evalv1.EvalStrategy, thresholds []float64) ([]StrategySpec, error) {
 	type cfg struct {
 		kind, label                string
 		stall, win, runs, max, vad int
@@ -235,15 +299,29 @@ func (h reportRunner) buildSpecs(requested []*evalv1.EvalStrategy) ([]StrategySp
 		if label == "" {
 			label = wanted.kind
 		}
-		switch wanted.kind {
-		case "batch", "buffered", "buffered_fallback":
-			specs = append(specs, h.spec(sttchain.StrategyBuffered, label, stt.PreferenceAuto, true, legacyEngineID, StreamConfigAdjust{}))
-		case "vad_segment", "vad":
-			specs = append(specs, h.spec(sttchain.StrategyVADSegment, label, stt.PreferenceVAD, false, legacyEngineID, StreamConfigAdjust{VADSilenceMs: wanted.vad}))
-		case "overlap_agree", "overlap":
-			specs = append(specs, h.spec(sttchain.StrategyOverlapAgree, label, stt.PreferenceOverlap, false, legacyEngineID, StreamConfigAdjust{OverlapMaxStallRejects: wanted.stall, OverlapWindowMs: wanted.win, OverlapCommitRuns: wanted.runs, OverlapMaxWindowMs: wanted.max}))
-		default:
-			return nil, fmt.Errorf("unknown strategy kind %q (want batch|vad_segment|overlap_agree)", wanted.kind)
+		variants := thresholdVariants(wanted.kind, thresholds)
+		for _, variant := range variants {
+			variantLabel := label
+			adjust := StreamConfigAdjust{VADSilenceMs: wanted.vad, OverlapMaxStallRejects: wanted.stall, OverlapWindowMs: wanted.win, OverlapCommitRuns: wanted.runs, OverlapMaxWindowMs: wanted.max}
+			if variant.set {
+				variantLabel = thresholdLabel(label, variant.value)
+				adjust.VADProbabilityThreshold, adjust.VADProbabilityThresholdSet = variant.value, true
+			} else if variant.isDefault {
+				variantLabel = fmt.Sprintf("%s [neural VAD threshold default (%s)]", label, strconv.FormatFloat(variant.value, 'g', -1, 64))
+			}
+			switch wanted.kind {
+			case "batch", "buffered", "buffered_fallback":
+				if h.deps.Defaults.DenoiseEnabled {
+					return nil, fmt.Errorf("strategy %q does not run the FFT ingress denoiser; choose vad_segment or overlap_agree", wanted.kind)
+				}
+				specs = append(specs, h.spec(sttchain.StrategyBuffered, variantLabel, stt.PreferenceAuto, true, legacyEngineID, adjust))
+			case "vad_segment", "vad":
+				specs = append(specs, h.spec(sttchain.StrategyVADSegment, variantLabel, stt.PreferenceVAD, false, legacyEngineID, adjust))
+			case "overlap_agree", "overlap":
+				specs = append(specs, h.spec(sttchain.StrategyOverlapAgree, variantLabel, stt.PreferenceOverlap, false, legacyEngineID, adjust))
+			default:
+				return nil, fmt.Errorf("unknown strategy kind %q (want batch|vad_segment|overlap_agree)", wanted.kind)
+			}
 		}
 	}
 	for i := range specs {
@@ -266,7 +344,11 @@ func (h reportRunner) legacyModelID(engineID string) string {
 	return provider.Model()
 }
 
-type StreamConfigAdjust struct{ VADSilenceMs, OverlapMaxStallRejects, OverlapWindowMs, OverlapCommitRuns, OverlapMaxWindowMs int }
+type StreamConfigAdjust struct {
+	VADSilenceMs, OverlapMaxStallRejects, OverlapWindowMs, OverlapCommitRuns, OverlapMaxWindowMs int
+	VADProbabilityThreshold                                                                      float64
+	VADProbabilityThresholdSet                                                                   bool
+}
 
 func (h reportRunner) spec(kind sttchain.StrategyKind, label string, preference stt.StrategyPreference, batch bool, engineID string, adjust StreamConfigAdjust) StrategySpec {
 	cfg := h.streamConfigForEngine(preference, engineID)
@@ -284,6 +366,10 @@ func (h reportRunner) spec(kind sttchain.StrategyKind, label string, preference 
 	}
 	if adjust.OverlapMaxWindowMs > 0 {
 		cfg.OverlapMaxWindowMs = adjust.OverlapMaxWindowMs
+	}
+	if adjust.VADProbabilityThresholdSet {
+		cfg.NeuralVADProbabilityThreshold = adjust.VADProbabilityThreshold
+		cfg.NeuralVADProbabilityThresholdSet = true
 	}
 	return StrategySpec{Kind: kind, Label: label, EngineID: engineID, BuildSession: func(clip Clip) (Session, *MeteredProvider) {
 		meter := h.newMeterForEngine(clip, engineID)
@@ -340,7 +426,9 @@ func (h reportRunner) segmenterSession(meter *MeteredProvider, cfg stt.StreamCon
 		engineID = evalEngineID
 	}
 	chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{engineID: meter}})
-	deps := segmenter.Deps{Chain: chain, Selector: stt.NewSelector(providerBatchExecutor{provider: meter})}
+	selector := stt.NewSelector(providerBatchExecutor{provider: meter})
+	selector.SpeechActivityURL = h.deps.SpeechActivityURL
+	deps := segmenter.Deps{Chain: chain, Selector: selector}
 	if h.deps.NewSpeakerIsolation != nil {
 		deps.SpeakerIsolation = h.deps.NewSpeakerIsolation()
 	}
@@ -361,7 +449,7 @@ func (h reportRunner) segmenterSession(meter *MeteredProvider, cfg stt.StreamCon
 	}
 }
 
-func (h reportRunner) buildCellSpecs(cells []*experimentv1.EvaluationCell) ([]StrategySpec, error) {
+func (h reportRunner) buildCellSpecs(cells []*experimentv1.EvaluationCell, thresholds []float64) ([]StrategySpec, error) {
 	if len(cells) == 0 {
 		return nil, fmt.Errorf("no evaluation cells")
 	}
@@ -386,22 +474,63 @@ func (h reportRunner) buildCellSpecs(cells []*experimentv1.EvaluationCell) ([]St
 		if label == "" {
 			label = engineID + ":" + cell.GetStrategy()
 		}
-		cfg := h.streamConfigForEngine(preference, engineID)
-		spec := h.spec(kind, label, preference, batch, engineID, StreamConfigAdjust{})
-		spec.ModelID, spec.PolicyProfile, spec.ReplayLane, spec.FaultProfile, spec.CellID = provider.Model(), cell.GetPolicyProfile(), evaluationReplayLaneName(cell.GetReplayLane()), cell.GetFaultProfile(), engineID+"/"+cell.GetStrategy()+"/"+evaluationReplayLaneName(cell.GetReplayLane())
-		spec.BuildSession = func(clip Clip) (Session, *MeteredProvider) {
-			meter := h.newMeterForEngine(clip, engineID)
-			if meter == nil {
-				return nil, nil
+		for _, variant := range thresholdVariants(cell.GetStrategy(), thresholds) {
+			variantLabel := label
+			adjust := StreamConfigAdjust{}
+			if variant.set {
+				variantLabel = thresholdLabel(label, variant.value)
+				adjust.VADProbabilityThreshold, adjust.VADProbabilityThresholdSet = variant.value, true
+			} else if variant.isDefault {
+				variantLabel = fmt.Sprintf("%s [neural VAD threshold default (%s)]", label, strconv.FormatFloat(variant.value, 'g', -1, 64))
 			}
-			if batch {
-				return batchSession(meter, clip.Format), meter
+			cfg := h.streamConfigForEngine(preference, engineID)
+			if adjust.VADProbabilityThresholdSet {
+				cfg.NeuralVADProbabilityThreshold = adjust.VADProbabilityThreshold
+				cfg.NeuralVADProbabilityThresholdSet = true
 			}
-			return h.segmenterSession(meter, cfg, clip, engineID), meter
+			spec := h.spec(kind, variantLabel, preference, batch, engineID, adjust)
+			spec.ModelID, spec.PolicyProfile, spec.ReplayLane, spec.FaultProfile, spec.CellID = provider.Model(), cell.GetPolicyProfile(), evaluationReplayLaneName(cell.GetReplayLane()), cell.GetFaultProfile(), engineID+"/"+cell.GetStrategy()+"/"+evaluationReplayLaneName(cell.GetReplayLane())
+			if variant.set {
+				spec.CellID += "/vad-threshold:" + strconv.FormatFloat(variant.value, 'g', -1, 64)
+			}
+			spec.BuildSession = func(clip Clip) (Session, *MeteredProvider) {
+				meter := h.newMeterForEngine(clip, engineID)
+				if meter == nil {
+					return nil, nil
+				}
+				if batch {
+					return batchSession(meter, clip.Format), meter
+				}
+				return h.segmenterSession(meter, cfg, clip, engineID), meter
+			}
+			specs = append(specs, spec)
 		}
-		specs = append(specs, spec)
 	}
 	return specs, nil
+}
+
+type probabilityThresholdVariant struct {
+	value     float64
+	set       bool
+	isDefault bool
+}
+
+func thresholdVariants(strategyKind string, thresholds []float64) []probabilityThresholdVariant {
+	if strategyKind != "vad_segment" && strategyKind != "vad" && strategyKind != "overlap_agree" && strategyKind != "overlap" {
+		return []probabilityThresholdVariant{{}}
+	}
+	if len(thresholds) == 0 {
+		return []probabilityThresholdVariant{{value: strategy.DefaultSpeechActivityThreshold, isDefault: true}}
+	}
+	variants := make([]probabilityThresholdVariant, 0, len(thresholds))
+	for _, threshold := range thresholds {
+		variants = append(variants, probabilityThresholdVariant{value: threshold, set: true})
+	}
+	return variants
+}
+
+func thresholdLabel(label string, threshold float64) string {
+	return fmt.Sprintf("%s [neural VAD threshold %s]", label, strconv.FormatFloat(threshold, 'g', -1, 64))
 }
 
 func evaluationReplayLaneName(lane experimentv1.ReplayLane) string {

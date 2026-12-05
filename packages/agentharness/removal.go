@@ -160,11 +160,17 @@ func (ctx RemovalContext) EvaluateRemoval(targets []RemovalTarget) Decision {
 	}
 	worst := verdicts[0]
 	for _, verdict := range verdicts[1:] {
-		if actionRank(verdict.action) > actionRank(worst.action) {
+		if actionRank(verdict.action) > actionRank(worst.action) ||
+			(verdict.action == ActionDeny && worst.action == ActionDeny &&
+				((verdict.zone == "unresolved" && !hardFloorZones[worst.zone]) ||
+					(hardFloorZones[verdict.zone] && worst.zone == "unresolved"))) {
 			worst = verdict
 		}
 	}
 	decision.Action, decision.Reason = worst.action, worst.reason
+	if worst.zone == "unresolved" {
+		decision.EvaluatorID = floorCheckPrefix + floorName("REMOVAL_UNRESOLVED")
+	}
 	if worst.action != ActionAllow {
 		decision.Reason += approvalClause(ctx.ApprovalCommand, verdicts)
 	}
@@ -231,8 +237,8 @@ func (ctx RemovalContext) zones() *removalZones {
 func (z *removalZones) classify(target RemovalTarget) removalVerdict {
 	verdict := removalVerdict{target: target, source: floorSource}
 	if target.Unresolved != "" {
-		verdict.action, verdict.zone = ActionAsk, "unresolved"
-		verdict.reason = fmt.Sprintf("cannot tell what %q deletes: %s", target.Raw, target.Unresolved)
+		verdict.action, verdict.zone = ActionDeny, "unresolved"
+		verdict.reason = fmt.Sprintf("cannot tell what %q deletes: %s. Identify the exact targets in a separate read-only step, then re-evaluate the operation using those exact paths", target.Raw, target.Unresolved)
 		return verdict
 	}
 	path := z.targetPath(target)
@@ -426,6 +432,10 @@ func approvalClause(command string, verdicts []removalVerdict) string {
 	var args strings.Builder
 	seen := map[string]bool{}
 	for _, verdict := range verdicts {
+		if verdict.target.Unresolved != "" {
+			// A grant for a subset cannot review the whole operation.
+			return ""
+		}
 		if verdict.action == ActionAllow || verdict.path == "" || hardFloorZones[verdict.zone] || seen[verdict.path] {
 			continue
 		}

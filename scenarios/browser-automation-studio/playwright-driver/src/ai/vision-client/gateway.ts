@@ -40,6 +40,11 @@ export interface AIGatewayVisionClientConfig {
   privacyConsentGrant?: string;
   /** Server-resolved BAS/AM binding for an active browser run. */
   browserSession?: BrowserInferenceSessionBinding;
+  maxSpendMicros?: number;
+  agentManagerIdentityToken?: string;
+  agentOperationToken?: string;
+  programRuntimeSessionID?: string;
+  programRuntimeProgramID?: string;
 }
 
 export interface BrowserInferenceSessionBinding {
@@ -106,6 +111,7 @@ interface GatewayRunRequest {
   privacyProvenance: string;
   rootOperationId: string;
   browserSession?: BrowserInferenceSessionBinding;
+  spendLimit?: { maxCostMicros: string; fundingRoute: 'byok' };
 }
 
 function routeSpec(profile: GatewayProfile): VisionModelSpec {
@@ -266,20 +272,18 @@ function buildTurns(request: VisionAnalysisRequest): GatewayTurn[] {
       role: message.role === 'assistant' ? 'assistant' : 'user',
       text: messageText(message),
     };
-    if (message.role === 'user' && message.screenshot) {
+    if (request.includeHistoryImages !== false && message.role === 'user' && message.screenshot) {
       turn.attachments = [imageAttachment(message.screenshot)];
     }
     turns.push(turn);
   }
 
-  // The current frame is always attached to the current user turn. This is
-  // deliberately separate from the history so callers can retain prior
-  // frames without flattening the ordered turn contract.
-  turns.push({
+  const currentTurn: GatewayTurn = {
     role: 'user',
     text: `Goal: ${request.goal}\nCurrent URL: ${request.currentUrl}`,
-    attachments: [imageAttachment(request.screenshot)],
-  });
+  };
+  if (request.screenshot) currentTurn.attachments = [imageAttachment(request.screenshot)];
+  turns.push(currentTurn);
   return turns;
 }
 
@@ -343,6 +347,11 @@ export class AIGatewayVisionClient implements VisionModelClient {
   private readonly aiSource: 'local' | 'own-key' | 'vrooli-credits';
   private readonly privacyConsentGrant?: string;
   private readonly browserSession?: BrowserInferenceSessionBinding;
+  private readonly maxSpendMicros?: number;
+  private readonly agentManagerIdentityToken?: string;
+  private readonly agentOperationToken?: string;
+  private readonly programRuntimeSessionID?: string;
+  private readonly programRuntimeProgramID?: string;
 
   constructor(config: AIGatewayVisionClientConfig = {}) {
     this.gatewayUrl = (config.gatewayUrl ?? process.env.AI_GATEWAY_URL ?? '').replace(/\/$/, '');
@@ -355,6 +364,11 @@ export class AIGatewayVisionClient implements VisionModelClient {
     this.aiSource = config.aiSource ?? 'local';
     this.privacyConsentGrant = config.privacyConsentGrant;
     this.browserSession = config.browserSession ? { ...config.browserSession } : undefined;
+    this.maxSpendMicros = config.maxSpendMicros;
+    this.agentManagerIdentityToken = config.agentManagerIdentityToken;
+    this.agentOperationToken = config.agentOperationToken;
+    this.programRuntimeSessionID = config.programRuntimeSessionID;
+    this.programRuntimeProgramID = config.programRuntimeProgramID;
   }
 
   async analyze(request: VisionAnalysisRequest): Promise<VisionAnalysisResponse> {
@@ -369,6 +383,9 @@ export class AIGatewayVisionClient implements VisionModelClient {
       privacyProvenance: 'browser_automation_studio.vision_navigation',
       rootOperationId: request.operationId,
       ...(this.browserSession ? { browserSession: { ...this.browserSession } } : {}),
+      ...(this.agentManagerIdentityToken
+        ? { spendLimit: { maxCostMicros: String(this.maxSpendMicros), fundingRoute: 'byok' } }
+        : {}),
     };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -382,6 +399,18 @@ export class AIGatewayVisionClient implements VisionModelClient {
           ...(this.authorization ? { Authorization: this.authorization } : {}),
           ...(this.privacyConsentGrant
             ? { 'X-Vrooli-AI-Consent-Grant': this.privacyConsentGrant }
+            : {}),
+          ...(this.agentManagerIdentityToken
+            ? { 'X-Vrooli-Agent-Identity-Token': this.agentManagerIdentityToken }
+            : {}),
+          ...(this.agentOperationToken
+            ? { 'X-Agent-Operation-Token': this.agentOperationToken }
+            : {}),
+          ...(this.programRuntimeSessionID
+            ? { 'X-Vrooli-Program-Runtime-Session-ID': this.programRuntimeSessionID }
+            : {}),
+          ...(this.programRuntimeProgramID
+            ? { 'X-Vrooli-Program-Runtime-Program-ID': this.programRuntimeProgramID }
             : {}),
         },
         body: JSON.stringify(body),
@@ -418,7 +447,10 @@ export class AIGatewayVisionClient implements VisionModelClient {
         );
       }
       if (this.browserSession && payload.billingOperationId) {
-        if (this.browserSession.reservationId && this.browserSession.reservationId !== payload.billingOperationId) {
+        if (
+          this.browserSession.reservationId &&
+          this.browserSession.reservationId !== payload.billingOperationId
+        ) {
           throw new VisionModelError(
             'AI Gateway returned a different LPBS session reservation; stop and reconcile this root operation',
             'OUTCOME_UNCERTAIN',

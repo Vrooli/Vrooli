@@ -493,6 +493,7 @@ func main() {
 		WithCaptureRoot(capturesEvidenceRoot).
 		WithRecoveryLockPath(sharedRecoveryLockPath())
 	var accessBroker *agentaccess.Broker
+	var agentManagerRunContext *agentaccess.AgentManagerRunContext
 	var paneStreamReceipts *agentaccess.PaneStreamReceiptAuthority
 	var agentAccessHarnesses *harness.Registry
 	if deps.SessionBroker == nil {
@@ -507,10 +508,10 @@ func main() {
 				agentManagerURL = resolved
 			}
 		}
-		runContext := &agentaccess.AgentManagerRunContext{BaseURL: agentManagerURL}
-		openAuthorizer := &agentaccess.AgentManagerOpenAuthorizer{BaseURL: agentManagerURL, Context: runContext}
-		tabConsent := &agentaccess.AgentManagerTabConsentAuthority{RunContext: runContext, ServiceTokens: browserTabConsentTokens}
-		profiles := &agentaccess.AgentManagerProfileResolver{RunContext: runContext, ConsentVerifier: tabConsent}
+		agentManagerRunContext = &agentaccess.AgentManagerRunContext{BaseURL: agentManagerURL}
+		openAuthorizer := &agentaccess.AgentManagerOpenAuthorizer{BaseURL: agentManagerURL, Context: agentManagerRunContext}
+		tabConsent := &agentaccess.AgentManagerTabConsentAuthority{RunContext: agentManagerRunContext, ServiceTokens: browserTabConsentTokens}
+		profiles := &agentaccess.AgentManagerProfileResolver{RunContext: agentManagerRunContext, ConsentVerifier: tabConsent}
 		extensionArtifactURL := strings.TrimSpace(os.Getenv("SCENARIO_TO_EXTENSION_API_URL"))
 		if extensionArtifactURL == "" {
 			resolved, resolveErr := discovery.ResolveScenarioURLDefault(context.Background(), "scenario-to-extension")
@@ -529,7 +530,7 @@ func main() {
 				extensionController = controller
 			}
 		}
-		broker, brokerErr := agentaccess.NewBroker(deps.SessionBroker, profiles, openAuthorizer, runContext, extensionController)
+		broker, brokerErr := agentaccess.NewBroker(deps.SessionBroker, profiles, openAuthorizer, agentManagerRunContext, extensionController)
 		if brokerErr != nil {
 			log.WithError(brokerErr).Error("Agent browser access services unavailable")
 		} else {
@@ -537,9 +538,9 @@ func main() {
 			accessBroker.SetTabConsentIssuer(tabConsent)
 			paneStreamReceipts = agentaccess.NewPaneStreamReceiptAuthority(accessBroker)
 			accessBroker.SetStreamAuthority(paneStreamReceipts, hub)
-			accessBroker.SetTrustedOpenContextResolver(runContext)
-			accessBroker.SetManagedTargets(managedTargets, runContext)
-			accessBroker.SetEvidenceRecorder(&agentaccess.AgentManagerEvidenceRecorder{RunContext: runContext, ServiceTokens: browserEvidenceTokens})
+			accessBroker.SetTrustedOpenContextResolver(agentManagerRunContext)
+			accessBroker.SetManagedTargets(managedTargets, agentManagerRunContext)
+			accessBroker.SetEvidenceRecorder(&agentaccess.AgentManagerEvidenceRecorder{RunContext: agentManagerRunContext, ServiceTokens: browserEvidenceTokens})
 			accessBroker.SetAudioFixtureResolver(agentaccess.NewVrooliAudioFixtureResolver(os.Getenv("VROOLI_ROOT")))
 			if extensionArtifactURL != "" {
 				artifactVerifier, verifierErr := agentaccess.NewScenarioToExtensionArtifactVerifier(extensionArtifactURL, nil)
@@ -641,6 +642,7 @@ func main() {
 		}),
 		workflowsconnect.Module(workflowsconnect.Deps{
 			Catalog:       deps.CatalogService,
+			ProjectScopes: &agentaccess.AgentManagerProjectScopeAuthorizer{RunContext: agentManagerRunContext},
 			Executor:      deps.ExecutionService,
 			Validator:     workflowsconnect.NewDefaultValidator(handler.WorkflowValidator()),
 			SeedRunner:    workflowsconnect.NewDefaultSeedRunner(testgenie.NewClient(nil, nil)),
@@ -682,7 +684,10 @@ func main() {
 		log.WithError(err).Fatal("failed to mount BAS measures registry")
 	}
 	if accessBroker != nil {
-		connectMounts = append(connectMounts, agentaccessconnect.Module(agentaccessconnect.Deps{Broker: accessBroker, Workflows: deps.CatalogService}))
+		connectMounts = append(connectMounts, agentaccessconnect.Module(agentaccessconnect.Deps{
+			Broker: accessBroker, Workflows: deps.CatalogService,
+			ProjectScopes: &agentaccess.AgentManagerProjectScopeAuthorizer{RunContext: agentManagerRunContext},
+		}))
 	}
 	connectx.RegisterChi(r, connectMounts...)
 
@@ -807,6 +812,7 @@ func main() {
 			})
 			(&agentaccess.HTTPHandler{
 				Broker: accessBroker, Harnesses: agentAccessHarnesses, Workflows: deps.CatalogService,
+				ProjectScopes:         &agentaccess.AgentManagerProjectScopeAuthorizer{RunContext: agentManagerRunContext},
 				EvidenceTokenVerifier: agentaccess.NewBrowserEvidenceTokenVerifier(),
 				BridgeOrigin:          os.Getenv("BAS_BROWSER_BRIDGE_ORIGIN"),
 				BridgeExtensionOrigin: os.Getenv("BAS_BROWSER_BRIDGE_EXTENSION_ORIGIN"),

@@ -12,6 +12,7 @@ import (
 func (s *RunService) Activity() ([]byte, *apipb.GetRuntimeActivityResponse, error) {
 	return typedRPC[apipb.GetRuntimeActivityResponse](s.api, apiconnect.AgentManagerServiceGetRuntimeActivityProcedure, &apipb.GetRuntimeActivityRequest{})
 }
+
 func (a *App) runActivity(args []string) error {
 	fs := flag.NewFlagSet("run activity", flag.ContinueOnError)
 	jsonOutput := cliutil.JSONFlag(fs)

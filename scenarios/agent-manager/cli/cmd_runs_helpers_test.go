@@ -1,7 +1,6 @@
 package main
 
 import (
-	clitest "agent-manager/cli/internal/testutil"
 	"bytes"
 	"fmt"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	clitest "agent-manager/cli/internal/testutil"
 
 	"github.com/vrooli/cli-core/cliutil"
 	"google.golang.org/protobuf/encoding/protojson"

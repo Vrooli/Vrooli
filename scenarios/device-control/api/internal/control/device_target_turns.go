@@ -209,6 +209,28 @@ func (s *Service) DeviceTargetAgentTurn(ctx context.Context, id string) (DeviceT
 	return *turn.agent, turn.sessionID, nil
 }
 
+// DeviceTargetAgentSession returns the exact attached turn and its current
+// exclusive lease for owner-internal agent execution.
+func (s *Service) DeviceTargetAgentSession(ctx context.Context, id string) (DeviceTargetRunBinding, Session, error) {
+	if err := ctx.Err(); err != nil {
+		return DeviceTargetRunBinding{}, Session{}, err
+	}
+	if _, err := s.deviceTarget(id); err != nil {
+		return DeviceTargetRunBinding{}, Session{}, err
+	}
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	turn := s.deviceTargetTurns[id]
+	if turn == nil || turn.agent == nil {
+		return DeviceTargetRunBinding{}, Session{}, ErrDeviceTargetLease
+	}
+	session, err := s.deviceTargetAgentLeaseLocked(*turn.agent, turn.sessionID)
+	if err != nil {
+		return DeviceTargetRunBinding{}, Session{}, err
+	}
+	return *turn.agent, session, nil
+}
+
 // ReleaseDeviceTargetAgent ends the current verified agent turn.
 func (s *Service) ReleaseDeviceTargetAgent(ctx context.Context, binding DeviceTargetRunBinding, expectedControlID string) error {
 	s.sessionMu.Lock()

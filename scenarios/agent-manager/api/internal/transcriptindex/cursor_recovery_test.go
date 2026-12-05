@@ -45,6 +45,7 @@ type nonAtomicQuotaStore struct{}
 func (nonAtomicQuotaStore) RecordQuotaObservation(context.Context, *pricing.QuotaObservation) error {
 	return nil
 }
+
 func (nonAtomicQuotaStore) ListQuotaObservations(context.Context, string, string, string, int) ([]pricing.QuotaObservation, error) {
 	return nil, nil
 }
@@ -385,6 +386,7 @@ func (h *mutationReplacementHost) Parser(context.Context, transcriptindex.FileRo
 func (h *mutationReplacementHost) ReplacementTokens(context.Context, transcriptindex.Store, transcriptindex.FileRow) (string, string, error) {
 	return "file", "events", nil
 }
+
 func (h *mutationReplacementHost) CommitReplacement(context.Context, transcriptindex.Store, transcriptindex.FileRow, string, string, transcriptindex.FileRow, []transcriptindex.UsageRow, []*domain.RunEvent, bool, transcriptindex.RunUpdate) (bool, error) {
 	h.promoted = true
 	return true, nil

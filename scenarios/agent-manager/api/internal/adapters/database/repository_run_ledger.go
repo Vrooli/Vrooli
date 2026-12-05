@@ -645,8 +645,10 @@ func (r *RunLedgerRepository) ModePeriods(ctx context.Context) ([]outcomeledger.
 	}
 	out := make([]outcomeledger.ModePeriod, len(rows))
 	for i, row := range rows {
-		out[i] = outcomeledger.ModePeriod{ID: row.ID, Runner: row.Runner, Role: row.Role, Profile: row.Profile, StartedAt: ledgerTime(row.Started), ExpiresAt: ledgerTime(row.Expires), EndedAt: ledgerTime(row.Ended),
-			Kind: row.Kind, Label: row.Label, Split: row.Split, SessionOptIn: row.OptIn != 0, BlockDays: row.Block}
+		out[i] = outcomeledger.ModePeriod{
+			ID: row.ID, Runner: row.Runner, Role: row.Role, Profile: row.Profile, StartedAt: ledgerTime(row.Started), ExpiresAt: ledgerTime(row.Expires), EndedAt: ledgerTime(row.Ended),
+			Kind: row.Kind, Label: row.Label, Split: row.Split, SessionOptIn: row.OptIn != 0, BlockDays: row.Block,
+		}
 		if row.Targets != "" {
 			out[i].Targets = strings.Split(row.Targets, ",")
 		}

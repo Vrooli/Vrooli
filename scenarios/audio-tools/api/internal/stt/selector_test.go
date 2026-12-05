@@ -8,6 +8,7 @@ import (
 	"audio-tools/internal/ai/sttchain"
 	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/stt"
+	sttstrategy "audio-tools/internal/stt/strategy"
 	"audio-tools/internal/sttengine"
 )
 
@@ -107,6 +108,27 @@ func TestSelectorMatrix(t *testing.T) {
 				t.Fatalf("kind: got=%s want=%s", out.Kind, tc.wantKind)
 			}
 		})
+	}
+}
+
+func TestSelectorPassesExperimentNeuralVADThresholdIncludingZero(t *testing.T) {
+	selector := stt.NewSelector(&sttmocks.FakeBatchExecutor{})
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{
+		Batch: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyVADSegment},
+	})
+	selection, err := selector.Select(context.Background(), stt.StreamConfig{
+		Mode: stt.ModeAuto, StrategyPreference: stt.PreferenceVAD,
+		NeuralVADProbabilityThresholdSet: true, NeuralVADProbabilityThreshold: 0,
+	}, sttchain.StreamStart{}, []stt.ProviderEligibility{{Provider: provider, Tier: sttchain.TierLocal, Available: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vad, ok := selection.Strategy.(*sttstrategy.VADSegmenter)
+	if !ok {
+		t.Fatalf("selected strategy = %T, want *VADSegmenter", selection.Strategy)
+	}
+	if !vad.SpeechActivityThresholdSet || vad.SpeechActivityThreshold != 0 {
+		t.Fatalf("selected threshold = %g (set=%t), want explicitly set zero", vad.SpeechActivityThreshold, vad.SpeechActivityThresholdSet)
 	}
 }
 

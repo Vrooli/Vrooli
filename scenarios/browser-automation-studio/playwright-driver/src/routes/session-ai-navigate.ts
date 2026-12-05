@@ -66,6 +66,7 @@ interface AINavigateRequest {
   prompt: string;
   model: string;
   max_steps?: number;
+  observation_mode?: NavigationConfig['observationMode'];
   callback_url: string;
   effect_policy?: NavigationConfig['effectPolicy'];
   postconditions?: NavigationConfig['postconditions'];
@@ -73,6 +74,7 @@ interface AINavigateRequest {
   root_operation_id: string;
   ai_source: 'local' | 'own-key' | 'vrooli-credits';
   privacy_consent_grant?: string;
+  max_spend_micros?: number;
   browser_session?: {
     run_id: string;
     session_id: string;
@@ -89,6 +91,7 @@ interface AINavigateResponse {
   status: 'started';
   model: string;
   max_steps: number;
+  observation_mode: NonNullable<NavigationConfig['observationMode']>;
 }
 
 /**
@@ -183,10 +186,45 @@ export async function handleSessionAINavigate(
     sendJson(res, 400, { error: 'bad_request', message: 'ai_source is unsupported' });
     return;
   }
-  if (body.ai_source !== 'local' && !req.headers.authorization?.startsWith('Bearer ')) {
+  const runIdentity = req.headers['x-vrooli-agent-identity-token'];
+  const runOperation = req.headers['x-agent-operation-token'];
+  const runtimeSession = req.headers['x-vrooli-program-runtime-session-id'];
+  const runtimeProgram = req.headers['x-vrooli-program-runtime-program-id'];
+  const hasRunIdentity = typeof runIdentity === 'string' && runIdentity.trim() !== '';
+  const runProofValid =
+    hasRunIdentity &&
+    typeof runOperation === 'string' &&
+    runOperation.trim() !== '' &&
+    runIdentity.length <= 16384 &&
+    runOperation.length <= 16384 &&
+    typeof runtimeSession === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(runtimeSession) &&
+    typeof runtimeProgram === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(runtimeProgram) &&
+    !!body.browser_session &&
+    typeof body.browser_session === 'object' &&
+    Number.isSafeInteger(body.max_spend_micros) &&
+    (body.max_spend_micros ?? 0) > 0;
+  if (
+    body.ai_source !== 'local' &&
+    !req.headers.authorization?.startsWith('Bearer ') &&
+    !(body.ai_source === 'own-key' && runProofValid)
+  ) {
     sendJson(res, 401, {
       error: 'unauthorized',
       message: 'signed session authorization is required for account-backed AI',
+    });
+    return;
+  }
+  if (
+    hasRunIdentity &&
+    body.ai_source === 'own-key' &&
+    (req.headers.authorization || body.privacy_consent_grant)
+  ) {
+    sendJson(res, 400, {
+      error: 'bad_request',
+      message:
+        'run-bound own-key inference must use admitted run proof without a session bearer or consent receipt',
     });
     return;
   }
@@ -194,10 +232,17 @@ export async function handleSessionAINavigate(
     const binding = body.browser_session;
     if (
       typeof binding !== 'object' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(binding.run_id ?? '') ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        binding.run_id ?? ''
+      ) ||
       binding.session_id !== sessionId ||
-      !binding.grant_receipt || binding.grant_receipt.length > 512 || /[\r\n]/.test(binding.grant_receipt) ||
-      (binding.reservation_id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(binding.reservation_id))
+      !binding.grant_receipt ||
+      binding.grant_receipt.length > 512 ||
+      /[\r\n]/.test(binding.grant_receipt) ||
+      (binding.reservation_id !== undefined &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          binding.reservation_id
+        ))
     ) {
       sendJson(res, 400, { error: 'bad_request', message: 'browser_session binding is invalid' });
       return;
@@ -243,6 +288,13 @@ export async function handleSessionAINavigate(
     sendJson(res, 400, { error: 'bad_request', message: 'max_steps must be between 1 and 100' });
     return;
   }
+  const observationMode = body.observation_mode ?? 'hybrid';
+  if (
+    !['hybrid', 'accessibility-first', 'accessibility-only', 'image-only'].includes(observationMode)
+  ) {
+    sendJson(res, 400, { error: 'bad_request', message: 'observation_mode is unsupported' });
+    return;
+  }
 
   // Generate navigation ID
   const navigationId = `nav_${uuidv4().replace(/-/g, '').slice(0, 12)}`;
@@ -268,6 +320,11 @@ export async function handleSessionAINavigate(
       authorization: body.ai_source === 'local' ? undefined : req.headers.authorization,
       aiSource: body.ai_source,
       privacyConsentGrant: body.privacy_consent_grant,
+      maxSpendMicros: body.max_spend_micros,
+      agentManagerIdentityToken: runProofValid ? (runIdentity as string) : undefined,
+      agentOperationToken: runProofValid ? (runOperation as string) : undefined,
+      programRuntimeSessionID: runProofValid ? (runtimeSession as string) : undefined,
+      programRuntimeProgramID: runProofValid ? (runtimeProgram as string) : undefined,
       browserSession: body.browser_session
         ? {
             runId: body.browser_session.run_id,
@@ -298,23 +355,25 @@ export async function handleSessionAINavigate(
 
   const actionExecutor = createActionExecutor({
     behaviorSettings,
-	authorize: async (page, action) => {
-	  const profile = session.spec?.permission_profile;
-	  const decision = authorizeOperation(
-	    profile,
-	    action.type,
-	    page.url(),
-	    action.type === 'navigate' ? action.url : undefined,
-	    Date.now(),
-	    session.createdAt.getTime(),
-	    session.instructionCount,
-	  );
-	  if (!decision.allowed) throw new Error(`BROWSER_PERMISSION_DENIED: ${decision.reason}`);
-	  // Vision actions have no per-action signed approval receipt channel yet.
-	  if (profile?.approval !== 'none' && !['wait', 'done'].includes(action.type)) {
-	    throw new Error('BROWSER_PERMISSION_DENIED: vision actions require an approval-capable broker adapter');
-	  }
-	},
+    authorize: async (page, action) => {
+      const profile = session.spec?.permission_profile;
+      const decision = authorizeOperation(
+        profile,
+        action.type,
+        page.url(),
+        action.type === 'navigate' ? action.url : undefined,
+        Date.now(),
+        session.createdAt.getTime(),
+        session.instructionCount
+      );
+      if (!decision.allowed) throw new Error(`BROWSER_PERMISSION_DENIED: ${decision.reason}`);
+      // Vision actions have no per-action signed approval receipt channel yet.
+      if (profile?.approval !== 'none' && !['wait', 'done'].includes(action.type)) {
+        throw new Error(
+          'BROWSER_PERMISSION_DENIED: vision actions require an approval-capable broker adapter'
+        );
+      }
+    },
   });
   const stepEmitter = createCallbackEmitter();
 
@@ -332,6 +391,7 @@ export async function handleSessionAINavigate(
 
   // Navigation config
   const navConfig: NavigationConfig = {
+    observationMode,
     effectPolicy: body.effect_policy,
     postconditions: body.postconditions,
     extraction: body.extraction,
@@ -431,6 +491,7 @@ export async function handleSessionAINavigate(
     status: 'started',
     model: body.model,
     max_steps: maxSteps,
+    observation_mode: observationMode,
   };
 
   sendJson(res, 202, response);
@@ -439,9 +500,10 @@ export async function handleSessionAINavigate(
   logger.info('Starting AI navigation', {
     sessionId,
     navigationId,
-    prompt: body.prompt,
+    promptLength: body.prompt.length,
     model: body.model,
     maxSteps,
+    observationMode,
     callbackUrl: body.callback_url,
   });
 

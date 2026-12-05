@@ -480,6 +480,77 @@ func (a *Authority) Delete(identity Identity, field string) error {
 	return nil
 }
 
+// DeleteExpected removes only the specified active version. It takes the same
+// cross-process write lock as rotation so cleanup cannot delete a newer value.
+// A missing credential is already cleaned up; an unversioned or changed value
+// is a conflict and is never deleted.
+func (a *Authority) DeleteExpected(identity Identity, field, expectedVersion string) error {
+	if a == nil || a.store == nil {
+		return fmt.Errorf("%w: no credential store on this host", ErrProviderAbsent)
+	}
+	if _, err := ParseIdentity(string(identity)); err != nil {
+		return err
+	}
+	field = strings.TrimSpace(field)
+	if field == "" || strings.ContainsAny(field, "/\\") || len(expectedVersion) != 32 {
+		return errors.New("credential field and expected version are required")
+	}
+	if _, err := hex.DecodeString(expectedVersion); err != nil {
+		return errors.New("invalid expected credential version")
+	}
+	release, err := acquireCredentialStoreLock()
+	if err != nil {
+		return fmt.Errorf("lock credential deletion: %w", err)
+	}
+	defer release()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	marker, err := a.store.Get(credentialService, versionKey(identity, field))
+	if errors.Is(err, securestore.ErrNotFound) {
+		// Never delete an unversioned legacy value as part of version-bound
+		// cleanup, even if an earlier partial cleanup left one behind.
+		_, legacyErr := a.store.Get(credentialService, storeKey(identity, field))
+		if legacyErr == nil {
+			return ErrVersionConflict
+		}
+		if !errors.Is(legacyErr, securestore.ErrNotFound) {
+			return classifyStoreError(legacyErr)
+		}
+		// A previous cleanup may have removed the active pointer before a
+		// backend failure. The immutable version-specific value is safe to
+		// remove again without touching any newer pointer.
+		if e := a.store.Delete(credentialService, activeValueKey(identity, field, expectedVersion)); e != nil && !errors.Is(e, securestore.ErrNotFound) {
+			return classifyStoreError(e)
+		}
+		return nil
+	}
+	if err != nil {
+		return classifyStoreError(err)
+	}
+	version, isRef, err := decodeActiveCredentialReference(marker)
+	if err != nil {
+		return err
+	}
+	if !isRef {
+		version = marker
+		if len(version) != 32 {
+			return errors.New("credential active version metadata is invalid")
+		}
+		if _, err = hex.DecodeString(version); err != nil {
+			return errors.New("credential active version metadata is invalid")
+		}
+	}
+	if version != expectedVersion {
+		return ErrVersionConflict
+	}
+	for _, key := range []string{versionKey(identity, field), activeValueKey(identity, field, version), storeKey(identity, field)} {
+		if err := a.store.Delete(credentialService, key); err != nil && !errors.Is(err, securestore.ErrNotFound) {
+			return classifyStoreError(err)
+		}
+	}
+	return nil
+}
+
 func (a *Authority) get(identity Identity, field string) (string, error) {
 	// The store is immutable after construction and its adapters own their
 	// read-side synchronization. Do not serialize independent metadata probes

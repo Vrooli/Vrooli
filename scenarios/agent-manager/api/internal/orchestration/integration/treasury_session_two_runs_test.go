@@ -28,8 +28,10 @@ import (
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
 
-const treasuryKeyChildEnv = "CF1_TREASURY_SESSION_KEY_CHILD"
-const treasuryKeyBrokerSocketEnv = "CF1_TREASURY_BROKER_SOCKET"
+const (
+	treasuryKeyChildEnv        = "CF1_TREASURY_SESSION_KEY_CHILD"
+	treasuryKeyBrokerSocketEnv = "CF1_TREASURY_BROKER_SOCKET"
+)
 
 type treasuryKeyChildCommand struct {
 	ForeignIdentityToken string `json:"foreign_identity_token"`
@@ -268,8 +270,10 @@ func TestTwoOrdinaryRunsHaveDistinctTreasurySessionKeysAndRejectCrossRunIdentity
 		if err := os.MkdirAll(projectRoot, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		task, err := service.CreateTask(context.Background(), &domain.Task{ID: uuid.New(), Title: label,
-			Description: "independent Treasury run key identity", ScopePath: projectRoot, ProjectRoot: projectRoot, Status: domain.TaskStatusQueued})
+		task, err := service.CreateTask(context.Background(), &domain.Task{
+			ID: uuid.New(), Title: label,
+			Description: "independent Treasury run key identity", ScopePath: projectRoot, ProjectRoot: projectRoot, Status: domain.TaskStatusQueued,
+		})
 		if err != nil {
 			t.Fatalf("create %s task: %v", label, err)
 		}

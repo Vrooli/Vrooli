@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "ai-gateway-provider-account-resolver",
+      "resource": "integration-hub",
+      "audience": "scenario-authenticator:integration-hub",
+      "scopes": ["integration-hub:provider-account.resolve"]
+    }
+  ]
+}

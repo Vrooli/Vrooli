@@ -88,6 +88,10 @@ func (n *Notifier) raise(ctx context.Context, raiser operatordecision.Raiser, id
 	}
 	key := subjectKeyForParams(facts.Correlation)
 	facts.SubjectKey = key
+	// A usage mode decision is about a time-bounded window and is refused once
+	// it expired (Apply records it rejected and refuses late answers), so the Hub
+	// refuses a late answer instead of showing it as counted.
+	facts.AnswerWindow = operatordecision.AnswerWindowDeadline
 	if err := n.retireLegacy(ctx, id, "Replaced by an updated version of this question."); err != nil {
 		return err
 	}

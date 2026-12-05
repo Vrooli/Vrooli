@@ -17,6 +17,10 @@ import (
 )
 
 func (e *Engine) Signal(ctx context.Context, id uuid.UUID, signal string, payload json.RawMessage, idempotencyKey string, expectedVersion int64) (*domain.WorkflowExecution, bool, error) {
+	return e.SignalWithSource(ctx, id, signal, payload, idempotencyKey, expectedVersion, nil)
+}
+
+func (e *Engine) SignalWithSource(ctx context.Context, id uuid.UUID, signal string, payload json.RawMessage, idempotencyKey string, expectedVersion int64, source *SignalSource) (*domain.WorkflowExecution, bool, error) {
 	x, err := e.Store.Get(ctx, id)
 	if err != nil || x == nil {
 		return x, false, err
@@ -64,7 +68,23 @@ func (e *Engine) Signal(ctx context.Context, id uuid.UUID, signal string, payloa
 	if intent != nil {
 		correlationKey = intent.CorrelationKey
 	}
-	record := signalRecord{Signal: signal, WaitNodeID: node.ID, CorrelationKey: correlationKey, IdempotencyKey: idempotencyKey, Payload: append(json.RawMessage(nil), payload...)}
+	record := signalRecord{
+		NotificationHub: source, Signal: signal, WaitNodeID: node.ID, CorrelationKey: correlationKey,
+		IdempotencyKey: idempotencyKey, Payload: append(json.RawMessage(nil), payload...),
+	}
+	if source != nil && correlationKey != "" {
+		for _, entry := range journal {
+			if entry.Kind != domain.WorkflowJournalWait || entry.NodeID != node.ID {
+				continue
+			}
+			var recorded waitIntent
+			if json.Unmarshal(entry.Payload, &recorded) == nil && recorded.CorrelationKey == correlationKey {
+				start := entry.CreatedAt
+				record.WaitStartedAt = &start
+				break
+			}
+		}
+	}
 	data, _ := json.Marshal(record)
 	now := e.now()
 	entry := nextJournal(x.ID, journal, domain.WorkflowJournalSignal, node.ID, nil, data, now)

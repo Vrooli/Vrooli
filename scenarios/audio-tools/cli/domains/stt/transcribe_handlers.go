@@ -31,6 +31,9 @@ func (h *handlers) transcribePrimitive() cliapp.PrimitiveHandler {
 			}
 			request := connect.NewRequest(&sttv1.TranscribeRequest{
 				Audio: data, Format: audioFormatFromFlag(ctx.Flag("format")), Language: ctx.Flag("language"),
+				SkipSpeakerVerification: ctx.BoolFlag("skip-speaker-verification"),
+				DiarizeSpeakers:         ctx.BoolFlag("diarize-speakers"),
+				DenoiseEnabled:          ctx.BoolFlag("denoise-enabled"),
 			})
 			if modelID := strings.TrimSpace(ctx.Flag("model")); modelID != "" {
 				request.Header().Set("X-Audio-Model-ID", modelID)

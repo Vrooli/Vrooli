@@ -82,18 +82,24 @@ currently be composed over the same qualified lease without changing their
 owner boundary.
 
 Trace promotion requires an existing BAS project ID, explicit assertions, and
-an injected `ProjectScopeAuthorizer` that verifies an Agent Manager issued
-project-write scope receipt from trusted invocation context. The current BAS
-WorkflowService checks project existence and persists the generated V2
-definition but does not verify caller/project membership. BAS main does not yet
-have an owner implementation or receipt to inject, so promotion currently
-fails closed before `CreateWorkflow`; an ID supplied by a client is not
-authorization. Once an owner-issued scope receipt is available, persistence
-continues through the existing WorkflowService; no workflow files or indexes
-are written directly. Replay first loads the workflow through the BAS owner,
-derives its project ID from that saved record, and requires the same verifier to
-authorize project read before any Broker action. With no verifier or a denied
-read, replay fails before acting. Authorized replay requires a generated trace
+an injected `ProjectScopeAuthorizer`. The same gate now protects agent-run workflow
+list/get/create/update and version reads when Program Runtime relays their run identity. Agent Manager now exposes
+`POST /api/v1/browser/workflow-scope/authorize`, which verifies the signed
+active run, its persisted browser capability and matching browser grant, then
+checks `browser.workflow.write` or `browser.workflow.read` against the exact
+`browser-automation-studio:project/<project-uuid>/run/<run-uuid>` target. A
+missing grant raises the existing human authorization decision; approval issues
+a one-hour, revocable, service-principal grant for that exact operation,
+project, and run. BAS's Connect authorizer forwards only the identity token and
+browser receipt from trusted request context and asks Agent Manager again at
+each workflow read or write. This leaves `ProjectIndex` without owner identity,
+so the human-approved exact scope remains the project authorization source; a
+client project ID or browser-session grant alone is not sufficient. Scoped
+builds pass for api-core/authn, Agent Manager handlers/orchestration, and the BAS
+API plus Agent Access adapters. The generic workflow execute and execute-adhoc paths remain a separate authorization and same-session review item. No live route is qualified.
+Replay first loads the workflow through the BAS owner,
+derives its project ID from that saved record, and requires Agent Manager to
+authorize the exact project and active run before any Broker action. With no verifier or a denied read, replay fails before acting. Authorized replay requires a generated trace
 provenance marker and a single linear chain, then routes every typed action,
 including assertions, through the exact broker session. Missing parameters,
 branching/loops/subflows, or failed actions stop the replay. The replay adapter

@@ -10,6 +10,7 @@
 | `AUDIO_AI_ENABLE_VROOLI` | `false` | Allows the Vrooli/LPBS tier, subject to the stored provider routing setting and each route's admission rules. |
 | `AUDIO_AI_ENABLE_LOCAL` | `true` | Enables the Local tier. |
 | `AUDIO_WHISPER_URL` | `http://localhost:8090` | Local STT resource. |
+| `AUDIO_SPEECH_ACTIVITY_URL` | unset | Optional speech-activity resource base URL. VADSegment and OverlapAgree open one WebSocket session per stream; if it is unset or unavailable, both report and use their energy VAD fallback. |
 | `AUDIO_KYUTAI_URL` | `http://localhost:8094` | Local Kyutai streaming STT resource. |
 | `AUDIO_KYUTAI_MODEL_ID` | `kyutai/stt-1b-en_fr` | Exact Kyutai model provenance recorded on evaluation and qualification evidence. Set this whenever `KYUTAI_STT_HF_REPO` changes; a new model requires a fresh promotion profile. |
 | `AUDIO_SHERPA_URL` | `http://localhost:8881` | Native local TTS, streaming STT, speaker, and separation resource. |
@@ -25,7 +26,7 @@
 
 The hosted batch policy declares which prepared-result transcription and preset synthesis routes this deployment may use. Unset policy paths leave both routes off. Use the same owner-reviewed policy as LPBS and AI Gateway. Audio Tools uses the declared features and maps the listed canonical voice IDs to the approved provider presets. Its LPBS origin must use HTTPS or loopback HTTP. Explicit hosted requests still require verified consumer identity, Vrooli routing enabled in both the process and stored configuration, and LPBS entitlement and credit admission.
 
-Declares optional resource dependencies (`whisper`, `kyutai-stt`, `sherpa-onnx`, `kokoro`, `kale-tts`, `ollama`, `postgres`) so Audio Tools can start without local models. Whisper uses `startup_policy=ignore` and starts on demand through batch STT recovery; Sherpa is preferred for streaming when its attached or managed runtime is serviceable. TTS resources use `startup_policy=ignore` and make bounded, single-flight starts on demand. `auto` uses the declared local TTS order: it tries Kale Nano only as a conditional candidate when the runtime reports a loaded model, then falls through to Kokoro when Kale is unavailable. That conditional route does not promote Kale; it remains a candidate pending real published weights/provenance and joined quality, lifecycle, and footprint evidence. `AUDIO_TTS_BACKEND=kale-onnx` is for controlled candidate evaluation only.
+Declares optional resource dependencies (`whisper`, `speech-activity`, `kyutai-stt`, `sherpa-onnx`, `kokoro`, `kale-tts`, `ollama`, `postgres`) so Audio Tools can start without local models. Speech Activity is opt-in and never blocks local STT: VAD strategies log whether the session is using neural scoring or energy fallback. Whisper uses `startup_policy=ignore` and starts on demand through batch STT recovery; Sherpa is preferred for streaming when its attached or managed runtime is serviceable. TTS resources use `startup_policy=ignore` and make bounded, single-flight starts on demand. `auto` uses the declared local TTS order: it tries Kale Nano only as a conditional candidate when the runtime reports a loaded model, then falls through to Kokoro when Kale is unavailable. That conditional route does not promote Kale; it remains a candidate pending real published weights/provenance and joined quality, lifecycle, and footprint evidence. `AUDIO_TTS_BACKEND=kale-onnx` is for controlled candidate evaluation only.
 
 To exercise Sherpa's quantized Kokoro model explicitly, set
 `AUDIO_TTS_BACKEND=sherpa-onnx` and point `AUDIO_SHERPA_URL` at an attached
@@ -299,10 +300,32 @@ output. Diagnostics reports the same decision as readiness metadata:
 processed audio; `transcript_filtered=true` means the smoke transcript
 was not displayed because the quality policy filtered it.
 
-Saved recording results include `policy_details.recording_speaker_attribution`
-with value `unavailable`. This applies to completed recordings and saved
-prefixes, independently of the speaker-extraction outcome. Timed WebVTT
-downloads carry the attribution status as a `NOTE` outside the cues.
+Saved recording jobs can opt into anonymous multi-speaker diarization through
+the File Try checkbox or `audio-tools stt recording-submit --diarize-speakers`.
+For a one-shot file, use `audio-tools stt transcribe --diarize-speakers`.
+When available, results include source-timed speaker turns and word-level
+`speaker_id` values such as `speaker_1`; IDs are scoped to one recording and do
+not identify enrolled people. Overlapping turns remain separate, while words
+without a clear timing match remain unlabeled. If the local diarization service
+is unavailable, the lexical transcript is still returned and
+`policy_details.speaker_diarization=unavailable` reports the degraded result.
+`policy_details.speaker_diarization=available` confirms that speaker turns were
+returned. The separate `recording_speaker_attribution` detail reports
+`available` when every timed word has a speaker, `partial` when only some do,
+`turns_only` when no word-level attribution could be produced, and `unavailable`
+when diarization itself failed. A turns-only result still includes the lexical
+transcript and speaker time ranges, but it does not associate transcript words
+with those speakers.
+Requesting diarization bypasses enrolled-speaker filtering so all voices in the
+recording remain eligible for transcription. Recording jobs use checkpointed
+local transcription so speaker turns can be joined to word timestamps. For a
+single-speaker file, the CLI also offers
+`audio-tools stt transcribe --skip-speaker-verification` when the source is
+not expected to match an enrolled profile.
+This capability has been integration-tested on a public meeting excerpt, but
+has not been qualified for running, whispering, poor microphones, or natural
+public-space noise. Timed WebVTT downloads include voice tags only when the
+result reports diarization as available.
 
 ### Diagnostics STT quality smoke
 
@@ -419,7 +442,7 @@ speaker identity for transcript filtering.
 
 | Lever | Type | Default | Audience | Trade-off |
 |---|---|---|---|---|
-| `speaker.extraction_enabled` | bool | `false` | operator | Isolate the enrolled speaker's voice before recognition. Requires `speaker.enabled=true`, a bound profile, and the extraction-capable resource. Uses a ~500 ms first canonical-PCM window followed by ~800 ms steady-state windows to reduce empty startup previews while retaining extraction context; GPU recommended. |
+| `speaker.extraction_enabled` | bool | `false` | operator | Isolate the enrolled speaker's voice before recognition. Requires `speaker.enabled=true`, a bound profile, and the extraction-capable resource. Streaming uses 1.5 s canonical-PCM windows to satisfy the resource's default 1 s minimum verified voiced duration with 500 ms of pause headroom; expect the first extraction result after the first full window. GPU recommended. |
 
 ```bash
 # Enable (after enrolling + binding a profile, as above):
@@ -476,11 +499,26 @@ recognition for Whisper's VAD and overlap strategies. It defaults off and
 requires local FFmpeg. When FFmpeg is unavailable, the stream uses its original
 audio. Batch transcription and native-streaming passthrough do not use this
 stage. The operator-facing switch controls enablement. The internal graph uses
-a −25 dB noise floor and FFmpeg's other defaults. Its 25 ms analysis delay is
-compensated in output sample positions and the tail is drained at normal EOF.
+a −70 dB noise floor and FFmpeg's other defaults. This floor was selected in a
+matched VCTK development-corpus screen to preserve attenuated speech; it is not
+held-out or microphone qualification. Its 25 ms analysis delay is compensated
+in output sample positions and the tail is drained at normal EOF.
 
 This spectral filter can attenuate or alter speech as well as background sound.
 Improved transcription depends on the source and noise conditions.
+On the separate CC BY 4.0 Hey Lemon whispered-speech and CHiME-3 public-noise
+diagnostics, the filter sharply worsened word error rate in every tested
+environment and SNR. Leave it disabled for whispered or quiet audio unless a
+matched comparison on the intended source improves recognition; see
+[PROGRESS.md](../internal/PROGRESS.md) for source revisions and results.
+
+### Browser microphone processing
+
+Live and one-shot browser microphone capture request echo cancellation, noise
+suppression, and automatic gain control. These are best-effort browser
+constraints: unsupported browsers may ignore them, and actual processing varies
+by device. They do not alter uploaded recordings or locally processed corpus
+audio.
 
 ### Audio format: per-session declaration, not a lever
 

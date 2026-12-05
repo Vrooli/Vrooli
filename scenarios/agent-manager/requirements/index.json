@@ -182,6 +182,18 @@
       "path": "26-usage-intelligence",
       "priority": "P0",
       "title": "Usage Intelligence"
+    },
+    {
+      "id": "MOD-P1-021",
+      "path": "27-governed-browser-device-runs",
+      "priority": "P1",
+      "title": "Governed Browser and Device Runs"
+    },
+    {
+      "id": "MOD-P1-022",
+      "path": "28-configurable-surface-outcomes",
+      "priority": "P1",
+      "title": "Configurable Surface Routes and Comparable Outcomes"
     }
   ]
 }

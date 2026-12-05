@@ -32,14 +32,14 @@ func TestLoadClipsMapsCorpusMetadataAndDefaultsSampleRate(t *testing.T) {
 		order: []string{"a", "b"},
 		clips: map[string]intcorpus.Clip{
 			"a": {ID: "a", BlobKey: "blob-a", SampleRateHz: 0, ReferenceText: "hello", Format: "wav", Tags: []string{"reviewed_reference"}, TimedReference: &intcorpus.TimedReference{
-				Words:      []intcorpus.TimedWord{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4}},
+				Words:      []intcorpus.TimedWord{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4, SpeakerID: "speaker-a"}},
 				Provenance: intcorpus.TimingProvenance{Status: "human_reviewed", SourceReference: "ref-a", AlignmentTool: "aligner", AlignmentModel: "model-a", Reviewer: "reviewer-a", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"},
 			}},
 			"b": {ID: "b", BlobKey: "blob-b", SampleRateHz: 22050, ReferenceText: "world", Format: "wav"},
 		},
 	}
 	service := intcorpus.NewService(repo, blobs, schedule.System())
-	deps := New(nil, service, func(string) sttchain.Provider { return nil }, sttpkg.Defaults(), nil)
+	deps := New(nil, service, func(string) sttchain.Provider { return nil }, sttpkg.Defaults(), nil, "", nil)
 
 	all, err := deps.LoadClips(ctx, nil)
 	require.NoError(t, err)
@@ -49,8 +49,10 @@ func TestLoadClipsMapsCorpusMetadataAndDefaultsSampleRate(t *testing.T) {
 	require.Equal(t, 16000, all[0].SampleRate, "a missing corpus sample rate defaults to 16 kHz")
 	require.Equal(t, "hello", all[0].Reference)
 	require.Equal(t, "wav", all[0].Format)
-	require.Equal(t, []inteval.TimedWord{{Word: "hello", Start: 0.1, End: 0.4}}, all[0].TimedReference)
+	require.Equal(t, []inteval.TimedWord{{Word: "hello", Start: 0.1, End: 0.4, SpeakerID: "speaker-a"}}, all[0].TimedReference)
 	require.Equal(t, &inteval.TimingReferenceProvenance{Status: "human_reviewed", SourceReference: "ref-a", AlignmentTool: "aligner", AlignmentModel: "model-a", Reviewer: "reviewer-a", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"}, all[0].TimingProvenance)
+	require.False(t, all[0].AttributionReviewValid, "importer-supplied human_reviewed timing is not an attribution receipt")
+	require.Equal(t, "speaker_reference_review_absent", all[0].AttributionReviewSkipReason)
 	require.Equal(t, 22050, all[1].SampleRate, "an explicit corpus sample rate is preserved")
 
 	repo.gets = nil
@@ -117,4 +119,8 @@ func (r *fakeClipRepo) ReviewReference(context.Context, string, string, string, 
 
 func (r *fakeClipRepo) ReviewReferenceGroup(context.Context, []intcorpus.ReviewMember, string, string, string, string, string, string, string, intcorpus.ReferenceReview) ([]intcorpus.Clip, error) {
 	return nil, errFakeRepoUnused
+}
+
+func (r *fakeClipRepo) ReviewAttribution(context.Context, string, string, intcorpus.AttributionReview) (intcorpus.Clip, error) {
+	return intcorpus.Clip{}, errFakeRepoUnused
 }

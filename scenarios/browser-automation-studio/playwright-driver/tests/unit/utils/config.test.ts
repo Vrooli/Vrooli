@@ -74,6 +74,7 @@ describe('Config', () => {
       expect(config.server.port).toBe(39400);
       expect(config.server.host).toBe('127.0.0.1');
       expect(config.browser.headless).toBe(false);
+      if (process.platform === 'linux') expect(config.browser.args).toContain('--disable-gpu');
       expect(config.session.maxConcurrent).toBe(10);
       expect(config.telemetry.screenshot.enabled).toBe(true);
       expect(config.logging.level).toBe('info');
@@ -85,6 +86,14 @@ describe('Config', () => {
       const config = loadConfig();
 
       expect(config.server.port).toBe(9999);
+    });
+
+    it('allows an explicit GPU opt-in without contradictory launch flags', () => {
+      process.env.BROWSER_ARGS = ' --enable-gpu, --some-option ';
+      const args = loadConfig().browser.args;
+      expect(args).toContain('--enable-gpu');
+      expect(args).toContain('--some-option');
+      expect(args).not.toContain('--disable-gpu');
     });
 
     it('should override host from environment', () => {

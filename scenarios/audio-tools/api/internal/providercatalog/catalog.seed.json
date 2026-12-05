@@ -195,7 +195,7 @@
     {
       "id": "speaker-verification",
       "name": "Speaker Verification",
-      "description": "Local speaker enrollment and verification provider",
+      "description": "Local speaker enrollment, verification, and target-speaker extraction provider",
       "kind": "local_resource",
       "tier": "local",
       "status": "active",
@@ -206,7 +206,7 @@
         "voice-speaker-verification",
         "voice-enrollment"
       ],
-      "resource_slug": "sherpa-onnx",
+      "resource_slug": "speaker-verification",
       "dependency_kind": "resource",
       "platform": {
         "support": "supported"
@@ -219,7 +219,7 @@
       ],
       "checker_kind": "http_json",
       "docs_url": "docs/domains/stt/streaming-pipeline.md",
-      "operator_command": "vrooli resource status sherpa-onnx --json",
+      "operator_command": "vrooli resource status speaker-verification --json",
       "criticality": "optional",
       "def_action_kind": "owner_guidance",
       "presentation": {
@@ -228,7 +228,7 @@
       },
       "health_profile": "http",
       "health_probe": {
-        "base_url_field": "SherpaURL",
+        "base_url_field": "SpeakerVerificationURL",
         "readiness_path": "/ready",
         "liveness_path": "/ready"
       },

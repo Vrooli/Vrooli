@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 	"device-control/strategy"
+	"github.com/google/uuid"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
@@ -46,9 +47,35 @@ type SemanticOptionController struct {
 	WarmModelTTL     time.Duration
 	DeadlinesByModel map[string]SemanticOptionDeadlines
 	ThresholdByModel map[string]float64
+	DefaultThreshold float64
+	PolicyRevision   string
 	modelMu          sync.Mutex
 	lastModel        string
 	modelWarmAt      time.Time
+}
+
+// HasExecutableOptions reports whether a complete semantic snapshot yields at
+// least one uniquely addressable control or bounded navigation choice. The
+// agent loop uses this before image fallback so an unresolvable accessibility
+// tree can gain a visual observation without sending the same tree to a model
+// that will necessarily abstain.
+func (c *SemanticOptionController) HasExecutableOptions(world AgentWorld) bool {
+	if c == nil {
+		return false
+	}
+	return HasExecutableSemanticOptions(world)
+}
+
+// HasExecutableSemanticOptions reports whether a complete semantic snapshot
+// contains a uniquely addressable control or bounded navigation choice. It is
+// shared by local and Gateway planners when deciding whether image fallback
+// can add useful grounding.
+func HasExecutableSemanticOptions(world AgentWorld) bool {
+	if world.Semantics == nil || world.Semantics.Truncated {
+		return false
+	}
+	choiceSet := buildSemanticOptionChoiceSet(world)
+	return len(choiceSet.ControlOptionIDs) > 0 || len(choiceSet.Options) > 0
 }
 
 type semanticLeaseSession struct {
@@ -152,12 +179,12 @@ func (c *SemanticOptionController) ensureLease(ctx context.Context) (*inferencev
 func NewSemanticOptionController(gateway DecisionRunner) *SemanticOptionController {
 	return &SemanticOptionController{
 		Gateway: gateway, Timeout: semanticOptionTimeout, ColdStartTimeout: semanticColdStartTimeout,
-		FallbackTimeout: semanticFallbackTimeout, WarmModelTTL: semanticModelWarmTTL,
+		FallbackTimeout: semanticFallbackTimeout, WarmModelTTL: semanticModelWarmTTL, DefaultThreshold: 0.75, PolicyRevision: "builtin-semantic-policy-v1",
 		DeadlinesByModel: map[string]SemanticOptionDeadlines{}, ThresholdByModel: map[string]float64{},
 	}
 }
 
-func (c *SemanticOptionController) decisionDeadline(now time.Time) (time.Duration, string) {
+func (c *SemanticOptionController) decisionDeadline(now time.Time) (time.Duration, string, string) {
 	warm := c.Timeout
 	if warm <= 0 {
 		warm = semanticOptionTimeout
@@ -174,22 +201,23 @@ func (c *SemanticOptionController) decisionDeadline(now time.Time) (time.Duratio
 	c.modelMu.Lock()
 	defer c.modelMu.Unlock()
 	if c.lastModel == "" {
-		return cold, "cold_start"
+		return cold, "cold_start", ""
 	}
-	policy := c.DeadlinesByModel[c.lastModel]
+	model := c.lastModel
+	policy := c.DeadlinesByModel[model]
 	if !c.modelWarmAt.IsZero() {
 		age := now.Sub(c.modelWarmAt)
 		if age >= 0 && age < ttl {
 			if policy.Warm > 0 {
 				warm = policy.Warm
 			}
-			return warm, "warm_model"
+			return warm, "warm_model", model
 		}
 	}
 	if policy.ColdStart > 0 {
 		cold = policy.ColdStart
 	}
-	return cold, "cold_model_reload"
+	return cold, "cold_model_reload", model
 }
 
 func (c *SemanticOptionController) noteWarmModel(model string) {
@@ -226,24 +254,30 @@ func (c *SemanticOptionController) Choose(ctx context.Context, world AgentWorld)
 	byID := choiceSet.ByID
 	var lease *inferencev1.AcquireLeaseResponse
 	leaseWaitMS := int64(0)
-	leaseEvent := "not_supported"
-	if _, leaseCapable := c.Gateway.(ResidencyLeaseRunner); leaseCapable {
+	leaseEvent := "not_requested_remote_route"
+	if inferenceProfile(ctx) == sharedv1.Profile_PROFILE_LOCAL_ONLY {
+		leaseEvent = "not_supported"
+	}
+	if _, leaseCapable := c.Gateway.(ResidencyLeaseRunner); leaseCapable && inferenceProfile(ctx) == sharedv1.Profile_PROFILE_LOCAL_ONLY {
 		leaseStarted := time.Now()
 		var reason string
 		lease, reason, leaseEvent = c.ensureLease(ctx)
 		leaseWaitMS = time.Since(leaseStarted).Milliseconds()
 		if reason != "" {
-			evidence := &AgentInferenceEvidence{Role: SemanticOptionRole, Outcome: reason, LatencyMS: leaseWaitMS, ResidencyLeaseMS: leaseWaitMS, ResidencyLeaseEvent: leaseEvent, ResidencyDecisionClass: "not_run", PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacyProvenance: semanticOptionPrivacy}
+			evidence := &AgentInferenceEvidence{Role: SemanticOptionRole, Outcome: reason, LatencyMS: leaseWaitMS, ResidencyLeaseMS: leaseWaitMS, ResidencyLeaseEvent: leaseEvent, ResidencyDecisionClass: "not_run", PolicyRevision: c.PolicyRevision, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacyProvenance: semanticOptionPrivacy}
 			return AgentPlan{}, evidence, false, nil
 		}
 	}
 	// Navigation options are explicit and have a bounded, reversible mapping.
-	timeout, deadlineClass := c.decisionDeadline(time.Now())
+	timeout, deadlineClass, deadlinePolicyModel := c.decisionDeadline(time.Now())
 	residencyDecisionClass := deadlineClass
 	if lease != nil {
 		timeout = c.Timeout
 		if timeout <= 0 {
 			timeout = semanticOptionTimeout
+		}
+		if modelWarmTimeout := c.DeadlinesByModel[lease.GetModel()].Warm; modelWarmTimeout > 0 {
+			timeout = modelWarmTimeout
 		}
 		deadlineClass = "warm_resident_lease"
 		// An acquired lease can include queueing and model initialization. Keep
@@ -261,13 +295,14 @@ func (c *SemanticOptionController) Choose(ctx context.Context, world AgentWorld)
 		} else {
 			residencyDecisionClass = "warm_resident_lease"
 		}
+		deadlinePolicyModel = lease.GetModel()
 	}
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	evidence = &AgentInferenceEvidence{
-		Role: SemanticOptionRole, OptionIDs: optionIDs, ResidencyLeaseMS: leaseWaitMS, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(),
+		Role: SemanticOptionRole, Source: InferenceSourceFromContext(ctx), InputModalities: []string{"text", "accessibility"}, OptionIDs: optionIDs, ResidencyLeaseMS: leaseWaitMS, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(),
 		ResidencyLeaseEvent: leaseEvent, ResidencyDecisionClass: residencyDecisionClass,
-		PrivacyProvenance: semanticOptionPrivacy, DeadlineMS: timeout.Milliseconds(), DeadlineClass: deadlineClass,
+		PrivacyProvenance: semanticOptionPrivacy, DeadlineMS: timeout.Milliseconds(), DeadlineClass: deadlineClass, DeadlinePolicyModel: deadlinePolicyModel, PolicyRevision: c.PolicyRevision,
 	}
 	if lease != nil {
 		evidence.ResidencyModel = lease.GetModel()
@@ -293,6 +328,10 @@ func (c *SemanticOptionController) Choose(ctx context.Context, world AgentWorld)
 		Questions: []*inferencev1.DecisionQuestion{{Id: "control", Type: inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE, Instructions: "Choose the one visible semantic control or reversible navigation key that best advances the goal. Choose no_suitable_control if the visible controls do not provide a safe next step.", Options: options}},
 		Profile:   sharedv1.Profile_PROFILE_LOCAL_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL, PrivacyProvenance: semanticOptionPrivacy,
 	})
+	if inferenceRoutingFromContext(ctx).Source == InferenceSourceVrooliCredit {
+		request.Msg.RootOperationId = uuid.NewString()
+		evidence.RootOperationID = request.Msg.GetRootOperationId()
+	}
 	if lease != nil {
 		request.Msg.PinResourceRole = semanticLeaseRole
 		request.Msg.ResidencyLeaseId = lease.GetLeaseId()
@@ -352,7 +391,10 @@ func (c *SemanticOptionController) Choose(ctx context.Context, world AgentWorld)
 	}
 	threshold := c.ThresholdByModel[msg.GetModel()]
 	if threshold == 0 {
-		threshold = 0.75
+		threshold = c.DefaultThreshold
+		if threshold == 0 {
+			threshold = 0.75
+		}
 	}
 	evidence.AcceptanceThreshold = threshold
 	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 1 {

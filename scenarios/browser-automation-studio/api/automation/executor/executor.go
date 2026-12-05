@@ -32,6 +32,7 @@ type Request struct {
 	MaxSubflowDepth       int              // Optional; defaults to 5.
 	SubflowStack          []uuid.UUID      // Internal: call stack to avoid recursion.
 	EngineCaps            *contracts.EngineCapabilities
+	rootRecordingPlan     *contracts.ExecutionPlan // Child evidence belongs to the root execution.
 
 	// CredentialPolicy switches execution into the authority-bound browser
 	// mode. The policy contains no secret value and causes every action to pass

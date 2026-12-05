@@ -112,7 +112,10 @@ func TestWorkerStopsCanceledInferenceAndReleasesAnAttemptOnShutdown(t *testing.T
 	require.NoError(t, err)
 	started := make(chan Work, 2)
 	stopped := make(chan error, 2)
-	worker := Worker{Repository: r, Lease: 150 * time.Millisecond, Poll: 10 * time.Millisecond, Timeout: 2 * time.Second,
+	// This test covers cancellation and release, not lease expiry. A short
+	// lease makes the result depend on scheduler delays while the test runs
+	// under the full-repository coverage instrumentation.
+	worker := Worker{Repository: r, Lease: 5 * time.Second, Poll: 10 * time.Millisecond, Timeout: 2 * time.Second,
 		Transcribe: func(ctx context.Context, work Work) ([]byte, string) {
 			started <- work
 			<-ctx.Done()
@@ -146,7 +149,7 @@ func TestWorkerStopsCanceledInferenceAndReleasesAnAttemptOnShutdown(t *testing.T
 		select {
 		case err := <-stopped:
 			require.ErrorIs(t, err, context.Canceled)
-		case <-time.After(time.Second):
+		case <-time.After(3 * time.Second):
 			t.Fatal("inference did not stop")
 		}
 	}

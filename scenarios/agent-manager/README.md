@@ -214,6 +214,7 @@ agent-manager profile list
 # Task management
 agent-manager task create --title "Fix bug" --scope-path "src/"
 agent-manager task list
+agent-manager task planner-review <id> --minutes 30 --timezone America/New_York
 
 # Run management
 agent-manager run create --task-id <id> --profile-id <id>

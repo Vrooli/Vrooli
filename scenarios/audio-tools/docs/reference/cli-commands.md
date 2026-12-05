@@ -9,7 +9,7 @@
 | `audio-tools status` | Health probe (provided by cli-core's StandardScenarioApp) | `GET /health` |
 | `audio-tools stt transcribe --file PATH [--language EN] [--format FMT]` | Transcribe an audio file | `STTService.Transcribe` |
 | `audio-tools stt transcribe-stream --file PATH [--language EN] [--format pcm_s16le] [--chunk-bytes N]` | Stream-transcribe a file (one event per line) | `STTService.TranscribeStream` |
-| `audio-tools stt recording-submit --file PATH --request-key UUID [--format FMT] [--language EN] [--model ID]` | Save a private audio file for local background transcription | `RecordingJobsService.SubmitRecordingJob`, with `RecordingUploadsService` for large files |
+| `audio-tools stt recording-submit --file PATH --request-key UUID [--format FMT] [--language EN] [--model ID] [--diarize-speakers]` | Save a private audio file for local background transcription; optionally add anonymous speaker labels | `RecordingJobsService.SubmitRecordingJob`, with `RecordingUploadsService` for large files |
 | `audio-tools stt recording-get ID` | Read status, saved progress, or the final transcript | `RecordingJobsService.GetRecordingJob` |
 | `audio-tools stt recording-list` | List jobs for the authenticated account | `RecordingJobsService.ListRecordingJobs` |
 | `audio-tools stt recording-cancel ID` | Cancel an active job | `RecordingJobsService.CancelRecordingJob` |
@@ -20,7 +20,7 @@
 | `audio-tools corpus import AUDIO_FILE --reference TEXT [--reference-file PATH] [--tags a,b] [--format pcm_s16le] [--sample-rate 16000] [--scripted]` | Import a PCM clip + ground-truth transcript into the corpus | `CorpusService.CreateClip` |
 | `audio-tools corpus get ID` | Show one clip's metadata | `CorpusService.GetClip` |
 | `audio-tools corpus delete ID` | Delete a clip (row + audio blob) | `CorpusService.DeleteClip` |
-| `audio-tools experiment start [--name LABEL] [--strategies …] [--clip-ids …] [--realtime-repeats N] [--latency-tail-seconds N] [--chunk-ms N] [--dropped-span-threshold N] [--overlap-max-window-ms N] [--seed N] [--long-form true] [--target-duration-seconds N] [--sweep-durations 30,60,120] [--gap-ms N] [--tag-contains SUBSTR] [--noise-types white,fan] [--snr-db 18,12,6] [--competing-voices af_bella] [--competing-text TEXT] [--target-profile-id ID] [--speaker-extraction true] [--speaker-verification true] [--speaker-mode filter] [--speaker-threshold 0.5] [--speaker-fallback false] [--speaker-ablation true] [--estimated-seconds N]` | Enqueue a persisted async STT experiment and return its id immediately; long-form mode concatenates selected clips with deterministic silence gaps, `--sweep-durations` materializes one input per requested duration for backend-owned scaling analysis, augmentation mixes generated noise or Kokoro voices at the SNR grid, speaker flags bind per-run extraction/verification without mutating live speaker config, and the report stores safety gates/length curves/scaling warnings (`--dropped-span-threshold`, default 4) with condition notes | `ExperimentService.StartExperiment` |
+| `audio-tools experiment start [--name LABEL] [--strategies …] [--clip-ids …] [--realtime-repeats N] [--latency-tail-seconds N] [--chunk-ms N] [--dropped-span-threshold N] [--overlap-max-window-ms N] [--seed N] [--long-form true] [--target-duration-seconds N] [--sweep-durations 30,60,120] [--gap-ms N] [--tag-contains SUBSTR] [--noise-types white,fan] [--snr-db 18,12,6] [--competing-voices toby] [--competing-text TEXT] [--target-profile-id ID] [--speaker-extraction true] [--speaker-verification true] [--speaker-mode filter] [--speaker-threshold 0.5] [--speaker-fallback false] [--speaker-ablation true] [--estimated-seconds N]` | Enqueue a persisted async STT experiment and return its id immediately; long-form mode concatenates selected clips with deterministic silence gaps, `--sweep-durations` materializes one input per requested duration for backend-owned scaling analysis, augmentation mixes generated noise or Kokoro voices at the SNR grid, speaker flags bind per-run extraction/verification without mutating live speaker config, and the report stores safety gates/length curves/scaling warnings (`--dropped-span-threshold`, default 4) with condition notes | `ExperimentService.StartExperiment` |
 | `audio-tools experiment get ID` | Show one experiment's persisted lifecycle state and run cells | `ExperimentService.GetExperiment` |
 | `audio-tools experiment wait ID` | Block once until the experiment reaches a terminal state; caller cancellation does not abort the run | `ExperimentService.WaitExperiment` |
 | `audio-tools experiment list [--status queued\|running\|succeeded\|failed\|canceled] [--limit N] [--offset N]` | List persisted experiments newest first | `ExperimentService.ListExperiments` |
@@ -91,6 +91,15 @@ The scenario CLI wraps the Go API clients and renders their results.
 Staged recording submission hashes the file locally and transfers it
 through the upload API before submitting the job. The API owns upload
 state, authorization, and transcription policy.
+
+`recording-submit --diarize-speakers` opts into local Nemotron speaker
+diarization. Labels such as `speaker_1` are anonymous and scoped to one
+recording; overlapping turns are preserved, while a word is left unattributed
+when its timing does not identify one clear speaker. Diarization can add
+processing time and does not recover speech that is absent from the source.
+`recording-get ID` adds speaker prefixes when the returned word timings align
+with the full transcript; use `recording-get ID --json` for source-time turns
+and the complete typed result.
 
 The CLI binary is built from `cli/`, installed by `make setup` to
 `~/.vrooli/bin/audio-tools`, and rebuilt automatically when its

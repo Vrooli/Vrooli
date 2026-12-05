@@ -373,8 +373,9 @@ func shouldNormalizeInput(kind sttchain.StrategyKind, inputFormat string, s *Seg
 //   - Extraction: a SpeakerExtraction extractor was built for the session (the
 //     transport builds it only when extraction is enabled + a profile is bound).
 //
-// Ordering: denoise first (clean steady background noise), then extraction
-// (isolate the target speaker from any remaining co-occurring voices).
+// Ordering: denoise first, then extraction (isolate the target speaker from
+// any remaining co-occurring voices). Denoising is opt-in because its effect
+// varies by noise type and can lower recognition accuracy.
 func (s *Segmenter) buildIngress(cfg stt.StreamConfig) *ingress.Pipeline {
 	var enhancers []ingress.Enhancer
 

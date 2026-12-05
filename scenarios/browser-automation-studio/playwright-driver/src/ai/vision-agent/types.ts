@@ -9,7 +9,14 @@
 
 import type { Page } from 'rebrowser-playwright';
 import type { BrowserAction } from '../action/types';
-import type { InferenceReceipt, TokenUsage, ElementLabel } from '../vision-client/types';
+import type {
+  ElementLabel,
+  InferenceReceipt,
+  TokenUsage,
+  VisionAnalysisRequest,
+  VisionAnalysisResponse,
+  VisionModelSpec,
+} from '../vision-client/types';
 
 /**
  * Configuration for a navigation session.
@@ -26,6 +33,8 @@ export interface NavigationExtraction {
   limit?: number;
 }
 export interface NavigationConfig {
+  /** Selects which current-page observations are sent to AI Gateway. */
+  observationMode?: 'hybrid' | 'accessibility-first' | 'accessibility-only' | 'image-only';
   effectPolicy?: 'explicit' | 'read_only';
   postconditions?: NavigationPostcondition[];
   extraction?: NavigationExtraction[];
@@ -90,6 +99,13 @@ export interface NavigationStep {
   currentUrl: string;
   tokensUsed: TokenUsage;
   inferenceReceipt?: InferenceReceipt;
+  /** Whether this navigation step attempted a Gateway inference call. */
+  inferenceAttempted?: boolean;
+  observationMode?: NavigationConfig['observationMode'];
+  observationSelection?: string;
+  observationReason?: string;
+  observationMs?: number;
+  inferenceMs?: number;
   durationMs: number;
   goalAchieved: boolean;
   error?: string;
@@ -281,38 +297,11 @@ export interface VisionModelClientInterface {
   getModelSpec(): VisionModelSpecInterface;
 }
 
-// Re-export types for convenience
-export interface VisionAnalysisRequestInterface {
-  screenshot: Buffer;
-  annotatedScreenshot?: Buffer;
-  elementLabels?: ElementLabel[];
-  goal: string;
-  conversationHistory: ConversationMessageInterface[];
-  currentUrl: string;
-  operationId: string;
-}
-
-export interface VisionAnalysisResponseInterface {
-  action: BrowserAction;
-  reasoning: string;
-  goalAchieved: boolean;
-  confidence: number;
-  tokensUsed: TokenUsage;
-  inferenceReceipt?: InferenceReceipt;
-  rawResponse?: string;
-}
-
-export interface VisionModelSpecInterface {
-  id: string;
-  displayName: string;
-  provider: 'ai-gateway' | 'mock';
-  apiModelId?: string;
-  maxContextTokens?: number;
-  supportsComputerUse: boolean;
-  supportsElementLabels: boolean;
-  recommended: boolean;
-  tier: 'local' | 'remote' | 'mock' | 'exception';
-}
+// These aliases keep the agent and provider client on one request/response
+// contract instead of maintaining parallel modality declarations.
+export type VisionAnalysisRequestInterface = VisionAnalysisRequest;
+export type VisionAnalysisResponseInterface = VisionAnalysisResponse;
+export type VisionModelSpecInterface = VisionModelSpec;
 
 export interface ConversationMessageInterface {
   role: 'user' | 'assistant' | 'system';

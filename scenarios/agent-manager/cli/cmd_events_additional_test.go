@@ -1,7 +1,6 @@
 package main
 
 import (
-	clitest "agent-manager/cli/internal/testutil"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	clitest "agent-manager/cli/internal/testutil"
 
 	"github.com/gorilla/websocket"
 	"github.com/vrooli/cli-core/cliapp"

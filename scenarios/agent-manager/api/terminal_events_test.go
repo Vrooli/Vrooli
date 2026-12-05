@@ -45,7 +45,8 @@ func TestTerminalServerCleanupJoinsBeforeStorageClose(t *testing.T) {
 	cancelled := make(chan struct{})
 	release := make(chan struct{})
 	dbReadable := make(chan error, 1)
-	cfg := &wiring.TerminalEventsConfig{Scope: runmodel.TerminalReceiptScope{SourceInstance: "test-installation", SourceEpoch: "epoch-1"}, Boundary: terminalServerBoundary{}, BatchSize: 1, Interval: time.Hour,
+	cfg := &wiring.TerminalEventsConfig{
+		Scope: runmodel.TerminalReceiptScope{SourceInstance: "test-installation", SourceEpoch: "epoch-1"}, Boundary: terminalServerBoundary{}, BatchSize: 1, Interval: time.Hour,
 		Acceptor: terminalServerAcceptor(func(ctx context.Context, s, id string) (eventbus.DomainEventAcknowledgment, error) {
 			close(entered)
 			<-ctx.Done()
@@ -54,7 +55,8 @@ func TestTerminalServerCleanupJoinsBeforeStorageClose(t *testing.T) {
 			var count int
 			dbReadable <- db.Get(&count, "SELECT COUNT(*) FROM run_terminal_receipts")
 			return eventbus.DomainEventAcknowledgment{}, errors.New("uncertain after cancellation")
-		})}
+		}),
+	}
 	repos, worker, err := wiring.NewTerminalPersistence(db, logrus.New(), cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,7 @@
 import { encodeWavFromPcm16, StreamingPcm16Resampler, TARGET_SAMPLE_RATE } from "../pcm";
 import type { PcmCapture } from "../pcmCapture";
 import { RetainedPcmBuffer } from "../retainedPcmBuffer";
+import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./audioConstraints";
 import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "./micOwnership";
 import { AUDIO_BITRATE, classifyMicError, WHISPER_FAILED_SENTINEL, type LastTurnAudio, type TranscriptionProvider } from "./types";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
@@ -68,7 +69,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
         const warm = input && !("claim" in input) && input.getTracks().every((track) => track.readyState === "live");
         this.stream = warm ? input : await this.options.acquireLegacyStream();
       } else {
-        this.lease = await acquireMicStream("whisper", { audio: true });
+        this.lease = await acquireMicStream("whisper", { audio: VOICE_CAPTURE_AUDIO_CONSTRAINTS });
         this.stream = this.lease.stream;
       }
     } catch (err) {

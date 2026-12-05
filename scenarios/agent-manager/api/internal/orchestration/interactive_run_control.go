@@ -533,6 +533,7 @@ func (o *Orchestrator) reinstallNativeGoal(ctx context.Context, run *domain.Run,
 func (o *Orchestrator) setCodexNativeGoalStatus(ctx context.Context, run *domain.Run, status, objective string) (bool, error) {
 	return o.setCodexNativeGoalStatusForOwner(ctx, run, status, objective, "")
 }
+
 func (o *Orchestrator) setCodexNativeGoalStatusForOwner(ctx context.Context, run *domain.Run, status, objective, expectedOwner string) (bool, error) {
 	if o == nil || run == nil || run.ResolvedConfig == nil || run.ResolvedConfig.RunnerType != domain.RunnerTypeCodex || strings.TrimSpace(run.WebConsoleSessionID) == "" || strings.TrimSpace(run.SessionID) == "" || o.interactiveSessions == nil {
 		return false, nil

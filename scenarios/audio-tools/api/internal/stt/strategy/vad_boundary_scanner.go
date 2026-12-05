@@ -8,6 +8,8 @@ type vadBoundaryScanner struct {
 	silenceFramesNeeded int
 	frameMs             int
 	silenceRMS          float64
+	neuralThreshold     float64
+	neuralThresholdSet  bool
 	nextFrame           int
 	silentFrames        int
 	hasVoiced           bool
@@ -20,9 +22,27 @@ type vadBoundaryScanner struct {
 // strategy's diagnostic ordering without coupling this state machine to its
 // logger or audio cursor.
 func (s *vadBoundaryScanner) scan(pcm []byte, onVoiced func(rms float64, frameIndex int), onBoundary func(boundary, silentFrames int)) int {
+	return s.scanWithScores(pcm, 0, nil, true, onVoiced, onBoundary)
+}
+
+func (s *vadBoundaryScanner) scanWithScores(pcm []byte, baseSample int64, score func(start, end int64) (float64, bool), finalFallback bool, onVoiced func(rms float64, frameIndex int), onBoundary func(boundary, silentFrames int)) int {
 	for s.nextFrame+s.frameBytes <= len(pcm) {
 		rms := frameRMS(pcm[s.nextFrame : s.nextFrame+s.frameBytes])
-		if rms < s.silenceRMS {
+		isSilent := rms < s.silenceRMS
+		if score != nil {
+			probability, ready := score(baseSample+int64(s.nextFrame/2), baseSample+int64((s.nextFrame+s.frameBytes)/2))
+			if !ready && !finalFallback {
+				return -1
+			}
+			if ready {
+				threshold := speechActivityThreshold
+				if s.neuralThresholdSet {
+					threshold = s.neuralThreshold
+				}
+				isSilent = probability < threshold
+			}
+		}
+		if isSilent {
 			s.silentFrames++
 			if s.silentFrames > s.maxSilentRunSeen {
 				s.maxSilentRunSeen = s.silentFrames

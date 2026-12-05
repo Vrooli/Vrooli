@@ -2,10 +2,12 @@ package orchestration
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
+	"agent-manager/internal/inferencecapability"
 
 	"github.com/google/uuid"
 )
@@ -249,6 +251,40 @@ func TestDependentExecutionPermissions_ActiveToolRestrictionsRequireEnforcement(
 				t.Fatalf("expected matching enforced child restrictions to be retained: %v", err)
 			}
 		})
+	}
+}
+
+func TestDependentExecutionPermissions_InferenceRequestCannotWiden(t *testing.T) {
+	parent := &domain.RunConfig{
+		Features: domain.FeatureFlags{InferenceCapability: &inferencecapability.Request{
+			Source: inferencecapability.SourceOwnKey, ProviderAccountRef: "provider-account:openrouter-main",
+			Roles:          []string{"browser.navigate", "device.plan"},
+			PrivacyClasses: []inferencecapability.PrivacyClass{inferencecapability.PrivacyPublic, inferencecapability.PrivacyConfidential},
+			ConsentRef:     "privacy-consent:grant_1", MaxSpendMicros: 500_000,
+		}},
+	}
+	child := &domain.RunConfig{
+		Features: domain.FeatureFlags{InferenceCapability: &inferencecapability.Request{
+			Source: inferencecapability.SourceOwnKey, ProviderAccountRef: "provider-account:openrouter-main",
+			Roles: []string{"browser.navigate"}, PrivacyClasses: []inferencecapability.PrivacyClass{inferencecapability.PrivacyPublic},
+			ConsentRef: "privacy-consent:grant_1", MaxSpendMicros: 100_000,
+		}},
+	}
+	if err := dependentExecutionPermissionsError(parent, child); err != nil {
+		t.Fatalf("narrowing inference roles, privacy classes, and spend should be allowed: %v", err)
+	}
+
+	child.Features.InferenceCapability.Roles = append(child.Features.InferenceCapability.Roles, "device.act")
+	if err := dependentExecutionPermissionsError(parent, child); err == nil || !strings.Contains(err.Error(), "inferenceCapability") {
+		t.Fatalf("broader inference role should be refused, error=%v", err)
+	}
+	child.Features.InferenceCapability = nil
+	if err := dependentExecutionPermissionsError(parent, child); err != nil {
+		t.Fatalf("child may remove inherited inference request: %v", err)
+	}
+	widening := parent.Features.InferenceCapability.Clone()
+	if err := dependentExecutionPermissionsError(&domain.RunConfig{}, &domain.RunConfig{Features: domain.FeatureFlags{InferenceCapability: &widening}}); err == nil || !strings.Contains(err.Error(), "inferenceCapability") {
+		t.Fatalf("child cannot add an inference request absent from its parent, error=%v", err)
 	}
 }
 

@@ -71,6 +71,7 @@ func DecodeExactReceiptRequest(raw []byte) (ExactReceiptRequest, error) {
 	}
 	return req, nil
 }
+
 func (v *ExactVerifier) ReceiptChallenge(ctx context.Context, grant string, req ExactReceiptRequest) (*ExactChallenge, error) {
 	p, ok := identity.PrincipalFromContext(ctx)
 	if !ok || p.Kind != identity.ActorAgent || v == nil || v.repo == nil {
@@ -86,6 +87,7 @@ func (v *ExactVerifier) ReceiptChallenge(ctx context.Context, grant string, req 
 	action, _ := json.Marshal(req)
 	return &ExactChallenge{1, ExactReadPurpose, policy.Instance, "agent-manager", grant, policy.Epoch, p.Subject, "receipt.read", exactTarget(policy.EffortRef), req.commitment(), req.OperationKey, v.now().Unix(), action}, nil
 }
+
 func (v *ExactVerifier) VerifyReceipt(ctx context.Context, req ExactReceiptRequest, signed, signature string) (context.Context, error) {
 	if v == nil || v.repo == nil || len(signed) > ((ExactMaxBytes+2)/3)*4 || len(signature) > 128 {
 		return ctx, ErrExactAuthority
@@ -146,12 +148,14 @@ func (a *exactReceiptAuthorization) validate(ctx context.Context, req ExactRecei
 	}
 	return nil
 }
+
 func (a *exactReceiptAuthorization) AuthorizeOperation(ctx context.Context, p identity.Principal, capability, operation, target string) error {
 	if capability != "agent-manager:read" || operation != "receipt.read" || target != a.envelope.Target || !reflect.DeepEqual(p, a.principal) {
 		return ErrExactAuthority
 	}
 	return a.validate(ctx, a.request)
 }
+
 func (s *EffortService) ReadExactReceiptProof(ctx context.Context, req ExactReceiptRequest) (out *ExactReceipt, err error) {
 	defer func() { err = exactTransactionError(err) }()
 	value, ok := authn.RequestOperationAuthorityFromContext(ctx)

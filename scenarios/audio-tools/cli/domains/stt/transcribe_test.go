@@ -29,6 +29,9 @@ func TestTranscribeHappyPath(t *testing.T) {
 		transcribe: func(req *sttv1.TranscribeRequest) (*sttv1.TranscribeResponse, error) {
 			require.Equal(t, []byte("PCMDATA"), req.GetAudio())
 			require.Equal(t, commonv1.AudioFormat_AUDIO_FORMAT_WAV, req.GetFormat())
+			require.True(t, req.GetSkipSpeakerVerification())
+			require.True(t, req.GetDiarizeSpeakers())
+			require.True(t, req.GetDenoiseEnabled())
 			return &sttv1.TranscribeResponse{
 				Text: "hello", ProviderTier: commonv1.ProviderTier_PROVIDER_TIER_LOCAL, ProviderId: "whisper", LatencyMs: 99,
 			}, nil
@@ -36,9 +39,9 @@ func TestTranscribeHappyPath(t *testing.T) {
 	}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
-		Flags: map[string]string{"file": file},
+		Flags: map[string]string{"file": file, "skip-speaker-verification": "true", "diarize-speakers": "true", "denoise-enabled": "true"},
 	})
 	require.NoError(t, h.transcribe(ctx))
 	out := buf.String()
@@ -56,7 +59,7 @@ func TestTranscribeModelFlagSelectsModelHeader(t *testing.T) {
 	}}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{Flags: map[string]string{"file": file, "model": "  rumble-2-flash  "}})
 	require.NoError(t, h.transcribe(ctx))
 	require.Equal(t, "rumble-2-flash", fake.transcribeModelID)
@@ -82,7 +85,7 @@ func TestTranscribeReportsSpeakerExtractionDisposition(t *testing.T) {
 			}}
 			app := mountSTT(t, fake)
 			h := newHandlers(app)
-			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
 			ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 				Flags: map[string]string{"file": file},
 			})
@@ -201,7 +204,7 @@ func TestTranscribeServerError(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file},
 	})
@@ -241,7 +244,7 @@ func TestTranscribeMissingFile(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": "/no/such/path.wav"},
 	})

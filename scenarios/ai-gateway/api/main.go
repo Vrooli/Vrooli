@@ -242,6 +242,7 @@ func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Stor
 		inferenceH.Module(inferenceH.Deps{
 			Service:           inference.NewService(inferenceRepository, inference.WithRouteRecorder(routeEvidenceRepository, caller.LoadScenarios(repoRoot()))),
 			RunCallerVerifier: lpbsConsumerProvider,
+			RunBudgetLedger:   inference.NewSQLRunBudgetLedger(db.Primary()),
 		}),
 		inventoryH.Module(inventoryH.Deps{
 			Runner:                 resourceRunner,

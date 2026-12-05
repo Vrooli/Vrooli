@@ -506,6 +506,7 @@ func (hostReconcilerProcessEffects) DiscoverRunnerProcesses(ctx context.Context,
 	}
 	return processes, nil
 }
+
 func (hostReconcilerProcessEffects) ProcessStartTime(pid int) time.Time {
 	return hostProcessStartTime(pid, time.Now())
 }
@@ -513,6 +514,7 @@ func (hostReconcilerProcessEffects) ProcessTag(pid int) string { return extractT
 func (hostReconcilerProcessEffects) ProcessAlive(pid int) bool {
 	return platform.IsPIDRunning(pid)
 }
+
 func (hostReconcilerProcessEffects) AttachedIdentityAlive(hash string) bool {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {

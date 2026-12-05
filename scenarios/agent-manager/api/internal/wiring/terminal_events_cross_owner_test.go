@@ -37,7 +37,7 @@ func (f *terminalOwnerProcessTransport) RoundTrip(r *http.Request) (*http.Respon
 		return nil, err
 	}
 	f.requests = append(f.requests, append([]byte(nil), encoded.Bytes()...))
-	if err := os.WriteFile(filepath.Join(f.dir, "request.http"), encoded.Bytes(), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(f.dir, "request.http"), encoded.Bytes(), 0o600); err != nil {
 		return nil, err
 	}
 	cmd := exec.CommandContext(r.Context(), f.binary, "-test.run=^TestTerminalAdmissionTransportOwnerFixture$")
@@ -74,6 +74,7 @@ func (f *terminalOwnerProcessTransport) RoundTrip(r *http.Request) (*http.Respon
 	}
 	return response, nil
 }
+
 func terminalOwnerCounts(t *testing.T, dir string, want int) {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(dir, "counts.json"))
@@ -90,6 +91,7 @@ func terminalOwnerCounts(t *testing.T, dir string, want int) {
 		}
 	}
 }
+
 func TestTerminalCompositionActualEventsOwner(t *testing.T) {
 	binary := os.Getenv("VROOLI_TERMINAL_ADMISSION_FIXTURE_BINARY")
 	if binary == "" {
@@ -192,7 +194,7 @@ func TestTerminalCompositionActualEventsOwner(t *testing.T) {
 		t.Fatal("original unknown observation changed")
 	}
 	report, _ := json.MarshalIndent(map[string]any{"schema": "terminal-owner-composition-fixture.v1", "ack": originalAck, "request_attempts": len(transport.requests), "authority_denials": 2, "response_loss_after_commit": true, "exact_retry": true, "native_restart_replay": true, "network_requests": 0, "services_started": 0}, "", "  ")
-	if err = os.WriteFile(filepath.Join(dir, "qualification.json"), append(report, '\n'), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, "qualification.json"), append(report, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -50,6 +50,7 @@ type DecisionRequest struct {
 	// ResidencyLeaseID references a caller-owned bounded local model lease.
 	// It only pins warm residency; the normal decision policy remains active.
 	ResidencyLeaseID string
+	RootOperationID  string
 }
 
 // DecisionError is a request defect, reported with the construct to fix.
@@ -426,7 +427,8 @@ func enumFallback(request DecisionRequest) (ProviderRequest, bool) {
 	}
 	schema, _ := json.Marshal(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false})
 	return ProviderRequest{
-		Source: firstNonBlank(request.State, request.StateJSON), SchemaJSON: string(schema),
+		RootOperationID: request.RootOperationID,
+		Source:          firstNonBlank(request.State, request.StateJSON), SchemaJSON: string(schema),
 		Instruction: instruction.String(), Profile: request.Profile, PrivacyClass: request.PrivacyClass,
 		PrivacyProvenance: request.PrivacyProvenance,
 	}, true

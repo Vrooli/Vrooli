@@ -14,16 +14,19 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-const ExactSetupPath = "/api/v1/keyring/authority/setup"
-const ExactChallengePath = "/api/v1/keyring/exact-challenge"
-const ExactReadChallengePath = "/api/v1/keyring/exact-read-challenge"
-const ExactReceiptPath = "/api/v1/keyring/exact-receipt"
+const (
+	ExactSetupPath         = "/api/v1/keyring/authority/setup"
+	ExactChallengePath     = "/api/v1/keyring/exact-challenge"
+	ExactReadChallengePath = "/api/v1/keyring/exact-read-challenge"
+	ExactReceiptPath       = "/api/v1/keyring/exact-receipt"
+)
 
 // Normal wiring selects an installed-state verifier with no authority records.
 // Neither registration method installs keys/grants or attaches a run.
 func (h *AgentManagerConnectHandler) SetExactVerifier(v *supervision.ExactVerifier) {
 	h.exactVerifier = v
 }
+
 func (h *AgentManagerConnectHandler) RegisterExactRoutes(router *mux.Router) {
 	if h.exactVerifier == nil {
 		return
@@ -35,6 +38,7 @@ func (h *AgentManagerConnectHandler) RegisterExactRoutes(router *mux.Router) {
 	router.HandleFunc(ExactReadChallengePath, h.exactReadChallenge).Methods(http.MethodPost)
 	router.HandleFunc(ExactReceiptPath, h.exactAgentReceipt).Methods(http.MethodPost)
 }
+
 func (h *AgentManagerConnectHandler) exactChallenge(w http.ResponseWriter, r *http.Request) {
 	if h.exactVerifier == nil {
 		http.Error(w, "exact-action authority unavailable", 503)
@@ -55,6 +59,7 @@ func (h *AgentManagerConnectHandler) exactChallenge(w http.ResponseWriter, r *ht
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(challenge)
 }
+
 func (h *AgentManagerConnectHandler) exactReceipt(w http.ResponseWriter, r *http.Request) {
 	// Site v1 signs mutations only. This existing human authority path does
 	// not reinterpret a reconcile proof as read authority for another actor.
@@ -102,6 +107,7 @@ func (h *AgentManagerConnectHandler) exactReadChallenge(w http.ResponseWriter, r
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(challenge)
 }
+
 func (h *AgentManagerConnectHandler) exactAgentReceipt(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, supervision.ExactMaxBytes+1))
 	req, decodeErr := supervision.DecodeExactReceiptRequest(raw)

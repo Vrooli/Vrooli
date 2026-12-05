@@ -29,7 +29,7 @@ func TestProductExperimentProjectionsDoNotInitializeLabArtifacts(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 
 	ctx := context.Background()
-	subsystem := buildExperimentSubsystem(ctx, Env{EnableLabAPI: false}, db, &mocks.FakeLogger{}, nil, nil, nil, nil)
+	subsystem := buildExperimentSubsystem(ctx, Env{EnableLabAPI: false}, db, &mocks.FakeLogger{}, nil, nil, nil, nil, nil)
 	require.Nil(t, subsystem.labRuntime, "product build must not construct lab service or worker dependencies")
 	require.NotNil(t, subsystem.corpusCounter)
 	require.NotNil(t, subsystem.experimentCounter)

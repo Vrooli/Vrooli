@@ -12,8 +12,8 @@ import (
 )
 
 func TestScoreTimestampDrift_ReportsMatchedWordBoundaryErrors(t *testing.T) {
-	ref := []TimedWord{{"Hello", 0, .2}, {"world", .3, .5}, {"again", .6, .8}, {"today", .9, 1.1}}
-	hyp := []TimedWord{{"hello!", .01, .22}, {"world", .32, .54}, {"wrong", .61, .81}, {"today", .95, 1.2}, {"extra", 1.3, 1.4}}
+	ref := []TimedWord{{Word: "Hello", Start: 0, End: .2}, {Word: "world", Start: .3, End: .5}, {Word: "again", Start: .6, End: .8}, {Word: "today", Start: .9, End: 1.1}}
+	hyp := []TimedWord{{Word: "hello!", Start: .01, End: .22}, {Word: "world", Start: .32, End: .54}, {Word: "wrong", Start: .61, End: .81}, {Word: "today", Start: .95, End: 1.2}, {Word: "extra", Start: 1.3, End: 1.4}}
 	got, err := ScoreTimestampDrift(ref, hyp)
 	require.NoError(t, err)
 	require.Equal(t, 4, got.ReferenceWords)
@@ -36,8 +36,8 @@ func TestScoreTimestampDrift_ReportsMatchedWordBoundaryErrors(t *testing.T) {
 
 func TestScoreTimestampDrift_UnmatchedTokensReduceCoverage(t *testing.T) {
 	got, err := ScoreTimestampDrift(
-		[]TimedWord{{"one", 0, .1}, {"two", .2, .3}, {"three", .4, .5}},
-		[]TimedWord{{"one", 0, .1}, {"wrong", .2, .3}},
+		[]TimedWord{{Word: "one", Start: 0, End: .1}, {Word: "two", Start: .2, End: .3}, {Word: "three", Start: .4, End: .5}},
+		[]TimedWord{{Word: "one", Start: 0, End: .1}, {Word: "wrong", Start: .2, End: .3}},
 	)
 	require.NoError(t, err)
 	require.Equal(t, 1, got.MatchedWords)
@@ -47,8 +47,8 @@ func TestScoreTimestampDrift_UnmatchedTokensReduceCoverage(t *testing.T) {
 
 func TestScoreTimestampDrift_DoesNotReportZeroBoundaryErrorWithoutMatches(t *testing.T) {
 	got, err := ScoreTimestampDrift(
-		[]TimedWord{{"reference", 0, .2}},
-		[]TimedWord{{"hypothesis", .1, .3}},
+		[]TimedWord{{Word: "reference", Start: 0, End: .2}},
+		[]TimedWord{{Word: "hypothesis", Start: .1, End: .3}},
 	)
 	require.ErrorContains(t, err, "no exact lexical matches")
 	// Lexical coverage is known, but boundary metrics are not. Callers must
@@ -58,8 +58,8 @@ func TestScoreTimestampDrift_DoesNotReportZeroBoundaryErrorWithoutMatches(t *tes
 }
 
 func TestScoreTimestampDrift_SeparatesConstantOffsetFromProgressiveDrift(t *testing.T) {
-	ref := []TimedWord{{"one", 0, .1}, {"two", 900, 900.1}, {"three", 1800, 1800.1}}
-	constant := []TimedWord{{"one", .25, .35}, {"two", 900.25, 900.35}, {"three", 1800.25, 1800.35}}
+	ref := []TimedWord{{Word: "one", Start: 0, End: .1}, {Word: "two", Start: 900, End: 900.1}, {Word: "three", Start: 1800, End: 1800.1}}
+	constant := []TimedWord{{Word: "one", Start: .25, End: .35}, {Word: "two", Start: 900.25, End: 900.35}, {Word: "three", Start: 1800.25, End: 1800.35}}
 	got, err := ScoreTimestampDrift(ref, constant)
 	require.NoError(t, err)
 	require.True(t, got.DriftRateObserved)
@@ -67,7 +67,7 @@ func TestScoreTimestampDrift_SeparatesConstantOffsetFromProgressiveDrift(t *test
 	require.InDelta(t, 0, got.EndDriftMsPerHour, 1e-6)
 	require.InDelta(t, 250, got.StartAbsP50Ms, 1e-6)
 
-	creeping := []TimedWord{{"one", 0, .1}, {"two", 900.5, 900.6}, {"three", 1801, 1801.1}}
+	creeping := []TimedWord{{Word: "one", Start: 0, End: .1}, {Word: "two", Start: 900.5, End: 900.6}, {Word: "three", Start: 1801, End: 1801.1}}
 	got, err = ScoreTimestampDrift(ref, creeping)
 	require.NoError(t, err)
 	require.True(t, got.DriftRateObserved)
@@ -80,14 +80,14 @@ func TestScoreTimestampDrift_SeparatesConstantOffsetFromProgressiveDrift(t *test
 }
 
 func TestScoreTimestampDrift_RejectsInvalidEvidence(t *testing.T) {
-	valid := []TimedWord{{"word", 0, .1}}
+	valid := []TimedWord{{Word: "word", Start: 0, End: .1}}
 	for name, pair := range map[string][2][]TimedWord{
 		"empty reference":   {nil, valid},
 		"empty hypothesis":  {valid, nil},
-		"negative time":     {[]TimedWord{{"word", -1, .1}}, valid},
-		"reversed interval": {valid, []TimedWord{{"word", .2, .1}}},
-		"non-finite":        {valid, []TimedWord{{"word", 0, math.NaN()}}},
-		"out of order":      {[]TimedWord{{"a", .3, .4}, {"b", .2, .5}}, valid},
+		"negative time":     {[]TimedWord{{Word: "word", Start: -1, End: .1}}, valid},
+		"reversed interval": {valid, []TimedWord{{Word: "word", Start: .2, End: .1}}},
+		"non-finite":        {valid, []TimedWord{{Word: "word", Start: 0, End: math.NaN()}}},
+		"out of order":      {[]TimedWord{{Word: "a", Start: .3, End: .4}, {Word: "b", Start: .2, End: .5}}, valid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := ScoreTimestampDrift(pair[0], pair[1])

@@ -2,8 +2,10 @@ package support
 
 import "time"
 
-import "github.com/vrooli/cli-core/cliapp"
-import domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+import (
+	"github.com/vrooli/cli-core/cliapp"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
+)
 
 type CommandFunc func(args []string) error
 

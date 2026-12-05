@@ -33,7 +33,6 @@ func TestFrictionReportRemembersEvidenceWithStableReplayKey(t *testing.T) {
 		!strings.Contains(got.Evidence, report.Repro[0]) {
 		t.Fatalf("observation = %+v", got)
 	}
-
 }
 
 // API ports map to the scenario serving them from the control plane's process

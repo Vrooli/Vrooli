@@ -11,6 +11,7 @@ import { classifyPcmWriteFailure } from "./pcmWriteFailurePolicy";
 import { ReconnectBackoff } from "./reconnectBackoff";
 export { MAX_CONSECUTIVE_RECONNECTS, RECONNECT_BACKOFF_MS } from "./reconnectBackoff";
 import { acquireMicStream, registerMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "./voice/micOwnership";
+import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./voice/audioConstraints";
 import { getSharedAudioContext } from "./voice/sharedAudioContext";
 import type { LastTurnAudio } from "./voice/types";
 import type { WakeWordCaptureHandoff } from "./voice/wakeword/passiveListener";
@@ -342,7 +343,7 @@ export class PcmVoiceStreamProvider {
     const attempt = new AbortController();
     this.micAcquisition = attempt;
     try {
-      return await acquireMicStream("voice-stream", { audio: true }, {
+      return await acquireMicStream("voice-stream", { audio: VOICE_CAPTURE_AUDIO_CONSTRAINTS }, {
         signal: attempt.signal,
         getUserMedia: this.options.getUserMedia,
       });

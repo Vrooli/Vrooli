@@ -689,45 +689,51 @@ func (e *Engine) now() time.Time {
 
 // waitedDuration derives paused time from the durable journal. A wait starts at
 // its intent and ends at either its matching signal or its routed timeout. An
-// open wait is counted through now. Keeping this derived rather than persisted
+// open wait is counted through now. Overlaps count once. Keeping this derived rather than persisted
 // preserves replayability and excludes every human approval pause from the
 // wall-time budget.
 func waitedDuration(journal []*domain.WorkflowJournalEntry, now time.Time) time.Duration {
-	type openWait struct {
-		started time.Time
+	type interval struct{ start, end time.Time }
+	open := map[string]time.Time{}
+	var intervals []interval
+	closeWait := func(key string, end time.Time) {
+		if start, ok := open[key]; ok && !end.Before(start) {
+			intervals = append(intervals, interval{start: start, end: end})
+			delete(open, key)
+		}
 	}
-	open := map[string]openWait{}
-	var total time.Duration
 	for _, entry := range journal {
 		switch entry.Kind {
 		case domain.WorkflowJournalWait:
 			var intent waitIntent
 			if json.Unmarshal(entry.Payload, &intent) == nil && intent.CorrelationKey != "" {
-				open[intent.CorrelationKey] = openWait{started: entry.CreatedAt}
-			}
-		case domain.WorkflowJournalSignal:
-			var signal signalRecord
-			if json.Unmarshal(entry.Payload, &signal) == nil && signal.CorrelationKey != "" {
-				if wait, ok := open[signal.CorrelationKey]; ok && entry.CreatedAt.After(wait.started) {
-					total += entry.CreatedAt.Sub(wait.started)
-					delete(open, signal.CorrelationKey)
+				if _, exists := open[intent.CorrelationKey]; !exists {
+					open[intent.CorrelationKey] = entry.CreatedAt
 				}
 			}
-		case domain.WorkflowJournalWaitTimeout:
-			var timeout struct {
+		case domain.WorkflowJournalSignal, domain.WorkflowJournalWaitTimeout:
+			var result struct {
 				CorrelationKey string `json:"correlationKey"`
 			}
-			if json.Unmarshal(entry.Payload, &timeout) == nil {
-				if wait, ok := open[timeout.CorrelationKey]; ok && entry.CreatedAt.After(wait.started) {
-					total += entry.CreatedAt.Sub(wait.started)
-					delete(open, timeout.CorrelationKey)
-				}
+			if json.Unmarshal(entry.Payload, &result) == nil {
+				closeWait(result.CorrelationKey, entry.CreatedAt)
 			}
 		}
 	}
-	for _, wait := range open {
-		if now.After(wait.started) {
-			total += now.Sub(wait.started)
+	for key := range open {
+		closeWait(key, now)
+	}
+	slices.SortFunc(intervals, func(a, b interval) int { return a.start.Compare(b.start) })
+	var total time.Duration
+	var end time.Time
+	for _, wait := range intervals {
+		if wait.end.After(end) {
+			start := wait.start
+			if start.Before(end) {
+				start = end
+			}
+			total += wait.end.Sub(start)
+			end = wait.end
 		}
 	}
 	return total

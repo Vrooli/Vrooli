@@ -207,6 +207,7 @@ func recipeFields(recipe *experimentv1.ExperimentRecipe) map[string]string {
 	fields["seed"] = strconv.FormatInt(recipe.GetSeed(), 10)
 	fields["dropped_span_threshold_words"] = strconv.Itoa(int(recipe.GetDroppedSpanThresholdWords()))
 	fields["latency_tail_seconds"] = strconv.Itoa(int(recipe.GetLatencyTailSeconds()))
+	fields["vad_probability_thresholds"] = vadProbabilityThresholdsLabel(recipe.GetVadProbabilityThresholds())
 	if lf := recipe.GetLongForm(); lf != nil {
 		fields["long_form.enabled"] = strconv.FormatBool(lf.GetEnabled())
 		fields["long_form.target_duration_seconds"] = strconv.Itoa(int(lf.GetTargetDurationSeconds()))
@@ -217,6 +218,8 @@ func recipeFields(recipe *experimentv1.ExperimentRecipe) map[string]string {
 	if aug := recipe.GetAugmentation(); aug != nil {
 		fields["augmentation.noise_types"] = strings.Join(aug.GetNoiseTypes(), ",")
 		fields["augmentation.snr_db"] = float64sCSV(aug.GetSnrDb())
+		fields["augmentation.input_gain_db"] = float64sCSV(aug.GetInputGainDb())
+		fields["augmentation.cross_noise_with_input_gain"] = strconv.FormatBool(aug.GetCrossNoiseWithInputGain())
 		fields["augmentation.competing_voice_ids"] = strings.Join(aug.GetCompetingVoiceIds(), ",")
 		fields["augmentation.competing_text"] = aug.GetCompetingText()
 	}

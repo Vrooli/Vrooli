@@ -1,9 +1,6 @@
 package handlers
 
 import (
-	"agent-manager/internal/adapters/runner"
-	"agent-manager/internal/domain"
-	"agent-manager/internal/repository"
 	"bytes"
 	"context"
 	"fmt"
@@ -12,6 +9,10 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"agent-manager/internal/adapters/runner"
+	"agent-manager/internal/domain"
+	"agent-manager/internal/repository"
 
 	"github.com/google/uuid"
 

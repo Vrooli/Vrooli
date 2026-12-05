@@ -20,7 +20,8 @@ identity = learn.task(scope="bas-usage", operation="browser-automation-studio.do
 
 envelope = {"program": "browser-automation-studio.do-task", "version": "6", "status": "failed",
             "phase": "validate", "inputs": {}, "signals": {"result": None, "candidates": [],
-            "search_degradations": [], "reused_workflow": False, "outcome": "unknown", "learning": {"attempt_id": identity.get("attempt_id"),
+            "search_degradations": [], "reused_workflow": False, "outcome": "unknown",
+            "inference_calls": None, "inference_call_count": None, "learning": {"attempt_id": identity.get("attempt_id"),
             "task_id": identity.get("task_id"), "key": identity.get("key")}}, "errors": [], "evidence": []}
 
 
@@ -49,6 +50,13 @@ def finish(status, evidence=None, reused=None, grade=True):
     if grade:
         grade_advice(status)
     measurements = {"reused_workflow": bool(reused)} if reused is not None else None
+    calls = envelope["signals"].get("inference_calls")
+    call_count = envelope["signals"].get("inference_call_count")
+    if calls is not None or call_count is not None:
+        if measurements is None:
+            measurements = {}
+        measurements["inference_calls"] = calls
+        measurements["inference_call_count"] = call_count
     learn.outcome(status, list(dict.fromkeys((evidence or [])[:20])), measurements=measurements)
     return "report"
 
@@ -104,10 +112,42 @@ def child_outcome(child):
     return value if value in ("verified_success", "failed", "unavailable", "unknown") else "unknown"
 
 
+def bounded_inference_calls(value):
+    """Copy only bounded, identifier-free call evidence from navigate-intent."""
+    if not isinstance(value, list) or len(value) > 25:
+        return None
+    fields = ("source", "provider", "model", "providerCallsMade", "inputTokens", "outputTokens",
+              "inputTokensProvenance", "outputTokensProvenance", "costMicros", "costProvenance",
+              "creditsCharged", "accountingStatus", "gateway_call_attempted", "outcome", "input_modalities")
+    summaries = []
+    for call in value:
+        if not isinstance(call, dict):
+            return None
+        summary = {}
+        for name in fields:
+            if name not in call:
+                continue
+            item = call[name]
+            if isinstance(item, str):
+                summary[name] = item[:100]
+            elif isinstance(item, list):
+                if len(item) > 8 or any(not isinstance(entry, str) for entry in item):
+                    return None
+                summary[name] = [entry[:80] for entry in item]
+            elif item is None or type(item) in (int, float, bool):
+                summary[name] = item
+        summaries.append(summary)
+    return summaries
+
+
 def adopt_child(child):
-    envelope["signals"]["result"] = child.get("signals")
-    envelope["signals"]["output"] = (child.get("signals") or {}).get("output", {})
-    envelope["signals"]["learning"]["children"] = [((child.get("signals") or {}).get("learning") or {})]
+    signals = child.get("signals") or {}
+    envelope["signals"]["result"] = signals
+    envelope["signals"]["output"] = signals.get("output", {})
+    envelope["signals"]["learning"]["children"] = [(signals.get("learning") or {})]
+    envelope["signals"]["inference_calls"] = bounded_inference_calls(signals.get("inference_calls"))
+    count = signals.get("inference_call_count")
+    envelope["signals"]["inference_call_count"] = count if type(count) is int and count >= 0 else None
     envelope["evidence"] = child.get("evidence", [])[:10]
     envelope["errors"] = child.get("errors", [])[:5]
     envelope["status"] = child.get("status", "failed")

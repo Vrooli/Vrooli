@@ -77,9 +77,13 @@ type StreamConfig struct {
 	// EngineID is the active STT engine selection (sttengine manifest id,
 	// e.g. "whisper-local"). Empty resolves to the registry's default engine.
 	// Only the Local tier honors it; BYOK/Vrooli tiers stream natively.
-	EngineID         string
-	VADSilenceMs     int
-	SegmentSilenceMs int
+	EngineID     string
+	VADSilenceMs int
+	// NeuralVADProbabilityThreshold overrides neural VAD only for an
+	// experiment when set. Unset preserves the product default.
+	NeuralVADProbabilityThreshold    float64
+	NeuralVADProbabilityThresholdSet bool
+	SegmentSilenceMs                 int
 	// SessionIdleTimeoutMs ends a streaming session after this many ms with no
 	// inbound audio (an inactivity deadline the WS handler resets on every
 	// audio frame), replacing the old absolute 5-minute wall-clock cap. 0 or
@@ -239,6 +243,9 @@ type ProviderEligibility struct {
 // replaces Select's body with the full compatibility matrix from
 // docs/domains/stt/streaming-pipeline.md.
 type Selector struct {
+	// SpeechActivityURL is an optional local likelihood-scoring endpoint used
+	// by energy-bounded strategies. Each strategy run creates its own session.
+	SpeechActivityURL string
 	// BatchExecutor is the unary chain dependency used to construct
 	// BufferedFallback strategies. Required.
 	BatchExecutor strategy.BatchExecutor
@@ -381,24 +388,30 @@ func (s *Selector) Select(
 				return nil, "", ErrIncompatibleStrategyProvider
 			}
 			return &strategy.VADSegmenter{
-				Provider:           chosen.Provider,
-				SilenceMs:          cfg.VADSilenceMs,
-				PreRollMs:          cfg.VADPreRollMs,
-				TrailingPadMs:      cfg.VADTrailingPadMs,
-				InitialPromptWords: cfg.VADInitialPromptWords,
-				PreviewIntervalMs:  cfg.VADPreviewIntervalMs,
-				PreviewWindowMs:    cfg.VADPreviewWindowMs,
+				Provider:                   chosen.Provider,
+				SpeechActivityURL:          s.SpeechActivityURL,
+				SpeechActivityThreshold:    cfg.NeuralVADProbabilityThreshold,
+				SpeechActivityThresholdSet: cfg.NeuralVADProbabilityThresholdSet,
+				SilenceMs:                  cfg.VADSilenceMs,
+				PreRollMs:                  cfg.VADPreRollMs,
+				TrailingPadMs:              cfg.VADTrailingPadMs,
+				InitialPromptWords:         cfg.VADInitialPromptWords,
+				PreviewIntervalMs:          cfg.VADPreviewIntervalMs,
+				PreviewWindowMs:            cfg.VADPreviewWindowMs,
 			}, kind, nil
 		case sttchain.StrategyOverlapAgree:
 			if !traits.Batch {
 				return nil, "", ErrIncompatibleStrategyProvider
 			}
 			return &strategy.OverlapAgree{
-				Provider:        chosen.Provider,
-				WindowMs:        cfg.OverlapWindowMs,
-				CommitRuns:      cfg.OverlapCommitRuns,
-				MaxWindowMs:     cfg.OverlapMaxWindowMs,
-				MaxStallRejects: cfg.OverlapMaxStallRejects,
+				Provider:                   chosen.Provider,
+				SpeechActivityURL:          s.SpeechActivityURL,
+				SpeechActivityThreshold:    cfg.NeuralVADProbabilityThreshold,
+				SpeechActivityThresholdSet: cfg.NeuralVADProbabilityThresholdSet,
+				WindowMs:                   cfg.OverlapWindowMs,
+				CommitRuns:                 cfg.OverlapCommitRuns,
+				MaxWindowMs:                cfg.OverlapMaxWindowMs,
+				MaxStallRejects:            cfg.OverlapMaxStallRejects,
 			}, kind, nil
 		}
 		return nil, "", ErrIncompatibleStrategyProvider

@@ -61,6 +61,43 @@ func TestVADSegmenter_ProviderFailureDoesNotStormForcedCuts(t *testing.T) {
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind, "failure must still terminate with Done")
 }
 
+func TestVADSegmenter_EmptyDecodeKeepsAudioForLongerRetry(t *testing.T) {
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	calls := 0
+	prov.TranscribeFn = func(context.Context, sttchain.Request) (*sttchain.Result, error) {
+		calls++
+		if calls == 1 {
+			return &sttchain.Result{Tier: sttchain.TierLocal, ProviderID: "fake", ModelID: "fake"}, nil
+		}
+		return &sttchain.Result{Text: "recovered speech", Tier: sttchain.TierLocal, ProviderID: "fake", ModelID: "fake"}, nil
+	}
+	strat := &strategy.VADSegmenter{
+		Provider:          prov,
+		SilenceMs:         60000,
+		PreRollMs:         0,
+		TrailingPadMs:     0,
+		MaxSegmentMs:      200,
+		PreviewIntervalMs: 0,
+	}
+
+	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(1, 2000))
+
+	var segments, errs int
+	for _, ev := range got {
+		switch ev.Kind {
+		case sttchain.StreamEventSegment:
+			if ev.Segment != nil && ev.Segment.Text == "recovered speech" {
+				segments++
+			}
+		case sttchain.StreamEventError:
+			errs++
+		}
+	}
+	require.GreaterOrEqual(t, calls, 2, "empty low-context decode should retry with the retained audio")
+	require.GreaterOrEqual(t, segments, 1, "a later decode should commit the retained speech")
+	require.Equal(t, 0, errs, "an empty intermediate decode is not a terminal streaming failure")
+}
+
 // TestVADSegmenter_VadTicksSurviveForcedCutCompaction pins the frame-counter
 // translation that accompanies buffer compaction. After every forced
 // MaxSegmentMs cut the buffer shifts backwards; leaving lastEmitFrameIdx in the

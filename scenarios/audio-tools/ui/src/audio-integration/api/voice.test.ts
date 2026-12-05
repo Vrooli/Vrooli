@@ -124,6 +124,7 @@ describe("getVoiceStreamConfig", () => {
         vadSilenceMs: 1200,
         overlapWindowMs: 3000,
         overlapCommitRuns: 3,
+        denoiseEnabled: true,
       },
     });
     const api = createVoiceApi(makeFakeClient({ getStreamConfig }));
@@ -133,6 +134,7 @@ describe("getVoiceStreamConfig", () => {
     expect(cfg.vadSilenceMs).toBe(1200);
     expect(cfg.overlapWindowMs).toBe(3000);
     expect(cfg.overlapCommitRuns).toBe(3);
+    expect(cfg.denoiseEnabled).toBe(true);
   });
 
   it("decodes the overlap stall-reject guard", async () => {
@@ -153,6 +155,7 @@ describe("getVoiceStreamConfig", () => {
     expect(cfg.vadSilenceMs).toBe(0);
     expect(cfg.overlapWindowMs).toBe(0);
     expect(cfg.overlapCommitRuns).toBe(0);
+    expect(cfg.denoiseEnabled).toBe(false);
   });
 });
 
@@ -176,6 +179,7 @@ describe("updateVoiceStreamConfig", () => {
       streamingMode: "auto",
       overlapWindowMs: 2500,
       overlapCommitRuns: 2,
+      denoiseEnabled: true,
     });
     expect(updateStreamConfig).toHaveBeenCalledTimes(1);
     const callArg = updateStreamConfig.mock.calls[0]![0];
@@ -185,9 +189,11 @@ describe("updateVoiceStreamConfig", () => {
     expect(paths).toContain("streaming_mode");
     expect(paths).toContain("overlap_window_ms");
     expect(paths).toContain("overlap_commit_runs");
+    expect(paths).toContain("denoise_enabled");
     expect(callArg.config.vadSilenceMs).toBe(1500);
     expect(callArg.config.strategyPreference).toBe(StrategyPreference.VAD);
     expect(callArg.config.streamingMode).toBe(StreamingMode.AUTO);
+    expect(callArg.config.denoiseEnabled).toBe(true);
   });
 
   it("includes overlap_max_stall_rejects when the guard is patched", async () => {

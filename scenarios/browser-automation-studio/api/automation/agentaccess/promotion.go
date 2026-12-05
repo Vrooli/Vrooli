@@ -55,9 +55,10 @@ type WorkflowCatalog interface {
 
 // ProjectScopeAuthorizer is an owner supplied boundary for project reads and
 // writes. WorkflowService verifies project existence, but does not establish
-// that this browser caller may read or write it. Implementations must verify an
-// Agent Manager issued scope receipt from trusted invocation context; callers
-// cannot supply identity or a receipt in promotion/replay request bodies.
+// that this browser caller may read or write it. Implementations must recheck
+// the Agent Manager run identity, browser grant, and human-approved exact
+// project+run operation grant from trusted invocation context; callers cannot
+// supply identity or authority proof in promotion/replay request bodies.
 type ProjectScopeAuthorizer interface {
 	AuthorizeProjectRead(context.Context, string) error
 	AuthorizeProjectWrite(context.Context, string) error
@@ -82,7 +83,7 @@ func LoadScopedPromotedWorkflow(ctx context.Context, catalog WorkflowCatalog, sc
 		return nil, errors.New("saved workflow has no owning project")
 	}
 	if err := scope.AuthorizeProjectRead(ctx, projectID); err != nil {
-		return nil, fmt.Errorf("project-scope receipt rejected workflow read: %w", err)
+		return nil, fmt.Errorf("project-scope authorization rejected workflow read: %w", err)
 	}
 	return loaded, nil
 }
@@ -92,10 +93,10 @@ func PersistPromotedFlow(ctx context.Context, catalog WorkflowCatalog, scope Pro
 		return PromotedFlow{}, errors.New("workflow catalog, project ID, and promoted definition are required")
 	}
 	if scope == nil {
-		return PromotedFlow{}, errors.New("project-scope receipt verifier is not configured; refusing cross-user workflow write")
+		return PromotedFlow{}, errors.New("project-scope authorizer is not configured; refusing cross-user workflow write")
 	}
 	if err := scope.AuthorizeProjectWrite(ctx, strings.TrimSpace(projectID)); err != nil {
-		return PromotedFlow{}, fmt.Errorf("project-scope receipt rejected workflow write: %w", err)
+		return PromotedFlow{}, fmt.Errorf("project-scope authorization rejected workflow write: %w", err)
 	}
 	created, err := catalog.CreateWorkflow(ctx, &basapi.CreateWorkflowRequest{
 		ProjectId: strings.TrimSpace(projectID), Name: promoted.Definition.GetMetadata().GetName(),

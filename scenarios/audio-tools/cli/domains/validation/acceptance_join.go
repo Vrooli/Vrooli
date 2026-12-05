@@ -200,7 +200,7 @@ func corpusQualityReportMatches(item *experimentv1.QualificationEvidence, envelo
 	measurement, _ := envelope["quality_measurement"].(map[string]any)
 	cohort, _ := measurement["corpus"].(map[string]any)
 	cell, _ := measurement["provider_cell"].(map[string]any)
-	return measurement["schema_version"] == "corpus-quality-subgroups-v2" && measurement["passed"] == true &&
+	return measurement["schema_version"] == "corpus-quality-subgroups-v3" && measurement["passed"] == true &&
 		cohort["eligible"] == true && cohort["revision"] == envelope["corpus_revision"] &&
 		cell["engine_id"] == item.GetEngineId() && cell["model_id"] == item.GetModelId() &&
 		cell["strategy"] == item.GetStrategy() && cell["capability"] == "stt" && cell["policy_profile"] == item.GetPolicyProfile()

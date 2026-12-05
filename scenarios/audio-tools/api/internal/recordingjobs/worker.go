@@ -111,6 +111,9 @@ func (w Worker) runAttempt(ctx context.Context, work Work, leaseUntil time.Time)
 // authorizes work. A definitive loss or expiry stops the attempt.
 func (w Worker) maintainLease(ctx context.Context, work Work, expires time.Time) bool {
 	interval := w.Lease / 3
+	if w.Poll > 0 && w.Poll < interval {
+		interval = w.Poll
+	}
 	timer := time.NewTimer(min(interval, time.Until(expires)))
 	defer timer.Stop()
 	for {

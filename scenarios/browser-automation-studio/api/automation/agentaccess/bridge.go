@@ -21,11 +21,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/vrooli/browser-automation-studio/automation/contracts"
+	"github.com/vrooli/browser-automation-studio/automation/driver"
 	"github.com/vrooli/browser-automation-studio/internal/sessionpermission"
 )
 
 const bridgeSubprotocol = "vrooli-browser-bridge-v1"
 const bridgeEvidenceWarning = "Agent Manager run evidence could not be recorded"
+const selectedTabMaxMessageBytes = 2 << 20
+const selectedTabMaxScreenshotBytes = 1 << 20
 
 // SelectedTabBridge is the owner seam for the user's explicitly selected tab.
 // The returned session wraps only the bridge socket; it must not expose CDP.
@@ -78,6 +81,7 @@ type AttachedExtensionInventory struct {
 type WebSocketSelectedTabBridge struct{}
 
 func (WebSocketSelectedTabBridge) Attach(_ context.Context, req PairRequest, conn *websocket.Conn) (AttachedTab, error) {
+	conn.SetReadLimit(selectedTabMaxMessageBytes)
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	_, payload, err := conn.ReadMessage()
 	if err != nil {
@@ -203,7 +207,13 @@ func (t *webSocketTab) request(ctx context.Context, command map[string]any, expe
 
 func (t *webSocketTab) Observe(ctx context.Context) (TabObservation, error) {
 	msg, err := t.request(ctx, map[string]any{"type": "observe"}, "observed")
-	return msg.SelectedTab, err
+	if err != nil {
+		return TabObservation{}, err
+	}
+	if err := validateSelectedTabScreenshot(msg.SelectedTab.Screenshot); err != nil {
+		return TabObservation{}, err
+	}
+	return msg.SelectedTab, nil
 }
 func (t *webSocketTab) CurrentURL(ctx context.Context) (string, error) {
 	msg, err := t.request(ctx, map[string]any{"type": "scope_check"}, "scope_checked")
@@ -242,10 +252,31 @@ func (t *webSocketTab) Done() <-chan struct{} { return t.done }
 func (t *webSocketTab) Revoked() bool         { return t.revoked.Load() }
 
 type TabObservation struct {
-	URL   string `json:"url"`
-	Title string `json:"title"`
-	Text  string `json:"text,omitempty"`
+	URL        string                            `json:"url"`
+	Title      string                            `json:"title"`
+	Text       string                            `json:"text,omitempty"`
+	Screenshot *driver.CaptureScreenshotResponse `json:"screenshot,omitempty"`
 }
+
+func validateSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse) error {
+	if screenshot == nil {
+		return nil
+	}
+	if screenshot.MediaType != "image/jpeg" || screenshot.Width < 1 || screenshot.Height < 1 ||
+		screenshot.Width > 1600 || screenshot.Height > 1600 || screenshot.CapturedAt == "" {
+		return errors.New("selected-tab screenshot metadata is invalid")
+	}
+	if _, err := time.Parse(time.RFC3339Nano, screenshot.CapturedAt); err != nil {
+		return errors.New("selected-tab screenshot timestamp is invalid")
+	}
+	data, err := base64.StdEncoding.DecodeString(screenshot.Data)
+	if err != nil || len(data) < 4 || len(data) > selectedTabMaxScreenshotBytes ||
+		data[0] != 0xff || data[1] != 0xd8 || data[len(data)-2] != 0xff || data[len(data)-1] != 0xd9 {
+		return errors.New("selected-tab screenshot data is invalid or exceeds the size limit")
+	}
+	return nil
+}
+
 type TabAction struct {
 	Type     string `json:"type"`
 	URL      string `json:"url,omitempty"`

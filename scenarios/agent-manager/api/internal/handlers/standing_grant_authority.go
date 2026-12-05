@@ -136,8 +136,10 @@ type ServiceAdmissionDiagnostic struct {
 	LimitsTruncated bool                    `json:"limits_truncated,omitempty"`
 }
 
-const serviceAdmissionLimitResultCap = 8
-const serviceAdmissionContributorRunCap = 32
+const (
+	serviceAdmissionLimitResultCap    = 8
+	serviceAdmissionContributorRunCap = 32
+)
 
 type serviceAdmissionLimitKey struct {
 	dimension    string

@@ -1,0 +1,75 @@
+{
+  "id": "qlora-sft",
+  "display_name": "QLoRA supervised fine-tune",
+  "kind": "qlora_sft",
+  "engine": "peft-sft",
+  "description": "Train a low-rank adapter against a 4-bit or 8-bit quantized base to fit a smaller GPU envelope.",
+  "when_to_use": [
+    "the full-precision base does not fit the available GPU",
+    "you want a first experiment on a larger compact base"
+  ],
+  "not_for": [
+    "cases where full-precision LoRA already fits and quality matters more than memory",
+    "datasets without a held-out split"
+  ],
+  "inputs": {
+    "base_formats": ["safetensors"],
+    "requires_dataset": true,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "epochs": 2,
+    "learning_rate": 0.0002,
+    "batch_size": 2,
+    "gradient_accumulation": 8,
+    "max_seq_len": 2048,
+    "target_modules": ["q_proj", "v_proj"],
+    "quantization_bits": 4,
+    "seed": 42
+  },
+  "outputs": {
+    "kind": "adapter",
+    "format": "safetensors",
+    "serving": ["ollama", "llama-cpp-server"]
+  },
+  "requirements": {
+    "tools": ["peft-trainer"],
+    "min_vram_gb": 8,
+    "min_ram_gb": 16,
+    "min_disk_gb": 8,
+    "platforms": ["linux/amd64"],
+    "notes": [
+      "Quantized training can lose a small amount of quality versus full-precision LoRA.",
+      "The adapter is evaluated as a distinct candidate; do not assume parity with LoRA."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": ["heldout"],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.01,
+    "guardrails": {
+      "refusal_rate": 0.01,
+      "p95_latency_ms": 0.10
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "retain the dataset rights receipt and split identity"
+    ],
+    "notes": ["Quantized training does not relax the base or dataset terms."]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

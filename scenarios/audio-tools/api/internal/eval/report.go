@@ -46,6 +46,8 @@ type ClipResult struct {
 	TimestampDrift           *TimestampDriftResult      `json:"timestamp_drift,omitempty"`
 	TimestampDriftSkipReason string                     `json:"timestamp_drift_skip_reason,omitempty"`
 	TimestampReference       *TimingReferenceProvenance `json:"timestamp_reference,omitempty"`
+	WordDiarization          *WordDiarizationScore      `json:"word_diarization,omitempty"`
+	DiarizationSkipReason    string                     `json:"word_diarization_skip_reason,omitempty"`
 
 	// LatencySamplesMs are the finalization-latency samples (last-chunk →
 	// terminal Done) gathered over the real-time repeats. Empty when the
@@ -84,6 +86,11 @@ type StrategyReport struct {
 	WER        float64
 	EditCounts EditCounts
 	RefWords   int
+
+	WordDiarizationMeasured   bool    `json:"word_diarization_measured"`
+	WordDiarizationErrorRate  float64 `json:"word_diarization_error_rate"`
+	DiarizationReferenceWords int     `json:"diarization_reference_words"`
+	DiarizationErrors         int     `json:"diarization_errors"`
 
 	WhisperCalls        int
 	WhisperAudioSeconds float64
@@ -166,6 +173,7 @@ type ReportWarning struct {
 type NormalizationPolicy struct {
 	WERPolicy              string
 	OverlapAgreementPolicy string
+	WordDiarizationPolicy  string
 }
 
 const (
@@ -318,6 +326,11 @@ func aggregateStrategy(kind sttchain.StrategyKind, label string, clips []ClipRes
 		r.PartialRevisions += c.PartialRevisions
 		r.CommitCount += c.CommitCount
 		r.SpeakerRejectionCount += c.SpeakerRejectionCount
+		if c.WordDiarization != nil {
+			r.WordDiarizationMeasured = true
+			r.DiarizationReferenceWords += c.WordDiarization.ReferenceWords
+			r.DiarizationErrors += c.WordDiarization.Errors
+		}
 		latency = append(latency, c.LatencySamplesMs...)
 		// RTF aggregate is audio-weighted: Σ(rtf_i * audio_i) / Σ audio_i,
 		// which equals Σ provider-time / Σ audio across clips.
@@ -326,6 +339,9 @@ func aggregateStrategy(kind sttchain.StrategyKind, label string, clips []ClipRes
 	}
 	if r.RefWords > 0 {
 		r.WER = float64(r.EditCounts.Total()) / float64(r.RefWords)
+	}
+	if r.DiarizationReferenceWords > 0 {
+		r.WordDiarizationErrorRate = float64(r.DiarizationErrors) / float64(r.DiarizationReferenceWords)
 	}
 	if totalAudio > 0 {
 		r.RTF = totalRTFWeighted / totalAudio
@@ -342,6 +358,7 @@ func explainReport(report EvalReport) EvalReport {
 	report.NormalizationPolicy = NormalizationPolicy{
 		WERPolicy:              "WER lowercases text, removes Unicode punctuation and symbols, collapses whitespace, then compares whitespace-delimited tokens.",
 		OverlapAgreementPolicy: "Overlap-agree compares whitespace tokens after lowercasing and stripping Unicode punctuation/symbols for agreement only; committed text remains verbatim from the first agreeing hypothesis.",
+		WordDiarizationPolicy:  "WDER is scored per clip only when an authenticated owner review receipt binds the exact speaker-attributed timed words. Importer human_reviewed provenance and transcript-only review do not qualify. Clips without a valid receipt have an explicit skip reason. Exact lexical matches use the WER normalization; unmatched annotated reference words, missing/unknown predicted speakers, and confusions are errors. Anonymous speaker IDs use an optimal one-to-one mapping per clip. Overlapping reference words count independently. Coverage is the exact lexical-match share of annotated reference words.",
 	}
 	if len(report.PerStrategy) == 0 {
 		report.Summary = EvalReportSummary{Confidence: "low", Recommendation: "No strategies were evaluated."}

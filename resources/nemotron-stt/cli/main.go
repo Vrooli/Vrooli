@@ -47,7 +47,7 @@ func run(args []string) error {
 	app.SetCommandsWithSubgroups(
 		append(app.StandardLifecycleCommands(), cliapp.CommandGroup{Title: "Runtime", Commands: []cliapp.Command{
 			activityedge.Command(edge), activityedge.BridgeCommand(),
-			{Name: "ready", Usage: "ready <model>", Description: "Check warmed streaming model identity", Run: ready},
+			{Name: "ready", Usage: "ready <model>", Description: "Check warmed streaming ASR and diarization models", Run: ready},
 		}}),
 		[]cliapp.SubcommandGroup{companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{
 			Resource: appName,
@@ -77,26 +77,27 @@ func checkReady(client *http.Client, base, expectedModel string) error {
 	if err := fetchJSON(client, base+"/ready", &status); err != nil {
 		return err
 	}
-	if !status.Ready || status.Device == "" || !slices.Contains(status.Capabilities, "asr") {
-		return fmt.Errorf("Nemotron speech recognition has not finished warming up")
+	if !status.Ready || status.Device == "" || !slices.Contains(status.Capabilities, "asr") || !slices.Contains(status.Capabilities, "diarization") {
+		return fmt.Errorf("Nemotron speech and diarization models have not finished warming up")
 	}
 	var models struct {
 		Data []struct {
-			ID         string `json:"id"`
-			Capability string `json:"capability"`
-			Streaming  bool   `json:"streaming"`
-			Device     string `json:"device"`
+			ID                 string `json:"id"`
+			Capability         string `json:"capability"`
+			Streaming          bool   `json:"streaming"`
+			Device             string `json:"device"`
+			SpeakerDiarization bool   `json:"speaker_diarization"`
 		} `json:"data"`
 	}
 	if err := fetchJSON(client, base+"/v1/models", &models); err != nil {
 		return err
 	}
 	for _, model := range models.Data {
-		if model.ID == expectedModel && model.Capability == "transcription" && model.Streaming && model.Device == status.Device {
+		if model.ID == expectedModel && model.Capability == "transcription" && model.Streaming && model.Device == status.Device && model.SpeakerDiarization {
 			return nil
 		}
 	}
-	return fmt.Errorf("Nemotron has not advertised %s for streaming transcription on %s", expectedModel, status.Device)
+	return fmt.Errorf("Nemotron has not advertised %s with speaker diarization for streaming transcription on %s", expectedModel, status.Device)
 }
 
 func fetchJSON(client *http.Client, url string, output any) error {

@@ -65,8 +65,12 @@ const standingGrantIssueTTL = MaxStandingGrantLifetime
 // for an ad-hoc, session-scoped caller.
 const oneTimeGrantIssueTTL = time.Hour
 
-const researchBudgetIngestOperation = "research-budget.ingest"
-const browserEvidenceRecordOperation = "browser-evidence.record"
+const (
+	researchBudgetIngestOperation  = "research-budget.ingest"
+	browserEvidenceRecordOperation = "browser-evidence.record"
+	browserWorkflowReadOperation   = "browser.workflow.read"
+	browserWorkflowWriteOperation  = "browser.workflow.write"
+)
 
 // TreasuryServiceSubject is Treasury's service principal at Agent Manager: the
 // only subject that may submit research-budget evidence, and the subject of the
@@ -77,12 +81,15 @@ const browserEvidenceRecordOperation = "browser-evidence.record"
 // .vrooli/service-principals.json.
 const TreasuryServiceSubject = "treasury-agent-manager"
 
-var researchBudgetIngestTargetPattern = regexp.MustCompile(`^agent-manager:run/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-var browserEvidenceRecordTargetPattern = researchBudgetIngestTargetPattern
+var (
+	researchBudgetIngestTargetPattern  = regexp.MustCompile(`^agent-manager:run/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	browserEvidenceRecordTargetPattern = researchBudgetIngestTargetPattern
+	browserWorkflowTargetPattern       = regexp.MustCompile(`^browser-automation-studio:project/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/run/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
+)
 
-// BrowserEvidenceServiceSubject is BAS's dedicated Agent Manager recorder
-// principal. Its declaration alone grants no authority; a human-approved
-// one-run grant is still required for browser evidence authorization.
+// BrowserEvidenceServiceSubject is BAS's dedicated Agent Manager service
+// principal. Its declaration alone grants no authority; browser evidence and
+// workflow operations require the corresponding human-approved exact-run grant.
 const BrowserEvidenceServiceSubject = "browser-automation-studio-agent-manager"
 
 // WithPendingAuthorizations supplies the durable pending-request store that
@@ -134,6 +141,12 @@ func (o *Orchestrator) RaiseAuthorizationApproval(ctx context.Context, req Autho
 	if strings.TrimSpace(req.Operation) == browserEvidenceRecordOperation {
 		runID, err := uuid.Parse(strings.TrimPrefix(strings.TrimSpace(req.Target), "agent-manager:run/"))
 		if err != nil || !o.IsBrowserEvidenceRun(ctx, runID) {
+			return false, domain.NewValidationError("authorization_request", "active browser-capable run required")
+		}
+	}
+	if isBrowserWorkflowOperation(req.Operation) {
+		_, runID, ok := browserWorkflowTarget(req.Target)
+		if !ok || !o.IsBrowserEvidenceRun(ctx, runID) {
 			return false, domain.NewValidationError("authorization_request", "active browser-capable run required")
 		}
 	}
@@ -213,7 +226,24 @@ func validAuthorizationApprovalRequest(req AuthorizationApprovalRequest) bool {
 	}
 	return req.Kind == domain.PendingAuthorizationKindOneTime && req.SessionID == "" && req.MaxConcurrentRuns == 0 &&
 		((operation == researchBudgetIngestOperation && subject == TreasuryServiceSubject && researchBudgetIngestTargetPattern.MatchString(target)) ||
-			(operation == browserEvidenceRecordOperation && subject == BrowserEvidenceServiceSubject && browserEvidenceRecordTargetPattern.MatchString(target)))
+			(operation == browserEvidenceRecordOperation && subject == BrowserEvidenceServiceSubject && browserEvidenceRecordTargetPattern.MatchString(target)) ||
+			(isBrowserWorkflowOperation(operation) && subject == BrowserEvidenceServiceSubject && browserWorkflowTargetPattern.MatchString(target)))
+}
+
+func isBrowserWorkflowOperation(operation string) bool {
+	return operation == browserWorkflowReadOperation || operation == browserWorkflowWriteOperation
+}
+
+func browserWorkflowTarget(target string) (projectID string, runID uuid.UUID, ok bool) {
+	parts := browserWorkflowTargetPattern.FindStringSubmatch(strings.TrimSpace(target))
+	if len(parts) != 3 {
+		return "", uuid.Nil, false
+	}
+	runID, err := uuid.Parse(parts[2])
+	if err != nil || runID == uuid.Nil {
+		return "", uuid.Nil, false
+	}
+	return parts[1], runID, true
 }
 
 func isResearchBudgetIngestRequest(p *domain.PendingAuthorizationRequest) bool {
@@ -224,6 +254,43 @@ func isResearchBudgetIngestRequest(p *domain.PendingAuthorizationRequest) bool {
 func isBrowserEvidenceRecordRequest(p *domain.PendingAuthorizationRequest) bool {
 	return p != nil && p.Subject == BrowserEvidenceServiceSubject && p.Operation == browserEvidenceRecordOperation &&
 		browserEvidenceRecordTargetPattern.MatchString(p.Target) && p.Kind == domain.PendingAuthorizationKindOneTime && p.SessionID == ""
+}
+
+func isBrowserWorkflowRequest(p *domain.PendingAuthorizationRequest) bool {
+	return p != nil && p.Subject == BrowserEvidenceServiceSubject && isBrowserWorkflowOperation(p.Operation) &&
+		browserWorkflowTargetPattern.MatchString(p.Target) && p.Kind == domain.PendingAuthorizationKindOneTime && p.SessionID == ""
+}
+
+func (o *Orchestrator) createBrowserWorkflowGrant(ctx context.Context, pending *domain.PendingAuthorizationRequest, approver string) (*domain.StandingGrant, error) {
+	if o.standingGrants == nil || !isBrowserWorkflowRequest(pending) || strings.TrimSpace(approver) == "" {
+		return nil, domain.NewValidationError("authorization_request", "exact BAS workflow scope request required")
+	}
+	_, runID, ok := browserWorkflowTarget(pending.Target)
+	if !ok || !o.IsBrowserEvidenceRun(ctx, runID) {
+		return nil, domain.NewValidationError("authorization_request", "active browser-capable run required")
+	}
+	ttl := pending.GrantTTL
+	if ttl <= 0 || ttl > oneTimeGrantIssueTTL {
+		return nil, domain.NewValidationError("ttl", "browser workflow grant lifetime must be at most one hour")
+	}
+	policy := "browser-workflow-reading"
+	if pending.Operation == browserWorkflowWriteOperation {
+		policy = "browser-workflow-writing"
+	}
+	now := o.now()
+	id := uuid.NewString()
+	expires := now.Add(ttl)
+	grant := &domain.StandingGrant{
+		ID: id, Subject: BrowserEvidenceServiceSubject, Grant: &requestidentity.OperationGrant{
+			ID: id, Policy: policy, Approver: strings.TrimSpace(approver),
+			Operations: []string{pending.Operation}, Targets: []string{pending.Target}, ExpiresAt: expires,
+		},
+		State: domain.StandingGrantApproved, ApprovedBy: strings.TrimSpace(approver), ApprovedAt: now, ExpiresAt: expires,
+	}
+	if err := o.standingGrants.Put(ctx, grant); err != nil {
+		return nil, err
+	}
+	return grant, nil
 }
 
 // IsBrowserEvidenceRun binds an approval ask to a currently active persisted
@@ -805,6 +872,14 @@ func (o *Orchestrator) ResolveAuthorizationFromHub(ctx context.Context, res supe
 			"state", res.State, "ask_id", res.AskID)
 		return true, nil
 	}
+	if res.Late {
+		// The ask closes at its deadline (AnswerWindowDeadline); an answer after
+		// it expired, possible on an ask raised before that window was declared,
+		// never mints authority the request no longer stands behind.
+		approvalLog().Info("authorization resolution ignored (answered after the ask expired)",
+			"ask_id", res.AskID, "authorization_request_id", res.Correlation["authorization_request_id"])
+		return true, nil
+	}
 	id := strings.TrimSpace(res.Correlation["authorization_request_id"])
 	if id == "" {
 		return true, fmt.Errorf("authorization resolution lacks an authorization_request_id correlation")
@@ -852,6 +927,9 @@ func (o *Orchestrator) ResolveAuthorizationFromHub(ctx context.Context, res supe
 		} else if isBrowserEvidenceRecordRequest(pending) {
 			pending.GrantTTL = ttl
 			grant, err = o.createBrowserEvidenceRecordGrant(ctx, pending, actor)
+		} else if isBrowserWorkflowRequest(pending) {
+			pending.GrantTTL = ttl
+			grant, err = o.createBrowserWorkflowGrant(ctx, pending, actor)
 		} else {
 			grant, err = o.createStandingGrant(ctx, StandingGrantRequest{
 				Subject: pending.Subject, Approver: actor, SessionID: pending.SessionID,

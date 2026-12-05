@@ -1,6 +1,7 @@
 package agentharness
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,12 +78,12 @@ func TestRemovalFloorDecisions(t *testing.T) {
 		{"project configuration", f.repo, "rm .vrooli/service.json", ActionAsk},
 		{"scratch root itself", f.repo, "rm -rf scratch", ActionAsk},
 		{"temporary root itself", f.repo, "rm -rf " + f.temp, ActionAsk},
-		{"unset variable", f.repo, "rm -rf $UNSET_VAR/x", ActionAsk},
-		{"command substitution target", f.repo, "rm -rf \"$(mktemp -d)\"", ActionAsk},
-		{"loop variable", f.repo, "for f in a b; do rm \"$f\"; done", ActionAsk},
-		{"xargs hides its targets", f.repo, "find . -name '*.tmp' | xargs rm", ActionAsk},
-		{"unparseable deletion", f.repo, "rm -rf 'unterminated", ActionAsk},
-		{"relative path from unknown directory", "", "rm notes.txt", ActionAsk},
+		{"unset variable", f.repo, "rm -rf $UNSET_VAR/x", ActionDeny},
+		{"command substitution target", f.repo, "rm -rf \"$(mktemp -d)\"", ActionDeny},
+		{"loop variable", f.repo, "for f in a b; do rm \"$f\"; done", ActionDeny},
+		{"xargs hides its targets", f.repo, "find . -name '*.tmp' | xargs rm", ActionDeny},
+		{"unparseable deletion", f.repo, "rm -rf 'unterminated", ActionDeny},
+		{"relative path from unknown directory", "", "rm notes.txt", ActionDeny},
 
 		{"filesystem root", f.repo, "rm -rf /", ActionDeny},
 		{"sudo filesystem root", f.repo, "sudo rm -rf /", ActionDeny},
@@ -199,15 +200,15 @@ func TestRemovalWindowsShells(t *testing.T) {
 		{"powershell", "Remove-Item -Recurse -Force ~/Documents", ActionDeny},
 		{"powershell", "rm -r $HOME", ActionDeny},
 		{"powershell", "Remove-Item scratch/a,~/b", ActionDeny},
-		{"powershell", "Get-ChildItem x | Remove-Item", ActionAsk},
-		{"powershell", "Remove-Item $target -Recurse", ActionAsk},
+		{"powershell", "Get-ChildItem x | Remove-Item", ActionDeny},
+		{"powershell", "Remove-Item $target -Recurse", ActionDeny},
 		{"powershell", "Set-Location ~; Remove-Item Documents -Recurse", ActionDeny},
 		// Paths use the host separator: backslash is only a separator on Windows.
 		{"cmd", "rd /s /q " + filepath.Join("scenarios", "app"), ActionAsk},
 		{"cmd", "del /s /q %WORK%", ActionAllow},
-		{"cmd", "rmdir /s /q %USERPROFILE_UNSET%", ActionAsk},
+		{"cmd", "rmdir /s /q %USERPROFILE_UNSET%", ActionDeny},
 		{"", "pwsh -NoProfile -Command \"Remove-Item -Recurse ~/Documents\"", ActionDeny},
-		{"", "powershell -EncodedCommand AAAA", ActionAsk},
+		{"", "powershell -EncodedCommand AAAA", ActionDeny},
 		{"", "cmd /c \"rd /s /q " + filepath.Join("scratch", "old") + "\"", ActionAllow},
 	}
 	for _, tc := range cases {
@@ -424,6 +425,23 @@ func TestRemovalRefusalNamesTheProviderApprovalRoute(t *testing.T) {
 		t.Errorf("allowed deletion = %+v, want allow without an approval route", got)
 	}
 
+	if got := decide("rm -rf " + shellQuote(orphan) + ` "$UNSET_VAR/x"`); got.Action != ActionDeny ||
+		got.EvaluatorID != "agent-floor:deletion-unresolved" || !strings.Contains(got.Reason, "read-only step") ||
+		strings.Contains(got.Reason, command) {
+		// An unresolved target prevents a grant for the command as a whole.
+		t.Errorf("mixed removal must direct path resolution without a partial approval command: %q", got.Reason)
+	}
+
+	if got := decide(`rm -rf "$UNSET_VAR/x"`); got.Action != ActionDeny || !strings.Contains(got.Reason, "read-only step") {
+		t.Errorf("unresolved removal needs read-only resolution and the existing approval boundary: %+v", got)
+	}
+
+	for _, shell := range []string{`rm "$UNSET_VAR/x" .git/index.lock`, `rm .git/index.lock "$UNSET_VAR/x"`} {
+		if got := decide(shell); got.Action != ActionDeny || !strings.Contains(got.Reason, ".git history") || strings.Contains(got.Reason, command) {
+			t.Errorf("repository history must stay protected regardless of target order: %q", got.Reason)
+		}
+	}
+
 	ctx.ApprovalCommand = ""
 	if got := decide("rm -rf " + orphan); strings.Contains(got.Reason, "approval") {
 		t.Errorf("reason %q names an approval route no provider published", got.Reason)
@@ -447,5 +465,36 @@ func TestRuntimeCarriesTheSnapshotApprovalCommand(t *testing.T) {
 	}
 	if got.Action != ActionDeny || !strings.Contains(got.Reason, "storage-manager deletion-grant request --path "+filepath.Join(keep, "orphan")) {
 		t.Fatalf("decision = %+v, want a deny naming the published approval command", got)
+	}
+}
+
+func TestRuntimeRecordsUnresolvedRemovalAsBlocked(t *testing.T) {
+	f := newRemovalFixture(t)
+	store := NewBundleStore(t.TempDir())
+	rt := Runtime{Profile: ProfileAdvisory, Store: store, Removal: func(cwd string) RemovalContext { return f.context(cwd) }}
+	event := ToolEvent{Runner: "claude-code", Tool: "Bash", Shell: "rm -rf " + shellQuote(filepath.Join(f.temp, "known")) + ` "$UNSET_VAR/x"`, WorkingDirectory: f.repo}
+
+	got, err := rt.Evaluate(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Action != ActionDeny || !strings.Contains(got.Reason, "read-only step") {
+		t.Fatalf("decision = %+v, want a denial with path resolution guidance", got)
+	}
+	ledger, err := os.ReadFile(filepath.Join(store.Dir, guardEventsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry GuardEvent
+	if err := json.Unmarshal(ledger, &entry); err != nil {
+		t.Fatal(err)
+	}
+	if entry.Check != "agent-floor:deletion-unresolved" || entry.Outcome != "blocked" {
+		t.Fatalf("guard event = %+v, want an unresolved deletion recorded as blocked", entry)
+	}
+	event.Shell = "rm -rf " + shellQuote(filepath.Join(f.temp, "known"))
+	got, err = rt.Evaluate(event)
+	if err != nil || got.Action != ActionAllow {
+		t.Fatalf("exact temporary path decision = %+v, err = %v, want allow", got, err)
 	}
 }

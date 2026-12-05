@@ -107,8 +107,10 @@ func NewEvidenceAssociationOwner(ctx context.Context, repos *Repositories, autho
 	return &EvidenceAssociationOwner{reader.runs, authority}, nil
 }
 
-var associationScopedID = regexp.MustCompile(`^[A-Za-z0-9_-]{3,100}$`)
-var associationToken = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$`)
+var (
+	associationScopedID = regexp.MustCompile(`^[A-Za-z0-9_-]{3,100}$`)
+	associationToken    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$`)
+)
 
 func (p EvidenceAssociationProposal) selector() TerminalEvidenceSelector {
 	return TerminalEvidenceSelector{Schema: p.Native.Schema, OwnerID: p.Native.OwnerID, SourceInstance: p.Native.SourceInstance, SourceEpoch: p.Native.SourceEpoch, RunID: p.Native.RunID, LifecycleVersion: p.Native.LifecycleVersion, TerminalObservationSHA256: p.Native.TerminalObservationSHA256, TerminalEventID: p.TerminalEventID, CanonicalEventSHA256: p.CanonicalEventSHA256}
@@ -135,6 +137,7 @@ func CanonicalAssociationJSON(v any) (string, error) {
 	}
 	return strings.TrimSuffix(b.String(), "\n"), nil
 }
+
 func (p EvidenceAssociationProposal) canonical() (string, string, error) {
 	for _, v := range []string{p.AssociationID, p.OwnerID, p.EnvironmentID, p.WorkID, p.ScopeVersion, p.ComponentID, p.OperationID, p.ExecutorReference.Version, p.Bridge.SourceInstance, p.Bridge.ScopeEpoch} {
 		if !associationToken.MatchString(v) {
@@ -194,6 +197,7 @@ func DecodeEvidenceAssociationProposal(raw string) (EvidenceAssociationProposal,
 	}
 	return p, nil
 }
+
 func (o *EvidenceAssociationOwner) withAuthority(ctx context.Context, p EvidenceAssociationProposal, action string, fn func(func() error) error) error {
 	if o == nil || o.runs == nil || o.authority == nil || ctx == nil {
 		return errors.New("association owner unavailable")
@@ -232,6 +236,7 @@ func (o *EvidenceAssociationOwner) withAuthority(ctx context.Context, p Evidence
 	}
 	return nil
 }
+
 func associationAck(p EvidenceAssociationProposal, digest string) EvidenceAssociationAcknowledgment {
 	return EvidenceAssociationAcknowledgment{Schema: "agent-manager.evidence-association-ack.v1", AssociationID: p.AssociationID, ProposalSHA256: digest, OwnerID: p.Native.OwnerID, SourceInstance: p.Native.SourceInstance, SourceEpoch: p.Native.SourceEpoch, RunID: p.Native.RunID, LifecycleVersion: p.Native.LifecycleVersion, TerminalObservationSHA256: p.Native.TerminalObservationSHA256, TerminalEventID: p.TerminalEventID, CanonicalEventSHA256: p.CanonicalEventSHA256, NativeRevision: 1, EffectAuthority: "none"}
 }
@@ -247,6 +252,7 @@ func (o *EvidenceAssociationOwner) Acknowledge(ctx context.Context, p EvidenceAs
 func (o *EvidenceAssociationOwner) Select(ctx context.Context, p EvidenceAssociationProposal) (EvidenceAssociationAcknowledgment, error) {
 	return o.access(ctx, p, 1, "select", nil)
 }
+
 func (o *EvidenceAssociationOwner) access(ctx context.Context, p EvidenceAssociationProposal, expected int, action string, selected *SelectedEvidenceAssociation) (EvidenceAssociationAcknowledgment, error) {
 	var result EvidenceAssociationAcknowledgment
 	err := o.withAuthority(ctx, p, action, func(check func() error) error {
@@ -259,6 +265,7 @@ func (o *EvidenceAssociationOwner) access(ctx context.Context, p EvidenceAssocia
 	}
 	return result, nil
 }
+
 func (o *EvidenceAssociationOwner) accessAuthorized(ctx context.Context, p EvidenceAssociationProposal, expected int, action string, selected *SelectedEvidenceAssociation, check func() error) (EvidenceAssociationAcknowledgment, error) {
 	var empty EvidenceAssociationAcknowledgment
 	canonical, digest, err := p.canonical()
@@ -326,9 +333,11 @@ func (o *EvidenceAssociationOwner) accessAuthorized(ctx context.Context, p Evide
 	}
 	return ack, nil
 }
+
 func (o *EvidenceAssociationOwner) Revoke(ctx context.Context, p EvidenceAssociationProposal, expectedRevision int) error {
 	return o.withAuthority(ctx, p, "revoke", func(check func() error) error { return o.revokeAuthorized(ctx, p, expectedRevision, check) })
 }
+
 func (o *EvidenceAssociationOwner) revokeAuthorized(ctx context.Context, p EvidenceAssociationProposal, expectedRevision int, check func() error) error {
 	canonical, digest, err := p.canonical()
 	if err != nil {

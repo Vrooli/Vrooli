@@ -256,6 +256,7 @@ func (h *runAccountingHandler) GetRunAccounting(_ context.Context, req *connect.
 	h.runID = req.Msg.GetRunId()
 	return connect.NewResponse(&apipb.RunAccounting{RunId: h.runID, Terminal: true, TokensKnown: true, NonCacheTokens: 42, CacheReadTokens: 100, ChargeMeasured: false}), nil
 }
+
 func TestRunAccountingUsesOwnerAndRetainsCompleteness(t *testing.T) {
 	const id = "33333333-3333-4333-8333-333333333333"
 	owner := &runAccountingHandler{}

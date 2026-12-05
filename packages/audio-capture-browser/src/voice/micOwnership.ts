@@ -107,6 +107,47 @@ export interface AcquireMicOptions {
   onRelease?: (reason: MicReleaseReason) => void;
 }
 
+const OPTIONAL_SPEECH_PROCESSORS = new Set([
+  "echoCancellation",
+  "noiseSuppression",
+  "autoGainControl",
+]);
+
+async function getUserMediaWithSpeechProcessorFallback(
+  constraints: MediaStreamConstraints,
+): Promise<MediaStream> {
+  const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  let current = constraints;
+
+  // Browser implementations may reject a requested processor on a particular
+  // device even though speech capture should still be allowed. Retry only when
+  // OverconstrainedError names one of our optional processors, preserving all
+  // other caller constraints (including a selected input device).
+  for (let attempts = 0; ; attempts++) {
+    try {
+      return await getUserMedia(current);
+    } catch (error) {
+      const constraint = (error as { name?: string; constraint?: string } | null)?.constraint;
+      const audio = current.audio;
+      if (
+        attempts >= OPTIONAL_SPEECH_PROCESSORS.size ||
+        (error as { name?: string } | null)?.name !== "OverconstrainedError" ||
+        !constraint ||
+        !OPTIONAL_SPEECH_PROCESSORS.has(constraint) ||
+        !audio || typeof audio !== "object" ||
+        !(constraint in audio)
+      ) {
+        throw error;
+      }
+
+      const audioFallback = { ...audio };
+      delete audioFallback[constraint as keyof MediaTrackConstraints];
+      current = { ...current, audio: audioFallback };
+      console.warn("[mic] retrying capture without unsupported speech processor=%s", constraint);
+    }
+  }
+}
+
 let _idSeq = 0;
 const _leases = new Set<LeaseImpl>();
 
@@ -245,7 +286,7 @@ export async function acquireMicStream(
   options?: AcquireMicOptions,
 ): Promise<MicLease> {
   if (options?.signal?.aborted) throw new DOMException("Microphone request cancelled", "AbortError");
-  const stream = await (options?.getUserMedia?.() ?? navigator.mediaDevices.getUserMedia(constraints));
+  const stream = await (options?.getUserMedia?.() ?? getUserMediaWithSpeechProcessorFallback(constraints));
   if (options?.signal?.aborted) {
     for (const track of stream.getTracks()) safeTrackStop(track);
     throw new DOMException("Microphone request cancelled", "AbortError");

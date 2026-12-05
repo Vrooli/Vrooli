@@ -67,12 +67,14 @@ func experimentStartSchema() cliapp.ArgSchema {
 		"realtime-repeats",
 		"latency-tail-seconds",
 		"chunk-ms",
+		"denoise",
 		"dropped-span-threshold",
 		"overlap-max-window-ms",
 		"overlap-max-stall-rejects",
 		"overlap-window-ms",
 		"overlap-commit-runs",
 		"vad-silence-ms",
+		"vad-probability-thresholds",
 		"seed",
 		"long-form",
 		"target-duration-seconds",
@@ -81,9 +83,16 @@ func experimentStartSchema() cliapp.ArgSchema {
 		"sweep-durations",
 		"noise-types",
 		"snr-db",
+		"input-gain-db",
+		"cross-input-gain-with-noise",
 		"competing-voices",
 		"competing-text",
 		"target-profile-id",
+		"engine-id",
+		"cell-strategy",
+		"replay-lane",
+		"cell-repeats",
+		"cell-label",
 		"speaker-extraction",
 		"speaker-verification",
 		"speaker-mode",
@@ -560,9 +569,17 @@ func TestWaitJSONReturnsStableEnvelopeWhenReportMissing(t *testing.T) {
 
 func TestStartDryRunDoesNotSubmitAndEchoesRecipe(t *testing.T) {
 	var gotDryRun bool
+	var gotDenoise bool
+	var gotInputGain []float64
+	var gotCrossInputGain bool
+	var gotVADThresholds []float64
 	app := mountExperiment(t, &fakeExperimentSvc{
 		startFn: func(req *experimentv1.StartExperimentRequest) (*experimentv1.StartExperimentResponse, error) {
 			gotDryRun = req.GetDryRun()
+			gotDenoise = req.GetRecipe().GetDenoiseEnabled()
+			gotInputGain = req.GetRecipe().GetAugmentation().GetInputGainDb()
+			gotCrossInputGain = req.GetRecipe().GetAugmentation().GetCrossNoiseWithInputGain()
+			gotVADThresholds = req.GetRecipe().GetVadProbabilityThresholds()
 			// Mirror the server's dry-run contract: echo the recipe, no id.
 			return &experimentv1.StartExperimentResponse{
 				DryRun:           req.GetDryRun(),
@@ -578,12 +595,16 @@ func TestStartDryRunDoesNotSubmitAndEchoesRecipe(t *testing.T) {
 	h := newHandlers(app)
 	ctx, buf := cliapptest.NewCapturedRunContext(app, experimentStartSchema(), cliapptest.TestRunContextOptions{
 		JSON:      true,
-		Flags:     map[string]string{"name": "preview", "snr-db": "-5", "noise-types": "white"},
+		Flags:     map[string]string{"name": "preview", "snr-db": "-5", "noise-types": "white", "input-gain-db": "-20,-40", "cross-input-gain-with-noise": "true", "denoise": "true", "vad-probability-thresholds": "0.25,0.7"},
 		BoolFlags: map[string]bool{"dry-run": true},
 	})
 
 	require.NoError(t, h.start(ctx))
 	require.True(t, gotDryRun, "handler must forward dry_run to the server")
+	require.True(t, gotDenoise, "handler must persist the recipe-scoped denoise selection")
+	require.Equal(t, []float64{-20, -40}, gotInputGain, "handler must preserve quiet-input gain conditions")
+	require.True(t, gotCrossInputGain, "handler must preserve opt-in noise/gain crossing")
+	require.Equal(t, []float64{0.25, 0.7}, gotVADThresholds, "handler must persist the candidate neural VAD cutoffs")
 	var resp map[string]any
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &resp))
 	require.Equal(t, true, resp["dry_run"])

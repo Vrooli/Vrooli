@@ -12,12 +12,12 @@ Make device control faster and more reliable by choosing available controls with
 ## Proof
 Saved redacted traces and regression cases; measurable baseline/comparison; repeated task success on supported devices; scoped cost/latency evidence. No quality regression accepted in exchange for speed.
 
-## Current implementation evidence (2026-11-02)
+## Current implementation evidence (baseline 2026-11-02; status refreshed 2026-12-05)
 
 - Agent run records now measure end-to-end elapsed milliseconds, Gateway planner calls, executed action attempts/completions, and each Gateway response's provider/model and usage. Token/cost values preserve Gateway provenance; absent usage remains absent. Local test planners do not synthesize provider measurements.
-- The Gateway planner still receives typed state and a complete semantic snapshot where available; it intentionally receives no screenshot pixels. This keeps screen content out of inference attachments, but leaves image-only surfaces and visual fallback unhandled. Current screenshots are not a substitute for image input to the planner.
+- When semantic state is missing or truncated, the Gateway planner can receive a bounded current screenshot through the dedicated `device-control.visual-plan` role. Local inference is the default; remote image processing requires explicit source selection, caller authentication, and consent. Visual targets are resolved against a fresh frame by Device Control before actuation. Screenless, sleeping, and locked displays do not use the fallback. The implementation has fixture/package evidence; live-device qualification remains open.
 - Regression coverage exercises action counts and Gateway-provided usage and provenance, including absent usage. `go test ./internal/flows ./internal/control` passed. Fresh Test Genie unit run `20261102-181835-f8957e35` passes at L2 with 34 advisory findings; Device Control docs run `20261102-181920-f5af9f8a` passes at L1.
-- Remaining: compare model choice against deterministic semantic/flow route on matched assertion-bearing tasks; measure route latency, success rate and cost across repeated pairs; decide whether a privacy-qualified local-only visual input path improves outcomes without sending screen content outside its approved boundary.
+- Remaining: compare model choice against deterministic semantic/flow routes on matched assertion-bearing tasks; measure route latency, success rate and cost across repeated pairs; qualify the bounded visual fallback on live devices and show whether it improves outcomes without sending screen content outside its approved boundary.
 
 ## Follow-up — app lifecycle planner routing (2026-11-02)
 

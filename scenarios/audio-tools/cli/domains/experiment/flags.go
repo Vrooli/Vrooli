@@ -128,7 +128,7 @@ func longFormHasContent(lf *experimentv1.LongFormRecipe) bool {
 
 func augmentationHasContent(a *experimentv1.AugmentationRecipe) bool {
 	return len(a.GetNoiseTypes()) > 0 || len(a.GetCompetingVoiceIds()) > 0 ||
-		len(a.GetSnrDb()) > 0 || a.GetCompetingText() != ""
+		len(a.GetSnrDb()) > 0 || len(a.GetInputGainDb()) > 0 || a.GetCrossNoiseWithInputGain() || a.GetCompetingText() != ""
 }
 
 func speakerHasContent(s *experimentv1.SpeakerExperimentRecipe) bool {
@@ -227,6 +227,13 @@ func float64sCSV(values []float64) string {
 		parts[i] = strconv.FormatFloat(v, 'f', -1, 64)
 	}
 	return strings.Join(parts, ",")
+}
+
+func vadProbabilityThresholdsLabel(values []float64) string {
+	if len(values) == 0 {
+		return "default (0.5)"
+	}
+	return float64sCSV(values)
 }
 
 func speakerModeFromFlag(s string) (sttv1.SpeakerMode, error) {

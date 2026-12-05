@@ -42,11 +42,12 @@ def passing_quality_measurement(revision):
     names.extend(f"accent_noise:{accent}:{noise}"
                  for accent in ("uk", "us", "south_african")
                  for noise in ("clean", "20db", "10db"))
-    return {"schema_version": "corpus-quality-subgroups-v2", "passed": True,
+    return {"schema_version": "corpus-quality-subgroups-v3", "passed": True,
             "corpus": {"eligible": True, "revision": revision},
             "metrics": [{"name": name, "available": True, "wer": 0.01,
                          "max_wer": 0.10 if name.endswith("clean") or name == "clean" else 0.20,
-                         "ref_words": 100} for name in names]}
+                         "ref_words": 500 if name.startswith("accent_noise:") else 3000}
+                        for name in names]}
 helper_spec = importlib.util.spec_from_file_location("audio_board_program_helper", HELPER_SOURCE)
 program_helper = importlib.util.module_from_spec(helper_spec)
 helper_spec.loader.exec_module(program_helper)
@@ -454,15 +455,18 @@ class EvidenceBoardTests(unittest.TestCase):
                 "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
                 "provider_cell": {"engine_id": "local", "model_id": "m", "strategy": "s", "device_profile": "D1"},
                 "acceptance": {"corpus-quality": {"in_band": True, "negative_controls_passed": True}}}
-        for case in ("current", "previous schema", "wrong revision", "missing subgroup"):
+        for case in ("current", "previous schema", "wrong revision", "missing subgroup", "underrepresented accent"):
             with self.subTest(case=case):
                 measurement = passing_quality_measurement("voice-pilot-en-v1")
                 if case == "previous schema":
-                    measurement["schema_version"] = "corpus-quality-subgroups-v1"
+                    measurement["schema_version"] = "corpus-quality-subgroups-v2"
                 elif case == "wrong revision":
                     measurement["corpus"]["revision"] = "unmeasured"
                 elif case == "missing subgroup":
                     measurement["metrics"].pop()
+                elif case == "underrepresented accent":
+                    next(metric for metric in measurement["metrics"]
+                         if metric["name"] == "accent_noise:uk:clean")["ref_words"] = 499
                 board, _ = run_board(evidence=[{
                     "engineId": "local", "modelId": "m", "strategy": "s", "kind": "corpus_quality",
                     "artifactRef": "quality-report", "passed": True,

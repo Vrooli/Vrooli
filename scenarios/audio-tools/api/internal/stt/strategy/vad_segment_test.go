@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -48,6 +50,27 @@ func TestVADSegmenter_RetainsAudioAfterProviderFailure(t *testing.T) {
 	require.GreaterOrEqual(t, calls, 2, "a later VAD boundary must retry the retained segment")
 	require.GreaterOrEqual(t, errorsSeen, 1, "the provider failure must be observable")
 	require.Contains(t, segments, "recovered speech", "retained audio must reach the consumer after retry")
+}
+
+func TestVADSegmenterFallsBackWhenNeuralEndpointIsUnavailable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "resource unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	provider.TranscribeFn = func(context.Context, sttchain.Request) (*sttchain.Result, error) {
+		return &sttchain.Result{Text: "energy fallback worked", Tier: sttchain.TierLocal}, nil
+	}
+	segmenter := &strategy.VADSegmenter{Provider: provider, SpeechActivityURL: server.URL, SilenceMs: 200, PreRollMs: 0, TrailingPadMs: 0}
+	audio := append(testaudio.SineSamples(440, 250), testaudio.SilenceSamples(240)...)
+	events := runStrategy(t, context.Background(), segmenter, sttchain.StreamStart{}, chunksFrom(audio))
+	var segments int
+	for _, event := range events {
+		if event.Kind == sttchain.StreamEventSegment && event.Segment != nil && event.Segment.Text == "energy fallback worked" {
+			segments++
+		}
+	}
+	require.Equal(t, 1, segments, "unavailable neural scoring must retain the energy VAD path")
 }
 
 func TestVADSegmenter_EmitsDistinctAbsoluteSegmentIdentity(t *testing.T) {

@@ -154,8 +154,11 @@ func newAnyJoinLifecycleFixture(t *testing.T, childProvider workflowruntime.Chil
 		{ID: "end", Kind: domain.WorkflowNodeEnd, End: &domain.WorkflowEndNode{Status: "succeeded"}},
 	}
 	definition.Definition.Edges = []domain.WorkflowEdge{
-		{From: "fanout", To: "loser"}, {From: "fanout", To: "winner"},
-		{From: "loser", To: "joined"}, {From: "winner", To: "joined"}, {From: "joined", To: "end"},
+		{From: "fanout", To: "loser"},
+		{From: "fanout", To: "winner"},
+		{From: "loser", To: "joined"},
+		{From: "winner", To: "joined"},
+		{From: "joined", To: "end"},
 	}
 	if err := harness.Repos.Workflows.ActivateBatch(ctx, []*domain.WorkflowRevision{definition}); err != nil {
 		t.Fatalf("activate workflow: %v", err)

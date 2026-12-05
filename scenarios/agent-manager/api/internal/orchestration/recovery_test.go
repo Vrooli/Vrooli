@@ -117,6 +117,7 @@ type temporaryTailReadRuns struct {
 func (*temporaryTailReadRuns) AttachRecovery(context.Context, uuid.UUID, int64, time.Time) (bool, error) {
 	return true, nil
 }
+
 func (r *temporaryTailReadRuns) Get(context.Context, uuid.UUID) (*domain.Run, error) {
 	r.reads++
 	if r.reads == 1 {

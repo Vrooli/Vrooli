@@ -30,8 +30,8 @@ export interface VisionModelClient {
  * Request for vision model analysis.
  */
 export interface VisionAnalysisRequest {
-  /** Raw screenshot (PNG/JPEG) */
-  screenshot: Buffer;
+  /** Raw screenshot (PNG/JPEG), omitted for accessibility-only inference. */
+  screenshot?: Buffer;
 
   /** Screenshot with numbered element labels (optional optimization) */
   annotatedScreenshot?: Buffer;
@@ -50,6 +50,8 @@ export interface VisionAnalysisRequest {
 
   /** Stable per-inference operation identity derived from the caller root. */
   operationId: string;
+  /** Whether earlier screenshot-bearing turns may be included with this call. */
+  includeHistoryImages?: boolean;
 }
 
 /**

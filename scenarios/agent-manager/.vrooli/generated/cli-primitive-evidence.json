@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "agent-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "bbe0a3add01257dfad06f924e48a4a42a2c82135e04bca5e888106cffe74cbc1",
+  "manifest_hash": "4c100e54dcf6afca7be0fea5a5e73e038dcb5f8da1d628d4ec492d599a0a7f5b",
   "commands": [
     {
       "path": "annotations benchmark",
@@ -827,6 +827,12 @@
       "path": "task list",
       "group": "task",
       "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "task planner-review",
+      "group": "task",
+      "command": "planner-review",
       "binding": "."
     },
     {

@@ -297,8 +297,8 @@ func TestConversationIndexStatusPrintsUnknownInsteadOfZeroSemanticCoverage(t *te
 		},
 		{
 			name: "observed coverage",
-			body: `{"state":"CONVERSATION_INDEX_STATE_READY","activeGeneration":"gen-1","coverage":{"lexicalDocuments":"5","catalogDocuments":"5","semanticDocuments":"4","semanticRatio":0.8,"lexicalRatio":1}}`,
-			want: []string{"semantic=4", "semantic=80.0%"}, notWant: "semantic=unknown",
+			body: `{"state":"CONVERSATION_INDEX_STATE_READY","activeGeneration":"gen-1","coverage":{"lexicalDocuments":"8","catalogDocuments":"8","semanticDocuments":"4","semanticEligibleDocuments":"5","semanticRatio":0.8,"lexicalRatio":1}}`,
+			want: []string{"semantic=4", "semantic_eligible=5", "semantic=80.0%"}, notWant: "semantic=unknown",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -24,6 +24,9 @@ func (s *Service) ObserveSemanticsFresh(ctx context.Context, deviceID, actor, le
 }
 
 func (s *Service) observeSemantics(ctx context.Context, deviceID, actor, leaseToken, transport string, requireFreshSample bool) (strategy.SemanticSnapshot, error) {
+	if err := authorizeAgentRunOperation(ctx); err != nil {
+		return strategy.SemanticSnapshot{}, err
+	}
 	if strings.TrimSpace(leaseToken) == "" {
 		if strings.TrimSpace(actor) == "" {
 			actor = "cli"
@@ -399,6 +402,9 @@ func statePropertyConflict(name string, current, candidate strategy.PropertyValu
 		}
 	}
 	if name == "muted" {
+		if current.StateDomain != "" && candidate.StateDomain != "" && current.StateDomain != candidate.StateDomain {
+			return fmt.Sprintf("mute domains disagree: %s=%s, %s=%s", current.SourceTransport, current.StateDomain, candidate.SourceTransport, candidate.StateDomain), true
+		}
 		left, leftOK := current.Value.(bool)
 		right, rightOK := candidate.Value.(bool)
 		if leftOK && rightOK && left != right {

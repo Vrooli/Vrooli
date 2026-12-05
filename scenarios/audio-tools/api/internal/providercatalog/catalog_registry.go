@@ -153,7 +153,7 @@ func (r *Registry) ActionsForProvider(id string) []Action {
 // LocalProviderIDs returns the active local-resource providers that own a
 // lifecycle row, in seed order. Providers that share a resource slug collapse
 // to the first/primary row, so ListLocalProviders never emits a duplicate
-// resource (sherpa-stt and speaker-verification both map to sherpa-onnx).
+// resource when multiple providers share one resource.
 func (r *Registry) LocalProviderIDs() []string {
 	seenSlugs := make(map[string]struct{})
 	out := make([]string, 0, len(r.providers))

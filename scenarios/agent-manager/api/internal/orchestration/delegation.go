@@ -12,6 +12,7 @@ import (
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/identity"
+	"agent-manager/internal/inferencecapability"
 
 	"github.com/google/uuid"
 )
@@ -39,6 +40,8 @@ func dependentExecutionPermissionsError(parent, child *domain.RunConfig) error {
 		field = "allowedEffects"
 	case !browsercapability.Within(parent.Features.BrowserCapability, child.Features.BrowserCapability):
 		field = "browserCapability"
+	case !inferencecapability.Within(parent.Features.InferenceCapability, child.Features.InferenceCapability):
+		field = "inferenceCapability"
 	case !maps.EqualFunc(parent.ExtraFlags, child.ExtraFlags, slices.Equal[[]string]):
 		field = "extraFlags"
 	case !delegatedSandboxWithin(parent.SandboxConfig, child.SandboxConfig):

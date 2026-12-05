@@ -113,9 +113,10 @@ documents the reason:
 
 Browser Automation Studio is the reference caller for multimodal inference.
 It must not import resource provider clients, read provider secret environment
-variables, select concrete model slugs, or maintain price tables. Its isolated
-Claude computer-use exception has a dated replacement trigger in the BAS
-decision log.
+variables, select concrete model slugs, or maintain price tables. The former
+Claude computer-use exception is historical; current BAS navigation uses the
+Playwright driver and AI Gateway. A future native computer-use route requires
+a reviewed tool/action, coordinate, authorization, and evidence contract.
 
 ## Failure Modes
 

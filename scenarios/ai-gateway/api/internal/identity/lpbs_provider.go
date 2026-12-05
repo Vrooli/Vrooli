@@ -32,6 +32,7 @@ type RunCaller struct {
 type runCallerContextKey struct{}
 
 const RunCallerAssertionHeader = "X-Vrooli-LPBS-Run-Assertion"
+const RunCallerAssertionRPCPath = "/ai-gateway.v1.inference.InferenceService/Run"
 
 var ErrRunCallerVerifierUnavailable = errors.New("LPBS Run caller verifier is unavailable")
 
@@ -45,10 +46,10 @@ func RunCallerFromContext(ctx context.Context) (RunCaller, bool) {
 }
 
 // VerifyRunCallerAssertion binds a verified credit assertion to a single
-// Run role and root operation. Only LPBS can mint the assertion; the role and
-// operation are checked against the signed claims before any provider work.
+// Run role and root operation. Only LPBS can mint the assertion; the role
+// and operation are checked against the signed claims before provider work.
 func (p *LPBSConsumerProvider) VerifyRunCallerAssertion(req *http.Request, raw, role, operation string) (RunCaller, error) {
-	if p == nil || p.cache == nil || req == nil || strings.TrimSpace(raw) == "" {
+	if p == nil || p.cache == nil || req == nil || req.Method != http.MethodPost || req.URL == nil || req.URL.Path != RunCallerAssertionRPCPath || strings.TrimSpace(raw) == "" {
 		return RunCaller{}, identity.NewFailure(identity.FailureMissing, identity.SourceConsumerAccessToken)
 	}
 	claims, err := p.cache.Verify(req, raw)

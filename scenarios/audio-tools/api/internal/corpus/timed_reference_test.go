@@ -52,3 +52,15 @@ func TestTimedReferenceTranscriptJoinRejectsDifferentWords(t *testing.T) {
 	require.ErrorContains(t, reference.ValidateTranscript("hello world"), "word 1")
 	require.ErrorContains(t, reference.ValidateTranscript("hello"), "has 2 words but transcript has 1")
 }
+
+func TestTimedReferenceAllowsSpeakerAttributedOverlap(t *testing.T) {
+	reference := &corpus.TimedReference{
+		Words: []corpus.TimedWord{
+			{Word: "hello", StartSeconds: 0.1, EndSeconds: 1.1, SpeakerID: "speaker-a"},
+			{Word: "there", StartSeconds: 0.2, EndSeconds: 0.6, SpeakerID: "speaker-b"},
+		},
+		Provenance: corpus.TimingProvenance{Status: "human_reviewed", SourceReference: "meeting:1", Reviewer: "reviewer", ReviewMethod: "listen", ReviewedAt: "2026-11-20T22:00:00Z"},
+	}
+	require.NoError(t, reference.Validate(2000))
+	require.NoError(t, reference.ValidateTranscript("hello there"))
+}

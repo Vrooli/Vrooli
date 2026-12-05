@@ -1,0 +1,137 @@
+# Engine contract
+
+An engine is a pinned executable plus an argv builder. The CLI never executes a
+shell; it resolves the exact executable and passes an argument vector.
+
+The engine registry is closed in `packages/modelvariant/engines.go`. A plan may
+only name an engine in that registry. If the tool is missing, the plan is
+**not executable**; there is no fallback to a different engine.
+
+## Resolution
+
+| Engine | Env var | Default | Missing behavior |
+|---|---|---|---|
+| `llama-quantize` | `MODEL_FORGE_LLAMA_QUANTIZE` | `llama-quantize` | refuses |
+| `peft-sft` | `MODEL_FORGE_PEFT_TRAINER` | none | refuses |
+| `heretic` | `MODEL_FORGE_HERETIC` | `heretic` | refuses |
+| `merge-export` | `MODEL_FORGE_MERGE_TOOL` | none | refuses |
+
+`plans explain` shows the exact executable and argv. `engines doctor` reports
+the probe result for every engine. `--strict` makes an unavailable toolchain a
+non-zero exit.
+
+## Qualification
+
+`engines qualify --recipe ID` is the recipe-level preflight. It checks:
+
+- the recipe engine is in the closed registry and supports the recipe kind;
+- the host platform is in the recipe's declared `platforms` (an empty list
+  accepts every host; an OS-only value such as `linux` accepts every arch);
+- a GPU is present when `requires_gpu` is true;
+- the engine's pinned tool resolves.
+
+It returns typed issue codes — `engine_unknown`, `engine_kind_mismatch`,
+`unsupported_platform`, `gpu_unavailable`, `missing_tool`,
+`toolchain_unavailable` — each with a remediation, and exits non-zero unless
+`--allow-unqualified` is set. `--gpu` / `--no-gpu` override detection;
+`MODEL_FORGE_GPU_AVAILABLE=true|false` also overrides it.
+
+Qualification is not a run. A ready result still needs capacity admission, a
+measured execution, and a held-out evaluation.
+
+## `llama-quantize`
+
+```
+llama-quantize <input.gguf> <output.gguf> <quantization>
+```
+
+The input is the plan's base GGUF file. The output path is the plan output.
+The quantization label is one of the recipe-supported values.
+
+The managed path is `resources/llama-cpp-server`, which already owns the pinned
+build receipt and `llama-quantize` tool identity. Point
+`MODEL_FORGE_LLAMA_QUANTIZE` at that exact binary, not a host PATH substitute.
+
+## `peft-sft`
+
+```
+<trainer> \
+  --base <model directory or comma-separated base files> \
+  --dataset <comma-separated dataset files> \
+  --dataset-id <id> --dataset-revision <revision> --dataset-split <split> \
+  --output <adapter directory> \
+  --recipe <lora_sft|qlora_sft|distill> \
+  --rank <n> --alpha <n> --dropout <f> --epochs <f> \
+  --learning-rate <f> --batch-size <n> --gradient-accumulation <n> \
+  --max-seq-len <n> --target-modules <comma-separated> --seed <n> \
+  [--quantization-bits <4|8>] [--teacher <comma-separated teacher files>]
+```
+
+When every pinned base file shares one directory, the engine passes that
+directory as `--base` so the trainer can resolve `config.json`, tokenizer files,
+and weights normally. The plan still re-verifies every pinned file digest before
+execution; the directory is a loading convenience, not a relaxed pin. A single
+GGUF file is passed as the file path.
+
+The trainer must:
+
+- read only the supplied base and dataset files;
+- write only the adapter to `--output` and its own checkpoints under the job
+  work directory;
+- record the dataset identity it was given in a receipt;
+- never download weights or data;
+- fail closed on a missing dependency.
+
+The same argv contract covers `image-lora-sft`. For a diffusion base, the
+trainer must accept a pinned diffusers snapshot as `--base`, interpret the
+target modules against the diffusion transformer, and emit a standard
+safetensors LoRA file plus its adapter config. It must not import the adapter
+into image-tools itself; that owner still owns architecture compatibility,
+readiness, and composition.
+
+[`../tools/peft_train.py`](../tools/peft_train.py) is a reference adapter. It is
+not bundled or automatically installed.
+
+## `heretic`
+
+```
+<heretic> <base model> \
+  --config <recipe config> \
+  --output <full model directory> \
+  --score-targets <comma-separated> \
+  --kl-weight <f> --seed <n> [--max-steps <n>] [--strength <0..2>]
+```
+
+The process also receives `HERETIC_CONFIG_FILE=<recipe config>`.
+
+Heretic is training-free behavior modification, not SFT. The reference is
+`p-e-w/heretic` (AGPL-3.0, archived 2026-11-28). A production owner should pin
+or own the modifier/scorer implementation rather than depend on the archived
+interactive CLI.
+
+## `merge-export`
+
+```
+<merge-tool> \
+  --base <comma-separated base files> \
+  --output <artifact> \
+  --format <safetensors|gguf> \
+  --kind <merged|gguf|full> \
+  [--adapter <comma-separated adapter files>] \
+  [--quantization <Q4_K_M|...>]
+```
+
+[`../tools/merge_adapter.py`](../tools/merge_adapter.py) is a reference adapter.
+For GGUF it requires `MODEL_FORGE_GGUF_CONVERTER` (the pinned llama.cpp
+converter) and, when quantizing, `MODEL_FORGE_LLAMA_QUANTIZE`.
+
+## Adding an engine
+
+1. Implement `modelvariant.Engine`: `Name`, `Supports`, `Build`, `Probe`.
+2. Register it in `NewRegistry`.
+3. Add an argv test and a missing-tool test in
+   `packages/modelvariant/modelvariant_test.go`.
+4. Add its tool name to the relevant recipe `requirements.tools`.
+5. Document the env var and exact argv here.
+
+An engine does not get its own ledger, plan format, or gate. Those are shared.

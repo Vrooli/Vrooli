@@ -27,8 +27,8 @@
         "class": "cache",
         "regenerable": true,
         "platforms": ["linux"],
-        "budget": { "max_bytes": "1GiB", "rationale": "One exact Q8_0 model artifact is staged at a time." },
-        "rationale": "Stores the digest-pinned NVIDIA GGUF available from its immutable upstream revision."
+        "budget": { "max_bytes": "1.25GiB", "rationale": "The pinned ASR and speaker-diarization GGUF artifacts are staged together." },
+        "rationale": "Stores digest-pinned NVIDIA GGUF artifacts from immutable upstream revisions."
       }
     }
   },
@@ -85,12 +85,32 @@
             }
           ]
         }
+      },
+      {
+        "name": "nemotron-3-diarization-q8_0",
+        "path": "models/Nemotron-3-Diarization.q8_0.gguf",
+        "acquisition": {
+          "kind": "url",
+          "license": "NVIDIA Open Model License (OpenMDW 1.1)",
+          "provenance": { "kind": "none" },
+          "targets": [
+            {
+              "when": { "os": "linux", "arch": "amd64" },
+              "url": "https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/52a432672732425e4c19765b9fec9b5810e6f4ba/Nemotron-3-Diarization.q8_0.gguf",
+              "sha256": "08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1",
+              "download_bytes": 107012128,
+              "layout": "file"
+            }
+          ]
+        }
       }
     ],
     "arguments": [
       "serve", "--host", "127.0.0.1", "--port", "${RESOURCE_PORT_UPSTREAM}", "--no-ui",
       "--asr.model.path", "${RESOURCE_DATA_DIR}/models/nemotron-3.5-asr-streaming-0.6b.q8_0.gguf",
       "--asr.model.name", "nemotron-3.5-asr-streaming-0.6b", "--asr.batching.enabled=false",
+      "--asr.diar.model_path", "${RESOURCE_DATA_DIR}/models/Nemotron-3-Diarization.q8_0.gguf",
+      "--diar.model_path", "${RESOURCE_DATA_DIR}/models/Nemotron-3-Diarization.q8_0.gguf",
       "--asr.endpointing.enable=true"
     ],
     "attach_health_path": "/ready",
@@ -103,7 +123,7 @@
     "cpu": { "arguments": ["--device", "cpu"] },
     "claim": {
       "resource_kind": "vram",
-      "default_preferred_bytes": 1610612736,
+      "default_preferred_bytes": 2684354560,
       "floor_bytes": 0,
       "default_priority": "service",
       "confidence": "estimated",
@@ -115,7 +135,7 @@
           "digest": "sha256:a5c435f294eea8f88ce68dd27b8c3bfea7f777cb2fbba04fcd30eaa555f429ae"
         },
         "steps": [
-          { "label": "vulkan", "default_amount_bytes": 1610612736 },
+          { "label": "vulkan", "default_amount_bytes": 2684354560 },
           { "label": "cpu", "default_amount_bytes": 0 }
         ],
         "apply": { "verb": "capacity", "argv": ["degrade", "--to", "{label}"] }
@@ -140,7 +160,7 @@
   },
   "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
   "requirements": {
-    "ram_mb": 2048, "disk_mb": 2048, "cpu_cores": 4, "network": "optional",
+    "ram_mb": 3072, "disk_mb": 2048, "cpu_cores": 4, "network": "optional",
     "bucket": "medium", "source": "estimated", "confidence": "medium", "class": "ai", "weight": 2
   },
   "ports": [

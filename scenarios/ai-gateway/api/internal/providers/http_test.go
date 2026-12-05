@@ -95,6 +95,24 @@ func TestOpenAICompatibleHTTPProviderRefusesMissingCredential(t *testing.T) {
 	}
 }
 
+func TestOpenAICompatibleHTTPProviderRejectsCredentialIdentityMismatchBeforeRead(t *testing.T) {
+	reads := 0
+	provider := &HTTPProvider{
+		Declaration: catalog.Provider{ID: "prose", Family: FamilyOpenAICompatible, CredentialIdentity: "vrooli/openrouter", CredentialField: "api-key"},
+		ResolveKey: func(context.Context, string, string) (string, error) {
+			reads++
+			return "fixture-key", nil
+		},
+	}
+	_, _, err := provider.openAIRequestBody(WithProviderAccountRef(context.Background(), "provider-account:vrooli/orcarouter"), ExecutionRequest{}, "fixture-model", 32)
+	if err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("credential mismatch error = %v", err)
+	}
+	if reads != 0 {
+		t.Fatalf("resolved a provider secret %d times for a mismatched account", reads)
+	}
+}
+
 func TestOpenAICompatibleHTTPProviderSurfacesProviderFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)

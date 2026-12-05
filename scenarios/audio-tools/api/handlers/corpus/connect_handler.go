@@ -220,6 +220,33 @@ func (h *connectHandler) ReviewReference(ctx context.Context, req *connect.Reque
 	return connect.NewResponse(&corpusv1.ReviewReferenceResponse{Clip: clipToProto(clip)}), nil
 }
 
+func (h *connectHandler) ReviewAttribution(ctx context.Context, req *connect.Request[corpusv1.ReviewAttributionRequest]) (*connect.Response[corpusv1.ReviewAttributionResponse], error) {
+	svc, err := h.service()
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	if strings.TrimSpace(m.GetId()) == "" || strings.TrimSpace(m.GetExpectedTimedReferenceSha256()) == "" || strings.TrimSpace(m.GetProtocol()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("clip id, expected timed reference digest, and protocol are required"))
+	}
+	clip, err := svc.ReviewAttribution(ctx, m.GetId(), m.GetExpectedTimedReferenceSha256(), m.GetProtocol())
+	if err != nil {
+		if authErr := referenceReviewAuthError(err); authErr != nil {
+			return nil, authErr
+		}
+		var stale intcorpus.ErrStaleTimedReference
+		if errors.As(err, &stale) {
+			return nil, connect.NewError(connect.CodeAborted, err)
+		}
+		var missing intcorpus.ErrClipNotFound
+		if errors.As(err, &missing) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&corpusv1.ReviewAttributionResponse{Clip: clipToProto(clip)}), nil
+}
+
 func referenceReviewAuthError(err error) error {
 	switch {
 	case errors.Is(err, intcorpus.ErrReviewerIdentity):

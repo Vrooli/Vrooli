@@ -2534,6 +2534,42 @@
           }
         },
         {
+          "name": "planner-review",
+          "description": "Export observed review intent for a task to Personal Planner",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Task ID"
+            }
+          ],
+          "flags": [
+            {
+              "name": "minutes",
+              "description": "Human review minutes from 1 to 480, or omit for unknown"
+            },
+            {
+              "name": "timezone",
+              "description": "Review timezone, default UTC"
+            },
+            {
+              "name": "include-completion",
+              "bool": true,
+              "description": "Identify observed completion for Planner versions that support it"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "get",
           "description": "Get task details",
           "binding": {

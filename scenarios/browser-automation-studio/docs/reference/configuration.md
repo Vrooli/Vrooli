@@ -4,6 +4,8 @@
 
 `ENGINE=playwright` selects the supported driver. `PLAYWRIGHT_DRIVER_URL` points to an existing driver; otherwise API sidecar supervision starts the local driver. `BROWSER_EXECUTABLE_PATH` selects an existing Chromium-compatible browser executable.
 
+Linux headless sessions default to software rendering because GPU initialization can prevent page creation on hosts without a working graphics stack. For a qualified GPU workload, include `--enable-gpu` in the comma-separated `BROWSER_ARGS` to omit the software-rendering flag.
+
 ## Service manifest (`.vrooli/service.json`)
 
 The scenario service manifest is the lifecycle and resource authority. Change it with scenario lifecycle conventions, not ad-hoc process commands.

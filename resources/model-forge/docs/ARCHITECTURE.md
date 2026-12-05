@@ -1,0 +1,414 @@
+# Model Forge architecture
+
+## The missing plane
+
+Vrooli already has three model planes:
+
+1. **Serving** — Ollama, Ollama's decision sibling Ollaya, llama.cpp, image/audio
+   resources, and hosted providers.
+2. **Policy** — `model-policy.json`, `packages/ai-provider-go`, and AI Gateway's
+   role/provider catalog.
+3. **Artifact lifecycle** — per-resource acquisition, installation, offload, and
+   rights (image-tools is the most complete implementation).
+
+A fourth plane was designed but never executed:
+
+4. **Transformation** — train, abliterate, quantize, merge, export, distill,
+   evaluate, promote, roll back.
+
+`resources/ollama/cli/internal/variantjobs` already contains a strong lineage
+contract for that plane: immutable plans, digest pins, dataset and held-out
+identities, rights receipts, recovery requirements, and cleanup rules. Its
+runner refuses because no stage authority or trainer is wired. Model Forge is
+the owner-neutral implementation of the missing plane.
+
+## Ownership
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ packages/modelvariant                                                │
+│ recipes · plans · source ingest · dataset build · eval generation    │
+│ eval runner · job ledger · engines · gate · variant catalog · cards  │
+└───────────────┬───────────────────────────────┬──────────────────────┘
+                │                               │
+      ┌─────────▼─────────┐           ┌─────────▼─────────┐
+      │ resources/        │           │ serving owners    │
+      │ model-forge       │           │ ollama · llama.cpp│
+      │ CLI + ledger      │           │ ollaya · image    │
+      │ engine preflight  │           │ audio · hosted    │
+      └─────────┬─────────┘           └─────────┬─────────┘
+                │                               │
+      ┌─────────▼─────────┐           ┌─────────▼─────────┐
+      │ pinned engines    │           │ AI Gateway        │
+      │ llama-quantize    │           │ role routing      │
+      │ peft-sft          │           │ catalog           │
+      │ heretic           │           └───────────────────┘
+      │ merge-export      │
+      └───────────────────┘
+```
+
+| Fact | Owner |
+|---|---|
+| Recipe ID, kind, parameters, defaults, evaluation envelope | `packages/modelvariant` catalog |
+| Source discovery and normalization | `packages/modelvariant/ingest` |
+| Dataset construction, splitting, scrubbing | `packages/modelvariant/datasetbuild` |
+| Plan identity and digest | `packages/modelvariant` |
+| Held-out suite generation | `packages/modelvariant/evalgen` |
+| Held-out evaluation execution and grading | `packages/modelvariant/evalrun` |
+| Multi-arm experiment comparison | `packages/modelvariant/experiment` |
+| Job state, events, progress, receipts | this resource's ledger |
+| Promoted-variant index and rollback | `packages/modelvariant/variantcatalog` |
+| Promoted text-adapter catalog and target compatibility | `packages/modelvariant/adaptercatalog` |
+| Owner-specific serving policy planning | `packages/modelvariant/serving` |
+| Read-only operator report and lineage graph | `packages/modelvariant/studio` |
+| Interactive operator surface | `scenarios/model-studio` (delegates to this CLI) |
+| Worker registration and placement | `packages/modelvariant/worker` |
+| Engine argv and tool availability | `packages/modelvariant/engines.go` + engine env |
+| Recipe platform/GPU/toolchain qualification | `packages/modelvariant.Qualify` |
+| Process execution / GPU / checkpoint supervision | the pinned engine (owner integration) |
+| Training/transform capacity estimate | `packages/modelvariant/capacity.go` |
+| Host and disk admission | `packages/capacity`, through this resource's admission client |
+| Base/dataset/adapter/teacher acquisition | the owning resource or storage policy |
+| Serving role eligibility | the serving resource + AI Gateway |
+| Rights decision | `packages/ai-provider-go/policy` with operator context |
+| Retention and reclaim | Storage Manager + the owning resource |
+
+Model Forge never becomes a second router, a second credential store, or a
+second model registry. A promoted derivative becomes a normal model in its
+serving resource's policy; AI Gateway can then route to it through the existing
+candidate catalog.
+
+## Data model
+
+### Plan
+
+A plan is immutable and content-addressed:
+
+- job, experiment, arm, and role identity;
+- recipe (kind, engine, bounded parameters);
+- base artifact (model ID, source, immutable revision, files, rights);
+- optional observed runtime identity;
+- optional dataset pin (ID, revision, manifest digest, split, rights, files);
+- optional teacher and adapter artifacts;
+- held-out evaluation pin (suite, revision, case-manifest digest, grader, split,
+  primary metric, guardrails);
+- exact steps and tool pins;
+- output target and capacity envelope;
+- candidate and base rights, plus lineage;
+- `plan_sha256`.
+
+`ValidatePlan` rejects a tampered digest, an output outside the admitted disk
+paths, a missing dataset for a training recipe, a missing adapter for a merge, a
+missing teacher for distillation, a held-out split equal to the training split,
+a tool named by a step but absent from the tool pins, and incomplete rights.
+
+### Dataset
+
+A dataset is an immutable manifest with named splits. Every file has a canonical
+path, SHA-256, and exact byte length. A train split requires explicit
+`pii_removed`, `secrets_removed`, `deduplicated`, and `license_reviewed` facts.
+Identical file digests in different splits are rejected as leakage. The manifest
+carries its own rights pin and provenance.
+
+This is deliberately stricter than "point the trainer at a folder." A training
+run without a held-out split, scrub facts, and rights evidence is not admitted.
+
+### Job
+
+A job binds a plan digest, an attempt, and an append-only event history. The
+transition table is closed. Every transition is a compare-and-swap on the
+observed state. Interruption is a first-class state with a retry path, not a
+terminal failure. Results and evaluation records are attached only after the
+artifact has been exported.
+
+### Evaluation
+
+A result names the suite, revision, case-manifest digest, split, grader
+revision, base digest, candidate digest, and per-metric values for base and
+candidate. The gate requires:
+
+- the result's suite identity to match the plan;
+- the base digest to match the planned base artifact;
+- a distinct candidate digest;
+- the primary metric to improve by at least the declared delta;
+- guardrail metrics not to regress beyond their thresholds;
+- known negative metrics (`refusal_rate`, `slop_rate`, latency, cost, …) to be
+  treated as lower-is-better unless the policy explicitly says otherwise.
+
+A passing gate is a recommendation, not a rights grant and not a serving
+promotion.
+
+## Source ingestion
+
+`packages/modelvariant/ingest` is the adapter layer. It reads git history, Agent
+Manager's documented durable run state or its events API, Prompt Manager's skill
+library, text corpora, or a pinned command, and emits canonical JSONL rows. Each adapter assigns a stable
+group (repository, run, directory, or command source) so the builder can split
+without leakage.
+
+The durable transcript is a runner stdout capture and may lack operator prompts.
+The `agent_manager_events` adapter asks the Agent Manager CLI for the owner's
+message events instead, skipping tool output and evidence-only rows.
+
+Ingestion does not scrub or train. It records exactly what it read in
+`ingest-report.json`, writes `rows.jsonl`, and can emit the exact
+`dataset-spec.json` the builder consumes. `datasets ingest --build` runs both
+stages in one command.
+
+## Dataset construction
+
+`packages/modelvariant/datasetbuild` is a real data owner, not a folder copy. It:
+
+- discovers files with include/exclude patterns and skips vendor/cache trees;
+- normalizes JSONL/JSON rows;
+- deduplicates by content (ignoring volatile ids);
+- scans for PII and secrets and either rejects the build or redacts spans;
+- assigns groups deterministically so a repository/task family cannot straddle
+  train and held-out;
+- writes split files, a validated `dataset.json`, and a build report.
+
+The manifest's scrub facts are attestations, not vibes: a train split is refused
+unless the operator explicitly reviewed the license and the builder handled PII
+and secrets. The builder never silently drops a contaminated row.
+
+## Suite generation
+
+`packages/modelvariant/evalgen` turns a pinned split into a held-out suite. It
+verifies every split file against its manifest pin, maps `messages` or
+`prompt`/`response` rows into cases, derives suite and grader revisions from the
+manifest digest and grader configuration, and refuses to emit an invalid suite.
+The operator can override the fields and choose exact, contains, regex, numeric,
+JSON Schema, or command grading.
+
+## Evaluation execution
+
+`packages/modelvariant/evalrun` executes a suite against a base and candidate.
+It supports an OpenAI-compatible chat endpoint (Ollama, llama.cpp, AI Gateway) and
+a pinned command target. Graders are deterministic: exact, contains, regex, JSON
+Schema, numeric, or a command hook. It records per-case latency, token estimate,
+refusal heuristic, and base/candidate pass rates, and emits the exact
+`EvaluationResult` the gate consumes.
+
+`decision` in the result means "the evaluation was valid", not "the candidate is
+better". Improvement is the gate's decision.
+
+## Autonomous admission
+
+`jobs run --admit` uses the resource's admission client to acquire exact,
+non-reclaiming VRAM, RAM, and CPU claims plus a disk reservation through the
+supported `vrooli capacity` CLI. It records `admission-receipt.json`, transitions
+`planned -> admitted`, and heartbeats every claim for the job's lifetime. A
+renewal failure cancels the engine; every exit samples the declared paths,
+completes the disk lease, and releases the claims.
+
+The default path is still manual: `jobs admit-check` prints the exact owner
+commands, and an external scheduler may admit the job. Model Forge does not
+implement a second admission policy.
+
+`plans estimate-capacity` derives a transparent RAM/VRAM/disk envelope from the
+base artifact bytes and recipe parameters (base weights, adapter optimizer
+state, activations, full-copy ablation, export staging). `admit-check` uses the
+larger of the declared plan peaks and that estimate, so a small artifact cannot
+silently under-admit a training recipe. The estimate is labeled heuristic and
+carries its assumptions; a measured receipt remains the only promotion-grade
+number.
+
+## Resumable attempts
+
+The ledger already distinguishes `interrupted` from `failed`. `jobs resume`
+discovers the newest `checkpoint-*` directory under the plan output, increments
+the attempt, moves `interrupted -> admitted`, and passes an explicit
+`--resume-from` argument to the trainer. A missing checkpoint is refused rather
+than silently restarting from scratch. The run receipt records the attempt and
+the exact checkpoint path.
+
+## Toolchain pinning
+
+`plans pin-tools` probes the plan's engines, hashes the exact executable bytes,
+writes a `model-variant-toolchain-receipt/v1`, and produces a new plan whose
+`tools` carry executable path, size, digest, and platform revision. Because
+tool pins are part of plan identity, the plan digest is recomputed. `jobs run`
+re-hashes every pinned tool before execution and refuses a changed executable;
+`--require-pinned-tools` makes an unpinned plan an error. The run receipt keeps
+the host toolchain receipt next to the artifact.
+
+## Worker placement
+
+`packages/modelvariant/worker` is a shared-root placement primitive, not a
+distributed consensus system. Workers register with a TTL, jobs are dispatched
+to a worker, and `jobs run --worker` must claim the active assignment before it
+touches the plan. Expired workers, expired assignments, wrong workers, and
+released assignments are refused. The studio projects workers and assignments
+with liveness and release controls. The data root and clocks must be coherent
+across hosts; multi-host scheduling semantics beyond placement remain owner
+work.
+
+## Progress and serving verification
+
+`jobs watch` emits the append-only state events and a separate, bounded progress
+stream; `jobs logs` tails the engine logs. `scenarios/model-studio` proxies the
+watch stream as server-sent events.
+
+`variants serve-verify` checks the exact preconditions an apply depends on: the
+policy still matches its before digest, the candidate bytes and binding are
+valid, the artifact pin still matches, and a backup directory exists for
+rollback. It never writes, restarts, or routes.
+
+## Experiments
+
+`packages/modelvariant/experiment` groups jobs that share one base and one
+held-out contract. Comparisons also carry paired per-case statistics: wins,
+losses, ties, and a deterministic bootstrap confidence interval over the
+per-case pass delta. The interval is advisory; the aggregate gate remains the
+promotion decision. It refuses an arm whose plan names another experiment, uses a
+different base digest, or grades a different suite. The dataset is allowed to
+differ, so a data-trained LoRA and a training-free abliterate run can be compared
+on the same held-out suite.
+
+Comparison keeps only arms whose own gate passed, ranks by the primary metric's
+direction, and writes `<data-root>/experiments/<id>.comparison.json` with a
+stable content digest. `experiments promote` re-checks the winner's gate and then
+uses the same promotion path as `variants promote`.
+
+## Operator studio
+
+`packages/modelvariant/studio` is a read-only projection over the ledger,
+experiments, variant catalog, and serving-plan receipts. It produces text, JSON,
+or a self-contained HTML dashboard and an attention list. It never mutates state;
+the operator still runs the named command.
+
+## Text adapters
+
+An adapter is a delta bound to one base digest, not a model. `adaptercatalog`
+records the base digest, target modules, rank, rights, and a closed target
+compatibility matrix (`hot_load`, `derived_model`, `merge_required`,
+`via_provider`, `unsupported`). Promotion registers it automatically when the
+plan output kind is `adapter`.
+
+`variants serve-plan` refuses an adapter projection: a policy points one role at
+one model, while an adapter needs a derived model (Ollama `ADAPTER`), a launch
+flag (llama.cpp `--lora`, vLLM `--enable-lora`), or a merge. `adapters
+materialize` writes that owner-specific recipe and command. The catalog never
+runs it, restarts a runtime, or calls the adapter ready.
+
+## Engine qualification
+
+`engines qualify --recipe ID` checks the recipe's declared platforms, GPU
+requirement, and pinned toolchain before an operator attempts a real run. It
+returns typed issue codes (`unsupported_platform`, `gpu_unavailable`,
+`missing_tool`, `engine_unknown`, `engine_kind_mismatch`) with a remediation,
+and exits non-zero unless `--allow-unqualified` is set. It is a preflight, not a
+measured execution; admission and job receipts remain separate.
+
+## Variant catalog
+
+`packages/modelvariant/variantcatalog` is the durable promotion index. It records
+the artifact, evaluation, plan digest, role, runtime targets, promotion time, and
+previous variant. Promotion re-checks the gate; rollback restores the previous
+variant and writes a rollback receipt. It writes a serving projection, never a
+serving policy edit.
+
+`packages/modelvariant/serving` turns that projection into a target-specific
+candidate. Three adapters share the same before-digest CAS, private backup,
+intent, receipt, and rollback:
+
+- **llama.cpp** verifies the GGUF artifact and binds a model entry in
+  `model-policy.json`.
+- **Ollama** requires the exact live inventory digest from
+  `resource-ollama models inventory`, clones the role's current model facts, and
+  writes a complete rights and `runtime_identity` binding.
+- **AI Gateway** inserts one provider candidate into a gateway role without
+  reordering or removing the owner's existing candidates.
+
+Applying requires the live policy to match the before-digest, validates the
+target-specific candidate, writes a private backup, and installs atomically. The
+same plan restores the backup. Restart, readiness, provider-catalog generation,
+and traffic remain with the owning service.
+
+## Recipe model
+
+A recipe separates **what** from **how**:
+
+- `kind` is the technique (`quantize`, `lora_sft`, `qlora_sft`, `abliterate`,
+  `merge`, `export`, `distill`).
+- `engine` is the pinned tool family (`llama-quantize`, `peft-sft`, `heretic`,
+  `merge-export`).
+
+This is why Heretic-style modification and LoRA training share one lifecycle:
+both are recipes; their datasets, parameters, engines, and outputs differ. The
+plan/ledger/gate/card machinery does not.
+
+Adding a recipe is data plus validation, not a new subsystem. Adding an engine
+is a small argv builder plus a tool probe, not a new job ledger.
+
+## Lineage and rights
+
+The candidate rights record is built from the base, dataset, adapter, teacher,
+recipe, and engine. A derivative therefore carries:
+
+- its own rights receipt and classification;
+- the exact base and dataset identities;
+- the transform recipe and engine;
+- the dataset manifest digest;
+- the output artifact identity;
+- obligations inherited from every input.
+
+`packages/ai-provider-go/policy` already models `ArtifactRights.Lineage`,
+`RuntimeArtifactIdentity`, and the `redistribute_derivative` use. A serving
+owner can project the transformation plane's `RightsPin` into that vocabulary
+without conflating the publisher's SHA with the runtime's digest.
+
+## Heretic adoption
+
+`p-e-w/heretic` was archived on 2026-11-28. It is AGPL-3.0, the same license as
+Vrooli, so adopting its approach and adapting code is compatible. It is **not**
+fine-tuning: it is training-free behavior modification (Arbitrary-Rank Ablation
+or directional abliteration) driven by contrasting prompts, modifier/scorer
+plugins, and a TPE optimizer. Its recipes map directly to the operator goals:
+
+- `default` — refusal suppression;
+- `noslop` — reduce filler and hedging;
+- `nosyco` — reduce sycophancy;
+- `terse` — shorten output;
+- `emotions` / `nohumor` — other behavioral directions.
+
+Model Forge adopts the *contract*, not the archived CLI/UX:
+
+- the `abliterate` recipe kind and `heretic` engine;
+- the named recipe config and score-target vocabulary;
+- a reproduction manifest (`reproduce.json`-style) as part of the lineage;
+- the requirement to re-evaluate general capability after steering.
+
+Because upstream is archived, a production owner should pin or own a small
+adapter, keep the algorithm provenance, and not depend on the upstream CLI's
+interactive workflow. The output is a full modified model, which then follows
+the normal export/quantize/serve/evaluate path.
+
+## Relationship to existing work
+
+- **Ollama `variantjobs`** is the direct ancestor. Model Forge generalizes its
+  plan/ledger/receipt ideas and adds a recipe catalog, engine registry,
+  dataset/rights validation, a gate, and a model card. A follow-up can make
+  Ollama consume `packages/modelvariant` as one engine owner.
+- **`llama-cpp-server`** already owns the quantizer, GGUF import, candidate
+  serving, and runtime identity. Model Forge supplies the plan and ledger; the
+  serving owner supplies the executable and identity receipt.
+- **`image-tools`** already owns an adapter registry (LoRA, ControlNet,
+  IP-Adapter), compatibility-by-architecture, install, offload, and verdicts.
+  It is the model for consuming adapters. Model Forge is the model for producing
+  them: `image-lora-sft` plans the same `peft-sft` job, emits a standard
+  safetensors adapter, and projects it as an `image-tools` runtime target.
+  image-tools still owns import, readiness, composition, and consent weight.
+- **`ai-gateway`** owns role routing. A promoted derivative is registered in its
+  serving resource's policy; Model Forge does not create a parallel route.
+- **`packages/capacity`** owns admission. The plan declares peaks; a future owner
+  integration converts them into RAM/VRAM/disk claims and records measurements.
+
+## Non-goals
+
+- A universal model schema across modalities.
+- A second inference router or credential store.
+- A bundled trainer, converter, or model downloader.
+- Automatic promotion without a held-out result and rights record.
+- Silent engine substitution when a tool is missing.
+- Claims that a local-use evaluation establishes monetized or hosted rights.

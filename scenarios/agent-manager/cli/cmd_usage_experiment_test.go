@@ -43,8 +43,10 @@ func (s *experimentServer) StartUsageExperiment(_ context.Context, req *connect.
 	}
 	s.started = req.Msg
 	return connect.NewResponse(&measurepb.StartUsageExperimentResponse{
-		Mode: &measurepb.UsageMode{Id: "um-learn-1", StartedBy: "operator@example.com", Kind: "learn", Scope: &measurepb.UsageModeScope{Runner: "codex", Role: "code.default"},
-			Learn: &measurepb.UsageModeLearn{SplitPercent: 50, Challenger: []*measurepb.UsageModeSettings{{Runner: "codex", ModelMap: map[string]string{"gpt-6.1-terra": "gpt-6-luna"}}}}},
+		Mode: &measurepb.UsageMode{
+			Id: "um-learn-1", StartedBy: "operator@example.com", Kind: "learn", Scope: &measurepb.UsageModeScope{Runner: "codex", Role: "code.default"},
+			Learn: &measurepb.UsageModeLearn{SplitPercent: 50, Challenger: []*measurepb.UsageModeSettings{{Runner: "codex", ModelMap: map[string]string{"gpt-6.1-terra": "gpt-6-luna"}}}},
+		},
 		Plan: testPlan, Notes: []string{"New managed runs of code.default are assigned at random"},
 	}), nil
 }
@@ -59,8 +61,10 @@ func (s *experimentServer) UsageExperiment(context.Context, *connect.Request[mea
 		Challenger: &measurepb.UsageExperimentArm{Arm: "challenger", Units: 100, Known: 90, Accepted: 80, Exceptions: 2, PointsPerAccepted: rng(5, 4, 6), ReworkRate: rng(0.2, 0.1, 0.3)},
 		CostRatio:  rng(0.5, 0.4, 0.6), CostPValue: 0.001, ReworkDifference: rng(0, -0.1, 0.1), ReworkPValue: 0.9, Verdict: "cheaper_looks_better",
 		Reason: "the challenger cost 50% less per accepted outcome", Plan: testPlan,
-		Recommendation: &measurepb.UsageRoleRecommendation{Available: true, Role: "code.default", Runner: "codex", FromModel: "gpt-6.1-terra", ToModel: "gpt-6-luna", PolicyFile: "resources/codex/model-policy.json",
-			PolicyOps: []string{`replace /roles/code.default/model: "gpt-6.1-terra" -> "gpt-6-luna"`}, DecisionId: "decision-1"},
+		Recommendation: &measurepb.UsageRoleRecommendation{
+			Available: true, Role: "code.default", Runner: "codex", FromModel: "gpt-6.1-terra", ToModel: "gpt-6-luna", PolicyFile: "resources/codex/model-policy.json",
+			PolicyOps: []string{`replace /roles/code.default/model: "gpt-6.1-terra" -> "gpt-6-luna"`}, DecisionId: "decision-1",
+		},
 	}}}), nil
 }
 
@@ -70,7 +74,8 @@ func (s *experimentServer) ProposeRoleDefault(_ context.Context, req *connect.Re
 	}
 	s.proposed = req.Msg.GetModeId()
 	return connect.NewResponse(&measurepb.ProposeRoleDefaultResponse{Recommendation: &measurepb.UsageRoleRecommendation{
-		Role: "code.default", ToModel: "gpt-6-luna", DecisionId: "decision-1", PolicyFile: "resources/codex/model-policy.json", PolicyOps: []string{`replace /roles/code.default/model`}}}), nil
+		Role: "code.default", ToModel: "gpt-6-luna", DecisionId: "decision-1", PolicyFile: "resources/codex/model-policy.json", PolicyOps: []string{`replace /roles/code.default/model`},
+	}}), nil
 }
 
 func (s *experimentServer) EndUsageMode(_ context.Context, req *connect.Request[measurepb.EndUsageModeRequest]) (*connect.Response[measurepb.EndUsageModeResponse], error) {

@@ -30,6 +30,7 @@ func receiptRepos(t *testing.T, db *DB) *Repositories {
 	}
 	return r
 }
+
 func receiptRun(t *testing.T, r *Repositories) *domain.Run {
 	t.Helper()
 	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusRunning}
@@ -38,6 +39,7 @@ func receiptRun(t *testing.T, r *Repositories) *domain.Run {
 	}
 	return run
 }
+
 func receiptCount(t *testing.T, db *DB) int {
 	t.Helper()
 	var n int
@@ -46,6 +48,7 @@ func receiptCount(t *testing.T, db *DB) int {
 	}
 	return n
 }
+
 func readReceipt(t *testing.T, r *Repositories, run *domain.Run) runmodel.TerminalReceipt {
 	t.Helper()
 	v, e := r.Runs.(*runRepository).TerminalReceipt(t.Context(), run.ID, run.LifecycleVersion)
@@ -54,6 +57,7 @@ func readReceipt(t *testing.T, r *Repositories, run *domain.Run) runmodel.Termin
 	}
 	return v
 }
+
 func finishReceiptRun(t *testing.T, r *Repositories, run *domain.Run, status domain.RunStatus) {
 	t.Helper()
 	run.Status = status
@@ -63,6 +67,7 @@ func finishReceiptRun(t *testing.T, r *Repositories, run *domain.Run, status dom
 		t.Fatal(e)
 	}
 }
+
 func mustReceiptExec(t *testing.T, db *DB, q string) {
 	t.Helper()
 	if _, e := db.Exec(q); e != nil {
@@ -80,6 +85,7 @@ func TestTerminalReceiptDisabledDoesNotTouchReceiptStorage(t *testing.T) {
 		t.Fatal("disabled read succeeded")
 	}
 }
+
 func TestTerminalReceiptStatusesAndMinimization(t *testing.T) {
 	for _, status := range []domain.RunStatus{domain.RunStatusComplete, domain.RunStatusFailed, domain.RunStatusCancelled, domain.RunStatusUnknown} {
 		t.Run(string(status), func(t *testing.T) {
@@ -115,6 +121,7 @@ func TestTerminalReceiptStatusesAndMinimization(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalReceiptNoBackfillOrImportedCapture(t *testing.T) {
 	for _, kind := range []string{"terminal_create", "terminal_correction", "imported_mode", "import_marker", "needs_review"} {
 		t.Run(kind, func(t *testing.T) {
@@ -156,6 +163,7 @@ func TestTerminalReceiptNoBackfillOrImportedCapture(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalReceiptFailureRollsBackRunTaskAndSource(t *testing.T) {
 	for _, target := range []string{"receipt", "task"} {
 		t.Run(target, func(t *testing.T) {
@@ -196,6 +204,7 @@ func TestTerminalReceiptFailureRollsBackRunTaskAndSource(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalReceiptReplayContinuationCorrectionAndDeletion(t *testing.T) {
 	db := setupTestDB(t)
 	r := receiptRepos(t, db)
@@ -248,6 +257,7 @@ func TestTerminalReceiptReplayContinuationCorrectionAndDeletion(t *testing.T) {
 		t.Fatalf("deletion destroyed evidence: %v", e)
 	}
 }
+
 func TestTerminalReceiptConcurrentAndStaleWriters(t *testing.T) {
 	db := setupTestDB(t)
 	db.DB.SetMaxOpenConns(1)
@@ -278,6 +288,7 @@ func TestTerminalReceiptConcurrentAndStaleWriters(t *testing.T) {
 		t.Fatal("stale writer committed")
 	}
 }
+
 func TestTerminalReceiptCancellation(t *testing.T) {
 	for _, kind := range []string{"pending", "active_fence", "capture_failure"} {
 		t.Run(kind, func(t *testing.T) {
@@ -326,6 +337,7 @@ func TestTerminalReceiptCancellation(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalReceiptSourceCopyAndReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "receipt.db")
 	open := func() (*DB, *sqlx.DB) {
@@ -380,6 +392,7 @@ func TestTerminalReceiptSourceCopyAndReopen(t *testing.T) {
 		}
 	}
 }
+
 func TestTerminalReceiptInvalidScopeWithoutStorage(t *testing.T) {
 	for _, s := range []runmodel.TerminalReceiptScope{{}, {SourceInstance: "valid"}, {SourceInstance: "wrong\n", SourceEpoch: "valid"}, {SourceInstance: "valid", SourceEpoch: strings.Repeat("x", 65)}} {
 		if _, e := NewRepositoriesWithTerminalReceipts(nil, nil, s); e == nil {

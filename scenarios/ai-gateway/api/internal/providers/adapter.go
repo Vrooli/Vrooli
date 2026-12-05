@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"ai-gateway/internal/catalog"
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
@@ -81,6 +82,20 @@ type Adapter struct {
 	Metered     *MeteredClient
 	HTTP        *HTTPProvider
 	Door        *HostedDoorClient
+}
+
+// CredentialIdentity returns the owner-declared Credential Authority identity
+// for this provider. It reads the generated provider catalog, never request
+// data or a credential value.
+func (a Adapter) CredentialIdentity() string {
+	if a.HTTP != nil && strings.TrimSpace(a.HTTP.Declaration.CredentialIdentity) != "" {
+		return strings.TrimSpace(a.HTTP.Declaration.CredentialIdentity)
+	}
+	bundle, err := catalog.Embedded()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(bundle.Providers[strings.TrimSpace(a.Provider)].CredentialIdentity)
 }
 
 type Role struct {

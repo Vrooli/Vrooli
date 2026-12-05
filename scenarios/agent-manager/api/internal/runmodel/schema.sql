@@ -241,17 +241,10 @@ CREATE TABLE IF NOT EXISTS durability_boundary (
 );
 
 
-CREATE TRIGGER IF NOT EXISTS update_tasks_updated_at
-    AFTER UPDATE ON tasks
-    FOR EACH ROW
-BEGIN
-    UPDATE tasks SET updated_at = datetime('now') WHERE id = NEW.id;
-END;
-
--- Run repositories own the committed nanosecond revision. The former trigger
--- replaced every explicit revision with second-precision wall time, making
--- HTTP and notification ordering ambiguous. Retire it on existing databases
--- as well as omitting it for fresh ones; rows and their history are preserved.
+-- Repositories own the committed task and run revisions. The former triggers
+-- replaced explicit revisions with second-precision wall time, breaking source
+-- observation ordering. Retire them on existing databases without changing rows.
+DROP TRIGGER IF EXISTS update_tasks_updated_at;
 DROP TRIGGER IF EXISTS update_runs_updated_at;
 
 -- Prospective terminal observations. No backfill; no cascade from mutable run

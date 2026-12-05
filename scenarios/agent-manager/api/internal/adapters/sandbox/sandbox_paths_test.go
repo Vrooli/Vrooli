@@ -2,13 +2,14 @@
 package sandbox
 
 import (
-	"agent-manager/internal/adapters/runner"
 	"context"
 	"errors"
 	"io"
 	"strings"
 	"testing"
 	"time"
+
+	"agent-manager/internal/adapters/runner"
 )
 
 // TestTranslateHostPathToNamespace exercises the host→namespace path

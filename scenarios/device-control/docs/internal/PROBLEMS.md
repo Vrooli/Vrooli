@@ -969,9 +969,14 @@ screen, change the screenshot fallback selection, or add audio recording.
 Android semantic observations now expose bounded accessibility controls through
 the shared lease owner and the CLI; live observations and semantic-target flows
 worked on both the TV and phone. The agent can receive current semantics and
-bounded action history, but its model receives no screenshot image. Its former
-`observe` planning choice captured an image without passing it back to the
-planner; that misleading choice is now withheld from model-backed planning.
+bounded action history. **Status update (2026-12-05):** a bounded current
+screenshot now reaches the dedicated local-default visual planning role when
+semantics are absent or truncated, and visual targets pass through a fresh-frame
+owner resolver before actuation. Remote image processing needs explicit source,
+caller credential, and consent. Screenless, sleeping, and locked displays remain
+ineligible; real-device qualification remains open. The former `observe`
+planning choice captured an image without passing it back to the planner; that
+misleading choice remains withheld from model-backed planning.
 Semantic targeting is limited to unique, enabled, actionable controls and checks
 all visible identifiers against the existing policy gate. This heuristic cannot
 classify every side effect. Unverified model claims cannot promote a flow.
@@ -1123,3 +1128,23 @@ became unreachable earlier or establish a causal relationship with sleep.
 - Evidence: Hostile reviews found that the installed-app offline journey forced connectivity online without reading its initial state, temporary cleanup uninstalled by package name without verifying run identity, and the flow API dropped the artifact signer that the cleanup guard needs. Current source adds the lease-scoped `network-state` read, refuses perturbation with unknown or non-online initial radios, and verifies the original snapshot after recovery. Temporary cleanup requires exact version name/code and installed signer to match the immutable artifact before uninstall; mismatches remain installed and fail the run. The signer now crosses the governed flow proof protobuf and Connect JSON adapter. Protobuf generation/verifier, Device Control and Scenario-to-Android focused Go tests, and both scenarios' Test Genie unit phases pass.
 - Blocker: The initial hostile-review conclusion was superseded when a physical temp journey showed that package-signing-state JSON omitted `installed:true`. Source now emits the flag for both package read operations; Scenario-to-Android stores the digest computed from exact APK bytes, and its artifact resolver validates the digest from a hashed private copy of the exact verified APK. Focused Go suites pass; the latest S2A Test Genie attempt stopped before tests because `scenario-dependency-analyzer` was unavailable. Final hostile reviews found no remaining material signer, cleanup, or target-evidence defect. A fresh physical Moto candidate completed cold/warm BAS, passed the required matrix release gate, and verified package absence; this resolves the earlier target-evidence gate mismatch. The earlier test package was signer-matched against the exact APK, uninstalled, and verified absent. The serving Device Control build is stale and lifecycle Status remains OPEN; the supported replacement path is not available. Physical offline restoration and timeout-after-side-effect injection remain unsupported/unverified.
 - Measured: 2026-11-04
+
+## Work ladder
+
+- Rung: W3
+- Evidence: At the time of this record, Device Control captured a bounded frame only when semantics were absent or truncated, kept it local-only, and executed visual targets through the flow owner's fresh-frame resolver. The local-only route restriction has since been replaced by the request-scoped source and consent path documented in the following entry. Model completion claims still require an independent terminal assertion.
+- Blocker: Live local and remote resource qualification, frozen task-suite success/latency/cost measurement, verified caller identity in remote operation, billing evidence, and full Agent Manager composition remain open.
+- Measured: 2026-12-05
+
+## Work ladder
+
+- Rung: W3
+- Evidence: Device Control now carries an explicit `local`, `own-key`, or `vrooli-credits` choice through the agent run context. Its generated AI Gateway Run and Decide calls apply the corresponding local-only or remote-only profile and forward the caller bearer plus source-scoped consent receipt only for remote sources. The Gateway remains the authentication, consent, provider-selection, and billing authority. CLI `device agent start --ai-source ...` exposes the choice; `VROOLI_AI_AUTH_TOKEN` supplies a Gateway caller credential separately from the scenario API credential, and `VROOLI_AI_CONSENT_GRANT` supplies the opaque receipt without placing it in arguments. Tests verify credential separation, local credential stripping, invalid remote refusals, and actual outbound Connect headers. Full Device Control control/flow/handler and CLI control package suites pass.
+- Blocker: Remote routing and billing remain unqualified with a signed-in production principal. Live model/device qualification and end-to-end Agent Manager composition remain open.
+- Measured: 2026-12-05
+
+## Work ladder — requirements evidence references (2026-12-05)
+
+- Rung: W2, evidence refs repaired; L3/L4 remain unverified.
+- Evidence: `business-health validate scenario device-control` initially failed because requirement refs pointed at a removed `androidadb_test.go`; a source-level file-and-symbol scan then found additional moved or renamed test refs. Updated refs now resolve to current test files and function symbols. The live-TV artifact install validation points to its existing fixture test and preserves the real-TV limitation. `business-health --auto-start validate scenario device-control` and `vrooli scenario requirements validate device-control` pass. `business-health drift show device-control --json` reports one stale snapshot (2026-11-23, before the 2026-12-02 suite run).
+- Blocker: A current comprehensive Test Genie run is needed to refresh the requirements snapshot. The former broad CLI lifecycle test has no current equivalent; the registry now links a narrower package-setting test and says what it does not prove. The PRD OT-P0-011 checkbox and the existing problem record's `in_progress` statement still need reconciliation through requirements sync; no real-TV artifact install or full Android strategy conformance is claimed.

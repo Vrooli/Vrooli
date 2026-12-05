@@ -6,10 +6,12 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/cli-core/cliutil"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
@@ -116,6 +118,103 @@ func (r *digestCaptureRepository) Run(_ context.Context, request inference.Provi
 	return inference.ProviderResult{ValueJSON: `{}`}, nil
 }
 
+type localOnlyRunPolicyResolver struct{ sources []string }
+
+func (r *localOnlyRunPolicyResolver) Resolve(_ context.Context, _, _, source string, _ bool) (handler.ResolvedRunInferencePolicy, error) {
+	r.sources = append(r.sources, source)
+	return handler.ResolvedRunInferencePolicy{RunID: "run-1", Role: "classify.fast", Owner: "human-1", Authority: "local-only"}, nil
+}
+
+type remoteRunPolicyResolver struct {
+	requestedSource string
+	remoteRequested bool
+}
+
+func (r *remoteRunPolicyResolver) Resolve(_ context.Context, _, _, source string, remoteRequested bool) (handler.ResolvedRunInferencePolicy, error) {
+	r.requestedSource, r.remoteRequested = source, remoteRequested
+	return handler.ResolvedRunInferencePolicy{
+		RunID: "run-remote", Role: "classify.fast", Owner: "human-1", Authority: "policy-request-only",
+		Policy: handler.RunInferencePolicy{
+			Source: "own-key", ProviderAccountRef: "provider-account:openrouter-main",
+			Roles: []string{"classify.fast"}, PrivacyClasses: []string{"public"},
+			ConsentRef: "privacy-consent:grant-1", MaxSpendMicros: 100_000,
+		},
+	}, nil
+}
+
+type staticProviderAccountResolver struct{}
+
+func (staticProviderAccountResolver) Resolve(_ context.Context, owner, connectionID string) (handler.ProviderAccount, error) {
+	return handler.ProviderAccount{
+		OwnerSubject: owner, ConnectionID: connectionID, ConnectorID: "openrouter",
+		CredentialAuthorityRef: "vrooli/integration-hub/owners/0123456789abcdef0123456789abcdef/connections/0123456789abcdef0123456789abcdef",
+	}, nil
+}
+
+func TestRemoteOnlyRunResolvesFrozenSourceAndBindsPolicyBeforeDispatch(t *testing.T) {
+	repository := &sourceCaptureRepository{}
+	resolver := &remoteRunPolicyResolver{}
+	connectHandler := handler.NewConnectHandler(inference.NewService(repository))
+	connectHandler.SetRunInferencePolicyResolver(resolver)
+	connectHandler.SetProviderAccountResolver(staticProviderAccountResolver{})
+	request := connect.NewRequest(&inferencev1.RunRequest{
+		Source: "synthetic source", SchemaJson: `{"type":"object"}`, Role: "classify.fast",
+		Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+		PrivacyProvenance: "connect_test.explicit_public_source",
+		SpendLimit: &inferencev1.SpendLimit{
+			MaxCostMicros: 50_000, OperationId: "12345678-1234-4234-9234-123456789abc",
+			InputFingerprint: strings.Repeat("a", 64), FundingRoute: "byok",
+		},
+	})
+	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	request.Header().Set(handler.PrivacyConsentReferenceHeader, "privacy-consent:grant-1")
+	response, err := connectHandler.Run(t.Context(), request)
+	require.NoError(t, err)
+	require.NotNil(t, response)
+	require.True(t, resolver.remoteRequested)
+	require.Empty(t, resolver.requestedSource, "remote-only profile lets Agent Manager choose the frozen source")
+	require.Len(t, repository.sources, 1)
+	require.Equal(t, "own-key", repository.sources[0])
+	require.Len(t, repository.spendFingerprints, 1)
+	require.Len(t, repository.spendFingerprints[0], 64)
+	require.NotEqual(t, strings.Repeat("a", 64), repository.spendFingerprints[0], "Gateway must replace the caller's fingerprint")
+
+	request.Msg.Source = "different synthetic source"
+	_, err = connectHandler.Run(t.Context(), request)
+	require.NoError(t, err)
+	require.Len(t, repository.spendFingerprints, 2)
+	require.NotEqual(t, repository.spendFingerprints[0], repository.spendFingerprints[1], "different inference inputs must have different spend fingerprints")
+}
+
+func TestAgentManagerRunWithoutRemotePolicyStaysLocalOnly(t *testing.T) {
+	repository := &digestCaptureRepository{}
+	resolver := &localOnlyRunPolicyResolver{}
+	connectHandler := handler.NewConnectHandler(inference.NewService(repository))
+	connectHandler.SetRunInferencePolicyResolver(resolver)
+	request := connect.NewRequest(&inferencev1.RunRequest{
+		Source: "synthetic source", SchemaJson: `{"type":"object"}`, Role: "classify.fast",
+		Profile: sharedv1.Profile_PROFILE_LOCAL_FIRST, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+		PrivacyProvenance: "connect_test.explicit_public_source",
+	})
+	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	response, err := connectHandler.Run(t.Context(), request)
+	require.NoError(t, err)
+	require.Nil(t, response.Msg.GetError())
+	require.Empty(t, resolver.sources, "local-only run must not require the remote policy service credential")
+	require.Len(t, repository.requests, 1)
+	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, repository.requests[0].Profile)
+
+	request = connect.NewRequest(&inferencev1.RunRequest{
+		Source: "synthetic source", SchemaJson: `{"type":"object"}`, Role: "classify.fast",
+		Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+		PrivacyProvenance: "connect_test.explicit_public_source",
+	})
+	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	_, err = connectHandler.Run(t.Context(), request)
+	require.Error(t, err, "local-only run identity must reject remote-only profile")
+	require.Len(t, repository.requests, 1, "remote request must be rejected before repository dispatch")
+}
+
 func TestRunBindsCanonicalRequestDigestAndTreatsRootAsIdempotencyOnly(t *testing.T) {
 	repository := &digestCaptureRepository{}
 	connectHandler := handler.NewConnectHandler(inference.NewService(repository))
@@ -160,11 +259,15 @@ type sourceCaptureRepository struct {
 	sources            []string
 	privacyProvenances []string
 	pins               []string
+	spendFingerprints  []string
 }
 
 func (r *sourceCaptureRepository) Run(ctx context.Context, request inference.ProviderRequest) (inference.ProviderResult, error) {
 	r.sources = append(r.sources, providers.Source(ctx))
 	r.privacyProvenances = append(r.privacyProvenances, request.PrivacyProvenance)
+	if request.SpendLimit != nil {
+		r.spendFingerprints = append(r.spendFingerprints, request.SpendLimit.GetInputFingerprint())
+	}
 	return inference.ProviderResult{ValueJSON: `{}`}, nil
 }
 

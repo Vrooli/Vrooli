@@ -272,6 +272,13 @@ validates the returned value locally.
 Runs an ordered batch of sources against one prompt and schema. Results
 preserve request order, including failed items, and each carries its own
 provider/model and usage accounting.
+Agent Manager run batches also carry the Program Runtime session and program
+attribution on every item result.
+
+When Program Runtime invokes this binding for an Agent Manager run, Gateway
+revalidates that the run is active and forces the batch to local-only. Remote
+Agent Manager batch calls are refused until the batch contract has
+operation-scoped spend admission.
 
 | | |
 |---|---|

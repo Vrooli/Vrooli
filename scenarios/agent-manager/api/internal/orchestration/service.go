@@ -663,7 +663,8 @@ func WithInvestigationLedgerStore(store runreport.LedgerStore) Option {
 // projection exposed by authenticated run reports.
 func WithResearchBudgetLedger(ledger interface {
 	Read(context.Context, string) (researchbudget.Summary, error)
-}) Option {
+},
+) Option {
 	return func(o *Orchestrator) { o.researchBudgetLedger = ledger }
 }
 

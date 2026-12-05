@@ -307,6 +307,7 @@ func parseTime(value string) time.Time {
 	}
 	return parsed
 }
+
 func parseOptionalTime(value string) *time.Time {
 	if strings.TrimSpace(value) == "" {
 		return nil

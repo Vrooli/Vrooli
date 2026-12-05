@@ -31,8 +31,11 @@ func lowConfidence(_ *inferencev1.DecideBatchRequest, _ int, question *inference
 	return &inferencev1.DecisionAnswer{
 		QuestionId: question.GetId(), Type: question.GetType(), Score: &score, Confidence: &confidence,
 		Probabilities: []*inferencev1.DecisionProbability{
-			{Option: "0", Probability: 0.2}, {Option: "1", Probability: 0.2}, {Option: "2", Probability: 0.2},
-			{Option: "3", Probability: 0.2}, {Option: "4", Probability: 0.2},
+			{Option: "0", Probability: 0.2},
+			{Option: "1", Probability: 0.2},
+			{Option: "2", Probability: 0.2},
+			{Option: "3", Probability: 0.2},
+			{Option: "4", Probability: 0.2},
 		},
 	}
 }

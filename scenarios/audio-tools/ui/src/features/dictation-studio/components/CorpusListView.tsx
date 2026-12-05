@@ -9,7 +9,7 @@ import { pushToast } from "../../../components/ui/toast";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
-import { ClipSource, deleteClip, getClipAudio, listClips, reviewReference, reviewReferenceGroup, type ClipMeta } from "../../../services/corpus";
+import { ClipSource, deleteClip, getClipAudio, listClips, reviewAttribution, reviewReference, reviewReferenceGroup, type ClipMeta } from "../../../services/corpus";
 import { pcm16ToWavBuffer } from "../../../audio-integration/hooks/voice/pcm";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -46,6 +46,7 @@ export function CorpusListView() {
   const [referenceText, setReferenceText] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [protocol, setProtocol] = useState("listen-and-correct-v1");
+  const [attributionProtocol, setAttributionProtocol] = useState("listen-and-correct-speaker-labels-v1");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioCompleted, setAudioCompleted] = useState(false);
   const [groupReview, setGroupReview] = useState(false);
@@ -108,6 +109,17 @@ export function CorpusListView() {
       pushToast({ title: "affectedCount" in result ? `Direct human review saved for ${result.affectedCount} clips.` : "Reference review saved." });
     },
   });
+  const attribution = useMutation({
+    mutationFn: async () => {
+      if (!selected?.timedReference) throw new Error("Select a clip with a timed reference first");
+      return reviewAttribution({ id: selected.id, expectedTimedReferenceSha256: selected.timedReference.wordsSha256, protocol: attributionProtocol });
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["corpus", "clips"] });
+      setSelectedId(null);
+      pushToast({ title: "Speaker attribution review saved." });
+    },
+  });
 
   if (clips.isPending) {
     return <LoadingRows rows={3} label={tr(strings.dictationStudio.corpusTitle)} />;
@@ -146,7 +158,8 @@ export function CorpusListView() {
                   {tag}
                 </Badge>
               ))}
-              {clip.referenceReview ? <Badge variant="success">{t(strings.dictationStudio.reviewedStatus)}</Badge> : <Badge variant="neutral">{t(strings.dictationStudio.unreviewedStatus)}</Badge>}
+      {clip.referenceReview ? <Badge variant="success">{t(strings.dictationStudio.reviewedStatus)}</Badge> : <Badge variant="neutral">{t(strings.dictationStudio.unreviewedStatus)}</Badge>}
+              {clip.attributionReview && <Badge variant="success">{t(strings.dictationStudio.attributionReviewedStatus)}</Badge>}
             </div>
           </div>
           <div className="flex gap-1">
@@ -182,7 +195,16 @@ export function CorpusListView() {
       <label className="mt-3 block text-sm">{t(strings.dictationStudio.reviewerLabel)}<input className="mt-1 w-full rounded border bg-app-background p-2" required value={reviewer} onChange={(event) => setReviewer(event.target.value)} /></label>
       {groupReview ? <p className="mt-3 text-xs text-app-muted-foreground">{t(strings.dictationStudio.groupReviewProtocol)}</p> : <label className="mt-3 block text-sm">{t(strings.dictationStudio.reviewProtocolLabel)}<input className="mt-1 w-full rounded border bg-app-background p-2" required value={protocol} onChange={(event) => setProtocol(event.target.value)} /></label>}
       {review.isError && <p role="alert" className="mt-2 text-sm">{review.error.message.includes("aborted") ? t(strings.dictationStudio.staleReviewError) : review.error.message}</p>}
-      <div className="mt-3 flex gap-2"><Button type="button" disabled={review.isPending || !reviewer.trim() || (groupReview ? !allVariantsPlayed : !protocol.trim() || !audioCompleted || audio.isPending || audio.isError)} onClick={() => review.mutate()}>{groupReview ? t(strings.dictationStudio.submitGroupReview, { count: sourceVariants.length }) : t(strings.dictationStudio.submitReview)}</Button><Button type="button" variant="ghost" onClick={() => setSelectedId(null)}>{t(strings.dictationStudio.closeReview)}</Button></div>
+      {selected.timedReference && <div className="mt-5 rounded border border-app-border p-3">
+        <h4 className="font-medium">{tr(strings.dictationStudio.attributionReviewTitle)}</h4>
+        <p className="text-xs text-app-muted-foreground">{tr(strings.dictationStudio.attributionReviewInstructions)}</p>
+        <ol className="my-2 max-h-40 overflow-auto text-sm">{selected.timedReference.words.map((word, index) => <li key={`${index}-${word.startSeconds}`} className="font-mono">{tr(strings.dictationStudio.timedWordLabel, { start: word.startSeconds.toFixed(3), end: word.endSeconds.toFixed(3), speaker: word.speakerId || tr(strings.dictationStudio.speakerUnknown), word: word.word })}</li>)}</ol>
+        {selected.attributionReview && <p className="text-xs text-app-muted-foreground">{tr(strings.dictationStudio.attributionReviewPrior, { reviewer: selected.attributionReview.reviewer, protocol: selected.attributionReview.protocol })}</p>}
+        <label className="mt-2 block text-sm">{tr(strings.dictationStudio.attributionProtocolLabel)}<input className="mt-1 w-full rounded border bg-app-background p-2" required value={attributionProtocol} onChange={(event) => setAttributionProtocol(event.target.value)} /></label>
+        {attribution.isError && <p role="alert" className="mt-2 text-sm">{attribution.error.message.includes("aborted") ? t(strings.dictationStudio.staleReviewError) : attribution.error.message}</p>}
+        <Button type="button" className="mt-3" disabled={attribution.isPending || review.isPending || !attributionProtocol.trim() || !audioCompleted || groupReview || audio.isPending || audio.isError} onClick={() => attribution.mutate()}>{attribution.isPending ? tr(strings.dictationStudio.savingAttributionReview) : tr(strings.dictationStudio.submitAttributionReview)}</Button>
+      </div>}
+      <div className="mt-3 flex gap-2"><Button type="button" disabled={review.isPending || attribution.isPending || !reviewer.trim() || (groupReview ? !allVariantsPlayed : !protocol.trim() || !audioCompleted || audio.isPending || audio.isError)} onClick={() => review.mutate()}>{groupReview ? t(strings.dictationStudio.submitGroupReview, { count: sourceVariants.length }) : t(strings.dictationStudio.submitReview)}</Button><Button type="button" variant="ghost" onClick={() => setSelectedId(null)}>{t(strings.dictationStudio.closeReview)}</Button></div>
     </section>}
     </>
   );

@@ -41,21 +41,22 @@ func NewService(repo Repository, blobs blobbytes.Store, clk schedule.Clock) *Ser
 // CreateClipInput is the create payload: the raw audio bytes plus the
 // metadata. The service generates the id + blob key.
 type CreateClipInput struct {
-	Audio            []byte
-	ReferenceText    string
-	Tags             []string
-	DurationMs       int64
-	SampleRateHz     int
-	Format           string
-	Source           Source
-	CorpusRevision   string
-	LicenseReference string
-	SpeakerPseudonym string
-	Split            Split
-	NoiseCondition   NoiseCondition
-	SNRDB            float64
-	TimedReference   *TimedReference
-	ReferenceReview  *ReferenceReview
+	Audio             []byte
+	ReferenceText     string
+	Tags              []string
+	DurationMs        int64
+	SampleRateHz      int
+	Format            string
+	Source            Source
+	CorpusRevision    string
+	LicenseReference  string
+	SpeakerPseudonym  string
+	Split             Split
+	NoiseCondition    NoiseCondition
+	SNRDB             float64
+	TimedReference    *TimedReference
+	ReferenceReview   *ReferenceReview
+	AttributionReview *AttributionReview
 }
 
 // CreateClip writes the audio to the blob store, then the metadata row. On
@@ -109,6 +110,9 @@ func (s *Service) CreateClip(ctx context.Context, in CreateClipInput) (Clip, err
 		}
 		in.ReferenceReview = &annotation
 	}
+	// Importers can describe their workflow, but only ReviewAttribution can
+	// mint the owner authority used for WDER acceptance.
+	in.AttributionReview = nil
 	now := s.clock.Now().UTC()
 	id := uuid.NewString()
 	key := blobKey(id, in.Format, now)
@@ -144,6 +148,40 @@ func (s *Service) CreateClip(ctx context.Context, in CreateClipInput) (Clip, err
 		return Clip{}, err
 	}
 	return saved, nil
+}
+
+// ReviewAttribution records an authenticated human's review of the exact
+// persisted timed word/speaker annotation. The expected digest is a CAS token
+// from the review screen, so a stale form cannot certify changed labels.
+func (s *Service) ReviewAttribution(ctx context.Context, id, expectedDigest, protocol string) (Clip, error) {
+	now := s.clock.Now()
+	authority, err := mintAttributionReviewAuthority(ctx, now)
+	if err != nil {
+		return Clip{}, err
+	}
+	if strings.TrimSpace(protocol) == "" || strings.TrimSpace(expectedDigest) == "" {
+		return Clip{}, fmt.Errorf("corpus: attribution review requires expected digest and protocol")
+	}
+	current, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return Clip{}, err
+	}
+	digest, err := TimedReferenceDigest(current.TimedReference)
+	if err != nil {
+		return Clip{}, fmt.Errorf("corpus: %w", err)
+	}
+	if digest != expectedDigest {
+		return Clip{}, ErrStaleTimedReference{ID: id}
+	}
+	review := AttributionReview{
+		Reviewer: "authenticated human", Protocol: strings.TrimSpace(protocol),
+		ReviewedAt: now.UTC().Format(time.RFC3339Nano), TimedReferenceSHA256: digest, Authority: authority,
+	}
+	authority.BindingSHA256, err = attributionBinding(current, review)
+	if err != nil {
+		return Clip{}, err
+	}
+	return s.repo.ReviewAttribution(ctx, id, expectedDigest, review)
 }
 
 // ListClips returns clip metadata (no audio).

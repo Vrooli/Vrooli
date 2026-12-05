@@ -5,13 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/vrooli/api-core/servicetoken"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/servicetoken"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,8 +35,7 @@ func cursorComposerRemoved(ctx context.Context, path, composerID string) (bool, 
 	if strings.TrimSpace(composerID) == "" {
 		return false, fmt.Errorf("Cursor composer ID is required")
 	}
-	uri := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}).String()
-	db, err := sql.Open("sqlite", uri)
+	db, err := agenttranscript.OpenCursorReadOnly(path)
 	if err != nil {
 		return false, err
 	}
@@ -61,8 +59,7 @@ func discoverCursorDB(path string, root Root) ([]Candidate, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("Cursor state database is not a regular file")
 	}
-	uri := (&url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}).String()
-	db, err := sql.Open("sqlite", uri)
+	db, err := agenttranscript.OpenCursorReadOnly(path)
 	if err != nil {
 		return nil, err
 	}

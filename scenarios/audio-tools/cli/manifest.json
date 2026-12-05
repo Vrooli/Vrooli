@@ -200,6 +200,24 @@
               "name": "model",
               "local_only": true,
               "description": "Exact catalog model ID for the unary route, sent through X-Audio-Model-ID (empty uses the server default)"
+            },
+            {
+              "name": "skip-speaker-verification",
+              "bool": true,
+              "local_only": true,
+              "description": "Transcribe without enrolled-speaker filtering, for unknown or multiple speakers"
+            },
+            {
+              "name": "diarize-speakers",
+              "bool": true,
+              "local_only": true,
+              "description": "Add anonymous speaker turns and per-word speaker IDs using local timed transcription"
+            },
+            {
+              "name": "denoise-enabled",
+              "bool": true,
+              "local_only": true,
+              "description": "Apply the canonical FFmpeg noise reducer before transcription (off by default); compare with off for quiet or whispered speech because it can remove words"
             }
           ],
           "binding": {
@@ -226,6 +244,8 @@
             {"name": "request-key", "required": true, "description": "Nonzero UUID to reuse with the same file and settings if submission must be repeated", "bind": {"field": "request_key"}},
             {"name": "format", "local_only": true, "description": "Audio format: wav, mp3, flac, ogg, webm, or opus (default wav)"},
             {"name": "language", "local_only": true, "description": "Language hint (empty = auto-detect)"},
+            {"name": "diarize-speakers", "bool": true, "description": "Add anonymous speaker turns and word labels; uses local timed transcription and transcribes all speakers"},
+            {"name": "denoise-enabled", "bool": true, "description": "Apply the canonical FFmpeg noise reducer before local transcription (off by default); compare with off for quiet or whispered speech because it can remove words"},
             {"name": "model", "description": "Local batch model ID (empty uses the local default)", "bind": {"field": "local_model_id"}}
           ],
           "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "SubmitRecordingJob"},
@@ -448,7 +468,7 @@
             },
             {
               "name": "denoise",
-              "description": "true|false \u2014 pre-recognition ffmpeg afftdn denoise on the canonical-PCM stream (Whisper vad/overlap only; needs ffmpeg). Default off"
+              "description": "true|false \u2014 pre-recognition FFmpeg afftdn on canonical PCM (Whisper VAD/overlap only; requires FFmpeg). Default off; compare with off for whispered/public-noise audio because it can sharply lower recognition accuracy"
             }
           ],
           "binding": {
@@ -2015,7 +2035,7 @@
       "commands": [
         {
           "name": "start",
-          "description": "Enqueue an async STT experiment and return immediately with its persisted id. Boolean flags (--long-form, --speaker-extraction, --speaker-verification, --speaker-fallback, --speaker-ablation) accept true|false; passing the flag with no value means true. Example: audio-tools experiment start --name baseline --strategies batch,vad_segment,overlap_agree --clip-ids c1,c2 --json Pass --dry-run to validate/resolve a recipe without enqueuing.",
+          "description": "Enqueue an async STT experiment and return immediately with its persisted id. Use --engine-id with --cell-strategy for an explicit provider cell; legacy --strategies remains Whisper-oriented. Pass --dry-run to validate/resolve without enqueuing.",
           "flags": [
             {
               "name": "name",
@@ -2023,7 +2043,27 @@
             },
             {
               "name": "strategies",
-              "description": "Comma-separated strategy kinds (batch,vad_segment,overlap_agree); default server trio"
+              "description": "Comma-separated legacy strategy kinds (batch,vad_segment,overlap_agree); Whisper-oriented; use --engine-id/--cell-strategy for provider-neutral evaluation"
+            },
+            {
+              "name": "engine-id",
+              "description": "Explicit provider engine id for one provider-neutral evaluation cell; requires --cell-strategy"
+            },
+            {
+              "name": "cell-strategy",
+              "description": "Strategy for --engine-id: batch, vad_segment, overlap_agree, or passthrough"
+            },
+            {
+              "name": "replay-lane",
+              "description": "Provider-cell replay lane: deterministic (default) or realtime"
+            },
+            {
+              "name": "cell-repeats",
+              "description": "Positive repeat count for the provider cell (default 1)"
+            },
+            {
+              "name": "cell-label",
+              "description": "Optional label for the provider cell"
             },
             {
               "name": "clip-ids",
@@ -2040,6 +2080,10 @@
             {
               "name": "chunk-ms",
               "description": "Replay chunk size in ms (default 100)"
+            },
+            {
+              "name": "denoise",
+              "description": "true|false — pre-recognition FFmpeg afftdn on canonical PCM (VAD/overlap only; requires FFmpeg). Default off; compare with off for whispered/public-noise audio because it can sharply lower recognition accuracy"
             },
             {
               "name": "dropped-span-threshold",
@@ -2064,6 +2108,10 @@
             {
               "name": "vad-silence-ms",
               "description": "VAD segment silence threshold in ms (0 = stream-config default)"
+            },
+            {
+              "name": "vad-probability-thresholds",
+              "description": "Optional comma-separated neural VAD cutoffs in [0,1]; empty uses the product default"
             },
             {
               "name": "seed",
@@ -2098,8 +2146,16 @@
               "description": "Comma-separated SNR levels in dB for augmentation conditions; 0 = noise as loud as speech, negative = noise louder (default 12 when augmentation is enabled)"
             },
             {
+              "name": "input-gain-db",
+              "description": "Comma-separated deterministic microphone input gain levels in dB; negative values attenuate the clean signal to test low-level capture, not actual whisper speech"
+            },
+            {
+              "name": "cross-input-gain-with-noise",
+              "description": "Apply each input-gain level after each selected noise/SNR mix (max 16 combinations); scales speech and noise together, so this tests low capture level, not microphone self-noise"
+            },
+            {
               "name": "competing-voices",
-              "description": "Comma-separated Kokoro voice ids to synthesize as competing speakers"
+              "description": "Comma-separated voice IDs accepted by the selected TTS provider/runtime, synthesized as competing speakers"
             },
             {
               "name": "competing-text",
@@ -2651,6 +2707,11 @@
       "service": "CorpusService",
       "method": "ReviewReferenceGroup",
       "reason": "Human-only grouped transcript review operation exposed in the corpus review UI; no standalone CLI command."
+    },
+    {
+      "service": "CorpusService",
+      "method": "ReviewAttribution",
+      "reason": "Human-only speaker attribution review operation exposed in the corpus review UI; no standalone CLI command."
     },
     {
       "service": "SessionService",

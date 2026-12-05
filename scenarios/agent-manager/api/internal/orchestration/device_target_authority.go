@@ -196,17 +196,21 @@ func (o *Orchestrator) deviceTargetDecision(run *domain.Run, target string) (Dev
 		return zero, ErrDeviceTargetRunRefused
 	}
 	owner := sha256.Sum256([]byte(run.OwnerSubject))
-	claims := deviceTargetGrantClaims{TargetID: target, RunID: run.ID, OwnerKey: hex.EncodeToString(owner[:]),
+	claims := deviceTargetGrantClaims{
+		TargetID: target, RunID: run.ID, OwnerKey: hex.EncodeToString(owner[:]),
 		SessionID: run.WebConsoleSessionID, ThreadID: thread, Mode: string(run.ExecutionMode.Normalized()),
-		InvocationAt: start.UTC(), ExpiresAt: deadline.UTC()}
+		InvocationAt: start.UTC(), ExpiresAt: deadline.UTC(),
+	}
 	payload, err := json.Marshal(claims)
 	if err != nil {
 		return zero, err
 	}
 	receipt := deviceTargetGrantPrefix + base64.RawURLEncoding.EncodeToString(payload) + "." +
 		base64.RawURLEncoding.EncodeToString(o.deviceTargetMAC(payload))
-	return DeviceTargetAuthorization{TargetID: target, RunID: run.ID, OwnerKey: claims.OwnerKey,
-		GrantReceipt: receipt, ExpiresAt: claims.ExpiresAt}, nil
+	return DeviceTargetAuthorization{
+		TargetID: target, RunID: run.ID, OwnerKey: claims.OwnerKey,
+		GrantReceipt: receipt, ExpiresAt: claims.ExpiresAt,
+	}, nil
 }
 
 func (o *Orchestrator) deviceTargetMAC(payload []byte) []byte {

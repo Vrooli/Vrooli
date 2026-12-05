@@ -1,12 +1,13 @@
 package domains
 
 import (
-	"agent-manager/cli/internal/support"
 	"bytes"
 	"io"
 	"slices"
 	"strings"
 	"testing"
+
+	"agent-manager/cli/internal/support"
 
 	"github.com/vrooli/cli-core/cliapp"
 )

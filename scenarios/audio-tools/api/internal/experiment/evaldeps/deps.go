@@ -15,6 +15,7 @@ import (
 	inteval "audio-tools/internal/eval"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/diarization"
 	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
 	sttpipeline "audio-tools/internal/stt/pipeline"
@@ -22,7 +23,7 @@ import (
 )
 
 // New creates the runner dependencies for experiment reports.
-func New(logger logx.Logger, corpusSvc *intcorpus.Service, providerForEngine func(string) sttchain.Provider, defaults sttpkg.StreamConfig, speakerClient *sttpipeline.SpeakerClient) inteval.RunnerDeps {
+func New(logger logx.Logger, corpusSvc *intcorpus.Service, providerForEngine func(string) sttchain.Provider, defaults sttpkg.StreamConfig, speakerClient *sttpipeline.SpeakerClient, speechActivityURL string, diarizationClient diarization.Client) inteval.RunnerDeps {
 	return inteval.RunnerDeps{
 		LoadClips: func(ctx context.Context, ids []string) ([]inteval.Clip, error) {
 			return LoadClips(ctx, logger, corpusSvc, ids, "")
@@ -30,6 +31,8 @@ func New(logger logx.Logger, corpusSvc *intcorpus.Service, providerForEngine fun
 		NewProvider:          func() sttchain.Provider { return providerForEngine("whisper-local") },
 		NewProviderForEngine: providerForEngine,
 		Defaults:             defaults,
+		SpeechActivityURL:    speechActivityURL,
+		Diarization:          diarizationClient,
 		SpeakerResource:      speakerClient,
 		NewSpeakerIsolation:  func() egress.SpeakerIsolation { return nil },
 		NewSpeakerExtraction: func() ingress.TargetExtractor { return nil },
@@ -100,10 +103,21 @@ func evalClip(audio []byte, meta intcorpus.Clip) inteval.Clip {
 		rate = 16000
 	}
 	clip := inteval.Clip{ID: meta.ID, PCM: audio, SampleRate: rate, Reference: meta.ReferenceText, Format: meta.Format}
+	if meta.AttributionReview == nil {
+		clip.AttributionReviewSkipReason = "speaker_reference_review_absent"
+	} else if !meta.AttributionReview.HasOwnerAuthority() {
+		clip.AttributionReviewSkipReason = "speaker_reference_review_untrusted"
+	} else if digest, err := intcorpus.TimedReferenceDigest(meta.TimedReference); err != nil || digest != meta.AttributionReview.TimedReferenceSHA256 {
+		clip.AttributionReviewSkipReason = "speaker_reference_review_stale"
+	} else if err := meta.AttributionReview.ValidateFor(meta); err != nil {
+		clip.AttributionReviewSkipReason = "speaker_reference_review_invalid"
+	} else {
+		clip.AttributionReviewValid = true
+	}
 	if timed := meta.TimedReference; timed != nil {
 		clip.TimedReference = make([]inteval.TimedWord, len(timed.Words))
 		for i, word := range timed.Words {
-			clip.TimedReference[i] = inteval.TimedWord{Word: word.Word, Start: word.StartSeconds, End: word.EndSeconds}
+			clip.TimedReference[i] = inteval.TimedWord{Word: word.Word, Start: word.StartSeconds, End: word.EndSeconds, SpeakerID: word.SpeakerID}
 		}
 		p := timed.Provenance
 		clip.TimingProvenance = &inteval.TimingReferenceProvenance{

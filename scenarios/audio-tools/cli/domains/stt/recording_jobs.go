@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -34,7 +35,10 @@ func (h *handlers) recordingSubmitPrimitive() cliapp.PrimitiveHandler {
 		key := strings.TrimSpace(ctx.Flag("request-key"))
 		request := &sttv1.SubmitRecordingJobRequest{
 			RequestKey: key, LocalModelId: strings.TrimSpace(ctx.Flag("model")),
-			Transcription: &sttv1.TranscribeRequest{Format: format, Language: ctx.Flag("language")},
+			Transcription: &sttv1.TranscribeRequest{
+				Format: format, Language: ctx.Flag("language"), DiarizeSpeakers: ctx.BoolFlag("diarize-speakers"),
+				DenoiseEnabled: ctx.BoolFlag("denoise-enabled"),
+			},
 		}
 		callCtx := context.Background()
 		if info.Mode().IsRegular() && info.Size() > maxInlineRecordingBytes {
@@ -74,11 +78,54 @@ func (h *handlers) recordingGetPrimitive() cliapp.PrimitiveHandler {
 				return err
 			}
 			if result := job.GetResult(); result != nil {
-				_, err := fmt.Fprintln(ctx.Stdout(), result.GetText())
+				_, err := fmt.Fprintln(ctx.Stdout(), recordingTranscriptText(result))
 				return err
 			}
 			return nil
 		})
+}
+
+func recordingTranscriptText(result *sttv1.TranscribeResponse) string {
+	text := result.GetText()
+	if result.GetPolicyDetails()["speaker_diarization"] != "available" || len(result.GetWordTimestamps()) == 0 {
+		return text
+	}
+	var aligned strings.Builder
+	for _, word := range result.GetWordTimestamps() {
+		if word != nil {
+			aligned.WriteString(word.GetWord())
+		}
+	}
+	if strings.TrimSpace(aligned.String()) != strings.TrimSpace(text) {
+		return text
+	}
+	var labeled strings.Builder
+	previous := ""
+	for _, word := range result.GetWordTimestamps() {
+		if word == nil {
+			continue
+		}
+		speaker := word.GetSpeakerId()
+		speakerChanged := speaker != previous
+		if speakerChanged {
+			if labeled.Len() > 0 {
+				labeled.WriteByte('\n')
+			}
+			suffix := strings.TrimPrefix(speaker, "speaker_")
+			if suffix == speaker || suffix == "" {
+				labeled.WriteString("Speaker unclear: ")
+			} else {
+				labeled.WriteString("Speaker " + suffix + ": ")
+			}
+			previous = speaker
+		}
+		wordText := word.GetWord()
+		if speakerChanged {
+			wordText = strings.TrimLeftFunc(wordText, unicode.IsSpace)
+		}
+		labeled.WriteString(wordText)
+	}
+	return labeled.String()
 }
 
 func (h *handlers) recordingListPrimitive() cliapp.PrimitiveHandler {

@@ -16,6 +16,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
+	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
+	agentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
 	devicesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices/devices_v1connect"
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/evidence"
@@ -32,7 +34,9 @@ import (
 
 func registerConnectServices(r *mux.Router, h *handler) {
 	registerAuthConnectService(r, h)
-	path, svc := devicesconnect.NewDeviceServiceHandler(&deviceConnect{h})
+	path, svc := agentsconnect.NewAgentServiceHandler(&agentConnect{h})
+	connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: svc})
+	path, svc = devicesconnect.NewDeviceServiceHandler(&deviceConnect{h})
 	connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: svc})
 	path, svc = strategiesconnect.NewStrategyServiceHandler(&strategyConnect{h})
 	connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: svc})
@@ -42,6 +46,44 @@ func registerConnectServices(r *mux.Router, h *handler) {
 	connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: svc})
 	path, svc = evidenceconnect.NewEvidenceServiceHandler(&evidenceConnect{h})
 	connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: svc})
+}
+
+type agentConnect struct{ h *handler }
+
+func (c *agentConnect) StartAgent(ctx context.Context, req *connect.Request[agentsv1.StartAgentRequest]) (*connect.Response[agentsv1.StartAgentResponse], error) {
+	planningMode := strings.TrimSpace(req.Msg.GetPlanningMode())
+	if err := validatePublicAgentPlanningMode(planningMode); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	input := agentStartInput{
+		Goal: req.Msg.GetGoal(), DeviceID: req.Msg.GetDeviceId(), Actor: req.Msg.GetActor(),
+		SkillAvailable: req.Msg.GetSkillAvailable(), DryRun: req.Msg.GetDryRun(),
+		ExpectSelected: req.Msg.GetExpectSelected(), ExpectForegroundPackage: req.Msg.GetExpectForegroundPackage(),
+		ExpectScreenState: req.Msg.GetExpectScreenState(),
+		AISource:          req.Msg.GetAiSource(), MaxIterations: int(req.Msg.GetMaxIterations()),
+		MaxDurationMS: int(req.Msg.GetMaxDurationMs()), PlanningMode: planningMode,
+		ObservationPreference: req.Msg.GetObservationPreference(),
+	}
+	agent, code, err := c.h.executeAgentStart(ctx, req.Header(), input)
+	if err != nil {
+		if code == "invalid_inference_routing" || code == "invalid_semantic_calibration" || code == "invalid_agent_bounds" || code == "invalid_observation_preference" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	payload, err := json.Marshal(agent)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	var value map[string]any
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	result, err := structpb.NewStruct(value)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&agentsv1.StartAgentResponse{Agent: result}), nil
 }
 
 type deviceConnect struct{ h *handler }

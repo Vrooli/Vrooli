@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { GetOptionsResponseSchema, HostedSpeechFeature } from "@vrooli/proto-types/audio-tools/v1/hosted/hosted_pb";
 import { ListRecordingJobsResponseSchema, RecordingJobSchema, RecordingJobStatus } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
-import { TranscribeResponseSchema, WordTimestampSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import { DiarizationTurnSchema, TranscribeResponseSchema, WordTimestampSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
@@ -102,6 +102,16 @@ describe("FileTry", () => {
     await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), file);
     await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
     expect(transcribe).toHaveBeenCalledExactlyOnceWith(file, expect.any(AbortSignal));
+  });
+
+  it("sends request-scoped denoise only when selected for the standard file route", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    const file = new File(["clip"], "clip.wav", { type: "audio/wav" });
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), file);
+    await user.click(screen.getAllByRole("checkbox", { name: jobsCopy.enableDenoise })[0]!);
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
+    expect(transcribe).toHaveBeenCalledExactlyOnceWith(file, expect.any(AbortSignal), undefined, true);
   });
 
   it("retries the same immutable File and UUID after an uncertain hosted response", async () => {
@@ -210,6 +220,45 @@ describe("FileTry", () => {
     expect(screen.queryByRole("button", { name: strings.diagnostics.downloadCaptions })).not.toBeInTheDocument();
   });
 
+  it("submits speaker diarization only when the user opts in", async () => {
+    vi.mocked(submitRecording).mockResolvedValue(job(RecordingJobStatus.QUEUED));
+    const user = userEvent.setup();
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), new File(["x"], "clip.wav", { type: "audio/wav" }));
+    await user.click(screen.getByLabelText(jobsCopy.addSpeakerLabels));
+    await user.click(screen.getByRole("button", { name: jobsCopy.submit }));
+    await waitFor(() => expect(submitRecording).toHaveBeenCalled());
+    expect(submitRecording).toHaveBeenLastCalledWith(expect.any(File), expect.any(String), false, expect.any(AbortSignal), undefined, true);
+  });
+
+  it("persists request-scoped denoise on durable recording submissions only when selected", async () => {
+    vi.mocked(submitRecording).mockResolvedValue(job(RecordingJobStatus.QUEUED));
+    const user = userEvent.setup();
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), new File(["x"], "clip.wav", { type: "audio/wav" }));
+    await user.click(screen.getAllByLabelText(jobsCopy.enableDenoise)[1]!);
+    await user.click(screen.getByRole("button", { name: jobsCopy.submit }));
+    await waitFor(() => expect(submitRecording).toHaveBeenCalled());
+    expect(submitRecording).toHaveBeenLastCalledWith(expect.any(File), expect.any(String), false, expect.any(AbortSignal), undefined, false, true);
+  });
+
+  it("shows source speaker turns when word timing is unavailable", async () => {
+    vi.mocked(transcribe).mockResolvedValue({ ok: true, data: transcriptionResult(create(TranscribeResponseSchema, {
+      text: "hello world", durationSeconds: 1,
+      policyDetails: { speaker_diarization: "available" },
+      diarizationTurns: [
+        create(DiarizationTurnSchema, { speakerId: "speaker_1", startSeconds: 0, endSeconds: .5 }),
+        create(DiarizationTurnSchema, { speakerId: "speaker_2", startSeconds: .4, endSeconds: .9 }),
+      ],
+    })) });
+    const user = userEvent.setup();
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), new File(["x"], "clip.wav", { type: "audio/wav" }));
+    await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
+    expect(await screen.findByText(strings.diagnostics.recordingJobs.speakerTurns)).toBeInTheDocument();
+    expect(screen.getAllByText(strings.diagnostics.recordingJobs.speakerTurn)).toHaveLength(2);
+  });
+
   it("keeps text export available when a provider returns no timings", async () => {
     vi.mocked(transcribe).mockResolvedValue({
       ok: true,
@@ -316,7 +365,7 @@ describe("FileTry", () => {
     expect(submitRecording).toHaveBeenCalledTimes(2);
     const key = vi.mocked(submitRecording).mock.calls[0]?.[1];
     expect(key).toBeTruthy();
-    expect(submitRecording).toHaveBeenLastCalledWith(file, key, false, expect.any(AbortSignal), undefined);
+    expect(submitRecording).toHaveBeenLastCalledWith(file, key, false, expect.any(AbortSignal), undefined, false);
     expect(submit).toBeDisabled();
 
     mounted.unmount();

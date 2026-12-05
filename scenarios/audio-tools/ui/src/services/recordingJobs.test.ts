@@ -54,6 +54,14 @@ describe("recording jobs client", () => {
     }));
   });
 
+  it("sends speaker diarization as an explicit opt-in", async () => {
+    const file = fileWithBytes(Uint8Array.of(1, 4, 5), "recording.wav");
+    await submitRecording(file, "a377d54c-7b7c-4f96-8c4f-3f942c188414", false, undefined, undefined, true);
+    expect(submitted).toHaveBeenCalledWith(expect.objectContaining({
+      transcription: expect.objectContaining({ diarizeSpeakers: true }),
+    }));
+  });
+
   it("uses recognized bytes before a conflicting MIME type and filename", async () => {
     const bytes = Uint8Array.of(0x66, 0x4c, 0x61, 0x43);
     const file = fileWithBytes(bytes, "renamed.wav", "audio/wav");

@@ -33,6 +33,7 @@ func (s *nativeContinuationReceiptFixture) GetSession(ctx context.Context, id st
 	info.NativeOwner, info.NativeThreadID = s.owner, s.thread
 	return info, err
 }
+
 func (s *nativeContinuationReceiptFixture) ObserveNativeAgent(context.Context, string, string) (webconsole.NativeAgentObservation, error) {
 	observation := webconsole.NativeAgentObservation{State: webconsole.NativeAgentBusy, ActiveTurnID: s.activeTurn, Generation: s.owner}
 	if s.replaceAfterObservation {
@@ -40,6 +41,7 @@ func (s *nativeContinuationReceiptFixture) ObserveNativeAgent(context.Context, s
 	}
 	return observation, nil
 }
+
 func (s *nativeContinuationReceiptFixture) SendPromptForNativeOwner(ctx context.Context, session, thread, owner, prompt, source string) (webconsole.PromptSubmission, error) {
 	if owner != s.owner {
 		return webconsole.PromptSubmission{}, webconsole.ErrNativePromptRefused

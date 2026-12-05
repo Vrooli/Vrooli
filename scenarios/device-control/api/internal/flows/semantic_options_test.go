@@ -281,6 +281,9 @@ func TestSemanticOptionControllerChoosesOnlyVisibleControlLocally(t *testing.T) 
 	if evidence == nil || evidence.Model != "accurate-fixture" || evidence.Role != SemanticOptionRole || evidence.Outcome != "selected" {
 		t.Fatalf("missing model evidence: %#v", evidence)
 	}
+	if !reflect.DeepEqual(evidence.InputModalities, []string{"text", "accessibility"}) {
+		t.Fatalf("semantic decision modality evidence=%v", evidence.InputModalities)
+	}
 	if want := []string{"control_000", "press_back", "press_home", semanticFallbackOption}; !reflect.DeepEqual(evidence.OptionIDs, want) {
 		t.Fatalf("option IDs=%v, want %v", evidence.OptionIDs, want)
 	}

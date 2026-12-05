@@ -25,8 +25,10 @@ func TestResolveBrowserSessionProfileModePersistsCanonicalMode(t *testing.T) {
 			t.Errorf("mode %q persisted profile mode %q, want %q", tc.mode, capability.Permissions.ProfileMode, tc.want)
 		}
 	}
-	conflict := browsercapability.Capability{Mode: browsercapability.ModeInstalled,
-		Permissions: browsercapability.PermissionProfileSpec{ProfileMode: browsercapability.SessionProfileFresh}}
+	conflict := browsercapability.Capability{
+		Mode:        browsercapability.ModeInstalled,
+		Permissions: browsercapability.PermissionProfileSpec{ProfileMode: browsercapability.SessionProfileFresh},
+	}
 	if err := resolveBrowserSessionProfileMode(&conflict); err == nil || !strings.Contains(err.Error(), "must match") {
 		t.Fatalf("caller-selected profile mode conflicting with backend accepted: %v", err)
 	}

@@ -200,10 +200,23 @@ content, reports truncation, and can be unavailable while the device cannot
 produce an idle hierarchy. Agent planning can use a complete snapshot and
 bounded action history locally; semantic targets are checked for uniqueness,
 actionability and policy before the existing flow owner resolves them again.
-The model's assertion that a goal is complete is not independent verification:
-unverified agent runs cannot be promoted into reusable flows.
-The current agent planner receives no screenshot image, even when the device
-can capture one; visual reasoning is not yet supported by that planning path.
+When semantics are absent or truncated, a bounded agent iteration may attach a
+fresh screenshot to the dedicated `device-control.visual-plan` Gateway role,
+only when the display is known awake and unlocked. A visual target is then
+resolved from a second fresh frame through `locate.visual` and the normal flow
+owner before lease-bound input dispatch. Both routes default to local-only;
+real-resource/task qualification remains open. The plan contract does not accept
+arbitrary pointer coordinates. The model's assertion that a goal is complete
+is not independent verification: unverified agent runs cannot be promoted into
+reusable flows. Agent runs default to a local-only AI source. The CLI can select
+`local`, `own-key`, or `vrooli-credits`; remote runs require the caller's
+Gateway Bearer token plus `X-Vrooli-AI-Consent-Grant`. The CLI reads the
+Gateway token from `VROOLI_AI_AUTH_TOKEN` and receipt from
+`VROOLI_AI_CONSENT_GRANT`, keeping them separate from the Device Control API
+credential. Device Control forwards these request-scoped values to AI Gateway,
+which authenticates the caller, verifies source-bound consent, and selects the
+provider. The caller cannot name a provider or model, and a remote selection
+does not fall back to local or a different funding source.
 
 `device-control device capture <device> --kind screenshot`, `--kind recording
 --seconds 5`, and `--kind logs --package <package>` select a capable transport and use the existing flow/evidence

@@ -147,7 +147,7 @@ export function createVisionAgent(
 
       deps.logger.info('Vision navigation started', {
         navigationId: navConfig.navigationId,
-        prompt: navConfig.prompt,
+        promptLength: navConfig.prompt.length,
         model: navConfig.model,
         maxSteps,
       });
@@ -202,23 +202,30 @@ export function createVisionAgent(
               confidence: captchaResult.confidence,
             });
 
-            // Try to capture a screenshot, but don't fail if it doesn't work
-            // (user can see the live browser anyway)
+            // A strict accessibility-only policy excludes image capture even
+            // from human-intervention evidence. Other modes may attach a frame
+            // to help the operator resolve the detected challenge.
+            const observationMode = navConfig.observationMode ?? 'hybrid';
             let captchaScreenshot: Buffer = Buffer.alloc(0);
-            try {
-              captchaScreenshot = await deps.screenshotCapture.capture(navConfig.page, {
-                quality: cfg.screenshotQuality,
-                fullPage: cfg.fullPageScreenshot,
-              });
-            } catch (screenshotErr) {
-              deps.logger.warn(
-                'Screenshot failed during CAPTCHA detection (expected for some CAPTCHAs)',
-                {
-                  navigationId: navConfig.navigationId,
-                  error:
-                    screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr),
-                }
-              );
+            let observationMs = 0;
+            if (observationMode !== 'accessibility-only') {
+              const observationStarted = Date.now();
+              try {
+                captchaScreenshot = await deps.screenshotCapture.capture(navConfig.page, {
+                  quality: cfg.screenshotQuality,
+                  fullPage: cfg.fullPageScreenshot,
+                });
+              } catch (screenshotErr) {
+                deps.logger.warn(
+                  'Screenshot failed during CAPTCHA detection (expected for some CAPTCHAs)',
+                  {
+                    navigationId: navConfig.navigationId,
+                    error:
+                      screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr),
+                  }
+                );
+              }
+              observationMs = Date.now() - observationStarted;
             }
 
             // Emit awaiting_human step
@@ -233,8 +240,14 @@ export function createVisionAgent(
               } as RequestHumanAction,
               reasoning: `Detected ${captchaResult.type}: ${captchaResult.reason}`,
               screenshot: captchaScreenshot,
+              observationMode,
+              observationSelection: captchaScreenshot.length > 0 ? 'human_intervention_image' : 'none',
+              observationReason: 'captcha_detected_before_model_inference',
+              observationMs,
+              inferenceMs: 0,
               currentUrl,
               tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+              inferenceAttempted: false,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               awaitingHuman: true,
@@ -279,11 +292,50 @@ export function createVisionAgent(
           // OBSERVE: Capture screenshot and extract elements (only if no CAPTCHA detected)
           let screenshot: Buffer;
           let elementLabels: ElementLabel[];
+          let observationMs = 0;
+          let observationSelection = '';
+          let observationReason = '';
+          let includeImage = true;
+          let observationStarted = Date.now();
 
           try {
-            const observeResult = await observePhase(navConfig.page, deps, cfg);
+            observationStarted = Date.now();
+            const observeResult = await observePhase(
+              navConfig.page,
+              deps,
+              cfg,
+              navConfig.observationMode ?? 'hybrid'
+            );
+            observationMs = Date.now() - observationStarted;
             screenshot = observeResult.screenshot;
             elementLabels = observeResult.elementLabels.slice(0, cfg.maxElementLabels);
+
+            const observationMode = navConfig.observationMode ?? 'hybrid';
+            switch (observationMode) {
+              case 'hybrid':
+                observationSelection = 'accessibility+image';
+                observationReason = 'policy_selected_all_available';
+                break;
+              case 'accessibility-first':
+                includeImage = elementLabels.length === 0;
+                observationSelection = includeImage ? 'image_fallback' : 'accessibility';
+                observationReason = includeImage ? 'no_interactive_accessibility_elements' : 'accessibility_available_image_suppressed';
+                break;
+              case 'accessibility-only':
+                includeImage = false;
+                if (elementLabels.length === 0) {
+                  observationSelection = 'none';
+                  observationReason = 'required_accessibility_unavailable';
+                  throw new Error('accessibility-only policy requires interactive accessibility elements');
+                }
+                observationSelection = 'accessibility';
+                observationReason = 'policy_requires_accessibility';
+                break;
+              case 'image-only':
+                observationSelection = 'image';
+                observationReason = 'policy_requires_image';
+                break;
+            }
 
             // Check for abort after screenshot capture
             if (checkAbort()) {
@@ -292,6 +344,8 @@ export function createVisionAgent(
               break;
             }
           } catch (observeErr) {
+            observationMs = Date.now() - observationStarted;
+            if (!observationReason) observationReason = 'observation_capture_failed';
             // Screenshot failed - this often happens with CAPTCHAs that block page capture
             const errMsg = observeErr instanceof Error ? observeErr.message : String(observeErr);
             deps.logger.warn('Observe phase failed (screenshot error)', {
@@ -322,6 +376,7 @@ export function createVisionAgent(
                 screenshot: Buffer.alloc(0),
                 currentUrl,
                 tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+                inferenceAttempted: false,
                 durationMs: Date.now() - stepStartTime,
                 goalAchieved: false,
                 awaitingHuman: true,
@@ -370,12 +425,13 @@ export function createVisionAgent(
               stepNumber,
               Buffer.alloc(0),
               currentUrl,
-              `Screenshot failed: ${errMsg}`,
+              `Observation failed: ${errMsg}`,
               Date.now() - stepStartTime
             );
+            Object.assign(errorStep, observationEvidence(navConfig, observationSelection || 'none', observationReason, observationMs, 0));
             await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
             status = 'failed';
-            error = `Screenshot failed: ${errMsg}`;
+            error = `Observation failed: ${errMsg}`;
             break;
           }
 
@@ -384,8 +440,8 @@ export function createVisionAgent(
             conversationHistory,
             stepNumber,
             navConfig.prompt,
-            elementLabels,
-            screenshot
+            navConfig.observationMode === 'image-only' ? [] : elementLabels,
+            includeImage ? screenshot : undefined
           );
 
           // PERFORMANCE: Trim old conversation history to prevent context overflow
@@ -401,18 +457,23 @@ export function createVisionAgent(
             inferenceReceipt?: InferenceReceipt;
           };
 
+          let inferenceMs = 0;
+          const inferenceStarted = Date.now();
           try {
             analysisResult = await deps.visionClient.analyze({
-              screenshot,
-              elementLabels,
+              screenshot: includeImage ? screenshot : undefined,
+              elementLabels: navConfig.observationMode === 'image-only' ? [] : elementLabels,
               goal: navConfig.prompt,
               conversationHistory,
               currentUrl,
+              includeHistoryImages: includeImage,
               operationId: createHash('sha256')
                 .update(`${navConfig.rootOperationId}:${stepNumber}`)
                 .digest('hex'),
             });
+            inferenceMs = Date.now() - inferenceStarted;
           } catch (e) {
+            inferenceMs = Date.now() - inferenceStarted;
             const errMsg = e instanceof Error ? e.message : String(e);
             deps.logger.error('Vision model analysis failed', {
               navigationId: navConfig.navigationId,
@@ -427,9 +488,10 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               errMsg,
-              Date.now() - stepStartTime
+              Date.now() - stepStartTime,
+              true
             );
-
+            Object.assign(errorStep, observationEvidence(navConfig, observationSelection, observationReason, observationMs, inferenceMs));
             await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
 
             status = 'failed';
@@ -437,10 +499,31 @@ export function createVisionAgent(
             break;
           }
 
+          const stepObservationEvidence = observationEvidence(
+            navConfig, observationSelection, observationReason, observationMs, inferenceMs
+          );
+
           totalTokens += analysisResult.tokensUsed.totalTokens;
 
           // Check for abort after vision API call (before executing action)
           if (checkAbort()) {
+            const abortedStep: NavigationStep = {
+              navigationId: navConfig.navigationId,
+              stepNumber,
+              action: analysisResult.action,
+              reasoning: analysisResult.reasoning,
+              screenshot,
+              currentUrl,
+              tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
+              durationMs: Date.now() - stepStartTime,
+              goalAchieved: false,
+              error: 'Navigation aborted after inference',
+              elementLabels,
+            };
+            await safeEmit(deps, abortedStep, navConfig.callbackUrl, navConfig.onStep);
             status = 'aborted';
             error = 'Navigation aborted by user';
             break;
@@ -476,6 +559,8 @@ export function createVisionAgent(
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
               inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: true,
               elementLabels,
@@ -513,6 +598,8 @@ export function createVisionAgent(
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
               inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               awaitingHuman: true,
@@ -556,6 +643,23 @@ export function createVisionAgent(
 
           // Enforce at the executor boundary, never by trusting the model prompt.
           if (navConfig.effectPolicy === 'read_only' && analysisResult.action.type !== 'wait') {
+            const rejectedStep: NavigationStep = {
+              navigationId: navConfig.navigationId,
+              stepNumber,
+              action: analysisResult.action,
+              reasoning: analysisResult.reasoning,
+              screenshot,
+              currentUrl,
+              tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
+              durationMs: Date.now() - stepStartTime,
+              goalAchieved: false,
+              error: `effect_policy: ${analysisResult.action.type} is not observational`,
+              elementLabels,
+            };
+            await safeEmit(deps, rejectedStep, navConfig.callbackUrl, navConfig.onStep);
             status = 'failed';
             error = `effect_policy: ${analysisResult.action.type} is not observational`;
             break;
@@ -579,6 +683,8 @@ export function createVisionAgent(
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
               inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               elementLabels,
@@ -622,6 +728,8 @@ export function createVisionAgent(
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
               inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               error: loopCheck.reason,
@@ -660,6 +768,8 @@ export function createVisionAgent(
             currentUrl,
             tokensUsed: analysisResult.tokensUsed,
             inferenceReceipt: analysisResult.inferenceReceipt,
+            inferenceAttempted: true,
+            ...stepObservationEvidence,
             durationMs: Date.now() - stepStartTime,
             goalAchieved: false,
             error: executionResult.error,
@@ -769,16 +879,24 @@ export function createVisionAgent(
 async function observePhase(
   page: Page,
   deps: VisionAgentDeps,
-  cfg: { screenshotQuality: number; fullPageScreenshot: boolean }
+  cfg: { screenshotQuality: number; fullPageScreenshot: boolean },
+  observationMode: NonNullable<NavigationConfig['observationMode']>
 ): Promise<{ screenshot: Buffer; elementLabels: ElementLabel[] }> {
-  // Capture screenshot
-  const screenshot = await deps.screenshotCapture.capture(page, {
-    quality: cfg.screenshotQuality,
-    fullPage: cfg.fullPageScreenshot,
-  });
+  let screenshot: Buffer = Buffer.alloc(0);
+  let elementLabels: ElementLabel[] = [];
 
-  // Extract interactive elements
-  const elementLabels = await extractInteractiveElements(page);
+  if (observationMode !== 'image-only') {
+    elementLabels = await extractInteractiveElements(page);
+  }
+
+  const needsImage = observationMode === 'hybrid' || observationMode === 'image-only' ||
+    (observationMode === 'accessibility-first' && elementLabels.length === 0);
+  if (needsImage) {
+    screenshot = await deps.screenshotCapture.capture(page, {
+      quality: cfg.screenshotQuality,
+      fullPage: cfg.fullPageScreenshot,
+    });
+  }
 
   return { screenshot, elementLabels };
 }
@@ -791,7 +909,7 @@ function updateConversationHistory(
   stepNumber: number,
   prompt: string,
   elementLabels: ElementLabel[],
-  screenshot: Buffer
+  screenshot?: Buffer
 ): void {
   // Add system prompt on first step
   if (stepNumber === 1) {
@@ -812,7 +930,7 @@ function updateConversationHistory(
   history.push({
     role: 'user',
     content: `Current state (step ${stepNumber}):\n\n${elementContext}\n\nWhat action should I take next to achieve the goal?`,
-    screenshot,
+    ...(screenshot ? { screenshot } : {}),
   });
 }
 
@@ -822,7 +940,7 @@ function updateConversationHistory(
 function buildSystemPrompt(): string {
   return `You are a browser automation agent. Your task is to navigate a web page to achieve the user's goal.
 
-You can see a screenshot of the current page and a list of interactive elements with numbered labels.
+You may receive a screenshot, a list of interactive elements with numbered labels, or both. Use only observations present in the current state; do not assume that a screenshot or element list was sent.
 
 For each step, analyze the page and decide on ONE action to take. Respond with:
 1. Your reasoning (what you observe and why you're taking this action)
@@ -851,10 +969,27 @@ ACTION: click(3)
 
 Important guidelines:
 - Always analyze what you see before acting
+- When interactive labels are absent, use coordinates only for visible targets; never invent element IDs
 - Take one step at a time
 - If you encounter an error, try a different approach
 - Use done(true, "result") when the goal is achieved
 - Use done(false, "reason") if the goal cannot be achieved`;
+}
+
+function observationEvidence(
+  navConfig: NavigationConfig,
+  selection: string,
+  reason: string,
+  observationMs: number,
+  inferenceMs: number
+): Pick<NavigationStep, 'observationMode' | 'observationSelection' | 'observationReason' | 'observationMs' | 'inferenceMs'> {
+  return {
+    observationMode: navConfig.observationMode ?? 'hybrid',
+    observationSelection: selection,
+    observationReason: reason,
+    observationMs,
+    inferenceMs,
+  };
 }
 
 /**
@@ -866,7 +1001,8 @@ function createErrorStep(
   screenshot: Buffer,
   currentUrl: string,
   error: string,
-  durationMs: number
+  durationMs: number,
+  inferenceAttempted = false
 ): NavigationStep {
   return {
     navigationId,
@@ -876,6 +1012,7 @@ function createErrorStep(
     screenshot,
     currentUrl,
     tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    inferenceAttempted,
     durationMs,
     goalAchieved: false,
     error,

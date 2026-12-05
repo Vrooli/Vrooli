@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"agent-manager/internal/inferencecapability"
 	"github.com/google/uuid"
 	requestidentity "github.com/vrooli/api-core/identity"
 	"github.com/vrooli/cli-core/cliutil"
@@ -19,11 +20,15 @@ type AuthorizationGrant struct {
 	Targets []string  `json:"targets"`
 	// Rules holds each reviewed policy with its own targets when one consent
 	// covers several. Empty means the single Policy/Targets pair.
-	Rules           []AuthorizationRule    `json:"rules,omitempty"`
-	DurationSeconds int64                  `json:"duration_seconds"`
-	Binding         cliutil.ProcessBinding `json:"binding"`
-	HarnessKind     string                 `json:"harness_kind"`
-	HarnessSession  string                 `json:"harness_session"`
+	Rules []AuthorizationRule `json:"rules,omitempty"`
+	// InferenceCapability snapshots the run's admitted remote inference scope
+	// into the human-reviewed authorization record. It is policy data, not a
+	// bearer credential or Gateway admission proof.
+	InferenceCapability *inferencecapability.Request `json:"inference_capability,omitempty"`
+	DurationSeconds     int64                        `json:"duration_seconds"`
+	Binding             cliutil.ProcessBinding       `json:"binding"`
+	HarnessKind         string                       `json:"harness_kind"`
+	HarnessSession      string                       `json:"harness_session"`
 	// WebConsoleSessionID is copied only from a live, verified launch-owner
 	// proof. It is a session locator, not human identity or authority.
 	WebConsoleSessionID string `json:"web_console_session_id,omitempty"`

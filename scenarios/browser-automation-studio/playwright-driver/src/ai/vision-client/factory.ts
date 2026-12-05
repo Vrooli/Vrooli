@@ -12,7 +12,11 @@
  */
 
 import type { VisionModelClient, VisionModelSpec } from './types';
-import { AIGatewayVisionClient, normalizeGatewayProfile, type BrowserInferenceSessionBinding } from './gateway';
+import {
+  AIGatewayVisionClient,
+  normalizeGatewayProfile,
+  type BrowserInferenceSessionBinding,
+} from './gateway';
 
 /**
  * Configuration for creating a vision client.
@@ -34,6 +38,11 @@ export interface VisionClientConfig {
   aiSource?: 'local' | 'own-key' | 'vrooli-credits';
   privacyConsentGrant?: string;
   browserSession?: BrowserInferenceSessionBinding;
+  maxSpendMicros?: number;
+  agentManagerIdentityToken?: string;
+  agentOperationToken?: string;
+  programRuntimeSessionID?: string;
+  programRuntimeProgramID?: string;
 }
 
 /**
@@ -68,6 +77,11 @@ export function createVisionClient(config: VisionClientConfig): VisionModelClien
     aiSource: config.aiSource,
     privacyConsentGrant: config.privacyConsentGrant,
     browserSession: config.browserSession,
+    maxSpendMicros: config.maxSpendMicros,
+    agentManagerIdentityToken: config.agentManagerIdentityToken,
+    agentOperationToken: config.agentOperationToken,
+    programRuntimeSessionID: config.programRuntimeSessionID,
+    programRuntimeProgramID: config.programRuntimeProgramID,
   });
 }
 

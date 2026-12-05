@@ -4,6 +4,7 @@ package corpus_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -72,7 +73,9 @@ func TestService_CreateGetAudioDelete(t *testing.T) {
 }
 
 func TestService_CreateRequiresAudio(t *testing.T) {
-	svc, _ := newService(t)
+	db := newSchemaDB(t)
+	clk := scheduletest.New(time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC))
+	svc := corpus.NewService(corpus.NewSQLiteRepository(db, clk), mocks.NewFakeBlobStore(), clk)
 	_, err := svc.CreateClip(context.Background(), corpus.CreateClipInput{ReferenceText: "no audio"})
 	require.Error(t, err)
 }
@@ -143,6 +146,75 @@ func TestService_ReviewReferenceBindsExactSavedTranscriptAndRejectsStaleDigest(t
 	require.Equal(t, "listen-v1", saved.ReferenceReview.Protocol)
 	require.NotEmpty(t, saved.ReferenceReview.ReviewedAt)
 	require.NotNil(t, saved.ReferenceReview.Authority)
+}
+
+func TestService_ReviewAttributionBindsExactTimedWordsAndRejectsStaleForms(t *testing.T) {
+	ctx := corpustest.ReviewerContext(context.Background())
+	db := newSchemaDB(t)
+	clk := scheduletest.New(time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC))
+	svc := corpus.NewService(corpus.NewSQLiteRepository(db, clk), mocks.NewFakeBlobStore(), clk)
+	reference := &corpus.TimedReference{
+		Words: []corpus.TimedWord{
+			{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4, SpeakerID: "speaker-a"},
+			{Word: "world", StartSeconds: 0.3, EndSeconds: 0.7, SpeakerID: "speaker-b"},
+		},
+		Provenance: corpus.TimingProvenance{Status: "human_reviewed", SourceReference: "import-claim", Reviewer: "claimed-reviewer", ReviewMethod: "claimed-listen", ReviewedAt: "2026-11-20T22:00:00Z"},
+	}
+	clip, err := svc.CreateClip(ctx, corpus.CreateClipInput{Audio: make([]byte, 32_000), ReferenceText: "hello world", Format: "pcm_s16le", SampleRateHz: 16000, TimedReference: reference})
+	require.NoError(t, err)
+	digest, err := corpus.TimedReferenceDigest(clip.TimedReference)
+	require.NoError(t, err)
+	_, err = svc.ReviewAttribution(ctx, clip.ID, corpus.ReferenceDigest("stale"), "listen-with-speaker-map-v1")
+	require.ErrorAs(t, err, &corpus.ErrStaleTimedReference{})
+
+	saved, err := svc.ReviewAttribution(ctx, clip.ID, digest, "listen-with-speaker-map-v1")
+	require.NoError(t, err)
+	require.NotNil(t, saved.AttributionReview)
+	require.Equal(t, digest, saved.AttributionReview.TimedReferenceSHA256)
+	require.Equal(t, "authenticated human", saved.AttributionReview.Reviewer)
+	require.NotEmpty(t, saved.AttributionReview.ReviewedAt)
+	require.True(t, saved.AttributionReview.HasOwnerAuthority())
+	require.NoError(t, saved.AttributionReview.ValidateFor(saved))
+
+	// The receipt survives a reload, then fails closed if a persisted word
+	// label or interval is tampered with after the review.
+	reloaded, err := svc.GetClip(ctx, clip.ID)
+	require.NoError(t, err)
+	require.NotNil(t, reloaded.AttributionReview)
+	changed := *reloaded.TimedReference
+	changed.Words = append([]corpus.TimedWord(nil), reloaded.TimedReference.Words...)
+	changed.Words[0].SpeakerID = "speaker-c"
+	encoded, err := json.Marshal(&changed)
+	require.NoError(t, err)
+	_, err = db.Exec(`UPDATE corpus_timed_references SET annotation_json = ? WHERE clip_id = ?`, string(encoded), clip.ID)
+	require.NoError(t, err)
+	tampered, err := svc.GetClip(ctx, clip.ID)
+	require.NoError(t, err)
+	require.ErrorContains(t, tampered.AttributionReview.ValidateFor(tampered), "stale")
+}
+
+func TestTimedReferenceDigestBindsSpeakerBoundsAndOverlaps(t *testing.T) {
+	base := &corpus.TimedReference{Words: []corpus.TimedWord{
+		{Word: "hello", StartSeconds: .1, EndSeconds: .4, SpeakerID: "a"},
+		{Word: "there", StartSeconds: .3, EndSeconds: .6, SpeakerID: "b"},
+	}}
+	digest, err := corpus.TimedReferenceDigest(base)
+	require.NoError(t, err)
+	mutations := []func(*corpus.TimedReference){
+		func(r *corpus.TimedReference) { r.Words[0].Word = "hullo" },
+		func(r *corpus.TimedReference) { r.Words[0].StartSeconds = .11 },
+		func(r *corpus.TimedReference) { r.Words[0].EndSeconds = .41 },
+		func(r *corpus.TimedReference) { r.Words[0].SpeakerID = "b" },
+		func(r *corpus.TimedReference) { r.Words[1].StartSeconds = .5 },
+	}
+	for _, mutate := range mutations {
+		copy := *base
+		copy.Words = append([]corpus.TimedWord(nil), base.Words...)
+		mutate(&copy)
+		got, digestErr := corpus.TimedReferenceDigest(&copy)
+		require.NoError(t, digestErr)
+		require.NotEqual(t, digest, got)
+	}
 }
 
 func TestService_ReviewedClipRejectsSubstitutedAudio(t *testing.T) {

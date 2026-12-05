@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,20 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 		engine = audioformat.New()
 	}
 	codec, _ := audioformat.FromProto(input.GetFormat())
+	if input.GetDenoiseEnabled() {
+		enhanced, enhancedBytes, err := denoiseRecordingSource(ctx, engine, codec, source, indexed, size)
+		if err != nil {
+			if errors.Is(err, audioformat.ErrFfmpegRequired) {
+				return nil, "denoising_unavailable"
+			}
+			return nil, checkpointFailure(err)
+		}
+		defer func() {
+			_ = enhanced.Close()
+			_ = os.Remove(enhanced.Name())
+		}()
+		source, indexed, size, codec = enhanced, enhanced, enhancedBytes, audioformat.CodecPCMS16LE
+	}
 	var canonical *io.SectionReader
 	// The durable transcript records the original media clock. Compare it
 	// before seeking so an inconsistent or legacy checkpoint still passes
@@ -105,6 +120,18 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 	}
 	if decoded == 0 || decoded != cursor {
 		return nil, "invalid_transcript_checkpoint"
+	}
+	if input.GetDiarizeSpeakers() {
+		if indexed == nil || size <= 0 {
+			markDiarizationUnavailable(&output)
+		} else {
+			turns, diarizeErr := h.diarizeRecording(ctx, codec, io.NewSectionReader(indexed, 0, size), indexed, size)
+			if diarizeErr != nil {
+				markDiarizationUnavailable(&output)
+			} else {
+				attachDiarization(&output, turns)
+			}
+		}
 	}
 	result, err := proto.Marshal(&output)
 	if err != nil {

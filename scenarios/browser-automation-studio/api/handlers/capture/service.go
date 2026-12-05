@@ -217,6 +217,7 @@ func (s *service) Capture(
 		Readiness: captureReadinessDiagnosticsWithTiming(msg.GetWaitFor(), readiness.selected,
 			readiness.outcome(timing), duration, readiness.fallbackReason, readiness.declaredResolution, timing),
 	}
+	response.Readiness.PostReadinessDelayMs = msg.GetPostReadinessDelayMs()
 	if operation != nil {
 		encoded, marshalErr := protojson.Marshal(response)
 		if marshalErr != nil {
@@ -943,6 +944,9 @@ func buildAdhocRequest(
 	}
 	if waitNode := postNavigationWaitNode(msg.GetWaitFor()); waitNode != nil {
 		appendNode(waitNode)
+	}
+	if msg.GetPostReadinessDelayMs() > 0 {
+		appendNode(postNavigationWaitNode(&capturev1.WaitFor{Spec: &capturev1.WaitFor_TimeoutMs{TimeoutMs: msg.GetPostReadinessDelayMs()}}))
 	}
 	if direction := strings.ToLower(strings.TrimSpace(msg.GetDirection())); direction != "" {
 		if direction != "ltr" && direction != "rtl" {

@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"agent-manager/internal/decisionpage"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/obs"
+	"agent-manager/internal/workflowruntime"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/eventbus"
@@ -99,16 +101,6 @@ func (o *Orchestrator) notifyInvestigationAwaitingApproval(ctx context.Context, 
 	if err := o.approvalPublisher.PublishDomainEvent(ctx, event); err != nil {
 		approvalLog().Warn("investigation approval decision publication failed", obs.KeyRunID, run.ID.String(), obs.KeyError, err.Error())
 	}
-}
-
-// investigationDecisionRef is the exact reference of the inbox ask raised for
-// an execution awaiting approval, or "" when none was raised.
-func (o *Orchestrator) investigationDecisionRef(ctx context.Context, execution *domain.WorkflowExecution) string {
-	run, out, ok := o.investigationAwaitingApproval(ctx, execution)
-	if !ok {
-		return ""
-	}
-	return operatordecision.EventID(investigationDecisionEvent(run, out, o.resolveWebConsoleNoticeBase(ctx)))
 }
 
 // withdrawInvestigationDecision closes the inbox ask after the investigation
@@ -248,28 +240,25 @@ func (e investigationDecisionEffect) Apply(ctx context.Context, res operatordeci
 	req := CreateInvestigationApplyRequest{InvestigationRunID: runID, CustomContext: res.Note}
 	switch strings.TrimSpace(res.Answer) {
 	case investigationApplyAllAnswer:
-		executionID, err := e.o.workflowExecutions.ExecutionIDForRun(ctx, runID)
-		if err != nil {
-			return false, err
-		}
-		execution, err := e.o.workflowExecutions.Get(ctx, executionID)
-		if err != nil {
-			return false, err
-		}
-		_, out, ok := e.o.investigationAwaitingApproval(ctx, execution)
-		if !ok {
-			return true, nil
-		}
-		req.Decision, req.Selected = "completed", out.recommendations()
-		if len(req.Selected) == 0 {
-			req.Decision = "abstained"
-		}
+		req.Decision = "completed"
 	case investigationRejectAnswer:
 		req.Decision = "rejected"
 	default:
 		return true, nil
 	}
-	if _, err := e.o.CreateInvestigationApplyRun(ctx, req); err != nil {
+	receipt := workflowruntime.SignalSource{
+		AskID: strings.TrimSpace(res.AskID), RequesterRef: strings.TrimSpace(res.RequesterRef),
+		ResolutionState:          res.State,
+		AnsweredByIdentityKind:   res.AnsweredByIdentityKind,
+		AnsweredByIdentitySource: res.AnsweredByIdentitySource,
+	}
+	if _, err := time.Parse(time.RFC3339Nano, res.ResolvedAt); err == nil {
+		receipt.ResolutionAt = res.ResolvedAt
+	}
+	if receipt.AskID == "" || receipt.RequesterRef == "" {
+		return true, nil
+	}
+	if _, err := e.o.createInvestigationApplyRun(ctx, req, &receipt); err != nil {
 		var validation *domain.ValidationError
 		if errors.As(err, &validation) {
 			approvalLog().Info("investigation approval answer not applied", obs.KeyRunID, runID.String(), obs.KeyError, err.Error())

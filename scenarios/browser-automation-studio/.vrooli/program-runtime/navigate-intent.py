@@ -24,6 +24,9 @@ prompt = str(inputs.get("prompt", "") or "").strip()
 max_steps = int(inputs.get("max_steps", 10))
 navigator = str(inputs.get("navigator", "") or "").strip()
 model = str(inputs.get("model", "") or "").strip()  # required to start: no model slug is defaulted in a caller (ai-gateway guardrail)
+ai_source = inputs.get("ai_source", "local")
+ai_max_spend_micros = inputs.get("ai_max_spend_micros")
+observation_mode = inputs.get("observation_mode", "hybrid")
 resume_id = str(inputs.get("navigation_id", "") or "").strip()
 wait_millis = inputs.get("wait_millis", 0)
 # Identity: the prompt is free text, so the key is the session (or the resumed navigation) plus a
@@ -32,15 +35,20 @@ wait_millis = inputs.get("wait_millis", 0)
 _prompt_norm = " ".join(prompt.lower().split())
 _prompt_digest = hashlib.sha256(_prompt_norm.encode("utf-8")).hexdigest()
 learn.task(scope="bas-usage", operation="browser-automation-studio.navigate-intent",
-           key={"session": session or "resume", "navigation": resume_id, "prompt": _prompt_digest})
+           key={"session": session or "resume", "navigation": resume_id, "prompt": _prompt_digest,
+                "ai_source": ai_source, "observation_mode": observation_mode})
 
 envelope = {
-    "program": "browser-automation-studio.navigate-intent", "version": "4",
+    "program": "browser-automation-studio.navigate-intent", "version": "5",
     "status": "failed", "phase": "validate",
     "inputs": {"session": session or None, "prompt": prompt[:160], "max_steps": max_steps, "navigator": navigator or None,
-               "model": model or None, "navigation_id": resume_id or None, "wait_millis": wait_millis},
+               "model": model or None, "ai_source": ai_source, "observation_mode": observation_mode,
+               "navigation_id": resume_id or None, "wait_millis": wait_millis},
     "signals": {"navigation_id": resume_id or None, "start_status": None, "status": None, "step_count": None,
-                "total_tokens": None, "navigator_type": None, "outcome": None, "terminal": None, "recorded_steps": 0},
+                "total_tokens": None, "inference_calls": None, "inference_call_count": None,
+                "inference_source_policy_verified": None,
+                "observation_stages": None, "observation_ms_total": None, "inference_ms_total": None,
+                "navigator_type": None, "outcome": None, "terminal": None, "recorded_steps": 0},
     "errors": [], "evidence": [],
 }
 OUTCOME = {"completed": "reached", "awaiting_human": "human_pause", "max_steps_reached": "budget",
@@ -186,6 +194,79 @@ def candidate_flow(steps):
     return {"nodes": nodes, "edges": edges}
 
 
+def inference_evidence(steps, terminal):
+    """Keep bounded call and receipt evidence without exposing operation IDs."""
+    fields = ("source", "provider", "model", "providerCallsMade", "inputTokens", "outputTokens",
+              "inputTokensProvenance", "outputTokensProvenance", "costMicros", "costProvenance",
+              "creditsCharged", "accountingStatus")
+    summaries = []
+    call_count = 0
+    if not isinstance(steps, list):
+        return summaries, None
+    count_known = type(terminal) is bool and terminal and len(steps) <= 25
+    for step in (steps or [])[:25]:
+        if not isinstance(step, dict):
+            count_known = False
+            continue
+        attempted = step.get("inferenceAttempted")
+        receipt = step.get("inferenceReceipt")
+        has_receipt = isinstance(receipt, dict)
+        if attempted is False and has_receipt:
+            # A validated Gateway receipt proves a call despite a contradictory marker.
+            count_known = False
+            call_count += 1
+        elif attempted is True or has_receipt:
+            call_count += 1
+        elif attempted is not False:
+            count_known = False
+            continue
+        if attempted is False and not has_receipt:
+            continue
+        summary = {"gateway_call_attempted": True}
+        if has_receipt:
+            summary.update({key: (str(receipt[key])[:100] if isinstance(receipt[key], str) else receipt[key])
+                            for key in fields if receipt.get(key) is not None})
+        else:
+            summary["outcome"] = "accounting_unknown"
+        summary["input_modalities"] = ["page_screenshot", "dom_interactive_elements", "task_goal", "conversation_history"]
+        summaries.append(summary)
+    if not count_known:
+        return summaries, None
+    return summaries, call_count
+
+
+def observation_evidence(steps):
+    """Retain only bounded stage-selection and timing metadata, never observations."""
+    if not isinstance(steps, list) or len(steps) > 25:
+        return None
+    result = []
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            return None
+        row = {"step_index": index}
+        for source, target, limit in (("observationMode", "mode", 80),
+                                      ("observationSelection", "selection", 80),
+                                      ("observationReason", "reason", 160)):
+            value = step.get(source)
+            if value is not None:
+                if not isinstance(value, str):
+                    return None
+                row[target] = value[:limit]
+        for source, target in (("observationMs", "observation_ms"), ("inferenceMs", "inference_ms")):
+            value = step.get(source)
+            if value is not None:
+                if type(value) is not int or value < 0:
+                    return None
+                row[target] = value
+        attempted = step.get("inferenceAttempted")
+        if attempted is not None:
+            if type(attempted) is not bool:
+                return None
+            row["inference_attempted"] = attempted
+        result.append(row)
+    return result
+
+
 def step_validate():
     conditions = inputs.get("postconditions", [])
     if not isinstance(conditions, list) or len(conditions) > 16 or any(
@@ -194,6 +275,10 @@ def step_validate():
         return fail("failed", "invalid_input", "postconditions must contain at most 16 typed assertions", "validate")
     if type(wait_millis) is not int or not 0 <= wait_millis <= 300000:
         return fail("failed", "invalid_input", "wait_millis must be an integer in 0..300000", "validate")
+    if observation_mode not in ("hybrid", "accessibility-first", "accessibility-only", "image-only"):
+        return fail("failed", "invalid_input", "observation_mode is unsupported", "validate")
+    if navigator and navigator != "playwright" and observation_mode != "hybrid":
+        return fail("failed", "invalid_input", "strict observation modes require the Playwright navigator", "validate")
     if resume_id:
         return "act"
     if not session:
@@ -204,6 +289,8 @@ def step_validate():
         return fail("failed", "invalid_input", f"max_steps={max_steps} outside 1..25", "validate")
     if not model:
         return fail("failed", "model_required", "model is required: the vision-navigation binding has no default and callers must not hardcode a slug", "validate")
+    if ai_source not in ("local", "own-key") or (ai_source == "own-key" and (type(ai_max_spend_micros) is not int or ai_max_spend_micros <= 0)):
+        return fail("failed", "invalid_input", "ai_source must be local or own-key; own-key requires a positive ai_max_spend_micros", "validate")
     return "act"
 
 
@@ -215,6 +302,9 @@ def step_act():  # ACT · at most one start, exactly one status read
         kwargs["effect_policy"] = inputs.get("effect_policy", "explicit")
         kwargs["postconditions"] = inputs.get("postconditions", [])
         kwargs["extraction"] = inputs.get("extraction", [])
+        kwargs["ai_source"] = ai_source
+        kwargs["max_spend_micros"] = ai_max_spend_micros or 0
+        kwargs["observation_mode"] = observation_mode
         if navigator:
             kwargs["navigator"] = navigator
         try:
@@ -254,8 +344,17 @@ def step_act():  # ACT · at most one start, exactly one status read
         envelope["signals"]["total_tokens"] = s.get("totalTokens")
         envelope["signals"]["terminal"] = s.get("terminal")
         envelope["signals"]["navigator_type"] = s.get("navigatorType") or envelope["signals"]["navigator_type"]
-        steps = s.get("steps") or []
-        envelope["signals"]["recorded_steps"] = len(steps) if isinstance(steps, list) else 0
+        steps = s.get("steps")
+        envelope["signals"]["recorded_steps"] = len(steps) if isinstance(steps, list) else None
+        inference_calls, inference_call_count = inference_evidence(steps, s.get("terminal"))
+        envelope["signals"]["inference_calls"] = inference_calls
+        envelope["signals"]["inference_call_count"] = inference_call_count
+        stages = observation_evidence(steps)
+        envelope["signals"]["observation_stages"] = stages
+        if stages is not None and all("observation_ms" in row for row in stages):
+            envelope["signals"]["observation_ms_total"] = sum(row["observation_ms"] for row in stages)
+        if stages is not None and all("inference_ms" in row for row in stages):
+            envelope["signals"]["inference_ms_total"] = sum(row["inference_ms"] for row in stages)
         if str(s.get("status")) == "completed":
             flow = candidate_flow(steps)
             if flow:
@@ -275,10 +374,30 @@ def step_classify():  # CLASSIFY · closed map from the driver's status string
         return "report"
     outcome = OUTCOME.get(str(st), "unknown")
     envelope["signals"]["outcome"] = outcome
+    calls = envelope["signals"].get("inference_calls")
+    source_policy_verified = None
+    source_violation = False
+    if isinstance(calls, list):
+        if not calls and ai_source == "local":
+            source_policy_verified = True
+        elif calls:
+            measured_sources = [call.get("source") for call in calls if isinstance(call, dict)]
+            if len(measured_sources) == len(calls) and all(isinstance(source, str) for source in measured_sources):
+                source_policy_verified = all(source.strip().lower() == ai_source for source in measured_sources)
+                source_violation = not source_policy_verified
+        elif ai_source == "own-key":
+            source_policy_verified = False
+    envelope["signals"]["inference_source_policy_verified"] = source_policy_verified
+    if source_violation:
+        return fail("failed", "source_policy_violation", "BAS reported an inference source different from the requested source", "classify")
     if outcome == "reached":
         if envelope["signals"].get("verification_error"):
             envelope["signals"]["outcome"] = "failed"
             return fail("failed", "verification_failed", envelope["signals"]["verification_error"], "classify")
+        if source_policy_verified is not True:
+            envelope["status"] = "partial"
+            envelope["errors"].append({"class": "source_evidence_unknown", "detail": "Navigation reached its terminal state, but the requested inference source was not proven", "where": "classify"})
+            return "report"
         envelope["status"] = "ok"
         if envelope["signals"].get("verified_success"):
             envelope["signals"]["outcome"] = "verified_success"
@@ -302,7 +421,15 @@ def step_report():
     envelope["phase"] = "report"
     # Completed navigation is not verification: only author-flow/smoke-flow assertions verify.
     status = "verified_success" if envelope["signals"].get("outcome") == "verified_success" else "failed" if envelope["signals"].get("outcome") in ("failed", "budget") else "unknown"
-    learn.outcome(status, envelope["evidence"], measurements={"visual_reasoning_calls": int(envelope["signals"].get("step_count") or 0)} if envelope["signals"].get("step_count") is not None else None)
+    measurements = {"visual_reasoning_calls": int(envelope["signals"].get("step_count") or 0)} if envelope["signals"].get("step_count") is not None else {}
+    measurements["inference_calls"] = envelope["signals"].get("inference_calls")
+    measurements["inference_call_count"] = envelope["signals"].get("inference_call_count")
+    measurements["inference_source"] = ai_source
+    measurements["inference_source_policy_verified"] = envelope["signals"].get("inference_source_policy_verified")
+    measurements["observation_stages"] = envelope["signals"].get("observation_stages")
+    measurements["observation_ms_total"] = envelope["signals"].get("observation_ms_total")
+    measurements["inference_ms_total"] = envelope["signals"].get("inference_ms_total")
+    learn.outcome(status, envelope["evidence"], measurements=measurements or None)
     envelope["signals"]["learning"] = {"feedback_ref": learn.result("navigation", artifact={"kind": "navigation", "owner": "browser-automation-studio", "id": envelope["signals"].get("navigation_id") or "unknown", "revision": "1"})}
     print(envelope)
     return None

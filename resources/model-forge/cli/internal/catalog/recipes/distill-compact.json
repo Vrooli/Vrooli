@@ -1,0 +1,76 @@
+{
+  "id": "distill-compact",
+  "display_name": "Distill into a compact adapter",
+  "kind": "distill",
+  "engine": "peft-sft",
+  "description": "Train a compact student adapter against a pinned teacher's outputs while keeping the teacher artifact and advantage evidence explicit.",
+  "when_to_use": [
+    "a larger teacher is measurably better but too expensive to serve",
+    "you have a teacher-advantage comparison and held-out suite"
+  ],
+  "not_for": [
+    "cases with no measured teacher advantage",
+    "skipping teacher or dataset rights evidence"
+  ],
+  "inputs": {
+    "base_formats": ["safetensors"],
+    "requires_dataset": true,
+    "requires_adapter": false,
+    "requires_teacher": true,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "epochs": 2,
+    "learning_rate": 0.0002,
+    "batch_size": 2,
+    "gradient_accumulation": 8,
+    "max_seq_len": 2048,
+    "target_modules": ["q_proj", "v_proj"],
+    "quantization_bits": 4,
+    "seed": 42
+  },
+  "outputs": {
+    "kind": "adapter",
+    "format": "safetensors",
+    "serving": ["ollama", "llama-cpp-server"]
+  },
+  "requirements": {
+    "tools": ["peft-trainer"],
+    "min_vram_gb": 16,
+    "min_ram_gb": 24,
+    "min_disk_gb": 24,
+    "platforms": ["linux/amd64"],
+    "notes": [
+      "Distillation is admitted only with a teacher artifact, teacher rights, and measured advantage.",
+      "The teacher is never served as the candidate."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": ["heldout"],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.02,
+    "guardrails": {
+      "refusal_rate": 0.01,
+      "p95_latency_ms": 0.10
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base, teacher, and dataset rights records",
+      "record the teacher-advantage evidence and held-out suite",
+      "do not redistribute teacher outputs beyond the teacher's terms"
+    ],
+    "notes": ["Distillation does not launder a teacher's license."]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "medium",
+    "observed_at": "2026-12-04"
+  }
+}

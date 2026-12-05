@@ -19,8 +19,9 @@ import (
 var ErrSpeakerProfileRequired = errors.New("speaker experiments require a target_profile_id; enroll a voice profile with `audio-tools stt speaker-enroll --file <clip> --activate true` and list profile ids with `audio-tools stt speaker-status`")
 
 const (
-	minSNRDB = -80.0
-	maxSNRDB = 80.0
+	minSNRDB                    = -80.0
+	maxSNRDB                    = 80.0
+	maxNoiseGainCrossConditions = 16
 )
 
 // ValidateRecipe rejects experiment inputs that would otherwise queue only to
@@ -34,6 +35,9 @@ func ValidateRecipe(recipe *experimentv1.ExperimentRecipe) error {
 		return err
 	}
 	if err := validateCells(recipe); err != nil {
+		return err
+	}
+	if err := validateSpeakerCellCompatibility(recipe); err != nil {
 		return err
 	}
 	if err := validateLongForm(recipe.GetLongForm()); err != nil {
@@ -67,6 +71,16 @@ func validateRecipeLimits(recipe *experimentv1.ExperimentRecipe) error {
 	}
 	if recipe.GetLatencyTailSeconds() < 0 {
 		return errors.New("latency_tail_seconds must be non-negative")
+	}
+	seenVADThresholds := make(map[float64]struct{}, len(recipe.GetVadProbabilityThresholds()))
+	for i, threshold := range recipe.GetVadProbabilityThresholds() {
+		if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 1 {
+			return fmt.Errorf("vad_probability_thresholds[%d] must be finite and in [0,1]", i)
+		}
+		if _, exists := seenVADThresholds[threshold]; exists {
+			return fmt.Errorf("vad_probability_thresholds[%d] duplicates threshold %g", i, threshold)
+		}
+		seenVADThresholds[threshold] = struct{}{}
 	}
 	return nil
 }
@@ -112,8 +126,34 @@ func validateCells(recipe *experimentv1.ExperimentRecipe) error {
 		if cell.GetRepeatCount() < 1 {
 			return fmt.Errorf("cells[%d].repeat_count must be at least 1", i)
 		}
+		if cell.GetReplayLane() == experimentv1.ReplayLane_REPLAY_LANE_PRODUCT_PATH {
+			return fmt.Errorf("cells[%d].replay_lane product_path must run through the browser qualification harness", i)
+		}
+		if strings.TrimSpace(cell.GetFaultProfile()) != "" {
+			return fmt.Errorf("cells[%d].fault_profile requires the dedicated fault harness", i)
+		}
+		if strings.TrimSpace(cell.GetPolicyProfile()) != "" {
+			return fmt.Errorf("cells[%d].policy_profile requires the policy evaluation harness", i)
+		}
+		if cell.GetWarmStart() {
+			return fmt.Errorf("cells[%d].warm_start is not executable yet", i)
+		}
 		if cell.GetReplayLane() == experimentv1.ReplayLane_REPLAY_LANE_REALTIME && recipe.GetLatencyTailSeconds() > 0 {
 			return fmt.Errorf("cells[%d] realtime evidence cannot use latency_tail_seconds", i)
+		}
+	}
+	return nil
+}
+
+func validateSpeakerCellCompatibility(recipe *experimentv1.ExperimentRecipe) error {
+	speaker := recipe.GetSpeaker()
+	if len(recipe.GetCells()) == 0 || (speaker.GetTargetProfileId() == "" && !speaker.GetExtractionEnabled() && !speaker.GetVerificationEnabled() && !speaker.GetAblationEnabled()) {
+		return nil
+	}
+	for i, cell := range recipe.GetCells() {
+		switch cell.GetStrategy() {
+		case "batch", "buffered", "buffered_fallback":
+			return fmt.Errorf("cells[%d].strategy %q bypasses speaker stages; use a streaming strategy for speaker conditions", i, cell.GetStrategy())
 		}
 	}
 	return nil
@@ -138,12 +178,37 @@ func validateLongForm(longForm *experimentv1.LongFormRecipe) error {
 
 func validateAugmentation(augmentation *experimentv1.AugmentationRecipe) error {
 	if augmentation != nil {
+		if augmentation.GetCrossNoiseWithInputGain() {
+			if len(augmentation.GetNoiseTypes()) == 0 || len(augmentation.GetInputGainDb()) == 0 {
+				return errors.New("augmentation.cross_noise_with_input_gain requires noise_types and input_gain_db")
+			}
+			snrCount := len(augmentation.GetSnrDb())
+			if snrCount == 0 {
+				snrCount = 1 // ApplyAugmentation defaults to 12 dB.
+			}
+			crossCount := len(augmentation.GetNoiseTypes())
+			if crossCount > maxNoiseGainCrossConditions/len(augmentation.GetInputGainDb()) {
+				return fmt.Errorf("augmentation cross-condition expands to more than %d noise/SNR/gain combinations", maxNoiseGainCrossConditions)
+			}
+			crossCount *= len(augmentation.GetInputGainDb())
+			if crossCount > maxNoiseGainCrossConditions/snrCount {
+				return fmt.Errorf("augmentation cross-condition expands to more than %d noise/SNR/gain combinations", maxNoiseGainCrossConditions)
+			}
+		}
 		for i, snr := range augmentation.GetSnrDb() {
 			if math.IsNaN(snr) || math.IsInf(snr, 0) {
 				return fmt.Errorf("augmentation.snr_db[%d] must be a finite number", i)
 			}
 			if snr < minSNRDB || snr > maxSNRDB {
 				return fmt.Errorf("augmentation.snr_db[%d]=%g is out of range (%g..%g dB)", i, snr, minSNRDB, maxSNRDB)
+			}
+		}
+		for i, gainDB := range augmentation.GetInputGainDb() {
+			if math.IsNaN(gainDB) || math.IsInf(gainDB, 0) {
+				return fmt.Errorf("augmentation.input_gain_db[%d] must be a finite number", i)
+			}
+			if gainDB < -80 || gainDB > 24 {
+				return fmt.Errorf("augmentation.input_gain_db[%d]=%g is out of range (-80..24 dB)", i, gainDB)
 			}
 		}
 		for i, noiseType := range augmentation.GetNoiseTypes() {

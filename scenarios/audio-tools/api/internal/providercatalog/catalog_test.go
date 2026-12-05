@@ -146,7 +146,7 @@ func TestAccessors(t *testing.T) {
 
 	slug, ok := providercatalog.ResourceSlugForProviderID("speaker-verification")
 	require.True(t, ok)
-	require.Equal(t, "sherpa-onnx", slug)
+	require.Equal(t, "speaker-verification", slug)
 	require.True(t, providercatalog.IsLocalProvider("sherpa-stt"))
 	require.False(t, providercatalog.IsLocalProvider("openai-tts"))
 	require.False(t, providercatalog.IsLocalProvider("rumble-stt"), "planned providers are not lifecycle targets")

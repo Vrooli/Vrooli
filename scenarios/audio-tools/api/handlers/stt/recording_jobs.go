@@ -41,7 +41,11 @@ func (h recordingJobHandler) SubmitRecordingJob(ctx context.Context, req *connec
 	if err := validateRecordingSource(input.GetAudio(), uploadID); err != nil {
 		return nil, err
 	}
-	checkpointed := req.Msg.GetCheckpointed() || uploadID != ""
+	// Speaker-attributed words require the local Whisper path with timestamps.
+	// A diarization request therefore opts into checkpointing even for a small
+	// inline recording; otherwise the transcript and speaker turns cannot be
+	// joined at word level.
+	checkpointed := recordingNeedsCheckpointing(input, req.Msg.GetCheckpointed(), uploadID)
 	requestedModelID := req.Msg.GetLocalModelId()
 	if len(requestedModelID) > 200 || strings.ContainsRune(requestedModelID, '\x00') {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid local model ID"))
@@ -60,7 +64,9 @@ func (h recordingJobHandler) SubmitRecordingJob(ctx context.Context, req *connec
 		}
 	}
 	stored, err := proto.Marshal(&sttv1.TranscribeRequest{Audio: input.Audio, Format: input.Format,
-		Language: input.Language, InitialPrompt: input.InitialPrompt, SkipSpeakerVerification: input.SkipSpeakerVerification})
+		Language: input.Language, InitialPrompt: input.InitialPrompt,
+		SkipSpeakerVerification: skipSpeakerVerification(input), DiarizeSpeakers: input.GetDiarizeSpeakers(),
+		DenoiseEnabled: input.GetDenoiseEnabled()})
 	if err != nil {
 		return nil, recordingJobError(err)
 	}
@@ -172,9 +178,10 @@ func recordingJobResponse(job recordingjobs.Job, err error) (*connect.Response[s
 }
 
 func markRecordingSpeakerAttributionUnavailable(result *sttv1.TranscribeResponse) {
-	// Recording transcribes the selected audio and can apply speaker extraction.
-	// Neither operation assigns timed words to speakers in the recording.
-	setRecordingPolicyDetail(result, "recording_speaker_attribution", "unavailable")
+	if result.GetPolicyDetails()[diarizationOutcomeKey] != diarizationUnavailable {
+		return
+	}
+	setRecordingPolicyDetail(result, "recording_speaker_attribution", diarizationUnavailable)
 }
 
 func recordingNoStore[T any](message *T) *connect.Response[T] {

@@ -14,8 +14,11 @@ import (
 var ProtoFile = inferencev1.File_ai_gateway_v1_inference_inference_proto
 
 type Deps struct {
-	Service           *inference.Service
-	RunCallerVerifier RunCallerVerifier
+	Service                    *inference.Service
+	RunCallerVerifier          RunCallerVerifier
+	RunInferencePolicyResolver RunInferencePolicyResolver
+	ProviderAccountResolver    ProviderAccountResolver
+	RunBudgetLedger            inference.RunBudgetLedger
 }
 
 func Module(deps Deps) module.Module {
@@ -26,6 +29,15 @@ func Module(deps Deps) module.Module {
 		deps.RunCallerVerifier = identity.NewLPBSConsumerProvider("")
 	}
 	handler := NewConnectHandler(deps.Service, deps.RunCallerVerifier)
+	if deps.RunInferencePolicyResolver == nil {
+		deps.RunInferencePolicyResolver = NewAgentManagerRunInferencePolicyResolver()
+	}
+	handler.SetRunInferencePolicyResolver(deps.RunInferencePolicyResolver)
+	if deps.ProviderAccountResolver == nil {
+		deps.ProviderAccountResolver = NewIntegrationHubProviderAccountResolver()
+	}
+	handler.SetProviderAccountResolver(deps.ProviderAccountResolver)
+	handler.SetRunBudgetLedger(deps.RunBudgetLedger)
 	connectPath, connectHandler := inferenceconnect.NewInferenceServiceHandler(handler)
 	residencyPath, residencyHandler := inferenceconnect.NewResidencyServiceHandler(handler)
 	return module.Module{

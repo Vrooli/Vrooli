@@ -227,14 +227,21 @@ and a named model is scored against them.
 ## 2026-11-22 corpus inventory correction
 
 The paragraph above describing an empty live lab corpus is superseded for the
-current lab instance. The supported lab CorpusService now contains the
-`voice-pilot-en-v1` VCTK corpus (1,140 scripted clips: 1,080 held-out across
-clean/20 dB/10 dB cohorts and 60 dev clips). It has no timed word references,
-so it does not change the long-form timing status. Its scripted transcript
-references also still need human audio review before corpus-quality evidence
-can qualify. The product API remains separate; do not infer its inventory from
-the lab corpus. See the metadata-only manifest at
+lab instance as of that date. The product API remains separate; do not infer its
+inventory from the lab corpus. See the metadata-only manifest at
 `~/.local/share/vrooli/audio-tools/qualification/voice-pilot-en-v1-manifest.json`.
+
+## 2026-12-05 corpus inventory recheck
+
+The manifest still describes 1,140 imports for `voice-pilot-en-v1`: 60 dev
+clips, 360 held-out clean clips, 360 paired 20 dB variants, and 360 paired
+10 dB variants. The current lab CorpusService contains 420 clips from that
+revision: all 60 dev and 360 held-out clean clips. The 720 held-out noisy
+variants are absent from the service. A separate 300-row LibriSpeech diagnostic
+cohort is not a substitute for those VCTK pairs. The corpus-quality evidence
+board therefore remains incomplete; transcript references also still require
+independent human audio review before they can qualify. This inventory does not
+change the long-form timing status or establish recognition quality.
 
 ## 2026-11-22 bounded AMI acquisition
 

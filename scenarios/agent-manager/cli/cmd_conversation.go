@@ -250,7 +250,7 @@ func (a *App) conversationIndexStatus(args []string) error {
 	}
 	coverage := response.GetCoverage()
 	fmt.Printf("Conversation index: %s\n", formatEnumValue(response.GetState(), "CONVERSATION_INDEX_STATE_", "-"))
-	fmt.Printf("  generation=%s candidate=%s collection=%s layout=%s model=%s\n", response.GetActiveGeneration(), response.GetCandidateGeneration(), response.GetCollectionName(), response.GetCollectionLayout(), response.GetEmbeddingModel())
+	fmt.Printf("  lexical_generation=%s lexical_candidate=%s collection=%s layout=%s model=%s\n", response.GetActiveGeneration(), response.GetCandidateGeneration(), response.GetCollectionName(), response.GetCollectionLayout(), response.GetEmbeddingModel())
 	if coverage != nil {
 		semanticCount, semanticPercent := fmt.Sprintf("%d", coverage.GetSemanticDocuments()), fmt.Sprintf("%.1f%%", coverage.GetSemanticRatio()*100)
 		if conversationSemanticCoverageUnknown(response) {
@@ -258,7 +258,7 @@ func (a *App) conversationIndexStatus(args []string) error {
 			// read as an empty index.
 			semanticCount, semanticPercent = "unknown", "unknown"
 		}
-		fmt.Printf("  documents canonical=%d catalog=%d lexical=%d semantic=%s pending=%d deleted=%d orphan=%d\n", coverage.GetCanonicalVisibleMessages(), coverage.GetCatalogDocuments(), coverage.GetLexicalDocuments(), semanticCount, coverage.GetPendingDocuments(), coverage.GetDeletedDocuments(), coverage.GetOrphanDocuments())
+		fmt.Printf("  documents canonical=%d catalog=%d lexical=%d semantic=%s semantic_eligible=%s pending=%d deleted=%d orphan=%d\n", coverage.GetCanonicalVisibleMessages(), coverage.GetCatalogDocuments(), coverage.GetLexicalDocuments(), semanticCount, semanticEligibleCount(coverage), coverage.GetPendingDocuments(), coverage.GetDeletedDocuments(), coverage.GetOrphanDocuments())
 		fmt.Printf("  coverage lexical=%.1f%% semantic=%s freshness=%s\n", coverage.GetLexicalRatio()*100, semanticPercent, time.Duration(coverage.GetFreshnessLagMs())*time.Millisecond)
 	}
 	if response.GetLastErrorCode() != "" {
@@ -333,8 +333,8 @@ func (a *App) conversationIndexRepair(args []string) error {
 	if unknown {
 		fmt.Printf("  semantic=unknown lexical=%d/%d\n", status.GetCoverage().GetLexicalDocuments(), status.GetCoverage().GetCatalogDocuments())
 	} else {
-		fmt.Printf("  semantic=%d/%d (%.1f%%) lexical=%d/%d\n",
-			semantic, status.GetCoverage().GetCatalogDocuments(),
+		fmt.Printf("  semantic=%d/%s (%.1f%%) lexical=%d/%d\n",
+			semantic, semanticEligibleCount(status.GetCoverage()),
 			status.GetCoverage().GetSemanticRatio()*100,
 			status.GetCoverage().GetLexicalDocuments(), status.GetCoverage().GetCatalogDocuments())
 	}
@@ -352,6 +352,13 @@ func (a *App) conversationIndexRepair(args []string) error {
 		return fmt.Errorf("semantic index is still empty: %s; rerun with --rebuild to embed a fresh generation", summary)
 	}
 	return nil
+}
+
+func semanticEligibleCount(coverage *domainpb.ConversationSearchCoverage) string {
+	if coverage == nil || coverage.SemanticEligibleDocuments == nil {
+		return "unknown"
+	}
+	return fmt.Sprintf("%d", coverage.GetSemanticEligibleDocuments())
 }
 
 func conversationIndexRepairSummary(status *domainpb.GetConversationIndexStatusResponse, reindex *domainpb.ConversationReindexResponse, semantic uint64) string {

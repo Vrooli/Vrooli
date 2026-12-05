@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-manager/internal/domain"
+	"agent-manager/internal/workflowruntime"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/operatordecision"
@@ -82,6 +83,7 @@ func TestInvestigationDecisionEffectActsOnlyOnAnAttributedAnswer(t *testing.T) {
 		"expired":        {State: operatordecision.StateExpired, Answer: investigationApplyAllAnswer, AnsweredBy: "owner", Correlation: map[string]string{investigationDecisionRunKey: runID}},
 		"no approver":    {State: operatordecision.StateAnswered, Answer: investigationApplyAllAnswer, Correlation: map[string]string{investigationDecisionRunKey: runID}},
 		"unknown answer": {State: operatordecision.StateAnswered, Answer: "maybe", AnsweredBy: "owner", Correlation: map[string]string{investigationDecisionRunKey: runID}},
+		"no receipt":     {State: operatordecision.StateAnswered, Answer: investigationApplyAllAnswer, AnsweredBy: "owner", Correlation: map[string]string{investigationDecisionRunKey: runID}},
 		"no run":         {State: operatordecision.StateAnswered, Answer: investigationRejectAnswer, AnsweredBy: "owner"},
 	} {
 		// The orchestrator has no stores: reaching them would panic, so a pass
@@ -134,7 +136,23 @@ func TestInvestigationAwaitingApprovalIsAskedInTheInboxAndAnsweredThere(t *testi
 	}
 
 	answer := operatordecision.DecisionResolution{State: operatordecision.StateAnswered, Answer: investigationApplyAllAnswer, AnsweredBy: "owner", SourceEventType: InvestigationDecisionEventType, Correlation: map[string]string{investigationDecisionRunKey: investigateRun.String()}}
+	answer.AskID, answer.RequesterRef = "hub-approval-ask", askRef
+	answer.ResolvedAt = "2026-12-05T08:00:00.000000000Z"
+	answer.AnsweredByIdentityKind = "verified_human"
+	answer.AnsweredByIdentitySource = "personal_local"
 	effect := o.InvestigationDecisionEffect()
+	stored.Result.Structured.Value = json.RawMessage(`{"summary":"Changed findings","categories":[{"recommendations":[{"text":"Replace the linter."}]}]}`)
+	if err := repos.Runs.Update(ctx, stored); err != nil {
+		t.Fatal(err)
+	}
+	if handled, err := effect.Apply(ctx, answer); !handled || err != nil {
+		t.Fatalf("stale approval: handled=%v err=%v", handled, err)
+	}
+	waitForWaitNode(t, o, execution.ID, "await-approval")
+	stored.Result.Structured.Value = value
+	if err := repos.Runs.Update(ctx, stored); err != nil {
+		t.Fatal(err)
+	}
 	if handled, err := effect.Apply(ctx, answer); !handled || err != nil {
 		t.Fatalf("apply answer: handled=%v err=%v", handled, err)
 	}
@@ -154,5 +172,41 @@ func TestInvestigationAwaitingApprovalIsAskedInTheInboxAndAnsweredThere(t *testi
 	// A redelivered answer finds the investigation decided and changes nothing.
 	if handled, err := effect.Apply(ctx, answer); !handled || err != nil {
 		t.Fatalf("redelivery: handled=%v err=%v", handled, err)
+	}
+	journal, err := o.workflowExecutions.ListJournal(ctx, execution.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	var armedAt time.Time
+	for _, entry := range journal {
+		if entry.NodeID == "await-approval" && entry.Kind == domain.WorkflowJournalWait && armedAt.IsZero() {
+			armedAt = entry.CreatedAt
+		}
+		if entry.Kind != domain.WorkflowJournalSignal || entry.NodeID != "await-approval" {
+			continue
+		}
+		count++
+		var record struct {
+			Receipt       workflowruntime.SignalSource `json:"notification_hub"`
+			WaitStartedAt time.Time                    `json:"waitStartedAt"`
+		}
+		if err := json.Unmarshal(entry.Payload, &record); err != nil {
+			t.Fatal(err)
+		}
+		want := workflowruntime.SignalSource{
+			AskID: answer.AskID, RequesterRef: askRef,
+			ResolutionState: "answered", ResolutionAt: "2026-12-05T08:00:00.000000000Z",
+			AnsweredByIdentityKind: "verified_human", AnsweredByIdentitySource: "personal_local",
+		}
+		if armedAt.IsZero() || !record.WaitStartedAt.Equal(armedAt) || entry.CreatedAt.Before(record.WaitStartedAt) {
+			t.Fatalf("approval wait start = %s, want %s before signal at %s", record.WaitStartedAt, armedAt, entry.CreatedAt)
+		}
+		if record.Receipt != want {
+			t.Fatalf("approval journal receipt = %+v, want %+v", record.Receipt, want)
+		}
+	}
+	if count != 1 {
+		t.Fatalf("found %d approval signals, want 1", count)
 	}
 }

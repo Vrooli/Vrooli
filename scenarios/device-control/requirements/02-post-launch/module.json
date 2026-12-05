@@ -75,11 +75,11 @@
       "status": "in_progress",
       "prd_ref": "OT-P1-005",
       "criticality": "P1",
-      "description": "`device-control agent start --device \u003cid\u003e --goal \"\u003cgoal\u003e\"` uses the prompt-manager device-control skill and routes any inference through ai-gateway. The bounded loop builds a typed capability/state world model, remains valid without a frame modality, is bounded by lease scope, fully audited, abortable, and can promote executable steps into a deterministic flow. Application goals are package-scoped and require verified app context; installs, permissions, credentials, destructive actions, and ambiguous targets stop for explicit human authority. Long-lived orchestration through agent-manager remains deferred.",
+      "description": "`device-control agent start --device \u003cid\u003e --goal \"\u003cgoal\u003e\"` uses the prompt-manager device-control skill and routes any inference through ai-gateway. The bounded loop builds a typed capability/state world model, remains valid without a frame modality, is bounded by lease scope, fully audited, abortable, and can promote executable steps into a deterministic flow. Local inference is the default. Remote inference requires a consumer bearer and source-scoped consent; Vrooli-credit inference additionally requires the Device Control process's Credential Authority-backed `lpbs:ai-inference.call` principal, and must not dispatch when that identity is unavailable. The Gateway `own-key` source is operator-configured and does not satisfy per-user BYOK. Application goals are package-scoped and require verified app context; installs, permissions, credentials, destructive actions, and ambiguous targets stop for explicit human authority. Long-lived orchestration through agent-manager remains deferred.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestAgentRefusesWithoutSkillAndPromotesPassingRun",
+          "ref": "api/internal/control/agent_test.go::TestAgentRefusesWithoutSkillAndDoesNotPromoteUnassertedRun",
           "status": "not_implemented",
           "notes": "Targeted control tests cover skill refusal, typed world-model planning, no-frame completion, undeclared-step refusal, dry-run, lease ownership, and post-actuation state verification. Production inference uses the generated ai-gateway planner and no provider SDK."
         }
@@ -95,7 +95,7 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/control/service_test.go::TestAgentRefusesWithoutSkillAndPromotesPassingRun",
+          "ref": "api/internal/control/agent_test.go::TestAgentRefusesWithoutSkillAndDoesNotPromoteUnassertedRun",
           "status": "not_implemented",
           "notes": "A passing agent run records executable steps, promotion creates a durable flow-run entry, and the existing flow export path returns those steps without an AI step."
         }
@@ -173,7 +173,7 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/strategy/androidadb/androidadb_test.go::TestReadStateParsesRecordedAndroidProbes",
+          "ref": "api/strategy/androidadb/state_test.go::TestReadStateParsesRecordedAndroidProbes",
           "status": "not_implemented",
           "notes": "Recorded dumpsys table covers all Android fields; Google Cast property-state tests cover volume, mute, application, player state, unavailable power/input, and transport attribution while preserving the mobile fields."
         },

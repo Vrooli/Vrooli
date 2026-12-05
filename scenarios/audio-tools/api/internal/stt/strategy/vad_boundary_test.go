@@ -50,6 +50,17 @@ var _ sttchain.Provider = (*recorderProvider)(nil)
 
 const sampleBytes = 2
 
+func TestVADSegmenter_DefaultEnergyFloorRetainsQuietVoicedFrames(t *testing.T) {
+	prov := &recorderProvider{}
+	strat := &strategy.VADSegmenter{Provider: prov}
+	audio := testaudio.VoicedSamples(200, 16)
+	audio = append(audio, testaudio.SilenceSamples(300)...)
+
+	_ = runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom(audio))
+
+	require.Len(t, prov.requests, 1, "the default energy floor should retain low-amplitude voiced frames")
+}
+
 // TestVADSegmenter_PreRollOverlapsBetweenSegments asserts that
 // segment N+1's audio begins PreRollMs before the start of voiced
 // content — i.e., the new segment overlaps the trailing PCM of the

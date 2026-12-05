@@ -29,6 +29,7 @@ func (p paceReadings) QuotaReadingSpans(context.Context, string, time.Time) ([]p
 func (p paceReadings) RecordQuotaObservation(context.Context, *pricing.QuotaObservation) error {
 	return nil
 }
+
 func (p paceReadings) ListQuotaObservations(context.Context, string, string, string, int) ([]pricing.QuotaObservation, error) {
 	return p.quota, p.err
 }

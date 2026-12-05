@@ -33,11 +33,80 @@ func credentialsFromContext(ctx context.Context) (browserCredentials, error) {
 	return credentials, nil
 }
 
+// HasBrowserAgentCredentials reports whether a Connect request carries the
+// trusted identity/grant pair installed by an owner transport interceptor.
+func HasBrowserAgentCredentials(ctx context.Context) bool {
+	credentials, ok := ctx.Value(browserCredentialsKey{}).(browserCredentials)
+	return ok && strings.TrimSpace(credentials.identityToken) != "" && strings.TrimSpace(credentials.grantReceipt) != ""
+}
+
 // AgentManagerRunContext resolves a caller from the signed token on every
 // request. It does not parse token claims or accept identities from JSON.
 type AgentManagerRunContext struct {
 	BaseURL string
 	Client  *http.Client
+}
+
+// AgentManagerProjectScopeAuthorizer asks Agent Manager to verify the current
+// run's human-approved exact-project workflow grant on every BAS read or write.
+// The request carries only the BAS project ID and fixed operation; run identity
+// and browser grant proof come from the trusted Connect context.
+type AgentManagerProjectScopeAuthorizer struct {
+	RunContext *AgentManagerRunContext
+}
+
+func (a *AgentManagerProjectScopeAuthorizer) AuthorizeProjectRead(ctx context.Context, projectID string) error {
+	return a.authorize(ctx, projectID, "browser.workflow.read")
+}
+
+func (a *AgentManagerProjectScopeAuthorizer) AuthorizeProjectWrite(ctx context.Context, projectID string) error {
+	return a.authorize(ctx, projectID, "browser.workflow.write")
+}
+
+func (a *AgentManagerProjectScopeAuthorizer) authorize(ctx context.Context, projectID, operation string) error {
+	if a == nil || a.RunContext == nil {
+		return errors.New("Agent Manager workflow scope authorizer unavailable")
+	}
+	credentials, err := credentialsFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	endpoint, client, err := a.RunContext.endpoint("/api/v1/browser/workflow-scope/authorize")
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(map[string]string{"project_id": strings.TrimSpace(projectID), "operation": operation})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Agent-Identity-Token", credentials.identityToken)
+	req.Header.Set("X-Vrooli-Browser-Grant-Receipt", credentials.grantReceipt)
+	resolverClient := *client
+	resolverClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := resolverClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("check Agent Manager BAS workflow scope: %w", err)
+	}
+	defer resp.Body.Close()
+	responseBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<10+1))
+	if readErr != nil || len(responseBody) > 8<<10 {
+		return errors.New("Agent Manager BAS workflow scope response is invalid")
+	}
+	if resp.StatusCode == http.StatusAccepted {
+		return errors.New("Agent Manager human approval is pending for this BAS project and run; retry after approval")
+	}
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("Agent Manager BAS workflow scope check returned HTTP %d", resp.StatusCode)
+	}
+	if len(responseBody) != 0 {
+		return errors.New("Agent Manager BAS workflow scope response must be empty")
+	}
+	return nil
 }
 
 // AgentManagerProfileResolver reloads the persisted run capability for each

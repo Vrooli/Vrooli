@@ -50,10 +50,7 @@ func mintConversationRecipe(resolved ollamapolicy.ResolvedRole, spec aisearch.Co
 	case strings.TrimSpace(identity.ArtifactRevision) == "":
 		return aisearch.EmbeddingRecipe{}, errors.New("the embedding policy reports no artifact revision")
 	}
-	queryInstruction, documentInstruction := "none", "none"
-	if taskPrefix {
-		queryInstruction, documentInstruction = "search_query: ", "search_document: "
-	}
+	queryInstruction, documentInstruction := conversationTaskInstructions(resolved.Model, taskPrefix)
 	quantization := "none"
 	if spec.Storage.ScalarQuantization {
 		quantization = "scalar-int8"
@@ -71,6 +68,20 @@ func mintConversationRecipe(resolved ollamapolicy.ResolvedRole, spec aisearch.Co
 		Truncation:     fmt.Sprintf("composer-max-%d-bytes;model-context-%d-tokens", maxEmbeddingInputBytes, resolved.ContextWindowTokens),
 		ChunkerVersion: DefaultRecipeVersion, ComposerVersion: conversationComposerVersion,
 	})
+}
+
+// conversationTaskInstructions encodes the prefixes used by the configured embedder.
+func conversationTaskInstructions(model string, enabled bool) (query, document string) {
+	if enabled {
+		query, document = aisearch.TaskPrefixesFor(model)
+	}
+	if query == "" {
+		query = "none"
+	}
+	if document == "" {
+		document = "none"
+	}
+	return query, document
 }
 
 // servingSentinel is what a collection's own meta sentinel recorded when the

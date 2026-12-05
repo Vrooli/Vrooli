@@ -62,7 +62,8 @@ func (g *DiscoveredGateway) Execute(ctx context.Context, request *routingv1.Exec
 func (g *DiscoveredGateway) client(ctx context.Context) (interface {
 	PreviewRoute(context.Context, *connect.Request[routingv1.PreviewRouteRequest]) (*connect.Response[routingv1.PreviewRouteResponse], error)
 	ExecuteRoute(context.Context, *connect.Request[routingv1.ExecuteRouteRequest]) (*connect.Response[routingv1.ExecuteRouteResponse], error)
-}, error) {
+}, error,
+) {
 	if g != nil && g.Client != nil {
 		return g.Client, nil
 	}

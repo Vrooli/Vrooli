@@ -101,6 +101,35 @@ func TestSuiteCSVAndComparisonKeepExactServingIdentity(t *testing.T) {
 	require.Contains(t, summary.String(), "Serving identity: build `sha256:selected`; start operation `startop-selected`.")
 }
 
+func TestScorecardFlagsControllerCohortThatNeverActivatedInference(t *testing.T) {
+	fixtureRow := row{
+		TaskID: "emu-direct-route", Route: "decide_accurate_controller", Success: true,
+		InferenceAttemptsKnown: true, SemanticOptionDecisionCountsKnown: true,
+		RouteAttributionKnown: true, DirectTypedRouteAttempts: 1,
+	}
+	var summary strings.Builder
+	require.NoError(t, writeScorecardSummary(&summary, "fixture-v1", "api36-emulator", 1, 1, []string{"decide_accurate_controller"}, []row{fixtureRow}))
+	require.Contains(t, summary.String(), "zero inference attempts and zero semantic-option decisions")
+	require.Contains(t, summary.String(), "do not measure controller behavior")
+
+	fixtureRow.Route = "direct_agent_baseline"
+	summary.Reset()
+	require.NoError(t, writeScorecardSummary(&summary, "fixture-v1", "api36-emulator", 1, 1, []string{"direct_agent_baseline"}, []row{fixtureRow}))
+	require.Contains(t, summary.String(), "do not measure the model-planner baseline")
+
+	fixtureRow.Route = "decide_accurate_controller"
+	fixtureRow.InferenceAttemptsKnown = false
+	summary.Reset()
+	require.NoError(t, writeScorecardSummary(&summary, "fixture-v1", "api36-emulator", 1, 1, []string{"decide_accurate_controller"}, []row{fixtureRow}))
+	require.NotContains(t, summary.String(), "do not measure controller behavior")
+
+	fixtureRow.InferenceAttemptsKnown = true
+	fixtureRow.SemanticOptionDecisionCountsKnown = false
+	summary.Reset()
+	require.NoError(t, writeScorecardSummary(&summary, "fixture-v1", "api36-emulator", 1, 1, []string{"decide_accurate_controller"}, []row{fixtureRow}))
+	require.NotContains(t, summary.String(), "do not measure controller behavior")
+}
+
 func TestTargetHomeExpectationResolvesFromFreshInventoryPackage(t *testing.T) {
 	manifest := suite{Version: "0.5.0", Routes: []string{"direct", "direct_agent_baseline", "decide_accurate_controller"}, Tasks: []task{
 		{ID: "phone-03", Target: "moto-g7", Start: "settings", Goal: "return_home", Assertion: "foreground_package", ExpectedFrom: "target_home_package"},
@@ -191,6 +220,47 @@ func TestV06ManifestAddsSafeApplicationStartNavigationCoverage(t *testing.T) {
 	if navigation == nil || navigation.Start != "settings" || navigation.StartExpectedPackage != "com.android.settings" || navigation.Goal != "Navigate from Settings to Gmail with the home screen icon" || navigation.Assertion != "foreground_package" || navigation.Expected != "com.google.android.gm" {
 		t.Fatalf("cross-app task lost its exact start or terminal contract: %#v", navigation)
 	}
+}
+
+func TestV07ManifestAddsModelRequiredSemanticTaskWithoutGrowingFrozenCohort(t *testing.T) {
+	legacyBytes, err := os.ReadFile("testdata/DC7-SUITE-v0.6.yaml")
+	require.NoError(t, err)
+	var legacy suite
+	require.NoError(t, yaml.Unmarshal(legacyBytes, &legacy))
+
+	data, err := os.ReadFile("testdata/DC7-SUITE-v0.7.yaml")
+	require.NoError(t, err)
+	var candidate suite
+	require.NoError(t, yaml.Unmarshal(data, &candidate))
+	require.Equal(t, "0.7.0", candidate.Version)
+	require.Equal(t, "0.6.0", legacy.Version, "the prior candidate remains frozen")
+	require.Len(t, candidate.Tasks, 30, "retain the 30-task primary cohort")
+	require.NoError(t, resolveManifestExpectations(&candidate, "com.motorola.launcher3"))
+	require.NoError(t, validateSuite(candidate))
+	require.Contains(t, candidate.Principles, "controller accuracy claims require observed inference or semantic-option decision activation; route labels alone are insufficient")
+
+	counts := map[string]int{}
+	var semanticTask *task
+	for i := range candidate.Tasks {
+		current := &candidate.Tasks[i]
+		counts[current.Target]++
+		if current.ID == "emu-03" {
+			semanticTask = current
+		}
+	}
+	for _, target := range []string{"hisense-google-tv", "moto-g7", "api36-emulator"} {
+		require.Equal(t, 10, counts[target], "target %s retains ten primary tasks", target)
+	}
+	require.NotNil(t, semanticTask)
+	require.Equal(t, "launcher", semanticTask.Start)
+	require.Equal(t, "com.google.android.apps.nexuslauncher", semanticTask.StartExpectedPackage)
+	require.Equal(t, "Find Gmail", semanticTask.Goal)
+	require.Equal(t, "foreground_package", semanticTask.Assertion)
+	require.Equal(t, "com.google.android.gm", semanticTask.Expected)
+
+	mode, ok := routeMode("decide_accurate_controller")
+	require.True(t, ok)
+	require.Equal(t, control.AgentPlanningDecision, mode)
 }
 
 func TestV06CohortBindsEachTargetToItsOwnDeviceAndResetPackages(t *testing.T) {

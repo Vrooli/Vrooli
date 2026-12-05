@@ -87,7 +87,7 @@ func TestRegistry_UnsupportedPlatformDoesNotProbe(t *testing.T) {
 
 func TestKnownForPlatformDarwinMarksLocalSpeechProvidersUnsupported(t *testing.T) {
 	root := t.TempDir()
-	for _, slug := range []string{"whisper", "kyutai-stt", "kokoro", "sherpa-onnx"} {
+	for _, slug := range []string{"whisper", "kyutai-stt", "kokoro", "sherpa-onnx", "speaker-verification"} {
 		if err := os.Mkdir(filepath.Join(root, slug), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -141,12 +141,12 @@ func TestUnsupportedManagedPlatformStillProbesExplicitlyAttachableProvider(t *te
 			defs := capabilities.KnownForPlatform("darwin")
 			var sherpaDefs []capabilities.Def
 			for _, def := range defs {
-				if def.ID == "sherpa-stt" || def.ID == "speaker-verification" {
+				if def.ID == "sherpa-stt" {
 					sherpaDefs = append(sherpaDefs, def)
 				}
 			}
-			if len(sherpaDefs) != 2 {
-				t.Fatalf("found %d sherpa providers, want 2", len(sherpaDefs))
+			if len(sherpaDefs) != 1 {
+				t.Fatalf("found %d sherpa providers, want 1", len(sherpaDefs))
 			}
 			for _, def := range sherpaDefs {
 				if def.Platform.Support != capabilities.PlatformUnsupported || !def.Platform.ProbeWhenUnsupported {
@@ -155,7 +155,7 @@ func TestUnsupportedManagedPlatformStillProbesExplicitlyAttachableProvider(t *te
 			}
 			checker := &capabilities.ResourceChecker{URL: server.URL, Doer: http.DefaultClient}
 			reg := capabilities.NewRegistry(sherpaDefs, map[string]capabilities.Checker{
-				"sherpa-stt": checker, "speaker-verification": checker,
+				"sherpa-stt": checker,
 			}, time.Minute)
 			states := reg.Resolve(context.Background())
 			for _, state := range states {

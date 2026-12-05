@@ -104,6 +104,7 @@ var Runtimes = []Runtime{
 	{ID: "kokoro", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilityTTS}},
 	{ID: "onnxruntime", ArtifactPolicy: RuntimeArtifactRequired, Capabilities: []Capability{CapabilityTTS}},
 	{ID: "pytorch", ArtifactPolicy: RuntimeArtifactExternal, Capabilities: []Capability{CapabilityTTS}},
+	{ID: "speechbrain", ArtifactPolicy: RuntimeArtifactExternal, Capabilities: []Capability{CapabilitySpeaker}},
 	{ID: "vllm", ArtifactPolicy: RuntimeArtifactExternal, Capabilities: []Capability{CapabilitySTT}},
 	{ID: "ollama", ArtifactPolicy: RuntimeArtifactExternal, Capabilities: []Capability{CapabilitySummarize}},
 	{ID: "byok", ArtifactPolicy: RuntimeArtifactExternal, Capabilities: []Capability{CapabilitySTT, CapabilityTTS, CapabilityDuplex}},
@@ -217,7 +218,7 @@ var legacyDefaultExceptions = map[string]string{
 	"sherpa-zipformer-en-2023-06-26": "Existing operator-selected Sherpa streaming route retained pending joined corpus-quality, latency, memory, platform, and license receipts.",
 	"kokoro-82m-v1.0":                "Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt.",
 	"qwen3:1.7b":                     "Audio Tools compact summarize target retained pending owner-qualified receipts; evidence is one short report at 8/8 facts and one 300-word report at 14/22 facts, so this is not a general fact-faithfulness qualification.",
-	"sherpa-onnx-speaker-embedding":  "Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt; current resource score has no EER or threshold qualification.",
+	"sherpa-onnx-speaker-embedding":  "Existing speaker verification route retained pending Audio Tools held-out noisy, quiet-speech, whisper, threshold, latency, memory, platform, and license qualification; upstream VoxCeleb1-test EER is not product qualification.",
 }
 
 func legacyExceptionAllowed(modelID, reason string) bool {

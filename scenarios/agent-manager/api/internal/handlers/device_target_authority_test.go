@@ -53,8 +53,10 @@ func TestDeviceTargetAuthorityUsesCurrentWorkspaceRunAndExactReceipt(t *testing.
 	other, otherToken := newRun("other-thread")
 	owner := orchestration.New(nil, nil, repos.Runs, orchestration.WithIdentitySecret(key))
 	h := &Handler{svc: orchestration.NewHandlerServices(owner)}
-	gateway := identity.Principal{Kind: identity.ActorService, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
-		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope}, Verified: true}
+	gateway := identity.Principal{
+		Kind: identity.ActorService, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
+		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope}, Verified: true,
+	}
 	agent := identity.Principal{Kind: identity.ActorAgent, Subject: run.ID.String(), Verified: true}
 	otherAgent := identity.Principal{Kind: identity.ActorAgent, Subject: other.ID.String(), Verified: true}
 	authorizeMux := http.NewServeMux()
@@ -83,8 +85,10 @@ func TestDeviceTargetAuthorityUsesCurrentWorkspaceRunAndExactReceipt(t *testing.
 		}
 		return response
 	}
-	selection := orchestration.DeviceTargetSelection{TargetID: "android-device-1", OwnerSubject: run.OwnerSubject,
-		WebConsoleSessionID: run.WebConsoleSessionID, ThreadID: run.SessionID}
+	selection := orchestration.DeviceTargetSelection{
+		TargetID: "android-device-1", OwnerSubject: run.OwnerSubject,
+		WebConsoleSessionID: run.WebConsoleSessionID, ThreadID: run.SessionID,
+	}
 	issued := call(deviceTargetAuthorizePath, gateway, selection, "", "")
 	require.Equal(t, http.StatusOK, issued.Code, issued.Body.String())
 	require.Equal(t, "no-store", issued.Header().Get("Cache-Control"))

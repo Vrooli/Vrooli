@@ -2,13 +2,15 @@
 package workflowruntime
 
 import (
-	"agent-manager/internal/domain"
 	"context"
 	"encoding/json"
-	"github.com/google/uuid"
 	"sync"
 	"testing"
 	"time"
+
+	"agent-manager/internal/domain"
+
+	"github.com/google/uuid"
 )
 
 func TestWaitSignalIsTypedDurableAndIdempotent(t *testing.T) { // [REQ:REQ-P2-001]
@@ -162,6 +164,25 @@ func TestBoundedWaitRoutesTimeoutAndPreservesReason(t *testing.T) {
 	journal, _ := store.ListJournal(context.Background(), execution.ID, 0, 0)
 	if journal[len(journal)-1].Kind != domain.WorkflowJournalWaitTimeout {
 		t.Fatalf("timeout journal missing: %+v", journal)
+	}
+}
+
+func TestWaitedDurationCountsOverlappingJournalIntervalsOnce(t *testing.T) {
+	start := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	entry := func(kind domain.WorkflowJournalKind, key string, offset time.Duration) *domain.WorkflowJournalEntry {
+		payload, _ := json.Marshal(map[string]string{"correlationKey": key})
+		return &domain.WorkflowJournalEntry{Kind: kind, Payload: payload, CreatedAt: start.Add(offset)}
+	}
+	journal := []*domain.WorkflowJournalEntry{
+		entry(domain.WorkflowJournalWait, "a", 0),
+		entry(domain.WorkflowJournalWait, "a", time.Minute),
+		entry(domain.WorkflowJournalWait, "b", 2*time.Minute),
+		entry(domain.WorkflowJournalSignal, "a", 3*time.Minute),
+		entry(domain.WorkflowJournalWaitTimeout, "b", 5*time.Minute),
+		entry(domain.WorkflowJournalWait, "c", 7*time.Minute),
+	}
+	if got := waitedDuration(journal, start.Add(8*time.Minute)); got != 6*time.Minute {
+		t.Fatalf("five overlapping minutes and one open minute should total six minutes, got %s", got)
 	}
 }
 

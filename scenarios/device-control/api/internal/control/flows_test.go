@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	devicedomain "device-control/internal/devices"
+	internalflows "device-control/internal/flows"
 	"device-control/strategy"
 	"device-control/strategy/fakes"
 	strategyregistry "device-control/strategy/registry"
@@ -17,7 +19,40 @@ import (
 	coredb "github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
+	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
+
+type visualInferenceFixture struct {
+	request *inferencev1.RunRequest
+}
+
+func (f *visualInferenceFixture) Run(_ context.Context, req *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error) {
+	f.request = req.Msg
+	return connect.NewResponse(&inferencev1.RunResponse{ValueJson: `{"found":true,"bounds":[0.1,0.2,0.4,0.6],"confidence":0.95}`, Provider: "ollama", Model: "vision-fixture"}), nil
+}
+
+func TestSemanticTargetUsesFreshVisualResolverWhenSemanticsAreUnavailable(t *testing.T) {
+	adapter := fakes.New("visual-flow", strategy.StatusAvailable, strategy.CapScreenshot, strategy.CapInput)
+	svc := New(strategyregistry.New(adapter))
+	svc.anchors = internalflows.NewAnchorStoreAt("")
+	svc.devices.Upsert(devicedomain.Record{ID: "visual-flow", StrategyID: adapter.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable, Capabilities: []strategy.Capability{{Name: strategy.CapScreenshot, Status: strategy.StatusAvailable}, {Name: strategy.CapInput, Status: strategy.StatusAvailable}}})
+	gateway := &visualInferenceFixture{}
+	svc.SetVisualInferenceRunner(gateway)
+	flow := Flow{Steps: []Step{{ID: "target", Kind: "semantic-target", Target: "Settings"}}}
+	result, err := svc.Run(context.Background(), flow, "visual-flow", "operator")
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Disposition, "%+v", result.Chapters)
+	require.Len(t, result.Resolutions, 1)
+	require.Equal(t, "vision", result.Resolutions[0].Rung)
+	require.NotNil(t, gateway.request)
+	require.Equal(t, "locate.visual", gateway.request.GetRole())
+	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, gateway.request.GetProfile())
+	require.Len(t, gateway.request.GetAttachments(), 1)
+	require.Len(t, adapter.Actuations, 1)
+	require.NotNil(t, adapter.Actuations[0].Pointer)
+	require.Equal(t, "semantic-target", adapter.Actuations[0].Pointer.Kind)
+}
 
 type verifiedFlowLifecycle struct {
 	*fakes.Strategy

@@ -8,6 +8,45 @@ import { renderWithProviders } from "../../../test-utils";
 import { TranscriptResult } from "./TranscriptResult";
 
 describe("TranscriptResult", () => {
+  it("shows when speaker attribution is partial while keeping unknown words clear", () => {
+    renderWithProviders(<TranscriptResult baseName="meeting" result={{
+      text: "Hello there.",
+      trace: { providerTier: "local", providerId: "whisper", modelId: "small", latencyMs: 15 },
+      durationSeconds: 1,
+      speakerAttributionAvailable: true,
+      speakerAttributionPartial: true,
+      wordTimestamps: [
+        create(WordTimestampSchema, { word: "Hello", startSeconds: 0, endSeconds: .5, speakerId: "speaker_1" }),
+        create(WordTimestampSchema, { word: " there.", startSeconds: .5, endSeconds: 1 }),
+      ],
+      diarizationTurns: [{ speakerId: "speaker_1", startSeconds: 0, endSeconds: .5 }],
+    }} />);
+
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Speaker 1: Hello\nSpeaker unclear: there.")).toBeInTheDocument();
+    expect(screen.getByText(strings.diagnostics.recordingJobs.speakerAttributionPartial)).toBeInTheDocument();
+  });
+
+  it("shows speaker-labeled transcript lines and overlapping turn timings", () => {
+    renderWithProviders(<TranscriptResult baseName="meeting" result={{
+      text: "Hello there.",
+      trace: { providerTier: "local", providerId: "whisper", modelId: "small", latencyMs: 15 },
+      durationSeconds: 1,
+      speakerAttributionAvailable: true,
+      wordTimestamps: [
+        create(WordTimestampSchema, { word: "Hello", startSeconds: 0, endSeconds: .6, speakerId: "speaker_1" }),
+        create(WordTimestampSchema, { word: " there.", startSeconds: .4, endSeconds: .9, speakerId: "speaker_2" }),
+      ],
+      diarizationTurns: [
+        { speakerId: "speaker_1", startSeconds: 0, endSeconds: .6 },
+        { speakerId: "speaker_2", startSeconds: .4, endSeconds: .9 },
+      ],
+    }} />);
+
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Speaker 1: Hello\nSpeaker 2: there.")).toBeInTheDocument();
+    expect(screen.getByText("diagnostics.recordingJobs.speakerTurns")).toBeInTheDocument();
+    expect(screen.getAllByText("diagnostics.recordingJobs.speakerTurn")).toHaveLength(2);
+  });
+
   it("downloads the transcript and timed captions with distinct MIME types and filenames", async () => {
     const createObjectURL = vi.fn()
       .mockReturnValueOnce("blob:transcript").mockReturnValueOnce("blob:captions");

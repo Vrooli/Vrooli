@@ -202,7 +202,8 @@ func TestStartupUsesExactDurableActiveEmbeddingRecipe(t *testing.T) {
 	require.NoError(t, verifyGenerationRecipe(active.Metadata))
 
 	tuning := aisearch.TuningConfig{Engine: aisearch.EngineHybrid}
-	engine := engineFromGenerationRecipe(tuning, aisearch.EngineDeps{Collection: metadata.Alias}, active.Metadata)
+	engine, err := engineFromGenerationRecipe(tuning, aisearch.EngineDeps{Collection: metadata.Alias}, active.Metadata)
+	require.NoError(t, err)
 	require.Equal(t, metadata.Model, engine.Spec.Model)
 	require.Equal(t, metadata.EmbeddingRole, engine.Spec.Role)
 	require.Equal(t, metadata.EmbeddingDimensions, engine.Spec.DenseSize)

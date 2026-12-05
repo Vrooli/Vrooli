@@ -1,6 +1,7 @@
 import { createCanonicalPcmCapture, type PcmCapture } from "./pcmCapture";
 import { floatTo16BitPCM } from "./pcm";
 import { acquireMicStream, type MicLease } from "./voice/micOwnership";
+import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./voice/audioConstraints";
 import { holdSharedAudioContext, ensureRunningSharedAudioContext } from "./voice/sharedAudioContext";
 
 export interface DuplexAudioChunk {
@@ -154,7 +155,7 @@ export class DuplexAudio {
     void contextPromise.catch(() => {}); // permission may reject before this promise is awaited
     let lease: MicLease;
     try {
-      lease = await acquireMicStream("agent-voice", { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }, {
+      lease = await acquireMicStream("agent-voice", { audio: VOICE_CAPTURE_AUDIO_CONSTRAINTS }, {
         signal: this.microphoneOpening.signal,
         onRelease: () => { if (!this.closed) this.fail(new Error("Microphone disconnected")); },
       });

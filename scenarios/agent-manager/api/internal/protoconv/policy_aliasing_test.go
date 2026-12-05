@@ -16,15 +16,19 @@ type policyLists struct {
 }
 
 func domainProfilePolicyLists(p *domain.AgentProfile) policyLists {
-	return policyLists{p.AllowedTools, p.DeniedTools, p.AllowedPaths, p.DeniedPaths, p.DeclaredScopes, p.SkillPack,
+	return policyLists{
+		p.AllowedTools, p.DeniedTools, p.AllowedPaths, p.DeniedPaths, p.DeclaredScopes, p.SkillPack,
 		p.SandboxConfig.Acceptance.Allow.PathGlobs, p.SandboxConfig.Acceptance.Allow.Extensions,
-		p.SandboxConfig.Acceptance.Deny.PathGlobs, p.SandboxConfig.Acceptance.Deny.Extensions}
+		p.SandboxConfig.Acceptance.Deny.PathGlobs, p.SandboxConfig.Acceptance.Deny.Extensions,
+	}
 }
 
 func protoProfilePolicyLists(p *pb.AgentProfile) policyLists {
-	return policyLists{p.AllowedTools, p.DeniedTools, p.AllowedPaths, p.DeniedPaths, p.DeclaredScopes, p.SkillPack,
+	return policyLists{
+		p.AllowedTools, p.DeniedTools, p.AllowedPaths, p.DeniedPaths, p.DeclaredScopes, p.SkillPack,
 		p.SandboxConfig.Acceptance.Allow.PathGlobs, p.SandboxConfig.Acceptance.Allow.Extensions,
-		p.SandboxConfig.Acceptance.Deny.PathGlobs, p.SandboxConfig.Acceptance.Deny.Extensions}
+		p.SandboxConfig.Acceptance.Deny.PathGlobs, p.SandboxConfig.Acceptance.Deny.Extensions,
+	}
 }
 
 func clonePolicyLists(lists policyLists) policyLists {

@@ -14,8 +14,11 @@ import (
 	"strings"
 	"time"
 
+	connectrpc "connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
+	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
+	agentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
 )
 
 func Group(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
@@ -384,11 +387,89 @@ func auditGroupWithClock(core *cliapp.ScenarioApp, now func() time.Time) cliapp.
 	})}}
 }
 
+func agentStartCommand(core *cliapp.ScenarioApp) cliapp.Command {
+	httpClient := cliapp.NewRelativeConnectHTTPClient(core)
+	client := agentsconnect.NewAgentServiceClient(httpClient, "")
+	command := cliapp.Command{
+		Name: "start", Description: "Start a bounded agent run through Device Control's typed owner API",
+		Architecture: cliapp.CommandArchitecture{Primitive: cliapp.PrimitiveProtoMutation},
+		Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "goal", Required: true, Description: "goal"},
+			{Name: "device", Required: true, Description: "exact device id"},
+			{Name: "actor", Default: "cli", Description: "audit actor"},
+			{Name: "skill-available", Bool: true, Description: "confirm the device-control skill is available"},
+			{Name: "dry-run", Bool: true, Description: "plan without actuating"},
+			{Name: "ai-source", Default: "local", Values: []string{"local", "own-key", "vrooli-credits"}, Description: "inference source: local, own-key, or vrooli-credits"},
+			{Name: "planning-mode", Default: "automatic", Values: []string{"automatic", "direct", "decide_accurate_controller"}, Description: "validated planning route"},
+			{Name: "max-iterations", Default: "8", Description: "run iteration ceiling (1-8)"},
+			{Name: "max-duration-ms", Default: "90000", Description: "run time ceiling in milliseconds (1-90000)"},
+			{Name: "expect-selected", Description: "independently verify this exact control is selected"},
+			{Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"},
+			{Name: "expect-screen-state", Description: "independently verify screen power state (on or off)"},
+		}},
+	}
+	return command.WithPrimitive(cliapp.ProtoMutation(
+		func(ctx cliapp.OperationContext) (*agentsv1.StartAgentResponse, error) {
+			maxIterations, err := strconv.Atoi(ctx.Flag("max-iterations"))
+			if err != nil {
+				return nil, fmt.Errorf("--max-iterations must be an integer: %w", err)
+			}
+			maxDurationMS, err := strconv.Atoi(ctx.Flag("max-duration-ms"))
+			if err != nil {
+				return nil, fmt.Errorf("--max-duration-ms must be an integer: %w", err)
+			}
+			request := connectrpc.NewRequest(&agentsv1.StartAgentRequest{
+				Goal: ctx.Flag("goal"), DeviceId: ctx.Flag("device"), Actor: ctx.Flag("actor"),
+				SkillAvailable: ctx.BoolFlag("skill-available"), DryRun: ctx.BoolFlag("dry-run"),
+				ExpectSelected: ctx.Flag("expect-selected"), ExpectForegroundPackage: ctx.Flag("expect-foreground-package"),
+				ExpectScreenState: ctx.Flag("expect-screen-state"), AiSource: ctx.Flag("ai-source"),
+				PlanningMode: ctx.Flag("planning-mode"),
+				MaxIterations: int32(maxIterations), MaxDurationMs: int32(maxDurationMS),
+			})
+			if err := setAgentInferenceHeaders(request.Header()); err != nil {
+				return nil, err
+			}
+			response, err := client.StartAgent(context.Background(), request)
+			if err != nil {
+				return nil, cliapp.WrapAPIError("start Device Control agent", err, nil)
+			}
+			return response.Msg, nil
+		},
+		func(_ cliapp.OperationContext, response *agentsv1.StartAgentResponse) cliapp.MutationReport {
+			agent := response.GetAgent().AsMap()
+			return cliapp.MutationReport{
+				Result: []string{fmt.Sprintf("Agent run %s finished with state %s; independently verified goal: %t.",
+					fmt.Sprint(agent["id"]), fmt.Sprint(agent["state"]), agent["goal_verified"] == true)},
+				Changes: []string{fmt.Sprintf("%v planner calls, %v action attempts, %v action completions, %v ms.",
+					agent["planner_calls"], agent["action_attempts"], agent["action_completions"], agent["duration_ms"])},
+			}
+		},
+	))
+}
+
+func setAgentInferenceHeaders(header http.Header) error {
+	if aiToken := strings.TrimSpace(os.Getenv("VROOLI_AI_AUTH_TOKEN")); aiToken != "" {
+		if strings.ContainsAny(aiToken, "\r\n") {
+			return fmt.Errorf("VROOLI_AI_AUTH_TOKEN must be a single token")
+		}
+		parts := strings.Fields(aiToken)
+		if len(parts) == 1 {
+			header.Set("X-Vrooli-AI-Caller-Authorization", "Bearer "+parts[0])
+		} else if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			header.Set("X-Vrooli-AI-Caller-Authorization", "Bearer "+parts[1])
+		} else {
+			return fmt.Errorf("VROOLI_AI_AUTH_TOKEN must contain one token, optionally prefixed by Bearer")
+		}
+	}
+	if receipt := strings.TrimSpace(os.Getenv("VROOLI_AI_CONSENT_GRANT")); receipt != "" {
+		header.Set("X-Vrooli-AI-Consent-Grant", receipt)
+	}
+	return nil
+}
+
 func AgentGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "agent", Description: "Operate a shared Android target or run deterministic skill-gated device agents", NeedsAPI: true, Subcommands: append(workspaceAgentCommands(core, cliutil.ResolveWorkspaceTargetCredential), []cliapp.Command{
-		command("start", "Start an agent run; refuses without the prompt-manager skill", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "goal", Required: true, Description: "goal"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "skill-available", Bool: true, Description: "confirm the prompt-manager skill is installed"}, {Name: "dry-run", Bool: true, Description: "plan without actuating"}, {Name: "expect-selected", Description: "independently verify this exact control is selected"}, {Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"}, {Name: "expect-screen-state", Description: "independently verify screen power state (on or off)"}}}, func(ctx cliapp.RunContext) error {
-			return post(ctx, core, "/agents/start", map[string]any{"goal": ctx.Flag("goal"), "device_id": ctx.Flag("device"), "actor": ctx.Flag("actor"), "skill_available": ctx.BoolFlag("skill-available"), "dry_run": ctx.BoolFlag("dry-run"), "expect_selected": ctx.Flag("expect-selected"), "expect_foreground_package": ctx.Flag("expect-foreground-package"), "expect_screen_state": ctx.Flag("expect-screen-state")}, "Agent")
-		}),
+		agentStartCommand(core),
 		command("abort", "Abort an active agent run", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true}}}, func(ctx cliapp.RunContext) error {
 			b, e := core.Request(http.MethodPost, "/agents/"+ctx.Positional("id")+"/abort", nil, nil)
 			if e != nil {

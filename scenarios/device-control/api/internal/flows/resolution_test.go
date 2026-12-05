@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/png"
 	"net/http"
@@ -30,6 +31,92 @@ type fakeGateway struct {
 
 type residencyConnectFixture struct {
 	acquired, renewed, released bool
+}
+
+type inferenceRoutingConnectFixture struct {
+	request                        *inferencev1.RunRequest
+	source, authorization, consent string
+}
+
+func (f *inferenceRoutingConnectFixture) Run(_ context.Context, req *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error) {
+	f.request = req.Msg
+	f.source = req.Header().Get("X-Vrooli-AI-Source")
+	f.authorization = req.Header().Get("Authorization")
+	f.consent = req.Header().Get("X-Vrooli-AI-Consent-Grant")
+	return connect.NewResponse(&inferencev1.RunResponse{ValueJson: `{"goal_met":true}`}), nil
+}
+func (*inferenceRoutingConnectFixture) RunBatch(context.Context, *connect.Request[inferencev1.RunBatchRequest]) (*connect.Response[inferencev1.RunBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unused"))
+}
+func (*inferenceRoutingConnectFixture) Embed(context.Context, *connect.Request[inferencev1.EmbedRequest]) (*connect.Response[inferencev1.EmbedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unused"))
+}
+func (*inferenceRoutingConnectFixture) Decide(context.Context, *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unused"))
+}
+func (*inferenceRoutingConnectFixture) DecideBatch(context.Context, *connect.Request[inferencev1.DecideBatchRequest]) (*connect.Response[inferencev1.DecideBatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unused"))
+}
+
+func TestGatewayForwardsExplicitRemoteSourceAndKeepsLocalDefault(t *testing.T) {
+	fixture := &inferenceRoutingConnectFixture{}
+	path, handler := inferenceconnect.NewInferenceServiceHandler(fixture)
+	mux := http.NewServeMux()
+	mux.Handle(path, handler)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	gateway := NewGateway(server.Client(), func(context.Context, string) (string, error) { return server.URL, nil })
+
+	remoteCtx, err := WithInferenceRouting(context.Background(), InferenceRouting{
+		Source: InferenceSourceOwnKey, Authorization: "Bearer caller-token", ConsentGrant: "opaque-consent",
+	})
+	require.NoError(t, err)
+	_, err = gateway.Run(remoteCtx, connect.NewRequest(&inferencev1.RunRequest{Role: AgentPlanRole}))
+	require.NoError(t, err)
+	require.Equal(t, InferenceSourceOwnKey, fixture.source)
+	require.Equal(t, "Bearer caller-token", fixture.authorization)
+	require.Equal(t, "opaque-consent", fixture.consent)
+	require.Equal(t, sharedv1.Profile_PROFILE_REMOTE_ONLY, fixture.request.GetProfile())
+
+	localCtx, err := WithInferenceRouting(context.Background(), InferenceRouting{Source: InferenceSourceLocal})
+	require.NoError(t, err)
+	_, err = gateway.Run(localCtx, connect.NewRequest(&inferencev1.RunRequest{Role: AgentPlanRole}))
+	require.NoError(t, err)
+	require.Equal(t, InferenceSourceLocal, fixture.source)
+	require.Empty(t, fixture.authorization)
+	require.Empty(t, fixture.consent)
+	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, fixture.request.GetProfile())
+}
+
+func TestAgentPolicyRunBoundsAreConfigurableWithinServiceCeiling(t *testing.T) {
+	policy, err := AgentPolicyWithRunBounds(3, 12000)
+	require.NoError(t, err)
+	require.Equal(t, 3, policy.MaxIterations)
+	require.Equal(t, 12000, policy.MaxDurationMS)
+
+	defaults, err := AgentPolicyWithRunBounds(0, 0)
+	require.NoError(t, err)
+	require.Equal(t, DefaultAgentPolicy(), defaults)
+
+	_, err = AgentPolicyWithRunBounds(9, 0)
+	require.Error(t, err)
+	_, err = AgentPolicyWithRunBounds(0, 90001)
+	require.Error(t, err)
+	_, err = AgentPolicyWithRunBounds(-1, 1000)
+	require.Error(t, err)
+}
+
+func TestNormalizeObservationPreferenceIsExplicitAndDefaultsToSemanticFirst(t *testing.T) {
+	got, err := NormalizeObservationPreference("")
+	require.NoError(t, err)
+	require.Equal(t, ObservationSemanticFirst, got)
+	for _, preference := range []string{ObservationSemanticFirst, ObservationImageFirst, ObservationSemanticOnly, ObservationImageOnly} {
+		got, err := NormalizeObservationPreference(preference)
+		require.NoError(t, err)
+		require.Equal(t, preference, got)
+	}
+	_, err = NormalizeObservationPreference("unrestricted")
+	require.Error(t, err)
 }
 
 func (f *residencyConnectFixture) AcquireLease(_ context.Context, req *connect.Request[inferencev1.AcquireLeaseRequest]) (*connect.Response[inferencev1.AcquireLeaseResponse], error) {
@@ -75,7 +162,27 @@ func (f *fakeGateway) Run(ctx context.Context, req *connect.Request[inferencev1.
 }
 
 func testFrame() Frame {
-	return Frame{Bytes: []byte("png"), MediaType: "image/png", Width: 960, Height: 540, OriginalWidth: 1920, OriginalHeight: 1080}
+	var encoded bytes.Buffer
+	_ = png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 960, 540)))
+	return Frame{Bytes: encoded.Bytes(), MediaType: "image/png", Width: 960, Height: 540, OriginalWidth: 1920, OriginalHeight: 1080}
+}
+
+func TestResolverDownscalesSubmittedFrameAndKeepsOriginalDeviceCoordinates(t *testing.T) {
+	var encoded bytes.Buffer
+	require.NoError(t, png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 2000, 1000))))
+	fake := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"found":true,"bounds":[0.1,0.2,0.4,0.6],"confidence":0.95}`}}
+	result, err := NewResolver(fake).Resolve(context.Background(), Request{
+		Target: "Settings",
+		Frame:  Frame{Bytes: encoded.Bytes(), MediaType: "image/png", Width: 2000, Height: 1000, OriginalWidth: 2000, OriginalHeight: 1000},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1024, result.SubmittedWidth)
+	require.Equal(t, 512, result.SubmittedHeight)
+	require.Equal(t, 2000, result.OriginalWidth)
+	require.Equal(t, 1000, result.OriginalHeight)
+	require.Equal(t, []int{200, 200, 800, 600}, result.DeviceBounds)
+	require.EqualValues(t, 1024, fake.request.GetAttachments()[0].GetWidth())
+	require.EqualValues(t, 512, fake.request.GetAttachments()[0].GetHeight())
 }
 
 func TestResolverNormalizesVisionResultAndConvertsToOriginalDeviceCoordinates(t *testing.T) {
@@ -248,6 +355,41 @@ func TestGatewayPlannerUsesBoundedTypedContract(t *testing.T) {
 	require.EqualValues(t, defaultPlanTokenCap, fake.request.GetMaxOutputTokens())
 	require.NotContains(t, fake.request.GetSchemaJson(), "additionalProperties")
 	require.NotContains(t, fake.request.GetSchemaJson(), "maxLength")
+}
+
+func TestGatewayPlannerAttachesBoundedFrameWithoutSerializingPixels(t *testing.T) {
+	frame := []byte("small-test-image")
+	fake := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":true}`}}
+	world := AgentWorld{Goal: "inspect", FrameAvailable: true, FrameMediaType: "image/png", FrameWidth: 12, FrameHeight: 8, FrameBytes: frame,
+		Semantics: &strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Power", Clickable: true, Enabled: true}}}}
+	_, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), world)
+	require.NoError(t, err)
+	require.Equal(t, AgentVisualPlanRole, fake.request.GetRole())
+	require.Equal(t, []string{"text", "accessibility", "image"}, evidence.InputModalities)
+	require.NotEmpty(t, evidence.FrameDigest)
+	require.Len(t, fake.request.GetAttachments(), 1)
+	attachment := fake.request.GetAttachments()[0]
+	require.Equal(t, sharedv1.Modality_MODALITY_IMAGE, attachment.GetModality())
+	require.Equal(t, "image/png", attachment.GetMediaType())
+	require.EqualValues(t, 12, attachment.GetWidth())
+	require.EqualValues(t, 8, attachment.GetHeight())
+	require.Equal(t, frame, attachment.GetInlineBytes())
+	require.NotContains(t, fake.request.GetTurns()[0].GetText(), string(frame))
+	require.Contains(t, fake.request.GetTurns()[0].GetText(), "frame_digest")
+	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, fake.request.GetProfile())
+}
+
+func TestGatewayPlannerRejectsInvalidOrUnboundFrame(t *testing.T) {
+	for _, world := range []AgentWorld{
+		{Goal: "inspect", FrameAvailable: true},
+		{Goal: "inspect", FrameBytes: []byte("orphan")},
+		{Goal: "inspect", FrameAvailable: true, FrameMediaType: "image/png", FrameWidth: 1, FrameHeight: 1, FrameBytes: []byte("x"), FrameDigest: "wrong"},
+		{Goal: "inspect", FrameAvailable: true, FrameMediaType: "image/png", FrameWidth: maxAgentFrameDimension + 1, FrameHeight: 1, FrameBytes: []byte("x")},
+		{Goal: "inspect", FrameAvailable: true, FrameMediaType: "image/png", FrameWidth: 1, FrameHeight: maxAgentFrameDimension + 1, FrameBytes: []byte("x")},
+	} {
+		_, err := NewGatewayPlanner(&fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":true}`}}).Plan(context.Background(), world)
+		require.Error(t, err)
+	}
 }
 
 func TestGatewayPlannerReturnsGatewayUsageWithoutInventingMissingMetrics(t *testing.T) {

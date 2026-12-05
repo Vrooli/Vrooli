@@ -773,7 +773,7 @@ func (r *TranscriptIndexRepository) MergeTranscriptCopy(ctx context.Context, exp
 		return expected, false, err
 	}
 	if remaining == 0 && formerImported == 1 {
-		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET current_run_id = NULL WHERE current_run_id = ?`, former); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET current_run_id = NULL, updated_at = ? WHERE current_run_id = ?`, SQLiteTime(time.Now()), former); err != nil {
 			return expected, false, wrapDBError("retire_merged_run", "Run", former, err)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM runs WHERE id = ?`, former); err != nil {

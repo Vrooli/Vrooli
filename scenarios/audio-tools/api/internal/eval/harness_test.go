@@ -182,6 +182,60 @@ func TestEvalClip_ScoresOnlyHumanReviewedTimedReferences(t *testing.T) {
 	require.Equal(t, "timed_reference_not_human_reviewed", got.TimestampDriftSkipReason)
 }
 
+func TestEvalClipScoresSpeakerAttributionFromOverlappingTurns(t *testing.T) {
+	session := func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+		for range chunks {
+		}
+		words := []sttchain.TimedWord{{Word: "hello", Start: 0, End: .6}, {Word: "world", Start: .4, End: 1}}
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: "hello world", Words: words}}
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "hello world"}}
+		close(events)
+		return nil
+	}
+	clip := Clip{
+		ID: "overlap", PCM: testaudio.SilenceSamplesAtRate(testaudio.SampleRateHz, 1200), SampleRate: testaudio.SampleRateHz,
+		Reference: "hello world", TimedReference: []TimedWord{{Word: "hello", Start: 0, End: .6, SpeakerID: "alice"}, {Word: "world", Start: .4, End: 1, SpeakerID: "bob"}},
+		TimingProvenance:       &TimingReferenceProvenance{Status: "human_reviewed", SourceReference: "meeting:1", Reviewer: "reviewer", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"},
+		AttributionReviewValid: true,
+		DiarizationAttempted:   true, DiarizationTurns: []DiarizationTurn{{SpeakerID: "speaker_1", Start: 0, End: .7}, {SpeakerID: "speaker_2", Start: .3, End: 1}},
+	}
+
+	got := EvalClip(context.Background(), clip, nil, ReplayOptions{}, session)
+	require.NotNil(t, got.WordDiarization)
+	require.Zero(t, got.WordDiarization.ErrorRate)
+	require.Empty(t, got.DiarizationSkipReason)
+	report := aggregateStrategy("batch", "fixture", []ClipResult{got})
+	require.Equal(t, 2, report.DiarizationReferenceWords)
+	require.Zero(t, report.DiarizationErrors)
+	require.Zero(t, report.WordDiarizationErrorRate)
+}
+
+func TestEvalClipDoesNotTreatImporterTimingClaimAsAttributionReceipt(t *testing.T) {
+	session := func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+		for range chunks {
+		}
+		words := []sttchain.TimedWord{{Word: "hello", Start: 0, End: .5}}
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: "hello", Words: words}}
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "hello"}}
+		close(events)
+		return nil
+	}
+	clip := Clip{
+		ID: "claimed-only", PCM: testaudio.SilenceSamplesAtRate(testaudio.SampleRateHz, 1000), SampleRate: testaudio.SampleRateHz,
+		Reference: "hello", TimedReference: []TimedWord{{Word: "hello", Start: 0, End: .5, SpeakerID: "alice"}},
+		TimingProvenance:     &TimingReferenceProvenance{Status: "human_reviewed", SourceReference: "importer-claim", Reviewer: "claimed", ReviewMethod: "claimed", ReviewedAt: "2026-11-20T12:00:00Z"},
+		DiarizationAttempted: true,
+	}
+	got := EvalClip(context.Background(), clip, nil, ReplayOptions{}, session)
+	require.Nil(t, got.WordDiarization)
+	require.Equal(t, "speaker_reference_review_absent", got.DiarizationSkipReason)
+
+	clip.AttributionReviewSkipReason = "speaker_reference_review_stale"
+	got = EvalClip(context.Background(), clip, nil, ReplayOptions{}, session)
+	require.Nil(t, got.WordDiarization)
+	require.Equal(t, "speaker_reference_review_stale", got.DiarizationSkipReason)
+}
+
 func TestEvalClip_SkipsDriftWhenHypothesisTimingExceedsAudio(t *testing.T) {
 	session := func(_ context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
 		for range chunks {

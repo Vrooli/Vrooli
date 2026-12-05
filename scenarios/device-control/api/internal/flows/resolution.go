@@ -147,6 +147,7 @@ func (g *Gateway) Run(ctx context.Context, req *connect.Request[inferencev1.RunR
 	if err != nil {
 		return nil, &UnavailableError{Reason: "ai_gateway_unreachable"}
 	}
+	applyInferenceRouting(ctx, req)
 	client := inferenceconnect.NewInferenceServiceClient(g.HTTPClient, baseURL)
 	return client.Run(ctx, req)
 }
@@ -159,6 +160,7 @@ func (g *Gateway) Decide(ctx context.Context, req *connect.Request[inferencev1.D
 	if err != nil {
 		return nil, &UnavailableError{Reason: "ai_gateway_unreachable"}
 	}
+	applyInferenceRouting(ctx, req)
 	client := inferenceconnect.NewInferenceServiceClient(g.HTTPClient, baseURL)
 	return client.Decide(ctx, req)
 }
@@ -220,6 +222,13 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Result, error) {
 	if err := validateFrame(req.Frame); err != nil {
 		return Result{}, err
 	}
+	originalWidth, originalHeight := req.Frame.OriginalWidth, req.Frame.OriginalHeight
+	prepared, err := PrepareFrame(req.Frame.Bytes, req.Frame.MediaType, defaultMaxDimension)
+	if err != nil {
+		return Result{}, err
+	}
+	prepared.OriginalWidth, prepared.OriginalHeight = originalWidth, originalHeight
+	req.Frame = prepared
 	threshold := req.ConfidenceThreshold
 	if threshold == 0 {
 		threshold = defaultConfidenceThreshold

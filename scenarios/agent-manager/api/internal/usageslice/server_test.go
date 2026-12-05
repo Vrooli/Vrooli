@@ -17,7 +17,7 @@ func TestUsageSliceServesRealOwnerFeedAndRebuilds(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "quota-samples.ndjson")
 	now := time.Now().UTC()
 	sample := fmt.Sprintf(`{"observed_at":%q,"session_id":"isolated","five_hour":{"used_percentage":23,"resets_at":%d}}`+"\n", now.Format(time.RFC3339Nano), now.Add(time.Hour).Unix())
-	if err := os.WriteFile(path, []byte(sample), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(sample), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -65,7 +65,7 @@ func TestUsageSliceRefreshesFeedAndRejectsConflictingAccounts(t *testing.T) {
 	now := time.Now().UTC()
 	appendSample := func(session string, percent float64, reset time.Time) {
 		t.Helper()
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
 		}

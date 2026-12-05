@@ -1,10 +1,11 @@
 package rolepolicy
 
 import (
-	"agent-manager/internal/domain"
 	"context"
 	"strings"
 	"testing"
+
+	"agent-manager/internal/domain"
 )
 
 func TestResourceDeliveryEffortEvidenceStrictAndRetained(t *testing.T) {

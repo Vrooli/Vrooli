@@ -293,6 +293,37 @@ func TestQwenVoiceCloneCandidateUsesDocumentedVRAMEstimate(t *testing.T) {
 	}
 }
 
+func TestSpeakerVerificationModelRevisionMatchesResourcePin(t *testing.T) {
+	model, ok := Default().ByID("sherpa-onnx-speaker-embedding")
+	if !ok {
+		t.Fatal("speaker verification model record is missing")
+	}
+	const manifestPath = "../../../../../resources/speaker-verification/resource.json"
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", manifestPath, err)
+	}
+	var manifest struct {
+		ManagedService struct {
+			Environment map[string]string `json:"environment"`
+		} `json:"managed_service"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatalf("parse %s: %v", manifestPath, err)
+	}
+	const revision = "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286"
+	const extractionRevision = "3a2826343a10e2d2e8a75f79aeab5ff3a2473531"
+	if got := manifest.ManagedService.Environment["SPEAKER_VERIFICATION_MODEL_REVISION"]; got != revision {
+		t.Fatalf("resource ECAPA revision = %q, want %q", got, revision)
+	}
+	if got := manifest.ManagedService.Environment["SPEAKER_EXTRACTION_MODEL_REVISION"]; got != extractionRevision {
+		t.Fatalf("resource SepFormer revision = %q, want %q", got, extractionRevision)
+	}
+	if !strings.Contains(model.Source.URL, "/tree/"+revision) {
+		t.Fatalf("model source %q does not name the pinned ECAPA revision %s", model.Source.URL, revision)
+	}
+}
+
 func loadResourceManifest(t *testing.T, slug string) resourceManifest {
 	t.Helper()
 	path := filepath.Join("..", "..", "..", "..", "..", "resources", slug, "resource.json")

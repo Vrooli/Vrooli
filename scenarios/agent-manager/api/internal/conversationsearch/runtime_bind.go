@@ -67,9 +67,11 @@ func (r *SemanticRuntime) bind(ctx context.Context, reason string) error {
 			} else if !completeGenerationRecipe(activeRecord.Metadata) {
 				activeErr = errors.New("active conversation generation has incomplete embedding recipe metadata")
 			} else {
-				engine, tuning = engineFromGenerationRecipe(tuning, start.deps, activeRecord.Metadata), tuningForGenerationRecipe(tuning, activeRecord.Metadata)
-				engineErr = nil
-				r.noteRecipeDrift(activeRecord.Metadata, resolvedPolicy, engine.Spec, tuning.EmbedTaskPrefix)
+				engine, engineErr = engineFromGenerationRecipe(tuning, start.deps, activeRecord.Metadata)
+				tuning = tuningForGenerationRecipe(tuning, activeRecord.Metadata)
+				if engineErr == nil {
+					r.noteRecipeDrift(activeRecord.Metadata, resolvedPolicy, engine.Spec, tuning.EmbedTaskPrefix)
+				}
 			}
 		} else if engineErr == nil {
 			// Existing active generations predate recipe identity columns. Their

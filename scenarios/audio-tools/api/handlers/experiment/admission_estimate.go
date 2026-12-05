@@ -5,6 +5,8 @@ package experiment
 import (
 	"context"
 	"fmt"
+	"math"
+	"strings"
 
 	"audio-tools/internal/protoint"
 	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
@@ -50,16 +52,21 @@ func (h *connectHandler) estimateRecipeSeconds(ctx context.Context, recipe *expe
 
 func estimateRecipeWorkSeconds(recipe *experimentv1.ExperimentRecipe, durationSeconds int32) int64 {
 	conditions := estimatedConditionCount(recipe)
+	vadThresholdVariants := estimatedVADThresholdVariantCount(recipe)
 	// Cells are independent provider/strategy/lane work units. Their
 	// repeat_count must contribute to admission cost; counting only the number
 	// of cells would let a repeated real-time recipe understate its duration.
 	var total int64
 	if cells := recipe.GetCells(); len(cells) > 0 {
 		for _, cell := range cells {
-			total += estimateCellWorkSeconds(cell, durationSeconds, conditions)
+			cellSeconds := estimateCellWorkSeconds(cell, durationSeconds, conditions)
+			if isVADBasedStrategy(cell.GetStrategy()) {
+				cellSeconds = saturatedMul(cellSeconds, vadThresholdVariants)
+			}
+			total = saturatedAdd(total, cellSeconds)
 		}
 	} else {
-		total = estimateLegacyRecipeWorkSeconds(recipe, durationSeconds, conditions)
+		total = estimateLegacyRecipeWorkSeconds(recipe, durationSeconds, conditions, vadThresholdVariants)
 	}
 	if total < 1 {
 		total = 1
@@ -67,32 +74,69 @@ func estimateRecipeWorkSeconds(recipe *experimentv1.ExperimentRecipe, durationSe
 	return total
 }
 
-func estimateCellWorkSeconds(cell *experimentv1.EvaluationCell, durationSeconds int32, conditions int) int64 {
+func estimateCellWorkSeconds(cell *experimentv1.EvaluationCell, durationSeconds int32, conditions int64) int64 {
 	repeats := cell.GetRepeatCount()
 	if repeats < 1 {
 		repeats = 1
 	}
 	if cell.GetReplayLane() != experimentv1.ReplayLane_REPLAY_LANE_REALTIME {
-		return int64(durationSeconds) * int64(repeats) * int64(conditions)
+		return saturatedMul(saturatedMul(int64(durationSeconds), int64(repeats)), conditions)
 	}
 	// Realtime cells reserve a separate unpaced quality pass before latency repeats.
 	qualitySeconds := int64(durationSeconds) / 4
 	if qualitySeconds < 1 {
 		qualitySeconds = 1
 	}
-	return (int64(durationSeconds)*int64(repeats) + qualitySeconds) * int64(conditions)
+	return saturatedMul(saturatedAdd(saturatedMul(int64(durationSeconds), int64(repeats)), qualitySeconds), conditions)
 }
 
-func estimateLegacyRecipeWorkSeconds(recipe *experimentv1.ExperimentRecipe, durationSeconds int32, conditions int) int64 {
-	strategies := len(recipe.GetStrategies())
-	if strategies == 0 {
-		strategies = 3
-	}
-	repeats := int(recipe.GetRealtimeRepeats()) + 1
+func estimateLegacyRecipeWorkSeconds(recipe *experimentv1.ExperimentRecipe, durationSeconds int32, conditions, vadThresholdVariants int64) int64 {
+	strategies := estimatedLegacyStrategyRuns(recipe, vadThresholdVariants)
+	repeats := int64(recipe.GetRealtimeRepeats()) + 1
 	if repeats < 1 {
 		repeats = 1
 	}
-	return int64(durationSeconds) * int64(strategies*repeats) * int64(conditions)
+	return saturatedMul(saturatedMul(saturatedMul(int64(durationSeconds), strategies), repeats), conditions)
+}
+
+func estimatedLegacyStrategyRuns(recipe *experimentv1.ExperimentRecipe, vadThresholdVariants int64) int64 {
+	if vadThresholdVariants < 1 {
+		vadThresholdVariants = 1
+	}
+	strategies := recipe.GetStrategies()
+	if len(strategies) == 0 {
+		// The default legacy matrix is batch, VAD, and overlap-agree.
+		return saturatedAdd(3, saturatedMul(2, vadThresholdVariants-1))
+	}
+	runs := int64(len(strategies))
+	extraVariants := vadThresholdVariants - 1
+	if extraVariants <= 0 {
+		return runs
+	}
+	var vadStrategies int64
+	for _, strategy := range strategies {
+		if strategy != nil && isVADBasedStrategy(strategy.GetKind()) {
+			vadStrategies = saturatedAdd(vadStrategies, 1)
+		}
+	}
+	return saturatedAdd(runs, saturatedMul(vadStrategies, extraVariants))
+}
+
+func estimatedVADThresholdVariantCount(recipe *experimentv1.ExperimentRecipe) int64 {
+	variants := int64(len(recipe.GetVadProbabilityThresholds()))
+	if variants < 1 {
+		return 1
+	}
+	return variants
+}
+
+func isVADBasedStrategy(strategy string) bool {
+	switch strings.ToLower(strings.TrimSpace(strategy)) {
+	case "vad_segment", "vad", "overlap_agree", "overlap":
+		return true
+	default:
+		return false
+	}
 }
 
 func experimentDurationLimitError(seconds int64) error {
@@ -122,17 +166,17 @@ func estimatedRecipeDurationSeconds(recipe *experimentv1.ExperimentRecipe) int32
 	return 0
 }
 
-func estimatedConditionCount(recipe *experimentv1.ExperimentRecipe) int {
-	count := 1
+func estimatedConditionCount(recipe *experimentv1.ExperimentRecipe) int64 {
+	count := int64(1)
 	if realized := len(recipe.GetRealizedAugmentationConditions()); realized > 0 {
-		count *= realized
+		count = saturatedMul(count, int64(realized))
 	} else {
-		count *= augmentationConditionCount(recipe.GetAugmentation())
+		count = saturatedMul(count, augmentationConditionCount(recipe.GetAugmentation()))
 	}
 	if realized := len(recipe.GetRealizedSpeakerConditions()); realized > 0 {
-		count *= realized
+		count = saturatedMul(count, int64(realized))
 	} else {
-		count *= speakerConditionCount(recipe.GetSpeaker())
+		count = saturatedMul(count, speakerConditionCount(recipe.GetSpeaker()))
 	}
 	if count < 1 {
 		return 1
@@ -140,29 +184,55 @@ func estimatedConditionCount(recipe *experimentv1.ExperimentRecipe) int {
 	return count
 }
 
-func augmentationConditionCount(augmentation *experimentv1.AugmentationRecipe) int {
+func augmentationConditionCount(augmentation *experimentv1.AugmentationRecipe) int64 {
 	if augmentation == nil {
 		return 1
 	}
-	noise := len(augmentation.GetNoiseTypes())
-	snr := len(augmentation.GetSnrDb())
-	voices := len(augmentation.GetCompetingVoiceIds())
-	count := 1
-	if noise > 0 {
-		count *= noise
+
+	// ApplyAugmentation always materializes clean clips. Gain-only, noise, and
+	// competing-voice variants are sibling condition groups; only each group's
+	// own dimensions form a product. Noise/SNR/gain crosses are opt-in.
+	count := int64(1)
+	gains := int64(len(augmentation.GetInputGainDb()))
+	count = saturatedAdd(count, gains)
+	noise := int64(len(augmentation.GetNoiseTypes()))
+	voices := int64(len(augmentation.GetCompetingVoiceIds()))
+	snr := int64(len(augmentation.GetSnrDb()))
+	if snr == 0 {
+		snr = 1 // ApplyAugmentation defaults to one 12 dB SNR condition.
 	}
-	if snr > 0 {
-		count *= snr
+	noiseConditions := saturatedMul(noise, snr)
+	count = saturatedAdd(count, noiseConditions)
+	if augmentation.GetCrossNoiseWithInputGain() {
+		count = saturatedAdd(count, saturatedMul(noiseConditions, gains))
 	}
-	if voices > 0 {
-		count *= voices
-	}
+	count = saturatedAdd(count, saturatedMul(voices, snr))
 	return count
 }
 
-func speakerConditionCount(speaker *experimentv1.SpeakerExperimentRecipe) int {
+func speakerConditionCount(speaker *experimentv1.SpeakerExperimentRecipe) int64 {
 	if speaker != nil && speaker.GetAblationEnabled() {
 		return 4
 	}
 	return 1
+}
+
+func saturatedAdd(a, b int64) int64 {
+	if a < 0 || b < 0 || a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
+}
+
+func saturatedMul(a, b int64) int64 {
+	if a < 0 || b < 0 {
+		return math.MaxInt64
+	}
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > math.MaxInt64/b {
+		return math.MaxInt64
+	}
+	return a * b
 }

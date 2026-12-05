@@ -2,6 +2,7 @@ package ingress
 
 import (
 	"context"
+	"errors"
 
 	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
@@ -10,8 +11,10 @@ import (
 // DefaultDenoiseFilter is the graph for canonical 16 kHz PCM. afftdn uses
 // two analysis hops of lookahead (2 × sample_rate / 80 = 400 samples). Padding at
 // EOF releases the delayed tail, and trimming the startup samples keeps
-// the result on the original audio timeline. The noise floor is fixed.
-const DefaultDenoiseFilter = "apad=pad_len=400,afftdn=nf=-25,atrim=start_sample=400"
+// the result on the original audio timeline. The deliberately low -70 dBFS
+// noise floor preserves attenuated speech better than the FFmpeg default;
+// denoising remains opt-in because it can still alter speech.
+const DefaultDenoiseFilter = "apad=pad_len=400,afftdn=nf=-70,atrim=start_sample=400"
 
 // FilterRunner is the substrate seam the DenoiseEnhancer drives: a per-session
 // canonical-PCM→canonical-PCM streaming filter. Production wires
@@ -94,6 +97,42 @@ func (d DenoiseEnhancer) Process(ctx context.Context, in <-chan sttchain.AudioCh
 		_ = dec.Close()
 	}
 	return out, cleanup, nil
+}
+
+// DenoisePCM applies the same ingress denoiser to one canonical-PCM file
+// request. It is intentionally separate from stream configuration: callers
+// must opt in on the request. The output must preserve byte/sample count so
+// transcript and diarization offsets remain on the source timeline.
+func DenoisePCM(ctx context.Context, runner FilterRunner, pcm []byte) ([]byte, error) {
+	if len(pcm)%audioformat.CanonicalBytesPerSample != 0 {
+		return nil, errors.New("denoise input ends inside a canonical PCM sample")
+	}
+	if len(pcm) == 0 {
+		return nil, errors.New("denoise input is empty")
+	}
+	in := make(chan sttchain.AudioChunk, 1)
+	in <- sttchain.AudioChunk{Audio: pcm}
+	close(in)
+	out, cleanup, err := (DenoiseEnhancer{Runner: runner}).Process(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	var result []byte
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case chunk, ok := <-out:
+			if !ok {
+				if len(result) != len(pcm) {
+					return nil, errors.New("denoiser changed canonical PCM sample count")
+				}
+				return result, nil
+			}
+			result = append(result, chunk.Audio...)
+		}
+	}
 }
 
 var (

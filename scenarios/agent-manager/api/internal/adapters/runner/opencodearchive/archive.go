@@ -215,8 +215,10 @@ func archiveSessionName(sessionID string) string {
 	return hex.EncodeToString(sum[:]) + ".jsonl"
 }
 
-const maxOpenCodeSnapshotBytes = int64(1 << 30)
-const maxOpenCodeCacheBytes = int64(8 << 30)
+const (
+	maxOpenCodeSnapshotBytes = int64(1 << 30)
+	maxOpenCodeCacheBytes    = int64(8 << 30)
+)
 
 func materializeOpenCodeSession(ctx context.Context, db *sql.DB, messageTable, partTable, sessionID, path string, limit int64) (int64, error) {
 	query := "SELECT m.id, m.data, p.data FROM " + messageTable + " AS m LEFT JOIN " + partTable + " AS p ON p.message_id = m.id AND p.session_id = m.session_id WHERE m.session_id = ? ORDER BY m.seq, m.id, p.ordinal"

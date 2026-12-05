@@ -126,6 +126,19 @@ type OverlapAgree struct {
 	// Logger records strategy diagnostics through the scenario logging seam.
 	// Nil uses logx.Std, preserving direct construction in focused tests.
 	Logger logx.Logger
+	// SpeechActivityURL optionally enables neural speech likelihood scoring.
+	// An empty or unavailable endpoint preserves energy-based boundary detection.
+	SpeechActivityURL string
+	// SpeechActivityThreshold overrides the neural cutoff for experiments.
+	SpeechActivityThreshold    float64
+	SpeechActivityThresholdSet bool
+}
+
+func (o *OverlapAgree) neuralThreshold() float64 {
+	if o != nil && o.SpeechActivityThresholdSet {
+		return o.SpeechActivityThreshold
+	}
+	return speechActivityThreshold
 }
 
 // Kind reports the strategy kind for selector enforcement.

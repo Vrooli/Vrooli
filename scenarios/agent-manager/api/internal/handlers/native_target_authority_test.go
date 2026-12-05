@@ -29,6 +29,7 @@ func (f *nativeTargetHandlerFixture) AuthorizeNativeTargetShare(_ context.Contex
 	f.selection = selection
 	return f.decision, nil
 }
+
 func (f *nativeTargetHandlerFixture) VerifyNativeTargetGrant(_ context.Context, kind, target, token, receipt string) (orchestration.NativeTargetAuthorization, error) {
 	f.verifications++
 	if kind != f.decision.Kind || target != f.decision.TargetID ||
@@ -37,6 +38,7 @@ func (f *nativeTargetHandlerFixture) VerifyNativeTargetGrant(_ context.Context, 
 	}
 	return f.decision, nil
 }
+
 func (f *nativeTargetHandlerFixture) NativeTargetGrantActive(_ context.Context, prior orchestration.NativeTargetAuthorization) (bool, error) {
 	if prior.Kind != f.decision.Kind || prior.TargetID != f.decision.TargetID || prior.RunID != f.decision.RunID ||
 		prior.OwnerKey != f.decision.OwnerKey || prior.GrantReceipt != f.decision.GrantReceipt || !prior.ExpiresAt.Equal(f.decision.ExpiresAt) {
@@ -56,8 +58,10 @@ func TestNativeTargetHandoffRoutesKeepDedicatedCredentialsSeparate(t *testing.T)
 	h := &Handler{svc: orchestration.HandlerServices{RunService: f}}
 	statusMux := http.NewServeMux()
 	h.RegisterDeviceTargetStatus(statusMux)
-	gateway := identity.Principal{Kind: identity.ActorService, Verified: true, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
-		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope}}
+	gateway := identity.Principal{
+		Kind: identity.ActorService, Verified: true, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
+		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope},
+	}
 	invoke := func(handler http.HandlerFunc, body any, principal identity.Principal, tokenHeader, receiptHeader string, mixed bool) *httptest.ResponseRecorder {
 		t.Helper()
 		payload, err := json.Marshal(body)
@@ -96,8 +100,10 @@ func TestNativeTargetHandoffRoutesKeepDedicatedCredentialsSeparate(t *testing.T)
 		}
 		return w
 	}
-	selection := browserTargetAuthorizationRequest{TargetID: browser, Native: true, OwnerSubject: "operator",
-		WebConsoleSessionID: "exact-session", ThreadID: "exact-thread", BrowserOrigin: f.decision.BrowserOrigin}
+	selection := browserTargetAuthorizationRequest{
+		TargetID: browser, Native: true, OwnerSubject: "operator",
+		WebConsoleSessionID: "exact-session", ThreadID: "exact-thread", BrowserOrigin: f.decision.BrowserOrigin,
+	}
 	for _, rejected := range []browserTargetAuthorizationRequest{
 		{TargetID: browser, Native: true, BrowserOrigin: "https://*.example.test"},
 		{TargetID: browser, Native: true, BrowserOrigin: "https://example.test/path"},
@@ -124,8 +130,10 @@ func TestNativeTargetHandoffRoutesKeepDedicatedCredentialsSeparate(t *testing.T)
 		t.Fatalf("current browser credential refused: %d", response.Code)
 	}
 
-	statusBody := map[string]any{"target_id": browser, "run_id": f.decision.RunID, "owner_key": f.decision.OwnerKey,
-		"grant_receipt": f.decision.GrantReceipt, "expires_at": f.decision.ExpiresAt}
+	statusBody := map[string]any{
+		"target_id": browser, "run_id": f.decision.RunID, "owner_key": f.decision.OwnerKey,
+		"grant_receipt": f.decision.GrantReceipt, "expires_at": f.decision.ExpiresAt,
+	}
 	f.active = false
 	if response := invoke(h.NativeBrowserTargetStatus, statusBody, identity.Principal{}, "", "", false); response.Code != http.StatusOK ||
 		response.Body.String() != "{\"active\":false}\n" {
@@ -141,8 +149,10 @@ func TestNativeTargetHandoffRoutesKeepDedicatedCredentialsSeparate(t *testing.T)
 	if response := invoke(h.AuthorizeDeviceTarget, device, identity.Principal{}, cliutil.HeaderWorkspaceTargetCredential, deviceTargetGrantHeader, false); response.Code != http.StatusOK || f.verifications != 2 {
 		t.Fatalf("current device credential refused: %d", response.Code)
 	}
-	deviceStatus := orchestration.DeviceTargetAuthorization{TargetID: f.decision.TargetID, RunID: f.decision.RunID,
-		OwnerKey: f.decision.OwnerKey, GrantReceipt: f.decision.GrantReceipt, ExpiresAt: f.decision.ExpiresAt}
+	deviceStatus := orchestration.DeviceTargetAuthorization{
+		TargetID: f.decision.TargetID, RunID: f.decision.RunID,
+		OwnerKey: f.decision.OwnerKey, GrantReceipt: f.decision.GrantReceipt, ExpiresAt: f.decision.ExpiresAt,
+	}
 	if response := invoke(statusMux.ServeHTTP, deviceStatus, identity.Principal{}, "", "", false); response.Code != http.StatusOK ||
 		response.Body.String() != "{\"active\":false}\n" {
 		t.Fatalf("definitive device inactivity not projected: %d %s", response.Code, response.Body)

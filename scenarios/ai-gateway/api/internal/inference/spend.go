@@ -72,6 +72,24 @@ func validateGeometrySpendLimit(request ProviderRequest) error {
 	return validateRemoteGeometrySpendLimit(request)
 }
 
+// validateSpendLimit admits generic cost caps only when Gateway has installed
+// a verified Agent Manager own-key account reference in the invocation context.
+// The resource still verifies the signed provider spend authorization before
+// Gateway accepts the result.
+func validateSpendLimit(request ProviderRequest, governedOwnKey bool) error {
+	geometryRole := strings.HasPrefix(strings.TrimSpace(request.Role), "device.geometry.")
+	if geometryRole || request.SpendLimit == nil {
+		return validateGeometrySpendLimit(request)
+	}
+	limit := request.SpendLimit
+	if !governedOwnKey || limit.GetMaxCostMicros() <= 0 || limit.GetFundingRoute() != "byok" ||
+		!validOperationID(limit.GetOperationId()) || !validHexDigest(limit.GetInputFingerprint()) ||
+		limit.GetImageCount() != 0 || len(limit.GetReferenceSha256()) != 0 {
+		return fmt.Errorf("%w: generic spend caps require a run-bound BYOK policy and a valid operation binding", ErrUnavailable)
+	}
+	return nil
+}
+
 func validateRemoteGeometrySpendLimit(request ProviderRequest) error {
 	limit := request.SpendLimit
 	if !remoteGeometryLimitMatches(request, limit) {

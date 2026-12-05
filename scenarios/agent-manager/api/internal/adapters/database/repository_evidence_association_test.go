@@ -1,19 +1,21 @@
 package database
 
 import (
-	"agent-manager/internal/domain"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/jmoiron/sqlx"
-	"github.com/sirupsen/logrus"
-	"github.com/vrooli/api-core/eventbus"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+
+	"agent-manager/internal/domain"
+
+	"github.com/jmoiron/sqlx"
+	"github.com/sirupsen/logrus"
+	"github.com/vrooli/api-core/eventbus"
 )
 
 func associationFixture(t *testing.T) (*DB, *Repositories, EvidenceAssociationProposal) {
@@ -80,6 +82,7 @@ func TestEvidenceAssociationPersistenceReplayAndRevocation(t *testing.T) {
 		t.Fatal("receipt history changed")
 	}
 }
+
 func TestEvidenceAssociationManyToManyAndScope(t *testing.T) {
 	_, r, p := associationFixture(t)
 	o, _ := newTestAssociationOwner(t.Context(), r, allowAssociation)
@@ -105,6 +108,7 @@ func TestEvidenceAssociationManyToManyAndScope(t *testing.T) {
 		}
 	}
 }
+
 func TestEvidenceAssociationAuthorityAndRollback(t *testing.T) {
 	for _, action := range []string{"acknowledge", "select", "revoke"} {
 		t.Run(action, func(t *testing.T) {
@@ -155,6 +159,7 @@ func TestEvidenceAssociationAuthorityAndRollback(t *testing.T) {
 		})
 	}
 }
+
 func TestEvidenceAssociationCanonicalAndDisabled(t *testing.T) {
 	_, r, p := associationFixture(t)
 	raw, digest, err := p.canonical()
@@ -275,6 +280,7 @@ func TestEvidenceAssociationIndependentAuthorityAndTamper(t *testing.T) {
 		t.Fatal("tampered ack released")
 	}
 }
+
 func TestEvidenceAssociationConcurrentConflictingIDs(t *testing.T) {
 	db, r, p := associationFixture(t)
 	o, _ := newTestAssociationOwner(t.Context(), r, allowAssociation)
@@ -361,7 +367,7 @@ func TestEvidenceAssociationCrossOwnerFixture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = os.WriteFile(filepath.Join(dir, name), []byte(raw), 0600); err != nil {
+		if err = os.WriteFile(filepath.Join(dir, name), []byte(raw), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -369,10 +375,10 @@ func TestEvidenceAssociationCrossOwnerFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "terminal-canonical.pb"), canonical, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, "terminal-canonical.pb"), canonical, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "terminal-intent.json"), []byte(fixture.EventIntentJSON), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, "terminal-intent.json"), []byte(fixture.EventIntentJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -410,6 +416,7 @@ func (g *fixtureAssociationGate) WithAuthority(ctx context.Context, p EvidenceAs
 	defer g.mu.Unlock()
 	return fn(func() error { return g.check(ctx, p, action) })
 }
+
 func newTestAssociationOwner(ctx context.Context, r *Repositories, check func(context.Context, EvidenceAssociationProposal, string) error) (*EvidenceAssociationOwner, error) {
 	if check == nil {
 		return NewEvidenceAssociationOwner(ctx, r, nil)
@@ -442,6 +449,7 @@ func (g *revocableAssociationGate) WithAuthority(_ context.Context, _ EvidenceAs
 		return nil
 	})
 }
+
 func TestEvidenceAssociationSerializedAuthorityRevocation(t *testing.T) {
 	t.Run("revoked-before-gate", func(t *testing.T) {
 		db, r, p := associationFixture(t)
@@ -495,6 +503,7 @@ func TestEvidenceAssociationSerializedAuthorityRevocation(t *testing.T) {
 		}
 	})
 }
+
 func TestAssociationCanonicalJSONMatchesJavaScriptEscaping(t *testing.T) {
 	got, err := CanonicalAssociationJSON(map[string]any{"z": "<&>\\\"", "a": "https://executor.invalid/path?a=1&b=<tag>"})
 	if err != nil {

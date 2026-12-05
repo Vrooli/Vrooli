@@ -19,8 +19,10 @@ func TestQueuedRecoveryDispatchesExactCheckpointAfterExclusion(t *testing.T) {
 	repos, events, cleanup := testutil.SetupTestRepos(t)
 	t.Cleanup(cleanup)
 	now := time.Now().UTC()
-	task := &domain.Task{ID: uuid.New(), Title: "queued recovery", Description: "mutable task description",
-		ProjectRoot: t.TempDir(), Status: domain.TaskStatusQueued, CreatedAt: now, UpdatedAt: now}
+	task := &domain.Task{
+		ID: uuid.New(), Title: "queued recovery", Description: "mutable task description",
+		ProjectRoot: t.TempDir(), Status: domain.TaskStatusQueued, CreatedAt: now, UpdatedAt: now,
+	}
 	if err := repos.Tasks.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}

@@ -1,14 +1,15 @@
 package main
 
 import (
-	"github.com/vrooli/cli-core/cliutil"
-	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
-	"google.golang.org/protobuf/encoding/protojson"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/cli-core/cliutil"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // Exercise the actual CLI RunService and shared HTTP transport, with fixture

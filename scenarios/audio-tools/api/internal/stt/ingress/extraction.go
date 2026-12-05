@@ -6,20 +6,16 @@ import (
 	"audio-tools/internal/ai/sttchain"
 )
 
-// DefaultExtractionWindowBytes is ~800 ms of canonical PCM (16 kHz · mono · s16le
-// = 32_000 bytes/s) for steady-state extraction. Target-speaker separation
-// models operate on a window of audio, not a continuous frame stream, so the
-// enhancer buffers incoming PCM before each Extract call. The first window is
-// intentionally shorter to reduce startup latency; subsequent windows retain
-// the useful 800 ms separator context. Longer windows remain available to
-// callers through WindowBytes; true frame-level streaming extraction is an
-// explicit non-goal (see docs/reference/configuration.md).
-const DefaultExtractionWindowBytes = 16000 * 2 * 800 / 1000
-
-// DefaultInitialExtractionWindowBytes is ~500 ms of canonical PCM. It applies
-// only to the first extraction window of a stream; steady-state windows use
-// DefaultExtractionWindowBytes so extraction load and context remain bounded.
-const DefaultInitialExtractionWindowBytes = 16000 * 2 * 500 / 1000
+// DefaultExtractionWindowBytes is 1.5 s of canonical PCM (16 kHz · mono · s16le
+// = 32_000 bytes/s). The speaker-verification resource requires at least 1 s
+// of voiced audio to verify an extracted source. A shorter window is rejected
+// before extraction, while a window with less than 1 s of actual voiced audio
+// still cannot pass identity verification. The 500 ms margin accommodates
+// pauses without making every default window fail the resource's duration
+// guard. Target-speaker separation operates on windows, not continuous frames;
+// callers may choose a larger WindowBytes when they prioritize context over
+// latency (see docs/reference/configuration.md).
+const DefaultExtractionWindowBytes = 16000 * 2 * 1500 / 1000
 
 // TargetExtractor isolates the enrolled speaker's voice from a window of
 // canonical PCM (s16le / 16 kHz / mono) and returns cleaned canonical PCM of
@@ -88,7 +84,6 @@ func (e ExtractionEnhancer) Process(ctx context.Context, in <-chan sttchain.Audi
 	go func() {
 		defer close(out)
 		var buf []byte
-		firstWindow := true
 		for {
 			select {
 			case c, ok := <-in:
@@ -100,20 +95,15 @@ func (e ExtractionEnhancer) Process(ctx context.Context, in <-chan sttchain.Audi
 				}
 				buf = append(buf, c.Audio...)
 				for {
-					currentWindowBytes := windowBytes
-					if firstWindow && e.WindowBytes <= 0 {
-						currentWindowBytes = DefaultInitialExtractionWindowBytes
-					}
-					if len(buf) < currentWindowBytes {
+					if len(buf) < windowBytes {
 						break
 					}
-					window := make([]byte, currentWindowBytes)
-					copy(window, buf[:currentWindowBytes])
+					window := make([]byte, windowBytes)
+					copy(window, buf[:windowBytes])
 					if !emit(window) {
 						return
 					}
-					buf = buf[currentWindowBytes:]
-					firstWindow = false
+					buf = buf[windowBytes:]
 				}
 			case <-nctx.Done():
 				return

@@ -26,6 +26,7 @@ type ledgerFixture struct {
 func (f ledgerFixture) FactsInWindow(context.Context, time.Time, time.Time) ([]outcomeledger.RunFacts, error) {
 	return f.runs, nil
 }
+
 func (f ledgerFixture) BackfillCount(context.Context, time.Time, time.Time) (int64, error) {
 	return f.backfill, nil
 }

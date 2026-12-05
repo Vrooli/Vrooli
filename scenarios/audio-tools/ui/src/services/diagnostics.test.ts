@@ -288,9 +288,10 @@ describe("transcribe", () => {
       providerId: "openai",
       modelId: "whisper-1",
       latencyMs: 99,
+      policyDetails: { speaker_diarization: "available", recording_speaker_attribution: "partial" },
     });
     const r = await transcribe(file());
-    expect(transcribeRpc).toHaveBeenCalledWith({ audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV }, { signal: expect.any(AbortSignal) }, mediaTransport);
+    expect(transcribeRpc).toHaveBeenCalledWith({ audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV, denoiseEnabled: false }, { signal: expect.any(AbortSignal) }, mediaTransport);
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.data.text).toBe("hello");
@@ -300,6 +301,9 @@ describe("transcribe", () => {
         modelId: "whisper-1",
         latencyMs: 99,
       });
+      expect(r.data.speakerAttributionAvailable).toBe(true);
+      expect(r.data.speakerAttributionPartial).toBe(true);
+      expect(r.data.speakerAttributionUnavailable).toBe(false);
     }
   });
 
@@ -309,7 +313,7 @@ describe("transcribe", () => {
     const operation = "00000000-0000-4000-8000-000000047505";
     await transcribe(source, new AbortController().signal, operation);
     expect(transcribeRpc).toHaveBeenCalledExactlyOnceWith(
-      { audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV },
+      { audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WAV, denoiseEnabled: false },
       { signal: expect.any(AbortSignal), headers: { "X-Audio-Processing-Destination": "vrooli", "X-Audio-Operation-ID": operation } },
       mediaTransport,
     );

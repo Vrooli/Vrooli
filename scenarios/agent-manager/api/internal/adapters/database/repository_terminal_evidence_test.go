@@ -1,20 +1,22 @@
 package database
 
 import (
-	"agent-manager/internal/domain"
-	"agent-manager/internal/runmodel"
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
-	"github.com/sirupsen/logrus"
-	"github.com/vrooli/api-core/eventbus"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"agent-manager/internal/domain"
+	"agent-manager/internal/runmodel"
+
+	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
+	"github.com/vrooli/api-core/eventbus"
 )
 
 func evidenceSelection(t *testing.T, r *Repositories, run *domain.Run) TerminalEvidenceSelector {
@@ -72,6 +74,7 @@ func TestTerminalEvidenceExactMinimizedSelection(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalEvidenceDisabled(t *testing.T) {
 	db := setupTestDB(t)
 	if _, err := NewTerminalEvidenceReader(receiptRepos(t, db), nil); err == nil {
@@ -81,6 +84,7 @@ func TestTerminalEvidenceDisabled(t *testing.T) {
 		t.Fatal("production reader enabled")
 	}
 }
+
 func TestTerminalEvidenceScopeJoinAndRevocation(t *testing.T) {
 	db := setupTestDB(t)
 	r := receiptRepos(t, db)
@@ -141,6 +145,7 @@ func TestTerminalEvidenceScopeJoinAndRevocation(t *testing.T) {
 		})
 	}
 }
+
 func TestTerminalEvidenceMissingReceiptOrAck(t *testing.T) {
 	db := setupTestDB(t)
 	r := receiptRepos(t, db)
@@ -158,6 +163,7 @@ func TestTerminalEvidenceMissingReceiptOrAck(t *testing.T) {
 		t.Fatal("missing receipt qualified")
 	}
 }
+
 func TestTerminalEvidenceCrossOwnerFixture(t *testing.T) {
 	dir := os.Getenv("VROOLI_TERMINAL_OUTBOX_FIXTURE_DIR")
 	if dir == "" {
@@ -192,10 +198,11 @@ func TestTerminalEvidenceCrossOwnerFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "selected-terminal-evidence.json"), raw, 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, "selected-terminal-evidence.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
+
 func TestTerminalEvidenceCorruptSourceBinding(t *testing.T) {
 	db := setupTestDB(t)
 	r := receiptRepos(t, db)

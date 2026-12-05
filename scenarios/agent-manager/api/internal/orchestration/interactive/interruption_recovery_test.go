@@ -768,6 +768,7 @@ func (r *recoveryReceiptFake) CheckContinuation(ctx context.Context, key string)
 	copy := *r.record
 	return &copy, nil
 }
+
 func (r *recoveryReceiptFake) ReserveContinuation(ctx context.Context, key string, id uuid.UUID, hash []byte, ttl time.Duration) (*domain.IdempotencyRecord, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -779,12 +780,14 @@ func (r *recoveryReceiptFake) ReserveContinuation(ctx context.Context, key strin
 	copy := *r.record
 	return &copy, true, nil
 }
+
 func (r *recoveryReceiptFake) CompleteContinuation(ctx context.Context, key string, id uuid.UUID, hash []byte) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.record.Status = domain.IdempotencyStatusComplete
 	return nil
 }
+
 func (r *recoveryReceiptFake) FailContinuation(ctx context.Context, key string, id uuid.UUID, hash []byte) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -806,6 +809,7 @@ func TestDelayedNativeRecoveryUsesAuthoritativeGoalState(t *testing.T) {
 		})
 	}
 }
+
 func TestDelayedNativePromptAmbiguitySurvivesCoordinatorReconstruction(t *testing.T) {
 	for _, outcome := range []string{"lost_ack", "verified", "pre_effect_refused"} {
 		t.Run(outcome, func(t *testing.T) {

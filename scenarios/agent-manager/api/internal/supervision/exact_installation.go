@@ -19,6 +19,7 @@ import (
 func NewInstalledExactVerifier(r *Repository) *ExactVerifier {
 	return &ExactVerifier{repo: r, now: time.Now, installed: true}
 }
+
 func (v *ExactVerifier) nativeInstallation(ctx context.Context, q exactQuery) (string, string, error) {
 	if !v.installed {
 		if !boundedExactText(v.instance, 160) {

@@ -11,6 +11,7 @@ const deleteClip = vi.fn();
 const getClipAudio = vi.fn();
 const reviewReference = vi.fn();
 const reviewReferenceGroup = vi.fn();
+const reviewAttribution = vi.fn();
 
 vi.mock("../../services/corpus", () => ({
   ClipSource: { UNSPECIFIED: 0, FREE_FORM: 1, SCRIPTED: 2 },
@@ -19,6 +20,7 @@ vi.mock("../../services/corpus", () => ({
   getClipAudio: (id: string) => getClipAudio(id),
   reviewReference: (args: unknown) => reviewReference(args),
   reviewReferenceGroup: (args: unknown) => reviewReferenceGroup(args),
+  reviewAttribution: (args: unknown) => reviewAttribution(args),
 }));
 
 const pushToast = vi.fn();
@@ -39,6 +41,7 @@ beforeEach(() => {
   getClipAudio.mockResolvedValue({ audio: new Uint8Array([0, 0, 255, 127]), clip: null });
   reviewReference.mockResolvedValue(undefined);
   reviewReferenceGroup.mockResolvedValue({ clips: [], affectedCount: 3 });
+  reviewAttribution.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -110,6 +113,27 @@ describe("CorpusListView", () => {
     reviewReference.mockRejectedValueOnce(new Error("aborted: stale reference digest"));
     await user.click(submit);
     expect(await screen.findByText(strings.dictationStudio.staleReviewError)).toBeInTheDocument();
+  });
+
+  it("reviews exact speaker labels only after listening and sends the server supplied digest", async () => {
+    listClips.mockResolvedValue([{ ...CLIPS[0], timedReference: {
+      wordsSha256: "a".repeat(64), words: [
+        { word: "first", startSeconds: 0.1, endSeconds: 0.4, speakerId: "speaker-a" },
+        { word: "clip", startSeconds: 0.3, endSeconds: 0.6, speakerId: "speaker-b" },
+      ],
+    } }]);
+    const user = userEvent.setup();
+    renderWithProviders(<CorpusListView />);
+    await user.click((await screen.findAllByRole("button", { name: strings.dictationStudio.reviewButton }))[0]!);
+    const submit = screen.getByRole("button", { name: strings.dictationStudio.submitAttributionReview });
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByLabelText(strings.dictationStudio.reviewerLabel), "human-1");
+    fireEvent.ended(await screen.findByTestId(selectors.dictationStudio.reviewAudio));
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    await waitFor(() => expect(reviewAttribution).toHaveBeenCalledWith({
+      id: "c1", expectedTimedReferenceSha256: "a".repeat(64), protocol: "listen-and-correct-speaker-labels-v1",
+    }));
   });
 
   it("previews the exact source group and requires full playback of every variant", async () => {

@@ -94,3 +94,15 @@ func WAVFromPCM16Mono(pcm []byte, sampleRate uint32) []byte {
 	out = binary.LittleEndian.AppendUint32(out, dataLen)
 	return append(out, pcm...)
 }
+
+// WAVHeaderForCanonicalPCM builds the fixed-size PCM WAV prefix for a
+// canonical s16le/16 kHz/mono payload that will be streamed separately.
+func WAVHeaderForCanonicalPCM(dataBytes int64) ([]byte, error) {
+	if dataBytes < 0 || dataBytes%int64(CanonicalBytesPerSample) != 0 || dataBytes > int64(^uint32(0))-36 {
+		return nil, fmt.Errorf("audio-tools/audioformat: invalid canonical WAV payload size %d", dataBytes)
+	}
+	header := WAVFromPCM16Mono(nil, CanonicalSampleRate)
+	binary.LittleEndian.PutUint32(header[4:8], uint32(36+dataBytes))
+	binary.LittleEndian.PutUint32(header[40:44], uint32(dataBytes))
+	return header, nil
+}

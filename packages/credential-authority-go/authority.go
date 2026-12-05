@@ -136,6 +136,12 @@ func (a *Authority) Delete(identity Identity, field string) error {
 	return a.inner.Delete(identity, field)
 }
 
+// DeleteExpected prevents cleanup from removing a credential rotated after
+// the caller recorded its version.
+func (a *Authority) DeleteExpected(identity Identity, field, version string) error {
+	return a.inner.DeleteExpected(identity, field, version)
+}
+
 func (a *Authority) Status(identity Identity, field string) Status {
 	return a.inner.Status(identity, field)
 }

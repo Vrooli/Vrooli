@@ -324,6 +324,38 @@ func TestRecoveryReusesPersistedDispatchIntentExactlyOnce(t *testing.T) { // [RE
 	}
 }
 
+type runnerRefusal struct{ ChildLauncher }
+
+func (runnerRefusal) StartFresh(context.Context, ChildRequest) (ChildState, error) {
+	return ChildState{}, domain.NewValidationErrorWithCode("toolRestrictionPolicy", "selected runner cannot enforce deniedTools", domain.ErrCodePolicyRunner)
+}
+
+func TestRunPolicyRefusalSettlesPendingAttempt(t *testing.T) {
+	definition := baseDefinition()
+	definition.EntryNode = "write"
+	definition.Nodes = []domain.WorkflowNode{
+		{ID: "write", Kind: domain.WorkflowNodeRun, Run: &domain.WorkflowRunNode{RoleRef: "code.cheap", PromptTemplate: "write"}},
+		{ID: "done", Kind: domain.WorkflowNodeEnd, End: &domain.WorkflowEndNode{Status: "succeeded"}},
+	}
+	definition.Edges = []domain.WorkflowEdge{{From: "write", To: "done"}}
+	engine, store, children := testEngine(t, definition)
+	engine.Children = runnerRefusal{children}
+	ctx := context.Background()
+	x, err := engine.Start(ctx, revision(definition), json.RawMessage(`{}`), "policy-refusal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustAdvance(t, engine, x.ID)
+	final := mustAdvance(t, engine, x.ID)
+	if final.Status != domain.WorkflowExecutionFailed || final.TerminalReason.Code != string(domain.ErrCodePolicyRunner) || final.TerminalReason.Retryable {
+		t.Fatalf("execution=%+v", final)
+	}
+	attempts, err := store.ListAttempts(ctx, x.ID)
+	if err != nil || len(attempts) != 1 || attempts[0].Status != domain.WorkflowAttemptFailed || attempts[0].RunID != nil {
+		t.Fatalf("attempts=%+v err=%v", attempts, err)
+	}
+}
+
 func TestExecutionBudgetExhaustionPersistsCompletedAttempt(t *testing.T) {
 	definition := baseDefinition()
 	definition.Budgets.MaxTokens = 1

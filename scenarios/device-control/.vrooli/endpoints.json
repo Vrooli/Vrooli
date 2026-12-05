@@ -435,6 +435,58 @@
       }
     },
     {
+      "id": "devices_controller_hold",
+      "path": "/api/v1/devices/{id}/controller/hold",
+      "method": "POST",
+      "summary": "Hold a complete button/axis state for a bounded interval under an exclusive lease, then release to neutral",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_controller_clear",
+      "path": "/api/v1/devices/{id}/controller/clear",
+      "method": "POST",
+      "summary": "Release all stateful controller buttons and axes under the current exclusive lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "devices_screen",
       "path": "/api/v1/devices/{id}/screen",
       "method": "POST",
@@ -465,6 +517,58 @@
       "path": "/api/v1/devices/{id}/capture",
       "method": "POST",
       "summary": "Capture a still or bounded recording through the flow owner",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_tv_hardware",
+      "path": "/api/v1/devices/{id}/tv-hardware",
+      "method": "GET",
+      "summary": "Read source-attributed Android TV input, CEC, firmware and capture-path facts",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "devices_tv_input_select",
+      "path": "/api/v1/devices/{id}/tv-input/select",
+      "method": "POST",
+      "summary": "Select one freshly enumerated TV input under a lease and verify current-input readback",
       "description": "",
       "category": "devices",
       "rest_exception": {
@@ -673,6 +777,84 @@
       "path": "/api/v1/devices/{id}/webview/attach",
       "method": "POST",
       "summary": "Attach to an application WebView under a device lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_detach",
+      "path": "/api/v1/devices/{id}/webview/detach",
+      "method": "POST",
+      "summary": "Release a local forward created by an owned WebView attachment",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_recoveries",
+      "path": "/api/v1/devices/{id}/webview/recoveries",
+      "method": "POST",
+      "summary": "List attachment cleanup handles using the original active lease token",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "webview_recoveries_forget",
+      "path": "/api/v1/devices/{id}/webview/recoveries/forget",
+      "method": "POST",
+      "summary": "Forget an ownership-conflict journal without touching its forward",
       "description": "",
       "category": "devices",
       "rest_exception": {
@@ -1918,7 +2100,7 @@
       "id": "device_target_input",
       "path": "/api/v1/device/targets/{id}/input",
       "method": "POST",
-      "summary": "Send an Android tap, swipe, Back or Home under the current human lease",
+      "summary": "Send a screen gesture or controller action under the current human lease",
       "description": "",
       "category": "devices",
       "rest_exception": {
@@ -2123,6 +2305,14 @@
       "summary": "Unlock a device",
       "description": "",
       "category": "auth"
+    },
+    {
+      "id": "agents_rpc_start",
+      "path": "/vrooli.device_control.v1.agents.AgentService/StartAgent",
+      "method": "POST",
+      "summary": "Start a bounded owner-controlled device agent run",
+      "description": "",
+      "category": "agents"
     },
     {
       "id": "device_rpc_list",

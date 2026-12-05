@@ -547,6 +547,55 @@ hashed form and binds it to the exact audio, corrected transcript, and corpus
 provenance. The review is the reviewer's accountable assertion about that
 listening session.
 
+The owner gate applies the recipe to distinct clean source prompts: at least
+60 clean prompts and 3,000 clean reference words, with at least 20 prompts in
+each accent group and condition, two distinct speakers and 500 clean reference
+words in each accent group, and exactly one paired 20 dB and one paired 10 dB
+variant for every clean source. The transcript-free `corpus-quality-subgroups-v3`
+receipt requires at least 3,000 words in each aggregate condition metric and
+500 words in each accent/condition metric. Missing or duplicate pairs, small
+accent cohorts, and older receipt schemas cannot qualify.
+
+The experiment recipe also supports diagnostic `input_gain_db` conditions and
+an opt-in gain-after-noise crossing capped at 16 noise/SNR/gain combinations.
+That crossing scales speech and generated ambient noise together, preserving
+SNR; it does not simulate microphone self-noise, microphone frequency response,
+or whispered articulation. These exploratory rows do not replace the owner
+gate's paired corpus cohorts or qualify acceptance.
+
+### Candidate stress-condition sources
+
+The release gate above does not cover the operator's difficult conditions.
+Keep the following as separate, explicitly reported cohorts; they must not be
+collapsed into the synthetic-SNR lane or counted toward its minimums. This is
+source selection, not qualification evidence. The small Hey Lemon fan/whisper
+subset is imported as `hey-lemon-dictation-stress-v1` for diagnostics, and a
+separate CHiME-3 public-background mixture revision is imported for stress
+screens; neither contributes to qualification or to `voice-pilot-en-v1`.
+Audio Tools uses the Hey Lemon source-reviewed references, which total 1,051
+fan-on and 1,267 whispered words; this differs slightly from the raw TSV's
+1,039 and 1,264 scripted-word counts. Stress-source audio has not received
+Audio Tools owner review.
+
+| Condition | Candidate source and intended use | Limit and intake rule |
+| --- | --- | --- |
+| Multiple speakers and overlap | AMI Meeting Corpus: English meetings with manual per-speaker transcripts and synchronized headset, lapel, and microphone-array audio. The University of Edinburgh's [official download page](https://groups.inf.ed.ac.uk/ami/download/) currently publishes the signals and transcripts under CC BY 4.0. | Use the official AMI page as authority: an older [OpenSLR mirror](https://www.openslr.org/16/) still advertises a noncommercial license. AMI word timings are forced-aligned, not human-reviewed timing ground truth. Its meetings do not represent running or public street noise. |
+| Distant, reverberant, noisy capture | VOiCES: LibriSpeech prompts played in furnished rooms with background noise and multiple microphones; [SRI describes the release](https://www.sri.com/press/story/voices-sri-and-iqt-labs-collaborate-on-advancing-speech-research-for-far-field-application/) as CC BY 4.0, including commercial use. | Playback-based speech is useful for channel/noise comparisons but does not represent spontaneous or overlapping conversation. Inspect and pin the exact subset, source terms, and component licenses before intake. |
+| Repeatable public-place noise | CHiME-3 continuous bus, cafe, pedestrian-area, and street-junction background recordings, released under CC BY 4.0 by the [challenge's noise page](https://www.chimechallenge.org/datasets/chime3noise). | Four one-channel noise files have been mixed with the reviewed Hey Lemon whispers at 10/20 dB SNR in a separate diagnostic revision. This exposed severe `afftdn` harm but does not establish foreground competing-speech or live public-place performance. Use only as a separately licensed noise component mixed with independently licensed, reviewed speech. The full CHiME-3 speech corpus has separate [LDC terms](https://catalog.ldc.upenn.edu/LDC2017S24) and is not covered by the background-audio license. See the V2 results in [PROGRESS.md](PROGRESS.md). |
+| Fan noise and whispered speech | The English sets in [Hey Lemon's Streaming Dictation ASR dataset](https://huggingface.co/datasets/hey-lemon/streaming-dictation-asr) are released under CC BY 4.0. The fan-on set has 17 clips/8.7 min; the whispered set has 16 clips/11.1 min. | Useful as a small diagnostic source, not a quality qualification cohort: one speaker, different messages per condition, and no running, competing speech, or poor-microphone coverage. Preserve the dataset revision and attribution. Imported source review does not create an Audio Tools owner review receipt; qualification still requires the CorpusService's authenticated review flow. |
+| Running and body/microphone motion | No commercially usable, reviewed English benchmark was established for speech recorded while running with movement/body noise at the microphone. | Treat this as uncovered. A future capture protocol must record movement condition, microphone placement, device, and consent; ordinary far-field or head-motion audio does not establish running performance. |
+| Poor microphone | VOiCES can probe distance, reverberation, and device/channel variation. | It does not establish microphone self-noise, clipping, frequency response, wind handling, or body-contact vibration. Those need separately measured, pinned capture conditions and reviewed references. |
+
+AMI and VOiCES are candidates for separate held-out, transcript-reviewed ASR
+cohorts. Speaker attribution also requires human-reviewed speaker labels at the
+word/turn level, including overlapping intervals, and a declared scoring policy
+before AMI can qualify diarization; the current lab score definition is in
+[speaker-diarization-evaluation.md](../reference/speaker-diarization-evaluation.md).
+Keep source audio and review artifacts under
+the corpus storage policy; record exact source revision, license URL, hashes,
+subset, conversion, transcript review, and cohort labels. Until those gates are
+implemented and populated, report these conditions as unqualified.
+
 `corpus import --reference-review-file` retains reviewer, protocol and
 RFC3339 `reviewed_at` as diagnostic metadata. Imported annotations, automated
 alignment and legacy rows without an owner-bound review stay ineligible for
@@ -669,7 +718,7 @@ finalization metrics with their limitations. It never converts replay timing to
 speech-to-visible-partial latency and never starts inference or a paid operation.
 Qualification evidence is a repeated response field and is consumed through
 Program Runtime's raw response projection; response metadata is not treated as
-the evidence list. The resolver scans up to 512 persisted rows, using a
+the evidence list. The resolver scans up to 1,024 persisted rows, using a
 sentinel above that bound rather than silently truncating history. This
 distinction is covered by the board regression.
 

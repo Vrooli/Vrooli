@@ -49,12 +49,14 @@ func IsKnownNoiseType(kind string) bool {
 // inputs. Noise is generated locally; competing voices are supplied as
 // canonical PCM by the caller so this package stays pure/testable.
 type AugmentationSpec struct {
-	Seed            int64
-	NoiseTypes      []string
-	SNRDB           []float64
-	CompetingVoices []string
-	CompetingText   string
-	SynthesizeVoice func(context.Context, string, string) ([]byte, error)
+	Seed                    int64
+	NoiseTypes              []string
+	SNRDB                   []float64
+	InputGainDB             []float64
+	CrossNoiseWithInputGain bool
+	CompetingVoices         []string
+	CompetingText           string
+	SynthesizeVoice         func(context.Context, string, string) ([]byte, error)
 }
 
 // Condition records one realized augmentation cell.
@@ -68,8 +70,7 @@ type Condition struct {
 }
 
 // ConditionGroup is the set of eval clips that belong to one augmentation
-// condition row. ID is "clean", "noise:<type>/<snr>db", or
-// "voice:<voice>/<snr>db".
+// condition row. IDs use clean, noise/SNR, gain, and voice condition paths.
 type ConditionGroup struct {
 	ID    string
 	Clips []inteval.Clip
@@ -96,6 +97,18 @@ func ApplyAugmentation(ctx context.Context, base []inteval.Clip, spec Augmentati
 
 	out := append([]inteval.Clip(nil), base...)
 	conditions := []Condition{{ID: "clean", Kind: "clean", Source: "none", Note: "unmodified input"}}
+	for _, gainDB := range spec.InputGainDB {
+		for _, clip := range base {
+			gained, clipped := ApplyGainDB(clip.PCM, gainDB)
+			id := fmt.Sprintf("%s/gain:%gdb", clip.ID, gainDB)
+			conditions = append(conditions, Condition{ID: id, Kind: "input_gain", Source: "microphone_level", Note: fmt.Sprintf("gain_db=%.2f clipped=%d", gainDB, clipped)})
+			aug := clip
+			aug.ID = id
+			aug.PCM = gained
+			out = append(out, aug)
+		}
+	}
+
 	for _, noiseType := range normalizeStrings(spec.NoiseTypes) {
 		for _, snr := range snrs {
 			for _, clip := range base {
@@ -115,6 +128,21 @@ func ApplyAugmentation(ctx context.Context, base []inteval.Clip, spec Augmentati
 				aug.ID = id
 				aug.PCM = mixed
 				out = append(out, aug)
+				if spec.CrossNoiseWithInputGain {
+					for _, gainDB := range spec.InputGainDB {
+						gained, gainClipped := ApplyGainDB(mixed, gainDB)
+						gainID := fmt.Sprintf("%s/input_gain:%gdb", id, gainDB)
+						gainCondition := Condition{
+							ID: gainID, Kind: "noise_input_gain", Source: noiseType, SNRDB: snr,
+							Note: fmt.Sprintf("input_gain_db=%.2f actual_snr_db=%.2f clipped=%d; gain follows noise mix and scales speech and noise together", gainDB, stats.ActualSNRDB, gainClipped),
+						}
+						conditions = append(conditions, gainCondition)
+						crossed := clip
+						crossed.ID = gainID
+						crossed.PCM = gained
+						out = append(out, crossed)
+					}
+				}
 			}
 		}
 	}
@@ -177,7 +205,7 @@ func GroupClipsByAugCondition(clips []inteval.Clip) []ConditionGroup {
 }
 
 func augmentationConditionID(clipID string) string {
-	for _, marker := range []string{"/noise:", "/voice:"} {
+	for _, marker := range []string{"/noise:", "/voice:", "/gain:"} {
 		if idx := strings.Index(clipID, marker); idx >= 0 {
 			return clipID[idx+1:]
 		}
@@ -186,7 +214,32 @@ func augmentationConditionID(clipID string) string {
 }
 
 func (s AugmentationSpec) enabled() bool {
-	return len(s.NoiseTypes) > 0 || len(s.CompetingVoices) > 0
+	return len(s.NoiseTypes) > 0 || len(s.InputGainDB) > 0 || len(s.CompetingVoices) > 0
+}
+
+// ApplyGainDB scales canonical little-endian signed PCM16 samples and reports
+// how many samples clipped. It keeps duration, sample rate, and channel layout
+// unchanged so experiments compare the same utterance and reference.
+func ApplyGainDB(pcm []byte, gainDB float64) ([]byte, int) {
+	out := append([]byte(nil), pcm...)
+	if math.IsNaN(gainDB) || math.IsInf(gainDB, 0) {
+		return out, 0
+	}
+	gain := math.Pow(10, gainDB/20)
+	clipped := 0
+	for i := 0; i+1 < len(out); i += 2 {
+		sample := int16(binary.LittleEndian.Uint16(out[i : i+2]))
+		scaled := math.Round(float64(sample) * gain)
+		if scaled > math.MaxInt16 {
+			scaled = math.MaxInt16
+			clipped++
+		} else if scaled < math.MinInt16 {
+			scaled = math.MinInt16
+			clipped++
+		}
+		binary.LittleEndian.PutUint16(out[i:i+2], uint16(int16(scaled)))
+	}
+	return out, clipped
 }
 
 // GenerateNoise creates a deterministic canonical PCM noise bed.

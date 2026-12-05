@@ -37,7 +37,7 @@ func TestRecordingCommandsUseAuthenticatedGeneratedRPCs(t *testing.T) {
 			case *sttv1.SubmitRecordingJobRequest:
 				if msg.GetRequestKey() != key || msg.GetLocalModelId() != "local-model" ||
 					string(msg.GetTranscription().GetAudio()) != "audio-fixture" || msg.GetTranscription().GetLanguage() != "en" ||
-					msg.GetTranscription().GetFormat() != commonv1.AudioFormat_AUDIO_FORMAT_FLAC {
+					msg.GetTranscription().GetFormat() != commonv1.AudioFormat_AUDIO_FORMAT_FLAC || !msg.GetTranscription().GetDiarizeSpeakers() || !msg.GetTranscription().GetDenoiseEnabled() {
 					return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unexpected submission"))
 				}
 				job.Status = sttv1.RecordingJobStatus_RECORDING_JOB_STATUS_QUEUED
@@ -86,7 +86,7 @@ func TestRecordingCommandsUseAuthenticatedGeneratedRPCs(t *testing.T) {
 		args    []string
 		want    string
 	}{
-		{"recording-submit", []string{"--file", file, "--request-key", key, "--format", "flac", "--language", "en", "--model", "local-model"}, "job-1  queued"},
+		{"recording-submit", []string{"--file", file, "--request-key", key, "--format", "flac", "--language", "en", "--model", "local-model", "--diarize-speakers", "--denoise-enabled"}, "job-1  queued"},
 		{"recording-get", []string{id}, "recording transcript"},
 		{"recording-list", nil, "job-1  running"},
 		{"recording-cancel", []string{id}, "job-1  canceled"},
@@ -112,6 +112,22 @@ func TestRecordingCommandsUseAuthenticatedGeneratedRPCs(t *testing.T) {
 	require.NoError(t, os.Truncate(file, maxStagedBytes+1))
 	_, err = cliapptest.RunCommand(t, find("recording-submit"), core, "--file", file, "--request-key", key)
 	require.ErrorContains(t, err, "256 MiB")
+}
+
+func TestRecordingTranscriptTextRendersOnlyCompleteDiarizedWordAlignment(t *testing.T) {
+	response := &sttv1.TranscribeResponse{
+		Text:          "Hello there.",
+		PolicyDetails: map[string]string{"speaker_diarization": "available"},
+		WordTimestamps: []*sttv1.WordTimestamp{
+			{Word: "Hello", SpeakerId: "speaker_1"},
+			{Word: " there.", SpeakerId: "speaker_2"},
+		},
+	}
+	require.Equal(t, "Speaker 1: Hello\nSpeaker 2: there.", recordingTranscriptText(response))
+	response.WordTimestamps = response.WordTimestamps[:1]
+	require.Equal(t, "Hello there.", recordingTranscriptText(response))
+	response.PolicyDetails["speaker_diarization"] = "unavailable"
+	require.Equal(t, "Hello there.", recordingTranscriptText(response))
 }
 
 func TestRecordingSubmitResumesChunkAndConsumedReceipt(t *testing.T) {

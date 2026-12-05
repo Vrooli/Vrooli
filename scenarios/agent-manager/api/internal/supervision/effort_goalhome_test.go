@@ -32,10 +32,12 @@ func (s *countingEffortSpend) WeightedRunTokens(context.Context, uuid.UUID) (flo
 	s.weighted++
 	return 1, true, nil
 }
+
 func (s *countingEffortSpend) RunTokens(context.Context, uuid.UUID) (int64, bool, error) {
 	s.runs++
 	return 1, true, nil
 }
+
 func (s *countingEffortSpend) TokenCapUsage(context.Context, uuid.UUID) (*float64, int64, string) {
 	s.caps++
 	return nil, 0, "report"

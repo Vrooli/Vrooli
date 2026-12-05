@@ -138,7 +138,7 @@ beforeEach(() => {
 
 function mockEngineConfig(initialEngineId: string) {
   let engineId = initialEngineId;
-  getVoiceStreamConfig.mockImplementation(() => Promise.resolve({ engineId, overlapMaxStallRejects: 3 }));
+  getVoiceStreamConfig.mockImplementation(() => Promise.resolve({ engineId, overlapMaxStallRejects: 3, denoiseEnabled: false }));
   setEngine.mockImplementation((next: string) => {
     engineId = next;
     return Promise.resolve();
@@ -146,6 +146,17 @@ function mockEngineConfig(initialEngineId: string) {
 }
 
 describe("StreamConfigPage engine picker", () => {
+  it("saves the streaming denoise setting with the configured value", async () => {
+    renderPage();
+
+    const toggle = await screen.findByTestId(selectors.streamConfig.denoiseEnabled);
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    await userEvent.click(screen.getByTestId(selectors.streamConfig.saveDenoise));
+
+    await waitFor(() => expect(updateVoiceStreamConfig).toHaveBeenCalledWith({ denoiseEnabled: true }));
+  });
+
   it("clears the persisted engine pin and shows when Automatic is selected", async () => {
     renderPage();
 

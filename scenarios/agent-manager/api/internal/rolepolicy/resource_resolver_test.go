@@ -241,7 +241,7 @@ func TestCommandExecutorUsesCanonicalSourceFromRetainedCWD(t *testing.T) {
 	retained := t.TempDir()
 	// This fixture is the selected executable, independent of canonical source.
 	command := filepath.Join(retained, "policy-fixture")
-	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf '%s' \"$PWD\"\n"), 0700); err != nil {
+	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf '%s' \"$PWD\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(retained)

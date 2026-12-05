@@ -54,6 +54,8 @@ export interface ClipMeta {
   lineageManifestSha256: string;
   createdAt: string;
   referenceReview: { reviewer: string; protocol: string; reviewedAt: string; referenceSha256: string; reviewGroupId: string } | null;
+  timedReference?: { words: Array<{ word: string; startSeconds: number; endSeconds: number; speakerId: string }>; wordsSha256: string } | null;
+  attributionReview?: { reviewer: string; protocol: string; reviewedAt: string; timedReferenceSha256: string } | null;
 }
 
 function decodeClip(c: Clip): ClipMeta {
@@ -75,6 +77,8 @@ function decodeClip(c: Clip): ClipMeta {
     lineageManifestSha256: c.lineageManifestSha256,
     createdAt: timestampToISO(c.createdAt),
     referenceReview: c.referenceReview ? { reviewer: c.referenceReview.reviewer, protocol: c.referenceReview.protocol, reviewedAt: c.referenceReview.reviewedAt, referenceSha256: c.referenceReview.referenceSha256, reviewGroupId: c.referenceReview.reviewGroupId } : null,
+    timedReference: c.timedReference ? { words: c.timedReference.words.map((word) => ({ word: word.word, startSeconds: word.startSeconds, endSeconds: word.endSeconds, speakerId: word.speakerId })), wordsSha256: c.timedReference.wordsSha256 } : null,
+    attributionReview: c.attributionReview ? { reviewer: c.attributionReview.reviewer, protocol: c.attributionReview.protocol, reviewedAt: c.attributionReview.reviewedAt, timedReferenceSha256: c.attributionReview.timedReferenceSha256 } : null,
   };
 }
 
@@ -135,6 +139,12 @@ export async function reviewReference(args: { id: string; expectedReferenceSha25
 export async function reviewReferenceGroup(args: { members: Array<{ id: string; expectedReferenceSha256: string }>; referenceText: string; reviewer: string; protocol: string }): Promise<{ clips: ClipMeta[]; affectedCount: number }> {
   const resp = await corpusClient.reviewReferenceGroup(args);
   return { clips: resp.clips.map(decodeClip), affectedCount: resp.affectedCount };
+}
+
+export async function reviewAttribution(args: { id: string; expectedTimedReferenceSha256: string; protocol: string }): Promise<ClipMeta> {
+  const resp = await corpusClient.reviewAttribution(args);
+  if (!resp.clip) throw new Error("review attribution response missing clip");
+  return decodeClip(resp.clip);
 }
 
 // =============================================================================

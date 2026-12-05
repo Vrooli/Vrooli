@@ -159,8 +159,10 @@ type idempotencyRepository struct {
 	log *logrus.Logger
 }
 
-var _ repository.IdempotencyRepository = (*idempotencyRepository)(nil)
-var _ repository.ContinuationIdempotencyRepository = (*idempotencyRepository)(nil)
+var (
+	_ repository.IdempotencyRepository             = (*idempotencyRepository)(nil)
+	_ repository.ContinuationIdempotencyRepository = (*idempotencyRepository)(nil)
+)
 
 // idempotencyRow is the database row representation for idempotency_records.
 type idempotencyRow struct {

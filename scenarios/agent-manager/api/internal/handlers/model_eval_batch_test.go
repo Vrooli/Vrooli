@@ -25,6 +25,7 @@ func (s *modelEvalNoReadSource) Select(context.Context, int) ([]model_eval.Sourc
 	s.selected++
 	return nil, nil
 }
+
 func (s *modelEvalNoReadSource) VerifyAndLoad(context.Context, model_eval.SourceRef) (model_eval.VerifiedCase, error) {
 	s.loaded++
 	return model_eval.VerifiedCase{}, nil

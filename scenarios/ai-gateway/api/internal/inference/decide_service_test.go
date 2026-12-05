@@ -86,6 +86,42 @@ func TestDecideBatchPreservesPrivacyProvenanceOnEnumFallback(t *testing.T) {
 	require.NotContains(t, generate, provenance, "privacy attribution must not enter model prompts")
 }
 
+func TestDecideRefusesVrooliCreditsWithoutDispatch(t *testing.T) {
+	world := newDecisionWorld()
+	service := serviceWorld(t, world, `"{\\"kind\\":\\"approval\\"}"`)
+	request := DecisionRequest{
+		PrivacyProvenance: "tests.explicit_internal_input",
+		Role:              decideRole, State: "Should this action proceed?", RootOperationID: "operation-credit-decide",
+		Questions: []*inferencev1.DecisionQuestion{choice("kind", "approval", "refuse")},
+	}
+	response := service.Decide(providers.WithSource(context.Background(), "vrooli-credits"), request)
+	require.Equal(t, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE, response.GetError().GetCode())
+	require.Empty(t, world.runner.Commands, "credit decisions must fail before route resolution or provider dispatch")
+	require.Zero(t, response.GetUsage().GetInputTokens())
+	require.Zero(t, response.GetUsage().GetOutputTokens())
+}
+
+func TestDecideBatchRefusesVrooliCreditsWithoutDispatch(t *testing.T) {
+	world := newDecisionWorld()
+	service := serviceWorld(t, world, `"{\\"kind\\":\\"approval\\"}"`)
+	template := DecisionRequest{
+		Role: decideRole, Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY,
+		Questions:         []*inferencev1.DecisionQuestion{choice("kind", "approval", "refuse")},
+		PrivacyProvenance: "tests.explicit_internal_input",
+	}
+	response := service.DecideBatch(providers.WithSource(context.Background(), "vrooli-credits"), template, []DecisionRequest{
+		{State: "Should this action proceed?", RootOperationID: "operation-credit-decide-1"},
+		{State: "Should this other action proceed?", RootOperationID: "operation-credit-decide-2"},
+	})
+	require.Len(t, response.GetResults(), 2)
+	for _, result := range response.GetResults() {
+		require.Equal(t, inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE, result.GetError().GetCode())
+		require.Zero(t, result.GetUsage().GetInputTokens())
+		require.Zero(t, result.GetUsage().GetOutputTokens())
+	}
+	require.Empty(t, world.runner.Commands, "credit decision batches must fail before route resolution or provider dispatch")
+}
+
 func TestDecideFallbackRejectsALabelOutsideTheEnum(t *testing.T) {
 	world := newDecisionWorld().refusesResolve("decide.local", providers.CodeUnreachable)
 	service := serviceWorld(t, world, `"{\"kind\":\"refund\"}"`)

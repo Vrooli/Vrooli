@@ -924,6 +924,32 @@ class Programs(unittest.TestCase):
         self.assertEqual('unknown',result['signals']['outcome'])
         self.assertEqual('no_candidates',result['errors'][0]['class'])
 
+    def test_navigation_inference_evidence_is_promoted_to_task_signals(self):
+        calls=[{'source':'local','provider':'ollama','model':'fixture-vlm','providerCallsMade':1,
+                'inputTokens':'120','outputTokens':'18','costMicros':'0',
+                'costProvenance':'USAGE_PROVENANCE_PROVIDER_REPORTED','gateway_call_attempted':True,
+                'input_modalities':['page_screenshot','dom_interactive_elements','task_goal']}]
+        child={'status':'ok','signals':{'outcome':'reached','inference_calls':calls,'inference_call_count':1,
+                                        'candidate_flow':{'nodes':[{'id':'step-1'}]}},
+               'evidence':['navigation:nav-telemetry']}
+        lib=NS(browser_automation_studio=NS(navigate_intent=lambda **kw:Handle([child])))
+        learn=Learn()
+        result=self.run_program('do-task',{'task':'navigate','session':'s','model':'selected'},lib=lib,learn=learn)
+        self.assertEqual(calls,result['signals']['inference_calls'])
+        self.assertEqual(1,result['signals']['inference_call_count'])
+        self.assertEqual(calls,learn.outcomes[-1][2]['inference_calls'])
+
+    def test_navigation_inference_evidence_keeps_unknown_distinct_from_zero(self):
+        for signals, expected_calls, expected_count in (
+                ({'outcome':'reached','candidate_flow':{'nodes':[{'id':'step-1'}]}},None,None),
+                ({'outcome':'reached','inference_calls':[],'inference_call_count':0,
+                  'candidate_flow':{'nodes':[{'id':'step-1'}]}},[],0)):
+            child={'status':'ok','signals':signals,'evidence':['navigation:nav-telemetry']}
+            lib=NS(browser_automation_studio=NS(navigate_intent=lambda **kw:Handle([child])))
+            result=self.run_program('do-task',{'task':'navigate','session':'s','model':'selected'},lib=lib)
+            self.assertEqual(expected_calls,result['signals']['inference_calls'])
+            self.assertEqual(expected_count,result['signals']['inference_call_count'])
+
     def test_nonterminal_navigation_remains_unknown(self):
         for child_outcome in ['in_progress', 'human_pause']:
             child={'status':'partial','signals':{'outcome':child_outcome},'evidence':['navigation:pending']}

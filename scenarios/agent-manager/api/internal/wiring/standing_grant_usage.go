@@ -18,10 +18,10 @@ type standingGrantUsageReader struct {
 	orch *orchestration.Orchestrator
 }
 
-// standingGrantConcurrencyStatuses are the non-terminal run states that count
-// toward an owner's concurrency. These are every state that still holds, or can
-// resume to hold, a live agent for the owner — i.e. not IsTerminal(). Listing by
-// explicit status reuses the indexed status filter instead of scanning all runs.
+// standingGrantConcurrencyStatuses selects non-terminal candidates that may
+// consume a grant owner's concurrency. read applies execution-mode ownership
+// filtering after loading each full run. Listing by explicit status reuses the
+// indexed status filter instead of scanning all runs.
 var standingGrantConcurrencyStatuses = []domain.RunStatus{
 	domain.RunStatusPending,
 	domain.RunStatusStarting,
@@ -65,6 +65,20 @@ func (r standingGrantUsageReader) read(ctx context.Context, owner string, runLim
 			if run == nil || run.OwnerSubject != owner {
 				continue
 			}
+			// The indexed status listing omits execution mode. Load the full row
+			// before counting so externally owned and read-only runs do not consume
+			// this grant owner's admitted-run concurrency.
+			full, err := r.orch.GetRun(ctx, run.ID)
+			if err != nil {
+				return authn.StandingGrantUsage{}, nil, err
+			}
+			mode := domain.ExecutionModeCodecPipe
+			if full != nil {
+				mode = full.ExecutionMode.Normalized()
+			}
+			if full == nil || mode == domain.ExecutionModeAttached || mode == domain.ExecutionModeImported {
+				continue
+			}
 			concurrent++
 			if len(countedRuns) < runLimit {
 				countedRuns = append(countedRuns, domain.Run{ID: run.ID, Status: run.Status})
@@ -77,11 +91,7 @@ func (r standingGrantUsageReader) read(ctx context.Context, owner string, runLim
 			// owner's live runs. The pruned List() column set omits `summary`, so each
 			// owner run is loaded by id for its cost; the set is bounded by the owner's
 			// concurrency, so this is a small, bounded read, not a scan.
-			full, err := r.orch.GetRun(ctx, run.ID)
-			if err != nil {
-				return authn.StandingGrantUsage{}, nil, err
-			}
-			if full != nil && full.Summary != nil {
+			if full.Summary != nil {
 				committedUSD += full.Summary.CostEstimate
 			}
 		}

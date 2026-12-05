@@ -1,6 +1,7 @@
 package stt
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -12,9 +13,11 @@ import (
 	"audio-tools/internal/ai/sttchain"
 	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/audioformat"
+	afmocks "audio-tools/internal/audioformat/mocks"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
+	"audio-tools/internal/stt/diarization"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -106,7 +109,7 @@ func TestRecordingJobsOwnerControlsRetryAndReadsPersistedResult(t *testing.T) {
 	final := waitStatus(sttv1.RecordingJobStatus_RECORDING_JOB_STATUS_COMPLETED)
 	require.EqualValues(t, 2, final.GetAttempt())
 	require.Equal(t, "durable local transcript", final.GetResult().GetText())
-	require.Equal(t, "unavailable", final.GetResult().GetPolicyDetails()["recording_speaker_attribution"])
+	require.Empty(t, final.GetResult().GetPolicyDetails()["recording_speaker_attribution"], "a transcript without requested diarization should not report it unavailable")
 	require.Equal(t, input.Transcription.Audio, (<-seen).Audio)
 	secondAttempt := <-seen
 	require.Empty(t, secondAttempt.BYOKKey)
@@ -119,6 +122,55 @@ func TestRecordingJobsOwnerControlsRetryAndReadsPersistedResult(t *testing.T) {
 	require.Equal(t, "no-store", listed.Header().Get("Cache-Control"))
 	require.Len(t, listed.Msg.GetJobs(), 1)
 	require.Nil(t, listed.Msg.GetJobs()[0].GetResult())
+}
+
+func TestDurableRecordingJobPreservesRequestedDiarization(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, database.Config{Driver: database.DriverSQLite, DSN: filepath.Join(t.TempDir(), "audio.db"), MaxOpenConns: 1})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, database.EnsureSchemas(ctx, db.Primary(), database.SchemaProviderFunc(recordingjobs.Schema), database.SchemaProviderFunc(recordinguploads.Schema)))
+	repository, err := recordingjobs.NewSQLite(db, make([]byte, 32))
+	require.NoError(t, err)
+	runtime := recordingjobs.NewRuntime(ctx, repository)
+	t.Cleanup(runtime.Close)
+
+	runner := &afmocks.FakeProcessRunner{}
+	engine := audioformat.New(audioformat.WithProcessRunner(runner), audioformat.WithFfmpegProbe(func() bool { return true }))
+	var transcribed []byte
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+	provider.TranscribeFn = func(_ context.Context, request sttchain.Request) (*sttchain.Result, error) {
+		transcribed = bytes.Clone(request.Audio)
+		require.Equal(t, audioformat.CodecPCMS16LE.String(), request.Format)
+		return &sttchain.Result{Text: "hello from the durable route", Tier: sttchain.TierLocal, ProviderID: "fake-local", ModelID: "whisper-small",
+			DurationSeconds: 1, Words: []sttchain.TimedWord{{Word: "hello", Start: 0.1, End: 0.4}}}, nil
+	}
+	chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, BatchModels: map[string]sttchain.Provider{"whisper-small": provider}})
+	diarizer := &diarizationFixture{turns: []diarization.Turn{{Start: 0, End: 1, Speaker: 1}}}
+	handler := NewConnectHandler(Deps{Chain: chain, Engine: engine, Diarization: diarizer, Logger: logx.Std{}, Clock: schedule.System(), RecordingJobs: runtime})
+	jobs := recordingJobHandler{runtime: runtime, chain: chain}
+	ownerCtx := identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorHuman, Verified: true, Subject: "buyer"})
+	request := connect.NewRequest(&sttv1.SubmitRecordingJobRequest{RequestKey: "f4c13d0d-07f7-4f71-85b8-b60c1226d738", LocalModelId: "whisper-small",
+		Transcription: &sttv1.TranscribeRequest{Audio: make([]byte, audioformat.CanonicalSampleRate*2), Format: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, DiarizeSpeakers: true, DenoiseEnabled: true}})
+	submitted, err := jobs.SubmitRecordingJob(ownerCtx, request)
+	require.NoError(t, err)
+	require.True(t, recordingNeedsCheckpointing(request.Msg.GetTranscription(), false, ""), "diarization needs timed checkpointed inference")
+
+	work, err := repository.Claim(ctx, time.Now(), time.Minute)
+	require.NoError(t, err)
+	encoded, failure := handler.transcribeRecordingJob(ctx, work)
+	require.Empty(t, failure)
+	require.NotEmpty(t, runner.Calls, "the stored request must retain its denoise opt-in through worker processing")
+	require.NoError(t, repository.Finish(ctx, work, encoded, failure, time.Now()))
+
+	completed, err := jobs.GetRecordingJob(ownerCtx, connect.NewRequest(&sttv1.GetRecordingJobRequest{JobId: submitted.Msg.GetJobId()}))
+	require.NoError(t, err)
+	require.Equal(t, sttv1.RecordingJobStatus_RECORDING_JOB_STATUS_COMPLETED, completed.Msg.GetStatus())
+	require.Equal(t, "hello from the durable route", completed.Msg.GetResult().GetText())
+	require.Len(t, completed.Msg.GetResult().GetDiarizationTurns(), 1)
+	require.Equal(t, "speaker_1", completed.Msg.GetResult().GetDiarizationTurns()[0].GetSpeakerId())
+	require.Equal(t, diarizationAvailable, completed.Msg.GetResult().GetPolicyDetails()[diarizationOutcomeKey])
+	require.Equal(t, audioformat.WAVFromCanonicalPCM(transcribed), diarizer.payload, "diarization must receive the same enhanced canonical source used by checkpoint ASR")
 }
 
 func TestRecordingFailuresPreserveCheckpointBackendStatus(t *testing.T) {
@@ -176,7 +228,7 @@ func TestRecordingCheckpointSkipsCommittedSamplesOnReclaim(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "first phrase", partial.Msg.GetPartialResult().GetText())
 	require.Equal(t, "original", partial.Msg.GetPartialResult().GetPolicyDetails()[speakerExtractionDispositionKey])
-	require.Equal(t, "unavailable", partial.Msg.GetPartialResult().GetPolicyDetails()["recording_speaker_attribution"])
+	require.Empty(t, partial.Msg.GetPartialResult().GetPolicyDetails()["recording_speaker_attribution"], "partial transcripts without requested diarization should not report it unavailable")
 	require.Equal(t, prefixSample, partial.Msg.GetCommittedSamples())
 	p := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
 	p.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {

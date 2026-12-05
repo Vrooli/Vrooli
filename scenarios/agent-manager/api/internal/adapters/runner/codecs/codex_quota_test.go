@@ -36,7 +36,7 @@ while IFS= read -r line; do
  esac
 done
 `
-	if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -45,7 +45,7 @@ done
 	if err != nil || len(windows) != 1 || windows[0].WindowMinutes != 10080 || windows[0].UsedPercent != 12 {
 		t.Fatalf("windows=%+v err=%v", windows, err)
 	}
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexec sleep 30\n"), 0700); err != nil {
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexec sleep 30\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	short, stop := context.WithTimeout(context.Background(), 100*time.Millisecond)
@@ -69,7 +69,7 @@ while IFS= read -r line; do
  esac
 done
 `, logPath)
-	if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	runHome := filepath.Join(t.TempDir(), "run-codex")

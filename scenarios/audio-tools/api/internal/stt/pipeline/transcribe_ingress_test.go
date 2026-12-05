@@ -169,6 +169,24 @@ func TestTranscribeBytesParsesConfidenceAndVADFilter(t *testing.T) {
 		"word_timestamps must always be requested; OverlapAgree depends on it")
 }
 
+func TestTranscribeBytesUsesDeterministicWhisperDecode(t *testing.T) {
+	var temperature, temperatureIncrement string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseMultipartForm(32 << 20)
+		temperature = r.FormValue("temperature")
+		temperatureIncrement = r.FormValue("temperature_inc")
+		_, _ = w.Write([]byte(`{"text":"hello"}`))
+	}))
+	defer srv.Close()
+
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	_, err := TranscribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), engine,
+		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en", "", false)
+	require.NoError(t, err)
+	require.Equal(t, "0", temperature)
+	require.Equal(t, "0", temperatureIncrement)
+}
+
 // TestTranscribeBytesParsesWordTimestamps asserts that when the backend
 // returns segments[].words[], the substrate flattens them in order into
 // TranscriptionResult.Words. This is the contract the OverlapAgree

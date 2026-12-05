@@ -41,11 +41,10 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 	// truth). The selector derives the Local tier's eligible strategies from
 	// it; the Segmenter derives the egress-gate stage set from it.
 	engineRegistry := sttengine.Default()
-	// Native sherpa-onnx speaker runtime client. The logical capability name
-	// remains speaker-verification for API compatibility.
-	// Wired here so streaming speaker isolation + enrollment reach the native
-	// sherpa embedding service; nil base URL would make every verify fall back.
-	speakerClient := &sttpipeline.SpeakerClient{BaseURL: env.SherpaURL, Doer: doer}
+	// Speaker Verification owns enrolled identity and target-speaker extraction.
+	// It has a separate endpoint from Sherpa's STT/TTS adapter so either resource
+	// can be unavailable without redirecting speaker requests to unrelated routes.
+	speakerClient := &sttpipeline.SpeakerClient{BaseURL: env.SpeakerVerificationURL, Doer: doer}
 	whisperSvc := sttpipeline.NewWhisperTranscriber(
 		capsRegistry,
 		env.WhisperURL+"/asr?output=json",

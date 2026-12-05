@@ -74,13 +74,17 @@ func TestRunAccountingMeasuresExplicitSubscriptionZero(t *testing.T) {
 func TestRunAccountingCountsFinishedReviewTurnAsTerminal(t *testing.T) {
 	started := time.Date(2026, 9, 13, 10, 0, 0, 0, time.UTC)
 	ended := started.Add(5 * time.Second)
-	run := &domain.Run{ID: uuid.New(), Status: domain.RunStatusNeedsReview, StartedAt: &started, EndedAt: &ended,
+	run := &domain.Run{
+		ID: uuid.New(), Status: domain.RunStatusNeedsReview, StartedAt: &started, EndedAt: &ended,
 		ResolvedConfig: &domain.RunConfig{ResultSpec: &domain.ResultSpec{Kind: domain.ResultSpecKindJSONSchema}},
-		Billing:        domain.BillingSnapshot{Basis: domain.ChargeBasisSubscription}}
+		Billing:        domain.BillingSnapshot{Basis: domain.ChargeBasisSubscription},
+	}
 
 	zero := int64(0)
-	usage := &domain.UsageEventData{InputTokens: 33150, OutputTokens: 0, CacheReadTokens: 80128, Turns: 1,
-		Charge: &domain.ChargeEventData{Basis: domain.ChargeBasisSubscription, AmountMicroUSD: &zero}}
+	usage := &domain.UsageEventData{
+		InputTokens: 33150, OutputTokens: 0, CacheReadTokens: 80128, Turns: 1,
+		Charge: &domain.ChargeEventData{Basis: domain.ChargeBasisSubscription, AmountMicroUSD: &zero},
+	}
 	events := []*domain.RunEvent{{EventType: domain.EventTypeMetric, Timestamp: started, Data: usage}}
 	if got := accountingFor(t, run, events); !got.Terminal || got.TokensKnown {
 		t.Fatalf("a live reading under review became final usage: %+v", got)

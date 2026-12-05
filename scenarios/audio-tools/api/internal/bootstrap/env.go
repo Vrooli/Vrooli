@@ -73,6 +73,8 @@ type Env struct {
 	TTSBackend                    string
 	KyutaiURL                     string
 	SherpaURL                     string
+	SpeakerVerificationURL        string
+	SpeechActivityURL             string
 	NemotronURL                   string
 	RumbleVLLMURL                 string
 	OllamaURL                     string
@@ -108,6 +110,8 @@ func Load() Env {
 		TTSBackend:                    Or("AUDIO_TTS_BACKEND", "auto"),
 		KyutaiURL:                     ResourceURL("AUDIO_KYUTAI_URL", "KYUTAI_URL"),
 		SherpaURL:                     ResourceURL("AUDIO_SHERPA_URL", "SHERPA_ONNX_URL"),
+		SpeakerVerificationURL:        ResourceURL("AUDIO_SPEAKER_VERIFICATION_URL", "SPEAKER_VERIFICATION_URL"),
+		SpeechActivityURL:             ResourceURL("AUDIO_SPEECH_ACTIVITY_URL", "SPEECH_ACTIVITY_URL"),
 		NemotronURL:                   ResourceURL("AUDIO_NEMOTRON_URL", "NEMOTRON_STT_URL"),
 		RumbleVLLMURL:                 Or("AUDIO_RUMBLE_VLLM_URL", ""),
 		OllamaURL:                     ResourceURL("AUDIO_OLLAMA_URL", "OLLAMA_URL"),

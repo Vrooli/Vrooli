@@ -25,6 +25,7 @@ export interface VoiceStreamConfig {
   vadSilenceMs: number;
   overlapWindowMs: number;
   overlapCommitRuns: number;
+  denoiseEnabled: boolean;
 }
 
 export interface SpeakerVerificationConfig {
@@ -60,6 +61,7 @@ export function decodeVoiceStreamConfig(c: WireStreamConfig | undefined): VoiceS
     vadSilenceMs: c?.vadSilenceMs ?? 0,
     overlapWindowMs: c?.overlapWindowMs ?? 0,
     overlapCommitRuns: c?.overlapCommitRuns ?? 0,
+    denoiseEnabled: c?.denoiseEnabled ?? false,
   };
 }
 
@@ -124,6 +126,10 @@ export function encodeVoiceStreamConfigPatch(patch: Partial<VoiceStreamConfig>) 
   if (patch.overlapCommitRuns !== undefined) {
     cfg.overlapCommitRuns = patch.overlapCommitRuns;
     paths.push("overlap_commit_runs");
+  }
+  if (patch.denoiseEnabled !== undefined) {
+    cfg.denoiseEnabled = patch.denoiseEnabled;
+    paths.push("denoise_enabled");
   }
   return { paths, config: cfg };
 }

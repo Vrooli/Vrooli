@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""Reference PEFT/QLoRA trainer for the model-forge peft-sft engine.
+
+This script is an *adapter*, not a dependency of the control plane. It is
+deliberately small, offline-first, and reproducible: it never downloads weights,
+records the exact dataset identity it was given, and writes a training receipt
+next to the adapter.
+
+The control plane invokes it through MODEL_FORGE_PEFT_TRAINER. A production
+owner should pin this file, its Python dependencies, and the base/dataset
+artifacts, then measure the result before promoting it.
+
+Required packages: torch, transformers, peft, bitsandbytes (QLoRA only).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import random
+import sys
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable
+
+# The governed install owns acquisition. Training must not silently reach the
+# network for a missing file or an unpinned base revision.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+# Reduce fragmentation on consumer cards that also host a desktop session.
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+
+class TrainingError(RuntimeError):
+    """A user-facing training contract failure."""
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Reference PEFT/QLoRA trainer")
+    parser.add_argument("--base", required=True, help="Comma-separated base model files or a local directory")
+    parser.add_argument("--dataset", required=True, help="Comma-separated JSONL/JSON training files")
+    parser.add_argument("--dataset-id", required=True)
+    parser.add_argument("--dataset-revision", required=True)
+    parser.add_argument("--dataset-split", default="train")
+    parser.add_argument("--output", required=True, help="Adapter output directory")
+    parser.add_argument("--recipe", required=True, choices=["lora_sft", "qlora_sft", "distill"])
+    parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--alpha", type=int, default=32)
+    parser.add_argument("--dropout", type=float, default=0.05)
+    parser.add_argument("--epochs", type=float, default=2.0)
+    parser.add_argument("--learning-rate", type=float, default=2e-4)
+    parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--gradient-accumulation", type=int, default=4)
+    parser.add_argument("--max-seq-len", type=int, default=2048)
+    parser.add_argument("--target-modules", required=True)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--quantization-bits", type=int, choices=[0, 4, 8], default=0)
+    parser.add_argument("--teacher", default="", help="Teacher artifact path (distillation provenance only)")
+    parser.add_argument("--resume-from", default="", help="Checkpoint directory from an interrupted attempt")
+    parser.add_argument("--overwrite", action="store_true")
+    return parser.parse_args(argv)
+
+
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    try:
+        import numpy as np
+
+        np.random.seed(seed)
+    except Exception:
+        pass
+    import torch
+
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def read_rows(paths: Iterable[str]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for raw in paths:
+        path = Path(raw.strip())
+        if not path.is_file():
+            raise TrainingError(f"training file does not exist: {path}")
+        if path.suffix.lower() == ".json":
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(payload, list):
+                raise TrainingError(f"{path} must contain a JSON array of rows")
+            rows.extend(payload)
+            continue
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, start=1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError as exc:
+                    raise TrainingError(f"{path}:{line_number}: invalid JSON: {exc}") from exc
+    if not rows:
+        raise TrainingError("training files produced zero rows")
+    return rows
+
+
+def render_row(row: dict[str, Any], tokenizer: Any) -> str:
+    if not isinstance(row, dict):
+        raise TrainingError("each training row must be a JSON object")
+    if "text" in row and isinstance(row["text"], str) and row["text"].strip():
+        return row["text"]
+    if "prompt" in row and "response" in row:
+        return f"{row['prompt']}\n{row['response']}"
+    messages = row.get("messages")
+    if isinstance(messages, list) and messages:
+        if getattr(tokenizer, "chat_template", None):
+            return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
+        parts = []
+        for message in messages:
+            if not isinstance(message, dict):
+                raise TrainingError("messages entries must be objects")
+            role = str(message.get("role", "user"))
+            content = str(message.get("content", ""))
+            parts.append(f"<|{role}|>\n{content}")
+        return "\n".join(parts)
+    raise TrainingError("row must carry text, prompt+response, or messages")
+
+
+@dataclass
+class EncodedRow:
+    input_ids: list[int]
+    attention_mask: list[int]
+
+
+class TokenizedRows:
+    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_seq_len: int):
+        self.items: list[EncodedRow] = []
+        self.token_count = 0
+        for index, row in enumerate(rows):
+            text = render_row(row, tokenizer)
+            encoded = tokenizer(text, truncation=True, max_length=max_seq_len, padding=False, add_special_tokens=True)
+            input_ids = list(encoded["input_ids"])
+            attention = list(encoded["attention_mask"])
+            if not input_ids:
+                raise TrainingError(f"row {index} tokenized to zero tokens")
+            self.items.append(EncodedRow(input_ids=input_ids, attention_mask=attention))
+            self.token_count += len(input_ids)
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def __getitem__(self, index: int) -> dict[str, list[int]]:
+        item = self.items[index]
+        return {"input_ids": item.input_ids, "attention_mask": item.attention_mask}
+
+
+def detect_dtype(torch: Any) -> Any:
+    if torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+        return torch.bfloat16
+    if torch.cuda.is_available():
+        return torch.float16
+    return torch.float32
+
+
+def load_model(args: argparse.Namespace, torch: Any, transformers: Any):
+    base = args.base.split(",")[0].strip()
+    if not base:
+        raise TrainingError("--base requires at least one path")
+    base_path = Path(base)
+    source = str(base_path) if base_path.exists() else base
+    dtype = detect_dtype(torch)
+    kwargs: dict[str, Any] = {
+        "local_files_only": True,
+        "trust_remote_code": False,
+    }
+    if args.quantization_bits in (4, 8):
+        kwargs["quantization_config"] = transformers.BitsAndBytesConfig(
+            load_in_4bit=args.quantization_bits == 4,
+            load_in_8bit=args.quantization_bits == 8,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=dtype,
+            bnb_4bit_use_double_quant=True,
+        )
+        kwargs["device_map"] = "auto"
+    else:
+        kwargs["torch_dtype"] = dtype
+        kwargs["device_map"] = "auto" if torch.cuda.is_available() else None
+    model = transformers.AutoModelForCausalLM.from_pretrained(source, **kwargs)
+    tokenizer = transformers.AutoTokenizer.from_pretrained(source, local_files_only=True, trust_remote_code=False)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    if args.quantization_bits in (4, 8):
+        from peft import prepare_model_for_kbit_training
+
+        model = prepare_model_for_kbit_training(model)
+    if hasattr(model, "gradient_checkpointing_enable"):
+        model.gradient_checkpointing_enable()
+    return source, model, tokenizer
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    if args.recipe == "qlora_sft" and args.quantization_bits not in (4, 8):
+        raise TrainingError("qlora_sft requires --quantization-bits 4 or 8")
+    if args.recipe == "distill" and not args.teacher.strip():
+        raise TrainingError("distill requires --teacher so the student lineage is explicit")
+    if args.rank <= 0 or args.rank > 256:
+        raise TrainingError("--rank must be in 1..256")
+    if args.max_seq_len <= 0:
+        raise TrainingError("--max-seq-len must be positive")
+
+    output = Path(args.output)
+    resume_from = args.resume_from.strip()
+    if resume_from and not Path(resume_from).is_dir():
+        raise TrainingError(f"--resume-from is not a directory: {resume_from}")
+    if output.exists() and not args.overwrite and not resume_from:
+        if output.is_file():
+            raise TrainingError(f"output file already exists: {output}; pass --overwrite to replace it")
+        if any(output.iterdir()):
+            raise TrainingError(f"output directory is not empty: {output}; pass --overwrite to replace it")
+    output.mkdir(parents=True, exist_ok=True)
+
+    try:
+        import torch
+        import transformers
+        from peft import LoraConfig, get_peft_model
+    except Exception as exc:  # noqa: BLE001 - the actionable message is the contract
+        raise TrainingError(
+            "reference trainer requires torch, transformers, and peft; "
+            "install them in the pinned engine environment before running"
+        ) from exc
+
+    set_seed(args.seed)
+    rows = read_rows(args.dataset.split(","))
+    source, model, tokenizer = load_model(args, torch, transformers)
+    dataset = TokenizedRows(rows, tokenizer, args.max_seq_len)
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+
+    target_modules = [item.strip() for item in args.target_modules.split(",") if item.strip()]
+    if not target_modules:
+        raise TrainingError("--target-modules must name at least one module")
+    lora = LoraConfig(
+        r=args.rank,
+        lora_alpha=args.alpha,
+        lora_dropout=args.dropout,
+        target_modules=target_modules,
+        bias="none",
+        task_type="CAUSAL_LM",
+    )
+    model = get_peft_model(model, lora)
+    model.print_trainable_parameters()
+    trainable_parameters = sum(parameter.numel() for parameter in model.parameters() if parameter.requires_grad)
+    total_parameters = sum(parameter.numel() for parameter in model.parameters())
+
+    training_args = transformers.TrainingArguments(
+        output_dir=str(output / ".checkpoints"),
+        per_device_train_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.gradient_accumulation,
+        learning_rate=args.learning_rate,
+        num_train_epochs=args.epochs,
+        logging_steps=10,
+        save_strategy="epoch",
+        save_total_limit=2,
+        bf16=torch.cuda.is_available() and torch.cuda.is_bf16_supported(),
+        fp16=torch.cuda.is_available() and not torch.cuda.is_bf16_supported(),
+        seed=args.seed,
+        report_to=[],
+        remove_unused_columns=False,
+    )
+    collator = transformers.DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False)
+    trainer = transformers.Trainer(model=model, args=training_args, train_dataset=dataset, data_collator=collator)
+    started = time.time()
+    trainer.train(resume_from_checkpoint=resume_from or None)
+    model.save_pretrained(output)
+    tokenizer.save_pretrained(output)
+    elapsed = time.time() - started
+    resources = {}
+    if torch.cuda.is_available():
+        resources = {
+            "device": torch.cuda.get_device_name(0),
+            "peak_vram_allocated_bytes": torch.cuda.max_memory_allocated(),
+            "peak_vram_reserved_bytes": torch.cuda.max_memory_reserved(),
+        }
+
+    receipt = {
+        "schema": "model-forge.peft-training-receipt/v1",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "recipe": args.recipe,
+        "base": {"source": source, "files": args.base.split(",")},
+        "dataset": {
+            "id": args.dataset_id,
+            "revision": args.dataset_revision,
+            "split": args.dataset_split,
+            "files": args.dataset.split(","),
+        },
+        "parameters": {
+            "rank": args.rank,
+            "alpha": args.alpha,
+            "dropout": args.dropout,
+            "epochs": args.epochs,
+            "learning_rate": args.learning_rate,
+            "batch_size": args.batch_size,
+            "gradient_accumulation": args.gradient_accumulation,
+            "max_seq_len": args.max_seq_len,
+            "target_modules": target_modules,
+            "quantization_bits": args.quantization_bits,
+            "seed": args.seed,
+        },
+        "teacher": args.teacher or None,
+        "resume_from": resume_from or None,
+        "data": {"rows": len(dataset), "tokens": dataset.token_count},
+        "parameters_total": total_parameters,
+        "parameters_trainable": trainable_parameters,
+        "resources": resources,
+        "throughput": {
+            "rows_per_second": round(len(dataset) / elapsed, 3) if elapsed > 0 else None,
+            "tokens_per_second": round(dataset.token_count / elapsed, 3) if elapsed > 0 else None,
+        },
+        "environment": {
+            "python": platform.python_version(),
+            "torch": getattr(torch, "__version__", "unknown"),
+            "transformers": getattr(transformers, "__version__", "unknown"),
+            "peft": _package_version("peft"),
+            "cuda": getattr(getattr(torch, "version", None), "cuda", None),
+        },
+        "elapsed_seconds": round(elapsed, 3),
+        "output": str(output),
+    }
+    (output / "training_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"status": "trained", "output": str(output), "receipt": str(output / "training_receipt.json")}))
+    return 0
+
+
+def _package_version(name: str) -> str:
+    try:
+        from importlib.metadata import version
+
+        return version(name)
+    except Exception:
+        return "unknown"
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except TrainingError as exc:
+        print(f"peft_train: {exc}", file=sys.stderr)
+        raise SystemExit(2)

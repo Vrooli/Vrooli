@@ -148,14 +148,16 @@ func TestClaudeStatuslineReaderResolvesLauncherSessionToItsAttachedRun(t *testin
 			`{"observed_at":"2026-10-29T06:43:11Z","agent_session":"some-other-scope","five_hour":{"used_percentage":65,"resets_at":1793268600}}`+"\n")
 	var lookups []string
 	store := NewMemoryRepository()
-	reader := &ClaudeStatuslineReader{Path: path, Store: store, Now: func() time.Time { return time.Date(2026, 10, 29, 6, 44, 0, 0, time.UTC) },
+	reader := &ClaudeStatuslineReader{
+		Path: path, Store: store, Now: func() time.Time { return time.Date(2026, 10, 29, 6, 44, 0, 0, time.UTC) },
 		ResolveAttachedSession: func(_ context.Context, kind, session string) string {
 			lookups = append(lookups, kind+"/"+session)
 			if kind == "claude-code" && session == "claude-code-5dc261fc" {
 				return attached
 			}
 			return ""
-		}}
+		},
+	}
 	if got, err := reader.Ingest(t.Context()); err != nil || got != 3 {
 		t.Fatalf("ingested %d (%v), want 3", got, err)
 	}

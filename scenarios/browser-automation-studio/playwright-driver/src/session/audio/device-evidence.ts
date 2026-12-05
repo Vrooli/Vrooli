@@ -375,12 +375,24 @@ export async function createPipeWireQualificationDevice(): Promise<PipeWireQuali
         if (closed) return;
         closed = true;
         if (loopback.exitCode === null) {
+          const exit = once(loopback, 'exit');
           loopback.kill('SIGTERM');
-          await Promise.race([
-            once(loopback, 'exit'),
-            new Promise((resolve) => setTimeout(resolve, 2_000)),
-          ]);
-          if (loopback.exitCode === null) loopback.kill('SIGKILL');
+          let timeout: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              exit,
+              new Promise<void>((resolve) => {
+                timeout = setTimeout(resolve, 2_000);
+              }),
+            ]);
+          } finally {
+            if (timeout) clearTimeout(timeout);
+          }
+          if (loopback.exitCode === null) {
+            const forcedExit = once(loopback, 'exit');
+            loopback.kill('SIGKILL');
+            await forcedExit.catch(() => undefined);
+          }
         }
         await restoreDefaultSource();
       },

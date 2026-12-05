@@ -5,6 +5,7 @@ package report
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	intcorpus "audio-tools/internal/corpus"
@@ -65,36 +66,51 @@ func experimentProgressMessage(done, total int64, update inteval.EvalProgress) s
 	return message
 }
 
-func experimentWorkUnits(clips []inteval.Clip, augGroups []exprecipe.ConditionGroup, strategies []*evalv1.EvalStrategy, realtimeRepeats int32, speakerConditions []speakerEvalCondition, speakerEnabled bool) int64 {
+func experimentWorkUnits(clips []inteval.Clip, augGroups []exprecipe.ConditionGroup, strategies []*evalv1.EvalStrategy, realtimeRepeats int32, speakerConditions []speakerEvalCondition, speakerEnabled bool, thresholdGrids ...[]float64) int64 {
 	if len(augGroups) == 0 {
-		return evalWorkUnits(len(clips), strategies, realtimeRepeats) * int64(evaluatedSpeakerConditionCount(speakerConditions, speakerEnabled))
+		return saturatingMul(evalWorkUnits(len(clips), strategies, realtimeRepeats, thresholdGrids...), int64(evaluatedSpeakerConditionCount(speakerConditions, speakerEnabled)))
 	}
 	var total int64
 	for _, group := range augGroups {
-		total += evalWorkUnits(len(group.Clips), strategies, realtimeRepeats) * int64(evaluatedSpeakerConditionCount(speakerConditions, speakerEnabled))
+		units := saturatingMul(evalWorkUnits(len(group.Clips), strategies, realtimeRepeats, thresholdGrids...), int64(evaluatedSpeakerConditionCount(speakerConditions, speakerEnabled)))
+		total = saturatingAdd(total, units)
 	}
 	return total
 }
 
-func cellExperimentWorkUnits(clips []inteval.Clip, cells []*experimentv1.EvaluationCell) int64 {
-	if len(clips) == 0 || len(cells) == 0 {
-		return 0
+func cellExperimentWorkUnits(clips []inteval.Clip, cells []*experimentv1.EvaluationCell, thresholdGrids ...[]float64) int64 {
+	return cellRecipeWorkUnits(len(clips), cells, thresholdGrids...)
+}
+
+func providerCellExperimentWorkUnits(clips []inteval.Clip, groups []exprecipe.ConditionGroup, cells []*experimentv1.EvaluationCell, conditions []speakerEvalCondition, speakerEnabled bool, thresholdGrids ...[]float64) int64 {
+	if len(groups) == 0 {
+		groups = []exprecipe.ConditionGroup{{Clips: clips}}
+	}
+	if len(conditions) == 0 {
+		conditions = []speakerEvalCondition{{}}
 	}
 	var total int64
-	for _, cell := range cells {
-		if cell == nil || cell.GetRepeatCount() < 1 {
+	for _, condition := range conditions {
+		if condition.Skipped {
 			continue
 		}
-		total += int64(len(clips)) * int64(cell.GetRepeatCount())
+		conditionCells := cells
+		if speakerEnabled && (condition.ExtractionEnabled || condition.VerificationEnabled) {
+			conditionCells = cellsSupportingSpeakerStages(cells)
+		}
+		for _, group := range groups {
+			total = saturatingAdd(total, cellRecipeWorkUnits(len(group.Clips), conditionCells, thresholdGrids...))
+		}
 	}
 	return total
 }
 
-func cellRecipeWorkUnits(clipCount int, cells []*experimentv1.EvaluationCell) int64 {
+func cellRecipeWorkUnits(clipCount int, cells []*experimentv1.EvaluationCell, thresholdGrids ...[]float64) int64 {
 	if clipCount <= 0 || len(cells) == 0 {
 		return 0
 	}
 	var total int64
+	thresholdVariants := thresholdVariantCount(thresholdGrids...)
 	for _, cell := range cells {
 		if cell == nil || cell.GetRepeatCount() < 1 {
 			continue
@@ -103,7 +119,11 @@ func cellRecipeWorkUnits(clipCount int, cells []*experimentv1.EvaluationCell) in
 		if cell.GetReplayLane() == experimentv1.ReplayLane_REPLAY_LANE_REALTIME {
 			units++ // deterministic quality pass plus paced latency repeats
 		}
-		total += int64(clipCount) * units
+		cellUnits := saturatingMul(int64(clipCount), units)
+		if isVADBasedStrategy(cell.GetStrategy()) {
+			cellUnits = saturatingMul(cellUnits, thresholdVariants)
+		}
+		total = saturatingAdd(total, cellUnits)
 	}
 	return total
 }
@@ -121,19 +141,70 @@ func evaluatedSpeakerConditionCount(conditions []speakerEvalCondition, speakerEn
 	return count
 }
 
-func evalWorkUnits(clipCount int, strategies []*evalv1.EvalStrategy, realtimeRepeats int32) int64 {
+func evalWorkUnits(clipCount int, strategies []*evalv1.EvalStrategy, realtimeRepeats int32, thresholdGrids ...[]float64) int64 {
 	if clipCount <= 0 {
 		return 0
 	}
-	strategyCount := len(strategies)
+	strategyCount := int64(len(strategies))
+	vadStrategyCount := int64(0)
 	if strategyCount == 0 {
 		strategyCount = 3
+		vadStrategyCount = 2 // default strategy trio includes VAD and overlap-agree.
+	} else {
+		for _, strategy := range strategies {
+			if strategy != nil && isVADBasedStrategy(strategy.GetKind()) {
+				vadStrategyCount++
+			}
+		}
 	}
-	repeats := int(realtimeRepeats)
+	repeats := int64(realtimeRepeats)
 	if repeats < 0 {
 		repeats = 0
 	}
-	return int64(clipCount * strategyCount * (1 + repeats))
+	workPerStrategy := saturatingMul(int64(clipCount), saturatingAdd(1, repeats))
+	work := saturatingMul(workPerStrategy, strategyCount)
+	extraVariants := thresholdVariantCount(thresholdGrids...) - 1
+	if extraVariants > 0 && vadStrategyCount > 0 {
+		extra := saturatingMul(saturatingMul(workPerStrategy, vadStrategyCount), extraVariants)
+		work = saturatingAdd(work, extra)
+	}
+	return work
+}
+
+func thresholdVariantCount(grids ...[]float64) int64 {
+	if len(grids) == 0 || len(grids[0]) == 0 {
+		return 1
+	}
+	return int64(len(grids[0]))
+}
+
+func isVADBasedStrategy(strategy string) bool {
+	switch strings.ToLower(strings.TrimSpace(strategy)) {
+	case "vad_segment", "vad", "overlap_agree", "overlap":
+		return true
+	default:
+		return false
+	}
+}
+
+func saturatingAdd(a, b int64) int64 {
+	if a < 0 || b < 0 || a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
+}
+
+func saturatingMul(a, b int64) int64 {
+	if a < 0 || b < 0 {
+		return math.MaxInt64
+	}
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > math.MaxInt64/b {
+		return math.MaxInt64
+	}
+	return a * b
 }
 
 func estimateClipSeconds(corpusSvc *intcorpus.Service) func(context.Context, []string) (int32, error) {

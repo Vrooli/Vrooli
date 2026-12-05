@@ -338,8 +338,10 @@ func TestAuthorshipFollowsLineageNotTheWorkloadKind(t *testing.T) {
 		{"an interactive run another run spawned is delegated throughout", spawned(conversation("s", "interactive", "do E3", "F4 look at this", "thanks")), 0, 3},
 		{"an ad hoc run another run spawned is delegated throughout", spawned(conversation("a", "adhoc", "brief", "steer", "steer")), 0, 3},
 		{"an imported session is a person even when linked under a parent", imported(conversation("i", "", "hello", "no, that is wrong")), 2, 0},
-		{"a run opened by a lineage prompt is delegated with no recorded parent",
-			opened(conversation("o", "interactive", "Agent Manager lineage: you are run o.", "Operator F15: make mockups"), "Agent Manager lineage: you are run o."), 0, 2},
+		{
+			"a run opened by a lineage prompt is delegated with no recorded parent",
+			opened(conversation("o", "interactive", "Agent Manager lineage: you are run o.", "Operator F15: make mockups"), "Agent Manager lineage: you are run o."), 0, 2,
+		},
 		{"an epoch assignment is an agent's text wherever it appears", conversation("e", "interactive", "# E37 Settings and Reach", "this is wrong"), 1, 1},
 		{"a person who says supervisor mid-sentence is still a person", conversation("m", "interactive", "tell the supervisor to stop"), 1, 0},
 	}
@@ -434,23 +436,35 @@ func TestARecordedSenderOutranksLineage(t *testing.T) {
 		facts     RunFacts
 		wantHuman []string
 	}{
-		{"a person typing into an agent-spawned run is a person",
+		{
+			"a person typing into an agent-spawned run is a person",
 			RunFacts{Lineage: LineageFacts{ParentRunID: "parent", Depth: 1}, OperatorHistory: []MessageFact{
-				message("a", "do E3", ""), message("b", "no, that is wrong", domain.MessageSenderPerson)}},
-			[]string{"b"}},
-		{"a person who pastes an epoch heading is still a person",
+				message("a", "do E3", ""), message("b", "no, that is wrong", domain.MessageSenderPerson),
+			}},
+			[]string{"b"},
+		},
+		{
+			"a person who pastes an epoch heading is still a person",
 			RunFacts{OperatorHistory: []MessageFact{message("a", "# E3 as you wrote it, this is wrong", domain.MessageSenderPerson)}},
-			[]string{"a"}},
-		{"an agent steering a root interactive run is not a person",
+			[]string{"a"},
+		},
+		{
+			"an agent steering a root interactive run is not a person",
 			RunFacts{OperatorHistory: []MessageFact{message("a", "please also check the tests", domain.MessageSenderAgent), message("b", "thanks", "")}},
-			[]string{"b"}},
-		{"a person in a workflow-node run is a person, an unsent message is a brief",
+			[]string{"b"},
+		},
+		{
+			"a person in a workflow-node run is a person, an unsent message is a brief",
 			RunFacts{Workload: WorkloadFacts{Kind: "workflow_node"}, OperatorHistory: []MessageFact{
-				message("a", "implement it", ""), message("b", "stop, wrong direction", domain.MessageSenderPerson)}},
-			[]string{"b"}},
-		{"messages with no sender fall back to the lineage rule",
+				message("a", "implement it", ""), message("b", "stop, wrong direction", domain.MessageSenderPerson),
+			}},
+			[]string{"b"},
+		},
+		{
+			"messages with no sender fall back to the lineage rule",
 			RunFacts{Lineage: LineageFacts{ParentRunID: "parent", Depth: 1}, OperatorHistory: []MessageFact{message("a", "hello", "")}},
-			nil},
+			nil,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

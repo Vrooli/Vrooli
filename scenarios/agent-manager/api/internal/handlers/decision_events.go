@@ -237,7 +237,11 @@ func formatDecisionWakeMessage(res operatordecision.DecisionResolution) string {
 	case "defaulted":
 		return fmt.Sprintf("Your pending operator decision was resolved by its default answer: %q (%s).%s Check whether this grants the authority you requested before acting; do not re-raise if it is already resolved.", label, strings.TrimSpace(res.Answer), noteLine)
 	default: // "answered" and any concrete operator answer
-		return fmt.Sprintf("Your pending operator decision was answered by %s: %q (%s).%s Re-check the resource you requested — if your requested authority was granted it is now in effect. Proceed accordingly and do NOT re-raise the request.", answeredBy, label, strings.TrimSpace(res.Answer), noteLine)
+		late := ""
+		if res.Late {
+			late = " The operator answered AFTER the decision had expired or its default applied, so you were told that first; if you already acted on the expiry or the default, reconcile that with this answer before going on."
+		}
+		return fmt.Sprintf("Your pending operator decision was answered by %s: %q (%s).%s%s Re-check the resource you requested — if your requested authority was granted it is now in effect. Proceed accordingly and do NOT re-raise the request.", answeredBy, label, strings.TrimSpace(res.Answer), noteLine, late)
 	}
 }
 

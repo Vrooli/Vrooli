@@ -25,7 +25,7 @@ func TestRunContinueHumanOutputDistinguishesInteractiveTransport(t *testing.T) {
 					t.Errorf("unexpected continuation request: %s %s", r.Method, r.URL.Path)
 				}
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"success":true,"run":{"id":"` + runID + `","status":"RUN_STATUS_RUNNING","execution_mode":"` + tc.mode + `"},"transport_disposition":"` + map[string]string{"EXECUTION_MODE_INTERACTIVE":"accepted","EXECUTION_MODE_CODEC_PIPE":"continuation_started"}[tc.mode] + `","consumption_disposition":"unknown"}`))
+				_, _ = w.Write([]byte(`{"success":true,"run":{"id":"` + runID + `","status":"RUN_STATUS_RUNNING","execution_mode":"` + tc.mode + `"},"transport_disposition":"` + map[string]string{"EXECUTION_MODE_INTERACTIVE": "accepted", "EXECUTION_MODE_CODEC_PIPE": "continuation_started"}[tc.mode] + `","consumption_disposition":"unknown"}`))
 			}))
 			defer server.Close()
 

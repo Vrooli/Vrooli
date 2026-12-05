@@ -484,8 +484,10 @@ func TestBrowserEvidenceGrantIsExactRunBoundAndExpiresOrRevokes(t *testing.T) {
 	repo := &memStandingGrants{}
 	grant := &domain.StandingGrant{
 		ID: "browser-evidence-grant", Subject: orchestration.BrowserEvidenceServiceSubject,
-		Grant: &identity.OperationGrant{ID: "browser-evidence-grant", Policy: "browser-evidence-record", Approver: "operator",
-			Operations: []string{"browser-evidence.record"}, Targets: []string{target}, ExpiresAt: now.Add(time.Hour)},
+		Grant: &identity.OperationGrant{
+			ID: "browser-evidence-grant", Policy: "browser-evidence-record", Approver: "operator",
+			Operations: []string{"browser-evidence.record"}, Targets: []string{target}, ExpiresAt: now.Add(time.Hour),
+		},
 		State: domain.StandingGrantApproved, ApprovedBy: "operator", ApprovedAt: now, ExpiresAt: now.Add(time.Hour),
 	}
 	if err := repo.Put(context.Background(), grant); err != nil {

@@ -655,8 +655,10 @@ func (r *runRepository) CreateTaskAttempt(ctx context.Context, task, expectedTas
 	query := `UPDATE tasks SET status = ?, current_run_id = ?, project_root = ?, updated_at = ?
 		WHERE id = ? AND project_root = ? AND title = ? AND description = ? AND scope_path = ?
 		AND json(context_attachments) = json(?) AND status = ?`
-	args := []any{string(domain.TaskStatusRunning), run.ID.String(), task.ProjectRoot, now, task.ID, storedSnapshot.ProjectRoot,
-		storedSnapshot.Title, storedSnapshot.Description, storedSnapshot.ScopePath, storedSnapshot.ContextAttachments, string(expectedTaskSnapshot.Status)}
+	args := []any{
+		string(domain.TaskStatusRunning), run.ID.String(), task.ProjectRoot, now, task.ID, storedSnapshot.ProjectRoot,
+		storedSnapshot.Title, storedSnapshot.Description, storedSnapshot.ScopePath, storedSnapshot.ContextAttachments, string(expectedTaskSnapshot.Status),
+	}
 	if expectedCurrentRunID == nil {
 		query += ` AND current_run_id IS NULL AND NOT EXISTS (
 			SELECT 1 FROM runs WHERE runs.task_id = tasks.id AND runs.status IN (?, ?, ?, ?, ?))`
@@ -746,8 +748,10 @@ func (r *runRepository) CancelTaskAttempt(ctx context.Context, taskID uuid.UUID,
 
 	taskQuery := `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND status = ? AND current_run_id IS NULL
 		AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.task_id = tasks.id AND runs.status IN (?, ?, ?, ?, ?))`
-	taskArgs := []any{string(domain.TaskStatusCancelled), SQLiteTime(at), taskID, string(taskStatus),
-		string(domain.RunStatusPending), string(domain.RunStatusStarting), string(domain.RunStatusRunning), string(domain.RunStatusNeedsReview), string(domain.RunStatusParked)}
+	taskArgs := []any{
+		string(domain.TaskStatusCancelled), SQLiteTime(at), taskID, string(taskStatus),
+		string(domain.RunStatusPending), string(domain.RunStatusStarting), string(domain.RunStatusRunning), string(domain.RunStatusNeedsReview), string(domain.RunStatusParked),
+	}
 	if runID != nil {
 		taskQuery = `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND status = ? AND current_run_id = ?`
 		taskArgs = []any{

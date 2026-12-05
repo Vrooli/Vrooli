@@ -67,6 +67,13 @@ per-case + aggregate report.
    ingress/selector/egress construction point as live STT without reading or
    mutating the live stream-config row.
 
+Timed references may also carry anonymous per-word speaker IDs and overlapping
+word intervals. Lab reports include WDER only when a valid authenticated
+speaker-attribution receipt covers those exact words, bounds, and speaker IDs,
+and the diarization service and usable canonical PCM are available; otherwise
+they report an explicit skip reason. The scoring policy is documented in
+[speaker-diarization-evaluation.md](speaker-diarization-evaluation.md).
+
 ## Persisted report retention
 
 Experiment recipes can declare `report_retention_mode`:
@@ -76,7 +83,8 @@ Experiment recipes can declare `report_retention_mode`:
 - `REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS` explicitly selects the same
   full-report shape.
 - `REPORT_RETENTION_MODE_METRICS_ONLY` stores numeric quality, latency, and
-  timestamp metrics, route identity, and timing-review provenance. It omits
+  timestamp and speaker-attribution metrics, route identity, and timing-review
+  provenance. It omits
   reference/hypothesis text, clip identifiers, and free-form diagnostics from
   the saved report and per-run condition records. This setting applies to the
   report artifact only: queued/running and failed experiment records retain
@@ -130,13 +138,16 @@ Whisper result. Dictation Studio exposes this cell as the `passthrough`
 choice. Unknown engines fail before a run is persisted.
 
 Current scope is deliberately explicit: deterministic and full-real-time
-native-streaming cells run through their declared provider, including
-materialized long-form duration sweeps. Product-path, fault-profile,
-policy-profile, augmentation, and speaker-ablation cells refuse server-only
-execution rather than being relabelled as completed evidence. Product-path
-evidence must come from the browser qualification harness; fault and policy
-profiles require their corresponding harnesses before they can contribute to
-promotion.
+cells run through their declared provider, including materialized long-form
+duration sweeps and deterministic noise/competing-voice conditions. Speaker
+conditions are supported on streaming strategies, which route through the
+production Segmenter and its speaker stages. Batch cells cannot claim speaker
+extraction or verification because the batch adapter bypasses those stages;
+the recipe is rejected before it is queued. Product-path, fault-profile,
+policy-profile, and warm-start requests are also rejected before queueing until
+their dedicated executors exist. Product-path evidence must come from the
+browser qualification harness; fault and policy profiles require their
+corresponding harnesses before they can contribute to promotion.
 
 Provider-cell reports also carry a provider-scoped `promotion_verdict`. It
 uses the shared trust-floor rubric and is intentionally conservative: only a
@@ -167,6 +178,7 @@ itself.
 | Metric | Meaning | Reproducible? |
 |---|---|---|
 | **WER%** | `(S+I+D)/N_ref` on normalized text (lowercase + strip punctuation + collapse whitespace). S/I/D reported separately; deletions surface "dropped sections". | yes |
+| **WDER%** | Speaker-attributed reference words that are deleted, unlabeled, or assigned to the wrong anonymous speaker, divided by attributed reference words. Per-speaker streams are aligned independently so overlap order is not penalized; lexical coverage is reported. | yes, with an authenticated exact-annotation review receipt and usable diarization output |
 | **Whisper-calls** | backend calls the strategy made (the metered-provider seam). | yes |
 | **Whisper-audio-seconds** | total audio fed to the backend. | yes |
 | **RTF** | provider compute-time ÷ audio duration (`<1` = faster than real time). | yes |
@@ -364,10 +376,17 @@ audio-tools experiment start --sweep-durations 30,60,120,300 --realtime-repeats 
 # 6. Add deterministic augmentation conditions over the whole realized input:
 audio-tools experiment start --long-form true --target-duration-seconds 180 --seed 42 --noise-types white,fan --snr-db 18,12,6 --json
 
+# 6b. Measure sensitivity to low microphone signal level without changing the reference:
+audio-tools experiment start --engine-id whisper-local --cell-strategy vad_segment --input-gain-db -20,-40 --json
+
+Gain-only cells isolate signal amplitude; they do not model whisper articulation,
+microphone frequency response, clipping, or environmental noise. Keep their
+results diagnostic unless the qualification contract explicitly adds those cohorts.
+
 # 7. Check/enroll speaker profiles, then add target-speaker extraction /
 #    verification ablations over a mixed input:
 audio-tools stt speaker-status --json
-audio-tools experiment start --long-form true --target-duration-seconds 180 --seed 42 --competing-voices af_bella --snr-db 12 --target-profile-id my-voice --speaker-extraction true --speaker-verification true --speaker-mode filter --dropped-span-threshold 4 --speaker-ablation true --json
+audio-tools experiment start --long-form true --target-duration-seconds 180 --seed 42 --competing-voices toby --snr-db 12 --target-profile-id my-voice --speaker-extraction true --speaker-verification true --speaker-mode filter --dropped-span-threshold 4 --speaker-ablation true --json
 
 # 8. Delete terminal experiment artifacts when they are no longer useful.
 #    Running/queued experiments must be canceled or allowed to finish first.
@@ -444,7 +463,10 @@ worker keeps a clean input, then adds generated noise beds (`white`, `fan`,
 stored SNR grid. Mixing happens after concatenation, so noise continues
 through long-form silence gaps. The recipe stores requested augmentation
 fields plus realized condition notes, including resource-down skips for
-competing voices. Reports expose one row per strategy and augmentation
+competing voices. The voice ID must be supported by the configured TTS
+backend; a rejected or unknown ID is recorded as a skipped augmentation, so
+confirm the report's realized conditions before treating a run as a competing-
+voice result. Reports expose one row per strategy and augmentation
 condition, such as `batch / clean`, `batch / noise:fan/6db`, and
 `batch / competing:voice/12db`; each row owns its WER, compute, latency, and
 safety envelope. Speaker ablations compose the same grammar as

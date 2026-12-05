@@ -469,6 +469,48 @@ func TestAppendPostNavigationWaitsChainsEveryDeclaredSurface(t *testing.T) {
 	require.True(t, chained)
 }
 
+func TestPostReadinessDelayFollowsDeclaredReadiness(t *testing.T) {
+	request, err := buildAdhocRequest("https://example.com", &capturev1.CaptureRequest{PostReadinessDelayMs: 1200}, 1440, 900, nil)
+	require.NoError(t, err)
+	appendPostNavigationWaits(request, []*actionsv1.WaitParams{{WaitFor: &actionsv1.WaitParams_Selector{Selector: "[data-testid=ready]"}}})
+	flow := request.GetFlowDefinition()
+	var navigation, ready, delay string
+	for _, node := range flow.GetNodes() {
+		if node.GetAction().GetNavigate() != nil {
+			navigation = node.GetId()
+		}
+		if wait := node.GetAction().GetWait(); wait != nil {
+			if wait.GetSelector() == "[data-testid=ready]" {
+				ready = node.GetId()
+			}
+			if wait.GetDurationMs() == 1200 {
+				delay = node.GetId()
+			}
+		}
+	}
+	require.NotEmpty(t, navigation)
+	require.NotEmpty(t, ready)
+	require.NotEmpty(t, delay)
+	links := map[string]string{}
+	for _, edge := range flow.GetEdges() {
+		links[edge.GetSource()] = edge.GetTarget()
+	}
+	require.Equal(t, ready, links[navigation])
+	require.Equal(t, delay, links[ready])
+}
+
+func TestPostReadinessDelayFollowsExplicitWait(t *testing.T) {
+	req, err := buildAdhocRequest("https://example.com", &capturev1.CaptureRequest{
+		WaitFor: &capturev1.WaitFor{Spec: &capturev1.WaitFor_Selector{Selector: "#ready"}}, PostReadinessDelayMs: 800,
+	}, 1440, 900, nil)
+	require.NoError(t, err)
+	nodes := req.GetFlowDefinition().GetNodes()
+	require.Equal(t, "#ready", nodes[1].GetAction().GetWait().GetSelector())
+	require.EqualValues(t, 800, nodes[2].GetAction().GetWait().GetDurationMs())
+	require.Equal(t, nodes[1].GetId(), req.GetFlowDefinition().GetEdges()[1].GetSource())
+	require.Equal(t, nodes[2].GetId(), req.GetFlowDefinition().GetEdges()[1].GetTarget())
+}
+
 func TestCapture_MultiCapture_ScreenshotConsoleNetwork(t *testing.T) {
 	exec := &fakeExecutor{}
 	client, _ := newTestServer(t, Deps{Executor: exec})
@@ -652,6 +694,19 @@ func TestCapture_DeclaredReadinessReportsObservedTerminalState(t *testing.T) {
 	require.Equal(t, "declared-surface", resp.Msg.GetReadiness().GetSelectedStrategy())
 	require.Equal(t, "partial", resp.Msg.GetReadiness().GetOutcome())
 	require.Equal(t, "experience-readiness-profile/v1", resp.Msg.GetReadiness().GetProfileVersion())
+}
+
+func TestCapture_AcknowledgesDelayWithoutReplacingReadiness(t *testing.T) {
+	exec := &fakeExecutor{}
+	readiness := &fakeReadinessResolver{Resolution: ReadinessResolution{Waits: []*actionsv1.WaitParams{{WaitFor: &actionsv1.WaitParams_Selector{Selector: "[data-testid=ready]"}}}}}
+	client, _ := newTestServer(t, Deps{Executor: exec, Resolver: &fakeResolver{URL: "http://127.0.0.1:9101"}, ReadinessResolver: readiness})
+	resp, err := client.Capture(context.Background(), connect.NewRequest(&capturev1.CaptureRequest{Url: "scenario=app-monitor,path=/dashboard", PostReadinessDelayMs: 1200}))
+	require.NoError(t, err)
+	require.Equal(t, 1, readiness.Calls)
+	require.Equal(t, "declared-surface", resp.Msg.GetReadiness().GetSelectedStrategy())
+	require.EqualValues(t, 1200, resp.Msg.GetReadiness().GetPostReadinessDelayMs())
+	_, err = client.Capture(context.Background(), connect.NewRequest(&capturev1.CaptureRequest{Url: "https://example.com", PostReadinessDelayMs: 30001}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
 func TestCapture_ExternalURLRetainsGenericReadinessWithoutProfileLookup(t *testing.T) {

@@ -43,6 +43,8 @@ func (p *cursorDocumentParser) ParseTranscriptDocument(runID uuid.UUID, document
 	return runner.TranscriptParseResult{Events: events, SessionID: sessionID}
 }
 
-var _ runner.TranscriptParser = (*cursorDocumentParser)(nil)
-var _ runner.TranscriptDocumentParser = (*cursorDocumentParser)(nil)
-var _ runner.TranscriptVersioner = (*cursorDocumentParser)(nil)
+var (
+	_ runner.TranscriptParser         = (*cursorDocumentParser)(nil)
+	_ runner.TranscriptDocumentParser = (*cursorDocumentParser)(nil)
+	_ runner.TranscriptVersioner      = (*cursorDocumentParser)(nil)
+)

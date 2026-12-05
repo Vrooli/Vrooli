@@ -36,7 +36,7 @@ func (h *Handler) CreateProfile(w http.ResponseWriter, r *http.Request) {
 		writeSimpleError(w, r, "profile", "profile is required")
 		return
 	}
-	if err := protoconv.ValidateProfileBrowserCapability(req.Profile.GetFeatures()); err != nil {
+	if err := protoconv.ValidateProfileFeatureCapabilities(req.Profile.GetFeatures()); err != nil {
 		writeError(w, r, err)
 		return
 	}
@@ -77,7 +77,7 @@ func (h *Handler) EnsureProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Defaults != nil {
-		if err := protoconv.ValidateProfileBrowserCapability(req.Defaults.GetFeatures()); err != nil {
+		if err := protoconv.ValidateProfileFeatureCapabilities(req.Defaults.GetFeatures()); err != nil {
 			writeError(w, r, err)
 			return
 		}
@@ -313,7 +313,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		writeSimpleError(w, r, "profile", "profile is required")
 		return
 	}
-	if err := protoconv.ValidateProfileBrowserCapability(req.Profile.GetFeatures()); err != nil {
+	if err := protoconv.ValidateProfileFeatureCapabilities(req.Profile.GetFeatures()); err != nil {
 		writeError(w, r, err)
 		return
 	}

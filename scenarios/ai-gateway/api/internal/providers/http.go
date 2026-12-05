@@ -174,11 +174,28 @@ func (p *HTTPProvider) openAIRequestBody(ctx context.Context, req ExecutionReque
 	if p.Declaration.CredentialIdentity == "" {
 		return nil, "", errors.New("provider has no declared own-key credential")
 	}
+	credentialIdentity := p.Declaration.CredentialIdentity
+	if accountRef := ProviderAccountRef(ctx); accountRef != "" {
+		admitted := strings.TrimPrefix(accountRef, "provider-account:")
+		if admitted == accountRef {
+			return nil, "", errors.New("provider account reference is invalid")
+		}
+		if connector, resolvedIdentity, ok := strings.Cut(admitted, ":"); ok {
+			if !strings.EqualFold(connector, p.Declaration.ID) ||
+				!strings.HasPrefix(resolvedIdentity, "vrooli/integration-hub/owners/") ||
+				!strings.Contains(resolvedIdentity, "/connections/") {
+				return nil, "", errors.New("provider account does not match this provider")
+			}
+			credentialIdentity = resolvedIdentity
+		} else if admitted != p.Declaration.CredentialIdentity {
+			return nil, "", errors.New("provider credential identity does not match the admitted account")
+		}
+	}
 	resolve := p.ResolveKey
 	if resolve == nil {
 		resolve = ResolveProviderKey
 	}
-	key, err := resolve(ctx, p.Declaration.CredentialIdentity, p.Declaration.CredentialField)
+	key, err := resolve(ctx, credentialIdentity, p.Declaration.CredentialField)
 	if err != nil {
 		return nil, "", err
 	}

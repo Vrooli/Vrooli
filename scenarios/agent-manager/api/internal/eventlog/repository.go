@@ -328,5 +328,7 @@ func parseTimestamp(s string) (time.Time, error) {
 }
 
 // ensure SQLiteRepository satisfies Repository.
-var _ Repository = (*SQLiteRepository)(nil)
-var _ CohortRepository = (*SQLiteRepository)(nil)
+var (
+	_ Repository       = (*SQLiteRepository)(nil)
+	_ CohortRepository = (*SQLiteRepository)(nil)
+)

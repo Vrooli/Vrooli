@@ -234,6 +234,21 @@ func TestReconcileRetainsServingAliasTargetWithoutRecipe(t *testing.T) {
 	require.Contains(t, report.Findings[len(report.Findings)-1], "retired 1 duplicate active generation")
 }
 
+func TestReconcileReportsUnmatchedServingAlias(t *testing.T) {
+	ctx := t.Context()
+	db := openProjectionTestDB(t)
+	applyProjectionSchema(t, db)
+	catalog := NewSQLiteQdrantCatalog(db)
+	insertLegacyActiveGeneration(t, db, legacyRow(t, "gen-catalog", time.Now().UTC(), ""))
+
+	report, err := catalog.ReconcileActiveGenerations(ctx, conversationCollectionDomain, guardTestAlias, GenerationReconcileOptions{
+		AuthoritativeCollection: guardTestAlias + "--generation--gen-serving",
+	})
+	require.ErrorContains(t, err, "no matching active conversation generation")
+	require.True(t, report.Ambiguous)
+	require.Empty(t, report.Retired)
+}
+
 func TestSaveGenerationRecordRetiresThePreviousActiveGeneration(t *testing.T) {
 	db := openProjectionTestDB(t)
 	applyProjectionSchema(t, db)

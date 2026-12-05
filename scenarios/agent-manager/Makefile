@@ -64,7 +64,9 @@ fmt: fmt-go fmt-ui ## Format all code
 
 lint: lint-go lint-ui ## Lint all code
 
-check: fmt lint test ## Run full quality gates
+ST2_REPO_ROOT := $(abspath ../..)
+ST2_CHECK_TARGETS := fmt lint test
+include ../../mk/st2-guarded-check.mk
 
 setup: ## Run scenario setup lifecycle
 	@vrooli scenario setup "$(SCENARIO_NAME)"

@@ -22,3 +22,23 @@ CREATE TABLE IF NOT EXISTS ai_gateway_inference_attempts (
     PRIMARY KEY (root_operation_id, attempt_ordinal),
     UNIQUE (root_operation_id, validation_attempt, candidate_index)
 );
+
+-- Agent Manager run budgets are cumulative across independent root operations.
+-- Reservations survive uncertain provider outcomes so a retry cannot overspend.
+CREATE TABLE IF NOT EXISTS ai_gateway_agent_run_budgets (
+    run_id TEXT PRIMARY KEY,
+    limit_micros BIGINT NOT NULL,
+    reserved_micros BIGINT NOT NULL DEFAULT 0,
+    settled_micros BIGINT NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ai_gateway_agent_run_budget_operations (
+    root_operation_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES ai_gateway_agent_run_budgets(run_id),
+    request_sha256 TEXT NOT NULL,
+    reserved_micros BIGINT NOT NULL,
+    charged_micros BIGINT,
+    state TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

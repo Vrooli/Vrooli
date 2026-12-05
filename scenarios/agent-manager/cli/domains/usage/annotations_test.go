@@ -16,19 +16,25 @@ import (
 // and a label that was never observed.
 var annotationGateFixture = []map[string]string{
 	{"kind": "coverage", "pack": "default", "pack_version": "2026-11-20.7", "eligible_runs": "818", "observed_runs": "557", "coverage": "0.681", "human_text_runs": "26", "human_messages": "436", "stale_runs": "4"},
-	{"kind": "label", "label": "operator.dissatisfied", "group": "operator", "scope": "message", "state": "partial", "friction": "true",
+	{
+		"kind": "label", "label": "operator.dissatisfied", "group": "operator", "scope": "message", "state": "partial", "friction": "true",
 		"observed": "40", "eligible": "436", "proven_observed": "30", "rate": "0.1", "population_unit": "message",
 		"gate_state": "proven", "gate_model": "winnow:e4b", "gate_role": "decide.local.accurate", "split": "holdout",
 		"precision": "0.9", "recall": "0.8", "gold": "128", "gold_positives": "15", "ece": "0.042", "temperature": "1.4", "calibration": "calibrated",
-		"target_precision": "0.85", "target_recall": "0.7", "min_gold": "40"},
+		"target_precision": "0.85", "target_recall": "0.7", "min_gold": "40",
+	},
 	{"kind": "model", "label": "operator.dissatisfied", "model": "winnow:e4b", "resource_role": "decide.local.accurate", "observed": "30", "proven": "true", "gate_state": "proven"},
 	{"kind": "model", "label": "operator.dissatisfied", "model": "laya:en", "resource_role": "decide.local", "observed": "10", "proven": "false", "gate_state": "unmeasured"},
-	{"kind": "label", "label": "operator.pleased", "group": "operator", "scope": "message", "state": "unproven", "friction": "false",
+	{
+		"kind": "label", "label": "operator.pleased", "group": "operator", "scope": "message", "state": "unproven", "friction": "false",
 		"observed": "40", "eligible": "436", "proven_observed": "0", "population_unit": "message",
 		"gate_state": "tuning_only", "gate_model": "laya:en", "gate_role": "decide.local", "split": "tuning", "gold": "127",
-		"target_precision": "0.85", "target_recall": "0.7", "min_gold": "40"},
-	{"kind": "label", "label": "agent.discovery_slow", "group": "agent", "scope": "run", "state": "not_observed", "friction": "true",
-		"observed": "0", "eligible": "0", "gate_state": "unmeasured", "target_precision": "0.85", "target_recall": "0.7", "min_gold": "40"},
+		"target_precision": "0.85", "target_recall": "0.7", "min_gold": "40",
+	},
+	{
+		"kind": "label", "label": "agent.discovery_slow", "group": "agent", "scope": "run", "state": "not_observed", "friction": "true",
+		"observed": "0", "eligible": "0", "gate_state": "unmeasured", "target_precision": "0.85", "target_recall": "0.7", "min_gold": "40",
+	},
 }
 
 func runAnnotations(t *testing.T, rows []map[string]string, args ...string) (string, map[string]string) {

@@ -188,10 +188,12 @@ func TestProviderParityRequiresProductAndIndependentProviderReceipts(t *testing.
 	}{{"clean", "clean", 0.10}, {"noisy_20db", "20db", 0.20}, {"noisy_10db", "10db", 0.20}} {
 		for _, accent := range []string{"", "uk", "us", "south_african"} {
 			name := group.name
+			refWords := trustfloor.CorpusQualityMinRefWords
 			if accent != "" {
 				name = "accent_noise:" + accent + ":" + group.suffix
+				refWords = trustfloor.CorpusQualityMinAccentRefWords
 			}
-			metrics = append(metrics, map[string]any{"name": name, "available": true, "wer": 0.01, "max_wer": group.limit, "ref_words": 50})
+			metrics = append(metrics, map[string]any{"name": name, "available": true, "wer": 0.01, "max_wer": group.limit, "ref_words": refWords})
 		}
 	}
 	qualityEnvelope[trustfloor.CorpusQualityMeasurementField] = map[string]any{

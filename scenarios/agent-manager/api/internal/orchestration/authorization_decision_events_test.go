@@ -268,6 +268,12 @@ func TestBrowserEvidenceAskIssuesExactOneRunGrantAfterHumanApproval(t *testing.T
 		!strings.Contains(row.DecisionBigPicture, "broker") || len(publisher.events) != 1 {
 		t.Fatalf("operator decision must explain the bounded grant and separate broker proof: %+v", row)
 	}
+	// The ask closes at its deadline: an approval given after it expired grants nothing.
+	late := generationResolution(row.ID, row.EventID, "approve", "human-operator")
+	late.Late = true
+	if handled, err := o.ResolveAuthorizationFromHub(context.Background(), late); !handled || err != nil || len(grants.put) != 0 {
+		t.Fatalf("a late approval must not mint a grant: handled=%v err=%v grants=%d", handled, err, len(grants.put))
+	}
 	if handled, err := o.ResolveAuthorizationFromHub(context.Background(), generationResolution(row.ID, row.EventID, "approve", "human-operator")); !handled || err != nil {
 		t.Fatalf("human approval resolution: handled=%v err=%v", handled, err)
 	}
@@ -284,8 +290,10 @@ func TestBrowserEvidenceAskIssuesExactOneRunGrantAfterHumanApproval(t *testing.T
 
 func TestBrowserEvidenceAskRefusesUnknownSubjectWildcardAndInactiveRun(t *testing.T) {
 	runID := uuid.New()
-	base := AuthorizationApprovalRequest{Subject: BrowserEvidenceServiceSubject, Operation: browserEvidenceRecordOperation,
-		Target: "agent-manager:run/" + runID.String(), Kind: domain.PendingAuthorizationKindOneTime}
+	base := AuthorizationApprovalRequest{
+		Subject: BrowserEvidenceServiceSubject, Operation: browserEvidenceRecordOperation,
+		Target: "agent-manager:run/" + runID.String(), Kind: domain.PendingAuthorizationKindOneTime,
+	}
 	for _, change := range []func(*AuthorizationApprovalRequest){
 		func(r *AuthorizationApprovalRequest) { r.Subject = "other-service" },
 		func(r *AuthorizationApprovalRequest) { r.Target = "agent-manager:*" },

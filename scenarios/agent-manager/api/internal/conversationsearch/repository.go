@@ -206,6 +206,7 @@ type ProjectionStatus struct {
 	// covers: visible prose/quoted chunks, not tool payloads that are never
 	// embedded. It keeps a 98.9% eligible index from reading as 4.7%.
 	SemanticEligibleDocuments uint64
+	SemanticEligibilityKnown  bool
 	// SemanticCoverageUnknown is true when no vector count has been observed
 	// (the first probe is in flight or failed). SemanticDocuments is then 0 by
 	// absence, not by measurement, and consumers must not read it as empty

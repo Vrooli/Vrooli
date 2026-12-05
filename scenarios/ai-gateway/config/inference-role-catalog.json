@@ -525,6 +525,36 @@
         }
       ]
     },
+    "device-control.visual-plan": {
+      "description": "Multimodal device-control planning over a bounded world model and one owner-captured screenshot. Local-only callers keep personal screen data on the host; remote candidates require an explicitly authorized privacy and billing route.",
+      "timeout_ms": 90000,
+      "sampling": {
+        "temperature": 0.0,
+        "overridable": false
+      },
+      "candidates": [
+        {
+          "provider": "ollama",
+          "resource_role": "vision.default",
+          "reason": "Local visual planning for confidential device frames; remote use requires an explicitly authorized profile."
+        },
+        {
+          "provider": "openrouter",
+          "resource_role": "vision.default",
+          "reason": "BYOK visual planning when the authenticated caller explicitly authorizes remote screen data."
+        },
+        {
+          "provider": "orcarouter",
+          "resource_role": "vision.default",
+          "reason": "OrcaRouter visual planning when the authenticated caller explicitly authorizes remote screen data."
+        },
+        {
+          "provider": "lpbs",
+          "resource_role": "vision.default",
+          "reason": "Subscription-backed visual planning when the authenticated caller explicitly authorizes remote screen data."
+        }
+      ]
+    },
     "chat.quality": {
       "description": "Opt-in local generation for longer prose and synthesis using Ollama's quality tier.",
       "timeout_ms": 240000,

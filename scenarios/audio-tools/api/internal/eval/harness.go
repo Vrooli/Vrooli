@@ -23,9 +23,16 @@ type Clip struct {
 	// Format is the audioformat codec hint for the PCM bytes (e.g.
 	// "pcm_s16le"). Used by the batch oracle session to tell the backend
 	// the codec; empty defaults to canonical PCM downstream.
-	Format           string
-	TimedReference   []TimedWord
-	TimingProvenance *TimingReferenceProvenance
+	Format                      string
+	TimedReference              []TimedWord
+	TimingProvenance            *TimingReferenceProvenance
+	AttributionReviewValid      bool
+	AttributionReviewSkipReason string
+	// DiarizationTurns are prepared once by the evaluation runner and reused
+	// across strategies. They are derived hypothesis data, never corpus labels.
+	DiarizationTurns      []DiarizationTurn `json:"-"`
+	DiarizationAttempted  bool              `json:"-"`
+	DiarizationSkipReason string            `json:"-"`
 }
 
 // TimingReferenceProvenance is retained in reports alongside any score. A
@@ -359,6 +366,24 @@ func EvalClip(ctx context.Context, clip Clip, meter *MeteredProvider, opts Repla
 		DroppedSpanThresholdWords: opts.DroppedSpanThresholdWords,
 	})
 	cr.TimestampReference = clip.TimingProvenance
+	if !hasSpeakerReference(clip.TimedReference) {
+		cr.DiarizationSkipReason = "speaker_reference_absent"
+	} else if clip.AttributionReviewSkipReason != "" {
+		cr.DiarizationSkipReason = clip.AttributionReviewSkipReason
+	} else if !clip.AttributionReviewValid {
+		cr.DiarizationSkipReason = "speaker_reference_review_absent"
+	} else if clip.DiarizationSkipReason != "" {
+		cr.DiarizationSkipReason = clip.DiarizationSkipReason
+	} else if !clip.DiarizationAttempted {
+		cr.DiarizationSkipReason = "speaker_diarization_not_configured"
+	} else {
+		diarizationScore, err := ScoreWordDiarization(clip.TimedReference, res.HypothesisWordTimestamps, clip.DiarizationTurns)
+		if err != nil {
+			cr.DiarizationSkipReason = "speaker_score_invalid"
+		} else {
+			cr.WordDiarization = &diarizationScore
+		}
+	}
 	switch {
 	case len(clip.TimedReference) == 0:
 		cr.TimestampDriftSkipReason = "timed_reference_absent"
@@ -405,6 +430,15 @@ func EvalClip(ctx context.Context, clip Clip, meter *MeteredProvider, opts Repla
 		cr.LatencySamplesMs = []float64{float64(res.FinalizationLatency) / float64(time.Millisecond)}
 	}
 	return cr
+}
+
+func hasSpeakerReference(words []TimedWord) bool {
+	for _, word := range words {
+		if strings.TrimSpace(word.SpeakerID) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func timedWordsWithinDuration(words []sttchain.TimedWord, duration time.Duration) bool {
@@ -475,6 +509,12 @@ type StrategySpec struct {
 // EvalOptions tunes a full RunReport over a corpus.
 type EvalOptions struct {
 	ChunkMs int
+	// VADProbabilityThresholds expands neural VAD into parallel strategy
+	// rows. Empty preserves the product default.
+	VADProbabilityThresholds []float64
+	// DenoiseEnabled selects the FFT ingress stage for supported streaming
+	// strategies. Experiment recipes set this explicitly per run.
+	DenoiseEnabled bool
 	// QualityPass runs the deterministic WER+compute measurement (default
 	// true via DefaultEvalOptions).
 	QualityPass bool

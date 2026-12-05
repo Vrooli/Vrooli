@@ -42,6 +42,8 @@ type GGUFImportReceipt struct {
 	License                  string                  `json:"license,omitempty"`
 	RightsSource             string                  `json:"rights_source,omitempty"`
 	ManifestDigest           string                  `json:"manifest_digest,omitempty"`
+	LayerDigest              string                  `json:"layer_digest,omitempty"`
+	SourceLayerRewritten     bool                    `json:"source_layer_rewritten,omitempty"`
 	DiskJob                  capacity.DiskJobReceipt `json:"disk_job,omitempty"`
 	Rollback                 string                  `json:"rollback,omitempty"`
 	UnreferencedBlobPossible bool                    `json:"unreferenced_blob_possible,omitempty"`
@@ -188,7 +190,9 @@ func ImportGGUF(ctx context.Context, sourcePath, model, expectedSHA256, license,
 		return finishFailedImport(ctx, receipt, lease, "managed-owner", fmt.Errorf("managed Ollama changed after disk admission: %w", err), nil)
 	}
 
-	rollback := func() string { return rollbackGGUFTag(context.WithoutCancel(ctx), mutation, model, expectedSHA256) }
+	rollback := func() string {
+		return rollbackGGUFTag(context.WithoutCancel(ctx), mutation, model, expectedSHA256, info.Size())
+	}
 	receipt.UnreferencedBlobPossible = true
 	if err := mutation.Client.UploadGGUFBlob(ctx, expectedSHA256, f, info.Size()); err != nil {
 		return finishFailedImport(ctx, receipt, lease, "blob-upload", err, rollback, heartbeat)
@@ -206,11 +210,13 @@ func ImportGGUF(ctx context.Context, sourcePath, model, expectedSHA256, license,
 	if err := mutation.Verify(ctx); err != nil {
 		return finishFailedImport(ctx, receipt, lease, "managed-owner", fmt.Errorf("managed Ollama changed after model creation: %w", err), rollback, heartbeat)
 	}
-	manifestDigest, err := verifyImportedGGUF(mutation.ModelRoot, mutation.Client, ctx, model, expectedSHA256, info.Size())
+	manifestDigest, layerDigest, rewritten, err := verifyImportedGGUF(mutation.ModelRoot, mutation.Client, ctx, model, expectedSHA256, info.Size())
 	if err != nil {
 		return finishFailedImport(ctx, receipt, lease, "identity-verification", err, rollback, heartbeat)
 	}
 	receipt.ManifestDigest = manifestDigest
+	receipt.LayerDigest = layerDigest
+	receipt.SourceLayerRewritten = rewritten
 	receipt.UnreferencedBlobPossible = false
 	after, err := deps.StoreBytes(mutation.ModelRoot)
 	if err != nil {
@@ -229,65 +235,123 @@ func ImportGGUF(ctx context.Context, sourcePath, model, expectedSHA256, license,
 	return receipt, nil
 }
 
-func verifyImportedGGUF(root string, client *ensure.Client, ctx context.Context, model, expected string, bytes int64) (string, error) {
+func verifyImportedGGUF(root string, client *ensure.Client, ctx context.Context, model, expected string, bytes int64) (string, string, bool, error) {
 	parts := strings.SplitN(model, ":", 2)
 	manifestPath := filepath.Join(root, "manifests", ensure.RegistryHost, "library", parts[0], parts[1])
 	info, err := os.Lstat(manifestPath)
 	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 1<<20 {
-		return "", errors.New("created model manifest is unavailable or not a regular bounded file")
+		return "", "", false, errors.New("created model manifest is unavailable or not a regular bounded file")
 	}
 	contents, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return "", err
+		return "", "", false, err
 	}
 	var manifest struct {
 		Layers []struct {
-			Digest string `json:"digest"`
-			Size   int64  `json:"size"`
+			MediaType string `json:"mediaType"`
+			Digest    string `json:"digest"`
+			Size      int64  `json:"size"`
 		} `json:"layers"`
 	}
 	if err := json.Unmarshal(contents, &manifest); err != nil {
-		return "", fmt.Errorf("decode created model manifest: %w", err)
+		return "", "", false, fmt.Errorf("decode created model manifest: %w", err)
 	}
-	found := false
+	exact := ""
+	modelLayer := ""
 	for _, layer := range manifest.Layers {
 		if layer.Digest == "sha256:"+expected && layer.Size == bytes {
-			found = true
+			exact = layer.Digest
+		}
+		if layer.MediaType == "application/vnd.ollama.image.model" && layer.Size == bytes {
+			if modelLayer != "" {
+				return "", "", false, errors.New("created model manifest contains more than one model layer of the source size")
+			}
+			modelLayer = layer.Digest
 		}
 	}
-	if !found {
-		return "", errors.New("created model manifest does not reference the exact source GGUF digest and byte size")
+	rewritten := false
+	if exact == "" {
+		if modelLayer == "" {
+			return "", "", false, errors.New("created model manifest does not reference the source GGUF size or a single model layer")
+		}
+		// Ollama's create API re-encodes the GGUF layer under a new content
+		// digest instead of referencing the uploaded blob. The source blob is
+		// still retained, so bind both identities and require the created
+		// layer to be a real GGUF of the exact source size.
+		if err := verifyBlob(root, expected, bytes, true); err != nil {
+			return "", "", false, fmt.Errorf("created model is not backed by the exact uploaded source blob: %w", err)
+		}
+		if err := verifyBlob(root, strings.TrimPrefix(modelLayer, "sha256:"), bytes, true); err != nil {
+			return "", "", false, fmt.Errorf("created model layer is not a valid GGUF blob: %w", err)
+		}
+		rewritten = true
 	}
 	manifestHash := sha256.Sum256(contents)
 	expectedManifestDigest := hex.EncodeToString(manifestHash[:])
 	inventory, err := client.ListModelInventory(ctx)
 	if err != nil {
-		return "", err
+		return "", "", false, err
 	}
-	found = false
+	found := false
 	for _, item := range inventory {
 		if item.Name == model {
 			if strings.TrimPrefix(item.Digest, "sha256:") != expectedManifestDigest || item.Size < bytes {
-				return "", errors.New("live Ollama tag digest or size does not match the created source-bound manifest")
+				return "", "", false, errors.New("live Ollama tag digest or size does not match the created source-bound manifest")
 			}
 			if found {
-				return "", errors.New("live Ollama inventory contains duplicate imported tag identity")
+				return "", "", false, errors.New("live Ollama inventory contains duplicate imported tag identity")
 			}
 			found = true
 		}
 	}
 	if !found {
-		return "", errors.New("created Ollama tag is absent from the live managed inventory")
+		return "", "", false, errors.New("created Ollama tag is absent from the live managed inventory")
 	}
-	return "sha256:" + expectedManifestDigest, nil
+	if exact != "" {
+		return "sha256:" + expectedManifestDigest, exact, false, nil
+	}
+	return "sha256:" + expectedManifestDigest, modelLayer, rewritten, nil
 }
 
-func rollbackGGUFTag(ctx context.Context, mutation ensure.ManagedModelMutation, model, expected string) string {
+func verifyBlob(root, digest string, bytes int64, ggufRequired bool) error {
+	if len(digest) != 64 {
+		return errors.New("blob digest is not a 64-character SHA-256")
+	}
+	path := filepath.Join(root, "blobs", "sha256-"+digest)
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() != bytes {
+		return fmt.Errorf("blob %s is missing or not the admitted size", digest)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if ggufRequired {
+		var magic [4]byte
+		if _, err := io.ReadFull(file, magic[:]); err != nil || string(magic[:]) != "GGUF" {
+			return fmt.Errorf("blob %s is not a GGUF artifact", digest)
+		}
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+	}
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return err
+	}
+	if hex.EncodeToString(hash.Sum(nil)) != digest {
+		return fmt.Errorf("blob %s content does not match its digest", digest)
+	}
+	return nil
+}
+
+func rollbackGGUFTag(ctx context.Context, mutation ensure.ManagedModelMutation, model, expected string, bytes int64) string {
 	if mutation.Verify == nil || mutation.Verify(ctx) != nil {
 		return "not deleted: managed Ollama process identity could not be reverified"
 	}
-	if !hasGGUFManifestLayer(mutation.ModelRoot, model, expected) {
-		return "not deleted: no tag was proven to reference the imported digest"
+	if !hasGGUFManifestLayer(mutation.ModelRoot, model, expected, bytes) {
+		return "not deleted: no tag was proven to reference the imported digest or size"
 	}
 	if err := mutation.Client.DeleteModel(ctx, model); err != nil {
 		return "failed: " + err.Error()
@@ -304,7 +368,7 @@ func rollbackGGUFTag(ctx context.Context, mutation ensure.ManagedModelMutation, 
 	return "deleted tag proven to reference source digest; content-addressed blob retained"
 }
 
-func hasGGUFManifestLayer(root, model, expected string) bool {
+func hasGGUFManifestLayer(root, model, expected string, bytes int64) bool {
 	parts := strings.SplitN(model, ":", 2)
 	path := filepath.Join(root, "manifests", ensure.RegistryHost, "library", parts[0], parts[1])
 	info, err := os.Lstat(path)
@@ -412,7 +476,7 @@ func finishFailedImport(ctx context.Context, receipt GGUFImportReceipt, lease ca
 	root := reservation.Paths[0].Path
 	bytes, sampleErr := ensure.ModelRootBytes(root)
 	if sampleErr == nil {
-		settled, sampleErr = lease.SamplePath(cleanupCtx, root, bytes, 0)
+		_, sampleErr = lease.SamplePath(cleanupCtx, root, bytes, 0)
 	}
 	if sampleErr != nil {
 		cause = errors.Join(cause, fmt.Errorf("record final managed model-store size; disk-job lease retained for capacity-owner recovery: %w", sampleErr))

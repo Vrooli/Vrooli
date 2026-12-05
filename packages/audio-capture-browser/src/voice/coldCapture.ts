@@ -1,4 +1,5 @@
 import { createCanonicalPcmCapture, type PcmCapture } from "../pcmCapture";
+import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./audioConstraints";
 import { acquireMicStream, releaseMicLease } from "./micOwnership";
 import { getSharedAudioContext } from "./sharedAudioContext";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
@@ -19,7 +20,7 @@ export async function prepareColdVoiceCapture(
   let overflowed = false;
   let claimed = false;
 
-  const lease = await acquireMicStream("voice-stream", { audio: true }, {
+  const lease = await acquireMicStream("voice-stream", { audio: VOICE_CAPTURE_AUDIO_CONSTRAINTS }, {
     signal,
     onRelease: () => {
       capture?.stop();

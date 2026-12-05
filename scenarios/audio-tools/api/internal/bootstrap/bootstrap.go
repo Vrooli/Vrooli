@@ -15,6 +15,7 @@ import (
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/server"
 	intsession "audio-tools/internal/session"
+	"audio-tools/internal/stt/diarization"
 	sttsession "audio-tools/internal/stt/session"
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
@@ -156,15 +157,17 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 	}
 	usageRecorder := usagereport.New(stores.Usage, logger)
 
-	experiments := buildExperimentSubsystem(ctx, env, db, logger, whisperSvc, speakerClient, ttsSvc, audioEngine)
+	diarizationClient := diarization.NewNemotronClient(env.NemotronURL)
+	experiments := buildExperimentSubsystem(ctx, env, db, logger, whisperSvc, speakerClient, ttsSvc, audioEngine, diarizationClient)
 
 	nativeTurns := sttH.NewNativeTurnLifetime(ctx)
 	compositionDeps := server.CompositionDeps{
 		NativeTurnLifetime: nativeTurns,
 		DB:                 db, Capabilities: capsRegistry, Logger: logger, CapabilityLivenessLatency: livenessLatency,
 		Env: server.Env{
-			OllamaURL:       env.OllamaURL,
-			TTSCacheBackend: ttsPlan.cacheBackend,
+			OllamaURL:         env.OllamaURL,
+			SpeechActivityURL: env.SpeechActivityURL,
+			TTSCacheBackend:   ttsPlan.cacheBackend,
 			TestIsolationActive: func() bool {
 				return db.HasTestPool() && fileRoots.HasTestRoots()
 			},
@@ -172,7 +175,7 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 		Chains:                    server.Chains{STT: chs.STT, TTS: chs.TTS, Summarize: chs.Summarize, Coordinator: chs.Coordinator},
 		ProviderRoutingLimits:     &providerRoutingLimits,
 		DuplexProviderEligibility: duplex.CatalogEligibility,
-		SpeakerResource:           speakerClient, AudioEngine: audioEngine, EngineRegistry: engineRegistry, Usage: usageRecorder,
+		SpeakerResource:           speakerClient, Diarization: diarizationClient, AudioEngine: audioEngine, EngineRegistry: engineRegistry, Usage: usageRecorder,
 		Stores:   server.CompositionStores{ProviderConfig: stores.ProviderConfig, VoiceOverrides: stores.VoiceOverrides, BYOK: stores.BYOK, STTStream: stores.STTStream, STTSpeaker: stores.STTSpeaker, Wakeword: stores.Wakeword, Speaker: stores.Speaker, TTSConfig: stores.TTSConfig, Playback: stores.Playback, Usage: stores.Usage, DuplexJournal: stores.DuplexJournal},
 		Sessions: sessionRegistry, StreamLedgers: streamLedgers, Cache: ttsCache, SummarizeConfig: &summCfg,
 		CorpusCounter:     experiments.corpusCounter,

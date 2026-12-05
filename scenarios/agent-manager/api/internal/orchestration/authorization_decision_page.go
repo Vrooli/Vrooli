@@ -93,6 +93,23 @@ func freezeAuthorizationDecision(p *domain.PendingAuthorizationRequest) {
 		never = []string{"Open or control a browser", "Report evidence for another run", "Assert that a browser session is live without BAS broker proof", "Authorize usage or billing"}
 		effects["approve"] = "BAS may report evidence for this run after its broker validates the active session."
 		effects["reject"] = "No browser evidence permission is granted."
+	case isBrowserWorkflowRequest(p):
+		projectID, runID, _ := browserWorkflowTarget(p.Target)
+		operationName, allowed, prohibited := "read saved workflows", "Read workflows saved in this BAS project during this run", []string{"Save or change workflows", "Access another BAS project or another run", "Control a browser or bypass BAS workflow checks"}
+		if p.Operation == browserWorkflowWriteOperation {
+			operationName, allowed = "write workflows", "Create or update workflows, including compiling this run's BAS-accepted actions and supplied typed assertions, in this project"
+			prohibited = []string{"Read saved workflows", "Write another BAS project or use this grant in another run", "Control a browser or bypass BAS action policy"}
+		}
+		p.DecisionSubject = "Let Browser Automation Studio " + operationName + "?"
+		p.DecisionQuestion = fmt.Sprintf("Browser Automation Studio requests permission to %s in project %s for run %s. Allow it for the next %s?", operationName, projectID, runID, life)
+		big.WriteString("Browser Automation Studio requests one-time, run-bound authority to ")
+		big.WriteString(operationName)
+		big.WriteString(" for one exact BAS project. The permission expires automatically and can be revoked. It does not change browser permissions or authorize browser actions.")
+		lead = "Review the exact BAS project and active browser run before approving this workflow operation."
+		allows = []string{allowed, "Only for project " + projectID, "Only during run " + runID.String(), "Within " + life + ", after which the permission ends"}
+		never = prohibited
+		effects["approve"] = "BAS may perform this one workflow operation for the named project and run."
+		effects["reject"] = "No BAS project workflow permission is granted."
 	case p.Kind == domain.PendingAuthorizationKindOneTime:
 		p.DecisionSubject = fmt.Sprintf("Let %s start agent runs for the next %s?", subjectWho, life)
 		p.DecisionQuestion = fmt.Sprintf("%s tried to start an agent run without permission. Let it start runs for the next %s, %s?", who, life, concurrencyWords(p))
@@ -145,6 +162,8 @@ func authorizationFacts(p *domain.PendingAuthorizationRequest) operatordecision.
 		allow, reason = "Allow this one report", "Allow it only if you recognize this research run and want its spending counted."
 	} else if isBrowserEvidenceRecordRequest(p) {
 		allow, reason = "Allow this one run's browser evidence", "Allow only if you recognize the active browser-capable run; BAS must still prove each session from its broker."
+	} else if isBrowserWorkflowRequest(p) {
+		allow, reason = "Allow this one workflow operation", "Allow only if the named project and active run are correct; BAS independently enforces browser and workflow ownership."
 	}
 	return operatordecision.Facts{
 		SubjectKey: p.SubjectKey, Subject: p.DecisionSubject, Question: p.DecisionQuestion,
@@ -155,6 +174,10 @@ func authorizationFacts(p *domain.PendingAuthorizationRequest) operatordecision.
 		// silent default is set, so nothing is granted without an explicit answer.
 		Reversible: true,
 		Urgency:    "normal",
+		// The request is outstanding only for its window; after it the caller
+		// has stopped waiting and asks again, so a late approval would mint a
+		// grant nobody is waiting for. The Hub refuses one.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
 		Correlation: map[string]string{
 			"authorization_request_id": p.ID,
 			"subject":                  p.Subject,

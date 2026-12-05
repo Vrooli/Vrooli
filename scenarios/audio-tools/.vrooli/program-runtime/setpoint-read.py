@@ -205,7 +205,7 @@ def host_portability_matrix_status(details, item, artifact, source_artifacts):
 def quality_subgroup_metrics_complete(receipt):
     """Require current transcript-free quality evidence for every accent/noise cell."""
     measurement = receipt.get("quality_measurement") if isinstance(receipt, dict) else None
-    if not isinstance(measurement, dict) or measurement.get("schema_version") != "corpus-quality-subgroups-v2":
+    if not isinstance(measurement, dict) or measurement.get("schema_version") != "corpus-quality-subgroups-v3":
         return False
     metrics = measurement.get("metrics")
     if not isinstance(metrics, list) or len(metrics) != 3 + len(REQUIRED_QUALITY_ACCENTS) * len(REQUIRED_QUALITY_NOISE):
@@ -230,8 +230,9 @@ def quality_subgroup_metrics_complete(receipt):
     for name, threshold in expected.items():
         metric = indexed[name]
         wer, max_wer, words = metric.get("wer"), metric.get("max_wer"), metric.get("ref_words")
+        minimum_words = 500 if name.startswith("accent_noise:") else 3000
         if (metric.get("available") is not True or not finite(wer, 0)
-                or not finite(max_wer, 0) or not finite(words, 1)
+                or not finite(max_wer, 0) or not finite(words, minimum_words)
                 or max_wer != threshold):
             return False
     return True

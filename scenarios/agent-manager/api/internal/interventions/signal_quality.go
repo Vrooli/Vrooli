@@ -53,8 +53,10 @@ func qualityFinding(cells []SignalCell, modeID string) (usagemodes.QualityFindin
 			if found && *rate.DifferenceLow <= best.DifferenceLow {
 				continue
 			}
-			best = usagemodes.QualityFinding{Rate: *rate.Rate, Baseline: *rate.Baseline, DifferenceLow: *rate.DifferenceLow, DifferenceHigh: *rate.DifferenceHigh,
-				Messages: cell.Classified, BaselineMessages: rate.BaselineN, Model: cell.Model}
+			best = usagemodes.QualityFinding{
+				Rate: *rate.Rate, Baseline: *rate.Baseline, DifferenceLow: *rate.DifferenceLow, DifferenceHigh: *rate.DifferenceHigh,
+				Messages: cell.Classified, BaselineMessages: rate.BaselineN, Model: cell.Model,
+			}
 			if rate.Precision != nil {
 				best.ClassifierPrecision = *rate.Precision
 			}

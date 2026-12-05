@@ -918,3 +918,93 @@ func TestFullPlanReviewBindingCapacityRemainsFinite(t *testing.T) {
 		t.Fatalf("binding above 1 MiB admitted: %+v %v", got, err)
 	}
 }
+
+// The Release Desk declarations are text-only: one packet binding in, one raw
+// string out, an enforced empty tool allowlist and no write or network grant.
+// Each must reconcile with its resolved prompt and admit GCT's largest packet.
+func TestGitControlTowerReleaseDeskDeclarationsValidateAsTextOnly(t *testing.T) {
+	consumer := filepath.Join("..", "..", "..", "..", "git-control-tower")
+	workflows := map[string]string{
+		"release-area":        "git-control-tower-release-area",
+		"release-area-strong": "git-control-tower-release-area",
+		"release-themes":      "git-control-tower-release-themes",
+		"release-draft":       "git-control-tower-release-draft",
+		"release-section":     "git-control-tower-release-section",
+	}
+	for name, skill := range workflows {
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join(consumer, ".vrooli", "agent-manager", name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var definition domain.WorkflowDefinition
+			if err := json.Unmarshal(raw, &definition); err != nil {
+				t.Fatal(err)
+			}
+			prompt, err := os.ReadFile(filepath.Join(consumer, "skills", skill, "SKILL.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := definition.Nodes[0].Run
+			if run == nil || run.SandboxConfig == nil || len(run.SandboxConfig.WritePolicy.Paths) != 0 || run.SandboxConfig.NetworkMode != "none" {
+				t.Fatalf("release node is not a protected, network-less, write-less run: %+v", run)
+			}
+			// Prompt templates interpolate text. A structured JSON binding
+			// would print Go's map syntax and lose the packet's row delimiters.
+			if len(run.Bindings) != 1 || run.Bindings[0].RenderAs != "text" {
+				t.Fatal("release prompts require a serialized JSON packet")
+			}
+			run.PromptRef = nil
+			run.PromptTemplate = string(prompt)
+			parsed, err := Validate(definition, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if domain.HasBlockingDiagnostic(parsed.Diagnostics) || parsed.Digest == "" {
+				t.Fatalf("release declaration cannot reconcile: %+v", parsed.Diagnostics)
+			}
+			for _, diagnostic := range parsed.Diagnostics {
+				if diagnostic.Code == "prompt_unused_binding" {
+					t.Fatalf("unused packet binding: %+v", diagnostic)
+				}
+			}
+			kind := strings.TrimSuffix(strings.TrimPrefix(name, "release-"), "-strong")
+			// GCT bounds every packet to 44 KiB (releasedesk.MaxPacketBytes).
+			input, _ := json.Marshal(map[string]any{"format_version": 1, "kind": kind, "packet": map[string]any{"bounded": strings.Repeat("x", 44*1024)}})
+			if err := structuredresult.ValidateValue(definition.InputSchema, input); err != nil {
+				t.Fatalf("largest GCT packet rejected by owner: %v", err)
+			}
+			wrapped, _ := json.Marshal(map[string]string{"result": "<gct_release_" + kind + "></gct_release_" + kind + ">"})
+			if err := structuredresult.ValidateValue(definition.OutputSchema, wrapped); err != nil {
+				t.Fatalf("raw text result rejected: %v", err)
+			}
+		})
+	}
+	for _, name := range []string{"release-area-profile", "release-writer-profile"} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join(consumer, ".vrooli", "agent-manager", name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var profile struct {
+				AllowedTools          []string `json:"allowedTools"`
+				ToolRestrictionPolicy string   `json:"toolRestrictionPolicy"`
+				NetworkAccess         string   `json:"networkAccess"`
+				DeclaredScopes        []string `json:"declaredScopes"`
+				SandboxConfig         struct {
+					Mode        string `json:"mode"`
+					WritePolicy struct {
+						Paths []string `json:"paths"`
+					} `json:"writePolicy"`
+				} `json:"sandboxConfig"`
+			}
+			if err := json.Unmarshal(raw, &profile); err != nil {
+				t.Fatal(err)
+			}
+			if len(profile.AllowedTools) != 0 || profile.ToolRestrictionPolicy != "enforced" || profile.NetworkAccess != "NETWORK_ACCESS_NONE" ||
+				len(profile.DeclaredScopes) != 0 || profile.SandboxConfig.Mode != "SANDBOX_MODE_PROTECTED" || len(profile.SandboxConfig.WritePolicy.Paths) != 0 {
+				t.Fatalf("release profile grants more than text: %+v", profile)
+			}
+		})
+	}
+}

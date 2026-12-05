@@ -14,8 +14,10 @@ import (
 	"agent-manager/internal/domain"
 	"agent-manager/internal/findings"
 	"agent-manager/internal/runreport"
+	"agent-manager/internal/workflowruntime"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/operatordecision"
 )
 
 const (
@@ -232,6 +234,14 @@ func (o *Orchestrator) CreateInvestigationApplyRun(
 	ctx context.Context,
 	req CreateInvestigationApplyRequest,
 ) (*domain.Run, error) {
+	return o.createInvestigationApplyRun(ctx, req, nil)
+}
+
+func (o *Orchestrator) createInvestigationApplyRun(
+	ctx context.Context,
+	req CreateInvestigationApplyRequest,
+	receipt *workflowruntime.SignalSource,
+) (*domain.Run, error) {
 	investigationRunID := req.InvestigationRunID
 
 	run, err := o.GetRun(ctx, investigationRunID)
@@ -264,6 +274,26 @@ func (o *Orchestrator) CreateInvestigationApplyRun(
 		decision = "completed"
 	}
 	selected := req.Selected
+	// Authorize and select recommendations from the same findings snapshot.
+	// The expected version binds a Hub answer to this visit to the wait node.
+	var askRef string
+	var expectedVersion int64
+	waitingRun, findings, waiting := o.investigationAwaitingApproval(ctx, execution)
+	if waiting {
+		askRef = operatordecision.EventID(investigationDecisionEvent(waitingRun, findings, o.resolveWebConsoleNoticeBase(ctx)))
+	}
+	if receipt != nil {
+		if !waiting || execution.Status != domain.WorkflowExecutionWaiting || receipt.RequesterRef != askRef {
+			return nil, domain.NewValidationError("requesterRef", "answer does not match the active investigation approval request")
+		}
+		expectedVersion = execution.Version
+		if decision == "completed" {
+			selected = findings.recommendations()
+			if len(selected) == 0 {
+				decision = "abstained"
+			}
+		}
+	}
 	if selected == nil {
 		selected = []string{}
 	}
@@ -272,23 +302,18 @@ func (o *Orchestrator) CreateInvestigationApplyRun(
 	if len(note) > maxApprovalContextBytes {
 		note = note[:maxApprovalContextBytes]
 	}
-	payload, err := json.Marshal(map[string]any{
-		"decision": decision,
-		"selected": selected,
-		"note":     note,
-	})
+	payload, err := json.Marshal(map[string]any{"decision": decision, "selected": selected, "note": note})
 	if err != nil {
 		return nil, err
 	}
 
-	// The inbox ask's reference must be read while the execution still waits.
-	askRef := o.investigationDecisionRef(ctx, execution)
-	_, err = o.SignalWorkflowExecution(ctx, WorkflowExecutionSignalRequest{
-		ExecutionID:    executionID,
-		Signal:         investigationApprovalSignal,
-		Payload:        payload,
-		IdempotencyKey: "investigation-approval/" + executionID.String(),
-	})
+	_, err = o.signalWorkflowExecution(ctx, WorkflowExecutionSignalRequest{
+		ExecutionID:     executionID,
+		Signal:          investigationApprovalSignal,
+		Payload:         payload,
+		IdempotencyKey:  "investigation-approval/" + executionID.String(),
+		ExpectedVersion: expectedVersion,
+	}, receipt)
 	if err != nil {
 		return nil, err
 	}

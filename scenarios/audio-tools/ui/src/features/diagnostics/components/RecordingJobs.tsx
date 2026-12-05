@@ -52,6 +52,7 @@ const failureMessages = new Map<string, (typeof copy)[keyof typeof copy]>([
   ["local_backend_starting", copy.localBackendStarting],
   ["local_backend_degraded", copy.localBackendDegraded],
   ["local_backend_unavailable", copy.localBackendUnavailable],
+  ["denoising_unavailable", copy.denoisingUnavailable],
   ["transcription_timeout", copy.transcriptionTimeout],
 ]);
 
@@ -66,6 +67,8 @@ export function RecordingJobs({ file, disabled, onTrace }: {
   const listKey = ["recording-jobs", scope] as const;
   const [selected, setSelected] = useState("");
   const [checkpointed, setCheckpointed] = useState(false);
+  const [diarizeSpeakers, setDiarizeSpeakers] = useState(false);
+  const [denoiseEnabled, setDenoiseEnabled] = useState(false);
   const [uploaded, setUploaded] = useState<number | null>(null);
   const activeSubmission = useRef<AbortController | null>(null);
   useEffect(() => () => activeSubmission.current?.abort(), []);
@@ -101,9 +104,9 @@ export function RecordingJobs({ file, disabled, onTrace }: {
     refetchInterval: selectedJob && isActive(selectedJob.status) ? 2_500 : false,
   });
   const submit = useMutation({
-    mutationFn: async ({ recording, checkpointed, startNew, ownerScope }: { recording: File; checkpointed: boolean; startNew: boolean; ownerScope?: string }) => {
+    mutationFn: async ({ recording, checkpointed, diarizeSpeakers, denoiseEnabled, startNew, ownerScope }: { recording: File; checkpointed: boolean; diarizeSpeakers: boolean; denoiseEnabled: boolean; startNew: boolean; ownerScope?: string }) => {
       const keys = submissionKeys.current.get(recording) ?? new Map<string, string>();
-      const bucket = `${ownerScope ?? ""}:${checkpointed}`;
+      const bucket = `${ownerScope ?? ""}:${checkpointed}:${diarizeSpeakers}:${denoiseEnabled}`;
       const key = (startNew ? undefined : keys.get(bucket)) ?? newSessionIdentity();
       keys.set(bucket, key);
       submissionKeys.current.set(recording, keys);
@@ -111,10 +114,13 @@ export function RecordingJobs({ file, disabled, onTrace }: {
       activeSubmission.current = controller;
       try {
         if (recording.size <= INLINE_RECORDING_MAX_BYTES) {
-          return await submitRecording(recording, key, checkpointed, controller.signal, ownerScope);
+          return denoiseEnabled
+            ? await submitRecording(recording, key, checkpointed, controller.signal, ownerScope, diarizeSpeakers, true)
+            : await submitRecording(recording, key, checkpointed, controller.signal, ownerScope, diarizeSpeakers);
         }
         return await submitStagedRecording(recording, key, {
-          startNew, signal: controller.signal, onProgress: setUploaded, ownerScope,
+          startNew, signal: controller.signal, onProgress: setUploaded, ownerScope, diarizeSpeakers,
+          ...(denoiseEnabled ? { denoiseEnabled: true } : {}),
         });
       } finally {
         if (activeSubmission.current === controller) activeSubmission.current = null;
@@ -139,7 +145,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
   const submitFile = (startNew = false) => {
     if (file) {
       setUploaded(null);
-      submit.mutate({ recording: file, checkpointed: needsStaging || checkpointed, startNew, ownerScope });
+      submit.mutate({ recording: file, checkpointed: needsStaging || checkpointed, diarizeSpeakers, denoiseEnabled, startNew, ownerScope });
     }
   };
   const uploadNeedsReplacement = submit.error instanceof SavedRecordingUploadUnavailable;
@@ -175,6 +181,26 @@ export function RecordingJobs({ file, disabled, onTrace }: {
           {t(copy.enableCheckpoints)}
         </label>
         <p id={`${scope}-checkpoint-help`} className="mt-1 ms-6 text-app-muted-foreground">{t(copy.checkpointHelp)}</p>
+      </div>
+      <div className="text-sm">
+        <label className="inline-flex items-center gap-2 text-app-foreground">
+          <input type="checkbox" className="h-4 w-4 accent-app-primary"
+            checked={diarizeSpeakers} disabled={disabled || submit.isPending || savedSelection}
+            aria-describedby={`${scope}-diarization-help`}
+            onChange={(event) => setDiarizeSpeakers(event.currentTarget.checked)} />
+          {t(copy.addSpeakerLabels)}
+        </label>
+        <p id={`${scope}-diarization-help`} className="mt-1 ms-6 text-app-muted-foreground">{t(copy.diarizationHelp)}</p>
+      </div>
+      <div className="text-sm">
+        <label className="inline-flex items-center gap-2 text-app-foreground">
+          <input type="checkbox" className="h-4 w-4 accent-app-primary"
+            checked={denoiseEnabled} disabled={disabled || submit.isPending || savedSelection}
+            aria-describedby={`${scope}-denoise-help`}
+            onChange={(event) => setDenoiseEnabled(event.currentTarget.checked)} />
+          {t(copy.enableDenoise)}
+        </label>
+        <p id={`${scope}-denoise-help`} className="mt-1 ms-6 text-app-muted-foreground">{t(copy.denoiseHelp)}</p>
       </div>
       {tooLarge && <p role="alert" className="text-sm text-app-muted-foreground">{t(copy.uploadLimit)}</p>}
       {needsStaging && !tooLarge && (

@@ -288,9 +288,11 @@ func (s *metadataRecordingStore) BeginGeneration(_ context.Context, metadata ais
 	s.began = append(s.began, metadata)
 	return nil
 }
+
 func (s *metadataRecordingStore) LookupActiveSources(context.Context, []string) (map[string]aisearch.StoredSourceState, error) {
 	return map[string]aisearch.StoredSourceState{}, nil
 }
+
 func (s *metadataRecordingStore) StageSource(context.Context, string, aisearch.GenerationSourceWrite) error {
 	return nil
 }
@@ -319,4 +321,43 @@ func TestIncrementalGenerationIsCreatedWithTheServingRecipe(t *testing.T) {
 	require.Equal(t, recipe.ID(), store.began[0].RecipeID)
 	require.Equal(t, string(recipe.Canonical()), store.began[0].RecipeCanonical)
 	require.NoError(t, verifyGenerationRecipe(store.began[0]), "the recorded identity must verify against its own canonical bytes")
+}
+
+func TestArcticCandidateRecipeRequiresMatchingArtifactAndInstructions(t *testing.T) {
+	const model = "snowflake-arctic-embed:110m"
+	resolved, spec := policyForTest(), specForTest()
+	resolved.Model, spec.Model = model, model
+	resolved.ContextWindowTokens = 512
+	resolved.RuntimeIdentity.Model = model
+	resolved.RuntimeIdentity.Digest = "8a0d86a3ca1df762297c1ba4b59b2b5f1b6db425f3f13eb98b41383ee902552a"
+	resolved.RuntimeIdentity.ArtifactRevision = "ollama-manifest:sha256:" + resolved.RuntimeIdentity.Digest
+
+	recipe, err := mintConversationRecipe(resolved, spec, true)
+	require.NoError(t, err)
+	input, err := recipe.Input()
+	require.NoError(t, err)
+	require.Equal(t, "Represent this sentence for searching relevant passages: ", input.QueryInstruction)
+	require.Equal(t, "none", input.DocumentInstruction)
+	require.NoError(t, verifyConversationInstructions(input, true))
+	require.ErrorContains(t, verifyConversationInstructions(input, false), "instructions disagree")
+	require.NoError(t, verifyCandidateArtifact(resolved, input, resolved.SchemaVersion))
+
+	resolved.RuntimeIdentity.Digest = testManifestDigest
+	require.ErrorContains(t, verifyCandidateArtifact(resolved, input, resolved.SchemaVersion), "candidate model policy identity")
+	resolved.RuntimeIdentity = nil
+	require.ErrorContains(t, verifyCandidateArtifact(resolved, input, resolved.SchemaVersion), "candidate model policy identity")
+}
+
+func TestCandidateReducedWidthRequiresPolicyDeclaration(t *testing.T) {
+	candidate := policyForTest()
+	recipe := mintedForTest(t)
+	input, err := recipe.Input()
+	require.NoError(t, err)
+	input.Dimensions = 256
+	input.Projection = aisearch.OllamaDimensionsProjection
+	require.ErrorContains(t, verifyCandidateArtifact(candidate, input, candidate.SchemaVersion), "undeclared reduced dimension")
+	candidate.EmbeddingReducedDimensions = []int{256}
+	require.NoError(t, verifyCandidateArtifact(candidate, input, candidate.SchemaVersion))
+	input.Projection = "none"
+	require.ErrorContains(t, verifyCandidateArtifact(candidate, input, candidate.SchemaVersion), "default dimensions")
 }

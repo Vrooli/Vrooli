@@ -78,7 +78,7 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 	if len(profiles) != len(healthAdapters)+1 {
 		t.Fatalf("declared health profiles = %d, executable strategies = %d", len(profiles), len(healthAdapters)+1)
 	}
-	env := Env{WhisperURL: "http://whisper", KyutaiURL: "http://kyutai", SherpaURL: "http://sherpa", NemotronURL: "http://nemotron", OllamaURL: "http://ollama"}
+	env := Env{WhisperURL: "http://whisper", KyutaiURL: "http://kyutai", SherpaURL: "http://sherpa", SpeakerVerificationURL: "http://speaker-verification", NemotronURL: "http://nemotron", OllamaURL: "http://ollama"}
 	ready, live, readyAggregate, liveAggregate := resolveDeclaredHealth(providers, env, httpc.DefaultDoer(), httpc.DefaultDoer(), nil, intsumm.DefaultSummarizeConfig())
 	for _, provider := range providers {
 		if provider.HealthProfile == "" {

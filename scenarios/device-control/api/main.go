@@ -146,8 +146,18 @@ func main() {
 		SigningInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"},
 	})
 	controlService.SetEvidenceDir(environment.Value(processEnv, "DEVICE_CONTROL_EVIDENCE_DIR"))
-	controlService.SetAgentPlanner(internalflows.NewGatewayPlanner(gateway))
-	controlService.SetSemanticOptionController(internalflows.NewSemanticOptionController(gateway))
+	observationPolicy, err := internalflows.NewAgentObservationPolicyFromFile(environment.Value(processEnv, "DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE"))
+	if err != nil {
+		log.Fatalf("agent observation policy initialization failed: %v", err)
+	}
+	controlService.SetAgentPlanner(internalflows.NewGatewayPlannerWithObservationPolicy(gateway, observationPolicy))
+	controlService.SetAgentObservationPolicy(observationPolicy)
+	controlService.SetVisualInferenceRunner(gateway)
+	semanticOptionController, err := internalflows.NewSemanticOptionControllerFromFile(gateway, environment.Value(processEnv, "DEVICE_CONTROL_SEMANTIC_OPTION_POLICY_FILE"))
+	if err != nil {
+		log.Fatalf("semantic decision policy initialization failed: %v", err)
+	}
+	controlService.SetSemanticOptionController(semanticOptionController)
 	desktopOwnerBootstrap := environment.Value(processEnv, "DEVICE_CONTROL_DESKTOP_OWNER_CONFIG")
 	desktopCtx, stopDesktop := context.WithCancel(context.Background())
 	desktopDone := make(chan struct{})
@@ -226,6 +236,23 @@ func main() {
 	resolveAgentManager := func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
 	}
+	agentAuthority := deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)
+	authorizeAgentRun := func(ctx context.Context, identity, targetID string) (func(context.Context) error, control.Session, error) {
+		binding, session, err := controlService.DeviceTargetAgentSession(ctx, targetID)
+		if err != nil || binding.TargetID != targetID {
+			return nil, control.Session{}, deviceworkspaceH.ErrAgentRunRefused
+		}
+		if err := agentAuthority.VerifyDeviceTargetGrant(ctx, identity, binding); err != nil {
+			return nil, control.Session{}, err
+		}
+		return func(effectCtx context.Context) error {
+			current, _, err := controlService.DeviceTargetAgentSession(effectCtx, targetID)
+			if err != nil || current != binding {
+				return deviceworkspaceH.ErrAgentRunRefused
+			}
+			return agentAuthority.VerifyDeviceTargetGrant(effectCtx, identity, binding)
+		}, session, nil
+	}
 	agentStatus := deviceworkspaceH.AgentManagerStatusAuthority()
 	workspace := deviceworkspaceH.ModuleWithRunStatus(controlService, deviceworkspaceH.GatewayRole.NewVerifier(), agentStatus.DeviceTargetGrantActive)
 	localWorkspace := handlers.RecoveryHandler()(lifecycleProvider.Middleware(deviceworkspaceH.LocalGatewayHandler(workspace)))
@@ -238,9 +265,9 @@ func main() {
 		healthH.Module(db, "device-control-api", "1.0.0"),
 		lifecycleH.Module(lifecycleProvider),
 		capsH.Module(capabilities.NewRegistry()),
-		controlH.Module(controlService),
+		controlH.ModuleWithAgentAuthority(controlService, gatewayCreditCallerAuthorization(), authorizeAgentRun),
 		workspace,
-		deviceworkspaceH.AgentModule(controlService, deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)),
+		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		desktopH.Module(desktopManager),
 		flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors())),
 	)

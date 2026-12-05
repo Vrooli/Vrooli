@@ -46,3 +46,11 @@ CREATE TABLE IF NOT EXISTS corpus_reference_reviews (
   review_json TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+-- Speaker attribution receipts are separate from importer controlled timing
+-- provenance. Existing rows remain unreviewed after schema upgrades.
+CREATE TABLE IF NOT EXISTS corpus_attribution_reviews (
+  clip_id TEXT PRIMARY KEY REFERENCES corpus_clips(id) ON DELETE CASCADE,
+  review_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

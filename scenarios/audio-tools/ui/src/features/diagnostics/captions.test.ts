@@ -15,6 +15,21 @@ describe("caption export", () => {
     expect(transcriptWebVtt("Timed speech.", [], 2, true)).toBeNull();
   });
 
+  it("splits caption cues at speaker changes and preserves overlapping speaker labels", () => {
+    const words = [
+      { ...span("Hello", 0, 0.4), speakerId: "speaker_1" },
+      { ...span(" there.", 0.3, 0.8), speakerId: "speaker_2" },
+    ];
+    const track = transcriptWebVtt("Hello there.", words, 1, false, true);
+    expect(track).toContain("00:00:00.000 --> 00:00:00.400\n<v Speaker 1>Hello");
+    expect(track).toContain("00:00:00.300 --> 00:00:00.800\n<v Speaker 2>there.");
+  });
+
+  it("marks captions when only some words have speaker attribution", () => {
+    const words = [span("Hello", 0, .5), span(" there.", .5, 1)];
+    expect(transcriptWebVtt("Hello there.", words, 1, false, true, true)).toContain("NOTE Speaker attribution is incomplete\n\n");
+  });
+
   it("exports the transcript's spelling, spaces, and punctuation rather than provider tokens", () => {
     const timings = [span(" first", 0.5, 0.9), span(" cross", 1, 1.4), span("wind", 1.4, 1.8), span(" then", 4, 4.4), span(" home", 4.4, 5)];
     expect(transcriptWebVtt("First cross wind! Then ‘home’.", timings, 5)).toBe(

@@ -47,8 +47,18 @@ func TestExperimentResolverAcceptsOnlyOwnerProducedPassingQualityReceipt(t *test
 		change func(map[string]any)
 	}{
 		{"legacy schema", func(m map[string]any) { m["schema_version"] = "corpus-quality-subgroups-v1" }},
+		{"previous schema without subgroup floors", func(m map[string]any) { m["schema_version"] = "corpus-quality-subgroups-v2" }},
 		{"missing subgroup", func(m map[string]any) { m["metrics"] = m["metrics"].([]any)[:11] }},
 		{"unmeasured WER", func(m map[string]any) { delete(m["metrics"].([]any)[0].(map[string]any), "wer") }},
+		{"underrepresented accent", func(m map[string]any) {
+			for _, raw := range m["metrics"].([]any) {
+				metric := raw.(map[string]any)
+				if metric["name"] == "accent_noise:uk:clean" {
+					metric["ref_words"] = trustfloor.CorpusQualityMinAccentRefWords - 1
+					return
+				}
+			}
+		}},
 		{"over limit", func(m map[string]any) { m["metrics"].([]any)[0].(map[string]any)["wer"] = 0.8 }},
 		{"wrong policy", func(m map[string]any) { m["provider_cell"].(map[string]any)["policy_profile"] = "other" }},
 		{"wrong cohort", func(m map[string]any) { m["corpus"].(map[string]any)["revision"] = "other" }},
@@ -392,30 +402,36 @@ func testRepo(t *testing.T) experiment.Repository {
 
 func persistQualityReceipt(t *testing.T, ctx context.Context, repo experiment.Repository, model modelcatalog.Model, clipCount int) experiment.QualificationEvidence {
 	t.Helper()
-	clips := make([]intcorpus.Clip, 0, clipCount)
-	results := make([]inteval.ClipResult, 0, clipCount)
+	clips := make([]intcorpus.Clip, 0, clipCount*3)
+	results := make([]inteval.ClipResult, 0, clipCount*3)
 	accents := []string{"uk", "us", "south_african"}
 	for i := 0; i < clipCount; i++ {
-		condition, snr := intcorpus.NoiseClean, float64(0)
-		switch (i / len(accents)) % 3 {
-		case 1:
-			condition, snr = intcorpus.NoiseNoisy, 20
-		case 2:
-			condition, snr = intcorpus.NoiseNoisy, 10
-		}
+		sourceID := fmt.Sprintf("source-%d", i)
+		accent := accents[i%len(accents)]
+		speaker := fmt.Sprintf("speaker-%s-%d", accent, (i/len(accents))%intcorpus.RequiredAccentSpeakers)
 		text := strings.Repeat("one two three four five six seven eight nine ten ", 5)
-		clips = append(clips, intcorpus.Clip{
-			ID: fmt.Sprintf("clip-%d", i), ReferenceText: text, CorpusRevision: "voice-pilot-en-v1",
-			LicenseReference: "license-ref", SpeakerPseudonym: fmt.Sprintf("speaker-%d", i%6),
-			Split: intcorpus.SplitHeldOut, NoiseCondition: condition, SNRDB: snr,
-			Tags:    []string{"accent_" + accents[i%len(accents)]},
-			BlobKey: fmt.Sprintf("fixture/clip-%d", i), ContentSHA256: intcorpus.ReferenceDigest(fmt.Sprintf("synthetic audio %d", i)),
-			ReferenceReview: &intcorpus.ReferenceReview{
-				Reviewer: "fixture-auditor", Protocol: "listen-and-correct-v1",
-				ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: intcorpus.ReferenceDigest(text),
-			},
-		})
-		results = append(results, inteval.ClipResult{ClipID: fmt.Sprintf("clip-%d", i), Reference: text, Hypothesis: text, WER: inteval.WERResult{RefWords: 20}})
+		for _, condition := range []struct {
+			name string
+			snr  float64
+		}{{"clean", 0}, {"noisy-20", 20}, {"noisy-10", 10}} {
+			noise := intcorpus.NoiseClean
+			if condition.snr > 0 {
+				noise = intcorpus.NoiseNoisy
+			}
+			clipID := fmt.Sprintf("%s-%s", sourceID, condition.name)
+			clips = append(clips, intcorpus.Clip{
+				ID: clipID, SourceID: sourceID, AccentGroup: accent, ReferenceText: text, CorpusRevision: "voice-pilot-en-v1",
+				LicenseReference: "license-ref", SpeakerPseudonym: speaker,
+				Split: intcorpus.SplitHeldOut, NoiseCondition: noise, SNRDB: condition.snr,
+				Tags:    []string{"accent_" + accent},
+				BlobKey: "fixture/" + clipID, ContentSHA256: intcorpus.ReferenceDigest("synthetic audio " + clipID),
+				ReferenceReview: &intcorpus.ReferenceReview{
+					Reviewer: "fixture-auditor", Protocol: "listen-and-correct-v1",
+					ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: intcorpus.ReferenceDigest(text),
+				},
+			})
+			results = append(results, inteval.ClipResult{ClipID: clipID, Reference: text, Hypothesis: text, WER: inteval.WERResult{RefWords: len(strings.Fields(text))}})
+		}
 	}
 	report := inteval.EvalReport{QualityMeasured: true, PerStrategy: []inteval.StrategyReport{{
 		Strategy: sttchain.StrategyVADSegment, EngineID: model.EngineIDs[0], ModelID: model.ID,

@@ -38,6 +38,8 @@ type overlapAgreeSession struct {
 	totalLatencyMs              float64
 	thresholds                  windowThresholds
 	vadScan                     vadBoundaryScanner
+	neural                      *neuralVADSession
+	neuralFinalDrain            bool
 }
 
 const overlapSampleBytes = 2
@@ -56,18 +58,28 @@ func newOverlapAgreeSession(ctx context.Context, o *OverlapAgree, start sttchain
 	return &overlapAgreeSession{
 		strategy: o, ctx: ctx, start: start, chunks: chunks, events: events, cursor: cursor, logger: logger,
 		nextTriggerAt: nextTriggerAt, thresholds: thresholds,
-		vadScan: vadBoundaryScanner{frameBytes: frameBytes, silenceFramesNeeded: silenceFramesNeeded, frameMs: o.FrameMs, silenceRMS: o.SilenceRMS},
+		vadScan: vadBoundaryScanner{frameBytes: frameBytes, silenceFramesNeeded: silenceFramesNeeded, frameMs: o.FrameMs, silenceRMS: o.SilenceRMS, neuralThreshold: o.neuralThreshold(), neuralThresholdSet: o.SpeechActivityThresholdSet},
 	}
 }
 
 func (s *overlapAgreeSession) run() error {
 	o := s.strategy
+	if strings.TrimSpace(o.SpeechActivityURL) == "" {
+		s.logger.Printf("[stt-overlap] speech activity source=energy fallback (endpoint not configured)")
+	} else if client, err := openNeuralVAD(s.ctx, o.SpeechActivityURL); err != nil {
+		s.logger.Printf("[stt-overlap] speech activity source=energy fallback (neural unavailable): %v", err)
+	} else {
+		s.neural = client
+		s.logger.Printf("[stt-overlap] speech activity source=neural threshold=%.2f frame_samples=%d", o.neuralThreshold(), speechActivityFrameSamples)
+	}
+	defer s.closeNeuralScorer(context.Background())
 	s.logger.Printf("[stt-overlap] session start: trigger=%s window_ms=%d advance_ms=%d commit_runs=%d max_window_ms=%d max_stall_rejects=%d silence_ms=%d silence_rms=%.0f frame_ms=%d max_agreed_tokens=%d sample_rate=%d",
 		o.Trigger, o.WindowMs, o.AdvanceMs, o.CommitRuns, o.MaxWindowMs, o.MaxStallRejects, o.SilenceMs, o.SilenceRMS, o.FrameMs, o.MaxAgreedTokens, o.SampleRate)
 	defer s.logger.Printf("[stt-overlap] session end")
 	for {
 		select {
 		case <-s.ctx.Done():
+			s.neuralFinalDrain = true
 			if len(s.pcm)-s.committedAudioBytes > 0 {
 				if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
 					absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
@@ -79,6 +91,7 @@ func (s *overlapAgreeSession) run() error {
 			return s.ctx.Err()
 		case ch, ok := <-s.chunks:
 			if !ok {
+				s.neuralFinalDrain = true
 				absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
 				var err error
 				s.committed, err = flushOverlapTail(s.ctx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
@@ -89,6 +102,12 @@ func (s *overlapAgreeSession) run() error {
 			if !s.hasAudioBase {
 				s.baseSample = ch.StartSample
 				s.hasAudioBase = true
+			}
+			if s.neural != nil {
+				if err := s.neural.add(s.ctx, ch.Audio, ch.StartSample); err != nil {
+					s.logger.Printf("[stt-overlap] neural VAD unavailable; using energy fallback: %v", err)
+					s.closeNeuralScorer(context.Background())
+				}
 			}
 			s.pcm = append(s.pcm, ch.Audio...)
 			s.processAudioTriggers()
@@ -147,12 +166,30 @@ func (s *overlapAgreeSession) wordEndBytes(words []sttchain.TimedWord, n int) in
 
 func (s *overlapAgreeSession) scanVADBoundary() int {
 	o := s.strategy
-	return s.vadScan.scan(s.pcm, func(rms float64, frameIndex int) {
+	var score func(int64, int64) (float64, bool)
+	if s.neural != nil {
+		score = s.neural.probability
+	}
+	boundary := s.vadScan.scanWithScores(s.pcm, s.baseSample, score, s.neuralFinalDrain, func(rms float64, frameIndex int) {
 		s.logger.Printf("[stt-overlap] first voiced frame: rms=%.0f threshold=%.0f frame_idx=%d", rms, o.SilenceRMS, frameIndex)
 	}, func(boundary, silentFrames int) {
 		s.logger.Printf("[stt-overlap] silence boundary: silence_ms=%d threshold_ms=%d boundary_byte=%d uncommitted_ms=%d",
 			silentFrames*s.vadScan.frameMs, o.SilenceMs, boundary, (boundary-s.committedAudioBytes)*1000/(o.SampleRate*overlapSampleBytes))
 	})
+	if s.neural != nil {
+		s.neural.discardBefore(s.baseSample + int64(s.vadScan.nextFrame/2))
+	}
+	return boundary
+}
+
+func (s *overlapAgreeSession) closeNeuralScorer(ctx context.Context) {
+	if s.neural == nil {
+		return
+	}
+	if discarded := s.neural.close(ctx); discarded > 0 {
+		s.logger.Printf("[stt-overlap] neural VAD close discarded incomplete_samples=%d", discarded)
+	}
+	s.neural = nil
 }
 
 func (s *overlapAgreeSession) compactConsumed() {

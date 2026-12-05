@@ -19,24 +19,31 @@ import (
 )
 
 func qualityFixtureClips(n int) []intcorpus.Clip {
-	clips := make([]intcorpus.Clip, 0, n)
+	clips := make([]intcorpus.Clip, 0, n*3)
+	accents := []string{"uk", "us", "south_african"}
 	for i := 0; i < n; i++ {
-		condition := intcorpus.NoiseClean
-		snr := float64(0)
-		if i%3 == 1 {
-			condition, snr = intcorpus.NoiseNoisy, 20
-		} else if i%3 == 2 {
-			condition, snr = intcorpus.NoiseNoisy, 10
+		sourceID := fmt.Sprintf("source-%d", i)
+		accent := accents[i%len(accents)]
+		speaker := fmt.Sprintf("speaker-%s-%d", accent, (i/len(accents))%intcorpus.RequiredAccentSpeakers)
+		for _, condition := range []struct {
+			name string
+			snr  float64
+		}{{"clean", 0}, {"noisy-20", 20}, {"noisy-10", 10}} {
+			noise := intcorpus.NoiseClean
+			if condition.snr > 0 {
+				noise = intcorpus.NoiseNoisy
+			}
+			text := strings.Repeat("one two three four five six seven eight nine ten ", 5)
+			clipID := fmt.Sprintf("%s-%s", sourceID, condition.name)
+			clips = append(clips, intcorpus.Clip{
+				ID: clipID, SourceID: sourceID, AccentGroup: accent, ReferenceText: text,
+				Tags: []string{"accent_" + accent}, CorpusRevision: "voice-pilot-en-v1", LicenseReference: "license-1",
+				SpeakerPseudonym: speaker, Split: intcorpus.SplitHeldOut,
+				NoiseCondition: noise, SNRDB: condition.snr,
+				BlobKey: "fixture/" + clipID, ContentSHA256: intcorpus.ReferenceDigest("synthetic audio " + clipID),
+				ReferenceReview: &intcorpus.ReferenceReview{Reviewer: "auditor", Protocol: "listen-v1", ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: intcorpus.ReferenceDigest(text)},
+			})
 		}
-		clips = append(clips, intcorpus.Clip{
-			ID: fmt.Sprintf("clip-%d", i), ReferenceText: strings.Repeat("one two three four five six seven eight nine ten ", 5),
-			Tags:           []string{"accent_" + []string{"uk", "us", "south_african"}[(i/3)%3]},
-			CorpusRevision: "voice-pilot-en-v1", LicenseReference: "license-1",
-			SpeakerPseudonym: fmt.Sprintf("speaker-%d", i%6), Split: intcorpus.SplitHeldOut,
-			NoiseCondition: condition, SNRDB: snr,
-			BlobKey: fmt.Sprintf("fixture/clip-%d", i), ContentSHA256: intcorpus.ReferenceDigest(fmt.Sprintf("synthetic audio %d", i)),
-			ReferenceReview: &intcorpus.ReferenceReview{Reviewer: "auditor", Protocol: "listen-v1", ReviewedAt: "2026-06-29T12:00:00Z", ReferenceSHA256: intcorpus.ReferenceDigest(strings.Repeat("one two three four five six seven eight nine ten ", 5))},
-		})
 	}
 	return clips
 }
@@ -53,7 +60,7 @@ func TestQualityEvidenceFailsClosedForUnreviewedReferences(t *testing.T) {
 func qualityFixtureReport(clips []intcorpus.Clip) inteval.EvalReport {
 	perClip := make([]inteval.ClipResult, 0, len(clips))
 	for _, clip := range clips {
-		perClip = append(perClip, inteval.ClipResult{ClipID: clip.ID, Reference: clip.ReferenceText, Hypothesis: clip.ReferenceText, WER: inteval.WERResult{RefWords: 20}})
+		perClip = append(perClip, inteval.ClipResult{ClipID: clip.ID, Reference: clip.ReferenceText, Hypothesis: clip.ReferenceText, WER: inteval.WERResult{RefWords: len(strings.Fields(clip.ReferenceText))}})
 	}
 	return inteval.EvalReport{QualityMeasured: true, PerStrategy: []inteval.StrategyReport{{
 		Strategy: sttchain.StrategyVADSegment, EngineID: "whisper-local", ModelID: "whisper-medium", PolicyProfile: "default", ReplayLane: "batch", PerClip: perClip,
@@ -109,7 +116,7 @@ func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.
 	report := qualityFixtureReport(clips)
 	for i, clip := range clips {
 		if (i/3)%3 == 0 && clip.NoiseCondition == intcorpus.NoiseClean {
-			report.PerStrategy[0].PerClip[i].WER.EditCounts.Substitutions = 15
+			report.PerStrategy[0].PerClip[i].WER.EditCounts.Substitutions = 150
 			break
 		}
 	}
@@ -127,14 +134,15 @@ func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.
 	}
 	require.Less(t, byName["clean"]["wer"].(float64), trustfloor.CorpusQualityCleanMaxWER)
 	require.Greater(t, byName["accent_noise:uk:clean"]["wer"].(float64), trustfloor.CorpusQualityCleanMaxWER)
-	require.Contains(t, quality["reasons"], "accent_noise:uk:clean WER 0.1071 exceeds 0.1000")
+	require.Contains(t, quality["reasons"], "accent_noise:uk:clean WER 0.1500 exceeds 0.1000")
 }
 
 func TestQualityEvidenceFailsClosedWhenAccentNoiseSubgroupIsMissing(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
 	for i := range clips {
-		if (i/3)%3 == 0 && clips[i].NoiseCondition == intcorpus.NoiseClean {
+		if clips[i].AccentGroup == "uk" && clips[i].NoiseCondition == intcorpus.NoiseClean {
 			clips[i].Tags = nil
+			clips[i].AccentGroup = ""
 		}
 	}
 	evidence := QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), qualityFixtureReport(clips), "build-1")

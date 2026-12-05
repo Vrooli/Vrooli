@@ -23,9 +23,11 @@ const (
 	executorScopeMaxErrorBytes = 4 << 10
 )
 
-var errExecutorScopeRequestTooLarge = errors.New("executor-scope request exceeds owner limit")
-var errExecutorScopeReferenceLimit = errors.New("executor-scope reference limit exceeded")
-var errExecutorScopeInventoryNonAtomic = errors.New("executor-scope inventory required multiple root requests; host snapshots are non-atomic")
+var (
+	errExecutorScopeRequestTooLarge    = errors.New("executor-scope request exceeds owner limit")
+	errExecutorScopeReferenceLimit     = errors.New("executor-scope reference limit exceeded")
+	errExecutorScopeInventoryNonAtomic = errors.New("executor-scope inventory required multiple root requests; host snapshots are non-atomic")
+)
 
 type executorScopeRef struct {
 	HarnessKind      string                            `json:"harnessKind,omitempty"`

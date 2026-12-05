@@ -18,6 +18,7 @@ import (
 	"audio-tools/internal/providercatalog"
 	trustfloor "audio-tools/internal/qualification"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/diarization"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	inttts "audio-tools/internal/tts"
 	"github.com/vrooli/api-core/database"
@@ -27,7 +28,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedDB, logger logx.Logger, whisperSvc *sttpipeline.WhisperTranscriber, speakerClient *sttpipeline.SpeakerClient, ttsSvc *inttts.Service, audioEngine *audioformat.Engine) experimentSubsystem {
+func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedDB, logger logx.Logger, whisperSvc *sttpipeline.WhisperTranscriber, speakerClient *sttpipeline.SpeakerClient, ttsSvc *inttts.Service, audioEngine *audioformat.Engine, diarizationClient diarization.Client) experimentSubsystem {
 	if !env.EnableLabAPI {
 		return experimentSubsystem{experimentCounter: emptyExperimentCounter{}, qualificationEvidence: trustfloor.NewSQLiteEvidenceRepository(db, schedule.System())}
 	}
@@ -62,7 +63,7 @@ func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedD
 	// Each experiment replay receives a fresh provider. Provider-neutral cells
 	// select this factory by engine id instead of relabelling a Whisper run.
 	evalProviderForEngine := evalProviderFactory(env, whisperSvc)
-	evalDeps := evaldeps.New(logger, corpusSvc, evalProviderForEngine, sttpkg.Defaults(), speakerClient)
+	evalDeps := evaldeps.New(logger, corpusSvc, evalProviderForEngine, sttpkg.Defaults(), speakerClient, env.SpeechActivityURL, diarizationClient)
 	// The async worker belongs to the supervisor-selected lab runtime. Starting
 	// it in product mode would consume resources with no mounted lab API.
 	if shouldStartLabWorker(env.EnableLabAPI, experimentSvc != nil) {

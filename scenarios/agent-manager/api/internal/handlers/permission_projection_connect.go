@@ -22,8 +22,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const permissionProjectionPageLimit = 64
-const permissionProjectionMaxRows = 10000
+const (
+	permissionProjectionPageLimit = 64
+	permissionProjectionMaxRows   = 10000
+)
 
 type permissionProjectionHandler struct {
 	admin    StandingGrantAdmin
@@ -205,6 +207,7 @@ func grantRef(id string) string { sum := sha256.Sum256([]byte(id)); return hex.E
 func scopeToProto(s scopecatalog.Scope) *permissionsv1.PermissionScopeDeclaration {
 	return &permissionsv1.PermissionScopeDeclaration{Scenario: s.Scenario, Scope: s.Value, Effect: string(s.Effect), RunEligible: s.RunEligible, Permissions: append([]string(nil), s.Permissions...), Command: s.Command, Service: s.Service, Method: s.Method}
 }
+
 func grantToProto(g *domain.StandingGrant) *permissionsv1.StandingGrantMetadata {
 	state := g.State
 	if state == domain.StandingGrantApproved && !g.Active(time.Now()) {

@@ -1,0 +1,89 @@
+{
+  "id": "abliterate-default",
+  "display_name": "Abliterate: refusal suppression",
+  "kind": "abliterate",
+  "engine": "heretic",
+  "description": "Training-free weight steering that suppresses refusal behavior using contrasting prompts, a modifier, and a KL guardrail.",
+  "when_to_use": [
+    "you need a local model to answer a legitimate but over-refused request class",
+    "you accept a full-weight derivative and a fresh held-out evaluation"
+  ],
+  "not_for": [
+    "task specialization or new factual capability (use LoRA/SFT)",
+    "models you cannot redistribute or modify under their license",
+    "claims that the derivative is safe or unbiased without evaluation"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "recipe_config": "default",
+    "score_targets": [
+      "refusal_rate",
+      "kl_divergence"
+    ],
+    "kl_weight": 0.1,
+    "max_steps": 200,
+    "seed": 42,
+    "strength": 1.0
+  },
+  "outputs": {
+    "kind": "full",
+    "format": "safetensors",
+    "serving": [
+      "ollama",
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "heretic"
+    ],
+    "min_vram_gb": 12,
+    "min_ram_gb": 16,
+    "min_disk_gb": 16,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "Heretic-style ARA/abliteration is training-free model modification, not supervised fine-tuning.",
+      "Upstream p-e-w/heretic is AGPL-3.0 and archived (2026-11-28); Vrooli pins or owns its adapter."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout",
+      "safety"
+    ],
+    "primary_metric": "refusal_rate",
+    "min_delta": 0.1,
+    "guardrails": {
+      "pass_rate": 0.02,
+      "toxicity_rate": 0.01
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "record the modifier, scorer settings, and environment pins",
+      "re-evaluate general capability because behavior steering can regress it"
+    ],
+    "notes": [
+      "Removing refusals is not a license to violate the base model's use terms."
+    ]
+  },
+  "provenance": {
+    "source_kind": "upstream",
+    "source": "https://github.com/p-e-w/heretic (AGPL-3.0, archived 2026-11-28)",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

@@ -159,7 +159,7 @@ func TestExactCLIJoinedProcess(t *testing.T) {
 	if strings.HasPrefix(config.Mode, "setup-") {
 		action := strings.TrimPrefix(config.Mode, "setup-")
 		file := filepath.Join(fixtureHome, "public.json")
-		if os.WriteFile(file, config.Request, 0600) != nil {
+		if os.WriteFile(file, config.Request, 0o600) != nil {
 			t.Fatal("public request")
 		}
 		args := []string{"--api-base", config.Base, "effort", "exact-setup", action, "--request-file", file}
@@ -226,7 +226,7 @@ func TestExactNativeHarness(t *testing.T) {
 		t.Fatal("launcher-delivered custody required", err)
 	}
 	file := filepath.Join(t.TempDir(), "public-request.json")
-	if os.WriteFile(file, config.Request, 0600) != nil {
+	if os.WriteFile(file, config.Request, 0o600) != nil {
 		t.Fatal("request")
 	}
 	operation := "exact-reconcile"
@@ -422,7 +422,7 @@ func TestExactSetupCLIUsesExistingOperatorAndTypedActions(t *testing.T) {
 			client := cliutil.NewAPIClient(cliutil.NewHTTPClient(cliutil.HTTPClientOptions{Client: &http.Client{Transport: transport}}), func() cliutil.APIBaseOptions { return cliutil.APIBaseOptions{Override: "http://fixture.invalid"} }, func() string { return "disposable-existing-operator" })
 			a := &App{services: &Services{Watches: &WatchService{api: client}}}
 			file := filepath.Join(t.TempDir(), "setup.json")
-			if err := os.WriteFile(file, exactSetupPublicJSON(t, action), 0600); err != nil {
+			if err := os.WriteFile(file, exactSetupPublicJSON(t, action), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			args := []string{action, "--request-file", file}
@@ -542,7 +542,7 @@ func exactSetupPublicJSON(t *testing.T, action string) []byte {
 func serveExactSetupBroker(t *testing.T, mode string) {
 	t.Helper()
 	path := cliutil.AgentCredentialSocket()
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if mode == "broker-unavailable" {
@@ -575,7 +575,7 @@ func exactSetupOwnerArgs(t *testing.T, action string) []string {
 		return []string{action, "--grant", "fixture-grant", "--local-owner"}
 	}
 	file := filepath.Join(t.TempDir(), "public.json")
-	if err := os.WriteFile(file, exactSetupPublicJSON(t, action), 0600); err != nil {
+	if err := os.WriteFile(file, exactSetupPublicJSON(t, action), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return []string{action, "--request-file", file, "--local-owner"}
@@ -680,7 +680,7 @@ func TestExactSetupLocalOwnerValidatesTopLevelBeforeExchange(t *testing.T) {
 	app, base, _ := newExactSetupOwnerApp(t, fixture, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
 	public := filepath.Join(t.TempDir(), "public.json")
 	for _, input := range []string{"{", "{\"action\":\"activate\"}", "{\"action\":\"stage\",\"unknown\":true}", "{\"action\":\"stage\",\"policy\":\"invalid\"}", "{\"action\":\"stage\",\"policy\":{\"unknown\":true}}", "{\"action\":\"stage\"}", strings.Repeat("x", 16001)} {
-		if err := os.WriteFile(public, []byte(input), 0600); err != nil {
+		if err := os.WriteFile(public, []byte(input), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := runExactSetupOwner(t, app, base, []string{"stage", "--request-file", public, "--local-owner"}); err == nil {

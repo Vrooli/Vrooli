@@ -377,7 +377,10 @@ func TestBoundPromptUsesReceiverNativeOwnerAndNeverFallsBackToPTY(t *testing.T) 
 
 func TestDelayedNativePromptPinsCapturedOwnerGeneration(t *testing.T) {
 	const thread = "550e8400-e29b-41d4-a716-446655440000"
-	for _, tc := range []struct { name, actual, expected string; accepted bool }{
+	for _, tc := range []struct {
+		name, actual, expected string
+		accepted               bool
+	}{
 		{name: "captured owner", actual: "captured-owner", expected: "captured-owner", accepted: true},
 		{name: "replacement owner", actual: "replacement-owner", expected: "captured-owner"},
 		{name: "missing captured owner", actual: "captured-owner"},

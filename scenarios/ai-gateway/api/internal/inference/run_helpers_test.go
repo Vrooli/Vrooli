@@ -3,6 +3,7 @@ package inference
 import (
 	"testing"
 
+	"ai-gateway/internal/catalog"
 	"ai-gateway/internal/providers"
 )
 
@@ -29,5 +30,24 @@ func TestSourceAllowsCandidate(t *testing.T) {
 				t.Fatalf("error = %v, wantErr %v", err, test.wantErr)
 			}
 		})
+	}
+}
+
+func TestProviderAccountRefSelectsExactResourceCredential(t *testing.T) {
+	adapter := providers.Adapter{HTTP: &providers.HTTPProvider{Declaration: catalog.Provider{CredentialIdentity: "vrooli/openrouter"}}}
+	if !matchesProviderAccount("provider-account:vrooli/openrouter", adapter) {
+		t.Fatal("exact resource credential identity was not admitted")
+	}
+	for _, ref := range []string{"provider-account:vrooli/orcarouter", "provider-account:vrooli/openrouter/other", "provider-account:unknown"} {
+		if matchesProviderAccount(ref, adapter) {
+			t.Fatalf("mismatched provider account %q was admitted", ref)
+		}
+	}
+	if matchesProviderAccount("provider-account:vrooli/openrouter", providers.Adapter{Provider: providers.ProviderMetered}) {
+		t.Fatal("provider account reference selected a non-resource provider")
+	}
+	resourceAdapter := providers.Adapter{Provider: providers.ProviderOpenRouter, CommandName: "resource-openrouter"}
+	if !matchesProviderAccount("provider-account:vrooli/openrouter", resourceAdapter) {
+		t.Fatal("generated resource credential identity was not admitted for the resource CLI adapter")
 	}
 }

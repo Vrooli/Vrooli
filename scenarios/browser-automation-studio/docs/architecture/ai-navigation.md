@@ -85,6 +85,16 @@ redacts it once, and reuses it for bounded history, recording callbacks, and
 WebSocket fan-out. Do not make each consumer reinterpret the same callback
 payload.
 
+The Playwright request accepts `observation_mode`: `hybrid` keeps the existing
+screenshot plus interactive DOM labels; `accessibility-first` sends the DOM
+labels without an image when any are available and falls back to the image
+otherwise; `accessibility-only` refuses when no interactive elements were
+observed; `image-only` sends the screenshot without DOM labels. The driver
+continues to attach the screenshot to local step events in every mode. Step
+events record selected modalities, selection reason, observation time, and
+inference time so mode comparisons can use owner evidence. This is a selector,
+not performance qualification.
+
 ## Navigation lifecycle
 
 The API tracker owns these statuses (source:

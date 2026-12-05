@@ -127,7 +127,10 @@ func approvalFacts(ask *operatordecision.PendingAsk) operatordecision.Facts {
 		RecommendationReason: "Deletion cannot be undone; approve only when the project is finished and nobody needs to rebuild its results exactly.",
 		Reversible:           false,
 		Urgency:              "normal",
-		Correlation:          correlation,
+		// An expiry records the request as refused, and a later answer is not
+		// carried out; the Hub refuses one rather than show it as counted.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
+		Correlation:  correlation,
 	}
 
 	page := operatordecision.NewPage(f.Subject).

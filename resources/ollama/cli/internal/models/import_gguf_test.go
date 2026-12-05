@@ -267,3 +267,68 @@ func TestImportGGUFRollsBackOnlyExactNewTagAfterOwnerRecheckFailure(t *testing.T
 		t.Fatal("expected receipt to retain the possibility of an unreferenced content-addressed blob")
 	}
 }
+
+func TestVerifyImportedGGUFBindsRewrittenLayerAndSourceBlob(t *testing.T) {
+	root := t.TempDir()
+	source := []byte("GGUF-source-payload")
+	rewritten := []byte("GGUF-rewrit-payload")
+	if len(source) != len(rewritten) {
+		t.Fatalf("fixture sizes differ: %d != %d", len(source), len(rewritten))
+	}
+	sourceDigest := sha256.Sum256(source)
+	layerDigest := sha256.Sum256(rewritten)
+	sourceHex := hex.EncodeToString(sourceDigest[:])
+	layerHex := hex.EncodeToString(layerDigest[:])
+	manifestPath := filepath.Join(root, "manifests", ensure.RegistryHost, "library", "candidate", "q4")
+	if err := os.MkdirAll(filepath.Dir(manifestPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manifest := map[string]any{
+		"config": map[string]any{"digest": "sha256:config", "size": 1},
+		"layers": []any{map[string]any{
+			"mediaType": "application/vnd.ollama.image.model",
+			"digest":    "sha256:" + layerHex,
+			"size":      len(source),
+		}},
+	}
+	manifestBytes, _ := json.Marshal(manifest)
+	if err := os.WriteFile(manifestPath, manifestBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	blobs := filepath.Join(root, "blobs")
+	if err := os.MkdirAll(blobs, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blobs, "sha256-"+sourceHex), source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blobs, "sha256-"+layerHex), rewritten, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manifestHash := sha256.Sum256(manifestBytes)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/tags" {
+			http.NotFound(w, r)
+			return
+		}
+		payload, _ := json.Marshal(map[string]any{"models": []map[string]any{{
+			"name": "candidate:q4", "size": len(source), "digest": "sha256:" + hex.EncodeToString(manifestHash[:]),
+		}}})
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+	client := &ensure.Client{BaseURL: server.URL, HTTP: server.Client()}
+	digest, layer, wasRewritten, err := verifyImportedGGUF(root, client, context.Background(), "candidate:q4", sourceHex, int64(len(source)))
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if digest != "sha256:"+hex.EncodeToString(manifestHash[:]) || layer != "sha256:"+layerHex || !wasRewritten {
+		t.Fatalf("digest=%s layer=%s rewritten=%t", digest, layer, wasRewritten)
+	}
+	if err := os.Remove(filepath.Join(blobs, "sha256-"+sourceHex)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := verifyImportedGGUF(root, client, context.Background(), "candidate:q4", sourceHex, int64(len(source))); err == nil {
+		t.Fatal("verification accepted a rewritten layer without the source blob")
+	}
+}

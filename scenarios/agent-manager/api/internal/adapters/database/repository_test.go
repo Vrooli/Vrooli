@@ -3,14 +3,15 @@ package database
 import (
 	"context"
 	"fmt"
-	"github.com/google/uuid"
-	"github.com/jmoiron/sqlx"
-	"github.com/sirupsen/logrus"
-	_ "modernc.org/sqlite"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+	"github.com/sirupsen/logrus"
+	_ "modernc.org/sqlite"
 )
 
 // setupTestDB creates a fresh SQLite database and closes it with the test.

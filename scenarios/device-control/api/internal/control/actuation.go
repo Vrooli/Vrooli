@@ -485,6 +485,9 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 		return Audit{}, err
 	}
 	defer finish()
+	if err := authorizeAgentRunOperation(operationCtx); err != nil {
+		return Audit{}, err
+	}
 	causationID := uuid.NewString()
 	s.mu.Lock()
 	s.actuationCauses[deviceID] = actuationCause{id: causationID, createdAt: time.Now()}

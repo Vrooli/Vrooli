@@ -2,10 +2,12 @@ package control
 
 import (
 	"bytes"
+	"context"
 	_ "embed"
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,10 +15,14 @@ import (
 	"sync/atomic"
 	"testing"
 
+	connectrpc "connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	testutil "github.com/vrooli/cli-core/cliapptest"
+	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
+	agentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 // Embedding keeps this source-shape check valid when the governed runner
@@ -131,32 +137,19 @@ func TestDeviceWatchUsesVersionedScenarioPath(t *testing.T) {
 }
 
 func TestAgentStartSerializesBooleanFlags(t *testing.T) {
-	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/agents/start" {
-			t.Fatalf("request = %s %s, want POST /api/v1/agents/start", r.Method, r.URL.Path)
-		}
-		var request struct {
-			Goal                    string `json:"goal"`
-			DeviceID                string `json:"device_id"`
-			SkillAvailable          bool   `json:"skill_available"`
-			DryRun                  bool   `json:"dry_run"`
-			ExpectSelected          string `json:"expect_selected"`
-			ExpectForegroundPackage string `json:"expect_foreground_package"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-			t.Fatalf("decode request: %v", err)
-		}
-		if request.Goal != "observe the TV" || request.DeviceID != "tv-1" || !request.SkillAvailable || !request.DryRun || request.ExpectSelected != "TV apps" || request.ExpectForegroundPackage != "com.example.tv" {
-			t.Fatalf("request = %+v, want both boolean flags true", request)
-		}
-		_, _ = w.Write([]byte(`{"id":"agent-1","state":"completed"}`))
-	}))
+	t.Setenv("VROOLI_AI_CONSENT_GRANT", "fixture-consent-receipt")
+	t.Setenv("VROOLI_AI_AUTH_TOKEN", "gateway-human-token")
+	service := &agentStartConnectFixture{t: t}
+	_, handler := agentsconnect.NewAgentServiceHandler(service)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
 	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
 		Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true,
 	})
 	if err != nil {
 		t.Fatalf("NewStandardScenarioApp: %v", err)
 	}
+	core.Config.Token = "device-control-api-token"
 	var stdout bytes.Buffer
 	var start cliapp.Command
 	for _, candidate := range AgentGroup(core).Subcommands {
@@ -169,7 +162,7 @@ func TestAgentStartSerializesBooleanFlags(t *testing.T) {
 		t.Fatal("agent start command has no RunCtx handler")
 	}
 	ctx, err := cliapp.NewTestRunContextFromArgs(start.Args, []string{
-		"--goal", "observe the TV", "--device", "tv-1", "--skill-available", "--dry-run", "--expect-selected", "TV apps", "--expect-foreground-package", "com.example.tv", "--json",
+		"--goal", "observe the TV", "--device", "tv-1", "--skill-available", "--dry-run", "--ai-source", "own-key", "--planning-mode", "decide_accurate_controller", "--max-iterations", "3", "--max-duration-ms", "12000", "--expect-selected", "TV apps", "--expect-foreground-package", "com.example.tv", "--json",
 	}, core, &stdout, &stdout)
 	if err != nil {
 		t.Fatalf("parse context: %v", err)
@@ -177,6 +170,57 @@ func TestAgentStartSerializesBooleanFlags(t *testing.T) {
 	if err := start.RunCtx(ctx); err != nil {
 		t.Fatalf("agent start: %v", err)
 	}
+	if !service.called {
+		t.Fatal("typed AgentService.StartAgent was not called")
+	}
+}
+
+func TestAgentStartManifestMapsFriendlyDeviceFlagToProtoField(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
+	if err != nil {
+		t.Fatalf("read CLI manifest: %v", err)
+	}
+	manifest, err := cliapp.ParseManifest(raw)
+	if err != nil {
+		t.Fatalf("parse CLI manifest: %v", err)
+	}
+	for _, group := range manifest.Groups {
+		if group.Name != "agent" {
+			continue
+		}
+		for _, command := range group.Commands {
+			if command.Name != "start" {
+				continue
+			}
+			for _, flag := range command.Flags {
+				if flag.Name == "device" {
+					if flag.Bind == nil || flag.Bind.Field != "device_id" {
+						t.Fatalf("agent start --device bind = %+v, want device_id", flag.Bind)
+					}
+					return
+				}
+			}
+			t.Fatal("agent start manifest is missing the device flag")
+		}
+	}
+	t.Fatal("CLI manifest is missing agent start")
+}
+
+type agentStartConnectFixture struct {
+	t      *testing.T
+	called bool
+}
+
+func (f *agentStartConnectFixture) StartAgent(_ context.Context, request *connectrpc.Request[agentsv1.StartAgentRequest]) (*connectrpc.Response[agentsv1.StartAgentResponse], error) {
+	f.called = true
+	if request.Msg.GetGoal() != "observe the TV" || request.Msg.GetDeviceId() != "tv-1" || !request.Msg.GetSkillAvailable() || !request.Msg.GetDryRun() || request.Msg.GetExpectSelected() != "TV apps" || request.Msg.GetExpectForegroundPackage() != "com.example.tv" || request.Msg.GetAiSource() != "own-key" || request.Msg.GetPlanningMode() != "decide_accurate_controller" || request.Msg.GetMaxIterations() != 3 || request.Msg.GetMaxDurationMs() != 12000 || request.Header().Get("Authorization") != "Bearer device-control-api-token" || request.Header().Get("X-Vrooli-AI-Caller-Authorization") != "Bearer gateway-human-token" || request.Header().Get("X-Vrooli-AI-Consent-Grant") != "fixture-consent-receipt" {
+		f.t.Fatalf("request = %+v headers=%v, want separate scenario/Gateway credentials and bounded options", request.Msg, request.Header())
+	}
+	agent, err := structpb.NewStruct(map[string]any{"id": "agent-1", "state": "completed", "goal_verified": true})
+	if err != nil {
+		return nil, err
+	}
+	return connectrpc.NewResponse(&agentsv1.StartAgentResponse{Agent: agent}), nil
 }
 
 func TestReadPairingPINReadsOneLineWithoutWaitingForEOF(t *testing.T) {

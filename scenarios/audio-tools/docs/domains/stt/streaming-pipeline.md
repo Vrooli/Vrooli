@@ -20,6 +20,18 @@ For the unary `Transcribe` path, see
 [`../../reference/api-endpoints.md`](../../reference/api-endpoints.md)
 — this document covers only the streaming path.
 
+### Request-scoped file denoising
+
+Unary file transcription and durable recording jobs accept the opt-in
+`TranscribeRequest.denoise_enabled` flag. It is off by default and does not
+inherit the persisted streaming denoise setting. The request uses the same
+canonical ingress denoiser as streaming. Durable recordings are decoded and
+denoised into a temporary canonical PCM source before checkpointed ASR; the
+worker verifies sample-count preservation and uses that same source for full
+recording diarization so transcript timestamps stay on the original timeline.
+FFmpeg must be available on the Audio Tools host. Denoising can change speech
+or reduce recognition accuracy, so no accuracy improvement is implied.
+
 ## Latency expectation
 
 The August 18 investigation recorded approximately 5.3 seconds for a two-second
@@ -280,8 +292,8 @@ observer fanout, or transport details — those live in the Segmenter.
 
 | Strategy | What it owns | What it calls into Provider for |
 |---|---|---|
-| VADSegmentStrategy | Energy VAD over the chunk stream; silence or bounded continuous-speech segment boundaries; wake-word/speaker-verify stage composition | `Provider.Transcribe(audio)` once per bounded segment |
-| OverlapAgreeStrategy | Sliding-window scheduling; LocalAgreement prefix commit; partial emission | `Provider.Transcribe(audio)` per overlapping window (Whisper-local only) |
+| VADSegmentStrategy | Optional per-session Silero speech-likelihood scoring over the chunk stream, with logged energy fallback; silence or bounded continuous-speech segment boundaries; wake-word/speaker-verify stage composition | `Provider.Transcribe(audio)` once per bounded segment |
+| OverlapAgreeStrategy | Sliding-window scheduling; LocalAgreement prefix commit; partial emission; optional Silero boundary scoring with logged energy fallback | `Provider.Transcribe(audio)` per overlapping window (Whisper-local only) |
 | PassthroughStrategy | Thin wire translation; backpressure between client and vendor | `Provider.TranscribeStreaming(start, chunks)` once per session; forwards events |
 
 ## Session lifecycle: idle-based, drain-then-close

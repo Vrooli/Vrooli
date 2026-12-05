@@ -393,3 +393,19 @@ M5 (2026-08-15): the managed-service lifecycle, readiness, platform gates,
 capacity profile, Go CLI tests, and Search Hub consumer evidence are covered by
 the fleet contract. See [the full assessment](docs/maturity-assessment.md) for
 the per-dimension score and deliberately conditional or unsupported targets.
+
+## Exact local GGUF import
+
+`ollama models import-gguf` accepts one exact local GGUF, admits its model-store
+growth through the shared disk broker, uploads it by content digest, creates a
+new tag, and verifies the result without editing role policy. Ollama's create API
+re-encodes the uploaded GGUF under a new layer digest, so the importer binds both
+the source blob digest and the created layer digest. The receipt records
+`source_layer_rewritten: true` and requires the source blob to remain present.
+This keeps the import digest-bound without pretending the runtime layer is
+byte-identical to the uploaded file.
+
+The imported tag is not role-eligible until a Model Forge serving plan (or an
+equivalent owner policy change) adds it. `ollama models evict` refuses a loaded
+model; unload it first with `ollama models unload-idle --model <name>`.
+

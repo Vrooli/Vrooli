@@ -30,6 +30,7 @@ import {
   readinessTone,
 } from "../models/modelDisplay";
 import { OverlapStallGuard } from "./OverlapStallGuard";
+import { DenoiseSetting } from "./components/DenoiseSetting";
 import { CopyableCommand } from "../../components/composites/CopyableCommand";
 
 interface PendingSwitch {
@@ -203,6 +204,7 @@ export function StreamConfigPage() {
       </Panel>
 
       <OverlapStallGuard />
+      <DenoiseSetting />
 
       {pending ? (
         <Panel

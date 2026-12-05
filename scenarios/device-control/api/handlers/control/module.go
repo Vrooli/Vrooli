@@ -1,6 +1,7 @@
 package control
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -13,13 +14,26 @@ import (
 type ModuleDeps struct{ Service *internal.Service }
 
 func Module(s *internal.Service) module.Module {
+	return ModuleWithGatewayCreditCaller(s, nil)
+}
+
+// ModuleWithGatewayCreditCaller installs a process-owned LPBS scenario identity
+// resolver. The token is resolved only for Vrooli-credit agent runs and is
+// never accepted from the public request body.
+func ModuleWithGatewayCreditCaller(s *internal.Service, resolve func(context.Context) (string, error)) module.Module {
+	return ModuleWithAgentAuthority(s, resolve, nil)
+}
+
+// ModuleWithAgentAuthority installs the owner verifier used for Agent Manager
+// initiated device-agent runs. The verifier is invoked again at each effect.
+func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context) (string, error), authorize func(context.Context, string, string) (func(context.Context) error, internal.Session, error)) module.Module {
 	var anchors *internalflows.AnchorStore
 	if s != nil && s.Anchors() != nil {
 		anchors = s.Anchors()
 	} else {
 		anchors = internalflows.NewAnchorStore()
 	}
-	h := &handler{service: s, anchors: anchors}
+	h := &handler{service: s, anchors: anchors, resolveGatewayCreditCaller: resolve, authorizeAgentRun: authorize}
 	return module.Module{Name: "device-control", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/devices", h.listDevices).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/devices/discover", h.discoverDevices).Methods(http.MethodGet)
@@ -98,8 +112,10 @@ func Module(s *internal.Service) module.Module {
 }
 
 type handler struct {
-	service *internal.Service
-	anchors *internalflows.AnchorStore
+	service                    *internal.Service
+	anchors                    *internalflows.AnchorStore
+	resolveGatewayCreditCaller func(context.Context) (string, error)
+	authorizeAgentRun          func(context.Context, string, string) (func(context.Context) error, internal.Session, error)
 }
 
 func write(w http.ResponseWriter, status int, v any) {

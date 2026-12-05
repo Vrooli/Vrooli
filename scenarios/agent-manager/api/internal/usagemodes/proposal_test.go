@@ -23,8 +23,10 @@ func (p policyFiles) PolicyFile(_ context.Context, runner domain.RunnerType) ([]
 }
 
 func proposal(change PolicyChange) RoleDefaultProposal {
-	return RoleDefaultProposal{ModeID: "um-l", Runner: "codex", Role: "code.economy.delivery", From: "gpt-6.1-terra", To: "gpt-6-luna",
-		Verdict: "cheaper looks better", Evidence: "30% cheaper per accepted outcome (range 0.55 to 0.80).", Change: change}
+	return RoleDefaultProposal{
+		ModeID: "um-l", Runner: "codex", Role: "code.economy.delivery", From: "gpt-6.1-terra", To: "gpt-6-luna",
+		Verdict: "cheaper looks better", Evidence: "30% cheaper per accepted outcome (range 0.55 to 0.80).", Change: change,
+	}
 }
 
 func TestRoleDefaultChangeNamesTheExactEditAndWritesNothing(t *testing.T) {

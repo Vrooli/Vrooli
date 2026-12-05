@@ -36,6 +36,8 @@ func (p *geminiDocumentParser) ParseTranscriptDocument(runID uuid.UUID, document
 	return runner.TranscriptParseResult{Events: events, SessionID: conversation.SessionID}
 }
 
-var _ runner.TranscriptParser = (*geminiDocumentParser)(nil)
-var _ runner.TranscriptDocumentParser = (*geminiDocumentParser)(nil)
-var _ runner.TranscriptVersioner = (*geminiDocumentParser)(nil)
+var (
+	_ runner.TranscriptParser         = (*geminiDocumentParser)(nil)
+	_ runner.TranscriptDocumentParser = (*geminiDocumentParser)(nil)
+	_ runner.TranscriptVersioner      = (*geminiDocumentParser)(nil)
+)

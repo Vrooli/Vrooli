@@ -31,9 +31,11 @@ func TestFactsFromRealHarnessCaptures(t *testing.T) {
 		{"codex rollout", "codex_rollout_trace.jsonl", "codex", toolfacts.Facts{ToolCalls: 2, EventsRead: 4}},
 		{"codex code-mode with nested commands", "codex_command_executions.jsonl", "codex", toolfacts.Facts{
 			ToolCalls: 3, Commands: 12, ToolFailures: 1, FailedCommands: 1, FailedTools: []string{"command_execution"},
-			LastError: "command exited with code 1", EventsRead: 17}},
+			LastError: "command exited with code 1", EventsRead: 17,
+		}},
 		{"codex exec polling loop", "corpus/poll-loop.jsonl", "codex", toolfacts.Facts{
-			ToolCalls: 3, Commands: 3, RepeatedCommands: 2, UnchangedRepeats: 2, LongestUnchangedRun: 2, EventsRead: 6}},
+			ToolCalls: 3, Commands: 3, RepeatedCommands: 2, UnchangedRepeats: 2, LongestUnchangedRun: 2, EventsRead: 6,
+		}},
 		{"opencode", "opencode_trace.jsonl", "opencode", toolfacts.Facts{ToolCalls: 2, RepeatedPaths: 1, EventsRead: 3}},
 	}
 	rules, err := toolfacts.DefaultRules()

@@ -18,7 +18,7 @@ var DefaultFootprintBudgetMB = map[Capability]int{
 	CapabilitySTT:       600,
 	CapabilityTTS:       400,
 	CapabilitySummarize: 4000,
-	CapabilitySpeaker:   100,
+	CapabilitySpeaker:   256,
 }
 
 // FootprintBudget returns the declared budget for a capability, or 0 when no

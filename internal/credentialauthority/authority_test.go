@@ -351,3 +351,65 @@ func TestRecheckOnNilAuthorityIsSafe(t *testing.T) {
 	var authority *Authority
 	authority.Recheck()
 }
+
+func TestDeleteExpectedCannotRemoveRotatedCredential(t *testing.T) {
+	authority, err := NewAuthority(&authorityStore{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := ParseIdentity("vrooli/test-delete-expected")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = authority.Put(id, "token", "first"); err != nil {
+		t.Fatal(err)
+	}
+	first := authority.Status(id, "token").Version
+	if err = authority.Put(id, "token", "second"); err != nil {
+		t.Fatal(err)
+	}
+	second := authority.Status(id, "token").Version
+	if first == "" || second == "" || first == second {
+		t.Fatal("missing distinct credential versions")
+	}
+	if err = authority.DeleteExpected(id, "token", first); !errors.Is(err, ErrVersionConflict) {
+		t.Fatalf("stale delete: %v", err)
+	}
+	if value, err := authority.Resolve(id, "token"); err != nil || value != "second" {
+		t.Fatalf("new value was lost: %v", err)
+	}
+	if err = authority.DeleteExpected(id, "token", second); err != nil {
+		t.Fatal(err)
+	}
+	if err = authority.DeleteExpected(id, "token", second); err != nil {
+		t.Fatalf("repeat cleanup: %v", err)
+	}
+	if _, err = authority.Resolve(id, "token"); !errors.Is(err, ErrUnconfigured) {
+		t.Fatalf("expected unconfigured: %v", err)
+	}
+}
+
+func TestDeleteExpectedCleansPointerWhenValueAlreadyMissing(t *testing.T) {
+	store := &authorityStore{}
+	authority, err := NewAuthority(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := ParseIdentity("vrooli/test-partial-cleanup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = authority.Put(id, "token", "value"); err != nil {
+		t.Fatal(err)
+	}
+	version := authority.Status(id, "token").Version
+	if err = store.Delete(credentialService, activeValueKey(id, "token", version)); err != nil {
+		t.Fatal(err)
+	}
+	if err = authority.DeleteExpected(id, "token", version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Get(credentialService, versionKey(id, "token")); !errors.Is(err, securestore.ErrNotFound) {
+		t.Fatalf("active pointer remains: %v", err)
+	}
+}

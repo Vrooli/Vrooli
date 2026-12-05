@@ -99,16 +99,22 @@ const MaxRecordedSteps = 200
 // NavigationSession so a finished navigation can be replayed or turned into
 // a saved workflow.
 type NavigationStepRecord struct {
-	Index            int
-	ActionType       string
-	Selector         string
-	Value            string
-	URL              string
-	Description      string
-	Success          bool
-	Error            string
-	InferenceReceipt *InferenceReceipt
-	At               time.Time
+	Index                int
+	ActionType           string
+	Selector             string
+	Value                string
+	URL                  string
+	Description          string
+	Success              bool
+	Error                string
+	InferenceReceipt     *InferenceReceipt
+	InferenceAttempted   *bool
+	ObservationMode      string
+	ObservationSelection string
+	ObservationReason    string
+	ObservationMs        int64
+	InferenceMs          int64
+	At                   time.Time
 }
 
 // NavigationSession tracks the state of an active navigation.

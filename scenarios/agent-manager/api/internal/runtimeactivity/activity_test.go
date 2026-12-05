@@ -90,6 +90,7 @@ func TestConcurrentReadsShareOnePhysicalObservation(t *testing.T) {
 func (o observation) ObserveActivity(context.Context) (maintenance.Inventory, error) {
 	return o.state, o.err
 }
+
 func TestReadPreservesPhysicalCountAndUnknownRatherThanLogicalDrainCount(t *testing.T) {
 	at := time.Date(2026, 11, 11, 18, 0, 0, 0, time.UTC)
 	logical := 64
@@ -112,6 +113,7 @@ func TestReadPreservesPhysicalCountAndUnknownRatherThanLogicalDrainCount(t *test
 		}
 	}
 }
+
 func TestReadBoundsUnknownAndHonorsCancellation(t *testing.T) {
 	reasons := make([]string, 70)
 	for i := range reasons {

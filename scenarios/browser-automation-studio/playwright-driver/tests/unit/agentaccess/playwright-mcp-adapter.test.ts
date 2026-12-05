@@ -5,6 +5,7 @@
 
 import {
   BASBrowserTaskHTTPTransport,
+  BrokerContextFacade,
   createAgentManagerTaskTransport,
   createBrokerBackedPlaywrightMcp,
   type AuthorizedPost,
@@ -1067,6 +1068,53 @@ describe('shared v1 Broker task vector through Playwright MCP façade', () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe('BAS authorized observation screenshots', () => {
+  test('uses the full observation endpoint and returns its bounded image bytes', async () => {
+    const image = Buffer.from('synthetic full-page screenshot');
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const authorizedPost: AuthorizedPost = async (url, body) => {
+      calls.push({ url, body });
+      return {
+        status: 200,
+        json: async () => ({
+          screenshot: { data: image.toString('base64'), media_type: 'image/png' },
+        }),
+      };
+    };
+    const transport = new BASBrowserTaskHTTPTransport(
+      'http://bas.test',
+      'session-1',
+      authorizedPost
+    );
+    const context = new BrokerContextFacade('session-1', transport);
+
+    await expect(context.page.screenshot()).resolves.toEqual(image);
+    expect(calls).toEqual([
+      {
+        url: 'http://bas.test/api/v1/browser/sessions/session-1/observe',
+        body: {},
+      },
+    ]);
+  });
+
+  test('does not invent pixels when the owner observation has no screenshot', async () => {
+    const authorizedPost: AuthorizedPost = async () => ({
+      status: 200,
+      json: async () => ({ url: 'https://example.test', text: 'attached-tab text' }),
+    });
+    const transport = new BASBrowserTaskHTTPTransport(
+      'http://bas.test',
+      'session-1',
+      authorizedPost
+    );
+    const context = new BrokerContextFacade('session-1', transport);
+
+    await expect(context.page.screenshot()).rejects.toThrow(
+      'BAS did not return a bounded PNG or JPEG screenshot'
+    );
   });
 });
 

@@ -32,6 +32,8 @@ const literalSelectors = {
     cancelSwitch: "stream-config-cancel-switch",
     stallRejectsInput: "stream-config-stall-rejects-input",
     saveOverlap: "stream-config-save-overlap",
+    denoiseEnabled: "stream-config-denoise-enabled",
+    saveDenoise: "stream-config-save-denoise",
   },
   dictationStudio: {
     reviewAudio: "dictation-review-audio",

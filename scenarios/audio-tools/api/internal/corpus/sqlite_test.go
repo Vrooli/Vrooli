@@ -172,8 +172,8 @@ func TestRepository_CreateGetList(t *testing.T) {
 		ContentSHA256:    "abc123",
 		TimedReference: &corpus.TimedReference{
 			Words: []corpus.TimedWord{
-				{Word: "the", StartSeconds: 0, EndSeconds: .2},
-				{Word: "quick", StartSeconds: .21, EndSeconds: .5},
+				{Word: "the", StartSeconds: 0, EndSeconds: .5, SpeakerID: "speaker-a"},
+				{Word: "quick", StartSeconds: .21, EndSeconds: .4, SpeakerID: "speaker-b"},
 				{Word: "brown", StartSeconds: .51, EndSeconds: .8},
 				{Word: "fox", StartSeconds: .81, EndSeconds: 1.1},
 			},

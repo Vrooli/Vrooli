@@ -60,6 +60,7 @@ import (
 	"github.com/vrooli/api-core/operatordecision"
 	"github.com/vrooli/cli-core/agentcatalog"
 	"github.com/vrooli/cli-core/agentcatalog/harness"
+	"github.com/vrooli/maturity-go/assessment"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	domainconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain/domainconnect"
 	measureconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/measures/measures_v1connect"
@@ -391,10 +392,16 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 	if rootErr != nil {
 		obs.Component("routes").Error("canonical configuration root unavailable", obs.KeyError, rootErr.Error())
 	}
-	conformancePath, conformanceHandler := scenariovalidationconnect.NewScenarioValidationServiceHandler(conformance.NewHandler(repoRoot, deps.PermissionPolicy))
+	var descriptor assessment.Describer
+	if rootErr == nil {
+		descriptor, rootErr = assessment.LoadDescriber(filepath.Join(repoRoot, "scenarios", "agent-manager"))
+	}
+	provider := assessment.Serve(conformance.NewHandler(repoRoot, deps.PermissionPolicy), descriptor)
+	conformancePath, conformanceHandler := scenariovalidationconnect.NewScenarioValidationServiceHandler(provider)
 	if rootErr != nil {
+		obs.Component("routes").Error("agent conformance provider unavailable", obs.KeyError, rootErr.Error())
 		conformanceHandler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			http.Error(w, "canonical configuration root unavailable", http.StatusServiceUnavailable)
+			http.Error(w, "agent conformance provider configuration unavailable", http.StatusServiceUnavailable)
 		})
 	}
 	router.PathPrefix(strings.TrimRight(conformancePath, "/")).Handler(conformanceHandler)

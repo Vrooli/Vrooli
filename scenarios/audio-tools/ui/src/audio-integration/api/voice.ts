@@ -66,11 +66,9 @@ export interface VoiceTranscriptionResult {
   };
 }
 
-// Mirrors audio-tools' StreamConfig (proto) end-to-end. The five advanced
-// fields (streamingMode, strategyPreference, vadSilenceMs, overlapWindowMs,
-// overlapCommitRuns) are the authoritative source for client-side VAD
-// timing — the mic-button ring and segment-boundary emission must derive
-// from vadSilenceMs, not from any local default.
+// Mirrors audio-tools' StreamConfig (proto) end-to-end. Client-side VAD timing
+// — the mic-button ring and segment-boundary emission — must derive from
+// vadSilenceMs, not from any local default.
 export interface VoiceStreamConfig extends SharedVoiceStreamConfig {
   engineId: string;
   /**

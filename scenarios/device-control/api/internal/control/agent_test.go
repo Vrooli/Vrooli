@@ -134,8 +134,8 @@ func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
 	require.Equal(t, "fixture-model", response["inference_calls"].([]any)[0].(map[string]any)["model"])
 	require.Len(t, planner.worlds, 2)
 	require.NotNil(t, planner.worlds[0].Semantics)
-	require.NotContains(t, planner.worlds[0].StepKinds, "observe", "the planner receives no image to inspect")
-	require.False(t, planner.worlds[0].FrameAvailable)
+	require.NotContains(t, planner.worlds[0].StepKinds, "observe", "visual observation is captured once by the bounded iteration")
+	require.False(t, planner.worlds[0].FrameAvailable, "fresh, complete semantics avoid the cost of an unnecessary screenshot")
 	require.Equal(t, "Settings", planner.worlds[0].Semantics.Elements[0].Text)
 	require.Len(t, planner.worlds[1].History, 1)
 	require.Equal(t, 2, run.StageMetrics.SemanticObservationCalls)
@@ -149,6 +149,112 @@ func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
 	require.NotNil(t, planner.worlds[1].History[0].SnapshotChanged)
 	require.False(t, *planner.worlds[1].History[0].SnapshotChanged)
 	require.Empty(t, svc.ListLiveSessions())
+}
+
+type unavailableSemanticsAgentFixture struct{ *semanticAgentFixture }
+
+func (f *unavailableSemanticsAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	return strategy.SemanticSnapshot{}, errors.New("semantics unavailable")
+}
+
+type screenOffSemanticAgentFixture struct{ *semanticAgentFixture }
+
+func (*screenOffSemanticAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "off", LockState: "unlocked"}, nil
+}
+
+type visualOnlyAgentFixture struct{ *fakes.Strategy }
+
+func (*visualOnlyAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
+}
+
+func TestAgentUsesVisualFrameWhenSemanticsAreUnavailable(t *testing.T) {
+	fixture := &unavailableSemanticsAgentFixture{semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("visual-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "visual-target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &capturingAgentPlanner{}
+	svc.SetAgentPlanner(planner)
+	_, err := svc.StartAgent(context.Background(), "inspect the screen", "visual-target", "test", true)
+	require.NoError(t, err)
+	require.NotEmpty(t, planner.worlds)
+	require.True(t, planner.worlds[0].FrameAvailable)
+	require.NotEmpty(t, planner.worlds[0].FrameBytes)
+	require.NotEmpty(t, planner.worlds[0].FrameDigest)
+}
+
+func TestAgentObservationPreferenceSelectsAndRecordsModality(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		preference    string
+		wantFrame     bool
+		wantSemantics bool
+		wantMetric    string
+	}{
+		{name: "semantic only", preference: internalflows.ObservationSemanticOnly, wantSemantics: true, wantMetric: "semantic"},
+		{name: "image only", preference: internalflows.ObservationImageOnly, wantFrame: true, wantMetric: "image"},
+		{name: "image first", preference: internalflows.ObservationImageFirst, wantFrame: true, wantMetric: "image"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("modality-"+tc.name, strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}
+			svc := New(strategyregistry.New(fixture))
+			deviceID := "modality-" + strings.ReplaceAll(tc.name, " ", "-")
+			svc.devices.Upsert(devicedomain.Record{ID: deviceID, StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+			planner := &capturingAgentPlanner{}
+			svc.SetAgentPlanner(planner)
+			policy := internalflows.DefaultAgentPolicy()
+			policy.ObservationPreference = tc.preference
+			run, err := svc.StartAgentWithPlanningMode(context.Background(), "inspect the screen", deviceID, "test", true, false, policy, false, AgentOutcomeAssertions{}, AgentPlanningAutomatic)
+			require.NoError(t, err)
+			require.NotEmpty(t, planner.worlds)
+			require.Equal(t, tc.wantFrame, planner.worlds[0].FrameAvailable)
+			require.Equal(t, tc.wantSemantics, planner.worlds[0].Semantics != nil)
+			require.Contains(t, run.StageMetrics.SelectedObservationModalities, tc.wantMetric)
+			require.Equal(t, tc.preference, run.StageMetrics.ObservationPreference)
+		})
+	}
+}
+
+func TestImageFirstFallsBackToSemanticsAndImageOnlyFailsClosed(t *testing.T) {
+	fixture := &screenOffSemanticAgentFixture{semanticAgentFixture: &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("screen-off-semantic", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}}
+	newService := func() *Service {
+		svc := New(strategyregistry.New(fixture))
+		svc.devices.Upsert(devicedomain.Record{ID: "screen-off", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+		svc.SetAgentPlanner(&capturingAgentPlanner{})
+		return svc
+	}
+	imageFirst := internalflows.DefaultAgentPolicy()
+	imageFirst.ObservationPreference = internalflows.ObservationImageFirst
+	run, err := newService().StartAgentWithPlanningMode(context.Background(), "inspect the screen", "screen-off", "test", true, false, imageFirst, false, AgentOutcomeAssertions{}, AgentPlanningAutomatic)
+	require.NoError(t, err)
+	require.Contains(t, run.StageMetrics.SelectedObservationModalities, "semantic")
+	require.Contains(t, run.StageMetrics.ObservationFallbackReasons, "preferred image observation was unavailable; using semantic observation")
+
+	imageOnly := internalflows.DefaultAgentPolicy()
+	imageOnly.ObservationPreference = internalflows.ObservationImageOnly
+	run, err = newService().StartAgentWithPlanningMode(context.Background(), "inspect the screen", "screen-off", "test", true, false, imageOnly, false, AgentOutcomeAssertions{}, AgentPlanningAutomatic)
+	require.NoError(t, err)
+	require.Equal(t, "failed", run.Result.Disposition)
+	require.Empty(t, run.StageMetrics.SelectedObservationModalities)
+}
+
+func TestAgentExecutesVisualTargetThroughOwnerResolver(t *testing.T) {
+	fixture := &visualOnlyAgentFixture{Strategy: fakes.New("visual-only-agent", strategy.StatusAvailable, strategy.CapScreenshot, strategy.CapInput)}
+	svc := New(strategyregistry.New(fixture))
+	svc.anchors = internalflows.NewAnchorStoreAt("")
+	svc.devices.Upsert(devicedomain.Record{ID: "visual-only", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	gateway := &visualInferenceFixture{}
+	svc.SetVisualInferenceRunner(gateway)
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "semantic-target", Action: "Settings"}, {GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgent(context.Background(), "open Settings", "visual-only", "test", true)
+	require.NoError(t, err, "%+v", run.Result.Chapters)
+	require.Equal(t, "unverified", run.State, "a model completion claim without a separate terminal assertion must not verify the run")
+	require.Equal(t, 1, run.ActionCompletions)
+	require.Len(t, fixture.Actuations, 1)
+	require.NotNil(t, gateway.request)
+	require.Equal(t, "locate.visual", gateway.request.GetRole())
+	require.Contains(t, run.Result.Chapters[1].Message, "actuation=completed")
 }
 
 func TestAgentSemanticTargetRunsThroughFlowOwner(t *testing.T) {
@@ -288,6 +394,16 @@ type directSettingsAgentFixture struct {
 	expected   string
 }
 
+type directRouteSemanticFixture struct {
+	*directSettingsAgentFixture
+	semanticObservations int
+}
+
+func (f *directRouteSemanticFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	f.semanticObservations++
+	return strategy.SemanticSnapshot{Source: "fixture"}, nil
+}
+
 func (f *directSettingsAgentFixture) ReadState(context.Context) (strategy.DeviceState, error) {
 	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked", ForegroundPackage: f.foreground}, nil
 }
@@ -339,6 +455,35 @@ func TestAgentRunsFrozenSettingsGoalsAsTypedDirectRoutes(t *testing.T) {
 			require.Equal(t, tc.expectedPackage, fixture.foreground)
 		})
 	}
+}
+
+func TestAgentDecisionModeSkipsControllerForTypedSettingsRoute(t *testing.T) {
+	fixture := &directRouteSemanticFixture{directSettingsAgentFixture: &directSettingsAgentFixture{
+		Strategy:   fakes.New("android-adb", strategy.StatusAvailable, strategy.CapAppLifecycle, strategy.CapSemanticTree),
+		foreground: "com.google.android.apps.tv.launcherx",
+		expected:   "com.android.tv.settings",
+	}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: fixture.ID(), StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	decision := &emptySemanticDecisionFixture{}
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "open_network_settings", fixture.ID(), "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ForegroundPackage: fixture.expected}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, "passed", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.True(t, run.GoalVerified)
+	require.Zero(t, run.StageMetrics.DecisionCalls)
+	require.Zero(t, run.StageMetrics.SemanticObservationCalls)
+	require.Zero(t, fixture.semanticObservations, "a typed route must not capture a semantic snapshot before acting")
+	require.Zero(t, decision.calls, "a typed route must not invoke its available decision controller")
+	require.Empty(t, run.InferenceCalls)
+	require.Equal(t, 1, run.ActionAttempts)
+	require.Equal(t, 1, run.ActionCompletions)
+	require.Equal(t, 1, run.StageMetrics.DirectRouteSteps)
+	calls := fixture.Calls()
+	require.Len(t, calls, 1)
+	require.Equal(t, "settings-open", calls[0].Action)
+	require.Equal(t, "network", calls[0].Value)
 }
 
 type selectiveAgentLifecycleFixture struct {

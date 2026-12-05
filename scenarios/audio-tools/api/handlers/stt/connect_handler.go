@@ -24,6 +24,8 @@ import (
 	"audio-tools/internal/recordinguploads"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/diarization"
+	"audio-tools/internal/stt/ingress"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
@@ -65,6 +67,7 @@ type Deps struct {
 	NativeTurnLifetime *NativeTurnLifetime
 	RecordingJobs      *recordingjobs.Runtime
 	RecordingUploads   *recordinguploads.Service
+	Diarization        diarization.Client
 	// StreamIdleTimeout bounds periods with no inbound audio after the stream
 	// handshake. Zero selects the conservative default.
 	StreamIdleTimeout time.Duration
@@ -185,9 +188,27 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	format, _ := audioformat.FromProto(req.Msg.GetFormat())
 	inputAudio := req.Msg.Audio
 	if hostedBatch {
+		if req.Msg.GetDenoiseEnabled() {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("file denoising is available only on the standard transcription route"))
+		}
 		inputAudio, err = h.normalizeHostedAudio(ctx, format, inputAudio)
 		if err != nil {
 			return nil, err
+		}
+		format = audioformat.CodecPCMS16LE
+	}
+	if req.Msg.GetDenoiseEnabled() {
+		engine := h.deps.Engine
+		if engine == nil {
+			engine = audioformat.New()
+		}
+		pcm, normalizeErr := engine.NormalizeBounded(ctx, format, inputAudio, sttpipeline.MaxAudioSize)
+		if normalizeErr != nil {
+			return nil, mapChainError(normalizeErr)
+		}
+		inputAudio, err = ingress.DenoisePCM(ctx, engine, pcm)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("file denoising unavailable: %w", err))
 		}
 		format = audioformat.CodecPCMS16LE
 	}
@@ -195,7 +216,7 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		Audio:                   inputAudio,
 		Format:                  format.String(),
 		Language:                req.Msg.Language,
-		SkipSpeakerVerification: req.Msg.SkipSpeakerVerification,
+		SkipSpeakerVerification: skipSpeakerVerification(req.Msg),
 		InitialPrompt:           req.Msg.InitialPrompt,
 		Model:                   modelID,
 		VADFilter:               cfg.VADFilterEnabled,
@@ -207,7 +228,7 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		OperationID:             opID,
 	}
 	var speakerBatch *batchSpeakerOutcome
-	if !req.Msg.SkipSpeakerVerification {
+	if !chainReq.SkipSpeakerVerification {
 		var policyErr error
 		chainReq.Audio, speakerBatch, policyErr = h.applyBatchSpeakerPolicy(ctx, chainReq.Audio, format)
 		if policyErr != nil {
@@ -269,6 +290,26 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	resp.Msg = h.responseFromResult(ctx, res, chainReq.Audio, cfg, speakerBatch == nil)
 	if speakerBatch != nil {
 		h.addBatchSpeakerPolicy(resp.Msg, speakerBatch)
+	}
+	if req.Msg.GetDiarizeSpeakers() {
+		if res.Tier != sttchain.TierLocal {
+			markDiarizationUnavailable(resp.Msg)
+		} else {
+			diarizeAudio := req.Msg.GetAudio()
+			diarizeFormat, _ := audioformat.FromProto(req.Msg.GetFormat())
+			if req.Msg.GetDenoiseEnabled() {
+				diarizeAudio = inputAudio
+				if diarizeFormat = audioformat.CodecFromString(chainReq.Format); diarizeFormat == audioformat.CodecUnknown {
+					diarizeFormat = format
+				}
+			}
+			turns, diarizeErr := h.diarizeRecording(ctx, diarizeFormat, bytes.NewReader(diarizeAudio), bytes.NewReader(diarizeAudio), int64(len(diarizeAudio)))
+			if diarizeErr != nil {
+				markDiarizationUnavailable(resp.Msg)
+			} else {
+				attachDiarization(resp.Msg, turns)
+			}
+		}
 	}
 	return resp, nil
 }

@@ -421,6 +421,9 @@ func (e *SimpleExecutor) runSubflow(ctx context.Context, req Request, execCtx ex
 
 	childReq := req
 	childReq.Plan = childPlan
+	if childReq.rootRecordingPlan == nil {
+		childReq.rootRecordingPlan = &req.Plan
+	}
 	childReq.SubflowStack = append(append([]uuid.UUID{}, execCtx.callStack...), childWorkflowID)
 	childReq.EngineCaps = &execCtx.caps
 

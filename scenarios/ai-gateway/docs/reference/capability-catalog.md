@@ -64,6 +64,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `decide.short.accurate` | decision | 120000 | 2 |
 | `detect.pii.default` | typed_value | 45000 | 1 |
 | `device-control.plan` | typed_value | 90000 | 4 |
+| `device-control.visual-plan` | typed_value | 90000 | 4 |
 | `device.geometry.byok` | typed_value | 120000 | 1 |
 | `device.geometry.vrooli_credits` | typed_value | 120000 | 1 |
 | `embedding.default` | typed_value | 120000 | 1 |
@@ -164,6 +165,10 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `device-control.plan` | `openrouter` | `extract.structured` | Hosted structured-output fallback when the local planning resource is unavailable. |
 | `device-control.plan` | `orcarouter` | `extract.structured` | Hosted OrcaRouter structured planning fallback. |
 | `device-control.plan` | `lpbs` | `extract.structured` | Subscription-backed structured planning fallback when local and operator BYOK routes are unavailable. |
+| `device-control.visual-plan` | `ollama` | `vision.default` | Local visual planning for confidential device frames; remote use requires an explicitly authorized profile. |
+| `device-control.visual-plan` | `openrouter` | `vision.default` | BYOK visual planning when the authenticated caller explicitly authorizes remote screen data. |
+| `device-control.visual-plan` | `orcarouter` | `vision.default` | OrcaRouter visual planning when the authenticated caller explicitly authorizes remote screen data. |
+| `device-control.visual-plan` | `lpbs` | `vision.default` | Subscription-backed visual planning when the authenticated caller explicitly authorizes remote screen data. |
 | `device.geometry.byok` | `openrouter` | `extract.structured` | The caller explicitly selected its owner-managed OpenRouter credential. |
 | `device.geometry.vrooli_credits` | `lpbs` | `extract.structured` | The caller explicitly selected LPBS metered inference and credit accounting. |
 | `embedding.default` | `ollama` | `embedding.default` | The resource owns the embedding model and its declared vector dimension. |

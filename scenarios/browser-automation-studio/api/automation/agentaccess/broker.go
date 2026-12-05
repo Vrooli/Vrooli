@@ -1377,7 +1377,7 @@ func (b *Broker) Observe(ctx context.Context, sessionID string, req ObserveReque
 		}
 		e.tabURL, e.tabTitle = tab.URL, tab.Title
 		b.record(e, TraceEvent{Kind: "observation", OccurredAt: time.Now().UTC(), URL: safeOrigin(tab.URL), Title: tab.Title})
-		observation := Observation{SessionID: sessionID, ObservedAt: time.Now().UTC(), URL: tab.URL, Title: tab.Title, Text: tab.Text}
+		observation := Observation{SessionID: sessionID, ObservedAt: time.Now().UTC(), URL: tab.URL, Title: tab.Title, Text: tab.Text, Screenshot: tab.Screenshot}
 		b.addEvidenceBytes(e, evidencePayloadSize(req)+evidencePayloadSize(observation))
 		if evidenceErr := b.recordActionEvidence(ctx, e, "observe", "completed"); evidenceErr != nil {
 			observation.EvidenceWarning = evidenceErr.Error()

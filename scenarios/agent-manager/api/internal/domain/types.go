@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"agent-manager/internal/browsercapability"
+	"agent-manager/internal/inferencecapability"
 	"github.com/google/uuid"
 )
 
@@ -736,11 +737,14 @@ type FeatureFlags struct {
 	// legacy EnableBrowser flag remains readable during client migration, but
 	// it grants no session authority by itself.
 	BrowserCapability *browsercapability.Capability `json:"browserCapability,omitempty"`
+	// InferenceCapability is requested policy only; Agent Manager must issue a
+	// separate run-bound grant before any non-local Gateway dispatch.
+	InferenceCapability *inferencecapability.Request `json:"inferenceCapability,omitempty"`
 }
 
 // IsZero reports whether all feature flags are at their zero values.
 func (f FeatureFlags) IsZero() bool {
-	return !f.EnableBrowser && f.BrowserCapability == nil
+	return !f.EnableBrowser && f.BrowserCapability == nil && f.InferenceCapability == nil
 }
 
 func (f FeatureFlags) Clone() FeatureFlags {
@@ -748,6 +752,10 @@ func (f FeatureFlags) Clone() FeatureFlags {
 	if f.BrowserCapability != nil {
 		capability := f.BrowserCapability.Clone()
 		clone.BrowserCapability = &capability
+	}
+	if f.InferenceCapability != nil {
+		request := f.InferenceCapability.Clone()
+		clone.InferenceCapability = &request
 	}
 	return clone
 }

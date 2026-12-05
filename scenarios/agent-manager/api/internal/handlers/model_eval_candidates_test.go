@@ -31,6 +31,7 @@ func (j *candidateTestJournal) Begin(_ context.Context, r model_eval.CandidateRe
 	j.receipt = model_eval.CandidateReceipt{RunID: r.RunID, EvaluationID: r.EvaluationID, RequestSHA256: d, State: "running", UpdatedAt: time.Now()}
 	return j.receipt, false, nil
 }
+
 func (j *candidateTestJournal) Save(_ context.Context, r model_eval.CandidateReceipt) error {
 	j.receipt = r
 	return nil

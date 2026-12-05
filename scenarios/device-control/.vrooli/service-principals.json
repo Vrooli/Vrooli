@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "device-control-lpbs-ai-inference",
+      "resource": "landing-page-business-suite",
+      "audience": "scenario-authenticator:landing-page-business-suite",
+      "scopes": ["lpbs:ai-inference.call"]
+    }
+  ]
+}

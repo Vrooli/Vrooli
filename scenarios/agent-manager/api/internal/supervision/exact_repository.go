@@ -27,6 +27,7 @@ func (a *exactAuthorization) digest() string {
 	b, _ := json.Marshal(exactMutation{e.Purpose, e.Instance, e.Audience, e.Issuer, e.KeyVersion, e.Grant, e.Epoch, e.Initiator, e.Executor, e.Operation, e.Target, e.Payload, e.Request})
 	return "keyring-exact-v1:" + string(b)
 }
+
 func (r *Repository) reconcileExact(ctx context.Context, req *pb.ReconcileEffortMetadataRequest, a *exactAuthorization) (out *pb.EffortEnrollment, err error) {
 	defer func() { err = exactTransactionError(err) }()
 	if a == nil || a.verifier.repo != r || a.validate(ctx, req) != nil {

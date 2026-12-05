@@ -1,11 +1,11 @@
 {
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "device-control.do-task",
-  "version": "1",
+  "version": "2",
   "helpers": {
     "program": "2"
   },
-  "purpose": "Replay a selected, assertion-bearing device flow revision after exact identity and context checks. Semantic volume requests use device-control.volume.",
+  "purpose": "Run a selected assertion-bearing flow or a bounded owner agent for an explicit goal, after exact device identity checks.",
   "inputs": {
     "device": {
       "type": "string",
@@ -13,7 +13,7 @@
     },
     "context_key": {
       "type": "string",
-      "required": true
+      "description": "Required when selecting or discovering reusable flows"
     },
     "actor": {
       "type": "string",
@@ -31,7 +31,36 @@
     "advice_attempt_id": {
       "type": "string",
       "default": ""
-    }
+    },
+    "goal": {"type": "string", "description": "Free-form device goal; requires exactly one independent terminal assertion"},
+    "expect_selected": {"type": "string"},
+    "expect_foreground_package": {"type": "string"},
+    "expect_screen_state": {"type": "string"},
+    "dry_run": {"type": "boolean", "default": false},
+    "planning_mode": {
+      "type": "string",
+      "enum": ["automatic", "direct", "decide_accurate_controller"],
+      "default": "automatic",
+      "description": "Validated owner route for the inner device agent"
+    },
+    "observation_preference": {
+      "type": "string",
+      "enum": ["semantic-first", "image-first", "semantic-only", "image-only"],
+      "default": "semantic-first",
+      "description": "Owner-selected order or restriction for semantic accessibility and image observations"
+    },
+    "ai_source": {
+      "type": "string",
+      "enum": ["local", "own-key"],
+      "default": "local",
+      "description": "Device inference source; own-key requires an admitted Agent Manager run and Gateway consent"
+    },
+    "ai_max_spend_micros": {
+      "type": "integer",
+      "description": "Positive per-call maximum for own-key inference, additionally bounded by Agent Manager run policy"
+    },
+    "max_iterations": {"type": "integer", "default": 8},
+    "max_duration_ms": {"type": "integer", "default": 90000}
   },
   "assumptions": [
     "Device Control owns identity, leases and verified execution"
@@ -39,7 +68,8 @@
   "invariants": [
     "Print one bounded envelope on every path",
     "Never select a flow from relevance alone",
-    "Child acknowledgements do not establish task success"
+    "Child acknowledgements do not establish task success",
+    "Agent success requires the owner run to pass the independent terminal assertion"
   ],
   "bindings": [
     {
@@ -76,6 +106,10 @@
       "id": "device-control/flow/save",
       "effect": "write",
       "via": "lib"
+    },
+    {
+      "id": "device-control/agent/start",
+      "effect": "write"
     }
   ],
   "verbs": [
@@ -108,6 +142,14 @@
     "signals": {
       "outcome": "Domain-verified task outcome, unknown when no action is selected",
       "device_id": "Resolved durable device identity",
+    "inference_source": "Owner-reported selected source for the agent run, unknown when omitted",
+    "inference_source_policy_verified": "True when measured calls match the requested source; own-key requires at least one inference call, and local permits a verified zero-call run",
+    "inference_calls": "Bounded per-call role, source, outcome, model/provider, latency, usage, cost provenance, privacy class, and input modality evidence; null means the owner omitted or malformed this measurement, [] means a known zero-call run; request and frame identifiers are omitted",
+    "inference_call_count": "Count of owner-reported inference calls when available; unknown when the owner omits or malforms the call list",
+      "duration_ms": "Owner-reported agent duration; null when omitted, malformed, or negative",
+      "planner_calls": "Owner-reported planner invocation count; null when omitted, malformed, or negative",
+      "action_attempts": "Owner-reported action attempt count; null when omitted, malformed, or negative",
+      "action_completions": "Owner-reported action completion count; null when omitted, malformed, or negative",
       "learning": "Durable feedback_ref identifies this task or exact artifact; preserve it and send a later correction with program-runtime.learning-feedback or learn.feedback."
     },
     "errors": {
@@ -120,6 +162,9 @@
         "flow_failed",
         "capability_gap",
         "invalid_response",
+        "agent_not_verified",
+        "source_policy_violation",
+        "source_evidence_unknown",
         "scenario_unreachable",
         "binding_error",
         "no_grant",
@@ -134,7 +179,7 @@
   },
   "budget": {
     "wall_ms": 120000,
-    "inference_calls": 0,
+    "inference_calls": 32,
     "delegated_runs": 0,
     "materialize_limit": 5
   },

@@ -213,6 +213,13 @@ func (a *App) workflowTrace(args []string) error {
 	fmt.Printf("Attempts: %d  Journal events: %d\n", len(resp.Attempts), len(resp.Journal))
 	for _, entry := range resp.Journal {
 		fmt.Printf("- %d %s node=%s attempt=%s payload=%s bytes=%d\n", entry.Sequence, entry.Kind, entry.NodeId, entry.AttemptId, entry.PayloadDigest, entry.PayloadSizeBytes)
+		if receipt := entry.GetApprovalReceipt(); receipt != nil {
+			fmt.Printf("  Hub approval %s", receipt.GetAskId())
+			if start, end := receipt.GetWaitStartedAt(), entry.GetCreatedAt(); start.IsValid() && end.IsValid() {
+				fmt.Printf(" · workflow waited %s", end.AsTime().Sub(start.AsTime()))
+			}
+			fmt.Println()
+		}
 	}
 	return nil
 }

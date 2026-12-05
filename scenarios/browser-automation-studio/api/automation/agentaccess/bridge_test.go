@@ -72,7 +72,10 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 			case "scope_check":
 				_ = client.WriteJSON(map[string]string{"type": "scope_checked", "request_id": requestID, "url": "https://example.test/account"})
 			case "observe":
-				_ = client.WriteJSON(map[string]any{"type": "observed", "request_id": requestID, "selected_tab": map[string]string{"url": "https://example.test/account", "title": "Account", "text": "signed in"}})
+				_ = client.WriteJSON(map[string]any{"type": "observed", "request_id": requestID, "selected_tab": map[string]any{
+					"url": "https://example.test/account", "title": "Account", "text": "signed in",
+					"screenshot": map[string]any{"data": "/9j/2Q==", "media_type": "image/jpeg", "width": 1, "height": 1, "captured_at": time.Now().UTC().Format(time.RFC3339Nano)},
+				}})
 			case "act":
 				_ = client.WriteJSON(map[string]string{"type": "action_complete", "request_id": requestID})
 			case "handoff":
@@ -87,7 +90,7 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 		t.Fatalf("CurrentURL() = %q, %v", currentURL, err)
 	}
 	observation, err := attached.Observe(context.Background())
-	if err != nil || observation.Text != "signed in" {
+	if err != nil || observation.Text != "signed in" || observation.Screenshot == nil || observation.Screenshot.MediaType != "image/jpeg" {
 		t.Fatalf("Observe() = %#v, %v", observation, err)
 	}
 	if err := attached.Act(context.Background(), TabAction{Type: "click", Selector: "#continue"}); err != nil {
@@ -95,6 +98,32 @@ func TestWebSocketSelectedTabBridgeBindsLeaseAndTypedOperations(t *testing.T) {
 	}
 	if err := attached.Handoff(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestValidateSelectedTabScreenshotRejectsInvalidImageMetadataAndBytes(t *testing.T) {
+	valid := &driver.CaptureScreenshotResponse{
+		Data: "/9j/2Q==", MediaType: "image/jpeg", Width: 1600, Height: 900,
+		CapturedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	cases := map[string]func(*driver.CaptureScreenshotResponse){
+		"unsupported media":    func(value *driver.CaptureScreenshotResponse) { value.MediaType = "image/png" },
+		"oversized dimensions": func(value *driver.CaptureScreenshotResponse) { value.Width = 1601 },
+		"invalid timestamp":    func(value *driver.CaptureScreenshotResponse) { value.CapturedAt = "yesterday" },
+		"invalid base64":       func(value *driver.CaptureScreenshotResponse) { value.Data = "not-base64" },
+		"non-jpeg bytes":       func(value *driver.CaptureScreenshotResponse) { value.Data = "aW1hZ2U=" },
+	}
+	if err := validateSelectedTabScreenshot(valid); err != nil {
+		t.Fatalf("valid screenshot rejected: %v", err)
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			value := *valid
+			mutate(&value)
+			if err := validateSelectedTabScreenshot(&value); err == nil {
+				t.Fatal("invalid screenshot accepted")
+			}
+		})
 	}
 }
 

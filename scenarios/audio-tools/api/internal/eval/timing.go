@@ -14,9 +14,10 @@ import (
 // with audio-relative boundaries in seconds. Reference words must come from
 // a versioned human-checked alignment; hypotheses may come from a provider.
 type TimedWord struct {
-	Word  string  `json:"word"`
-	Start float64 `json:"start_seconds"`
-	End   float64 `json:"end_seconds"`
+	Word      string  `json:"word"`
+	Start     float64 `json:"start_seconds"`
+	End       float64 `json:"end_seconds"`
+	SpeakerID string  `json:"speaker_id,omitempty"`
 }
 
 // TimestampDriftResult summarizes timing only for exact lexical matches in

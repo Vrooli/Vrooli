@@ -84,20 +84,25 @@ func clipToProto(c intcorpus.Clip) *corpusv1.Clip {
 		r := c.ReferenceReview
 		out.ReferenceReview = &corpusv1.ReferenceReview{Reviewer: r.Reviewer, Protocol: r.Protocol, ReviewedAt: r.ReviewedAt, ReferenceSha256: r.ReferenceSHA256, ReviewGroupId: r.ReviewGroupID}
 	}
+	if c.AttributionReview != nil {
+		r := c.AttributionReview
+		out.AttributionReview = &corpusv1.AttributionReview{Reviewer: r.Reviewer, Protocol: r.Protocol, ReviewedAt: r.ReviewedAt, TimedReferenceSha256: r.TimedReferenceSHA256}
+	}
 	return out
 }
 
 func timedReferenceToProto(r *intcorpus.TimedReference) *corpusv1.TimedReference {
 	words := make([]*corpusv1.TimedWord, len(r.Words))
 	for i, w := range r.Words {
-		words[i] = &corpusv1.TimedWord{Word: w.Word, StartSeconds: w.StartSeconds, EndSeconds: w.EndSeconds}
+		words[i] = &corpusv1.TimedWord{Word: w.Word, StartSeconds: w.StartSeconds, EndSeconds: w.EndSeconds, SpeakerId: w.SpeakerID}
 	}
 	p := r.Provenance
+	digest, _ := intcorpus.TimedReferenceDigest(r)
 	return &corpusv1.TimedReference{Words: words, Provenance: &corpusv1.TimingProvenance{
 		Status: p.Status, SourceReference: p.SourceReference, AlignmentTool: p.AlignmentTool,
 		AlignmentModel: p.AlignmentModel, Reviewer: p.Reviewer, ReviewMethod: p.ReviewMethod,
 		ReviewedAt: p.ReviewedAt, Notes: p.Notes,
-	}}
+	}, WordsSha256: digest}
 }
 
 func timedReferenceFromProto(r *corpusv1.TimedReference) *intcorpus.TimedReference {
@@ -107,7 +112,7 @@ func timedReferenceFromProto(r *corpusv1.TimedReference) *intcorpus.TimedReferen
 	out := &intcorpus.TimedReference{Words: make([]intcorpus.TimedWord, len(r.GetWords()))}
 	for i, w := range r.GetWords() {
 		if w != nil {
-			out.Words[i] = intcorpus.TimedWord{Word: w.GetWord(), StartSeconds: w.GetStartSeconds(), EndSeconds: w.GetEndSeconds()}
+			out.Words[i] = intcorpus.TimedWord{Word: w.GetWord(), StartSeconds: w.GetStartSeconds(), EndSeconds: w.GetEndSeconds(), SpeakerID: w.GetSpeakerId()}
 		}
 	}
 	if p := r.GetProvenance(); p != nil {

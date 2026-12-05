@@ -1122,6 +1122,7 @@ type failedNativeReadSessions struct{ *goalInstallSessions }
 func (s *failedNativeReadSessions) GetSession(context.Context, string) (webconsole.SessionInfo, error) {
 	return webconsole.SessionInfo{}, errors.New("native read denied")
 }
+
 func TestCoordinatorFailedNativeLaunchSurfacesRetirementFailure(t *testing.T) {
 	for _, failCleanup := range []bool{false, true} {
 		t.Run(fmt.Sprint(failCleanup), func(t *testing.T) {
@@ -1168,6 +1169,7 @@ func (s *timedOutFailedLaunchSessions) ArchiveSession(ctx context.Context, id st
 	<-ctx.Done()
 	return ctx.Err()
 }
+
 func TestCoordinatorFailedLaunchFinalizesAfterCleanupDeadline(t *testing.T) {
 	base := newFakeSessions("created")
 	sessions := &timedOutFailedLaunchSessions{&failedNativeReadSessions{&goalInstallSessions{fakeSessions: base}}}
@@ -1195,6 +1197,7 @@ func (s *changedFailedNativeReadSessions) GetSession(ctx context.Context, id str
 	s.change()
 	return s.failedNativeReadSessions.GetSession(ctx, id)
 }
+
 func TestFailedInitialLaunchPreservesNewerOwnerWithCanonicalRepository(t *testing.T) {
 	for _, newStatus := range []domain.RunStatus{domain.RunStatusRunning, domain.RunStatusCancelled} {
 		t.Run(string(newStatus), func(t *testing.T) {

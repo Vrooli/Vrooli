@@ -226,6 +226,7 @@ device-control device capture "<device-id>" --kind recording --seconds 5 --requi
 device-control device capture "<device-id>" --kind logs --package com.example.app --json
 device-control flow export "<run-id>" --json
 device-control agent start --device <device-id> --goal 'Open settings' --skill-available --dry-run --json
+device-control agent start --device <device-id> --goal 'Open settings' --skill-available --ai-source own-key --json
 device-control agent start --device <device-id> --goal 'Open TV apps' --skill-available --expect-selected 'TV apps' --json
 device-control agent start --device <device-id> --goal 'Launch the test app' --skill-available --expect-foreground-package com.example.generated --json
 device-control agent start --device <device-id> --goal 'launch package:com.example.generated' --skill-available --expect-foreground-package com.example.generated --json
@@ -235,6 +236,36 @@ device-control agent start --device <device-id> --goal 'Keep display awake' --sk
 Screenshots and recordings preserve the full frame by default and are not
 classified for private information. An explicitly redacted image flow must
 provide exact sensitive regions; content-aware video redaction is unavailable.
+
+Agent inference defaults to local-only. Remote `own-key` or `vrooli-credits`
+selection requires `VROOLI_AI_AUTH_TOKEN` (the Gateway user bearer) and
+`VROOLI_AI_CONSENT_GRANT`; these are forwarded separately from the Device
+Control API credential. AI Gateway authenticates the user and validates the
+source-scoped consent receipt before a remote provider call. `own-key` currently
+uses Gateway operator-configured provider credentials; it does not select a
+per-user key. Vrooli-credit inference also requires Device Control's
+Credential Authority-backed LPBS `lpbs:ai-inference.call` service principal.
+That principal is declared but has not yet been applied or issued in this
+environment, so the credit route fails closed until an operator applies it.
+
+The governed `device-control.do-task` Program Runtime contract defaults to local
+inference and does not accept a remote source choice. Its run-bound inference
+grant and relay are not implemented yet. Use this direct CLI only for an
+explicitly authorized remote task; do not pass provider credentials or consent
+receipts through a governed program's ordinary inputs.
+
+Agent runs default to at most 8 iterations and 90 seconds. Use
+`--max-iterations` (1–8) and `--max-duration-ms` (1–90000) to lower either
+ceiling for a task. The API enforces the same service maxima. The governed
+`device-control.do-task` inputs `max_iterations` and `max_duration_ms` have the
+same lower-only behavior.
+
+The governed `device-control.do-task` agent input `observation_preference`
+selects `semantic-first` (the default, with image fallback), `image-first`
+(with semantic fallback), `semantic-only`, or `image-only`. The owner records
+the selected observation modalities and fallback reasons in the run's stage
+metrics. An only-mode fails the run when its requested observation is
+unavailable.
 
 `device state` returns live foreground, power/lock, orientation, battery,
 thermal, and display data. Fields that cannot be probed retain the exact adb
@@ -260,6 +291,10 @@ Agent run records also report elapsed `duration_ms`, `planner_calls`, executed
 and usage when returned. Token and cost values retain Gateway provenance;
 missing usage is omitted rather than reported as zero. Cost is in USD
 micro-units and is not provider-specific credit accounting.
+The semantic decision model's warm/cold deadline and confidence-threshold
+policy is operator-configurable; see the [Device Control configuration
+reference](configuration.md#environment-variables) for the policy path, bounds,
+per-model overrides and example.
 `--expect-selected` supplies an exact, operator-chosen outcome: when the model
 reports completion, the current complete semantic snapshot must contain one
 matching control whose reported `selected` state is true. Missing, ambiguous,

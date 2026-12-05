@@ -28,6 +28,7 @@ import (
 	measurepb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/measures"
 	permissionsv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/permissions/permissionsv1connect"
 	commonconnect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
+	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -235,9 +236,10 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		// A verified service principal carries no capability of its own for a
 		// costly write; its sole admission is an operator-approved standing grant,
 		// sourced durably by StandingGrantMiddleware and evaluated through the same
-		// RequestOperationAuthority seam an agent grant uses. Run creation and two
-		// narrowly named one-run evidence routes are the only service writes admitted
-		// here; each route still checks its exact operation, target and owner evidence.
+		// RequestOperationAuthority seam an agent grant uses. Run creation and the
+		// narrowly named one-run browser evidence/workflow routes are the only service
+		// writes admitted here; each route still checks its exact operation, target
+		// and owner evidence.
 		// No grant logic lives here — this delegates.
 		if ok && p.Kind == identity.ActorService {
 			// The workspace gateway may resolve an exact target turn for a
@@ -261,10 +263,13 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 					return
 				}
 			}
-			// BAS may reach only the run-specific evidence authorization request.
-			// The handler independently checks its signed run token, persisted browser
-			// capability, opaque grant receipt, and exact one-run operation grant.
-			if (isBrowserEvidenceAuthorizationRoute(r) || isBrowserEvidenceBrokerIngestRoute(r)) && p.IsVerified() && p.Subject == orchestration.BrowserEvidenceServiceSubject {
+			// BAS may reach only its run-specific evidence and workflow authorization
+			// checks plus the existing broker evidence ingest. Each handler verifies
+			// the signed run token, persisted browser capability, matching grant
+			// receipt, and exact operation target.
+			if (isBrowserEvidenceAuthorizationRoute(r) || isBrowserEvidenceBrokerIngestRoute(r) ||
+				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/browser/workflow-scope/authorize")) &&
+				p.IsVerified() && p.Subject == orchestration.BrowserEvidenceServiceSubject {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -777,6 +782,9 @@ func connectDetachRunID(r *http.Request) (string, bool) {
 // services are admitted whole from their generated descriptor (see
 // readOnlyServiceRoutes) instead of being listed here.
 var agentReadPOSTRoute = withReadOnlyServiceRoutes(map[string]bool{
+	validationconnect.ScenarioValidationServiceDescribeProviderProcedure:              true,
+	validationconnect.ScenarioValidationServiceValidateScenarioProcedure:              true,
+	validationconnect.ScenarioValidationServiceValidateTargetProcedure:                true,
 	permissionsv1connect.PermissionProjectionServiceListPermissionProjectionProcedure: true,
 	permissionsv1connect.PermissionProjectionServiceReadPermissionProjectionProcedure: true,
 	apiconnect.AgentManagerServiceExplainRolePolicyProcedure:                          true,

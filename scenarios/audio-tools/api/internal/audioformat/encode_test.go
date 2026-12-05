@@ -73,3 +73,15 @@ func TestWAVFromCanonicalPCMWrapsContainerLikePrefix(t *testing.T) {
 	require.Equal(t, pcm, out[44:])
 	require.Equal(t, uint32(len(pcm)), binary.LittleEndian.Uint32(out[40:44]))
 }
+
+func TestWAVHeaderForCanonicalPCMStreamsExactLength(t *testing.T) {
+	header, err := WAVHeaderForCanonicalPCM(960)
+	require.NoError(t, err)
+	require.Len(t, header, 44)
+	require.Equal(t, uint32(996), binary.LittleEndian.Uint32(header[4:8]))
+	require.Equal(t, uint32(960), binary.LittleEndian.Uint32(header[40:44]))
+	_, err = WAVHeaderForCanonicalPCM(3)
+	require.Error(t, err)
+	_, err = WAVHeaderForCanonicalPCM(int64(^uint32(0)))
+	require.Error(t, err)
+}

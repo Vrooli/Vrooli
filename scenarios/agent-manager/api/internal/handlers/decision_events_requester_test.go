@@ -237,6 +237,15 @@ func TestFormatDecisionWakeMessage(t *testing.T) {
 	if !strings.Contains(approved, "answered by matthalloran8") || !strings.Contains(approved, "Approve deletion") || !strings.Contains(approved, "do NOT re-raise") {
 		t.Fatalf("answered message missing expected content: %q", approved)
 	}
+	if strings.Contains(approved, "AFTER the decision") {
+		t.Fatalf("an answer in time is not called late: %q", approved)
+	}
+	late := formatDecisionWakeMessage(operatordecision.DecisionResolution{
+		State: "answered", Answer: "approve", AnswerLabel: "Approve deletion", AnsweredBy: "matthalloran8", Late: true,
+	})
+	if !strings.Contains(late, "AFTER the decision had expired") || !strings.Contains(late, "reconcile") {
+		t.Fatalf("a late answer tells the agent it follows the expiry: %q", late)
+	}
 	expired := formatDecisionWakeMessage(operatordecision.DecisionResolution{State: "expired", Reason: "deadline"})
 	if !strings.Contains(expired, "EXPIRED") || !strings.Contains(expired, "NOT granted") {
 		t.Fatalf("expired message missing expected content: %q", expired)

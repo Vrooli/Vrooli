@@ -62,8 +62,10 @@ func NewDiscoveredBrowserEvidenceProofVerifier() *DiscoveredBrowserEvidenceProof
 			browserEvidenceVerifierAudience, browserEvidenceVerifierScope),
 		RefreshMargin: time.Minute,
 	})
-	client := &http.Client{Timeout: 8 * time.Second, Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{
+		Timeout: 8 * time.Second, Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	return &DiscoveredBrowserEvidenceProofVerifier{
 		Tokens: tokens, Client: client,
 		ResolveURL: func(ctx context.Context) (string, error) {

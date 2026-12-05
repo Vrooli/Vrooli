@@ -162,9 +162,13 @@ func (r *ResourceRepository) decideCandidate(ctx context.Context, definition rol
 	if len(pending) == 0 {
 		return
 	}
-	if strings.HasPrefix(strings.TrimSpace(template.Role), "browser.") && !browserCandidateMatchesSource(providers.Source(ctx), candidate.Provider, "") {
-		skipAll(rows, reasonSourceNotSelected, "candidate is outside the caller-selected AI source")
-		return
+	if source := strings.TrimSpace(providers.Source(ctx)); source != "" {
+		browserRole := strings.HasPrefix(strings.TrimSpace(template.Role), "browser.")
+		if browserRole && !browserCandidateMatchesSource(source, candidate.Provider, "") ||
+			!browserRole && !decisionCandidateProviderMatchesSource(source, candidate.Provider) {
+			skipAll(rows, reasonSourceNotSelected, "candidate is outside the caller-selected AI source")
+			return
+		}
 	}
 	if candidate.Provider == rolecatalog.ProviderGateway {
 		// The enum fallback is a typed run per state through the gateway's own
@@ -203,9 +207,16 @@ func (r *ResourceRepository) decideByModel(ctx context.Context, definition rolec
 	for _, row := range rows {
 		row.Locality = resolved.Locality
 	}
-	if strings.HasPrefix(strings.TrimSpace(template.Role), "browser.") && !browserCandidateMatchesSource(providers.Source(ctx), candidate.Provider, resolved.Locality) {
-		skipAll(rows, reasonSourceNotSelected, "resolved candidate is outside the caller-selected AI source")
-		return
+	if source := strings.TrimSpace(providers.Source(ctx)); source != "" {
+		browserRole := strings.HasPrefix(strings.TrimSpace(template.Role), "browser.")
+		matches := browserCandidateMatchesSource(source, candidate.Provider, resolved.Locality)
+		if !browserRole {
+			matches = decisionCandidateMatchesSource(source, candidate.Provider, resolved.Locality)
+		}
+		if !matches {
+			skipAll(rows, reasonSourceNotSelected, "resolved candidate is outside the caller-selected AI source")
+			return
+		}
 	}
 	providerRequest := ProviderRequest{Profile: template.Profile, PrivacyClass: template.PrivacyClass}
 	if !r.admitsRequest(ctx, providerRequest, candidate.Provider, resolved.Locality) {
@@ -407,6 +418,38 @@ func browserCandidateMatchesSource(source, provider, locality string) bool {
 		return provider == providers.ProviderOpenRouter || provider == providers.ProviderOrcaRouter || provider == rolecatalog.ProviderGateway
 	case "vrooli-credits":
 		return provider == providers.ProviderMetered || provider == rolecatalog.ProviderGateway
+	default:
+		return false
+	}
+}
+
+func decisionCandidateProviderMatchesSource(source, provider string) bool {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "local":
+		return provider == providers.ProviderOllama || provider == providers.ProviderOllaya || provider == rolecatalog.ProviderGateway
+	case "own-key":
+		return provider == providers.ProviderOpenRouter || provider == providers.ProviderOrcaRouter || provider == providers.ProviderOllaya || provider == rolecatalog.ProviderGateway
+	case "vrooli-credits":
+		return provider == rolecatalog.ProviderGateway
+	default:
+		return false
+	}
+}
+
+func decisionCandidateMatchesSource(source, provider, locality string) bool {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	locality = strings.ToLower(strings.TrimSpace(locality))
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "local":
+		return provider == providers.ProviderOllama ||
+			provider == providers.ProviderOllaya && locality == "local" ||
+			provider == rolecatalog.ProviderGateway
+	case "own-key":
+		return provider == providers.ProviderOpenRouter || provider == providers.ProviderOrcaRouter ||
+			provider == providers.ProviderOllaya && locality == "remote" || provider == rolecatalog.ProviderGateway
+	case "vrooli-credits":
+		return provider == rolecatalog.ProviderGateway
 	default:
 		return false
 	}

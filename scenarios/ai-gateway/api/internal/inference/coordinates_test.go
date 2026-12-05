@@ -84,6 +84,18 @@ func TestCatalogDeclaresLocateVisualRole(t *testing.T) {
 	require.Equal(t, "vision.default", role.Candidates[2].ResourceRole)
 }
 
+func TestCatalogDeclaresDeviceControlVisualPlanOnVisionResources(t *testing.T) {
+	catalog, err := rolecatalog.LoadCatalog("../../../config/inference-role-catalog.json")
+	require.NoError(t, err)
+	role, ok := catalog.Roles["device-control.visual-plan"]
+	require.True(t, ok)
+	require.Len(t, role.Candidates, 4)
+	require.Equal(t, "ollama", role.Candidates[0].Provider)
+	require.Equal(t, "vision.default", role.Candidates[0].ResourceRole)
+	require.Equal(t, "openrouter", role.Candidates[1].Provider)
+	require.Equal(t, "lpbs", role.Candidates[3].Provider)
+}
+
 func TestCatalogDeclaresBrowserRolesOnExistingInferenceRoutes(t *testing.T) {
 	catalog, err := rolecatalog.LoadCatalog("../../../config/inference-role-catalog.json")
 	require.NoError(t, err)

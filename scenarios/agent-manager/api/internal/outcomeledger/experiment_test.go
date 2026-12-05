@@ -33,8 +33,10 @@ var experimentStart = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 func (s synth) units(rng *rand.Rand, mode, arm string) []Unit {
 	out := make([]Unit, s.n)
 	for i := range out {
-		u := Unit{ID: fmt.Sprintf("%s-%s-%d", mode, arm, i), Key: "x", Runner: "codex", Path: PathHeadless, Source: SourceValidation, Attempts: 1, Start: experimentStart.Add(time.Duration(i) * time.Hour),
-			Points: lognormal(rng, s.cost, s.cv), Arm: arm, ArmMode: mode, ArmBasis: ArmBasisCanary, Outcome: OutcomeFailed}
+		u := Unit{
+			ID: fmt.Sprintf("%s-%s-%d", mode, arm, i), Key: "x", Runner: "codex", Path: PathHeadless, Source: SourceValidation, Attempts: 1, Start: experimentStart.Add(time.Duration(i) * time.Hour),
+			Points: lognormal(rng, s.cost, s.cv), Arm: arm, ArmMode: mode, ArmBasis: ArmBasisCanary, Outcome: OutcomeFailed,
+		}
 		if rng.Float64() < s.accepted {
 			u.Outcome = OutcomeAccepted
 		}
@@ -232,8 +234,10 @@ func TestAssembleKeepsWorkInItsAssignedArm(t *testing.T) {
 func TestRetryStaysInItsArmAndAUnitSpanningArmsIsExcludedWithACount(t *testing.T) {
 	at := experimentStart
 	member := func(id, unit, arm, link string, parent string) RunFacts {
-		return RunFacts{RunID: id, WorkUnitID: unit, Path: PathHeadless, Harness: "codex", Requests: 1, ActualModel: "m", Status: "complete", UnitOutcome: OutcomeAccepted, UnitSource: SourceValidation,
-			Arm: arm, ArmMode: "um-t", ArmBasis: ArmBasisCanary, LinkKind: link, ParentRunID: parent, FirstActivity: at}
+		return RunFacts{
+			RunID: id, WorkUnitID: unit, Path: PathHeadless, Harness: "codex", Requests: 1, ActualModel: "m", Status: "complete", UnitOutcome: OutcomeAccepted, UnitSource: SourceValidation,
+			Arm: arm, ArmMode: "um-t", ArmBasis: ArmBasisCanary, LinkKind: link, ParentRunID: parent, FirstActivity: at,
+		}
 	}
 	inc, chal := usagemode.ArmIncumbent, usagemode.ArmChallenger
 	second := member("retry-b", "retry", inc, LinkWorkloadRetry, "")
@@ -279,8 +283,10 @@ func sessionUnits(rng *rand.Rand, blocks, perBlock int, shock float64, arm func(
 		day := experimentStart.Add(time.Duration(block) * 24 * time.Hour)
 		level := 10 * math.Exp(shock*rng.NormFloat64())
 		for i := 0; i < perBlock; i++ {
-			out = append(out, Unit{ID: fmt.Sprintf("s-%d-%d", block, i), Key: "x", Path: PathImported, Source: SourceValidation, Outcome: OutcomeAccepted, Attempts: 1, Start: day.Add(time.Duration(i) * time.Minute),
-				Points: lognormal(rng, level, 0.3), Arm: arm(block), ArmMode: "um-t", ArmBasis: ArmBasisCalendar})
+			out = append(out, Unit{
+				ID: fmt.Sprintf("s-%d-%d", block, i), Key: "x", Path: PathImported, Source: SourceValidation, Outcome: OutcomeAccepted, Attempts: 1, Start: day.Add(time.Duration(i) * time.Minute),
+				Points: lognormal(rng, level, 0.3), Arm: arm(block), ArmMode: "um-t", ArmBasis: ArmBasisCalendar,
+			})
 		}
 	}
 	return out
@@ -403,8 +409,10 @@ func TestWorstCaseBoundAndTotalsIncludeUnknownUnits(t *testing.T) {
 		return Unit{ID: id, Arm: arm, ArmMode: "um-t", Outcome: outcome, Points: points, ArmBasis: ArmBasisCanary, Start: experimentStart}
 	}
 	inc, chal := usagemode.ArmIncumbent, usagemode.ArmChallenger
-	units := []Unit{unit("i1", inc, OutcomeAccepted, 10), unit("i2", inc, OutcomeAccepted, 10), unit("i3", inc, OutcomeUnknown, 10), unit("i4", inc, OutcomeCompleted, 10),
-		unit("c1", chal, OutcomeAccepted, 5), unit("c2", chal, OutcomeAccepted, 5), unit("c3", chal, OutcomeAccepted, 5), unit("c4", chal, OutcomeAccepted, 5), unit("c5", chal, OutcomeUnknown, 5), unit("c6", chal, OutcomeCompleted, 5)}
+	units := []Unit{
+		unit("i1", inc, OutcomeAccepted, 10), unit("i2", inc, OutcomeAccepted, 10), unit("i3", inc, OutcomeUnknown, 10), unit("i4", inc, OutcomeCompleted, 10),
+		unit("c1", chal, OutcomeAccepted, 5), unit("c2", chal, OutcomeAccepted, 5), unit("c3", chal, OutcomeAccepted, 5), unit("c4", chal, OutcomeAccepted, 5), unit("c5", chal, OutcomeUnknown, 5), unit("c6", chal, OutcomeCompleted, 5),
+	}
 	report := AnalyzeExperiment("um-t", units, nil, nil, DefaultExperimentConfig())
 	if report.Incumbent.TotalPoints != 40 || report.Incumbent.UnknownPoints != 10 || report.Challenger.TotalPoints != 30 || report.Challenger.UnknownPoints != 5 {
 		t.Fatalf("totals: %+v %+v", report.Incumbent, report.Challenger)
@@ -480,8 +488,10 @@ func TestLevelIsCorrectedAcrossTestsAndRolesAndLaterComparisonsDoNotMoveIt(t *te
 		t.Fatalf("a stricter level must widen the range: %+v vs %+v", two.DecisionRange, one.DecisionRange)
 	}
 	// A p between the corrected level and the uncorrected one reads inconclusive.
-	report := ExperimentReport{Config: cfg, AlphaPerTest: 0.0125, DecisionLevel: 0.975, CostP: 0.03, Cost: Range{Available: true, Value: 0.6, Low: 0.45, High: 0.8}, DecisionRange: Range{Available: true, Value: 0.6, Low: 0.4, High: 0.9},
-		ReworkDiff: Range{Available: true}, reworkDecision: Range{Available: true, High: 0.1}, ReworkP: 1}
+	report := ExperimentReport{
+		Config: cfg, AlphaPerTest: 0.0125, DecisionLevel: 0.975, CostP: 0.03, Cost: Range{Available: true, Value: 0.6, Low: 0.45, High: 0.8}, DecisionRange: Range{Available: true, Value: 0.6, Low: 0.4, High: 0.9},
+		ReworkDiff: Range{Available: true}, reworkDecision: Range{Available: true, High: 0.1}, ReworkP: 1,
+	}
 	if got := decide(report); got.Verdict != ExperimentInconclusive {
 		t.Fatalf("p=0.03 against 0.0125 read %s", got.Verdict)
 	}

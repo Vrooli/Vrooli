@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,6 +45,27 @@ func TestWorkflowExecutionProjectionRedactsPayloadsByDefault(t *testing.T) {
 	}
 	if receipt := authorized.GetChargeReceipt(); receipt == nil || !receipt.GetMeasured() || receipt.GetAmountMicroUsd() != 42 || receipt.GetCurrency() != "USD" {
 		t.Fatalf("charge receipt=%v", receipt)
+	}
+}
+
+func TestWorkflowJournalProjectionExposesApprovalReceiptWithoutPayload(t *testing.T) {
+	entry := &domain.WorkflowJournalEntry{
+		Kind: domain.WorkflowJournalSignal, CreatedAt: time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC),
+		Payload: json.RawMessage(`{"notification_hub":{"ask_id":"approval-1","requester_ref":"ref-1","resolution_state":"answered","resolution_at":"2026-12-05T08:59:00.000000000Z","answered_by_identity_kind":"verified_human","answered_by_identity_source":"personal_local"},"waitStartedAt":"2026-12-05T08:00:00Z","payload":{"note":"private"}}`),
+	}
+	out := workflowJournalToProto(entry)
+	receipt := out.GetApprovalReceipt()
+	if receipt.GetAskId() != "approval-1" || receipt.GetRequesterRef() != "ref-1" ||
+		receipt.GetResolutionAt() != "2026-12-05T08:59:00.000000000Z" ||
+		out.GetCreatedAt().AsTime().Sub(receipt.GetWaitStartedAt().AsTime()) != time.Hour {
+		t.Fatalf("approval receipt = %v", receipt)
+	}
+	if strings.Contains(out.String(), "private") {
+		t.Fatalf("trace exposed the signal payload: %v", out)
+	}
+	entry.Kind = domain.WorkflowJournalWait
+	if workflowJournalToProto(entry).GetApprovalReceipt() != nil {
+		t.Fatal("a wait intent must not project an accepted receipt")
 	}
 }
 

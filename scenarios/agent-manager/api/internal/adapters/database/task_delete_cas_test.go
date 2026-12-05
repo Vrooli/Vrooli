@@ -1,11 +1,13 @@
 package database
 
 import (
-	"agent-manager/internal/domain"
 	"context"
+	"testing"
+
+	"agent-manager/internal/domain"
+
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
-	"testing"
 )
 
 func TestDeleteTaskRequiresCancelledStateAndTerminalAttachedRuns(t *testing.T) {

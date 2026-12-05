@@ -2,13 +2,14 @@
 package protoconv
 
 import (
-	"agent-manager/internal/domain"
-	"github.com/google/uuid"
-	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"agent-manager/internal/domain"
+	"github.com/google/uuid"
+	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
 // RunnerStatusToProto converts runner information to proto RunnerStatus.

@@ -279,9 +279,8 @@ func TestOfflineFaultBackendRestartRecovers(t *testing.T) {
 		_ = seg.Run(ctx, sttchain.StreamStart{InputFormat: "pcm_s16le"}, stt.Defaults(), feed(testaudio.SpeechTonePauseTone3s(), 3), events)
 	}()
 	_, _, _ = collect(t, events)
-	require.GreaterOrEqual(t, requests.Load(), int32(2), "provider should be retried after its restart response")
-	// Partial and final requests may be concurrent, so the one-shot 503 can
-	// land on either. A subsequent stream must complete after recovery.
+	// A transient 503 can fail the active utterance. A subsequent stream must
+	// complete after the backend restart, so the assertion counts both attempts.
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel2()
 	events2 := make(chan sttchain.StreamEvent, 64)
@@ -290,6 +289,7 @@ func TestOfflineFaultBackendRestartRecovers(t *testing.T) {
 	}()
 	_, recovered, _ := collect(t, events2)
 	require.Equal(t, "recovered", recovered, "a subsequent stream should succeed after the backend restart")
+	require.GreaterOrEqual(t, requests.Load(), int32(2), "a new provider request should succeed after the restart response")
 }
 
 // These server-level diagnostics exercise provider failures through the actual

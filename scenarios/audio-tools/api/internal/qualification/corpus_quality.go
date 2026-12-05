@@ -5,15 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 // CorpusQualityMeasurementField is reserved to the experiment report owner.
 // The current schema postdates the caller-write boundary.
 const (
 	CorpusQualityMeasurementField  = "quality_measurement"
-	CorpusQualityMeasurementSchema = "corpus-quality-subgroups-v2"
+	CorpusQualityMeasurementSchema = "corpus-quality-subgroups-v3"
 	CorpusQualityCleanMaxWER       = 0.10
 	CorpusQualityNoisyMaxWER       = 0.20
+	CorpusQualityMinRefWords       = 3000
+	CorpusQualityMinAccentRefWords = 500
 )
 
 func CorpusQualityAccents() []string {
@@ -47,7 +50,11 @@ func corpusQualityMetricsPass(metrics []CorpusQualityMetric) bool {
 	}
 	for _, metric := range metrics {
 		limit, required := expected[metric.Name]
-		if !required || !metric.Available || metric.RefWords <= 0 || metric.WER == nil ||
+		minWords := CorpusQualityMinRefWords
+		if strings.HasPrefix(metric.Name, "accent_noise:") {
+			minWords = CorpusQualityMinAccentRefWords
+		}
+		if !required || !metric.Available || metric.RefWords < minWords || metric.WER == nil ||
 			math.IsNaN(*metric.WER) || *metric.WER < 0 || *metric.WER > limit || metric.MaxWER != limit {
 			return false
 		}

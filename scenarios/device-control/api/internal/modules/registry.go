@@ -24,6 +24,8 @@ import (
 	deviceworkspaceH "device-control/handlers/deviceworkspace"
 
 	apidb "github.com/vrooli/api-core/database"
+	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
+	agentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents/agents_v1connect"
 	authv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/auth"
 	authconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/auth/auth_v1connect"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
@@ -63,6 +65,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 		module.EndpointDescriptor{ID: "auth_rpc_revoke", Path: authconnect.AuthenticationServiceRevokeProfileProcedure, Method: "POST", Summary: "Revoke authentication profile", Category: "auth"},
 		module.EndpointDescriptor{ID: "auth_rpc_test", Path: authconnect.AuthenticationServiceTestProfileProcedure, Method: "POST", Summary: "Test authentication profile", Category: "auth"},
 		module.EndpointDescriptor{ID: "auth_rpc_unlock", Path: authconnect.AuthenticationServiceUnlockDeviceProcedure, Method: "POST", Summary: "Unlock a device", Category: "auth"},
+		module.EndpointDescriptor{ID: "agents_rpc_start", Path: agentsconnect.AgentServiceStartAgentProcedure, Method: "POST", Summary: "Start a bounded owner-controlled device agent run", Category: "agents"},
 		module.EndpointDescriptor{ID: "device_rpc_list", Path: devicesconnect.DeviceServiceListDevicesProcedure, Method: "POST", Summary: "List devices", Category: "devices"},
 		module.EndpointDescriptor{ID: "device_rpc_connect", Path: devicesconnect.DeviceServiceConnectDeviceProcedure, Method: "POST", Summary: "Show device onboarding", Category: "devices"},
 		module.EndpointDescriptor{ID: "device_rpc_reconnect", Path: devicesconnect.DeviceServiceReconnectDeviceProcedure, Method: "POST", Summary: "Reconnect a wireless device", Category: "devices"},
@@ -113,6 +116,7 @@ type ProtoFileEntry struct {
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
 		{Module: "auth", File: authv1.File_device_control_v1_auth_auth_proto},
+		{Module: "agents", File: agentsv1.File_device_control_v1_agents_agents_proto},
 		{Module: "devices", File: devicesv1.File_device_control_v1_devices_devices_proto},
 		{Module: "strategies", File: strategiesv1.File_device_control_v1_strategies_strategies_proto},
 		{Module: "sessions", File: sessionsv1.File_device_control_v1_sessions_sessions_proto},

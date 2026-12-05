@@ -25,7 +25,9 @@ func Schema() string {
 	return `CREATE TABLE IF NOT EXISTS device_control_lifecycle_fence (
 	 singleton INTEGER PRIMARY KEY CHECK (singleton = 1), provider_instance_id TEXT NOT NULL,
 	 closed INTEGER NOT NULL, operation_id TEXT NOT NULL, fence_token TEXT NOT NULL,
-	 revision INTEGER NOT NULL, updated_at TEXT NOT NULL
+	 revision INTEGER NOT NULL, updated_at TEXT NOT NULL,
+	 quiesced_operation_id TEXT NOT NULL DEFAULT '', quiesced_fence_token TEXT NOT NULL DEFAULT '',
+	 quiesced_revision INTEGER NOT NULL DEFAULT 0
 );`
 }
 
@@ -37,6 +39,9 @@ type Provider struct {
 	closed             bool
 	operation, token   string
 	revision           int64
+	quiescedOperation  string
+	quiescedToken      string
+	quiescedRevision   int64
 	active             int
 	changed            chan struct{}
 	owners             func(context.Context) ([]*commonv1.LifecycleWorkItem, []*commonv1.LifecycleBlocker, bool)
@@ -71,6 +76,9 @@ func New(ctx context.Context, db *sql.DB) (*Provider, error) {
 	if _, err := db.ExecContext(ctx, Schema()); err != nil {
 		return nil, fmt.Errorf("ensure lifecycle fence schema: %w", err)
 	}
+	if err := ensureQuiescenceReceiptColumns(ctx, db); err != nil {
+		return nil, fmt.Errorf("ensure lifecycle quiescence receipt schema: %w", err)
+	}
 	p := &Provider{db: db, changed: make(chan struct{})}
 	var instance string
 	err := db.QueryRowContext(ctx, `SELECT provider_instance_id FROM device_control_lifecycle_fence WHERE singleton=1`).Scan(&instance)
@@ -94,7 +102,7 @@ func New(ctx context.Context, db *sql.DB) (*Provider, error) {
 
 func (p *Provider) refreshLocked(ctx context.Context) error {
 	var closed int
-	err := p.db.QueryRowContext(ctx, `SELECT closed,operation_id,fence_token,revision FROM device_control_lifecycle_fence WHERE singleton=1`).Scan(&closed, &p.operation, &p.token, &p.revision)
+	err := p.db.QueryRowContext(ctx, `SELECT closed,operation_id,fence_token,revision,quiesced_operation_id,quiesced_fence_token,quiesced_revision FROM device_control_lifecycle_fence WHERE singleton=1`).Scan(&closed, &p.operation, &p.token, &p.revision, &p.quiescedOperation, &p.quiescedToken, &p.quiescedRevision)
 	if err != nil {
 		p.closed = true
 		return err
@@ -103,6 +111,47 @@ func (p *Provider) refreshLocked(ctx context.Context) error {
 	if p.revision < 0 || p.closed != (p.operation != "") || p.closed != (p.token != "") {
 		p.closed = true
 		return errors.New("durable lifecycle fence is inconsistent")
+	}
+	// A replacement may resume only when the prior generation durably recorded
+	// owner quiescence against this exact fence identity.
+	p.componentQuiesced = p.closed && p.quiescedOperation == p.operation && p.quiescedToken == p.token && p.quiescedRevision == p.revision
+	return nil
+}
+
+func ensureQuiescenceReceiptColumns(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `PRAGMA table_info(device_control_lifecycle_fence)`)
+	if err != nil {
+		return err
+	}
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, dataType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		columns[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, column := range []struct{ name, ddl string }{
+		{"quiesced_operation_id", `ALTER TABLE device_control_lifecycle_fence ADD COLUMN quiesced_operation_id TEXT NOT NULL DEFAULT ''`},
+		{"quiesced_fence_token", `ALTER TABLE device_control_lifecycle_fence ADD COLUMN quiesced_fence_token TEXT NOT NULL DEFAULT ''`},
+		{"quiesced_revision", `ALTER TABLE device_control_lifecycle_fence ADD COLUMN quiesced_revision INTEGER NOT NULL DEFAULT 0`},
+	} {
+		if columns[column.name] {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, column.ddl); err != nil {
+			return fmt.Errorf("add %s: %w", column.name, err)
+		}
 	}
 	return nil
 }
@@ -167,7 +216,7 @@ func (p *Provider) Prepare(ctx context.Context, req *connect.Request[commonv1.Li
 		}
 		token := hex.EncodeToString(b)
 		rev := p.revision + 1
-		res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=1,operation_id=?,fence_token=?,revision=?,updated_at=? WHERE singleton=1 AND revision=?`, m.GetOperationId(), token, rev, time.Now().UTC().Format(time.RFC3339Nano), p.revision)
+		res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=1,operation_id=?,fence_token=?,revision=?,updated_at=?,quiesced_operation_id='',quiesced_fence_token='',quiesced_revision=0 WHERE singleton=1 AND revision=?`, m.GetOperationId(), token, rev, time.Now().UTC().Format(time.RFC3339Nano), p.revision)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, err)
 		}
@@ -176,6 +225,7 @@ func (p *Provider) Prepare(ctx context.Context, req *connect.Request[commonv1.Li
 			return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence changed"))
 		}
 		p.closed, p.operation, p.token, p.revision = true, m.GetOperationId(), token, rev
+		p.quiescedOperation, p.quiescedToken, p.quiescedRevision = "", "", 0
 		// An override adopts a new fence, but cannot reconstruct an owner that
 		// this API instance already stopped. Keep stop-begun sticky until exit.
 		p.componentQuiesced, p.componentExits = false, nil
@@ -271,6 +321,16 @@ func (p *Provider) Drain(ctx context.Context, req *connect.Request[commonv1.Life
 		if req.Msg.GetQuiesceComponents() && p.owners != nil {
 			_, blockers, complete := p.owners(ctx)
 			if p.active == 0 && complete && len(blockers) == 0 {
+				res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET quiesced_operation_id=?,quiesced_fence_token=?,quiesced_revision=?,updated_at=? WHERE singleton=1 AND closed=1 AND operation_id=? AND fence_token=? AND revision=?`, p.operation, p.token, p.revision, time.Now().UTC().Format(time.RFC3339Nano), req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision())
+				if err != nil {
+					p.mu.Unlock()
+					return nil, connect.NewError(connect.CodeUnavailable, err)
+				}
+				if n, _ := res.RowsAffected(); n != 1 {
+					p.mu.Unlock()
+					return nil, connect.NewError(connect.CodeAborted, errors.New("lifecycle fence changed before quiescence receipt"))
+				}
+				p.quiescedOperation, p.quiescedToken, p.quiescedRevision = p.operation, p.token, p.revision
 				p.componentQuiesced = true
 			}
 		}
@@ -309,7 +369,7 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("lifecycle fence cannot resume before owner work and admitted requests drain"))
 	}
 	next := p.revision + 1
-	res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=0,operation_id='',fence_token='',revision=?,updated_at=? WHERE singleton=1 AND revision=? AND fence_token=?`, next, time.Now().UTC().Format(time.RFC3339Nano), p.revision, p.token)
+	res, err := p.db.ExecContext(ctx, `UPDATE device_control_lifecycle_fence SET closed=0,operation_id='',fence_token='',revision=?,updated_at=?,quiesced_operation_id='',quiesced_fence_token='',quiesced_revision=0 WHERE singleton=1 AND revision=? AND fence_token=?`, next, time.Now().UTC().Format(time.RFC3339Nano), p.revision, p.token)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
@@ -322,6 +382,7 @@ func (p *Provider) Resume(ctx context.Context, req *connect.Request[commonv1.Lif
 	p.operation = ""
 	p.token = ""
 	p.revision = next
+	p.quiescedOperation, p.quiescedToken, p.quiescedRevision = "", "", 0
 	close(p.changed)
 	p.changed = make(chan struct{})
 	s := p.standing()

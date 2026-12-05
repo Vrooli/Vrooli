@@ -8,6 +8,7 @@ import (
 
 	"agent-manager/internal/browsercapability"
 	"agent-manager/internal/domain"
+	"agent-manager/internal/inferencecapability"
 	"github.com/google/uuid"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
@@ -256,7 +257,42 @@ func FeatureFlagsToProto(f domain.FeatureFlags) *pb.FeatureFlags {
 			encoded = string(data)
 		}
 	}
-	return &pb.FeatureFlags{EnableBrowser: f.EnableBrowser, BrowserCapabilityJson: encoded}
+	var inference *pb.InferenceCapabilityRequest
+	if f.InferenceCapability != nil {
+		request := f.InferenceCapability.Canonicalize()
+		inference = &pb.InferenceCapabilityRequest{
+			Source: string(request.Source), ProviderAccountRef: request.ProviderAccountRef,
+			Roles: request.Roles, ConsentRef: request.ConsentRef, MaxSpendMicros: request.MaxSpendMicros,
+		}
+		for _, class := range request.PrivacyClasses {
+			inference.PrivacyClasses = append(inference.PrivacyClasses, string(class))
+		}
+	}
+	return &pb.FeatureFlags{EnableBrowser: f.EnableBrowser, BrowserCapabilityJson: encoded, InferenceCapability: inference}
+}
+
+// ValidateProfileFeatureCapabilities validates all requested capability
+// policies at the profile API boundary. Requests are not run grants.
+func ValidateProfileFeatureCapabilities(flags *pb.FeatureFlags) error {
+	if err := ValidateProfileBrowserCapability(flags); err != nil {
+		return err
+	}
+	if flags == nil || flags.GetInferenceCapability() == nil {
+		return nil
+	}
+	message := flags.GetInferenceCapability()
+	request := inferencecapability.Request{
+		Source: inferencecapability.Source(message.GetSource()), ProviderAccountRef: message.GetProviderAccountRef(),
+		Roles: append([]string(nil), message.GetRoles()...), ConsentRef: message.GetConsentRef(),
+		MaxSpendMicros: message.GetMaxSpendMicros(),
+	}
+	for _, class := range message.GetPrivacyClasses() {
+		request.PrivacyClasses = append(request.PrivacyClasses, inferencecapability.PrivacyClass(class))
+	}
+	if err := request.Validate(); err != nil {
+		return domain.NewValidationErrorWithHint("features.inferenceCapability", err.Error(), "configure an exact, source-scoped bounded request; run authority is issued separately")
+	}
+	return nil
 }
 
 // ValidateProfileBrowserCapability validates the serialized browser capability
@@ -299,6 +335,17 @@ func FeatureFlagsFromProto(f *pb.FeatureFlags) domain.FeatureFlags {
 		if json.Unmarshal([]byte(raw), &capability) == nil {
 			result.BrowserCapability = &capability
 		}
+	}
+	if message := f.GetInferenceCapability(); message != nil {
+		request := inferencecapability.Request{
+			Source: inferencecapability.Source(message.GetSource()), ProviderAccountRef: message.GetProviderAccountRef(),
+			Roles: append([]string(nil), message.GetRoles()...), ConsentRef: message.GetConsentRef(),
+			MaxSpendMicros: message.GetMaxSpendMicros(),
+		}
+		for _, class := range message.GetPrivacyClasses() {
+			request.PrivacyClasses = append(request.PrivacyClasses, inferencecapability.PrivacyClass(class))
+		}
+		result.InferenceCapability = &request
 	}
 	return result
 }

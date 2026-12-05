@@ -60,6 +60,58 @@ describe('collection layout observation', () => {
     expect((await captureCollectionLayouts(page))[0].atScrollStart).toBe(false);
   });
 
+  it('reports when an opaque surface covers the visible results', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul style="height:300px"><li>Meal</li></ul></div>
+      </div></div></main>
+    `)}`);
+    expect((await captureCollectionLayouts(page))[0].resultsOccluded).toBe(false);
+    await page.evaluate(() => {
+      const cover = document.createElement('div');
+      Object.assign(cover.style, { position: 'fixed', inset: '0', zIndex: '100', background: 'black' });
+      document.body.append(cover);
+    });
+    expect((await captureCollectionLayouts(page))[0].resultsOccluded).toBe(true);
+    await page.locator('body > div').evaluate((cover) => {
+      cover.setAttribute('role', 'dialog');
+      cover.setAttribute('aria-modal', 'true');
+    });
+    expect((await captureCollectionLayouts(page))[0].resultsOccluded).toBeUndefined();
+  });
+
+  it('flags substantial partial coverage but does not claim hit tests detect noninteractive overlays', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul style="height:300px"><li>Meal</li></ul></div>
+      </div></div></main>
+    `)}`);
+    await page.evaluate(() => {
+      const list = document.querySelector('ul')!.getBoundingClientRect();
+      const cover = document.createElement('div');
+      Object.assign(cover.style, { position: 'fixed', left: `${list.left}px`, top: `${list.top}px`, width: `${list.width / 2}px`, height: `${list.height}px`, zIndex: '100', background: 'black' });
+      document.body.append(cover);
+    });
+    expect((await captureCollectionLayouts(page))[0].resultsOccluded).toBe(true);
+    await page.locator('body > div').evaluate((cover: HTMLElement) => { cover.style.pointerEvents = 'none'; });
+    expect((await captureCollectionLayouts(page))[0].resultsOccluded).toBe(false);
+  });
+
+  it('observes scroll and clipping inside the collection component', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results style="height:120px;overflow:auto">
+          <ul style="height:500px"><li>Meal</li></ul>
+        </div>
+      </div></div></main>
+    `)}`);
+    const initial = (await captureCollectionLayouts(page))[0];
+    expect(initial.viewportBottom - initial.viewportTop).toBe(120);
+    expect(initial.atScrollStart).toBe(true);
+    await page.locator('[data-rcl-collection-results]').evaluate((region) => { region.scrollTop = 50; });
+    expect((await captureCollectionLayouts(page))[0].atScrollStart).toBe(false);
+  });
+
   it('does not attribute a form after a second collection to the first', async () => {
     await page.goto(`data:text/html,${encodeURIComponent(`
       <main>
@@ -67,6 +119,35 @@ describe('collection layout observation', () => {
         <div data-rcl-collection-page><div data-rcl-collection-primary><ul><li>Second</li></ul></div></div>
         <form><input aria-label="Capture"></form>
       </main>
+    `)}`);
+    const layouts = await captureCollectionLayouts(page);
+    expect(layouts.map((layout) => layout.trailingForms)).toEqual([0, 1]);
+  });
+
+  it('does not attribute nested collection results to an empty outer collection', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page data-rcl-library-version="outer">
+        <div data-rcl-collection-primary>
+          <div data-rcl-collection-page data-rcl-library-version="inner">
+            <div data-rcl-collection-primary><div data-rcl-collection-results><ul><li>Meal</li></ul></div></div>
+          </div>
+        </div>
+      </div></main>
+    `)}`);
+    const layouts = await captureCollectionLayouts(page);
+    expect(layouts).toHaveLength(2);
+    expect(layouts[0].resultTop).toBeUndefined();
+    expect(layouts[1].resultTop).toBeDefined();
+  });
+
+  it('does not attribute a nested collection form to its outer collection', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul><li>Outer</li></ul></div>
+        <div data-rcl-collection-page><div data-rcl-collection-primary>
+          <ul><li>Inner</li></ul><form><button>Save</button></form>
+        </div></div>
+      </div></div></main>
     `)}`);
     const layouts = await captureCollectionLayouts(page);
     expect(layouts.map((layout) => layout.trailingForms)).toEqual([0, 1]);
@@ -85,6 +166,42 @@ describe('collection layout observation', () => {
       </main>
     `)}`);
     expect((await captureCollectionLayouts(page))[0]).toEqual(expect.objectContaining({ trailingForms: 1, trailingActionSections: 1 }));
+  });
+
+  it('reviews standalone controls after results while excluding continuation and footer actions', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul><li>Meal</li></ul></div>
+        <div data-rcl-collection-continuation><button>Next</button></div>
+      </div></div><div><button>Import</button><button>Export</button></div>
+      <footer><a href="/help">Help</a></footer></main>
+    `)}`);
+    expect((await captureCollectionLayouts(page))[0].trailingActionSections).toBe(1);
+  });
+
+  it('reviews actions alongside forms and ignores hidden forms when grouping actions', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul><li>Meal</li></ul></div>
+      </div></div>
+      <section><h2>Import</h2><form><button>Submit</button></form><button>Browse</button></section>
+      <section><h2>Export</h2><form style="display:none"><button>Hidden</button></form><button>Download</button></section>
+      </main>
+    `)}`);
+    expect((await captureCollectionLayouts(page))[0]).toEqual(expect.objectContaining({ trailingForms: 1, trailingActionSections: 2 }));
+  });
+
+  it('does not count a nested collection control as an outer action area', async () => {
+    await page.goto(`data:text/html,${encodeURIComponent(`
+      <main><div data-rcl-collection-page><div data-rcl-collection-primary>
+        <div data-rcl-collection-results><ul><li>Outer</li></ul></div>
+        <section><h2>Inner collection</h2><div data-rcl-collection-page><div data-rcl-collection-primary>
+          <div data-rcl-collection-results><ul><li>Inner</li></ul></div><button>Inner action</button>
+        </div></div></section>
+      </div></div></main>
+    `)}`);
+    const layouts = await captureCollectionLayouts(page);
+    expect(layouts.map((layout) => layout.trailingActionSections)).toEqual([0, 1]);
   });
 
   it('discovers same-origin navigation paths without query values or action routes', async () => {

@@ -2,8 +2,8 @@
 
 import type { WordTimestamp } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
-type TimedWord = Pick<WordTimestamp, "word" | "startSeconds" | "endSeconds">;
-type Cue = { start: number; end: number; textOffset: number };
+type TimedWord = Pick<WordTimestamp, "word" | "startSeconds" | "endSeconds"> & { speakerId?: string };
+type Cue = { start: number; end: number; textOffset: number; speakerId: string };
 const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
 
 function lexicalText(text: string, normalization: "NFKC" | "NFKD" = "NFKC"): string {
@@ -72,6 +72,8 @@ export function transcriptWebVtt(
   words: readonly TimedWord[],
   durationSeconds: number,
   speakerAttributionUnavailable = false,
+  speakerAttributionAvailable = false,
+  speakerAttributionPartial = false,
 ): string | null {
   const expected = lexicalText(transcript);
   if (!expected || lexicalText(words.map(({ word }) => word).join("")) !== expected ||
@@ -84,11 +86,18 @@ export function transcriptWebVtt(
   const { offsets, breaks, lexicalLength } = boundaries;
   const duration = durationSeconds > 0 ? Math.round(durationSeconds * 1000) : Infinity;
   const cues: string[] = [];
-  const cueAt = (cue: Cue, text: string) => cueTime(cue.start) + " --> " + cueTime(cue.end) + "\n" + cueText(text);
+  const cueAt = (cue: Cue, text: string) => {
+    let body = cueText(text);
+    if (speakerAttributionAvailable) {
+      const match = /^speaker_(\d+)$/u.exec(cue.speakerId);
+      body = `<v ${match ? `Speaker ${match[1]}` : "Speaker unclear"}>${body}`;
+    }
+    return cueTime(cue.start) + " --> " + cueTime(cue.end) + "\n" + body;
+  };
   let cue: Cue | undefined;
   let previousStart = 0;
   let consumed = 0;
-  for (const { word, startSeconds, endSeconds } of words) {
+  for (const { word, startSeconds, endSeconds, speakerId = "" } of words) {
     const length = lexicalText(word, "NFKD").length;
     if (!length) continue;
     const start = Math.round(startSeconds * 1000);
@@ -101,6 +110,11 @@ export function transcriptWebVtt(
     const canBreak = breaks[consumed] === 1;
     consumed += length;
     const tokenEnd = offsets[consumed] ?? -1;
+    if (cue && speakerAttributionAvailable && cue.speakerId !== speakerId && cut >= 0) {
+      const text = displayText.slice(cue.textOffset, cut).trim();
+      if (text) cues.push(cueAt(cue, text));
+      cue = undefined;
+    }
     if (cue && cut >= 0 && canBreak && start >= cue.end) {
       const gap = start - cue.end;
       const text = displayText.slice(cue.textOffset, cut).trim();
@@ -116,12 +130,14 @@ export function transcriptWebVtt(
     if (cue) {
       cue.end = Math.max(cue.end, end);
     } else {
-      cue = { start, end, textOffset: cut };
+      cue = { start, end, textOffset: cut, speakerId };
     }
   }
   if (!cue || cue.start === cue.end || consumed !== lexicalLength) return null;
   cues.push(cueAt(cue, displayText.slice(cue.textOffset).trim()));
   // Keep provenance in metadata so playback and cue timing stay unchanged.
-  const note = speakerAttributionUnavailable ? "NOTE Speaker attribution unavailable\n\n" : "";
+  const note = speakerAttributionUnavailable
+    ? "NOTE Speaker attribution unavailable\n\n"
+    : speakerAttributionPartial ? "NOTE Speaker attribution is incomplete\n\n" : "";
   return "WEBVTT\n\n" + note + cues.join("\n\n") + "\n";
 }

@@ -82,20 +82,18 @@ func (s Service) Validate(scenario, explicitPath string) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("resolve scenario path: %w", err)
 	}
-	if info, err := os.Stat(abs); err != nil || !info.IsDir() {
-		return Report{}, fmt.Errorf("target scenario path is not a readable directory: %s", abs)
-	}
 	rootBase, err := filepath.Abs(filepath.Join(s.RepoRoot, "scenarios"))
 	if err != nil {
 		return Report{}, fmt.Errorf("resolve scenarios root: %w", err)
 	}
 	rel, err := filepath.Rel(rootBase, abs)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || strings.Contains(rel, string(filepath.Separator)) {
-		return Report{}, fmt.Errorf("target path must identify one scenario beneath the repository scenarios root")
+	if err != nil || !scenarioNamePattern.MatchString(rel) || (scenario != "" && rel != scenario) {
+		return Report{}, fmt.Errorf("target path must identify one matching scenario beneath the repository scenarios root")
 	}
-	if scenario == "" {
-		scenario = filepath.Base(abs)
+	if info, err := os.Lstat(abs); err != nil || !info.IsDir() {
+		return Report{}, fmt.Errorf("target scenario path is not a readable scenario directory: %s", abs)
 	}
+	scenario = rel
 	report := Report{Scenario: scenario, Root: abs}
 	roles, err := loadRoles(s.RepoRoot)
 	if err != nil {

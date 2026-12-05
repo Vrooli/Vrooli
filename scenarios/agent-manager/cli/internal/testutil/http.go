@@ -2,7 +2,6 @@
 package testutil
 
 import (
-	"github.com/vrooli/cli-core/cliutil"
 	"io"
 	"net"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 // Request is the observable HTTP contract emitted by a CLI service call.

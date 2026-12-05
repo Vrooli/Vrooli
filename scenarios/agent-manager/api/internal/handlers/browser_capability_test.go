@@ -252,8 +252,10 @@ func (f *browserEvidenceProofFake) ConsumeBrowserEvidenceProof(_ context.Context
 }
 
 func withBASBrowserEvidenceService(req *http.Request, runID uuid.UUID, operationErr error) *http.Request {
-	principal := coreidentity.Principal{Kind: coreidentity.ActorService, Subject: orchestration.BrowserEvidenceServiceSubject,
-		Verified: true, Scopes: []string{"agent-manager:write"}}
+	principal := coreidentity.Principal{
+		Kind: coreidentity.ActorService, Subject: orchestration.BrowserEvidenceServiceSubject,
+		Verified: true, Scopes: []string{"agent-manager:write"},
+	}
 	ctx := coreidentity.WithPrincipal(req.Context(), principal)
 	ctx = authn.WithRequestOperationAuthority(ctx, browserEvidenceOperationAuthority{err: operationErr})
 	req = req.WithContext(ctx)
@@ -269,8 +271,10 @@ func TestAuthorizeBrowserEvidenceRequestsOnlyExactRunGrantAndWritesNoEvidence(t 
 	raiser := &browserEvidenceAuthorizationRaiser{raised: true}
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/authorize/"+runID.String(), nil)
 	req = mux.SetURLVars(req, map[string]string{"run_id": runID.String()})
-	req = req.WithContext(coreidentity.WithPrincipal(req.Context(), coreidentity.Principal{Kind: coreidentity.ActorService,
-		Subject: orchestration.BrowserEvidenceServiceSubject, Verified: true, Scopes: []string{"agent-manager:write"}}))
+	req = req.WithContext(coreidentity.WithPrincipal(req.Context(), coreidentity.Principal{
+		Kind:    coreidentity.ActorService,
+		Subject: orchestration.BrowserEvidenceServiceSubject, Verified: true, Scopes: []string{"agent-manager:write"},
+	}))
 	req = req.WithContext(authn.WithRequestOperationAuthority(req.Context(), browserEvidenceOperationAuthority{err: authn.ErrNeedsApproval}))
 	req = req.WithContext(context.WithValue(req.Context(), approvalRaiserKey{}, raiser))
 	req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
@@ -296,8 +300,10 @@ func TestAuthorizeBrowserEvidenceRequiresBASPrincipalAndExactGrant(t *testing.T)
 		server := browserHandlerForTest(runID)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/browser/evidence/authorize/"+runID.String(), nil)
 		req = mux.SetURLVars(req, map[string]string{"run_id": runID.String()})
-		req = req.WithContext(coreidentity.WithPrincipal(req.Context(), coreidentity.Principal{Kind: coreidentity.ActorService, Subject: subject,
-			Verified: true, Scopes: []string{"agent-manager:write"}}))
+		req = req.WithContext(coreidentity.WithPrincipal(req.Context(), coreidentity.Principal{
+			Kind: coreidentity.ActorService, Subject: subject,
+			Verified: true, Scopes: []string{"agent-manager:write"},
+		}))
 		req = req.WithContext(authn.WithRequestOperationAuthority(req.Context(), browserEvidenceOperationAuthority{err: authority}))
 		req.Header.Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
 		req.Header.Set(browserGrantReceiptHeader, grant)
@@ -329,8 +335,10 @@ func TestAttestBrowserSettlementBindsExactRunGrantProofAndReservation(t *testing
 	body, _ := json.Marshal(browserSettlementAttestationRequest{GrantReceipt: browserTestGrantReceipt(runID), ProofReference: "opaque-proof-ref", ReservationID: reservationID.String()})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/browser/settlement-attestation/"+runID.String(), bytes.NewReader(body))
 	request = mux.SetURLVars(request, map[string]string{"run_id": runID.String()})
-	request = request.WithContext(coreidentity.WithPrincipal(request.Context(), coreidentity.Principal{Kind: coreidentity.ActorService,
-		Subject: browserSettlementAttestationSubject, Verified: true, Scopes: []string{browserSettlementAttestationScope}}))
+	request = request.WithContext(coreidentity.WithPrincipal(request.Context(), coreidentity.Principal{
+		Kind:    coreidentity.ActorService,
+		Subject: browserSettlementAttestationSubject, Verified: true, Scopes: []string{browserSettlementAttestationScope},
+	}))
 	response := httptest.NewRecorder()
 	server.AttestBrowserSettlement(response, request)
 	if response.Code != http.StatusOK {
@@ -586,10 +594,14 @@ func TestBrowserOpenRouteRejectsTenantSelectorsBeforeIdentityOrRunReads(t *testi
 		run      *countedBrowserRunFake
 		body     string
 	}{
-		{name: "tenant A request cannot select tenant B", token: "run-a", grant: browserTestGrantReceipt(runAID), identity: identityA, run: runA,
-			body: `{"mode":"user-attached","profile_id":"profile-browser-act","initial_url":"https://example.test/","business_account_id":"tenant-b"}`},
-		{name: "tenant B request cannot select tenant A", token: "run-b", grant: browserTestGrantReceipt(runBID), identity: identityB, run: runB,
-			body: `{"mode":"user-attached","profile_id":"profile-browser-act","initial_url":"https://example.test/","workspace_id":"tenant-a"}`},
+		{
+			name: "tenant A request cannot select tenant B", token: "run-a", grant: browserTestGrantReceipt(runAID), identity: identityA, run: runA,
+			body: `{"mode":"user-attached","profile_id":"profile-browser-act","initial_url":"https://example.test/","business_account_id":"tenant-b"}`,
+		},
+		{
+			name: "tenant B request cannot select tenant A", token: "run-b", grant: browserTestGrantReceipt(runBID), identity: identityB, run: runB,
+			body: `{"mode":"user-attached","profile_id":"profile-browser-act","initial_url":"https://example.test/","workspace_id":"tenant-a"}`,
+		},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			server := browserHandlerForTest(runAID)
@@ -1010,7 +1022,8 @@ func TestSessionPermissionProfileModeIsExactOrUnsupported(t *testing.T) {
 		{browsercapability.SessionProfileIsolated, "isolated", true},
 		{browsercapability.SessionProfileUserAttached, "user_attached", true},
 		{browsercapability.SessionProfileRemote, "remote", true},
-		{"", "", false}, {"managed", "", false},
+		{"", "", false},
+		{"managed", "", false},
 	} {
 		got, ok := sessionPermissionProfileMode(tc.mode)
 		if got != tc.want || ok != tc.ok {

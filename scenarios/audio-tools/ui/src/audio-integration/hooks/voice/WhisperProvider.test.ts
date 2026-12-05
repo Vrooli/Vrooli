@@ -134,7 +134,11 @@ describe("WhisperProvider", () => {
   it("start() acquires fresh stream via getUserMedia when no pre-warmed stream", async () => {
     const p = new WhisperProvider();
     await p.start();
-    expect(getUserMediaMock).toHaveBeenCalledWith({ audio: true });
+    expect(getUserMediaMock).toHaveBeenCalledWith({ audio: expect.objectContaining({
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    }) });
     expect(FakeMediaRecorder.lastInstance!.start).toHaveBeenCalled();
   });
 

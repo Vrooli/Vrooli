@@ -78,6 +78,8 @@ type Service struct {
 	actuationCauses         map[string]actuationCause
 	auditAliases            map[string]map[string]struct{}
 	agentPlanner            internalflows.AgentPlanner
+	agentObservationPolicy  internalflows.AgentObservationPolicy
+	visualInferenceRunner   internalflows.InferenceRunner
 	semanticOptions         *internalflows.SemanticOptionController
 	apkInspector            androidartifact.APKInspector
 	androidArtifactResolver interface {
@@ -161,6 +163,15 @@ func New(registry *strategyregistry.Registry) *Service {
 	return newService(registry, internalflows.NewAnchorStore())
 }
 
+// SetVisualInferenceRunner supplies the owner-approved Gateway route used by
+// semantic-target's screenshot fallback. Image inference remains local-only
+// inside the resolver unless a separate caller-authorized route is added.
+func (s *Service) SetVisualInferenceRunner(runner internalflows.InferenceRunner) {
+	s.mu.Lock()
+	s.visualInferenceRunner = runner
+	s.mu.Unlock()
+}
+
 func newService(registry *strategyregistry.Registry, anchors *internalflows.AnchorStore) *Service {
 	dir := filepath.Join(os.TempDir(), "device-control-evidence")
 	if configDir, err := os.UserConfigDir(); err == nil {
@@ -180,6 +191,12 @@ func (s *Service) SetAgentPlanner(planner internalflows.AgentPlanner) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.agentPlanner = planner
+}
+
+func (s *Service) SetAgentObservationPolicy(policy internalflows.AgentObservationPolicy) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.agentObservationPolicy = policy
 }
 
 func (s *Service) SetSemanticOptionController(controller *internalflows.SemanticOptionController) {

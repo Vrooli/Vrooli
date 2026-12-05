@@ -762,11 +762,15 @@ func (o *Orchestrator) ListWorkflowExecutionRuns(ctx context.Context, id uuid.UU
 }
 
 func (o *Orchestrator) SignalWorkflowExecution(ctx context.Context, req WorkflowExecutionSignalRequest) (*WorkflowExecutionOperationResult, error) {
+	return o.signalWorkflowExecution(ctx, req, nil)
+}
+
+func (o *Orchestrator) signalWorkflowExecution(ctx context.Context, req WorkflowExecutionSignalRequest, source *workflowruntime.SignalSource) (*WorkflowExecutionOperationResult, error) {
 	var execution *domain.WorkflowExecution
 	var idempotent bool
 	var err error
 	for attempt := 0; attempt < 4; attempt++ {
-		execution, idempotent, err = o.workflowEngine.Signal(ctx, req.ExecutionID, strings.TrimSpace(req.Signal), req.Payload, strings.TrimSpace(req.IdempotencyKey), req.ExpectedVersion)
+		execution, idempotent, err = o.workflowEngine.SignalWithSource(ctx, req.ExecutionID, strings.TrimSpace(req.Signal), req.Payload, strings.TrimSpace(req.IdempotencyKey), req.ExpectedVersion, source)
 		if !errors.Is(err, workflowruntime.ErrConcurrentAdvance) || req.ExpectedVersion > 0 {
 			break
 		}

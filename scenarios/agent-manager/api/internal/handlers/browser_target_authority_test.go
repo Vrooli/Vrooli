@@ -38,8 +38,10 @@ func TestAuthorizeBrowserTargetChecksDelegatedThreadAndSignedRun(t *testing.T) {
 	capability.Permissions.ProfileMode = browsercapability.SessionProfileFresh
 	capability.Permissions.View, capability.Permissions.Control = true, true
 	handler.svc.RunService = paneListRunService{RunService: browserRunFake{run: run}, runs: []*domain.Run{run}}
-	gateway := identity.Principal{Kind: identity.ActorService, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
-		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope}, Verified: true}
+	gateway := identity.Principal{
+		Kind: identity.ActorService, Subject: BrowserPaneDelegatorRole.Principal("web-console"),
+		Audience: BrowserPaneDelegatorRole.Audience, Scopes: []string{browserPaneDelegatorScope}, Verified: true,
+	}
 
 	call := func(request browserTargetAuthorizationRequest, principal identity.Principal, token, grant string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -60,8 +62,10 @@ func TestAuthorizeBrowserTargetChecksDelegatedThreadAndSignedRun(t *testing.T) {
 		return response
 	}
 
-	delegated := browserTargetAuthorizationRequest{TargetID: targetID, OwnerSubject: "target-owner",
-		WebConsoleSessionID: "wc-session", ThreadID: "thread"}
+	delegated := browserTargetAuthorizationRequest{
+		TargetID: targetID, OwnerSubject: "target-owner",
+		WebConsoleSessionID: "wc-session", ThreadID: "thread",
+	}
 	agent := browserTargetAuthorizationRequest{TargetID: targetID}
 	targetOwner := sha256.Sum256([]byte("target-owner"))
 	for _, response := range []*httptest.ResponseRecorder{

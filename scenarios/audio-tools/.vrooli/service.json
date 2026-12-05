@@ -292,6 +292,12 @@
         "required": false,
         "startup_policy": "ignore"
       },
+      "speech-activity": {
+        "description": "Optional per-session neural speech likelihood scoring for local VAD boundaries",
+        "required": false,
+        "startup_policy": "try_start",
+        "degraded_behavior": "VAD and overlap strategies continue with their energy-based fallback when neural scoring is unavailable."
+      },
       "kyutai-stt": {
         "description": "Optional Linux/CUDA streaming STT accelerator",
         "required": false,
@@ -329,6 +335,13 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore"
+      },
+      "speaker-verification": {
+        "degraded_behavior": "STT remains available; speaker identity checks and target-speaker extraction report unavailable until the resource is healthy.",
+        "description": "Optional enrolled-speaker verification and source separation for STT ingress",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore"
       }
     },
     "scenarios": {
@@ -348,6 +361,7 @@
   "environment": {
     "GOWORK": "off",
     "AUDIO_WHISPER_URL": "http://localhost:8090",
+    "AUDIO_SPEECH_ACTIVITY_URL": "",
     "AUDIO_KYUTAI_URL": "http://localhost:8094",
     "AUDIO_SHERPA_URL": "http://localhost:8881",
     "AUDIO_TTS_BACKEND": "auto",

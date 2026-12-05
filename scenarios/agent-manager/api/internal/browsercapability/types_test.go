@@ -486,8 +486,10 @@ func TestValidateControlRequiresExplicitView(t *testing.T) {
 }
 
 func TestAuthorizeOpenBindsGrantToRunModeProfileAndOrigin(t *testing.T) {
-	grant := Grant{ID: "grant-1", RunID: "run-1", Mode: ModeAttached,
-		PermissionProfile: validCapability().Permissions, ExpiresAt: time.Now().Add(time.Minute)}
+	grant := Grant{
+		ID: "grant-1", RunID: "run-1", Mode: ModeAttached,
+		PermissionProfile: validCapability().Permissions, ExpiresAt: time.Now().Add(time.Minute),
+	}
 	authorizer := &Authorizer{
 		Callers: callerResolverFunc(func(context.Context) (TrustedCaller, error) { return TrustedCaller{RunID: "run-1"}, nil }),
 		Grants: grantReaderFunc(func(_ context.Context, id string) (Grant, error) {

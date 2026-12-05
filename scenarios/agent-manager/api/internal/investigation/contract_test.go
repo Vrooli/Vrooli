@@ -207,5 +207,7 @@ func marshalRequest(req Request) ([]byte, error) {
 
 // Kept as a tiny seam so the tests exercise the same standard encoding path
 // without exposing a second public serialization API.
-var jsonMarshal = func(value any) ([]byte, error) { return json.Marshal(value) }
-var containsString = func(value, needle string) bool { return strings.Contains(value, needle) }
+var (
+	jsonMarshal    = func(value any) ([]byte, error) { return json.Marshal(value) }
+	containsString = func(value, needle string) bool { return strings.Contains(value, needle) }
+)

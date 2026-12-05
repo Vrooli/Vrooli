@@ -9,15 +9,18 @@ package workflows
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/vrooli/api-core/connectx"
 
+	agentaccess "github.com/vrooli/browser-automation-studio/automation/agentaccess"
 	workflowservice "github.com/vrooli/browser-automation-studio/services/workflow"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api/apiconnect"
@@ -73,6 +76,7 @@ type UserIdentityResolver func(ctx context.Context) string
 // Deps wires the workflows handler.
 type Deps struct {
 	Catalog       Catalog
+	ProjectScopes agentaccess.ProjectScopeAuthorizer
 	Executor      Executor
 	Validator     Validator
 	SeedRunner    SeedRunner
@@ -98,8 +102,26 @@ func Module(d Deps) connectx.ServiceMount {
 	if d.UserIdentity == nil {
 		d.UserIdentity = func(context.Context) string { return "" }
 	}
-	path, handler := apiconnect.NewWorkflowsServiceHandler(&service{deps: d})
+	path, handler := apiconnect.NewWorkflowsServiceHandler(
+		&service{deps: d},
+		connect.WithInterceptors(connect.UnaryInterceptorFunc(withBrowserAgentCredentials)),
+	)
 	return connectx.ServiceMount{Path: path, Handler: normalizeAdhocRequest(handler)}
+}
+
+func withBrowserAgentCredentials(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		tokens := req.Header().Values("X-Agent-Identity-Token")
+		grants := req.Header().Values("X-Vrooli-Browser-Grant-Receipt")
+		if len(tokens) == 0 && len(grants) == 0 {
+			return next(ctx, req)
+		}
+		if len(tokens) != 1 || strings.TrimSpace(tokens[0]) == "" || len(grants) != 1 || strings.TrimSpace(grants[0]) == "" {
+			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("one Agent Manager identity token and browser grant receipt are required"))
+		}
+		ctx = agentaccess.WithBrowserAgentCredentials(ctx, strings.TrimSpace(tokens[0]), strings.TrimSpace(grants[0]))
+		return next(ctx, req)
+	}
 }
 
 const adhocRequestBodyLimit = 16 << 20

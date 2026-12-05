@@ -530,6 +530,7 @@ func evidenceOverlapsSubject(evidenceRuns, subjectRuns []string) bool {
 func validMethod(ref *MethodReference) bool {
 	return ref != nil && strings.TrimSpace(ref.SkillID) != "" && strings.TrimSpace(ref.Revision) != ""
 }
+
 func isKnownAuthority(value string) bool {
 	switch value {
 	case "agent", "service", "plan-manager", "test", "system":
@@ -538,6 +539,7 @@ func isKnownAuthority(value string) bool {
 		return false
 	}
 }
+
 func validOperationStatus(value string) bool {
 	switch value {
 	case OperationQueued, OperationCollecting, OperationDiagnosing, OperationCompleted, OperationFailed, OperationCancelled:
@@ -546,6 +548,7 @@ func validOperationStatus(value string) bool {
 		return false
 	}
 }
+
 func validCondition(value string) bool {
 	switch value {
 	case ConditionProgressing, ConditionWaiting, ConditionStalled, ConditionBlocked, ConditionFailed, ConditionComplete, ConditionUnknown:
@@ -554,6 +557,7 @@ func validCondition(value string) bool {
 		return false
 	}
 }
+
 func validDisposition(value string) bool {
 	switch value {
 	case DispositionNoIntervention, DispositionRecommendAction, DispositionInconclusive:
@@ -562,6 +566,7 @@ func validDisposition(value string) bool {
 		return false
 	}
 }
+
 func validConfidence(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "high", "medium", "low", "supported":
@@ -570,6 +575,7 @@ func validConfidence(value string) bool {
 		return false
 	}
 }
+
 func validCoverageState(value string) bool {
 	switch value {
 	case CoverageComplete, CoveragePartial, CoverageLagging, CoverageUnavailable, CoverageIncompatible, CoverageRetentionGap, CoverageUnknown:
@@ -578,6 +584,7 @@ func validCoverageState(value string) bool {
 		return false
 	}
 }
+
 func validApplicability(value string) bool {
 	switch value {
 	case ApplicabilityCurrent, ApplicabilityStale, ApplicabilitySuperseded, ApplicabilityUnknown:
@@ -586,6 +593,7 @@ func validApplicability(value string) bool {
 		return false
 	}
 }
+
 func contains(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {
@@ -594,10 +602,12 @@ func contains(values []string, target string) bool {
 	}
 	return false
 }
+
 func emptyOrTooLong(value string, max int) bool {
 	value = strings.TrimSpace(value)
 	return value == "" || len(value) > max
 }
+
 func sortedUnique(values []string) []string {
 	result := make([]string, 0, len(values))
 	seen := map[string]struct{}{}
@@ -613,12 +623,15 @@ func sortedUnique(values []string) []string {
 	sort.Strings(result)
 	return result
 }
+
 func evidenceKey(ref EvidenceReference) string {
 	return strings.Join([]string{ref.Owner, ref.Kind, ref.Ref, ref.Revision, ref.SchemaVersion, strings.Join(sortedUnique(ref.SubjectRunIDs), ",")}, "\x00")
 }
+
 func invalidRequest(path, format string, args ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalidRequest, path, fmt.Sprintf(format, args...))
 }
+
 func invalidResult(path, format string, args ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalidResult, path, fmt.Sprintf(format, args...))
 }

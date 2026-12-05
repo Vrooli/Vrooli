@@ -238,6 +238,18 @@ func transcribeBytes(
 			pw.CloseWithError(err)
 			return
 		}
+		// Whisper.cpp defaults to a temperature fallback ramp. Low-confidence
+		// noisy segments can then produce different text for identical audio.
+		// Keep the production path deterministic; callers can still recover via
+		// the normal provider/strategy fallback instead of sampled decoder retries.
+		if err := writer.WriteField("temperature", "0"); err != nil {
+			pw.CloseWithError(err)
+			return
+		}
+		if err := writer.WriteField("temperature_inc", "0"); err != nil {
+			pw.CloseWithError(err)
+			return
+		}
 		writer.Close()
 	}()
 

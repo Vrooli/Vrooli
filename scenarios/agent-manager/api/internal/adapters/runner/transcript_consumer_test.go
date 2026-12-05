@@ -24,7 +24,7 @@ func TestConsumeRetriesOnlyFailedPersistenceStage(t *testing.T) {
 	for _, failAt := range []string{"session", "label", "goal", "event-2", "cursor"} {
 		t.Run(failAt, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "stdout")
-			if err := os.WriteFile(path, []byte("record\n"), 0600); err != nil {
+			if err := os.WriteFile(path, []byte("record\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			calls := map[string]int{}
@@ -36,7 +36,8 @@ func TestConsumeRetriesOnlyFailedPersistenceStage(t *testing.T) {
 				return nil
 			}
 			parsed, accounted := 0, 0
-			cursor, _, err := Consume(t.Context(), ConsumeArgs{RunID: uuid.New(), Transcript: path, Live: true, PollInterval: time.Millisecond,
+			cursor, _, err := Consume(t.Context(), ConsumeArgs{
+				RunID: uuid.New(), Transcript: path, Live: true, PollInterval: time.Millisecond,
 				ParseFn: func(id uuid.UUID, _ string) TranscriptParseResult {
 					parsed++
 					return TranscriptParseResult{SessionID: "native", Label: "work", Goal: &GoalMarker{Status: GoalStatusActive}, Events: []*domain.RunEvent{domain.NewLogEvent(id, "info", "event-1"), domain.NewLogEvent(id, "info", "event-2")}}
@@ -65,7 +66,7 @@ func TestConsumeRetriesOnlyFailedPersistenceStage(t *testing.T) {
 
 func TestConsumeCancelledPartialLineResumesWithoutReparseOrDuplicateEffects(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "stdout")
-	if err := os.WriteFile(path, []byte("record\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("record\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -73,7 +74,8 @@ func TestConsumeCancelledPartialLineResumesWithoutReparseOrDuplicateEffects(t *t
 	state := &TranscriptConsumeState{}
 	parsed, accounted, advances := 0, 0, 0
 	calls := map[string]int{}
-	args := ConsumeArgs{RunID: uuid.New(), Transcript: path, Live: true, State: state, PollInterval: time.Second,
+	args := ConsumeArgs{
+		RunID: uuid.New(), Transcript: path, Live: true, State: state, PollInterval: time.Second,
 		ParseFn: func(id uuid.UUID, _ string) TranscriptParseResult {
 			parsed++
 			return TranscriptParseResult{Events: []*domain.RunEvent{domain.NewLogEvent(id, "info", "one"), domain.NewLogEvent(id, "info", "two")}}
@@ -103,12 +105,13 @@ func TestConsumeCancelledPartialLineResumesWithoutReparseOrDuplicateEffects(t *t
 
 func TestConsumePermanentFailureReturnsCommittedCursor(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "stdout")
-	if err := os.WriteFile(path, []byte("first\nsecond\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("first\nsecond\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	failure := domain.NewStateError("Run", "superseded", "publish", "new lifecycle")
 	accounted := 0
-	cursor, _, err := Consume(t.Context(), ConsumeArgs{RunID: uuid.New(), Transcript: path, Live: true,
+	cursor, _, err := Consume(t.Context(), ConsumeArgs{
+		RunID: uuid.New(), Transcript: path, Live: true,
 		ParseFn: func(id uuid.UUID, line string) TranscriptParseResult {
 			return TranscriptParseResult{Events: []*domain.RunEvent{domain.NewLogEvent(id, "info", line)}}
 		},
@@ -126,7 +129,7 @@ func TestConsumePermanentFailureReturnsCommittedCursor(t *testing.T) {
 
 func TestConsumeTerminalCallbackFailureDoesNotRetryOrCommit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "stdout")
-	if err := os.WriteFile(path, []byte("terminal\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("terminal\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	failure := domain.NewStateError("Run", "superseded", "terminal", "new lifecycle")
@@ -143,7 +146,7 @@ func TestConsumePendingLineCannotDisappearDuringDrainHandoff(t *testing.T) {
 	for _, replacement := range []string{"", "partial"} {
 		t.Run(replacement, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "stdout")
-			if err := os.WriteFile(path, []byte("record\n"), 0600); err != nil {
+			if err := os.WriteFile(path, []byte("record\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
@@ -155,7 +158,7 @@ func TestConsumePendingLineCannotDisappearDuringDrainHandoff(t *testing.T) {
 			if cursor, _, err := Consume(ctx, args); cursor != 0 || !errors.Is(err, context.Canceled) {
 				t.Fatalf("initial cancellation cursor%d err%v", cursor, err)
 			}
-			if err := os.WriteFile(path, []byte(replacement), 0600); err != nil {
+			if err := os.WriteFile(path, []byte(replacement), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			args.Live = false
@@ -176,7 +179,7 @@ func TestConsumeNativeGoalSurvivesTurnEndButNotNewWork(t *testing.T) {
 	for _, suffix := range []string{"turn\n", "user\n", "user_metadata\n", "active\n", "failure\n"} {
 		t.Run(strings.TrimSpace(suffix), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "transcript")
-			if err := os.WriteFile(path, []byte("goal\n"+suffix), 0600); err != nil {
+			if err := os.WriteFile(path, []byte("goal\n"+suffix), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			_, terminal, err := Consume(t.Context(), ConsumeArgs{RunID: uuid.New(), Transcript: path, ParseFn: func(id uuid.UUID, line string) TranscriptParseResult {
@@ -232,11 +235,13 @@ func (s *testSequencedSink) LastSequence() int64 {
 	defer s.mu.Unlock()
 	return s.seq
 }
+
 func (s *testSequencedSink) eventCount() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.events)
 }
+
 func (s *testSequencedSink) event(index int) *domain.RunEvent {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -55,5 +55,6 @@ var Endpoints = []modulekit.EndpointDescriptor{
 	{ID: "corpus.delete_clip", Path: "/vrooli.audio_tools.v1.corpus.CorpusService/DeleteClip", Method: "POST", Category: "corpus"},
 	{ID: "corpus.review_reference", Path: "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReference", Method: "POST", Category: "corpus"},
 	{ID: "corpus.review_reference_group", Path: "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReferenceGroup", Method: "POST", Category: "corpus"},
+	{ID: "corpus.review_attribution", Path: "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewAttribution", Method: "POST", Category: "corpus"},
 	{ID: "corpus.backfill_source_lineage", Path: "/vrooli.audio_tools.v1.corpus.CorpusService/BackfillSourceLineage", Method: "POST", Category: "corpus"},
 }

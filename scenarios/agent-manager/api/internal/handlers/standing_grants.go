@@ -38,8 +38,10 @@ type createStandingGrantBody struct {
 	TTLSeconds        int64   `json:"ttl_seconds"`
 }
 
-const standingGrantReadLimit = 64
-const standingGrantReadFetchLimit = standingGrantReadLimit + 1
+const (
+	standingGrantReadLimit      = 64
+	standingGrantReadFetchLimit = standingGrantReadLimit + 1
+)
 
 const (
 	promptManagerAdmissionDiagnosticSubject = "prompt-manager"

@@ -23,15 +23,19 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const ExactProofHeader = "X-Keyring-Exact-Proof"
-const ExactSignatureHeader = "X-Keyring-Exact-Signature"
-const ExactMaxBytes = 16000
-const ExactPurpose = "keyring.exact-action.v1"
-const ExactStandingReadEligibility = "standing-account-v1"
-const ExactProfile = "disposable-thin-fixture-v1"
+const (
+	ExactProofHeader             = "X-Keyring-Exact-Proof"
+	ExactSignatureHeader         = "X-Keyring-Exact-Signature"
+	ExactMaxBytes                = 16000
+	ExactPurpose                 = "keyring.exact-action.v1"
+	ExactStandingReadEligibility = "standing-account-v1"
+	ExactProfile                 = "disposable-thin-fixture-v1"
+)
 
-var ErrExactAuthority = errors.New("exact-action authority refused")
-var ErrExactRetryable = errors.New("exact-action transaction uncommitted; retry with fresh proof and original request identity")
+var (
+	ErrExactAuthority = errors.New("exact-action authority refused")
+	ErrExactRetryable = errors.New("exact-action transaction uncommitted; retry with fresh proof and original request identity")
+)
 
 // ExactPolicy is an owner-installed current-state record, not a run identity
 // or execution authority. Normal startup creates empty schema, never grants.
@@ -113,6 +117,7 @@ CREATE TABLE IF NOT EXISTS keyring_exact_policy_setup(grant_id TEXT PRIMARY KEY,
 `)
 	return err
 }
+
 func (r *Repository) RevokeExactAuthority(ctx context.Context, id string) (err error) {
 	defer func() { err = exactTransactionError(err) }()
 	result, err := r.db.ExecContext(ctx, `UPDATE keyring_exact_authority SET revoked=1 WHERE id=?`, id)
@@ -172,6 +177,7 @@ func boundedExactText(s string, max int) bool {
 	}
 	return true
 }
+
 func exactThin(e *pb.EffortEnrollment, p ExactPolicy, request bool) bool {
 	if e == nil || len(e.ProtoReflect().GetUnknown()) != 0 || e.EffortRef != p.EffortRef || len(e.EffortRef) > 160 || e.AuthorizedBy != p.AuthorizedBy || e.AuthorityRef != p.AuthorityRef || e.SupervisorRunId != "" || len(e.Subjects) != 0 || e.Withdrawn || e.WithdrawalReason != "" || e.DestinationRef != "" || e.TargetRevision != "" || e.SourceRevision != "" || e.Workspace != "" || e.WorkShape != "" || e.Revision < 1 || e.Revision > 9007199254740991 || !boundedExactText(e.DisplayName, 120) {
 		return false
@@ -181,12 +187,15 @@ func exactThin(e *pb.EffortEnrollment, p ExactPolicy, request bool) bool {
 	}
 	return true
 }
+
 func exactRequest(req *pb.ReconcileEffortMetadataRequest, p ExactPolicy) bool {
 	return req != nil && len(req.ProtoReflect().GetUnknown()) == 0 && req.Authority == pb.WatchAuthority_WATCH_AUTHORITY_OPERATOR && exactThin(req.Enrollment, p, true) && req.ExpectedRevision > 0 && req.ExpectedRevision <= 9007199254740991 && boundedExactText(req.IdempotencyKey, 160)
 }
+
 func exactTarget(ref string) string {
 	return "agent-manager:effort/" + strings.TrimPrefix(ref, "effort:")
 }
+
 func (v *ExactVerifier) Challenge(ctx context.Context, grant string, req *pb.ReconcileEffortMetadataRequest) (*ExactChallenge, error) {
 	p, ok := identity.PrincipalFromContext(ctx)
 	if !ok || p.Kind != identity.ActorAgent || !p.ExpiresAt.IsZero() && !v.now().Before(p.ExpiresAt) {
@@ -278,12 +287,14 @@ func (a *exactAuthorization) validate(ctx context.Context, req *pb.ReconcileEffo
 	}
 	return nil
 }
+
 func (a *exactAuthorization) AuthorizeOperation(ctx context.Context, p identity.Principal, capability, operation, target string) error {
 	if capability != "agent-manager:write" || operation != a.envelope.Operation || target != a.envelope.Target || !reflect.DeepEqual(p, a.principal) {
 		return ErrExactAuthority
 	}
 	return a.validate(ctx, a.request)
 }
+
 func ExactEffortActor(ctx context.Context, ref string) (EffortActor, bool, error) {
 	value, present := authn.RequestOperationAuthorityFromContext(ctx)
 	if !present {

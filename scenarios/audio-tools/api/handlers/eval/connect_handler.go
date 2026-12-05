@@ -3,6 +3,10 @@
 package eval
 
 import (
+	"math"
+	"strconv"
+	"strings"
+
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -34,6 +38,7 @@ func ReportToProto(r inteval.EvalReport) *evalv1.EvalReport {
 		NormalizationPolicy: &evalv1.NormalizationPolicy{
 			WerPolicy:              r.NormalizationPolicy.WERPolicy,
 			OverlapAgreementPolicy: r.NormalizationPolicy.OverlapAgreementPolicy,
+			WordDiarizationPolicy:  r.NormalizationPolicy.WordDiarizationPolicy,
 		},
 		LatencyHonesty:    "Wall-clock finalization and commit timing are intra-experiment-only; compare cross-experiment runs by WER, calls, audio-seconds, RTF, safety gates, and pinned machine metadata.",
 		PromotionVerdicts: promotionVerdictsToProto(r.PromotionVerdicts),
@@ -53,6 +58,7 @@ func MetricsOnlyReportToProto(r inteval.EvalReport) *evalv1.EvalReport {
 	// Regenerate the narrow count-only diagnostic after redaction. Generic
 	// warnings and per-clip provider errors may contain private text.
 	for i, row := range r.PerStrategy {
+		out.PerStrategy[i].Label = metricsOnlyStrategyLabel(row.Label)
 		if reason := row.IncompleteReason(); reason != "" {
 			out.PerStrategy[i].Verdict = trustfloor.ReplayIncompleteVerdict
 			out.PerStrategy[i].Warnings = []*evalv1.ReportWarning{{
@@ -64,15 +70,43 @@ func MetricsOnlyReportToProto(r inteval.EvalReport) *evalv1.EvalReport {
 	return out
 }
 
+// metricsOnlyStrategyLabel keeps the experiment lever needed to distinguish
+// threshold-grid rows while dropping user-supplied label prefixes, which may
+// contain arbitrary text. Only the numeric suffix emitted by the evaluator is
+// admitted to transcript-free reports.
+func metricsOnlyStrategyLabel(label string) string {
+	const marker = "[neural VAD threshold "
+	start := strings.LastIndex(label, marker)
+	if start < 0 {
+		return ""
+	}
+	tail := label[start+len(marker):]
+	end := strings.Index(tail, "]")
+	if end < 0 {
+		return ""
+	}
+	value := tail[:end]
+	if strings.HasPrefix(value, "default (") && strings.HasSuffix(value, ")") {
+		value = strings.TrimSuffix(strings.TrimPrefix(value, "default ("), ")")
+	}
+	threshold, err := strconv.ParseFloat(value, 64)
+	if err != nil || math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 1 {
+		return ""
+	}
+	return "neural VAD threshold " + strconv.FormatFloat(threshold, 'g', -1, 64)
+}
+
 type reportFieldPolicy map[protoreflect.Name]reportFieldPolicy
 
 var metricsOnlyReportFields = reportFieldPolicy{
 	"quality_measured": {}, "latency_measured": {}, "retention_mode": {},
-	"per_strategy": {"strategy": {}, "wer": {}, "substitutions": {}, "insertions": {}, "deletions": {}, "ref_words": {}, "whisper_calls": {}, "whisper_audio_seconds": {}, "rtf": {}, "finalization_latency_p50_ms": {}, "finalization_latency_p95_ms": {}, "per_clip": {
+	"per_strategy": {"strategy": {}, "label": {}, "wer": {}, "substitutions": {}, "insertions": {}, "deletions": {}, "ref_words": {}, "whisper_calls": {}, "whisper_audio_seconds": {}, "rtf": {}, "finalization_latency_p50_ms": {}, "finalization_latency_p95_ms": {}, "word_diarization_measured": {}, "word_diarization_error_rate": {}, "diarization_reference_words": {}, "diarization_errors": {}, "per_clip": {
 		"wer": {}, "whisper_calls": {}, "whisper_audio_seconds": {}, "rtf": {}, "segment_count": {}, "partial_revisions": {}, "finalization_latency_p50_ms": {}, "finalization_latency_p95_ms": {}, "substitutions": {}, "insertions": {}, "deletions": {}, "ref_words": {}, "hyp_words": {}, "time_to_first_commit_ms": {}, "commit_count": {}, "speaker_rejection_count": {}, "audio_duration_ms": {},
-		"timestamp_drift_skip_reason": {},
-		"timestamp_drift":             {"reference_words": {}, "matched_words": {}, "coverage": {}, "start_abs_p50_ms": {}, "start_abs_p95_ms": {}, "end_abs_p50_ms": {}, "end_abs_p95_ms": {}, "start_bias_ms": {}, "end_bias_ms": {}, "max_start_abs_ms": {}, "max_end_abs_ms": {}, "drift_rate_observed": {}, "start_drift_ms_per_hour": {}, "end_drift_ms_per_hour": {}},
-		"timestamp_reference":         {"status": {}, "source_reference": {}, "alignment_tool": {}, "alignment_model": {}, "reviewer": {}, "review_method": {}, "reviewed_at": {}},
+		"timestamp_drift_skip_reason":  {},
+		"timestamp_drift":              {"reference_words": {}, "matched_words": {}, "coverage": {}, "start_abs_p50_ms": {}, "start_abs_p95_ms": {}, "end_abs_p50_ms": {}, "end_abs_p95_ms": {}, "start_bias_ms": {}, "end_bias_ms": {}, "max_start_abs_ms": {}, "max_end_abs_ms": {}, "drift_rate_observed": {}, "start_drift_ms_per_hour": {}, "end_drift_ms_per_hour": {}},
+		"word_diarization_skip_reason": {},
+		"word_diarization":             {"reference_words": {}, "matched_words": {}, "errors": {}, "error_rate": {}, "coverage": {}},
+		"timestamp_reference":          {"status": {}, "source_reference": {}, "alignment_tool": {}, "alignment_model": {}, "reviewer": {}, "review_method": {}, "reviewed_at": {}},
 	}, "engine_id": {}, "model_id": {}, "policy_profile": {}, "replay_lane": {}, "fault_profile": {}},
 }
 
@@ -119,37 +153,41 @@ func promotionVerdictsToProto(in []inteval.PromotionVerdict) []*evalv1.Promotion
 
 func strategyReportToProto(s inteval.StrategyReport) *evalv1.StrategyReport {
 	sr := &evalv1.StrategyReport{
-		Strategy:                 string(s.Strategy),
-		Label:                    s.Label,
-		Wer:                      s.WER,
-		Substitutions:            protoint.FromInt64(int64(s.EditCounts.Substitutions)),
-		Insertions:               protoint.FromInt64(int64(s.EditCounts.Insertions)),
-		Deletions:                protoint.FromInt64(int64(s.EditCounts.Deletions)),
-		RefWords:                 protoint.FromInt64(int64(s.RefWords)),
-		WhisperCalls:             protoint.FromInt64(int64(s.WhisperCalls)),
-		WhisperAudioSeconds:      s.WhisperAudioSeconds,
-		Rtf:                      s.RTF,
-		FinalizationLatencyP50Ms: s.FinalizationLatencyP50Ms,
-		FinalizationLatencyP95Ms: s.FinalizationLatencyP95Ms,
-		PartialRevisions:         protoint.FromInt64(int64(s.PartialRevisions)),
-		CommitCount:              protoint.FromInt64(int64(s.CommitCount)),
-		SpeakerRejectionCount:    protoint.FromInt64(int64(s.SpeakerRejectionCount)),
-		WerDeltaVsWinner:         s.WERDeltaVsWinner,
-		P95DeltaMsVsWinner:       s.P95DeltaMsVsWinner,
-		CallMultiplierVsWinner:   s.CallMultiplierVsWinner,
-		Verdict:                  s.Verdict,
-		Reasons:                  append([]string(nil), s.Reasons...),
-		Warnings:                 reportWarningsToProto(s.Warnings),
-		Safety:                   safetyGateToProto(s.Safety),
-		StageAttribution:         stageAttributionToProto(s.StageAttribution),
-		LengthCurves:             lengthCurvesToProto(s.LengthCurves),
-		Scaling:                  scalingAnalysisToProto(s.Scaling),
-		EngineId:                 s.EngineID,
-		ModelId:                  s.ModelID,
-		PolicyProfile:            s.PolicyProfile,
-		ReplayLane:               s.ReplayLane,
-		FaultProfile:             s.FaultProfile,
-		PerClip:                  make([]*evalv1.ClipReport, 0, len(s.PerClip)),
+		Strategy:                  string(s.Strategy),
+		Label:                     s.Label,
+		Wer:                       s.WER,
+		Substitutions:             protoint.FromInt64(int64(s.EditCounts.Substitutions)),
+		Insertions:                protoint.FromInt64(int64(s.EditCounts.Insertions)),
+		Deletions:                 protoint.FromInt64(int64(s.EditCounts.Deletions)),
+		RefWords:                  protoint.FromInt64(int64(s.RefWords)),
+		WhisperCalls:              protoint.FromInt64(int64(s.WhisperCalls)),
+		WhisperAudioSeconds:       s.WhisperAudioSeconds,
+		Rtf:                       s.RTF,
+		FinalizationLatencyP50Ms:  s.FinalizationLatencyP50Ms,
+		FinalizationLatencyP95Ms:  s.FinalizationLatencyP95Ms,
+		PartialRevisions:          protoint.FromInt64(int64(s.PartialRevisions)),
+		CommitCount:               protoint.FromInt64(int64(s.CommitCount)),
+		SpeakerRejectionCount:     protoint.FromInt64(int64(s.SpeakerRejectionCount)),
+		WerDeltaVsWinner:          s.WERDeltaVsWinner,
+		P95DeltaMsVsWinner:        s.P95DeltaMsVsWinner,
+		CallMultiplierVsWinner:    s.CallMultiplierVsWinner,
+		Verdict:                   s.Verdict,
+		Reasons:                   append([]string(nil), s.Reasons...),
+		Warnings:                  reportWarningsToProto(s.Warnings),
+		Safety:                    safetyGateToProto(s.Safety),
+		StageAttribution:          stageAttributionToProto(s.StageAttribution),
+		LengthCurves:              lengthCurvesToProto(s.LengthCurves),
+		Scaling:                   scalingAnalysisToProto(s.Scaling),
+		EngineId:                  s.EngineID,
+		ModelId:                   s.ModelID,
+		WordDiarizationMeasured:   s.WordDiarizationMeasured,
+		WordDiarizationErrorRate:  s.WordDiarizationErrorRate,
+		DiarizationReferenceWords: protoint.FromInt64(int64(s.DiarizationReferenceWords)),
+		DiarizationErrors:         protoint.FromInt64(int64(s.DiarizationErrors)),
+		PolicyProfile:             s.PolicyProfile,
+		ReplayLane:                s.ReplayLane,
+		FaultProfile:              s.FaultProfile,
+		PerClip:                   make([]*evalv1.ClipReport, 0, len(s.PerClip)),
 	}
 	for _, c := range s.PerClip {
 		errStr := ""
@@ -157,38 +195,53 @@ func strategyReportToProto(s inteval.StrategyReport) *evalv1.StrategyReport {
 			errStr = c.Err.Error()
 		}
 		sr.PerClip = append(sr.PerClip, &evalv1.ClipReport{
-			ClipId:                   c.ClipID,
-			Reference:                c.Reference,
-			Hypothesis:               c.Hypothesis,
-			Wer:                      c.WER.Rate(),
-			WhisperCalls:             protoint.FromInt64(int64(c.WhisperCalls)),
-			WhisperAudioSeconds:      c.WhisperAudioSeconds,
-			Rtf:                      c.RTF,
-			SegmentCount:             protoint.FromInt64(int64(c.SegmentCount)),
-			PartialRevisions:         protoint.FromInt64(int64(c.PartialRevisions)),
-			FinalizationLatencyP50Ms: c.FinalizationLatencyP50Ms(),
-			FinalizationLatencyP95Ms: c.FinalizationLatencyP95Ms(),
-			Error:                    errStr,
-			Substitutions:            protoint.FromInt64(int64(c.WER.Substitutions)),
-			Insertions:               protoint.FromInt64(int64(c.WER.Insertions)),
-			Deletions:                protoint.FromInt64(int64(c.WER.Deletions)),
-			RefWords:                 protoint.FromInt64(int64(c.WER.RefWords)),
-			HypWords:                 protoint.FromInt64(int64(c.WER.HypWords)),
-			NormalizedReference:      c.NormalizedReference,
-			NormalizedHypothesis:     c.NormalizedHypothesis,
-			EditOperations:           editOperationsToProto(c.EditOperations),
-			CommitTimeline:           commitTimelineToProto(c.CommitTimeline),
-			TimeToFirstCommitMs:      c.TimeToFirstCommitMs,
-			CommitCount:              protoint.FromInt64(int64(c.CommitCount)),
-			SpeakerRejectionCount:    protoint.FromInt64(int64(c.SpeakerRejectionCount)),
-			AudioDurationMs:          c.AudioDurationMs,
-			Safety:                   safetyGateToProto(c.Safety),
-			TimestampDrift:           timestampDriftToProto(c.TimestampDrift),
-			TimestampDriftSkipReason: c.TimestampDriftSkipReason,
-			TimestampReference:       timingReferenceToProto(c.TimestampReference),
+			ClipId:                    c.ClipID,
+			Reference:                 c.Reference,
+			Hypothesis:                c.Hypothesis,
+			Wer:                       c.WER.Rate(),
+			WhisperCalls:              protoint.FromInt64(int64(c.WhisperCalls)),
+			WhisperAudioSeconds:       c.WhisperAudioSeconds,
+			Rtf:                       c.RTF,
+			SegmentCount:              protoint.FromInt64(int64(c.SegmentCount)),
+			PartialRevisions:          protoint.FromInt64(int64(c.PartialRevisions)),
+			FinalizationLatencyP50Ms:  c.FinalizationLatencyP50Ms(),
+			FinalizationLatencyP95Ms:  c.FinalizationLatencyP95Ms(),
+			Error:                     errStr,
+			Substitutions:             protoint.FromInt64(int64(c.WER.Substitutions)),
+			Insertions:                protoint.FromInt64(int64(c.WER.Insertions)),
+			Deletions:                 protoint.FromInt64(int64(c.WER.Deletions)),
+			RefWords:                  protoint.FromInt64(int64(c.WER.RefWords)),
+			HypWords:                  protoint.FromInt64(int64(c.WER.HypWords)),
+			NormalizedReference:       c.NormalizedReference,
+			NormalizedHypothesis:      c.NormalizedHypothesis,
+			EditOperations:            editOperationsToProto(c.EditOperations),
+			CommitTimeline:            commitTimelineToProto(c.CommitTimeline),
+			TimeToFirstCommitMs:       c.TimeToFirstCommitMs,
+			CommitCount:               protoint.FromInt64(int64(c.CommitCount)),
+			SpeakerRejectionCount:     protoint.FromInt64(int64(c.SpeakerRejectionCount)),
+			AudioDurationMs:           c.AudioDurationMs,
+			Safety:                    safetyGateToProto(c.Safety),
+			TimestampDrift:            timestampDriftToProto(c.TimestampDrift),
+			TimestampDriftSkipReason:  c.TimestampDriftSkipReason,
+			TimestampReference:        timingReferenceToProto(c.TimestampReference),
+			WordDiarization:           wordDiarizationToProto(c.WordDiarization),
+			WordDiarizationSkipReason: c.DiarizationSkipReason,
 		})
 	}
 	return sr
+}
+
+func wordDiarizationToProto(in *inteval.WordDiarizationScore) *evalv1.WordDiarizationScore {
+	if in == nil {
+		return nil
+	}
+	return &evalv1.WordDiarizationScore{
+		ReferenceWords: protoint.FromInt64(int64(in.ReferenceWords)),
+		MatchedWords:   protoint.FromInt64(int64(in.MatchedWords)),
+		Errors:         protoint.FromInt64(int64(in.Errors)),
+		ErrorRate:      in.ErrorRate,
+		Coverage:       in.Coverage,
+	}
 }
 
 func timestampDriftToProto(in *inteval.TimestampDriftResult) *evalv1.TimestampDrift {

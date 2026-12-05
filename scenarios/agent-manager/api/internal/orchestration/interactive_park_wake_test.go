@@ -424,6 +424,7 @@ func (s *cancellationAwareNativeWakeSessions) SendPromptForNativeOwner(ctx conte
 	}
 	return s.SendPrompt(ctx, session, prompt, source)
 }
+
 func TestInteractiveWakeCanceledBeforeDeliveryReleasesProvenNoEffectReceipt(t *testing.T) {
 	sessions, svc, parked := parkInteractiveRunForWake(t)
 	if err := svc.runners.Register(mocks.NewTranscriptReplayRunner(domain.RunnerTypeCodex)); err != nil {

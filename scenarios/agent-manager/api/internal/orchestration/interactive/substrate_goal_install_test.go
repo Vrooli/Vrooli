@@ -50,9 +50,11 @@ func (s *goalInstallSessions) GetSession(ctx context.Context, id string) (webcon
 	info.NativeThreadID = "native-thread-goal"
 	return info, err
 }
+
 func (s *goalInstallSessions) ObserveNativeAgent(context.Context, string, string) (webconsole.NativeAgentObservation, error) {
 	return webconsole.NativeAgentObservation{State: webconsole.NativeAgentIdle, Generation: "fixture-generation", GoalAvailable: s.nativeGoalInstalled, HasGoal: s.nativeGoalInstalled, GoalStatus: "active"}, nil
 }
+
 func (s *goalInstallSessions) SetNativeGoalForSession(_ context.Context, _, _, generation, objective, status string, origin webconsole.NativeGoalOrigin, _ *int64) (string, error) {
 	s.goalSendCommands++
 	if origin != webconsole.NativeGoalAutomatic && origin != webconsole.NativeGoalUserDirected {

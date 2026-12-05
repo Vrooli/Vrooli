@@ -23,7 +23,7 @@
     "engine_ids": "STT engine ids (sttengine manifest ids); empty for non-STT records and remote BYOK/gateway/browser providers",
     "engine_defaults": "engine ids for which this model is the explicit model default; each id must also occur in engine_ids, and a single model may be declared per capability/engine",
     "capability": "stt | tts | summarize | speaker | duplex",
-    "runtime": "execution backend (whisper.cpp | kyutai | nemo-speech.cpp | sherpa-onnx | kokoro | onnxruntime | pytorch | vllm | byok | gateway | browser)",
+    "runtime": "execution backend (whisper.cpp | kyutai | nemo-speech.cpp | sherpa-onnx | kokoro | onnxruntime | pytorch | speechbrain | vllm | byok | gateway | browser)",
     "runtime_model_id": "runtime model identity when it differs from the canonical registry id; also the protocol name unless runtime_served_model_id is set",
     "runtime_served_model_id": "vendor protocol model name when it differs from the runtime model identity reported by Audio Tools",
     "batch_adapter_id": "declared protocol adapter used for explicit local batch routes; models can share an implemented adapter",
@@ -1956,32 +1956,28 @@
     },
     {
       "id": "sherpa-onnx-speaker-embedding",
-      "name": "sherpa-onnx speaker embedding (3D-Speaker)",
+      "name": "SpeechBrain ECAPA-TDNN speaker embedding",
       "provider_ids": [
         "speaker-verification"
       ],
       "engine_ids": [],
       "capability": "speaker",
-      "runtime": "sherpa-onnx",
-      "artifact": {
-        "resource": "sherpa-onnx",
-        "name": "speaker-eres2net-large-zh-cn-16k"
-      },
+      "runtime": "speechbrain",
       "languages": [
-        "mul"
+        "en"
       ],
-      "size_mb_approx": 27,
+      "size_mb_approx": 196.4,
       "params": "unknown",
       "license": "Apache-2.0",
       "commercial_use": "yes",
-      "license_notes": "3D-Speaker and the sherpa-onnx exports are Apache-2.0; confirm the exact checkpoint provenance at ingest.",
+      "license_notes": "The SpeechBrain Hugging Face model card declares Apache-2.0. Review upstream model and training-data terms before redistribution.",
       "source": {
-        "url": "https://github.com/modelscope/3D-Speaker",
-        "repo": "https://github.com/k2-fsa/sherpa-onnx"
+        "url": "https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb/tree/0f99f2d0ebe89ac095bcc5903c4dd8f72b367286",
+        "repo": "https://github.com/speechbrain/speechbrain"
       },
       "readiness": "available",
       "promotion_evidence": {
-        "legacy_exception": "Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt; current resource score has no EER or threshold qualification."
+        "legacy_exception": "Existing speaker verification route retained pending Audio Tools held-out noisy, quiet-speech, whisper, threshold, latency, memory, platform, and license qualification; upstream VoxCeleb1-test EER is not product qualification."
       },
       "roles": [
         "default"
@@ -1996,9 +1992,9 @@
         ]
       },
       "benchmarks": {
-        "notes": "The speaker-verification resource reports hybrid centroid/clip scores; no EER or threshold qualification is pinned in this seed."
+        "notes": "The upstream model card reports 0.80% EER on VoxCeleb1-test (Cleaned). Audio Tools has no held-out noisy, quiet-speech, whisper, threshold, latency, or memory qualification."
       },
-      "notes": "Backs enrollment and verification through the sherpa-onnx resource. The ~27 MB size and unknown parameter count reflect the published export, not a measured artifact in this tree."
+      "notes": "Loaded from the pinned SpeechBrain model revision by the speaker-verification resource. The 196.4 MB estimate includes the 83.3 MB ECAPA and 113.1 MB SepFormer checkpoint caches; file sizes were measured from the installed Hugging Face cache. Target-speaker extraction uses SepFormer revision 3a2826343a10e2d2e8a75f79aeab5ff3a2473531. The legacy model id remains stable for API compatibility."
     },
     {
       "id": "gpt-live-1.1",

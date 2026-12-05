@@ -32,11 +32,13 @@ func (f *paneReceiptIssuerFake) IssueBrowserPaneReceipt(_ context.Context, _ uui
 	f.grant, f.profile, f.session, f.role = grant, profile, session, role
 	return BrowserPaneReceipt{SessionID: session, Role: role, Receipt: "opaque-pane-receipt"}, f.err
 }
+
 func (f *paneReceiptIssuerFake) IssueBrowserPaneReceiptUntil(ctx context.Context, run uuid.UUID, grant, profile, session, role string, notAfter time.Time) (BrowserPaneReceipt, error) {
 	issued, err := f.IssueBrowserPaneReceipt(ctx, run, grant, profile, session, role)
 	issued.ExpiresAt = notAfter.Add(-time.Second)
 	return issued, err
 }
+
 func (f *paneReceiptIssuerFake) ListBrowserPaneSessions(_ context.Context, _ uuid.UUID, grant, profile string) ([]BrowserPaneSession, error) {
 	f.listed = true
 	f.grant = grant
@@ -140,11 +142,13 @@ func TestResolveBrowserPaneFailsClosedWithoutReceiptIssuerOrViewPermission(t *te
 
 func TestResolveBrowserPaneAcceptsOnlyDedicatedWebConsoleServiceRole(t *testing.T) {
 	runID := uuid.New()
-	run := &domain.Run{ID: runID, Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeInteractive,
+	run := &domain.Run{
+		ID: runID, Status: domain.RunStatusRunning, ExecutionMode: domain.ExecutionModeInteractive,
 		OwnerSubject: "human-1", WebConsoleSessionID: "web-1", SessionID: "thread-1",
 		ResolvedConfig: &domain.RunConfig{Features: domain.FeatureFlags{BrowserCapability: &browsercapability.Capability{
 			Enabled: true, GrantReceipt: "private-grant", Permissions: browsercapability.PermissionProfileSpec{ProfileID: "profile-1", View: true},
-		}}}}
+		}}},
+	}
 	issuer := &paneReceiptIssuerFake{}
 	h := &Handler{svc: orchestration.HandlerServices{RunService: browserRunFake{run: run}}, browserPaneReceipts: issuer}
 	body := `{"run_id":"` + runID.String() + `","web_console_session_id":"web-1","thread_id":"thread-1","session_id":"bas-1","role":"observe","owner_subject":"human-1"}`

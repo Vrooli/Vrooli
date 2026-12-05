@@ -151,7 +151,9 @@ func TestFreshInstallReservationRequiresBoundedRuntimeAndData(t *testing.T) {
 		accelerated bool
 		want        uint64
 	}{
-		{"nemotron-3.5-asr-streaming-0.6b", true, 972_315_857},
+		// The eager diarization GGUF is part of the resource's bounded fresh
+		// install reservation alongside the streaming ASR model and runtime.
+		{"nemotron-3.5-asr-streaming-0.6b", true, 1_079_393_521},
 		{"kale-tts-1-nano", false, 0},
 	} {
 		model, ok := catalog.ByID(tc.id)

@@ -213,8 +213,10 @@ func addCleanupUsage(total *domain.WorkflowBudgetUsage, child domain.WorkflowBud
 		total *int
 		value int
 	}{
-		{&total.Tokens, child.Tokens}, {&total.Turns, child.Turns},
-		{&total.NodeAttempts, child.NodeAttempts}, {&total.Retries, child.Retries},
+		{&total.Tokens, child.Tokens},
+		{&total.Turns, child.Turns},
+		{&total.NodeAttempts, child.NodeAttempts},
+		{&total.Retries, child.Retries},
 		{&total.Children, child.Children},
 	} {
 		if pair.value < 0 || pair.value > math.MaxInt-*pair.total {

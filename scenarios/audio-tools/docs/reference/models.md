@@ -92,7 +92,7 @@ Entry points: `All`, `ByCapability`, `ByProvider`, `ByEngine`, `CandidatesFor`, 
 
 | Model | Provider ids | Engine ids | Engine defaults | Runtime | Runtime model id | Batch adapter | Artifact | Params | Size | Languages | Licence | Commercial | Readiness | Pricing | Default role | Roles | Promotion evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `sherpa-onnx-speaker-embedding` | speaker-verification | — | — | sherpa-onnx |  |  | `sherpa-onnx/speaker-eres2net-large-zh-cn-16k` | unknown | 27 MB | mul | Apache-2.0 | yes | available | — | yes | default | legacy exception |
+| `sherpa-onnx-speaker-embedding` | speaker-verification | — | — | speechbrain |  |  | — | unknown | 196.4 MB | en | Apache-2.0 | yes | available | — | yes | default | legacy exception |
 
 ## Full-duplex voice (duplex)
 
@@ -119,22 +119,22 @@ A seed status or reference is not proof: catalog-check joins each facet to its o
 - `whisper-small`: Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt.
 - `kokoro-82m-v1.0`: Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt.
 - `qwen3:1.7b`: Audio Tools compact summarize target retained pending owner-qualified receipts; evidence is one short report at 8/8 facts and one 300-word report at 14/22 facts, so this is not a general fact-faithfulness qualification.
-- `sherpa-onnx-speaker-embedding`: Existing operational default retained pending a joined corpus-quality, latency, memory, platform, and license receipt; current resource score has no EER or threshold qualification.
+- `sherpa-onnx-speaker-embedding`: Existing speaker verification route retained pending Audio Tools held-out noisy, quiet-speech, whisper, threshold, latency, memory, platform, and license qualification; upstream VoxCeleb1-test EER is not product qualification.
 - `sherpa-zipformer-en-2023-06-26` (engine default: sherpa-streaming): Existing operator-selected Sherpa streaming route retained pending joined corpus-quality, latency, memory, platform, and license receipts.
 
 ## Resource footprint
 
-Default selection is also a resource decision. Each capability's promoted default must fit its declared budget (`DefaultFootprintBudgetMB`); a seed edit that promotes a larger model fails the budget gate instead of silently reserving more memory. Budgets: stt 600 MB, tts 400 MB, summarize 4000 MB, speaker 100 MB, duplex 0 MB.
+Default selection is also a resource decision. Each capability's promoted default must fit its declared budget (`DefaultFootprintBudgetMB`); a seed edit that promotes a larger model fails the budget gate instead of silently reserving more memory. Budgets: stt 600 MB, tts 400 MB, summarize 4000 MB, speaker 256 MB, duplex 0 MB.
 
 | Capability | Default | Runtime | Declared size | Budget | Artifact |
 |---|---|---|---|---|---|
 | stt | `whisper-small` | whisper.cpp | 488 MB | 600 MB | `whisper/small-model` |
 | tts | `kokoro-82m-v1.0` | kokoro | 330 MB | 400 MB | `kokoro/kokoro-model` |
 | summarize | `qwen3:1.7b` | ollama | 1360 MB | 4000 MB | — |
-| speaker | `sherpa-onnx-speaker-embedding` | sherpa-onnx | 27 MB | 100 MB | `sherpa-onnx/speaker-eres2net-large-zh-cn-16k` |
+| speaker | `sherpa-onnx-speaker-embedding` | speechbrain | 196.4 MB | 256 MB | — |
 | duplex | _none_ | — | — | 0 MB | — |
 
-Promoted defaults (the weight disk a fresh install of the referenced resources needs): **2205 MB**. Every available local record declared in this registry totals **22021 MB**; that is a catalogue total, not what an install pulls: a resource installs its eager artifact and leaves on-demand tiers unpulled. Remote (`byok`/`gateway`) and `browser` records carry no local weight footprint.
+Promoted defaults (the weight disk a fresh install of the referenced resources needs): **2374.4 MB**. Every available local record declared in this registry totals **22190.4 MB**; that is a catalogue total, not what an install pulls: a resource installs its eager artifact and leaves on-demand tiers unpulled. Remote (`byok`/`gateway`) and `browser` records carry no local weight footprint.
 
 ## Cautions
 

@@ -86,8 +86,10 @@ func TestUsageModeStartSendsEveryFlagAsOperator(t *testing.T) {
 	server := &modeServer{}
 	useModeServer(t, server)
 	out := captureStdout(t, func() error {
-		return (&App{}).usageMode([]string{"start", "--preset", "one-tier-down", "--runner", "codex", "--role", "code.default", "--profile", "delivery",
-			"--model", "gpt-6-luna", "--effort", "low", "--context-limit", "150000", "--until", "weekly-reset", "--label", "stretch"})
+		return (&App{}).usageMode([]string{
+			"start", "--preset", "one-tier-down", "--runner", "codex", "--role", "code.default", "--profile", "delivery",
+			"--model", "gpt-6-luna", "--effort", "low", "--context-limit", "150000", "--until", "weekly-reset", "--label", "stretch",
+		})
 	})
 	want := &measurepb.StartUsageModeRequest{Preset: "one-tier-down", Runner: "codex", Role: "code.default", Profile: "delivery", Model: "gpt-6-luna", Effort: "low", ContextLimitTokens: 150000, Until: "weekly-reset", Label: "stretch"}
 	if server.started == nil || server.started.String() != want.String() {

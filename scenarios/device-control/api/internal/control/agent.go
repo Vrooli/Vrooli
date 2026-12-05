@@ -2,6 +2,8 @@ package control
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -64,6 +66,15 @@ func countNonEmpty(values ...string) int {
 	return count
 }
 
+func appendUniqueObservation(values []string, value string) []string {
+	for _, existing := range values {
+		if existing == value {
+			return values
+		}
+	}
+	return append(values, value)
+}
+
 func agentStateFieldsForAssertions(foregroundPackage, screenState string) []string {
 	fields := make([]string, 0, 2)
 	if strings.TrimSpace(foregroundPackage) != "" {
@@ -90,6 +101,27 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	case AgentPlanningAutomatic, AgentPlanningDirect, AgentPlanningBaseline, AgentPlanningDecision:
 	default:
 		return AgentRun{}, fmt.Errorf("unsupported agent planning mode %q", mode)
+	}
+	runBoundRemoteInference := internalflows.UsesAgentManagerRunInference(ctx)
+	if runBoundRemoteInference && mode == AgentPlanningDecision {
+		return AgentRun{}, fmt.Errorf("the semantic decision-controller route is not admitted for run-bound own-key inference; use automatic planning")
+	}
+	observationPreference, err := internalflows.NormalizeObservationPreference(policy.ObservationPreference)
+	if err != nil {
+		return AgentRun{}, err
+	}
+	policy.ObservationPreference = observationPreference
+	s.mu.Lock()
+	observationPolicy := s.agentObservationPolicy
+	s.mu.Unlock()
+	if observationPolicy.Mode == "" {
+		observationPolicy = internalflows.DefaultAgentObservationPolicy()
+	}
+	if (observationPolicy.Mode == "accessibility-first" && (observationPreference == internalflows.ObservationImageFirst || observationPreference == internalflows.ObservationImageOnly)) ||
+		(observationPolicy.Mode == "accessibility-only" && (observationPreference == internalflows.ObservationImageFirst || observationPreference == internalflows.ObservationImageOnly)) ||
+		(observationPolicy.Mode == "image-only" && observationPreference == internalflows.ObservationSemanticOnly) ||
+		(observationPolicy.Mode == "text-only" && (observationPreference == internalflows.ObservationImageOnly || observationPreference == internalflows.ObservationSemanticOnly)) {
+		return AgentRun{}, fmt.Errorf("observation preference %q conflicts with configured %q policy", observationPreference, observationPolicy.Mode)
 	}
 	if !skillAvailable {
 		return AgentRun{}, fmt.Errorf("agent mode refused: prompt-manager device-control skill is unavailable")
@@ -164,12 +196,24 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	}
 	allowed := map[string]bool{}
 	stepKinds := strategy.ExecutableStepKinds(adapter, declaration)
+	if declaration.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable && declaration.Capabilities[strategy.CapInput].Status == strategy.StatusAvailable {
+		foundSemanticTarget := false
+		for _, kind := range stepKinds {
+			if kind == "semantic-target" {
+				foundSemanticTarget = true
+				break
+			}
+		}
+		if !foundSemanticTarget {
+			stepKinds = append(stepKinds, "semantic-target")
+		}
+	}
 	for _, kind := range stepKinds {
 		if agentPlannerCanExecute(kind) || kind == "settings-open" {
 			allowed[kind] = true
 		}
 	}
-	_, hasTypedDirectRoute := directAgentGoalPlanForAssertion(goal, expectForegroundPackage, allowed)
+	directPlan, hasTypedDirectRoute := directAgentGoalPlanForAssertion(goal, expectForegroundPackage, allowed)
 	minimalAgentState := hasTypedDirectRoute || mode == AgentPlanningDirect && directAgentSemanticLabelIntent(goal, allowed)
 	result := RunResult{RunID: uuid.NewString(), Disposition: "passed", Chapters: []Chapter{}}
 	appendChapter := func(id, disposition, message string) {
@@ -188,10 +232,21 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	if mode == AgentPlanningDirect || mode == AgentPlanningBaseline {
 		semanticOptions = nil
 	}
+	if runBoundRemoteInference {
+		semanticOptions = nil
+	}
 	if mode == AgentPlanningDirect {
 		planner = nil
 	}
-	if mode == AgentPlanningDecision && semanticOptions == nil {
+	// Exact typed routes do not need a semantic snapshot, planner, or decision
+	// controller to choose an action. Keep their hot path deterministic even
+	// when the caller selected the decision-controller mode; the terminal
+	// assertion is still read back independently after the action.
+	if hasTypedDirectRoute {
+		planner = nil
+		semanticOptions = nil
+	}
+	if mode == AgentPlanningDecision && semanticOptions == nil && !hasTypedDirectRoute {
 		return AgentRun{}, fmt.Errorf("decide.accurate controller is unavailable")
 	}
 	if semanticOptions != nil {
@@ -206,11 +261,18 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 	actionCompletions := 0
 	goalVerified := false
 	terminalObserved := ""
-	stageMetrics := AgentStageMetrics{}
+	stageMetrics := AgentStageMetrics{
+		ObservationPreference:     observationPreference,
+		ObservationPolicy:         observationPolicy.Mode,
+		ObservationPolicyRevision: observationPolicy.Revision,
+	}
 	if minimalAgentState {
 		stageMetrics.StateObservationStatus = "not_required"
 	}
 	readAgentState := func(foregroundPackage, screenState string) (strategy.DeviceState, error) {
+		if err := authorizeAgentRunOperation(agentCtx); err != nil {
+			return strategy.DeviceState{}, err
+		}
 		fields := strategy.AllAgentStateFields()
 		if minimalAgentState {
 			fields = agentStateFieldsForAssertions(foregroundPackage, screenState)
@@ -270,7 +332,12 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			}
 			worldModel := internalflows.AgentWorld{Goal: goal, Capabilities: declaration.Capabilities, StepKinds: stepKinds, State: state, FrameAvailable: false, App: internalflows.AgentAppContext{ApplicationID: declaration.DeviceID, Revision: declaration.StrategyID}, Policy: policy, DPadNavigation: dpadEnabled}
 			needDirectSemanticLabels := mode == AgentPlanningDirect && directAgentSemanticLabelIntent(goal, allowed)
-			if (planner != nil || semanticOptions != nil || needDirectSemanticLabels) && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
+			directRouteApplies := hasTypedDirectRoute && (iteration == 1 || navigationMemoryDisabledForRun)
+			wantSemantic := observationPreference != internalflows.ObservationImageFirst && observationPreference != internalflows.ObservationImageOnly && observationPolicy.Mode != "image-only" && observationPolicy.Mode != "text-only"
+			if observationPolicy.Mode == "accessibility-first" || observationPolicy.Mode == "accessibility-only" {
+				wantSemantic = true
+			}
+			if !directRouteApplies && wantSemantic && (planner != nil || semanticOptions != nil || needDirectSemanticLabels) && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
 				var snapshot strategy.SemanticSnapshot
 				var observeErr error
 				semanticSnapshotWasReused := reusedSemanticSnapshot != nil && freshSemanticSnapshot(*reusedSemanticSnapshot, time.Now())
@@ -281,7 +348,11 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					stageMetrics.SemanticSnapshotCacheReuses++
 				} else {
 					reusedSemanticSnapshot = nil
-					snapshot, observeErr = s.ObserveSemantics(agentCtx, deviceID, actor, "", declaration.Transport)
+					leaseToken := ""
+					if session, attached := agentExecutionSession(agentCtx); attached {
+						leaseToken = session.LeaseToken
+					}
+					snapshot, observeErr = s.ObserveSemantics(agentCtx, deviceID, actor, leaseToken, declaration.Transport)
 					observationDuration := time.Since(semanticObserveStarted)
 					stageMetrics.ObservationMS += observationDuration.Milliseconds()
 					if observeErr == nil {
@@ -302,10 +373,94 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					worldModel.SemanticUnavailable = "semantic observation unavailable"
 				}
 			}
+			// Capture images only for planners that can consume them and when the
+			// device is awake and unlocked. The preference selects whether image is
+			// the primary modality or a bounded fallback; pixels stay out of JSON.
+			imagePolicyAllows := observationPolicy.Mode != "accessibility-only" && observationPolicy.Mode != "text-only"
+			imageRequired := imagePolicyAllows && (observationPreference == internalflows.ObservationImageFirst || observationPreference == internalflows.ObservationImageOnly || observationPolicy.Mode == "image-only")
+			semanticTargetsUnavailable := planner != nil && worldModel.Semantics != nil && !internalflows.HasExecutableSemanticOptions(worldModel)
+			semanticImageFallbackAllowed := imagePolicyAllows && observationPolicy.Mode != "image-only" && observationPreference != internalflows.ObservationSemanticOnly && (observationPolicy.Mode == "accessibility-first" || observationPreference == internalflows.ObservationSemanticFirst)
+			imageFallback := semanticImageFallbackAllowed && (worldModel.Semantics == nil || worldModel.Semantics.Truncated || semanticTargetsUnavailable)
+			canObserveImage := planner != nil && declaration.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable && state.ScreenState == "on" && state.LockState == "unlocked"
+			visualObservationAttempted := false
+			capturePlannerFrame := func(fallback bool, fallbackReason string) {
+				if !canObserveImage || visualObservationAttempted || worldModel.FrameAvailable {
+					return
+				}
+				visualObservationAttempted = true
+				stageMetrics.VisualObservationCalls++
+				if observer, ok := adapter.(strategy.Observer); ok {
+					frameStarted := time.Now()
+					var frame strategy.Frame
+					frameErr := authorizeAgentRunOperation(agentCtx)
+					if frameErr == nil {
+						frame, frameErr = observer.Observe(agentCtx)
+					}
+					frameDuration := time.Since(frameStarted)
+					stageMetrics.ObservationMS += frameDuration.Milliseconds()
+					if frameErr == nil && len(frame.Bytes) > 0 && len(frame.Bytes) <= 16*1024*1024 && frame.Width > 0 && frame.Height > 0 && strings.HasPrefix(strings.ToLower(frame.MediaType), "image/") {
+						prepared, prepareErr := internalflows.PrepareFrame(frame.Bytes, frame.MediaType, 1024)
+						if prepareErr == nil && prepared.OriginalWidth == frame.Width && prepared.OriginalHeight == frame.Height && len(prepared.Bytes) <= 4*1024*1024 {
+							worldModel.FrameAvailable = true
+							worldModel.FrameMediaType = prepared.MediaType
+							worldModel.FrameWidth = prepared.Width
+							worldModel.FrameHeight = prepared.Height
+							worldModel.FrameBytes = prepared.Bytes
+							frameDigest := sha256.Sum256(prepared.Bytes)
+							worldModel.FrameDigest = hex.EncodeToString(frameDigest[:])
+							stageMetrics.SelectedObservationModalities = appendUniqueObservation(stageMetrics.SelectedObservationModalities, "image")
+							if fallback {
+								stageMetrics.SelectedObservationModalities = appendUniqueObservation(stageMetrics.SelectedObservationModalities, "semantic+image")
+								stageMetrics.ObservationFallbackReasons = appendUniqueObservation(stageMetrics.ObservationFallbackReasons, fallbackReason)
+							}
+						}
+					}
+				}
+				if !worldModel.FrameAvailable {
+					appendChapter(fmt.Sprintf("world-model-frame-%d", iteration), "degraded", "visual observation unavailable or outside the bounded planner frame limits")
+				}
+			}
+			if imageRequired || imageFallback {
+				reason := "semantic observation was unavailable or truncated"
+				if semanticTargetsUnavailable {
+					reason = "semantic snapshot has no uniquely addressable control or bounded navigation choice"
+				}
+				capturePlannerFrame(imageFallback, reason)
+			}
+			if observationPolicy.Mode != "image-only" && observationPolicy.Mode != "text-only" && observationPreference == internalflows.ObservationImageFirst && !worldModel.FrameAvailable && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable && (planner != nil || semanticOptions != nil || needDirectSemanticLabels) {
+				stageMetrics.ObservationFallbackReasons = appendUniqueObservation(stageMetrics.ObservationFallbackReasons, "preferred image observation was unavailable; using semantic observation")
+				semanticStarted := time.Now()
+				leaseToken := ""
+				if session, attached := agentExecutionSession(agentCtx); attached {
+					leaseToken = session.LeaseToken
+				}
+				snapshot, observeErr := s.ObserveSemantics(agentCtx, deviceID, actor, leaseToken, declaration.Transport)
+				if observeErr == nil {
+					worldModel.Semantics = &snapshot
+					stageMetrics.SelectedObservationModalities = appendUniqueObservation(stageMetrics.SelectedObservationModalities, "semantic")
+					observationDuration := time.Since(semanticStarted)
+					stageMetrics.ObservationMS += observationDuration.Milliseconds()
+					recordSemanticObservation(&stageMetrics, snapshot, observationDuration)
+				} else {
+					worldModel.SemanticUnavailable = "semantic fallback unavailable"
+				}
+			}
+			if !directRouteApplies && observationPreference == internalflows.ObservationSemanticOnly && worldModel.Semantics == nil {
+				result.Disposition = "failed"
+				appendChapter(fmt.Sprintf("observation-%d", iteration), "failed", "semantic-only observation was requested but no semantic snapshot is available")
+				break
+			}
+			if !directRouteApplies && observationPreference == internalflows.ObservationImageOnly && !worldModel.FrameAvailable {
+				result.Disposition = "failed"
+				appendChapter(fmt.Sprintf("observation-%d", iteration), "failed", "image-only observation was requested but no bounded frame is available")
+				break
+			}
+			if worldModel.Semantics != nil && !worldModel.FrameAvailable {
+				stageMetrics.SelectedObservationModalities = appendUniqueObservation(stageMetrics.SelectedObservationModalities, "semantic")
+			}
 			worldModel.History = append([]internalflows.AgentHistory(nil), history...)
-			// The planner receives typed state and semantics, not captured image
-			// bytes. Offering observe would let it repeatedly request screenshots
-			// whose contents it cannot actually inspect.
+			// The planner receives typed state, semantics, and at most one fresh
+			// frame per bounded iteration. It cannot request unbounded screenshots.
 			filtered := worldModel.StepKinds[:0]
 			for _, kind := range worldModel.StepKinds {
 				if !agentPlannerCanExecute(kind) || (planner != nil || semanticOptions != nil) && kind == "observe" {
@@ -314,7 +469,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				filtered = append(filtered, kind)
 			}
 			worldModel.StepKinds = filtered
-			if worldModel.Semantics == nil || worldModel.Semantics.Truncated || declaration.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable {
+			if (worldModel.Semantics == nil || worldModel.Semantics.Truncated) && !worldModel.FrameAvailable {
 				filtered := worldModel.StepKinds[:0]
 				for _, kind := range worldModel.StepKinds {
 					if kind != "semantic-target" {
@@ -370,8 +525,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			}
 			// Resolve supported typed routes before navigation memory or model
 			// planning. This makes direct app/setting actions win consistently.
-			directPlan, directRoute := directAgentGoalPlanForAssertion(goal, expectForegroundPackage, allowed)
-			if !semanticDecisionUsed && (iteration == 1 || navigationMemoryDisabledForRun) && directRoute {
+			if !semanticDecisionUsed && (iteration == 1 || navigationMemoryDisabledForRun) && hasTypedDirectRoute {
 				if directPlan.StepKind == "launch" && expectForegroundPackage != "" && expectForegroundPackage != directPlan.Action {
 					planningErr = fmt.Errorf("direct package route %q conflicts with required foreground package %q", directPlan.Action, expectForegroundPackage)
 					semanticDecisionUsed = true // fail closed; don't let memory/model reinterpret a contradictory typed assertion
@@ -441,7 +595,9 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			if !semanticDecisionUsed && !forcedDPadPlan && semanticOptions != nil && worldModel.Semantics != nil && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
 				semanticOptionAttempted = true
 				stageMetrics.DecisionCalls++
-				plan, semanticOptionEvidence, semanticDecisionUsed, planningErr = semanticOptions.Choose(agentCtx, worldModel)
+				if planningErr = authorizeAgentRunOperation(agentCtx); planningErr == nil {
+					plan, semanticOptionEvidence, semanticDecisionUsed, planningErr = semanticOptions.Choose(agentCtx, worldModel)
+				}
 				if semanticOptionEvidence != nil {
 					inferenceCalls = append(inferenceCalls, *semanticOptionEvidence)
 					if semanticOptionEvidence.Role == internalflows.SemanticOptionRole {
@@ -458,6 +614,13 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					}
 				}
 			}
+			if !semanticDecisionUsed && planningErr == nil && planner != nil && semanticOptions != nil && semanticOptionEvidence != nil && semanticImageFallbackAllowed && canObserveImage && !worldModel.FrameAvailable {
+				reason := "semantic decision did not select an executable action"
+				if semanticOptionEvidence.Outcome != "" {
+					reason += ": " + semanticOptionEvidence.Outcome
+				}
+				capturePlannerFrame(true, reason)
+			}
 			if usedDirectRoute || forcedDPadPlan {
 				stageMetrics.DirectRouteSteps++
 			}
@@ -466,7 +629,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				result.Disposition = "failed"
 				break
 			}
-			if !semanticDecisionUsed && planner != nil {
+			if !semanticDecisionUsed && planner != nil && planningErr == nil {
 				plannerCalls++
 				fallbackStarted := time.Now()
 				fallbackCtx := agentCtx
@@ -483,7 +646,10 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					stageMetrics.FallbackDeadlineMS = fallbackTimeout.Milliseconds()
 				}
 				fallbackOutcome := "completed"
-				if measured, ok := planner.(internalflows.AgentPlannerWithEvidence); ok {
+				planningErr = authorizeAgentRunOperation(agentCtx)
+				if planningErr != nil {
+					fallbackOutcome = "refused"
+				} else if measured, ok := planner.(internalflows.AgentPlannerWithEvidence); ok {
 					var evidence *internalflows.AgentInferenceEvidence
 					plan, evidence, planningErr = measured.PlanWithEvidence(fallbackCtx, worldModel)
 					if evidence != nil {
@@ -560,8 +726,14 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					appendChapter(fmt.Sprintf("planning-%d", iteration), "passed", "repeated semantic action skipped because the observed snapshot did not change")
 					continue
 				}
-				if err := validateAgentSemanticTarget(worldModel.Semantics, plan.Action); err != nil {
-					appendChapter(fmt.Sprintf("planning-%d", iteration), "failed", err.Error()+"; no actuation executed")
+				var targetErr error
+				if worldModel.Semantics != nil && !worldModel.Semantics.Truncated {
+					targetErr = validateAgentSemanticTarget(worldModel.Semantics, plan.Action)
+				} else if !worldModel.FrameAvailable || strings.TrimSpace(plan.Action) == "" {
+					targetErr = fmt.Errorf("semantic target requires complete semantics or a fresh visual frame")
+				}
+				if targetErr != nil {
+					appendChapter(fmt.Sprintf("planning-%d", iteration), "failed", targetErr.Error()+"; no actuation executed")
 					result.Disposition = "failed"
 					break
 				}
@@ -613,7 +785,15 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				break
 			}
 			if plan.StepKind == "semantic-target" {
-				if policyErr := semanticTargetPolicyViolation(policy, worldModel.Semantics, plan.Action, confirmed); policyErr != nil {
+				var policyErr error
+				if worldModel.Semantics != nil && !worldModel.Semantics.Truncated {
+					policyErr = semanticTargetPolicyViolation(policy, worldModel.Semantics, plan.Action, confirmed)
+				} else if worldModel.FrameAvailable {
+					policyErr = internalflows.AgentPolicyViolation(policy, plan, confirmed)
+				} else {
+					policyErr = fmt.Errorf("semantic or visual target evidence is unavailable")
+				}
+				if policyErr != nil {
 					disposition := "failed"
 					if strings.Contains(policyErr.Error(), "confirmation required") {
 						disposition = "confirmation_required"
@@ -655,7 +835,13 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			}
 			history = append(history, entry)
 			if plan.StepKind == "observe" {
-				_, observeErr := s.Run(agentCtx, Flow{ID: uuid.NewString(), Name: "agent-observe", Steps: []Step{{ID: "observe", Kind: "observe", TimeoutMS: 5000}}}, deviceID, actor)
+				observeFlow := Flow{ID: uuid.NewString(), Name: "agent-observe", Steps: []Step{{ID: "observe", Kind: "observe", TimeoutMS: 5000}}}
+				var observeErr error
+				if session, attached := agentExecutionSession(agentCtx); attached {
+					_, observeErr = s.RunWithLease(agentCtx, observeFlow, deviceID, actor, session.LeaseToken)
+				} else {
+					_, observeErr = s.Run(agentCtx, observeFlow, deviceID, actor)
+				}
 				if observeErr != nil {
 					appendChapter(fmt.Sprintf("iteration-%d", iteration), "failed", fmt.Sprintf("proposed=%s verdict=accepted observation=%v", plan.StepKind, observeErr))
 					result.Disposition = "failed"
@@ -683,7 +869,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				}
 				continue
 			}
-			lease, leaseErr := s.AcquireContext(agentCtx, deviceID, actor, 2*time.Minute)
+			lease, releaseLease, leaseErr := s.agentIterationLease(agentCtx, deviceID, actor)
 			if leaseErr != nil {
 				appendChapter(fmt.Sprintf("iteration-%d", iteration), "failed", fmt.Sprintf("proposed=%s verdict=accepted lease=%v", plan.StepKind, leaseErr))
 				result.Disposition = "failed"
@@ -785,7 +971,8 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				}
 			}
 			var observedAfter *strategy.SemanticSnapshot
-			if iterationErr == nil && worldModel.Semantics != nil && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
+			needsSemanticReadback := worldModel.Semantics != nil || expectSelected != "" || strings.EqualFold(strings.TrimSpace(goal), "open_wifi_settings")
+			if iterationErr == nil && needsSemanticReadback && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
 				semanticObserveStarted := time.Now()
 				postSnapshot, observeErr := s.ObserveSemanticsFresh(agentCtx, deviceID, actor, lease.LeaseToken, declaration.Transport)
 				if observeErr == nil {
@@ -912,7 +1099,9 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					}
 				}
 			}
-			_, _ = s.ReleaseContext(agentCtx, lease.ID)
+			if releaseLease {
+				_, _ = s.ReleaseContext(agentCtx, lease.ID)
+			}
 			if iterationErr != nil {
 				result.Disposition = "failed"
 				break
@@ -957,7 +1146,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 		agentState = "planned"
 	}
 	completedAt := time.Now().UTC()
-	agent := AgentRun{ID: uuid.NewString(), Goal: goal, DeviceID: deviceID, Actor: actor, State: agentState, Skill: "prompt-manager/device-control", Result: result, CreatedAt: startedAt, CompletedAt: completedAt, DurationMS: completedAt.Sub(startedAt).Milliseconds(), PlannerCalls: plannerCalls, ActionAttempts: actionAttempts, ActionCompletions: actionCompletions, InferenceCalls: inferenceCalls, DryRun: dryRun, GoalVerified: goalVerified, ExpectedSelectedControl: expectSelected, ExpectedForegroundPackage: expectForegroundPackage, ExpectedScreenState: expectScreenState, PlanningRole: internalflows.AgentPlanRole, PlanningMode: mode, StageMetrics: stageMetrics, PromptHash: promptHash, PolicyHash: policyHash, PlanHashes: append([]string(nil), planHashes...), PlannedSteps: plannedSteps, ProposedStep: proposedStep}
+	agent := AgentRun{ID: uuid.NewString(), Goal: goal, DeviceID: deviceID, Actor: actor, State: agentState, Skill: "prompt-manager/device-control", Result: result, CreatedAt: startedAt, CompletedAt: completedAt, DurationMS: completedAt.Sub(startedAt).Milliseconds(), PlannerCalls: plannerCalls, ActionAttempts: actionAttempts, ActionCompletions: actionCompletions, InferenceCalls: append([]internalflows.AgentInferenceEvidence{}, inferenceCalls...), InferenceSource: internalflows.InferenceSourceFromContext(ctx), DryRun: dryRun, GoalVerified: goalVerified, ExpectedSelectedControl: expectSelected, ExpectedForegroundPackage: expectForegroundPackage, ExpectedScreenState: expectScreenState, PlanningRole: internalflows.AgentPlanRole, PlanningMode: mode, StageMetrics: stageMetrics, PromptHash: promptHash, PolicyHash: policyHash, PlanHashes: append([]string(nil), planHashes...), PlannedSteps: plannedSteps, ProposedStep: proposedStep}
 	if calibrationRequested {
 		written, captureErr := writeSemanticCalibrationCaptures(calibrationDirectory, calibrationMetadata, agent.ID, expectSelected, terminalObserved, inferenceCalls)
 		agent.SemanticCalibrationRecordsWritten = written
@@ -1294,8 +1483,9 @@ func navigationActionForPlan(plan internalflows.AgentPlan) (action, target strin
 }
 
 // agentPlannerCanExecute keeps the advertised action contract aligned with
-// the owner paths that StartAgent can actually execute. Visual gestures are
-// omitted because the planner receives no screenshot pixels or coordinates.
+// the owner paths that StartAgent can actually execute. Models never provide
+// raw pointer coordinates; visible targets go through the semantic/vision
+// resolver owned by the flow executor.
 func agentPlannerCanExecute(stepKind string) bool {
 	if isAgentAppLifecycleStep(stepKind) || stepKind == "semantic-target" || stepKind == "key" || stepKind == "observe" {
 		return true
@@ -1559,7 +1749,7 @@ func capabilityForAgentStep(stepKind string) string {
 	case stepKind == "observe":
 		return strategy.CapScreenshot
 	case stepKind == "semantic-target":
-		return strategy.CapSemanticTree
+		return ""
 	default:
 		return ""
 	}

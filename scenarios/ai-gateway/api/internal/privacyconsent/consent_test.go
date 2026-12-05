@@ -48,6 +48,26 @@ func TestGrantIsScopedExpiringAndRevocable(t *testing.T) {
 	require.ErrorIs(t, store.Verify(ctx, receipt, "vrooli-credits"), ErrInvalidGrant)
 }
 
+func TestGrantReferenceIsScopedExpiringAndRevocable(t *testing.T) {
+	store, _, now := newConsentFixture(t)
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "verified-user-ref", Verified: true})
+	otherUser := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "different-user", Verified: true})
+	_, grant, err := store.Grant(ctx, "verified-user-ref", "own-key", time.Hour)
+	require.NoError(t, err)
+	reference := "privacy-consent:" + grant.ID
+	require.NoError(t, store.Verify(ctx, reference, "own-key"))
+	require.ErrorIs(t, store.Verify(otherUser, reference, "own-key"), ErrInvalidGrant)
+	require.ErrorIs(t, store.Verify(ctx, reference, "vrooli-credits"), ErrInvalidGrant)
+	require.NoError(t, store.Revoke(ctx, "verified-user-ref", grant.ID))
+	require.ErrorIs(t, store.Verify(ctx, reference, "own-key"), ErrInvalidGrant)
+
+	_, expiring, err := store.Grant(ctx, "verified-user-ref", "own-key", time.Minute)
+	require.NoError(t, err)
+	*now = now.Add(time.Minute)
+	require.ErrorIs(t, store.Verify(ctx, "privacy-consent:"+expiring.ID, "own-key"), ErrInvalidGrant)
+	require.ErrorIs(t, store.Verify(ctx, "privacy-consent:missing", "own-key"), ErrInvalidGrant)
+}
+
 func TestGrantRejectsInvalidSubjectSourceAndLifetime(t *testing.T) {
 	store, _, _ := newConsentFixture(t)
 	for _, tc := range []struct {

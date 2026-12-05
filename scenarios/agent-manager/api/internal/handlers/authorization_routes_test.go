@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
+
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration"
 	"github.com/google/uuid"
@@ -280,6 +282,11 @@ func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 		path       string
 		wantStatus int
 	}{
+		{name: "conformance DescribeProvider", path: validationconnect.ScenarioValidationServiceDescribeProviderProcedure, wantStatus: http.StatusNoContent},
+		{name: "conformance ValidateScenario", path: validationconnect.ScenarioValidationServiceValidateScenarioProcedure, wantStatus: http.StatusNoContent},
+		{name: "conformance ValidateTarget", path: validationconnect.ScenarioValidationServiceValidateTargetProcedure, wantStatus: http.StatusNoContent},
+		{name: "conformance PreviewFix", path: validationconnect.ScenarioValidationServicePreviewFixProcedure, wantStatus: http.StatusForbidden},
+		{name: "conformance ApplyFix", path: validationconnect.ScenarioValidationServiceApplyFixProcedure, wantStatus: http.StatusForbidden},
 		{name: "role policy explain Connect", path: apiconnect.AgentManagerServiceExplainRolePolicyProcedure, wantStatus: http.StatusNoContent},
 		{name: "role policy validate Connect", path: apiconnect.AgentManagerServiceValidateRolePolicyCatalogProcedure, wantStatus: http.StatusNoContent},
 		{name: "permission policy validate Connect", path: apiconnect.AgentManagerServiceValidatePermissionPolicyCatalogProcedure, wantStatus: http.StatusNoContent},

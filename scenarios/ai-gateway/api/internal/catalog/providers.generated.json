@@ -8293,7 +8293,8 @@
         },
         "retention": {
           "pinned": [],
-          "rationale": "Disk eviction keeps every role's primary model plus any model listed in pinned. Fallbacks and models no role names are eligible for storage-manager's fenced eviction once idle; resource-ollama models reacquire brings one back."
+          "cold_after": "24h",
+          "rationale": "Disk eviction keeps every role's primary model while it has been used or pulled within cold_after, and keeps any model listed in pinned forever. Once a role primary is cold for longer than cold_after it becomes eligible for storage-manager's pressure ramp and is re-pulled on demand. Fallbacks and models no role names are eligible once idle; resource-ollama models reacquire brings one back."
         },
         "residency": {
           "resident_roles": [
@@ -13138,6 +13139,36 @@
             "provider": "lpbs",
             "resource_role": "extract.structured",
             "reason": "Subscription-backed structured planning fallback when local and operator BYOK routes are unavailable."
+          }
+        ]
+      },
+      "device-control.visual-plan": {
+        "description": "Multimodal device-control planning over a bounded world model and one owner-captured screenshot. Local-only callers keep personal screen data on the host; remote candidates require an explicitly authorized privacy and billing route.",
+        "timeout_ms": 90000,
+        "sampling": {
+          "temperature": 0.0,
+          "overridable": false
+        },
+        "candidates": [
+          {
+            "provider": "ollama",
+            "resource_role": "vision.default",
+            "reason": "Local visual planning for confidential device frames; remote use requires an explicitly authorized profile."
+          },
+          {
+            "provider": "openrouter",
+            "resource_role": "vision.default",
+            "reason": "BYOK visual planning when the authenticated caller explicitly authorizes remote screen data."
+          },
+          {
+            "provider": "orcarouter",
+            "resource_role": "vision.default",
+            "reason": "OrcaRouter visual planning when the authenticated caller explicitly authorizes remote screen data."
+          },
+          {
+            "provider": "lpbs",
+            "resource_role": "vision.default",
+            "reason": "Subscription-backed visual planning when the authenticated caller explicitly authorizes remote screen data."
           }
         ]
       },
