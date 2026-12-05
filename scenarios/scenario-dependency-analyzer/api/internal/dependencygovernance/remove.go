@@ -60,14 +60,26 @@ type lockChangeOutcome struct {
 // it shares the install's disk admission and rollback.
 func (h *connectHandler) RemoveDependency(ctx context.Context, req *connect.Request[governancev1.RemoveDependencyRequest]) (*connect.Response[governancev1.RemoveDependencyResponse], error) {
 	msg := req.Msg
-	resolution, err := installgateway.ResolveRemoval(h.repoRoot(), msg.GetScenario(), msg.GetSurface(), msg.GetEcosystem(), msg.GetPackageNames())
+	resolve := installgateway.ResolveRemoval
+	if msg.GetPeerOnly() {
+		resolve = installgateway.ResolvePeerRemoval
+	}
+	resolution, err := resolve(h.repoRoot(), msg.GetScenario(), msg.GetSurface(), msg.GetEcosystem(), msg.GetPackageNames())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	out := h.runLockChange(ctx, lockChange{
+	change := lockChange{
 		noun: "removal", verb: "remove", okVerdict: "removable", blockedVerdict: "removal_blocked", failedVerdict: "removal_failed",
 		doneText: "Removed %s from %s via %s",
-	}, msg.GetScenario(), msg.GetSurface(), msg.GetApply(), resolution)
+	}
+	if msg.GetPeerOnly() {
+		change.noun = "peer dependency removal"
+		change.doneText = "Removed peer declarations for %s from %s via %s"
+	}
+	out := h.runLockChange(ctx, change, msg.GetScenario(), msg.GetSurface(), msg.GetApply(), resolution)
+	if msg.GetPeerOnly() {
+		out.Notes = append(out.Notes, "Peer declarations only: "+resolution.PackageName)
+	}
 	return connect.NewResponse(&governancev1.RemoveDependencyResponse{
 		Removed: out.Done, DryRun: out.DryRun, SourceUpdated: out.SourceUpdated, Blocked: out.Blocked,
 		Verdict: out.Verdict, Command: out.Command, PackageManager: out.PackageManager, ManifestPath: out.ManifestPath,

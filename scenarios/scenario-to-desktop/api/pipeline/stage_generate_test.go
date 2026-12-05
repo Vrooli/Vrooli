@@ -10,6 +10,28 @@ import (
 	"scenario-to-desktop-api/generation"
 )
 
+type wrapperConfigAnalyzer struct{ generation.ScenarioAnalyzer }
+
+func (wrapperConfigAnalyzer) CreateDesktopConfigFromMetadata(*generation.ScenarioMetadata, string) (*generation.DesktopConfig, error) {
+	return &generation.DesktopConfig{}, nil
+}
+
+func TestGenerateStageUsesExplicitUnsignedConfigWhenSigningWasNotSelected(t *testing.T) {
+	stage := NewGenerateStage(WithScenarioAnalyzer(wrapperConfigAnalyzer{}))
+	for _, sign := range []bool{false, true} {
+		config, err := stage.buildDesktopConfig(&StageInput{Config: &PipelineConfig{Sign: boolPtr(sign)}}, &generation.ScenarioMetadata{}, &StageResult{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sign && (config.CodeSigning == nil || config.CodeSigning.Enabled) {
+			t.Fatal("private pipeline must opt out of automatic shared-publisher key resolution")
+		}
+		if sign && config.CodeSigning != nil {
+			t.Fatal("signing pipeline should defer to the existing scenario signing configuration")
+		}
+	}
+}
+
 // trackingBuildStore tracks Get/Update calls for test verification.
 type trackingBuildStore struct {
 	mu          sync.RWMutex

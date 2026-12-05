@@ -84,6 +84,9 @@ func TestAttributor_ExplicitHostCgroupsNameDesktopAndAgentOwners(t *testing.T) {
 		{PID: 263, PPID: 1, Comm: "dbus-daemon", CgroupPath: "/system.slice/dbus.service"},
 		{PID: 264, PPID: 1, Comm: "resource-ollama", CgroupPath: "/user.slice/user-1000.slice/user@1000.service/vrooli.slice/vrooli-services.slice/vrooli-service-resource-ollama-companion-capacity-sync-cd196e9afe7832b9.scope"},
 		{PID: 265, PPID: 1, Comm: "worker", CgroupPath: "/user.slice/user-1000.slice/user@1000.service"},
+		{PID: 266, PPID: 1, Comm: "systemd", Cmdline: "/usr/lib/systemd/systemd --user", CgroupPath: "/user.slice/user-1000.slice/user@1000.service/init.scope"},
+		{PID: 267, PPID: 2, Comm: "kswapd0", CgroupPath: "/"},
+		{PID: 268, PPID: 2, Comm: "worker", Cmdline: "/usr/bin/worker", CgroupPath: "/"},
 	}
 
 	a.Attribute(context.Background(), samples)
@@ -93,6 +96,9 @@ func TestAttributor_ExplicitHostCgroupsNameDesktopAndAgentOwners(t *testing.T) {
 		"agent-scope:vrooli-agent-codex-abc123",
 		"systemd-unit:system.slice/dbus.service",
 		"vrooli-service:resource-ollama-companion-capacity-sync",
+		OwnerUnknown,
+		"systemd-unit:user-1000.slice/user@1000.service",
+		"host-kernel",
 		OwnerUnknown,
 	}
 	for i := range samples {

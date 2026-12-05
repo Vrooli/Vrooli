@@ -82,6 +82,21 @@ func hostIdentityOwner(sample ProcessSample) string {
 	if strings.HasPrefix(last, "session-") && strings.HasSuffix(last, ".scope") {
 		return "systemd-session:" + strings.TrimSuffix(last, ".scope")
 	}
+	if last == "init.scope" {
+		for i := len(parts) - 2; i >= 0; i-- {
+			if !strings.HasSuffix(parts[i], ".service") {
+				continue
+			}
+			slice := "systemd"
+			for j := i - 1; j >= 0; j-- {
+				if strings.HasSuffix(parts[j], ".slice") {
+					slice = parts[j]
+					break
+				}
+			}
+			return "systemd-unit:" + slice + "/" + parts[i]
+		}
+	}
 	return ""
 }
 

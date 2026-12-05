@@ -247,6 +247,32 @@ function displayKeywordSourceStatus(result) {
 
     const evidence = document.getElementById('keyword-evidence');
     evidence.replaceChildren();
+    const metrics = document.getElementById('keyword-metrics');
+    metrics.replaceChildren();
+    for (const item of result.keyword_metrics || []) {
+        const card = document.createElement('article');
+        card.className = 'keyword-evidence-item';
+        const heading = document.createElement('strong');
+        heading.textContent = `${item.keyword || 'Keyword'} · ${item.name || 'metric'}`;
+        const details = document.createElement('p');
+        const value = Number.isFinite(item.value) ? `${item.value}${item.unit ? ` ${item.unit}` : ''}` : 'Missing';
+        const scope = [item.location, item.language, item.period_start && item.period_end ? `${item.period_start}–${item.period_end}` : null].filter(Boolean).join(' · ');
+        const seed = item.seed_keyword && item.seed_keyword !== item.keyword ? `idea for ${item.seed_keyword}` : null;
+        details.textContent = `${value}${seed ? ` · ${seed}` : ''} · ${item.provider || 'provider unknown'}${scope ? ` · ${scope}` : ''} · observed ${item.observed_at || 'date unknown'} · cost ${Number.isFinite(item.provider_cost_usd) ? `$${item.provider_cost_usd.toFixed(2)} USD` : 'unreported'}${item.cost_note ? ` · ${item.cost_note}` : ''}`;
+        const source = document.createElement('a');
+        try {
+            const parsed = new URL(item.source_url);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                source.href = parsed.href;
+                source.target = '_blank';
+                source.rel = 'noopener noreferrer';
+                source.textContent = 'Provider documentation';
+            }
+        } catch (_) { /* display provenance without creating an unsafe link */ }
+        card.append(heading, details);
+        if (source.href) card.append(source);
+        metrics.appendChild(card);
+    }
     for (const item of result.evidence || []) {
         let url;
         try { url = new URL(item.url); } catch (_) { continue; }

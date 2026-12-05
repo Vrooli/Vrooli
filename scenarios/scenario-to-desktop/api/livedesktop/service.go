@@ -120,6 +120,16 @@ func (s *Service) WithArtifactStagingRoot(root string) {
 
 // StartSession creates a new live desktop session with remote access.
 func (s *Service) StartSession(ctx context.Context, cfg SessionConfig) (*Session, error) {
+	return s.startSession(ctx, cfg, false)
+}
+
+// StartPrivateSession creates a local validation display without a remote
+// access bridge. Its X11 authority is owned by the display lifecycle.
+func (s *Service) StartPrivateSession(ctx context.Context, cfg SessionConfig) (*Session, error) {
+	return s.startSession(ctx, cfg, true)
+}
+
+func (s *Service) startSession(ctx context.Context, cfg SessionConfig, private bool) (*Session, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("starting desktop session: %w", err)
 	}
@@ -139,6 +149,16 @@ func (s *Service) StartSession(ctx context.Context, cfg SessionConfig) (*Session
 	if requestedPlatform != backendBase {
 		return nil, fmt.Errorf("unsupported platform: %q (only %q is currently available)", requestedPlatform, backendBase)
 	}
+	createDisplay := s.backend.CreateDisplay
+	if private {
+		backend, ok := s.backend.(interface {
+			CreatePrivateDisplay(width, height int) (PlatformDisplay, error)
+		})
+		if !ok {
+			return nil, fmt.Errorf("platform %q does not support a private desktop display", requestedPlatform)
+		}
+		createDisplay = backend.CreatePrivateDisplay
+	}
 
 	session := &Session{
 		ID:            uuid.New().String(),
@@ -157,7 +177,7 @@ func (s *Service) StartSession(ctx context.Context, cfg SessionConfig) (*Session
 	}
 
 	// Create display via platform backend
-	display, err := s.backend.CreateDisplay(cfg.Width, cfg.Height)
+	display, err := createDisplay(cfg.Width, cfg.Height)
 	if err != nil {
 		session.SetError(fmt.Sprintf("display creation failed: %v", err))
 		_ = s.store.Update(session)
@@ -165,20 +185,23 @@ func (s *Service) StartSession(ctx context.Context, cfg SessionConfig) (*Session
 	}
 	session.Display = display
 
-	// Start remote access via platform backend
-	info, handle, err := s.backend.StartRemoteAccess(display)
-	if err != nil {
-		display.Stop()
-		session.SetError(fmt.Sprintf("remote access start failed: %v", err))
-		_ = s.store.Update(session)
-		return session, fmt.Errorf("starting remote access: %w", err)
+	if !private {
+		info, handle, err := s.backend.StartRemoteAccess(display)
+		if err != nil {
+			display.Stop()
+			session.SetError(fmt.Sprintf("remote access start failed: %v", err))
+			_ = s.store.Update(session)
+			return session, fmt.Errorf("starting remote access: %w", err)
+		}
+		session.RemoteAccess = handle
+		session.RemoteInfo = info
+		session.VNCPort = info.Port
+		session.WSPort = info.WSPort
 	}
-	session.RemoteAccess = handle
-	session.RemoteInfo = info
-	session.VNCPort = info.Port
-	session.WSPort = info.WSPort
 	if err := ctx.Err(); err != nil {
-		s.backend.StopRemoteAccess(handle)
+		if session.RemoteAccess != nil {
+			s.backend.StopRemoteAccess(session.RemoteAccess)
+		}
 		display.Stop()
 		session.SetError("session creation cancelled")
 		_ = s.store.Update(session)
@@ -192,8 +215,8 @@ func (s *Service) StartSession(ctx context.Context, cfg SessionConfig) (*Session
 		"session_id", session.ID,
 		"display", display.DisplayID(),
 		"platform", s.backend.PlatformID(),
-		"vnc_port", info.Port,
-		"ws_port", info.WSPort,
+		"vnc_port", session.VNCPort,
+		"ws_port", session.WSPort,
 	)
 
 	return session, nil
@@ -383,6 +406,9 @@ func (s *Service) LaunchElectronValidation(ctx context.Context, sessionID, appPa
 	s.killAppProcess(session)
 	environment := make(map[string]string)
 	environment["DISPLAY"] = session.Display.DisplayID()
+	if authority := displayX11Authority(session.Display); authority != "" {
+		environment["XAUTHORITY"] = authority
+	}
 	// The bundled app owns its renderer and local service process, while the
 	// provider-owned routed lease is installed on the selected scenario API.
 	// Give the generated Electron main process the target-owned endpoint so its

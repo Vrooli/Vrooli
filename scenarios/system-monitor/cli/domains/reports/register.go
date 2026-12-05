@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	reportspb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/reports"
@@ -34,7 +35,9 @@ type handlers struct {
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	// Weekly reports read the full retained process timeline and may take
+	// longer than the scenario's default request timeout on a busy host.
+	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 5*time.Minute)
 	return &handlers{
 		client: reportsconnect.NewReportsServiceClient(httpClient, baseURL),
 	}

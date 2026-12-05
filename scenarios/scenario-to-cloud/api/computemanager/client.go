@@ -5,6 +5,8 @@ package computemanager
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"strings"
@@ -189,11 +191,20 @@ func (c *Client) DestroyInstance(ctx context.Context, id string) (InstanceRefere
 	if err != nil {
 		return InstanceReference{}, err
 	}
-	response, err := service.DestroyInstance(ctx, connect.NewRequest(&instancev1.DestroyInstanceRequest{Id: id}))
+	response, err := service.DestroyInstance(ctx, connect.NewRequest(&instancev1.DestroyInstanceRequest{
+		Id: id, IdempotencyKey: releaseIdempotencyKey(id),
+	}))
 	if err != nil {
 		return InstanceReference{}, fmt.Errorf("destroy compute-manager instance %q: %w", id, err)
 	}
 	return referenceFromProto(response.Msg.GetInstance())
+}
+
+// releaseIdempotencyKey makes a repeated QEMU cleanup call converge on the
+// same durable Compute Manager release operation, including after a lost reply.
+func releaseIdempotencyKey(instanceID string) string {
+	digest := sha256.Sum256([]byte("scenario-to-cloud/qemu-release:" + instanceID))
+	return "s2c-qemu-release:" + hex.EncodeToString(digest[:])
 }
 
 func referenceFromProto(item *instancev1.Instance) (InstanceReference, error) {

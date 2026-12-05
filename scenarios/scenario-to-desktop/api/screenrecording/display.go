@@ -35,6 +35,8 @@ type ManagedDisplay struct {
 	Titlebar      bool
 	xvfbCmd       *exec.Cmd
 	wmProcess     *os.Process
+	privateDir    string
+	authorityFile string
 	mu            sync.Mutex
 	stopped       bool
 }
@@ -52,10 +54,22 @@ func (d *ManagedDisplay) Stop() {
 		_, _ = d.wmProcess.Wait()
 	}
 	if d.xvfbCmd != nil && d.xvfbCmd.Process != nil {
-		_ = d.xvfbCmd.Process.Kill()
-		_ = d.xvfbCmd.Wait()
+		if d.privateDir != "" {
+			stopPrivateXvfb(d.xvfbCmd)
+		} else {
+			_ = d.xvfbCmd.Process.Kill()
+			_ = d.xvfbCmd.Wait()
+		}
+	}
+	if d.privateDir != "" {
+		if err := os.RemoveAll(d.privateDir); err != nil {
+			slog.Warn("failed to remove private display files", "display", d.DisplayID, "error", err)
+		}
 	}
 }
+
+// X11AuthorityFile returns the session-owned X11 authority for a private display.
+func (d *ManagedDisplay) X11AuthorityFile() string { return d.authorityFile }
 
 // IsRunning reports whether the display has not been stopped.
 func (d *ManagedDisplay) IsRunning() bool {
@@ -82,9 +96,13 @@ type WindowManagerMetadata struct {
 // that simply reports the system display.
 func NewDisplayManager() DisplayManager {
 	if runtime.GOOS == "linux" {
-		return &XvfbDisplayManager{colorDepth: 24}
+		return NewXvfbDisplayManager()
 	}
 	return &systemDisplayManager{}
+}
+
+func NewXvfbDisplayManager() *XvfbDisplayManager {
+	return &XvfbDisplayManager{colorDepth: 24}
 }
 
 // findAvailableDisplay probes display numbers starting at 99 to find one
@@ -111,54 +129,49 @@ func (m *XvfbDisplayManager) CreateManagedDisplay(width, height int) (*ManagedDi
 	if err != nil {
 		return nil, err
 	}
-	resolution := fmt.Sprintf("%dx%dx%d", width, height, m.colorDepth)
-
-	cmd := exec.Command("Xvfb", display, "-screen", "0", resolution,
-		"+extension", "GLX", "+render", "-noreset")
+	md := &ManagedDisplay{DisplayID: display, Width: width, Height: height}
+	cmd := m.xvfbCommand(width, height, display)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("failed to start Xvfb on %s: %w", display, err)
 	}
-
-	// Wait for display to become available (up to 5s).
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	for {
-		select {
-		case <-ctx.Done():
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
-			}
-			return nil, fmt.Errorf("Xvfb did not become ready on %s within 5s", display)
-		default:
-			check := exec.Command("xdpyinfo", "-display", display)
-			if err := check.Run(); err == nil {
-				goto displayReady
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
+	md.xvfbCmd = cmd
+	if err := md.awaitReady(); err != nil {
+		md.Stop()
+		return nil, err
 	}
-
-displayReady:
-	wmProcess, wmName, titlebar := startWindowManagerWithMetadata(display)
-	setDesktopBackground(display)
 	m.mu.Lock()
 	if m.metadata == nil {
 		m.metadata = make(map[string]WindowManagerMetadata)
 	}
-	m.metadata[display] = WindowManagerMetadata{Name: wmName, Titlebar: titlebar}
+	m.metadata[display] = WindowManagerMetadata{Name: md.WindowManager, Titlebar: md.Titlebar}
 	m.mu.Unlock()
+	return md, nil
+}
 
-	return &ManagedDisplay{
-		DisplayID:     display,
-		Width:         width,
-		Height:        height,
-		xvfbCmd:       cmd,
-		wmProcess:     wmProcess,
-		WindowManager: wmName,
-		Titlebar:      titlebar,
-	}, nil
+func (m *XvfbDisplayManager) xvfbCommand(width, height int, args ...string) *exec.Cmd {
+	resolution := fmt.Sprintf("%dx%dx%d", width, height, m.colorDepth)
+	args = append(args, "-screen", "0", resolution, "+extension", "GLX", "+render", "-noreset")
+	return exec.Command("Xvfb", args...)
+}
+
+func (d *ManagedDisplay) awaitReady() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	environment := []string{"DISPLAY=" + d.DisplayID}
+	if d.authorityFile != "" {
+		environment = append(environment, "XAUTHORITY="+d.authorityFile)
+	}
+	for ctx.Err() == nil {
+		check := exec.CommandContext(ctx, "xdpyinfo", "-display", d.DisplayID)
+		check.Env = append(os.Environ(), environment...)
+		if err := check.Run(); err == nil {
+			d.wmProcess, d.WindowManager, d.Titlebar = startWindowManagerWithMetadata(d.DisplayID, d.privateDir, environment)
+			setDesktopBackground(d.DisplayID, environment...)
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return fmt.Errorf("Xvfb did not become ready on %s within 5s", d.DisplayID)
 }
 
 // WindowManagerInfo returns the recorded WM name and titlebar capability for a
@@ -194,13 +207,15 @@ var wmCandidates = []struct {
 // the given display. Returns the process handle (for cleanup) or nil if
 // no suitable WM was found.
 func startWindowManager(display string) *os.Process {
-	proc, _, _ := startWindowManagerWithMetadata(display)
+	proc, _, _ := startWindowManagerWithMetadata(display, "", []string{"DISPLAY=" + display})
 	return proc
 }
 
-func startWindowManagerWithMetadata(display string) (*os.Process, string, bool) {
-	displayEnv := fmt.Sprintf("DISPLAY=%s", display)
-
+func startWindowManagerWithMetadata(display, privateDir string, environment []string) (*os.Process, string, bool) {
+	configDir := privateDir
+	if configDir == "" {
+		configDir = os.TempDir()
+	}
 	for _, wm := range wmCandidates {
 		wmPath, err := exec.LookPath(wm.name)
 		if err != nil {
@@ -208,10 +223,10 @@ func startWindowManagerWithMetadata(display string) (*os.Process, string, bool) 
 		}
 		args := append([]string(nil), wm.args...)
 		if wm.name == "openbox" {
-			configPath := filepath.Join(os.TempDir(), "vrooli-openbox-"+strings.TrimPrefix(display, ":")+".xml")
+			configPath := filepath.Join(configDir, "vrooli-openbox-"+strings.TrimPrefix(display, ":")+".xml")
 			config := recordingOpenboxConfig()
 			if writeErr := os.WriteFile(configPath, []byte(config), 0o600); writeErr == nil {
-				themeRoot := filepath.Join(os.TempDir(), "vrooli-openbox-theme-"+strings.TrimPrefix(display, ":"))
+				themeRoot := filepath.Join(configDir, "vrooli-openbox-theme-"+strings.TrimPrefix(display, ":"))
 				themeDir := filepath.Join(themeRoot, "themes", "VrooliEvidence", "openbox-3")
 				if mkdirErr := os.MkdirAll(themeDir, 0o700); mkdirErr == nil {
 					_ = os.WriteFile(filepath.Join(themeDir, "themerc"), []byte(recordingOpenboxTheme()), 0o600)
@@ -219,9 +234,10 @@ func startWindowManagerWithMetadata(display string) (*os.Process, string, bool) 
 				args = append([]string{"--config-file", configPath}, args...)
 				defer os.Remove(configPath)
 				defer os.RemoveAll(themeRoot)
-				wmEnv := envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{displayEnv, "XDG_DATA_HOME=" + themeRoot})
+				wmOverlay := append(envkit.Env(nil), environment...)
+				wmOverlay = append(wmOverlay, "XDG_DATA_HOME="+themeRoot)
 				wmCmd := exec.Command(wmPath, args...)
-				wmCmd.Env = wmEnv
+				wmCmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, wmOverlay)
 				if err := wmCmd.Start(); err != nil {
 					continue
 				}
@@ -231,7 +247,7 @@ func startWindowManagerWithMetadata(display string) (*os.Process, string, bool) 
 		}
 
 		wmCmd := exec.Command(wmPath, args...)
-		wmCmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{displayEnv})
+		wmCmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env(environment))
 		if err := wmCmd.Start(); err != nil {
 			slog.Warn("window manager failed to start",
 				"wm", wm.name, "display", display, "error", err.Error())
@@ -269,13 +285,14 @@ func recordingOpenboxTheme() string {
 // setDesktopBackground replaces the default black X11 root window with a
 // solid color so screen recordings have a pleasant background. Best-effort:
 // if xsetroot is missing or fails, the display simply stays black.
-func setDesktopBackground(display string) {
+func setDesktopBackground(display string, environment ...string) {
 	xsetPath, err := exec.LookPath("xsetroot")
 	if err != nil {
 		return
 	}
 
 	cmd := exec.Command(xsetPath, "-solid", "#1e293b", "-display", display)
+	cmd.Env = append(os.Environ(), environment...)
 	if err := cmd.Run(); err != nil {
 		slog.Warn("failed to set desktop background",
 			"display", display, "error", err.Error())

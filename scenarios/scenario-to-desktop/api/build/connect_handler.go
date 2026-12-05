@@ -55,7 +55,10 @@ func (s *ConnectService) StartScenarioBuild(ctx context.Context, req *connect.Re
 	go func() {
 		buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), DefaultBuildTimeout)
 		defer cancel()
-		s.handler.service.PerformScenarioDesktopBuild(buildCtx, buildID, req.Msg.GetScenarioName(), req.Msg.GetDesktopPath(), platforms, req.Msg.GetClean())
+		s.handler.service.PerformScenarioDesktopBuild(buildCtx, buildID, ScenarioBuildRequest{
+			ScenarioName: req.Msg.GetScenarioName(), DesktopPath: req.Msg.GetDesktopPath(),
+			Platforms: platforms, Clean: req.Msg.GetClean(),
+		})
 	}()
 	return connect.NewResponse(&domainv1.BuildResponse{BuildId: buildID, Status: "building", StatusUrl: "/vrooli.scenario_to_desktop.v1.domain.BuildService/GetBuild"}), nil
 }

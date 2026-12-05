@@ -102,7 +102,7 @@ func TestPipelineConfigFromContext_BuildsTypedReleaseRequest(t *testing.T) {
 			"update-channel":         "stable",
 			"version":                "1.2.3",
 		},
-		BoolFlags: map[string]bool{"clean": true, "update-auto-check": true},
+		BoolFlags: map[string]bool{"clean": true, "update-auto-check": true, "sign": true},
 	})
 
 	config, err := pipelineConfigFromContext(ctx)
@@ -114,6 +114,9 @@ func TestPipelineConfigFromContext_BuildsTypedReleaseRequest(t *testing.T) {
 	}
 	if config.GetScenarioName() != "calculator" {
 		t.Errorf("scenarioName = %q, want calculator", config.GetScenarioName())
+	}
+	if !config.GetSign() {
+		t.Fatal("explicit signing selection was lost")
 	}
 	if config.GetStrategyId() != "electron-sidecar" {
 		t.Fatalf("strategy_id=%q", config.GetStrategyId())

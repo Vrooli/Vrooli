@@ -44,3 +44,43 @@ func TestSelectJourneyCapabilityUsesModeAndOverride(t *testing.T) {
 		})
 	}
 }
+
+func TestOutboxJourneyFollowsMeterDeclaration(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("VROOLI_ROOT", root)
+	for _, tc := range []struct {
+		scenario, meters string
+		want             bool
+	}{
+		{"gateway-only", `[{"class":"A","limit_key":"ai_credits"}]`, false},
+		{"queued-usage", `[{"class":"B","outbox":"api/usage.go"}]`, true},
+	} {
+		t.Run(tc.scenario, func(t *testing.T) {
+			dir := filepath.Join(root, "scenarios", tc.scenario, ".vrooli")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "monetization.json"), []byte(`{"meters":`+tc.meters+`}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			operations := map[string]bool{}
+			for _, op := range requiredJourneyOperations {
+				operations[op] = op != "outbox_drains_once"
+			}
+			missing := missingJourneyOperations(operations, scenarioRequiresUsageOutbox(tc.scenario))
+			if (len(missing) > 0) != tc.want {
+				t.Fatalf("missing operations = %v", missing)
+			}
+			plan := (monetizationBoundaryFixture{}).Plan(JourneyInput{ScenarioName: tc.scenario})
+			var found bool
+			for _, step := range plan.Steps {
+				if step.ID == "outbox_drains_once" {
+					found = true
+				}
+			}
+			if found != tc.want {
+				t.Fatalf("outbox step present = %v, want %v", found, tc.want)
+			}
+		})
+	}
+}

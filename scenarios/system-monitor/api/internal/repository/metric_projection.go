@@ -1,10 +1,47 @@
 package repository
 
 import (
+	"encoding/json"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 )
+
+// NumericMetricValue reads a numeric value from a collector payload, including
+// dotted nested paths such as "swap.used". JSON-backed storage and the in-memory
+// repository may represent integral bytes with different numeric Go types.
+func NumericMetricValue(values map[string]interface{}, path string) (float64, bool) {
+	var value interface{} = values
+	for _, part := range strings.Split(path, ".") {
+		object, ok := value.(map[string]interface{})
+		if !ok {
+			return 0, false
+		}
+		value, ok = object[part]
+		if !ok {
+			return 0, false
+		}
+	}
+	switch n := value.(type) {
+	case float64:
+		return n, true
+	case float32:
+		return float64(n), true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case uint64:
+		return float64(n), true
+	case json.Number:
+		parsed, err := strconv.ParseFloat(string(n), 64)
+		return parsed, err == nil
+	default:
+		return 0, false
+	}
+}
 
 // HydrateMetricObservation projects one collector payload into the stable API
 // response. Both storage engines use this so persistence format cannot change
@@ -76,6 +113,9 @@ func HydrateMetricObservation(response *models.MetricsResponse, cycleID string, 
 
 func gpuProcessesMetricState(cycleID string, cycleTime time.Time, values map[string]interface{}) models.MetricState {
 	state := models.MetricState{Status: "unsupported", Reason: "GPU process inventory was not reported", Provenance: "system-monitor/gpu", Units: "processes", CycleID: cycleID, ObservedAt: cycleTime}
+	if count, measured := numericLookup(values, "processes_count"); measured && count >= 0 {
+		state.Value = count
+	}
 	if status, ok := values["processes_status"].(string); ok && status != "" {
 		state.Status = status
 	}
@@ -96,6 +136,12 @@ func gpuProcessesMetricState(cycleID string, cycleTime time.Time, values map[str
 		state.Reason = "GPU process inventory probe status: " + state.Status
 	}
 	return state
+}
+
+// GPUProcessesMetricState projects the dynamic GPU process inventory witness
+// for service-owned metric snapshots and alert evaluation.
+func GPUProcessesMetricState(cycleID string, cycleTime time.Time, values map[string]interface{}) models.MetricState {
+	return gpuProcessesMetricState(cycleID, cycleTime, values)
 }
 
 func diskRateMetricState(cycleID string, cycleTime time.Time, values map[string]interface{}, key string) models.MetricState {

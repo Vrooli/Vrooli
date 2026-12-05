@@ -31,7 +31,7 @@ func measuredGPUSnapshot(now time.Time) AlertSnapshot {
 		Metrics: &models.MetricsResponse{
 			GPUUsage:          &usage,
 			GPUState:          models.MetricState{Status: "measured", Value: usage},
-			GPUProcessesState: models.MetricState{Status: "measured", ObservedAt: now},
+			GPUProcessesState: models.MetricState{Status: "measured", Provenance: "hostinventory/nvidia_gpu_processes", CycleID: "gpu-cycle", ObservedAt: now},
 		},
 	}
 }
@@ -54,8 +54,33 @@ func TestGPUOnCPURuleFindsOwnerAttributedStableDiffusionCPUWork(t *testing.T) {
 	if condition.Details["owner"] != "image-tools" || condition.Details["command"] != "sd-cli" || condition.Details["sample_count"] != int64(39) {
 		t.Fatalf("condition details = %#v, want owner, command and sample coverage", condition.Details)
 	}
-	if source.window != gpuOnCPUWindow || source.owner != gpuOnCPUOwner || source.top != repository.MaxProcessTimelineGroups || source.rank != "cpu_seconds" {
-		t.Fatalf("query = (%s, %q, %d, %q), want bounded 15m/owner/%d/cpu_seconds", source.window, source.owner, source.top, source.rank, repository.MaxProcessTimelineGroups)
+	if condition.Details["gpu_process_inventory_status"] != "measured" || condition.Details["gpu_process_inventory_provenance"] != "hostinventory/nvidia_gpu_processes" || condition.Details["gpu_process_inventory_cycle_id"] != "gpu-cycle" {
+		t.Fatalf("condition omits the fresh inventory witness: %#v", condition.Details)
+	}
+	if source.window != gpuOnCPUWindow || source.owner != "" || source.top != repository.MaxProcessTimelineGroups || source.rank != "cpu_seconds" {
+		t.Fatalf("query = (%s, %q, %d, %q), want bounded 15m/all owners/%d/cpu_seconds", source.window, source.owner, source.top, source.rank, repository.MaxProcessTimelineGroups)
+	}
+}
+
+func TestGPUOnCPURuleRoutesExactGPUCapableOwners(t *testing.T) {
+	now := time.Date(2026, 11, 15, 18, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ owner, comm string }{
+		{"image-tools", "sd-cli"},
+		{"image-tools", "sd-gpu"},
+		{"whisper", "whisper-server"},
+		{"reranker", "reranker_linux_"},
+		{"nemotron-stt", "nemo-speech"},
+	} {
+		t.Run(tc.owner+"/"+tc.comm, func(t *testing.T) {
+			source := &gpuOnCPUProcessSource{entries: []repository.ProcessTimelineEntry{{
+				Owner: tc.owner, Comm: tc.comm, PID: 712, CPUPct: 120, SampleCount: 4,
+				FirstSeen: now.Add(-2 * time.Minute), LastSeen: now.Add(-time.Second),
+			}}}
+			got := NewGPUOnCPURule(source).Evaluate(context.Background(), measuredGPUSnapshot(now))
+			if got.Status != RuleSupported || len(got.Conditions) != 1 || got.Conditions[0].Key != tc.owner+":"+tc.comm || got.Conditions[0].Details["owner"] != tc.owner {
+				t.Fatalf("evaluation = %+v, want alert routed to exact owner %s", got, tc.owner)
+			}
+		})
 	}
 }
 
@@ -64,6 +89,26 @@ func TestGPUOnCPURuleTreatsSaturatedTimelineAsUnknown(t *testing.T) {
 	rule := NewGPUOnCPURule(&gpuOnCPUProcessSource{entries: entries})
 	if got := rule.Evaluate(context.Background(), measuredGPUSnapshot(time.Now().UTC())); got.Status != RuleUnsupported {
 		t.Fatalf("saturated timeline status = %q, want unsupported rather than clear", got.Status)
+	}
+}
+
+func TestGPUOnCPURuleAllowsBoundedCollectorTimestampSkew(t *testing.T) {
+	now := time.Date(2026, 11, 15, 18, 0, 0, 0, time.UTC)
+	entry := repository.ProcessTimelineEntry{
+		Owner: "image-tools", Comm: "sd-cli", PID: 712, CPUPct: 120,
+		SampleCount: 4, FirstSeen: now.Add(-2 * time.Minute), LastSeen: now.Add(-time.Second),
+	}
+	snapshot := measuredGPUSnapshot(now)
+	snapshot.Metrics.GPUProcessesState.ObservedAt = now.Add(2 * time.Second)
+	got := NewGPUOnCPURule(&gpuOnCPUProcessSource{entries: []repository.ProcessTimelineEntry{entry}}).Evaluate(context.Background(), snapshot)
+	if got.Status != RuleSupported || len(got.Conditions) != 1 {
+		t.Fatalf("bounded future inventory timestamp evaluation = %+v, want supported owner condition", got)
+	}
+
+	snapshot.Metrics.GPUProcessesState.ObservedAt = now.Add(2 * gpuOnCPUMaximumStale)
+	got = NewGPUOnCPURule(&gpuOnCPUProcessSource{entries: []repository.ProcessTimelineEntry{entry}}).Evaluate(context.Background(), snapshot)
+	if got.Status != RuleUnsupported {
+		t.Fatalf("implausibly future inventory timestamp status = %q, want unsupported", got.Status)
 	}
 }
 

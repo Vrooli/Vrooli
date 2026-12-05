@@ -30,7 +30,7 @@ unless marked.
 | GPU contention / capacity claims | Aggregate utilization: `system-monitor capacity overview`. List up to 40 claims: `program-runtime library run system-monitor.capacity-claims-read`; inspect `signals.claims`, `count`, `truncated`, and envelope `status` before treating it as complete. Leave caller/provenance unset; the verified session harness supplies identity. |
 | Why was the host slow | `system-monitor investigations latest` or `investigations list`; start one with `investigations trigger` (writes; has a cooldown, see `investigations cooldown`) |
 | Daily report | `system-monitor reports generate daily`, then `reports get` |
-| Weekly per-owner host-headroom report | `program-runtime library run system-monitor.owner-headroom-weekly` (writes one weekly report and returns bounded owner resource rows plus actionable follow-ups when attribution or swap coverage is partial) |
+| Weekly per-owner host-headroom report | `program-runtime library run system-monitor.owner-headroom-weekly` (writes one weekly report and returns up to ten attributed owners, a separate unattributed row, resource coverage states, and actionable follow-ups). System Monitor also persists this report every Monday at 09:00 local time through its report service. If Program Runtime is unavailable, use `system-monitor reports generate weekly --json`, then `system-monitor reports get <report_id> --json`. |
 
 Run `system-monitor <group> --help` for flags. Do not change settings,
 maintenance or capacity policy (`settings`, `maintenance`, `capacity policy set`)

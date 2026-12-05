@@ -54,6 +54,9 @@ func (r *NativeFFmpegRecorder) StartCapture(ctx context.Context, cfg CaptureConf
 	}
 	args := []string{"-y", "-video_size", fmt.Sprintf("%dx%d", cfg.Width, cfg.Height), "-framerate", fmt.Sprint(cfg.FPS), "-f", "x11grab", "-i", cfg.Display, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", cfg.OutputPath}
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), r.command, args...)
+	if environment := cfg.privateDisplayEnvironment(); environment != nil {
+		cmd.Env = append(os.Environ(), environment...)
+	}
 	if err := cmd.Start(); err != nil {
 		return "", fmt.Errorf("start direct ffmpeg capture: %w", err)
 	}

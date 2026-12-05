@@ -218,6 +218,16 @@ func stageJSResolution(ctx context.Context, r Resolution) (*JSStage, error) {
 			return nil, fmt.Errorf("stage the override: %w", err)
 		}
 	}
+	if r.RemovePeerDeclarations {
+		path := filepath.Join(stage.dir, "package.json")
+		manifest, err := withoutPeerDeclarations(path, r.RemovedPackages)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(path, manifest, 0o600); err != nil {
+			return nil, fmt.Errorf("stage peer removal: %w", err)
+		}
+	}
 
 	env := manager.environment(r, stage, manager.cacheEnv+"="+filepath.Join(stage.dir, ".sda-metadata-cache"))
 	runCtx, cancel := context.WithTimeout(ctx, jsResolveTimeout)

@@ -37,6 +37,9 @@ type modeDesktopOwner struct{ launch target.ElectronLaunchOptions }
 func (d *modeDesktopOwner) StartSession(context.Context, livedesktop.SessionConfig) (*livedesktop.Session, error) {
 	return &livedesktop.Session{ID: "session"}, nil
 }
+func (*modeDesktopOwner) StartPrivateSession(context.Context, livedesktop.SessionConfig) (*livedesktop.Session, error) {
+	return nil, fmt.Errorf("private desktop is unavailable in this mode stub")
+}
 func (*modeDesktopOwner) ExecuteAction(_ context.Context, _ string, action string, _ json.RawMessage) (*livedesktop.ActionResult, error) {
 	if action == "start_recording" {
 		return &livedesktop.ActionResult{Data: map[string]any{"capture_id": "capture"}}, nil

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -16,6 +17,14 @@ import (
 // relinks node_modules from the frozen lock. The same store, environment and
 // rollback guarantees therefore hold for removal as for installation.
 func ResolveRemoval(repoRoot, scenario, surface, ecosystem string, packages []string) (Resolution, error) {
+	return resolveRemoval(repoRoot, scenario, surface, ecosystem, packages, false)
+}
+
+func ResolvePeerRemoval(repoRoot, scenario, surface, ecosystem string, packages []string) (Resolution, error) {
+	return resolveRemoval(repoRoot, scenario, surface, ecosystem, packages, true)
+}
+
+func resolveRemoval(repoRoot, scenario, surface, ecosystem string, packages []string, peerOnly bool) (Resolution, error) {
 	if err := validateScenarioName(scenario); err != nil {
 		return Resolution{}, err
 	}
@@ -46,29 +55,81 @@ func ResolveRemoval(repoRoot, scenario, surface, ecosystem string, packages []st
 		return Resolution{}, fmt.Errorf("deps remove supports pnpm and npm surfaces; %s uses %s", surfaceRoot, manager)
 	}
 	manifest := filepath.Join(surfaceRoot, "package.json")
-	if err := requireDeclared(manifest, names); err != nil {
+	argv := removalCommand(manager, names, peerOnly)
+	if peerOnly {
+		if _, err := withoutPeerDeclarations(manifest, names); err != nil {
+			return Resolution{}, err
+		}
+	} else if err := requireDeclared(manifest, names); err != nil {
 		return Resolution{}, err
 	}
-	argv := []string{manager, "remove"}
-	switch manager {
-	case "npm":
-		argv = []string{"npm", "uninstall", "--ignore-scripts"}
-	case "pnpm":
-		if isSharedPackageRoot(repoRoot, surfaceRoot) && !fileExists(filepath.Join(surfaceRoot, "pnpm-workspace.yaml")) {
-			argv = append(argv, "--ignore-workspace")
-		}
+	if manager == "pnpm" && isSharedPackageRoot(repoRoot, surfaceRoot) && !fileExists(filepath.Join(surfaceRoot, "pnpm-workspace.yaml")) {
+		argv = slices.Insert(argv, 2, "--ignore-workspace")
 	}
-	argv = append(argv, names...)
 	return Resolution{
-		RepositoryRoot:  repoRoot,
-		SurfaceRoot:     surfaceRoot,
-		PackageManager:  manager,
-		ManifestPath:    manifest,
-		PackageName:     strings.Join(names, ", "),
-		RemovedPackages: names,
-		Argv:            argv,
-		Profile:         SafeProfileFor(manager, argv),
+		RepositoryRoot:         repoRoot,
+		SurfaceRoot:            surfaceRoot,
+		PackageManager:         manager,
+		ManifestPath:           manifest,
+		PackageName:            strings.Join(names, ", "),
+		RemovedPackages:        names,
+		RemovePeerDeclarations: peerOnly,
+		Argv:                   argv,
+		Profile:                SafeProfileFor(manager, argv),
 	}, nil
+}
+
+func removalCommand(manager string, names []string, peerOnly bool) []string {
+	if peerOnly {
+		return []string{manager, "install", "--ignore-scripts"}
+	}
+	if manager == "npm" {
+		return append([]string{manager, "uninstall", "--ignore-scripts"}, names...)
+	}
+	return append([]string{manager, "remove"}, names...)
+}
+
+func withoutPeerDeclarations(manifestPath string, names []string) ([]byte, error) {
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return nil, fmt.Errorf("read package manifest: %w", err)
+	}
+	var manifest map[string]json.RawMessage
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, fmt.Errorf("parse package manifest: %w", err)
+	}
+	for _, field := range []string{"peerDependencies", "peerDependenciesMeta"} {
+		raw := manifest[field]
+		if raw == nil && field == "peerDependenciesMeta" {
+			continue
+		}
+		var declarations map[string]json.RawMessage
+		if raw != nil {
+			if err := json.Unmarshal(raw, &declarations); err != nil {
+				return nil, fmt.Errorf("parse %s: %w", field, err)
+			}
+		}
+		for _, name := range names {
+			if _, exists := declarations[name]; field == "peerDependencies" && !exists {
+				return nil, fmt.Errorf("%s has no peer dependency %s", manifestPath, name)
+			}
+			delete(declarations, name)
+		}
+		if len(declarations) == 0 {
+			delete(manifest, field)
+			continue
+		}
+		encoded, err := json.Marshal(declarations)
+		if err != nil {
+			return nil, fmt.Errorf("encode %s: %w", field, err)
+		}
+		manifest[field] = encoded
+	}
+	encoded, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode package manifest: %w", err)
+	}
+	return append(encoded, '\n'), nil
 }
 
 // lockedNames validates and de-duplicates the package names a lockfile

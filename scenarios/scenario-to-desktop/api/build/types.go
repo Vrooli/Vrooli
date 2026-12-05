@@ -92,6 +92,7 @@ type ScenarioBuildRequest struct {
 	DesktopPath  string   `json:"desktop_path"`
 	Platforms    []string `json:"platforms"`
 	Clean        bool     `json:"clean"`
+	Unsigned     bool     `json:"unsigned,omitempty"`
 }
 
 // BuildResponse represents the response from a build endpoint.

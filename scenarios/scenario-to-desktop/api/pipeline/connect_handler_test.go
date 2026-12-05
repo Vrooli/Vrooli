@@ -409,7 +409,7 @@ func TestPipelineConfigProtoRoundTripPreservesExplicitControls(t *testing.T) {
 		DeploymentMode: DeploymentModeProxy, TemplateType: "advanced", SkipPreflight: true, SkipSmokeTest: true,
 		StopOnFailure: &stop, WebhookURL: "https://hooks.example.test", ProxyURL: "http://proxy.example.test",
 		BundleManifestPath: "bundle.json", ResourceArtifactRoot: "resources", LocationMode: "staging", Clean: true,
-		Sign: true, Publish: true, Version: "1.2.3", PreflightTimeoutSeconds: 45, StopAfterStage: StageBuild,
+		Sign: boolPtr(true), Publish: true, Version: "1.2.3", PreflightTimeoutSeconds: 45, StopAfterStage: StageBuild,
 		ResumeFromStage: StagePreflight, ParentPipelineID: "parent", IdempotencyKey: "key", Stages: []string{StageBundle, StageBuild},
 		ArtifactManifestDigest: "artifact-manifest-1", ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
 		RendererToolProfiles: []string{"blender", "ffmpeg-video"},

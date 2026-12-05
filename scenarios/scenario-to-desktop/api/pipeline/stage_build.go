@@ -226,7 +226,10 @@ func (s *BuildStage) Execute(ctx context.Context, input *StageInput) *StageResul
 
 	buildCtx, cancel := context.WithTimeout(ctx, build.DefaultBuildTimeout)
 	defer cancel()
-	s.service.PerformScenarioDesktopBuild(buildCtx, buildID, scenarioName, desktopPath, platforms, input.Config.Clean)
+	s.service.PerformScenarioDesktopBuild(buildCtx, buildID, build.ScenarioBuildRequest{
+		ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: platforms,
+		Clean: input.Config.Clean, Unsigned: ShouldSkipSigning(input.Config),
+	})
 	if checkCancellation(ctx, result, s.timeProvider) {
 		return result
 	}

@@ -488,7 +488,7 @@ func applyOptionalConfigExecutionFromProto(config *PipelineConfig, value *pipeli
 		config.Clean = value.GetClean()
 	}
 	if value.Sign != nil {
-		config.Sign = value.GetSign()
+		config.Sign = boolPtr(value.GetSign())
 	}
 	if value.Publish != nil {
 		config.Publish = value.GetPublish()
@@ -863,8 +863,8 @@ func applyOptionalProtoExecutionConfig(result *pipelinev1.PipelineConfig, config
 	if config.Clean {
 		result.Clean = boolPtr(true)
 	}
-	if config.Sign {
-		result.Sign = boolPtr(true)
+	if config.Sign != nil {
+		result.Sign = boolPtr(*config.Sign)
 	}
 	if config.Publish {
 		result.Publish = boolPtr(true)

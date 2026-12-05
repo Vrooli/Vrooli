@@ -64,6 +64,74 @@ CREATE TABLE IF NOT EXISTS demand_research_runs (
 CREATE INDEX IF NOT EXISTS idx_demand_research_runs_target_query
     ON demand_research_runs(target_line, query, observed_at DESC);
 
+-- Typed provider measurements live beside their query run. Missing numeric
+-- values and costs remain NULL; source records are never interpreted as
+-- estimates merely because a keyword idea exists.
+CREATE TABLE IF NOT EXISTS demand_keyword_metrics (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    research_id UUID NOT NULL REFERENCES demand_research_runs(id) ON DELETE CASCADE,
+    keyword TEXT NOT NULL,
+    seed_keyword TEXT NOT NULL,
+    metric_name VARCHAR(64) NOT NULL,
+    metric_value DOUBLE PRECISION CHECK (metric_value IS NULL OR metric_value >= 0),
+    unit VARCHAR(32) NOT NULL DEFAULT '',
+    provider VARCHAR(64) NOT NULL,
+    source_url TEXT NOT NULL,
+    target_location VARCHAR(255),
+    language VARCHAR(64),
+    period_start DATE,
+    period_end DATE,
+    observed_at TIMESTAMPTZ NOT NULL,
+    provider_task_id VARCHAR(255),
+    provider_cost_usd NUMERIC(12,6),
+    cost_note TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (research_id, keyword, metric_name, provider)
+);
+
+CREATE INDEX IF NOT EXISTS idx_demand_keyword_metrics_comparison
+    ON demand_keyword_metrics(provider, target_location, language, keyword, observed_at DESC);
+
+ALTER TABLE demand_keyword_metrics ADD COLUMN IF NOT EXISTS seed_keyword TEXT NOT NULL DEFAULT '';
+UPDATE demand_keyword_metrics SET seed_keyword=keyword WHERE seed_keyword='';
+
+CREATE TABLE IF NOT EXISTS demand_provider_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    grant_id VARCHAR(64) NOT NULL DEFAULT 'SP2-DATAFORSEO-TRIAL-20261121',
+    provider VARCHAR(64) NOT NULL,
+    provider_task_id VARCHAR(255),
+    task_kind VARCHAR(32) NOT NULL DEFAULT 'search_volume' CHECK (task_kind IN ('search_volume', 'keyword_ideas')),
+    estimated_cost_usd NUMERIC(12,6) NOT NULL DEFAULT 0.06,
+    target_line VARCHAR(8) NOT NULL CHECK (target_line IN ('O3', 'O14')),
+    target_name VARCHAR(255),
+    keyword TEXT NOT NULL,
+    target_location VARCHAR(255) NOT NULL,
+    language VARCHAR(64) NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    state VARCHAR(24) NOT NULL CHECK (state IN ('reserved', 'submitted', 'retrieved', 'no_result', 'failed', 'unknown')),
+    submitted_at TIMESTAMPTZ NOT NULL,
+    retrieved_at TIMESTAMPTZ,
+    provider_cost_usd NUMERIC(12,6),
+    cost_note TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (provider, provider_task_id)
+);
+
+-- Upgrade the earlier async-reference table into a durable trial-budget
+-- ledger. Reservations count against the cap even if the POST outcome is
+-- unknown, preventing a retry from exceeding the approved task count/spend.
+ALTER TABLE demand_provider_tasks ADD COLUMN IF NOT EXISTS grant_id VARCHAR(64) NOT NULL DEFAULT 'SP2-DATAFORSEO-TRIAL-20261121';
+ALTER TABLE demand_provider_tasks ALTER COLUMN provider_task_id DROP NOT NULL;
+ALTER TABLE demand_provider_tasks ADD COLUMN IF NOT EXISTS task_kind VARCHAR(32) NOT NULL DEFAULT 'search_volume';
+ALTER TABLE demand_provider_tasks ADD COLUMN IF NOT EXISTS estimated_cost_usd NUMERIC(12,6) NOT NULL DEFAULT 0.06;
+ALTER TABLE demand_provider_tasks DROP CONSTRAINT IF EXISTS demand_provider_tasks_state_check;
+ALTER TABLE demand_provider_tasks ADD CONSTRAINT demand_provider_tasks_state_check CHECK (state IN ('reserved', 'submitted', 'retrieved', 'no_result', 'failed', 'unknown'));
+ALTER TABLE demand_provider_tasks DROP CONSTRAINT IF EXISTS demand_provider_tasks_task_kind_check;
+ALTER TABLE demand_provider_tasks ADD CONSTRAINT demand_provider_tasks_task_kind_check CHECK (task_kind IN ('search_volume', 'keyword_ideas'));
+CREATE INDEX IF NOT EXISTS idx_demand_provider_tasks_grant_budget
+    ON demand_provider_tasks(grant_id, state, submitted_at);
+
 CREATE TABLE IF NOT EXISTS demand_research_evidence (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     research_id UUID NOT NULL REFERENCES demand_research_runs(id) ON DELETE CASCADE,
@@ -254,3 +322,37 @@ ALTER TABLE demand_research_evidence ADD COLUMN IF NOT EXISTS source_created_at 
 ALTER TABLE demand_research_evidence ADD COLUMN IF NOT EXISTS source_updated_at TIMESTAMPTZ;
 
 ALTER TABLE demand_target_scores ADD COLUMN IF NOT EXISTS method_version VARCHAR(64) NOT NULL DEFAULT 'SP2-target-score/1.0-2026-11-21';
+
+-- Earlier demand rows were all labeled web-search.live, including queries
+-- whose only returned evidence came from the GitHub community adapter. Recover
+-- source labels from the archived status payload instead of retaining that
+-- false provider attribution.
+WITH source_sets AS (
+    SELECT r.id,
+        COALESCE(array_agg(DISTINCT CASE entry.item->>'name'
+            WHEN 'SERP make-up' THEN 'web-search.live'
+            WHEN 'Community demand' THEN 'github-issues'
+            WHEN 'Bing Webmaster keyword stats' THEN 'bing-keyword-stats'
+            ELSE lower(replace(entry.item->>'name', ' ', '-'))
+        END) FILTER (WHERE entry.item->>'status' = 'available'), ARRAY[]::TEXT[]) AS providers
+    FROM demand_research_runs r
+    LEFT JOIN LATERAL jsonb_array_elements(r.source_status) AS entry(item) ON true
+    WHERE r.source = 'web-search.live'
+    GROUP BY r.id
+)
+UPDATE demand_research_runs r
+SET source = CASE
+    WHEN cardinality(source_sets.providers) = 0 THEN 'no-source'
+    WHEN cardinality(source_sets.providers) = 1 THEN source_sets.providers[1]
+    ELSE 'multi'
+END
+FROM source_sets
+WHERE r.id = source_sets.id;
+
+-- The public GitHub issue API has no per-call charge. For older records whose
+-- only returned source was GitHub, make provider spend explicit while keeping
+-- local host allocation in cost_note as unmeasured.
+UPDATE demand_research_runs
+SET provider_cost_usd = 0,
+    cost_note = 'GitHub public issue-search provider spend: USD 0.00 for this query. GitHub cache state and local host allocation are unreported.'
+WHERE source = 'github-issues' AND provider_cost_usd IS NULL;

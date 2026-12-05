@@ -12,7 +12,6 @@ import (
 // as image-tools/python would conflate model inference with CPU preparation,
 // package setup and unrelated operations.
 const (
-	gpuOnCPUOwner          = "image-tools"
 	gpuOnCPUWindow         = 15 * time.Minute
 	gpuOnCPUTop            = repository.MaxProcessTimelineGroups
 	gpuOnCPUMinimumAge     = time.Minute
@@ -22,7 +21,10 @@ const (
 )
 
 var gpuCapableProcessNames = map[string]map[string]struct{}{
-	"image-tools": {"sd-cli": {}, "sd-gpu": {}},
+	"image-tools":  {"sd-cli": {}, "sd-gpu": {}},
+	"whisper":      {"whisper-server": {}},
+	"reranker":     {"reranker_linux_": {}},
+	"nemotron-stt": {"nemo-speech": {}},
 }
 
 type gpuOnCPURule struct {
@@ -42,14 +44,35 @@ func (r gpuOnCPURule) Evaluate(ctx context.Context, snap AlertSnapshot) RuleEval
 	if r.source == nil {
 		return unsupportedRule("owner-attributed process timeline is not configured")
 	}
-	if snap.Metrics == nil || snap.Metrics.GPUState.Status != "measured" || snap.Metrics.GPUUsage == nil {
+	if snap.Metrics == nil {
+		return unsupportedRule("current GPU metrics snapshot is unavailable")
+	}
+	if snap.Metrics.GPUState.Status != "measured" || snap.Metrics.GPUUsage == nil {
 		return unsupportedRule("GPU telemetry is not measured on this host")
 	}
 	processState := snap.Metrics.GPUProcessesState
-	if processState.Status != "measured" || processState.ObservedAt.IsZero() || snap.Now.Sub(processState.ObservedAt) < 0 || snap.Now.Sub(processState.ObservedAt) > gpuOnCPUMaximumStale {
-		return unsupportedRule("fresh, complete GPU process inventory is unavailable")
+	// Metrics are collected asynchronously after the evaluator captures Now.
+	// The GPU process query can therefore complete just after both the
+	// evaluator timestamp and the enclosing metrics cycle timestamp. A small
+	// bounded future skew is still a fresh observation; a materially future
+	// timestamp is rejected as clock/provenance corruption.
+	processAge := snap.Now.Sub(processState.ObservedAt)
+	if processState.Status != "measured" {
+		return unsupportedRule(fmt.Sprintf("GPU process inventory status is %q: %s", processState.Status, processState.Reason))
 	}
-	entries, err := r.source.GetProcessTimelineRanked(ctx, gpuOnCPUWindow, gpuOnCPUOwner, gpuOnCPUTop, "cpu_seconds")
+	if processState.ObservedAt.IsZero() {
+		return unsupportedRule("GPU process inventory has no observation timestamp")
+	}
+	if processAge > gpuOnCPUMaximumStale {
+		return unsupportedRule(fmt.Sprintf("GPU process inventory is stale by %s", processAge.Round(time.Second)))
+	}
+	if processAge < -gpuOnCPUMaximumStale {
+		return unsupportedRule(fmt.Sprintf("GPU process inventory timestamp is %s in the future", (-processAge).Round(time.Second)))
+	}
+	// Query the bounded all-owner timeline, then apply exact owner/process
+	// identities below so the finding routes to the real owning scenario or
+	// resource instead of assuming one deployment owns all GPU-capable work.
+	entries, err := r.source.GetProcessTimelineRanked(ctx, gpuOnCPUWindow, "", gpuOnCPUTop, "cpu_seconds")
 	if err != nil {
 		return failedRule("read GPU-capable process timeline: " + err.Error())
 	}
@@ -87,17 +110,21 @@ func (r gpuOnCPURule) Evaluate(ctx context.Context, snap AlertSnapshot) RuleEval
 			Value:      entry.CPUPct,
 			Threshold:  gpuOnCPUMinimumCPU,
 			Details: map[string]interface{}{
-				"owner":              entry.Owner,
-				"command":            entry.Comm,
-				"pid":                entry.PID,
-				"cpu_percent":        entry.CPUPct,
-				"max_cpu_percent":    entry.MaxCPUPct,
-				"gpu_vram_mb":        entry.GPUVRAMMB,
-				"sample_count":       entry.SampleCount,
-				"first_seen":         entry.FirstSeen.UTC().Format(time.RFC3339Nano),
-				"last_seen":          entry.LastSeen.UTC().Format(time.RFC3339Nano),
-				"host_gpu_percent":   *snap.Metrics.GPUUsage,
-				"possibly_truncated": possiblyTruncated,
+				"owner":                             entry.Owner,
+				"command":                           entry.Comm,
+				"pid":                               entry.PID,
+				"cpu_percent":                       entry.CPUPct,
+				"max_cpu_percent":                   entry.MaxCPUPct,
+				"gpu_vram_mb":                       entry.GPUVRAMMB,
+				"sample_count":                      entry.SampleCount,
+				"first_seen":                        entry.FirstSeen.UTC().Format(time.RFC3339Nano),
+				"last_seen":                         entry.LastSeen.UTC().Format(time.RFC3339Nano),
+				"host_gpu_percent":                  *snap.Metrics.GPUUsage,
+				"gpu_process_inventory_status":      processState.Status,
+				"gpu_process_inventory_provenance":  processState.Provenance,
+				"gpu_process_inventory_observed_at": processState.ObservedAt.UTC().Format(time.RFC3339Nano),
+				"gpu_process_inventory_cycle_id":    processState.CycleID,
+				"possibly_truncated":                possiblyTruncated,
 			},
 		})
 	}

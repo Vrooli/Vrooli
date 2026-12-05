@@ -23,7 +23,7 @@ QEMU_LANE_CASES = {
     "soak": ["OPS-01", "OPS-02", "OPS-03", "OPS-04", "OPS-05", "OPS-06", "OPS-07", "OPS-08"],
 }
 FAULT_CAPABILITIES = ["worker_restart", "lease_expiry", "lost_reply", "transport_disconnect", "target_reboot", "data_interruption"]
-CLEANUP_POLICIES = ["retain_failed_evidence_then_remove_owned_ephemeral_resources", "retain_all_owned_resources"]
+CLEANUP_POLICIES = ["retain_failed_evidence_then_remove_owned_ephemeral_resources"]
 CASE_ASSERTIONS = {"AUTH-01":{"assertion":"Denied before dispatch with no secret or target effect","trigger":"Unauthenticated request to every sensitive route"},"AUTH-02":{"assertion":"Object lookup and mutation denied without disclosing restricted identity","trigger":"Wrong namespace or environment"},"AUTH-03":{"assertion":"Next protected operation rejected; existing session policy enforced","trigger":"Expired or revoked grant"},"AUTH-04":{"assertion":"Authorization and result correlation bind the intended machine","trigger":"Cross-target substituted identifier"},"AUTH-05":{"assertion":"Denied across UI CLI API and relay","trigger":"Read-only actor requests mutation"},"AUTH-06":{"assertion":"Upgrade and continued session obey origin and grant policy","trigger":"Terminal or WebSocket authorization"},"AUTH-07":{"assertion":"Cross-scope reads fail without value or existence leakage","trigger":"Credential or evidence identifier enumeration"},"AUTH-08":{"assertion":"Production configuration cannot enable an unauthenticated mutation path","trigger":"Test-mode or development bypass in deployment"},"DATA-01":{"assertion":"Consistent restore with measured recovery point","trigger":"Backup under acknowledged writes"},"DATA-02":{"assertion":"Rejected; existing data remains protected","trigger":"Corrupted or incomplete backup"},"DATA-03":{"assertion":"Actionable recovery failure without false completion","trigger":"Backup encryption key unavailable"},"DATA-04":{"assertion":"Data preserved and external functionality verified","trigger":"Compatible code rollback"},"DATA-05":{"assertion":"Service and logical data verified within frozen RTO","trigger":"Fresh-host restore"},"DATA-06":{"assertion":"Blocked with supported recovery path","trigger":"Incompatible schema rollback"},"DATA-07":{"assertion":"Declared transactional or recovery semantics proven","trigger":"Migration fails partway"},"DATA-08":{"assertion":"No adopt delete or overwrite without explicit authority","trigger":"Volume belongs to another deployment"},"DATA-09":{"assertion":"Protected recovery points and active operation leases preserved","trigger":"Retention pruning"},"DATA-10":{"assertion":"Recovery identity works without original controller session","trigger":"Restore credential prerequisites"},"EDGE-01":{"assertion":"Independent observation reports mismatch","trigger":"DNS wrong or stale"},"EDGE-02":{"assertion":"Correct hostname chain and renewal outcome verified","trigger":"Certificate issue and renewal"},"EDGE-03":{"assertion":"Only declared endpoints accessible","trigger":"Public ingress scan"},"EDGE-04":{"assertion":"Unauthenticated public reach is denied","trigger":"Private backend direct access"},"EDGE-05":{"assertion":"Typed least-privilege effects; unrelated rules preserved","trigger":"Firewall remediation"},"EDGE-06":{"assertion":"Declared services and endpoint recover under owner policy","trigger":"Target reboot"},"EDGE-07":{"assertion":"Consumer rejects healthy verdict","trigger":"Health HTTP 200 with unhealthy body"},"EDGE-08":{"assertion":"Cannot satisfy candidate gate","trigger":"Stale or wrong-release health receipt"},"GOV-01":{"assertion":"Decision cannot approve","trigger":"Missing mandatory evidence cell"},"GOV-02":{"assertion":"Rejected as incompatible","trigger":"Evidence belongs to other release or target"},"GOV-03":{"assertion":"Publish rejects identity mismatch","trigger":"Approved bytes replaced before publish"},"GOV-04":{"assertion":"Reconcile destination identity without duplicate unsafe effects","trigger":"Publication reply lost"},"GOV-05":{"assertion":"External fetch or inspection matches approved identity","trigger":"Successful staging publish"},"GOV-06":{"assertion":"Policy rejects or follows documented in-flight rule","trigger":"Revoked approval before mutation"},"GOV-07":{"assertion":"Explicit unavailable; no synthetic pass","trigger":"Evidence fetch lacks bytes"},"GOV-08":{"assertion":"Governed recovery targets exact supported release","trigger":"Recovery after publication"},"OPS-01":{"assertion":"Availability and latency remain within frozen budgets","trigger":"Sustained healthy traffic"},"OPS-02":{"assertion":"Actionable alert arrives within detection budget","trigger":"Scheduled failure and alert"},"OPS-03":{"assertion":"Bounded degradation and owner remediation; no broad destructive cleanup","trigger":"Disk and resource pressure"},"OPS-04":{"assertion":"No accumulating processes leases files or operations","trigger":"Repeated update and recovery cycles"},"OPS-05":{"assertion":"Data disposition explicit; access revoked; public route removed","trigger":"Workload retirement"},"OPS-06":{"assertion":"Zero unexplained owned residual resources or spend","trigger":"Qualification cleanup"},"OPS-07":{"assertion":"Both identities qualify or required support remains incomplete","trigger":"Minimal fixture on amd64 and arm64"},"OPS-08":{"assertion":"Generic deployment and update boundary succeeds without product-specific code","trigger":"Representative hosted consumer"},"PLAN-01":{"assertion":"Same normalized configuration and executable-plan digest","trigger":"Equivalent UI CLI API inputs"},"PLAN-02":{"assertion":"Apply rejects stale prerequisites before mutation","trigger":"Changed target facts after preview"},"PLAN-03":{"assertion":"Apply rejects digest mismatch","trigger":"Changed closure or artifact after preview"},"PLAN-04":{"assertion":"Actionable unsupported result rather than incomplete bundle","trigger":"Unknown resource capability"},"PLAN-05":{"assertion":"Stable plan identity and ordered effects","trigger":"Repeated preview with same immutable inputs"},"PLAN-06":{"assertion":"No raw secret in serialization logs or review","trigger":"Plan contains secret reference"},"PLAN-07":{"assertion":"No later step silently performs equivalent action","trigger":"Human denies privileged action"},"PLAN-08":{"assertion":"Explicit conflict or deterministic revision handling","trigger":"Conflicting desired-state edits"},"REACH-01":{"assertion":"Trust and scoped onboarding receipt before privileged use","trigger":"Enroll previously unknown target"},"REACH-02":{"assertion":"Re-enrollment policy; old identity not silently accepted","trigger":"Machine identity changes"},"REACH-03":{"assertion":"Equivalent policy authorization results and correlation","trigger":"Direct adapter and Bridge path"},"REACH-04":{"assertion":"Bounded resume or restart with final digest verification","trigger":"Transport interruption during artifact transfer"},"REACH-05":{"assertion":"Existing durable target operation reattached","trigger":"Controller reconnect"},"REACH-06":{"assertion":"Typed unavailable standing; no hidden private SSH fallback","trigger":"Shared reach unavailable"},"REACH-07":{"assertion":"Analyzer closure matches onboarding installed/running selection","trigger":"Target configuration subset"},"REACH-08":{"assertion":"Bootstrap and repair preserve its processes files and network rules","trigger":"Coexisting unrelated workload"},"RELEASE-01":{"assertion":"Rejected before extraction or activation","trigger":"Corrupt bundle byte"},"RELEASE-02":{"assertion":"Trust policy rejects artifact","trigger":"Valid digest from untrusted producer"},"RELEASE-03":{"assertion":"Rejected without writes outside owned staging","trigger":"Archive traversal or unsafe link"},"RELEASE-04":{"assertion":"Preflight rejects before active release changes","trigger":"Wrong architecture or ABI"},"RELEASE-05":{"assertion":"Rejected rather than rebuilt from mutable source","trigger":"Target CLI differs from approved manifest"},"RELEASE-06":{"assertion":"Active release remains serviceable; staged residue owned","trigger":"Interrupted staging"},"RELEASE-07":{"assertion":"External endpoint serves exact new release","trigger":"Healthy compatible update"},"RELEASE-08":{"assertion":"Activation withheld or recovery restores verified healthy standing","trigger":"Unhealthy candidate"},"RELEASE-09":{"assertion":"Active and recovery leases prevent deletion","trigger":"Artifact garbage collection race"},"RELEASE-10":{"assertion":"Explicit rollback eligibility tied to schema and config","trigger":"Old release compatibility boundary"},"RUN-01":{"assertion":"One durable operation and one effective mutation","trigger":"Duplicate admission same key"},"RUN-02":{"assertion":"Conflict; original intent remains unchanged","trigger":"Same key with different request"},"RUN-03":{"assertion":"Recorded intent resumes or reconciles without lost work","trigger":"Worker restart after intent persistence"},"RUN-04":{"assertion":"Stale fence cannot commit; target result reconciled","trigger":"Worker lease expires during remote effect"},"RUN-05":{"assertion":"No blind replay; owner obtains authoritative standing","trigger":"Remote success reply lost"},"RUN-06":{"assertion":"Unknown or waiting state with one durable next action","trigger":"Target disconnect mid-step"},"RUN-07":{"assertion":"Server operation remains correctly owned","trigger":"Client timeout or cancellation"},"RUN-08":{"assertion":"Serialization or explicit conflict protects invariants","trigger":"Competing operation on same deployment"},"RUN-09":{"assertion":"Reconciles actual active release and durable data","trigger":"Target restart during activation"},"RUN-10":{"assertion":"Explicit incompatibility; no guessed success","trigger":"Stored operation has unknown version"},"SECRET-01":{"assertion":"Only authorized consumer receives intended version","trigger":"Initial materialization"},"SECRET-02":{"assertion":"New version works; rollout standing recorded","trigger":"Rotation accepted by provider"},"SECRET-03":{"assertion":"Prior usable state retained or explicit recovery standing","trigger":"Provider rejects rotation"},"SECRET-04":{"assertion":"Provider and consumer cease authorized use as specified","trigger":"Revoked credential"},"SECRET-05":{"assertion":"Zero leakage in logs artifacts command arguments and UI","trigger":"Synthetic secret canaries"},"SECRET-06":{"assertion":"Version binding prevents mixed unexplained state","trigger":"Concurrent rotation and deployment"},"SECRET-07":{"assertion":"No plaintext fallback; actionable pending or failure","trigger":"Credential service unavailable"},"SECRET-08":{"assertion":"Scoped time-bounded audited path and subsequent revocation","trigger":"Recovery break-glass operation"},"UX-01":{"assertion":"Operator completes without undocumented shell steps","trigger":"First deploy through UI"},"UX-02":{"assertion":"Equivalent effects and inspectable standing","trigger":"Same operation through CLI and API"},"UX-03":{"assertion":"Logical focus and accessible controls throughout","trigger":"Keyboard-only critical journey"},"UX-04":{"assertion":"No lost primary actions or hidden error context","trigger":"Narrow viewport and long content"},"UX-05":{"assertion":"Progress reattaches by durable identity","trigger":"Reconnect during long operation"},"UX-06":{"assertion":"Explains cause remediation and safe next action","trigger":"Denied permission or failed prerequisite"},"UX-07":{"assertion":"Scoped intentional disclosure with safe default rendering","trigger":"Secret display and copy affordances"},"UX-08":{"assertion":"Runbook enables diagnosis and restore without author assistance","trigger":"Independent operator recovery"}}
 LANE_EVIDENCE_OWNERS = {"package":"scenario-to-cloud","api":"scenario-to-cloud","workflow":"scenario-to-cloud","relay":"Vrooli Bridge","qemu":"scenario-to-cloud QEMU lane","real_vps":"scenario-to-cloud VPS lane","bas_ui":"Browser Automation Studio","independent_review":"independent reviewer","soak":"scenario-to-cloud soak owner"}
 
@@ -66,19 +66,57 @@ allowed_faults = faults.get("allowed") if isinstance(faults, dict) else None
 cleanup_policy = str(cleanup.get("policy", "")).strip() if isinstance(cleanup, dict) else ""
 
 envelope = program.envelope("scenario-to-cloud.cloud-qemu-qualification", "1")
-envelope["signals"] = {"qualification_id": "qual:" + request_id if request_id else "", "standing": "refused", "cells": [], "release": {"release_ref": release_ref}, "target": {"target_ref": target_ref, "target_ground": target_ground, "environment_ref": environment_ref, "workload_ref": workload_ref, "deployment_id": deployment_id}, "next_action": ""}
+envelope["signals"] = {"qualification_id": "qual:" + request_id if request_id else "", "standing": "refused", "cells": [], "release": {"release_ref": release_ref}, "cleanup": {"standing": "not_acquired", "manager_instance_id": None, "release_status": "not_attempted"}, "target": {"target_ref": target_ref, "target_ground": target_ground, "environment_ref": environment_ref, "workload_ref": workload_ref, "deployment_id": deployment_id}, "next_action": ""}
 fail = program.fail
 observed = {"deployment": None, "manager_instance": None, "plan_digest": "", "plan_release": "", "closure_status": "", "validation_run": None, "operation": None, "target_receipts": [], "target_receipt_error": "", "health": None, "edge": None}
+acquired_manager_id = ""
+acquired_provider = ""
+acquired_region = ""
+pending_completion = None
+operation_may_mutate = False
+
+def finish_failure(status, klass, detail, where):
+    """Route every known owned guest through release before reporting failure."""
+    global pending_completion
+    if acquired_manager_id:
+        pending_completion = {"status": status, "class": klass, "detail": str(detail), "where": where}
+        envelope["signals"]["cleanup"].update({
+            "standing": "release_required",
+            "triggering_result": {"status": status, "class": klass, "where": where, "detail": str(detail)[:500]},
+        })
+        return "cleanup"
+    return fail(status, klass, detail, where)
+
+def finish_success():
+    global pending_completion
+    if not acquired_manager_id:
+        envelope["status"] = "ok"
+        return "report"
+    pending_completion = {"status": "ok"}
+    envelope["signals"]["cleanup"]["standing"] = "release_required"
+    return "cleanup"
+
+def defer_cleanup(klass, detail, where):
+    """Keep the target when an operation may still be mutating it."""
+    envelope["signals"]["cleanup"].update({
+        "standing": "deferred_for_reconciliation",
+        "manager_instance_id": acquired_manager_id or None,
+        "release_status": "not_attempted",
+        "next_action": str(detail),
+    })
+    envelope["signals"]["standing"] = "cleanup_deferred"
+    envelope["signals"]["next_action"] = str(detail)
+    return fail("failed", klass, detail, where)
 
 def refuse(klass, detail, where="validate"):
     envelope["signals"]["standing"] = "refused"
     envelope["signals"]["next_action"] = detail
-    return fail("refused", klass, detail, where)
+    return finish_failure("refused", klass, detail, where)
 
 def invalid(detail):
     envelope["signals"]["standing"] = "refused"
     envelope["signals"]["next_action"] = detail
-    return fail("failed", "invalid_input", detail, "validate")
+    return finish_failure("failed", "invalid_input", detail, "validate")
 
 def is_immutable_digest(value):
     if not value.startswith("sha256:"):
@@ -137,7 +175,7 @@ def step_validate():
         return refuse("stale_artifact", "matrix_revision " + matrix_revision + " is not the frozen revision " + MATRIX_REVISION)
     if not is_immutable_digest(release_ref):
         return refuse("stale_artifact", "release_ref must be an immutable sha256:<64 hex> release manifest digest; mutable references are stale by definition")
-    if not target_ref.startswith(OWNED_TARGET_PREFIX):
+    if not acquire_target and not target_ref.startswith(OWNED_TARGET_PREFIX):
         return refuse("incompatible_target", "target_ref must be a Compute Manager-owned disposable QEMU reference (" + OWNED_TARGET_PREFIX + "<instance-id>); operator machines and other provider targets are not fixtures")
     if not isinstance(cases, list) or not cases:
         return invalid("cases must be a non-empty list of matrix case ids")
@@ -164,37 +202,73 @@ def step_validate():
     envelope["signals"]["standing"] = "admitted"
     envelope["signals"]["cells"] = [{"case_id": c, "lane": lane, "target_ground": TARGET_GROUND, "verdict": "pending", "assertion_driver": assertion_driver(c, lane)} for c in cases]
     envelope["evidence"].append("authorization:" + authorization_ref)
+    envelope["signals"]["cleanup"] = {"standing": "not_acquired", "manager_instance_id": None, "release_status": "not_attempted"}
     return "acquire" if acquire_target else "collect"
 
 # --- acquire: one explicit, authorized Compute Manager request followed by a
 # canonical deployment binding. The host-capacity gate lives with the provider
 # owner; this operation is never run by the CD5 unit without its admission. ---
 def step_acquire():
-    global target_ref, deployment_id
+    global target_ref, deployment_id, acquired_manager_id, acquired_provider, acquired_region
     envelope["phase"] = "acquire"
-    try:
-        manager_ref = first_row(scenario_to_cloud.qemu.acquire(
+    def acquire_once():
+        return first_row(scenario_to_cloud.qemu.acquire(
             idempotency_key=request_id + "-qemu",
             region="local", size=qemu_profile, profile=qemu_profile,
             image=qemu_image, lifetime_seconds=EXECUTION_SECONDS_MAX + 1800,
-            memory="2048", cpus=2, ssh_user="vrooli", ssh_port=0,
+            memory="2048" if qemu_profile == "headless-linux" else "4096",
+            cpus=2 if qemu_profile == "headless-linux" else 4,
+            ssh_user="vrooli", ssh_port=0,
             _confirm=True,
         ))
-    except program.BindingError as exc:
-        status, klass = program.classify(exc)
-        envelope["signals"]["next_action"] = "resolve the QEMU acquisition standing through Compute Manager before retrying with the same request_id"
-        return fail(status, klass, exc, "acquire")
+    try:
+        manager_ref = acquire_once()
+    except program.BindingError as first_error:
+        # Retry only the identical durable acquisition key. This reconciles a
+        # committed acquire whose reply was lost without requesting a second VM.
+        try:
+            manager_ref = acquire_once()
+            envelope["signals"]["cleanup"]["acquire_reconciled"] = True
+        except program.BindingError as second_error:
+            detail = "QEMU acquisition outcome is unknown for idempotency key " + request_id + "-qemu; reconcile this exact key in Compute Manager before retrying: " + str(second_error)
+            envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id"})
+            envelope["signals"]["next_action"] = detail
+            return fail("failed", "acquire_outcome_unknown", detail, "acquire")
     manager_id = str(manager_ref.get("managerInstanceId") or manager_ref.get("manager_instance_id") or "")
-    if not manager_id or str(manager_ref.get("provider") or "") != "local-qemu":
-        return fail("failed", "output_schema_mismatch", "Compute Manager did not return a local-qemu instance identity", "acquire")
+    provider = str(manager_ref.get("provider") or "")
+    region = str(manager_ref.get("region") or "")
+    if not manager_id:
+        # A malformed successful reply can still follow a committed request.
+        # Reuse the exact acquisition key once to resolve its manager identity.
+        try:
+            manager_ref = acquire_once()
+            manager_id = str(manager_ref.get("managerInstanceId") or manager_ref.get("manager_instance_id") or "")
+            provider = str(manager_ref.get("provider") or "")
+            region = str(manager_ref.get("region") or "")
+            envelope["signals"]["cleanup"]["acquire_reconciled"] = True
+        except program.BindingError as exc:
+            manager_id = ""
+            envelope["signals"]["cleanup"]["acquire_error"] = str(exc)[:300]
+    if not manager_id:
+        envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id"})
+        detail = "QEMU acquire returned no manager instance ID; reconcile idempotency key " + request_id + "-qemu before retrying"
+        return fail("failed", "acquire_outcome_unknown", detail, "acquire")
+    acquired_manager_id = manager_id
+    acquired_provider = provider
+    acquired_region = region
+    target_ref = OWNED_TARGET_PREFIX + manager_id
+    envelope["signals"]["target"].update({"target_ref": target_ref, "manager_instance_id": manager_id})
+    envelope["signals"]["cleanup"].update({"standing": "release_required", "manager_instance_id": manager_id, "acquire_provider": provider})
+    envelope["evidence"].append("compute-manager-instance:" + manager_id)
+    if provider != "local-qemu":
+        return finish_failure("failed", "output_schema_mismatch", "Compute Manager QEMU acquire returned provider " + (provider or "<missing>") + "; the exact ID will be checked before release", "acquire")
     target = manager_ref.get("target") if isinstance(manager_ref.get("target"), dict) else {}
     locator = target.get("locator") if isinstance(target.get("locator"), dict) else {}
     host = str(locator.get("host") or "")
     port = locator.get("port") or 0
     user = str(locator.get("user") or "")
     if host not in ("127.0.0.1", "::1", "localhost") or not user or not isinstance(port, int) or port <= 0 or target.get("computeManagerInstanceId", target.get("compute_manager_instance_id")) != manager_id:
-        return fail("failed", "output_schema_mismatch", "Compute Manager returned an incomplete or unbound local SSH locator", "acquire")
-    target_ref = OWNED_TARGET_PREFIX + manager_id
+        return finish_failure("failed", "output_schema_mismatch", "Compute Manager returned an incomplete or unbound local SSH locator", "acquire")
     manifest = json.loads(json.dumps(deployment_manifest))
     manifest["scenario"]["id"] = workload_ref
     manifest["environment"] = environment_ref
@@ -213,13 +287,12 @@ def step_acquire():
         envelope["signals"]["target"]["target_ref"] = target_ref
         envelope["signals"]["target"]["manager_instance_id"] = manager_id
         envelope["signals"]["next_action"] = "Compute Manager instance was admitted; retry deployment/create with the same request_id and inspect the exact target before cleanup"
-        return fail(status, klass, exc, "acquire")
+        return finish_failure(status, klass, exc, "acquire")
     ref = created.get("ref") if isinstance(created.get("ref"), dict) else {}
     deployment_id = str(ref.get("id") or "")
     if not deployment_id or ref.get("target", {}).get("computeManagerInstanceId", ref.get("target", {}).get("compute_manager_instance_id")) != manager_id:
-        return fail("failed", "output_schema_mismatch", "CreateDeployment did not return a ref bound to the newly admitted Compute Manager instance", "acquire")
+        return finish_failure("failed", "output_schema_mismatch", "CreateDeployment did not return a ref bound to the newly admitted Compute Manager instance", "acquire")
     envelope["signals"]["target"].update({"target_ref": target_ref, "manager_instance_id": manager_id, "deployment_id": deployment_id})
-    envelope["evidence"].append("compute-manager-instance:" + manager_id)
     envelope["evidence"].append("deployment:" + deployment_id)
     return "collect"
 
@@ -235,10 +308,10 @@ def step_collect():
         if exc.http_status == 404:
             return refuse("incompatible_target", "Compute Manager instance " + manager_instance_id + " does not exist", "collect")
         status, klass = program.classify(exc)
-        return fail(status, klass, exc, "collect")
+        return finish_failure(status, klass, exc, "collect")
     except program.BindingError as exc:
         status, klass = program.classify(exc)
-        return fail(status, klass, exc, "collect")
+        return finish_failure(status, klass, exc, "collect")
     if str(manager_ref.get("managerInstanceId") or "") != manager_instance_id:
         return refuse("incompatible_target", "Compute Manager returned a different instance identity", "collect")
     manager_target = manager_ref.get("target") or {}
@@ -255,10 +328,10 @@ def step_collect():
         if exc.http_status == 404:
             return refuse("incompatible_target", "no deployment is bound to workload " + workload_ref + " in environment " + environment_ref + " (or deployment_id " + deployment_id + "); create the fixture deployment on the owned guest first", "collect")
         status, klass = program.classify(exc)
-        return fail(status, klass, exc, "collect")
+        return finish_failure(status, klass, exc, "collect")
     except program.BindingError as exc:
         status, klass = program.classify(exc)
-        return fail(status, klass, exc, "collect")
+        return finish_failure(status, klass, exc, "collect")
     deployment_id = str(ref.get("id") or "")
     target = ref.get("target") or {}
     machine_id = str(target.get("machineId") or "")
@@ -275,7 +348,7 @@ def step_collect():
         plan = first_row(scenario_to_cloud.deployment.plan(deployment_id=deployment_id))
     except program.BindingError as exc:
         status, klass = program.classify(exc)
-        return fail(status, klass, exc, "collect")
+        return finish_failure(status, klass, exc, "collect")
     observed["plan_digest"] = str(plan.get("planDigest") or "")
     observed["closure_status"] = str(plan.get("closureStatus") or "")
     observed["plan_release"] = str((plan.get("plan") or {}).get("releaseDigest") or "")
@@ -305,7 +378,7 @@ def step_decide():
     elif run.get("unavailable"):
         envelope["signals"]["validation_run"] = "unavailable"
     if not observed["plan_digest"]:
-        return fail("failed", "ambiguous_response", "plan compile returned no plan_digest", "decide")
+        return finish_failure("failed", "ambiguous_response", "plan compile returned no plan_digest", "decide")
     if observed["closure_status"] != "derived":
         return refuse("stale_artifact", "closure is " + (observed["closure_status"] or "unknown") + ", not derived; the deployment's declaration closure must be derivable before qualification", "decide")
     if observed["plan_release"] != release_ref:
@@ -319,13 +392,18 @@ def step_decide():
 
 # --- act: one admitted plan digest, one request key, then observation. ---
 def step_act():
+    global operation_may_mutate
     envelope["phase"] = "act"
+    operation_may_mutate = True
     try:
         applied = first_row(scenario_to_cloud.deployment.apply(deployment_id=deployment_id, plan_digest=observed["plan_digest"], request_key=request_id, _confirm=True))
     except program.BindingError as exc:
         status, klass = program.classify(exc)
         envelope["signals"]["next_action"] = "grant the session effect:destructive (or the binding's permission) and resubmit with the same request_id; the apply is idempotent per request key" if klass == "no_grant" else str(exc)[:200]
-        return fail(status, klass, exc, "act")
+        if klass == "no_grant":
+            operation_may_mutate = False
+            return finish_failure(status, klass, exc, "act")
+        return defer_cleanup("apply_outcome_unknown", "deployment/apply outcome is unresolved for deployment " + deployment_id + " and request key " + request_id + "; reconcile its server-owned operation before releasing instance " + acquired_manager_id, "act")
     operation_id = str(applied.get("operationId") or "")
     observed["operation"] = {"operation_id": operation_id, "state": applied.get("state"), "plan_digest": applied.get("planDigest")}
     envelope["signals"]["operation"] = observed["operation"]
@@ -333,14 +411,20 @@ def step_act():
         envelope["evidence"].append("operation:" + operation_id)
     if not operation_id:
         envelope["signals"]["standing"] = "no_op" if applied.get("state") == "no_op" else "applied_without_operation"
-        return "classify"
+        if applied.get("state") == "no_op":
+            operation_may_mutate = False
+            observed["operation"].update({"terminal": True, "state": "no_op"})
+            return "classify"
+        return defer_cleanup("apply_outcome_unknown", "deployment/apply returned no operation ID; reconcile deployment " + deployment_id + " and request key " + request_id + " before releasing instance " + acquired_manager_id, "act")
     try:
         standing = first_row(scenario_to_cloud.operation.wait(operation_id=operation_id, timeout_seconds=WAIT_SECONDS))
     except program.BindingError as exc:
         status, klass = program.classify(exc)
         envelope["signals"]["next_action"] = "operation " + operation_id + " is server-owned; reattach with scenario-to-cloud operation wait " + operation_id
-        return fail(status, klass, exc, "act")
+        return defer_cleanup("operation_standing_unknown", "operation " + operation_id + " has an unresolved wait result; reconcile its terminal standing before releasing instance " + acquired_manager_id, "act")
     observed["operation"].update({"state": standing.get("state"), "terminal": bool(standing.get("terminal")), "fence": standing.get("fence")})
+    if observed["operation"]["terminal"]:
+        operation_may_mutate = False
     observed["operation"]["step_receipts"] = standing.get("stepReceipts") or standing.get("step_receipts") or []
     envelope["signals"]["operation"] = observed["operation"]
     deployment = observed["deployment"] or {}
@@ -387,19 +471,19 @@ def step_classify():
     if not op.get("terminal"):
         envelope["signals"]["standing"] = "operation_pending"
         envelope["signals"]["next_action"] = "operation " + str(op.get("operation_id")) + " is still " + str(op.get("state")) + "; wait once with scenario-to-cloud operation wait, then re-observe health. A lost observer never fails a server-owned operation"
-        return "report"
+        return defer_cleanup("operation_pending", envelope["signals"]["next_action"] + "; retain instance " + acquired_manager_id + " until terminal reconciliation", "classify")
     if str(op.get("state")) != "succeeded":
         envelope["signals"]["standing"] = "journey_failed"
         envelope["signals"]["next_action"] = "operation " + str(op.get("operation_id")) + " ended " + str(op.get("state")) + "; read its receipts before any retry"
-        return fail("failed", "journey_failed", "deploy journey operation ended " + str(op.get("state")), "classify")
+        return finish_failure("failed", "journey_failed", "deploy journey operation ended " + str(op.get("state")), "classify")
     if not observed["target_receipts"] or observed["target_receipt_error"]:
         envelope["signals"]["standing"] = "journey_unverified"
         envelope["signals"]["next_action"] = "target owner receipt is missing or unbound; reconcile target reach and read the exact operation step receipt before any assertion"
-        return fail("failed", "target_receipt_unverified", observed["target_receipt_error"] or "no successful target-owner step receipt was committed", "classify")
+        return finish_failure("failed", "target_receipt_unverified", observed["target_receipt_error"] or "no successful target-owner step receipt was committed", "classify")
     if not healthy:
         envelope["signals"]["standing"] = "journey_unverified"
         envelope["signals"]["next_action"] = "operation succeeded but health is " + (status or "unknown") + "/" + (freshness or "unknown") + " for release " + str(health.get("observedReleaseDigest")) + "; do not write passed receipts without a current healthy observation"
-        return fail("failed", "health_unverified", "health observation does not verify the deployed release", "classify")
+        return finish_failure("failed", "health_unverified", "health observation does not verify the deployed release", "classify")
     envelope["signals"]["standing"] = "journey_verified"
     driver = envelope["signals"]["cells"][0]["assertion_driver"]
     envelope["signals"]["next_action"] = "QEMU guest deploy and health are verified, but the case assertion remains pending: invoke " + str(driver["owner"]) + " for " + driver["driver_ref"] + " and attach the owner receipt and assertion artifact before certification.WriteReceipt. Bind that result to operation " + str(op.get("operation_id"))
@@ -411,7 +495,66 @@ def step_classify():
         ]
         cell["verdict"] = "pending_assertions"
         cell["assertion_driver"] = assertion_driver(cell["case_id"], cell["lane"])
-    envelope["status"] = "ok"
+    return finish_success()
+
+# --- cleanup: always release an acquired, idle owned guest before success or
+# failure. Unknown lifecycle standing remains explicit for owner reconciliation.
+def step_cleanup():
+    envelope["phase"] = "cleanup"
+    if not acquired_manager_id:
+        envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "release_status": "not_possible_without_manager_id"})
+        detail = "acquire outcome has no known manager ID; reconcile exact idempotency key " + request_id + "-qemu"
+        return fail("failed", "acquire_outcome_unknown", detail, "cleanup")
+    if acquired_provider != "local-qemu" or acquired_region != "local":
+        try:
+            current = first_row(scenario_to_cloud.qemu.get(instance_id=acquired_manager_id))
+        except program.BindingError as exc:
+            envelope["signals"]["cleanup"].update({"standing": "release_unverified", "release_status": "not_attempted", "error": str(exc)[:300]})
+            return fail("failed", "cleanup_owner_unverified", "manager instance " + acquired_manager_id + " provider could not be verified; reconcile before release", "cleanup")
+        current_id = str(current.get("managerInstanceId") or current.get("manager_instance_id") or "")
+        if current_id != acquired_manager_id or current.get("provider") != "local-qemu" or current.get("region") != "local":
+            envelope["signals"]["cleanup"].update({"standing": "release_unverified", "release_status": "not_attempted", "observed_provider": current.get("provider"), "observed_region": current.get("region")})
+            return fail("failed", "cleanup_owner_unverified", "manager instance identity did not verify as this local-qemu acquisition; do not release another provider's instance", "cleanup")
+    try:
+        released = first_row(scenario_to_cloud.qemu.release(instance_id=acquired_manager_id, _confirm=True))
+    except program.BindingError as first_error:
+        status, klass = program.classify(first_error)
+        if klass == "no_grant":
+            detail = "release grant is missing; instance " + acquired_manager_id + " remains owned and must be released after an explicit grant is provided"
+            envelope["signals"]["cleanup"].update({"standing": "release_refused", "release_status": "not_attempted", "error": str(first_error)[:300], "next_action": detail})
+            if pending_completion:
+                envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
+            envelope["signals"]["next_action"] = detail
+            return fail("refused", klass, detail, "cleanup")
+        # CM destroy has a deterministic idempotency key. Repeat only the exact
+        # instance release to recover a committed destroy whose response was lost.
+        try:
+            released = first_row(scenario_to_cloud.qemu.release(instance_id=acquired_manager_id, _confirm=True))
+            envelope["signals"]["cleanup"]["release_reconciled"] = True
+        except program.BindingError as second_error:
+            envelope["signals"]["cleanup"].update({"standing": "release_unknown", "release_status": "unknown", "error": str(second_error)[:300]})
+            if pending_completion:
+                envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
+            detail = "release outcome is unresolved for exact Compute Manager instance " + acquired_manager_id + "; reconcile that destroy operation before retrying"
+            return fail("failed", "release_outcome_unknown", detail, "cleanup")
+    released_id = str(released.get("instanceId") or released.get("instance_id") or "")
+    released_status = str(released.get("status") or "")
+    envelope["signals"]["release"].update({"manager_instance_id": released_id, "status": released_status})
+    envelope["signals"]["cleanup"].update({"manager_instance_id": acquired_manager_id, "release_status": released_status})
+    if released_id != acquired_manager_id or released_status != "destroyed":
+        envelope["signals"]["cleanup"]["standing"] = "release_unverified"
+        if pending_completion:
+            envelope["signals"]["cleanup"]["triggering_result"] = pending_completion
+        return fail("failed", "release_unverified", "Compute Manager did not confirm destruction of exact acquired instance " + acquired_manager_id, "cleanup")
+    envelope["signals"]["cleanup"]["standing"] = "released"
+    envelope["signals"]["cleanup"]["receipt"] = {"manager_instance_id": released_id, "status": released_status}
+    envelope["evidence"].append("compute-manager-release:" + released_id + ":destroyed")
+    if pending_completion and pending_completion.get("status") != "ok":
+        return fail(pending_completion["status"], pending_completion["class"], pending_completion["detail"], pending_completion["where"])
+    if pending_completion and pending_completion.get("status") == "ok":
+        envelope["status"] = "ok"
+        envelope["signals"]["standing"] = "journey_verified_and_released"
+        envelope["signals"]["next_action"] = "none"
     return "report"
 
 def step_report():
@@ -423,5 +566,29 @@ def step_report():
     print(json.dumps(envelope, allow_nan=False, separators=(",", ":")))
     return None
 
-STATES = {"validate": step_validate, "acquire": step_acquire, "collect": step_collect, "decide": step_decide, "act": step_act, "classify": step_classify, "report": step_report}
+def guarded_state(name, fn):
+    def run():
+        try:
+            return fn()
+        except Exception as exc:
+            detail = "unexpected " + name + " phase error: " + str(exc)[:300]
+            if name == "cleanup":
+                envelope["signals"]["cleanup"].update({"standing": "release_unknown", "release_status": "unknown", "error": detail})
+                return fail("failed", "release_outcome_unknown", detail, "cleanup")
+            if name == "acquire":
+                envelope["signals"]["cleanup"].update({"standing": "acquire_unknown", "acquire_idempotency_key": request_id + "-qemu", "release_status": "not_possible_without_manager_id", "error": detail})
+                envelope["signals"]["next_action"] = "reconcile exact QEMU acquire key " + request_id + "-qemu before retrying"
+                return fail("failed", "acquire_outcome_unknown", detail, "acquire")
+            if acquired_manager_id and operation_may_mutate:
+                return defer_cleanup("operation_standing_unknown", detail + "; keep instance " + acquired_manager_id + " until its server-owned operation is reconciled", name)
+            if acquired_manager_id:
+                return finish_failure("failed", "qualification_error", detail, name)
+            return fail("failed", "qualification_error", detail, name)
+    return run
+
+STATES = {name: guarded_state(name, fn) for name, fn in {
+    "validate": step_validate, "acquire": step_acquire, "collect": step_collect,
+    "decide": step_decide, "act": step_act, "classify": step_classify,
+    "cleanup": step_cleanup, "report": step_report,
+}.items()}
 program.run(STATES, "validate")

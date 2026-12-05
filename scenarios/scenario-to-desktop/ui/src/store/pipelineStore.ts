@@ -196,8 +196,19 @@ export const usePipelineStore = create<PipelineStore>((set, get) => {
     // ========== Pipeline Execution ==========
 
     runStage: async (stage, config = {}) => {
-      return get()._startPipeline(
-        { stopAfterStage: stage, ...config },
+      const { scenarioName, pipelineStatus, _startPipeline } = get();
+      // Starting the next stage can replace a completed pipeline and rerun its build.
+      const continuesGeneration =
+        (stage === StageName.BUILD || stage === StageName.SMOKE_TEST) &&
+        pipelineStatus?.scenarioName === scenarioName;
+      return _startPipeline(
+        {
+          stopAfterStage: stage,
+          ...(continuesGeneration && {
+            sign: pipelineStatus.config?.sign ?? false,
+          }),
+          ...config,
+        },
         "runStage",
       );
     },

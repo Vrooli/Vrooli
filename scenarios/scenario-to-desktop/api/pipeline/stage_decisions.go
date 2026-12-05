@@ -125,7 +125,7 @@ func ShouldSkipSigning(config *PipelineConfig) bool {
 	if config == nil {
 		return true
 	}
-	return !config.Sign
+	return config.Sign == nil || !*config.Sign
 }
 
 // ShouldSkipGeneration returns true if the generation stage should be skipped.

@@ -36,6 +36,9 @@ type ProcessSampleRepository interface {
 	// the query. Rows come from the raw table when available and the per-owner
 	// minute rollups for the older portion of the window.
 	QueryProcessTimeline(ctx context.Context, q ProcessTimelineQuery) ([]ProcessTimelineEntry, error)
+	// QueryProcessTimelineRanks shares one raw/rollup scan across several rank
+	// orders while returning the same independently capped cohort per rank.
+	QueryProcessTimelineRanks(ctx context.Context, q ProcessTimelineQuery, ranks []string) (map[string][]ProcessTimelineEntry, error)
 
 	// PruneProcessSamplesBefore deletes raw process rows older than cutoff.
 	PruneProcessSamplesBefore(ctx context.Context, cutoff time.Time) (int64, error)
@@ -137,6 +140,9 @@ type MetricsRepository interface {
 
 	// GetHistoricalMetrics retrieves metrics for a time range
 	GetHistoricalMetrics(ctx context.Context, metricName string, timeRange TimeRange) ([]MetricDataPoint, error)
+	// GetHistoricalMetricFields retrieves several numeric payload paths in one
+	// bounded storage pass, preserving the same timestamps for compatible views.
+	GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange TimeRange) (map[string][]MetricDataPoint, error)
 
 	// GetAggregatedMetrics gets aggregated metrics
 	GetAggregatedMetrics(ctx context.Context, aggregation AggregationQuery) (map[string]interface{}, error)

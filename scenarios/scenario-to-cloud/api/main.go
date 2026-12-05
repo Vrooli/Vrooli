@@ -59,6 +59,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	"golang.org/x/crypto/ssh"
 	_ "modernc.org/sqlite"
 
 	vpspreflight "scenario-to-cloud/vps/preflight"
@@ -769,8 +770,11 @@ func (s *Server) sshConfigForTarget(ctx context.Context, target identity.TargetR
 }
 
 // resolveOperatorQEMUPublicKey derives only the public half of the operator's
-// configured SSH identity. Private bytes remain inside credential authority;
-// only this public material crosses into Compute Manager's guest bootstrap.
+// configured SSH identity. Credential Authority retains the private-key path;
+// only the adjacent .pub contents cross into Compute Manager's guest bootstrap.
+// This is the identity Scenario-to-Cloud later uses for its verified direct SSH
+// reach to a local-QEMU target. Bridge's onboarding key serves Bridge-owned
+// onboarding and is not a substitute for that direct SSH identity.
 func (s *Server) resolveOperatorQEMUPublicKey(context.Context) (string, error) {
 	authority, err := operatorCredentialAuthority()
 	if err != nil {
@@ -783,6 +787,11 @@ func (s *Server) resolveOperatorQEMUPublicKey(context.Context) (string, error) {
 	publicKey, _, err := sshidentity.ReadPublicKeyAndFingerprint(keyPath)
 	if err != nil || strings.TrimSpace(publicKey) == "" {
 		return "", fmt.Errorf("operator SSH public key is unavailable from its configured key file")
+	}
+	publicKey = strings.TrimSpace(publicKey)
+	parsedKey, _, _, rest, parseErr := ssh.ParseAuthorizedKey([]byte(publicKey))
+	if parseErr != nil || parsedKey == nil || strings.TrimSpace(string(rest)) != "" {
+		return "", fmt.Errorf("configured SSH identity has no valid public-key sidecar")
 	}
 	return publicKey, nil
 }

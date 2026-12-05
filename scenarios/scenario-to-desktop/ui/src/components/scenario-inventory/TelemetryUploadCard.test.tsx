@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@/test-utils";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TelemetryUploadCard } from "./TelemetryUploadCard";
 
@@ -123,9 +124,9 @@ describe("TelemetryUploadCard", () => {
     const file = new File(['{"event":"startup_complete"}'], "telemetry.jsonl", {
       type: "application/jsonl",
     });
-    fireEvent.change(screen.getByLabelText("Telemetry file"), {
-      target: { files: [file] },
-    });
+    const fileInput = screen.getByLabelText<HTMLInputElement>("Telemetry file");
+    await userEvent.upload(fileInput, file);
+    expect(fileInput.files?.item(0)).toBe(file);
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
 
     await waitFor(() => {

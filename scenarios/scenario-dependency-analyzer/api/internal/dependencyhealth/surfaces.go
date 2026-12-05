@@ -38,26 +38,27 @@ func surfacesFromCodeFacts(report *factsv1.CodeFactsReport, scenarioDir string) 
 	if report == nil {
 		return fallbackSurfaceInventory(scenarioDir, "Code Facts returned an empty report")
 	}
-	root := firstNonEmpty(report.GetTarget().GetRootPath(), scenarioDir)
-	parseByRoot := map[string]*factsv1.ParseUnit{}
-	for _, unit := range report.GetParseUnits() {
-		parseByRoot[filepath.Clean(absPath(root, unit.GetRootPath()))] = unit
-	}
+	projection := codefacts.ProjectSurfaces(report, scenarioDir)
 	var surfaces []*healthv1.DependencyHealthSurface
-	for _, src := range report.GetSurfaces() {
-		rootPath := absPath(root, src.GetPath())
-		unit := nearestParseUnit(parseByRoot, rootPath)
+	for _, src := range projection.Surfaces {
+		language := src.Language
+		kind, status := src.Kind, src.Status
+		if kind == "unspecified" {
+			kind = "unknown"
+		}
+		if status == "unspecified" {
+			status = "unknown"
+		}
+		if strings.TrimSpace(language) != "" {
+			language = normalizedLanguage(language)
+		} else {
+			language = languageFromRoot(src.Path)
+		}
 		surfaces = append(surfaces, &healthv1.DependencyHealthSurface{
-			Id:             firstNonEmpty(src.GetId(), filepath.Base(rootPath)),
-			Kind:           enumSuffix(src.GetKind().String(), "SURFACE_KIND_"),
-			Language:       surfaceLanguage(unit, rootPath),
-			Framework:      frameworkFromRoot(rootPath),
-			RootPath:       rootPath,
-			ParseUnitRoot:  parseUnitRoot(unit, root),
-			ConfigPath:     parseUnitConfig(unit, root),
-			Status:         enumSuffix(src.GetStatus().String(), "SURFACE_STATUS_"),
-			PackageManager: packageManagerFromRoot(rootPath),
-			Confidence:     bestConfidence(src.GetEvidence()),
+			Id: firstNonEmpty(src.ID, filepath.Base(src.Path)), Kind: kind, Language: language,
+			Framework: frameworkFromRoot(src.Path), RootPath: src.Path,
+			ParseUnitRoot: src.ParseUnitRoot, ConfigPath: src.ConfigPath, Status: status,
+			PackageManager: packageManagerFromRoot(src.Path), Confidence: src.Confidence,
 		})
 	}
 	if len(surfaces) == 0 {
@@ -98,26 +99,6 @@ func fallbackSurfaceInventory(scenarioDir, reason string) surfaceInventory {
 	return surfaceInventory{Surfaces: surfaces, DegradedReason: reason}
 }
 
-func nearestParseUnit(units map[string]*factsv1.ParseUnit, root string) *factsv1.ParseUnit {
-	root = filepath.Clean(root)
-	var best *factsv1.ParseUnit
-	bestLen := -1
-	for unitRoot, unit := range units {
-		if strings.HasPrefix(root, unitRoot) && len(unitRoot) > bestLen {
-			best = unit
-			bestLen = len(unitRoot)
-		}
-	}
-	return best
-}
-
-func surfaceLanguage(unit *factsv1.ParseUnit, root string) string {
-	if unit != nil && strings.TrimSpace(unit.GetLanguage()) != "" {
-		return normalizedLanguage(unit.GetLanguage())
-	}
-	return languageFromRoot(root)
-}
-
 func normalizedLanguage(language string) string {
 	value := strings.ToLower(strings.TrimSpace(language))
 	switch value {
@@ -130,49 +111,6 @@ func normalizedLanguage(language string) string {
 	default:
 		return value
 	}
-}
-
-func parseUnitRoot(unit *factsv1.ParseUnit, root string) string {
-	if unit == nil {
-		return ""
-	}
-	return absPath(root, unit.GetRootPath())
-}
-
-func parseUnitConfig(unit *factsv1.ParseUnit, root string) string {
-	if unit == nil || unit.GetConfigPath() == "" {
-		return ""
-	}
-	return absPath(root, unit.GetConfigPath())
-}
-
-func absPath(root, path string) string {
-	if filepath.IsAbs(path) {
-		return filepath.Clean(path)
-	}
-	return filepath.Clean(filepath.Join(root, filepath.FromSlash(path)))
-}
-
-func enumSuffix(value, prefix string) string {
-	value = strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(value)), prefix)
-	value = strings.ToLower(value)
-	if value == "unspecified" {
-		return "unknown"
-	}
-	return value
-}
-
-func bestConfidence(evidence []*factsv1.Evidence) float64 {
-	best := 0.0
-	for _, ev := range evidence {
-		if ev.GetConfidence() > best {
-			best = ev.GetConfidence()
-		}
-	}
-	if best == 0 {
-		return 0.8
-	}
-	return best
 }
 
 func languageFromRoot(root string) string {

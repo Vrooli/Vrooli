@@ -310,7 +310,7 @@ func BuildPipelineConfigAttachment(cfg *pipeline.PipelineConfig) *domainpb.Conte
 	if cfg.Clean {
 		content.WriteString("clean: true\n")
 	}
-	if cfg.Sign {
+	if !pipeline.ShouldSkipSigning(cfg) {
 		content.WriteString("sign: true\n")
 	}
 	if cfg.ProxyURL != "" {

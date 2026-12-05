@@ -60,12 +60,13 @@ func (s *LiveSearch) Search(ctx context.Context, query string, limit int) (Searc
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	resp, err := s.client.Do(req)
+	snapshot := SearchSnapshot{Queried: true}
 	if err != nil {
-		return SearchSnapshot{}, fmt.Errorf("call web-search: %w", err)
+		return snapshot, fmt.Errorf("call web-search: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return SearchSnapshot{}, fmt.Errorf("web-search returned HTTP %d", resp.StatusCode)
+		return snapshot, fmt.Errorf("web-search returned HTTP %d", resp.StatusCode)
 	}
 	var decoded struct {
 		Results []struct {
@@ -81,9 +82,11 @@ func (s *LiveSearch) Search(ctx context.Context, query string, limit int) (Searc
 		Cached         bool   `json:"cached"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&decoded); err != nil {
-		return SearchSnapshot{}, fmt.Errorf("decode web-search response: %w", err)
+		return snapshot, fmt.Errorf("decode web-search response: %w", err)
 	}
-	snapshot := SearchSnapshot{Degraded: decoded.Degraded, DegradedReason: decoded.DegradedReason, CacheStatus: "uncached"}
+	snapshot.Degraded = decoded.Degraded
+	snapshot.DegradedReason = decoded.DegradedReason
+	snapshot.CacheStatus = "uncached"
 	if decoded.Cached {
 		snapshot.CacheStatus = "cached"
 	}

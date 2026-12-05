@@ -20,6 +20,7 @@ type fixedInstanceService struct {
 	request *instancev1.RequestInstanceRequest
 	getID   string
 	destroy string
+	destroyKey string
 	listed  []*instancev1.Instance
 	item    *instancev1.Instance
 }
@@ -40,6 +41,7 @@ func (s *fixedInstanceService) ListInstances(context.Context, *connect.Request[i
 
 func (s *fixedInstanceService) DestroyInstance(_ context.Context, request *connect.Request[instancev1.DestroyInstanceRequest]) (*connect.Response[instancev1.DestroyInstanceResponse], error) {
 	s.destroy = request.Msg.GetId()
+	s.destroyKey = request.Msg.GetIdempotencyKey()
 	return connect.NewResponse(&instancev1.DestroyInstanceResponse{Instance: s.item}), nil
 }
 
@@ -133,8 +135,12 @@ func TestGeneratedGetListAndDestroyCalls(t *testing.T) {
 		t.Fatalf("ListInstances = %+v, err=%v", list, err)
 	}
 	destroyed, err := client.DestroyInstance(ctx, "cm-instance-1")
-	if err != nil || destroyed.ManagerInstanceID != "cm-instance-1" || service.destroy != "cm-instance-1" {
-		t.Fatalf("DestroyInstance = %+v, destroyID=%q, err=%v", destroyed, service.destroy, err)
+	if err != nil || destroyed.ManagerInstanceID != "cm-instance-1" || service.destroy != "cm-instance-1" || len(service.destroyKey) < 16 {
+		t.Fatalf("DestroyInstance = %+v, destroyID=%q, destroyKey=%q, err=%v", destroyed, service.destroy, service.destroyKey, err)
+	}
+	firstReleaseKey := service.destroyKey
+	if _, err := client.DestroyInstance(ctx, "cm-instance-1"); err != nil || service.destroyKey != firstReleaseKey {
+		t.Fatalf("repeated DestroyInstance key=%q, first=%q, err=%v", service.destroyKey, firstReleaseKey, err)
 	}
 }
 

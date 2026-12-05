@@ -155,7 +155,8 @@ func (s *DefaultService) PerformDesktopBuild(ctx context.Context, buildID string
 }
 
 // PerformScenarioDesktopBuild completes a scenario build within its owner context.
-func (s *DefaultService) PerformScenarioDesktopBuild(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string, clean bool) {
+func (s *DefaultService) PerformScenarioDesktopBuild(ctx context.Context, buildID string, request ScenarioBuildRequest) {
+	scenarioName, desktopPath, platforms := request.ScenarioName, request.DesktopPath, request.Platforms
 	defer func() {
 		if ctx.Err() != nil {
 			s.failBuild(buildID, ctx.Err().Error())
@@ -184,7 +185,7 @@ func (s *DefaultService) PerformScenarioDesktopBuild(ctx context.Context, buildI
 	s.logger.Info("build started", "scenario", scenarioName, "build_id", buildID)
 
 	// If requested, remove common build output directories deterministically.
-	if clean {
+	if request.Clean {
 		if failed := s.cleanBuildOutputs(buildID, desktopPath, platforms); failed {
 			return
 		}
@@ -200,7 +201,7 @@ func (s *DefaultService) PerformScenarioDesktopBuild(ctx context.Context, buildI
 	}
 
 	// Phase 2: Build each platform independently
-	s.buildAllPlatforms(ctx, buildID, scenarioName, desktopPath, platforms)
+	s.buildAllPlatforms(ctx, buildID, scenarioName, desktopPath, platforms, request.Unsigned)
 }
 
 func (s *DefaultService) buildWailsProject(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string) {
@@ -470,7 +471,7 @@ func (s *DefaultService) runBuildStep(ctx context.Context, buildID, scenarioName
 
 // buildAllPlatforms launches parallel platform builds, waits for completion,
 // and determines the overall build status.
-func (s *DefaultService) buildAllPlatforms(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string) {
+func (s *DefaultService) buildAllPlatforms(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string, unsigned bool) {
 	distPath := filepath.Join(desktopPath, "dist-electron")
 	var wg sync.WaitGroup
 
@@ -478,7 +479,7 @@ func (s *DefaultService) buildAllPlatforms(ctx context.Context, buildID, scenari
 		wg.Add(1)
 		go func(plt string) {
 			defer wg.Done()
-			s.BuildPlatform(ctx, buildID, scenarioName, desktopPath, distPath, plt)
+			s.buildPlatform(ctx, buildID, scenarioName, desktopPath, distPath, plt, unsigned)
 		}(platform)
 	}
 
@@ -544,6 +545,10 @@ func formatStepLog(stepName, command, outputStr string, err error) string {
 
 // BuildPlatform builds for a specific platform with dependency checking.
 func (s *DefaultService) BuildPlatform(ctx context.Context, buildID, scenarioName, desktopPath, distPath, platform string) {
+	s.buildPlatform(ctx, buildID, scenarioName, desktopPath, distPath, platform, false)
+}
+
+func (s *DefaultService) buildPlatform(ctx context.Context, buildID, scenarioName, desktopPath, distPath, platform string, unsigned bool) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -608,7 +613,21 @@ func (s *DefaultService) BuildPlatform(ctx context.Context, buildID, scenarioNam
 		"build_id", buildID,
 		"platform", platform)
 
-	signingEnv, cleanupSigning, signingErr := resolveManagedSigningEnvForPlatform(ctx, scenarioName, builderPlatform)
+	var signingEnv map[string]string
+	var cleanupSigning func()
+	var signingErr error
+	if unsigned {
+		distCommand += " -- --publish never"
+		signingEnv = map[string]string{
+			"CSC_IDENTITY_AUTO_DISCOVERY": "false",
+			"CSC_LINK":                    "",
+			"CSC_KEY_PASSWORD":            "",
+			"WIN_CSC_LINK":                "",
+			"WIN_CSC_KEY_PASSWORD":        "",
+		}
+	} else {
+		signingEnv, cleanupSigning, signingErr = resolveManagedSigningEnvForPlatform(ctx, scenarioName, builderPlatform)
+	}
 	if signingErr != nil {
 		s.store.UpdatePlatform(buildID, platform, func(_ *Status, result *PlatformResult) {
 			if !s.transitionPlatformResult(result, PlatformBuildFailed) {
@@ -622,7 +641,9 @@ func (s *DefaultService) BuildPlatform(ctx context.Context, buildID, scenarioNam
 			"scenario", scenarioName, "build_id", buildID, "error", signingErr)
 		return
 	}
-	defer cleanupSigning()
+	if cleanupSigning != nil {
+		defer cleanupSigning()
+	}
 
 	output, err := s.runner.RunWithEnv(ctx, desktopPath, distCommand, signingEnv)
 	outputStr := string(output)

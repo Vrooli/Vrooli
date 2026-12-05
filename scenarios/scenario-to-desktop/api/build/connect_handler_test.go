@@ -17,6 +17,7 @@ type connectBuildService struct {
 
 type scenarioCall struct {
 	id, scenario, path string
+	unsigned           bool
 	platforms          []string
 	clean              bool
 }
@@ -25,8 +26,8 @@ func (s *connectBuildService) PerformDesktopBuild(ctx context.Context, _ string,
 	s.desktop <- request
 }
 
-func (s *connectBuildService) PerformScenarioDesktopBuild(ctx context.Context, id, scenario, path string, platforms []string, clean bool) {
-	s.scenario <- scenarioCall{id: id, scenario: scenario, path: path, platforms: platforms, clean: clean}
+func (s *connectBuildService) PerformScenarioDesktopBuild(ctx context.Context, id string, request ScenarioBuildRequest) {
+	s.scenario <- scenarioCall{id: id, scenario: request.ScenarioName, path: request.DesktopPath, platforms: request.Platforms, clean: request.Clean, unsigned: request.Unsigned}
 }
 func (*connectBuildService) BuildPlatform(context.Context, string, string, string, string, string) {}
 
@@ -79,7 +80,7 @@ func TestBuildConnectValidationAndStatusContract(t *testing.T) {
 	}
 	select {
 	case call := <-service.scenario:
-		if call.id != response.Msg.GetBuildId() || call.scenario != "calculator" || call.platforms[0] != "mac" || !call.clean {
+		if call.id != response.Msg.GetBuildId() || call.scenario != "calculator" || call.platforms[0] != "mac" || !call.clean || call.unsigned {
 			t.Fatalf("scenario build call = %#v", call)
 		}
 	case <-time.After(time.Second):

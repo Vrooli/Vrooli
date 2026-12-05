@@ -11,15 +11,17 @@ import (
 // GPUCollector adapts shared host inventory GPU facts into system-monitor metrics.
 type GPUCollector struct {
 	BaseCollector
-	snapshots SnapshotProvider
+	snapshots        SnapshotProvider
+	refreshProcesses func(context.Context, hostinventory.Snapshot) (hostinventory.Snapshot, error)
 }
 
 // NewGPUCollector constructs a GPU collector. The collector is disabled when the
 // shared host inventory reports no NVIDIA probe tool.
 func NewGPUCollector() *GPUCollector {
 	collector := &GPUCollector{
-		BaseCollector: NewBaseCollector("gpu", 15*time.Second),
-		snapshots:     defaultSnapshotProvider(),
+		BaseCollector:    NewBaseCollector("gpu", 15*time.Second),
+		snapshots:        defaultSnapshotProvider(),
+		refreshProcesses: hostinventory.RefreshNvidiaGPUProcesses,
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -51,6 +53,15 @@ func (c *GPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The shared host inventory intentionally caches stable device facts. GPU
+	// process occupancy changes much faster, so refresh just that bounded probe
+	// before attributing VRAM to process-timeline owners or evaluating placement.
+	if c.refreshProcesses != nil {
+		snapshot, err = c.refreshProcesses(ctx, snapshot)
+		if err != nil {
+			return nil, err
+		}
+	}
 	devices, summary, driverVersion, primaryModel := adaptGPUInventory(snapshot)
 	if len(devices) == 0 {
 		data := unsupportedMetricData(c.GetName(), "gpu")
@@ -78,6 +89,7 @@ func (c *GPUCollector) Collect(ctx context.Context) (*MetricData, error) {
 	// completed successfully. Carry its provenance into the persisted metric.
 	values["processes_status"] = snapshot.ProbeStatuses["nvidia_gpu_processes"]
 	values["processes_provenance"] = "hostinventory/nvidia_gpu_processes"
+	values["processes_count"] = len(snapshot.GPUProcesses)
 	if observed, ok := snapshot.FieldProvenance["gpu_processes"]; ok {
 		values["processes_observed_at"] = observed.ObservedAt.UTC().Format(time.RFC3339Nano)
 	}

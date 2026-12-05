@@ -46,6 +46,26 @@ func TestSustainedProcessCPURuleReportsOwnerCommandAndBoundedTimeline(t *testing
 	}
 }
 
+func TestLM16PinnedProcessRuleFlagsOwnedProcess(t *testing.T) {
+	now := time.Date(2026, 12, 4, 14, 0, 0, 0, time.UTC)
+	source := &processTimelineFixture{entries: []repository.ProcessTimelineEntry{{
+		Owner: "typescript-code-graph", Comm: "sidecar", PID: 4242,
+		CPUPct: 101.2, MaxCPUPct: 117, CPUSeconds: 9100, RSSKB: 92000, SampleCount: 40,
+		FirstSeen: now.Add(-14 * time.Minute), LastSeen: now.Add(-15 * time.Second),
+	}}}
+	eval := NewSustainedProcessCPURule(source).Evaluate(context.Background(), AlertSnapshot{Now: now})
+	if eval.Status != RuleSupported || len(eval.Conditions) != 1 {
+		t.Fatalf("evaluation = %+v, want one supported pinned-process finding", eval)
+	}
+	condition := eval.Conditions[0]
+	if condition.Key != "typescript-code-graph:sidecar" || condition.Severity != SeverityCritical {
+		t.Fatalf("condition = %+v, want critical finding keyed by owner and process", condition)
+	}
+	if condition.Details["owner"] != "typescript-code-graph" || condition.Details["command"] != "sidecar" {
+		t.Fatalf("details = %#v, want owner attribution", condition.Details)
+	}
+}
+
 func TestSustainedProcessCPURuleTreatsSaturatedTimelineAsUnknown(t *testing.T) {
 	entries := make([]repository.ProcessTimelineEntry, repository.MaxProcessTimelineGroups)
 	rule := NewSustainedProcessCPURule(&processTimelineFixture{entries: entries})

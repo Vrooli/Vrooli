@@ -66,6 +66,8 @@ type Resolution struct {
 	// RemovedPackages is set when the request takes direct JavaScript
 	// dependencies off a surface instead of adding one.
 	RemovedPackages []string
+	// RemovePeerDeclarations limits removal to the package's peer contract.
+	RemovePeerDeclarations bool
 	// UpdatedPackages is set when the request moves already-locked packages to
 	// the newest version their declared ranges allow.
 	UpdatedPackages []string

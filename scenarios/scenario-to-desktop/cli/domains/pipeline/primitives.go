@@ -434,6 +434,10 @@ func pipelineConfigFromContext(ctx cliapp.OperationContext) (*pipelinev1.Pipelin
 		skip := true
 		config.SkipSmokeTest = &skip
 	}
+	if ctx.BoolFlag("sign") {
+		sign := true
+		config.Sign = &sign
+	}
 	if value := strings.TrimSpace(ctx.Flag("journey")); value != "" {
 		config.JourneyId = value
 	}

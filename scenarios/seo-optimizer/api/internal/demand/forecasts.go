@@ -27,7 +27,7 @@ type ForecastPlan struct {
 	ActualImpressions   *float64  `json:"actual_impressions,omitempty"`
 	ActualClicks        *float64  `json:"actual_clicks,omitempty"`
 	ActualConversions   *float64  `json:"actual_conversions,omitempty"`
-	ProviderCostUSD     *float64  `json:"provider_cost_usd,omitempty"`
+	ProviderCostUSD     *float64  `json:"provider_cost_usd"`
 	CostNote            string    `json:"cost_note"`
 	MissingInputs       []string  `json:"missing_inputs"`
 	EvidenceRefs        []string  `json:"evidence_refs"`
@@ -95,8 +95,10 @@ func (s *SQLStore) CreateForecastPlan(ctx context.Context, in ForecastPlanReques
 		missing = append(missing, "at least one additional comparable candidate")
 	}
 	refs := []string{}
+	providerCostTotal := 0.0
+	providerCostKnown := true
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id::text FROM demand_research_runs
+		SELECT id::text, provider_cost_usd FROM demand_research_runs
 		WHERE target_line=$1 AND COALESCE(target_name,'')=$2 AND query=$3
 		ORDER BY observed_at DESC LIMIT 10`, in.TargetLine, in.TargetName, in.SeedKeyword)
 	if err != nil {
@@ -104,11 +106,17 @@ func (s *SQLStore) CreateForecastPlan(ctx context.Context, in ForecastPlanReques
 	}
 	for rows.Next() {
 		var id string
-		if err := rows.Scan(&id); err != nil {
+		var queryCost sql.NullFloat64
+		if err := rows.Scan(&id, &queryCost); err != nil {
 			rows.Close()
 			return ForecastPlan{}, err
 		}
 		refs = append(refs, "research:"+id)
+		if queryCost.Valid {
+			providerCostTotal += queryCost.Float64
+		} else {
+			providerCostKnown = false
+		}
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -117,6 +125,14 @@ func (s *SQLStore) CreateForecastPlan(ctx context.Context, in ForecastPlanReques
 	rows.Close()
 	if len(refs) == 0 {
 		missing = append(missing, "archived source evidence for this exact candidate/query")
+	}
+	var providerCost *float64
+	costNote := "Provider query cost is unknown because no archived source record is linked; local host allocation is unmeasured."
+	if len(refs) > 0 && providerCostKnown {
+		providerCost = &providerCostTotal
+		costNote = "Provider spend is the sum of provider_cost_usd for the linked research records. Local host allocation remains unmeasured; source cache details remain in each record."
+	} else if len(refs) > 0 {
+		costNote = "Provider spend is unknown because at least one linked research record has an unknown provider_cost_usd. Local host allocation is unmeasured; see each record's cost_note."
 	}
 	setJSON, err := json.Marshal(set)
 	if err != nil {
@@ -130,15 +146,14 @@ func (s *SQLStore) CreateForecastPlan(ctx context.Context, in ForecastPlanReques
 	if err != nil {
 		return ForecastPlan{}, err
 	}
-	const costNote = "No paid keyword-data call is authorized or included. Search-engine charges and local host allocation remain unmeasured; live-search cache state is recorded per research run where the provider reports it."
 	updateRow := s.db.QueryRowContext(ctx, `
-		UPDATE demand_forecast_plans SET missing_inputs=$5,evidence_refs=$6,cost_note=$7
+		UPDATE demand_forecast_plans SET missing_inputs=$5,evidence_refs=$6,cost_note=$7,provider_cost_usd=$8
 		WHERE id=(SELECT id FROM demand_forecast_plans WHERE target_line=$1 AND target_name=$2 AND query=$3 AND comparison_set=$4::jsonb
 			AND status IN ('awaiting_inputs','awaiting_comparison_candidates') ORDER BY created_at DESC LIMIT 1)
 		RETURNING id::text,target_line,target_name,query,comparison_set,comparison_count,created_at,compare_at,status,
 			expected_impressions,expected_clicks,expected_conversions,actual_impressions,actual_clicks,actual_conversions,
 			provider_cost_usd,cost_note,missing_inputs,evidence_refs`,
-		in.TargetLine, in.TargetName, in.SeedKeyword, setJSON, missingJSON, refsJSON, costNote,
+		in.TargetLine, in.TargetName, in.SeedKeyword, setJSON, missingJSON, refsJSON, costNote, providerCost,
 	)
 	if updated, updateErr := scanForecastPlan(updateRow); updateErr == nil {
 		return updated, nil
@@ -148,12 +163,12 @@ func (s *SQLStore) CreateForecastPlan(ctx context.Context, in ForecastPlanReques
 	return scanForecastPlan(s.db.QueryRowContext(ctx, `
 		INSERT INTO demand_forecast_plans
 			(target_line,target_name,query,comparison_set,comparison_count,created_at,compare_at,status,
-			 cost_note,missing_inputs,evidence_refs)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			 provider_cost_usd,cost_note,missing_inputs,evidence_refs)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		RETURNING id::text,target_line,target_name,query,comparison_set,comparison_count,created_at,compare_at,status,
 			 expected_impressions,expected_clicks,expected_conversions,actual_impressions,actual_clicks,actual_conversions,
 			 provider_cost_usd,cost_note,missing_inputs,evidence_refs`,
-		in.TargetLine, in.TargetName, in.SeedKeyword, setJSON, len(set), now, compareAt, status, costNote, missingJSON, refsJSON,
+		in.TargetLine, in.TargetName, in.SeedKeyword, setJSON, len(set), now, compareAt, status, providerCost, costNote, missingJSON, refsJSON,
 	))
 }
 

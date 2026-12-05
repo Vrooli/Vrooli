@@ -1,16 +1,36 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
 import { useGeneratorFormState } from "./useGeneratorFormState";
 import { createHookWrapper } from "@vrooli/api-base/testing";
 import { useFormStore, usePipelineStore } from "../../store";
+import {
+  pipelineConnectClient,
+  signingConnectClient,
+} from "../../lib/api/connect";
+import { createPipelineStatus } from "../../test-utils/mocks";
+import {
+  StageName,
+  StageStatus,
+} from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
+import {
+  ActivePipelineResponseSchema,
+  StartActivePipelineResponseSchema,
+} from "@vrooli/proto-types/scenario-to-desktop/v1/pipeline/types_pb";
+import {
+  ReadinessResponseSchema,
+  SigningConfigResponseSchema,
+} from "@vrooli/proto-types/scenario-to-desktop/v1/domain/signing_pb";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
   return {
     ...actual,
-    fetchScenarioDesktopStatus: vi.fn().mockResolvedValue({ scenarios: [] }),
-    fetchProxyHints: vi.fn().mockResolvedValue(null),
-    fetchBundleManifest: vi.fn().mockResolvedValue(null),
+    fetchScenarioDesktopStatus: async () => ({ scenarios: [] }),
+    fetchProxyHints: async () => null,
+    fetchBundleManifest: async () => null,
+    fetchScenarioState: async () => ({ state: null, found: false }),
+    saveScenarioState: async () => ({ success: true, updated_at: "" }),
     probeEndpoints: vi.fn(),
   };
 });
@@ -28,6 +48,11 @@ describe("useGeneratorFormState", () => {
     vi.clearAllMocks();
     useFormStore.getState().resetFormState();
     usePipelineStore.getState().reset();
+    usePipelineStore.setState({ scenarioName: null });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("normalizes the server type when a deployment mode only supports external connections", () => {
@@ -95,4 +120,60 @@ describe("useGeneratorFormState", () => {
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(usePipelineStore.getState().pipelineId).toBeNull();
   });
+
+  it.each([false, true])(
+    "sends sign=%s from the generator signing toggle",
+    async (sign) => {
+      const scenarioName = "test-scenario";
+      const pipeline = createPipelineStatus({
+        scenarioName,
+        status: StageStatus.COMPLETED,
+      });
+      vi.spyOn(pipelineConnectClient, "getActive").mockResolvedValue(
+        create(ActivePipelineResponseSchema, { pipeline }),
+      );
+      vi.spyOn(pipelineConnectClient, "get").mockResolvedValue(pipeline);
+      const startActive = vi
+        .spyOn(pipelineConnectClient, "startActive")
+        .mockResolvedValue(
+          create(StartActivePipelineResponseSchema, { pipeline }),
+        );
+      vi.spyOn(signingConnectClient, "getSigningConfig").mockResolvedValue(
+        create(SigningConfigResponseSchema, { config: { enabled: true } }),
+      );
+      vi.spyOn(signingConnectClient, "getSigningReadiness").mockResolvedValue(
+        create(ReadinessResponseSchema, { ready: true }),
+      );
+
+      const { wrapper } = createHookWrapper();
+      const { result } = renderHook(
+        () => useGeneratorFormState({ ...props, scenarioName }),
+        { wrapper },
+      );
+      await waitFor(() => {
+        expect(result.current.signingConfig?.enabled).toBe(true);
+        expect(result.current.signingReadiness?.ready).toBe(true);
+      });
+
+      act(() => {
+        result.current.handleDeploymentChange("external-server");
+        result.current.setProxyUrl("https://desktop.example.test");
+        result.current.setAppDisplayName("Example Desktop");
+        result.current.setAppDescription("A generated desktop application");
+        result.current.setSigningEnabledForBuild(sign);
+      });
+
+      await act(async () => {
+        await result.current.handleSubmit({ preventDefault: vi.fn() } as never);
+      });
+
+      expect(startActive).toHaveBeenCalledExactlyOnceWith({
+        scenarioName,
+        configOverrides: expect.objectContaining({
+          stopAfterStage: StageName.GENERATE,
+          sign,
+        }),
+      });
+    },
+  );
 });

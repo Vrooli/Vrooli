@@ -71,6 +71,27 @@ func TestRemoveDependencyApplyReservesDiskAndRemoves(t *testing.T) {
 	}
 }
 
+func TestRemoveDependencyPeerOnlyPreservesTheSelectedScope(t *testing.T) {
+	h, broker, installer := removalFixture(t)
+	path := filepath.Join(h.scenariosDir(), "demo", "ui", "package.json")
+	manifest := []byte(`{"name":"demo-ui","peerDependencies":{"ws":"^8"},"devDependencies":{"ws":"8.23.0"}}`)
+	if err := os.WriteFile(path, manifest, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	request := removeRequest(true, "ws")
+	request.Msg.PeerOnly = true
+	resp, err := h.RemoveDependency(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Msg.GetRemoved() || !strings.Contains(strings.Join(resp.Msg.GetNotes(), "\n"), "Peer declarations only: ws") || len(broker.requests) != 1 {
+		t.Fatalf("peer removal receipt = %v", resp.Msg)
+	}
+	if !installer.called || !installer.plan.RemovePeerDeclarations {
+		t.Fatalf("installer was handed %+v", installer.plan)
+	}
+}
+
 func TestRemoveDependencyBlocksLikeInstallWhenAdmissionRefuses(t *testing.T) {
 	h, broker, installer := removalFixture(t)
 	h.diskPlanner = func(context.Context, installgateway.Resolution) (installgateway.DiskAdmissionPlan, error) {

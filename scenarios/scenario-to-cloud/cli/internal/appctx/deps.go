@@ -11,6 +11,7 @@ import (
 	"scenario-to-cloud/cli/operation"
 	"scenario-to-cloud/cli/preflight"
 	"scenario-to-cloud/cli/process"
+	"scenario-to-cloud/cli/qemu"
 	"scenario-to-cloud/cli/scenario"
 	"scenario-to-cloud/cli/secrets"
 	"scenario-to-cloud/cli/task"
@@ -27,6 +28,7 @@ type Dependencies struct {
 	BundleClient     *bundle.Client
 	DeploymentClient *deployment.Client
 	PreflightClient  *preflight.Client
+	QEMUClient       *qemu.Client
 	VPSClient        *vps.Client
 	InspectClient    *inspect.Client
 	ProcessClient    *process.Client
@@ -49,6 +51,7 @@ func New(core *cliapp.ScenarioApp, tr transport.Transport) Dependencies {
 		BundleClient:     bundle.NewClient(tr),
 		DeploymentClient: deploymentClient,
 		PreflightClient:  preflight.NewClient(tr),
+		QEMUClient:       qemu.NewClient(tr),
 		VPSClient:        vps.NewClient(tr.API),
 		InspectClient:    inspect.NewClient(tr.API),
 		ProcessClient:    process.NewClient(tr.API),

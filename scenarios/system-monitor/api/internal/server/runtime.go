@@ -88,7 +88,8 @@ func Run(cfg *config.Config) error {
 		runHistory = investigations.NewService(runRepo, 7)
 		scriptSvc.SetRunRepository(runRepo)
 	}
-	reportSvc := services.NewReportService(cfg, repo)
+	capacitySvc := services.NewCapacityService()
+	reportSvc := services.NewReportService(cfg, repo, services.WithCurrentVRAMSource(capacitySvc))
 	monitorSvc.SetActive(settingsMgr.IsActive())
 	monitorSvc.ApplySettings(settingsMgr.GetSettings())
 	settingsMgr.SetActiveChangedCallback(func(active bool) {
@@ -126,6 +127,12 @@ func Run(cfg *config.Config) error {
 		services.WithCPUObservationSource(monitorSvc))
 	thresholdScheduler.Start()
 
+	// Persist the configured weekly host-headroom report on System Monitor's
+	// weekly_detailed cadence (Monday 09:00 local time). The governed program
+	// remains the on-demand route; this owner scheduler makes it recurring.
+	weeklyReportScheduler := services.NewWeeklyReportScheduler(reportSvc, apiLog.With("service", "weekly-report"))
+	weeklyReportScheduler.Start()
+
 	// Server-owned alert state: every rule (CPU, memory, TCP, GPU, memory
 	// pressure, orphaned agents) is evaluated here and persisted with
 	// sustain/dedup/auto-resolve. Clients read it; none derive alerts.
@@ -159,7 +166,7 @@ func Run(cfg *config.Config) error {
 	reportHandler := handlers.NewReportHandler(cfg, reportSvc, apiLog.With("handler", "reports"))
 	settingsHandler := handlers.NewSettingsHandler(settingsMgr, apiLog.With("handler", "settings"))
 	maintenanceHandler := handlers.NewMaintenanceHandler(maintenanceSvc, apiLog.With("handler", "maintenance"))
-	capacityHandler := handlers.NewCapacityHandler(services.NewCapacityService(), apiLog.With("handler", "capacity"))
+	capacityHandler := handlers.NewCapacityHandler(capacitySvc, apiLog.With("handler", "capacity"))
 
 	// Forensics + logs wiring.
 	executor := shellExec{}
@@ -209,7 +216,7 @@ func Run(cfg *config.Config) error {
 		}
 	}()
 
-	waitForShutdown(monitorSvc, investigationSvc, retentionScheduler, thresholdScheduler, alertEvaluator, srv, closer, apiLog)
+	waitForShutdown(monitorSvc, investigationSvc, retentionScheduler, thresholdScheduler, weeklyReportScheduler, alertEvaluator, srv, closer, apiLog)
 	return nil
 }
 

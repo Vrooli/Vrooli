@@ -130,11 +130,12 @@ func TestEveryRegisteredRouteHasAnAuthorizationRow(t *testing.T) {
 // and unlisted here must carry {id} and be TargetBound, so the authority
 // checks the deployment's target binding before the handler runs.
 var unboundEffectfulRoutes = map[string]string{
-	"POST /api/v1/bundle/build":                                      "builds a bundle in the local store from a manifest; no deployment record and no target",
-	"POST /api/v1/bundles/cleanup":                                   "prunes the local bundle store",
-	"DELETE /api/v1/bundles/{sha256}":                                "deletes one local bundle by digest",
-	"POST /api/v1/releases/build":                                    "builds a release set locally from a manifest and bundle; no target",
-	"POST /api/v1/deployments":                                       "creates the deployment record; the id does not exist yet, so the target binding is created here",
+	"POST /api/v1/bundle/build":       "builds a bundle in the local store from a manifest; no deployment record and no target",
+	"POST /api/v1/bundles/cleanup":    "prunes the local bundle store",
+	"DELETE /api/v1/bundles/{sha256}": "deletes one local bundle by digest",
+	"POST /api/v1/releases/build":     "builds a release set locally from a manifest and bundle; no target",
+	"POST /api/v1/deployments":        "creates the deployment record; the id does not exist yet, so the target binding is created here",
+	"POST /vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/CreateDeployment": "creates the deployment record through the typed API; target identity is established by the manifest before persistence",
 	"POST /api/v1/vps/setup/apply":                                   "legacy route refuses execution without a stored deployment; durable admission requires deployment identity",
 	"POST /api/v1/vps/deploy/apply":                                  "legacy route refuses execution without a stored deployment; durable admission requires deployment identity",
 	"POST /api/v1/preflight/fix/firewall":                            "pre-deployment host fix on an explicit connection before a record exists; runs edge.ufw.allow through the bounded adapter (DL-11 remainder)",

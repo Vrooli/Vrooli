@@ -34,6 +34,14 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	data, err := os.ReadFile(filepath.Join(root, "scenarios/landing-page-business-suite/cloud-manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declared domain.CloudManifest
+	if err := json.Unmarshal(data, &declared); err != nil {
+		t.Fatal(err)
+	}
 	catalog, err := closure.NewRepoCatalog(root)
 	if err != nil {
 		t.Fatal(err)
@@ -41,21 +49,13 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 	// Explicit hosted selection: the gateway code is required, its local and
 	// router resource wrappers are not. The gateway resolves hosted suppliers
 	// through its private execution route instead of starting local wrappers.
-	deselected := []string{"ollama", "ollaya", "openrouter", "orcarouter", "abliteration"}
+	deselected := declared.Dependencies.DeselectOptional
 	c, err := closure.Resolve(context.Background(), closure.Inputs{
 		ScenarioID: "landing-page-business-suite", Environment: "production", Platform: closure.Platform{OS: "linux", Arch: "amd64"},
 		Scope: closure.ScopeBundle, RepoRoot: root, Catalog: catalog, HostRequirements: closure.ControlPlaneHostRequirements{},
 		Overrides: closure.Overrides{DeselectOptional: deselected},
 	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(root, "scenarios/landing-page-business-suite/cloud-manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var declared domain.CloudManifest
-	if err := json.Unmarshal(data, &declared); err != nil {
 		t.Fatal(err)
 	}
 	// The fixture uses the committed release shape. Only the external target
@@ -92,6 +92,9 @@ func hostedBundle(t *testing.T) hostedBundleFixture {
 	// are deliberately excluded below.
 	paths = append(paths, "scenarios/ai-gateway/api/internal/catalog/providers.generated.json")
 	for _, id := range deselected {
+		if _, err := os.Stat(filepath.Join(root, "scenarios", id, ".vrooli/service.json")); err == nil {
+			continue
+		}
 		paths = append(paths, "resources/"+id+"/resource.json")
 	}
 	for _, name := range paths {

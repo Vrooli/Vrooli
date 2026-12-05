@@ -219,7 +219,7 @@ func (r *MemoryRepository) GetHistoricalMetrics(ctx context.Context, metricName 
 			continue
 		}
 
-		if val, ok := entry.Values[metricName].(float64); ok {
+		if val, ok := repository.NumericMetricValue(entry.Values, metricName); ok {
 			points = append(points, repository.MetricDataPoint{
 				Timestamp: entry.Timestamp,
 				Value:     val,
@@ -228,6 +228,26 @@ func (r *MemoryRepository) GetHistoricalMetrics(ctx context.Context, metricName 
 	}
 
 	return points, nil
+}
+
+func (r *MemoryRepository) GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	result := make(map[string][]repository.MetricDataPoint, len(metricNames))
+	for _, name := range metricNames {
+		result[name] = []repository.MetricDataPoint{}
+	}
+	for _, entry := range r.metrics {
+		if entry.Timestamp.Before(timeRange.StartTime) || entry.Timestamp.After(timeRange.EndTime) {
+			continue
+		}
+		for _, name := range metricNames {
+			if value, ok := repository.NumericMetricValue(entry.Values, name); ok {
+				result[name] = append(result[name], repository.MetricDataPoint{Timestamp: entry.Timestamp, Value: value})
+			}
+		}
+	}
+	return result, nil
 }
 
 func (r *MemoryRepository) GetAggregatedMetrics(ctx context.Context, aggregation repository.AggregationQuery) (map[string]interface{}, error) {

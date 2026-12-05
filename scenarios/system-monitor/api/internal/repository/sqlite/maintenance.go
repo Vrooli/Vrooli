@@ -180,6 +180,8 @@ func (r *Repository) sqliteStatsLocked(ctx context.Context) (repository.Database
 func (r *Repository) Compact(ctx context.Context) (repository.CompactionResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.maintenanceMu.Lock()
+	defer r.maintenanceMu.Unlock()
 
 	before, err := r.sqliteStatsLocked(ctx)
 	if err != nil {

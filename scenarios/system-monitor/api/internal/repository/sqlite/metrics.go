@@ -292,7 +292,7 @@ func (r *Repository) GetHistoricalMetrics(ctx context.Context, metricName string
 		if err := json.Unmarshal([]byte(data), &values); err != nil {
 			continue
 		}
-		if val, ok := values[metricName].(float64); ok {
+		if val, ok := repository.NumericMetricValue(values, metricName); ok {
 			points = append(points, repository.MetricDataPoint{
 				Timestamp: ts,
 				Value:     val,
@@ -300,6 +300,43 @@ func (r *Repository) GetHistoricalMetrics(ctx context.Context, metricName string
 		}
 	}
 	return points, rows.Err()
+}
+
+func (r *Repository) GetHistoricalMetricFields(ctx context.Context, metricNames []string, timeRange repository.TimeRange) (map[string][]repository.MetricDataPoint, error) {
+	r.maintenanceMu.RLock()
+	defer r.maintenanceMu.RUnlock()
+	if r.compacting.Load() {
+		return nil, repository.ErrMaintenance
+	}
+	result := make(map[string][]repository.MetricDataPoint, len(metricNames))
+	for _, name := range metricNames {
+		result[name] = []repository.MetricDataPoint{}
+	}
+	rows, err := r.db.Reader().QueryContext(ctx,
+		"SELECT metric_data, observed_at FROM metrics WHERE observed_at >= ? AND observed_at <= ? ORDER BY observed_at ASC",
+		timeRange.StartTime.UTC(), timeRange.EndTime.UTC(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var data string
+		var ts time.Time
+		if err := rows.Scan(&data, &ts); err != nil {
+			return nil, err
+		}
+		var values map[string]interface{}
+		if err := json.Unmarshal([]byte(data), &values); err != nil {
+			continue
+		}
+		for _, name := range metricNames {
+			if value, ok := repository.NumericMetricValue(values, name); ok {
+				result[name] = append(result[name], repository.MetricDataPoint{Timestamp: ts, Value: value})
+			}
+		}
+	}
+	return result, rows.Err()
 }
 
 func (r *Repository) GetAggregatedMetrics(ctx context.Context, _ repository.AggregationQuery) (map[string]interface{}, error) {

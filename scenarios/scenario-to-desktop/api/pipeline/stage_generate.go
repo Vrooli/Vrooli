@@ -10,6 +10,7 @@ import (
 
 	"scenario-to-desktop-api/generation"
 	"scenario-to-desktop-api/shared/errors"
+	signingtypes "scenario-to-desktop-api/signing/types"
 
 	sharedpath "scenario-to-desktop-api/shared/path"
 )
@@ -209,6 +210,10 @@ func (s *GenerateStage) buildDesktopConfig(input *StageInput, metadata *generati
 	desktopConfig.OptimizationProfile = cloneOptimizationProfile(input.Config.OptimizationProfile)
 	desktopConfig.Platforms = input.Config.Platforms
 	desktopConfig.NativeExtension = input.Config.NativeExtension
+	if ShouldSkipSigning(input.Config) {
+		// Suppress the generator's shared-publisher fallback for private builds.
+		desktopConfig.CodeSigning = &signingtypes.SigningConfig{Enabled: false}
+	}
 	if err := desktopConfig.ValidateNativeExtension(); err != nil {
 		failStage(result, s.timeProvider, errors.ErrDesktopConfigFailed(err))
 		return nil, err

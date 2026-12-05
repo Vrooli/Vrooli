@@ -95,27 +95,44 @@ func (r *Repository) QueryProcessSamples(ctx context.Context, q repository.Proce
 // read lock and fully drained before the next runs — the single-connection
 // SQLite pool deadlocks on a query nested inside an open rows loop.
 func (r *Repository) QueryProcessTimeline(ctx context.Context, q repository.ProcessTimelineQuery) ([]repository.ProcessTimelineEntry, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	acc := repository.NewProcessTimelineAccumulator()
-	if err := r.addRawProcessTimelineRows(ctx, q, acc); err != nil {
-		return nil, err
-	}
-	if err := r.addRollupProcessTimelineRows(ctx, q, acc); err != nil {
-		return nil, err
-	}
-	return acc.Entries(q.Top, q.Rank), nil
+	rows, err := r.QueryProcessTimelineRanks(ctx, q, []string{q.Rank})
+	return rows[q.Rank], err
 }
 
-func (r *Repository) addRawProcessTimelineRows(ctx context.Context, q repository.ProcessTimelineQuery, acc *repository.ProcessTimelineAccumulator) error {
+func (r *Repository) QueryProcessTimelineRanks(ctx context.Context, q repository.ProcessTimelineQuery, ranks []string) (map[string][]repository.ProcessTimelineEntry, error) {
+	r.maintenanceMu.RLock()
+	defer r.maintenanceMu.RUnlock()
+	if r.compacting.Load() {
+		return nil, repository.ErrMaintenance
+	}
+
+	acc := repository.NewProcessTimelineAccumulator()
+	reader := r.db.Reader()
+	if err := r.addRawProcessTimelineRows(ctx, q, acc, reader); err != nil {
+		return nil, err
+	}
+	if err := r.addRollupProcessTimelineRows(ctx, q, acc, reader); err != nil {
+		return nil, err
+	}
+	out := make(map[string][]repository.ProcessTimelineEntry, len(ranks))
+	for _, rank := range ranks {
+		out[rank] = acc.Entries(q.Top, rank)
+	}
+	return out, nil
+}
+
+type timelineQueryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func (r *Repository) addRawProcessTimelineRows(ctx context.Context, q repository.ProcessTimelineQuery, acc *repository.ProcessTimelineAccumulator, queryer timelineQueryer) error {
 	rawQuery := `SELECT owner, comm, pid, cpu_pct, cpu_seconds, rss_kb, swap_kb, swap_status, gpu_vram_mb, ts FROM process_samples WHERE ts >= ? AND ts < ?`
 	rawArgs := []interface{}{q.Start.UTC(), q.End.UTC()}
 	if q.Owner != "" {
 		rawQuery += " AND owner = ?"
 		rawArgs = append(rawArgs, q.Owner)
 	}
-	rawRows, err := r.db.QueryContext(ctx, rawQuery, rawArgs...)
+	rawRows, err := queryer.QueryContext(ctx, rawQuery, rawArgs...)
 	if err != nil {
 		return fmt.Errorf("query raw process samples: %w", err)
 	}
@@ -138,7 +155,7 @@ func (r *Repository) addRawProcessTimelineRows(ctx context.Context, q repository
 	return rawRows.Err()
 }
 
-func (r *Repository) addRollupProcessTimelineRows(ctx context.Context, q repository.ProcessTimelineQuery, acc *repository.ProcessTimelineAccumulator) error {
+func (r *Repository) addRollupProcessTimelineRows(ctx context.Context, q repository.ProcessTimelineQuery, acc *repository.ProcessTimelineAccumulator, queryer timelineQueryer) error {
 	rollupStart, rollupEnd := repository.CompleteProcessRollupRange(q)
 	if !rollupEnd.After(rollupStart) {
 		return nil
@@ -150,7 +167,7 @@ func (r *Repository) addRollupProcessTimelineRows(ctx context.Context, q reposit
 		rollQuery += " AND owner = ?"
 		rollArgs = append(rollArgs, q.Owner)
 	}
-	rollRows, err := r.db.QueryContext(ctx, rollQuery, rollArgs...)
+	rollRows, err := queryer.QueryContext(ctx, rollQuery, rollArgs...)
 	if err != nil {
 		return fmt.Errorf("query process rollups: %w", err)
 	}

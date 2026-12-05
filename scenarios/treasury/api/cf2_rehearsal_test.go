@@ -38,6 +38,7 @@ import (
 	gethcrypto "github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/lpbsidentity"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	routingpb "github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing"
 	routingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing/routing_v1connect"
@@ -90,6 +91,37 @@ import (
 // no host credential or real-value wallet is touched.
 func TestCF2LocalForkThroughBothOwners(t *testing.T) { // [REQ:TRS-P0-001] [REQ:TRS-P0-002] [REQ:TRS-P0-006] [REQ:TRS-P0-009] [REQ:TRS-P0-011] [REQ:TRS-P1-006] [REQ:TRS-P1-007]
 	runTreasuryLocalForkRehearsal(t, false)
+}
+
+func TestCF2LPBSCredentialExchangeAndDiscoveryJWKSShareTestKey(t *testing.T) {
+	_, _, _, _, _, _, _, exchangeURL, closeIssuer := startServiceIdentityFixture(t)
+	defer closeIssuer()
+
+	client := accountsConnect.NewAccountsServiceClient(http.DefaultClient, exchangeURL)
+	exchange, err := client.ExchangeServiceCredential(context.Background(), connect.NewRequest(&accountsV1.ExchangeServiceCredentialRequest{
+		Credential: "cf2-local-treasury-lpbs-credit-grant-only",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, lpbsidentity.TreasuryAcceptedReceiptCredit.Principal("treasury"), exchange.Msg.GetSubject())
+	require.Equal(t, lpbsidentity.TreasuryAcceptedReceiptCredit.Audience, exchange.Msg.GetAudience())
+	require.Equal(t, []string{lpbsidentity.TreasuryAcceptedReceiptCredit.Scope}, exchange.Msg.GetScopes())
+
+	var jwtHeader struct {
+		KeyID string `json:"kid"`
+	}
+	parts := strings.Split(exchange.Msg.GetAccessToken(), ".")
+	require.Len(t, parts, 3)
+	decodedHeader, err := base64.RawURLEncoding.DecodeString(parts[0])
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(decodedHeader, &jwtHeader))
+	require.Equal(t, "cf2-local", jwtHeader.KeyID)
+
+	verifier := lpbsidentity.TreasuryAcceptedReceiptCredit.NewVerifierWithJWKSURL(exchangeURL + "/.well-known/jwks.json")
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/internal/crypto-funding/accepted-receipts", nil)
+	request.Header.Set("Authorization", "Bearer "+exchange.Msg.GetAccessToken())
+	source, err := lpbsidentity.TreasuryAcceptedReceiptCredit.VerifiedSource(context.Background(), verifier, request.Header)
+	require.NoError(t, err)
+	require.Equal(t, "treasury", source, "the exchanged token must verify through the exact standard JWKS route on the same local issuer")
 }
 
 // TestCF1OrdinaryAgentManagerLocalFork isolates the full CF1 ordinary-run
@@ -279,6 +311,19 @@ func runTreasuryLocalForkRehearsal(t *testing.T, cf1Only bool) {
 	var routingClient routingconnect.RoutingServiceClient
 	var cf2LPBSOrderID string
 	if !cf1Only {
+		stripeAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/v1/checkout/sessions" {
+				http.NotFound(w, r)
+				return
+			}
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, "invalid checkout form", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "cs_cf9_local_fork", "url": "https://checkout.example.test/cf9", "status": "open", "customer_email": "cf9-local@example.test", "customer": "cus_cf9_local_fork", "amount_total": 1000})
+		}))
+		t.Cleanup(stripeAPI.Close)
 		lpbsVariant := "cf2-lpbs-" + fmt.Sprint(time.Now().UnixNano())
 		lpbsDatabase := "vrooli_landing_page_business_suite_" + strings.ReplaceAll(lpbsVariant, "-", "_")
 		resourceDatabaseCommand(t, ctx, runDir, "lpbs-database-create", "content", "create-database", lpbsDatabase)
@@ -308,16 +353,24 @@ func runTreasuryLocalForkRehearsal(t *testing.T, cf1Only bool) {
 		offerID, offerVariantID = seedCF2CanonicalServiceOfferGraph(t, ctx, offerDeskURL, runDir, canonicalOffer)
 		lpbsSource = prepareLPBSRehearsal(t, repo, runDir, map[string]string{
 			"LPBS_REHEARSAL_CREDENTIAL_PATH": credentialPath,
+			"VROOLI_AUTH_SCENARIO_JWKS_URL":  exchangeURL + "/.well-known/jwks.json",
 			"LPBS_REHEARSAL_PAYER_IDENTITY":  "customer:cf2-local",
 			// This fixture binding serves Treasury's separate customer funding receipt.
 			// The x402 service-order buyer is not that test transfer's payer.
-			"LPBS_REHEARSAL_PAYER_ADDRESS":       strings.ToLower(fork.Accounts[1]),
-			"LPBS_REHEARSAL_BUSINESS_ACCOUNT_ID": "cf2-customer-" + variant,
-			"LPBS_REHEARSAL_CUSTOMER_EMAIL":      "cf2-local@example.test",
-			"LPBS_SERVICE_ORDER_TEST_MODE":       "0",
-			"LPBS_REHEARSAL_DELIVERY_DIR":        lpbsDeliveryDir,
-			"SCENARIO_AUTHENTICATOR_API_URL":     exchangeURL,
-			"OFFER_DESK_API_URL":                 offerDeskURL,
+			"LPBS_REHEARSAL_PAYER_ADDRESS":          strings.ToLower(fork.Accounts[1]),
+			"LPBS_REHEARSAL_BUSINESS_ACCOUNT_ID":    "cf2-customer-" + variant,
+			"LPBS_REHEARSAL_CUSTOMER_EMAIL":         "cf2-local@example.test",
+			"LPBS_SERVICE_ORDER_TEST_MODE":          "0",
+			"STRIPE_MODE":                           "test",
+			"STRIPE_API_BASE":                       stripeAPI.URL,
+			"LPBS_FUNDING_LEDGER_ADAPTER_ID":        "lpbs-cf9-local",
+			"LPBS_FUNDING_LEDGER_BOOK_ID":           seed.Book,
+			"LPBS_FUNDING_LEDGER_LOSS_ACCOUNT_ID":   seed.Account,
+			"LPBS_FUNDING_LEDGER_REFUND_ACCOUNT_ID": seed.Account,
+			"LPBS_FUNDING_LEDGER_FEE_ACCOUNT_ID":    seed.Account,
+			"LPBS_REHEARSAL_DELIVERY_DIR":           lpbsDeliveryDir,
+			"SCENARIO_AUTHENTICATOR_API_URL":        exchangeURL,
+			"OFFER_DESK_API_URL":                    offerDeskURL,
 		})
 		lpbsName = "landing-page-business-suite@" + lpbsVariant
 		t.Cleanup(func() {
@@ -3313,6 +3366,7 @@ func startServiceIdentityFixture(t *testing.T) (moneyLedgerToken, notificationTo
 	askReaderToken := serviceJWT("treasury-ask-reader", "notification-hub-ask-reader", []string{"notification-hub:ask-read"})
 	x402OrderToken = serviceJWT("landing-page-business-suite-treasury-x402-order", "treasury-x402-order", []string{"treasury:x402-authorize", "treasury:x402-settle", "treasury:x402-cancel"})
 	x402ReceiptToken = serviceJWT("landing-page-business-suite-treasury-x402-receipt-reader", "treasury-x402-receipt", []string{"treasury:x402-receipt-read"})
+	lpbsCreditToken := serviceJWT("treasury-lpbs-credit-grant", "landing-page-business-suite", []string{"lpbs:credits.grant-accepted-crypto-receipt"})
 	jwks := map[string]any{"keys": []any{map[string]string{
 		"kty": "RSA", "kid": "cf2-local", "alg": "RS256", "use": "sig",
 		"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
@@ -3329,6 +3383,19 @@ func startServiceIdentityFixture(t *testing.T) (moneyLedgerToken, notificationTo
 		_, _ = w.Write(public)
 	}))
 	exchangeMux := http.NewServeMux()
+	// LPBS's production verifier resolves scenario-authenticator through
+	// discovery and appends the standard OIDC JWKS path to that API base URL.
+	// The service-credential exchange and JWKS are therefore both exposed from
+	// this isolated issuer base, even though Treasury also receives the direct
+	// /jwks URL for its explicitly configured verifier.
+	exchangeMux.HandleFunc("/.well-known/jwks.json", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(public)
+	})
 	path, handler := accountsConnect.NewAccountsServiceHandler(&rehearsalServiceCredentialExchange{
 		tokens: map[string]rehearsalServiceToken{
 			"cf2-local-treasury-service-only":                  {value: moneyLedgerToken, subject: "treasury-money-ledger", audience: "scenario-authenticator:money-ledger", scopes: []string{"money-ledger:write"}},
@@ -3337,11 +3404,28 @@ func startServiceIdentityFixture(t *testing.T) (moneyLedgerToken, notificationTo
 			"cf2-local-treasury-ask-reader-only":               {value: askReaderToken, subject: "treasury-ask-reader", audience: "scenario-authenticator:notification-hub-ask-reader", scopes: []string{"notification-hub:ask-read"}},
 			"cf2-local-lpbs-treasury-x402-order-only":          {value: x402OrderToken, subject: "landing-page-business-suite-treasury-x402-order", audience: "scenario-authenticator:treasury-x402-order", scopes: []string{"treasury:x402-authorize", "treasury:x402-settle", "treasury:x402-cancel"}},
 			"cf2-local-lpbs-treasury-x402-receipt-reader-only": {value: x402ReceiptToken, subject: "landing-page-business-suite-treasury-x402-receipt-reader", audience: "scenario-authenticator:treasury-x402-receipt", scopes: []string{"treasury:x402-receipt-read"}},
+			"cf2-local-treasury-lpbs-credit-grant-only":        {value: lpbsCreditToken, subject: "treasury-lpbs-credit-grant", audience: "scenario-authenticator:landing-page-business-suite", scopes: []string{"lpbs:credits.grant-accepted-crypto-receipt"}},
 		},
 		expiry: expiry,
 	})
 	exchangeMux.Handle(path, handler)
 	exchangeServer := httptest.NewServer(exchangeMux)
+	// Check the fixture issuer's discovery URL and key ID without retaining or
+	// printing any token or key material.
+	discoveryResponse, discoveryErr := http.Get(exchangeServer.URL + "/.well-known/jwks.json")
+	require.NoError(t, discoveryErr)
+	if discoveryResponse != nil {
+		defer discoveryResponse.Body.Close()
+		var discovered struct {
+			Keys []struct {
+				Kid string `json:"kid"`
+			} `json:"keys"`
+		}
+		require.Equal(t, http.StatusOK, discoveryResponse.StatusCode)
+		require.NoError(t, json.NewDecoder(discoveryResponse.Body).Decode(&discovered))
+		require.Len(t, discovered.Keys, 1)
+		require.Equal(t, "cf2-local", discovered.Keys[0].Kid)
+	}
 	return moneyLedgerToken, notificationToken, agentManagerToken, x402OrderToken, x402ReceiptToken, moneyLedgerOperatorToken, jwksServer.URL + "/jwks", exchangeServer.URL, func() { exchangeServer.Close(); jwksServer.Close() }
 }
 
@@ -3645,7 +3729,11 @@ func initializeCF2Credentials(t *testing.T, path string) {
 		{"scenario-authenticator/service-principal/treasury-ask-reader/notification-hub-ask-reader", "credential", "cf2-local-treasury-ask-reader-only"},
 		{"scenario-authenticator/service-principal/landing-page-business-suite/treasury-x402-order", "credential", "cf2-local-lpbs-treasury-x402-order-only"},
 		{"scenario-authenticator/service-principal/landing-page-business-suite/treasury-x402-receipt", "credential", "cf2-local-lpbs-treasury-x402-receipt-reader-only"},
+		{"scenario-authenticator/service-principal/treasury-lpbs-credit-grant/landing-page-business-suite", "credential", "cf2-local-treasury-lpbs-credit-grant-only"},
 		{"vrooli/landing-page-business-suite", "service-secret", "cf2-local-lpbs-service-only"},
+		{"vrooli/landing-page-business-suite", "stripe-test-publishable-key", "pk_test_cf9_local_only"},
+		{"vrooli/landing-page-business-suite", "stripe-test-secret-key", "sk_test_cf9_local_only"},
+		{"vrooli/landing-page-business-suite", "stripe-test-webhook-secret", "whsec_cf9_local_only"},
 	} {
 		identity, parseErr := credentialauthority.ParseIdentity(value.identity)
 		require.NoError(t, parseErr)

@@ -3,12 +3,14 @@
  * Tests stage status display, build action, progress, artifact listing, and error states.
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
+import { createRef } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { act } from "@testing-library/react";
 import { BuildSection } from "./BuildSection";
 import { usePipelineStore } from "../../../store";
+import { pipelineConnectClient } from "../../../lib/api/connect";
 import {
   createBuildResult,
   createPipelineStatus,
@@ -17,7 +19,10 @@ import {
   StageName,
   StageStatus,
 } from "@vrooli/proto-types/scenario-to-desktop/v1/shared/common_pb";
-import { GenerateResponseSchema } from "@vrooli/proto-types/scenario-to-desktop/v1/pipeline/types_pb";
+import {
+  GenerateResponseSchema,
+  StartActivePipelineResponseSchema,
+} from "@vrooli/proto-types/scenario-to-desktop/v1/pipeline/types_pb";
 
 const createGenerateResult = () =>
   create(GenerateResponseSchema, {
@@ -33,7 +38,18 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("BuildSection", () => {
+  it("exposes the build section element for pipeline navigation", () => {
+    const ref = createRef<HTMLDivElement>();
+    render(<BuildSection ref={ref} scenarioName="test-scenario" />);
+
+    expect(ref.current).toContainElement(screen.getByText("Build"));
+  });
+
   it("renders pending state when no result", () => {
     render(<BuildSection scenarioName="test-scenario" />);
 
@@ -69,25 +85,47 @@ describe("BuildSection", () => {
     ).toBeInTheDocument();
   });
 
-  it("calls runStage when build button is clicked", () => {
-    const runStageSpy = vi.fn().mockResolvedValue("pipeline-123");
-
-    act(() => {
-      usePipelineStore.setState({
-        generateResult: createGenerateResult(),
-        runStage: runStageSpy,
+  it.each([false, true])(
+    "sends sign=%s from the completed generation when Build is clicked",
+    async (sign) => {
+      const scenarioName = "test-scenario";
+      const pipeline = createPipelineStatus({
+        scenarioName,
+        status: StageStatus.COMPLETED,
+        config: { scenarioName, sign: sign ? true : undefined },
       });
-    });
+      const startActive = vi
+        .spyOn(pipelineConnectClient, "startActive")
+        .mockResolvedValue(
+          create(StartActivePipelineResponseSchema, { pipeline }),
+        );
+      vi.spyOn(pipelineConnectClient, "get").mockResolvedValue(pipeline);
 
-    render(<BuildSection scenarioName="test-scenario" />);
+      act(() => {
+        usePipelineStore.setState({
+          generateResult: createGenerateResult(),
+          pipelineStatus: pipeline,
+        });
+      });
 
-    const buildButton = screen.getByRole("button", {
-      name: /build installers/i,
-    });
-    fireEvent.click(buildButton);
+      render(<BuildSection scenarioName={scenarioName} />);
 
-    expect(runStageSpy).toHaveBeenCalledWith(StageName.BUILD);
-  });
+      const buildButton = screen.getByRole("button", {
+        name: /build installers/i,
+      });
+      await act(async () => {
+        fireEvent.click(buildButton);
+      });
+
+      expect(startActive).toHaveBeenCalledExactlyOnceWith({
+        scenarioName,
+        configOverrides: expect.objectContaining({
+          stopAfterStage: StageName.BUILD,
+          sign,
+        }),
+      });
+    },
+  );
 
   it("shows Starting state when submitting", () => {
     act(() => {

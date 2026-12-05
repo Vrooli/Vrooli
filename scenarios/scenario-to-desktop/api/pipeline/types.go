@@ -205,8 +205,8 @@ type PipelineConfig struct {
 	// Clean forces a clean build (removes existing desktop output).
 	Clean bool `json:"clean,omitempty"`
 
-	// Sign enables code signing during the build stage.
-	Sign bool `json:"sign,omitempty"`
+	// Sign selects code signing. Nil leaves a stored selection unchanged on update.
+	Sign *bool `json:"sign,omitempty"`
 
 	// Publish enables publishing after successful build.
 	Publish bool `json:"publish,omitempty"`

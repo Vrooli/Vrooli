@@ -126,11 +126,12 @@ func (a *StartRecordingAction) Execute(ctx context.Context, session *Session, sv
 
 	outputPath := filepath.Join(sessionDir, fmt.Sprintf("recording-%d.mp4", time.Now().UnixMilli()))
 	captureID, err := svc.recorder.StartCapture(ctx, screenrecording.CaptureConfig{
-		Display:    session.Display.DisplayID(),
-		Width:      session.Width,
-		Height:     session.Height,
-		FPS:        15,
-		OutputPath: outputPath,
+		Display:          session.Display.DisplayID(),
+		X11AuthorityFile: displayX11Authority(session.Display),
+		Width:            session.Width,
+		Height:           session.Height,
+		FPS:              15,
+		OutputPath:       outputPath,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("starting recording: %w", err)

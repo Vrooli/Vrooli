@@ -2,12 +2,34 @@ package sqlite
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
+
+func TestFileRepositoryUsesBoundedReadPoolForLongQueries(t *testing.T) {
+	repo, err := NewRepository(filepath.Join(t.TempDir(), "system-monitor.db"))
+	if err != nil {
+		t.Fatalf("new repository: %v", err)
+	}
+	defer repo.Close()
+	if !repo.db.HasReadPool() || repo.db.ReadStats().MaxOpenConnections != 3 {
+		t.Fatalf("read pool = enabled:%t stats:%+v, want a separate three-connection reader", repo.db.HasReadPool(), repo.db.ReadStats())
+	}
+	start := time.Now().UTC().Truncate(time.Minute)
+	if err := repo.SaveProcessSamples(context.Background(), []repository.ProcessSample{{Timestamp: start, Owner: "owner", Comm: "worker", PID: 11, CPUSeconds: 4, RSSKB: 1024}}); err != nil {
+		t.Fatalf("save process sample: %v", err)
+	}
+	if _, err := repo.QueryProcessTimelineRanks(context.Background(), repository.ProcessTimelineQuery{Start: start.Add(-time.Minute), End: start.Add(time.Minute), Top: 10}, []string{"cpu_seconds", "rss", "swap"}); err != nil {
+		t.Fatalf("query timeline ranks through read pool: %v", err)
+	}
+	if repo.db.ReadStats().OpenConnections == 0 {
+		t.Fatal("timeline query did not use the isolated read pool")
+	}
+}
 
 func newTestRepo(t *testing.T) *Repository {
 	t.Helper()
@@ -151,6 +173,26 @@ func TestGetHistoricalMetrics(t *testing.T) {
 	}
 	if points[0].Value != 50.0 {
 		t.Errorf("expected value 50.0, got %f", points[0].Value)
+	}
+}
+
+func TestGetHistoricalMetricsReadsNestedHostSwapFields(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	if err := repo.SaveMetricCycle(ctx, "memory-nested", now, []repository.MetricObservation{{CollectorName: "memory", Values: map[string]interface{}{"total": int64(1000), "available": int64(400), "swap": map[string]interface{}{"total": int64(800), "used": int64(300)}}}}); err != nil {
+		t.Fatal(err)
+	}
+	points, err := repo.GetHistoricalMetrics(ctx, "swap.used", repository.TimeRange{StartTime: now.Add(-time.Second), EndTime: now.Add(time.Second)})
+	if err != nil || len(points) != 1 || points[0].Value != 300 {
+		t.Fatalf("swap.used points=%+v err=%v", points, err)
+	}
+	fields, err := repo.GetHistoricalMetricFields(ctx, []string{"total", "available", "swap.total", "swap.used"}, repository.TimeRange{StartTime: now.Add(-time.Second), EndTime: now.Add(time.Second)})
+	if err != nil || len(fields["total"]) != 1 || len(fields["available"]) != 1 || len(fields["swap.total"]) != 1 || len(fields["swap.used"]) != 1 {
+		t.Fatalf("batched host fields=%+v err=%v", fields, err)
+	}
+	if fields["total"][0].Timestamp != fields["swap.used"][0].Timestamp || fields["swap.total"][0].Value != 800 {
+		t.Fatalf("batched host fields lost their common cycle or value: %+v", fields)
 	}
 }
 

@@ -33,7 +33,7 @@ type removeGoRequirementResult struct {
 	AfterSHA  string `json:"after_sha256"`
 }
 
-const removeUsage = "usage: %s deps remove <ecosystem>/<package>... --scenario <name> --surface <surface> [--apply] [--json]\n   or: %s deps remove --scenario vrooli --surface control-plane --ecosystem go --module <module-path> [--apply --expected-sha256 <before-sha256>] [--json]"
+const removeUsage = "usage: %s deps remove <ecosystem>/<package>... --scenario <name> --surface <surface> [--peer] [--apply] [--json]\n   or: %s deps remove --scenario vrooli --surface control-plane --ecosystem go --module <module-path> [--apply --expected-sha256 <before-sha256>] [--json]"
 
 func removeArgumentSchema() cliapp.ArgSchema {
 	return cliapp.ArgSchema{
@@ -46,6 +46,7 @@ func removeArgumentSchema() cliapp.ArgSchema {
 			{Name: "scenario", Description: "Target scenario (vrooli for the Go root module)"},
 			{Name: "surface", Description: "Target surface: ui, api, cli, tools/<package>, ... (control-plane for the Go root module)"},
 			{Name: "apply", Bool: true, Description: "Perform the removal; default is a dry-run preview"},
+			{Name: "peer", Bool: true, Description: "Remove peer declarations only, preserving development and runtime dependencies"},
 			{Name: "ecosystem", Description: "Go root-module removal only: go"},
 			{Name: "module", Description: "Go root-module removal only: exact Go module path to drop from the root go.mod"},
 			{Name: "expected-sha256", Description: "Go root-module removal only: required with --apply; copy before_sha256 from the preview"},
@@ -66,6 +67,9 @@ func runRemove(core *cliapp.ScenarioApp, args cliapp.RunContext) error {
 	}
 	if args.Flag("module") == "" {
 		return fmt.Errorf(removeUsage, support.AppName, support.AppName)
+	}
+	if args.BoolFlag("peer") {
+		return errors.New("--peer applies only to JavaScript package removal")
 	}
 	req := removeGoRequirementRequest{
 		Scenario: args.Flag("scenario"), Surface: args.Flag("surface"), Ecosystem: args.Flag("ecosystem"),
@@ -101,7 +105,7 @@ func runRemoveDependencies(core *cliapp.ScenarioApp, args cliapp.RunContext, spe
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	resp, err := governanceClientWithTimeout(core, timeout).RemoveDependency(ctx, connect.NewRequest(&governancev1.RemoveDependencyRequest{
-		Scenario: scenario, Surface: surface, Ecosystem: ecosystem, PackageNames: names, Apply: args.BoolFlag("apply"),
+		Scenario: scenario, Surface: surface, Ecosystem: ecosystem, PackageNames: names, Apply: args.BoolFlag("apply"), PeerOnly: args.BoolFlag("peer"),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("remove dependency", err, nil)

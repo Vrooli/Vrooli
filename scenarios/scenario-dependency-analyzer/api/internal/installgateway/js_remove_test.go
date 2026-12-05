@@ -213,6 +213,74 @@ func TestRealJSRemovalPrunesNodeModulesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
+func TestRealJSPeerRemovalPreservesDevelopmentDependency(t *testing.T) {
+	for _, fixture := range []struct{ manager, lockName, lock string }{
+		{"pnpm", "pnpm-lock.yaml", "lockfileVersion: '9.0'\n"},
+		{"npm", "package-lock.json", `{"name":"demo-ui","version":"1.0.0","lockfileVersion":3,"packages":{}}`},
+	} {
+		t.Run(fixture.manager, func(t *testing.T) {
+			testRealJSPeerRemovalPreservesDevelopmentDependency(t, fixture.manager, fixture.lockName, fixture.lock)
+		})
+	}
+}
+
+func testRealJSPeerRemovalPreservesDevelopmentDependency(t *testing.T, manager, lockName, lock string) {
+	t.Helper()
+	if _, err := exec.LookPath(manager); err != nil {
+		t.Skipf("%s is not installed", manager)
+	}
+	const manifest = `{
+	  "name":"demo-ui","version":"1.0.0","private":true,"packageManager":"pnpm@10.34.9",
+	  "peerDependencies":{"@vrooli/test-websocket":"1.0.0"},
+	  "peerDependenciesMeta":{"@vrooli/test-websocket":{"optional":true}},
+	  "devDependencies":{"@vrooli/test-websocket":"file:../../../packages/test-websocket"}
+	}`
+	repo, surface := removalSurface(t, manifest, lockName, lock)
+	if manager == "pnpm" {
+		t.Setenv("npm_config_store_dir", t.TempDir())
+		if err := os.WriteFile(filepath.Join(surface, "pnpm-workspace.yaml"), []byte(testWorkspaceYAML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	localPackageFixture(t, repo, "test-websocket", "@vrooli/test-websocket", map[string]string{"index.js": "module.exports = 1;\n"})
+	name := "@vrooli/test-websocket"
+	resolution, err := ResolvePeerRemoval(repo, "demo", "ui", "npm", []string{name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanDiskAdmission(context.Background(), resolution)
+	if err != nil || plan.Unsupported != "" {
+		t.Fatalf("peer removal admission: %+v %v", plan, err)
+	}
+	defer plan.Release()
+	path := filepath.Join(surface, "package.json")
+	if before, err := os.ReadFile(path); err != nil || string(before) != manifest {
+		t.Fatalf("preview changed the surface: %s (%v)", before, err)
+	}
+	resolution.DiskJSStage = plan.JSStage
+	if out, err := (ExecInstaller{}).Install(context.Background(), resolution); err != nil {
+		t.Fatalf("remove peer: %v\n%s", err, out)
+	}
+	var result struct {
+		PeerDependencies     map[string]string
+		PeerDependenciesMeta map[string]json.RawMessage
+		DevDependencies      map[string]string
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &result); err != nil || len(result.PeerDependencies) != 0 || len(result.PeerDependenciesMeta) != 0 || result.DevDependencies[name] != "file:../../../packages/test-websocket" {
+		t.Fatalf("manifest after removal: %s (%v)", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(surface, "node_modules", name, "index.js")); err != nil {
+		t.Fatalf("development dependency was not linked: %v", err)
+	}
+	if _, err := ResolvePeerRemoval(repo, "demo", "ui", "npm", []string{name}); err == nil || !strings.Contains(err.Error(), "no peer dependency") {
+		t.Fatalf("development-only declaration should refuse peer removal: %v", err)
+	}
+}
+
 func TestResolveLockUpdateBuildsAnUpdateCommandForLockedPackages(t *testing.T) {
 	manifest := `{"name":"demo-ui","dependencies":{"express":"^4.22.1"}}`
 	lock := "lockfileVersion: '9.0'\n\npackages:\n\n  body-parser@1.20.5:\n    resolution: {integrity: sha512-x}\n\n  '@scope/pkg@1.0.0':\n    resolution: {integrity: sha512-y}\n"

@@ -174,10 +174,11 @@ type Repository struct {
 	// compacting is set while Compact holds the write lock for a full VACUUM;
 	// latest/timeline reads fail fast with ErrMaintenance instead of queueing
 	// behind it, so health checks keep answering from in-memory state.
-	compacting atomic.Bool
-	mu         sync.RWMutex // Serialize SQLite writes
-	thMu       sync.RWMutex
-	th         map[string]*models.Threshold
+	compacting    atomic.Bool
+	mu            sync.RWMutex // Serialize SQLite writes and ordinary writer-pool access
+	maintenanceMu sync.RWMutex // Long read-pool timelines exclude VACUUM, not normal writes
+	thMu          sync.RWMutex
+	th            map[string]*models.Threshold
 }
 
 // NewRepository opens a SQLite database at dbPath and initializes the schema.
@@ -194,10 +195,20 @@ func NewRepository(dbPath string) (*Repository, error) {
 			return nil, fmt.Errorf("build SQLite connection: %w", err)
 		}
 	}
+	readDSN := ""
+	if dbPath != memorySQLiteDSN {
+		var err error
+		readDSN, err = storage.SQLiteReadPoolDSNAt(dbPath, storage.SQLiteTuning{BusyTimeout: 5 * time.Second})
+		if err != nil {
+			return nil, fmt.Errorf("build SQLite read pool: %w", err)
+		}
+	}
 	db, err := database.Open(ctx, database.Config{
-		Driver:       database.DriverSQLite,
-		DSN:          dsn,
-		MaxOpenConns: 1,
+		Driver:           database.DriverSQLite,
+		DSN:              dsn,
+		MaxOpenConns:     1,
+		ReadDSN:          readDSN,
+		ReadMaxOpenConns: 3,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)

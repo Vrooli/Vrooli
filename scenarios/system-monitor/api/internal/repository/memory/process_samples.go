@@ -52,7 +52,12 @@ func (r *MemoryRepository) QueryProcessSamples(_ context.Context, q repository.P
 
 // QueryProcessTimeline ranks consumers over [Start, End) across raw rows and
 // per-minute rollups, mirroring the SQLite implementation.
-func (r *MemoryRepository) QueryProcessTimeline(_ context.Context, q repository.ProcessTimelineQuery) ([]repository.ProcessTimelineEntry, error) {
+func (r *MemoryRepository) QueryProcessTimeline(ctx context.Context, q repository.ProcessTimelineQuery) ([]repository.ProcessTimelineEntry, error) {
+	rows, err := r.QueryProcessTimelineRanks(ctx, q, []string{q.Rank})
+	return rows[q.Rank], err
+}
+
+func (r *MemoryRepository) QueryProcessTimelineRanks(_ context.Context, q repository.ProcessTimelineQuery, ranks []string) (map[string][]repository.ProcessTimelineEntry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -71,7 +76,11 @@ func (r *MemoryRepository) QueryProcessTimeline(_ context.Context, q repository.
 		acc.AddRollup(ru.Owner, ru.Comm, ru.AvgCPUPct, ru.MaxCPUPct, ru.CPUSeconds, ru.AvgRSSKB, ru.AvgSwapKB, ru.SampleCount, ru.SwapMeasuredSamples, ru.SwapUnknownSamples, ru.MaxGPUVRAMMB, ru.Minute)
 	}
 
-	return acc.Entries(q.Top, q.Rank), nil
+	out := make(map[string][]repository.ProcessTimelineEntry, len(ranks))
+	for _, rank := range ranks {
+		out[rank] = acc.Entries(q.Top, rank)
+	}
+	return out, nil
 }
 
 func processSampleMatchesQuery(s repository.ProcessSample, q repository.ProcessTimelineQuery) bool {

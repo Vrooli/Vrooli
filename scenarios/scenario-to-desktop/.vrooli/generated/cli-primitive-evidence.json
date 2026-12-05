@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "scenario-to-desktop",
   "generator": "v1.0.0",
-  "manifest_hash": "6d5b03653c4bd0d33d60f266312565bac285ddd3d1f5470fecf768597aaa5548",
+  "manifest_hash": "644b2850711b295973ee642c108d17ea28cb02ba36a3a411b362b77689390241",
   "commands": [
     {
       "path": "build get",
@@ -66,14 +66,12 @@
       "path": "desktop desktop-status",
       "group": "desktop",
       "command": "desktop-status",
-      "binding": "OperationsService.ListDesktopScenarioStatus",
       "observed_primitive": "proto_list"
     },
     {
       "path": "desktop download",
       "group": "desktop",
       "command": "download",
-      "binding": ".",
       "observed_primitive": "action"
     },
     {
@@ -86,35 +84,30 @@
       "path": "desktop records",
       "group": "desktop",
       "command": "records",
-      "binding": "DesktopRecordsService.ListDesktopRecords",
       "observed_primitive": "proto_list"
     },
     {
       "path": "desktop records-delete",
       "group": "desktop",
       "command": "records-delete",
-      "binding": "DesktopRecordsService.DeleteDesktopScenario",
       "observed_primitive": "proto_mutation"
     },
     {
       "path": "desktop records-move",
       "group": "desktop",
       "command": "records-move",
-      "binding": "DesktopRecordsService.MoveDesktopRecord",
       "observed_primitive": "proto_mutation"
     },
     {
       "path": "desktop template",
       "group": "desktop",
       "command": "template",
-      "binding": "SystemService.GetTemplate",
       "observed_primitive": "proto_list"
     },
     {
       "path": "desktop templates",
       "group": "desktop",
       "command": "templates",
-      "binding": "SystemService.ListTemplates",
       "observed_primitive": "proto_list"
     },
     {

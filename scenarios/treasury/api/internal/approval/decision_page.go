@@ -65,6 +65,9 @@ func approvalDecisionFacts(request Request, limits *Limits) operatordecision.Fac
 		},
 		Reversible: false,
 		Urgency:    "high",
+		// The hold ends at the deadline ("nobody answers by ... nothing is paid"),
+		// so a late answer could not pay; the Hub refuses one and says so.
+		AnswerWindow: operatordecision.AnswerWindowDeadline,
 		// One open decision per held charge, so a re-send with fresher limits
 		// revises it in place instead of opening a second one.
 		SubjectKey: "treasury-approval:" + operatordecision.CorrelationID("", request.ID),

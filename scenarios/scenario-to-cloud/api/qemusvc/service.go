@@ -10,6 +10,7 @@ import (
 	identityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/identity"
 	qemuv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/qemu"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/qemu/qemuv1connect"
+	"golang.org/x/crypto/ssh"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"scenario-to-cloud/computemanager"
 )
@@ -56,11 +57,16 @@ func (s *Service) Acquire(ctx context.Context, request *connect.Request[qemuv1.A
 	if err != nil || strings.TrimSpace(publicKey) == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("operator SSH public key is unavailable through credential authority"))
 	}
+	publicKey = strings.TrimSpace(publicKey)
+	parsedKey, _, _, rest, parseErr := ssh.ParseAuthorizedKey([]byte(publicKey))
+	if parseErr != nil || parsedKey == nil || strings.TrimSpace(string(rest)) != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("credential authority did not resolve one valid SSH public key"))
+	}
 	ref, err := s.manager.RequestQEMU(ctx, computemanager.QEMURequest{
 		IdempotencyKey: item.GetIdempotencyKey(), Region: item.GetRegion(), Size: item.GetSize(),
 		Image: item.GetImage(), LifetimeSeconds: item.GetLifetimeSeconds(), Memory: item.GetMemory(),
 		CPUs: item.GetCpus(), SSHUser: item.GetSshUser(), SSHPort: item.GetSshPort(),
-		Profile: profile, SSHAuthorizedKey: strings.TrimSpace(publicKey),
+		Profile: profile, SSHAuthorizedKey: publicKey,
 	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)

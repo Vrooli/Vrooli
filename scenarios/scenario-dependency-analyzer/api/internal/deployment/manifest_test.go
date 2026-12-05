@@ -5,16 +5,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	runtimeManifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	scenariomodel "github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/config"
 	types "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/types"
+	runtimeEnv "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/env"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
+	runtimeManifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	runtimePorts "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/ports"
 )
 
 func writeBundleGraphOwner(t *testing.T, dir, name string, deps map[string]scenariomodel.Dependency) {
@@ -274,7 +279,12 @@ func TestEmbeddedPeerProjectionRecursesAndHonorsIncludeUI(t *testing.T) {
 	nestedPath := filepath.Join(scenarios, "nested")
 	writeServiceConfig := func(path, name string, dependencies map[string]scenariomodel.Dependency, components map[string]scenariomodel.Component) {
 		t.Helper()
-		manifest := scenariomodel.ServiceManifest{Service: scenariomodel.ServiceMetadata{Name: name, Version: "1.4.0"}, Dependencies: scenariomodel.Dependencies{Scenarios: dependencies}, Components: components}
+		manifest := scenariomodel.ServiceManifest{
+			Service:      scenariomodel.ServiceMetadata{Name: name, Version: "1.4.0"},
+			Dependencies: scenariomodel.Dependencies{Scenarios: dependencies},
+			Components:   components,
+			Ports:        map[string]scenariomodel.Port{"api": {EnvVar: "API_PORT"}, "ui": {EnvVar: "UI_PORT"}},
+		}
 		data, err := json.Marshal(manifest)
 		if err != nil {
 			t.Fatal(err)
@@ -288,8 +298,8 @@ func TestEmbeddedPeerProjectionRecursesAndHonorsIncludeUI(t *testing.T) {
 		}
 	}
 	components := map[string]scenariomodel.Component{
-		"api": {Role: "api", Build: scenariomodel.ComponentBuild{Kind: "go_module", Dir: "api"}},
-		"ui":  {Role: "ui", Build: scenariomodel.ComponentBuild{Kind: "pnpm_vite", Dir: "ui"}},
+		"api": {Role: "api", Build: scenariomodel.ComponentBuild{Kind: "go_module", Dir: "api"}, Run: scenariomodel.ComponentRun{Port: "api"}},
+		"ui":  {Role: "ui", Build: scenariomodel.ComponentBuild{Kind: "pnpm_vite", Dir: "ui"}, Run: scenariomodel.ComponentRun{Port: "ui"}},
 	}
 	writeServiceConfig(rootPath, "desktop-app", map[string]scenariomodel.Dependency{
 		"helper":        {BundlePolicy: "embed", IncludeUI: false},
@@ -330,11 +340,17 @@ func TestEmbeddedPeerProjectionRecursesAndHonorsIncludeUI(t *testing.T) {
 	if _, ok := ids["helper--ui"]; ok {
 		t.Fatal("peer UI was included without include_ui")
 	}
+	if _, ok := ids["helper--api"].Env["UI_PORT"]; ok {
+		t.Fatal("an API-only peer inherited an unavailable UI port")
+	}
 	if nested, ok := ids["nested--api"]; !ok || nested.Build == nil || nested.Build.SourceDir != "peers/nested/api" {
 		t.Fatalf("transitive peer service = %#v, want source under peers/nested", nested)
 	}
 	if _, ok := ids["nested--ui"]; !ok {
 		t.Fatalf("shared peer UI omitted although one included dependency edge requested it: %#v", ids)
+	}
+	if got := ids["nested--api"].Env["UI_PORT"]; got != "${nested--ui.ui}" {
+		t.Fatalf("shared owner API UI_PORT = %q, want its included UI port", got)
 	}
 	peers := derivePeers(cfg, nodes)
 	if len(peers) != 3 {
@@ -343,6 +359,77 @@ func TestEmbeddedPeerProjectionRecursesAndHonorsIncludeUI(t *testing.T) {
 	files := discoverBundleFiles("desktop-app", rootPath, cfg, nodes)
 	if !bundleFileExists(files, "peers/helper/api") || !bundleFileExists(files, "peers/nested/api") || !bundleFileExists(files, "peers/nested/ui/dist/index.html") {
 		t.Fatalf("recursive peer source files missing: %#v", files)
+	}
+}
+
+func TestFreshDesktopBundlesAllocateDefaultProfilePorts(t *testing.T) {
+	scenariosDir := filepath.Join("..", "..", "..", "..")
+	for _, scenario := range []string{"web-console", "audio-tools"} {
+		t.Run(scenario, func(t *testing.T) {
+			root := filepath.Join(scenariosDir, scenario)
+			cfg, err := config.LoadServiceConfig(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := BuildFreshBundleManifest(t.Context(), scenario, root, scenariosDir, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload, err := json.Marshal(plan.Skeleton)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var contract runtimeManifest.Manifest
+			if err := json.Unmarshal(payload, &contract); err != nil {
+				t.Fatal(err)
+			}
+			serviceIDs := make([]string, 0, len(contract.Services))
+			for _, service := range contract.Services {
+				serviceIDs = append(serviceIDs, service.ID)
+			}
+			want := []string{"api", "ui", "ai-gateway--api", "audio-tools--api"}
+			if scenario == "audio-tools" {
+				want = []string{"api", "ui"}
+			}
+			if !reflect.DeepEqual(serviceIDs, want) {
+				t.Fatalf("services = %v, want default-profile services %v", serviceIDs, want)
+			}
+			if err := runtimeManifest.ValidateFeatureExports(contract.Features, contract.Services); err != nil {
+				t.Fatal(err)
+			}
+			if err := runtimeManifest.ValidatePeerFeatureExports(contract.Peers, contract.Services); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range plan.Files {
+				if strings.HasPrefix(file.Type, "lab-") || strings.Contains(file.Path, "/lab-dist-") {
+					t.Errorf("production file inventory includes lab-only input %s (%s)", file.Path, file.Type)
+				}
+			}
+			allocator := runtimePorts.NewManager(&contract, infra.RealNetworkDialer{})
+			if err := allocator.Allocate(); err != nil {
+				t.Fatal(err)
+			}
+			renderer := runtimeEnv.NewRenderer(t.TempDir(), t.TempDir(), allocator, infra.RealEnvReader{})
+			for _, service := range contract.Services {
+				builtEnv, err := renderer.RenderEnvMap(service, runtimeManifest.Binary{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if service.Type == "api-binary" {
+					allocated, err := allocator.Resolve(service.ID, "api")
+					if err != nil || builtEnv["API_PORT"] != strconv.Itoa(allocated) {
+						t.Errorf("%s API_PORT = %q, want its allocated port %d (%v)", service.ID, builtEnv["API_PORT"], allocated, err)
+					}
+				}
+				if service.ID == "audio-tools--api" || service.ID == "ai-gateway--api" {
+					if _, ok := builtEnv["UI_PORT"]; ok {
+						t.Errorf("%s received a UI port although its peer declaration excludes the UI", service.ID)
+					}
+				} else if builtEnv["UI_PORT"] == "" {
+					t.Errorf("%s lost its owner UI port", service.ID)
+				}
+			}
+		})
 	}
 }
 

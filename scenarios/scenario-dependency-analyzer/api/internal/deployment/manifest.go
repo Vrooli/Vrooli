@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	component "github.com/vrooli/vrooli/packages/desktop-component"
-	runtimeManifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"log"
 	"net/url"
 	"os"
@@ -17,9 +15,10 @@ import (
 
 	"github.com/vrooli/vrooli/internal/portspec"
 	scenariomodel "github.com/vrooli/vrooli/internal/scenario"
+	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/config"
-
 	types "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/types"
+	runtimeManifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 // BuildBundleManifest generates a manifest of all files and dependencies needed
@@ -88,6 +87,7 @@ func discoverBundleFilesWithChildren(scenarioName, scenarioPath string, cfg *typ
 		Exists: configErr == nil,
 	})
 
+	cfg = desktopBundleProfile(cfg)
 	if cfg == nil {
 		return entries
 	}
@@ -129,12 +129,12 @@ func discoverBundleFilesWithChildren(scenarioName, scenarioPath string, cfg *typ
 		}
 		entries = append(entries, types.BundleFileEntry{Path: output, Type: entryType, Exists: statErr == nil, Notes: "Declared component output"})
 	}
-	appendEmbeddedPeerFiles(&entries, cfg, nodes, filepath.Dir(scenarioPath), map[string]struct{}{}, children)
+	appendEmbeddedPeerFiles(&entries, cfg, nodes, filepath.Dir(scenarioPath), map[string]bool{}, children)
 
 	return entries
 }
 
-func appendEmbeddedPeerFiles(entries *[]types.BundleFileEntry, cfg *types.Manifest, nodes []types.DeploymentDependencyNode, scenariosRoot string, seen map[string]struct{}, children bundleChildren) {
+func appendEmbeddedPeerFiles(entries *[]types.BundleFileEntry, cfg *types.Manifest, nodes []types.DeploymentDependencyNode, scenariosRoot string, includeUIByPeer map[string]bool, children bundleChildren) {
 	if cfg == nil {
 		return
 	}
@@ -145,23 +145,19 @@ func appendEmbeddedPeerFiles(entries *[]types.BundleFileEntry, cfg *types.Manife
 		}
 	}
 	sort.Strings(peerNames)
-	includeUIByPeer := make(map[string]bool)
 	for _, name := range peerNames {
-		if _, duplicate := seen[name]; duplicate {
-			dependency := cfg.Dependencies.Scenarios[name]
-			if dependency.IncludeUI && !includeUIByPeer[name] {
+		dependency := cfg.Dependencies.Scenarios[name]
+		if hasUI, duplicate := includeUIByPeer[name]; duplicate {
+			if dependency.IncludeUI && !hasUI {
 				if node, ok := findDirectScenarioNode(nodes, name); ok && node.Path != "" {
 					if peerConfig, err := config.LoadServiceConfig(node.Path); err == nil {
-						appendPeerUIFiles(entries, name, peerConfig, filepath.Join(scenariosRoot, name))
+						appendPeerUIFiles(entries, name, desktopBundleProfile(peerConfig), filepath.Join(scenariosRoot, name))
 						includeUIByPeer[name] = true
 					}
 				}
 			}
 			continue
 		}
-		seen[name] = struct{}{}
-		dependency := cfg.Dependencies.Scenarios[name]
-		includeUIByPeer[name] = dependency.IncludeUI
 		node, ok := findDirectScenarioNode(nodes, name)
 		if !ok || node.Path == "" {
 			if dependency.BundlePolicy == "embed" {
@@ -178,6 +174,11 @@ func appendEmbeddedPeerFiles(entries *[]types.BundleFileEntry, cfg *types.Manife
 			}
 			continue
 		}
+		peerConfig = desktopBundleProfile(peerConfig)
+		if peerConfig == nil {
+			continue
+		}
+		includeUIByPeer[name] = dependency.IncludeUI
 		localPeerRoot := filepath.Join(scenariosRoot, name)
 		peerConfigPath := filepath.ToSlash(filepath.Join("peers", name, ".vrooli", "service.json"))
 		_, configErr := os.Stat(filepath.Join(localPeerRoot, ".vrooli", "service.json"))
@@ -203,11 +204,14 @@ func appendEmbeddedPeerFiles(entries *[]types.BundleFileEntry, cfg *types.Manife
 				*entries = append(*entries, types.BundleFileEntry{Path: path, Type: "ui-bundle", Exists: statErr == nil, Notes: "Declared peer UI output"})
 			}
 		}
-		appendEmbeddedPeerFiles(entries, peerConfig, children(node), scenariosRoot, seen, children)
+		appendEmbeddedPeerFiles(entries, peerConfig, children(node), scenariosRoot, includeUIByPeer, children)
 	}
 }
 
 func appendPeerUIFiles(entries *[]types.BundleFileEntry, peerName string, peerConfig *types.Manifest, localPeerRoot string) {
+	if peerConfig == nil {
+		return
+	}
 	componentNames := make([]string, 0, len(peerConfig.Components))
 	for name := range peerConfig.Components {
 		componentNames = append(componentNames, name)
@@ -456,8 +460,13 @@ func embedPeerServices(root []types.BundleSkeletonService, cfg *types.Manifest, 
 }
 
 func embedPeerServicesWithChildren(root []types.BundleSkeletonService, cfg *types.Manifest, nodes []types.DeploymentDependencyNode, childrenOf bundleChildren) []types.BundleSkeletonService {
-	seen := make(map[string]struct{})
-	includeUIByPeer := make(map[string]bool)
+	type embeddedPeer struct {
+		name      string
+		manifest  *types.Manifest
+		includeUI bool
+	}
+	var peers []embeddedPeer
+	peerIndexes := make(map[string]int)
 	var walk func(*types.Manifest, []types.DeploymentDependencyNode)
 	walk = func(parent *types.Manifest, children []types.DeploymentDependencyNode) {
 		if parent == nil {
@@ -480,6 +489,10 @@ func embedPeerServicesWithChildren(root []types.BundleSkeletonService, cfg *type
 				}
 				continue
 			}
+			if index, found := peerIndexes[peerName]; found {
+				peers[index].includeUI = peers[index].includeUI || dependency.IncludeUI
+				continue
+			}
 			peerConfig, err := config.LoadServiceConfig(node.Path)
 			if err != nil {
 				if dependency.BundlePolicy == "embed" {
@@ -487,38 +500,20 @@ func embedPeerServicesWithChildren(root []types.BundleSkeletonService, cfg *type
 				}
 				continue
 			}
-			if _, duplicate := seen[peerName]; duplicate {
-				if dependency.IncludeUI && !includeUIByPeer[peerName] {
-					for _, service := range prefixPeerServices(peerName, peerConfig, true) {
-						if service.Type == "ui-bundle" {
-							root = append(root, service)
-						}
-					}
-					includeUIByPeer[peerName] = true
-				}
-				continue
-			}
-			seen[peerName] = struct{}{}
-			includeUIByPeer[peerName] = dependency.IncludeUI
-			root = append(root, prefixPeerServices(peerName, peerConfig, dependency.IncludeUI)...)
+			peerIndexes[peerName] = len(peers)
+			peers = append(peers, embeddedPeer{name: peerName, manifest: peerConfig, includeUI: dependency.IncludeUI})
 			walk(peerConfig, childrenOf(node))
 		}
 	}
 	walk(cfg, nodes)
+	for _, peer := range peers {
+		root = append(root, prefixPeerServices(peer.name, peer.manifest, peer.includeUI)...)
+	}
 	return root
 }
 
 func prefixPeerServices(peerName string, peerConfig *types.Manifest, includeUI bool) []types.BundleSkeletonService {
-	peerServices := buildSkeletonServices(peerConfig)
-	if !includeUI {
-		filtered := peerServices[:0]
-		for _, service := range peerServices {
-			if service.Type != "ui-bundle" {
-				filtered = append(filtered, service)
-			}
-		}
-		peerServices = filtered
-	}
+	peerServices := buildDeclaredComponentServices(peerConfig, includeUI)
 	raw, err := json.Marshal(peerServices)
 	if err == nil {
 		raw, err = component.ProjectServices(peerName, raw)
@@ -664,24 +659,41 @@ func deriveSwaps(nodes []types.DeploymentDependencyNode) []types.BundleSkeletonS
 }
 
 func buildSkeletonServices(cfg *types.Manifest) []types.BundleSkeletonService {
-	if cfg == nil {
-		return []types.BundleSkeletonService{}
+	return buildDeclaredComponentServices(cfg, true)
+}
+
+// Desktop bundles ship the same production components as a canonical live instance.
+func desktopBundleProfile(cfg *types.Manifest) *types.Manifest {
+	if cfg == nil || len(cfg.Profiles) == 0 {
+		return cfg
 	}
-	return buildDeclaredComponentServices(cfg)
+	instance := scenariomodel.Scenario{Slug: cfg.Service.Name, Manifest: *cfg}
+	selected, err := instance.SelectProfile("live")
+	if err != nil {
+		log.Printf("cannot select desktop bundle profile: %v", err)
+		return nil
+	}
+	return &selected.Manifest
 }
 
 var desktopPlatforms = []string{"darwin-x64", "linux-x64", "win-x64"}
 
-func buildDeclaredComponentServices(cfg *types.Manifest) []types.BundleSkeletonService {
+func buildDeclaredComponentServices(cfg *types.Manifest, includeUI bool) []types.BundleSkeletonService {
+	cfg = desktopBundleProfile(cfg)
+	if cfg == nil {
+		return []types.BundleSkeletonService{}
+	}
 	names := make([]string, 0, len(cfg.Components))
-	for name := range cfg.Components {
-		names = append(names, name)
+	for name, component := range cfg.Components {
+		if includeUI || component.Role != "ui" {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	portOwners := map[string]string{}
-	for componentName, component := range cfg.Components {
-		if component.Run.Port != "" {
-			portOwners[component.Run.Port] = componentName
+	for _, name := range names {
+		if port := cfg.Components[name].Run.Port; port != "" {
+			portOwners[port] = name
 		}
 	}
 
@@ -694,7 +706,7 @@ func buildDeclaredComponentServices(cfg *types.Manifest) []types.BundleSkeletonS
 			Description: fmt.Sprintf("Declared %s component", component.Role),
 			Binaries:    declaredComponentBinaries(name, component, cfg.Components),
 			Build:       declaredComponentBuild(name, component),
-			Env:         projectedComponentEnv(component.Run.Env, cfg.Ports, portOwners),
+			Env:         projectedComponentEnv(name, component, cfg.Ports, portOwners),
 			DataDirs:    append([]string(nil), component.Run.DataDirs...),
 			LogDir:      component.Run.LogDir,
 			Critical:    ptrBool(true),
@@ -770,12 +782,15 @@ func declaredComponentBuild(name string, component scenariomodel.Component) *typ
 	}
 }
 
-func projectedComponentEnv(input map[string]string, ports map[string]scenariomodel.Port, owners map[string]string) map[string]string {
-	result := copyStringMap(input)
+func projectedComponentEnv(name string, component scenariomodel.Component, ports map[string]scenariomodel.Port, owners map[string]string) map[string]string {
+	result := copyStringMap(component.Run.Env)
 	for portName, port := range ports {
 		owner, ok := owners[portName]
 		if !ok || port.EnvVar == "" {
 			continue
+		}
+		if component.Run.Port == portName {
+			owner = name
 		}
 		placeholder := fmt.Sprintf("${%s.%s}", owner, portName)
 		result[port.EnvVar] = placeholder

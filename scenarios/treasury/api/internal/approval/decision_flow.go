@@ -172,7 +172,10 @@ func (f *DecisionFlow) Apply(ctx context.Context, resolution operatordecision.De
 		resolution.Correlation["counterparty"] != request.Counterparty || resolution.Correlation["amount_minor"] != fmt.Sprint(request.AmountMinor) {
 		return true, nil
 	}
-	if resolution.State != operatordecision.StateAnswered || resolution.ByDefault ||
+	// Treasury's ask closes at its deadline (AnswerWindowDeadline). A late answer
+	// can still reach it from an ask raised before it declared that window, and
+	// spending authority never outlives the deadline the operator was shown.
+	if resolution.State != operatordecision.StateAnswered || resolution.ByDefault || resolution.Late ||
 		!strings.EqualFold(strings.TrimSpace(resolution.AnsweredByIdentityKind), "verified_human") ||
 		strings.TrimSpace(resolution.AnsweredBy) == "" || strings.TrimSpace(resolution.AnsweredByIdentitySource) == "" {
 		return true, nil

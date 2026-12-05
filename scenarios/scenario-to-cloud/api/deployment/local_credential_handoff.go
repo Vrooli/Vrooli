@@ -46,7 +46,7 @@ func reconcileLocalRemoteProfile(ctx context.Context, deploymentID string, manif
 	if err := validateHandoffSecretPlan(manifest, handoff); err != nil {
 		return err
 	}
-	secret := resolveHandoffSecret(manifest, handoff.SecretID, values)
+	secret := resolveHandoffSecret(manifest, handoff, values)
 	if secret == "" {
 		return fmt.Errorf("deployment credential %q was not materialized", handoff.SecretID)
 	}
@@ -56,7 +56,7 @@ func reconcileLocalRemoteProfile(ctx context.Context, deploymentID string, manif
 	}
 	scopedIdentity, err := credentialauthority.ParseIdentity(lpbsidentity.ScenarioToCloudRemoteProfiles.CredentialIdentity("scenario-to-cloud"))
 	if err != nil {
-		return fmt.Errorf("parse scoped LPBS principal identity")
+		return fmt.Errorf("parse scoped consumer principal identity")
 	}
 	scopedTokens := lpbsidentity.ScenarioToCloudRemoteProfiles.NewTokens("scenario-to-cloud", func(ctx context.Context) (string, error) {
 		return authority.Require(scopedIdentity, "credential")
@@ -66,7 +66,7 @@ func reconcileLocalRemoteProfile(ctx context.Context, deploymentID string, manif
 	authorization := func(ctx context.Context) (string, error) {
 		status := authority.Status(scopedIdentity, "credential")
 		legacyServiceToken := ""
-		if legacy := handoff.LegacyAuthDescriptor; legacy != nil && legacy.LogicalID == "vrooli/landing-page-business-suite" && legacy.Field == "service-secret" && string(status.ProviderState) == "available" && !status.Configured {
+		if legacy := handoff.LegacyAuthDescriptor; legacy != nil && string(status.ProviderState) == "available" && !status.Configured {
 			if identity, parseErr := credentialauthority.ParseIdentity(legacy.LogicalID); parseErr == nil {
 				legacyServiceToken, _ = authority.Require(identity, legacy.Field)
 			}
@@ -151,31 +151,31 @@ func reconcileLocalRemoteProfile(ctx context.Context, deploymentID string, manif
 // a healthy authority that confirms the scoped principal is not issued.
 func resolveLPBSServiceAuthorization(ctx context.Context, authorityAvailable, scopedConfigured bool, scoped func(context.Context) (string, error), legacyToken string) (string, error) {
 	if !authorityAvailable {
-		return "", fmt.Errorf("LPBS service identity authority is unavailable")
+		return "", fmt.Errorf("consumer service identity authority is unavailable")
 	}
 	if !scopedConfigured {
 		if strings.TrimSpace(legacyToken) == "" {
-			return "", fmt.Errorf("LPBS scoped and legacy service identities are unavailable")
+			return "", fmt.Errorf("scoped and legacy consumer service identities are unavailable")
 		}
 		return "Bearer " + strings.TrimSpace(legacyToken), nil
 	}
 	if scoped == nil {
-		return "", fmt.Errorf("LPBS scoped service identity is unavailable")
+		return "", fmt.Errorf("scoped consumer service identity is unavailable")
 	}
 	header, err := scoped(ctx)
 	if err != nil || strings.TrimSpace(header) == "" {
-		return "", fmt.Errorf("exchange LPBS scoped service identity")
+		return "", fmt.Errorf("exchange scoped consumer service identity")
 	}
 	return header, nil
 }
 
-func resolveHandoffSecret(manifest domain.CloudManifest, secretID string, values map[string]string) string {
+func resolveHandoffSecret(manifest domain.CloudManifest, handoff domain.LocalCredentialHandoff, values map[string]string) string {
 	if manifest.Secrets == nil {
 		return ""
 	}
 	var found *domain.BundleSecretPlan
 	for _, plan := range manifest.Secrets.BundleSecrets {
-		if plan.ID != secretID {
+		if plan.ID != handoff.SecretID {
 			continue
 		}
 		if found != nil {
@@ -184,10 +184,10 @@ func resolveHandoffSecret(manifest domain.CloudManifest, secretID string, values
 		copy := plan
 		found = &copy
 	}
-	if found == nil || found.Class != domain.SecretClassPerInstallGenerated || found.Descriptor == nil || found.Descriptor.LogicalID != "vrooli/landing-page-business-suite" || found.Descriptor.Field != "service-secret" || found.Target.Type != "env" || found.Target.Name != "LPBS_SERVICE_SECRET" {
+	if found == nil || found.Class != domain.SecretClassPerInstallGenerated || found.Descriptor == nil || handoff.LegacyAuthDescriptor == nil || found.Descriptor.LogicalID != handoff.LegacyAuthDescriptor.LogicalID || found.Descriptor.Field != handoff.LegacyAuthDescriptor.Field || found.Target.Type != "env" || !envBindingMatchesCredentialField(found.Target.Name, found.Descriptor.Field) {
 		return ""
 	}
-	return strings.TrimSpace(values[secretID])
+	return strings.TrimSpace(values[handoff.SecretID])
 }
 
 func validateHandoffSecretPlan(manifest domain.CloudManifest, handoff domain.LocalCredentialHandoff) error {
@@ -206,11 +206,11 @@ func validateHandoffSecretPlan(manifest domain.CloudManifest, handoff domain.Loc
 		if plan.Class != domain.SecretClassPerInstallGenerated || !plan.Required {
 			return fmt.Errorf("handoff destination credential plan must be a required generated credential")
 		}
-		if plan.Descriptor == nil || plan.Descriptor.LogicalID != "vrooli/landing-page-business-suite" || plan.Descriptor.Field != "service-secret" {
-			return fmt.Errorf("handoff destination credential plan must bind LPBS service-secret on its deployment target")
+		if plan.Descriptor == nil || handoff.LegacyAuthDescriptor == nil || plan.Descriptor.LogicalID != handoff.LegacyAuthDescriptor.LogicalID || plan.Descriptor.Field != handoff.LegacyAuthDescriptor.Field {
+			return fmt.Errorf("handoff destination credential plan must bind the declared consumer credential on its deployment target")
 		}
-		if plan.Target.Type != "env" || plan.Target.Name != "LPBS_SERVICE_SECRET" {
-			return fmt.Errorf("handoff destination credential plan must target the LPBS service credential binding")
+		if plan.Target.Type != "env" || !envBindingMatchesCredentialField(plan.Target.Name, plan.Descriptor.Field) {
+			return fmt.Errorf("handoff destination credential plan must target a named environment binding")
 		}
 		if plan.Generator == nil || plan.Generator["type"] != "random" || plan.Generator["charset"] != "hex" || plan.Generator["length"] != float64(64) {
 			return fmt.Errorf("handoff destination credential plan must use the declared 64-character hex generator")
@@ -227,8 +227,8 @@ func validateHandoff(handoff domain.LocalCredentialHandoff) error {
 	if handoff.AuthDescriptor.LogicalID != expectedIdentity || handoff.AuthDescriptor.Field != "credential" {
 		return fmt.Errorf("local auth descriptor must name the scoped scenario-to-cloud remote-profile principal")
 	}
-	if legacy := handoff.LegacyAuthDescriptor; legacy != nil && (legacy.LogicalID != "vrooli/landing-page-business-suite" || legacy.Field != "service-secret") {
-		return fmt.Errorf("legacy auth descriptor must name the LPBS service-secret migration bridge")
+	if legacy := handoff.LegacyAuthDescriptor; legacy != nil && (strings.TrimSpace(legacy.LogicalID) == "" || legacy.Field != "service-secret") {
+		return fmt.Errorf("legacy auth descriptor must name a credential identity and field")
 	}
 	if (handoff.ConsumerPath != "/api/v1/admin/remote-profiles" && !strings.HasPrefix(handoff.ConsumerPath, "/api/v1/admin/remote-profiles/")) || strings.Contains(handoff.ConsumerPath, "..") {
 		return fmt.Errorf("consumer path is not an approved local profile endpoint")
@@ -238,4 +238,12 @@ func validateHandoff(handoff domain.LocalCredentialHandoff) error {
 		return fmt.Errorf("deployment API base is invalid")
 	}
 	return nil
+}
+
+func envBindingMatchesCredentialField(name, field string) bool {
+	if strings.TrimSpace(name) == "" || strings.TrimSpace(field) == "" {
+		return false
+	}
+	wantSuffix := strings.ToUpper(strings.ReplaceAll(field, "-", "_"))
+	return strings.HasSuffix(name, wantSuffix)
 }

@@ -187,7 +187,20 @@ func (e *Enforcer) routeFor(r *http.Request) (Route, bool) {
 	if err != nil {
 		return Route{}, false
 	}
-	return Lookup(r.Method, template)
+	route, ok := Lookup(r.Method, template)
+	if !ok {
+		return Route{}, false
+	}
+	// Connect handlers are mounted under a service prefix, but their concrete
+	// RPC path can have a stricter row than the read-only mount default. Check
+	// that exact path before applying the prefix policy so method-specific
+	// mutations remain human-only.
+	if route.Prefix {
+		if exact, exactOK := Lookup(r.Method, r.URL.Path); exactOK && !exact.Prefix {
+			return exact, true
+		}
+	}
+	return route, true
 }
 
 // principal resolves the verified principal. The shared api-core middleware

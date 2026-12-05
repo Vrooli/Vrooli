@@ -41,7 +41,7 @@ func RegisterInstall(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				Name:              "remove",
 				Description:       "Remove JavaScript dependencies from a scenario surface through the governed gateway, or one Go requirement from the root module (dry-run by default)",
 				DryRunAlternative: "omit --apply; deps commands preview by default",
-				Usage:             "scenario-dependency-analyzer deps remove <ecosystem>/<package>... --scenario <name> --surface <surface> [--apply]",
+				Usage:             "scenario-dependency-analyzer deps remove <ecosystem>/<package>... --scenario <name> --surface <surface> [--peer] [--apply]",
 				HelpText:          "Previews by default and shows what leaves the lockfile; --apply publishes the manifest and lockfile and relinks node_modules from the frozen lock, restoring the previous inputs if relinking fails. The Go root-module form (--scenario vrooli --surface control-plane --ecosystem go --module <path>) edits only go.mod and needs no running API. Example: scenario-dependency-analyzer deps remove npm/three --scenario notification-hub --surface ui --apply",
 				Args:              removeArgumentSchema(),
 				NeedsAPIOverride:  &noAPI,

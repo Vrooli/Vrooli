@@ -113,6 +113,10 @@ func (a *Attributor) Attribute(ctx context.Context, samples []ProcessSample) {
 	// processes individually reconcilable with `vrooli agent list`.
 	for i := range samples {
 		if samples[i].Owner == "" {
+			if isKernelThread(samples[i]) {
+				samples[i].Owner = "host-kernel"
+				continue
+			}
 			samples[i].Owner = hostIdentityOwner(samples[i])
 		}
 	}
@@ -140,6 +144,15 @@ func (a *Attributor) Attribute(ctx context.Context, samples []ProcessSample) {
 		}
 		samples[i].Owner = OwnerUnknown
 	}
+}
+
+// isKernelThread recognizes the exact Linux kernel-thread shape observed by
+// /proc: kthreadd is the parent, the process has no userspace executable or
+// command line, and it lives in the root cgroup. A bare PPID=2 is insufficient
+// and remains unknown unless the other host evidence agrees.
+func isKernelThread(sample ProcessSample) bool {
+	return sample.PPID == 2 && strings.TrimSpace(sample.ExecutablePath) == "" &&
+		strings.TrimSpace(sample.Cmdline) == "" && strings.Trim(strings.TrimSpace(sample.CgroupPath), "/") == ""
 }
 
 // locationOwner derives an owner from a process's cwd or a scenarios/<name>/

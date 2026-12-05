@@ -72,6 +72,24 @@ scenario-to-cloud bundle vps-list [deployment_id] [--deployment "<value>"] [--sc
 scenario-to-cloud bundle vps-gc [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--keep "<value>"] [--dry-run] [--json]
 ```
 
+### qemu
+
+Disposable QEMU instance references delegated to Compute Manager
+
+| Command | Effect | Agent-runnable | Binding | Description |
+|---|---|---|---|---|
+| `qemu acquire` | destructive | true | QEMUService.Acquire | Acquire a disposable local-QEMU guest through Compute Manager |
+| `qemu get` | read | true | QEMUService.Get | Resolve one Compute Manager-owned QEMU instance reference |
+| `qemu release` | destructive | true | QEMUService.Release | Release the exact manager-owned disposable QEMU instance |
+
+Examples:
+
+```bash
+scenario-to-cloud qemu acquire [--idempotency-key "<value>"] [--region "<value>"] [--size "<value>"] [--image "<value>"] [--lifetime-seconds "<value>"] [--memory "<value>"] [--cpus "<value>"] [--ssh-user "<value>"] [--ssh-port "<value>"] [--profile "<value>"]
+scenario-to-cloud qemu get --instance-id "<instance-id>"
+scenario-to-cloud qemu release --instance-id "<instance-id>"
+```
+
 ### deployment
 
 Deployment lifecycle over identities, executable plans and durable operations

@@ -750,6 +750,7 @@ export function useGeneratorFormState({
         deploymentMode: deploymentModeFromFormValue(deploymentMode),
         proxyUrl: proxyUrl || undefined,
         platforms: selectedPlatformsList.map(platformFromFormValue),
+        sign: signingEnabledForBuild,
       };
 
       const pipelineId = await runStage(StageName.GENERATE, pipelineConfig);

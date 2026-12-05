@@ -34,6 +34,7 @@ type validationArtifactByDigestFinder interface {
 
 type validationDesktopOwner interface {
 	StartSession(context.Context, livedesktop.SessionConfig) (*livedesktop.Session, error)
+	StartPrivateSession(context.Context, livedesktop.SessionConfig) (*livedesktop.Session, error)
 	ExecuteAction(context.Context, string, string, json.RawMessage) (*livedesktop.ActionResult, error)
 	LaunchElectronValidation(context.Context, string, string, target.ElectronLaunchOptions, target.RendererExpectation) (*domainv1.AppTarget, error)
 	RequestElectronValidationExit(context.Context, string) error

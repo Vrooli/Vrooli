@@ -117,7 +117,7 @@
     }
   },
   "assumptions": [
-    "scenario-to-cloud is running and its generated Connect bindings qemu/acquire, qemu/get, deployment/create, deployment/get, deployment/resolve, deployment/plan, deployment/apply, operation/wait, deployment/health and edge/status are governed",
+    "scenario-to-cloud is running and its generated Connect bindings qemu/acquire, qemu/get, qemu/release, deployment/create, deployment/get, deployment/resolve, deployment/plan, deployment/apply, operation/wait, deployment/health and edge/status are governed",
     "either the supplied Compute Manager instance exists and is local-qemu with a matching deployment, or acquire_target=true and the explicit grant covers one disposable instance plus its deployment binding",
     "the session holds the destructive grant for deployment/apply (effect:destructive or the binding's permission); without it the act phase ends refused/no_grant and nothing was mutated",
     "QEMU_LANE_CASES is checked against every matrix case/lane pair applicable to the QEMU ground; qemu.json remains the separate qemu-lane manifest",
@@ -127,6 +127,10 @@
   "invariants": [
     "admission refuses an absent authorization grant, an incompatible target, a stale artifact, an unknown fault capability, a non-zero spend ceiling and a case outside the lane before any read or write",
     "when acquire_target is true, the only pre-deployment mutations are one idempotent Compute Manager QEMU acquisition and one validated deployment-record create; no deployment execution occurs until plan/apply",
+    "every known acquired local-qemu instance is released by manager ID after a terminal success or failure before a final success/failure envelope is returned",
+    "an acquire error retries only the identical idempotency key once; unresolved acquire standing is reported with that key for reconciliation and is never claimed released",
+    "an apply or wait result with unknown/non-terminal server-owned operation standing defers release and carries the operation/deployment identity for reconciliation",
+    "release retries only the exact manager instance ID through the generated release binding; a matching destroyed receipt is required, otherwise cleanup remains unknown/unverified",
     "deployment/apply uses the compiled plan digest with request_id as its idempotency key; the same request replays the admitted operation",
     "a deployment whose target compute_manager_instance_id differs from target_ref is never applied to",
     "no shell string or opaque argv is forwarded; every effect goes through a declared scenario-to-cloud binding",
@@ -147,6 +151,12 @@
       "effect": "destructive",
       "optional": true,
       "note": "Optional acquire branch only; exactly one disposable guest is requested from Compute Manager after admission."
+    },
+    {
+      "id": "scenario-to-cloud/qemu/release",
+      "effect": "destructive",
+      "optional": true,
+      "note": "Cleanup for the exact manager instance acquired by this program. Uses the generated S2C release API and a deterministic Compute Manager destroy key; a successful journey is not returned until a matching destroyed receipt is observed."
     },
     {
       "id": "scenario-to-cloud/deployment/create",
@@ -214,14 +224,16 @@
         "decide",
         "act",
         "classify",
+        "cleanup",
         "report"
       ]
     },
     "signals": {
       "qualification_id": "qual:<request_id>",
-      "standing": "refused, admitted, ready_to_act, no_op, applied_without_operation, operation_pending, journey_failed, journey_unverified or journey_verified",
+      "standing": "refused, admitted, ready_to_act, no_op, applied_without_operation, operation_pending, journey_failed, journey_unverified, journey_verified, journey_verified_and_released or cleanup_deferred",
       "cells": "[{case_id, lane, target_ground, verdict, operation_ref?, target_receipt_refs[], assertion_driver:{driver_ref, owner, trigger, expected_assertion, status}}]; target receipt refs bind the operation and step and carry a positive fence; owner assertion remains pending until its case-specific receipt and hashed assertion artifact arrive.",
-      "release": "release_ref as admitted",
+      "release": "release_ref as admitted plus the matching manager_instance_id and destroyed status when this program acquired its own QEMU instance",
+      "cleanup": "standing, exact acquired manager_instance_id, release_status, and one matching destroyed receipt or an explicit acquire/release/operation reconciliation action",
       "target": "target_ref, environment_ref, workload_ref and the bound deployment_id",
       "deployment": "resolved deployment id, scenario, environment, machine_id, transport",
       "plan": "plan_digest, release_digest and closure_status of the compiled plan",
@@ -236,7 +248,9 @@
     },
     "errors": {
       "classes": [
+        "acquire_outcome_unknown",
         "ambiguous_response",
+        "apply_outcome_unknown",
         "binding_error",
         "deadline_exceeded",
         "delegated_run_spend_exceeded",
@@ -250,13 +264,21 @@
         "no_governed_binding",
         "no_grant",
         "not_run_eligible",
+        "cleanup_owner_unverified",
+        "qualification_error",
+        "operation_pending",
+        "operation_standing_unknown",
+        "release_refused",
+        "release_outcome_unknown",
+        "release_unverified",
         "remote_error",
         "scenario_unreachable",
         "stale_artifact",
+        "target_receipt_unverified",
         "unknown_fault_capability"
       ]
     },
-    "evidence": "authorization reference, lane and image manifest paths, latest test-genie run id, operation id; receipts land in certification/evidence/<CASE>.qemu.json once assertions are collected"
+    "evidence": "authorization reference, lane and image manifest paths, latest test-genie run id, operation id, and Compute Manager acquire/release identity for owned disposable instances; receipts land in certification/evidence/<CASE>.qemu.json once assertions are collected"
   },
   "budget": {
     "wall_ms": 180000,

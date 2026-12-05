@@ -70,6 +70,13 @@ type PlatformDisplay interface {
 	Stop()
 }
 
+func displayX11Authority(display PlatformDisplay) string {
+	if authenticated, ok := display.(interface{ X11AuthorityFile() string }); ok {
+		return authenticated.X11AuthorityFile()
+	}
+	return ""
+}
+
 // RemoteAccessInfo contains connection details returned by StartRemoteAccess.
 type RemoteAccessInfo struct {
 	Protocol string // "vnc", "rdp", "scrcpy"

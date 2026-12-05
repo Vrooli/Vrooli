@@ -32,6 +32,45 @@ func TestBuildRequest_Fields(t *testing.T) {
 	}
 }
 
+type recordingBuildEnvironment struct {
+	*mockCommandRunner
+	environment map[string]string
+}
+
+func (r *recordingBuildEnvironment) RunWithEnv(ctx context.Context, dir, command string, env map[string]string) ([]byte, error) {
+	r.environment = env
+	return r.mockCommandRunner.RunWithEnv(ctx, dir, command, env)
+}
+
+func TestUnsignedScenarioPlatformBuildDisablesSigningAndPublishing(t *testing.T) {
+	store := NewStore()
+	store.Save(&Status{BuildID: "private", Status: "building", Artifacts: map[string]string{}, PlatformResults: map[string]*PlatformResult{
+		"linux-amd64": {Status: PlatformBuildPending},
+	}})
+	desktop := t.TempDir()
+	artifact := filepath.Join(desktop, "private.AppImage")
+	if err := os.WriteFile(artifact, []byte("private artifact"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := &recordingBuildEnvironment{mockCommandRunner: &mockCommandRunner{runs: []scriptedRun{{
+		command: "npm run dist:linux -- --publish never",
+	}}}}
+	service := NewService(WithStore(store), WithCommandRunner(runner), WithPackageFinder(&mockPackageFinder{path: artifact}))
+	service.buildPlatform(context.Background(), "private", "fixture", desktop, desktop, "linux-amd64", true)
+	status, _ := store.Get("private")
+	if status.PlatformResults["linux-amd64"].Status != PlatformBuildReady {
+		t.Fatalf("private build result: %+v", status.PlatformResults["linux-amd64"])
+	}
+	if runner.environment["CSC_IDENTITY_AUTO_DISCOVERY"] != "false" {
+		t.Fatalf("unsigned build did not disable identity discovery: %v", runner.environment)
+	}
+	for _, key := range []string{"CSC_LINK", "CSC_KEY_PASSWORD", "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD"} {
+		if value, set := runner.environment[key]; !set || value != "" {
+			t.Errorf("unsigned build did not clear %s", key)
+		}
+	}
+}
+
 func TestScenarioBuildRequest_Fields(t *testing.T) {
 	req := &ScenarioBuildRequest{
 		ScenarioName: "my-scenario",
@@ -296,7 +335,7 @@ func buildLogContains(log []string, substr string) bool {
 func TestPerformScenarioDesktopBuild_ENOTEMPTYRecoveryEndToEnd(t *testing.T) {
 	service, buildID, desktopPath, nodeModulesPath, artifactPath, runner, logger := setupENOTEMPTYRecoveryTest(t)
 
-	service.PerformScenarioDesktopBuild(context.Background(), buildID, "test-scenario", desktopPath, []string{"linux"}, false)
+	service.PerformScenarioDesktopBuild(context.Background(), buildID, ScenarioBuildRequest{ScenarioName: "test-scenario", DesktopPath: desktopPath, Platforms: []string{"linux"}})
 
 	status, ok := service.store.Get(buildID)
 	if !ok {
@@ -445,7 +484,7 @@ func TestPerformScenarioDesktopBuildMarksCommonFailureForEveryPlatform(t *testin
 	}}}
 	service := NewService(WithStore(store), WithCommandRunner(runner))
 
-	service.PerformScenarioDesktopBuild(context.Background(), "common-failure", "fixture", t.TempDir(), []string{"linux-amd64", "macos-arm64"}, false)
+	service.PerformScenarioDesktopBuild(context.Background(), "common-failure", ScenarioBuildRequest{ScenarioName: "fixture", DesktopPath: t.TempDir(), Platforms: []string{"linux-amd64", "macos-arm64"}})
 	status, _ := store.Get("common-failure")
 	if status.Status != "failed" || status.CompletedAt == nil {
 		t.Fatalf("build status = %#v", status)

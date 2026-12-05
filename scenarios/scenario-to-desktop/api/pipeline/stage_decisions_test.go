@@ -305,12 +305,12 @@ func TestShouldSkipSigning(t *testing.T) {
 		},
 		{
 			name:     "sign false returns true",
-			config:   &PipelineConfig{Sign: false},
+			config:   &PipelineConfig{Sign: boolPtr(false)},
 			expected: true,
 		},
 		{
 			name:     "sign true returns false",
-			config:   &PipelineConfig{Sign: true},
+			config:   &PipelineConfig{Sign: boolPtr(true)},
 			expected: false,
 		},
 		{

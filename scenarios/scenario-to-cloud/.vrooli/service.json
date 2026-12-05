@@ -137,6 +137,7 @@
     "protected_routes": [
       "/api",
       "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService",
+      "/vrooli.scenario_to_cloud.v1.qemu.QEMUService",
       "/vrooli.scenario_to_cloud.v1.health.HealthService"
     ],
     "capabilities": [
@@ -271,8 +272,8 @@
       {
         "logical_id": "vrooli/scenario-to-cloud",
         "field": "ssh-key",
-        "label": "LPBS VPS SSH key",
-        "description": "Operator-provided SSH private key used to reconcile the deployed Landing Page Business Suite VPS. Keep the value in the credential authority; never place it in a process environment.",
+        "label": "Managed VPS and local-QEMU SSH key",
+        "description": "SSH identity used for adopted/deployed VPS access and local-QEMU qualification. Store its private-key path in the credential authority; Scenario-to-Cloud reads only the adjacent public-key file for guest bootstrap and never puts private key material in a provider request or process environment.",
         "required": false,
         "provisioning": "operator",
         "obtain_url": "https://docs.github.com/en/authentication/connecting-to-github-with-ssh",
@@ -297,6 +298,14 @@
         "kind": "dynamic",
         "consumer": "deployment-specific VPS SSH identity resolver",
         "source_ref": "api/vps/deploy.go:195",
+        "required": false
+      },
+      {
+        "logical_id": "vrooli/scenario-to-cloud",
+        "field": "ssh-key",
+        "kind": "dynamic",
+        "consumer": "local-QEMU guest bootstrap public-key resolver",
+        "source_ref": "api/main.go:774",
         "required": false
       },
       {

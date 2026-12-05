@@ -171,6 +171,61 @@ func TestQEMUProgramResolvesComputeManagerIdentityBeforeDeploymentReads(t *testi
 	}
 }
 
+// TestCD5QEMUQualificationReleasesOwnedAcquireThroughComputeManager keeps the
+// acquired-target branch tied to a generated manager release receipt. It is a
+// source contract test only; it never starts Program Runtime or a guest.
+func TestCD5QEMUQualificationReleasesOwnedAcquireThroughComputeManager(t *testing.T) {
+	source, err := os.ReadFile(qemuProgramPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	for _, required := range []string{
+		`def finish_failure(status, klass, detail, where):`,
+		`return "cleanup"`,
+		`idempotency_key=request_id + "-qemu"`,
+		`QEMU acquisition outcome is unknown for idempotency key`,
+		`memory="2048" if qemu_profile == "headless-linux" else "4096"`,
+		`cpus=2 if qemu_profile == "headless-linux" else 4`,
+		`scenario_to_cloud.qemu.release(instance_id=acquired_manager_id, _confirm=True)`,
+		`released_id != acquired_manager_id or released_status != "destroyed"`,
+		`def step_cleanup():`,
+		`"cleanup": step_cleanup`,
+		`return finish_success()`,
+	} {
+		if !strings.Contains(text, required) {
+			t.Errorf("QEMU qualification cleanup source missing %q", required)
+		}
+	}
+	contract, err := os.ReadFile("../../.vrooli/program-runtime/cloud-qemu-qualification.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(contract), `"id": "scenario-to-cloud/qemu/release"`) {
+		t.Fatal("QEMU qualification contract must declare the generated Compute Manager release binding")
+	}
+}
+
+func TestCD5QEMUQualificationDefersReleaseForUnknownOperationStanding(t *testing.T) {
+	source, err := os.ReadFile(qemuProgramPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	for _, required := range []string{
+		`def defer_cleanup(klass, detail, where):`,
+		`"standing": "deferred_for_reconciliation"`,
+		`return defer_cleanup("apply_outcome_unknown"`,
+		`return defer_cleanup("operation_standing_unknown"`,
+		`return defer_cleanup("operation_pending"`,
+		`retain instance " + acquired_manager_id + " until terminal reconciliation`,
+	} {
+		if !strings.Contains(text, required) {
+			t.Errorf("QEMU qualification reconciliation source missing %q", required)
+		}
+	}
+}
+
 func TestQEMUProgramAdmitsEveryMatrixLaneCellForItsGround(t *testing.T) {
 	m := mustMatrix(t)
 	source, err := os.ReadFile(qemuProgramPath)

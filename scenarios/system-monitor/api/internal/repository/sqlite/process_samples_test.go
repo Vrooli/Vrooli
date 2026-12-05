@@ -85,6 +85,33 @@ func TestProcessTimeline_RanksByCPUAcrossRawRows(t *testing.T) {
 	}
 }
 
+func TestProcessTimelineRanksSharesOneSelectedUnion(t *testing.T) {
+	repo, err := NewInMemoryRepository()
+	if err != nil {
+		t.Fatalf("repo: %v", err)
+	}
+	defer repo.Close()
+	ctx := context.Background()
+	base := time.Now().UTC().Truncate(time.Second)
+	if err := repo.SaveProcessSamples(ctx, []repository.ProcessSample{
+		{Timestamp: base, PID: 1, Comm: "cpu", Owner: "owner-cpu", CPUSeconds: 100, RSSKB: 1, SwapKB: 1, SwapStatus: "measured"},
+		{Timestamp: base, PID: 2, Comm: "rss", Owner: "owner-rss", CPUSeconds: 1, RSSKB: 100, SwapKB: 1, SwapStatus: "measured"},
+		{Timestamp: base, PID: 3, Comm: "swap", Owner: "owner-swap", CPUSeconds: 1, RSSKB: 1, SwapKB: 100, SwapStatus: "measured"},
+	}); err != nil {
+		t.Fatalf("save samples: %v", err)
+	}
+	got, err := repo.QueryProcessTimelineRanks(ctx, repository.ProcessTimelineQuery{Start: base.Add(-time.Second), End: base.Add(time.Second), Top: 3}, []string{"cpu_seconds", "rss", "swap"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["cpu_seconds"][0].Owner != "owner-cpu" || got["rss"][0].Owner != "owner-rss" || got["swap"][0].Owner != "owner-swap" {
+		t.Fatalf("independent rankings=%+v", got)
+	}
+	if len(got["cpu_seconds"]) != 3 || len(got["rss"]) != 3 || len(got["swap"]) != 3 {
+		t.Fatalf("rankings do not share the expected selected union: %+v", got)
+	}
+}
+
 func TestProcessTimeline_OwnerFilter(t *testing.T) {
 	repo, _ := NewInMemoryRepository()
 	defer repo.Close()

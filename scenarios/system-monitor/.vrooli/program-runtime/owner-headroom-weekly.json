@@ -1,9 +1,9 @@
 {
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "system-monitor.owner-headroom-weekly",
-  "version": "2",
+  "version": "5",
   "helpers": {"program": "1"},
-  "purpose": "Generate one weekly host-headroom report with bounded per-owner CPU, RSS, swap, and VRAM evidence.",
+  "purpose": "Generate one weekly host-headroom report with separate owner rankings for CPU, RSS and swap, recent versus older unknown groups, explicit health basis, and current VRAM observations beside separate claim reservations.",
   "inputs": {
     "report_type": {
       "type": "string",
@@ -20,7 +20,13 @@
     "the only domain write is creating one weekly report through the system-monitor owner binding",
     "the program makes no inference calls and delegates no work",
     "incomplete or unattributed resource accounting is reported as partial, never as zero",
-    "the envelope includes at most the ten highest core-hour owner rows"
+    "owner totals and rankings share a union cohort from independently bounded core-hour, RSS and swap queries",
+    "the report shows a compact top-owner view and a direct query hint for the remaining bounded inventory",
+    "measured zero swap is explicit; unavailable swap has a state rather than an inferred zero",
+    "host RAM headroom and host-wide swap trend use the same compatible retained samples",
+    "unknown groups distinguish final-15-minute rows from older rows within the bounded selected set",
+    "current device VRAM use/free is kept separate from owner claim reservations",
+    "report health basis is stated from the dated window and report thresholds"
   ],
   "bindings": [
     {"id": "system-monitor/reports/generate", "effect": "write"}
@@ -29,14 +35,15 @@
   "outputs": {
     "status": {"enum": ["ok", "partial", "unavailable", "refused", "failed"]},
     "phase": {"enum": ["validate", "act", "report"]},
-    "signals": {"description": "The persisted weekly report identity, bounded owner-resource summary, and up to four runnable follow-up actions from its recommendations."},
+    "signals": {"description": "The persisted weekly report identity; a compact top-owner view and shared-union core-hour/RSS/swap rankings with source counts/cap status; explicit measured-zero versus unavailable swap; recent versus older unknown group totals and compact inventory hint; compatible-window host RAM headroom and host-wide swap trend; dated health basis; historical process VRAM status; a separate live device use/free and claim-reservation snapshot; and measurement-specific owner follow-ups."},
     "errors": {
       "classes": [
         "invalid_input",
         "invalid_response",
         "missing_owner_resources",
         "incomplete_accounting",
-    "incomplete_swap_coverage",
+        "incomplete_swap_coverage",
+        "missing_vram_coverage",
         "unknown_owner",
         "binding_error",
         "scenario_unreachable",

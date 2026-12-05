@@ -58,7 +58,7 @@ func TestBuildStageInitializesProvenanceAndMapsTerminalResults(t *testing.T) {
 type buildServiceSpy struct{}
 
 func (*buildServiceSpy) PerformDesktopBuild(context.Context, string, *build.BuildRequest) {}
-func (*buildServiceSpy) PerformScenarioDesktopBuild(context.Context, string, string, string, []string, bool) {
+func (*buildServiceSpy) PerformScenarioDesktopBuild(context.Context, string, build.ScenarioBuildRequest) {
 }
 func (*buildServiceSpy) BuildPlatform(context.Context, string, string, string, string, string) {}
 
@@ -116,7 +116,7 @@ type cancellingBuildService struct {
 	stopped chan struct{}
 }
 
-func (s *cancellingBuildService) PerformScenarioDesktopBuild(ctx context.Context, _ string, _ string, _ string, _ []string, _ bool) {
+func (s *cancellingBuildService) PerformScenarioDesktopBuild(ctx context.Context, _ string, _ build.ScenarioBuildRequest) {
 	close(s.started)
 	<-ctx.Done()
 	close(s.stopped)

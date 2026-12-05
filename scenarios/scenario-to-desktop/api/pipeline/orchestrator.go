@@ -506,7 +506,7 @@ func applyConfigStringFields(dst, src *PipelineConfig) {
 }
 
 // applyConfigBoolFields applies boolean field updates from src to dst.
-// Boolean fields are only updated when explicitly true (since default is false).
+// Legacy boolean fields update on true. The signing selection also accepts an explicit false.
 func applyConfigBoolFields(dst, src *PipelineConfig) {
 	if src.SkipPreflight {
 		dst.SkipPreflight = true
@@ -517,8 +517,8 @@ func applyConfigBoolFields(dst, src *PipelineConfig) {
 	if src.Clean {
 		dst.Clean = true
 	}
-	if src.Sign {
-		dst.Sign = true
+	if src.Sign != nil {
+		dst.Sign = boolPtr(*src.Sign)
 	}
 	if src.Publish {
 		dst.Publish = true

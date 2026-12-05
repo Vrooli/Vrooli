@@ -81,7 +81,7 @@ func (e validationMatrixLocalExecutor) executePackagedWebConsoleMonetizationFixt
 		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_NOT_RUN, Reason: "packaged Web Console monetization fixture was cancelled before start"}
 	}
 
-	session, err := e.desktop.StartSession(ctx, livedesktop.SessionConfig{Width: 1920, Height: 1080, ScenarioName: "web-console", Platform: "linux"})
+	session, err := e.desktop.StartPrivateSession(ctx, livedesktop.SessionConfig{Width: 1920, Height: 1080, ScenarioName: "web-console", Platform: "linux"})
 	if err != nil {
 		return fail(fmt.Sprintf("start isolated Web Console desktop session: %v", err))
 	}

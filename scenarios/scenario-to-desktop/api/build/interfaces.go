@@ -10,7 +10,7 @@ type Service interface {
 	PerformDesktopBuild(ctx context.Context, buildID string, request *BuildRequest)
 
 	// PerformScenarioDesktopBuild builds a scenario's desktop application.
-	PerformScenarioDesktopBuild(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string, clean bool)
+	PerformScenarioDesktopBuild(ctx context.Context, buildID string, request ScenarioBuildRequest)
 
 	// BuildPlatform builds for a specific platform.
 	BuildPlatform(ctx context.Context, buildID, scenarioName, desktopPath, distPath, platform string)

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -50,6 +52,7 @@ type KeywordResearchRequest struct {
 
 var seoProcessor *SEOProcessor
 var demandStore *demand.SQLStore
+var dataForSEOTrial *demand.DataForSEOTrialGateway
 var measurementService *measurement.Service
 var measurementAlertSink measurement.AlertSink
 
@@ -83,6 +86,11 @@ func main() {
 		demandStore,
 		demand.NewGitHubIssues(&http.Client{Timeout: 10 * time.Second}),
 	))
+	// DataForSEO is disabled unless the operator sign-in item is explicitly
+	// recorded as ready and every trial-credit, no-payment, no-auto-top-up, and
+	// fresh-price check is injected from trusted configuration. Credentials are
+	// secret-injected into the process and are never logged or returned.
+	dataForSEOTrial = demand.NewDataForSEOTrialGateway(demand.DataForSEOTrialConfigFromEnv(os.Getenv), demandStore, nil)
 	dataDir := getEnv("SCENARIO_DATA_DIR", filepath.Join("data"))
 	measurementService = measurement.NewService(
 		measurement.NewArchive(filepath.Join(dataDir, "measurement", "archive.jsonl")),
@@ -115,6 +123,9 @@ func main() {
 	http.HandleFunc("/api/audit", corsMiddleware(seoAuditHandler))
 	http.HandleFunc("/api/keyword-research", corsMiddleware(keywordResearchHandler))
 	http.HandleFunc("/api/demand/research", corsMiddleware(demandResearchArchiveHandler))
+	http.HandleFunc("/api/demand/dataforseo/status", corsMiddleware(dataForSEOTrialStatusHandler))
+	http.HandleFunc("/api/demand/dataforseo/tasks", corsMiddleware(requireSameOrigin(dataForSEOTasksHandler)))
+	http.HandleFunc("/api/demand/dataforseo/fetch", corsMiddleware(requireSameOrigin(dataForSEOFetchHandler)))
 	http.HandleFunc("/api/demand/score", corsMiddleware(demandScoreHandler))
 	http.HandleFunc("/api/demand/scores", corsMiddleware(demandScoreHandler))
 	http.HandleFunc("/api/demand/forecasts", corsMiddleware(demandForecastHandler))
@@ -398,6 +409,130 @@ func demandResearchArchiveHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"research": results})
+}
+
+func dataForSEOTrialStatusHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	status := currentDataForSEOTrialStatus()
+	_ = json.NewEncoder(w).Encode(status)
+}
+
+func dataForSEOTasksHandler(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		line := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("target_line")))
+		if demandStore == nil {
+			http.Error(w, "Demand task store is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		pending, err := demandStore.PendingProviderTasks(r.Context(), line, 100)
+		if err != nil {
+			http.Error(w, "Could not read pending provider tasks", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"tasks": pending})
+	case http.MethodPost:
+		if !currentDataForSEOTrialStatus().Available {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(currentDataForSEOTrialStatus())
+			return
+		}
+		var req struct {
+			TargetLine     string `json:"target_line"`
+			TargetName     string `json:"target_name,omitempty"`
+			SeedKeyword    string `json:"seed_keyword"`
+			TargetLocation string `json:"target_location"`
+			Language       string `json:"language"`
+			TaskKind       string `json:"task_kind"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
+			http.Error(w, "Invalid request body", http.StatusBadRequest)
+			return
+		}
+		request := demand.Request{Line: strings.ToUpper(strings.TrimSpace(req.TargetLine)), Target: strings.TrimSpace(req.TargetName), Query: strings.TrimSpace(req.SeedKeyword), Location: strings.TrimSpace(req.TargetLocation), Language: strings.TrimSpace(req.Language)}
+		if request.Query == "" || len(request.Query) > 80 || len(request.Target) > 255 || (request.Line != "O3" && request.Line != "O14") || request.Location == "" || request.Language == "" {
+			http.Error(w, "A valid target line, one keyword, location, and language are required", http.StatusBadRequest)
+			return
+		}
+		ref, err := dataForSEOTrial.Submit(r.Context(), request, strings.TrimSpace(req.TaskKind))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(map[string]any{"state": "submitted", "task": ref})
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func dataForSEOFetchHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !currentDataForSEOTrialStatus().Available {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(currentDataForSEOTrialStatus())
+		return
+	}
+	var req struct {
+		TargetLine string `json:"target_line"`
+		TaskID     string `json:"provider_task_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	metrics, err := dataForSEOTrial.Fetch(r.Context(), strings.ToUpper(strings.TrimSpace(req.TargetLine)), strings.TrimSpace(req.TaskID))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"state": "retrieved", "keyword_metrics": metrics})
+}
+
+func currentDataForSEOTrialStatus() demand.DataForSEOTrialStatus {
+	if dataForSEOTrial == nil {
+		return demand.DataForSEOTrialStatus{Provider: "dataforseo-google-ads", TaskLimit: 3, SpendLimitUSD: 0.18, PerTaskLimitUSD: 0.06, Reason: "DataForSEO provider is unavailable; no request was sent."}
+	}
+	return dataForSEOTrial.Status()
+}
+
+// Provider task mutations accept only same-origin browser requests or local
+// loopback callers. The operator's one-tap setup gate is not transferable to
+// arbitrary cross-origin sites.
+func requireSameOrigin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !sameOriginOrLoopback(r) {
+			http.Error(w, "Same-origin operator request required", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
+
+func sameOriginOrLoopback(r *http.Request) bool {
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		parsed, err := url.Parse(origin)
+		return err == nil && parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host) && (parsed.Scheme == "http" || parsed.Scheme == "https")
+	}
+	remoteHost, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		remoteHost = r.RemoteAddr
+	}
+	ip := net.ParseIP(remoteHost)
+	return ip != nil && ip.IsLoopback()
 }
 
 // demandOpportunitySheetHandler assembles the archived inputs for a targeting

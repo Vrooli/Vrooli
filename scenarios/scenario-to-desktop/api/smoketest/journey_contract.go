@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +38,7 @@ func selectJourneyCapability(input JourneySelectionInput) JourneySelection {
 	}
 	if scenarioDeclaresMonetization(input.ScenarioName) {
 		operations := probeJourneyCapabilities(input.Target.APIURL)
-		missing := missingJourneyOperations(operations)
+		missing := missingJourneyOperations(operations, scenarioRequiresUsageOutbox(input.ScenarioName))
 		if len(missing) == 0 {
 			return JourneySelection{Capability: "monetization.trust-boundary.v1", Reason: "bundled_manifest_and_probe_capability"}
 		}
@@ -86,10 +87,10 @@ func probeJourneyCapabilities(apiURL string) map[string]bool {
 	return result
 }
 
-func missingJourneyOperations(operations map[string]bool) []string {
+func missingJourneyOperations(operations map[string]bool, requiresOutbox bool) []string {
 	missing := make([]string, 0)
 	for _, operation := range requiredJourneyOperations {
-		if !operations[operation] {
+		if !operations[operation] && (operation != "outbox_drains_once" || requiresOutbox) {
 			missing = append(missing, operation)
 		}
 	}
@@ -233,8 +234,28 @@ func capabilityForScenario(scenario string) string {
 }
 
 func scenarioDeclaresMonetization(scenario string) bool {
+	return scenarioMonetizationManifest(scenario) != ""
+}
+
+func scenarioRequiresUsageOutbox(scenario string) bool {
+	data, err := os.ReadFile(scenarioMonetizationManifest(scenario))
+	var declaration struct {
+		Meters []struct{ Outbox string }
+	}
+	if err != nil || json.Unmarshal(data, &declaration) != nil || declaration.Meters == nil {
+		return true // Preserve full coverage when the declaration is unavailable.
+	}
+	for _, meter := range declaration.Meters {
+		if meter.Outbox != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func scenarioMonetizationManifest(scenario string) string {
 	if scenario == "" {
-		return false
+		return ""
 	}
 	roots := []string{strings.TrimSpace(os.Getenv("VROOLI_ROOT")), "."}
 	for _, root := range roots {
@@ -246,11 +267,11 @@ func scenarioDeclaresMonetization(scenario string) bool {
 			filepath.Join(root, scenario, ".vrooli", "monetization.json"),
 		} {
 			if _, err := os.Stat(candidate); err == nil {
-				return true
+				return candidate
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 func defaultReadiness(id, reason string) deliveryramp.ReadinessPolicy {
@@ -606,10 +627,10 @@ type monetizationBoundaryFixture struct{}
 
 func (monetizationBoundaryFixture) Capability() string { return "monetization.trust-boundary.v1" }
 
-func (monetizationBoundaryFixture) Plan(JourneyInput) deliveryramp.JourneyPlan {
+func (monetizationBoundaryFixture) Plan(input JourneyInput) deliveryramp.JourneyPlan {
 	windowReady := defaultReadiness("target_window_visible", "wait for the usable application window")
 	settle := defaultSettle("visual_settle", "allow the application surface to settle")
-	return deliveryramp.JourneyPlan{
+	plan := deliveryramp.JourneyPlan{
 		SchemaVersion: "2",
 		ID:            "monetization.trust-boundary.v1",
 		Capability:    "monetization.trust-boundary.v1",
@@ -628,6 +649,12 @@ func (monetizationBoundaryFixture) Plan(JourneyInput) deliveryramp.JourneyPlan {
 			{ID: "quit", Purpose: "Close the bundled application after the boundary assertions.", Action: "quit_app", Capture: true, Readiness: windowReady, Settle: defaultSettle("shutdown_settle", "allow shutdown to settle")},
 		},
 	}
+	if !scenarioRequiresUsageOutbox(input.ScenarioName) {
+		plan.Steps = slices.DeleteFunc(plan.Steps, func(step deliveryramp.JourneyStepSpec) bool {
+			return step.ID == "outbox_drains_once"
+		})
+	}
+	return plan
 }
 
 func (monetizationBoundaryFixture) Actions() map[string]JourneyAction {

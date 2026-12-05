@@ -58,13 +58,14 @@ func (g *GitHubIssues) Search(ctx context.Context, in Request, limit int) (Searc
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	request.Header.Set("User-Agent", "Vrooli-SEO-Optimizer-public-community-evidence")
+	snapshot := SearchSnapshot{Queried: true}
 	response, err := g.client.Do(request)
 	if err != nil {
-		return SearchSnapshot{}, fmt.Errorf("query public GitHub issues: %w", err)
+		return snapshot, fmt.Errorf("query public GitHub issues: %w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return SearchSnapshot{}, fmt.Errorf("GitHub issue search returned HTTP %d; no retry attempted", response.StatusCode)
+		return snapshot, fmt.Errorf("GitHub issue search returned HTTP %d; no retry attempted", response.StatusCode)
 	}
 	var decoded struct {
 		Items []struct {
@@ -77,9 +78,8 @@ func (g *GitHubIssues) Search(ctx context.Context, in Request, limit int) (Searc
 		} `json:"items"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&decoded); err != nil {
-		return SearchSnapshot{}, fmt.Errorf("decode public GitHub issue response: %w", err)
+		return snapshot, fmt.Errorf("decode public GitHub issue response: %w", err)
 	}
-	snapshot := SearchSnapshot{}
 	for _, issue := range decoded.Items {
 		if issue.PullRequest != nil || issue.Comments < 0 || strings.TrimSpace(issue.Title) == "" {
 			continue

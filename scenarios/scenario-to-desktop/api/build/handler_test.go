@@ -24,7 +24,7 @@ func (m *mockService) PerformDesktopBuild(ctx context.Context, buildID string, r
 	m.performDesktopBuildCalls++
 }
 
-func (m *mockService) PerformScenarioDesktopBuild(ctx context.Context, buildID, scenarioName, desktopPath string, platforms []string, clean bool) {
+func (m *mockService) PerformScenarioDesktopBuild(ctx context.Context, buildID string, request ScenarioBuildRequest) {
 	m.performScenarioBuildCalls++
 }
 

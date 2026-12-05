@@ -21,14 +21,14 @@ import (
 
 // LinuxBackend implements PlatformBackend using Xvfb, x11vnc, xclip, xrandr, and unshare.
 type LinuxBackend struct {
-	displayMgr screenrecording.DisplayManager
+	displayMgr *screenrecording.XvfbDisplayManager
 	logger     *slog.Logger
 }
 
 // NewLinuxBackend creates a Linux-specific platform backend.
 func NewLinuxBackend(logger *slog.Logger) *LinuxBackend {
 	return &LinuxBackend{
-		displayMgr: screenrecording.NewDisplayManager(),
+		displayMgr: screenrecording.NewXvfbDisplayManager(),
 		logger:     logger,
 	}
 }
@@ -45,14 +45,23 @@ type linuxDisplay struct {
 	md *screenrecording.ManagedDisplay
 }
 
-func (d *linuxDisplay) DisplayID() string { return d.md.DisplayID }
-func (d *linuxDisplay) Width() int        { return d.md.Width }
-func (d *linuxDisplay) Height() int       { return d.md.Height }
-func (d *linuxDisplay) IsRunning() bool   { return d.md.IsRunning() }
-func (d *linuxDisplay) Stop()             { d.md.Stop() }
+func (d *linuxDisplay) DisplayID() string        { return d.md.DisplayID }
+func (d *linuxDisplay) Width() int               { return d.md.Width }
+func (d *linuxDisplay) Height() int              { return d.md.Height }
+func (d *linuxDisplay) IsRunning() bool          { return d.md.IsRunning() }
+func (d *linuxDisplay) Stop()                    { d.md.Stop() }
+func (d *linuxDisplay) X11AuthorityFile() string { return d.md.X11AuthorityFile() }
 
 func (b *LinuxBackend) CreateDisplay(width, height int) (PlatformDisplay, error) {
 	md, err := b.displayMgr.CreateManagedDisplay(width, height)
+	if err != nil {
+		return nil, err
+	}
+	return &linuxDisplay{md: md}, nil
+}
+
+func (b *LinuxBackend) CreatePrivateDisplay(width, height int) (PlatformDisplay, error) {
+	md, err := b.displayMgr.CreatePrivateDisplay(width, height)
 	if err != nil {
 		return nil, err
 	}
@@ -199,6 +208,7 @@ func (b *LinuxBackend) LaunchApp(ctx context.Context, display PlatformDisplay, a
 	for k, v := range opts.EnvVars {
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
+	env = append(env, privateDisplayEnvironment(display)...)
 	if opts.DarkMode {
 		env = append(env, "GTK_THEME=Adwaita:dark")
 	}
@@ -269,7 +279,7 @@ func (b *LinuxBackend) KillApp(proc PlatformProcess) {
 func (b *LinuxBackend) CaptureScreenshot(ctx context.Context, display PlatformDisplay, outputPath string) error {
 	pipeline := fmt.Sprintf("xwd -display %s -root -silent | ffmpeg -y -f xwd_pipe -i - -frames:v 1 -update 1 %s",
 		display.DisplayID(), outputPath)
-	_, err := shellExec(ctx, nil, "sh", "-c", pipeline)
+	_, err := shellExec(ctx, privateDisplayEnvironment(display), "sh", "-c", pipeline)
 	return err
 }
 
@@ -279,7 +289,7 @@ func (b *LinuxBackend) ReadClipboard(ctx context.Context, display PlatformDispla
 	if _, err := exec.LookPath("xclip"); err != nil {
 		return "", fmt.Errorf("xclip is not installed (sudo apt-get install -y xclip)")
 	}
-	out, err := shellExec(ctx, nil, "xclip", "-display", display.DisplayID(), "-selection", "clipboard", "-o")
+	out, err := shellExec(ctx, privateDisplayEnvironment(display), "xclip", "-display", display.DisplayID(), "-selection", "clipboard", "-o")
 	if err != nil {
 		return "", fmt.Errorf("clipboard read failed: %w", err)
 	}
@@ -292,7 +302,7 @@ func (b *LinuxBackend) WriteClipboard(ctx context.Context, display PlatformDispl
 	}
 	cmd := fmt.Sprintf("echo -n %s | xclip -display %s -selection clipboard -i",
 		shellQuote(content), display.DisplayID())
-	_, err := shellExec(ctx, nil, "sh", "-c", cmd)
+	_, err := shellExec(ctx, privateDisplayEnvironment(display), "sh", "-c", cmd)
 	return err
 }
 
@@ -300,7 +310,7 @@ func (b *LinuxBackend) WriteClipboard(ctx context.Context, display PlatformDispl
 
 func (b *LinuxBackend) ResizeDisplay(ctx context.Context, display PlatformDisplay, width, height int) error {
 	sizeArg := fmt.Sprintf("%dx%d", width, height)
-	_, err := shellExec(ctx, nil, "xrandr", "--display", display.DisplayID(), "-s", sizeArg)
+	_, err := shellExec(ctx, privateDisplayEnvironment(display), "xrandr", "--display", display.DisplayID(), "-s", sizeArg)
 	if err != nil {
 		return fmt.Errorf("xrandr resize failed: %w", err)
 	}
@@ -317,6 +327,13 @@ func (b *LinuxBackend) NewMonitorFactory() procmetrics.MonitorFactory {
 }
 
 // --- Helpers ---
+
+func privateDisplayEnvironment(display PlatformDisplay) []string {
+	if authority := displayX11Authority(display); authority != "" {
+		return []string{"DISPLAY=" + display.DisplayID(), "XAUTHORITY=" + authority}
+	}
+	return nil
+}
 
 // checkLinuxVNCDeps verifies that x11vnc and websockify are installed.
 func checkLinuxVNCDeps() error {

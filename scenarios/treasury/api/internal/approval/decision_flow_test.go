@@ -178,6 +178,13 @@ func TestDecisionEffectRequiresExactVerifiedHumanAnswerAndAppliesOnce(t *testing
 	if _, err := flow.Apply(ctx, nonHuman); err != nil || controller.approved != 0 {
 		t.Fatalf("non-human decision changed the hold: calls=%d err=%v", controller.approved, err)
 	}
+	// Treasury's ask closes at its deadline: an answer after it expired never
+	// spends, even from an ask raised before Treasury declared that window.
+	late := resolution
+	late.Late = true
+	if _, err := flow.Apply(ctx, late); err != nil || controller.approved != 0 {
+		t.Fatalf("a late answer after expiry changed the hold: calls=%d err=%v", controller.approved, err)
+	}
 	var wg sync.WaitGroup
 	results := make(chan error, 2)
 	for i := 0; i < 2; i++ {

@@ -87,6 +87,7 @@ func pipelineRunArgs() cliapp.ArgSchema {
 		cliapp.Flag{Name: "update-url", Description: "Generic update-feed base URL; HTTP is limited to development-local evidence"},
 		cliapp.Flag{Name: "update-channel", Description: "Auto-update channel (default: stable)"},
 		cliapp.Flag{Name: "update-auto-check", Bool: true, Description: "Check the configured update feed when the packaged app starts"},
+		cliapp.Flag{Name: "sign", Bool: true, Description: "Use the approved desktop signing configuration"},
 		cliapp.Flag{Name: "clean", Bool: true, Description: "Clean existing desktop output first"},
 		cliapp.Flag{Name: "version", Description: "Run-only version override"},
 	)

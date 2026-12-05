@@ -80,6 +80,7 @@
             {"name": "v8-snapshot-code-cache", "description": "Enable the V8 snapshot and code-cache path", "bool": true, "bind": {"field": "v8_snapshot_code_cache"}},
             {"name": "electron-fuses", "description": "Enable Electron fuse hardening", "bool": true, "bind": {"field": "electron_fuses"}},
             {"name": "skip-smoke-test", "description": "Skip the pipeline smoke-test stage", "bool": true, "bind": {"field": "skip_smoke_test"}},
+            {"name": "sign", "description": "Use the approved desktop signing configuration", "bool": true, "bind": {"field": "sign"}},
             {
               "name": "journey",
               "description": "Provider/platform journey capability or catalog journey id",

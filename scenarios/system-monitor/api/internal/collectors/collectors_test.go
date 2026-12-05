@@ -484,6 +484,40 @@ func TestAdaptGPUInventory(t *testing.T) {
 	}
 }
 
+type fixedHostSnapshot struct{ snapshot hostinventory.Snapshot }
+
+func (p fixedHostSnapshot) Snapshot(context.Context) (hostinventory.Snapshot, error) {
+	return p.snapshot, nil
+}
+
+func TestGPUCollectorRefreshesDynamicProcessOccupancyBeforeProjection(t *testing.T) {
+	at := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	collector := &GPUCollector{
+		BaseCollector: NewBaseCollector("gpu", time.Second),
+		snapshots: fixedHostSnapshot{snapshot: hostinventory.Snapshot{
+			GPUs:         []hostinventory.GPU{{Index: 0, UUID: "GPU-test", Name: "test", VRAMBytes: 8 << 30, Source: "nvidia-smi"}},
+			RuntimeTools: map[string]hostinventory.Tool{"nvidia-smi": {Present: true}},
+		}},
+		refreshProcesses: func(_ context.Context, snapshot hostinventory.Snapshot) (hostinventory.Snapshot, error) {
+			snapshot.GPUProcesses = []hostinventory.GPUProcess{{GPUIndex: 0, GPUUUID: "GPU-test", PID: 42, ProcessName: "sd-cli", UsedBytes: 256 << 20}}
+			snapshot.ProbeStatuses = map[string]string{"nvidia_gpu_processes": "ok", "nvidia_gpu": "ok"}
+			snapshot.FieldProvenance = map[string]hostinventory.Provenance{"gpu_processes": {ObservedAt: at}}
+			return snapshot, nil
+		},
+	}
+	data, err := collector.Collect(context.Background())
+	if err != nil {
+		t.Fatalf("Collect() error = %v", err)
+	}
+	devices, ok := data.Values["devices"].([]models.GPUDeviceMetrics)
+	if !ok || len(devices) != 1 || len(devices[0].Processes) != 1 || devices[0].Processes[0].PID != 42 {
+		t.Fatalf("fresh process projection = %#v, want exact GPU consumer PID 42", data.Values["devices"])
+	}
+	if data.Values["processes_status"] != "ok" || data.Values["processes_count"] != 1 || data.Values["processes_observed_at"] != at.Format(time.RFC3339Nano) {
+		t.Fatalf("process witness = status %v at %v, want fresh complete witness", data.Values["processes_status"], data.Values["processes_observed_at"])
+	}
+}
+
 // TestBaseCollector tests base collector functionality
 func TestBaseCollector(t *testing.T) {
 	t.Run("GetName", func(t *testing.T) {

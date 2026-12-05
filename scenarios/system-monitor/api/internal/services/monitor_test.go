@@ -159,6 +159,31 @@ func TestUpdateLatestSnapshotPreservesCollectorsSkippedByCadence(t *testing.T) {
 	}
 }
 
+func TestUpdateLatestSnapshotCarriesFreshGPUProcessInventoryIntoAlerts(t *testing.T) {
+	svc := NewMonitorService(&config.Config{Monitoring: config.MonitoringConfig{MetricsInterval: time.Second}}, memory.NewRepository(), infrastructure.NewStaticProvider())
+	cycleAt := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	processAt := cycleAt.Add(400 * time.Millisecond)
+	gpu := &collectors.MetricData{
+		CollectorName: "gpu",
+		Timestamp:     cycleAt,
+		Values: map[string]interface{}{
+			"total_usage_percent":   64.0,
+			"processes_status":      "ok",
+			"processes_count":       3,
+			"processes_provenance":  "hostinventory/nvidia_gpu_processes",
+			"processes_observed_at": processAt.Format(time.RFC3339Nano),
+		},
+	}
+	svc.updateLatestSnapshot("gpu-cycle", cycleAt, []*collectors.MetricData{gpu})
+	got, err := svc.GetCurrentMetricsFresh(context.Background())
+	if err != nil {
+		t.Fatalf("read current metrics: %v", err)
+	}
+	if got.GPUProcessesState.Status != "measured" || got.GPUProcessesState.Value != 3 || !got.GPUProcessesState.ObservedAt.Equal(processAt) || got.GPUProcessesState.Provenance != "hostinventory/nvidia_gpu_processes" {
+		t.Fatalf("GPU process witness = %#v, want three observed rows and complete fresh inventory from its query completion", got.GPUProcessesState)
+	}
+}
+
 type countingMetricCollector struct {
 	collectors.BaseCollector
 	calls *atomic.Int32

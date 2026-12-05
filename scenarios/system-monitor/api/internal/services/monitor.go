@@ -581,6 +581,7 @@ func (s *MonitorService) updateLatestSnapshot(cycleID string, observedAt time.Ti
 		case "gpu":
 			response.GPUState = metricState(metric, "total_usage_percent", "GPU collector unavailable")
 			markObserved(&response.GPUState)
+			response.GPUProcessesState = repository.GPUProcessesMetricState(cycleID, metric.Timestamp, metric.Values)
 			if value, ok := metric.Values["total_usage_percent"].(float64); ok {
 				response.GPUUsage = &value
 			}

@@ -85,7 +85,7 @@ func TestLPBSServiceAuthorizationPrefersScopedAndOnlyFallsBackWhenUnissued(t *te
 	})
 }
 
-func TestHandoffSecretResolvesDescriptorField(t *testing.T) {
+func TestCI6HandoffSecretResolvesDeclaredDescriptor(t *testing.T) {
 	plan := domain.BundleSecretPlan{
 		ID:       lpbsRemoteProfileSecretPlanID,
 		Class:    domain.SecretClassPerInstallGenerated,
@@ -97,18 +97,18 @@ func TestHandoffSecretResolvesDescriptorField(t *testing.T) {
 		},
 		Generator: map[string]interface{}{"type": "random", "length": float64(64), "charset": "hex"},
 	}
-	handoff := domain.LocalCredentialHandoff{SecretID: lpbsRemoteProfileSecretPlanID}
+	handoff := domain.LocalCredentialHandoff{SecretID: lpbsRemoteProfileSecretPlanID, LegacyAuthDescriptor: &domain.DescriptorAddress{LogicalID: "vrooli/landing-page-business-suite", Field: "service-secret"}}
 	manifest := domain.CloudManifest{Secrets: &domain.ManifestSecrets{BundleSecrets: []domain.BundleSecretPlan{plan}}}
 	if err := validateHandoffSecretPlan(manifest, handoff); err != nil {
 		t.Fatalf("valid target-bound credential plan rejected: %v", err)
 	}
-	if got := resolveHandoffSecret(manifest, handoff.SecretID, map[string]string{handoff.SecretID: "in-memory-value"}); got != "in-memory-value" {
+	if got := resolveHandoffSecret(manifest, handoff, map[string]string{handoff.SecretID: "in-memory-value"}); got != "in-memory-value" {
 		t.Fatalf("resolveHandoffSecret() = %q, want generated value", got)
 	}
-	if got := resolveHandoffSecret(manifest, handoff.SecretID, map[string]string{"LPBS_SERVICE_SECRET": "wrong-alias"}); got != "" {
+	if got := resolveHandoffSecret(manifest, handoff, map[string]string{"LPBS_SERVICE_SECRET": "wrong-alias"}); got != "" {
 		t.Fatalf("resolver accepted an env alias for the generated handoff value: %q", got)
 	}
-	if got := resolveHandoffSecret(manifest, "service-secret", map[string]string{handoff.SecretID: "in-memory-value"}); got != "" {
+	if got := resolveHandoffSecret(manifest, domain.LocalCredentialHandoff{SecretID: "service-secret", LegacyAuthDescriptor: handoff.LegacyAuthDescriptor}, map[string]string{handoff.SecretID: "in-memory-value"}); got != "" {
 		t.Fatalf("resolver accepted old shared-secret ID: %q", got)
 	}
 }
@@ -125,7 +125,7 @@ func TestHandoffSecretPlanMustBeTargetBoundAndGenerated(t *testing.T) {
 		},
 		Generator: map[string]interface{}{"type": "random", "length": float64(64), "charset": "hex"},
 	}
-	handoff := domain.LocalCredentialHandoff{SecretID: lpbsRemoteProfileSecretPlanID}
+	handoff := domain.LocalCredentialHandoff{SecretID: lpbsRemoteProfileSecretPlanID, LegacyAuthDescriptor: &domain.DescriptorAddress{LogicalID: "vrooli/landing-page-business-suite", Field: "service-secret"}}
 	for _, tc := range []struct {
 		name   string
 		mutate func(*domain.BundleSecretPlan)
@@ -220,7 +220,7 @@ func TestLPBSManifestWiresScopedAuthToDistinctTargetBoundRemoteSecretPlan(t *tes
 	if handoff.AuthDescriptor.Field == "service-secret" || handoff.LegacyAuthDescriptor == nil || handoff.SecretID == "service-secret" {
 		t.Fatal("manifest conflates local auth, legacy auth, and remote destination secret")
 	}
-	if value := resolveHandoffSecret(manifest, handoff.SecretID, map[string]string{handoff.SecretID: "synthetic-destination-secret"}); value != "synthetic-destination-secret" {
+	if value := resolveHandoffSecret(manifest, handoff, map[string]string{handoff.SecretID: "synthetic-destination-secret"}); value != "synthetic-destination-secret" {
 		t.Fatal("manifest resolver did not select the exact generated destination plan ID")
 	}
 }
