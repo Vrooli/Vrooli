@@ -147,6 +147,67 @@ func TestMachineEnrollmentCreatesAttemptBeforeSSHAndCompletesIt(t *testing.T) {
 	require.Equal(t, "machine-machine-1", driver.CapturedKeyName)
 }
 
+// A restart commits the op interruption and the Machine attempt separately.
+// If attempt persistence is unavailable after the op update, a later startup
+// must repair the correlated attempt and allow a linked retry.
+func TestResumeInterruptedRepairsMachineAttemptAfterSeededPersistenceFailure(t *testing.T) {
+	ctx := context.Background()
+	d := db.NewSQLite(t)
+	require.NoError(t, apiDB.EnsureSchemas(ctx, d, apiDB.SchemaProviderFunc(onboard.Schema)))
+	clk := scheduletest.New(time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC))
+	repo := onboard.NewSQLiteRepository(d, clk)
+	store := repo.(onboard.AttemptStore)
+
+	attempt, err := onboard.NewAttempt("machine-1", map[string]string{"host": "machine-1.example.test"})
+	require.NoError(t, err)
+	attempt, err = store.CreateAttempt(ctx, attempt)
+	require.NoError(t, err)
+	op, err := repo.Create(ctx, onboard.Op{
+		ID: "orphan-machine-enrollment", Host: "machine-1.example.test", CorrelationID: attempt.CorrelationID,
+	})
+	require.NoError(t, err)
+	op.State = onboard.StateBootstrapping
+	op.StartedAt = clk.Now().Add(-time.Minute)
+	_, err = repo.Update(ctx, op)
+	require.NoError(t, err)
+
+	_, err = d.ExecContext(ctx, `CREATE TRIGGER seeded_attempt_write_failure
+		BEFORE UPDATE OF state ON enrollment_attempts
+		WHEN NEW.state = 'interrupted'
+		BEGIN SELECT RAISE(ABORT, 'seeded attempt persistence failure'); END`)
+	require.NoError(t, err)
+	svc := onboard.NewService(repo, &onboardmocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}, &onboardmocks.FakeCodeIssuer{Code: testCode}, &onboardmocks.FakeOnlineConfirmer{Online: true}, clk, onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}))
+
+	count, err := svc.ResumeInterrupted(ctx)
+	require.Equal(t, 1, count)
+	require.ErrorContains(t, err, "seeded attempt persistence failure")
+	interruptedOp, _, err := svc.GetOp(ctx, op.ID)
+	require.NoError(t, err)
+	require.Equal(t, onboard.StateFailed, interruptedOp.State)
+	require.Equal(t, onboard.FailureInterrupted, interruptedOp.FailureReason)
+	stillCreated, err := store.GetAttempt(ctx, attempt.ID)
+	require.NoError(t, err)
+	require.Equal(t, onboard.AttemptCreated, stillCreated.State)
+
+	_, err = d.ExecContext(ctx, `DROP TRIGGER seeded_attempt_write_failure`)
+	require.NoError(t, err)
+	count, err = svc.ResumeInterrupted(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count, "the op was already terminal; this pass repairs its paired attempt")
+	recovered, err := store.GetAttempt(ctx, attempt.ID)
+	require.NoError(t, err)
+	require.Equal(t, onboard.AttemptInterrupted, recovered.State)
+	require.Equal(t, "control_plane_restart", recovered.TerminalResult)
+
+	retry, err := svc.RetryMachineEnrollment(ctx, "machine-1", attempt.ID, validInput())
+	require.NoError(t, err)
+	require.Equal(t, attempt.ID, retry.Attempt.RetryOfAttemptID)
+	_ = waitTerminal(t, svc, retry.Decision.OpID)
+	completedRetry, err := store.GetAttempt(ctx, retry.Attempt.ID)
+	require.NoError(t, err)
+	require.Equal(t, onboard.AttemptSucceeded, completedRetry.State)
+}
+
 func TestRetryMachineEnrollmentCreatesLinkedFreshAttempt(t *testing.T) {
 	ctx := context.Background()
 	d := db.NewSQLite(t)

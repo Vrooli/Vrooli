@@ -815,24 +815,8 @@ func (s *service) finishOutcome(ctx context.Context, opID string, state State, r
 			log.Printf("onboard: record configuration outcome for op %s: %v", op.ID, err)
 		}
 	}
-	if op.CorrelationID != "" {
-		if attempts, ok := s.repo.(AttemptStore); ok {
-			if attempt, lookupErr := attempts.GetAttemptByCorrelation(ctx, op.CorrelationID); lookupErr == nil {
-				attemptState := AttemptFailed
-				if state == StateSucceeded || state == StatePaired {
-					attemptState = AttemptSucceeded
-				} else if state == StateCancelled {
-					attemptState = AttemptInterrupted
-				}
-				result := string(reason)
-				if state == StateSucceeded {
-					result = "enrolled"
-				} else if state == StatePaired {
-					result = "paired"
-				}
-				_, _ = attempts.CompleteAttempt(ctx, attempt.ID, attemptState, result, diagnostics)
-			}
-		}
+	if err := s.completeEnrollmentAttemptForOp(ctx, op); err != nil {
+		log.Printf("onboard: complete enrollment attempt for op %s: %v", op.ID, err)
 	}
 	s.coord.signalTerminal(opID)
 }

@@ -2,6 +2,7 @@ package onboard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -65,9 +66,9 @@ type Service interface {
 	// channel and an unsubscribe func the caller MUST invoke.
 	Subscribe(id string) (<-chan StepEvent, func())
 
-	// ResumeInterrupted reconciles ops left non-terminal by a control-plane
-	// restart: each is marked FAILED with FailureInterrupted (safe to retry — the
-	// flow is idempotent). Returns the count reconciled. Called once at boot.
+	// ResumeInterrupted marks orphaned ops failed and reconciles their correlated
+	// Machine attempts. It also repairs attempt writes missed after an op already
+	// became terminal. Returns the count of newly interrupted ops.
 	ResumeInterrupted(ctx context.Context) (int, error)
 
 	// Protect records the post-pairing target-bound protection step after the
@@ -597,7 +598,51 @@ func (s *service) ResumeInterrupted(ctx context.Context) (int, error) {
 		s.coord.signalTerminal(op.ID)
 		n++
 	}
+	terminalOps, err := s.repo.List(ctx, ListFilter{})
+	if err != nil {
+		return n, fmt.Errorf("list onboarding ops for enrollment recovery: %w", err)
+	}
+	for _, op := range terminalOps {
+		if !op.State.Terminal() || op.CorrelationID == "" {
+			continue
+		}
+		if err := s.completeEnrollmentAttemptForOp(ctx, op); err != nil {
+			return n, fmt.Errorf("complete enrollment attempt for onboarding op %s: %w", op.ID, err)
+		}
+	}
 	return n, nil
+}
+
+// completeEnrollmentAttemptForOp is shared by runtime completion and startup
+// recovery so both paths apply the same operation-to-attempt terminal mapping.
+func (s *service) completeEnrollmentAttemptForOp(ctx context.Context, op Op) error {
+	attempts, ok := s.repo.(AttemptStore)
+	if !ok || op.CorrelationID == "" {
+		return nil
+	}
+	attempt, err := attempts.GetAttemptByCorrelation(ctx, op.CorrelationID)
+	if err != nil {
+		var missing ErrOpNotFound
+		if errors.As(err, &missing) {
+			return nil // ordinary onboarding ops have no Machine attempt
+		}
+		return fmt.Errorf("load correlated attempt: %w", err)
+	}
+	state, result := AttemptFailed, string(op.FailureReason)
+	switch {
+	case op.State == StateFailed && op.FailureReason == FailureInterrupted:
+		state, result = AttemptInterrupted, "control_plane_restart"
+	case op.State == StateSucceeded:
+		state, result = AttemptSucceeded, "enrolled"
+	case op.State == StatePaired:
+		state, result = AttemptSucceeded, "paired"
+	case op.State == StateCancelled:
+		state = AttemptInterrupted
+	}
+	if _, err := attempts.CompleteAttempt(ctx, attempt.ID, state, result, op.FailureDetail); err != nil {
+		return fmt.Errorf("persist terminal attempt: %w", err)
+	}
+	return nil
 }
 
 // WaitIdle blocks until every in-flight orchestration goroutine has finished.

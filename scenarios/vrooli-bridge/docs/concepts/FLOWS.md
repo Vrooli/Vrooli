@@ -159,9 +159,12 @@ FAILED op is always safe to retry.
 disconnecting. `CancelOnboarding` cancels the op-scoped context; the orchestrator
 (the single writer of op state) observes it at the next boundary and drives the op
 to CANCELLED. On a control-plane restart, `ResumeInterrupted` (run once at boot)
-reconciles any op left non-terminal to FAILED/`interrupted_by_restart` — never
-left dangling — because a mid-flight SSH/bootstrap is not checkpointable, and a
-re-run converges (idempotent).
+reconciles any op left non-terminal to FAILED/`interrupted_by_restart` and
+terminalizes its correlated Machine attempt as interrupted. Op and attempt writes
+are separate; if the attempt write fails after the op is terminal, a later startup
+scans terminal correlated ops and retries that write. The old attempt then becomes
+a valid immutable predecessor for a new linked retry. A mid-flight SSH/bootstrap
+is not checkpointable, and a re-run converges (idempotent).
 
 **Secrets never persist:** there is no column or event field for the SSH password
 (request-scoped, zeroed after the key install) or the pairing code (issued
@@ -170,9 +173,9 @@ absent from DB rows, step events, and captured logs in tests.
 
 **Tests:** `internal/onboard/service_test.go` (state machine incl. cancel +
 failure at each phase, dry-run, resume, secret-non-persistence, block-once wait),
-`internal/onboard/attempts_test.go` (immutable attempt/retry and pre-contact
-Machine intent), `internal/pairing/correlation_test.go` (correlated redemption
-replay),
+`internal/onboard/attempts_test.go` (immutable attempt/retry, pre-contact Machine
+intent, and SQLite-seeded restart recovery after an attempt-store failure),
+`internal/pairing/correlation_test.go` (correlated redemption replay),
 `internal/onboard/sqlite_test.go` (durable round-trip + migrate-never-recreate),
 `handlers/onboard/integration_test.go` (full flow through the Connect handler over
 a real SSH/SCP/streaming round-trip against an in-process sshd + stub bootstrap;
