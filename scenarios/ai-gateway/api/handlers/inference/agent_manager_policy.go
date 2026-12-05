@@ -34,13 +34,16 @@ type RunInferencePolicy struct {
 }
 
 type ResolvedRunInferencePolicy struct {
-	RunID     string             `json:"run_id"`
-	Role      string             `json:"role"`
-	Owner     string             `json:"owner_subject"`
-	Policy    RunInferencePolicy `json:"policy"`
-	Authority string             `json:"authority"`
-	GrantID   string             `json:"authorization_id,omitempty"`
-	Approver  string             `json:"approver_subject,omitempty"`
+	RunID                  string             `json:"run_id"`
+	Role                   string             `json:"role"`
+	Owner                  string             `json:"owner_subject"`
+	OwnerAuthSource        string             `json:"owner_auth_source"`
+	OwnerProviderSubject   string             `json:"owner_provider_subject"`
+	OwnerProviderSessionID string             `json:"owner_provider_session_id"`
+	Policy                 RunInferencePolicy `json:"policy"`
+	Authority              string             `json:"authority"`
+	GrantID                string             `json:"authorization_id,omitempty"`
+	Approver               string             `json:"approver_subject,omitempty"`
 }
 
 type RunInferencePolicyResolver interface {
@@ -134,6 +137,10 @@ func (r *AgentManagerRunInferencePolicyResolver) Resolve(ctx context.Context, ru
 	}
 	if result.Authority == "human-reviewed-operation-grant" && strings.TrimSpace(source) != "" && result.Policy.Source != source {
 		return ResolvedRunInferencePolicy{}, errors.New("Agent Manager inference policy source does not match the request")
+	}
+	if result.Authority == "human-reviewed-operation-grant" && result.Policy.Source == "vrooli-credits" &&
+		(result.OwnerAuthSource != "consumer_access_token" || strings.TrimSpace(result.OwnerProviderSubject) == "" || strings.TrimSpace(result.OwnerProviderSessionID) == "") {
+		return ResolvedRunInferencePolicy{}, errors.New("Vrooli-credit inference requires an explicitly bound LPBS consumer identity and session")
 	}
 	return result, nil
 }

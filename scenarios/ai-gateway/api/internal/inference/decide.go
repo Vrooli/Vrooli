@@ -51,6 +51,7 @@ type DecisionRequest struct {
 	// It only pins warm residency; the normal decision policy remains active.
 	ResidencyLeaseID string
 	RootOperationID  string
+	SpendLimit       *inferencev1.SpendLimit
 }
 
 // DecisionError is a request defect, reported with the construct to fix.
@@ -428,6 +429,7 @@ func enumFallback(request DecisionRequest) (ProviderRequest, bool) {
 	schema, _ := json.Marshal(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false})
 	return ProviderRequest{
 		RootOperationID: request.RootOperationID,
+		SpendLimit:      request.SpendLimit,
 		Source:          firstNonBlank(request.State, request.StateJSON), SchemaJSON: string(schema),
 		Instruction: instruction.String(), Profile: request.Profile, PrivacyClass: request.PrivacyClass,
 		PrivacyProvenance: request.PrivacyProvenance,
