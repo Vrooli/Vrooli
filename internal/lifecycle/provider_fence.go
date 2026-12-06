@@ -63,7 +63,7 @@ func (r *Runner) prepareProviderFence(ctx context.Context, item scenario.Scenari
 // prepareProviderFenceWithLink records the durable owner as soon as Prepare
 // has validated the closed fence identity. Drain may be an unbounded,
 // server-owned wait; recovery must be attributable even while it is pending.
-func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario.Scenario, emergency bool, overrideReason, operationID string, prior *scenarioruntime.StartOperation, priorReadErr error, link func(string) error) (*providerFence, error) {
+func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario.Scenario, emergency bool, overrideReason, operationID string, prior *scenarioruntime.StartOperation, priorReadErr error, link func(string) error) (fenceResult *providerFence, returnErr error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -261,11 +261,6 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 			return nil, err
 		}
 	}
-	if link != nil {
-		if err := link(operationID); err != nil {
-			return nil, fmt.Errorf("persist provider fence recovery link for %q before drain: %w", item.Slug, err)
-		}
-	}
 	newFence := func(standing *commonv1.LifecycleStanding) *providerFence {
 		return &providerFence{
 			client: client, scenario: item.Slug, providerInstanceID: standing.GetProviderInstanceId(),
@@ -280,6 +275,27 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 					"lifecycle_override_reason", strings.TrimSpace(overrideReason),
 				)
 			},
+		}
+	}
+	// Once Prepare has returned a validated closed fence, every pre-stop failure
+	// must reopen the original provider. In particular, a failed/expired Drain
+	// leaves the provider's admission gate closed unless the control plane rolls
+	// it back. Without this rollback, an ordinary restart refusal strands a still
+	// running scenario behind a permanent 503 fence.
+	preparedFence := newFence(standing)
+	defer func() {
+		if returnErr == nil {
+			return
+		}
+		rollbackCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if resumeErr := preparedFence.resume(rollbackCtx); resumeErr != nil {
+			returnErr = errors.Join(returnErr, fmt.Errorf("reopen provider admission after failed pre-stop fence: %w", resumeErr))
+		}
+	}()
+	if link != nil {
+		if err := link(operationID); err != nil {
+			return nil, fmt.Errorf("persist provider fence recovery link for %q before drain: %w", item.Slug, err)
 		}
 	}
 	// Explicit force-lifecycle acceptance may bypass a complete, simple
@@ -306,7 +322,7 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 			"remaining", standing.GetRemaining(),
 			"risk", risk,
 		)
-		return newFence(standing), nil
+		return preparedFence, nil
 	}
 	// A completed exact retained fence may already contain this control plane's
 	// successful completion. Reuse only the same provider/fence/generation set;
@@ -366,7 +382,7 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 		}
 		standing = drained
 	}
-	return newFence(standing), nil
+	return preparedFence, nil
 }
 
 // acceptStuckDrain decides whether a force-lifecycle restart may replace a

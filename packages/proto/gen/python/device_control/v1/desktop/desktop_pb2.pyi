@@ -208,11 +208,17 @@ class PointerAction(_message.Message):
         KIND_DOWN: _ClassVar[PointerAction.Kind]
         KIND_UP: _ClassVar[PointerAction.Kind]
         KIND_CLICK: _ClassVar[PointerAction.Kind]
+        KIND_RELATIVE_MOVE: _ClassVar[PointerAction.Kind]
+        KIND_RELATIVE_DOWN: _ClassVar[PointerAction.Kind]
+        KIND_RELATIVE_UP: _ClassVar[PointerAction.Kind]
     KIND_UNSPECIFIED: PointerAction.Kind
     KIND_MOVE: PointerAction.Kind
     KIND_DOWN: PointerAction.Kind
     KIND_UP: PointerAction.Kind
     KIND_CLICK: PointerAction.Kind
+    KIND_RELATIVE_MOVE: PointerAction.Kind
+    KIND_RELATIVE_DOWN: PointerAction.Kind
+    KIND_RELATIVE_UP: PointerAction.Kind
     class Button(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         BUTTON_UNSPECIFIED: _ClassVar[PointerAction.Button]
@@ -894,7 +900,7 @@ class Display(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., scale: _Optional[float] = ..., selected: _Optional[bool] = ...) -> None: ...
 
 class DesktopReadiness(_message.Message):
-    __slots__ = ("state", "reason_code", "recovery", "active_user", "session_type", "displays", "selected_display_id", "capture_allowed", "input_allowed", "clipboard_allowed", "companion_version", "evidence_id", "observed_at", "expires_at", "geometry_revision", "https_frames_allowed", "preview_privacy_allowed", "preview_paused")
+    __slots__ = ("state", "reason_code", "recovery", "active_user", "session_type", "displays", "selected_display_id", "capture_allowed", "input_allowed", "clipboard_allowed", "companion_version", "evidence_id", "observed_at", "expires_at", "geometry_revision", "https_frames_allowed", "preview_privacy_allowed", "preview_paused", "relative_pointer_allowed")
     STATE_FIELD_NUMBER: _ClassVar[int]
     REASON_CODE_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
@@ -913,6 +919,7 @@ class DesktopReadiness(_message.Message):
     HTTPS_FRAMES_ALLOWED_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_PRIVACY_ALLOWED_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_PAUSED_FIELD_NUMBER: _ClassVar[int]
+    RELATIVE_POINTER_ALLOWED_FIELD_NUMBER: _ClassVar[int]
     state: ReadinessState
     reason_code: str
     recovery: str
@@ -931,7 +938,8 @@ class DesktopReadiness(_message.Message):
     https_frames_allowed: bool
     preview_privacy_allowed: bool
     preview_paused: bool
-    def __init__(self, state: _Optional[_Union[ReadinessState, str]] = ..., reason_code: _Optional[str] = ..., recovery: _Optional[str] = ..., active_user: _Optional[str] = ..., session_type: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[Display, _Mapping]]] = ..., selected_display_id: _Optional[str] = ..., capture_allowed: _Optional[bool] = ..., input_allowed: _Optional[bool] = ..., clipboard_allowed: _Optional[bool] = ..., companion_version: _Optional[str] = ..., evidence_id: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ..., https_frames_allowed: _Optional[bool] = ..., preview_privacy_allowed: _Optional[bool] = ..., preview_paused: _Optional[bool] = ...) -> None: ...
+    relative_pointer_allowed: bool
+    def __init__(self, state: _Optional[_Union[ReadinessState, str]] = ..., reason_code: _Optional[str] = ..., recovery: _Optional[str] = ..., active_user: _Optional[str] = ..., session_type: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[Display, _Mapping]]] = ..., selected_display_id: _Optional[str] = ..., capture_allowed: _Optional[bool] = ..., input_allowed: _Optional[bool] = ..., clipboard_allowed: _Optional[bool] = ..., companion_version: _Optional[str] = ..., evidence_id: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ..., https_frames_allowed: _Optional[bool] = ..., preview_privacy_allowed: _Optional[bool] = ..., preview_paused: _Optional[bool] = ..., relative_pointer_allowed: _Optional[bool] = ...) -> None: ...
 
 class GetReadinessRequest(_message.Message):
     __slots__ = ("surface", "display_id")

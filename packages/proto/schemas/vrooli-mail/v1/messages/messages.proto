@@ -7,6 +7,8 @@ service MessagesService {
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
   rpc GetMessage(GetMessageRequest) returns (GetMessageResponse);
   rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse);
+  rpc OrganizeMessage(OrganizeMessageRequest) returns (OrganizeMessageResponse);
+  rpc SemanticSearch(SemanticSearchRequest) returns (SemanticSearchResponse);
 }
 message Cursor { int64 captured_unix_ms = 1; string message_id = 2; }
 message MessageSummary {
@@ -19,6 +21,10 @@ message MessageSummary {
   repeated string label_ids = 7;
   string provider_internal_date = 8;
   int64 captured_unix_ms = 9;
+  // Present only for literal search matches: snippet, header:<field>, or plain_text.
+  string match_source = 10;
+  // Zero-based MIME child indices identifying a matched plain-text part.
+  repeated uint32 match_part_path = 11;
 }
 message Header { string name = 1; string value = 2; }
 message MimePart {
@@ -31,7 +37,17 @@ message MimePart {
   int64 size_bytes = 7;
   repeated MimePart parts = 8;
 }
-message Message { MessageSummary summary = 1; MimePart payload = 2; }
+message Message {
+  MessageSummary summary = 1;
+  MimePart payload = 2;
+  // Bounded, lossy text derived from captured HTML. It is untrusted and must
+  // be displayed as text; it does not replace the original MIME source.
+  string html_text = 3;
+  // Bounded plain text decoded from the explicitly declared MIME charset.
+  // The flag distinguishes an empty body from an unavailable one.
+  string plain_text = 4;
+  bool plain_text_available = 5;
+}
 message ListMessagesRequest {
   string account_id = 1;
   int32 limit = 2;
@@ -58,3 +74,25 @@ message GetMessageResponse { Message message = 1; }
 // Attachment metadata and bytes are untrusted; clients must not render them as HTML.
 message GetAttachmentRequest { string account_id = 1; string message_id = 2; string attachment_id = 3; }
 message GetAttachmentResponse { string filename = 1; string media_type = 2; bytes content = 3; }
+
+// Actions are archive, unarchive, mark_read, mark_unread, star, or unstar.
+// The independently authenticated owner must have current account access and
+// the connected provider must have modify permission.
+message OrganizeMessageRequest { string account_id = 1; string message_id = 2; string action = 3; }
+message OrganizeMessageResponse {
+  string message_id = 1;
+  repeated string label_ids = 2;
+  // Captured messages retain their previous labels until synchronization.
+  bool capture_refresh_required = 3;
+}
+
+// Search ranks one capture-ordered page, not the complete mailbox. Inputs and
+// source text remain private and embedding must use local-only inference.
+message SemanticSearchRequest { string account_id = 1; string query = 2; int32 limit = 3; Cursor cursor = 4; }
+message SemanticHit { MessageSummary message = 1; double score = 2; }
+message SemanticSearchResponse {
+  repeated SemanticHit hits = 1;
+  Cursor next = 2;
+  string rank_scope = 3;
+  string capture_coverage = 4;
+}

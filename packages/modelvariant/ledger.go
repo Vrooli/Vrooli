@@ -523,6 +523,10 @@ func validTransition(from, to State) bool {
 		StateInterrupted: {StateAdmitted: true, StateCancelled: true, StateFailed: true},
 		StateExported:    {StateEvaluated: true, StateCancelled: true, StateFailed: true},
 		StateEvaluated:   {StateQualified: true, StateRejected: true, StateCancelled: true},
+		// A rejected job may be re-evaluated by an explicit operator action,
+		// for example after a grader defect is corrected. The transition is
+		// audited like every other state change; it does not rewrite history.
+		StateRejected: {StateEvaluated: true},
 	}
 	return allowed[from][to]
 }

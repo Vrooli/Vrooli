@@ -17,7 +17,8 @@ func TestDesktopSessionRequiresExactLivePeerAssociation(t *testing.T) {
 		{name: "lock unknown", replace: "LockedHint=no", with: "LockedHint=", want: "incomplete_session_facts"},
 		{name: "inactive", replace: "Active=yes", with: "Active=no", want: "inactive"},
 		{name: "remote", replace: "Remote=no", with: "Remote=yes", want: "remote_session"},
-		{name: "wrong type", replace: "Type=x11", with: "Type=wayland", want: "not_x11"},
+		{name: "wayland peer", replace: "Type=x11", with: "Type=wayland", want: "session_peer_matched"},
+		{name: "wrong type", replace: "Type=x11", with: "Type=tty", want: "unsupported_session_type"},
 		{name: "wrong session", replace: "Id=2", with: "Id=3", want: "session_mismatch"},
 		{name: "other user", uid: "2000 2000 2000 2000", want: "peer_user_mismatch"},
 		{name: "elevated peer", uid: "1000 0 0 1000", want: "peer_user_mismatch"},
@@ -57,6 +58,56 @@ func TestDesktopSessionRejectsInvalidIDsWithoutProbing(t *testing.T) {
 		if err == nil {
 			t.Fatalf("accepted invalid ID %q", id)
 		}
+	}
+}
+
+func TestX11DisplayRouteRefusesMatchedWaylandPeer(t *testing.T) {
+	facts := requireX11DisplayPeer(DesktopSessionFacts{Type: "wayland", Matched: true, Reason: "session_peer_matched"})
+	if facts.Matched || facts.Reason != "not_x11" {
+		t.Fatalf("X11 display route accepted a Wayland peer: %+v", facts)
+	}
+	x11 := requireX11DisplayPeer(DesktopSessionFacts{Type: "x11", Matched: true, Reason: "session_peer_matched"})
+	if !x11.Matched || x11.Reason != "session_peer_matched" {
+		t.Fatalf("X11 display route rejected its matching peer: %+v", x11)
+	}
+}
+
+func TestWaylandUserPeerDiscoveryChecksExactSessionScope(t *testing.T) {
+	login := "Id=2\nUser=1000\nScope=session-2.scope\nType=wayland\nActive=yes\nState=active\nLockedHint=no\nRemote=no\n"
+	stat := "42 (gnome-session) " + strings.Repeat("0 ", 19) + "12345"
+	commands := &shelltest.Fake{Outputs: map[string][]byte{
+		"loginctl show-session 2 --no-pager -p Id -p User -p Scope -p Type -p Active -p State -p LockedHint -p Remote": []byte(login),
+	}}
+	files := fakeFileReader{
+		"/sys/fs/cgroup/user.slice/user-1000.slice/session-2.scope/cgroup.procs": []byte("42\n"),
+		"/proc/42/stat": []byte(stat), "/proc/42/status": []byte("Uid:\t1000 1000 1000 1000"),
+		"/proc/42/cgroup": []byte("0::/user.slice/user-1000.slice/session-2.scope"),
+	}
+	c := Collector{GOOS: "linux", Commands: commands, Files: files}
+	commands.Outputs["loginctl show-user 1000 --property=Display --value"] = []byte("2\n")
+	active, err := c.InspectActiveWaylandUserSession(context.Background(), 1000)
+	if err != nil || !active.Matched || active.SessionID != "2" {
+		t.Fatalf("active user: %+v, %v", active, err)
+	}
+	facts, err := c.InspectWaylandUserSession(context.Background(), "2")
+	if err != nil || !facts.Matched || facts.PeerPID != 42 {
+		t.Fatalf("valid session: %+v, %v", facts, err)
+	}
+	files["/proc/42/cgroup"] = []byte("0::/user.slice/user-1000.slice/session-22.scope")
+	facts, err = c.InspectWaylandUserSession(context.Background(), "2")
+	if err != nil || facts.Matched {
+		t.Fatalf("wrong scope accepted: %+v, %v", facts, err)
+	}
+	commands.Outputs["loginctl show-session 2 --no-pager -p Id -p User -p Scope -p Type -p Active -p State -p LockedHint -p Remote"] = []byte(strings.Replace(login, "Scope=session-2.scope", "Scope=session-22.scope", 1))
+	facts, err = c.InspectWaylandUserSession(context.Background(), "2")
+	if err != nil || facts.Matched {
+		t.Fatalf("wrong reported scope accepted: %+v, %v", facts, err)
+	}
+	files["/proc/42/cgroup"] = []byte("0::/user.slice/user-1000.slice/session-2.scope")
+	commands.Outputs["loginctl show-session 2 --no-pager -p Id -p User -p Scope -p Type -p Active -p State -p LockedHint -p Remote"] = []byte(strings.Replace(login, "LockedHint=no", "LockedHint=yes", 1))
+	facts, err = c.InspectWaylandUserSession(context.Background(), "2")
+	if err != nil || facts.Matched {
+		t.Fatalf("locked session accepted: %+v, %v", facts, err)
 	}
 }
 

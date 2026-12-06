@@ -56,17 +56,28 @@ type Claims struct {
 // CreditAssertion is a short-lived LPBS-signed delegation for one idempotent
 // metered operation. It binds funding identity and app scope to a target.
 type CreditAssertion struct {
-	Version           int      `json:"version"`
-	BusinessAccountID string   `json:"business_account_id"`
-	ActorID           string   `json:"actor_id"`
-	AppKey            string   `json:"app_key"`
-	FeatureID         string   `json:"feature_id"`
-	MaxCredits        int64    `json:"max_credits"`
-	MaxCostMicros     int64    `json:"max_cost_micros,omitempty"`
-	Audience          string   `json:"audience"`
-	OperationID       string   `json:"operation_id"`
-	Source            string   `json:"source"`
-	Scopes            []string `json:"scopes"`
+	Version           int                           `json:"version"`
+	BusinessAccountID string                        `json:"business_account_id"`
+	ActorID           string                        `json:"actor_id"`
+	AppKey            string                        `json:"app_key"`
+	FeatureID         string                        `json:"feature_id"`
+	MaxCredits        int64                         `json:"max_credits"`
+	MaxCostMicros     int64                         `json:"max_cost_micros,omitempty"`
+	Audience          string                        `json:"audience"`
+	OperationID       string                        `json:"operation_id"`
+	Source            string                        `json:"source"`
+	Scopes            []string                      `json:"scopes"`
+	AgentManagerRun   *AgentManagerRunCreditBinding `json:"agent_manager_run,omitempty"`
+}
+
+// AgentManagerRunCreditBinding narrows one LPBS credit delegation to the
+// human-reviewed Agent Manager run grant and the exact canonical Gateway
+// request. It is absent from direct device-key assertions.
+type AgentManagerRunCreditBinding struct {
+	RunID              string `json:"run_id"`
+	AuthorizationID    string `json:"authorization_id"`
+	RequestFingerprint string `json:"request_fingerprint"`
+	BillingFeatureID   string `json:"billing_feature_id"`
 }
 
 type PublicKey struct {

@@ -105,7 +105,8 @@ message InsertFocusedTextResponse {}
 message OpenRequest { Lease lease = 1; uint64 expected_epoch = 2; bool takeover = 3; }
 message OpenResponse { Lease lease = 1; }
 message PointerAction {
- enum Kind { KIND_UNSPECIFIED = 0; KIND_MOVE = 1; KIND_DOWN = 2; KIND_UP = 3; KIND_CLICK = 4; }
+ // Relative motion uses x/y as bounded deltas; it never implies a button.
+ enum Kind { KIND_UNSPECIFIED = 0; KIND_MOVE = 1; KIND_DOWN = 2; KIND_UP = 3; KIND_CLICK = 4; KIND_RELATIVE_MOVE = 5; KIND_RELATIVE_DOWN = 6; KIND_RELATIVE_UP = 7; }
  enum Button { BUTTON_UNSPECIFIED = 0; BUTTON_PRIMARY = 1; BUTTON_SECONDARY = 2; BUTTON_MIDDLE = 3; }
  Kind kind = 1;
  string display_id = 2;
@@ -434,6 +435,8 @@ message DesktopReadiness {
   bool https_frames_allowed = 16;
   bool preview_privacy_allowed = 17;
   bool preview_paused = 18;
+  // The selected companion accepts lease-bound relative pointer actions.
+  bool relative_pointer_allowed = 19;
 }
 
 message GetReadinessRequest { common.v1.SurfaceRef surface = 1; string display_id = 2; }

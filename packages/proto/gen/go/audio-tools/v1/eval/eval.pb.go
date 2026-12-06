@@ -356,13 +356,17 @@ type StrategyReport struct {
 	FaultProfile  string `protobuf:"bytes,30,opt,name=fault_profile,json=faultProfile,proto3" json:"fault_profile,omitempty"`
 	// Actual provider model used for this row, retained so qualification is
 	// invalidated by a model change instead of inheriting stale evidence.
-	ModelId                   string  `protobuf:"bytes,31,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
-	WordDiarizationMeasured   bool    `protobuf:"varint,32,opt,name=word_diarization_measured,json=wordDiarizationMeasured,proto3" json:"word_diarization_measured,omitempty"`
-	WordDiarizationErrorRate  float64 `protobuf:"fixed64,33,opt,name=word_diarization_error_rate,json=wordDiarizationErrorRate,proto3" json:"word_diarization_error_rate,omitempty"`
-	DiarizationReferenceWords int32   `protobuf:"varint,34,opt,name=diarization_reference_words,json=diarizationReferenceWords,proto3" json:"diarization_reference_words,omitempty"`
-	DiarizationErrors         int32   `protobuf:"varint,35,opt,name=diarization_errors,json=diarizationErrors,proto3" json:"diarization_errors,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	ModelId                   string                   `protobuf:"bytes,31,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	WordDiarizationMeasured   bool                     `protobuf:"varint,32,opt,name=word_diarization_measured,json=wordDiarizationMeasured,proto3" json:"word_diarization_measured,omitempty"`
+	WordDiarizationErrorRate  float64                  `protobuf:"fixed64,33,opt,name=word_diarization_error_rate,json=wordDiarizationErrorRate,proto3" json:"word_diarization_error_rate,omitempty"`
+	DiarizationReferenceWords int32                    `protobuf:"varint,34,opt,name=diarization_reference_words,json=diarizationReferenceWords,proto3" json:"diarization_reference_words,omitempty"`
+	DiarizationErrors         int32                    `protobuf:"varint,35,opt,name=diarization_errors,json=diarizationErrors,proto3" json:"diarization_errors,omitempty"`
+	ProductionEgress          *ProductionEgressSummary `protobuf:"bytes,36,opt,name=production_egress,json=productionEgress,proto3" json:"production_egress,omitempty"`
+	// Hash of the resolved egress stages, thresholds, engine, and policy
+	// semantics revision used by this row.
+	PolicyDefinitionFingerprint string `protobuf:"bytes,37,opt,name=policy_definition_fingerprint,json=policyDefinitionFingerprint,proto3" json:"policy_definition_fingerprint,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *StrategyReport) Reset() {
@@ -640,6 +644,136 @@ func (x *StrategyReport) GetDiarizationErrors() int32 {
 	return 0
 }
 
+func (x *StrategyReport) GetProductionEgress() *ProductionEgressSummary {
+	if x != nil {
+		return x.ProductionEgress
+	}
+	return nil
+}
+
+func (x *StrategyReport) GetPolicyDefinitionFingerprint() string {
+	if x != nil {
+		return x.PolicyDefinitionFingerprint
+	}
+	return ""
+}
+
+type ProductionEgressSummary struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Wer            float64                `protobuf:"fixed64,1,opt,name=wer,proto3" json:"wer,omitempty"`
+	Substitutions  int32                  `protobuf:"varint,2,opt,name=substitutions,proto3" json:"substitutions,omitempty"`
+	Insertions     int32                  `protobuf:"varint,3,opt,name=insertions,proto3" json:"insertions,omitempty"`
+	Deletions      int32                  `protobuf:"varint,4,opt,name=deletions,proto3" json:"deletions,omitempty"`
+	RefWords       int32                  `protobuf:"varint,5,opt,name=ref_words,json=refWords,proto3" json:"ref_words,omitempty"`
+	CandidateCount int32                  `protobuf:"varint,6,opt,name=candidate_count,json=candidateCount,proto3" json:"candidate_count,omitempty"`
+	EmittedCount   int32                  `protobuf:"varint,7,opt,name=emitted_count,json=emittedCount,proto3" json:"emitted_count,omitempty"`
+	DroppedCount   int32                  `protobuf:"varint,8,opt,name=dropped_count,json=droppedCount,proto3" json:"dropped_count,omitempty"`
+	RejectedCount  int32                  `protobuf:"varint,9,opt,name=rejected_count,json=rejectedCount,proto3" json:"rejected_count,omitempty"`
+	Stages         []string               `protobuf:"bytes,10,rep,name=stages,proto3" json:"stages,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProductionEgressSummary) Reset() {
+	*x = ProductionEgressSummary{}
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductionEgressSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductionEgressSummary) ProtoMessage() {}
+
+func (x *ProductionEgressSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductionEgressSummary.ProtoReflect.Descriptor instead.
+func (*ProductionEgressSummary) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ProductionEgressSummary) GetWer() float64 {
+	if x != nil {
+		return x.Wer
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetSubstitutions() int32 {
+	if x != nil {
+		return x.Substitutions
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetInsertions() int32 {
+	if x != nil {
+		return x.Insertions
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetDeletions() int32 {
+	if x != nil {
+		return x.Deletions
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetRefWords() int32 {
+	if x != nil {
+		return x.RefWords
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetCandidateCount() int32 {
+	if x != nil {
+		return x.CandidateCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetEmittedCount() int32 {
+	if x != nil {
+		return x.EmittedCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetDroppedCount() int32 {
+	if x != nil {
+		return x.DroppedCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetRejectedCount() int32 {
+	if x != nil {
+		return x.RejectedCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressSummary) GetStages() []string {
+	if x != nil {
+		return x.Stages
+	}
+	return nil
+}
+
 type ClipReport struct {
 	state                    protoimpl.MessageState `protogen:"open.v1"`
 	ClipId                   string                 `protobuf:"bytes,1,opt,name=clip_id,json=clipId,proto3" json:"clip_id,omitempty"`
@@ -677,13 +811,16 @@ type ClipReport struct {
 	TimestampReference        *TimingReferenceProvenance `protobuf:"bytes,29,opt,name=timestamp_reference,json=timestampReference,proto3" json:"timestamp_reference,omitempty"`
 	WordDiarization           *WordDiarizationScore      `protobuf:"bytes,30,opt,name=word_diarization,json=wordDiarization,proto3" json:"word_diarization,omitempty"`
 	WordDiarizationSkipReason string                     `protobuf:"bytes,31,opt,name=word_diarization_skip_reason,json=wordDiarizationSkipReason,proto3" json:"word_diarization_skip_reason,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Separate production-policy output. hypothesis/wer above remain the raw
+	// recognizer candidate so policy filtering never rewrites ASR quality.
+	ProductionEgress *ProductionEgressResult `protobuf:"bytes,32,opt,name=production_egress,json=productionEgress,proto3" json:"production_egress,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ClipReport) Reset() {
 	*x = ClipReport{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +832,7 @@ func (x *ClipReport) String() string {
 func (*ClipReport) ProtoMessage() {}
 
 func (x *ClipReport) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +845,7 @@ func (x *ClipReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClipReport.ProtoReflect.Descriptor instead.
 func (*ClipReport) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{4}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ClipReport) GetClipId() string {
@@ -928,6 +1065,161 @@ func (x *ClipReport) GetWordDiarizationSkipReason() string {
 	return ""
 }
 
+func (x *ClipReport) GetProductionEgress() *ProductionEgressResult {
+	if x != nil {
+		return x.ProductionEgress
+	}
+	return nil
+}
+
+type ProductionEgressResult struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Hypothesis     string                 `protobuf:"bytes,1,opt,name=hypothesis,proto3" json:"hypothesis,omitempty"`
+	Wer            float64                `protobuf:"fixed64,2,opt,name=wer,proto3" json:"wer,omitempty"`
+	Substitutions  int32                  `protobuf:"varint,3,opt,name=substitutions,proto3" json:"substitutions,omitempty"`
+	Insertions     int32                  `protobuf:"varint,4,opt,name=insertions,proto3" json:"insertions,omitempty"`
+	Deletions      int32                  `protobuf:"varint,5,opt,name=deletions,proto3" json:"deletions,omitempty"`
+	RefWords       int32                  `protobuf:"varint,6,opt,name=ref_words,json=refWords,proto3" json:"ref_words,omitempty"`
+	HypWords       int32                  `protobuf:"varint,7,opt,name=hyp_words,json=hypWords,proto3" json:"hyp_words,omitempty"`
+	Filtered       bool                   `protobuf:"varint,8,opt,name=filtered,proto3" json:"filtered,omitempty"`
+	FilterReasons  []string               `protobuf:"bytes,9,rep,name=filter_reasons,json=filterReasons,proto3" json:"filter_reasons,omitempty"`
+	Stages         []string               `protobuf:"bytes,10,rep,name=stages,proto3" json:"stages,omitempty"`
+	CandidateCount int32                  `protobuf:"varint,11,opt,name=candidate_count,json=candidateCount,proto3" json:"candidate_count,omitempty"`
+	EmittedCount   int32                  `protobuf:"varint,12,opt,name=emitted_count,json=emittedCount,proto3" json:"emitted_count,omitempty"`
+	DroppedCount   int32                  `protobuf:"varint,13,opt,name=dropped_count,json=droppedCount,proto3" json:"dropped_count,omitempty"`
+	RejectedCount  int32                  `protobuf:"varint,14,opt,name=rejected_count,json=rejectedCount,proto3" json:"rejected_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProductionEgressResult) Reset() {
+	*x = ProductionEgressResult{}
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductionEgressResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductionEgressResult) ProtoMessage() {}
+
+func (x *ProductionEgressResult) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductionEgressResult.ProtoReflect.Descriptor instead.
+func (*ProductionEgressResult) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ProductionEgressResult) GetHypothesis() string {
+	if x != nil {
+		return x.Hypothesis
+	}
+	return ""
+}
+
+func (x *ProductionEgressResult) GetWer() float64 {
+	if x != nil {
+		return x.Wer
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetSubstitutions() int32 {
+	if x != nil {
+		return x.Substitutions
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetInsertions() int32 {
+	if x != nil {
+		return x.Insertions
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetDeletions() int32 {
+	if x != nil {
+		return x.Deletions
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetRefWords() int32 {
+	if x != nil {
+		return x.RefWords
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetHypWords() int32 {
+	if x != nil {
+		return x.HypWords
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetFiltered() bool {
+	if x != nil {
+		return x.Filtered
+	}
+	return false
+}
+
+func (x *ProductionEgressResult) GetFilterReasons() []string {
+	if x != nil {
+		return x.FilterReasons
+	}
+	return nil
+}
+
+func (x *ProductionEgressResult) GetStages() []string {
+	if x != nil {
+		return x.Stages
+	}
+	return nil
+}
+
+func (x *ProductionEgressResult) GetCandidateCount() int32 {
+	if x != nil {
+		return x.CandidateCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetEmittedCount() int32 {
+	if x != nil {
+		return x.EmittedCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetDroppedCount() int32 {
+	if x != nil {
+		return x.DroppedCount
+	}
+	return 0
+}
+
+func (x *ProductionEgressResult) GetRejectedCount() int32 {
+	if x != nil {
+		return x.RejectedCount
+	}
+	return 0
+}
+
 // WordDiarizationScore is clip-level WDER over reviewed speaker-attributed
 // words. Anonymous speaker mapping is clip-local; overlap words count once per
 // speaker word and lexical order is aligned within each speaker stream.
@@ -944,7 +1236,7 @@ type WordDiarizationScore struct {
 
 func (x *WordDiarizationScore) Reset() {
 	*x = WordDiarizationScore{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1248,7 @@ func (x *WordDiarizationScore) String() string {
 func (*WordDiarizationScore) ProtoMessage() {}
 
 func (x *WordDiarizationScore) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1261,7 @@ func (x *WordDiarizationScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordDiarizationScore.ProtoReflect.Descriptor instead.
 func (*WordDiarizationScore) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{5}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WordDiarizationScore) GetReferenceWords() int32 {
@@ -1031,7 +1323,7 @@ type TimestampDrift struct {
 
 func (x *TimestampDrift) Reset() {
 	*x = TimestampDrift{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1335,7 @@ func (x *TimestampDrift) String() string {
 func (*TimestampDrift) ProtoMessage() {}
 
 func (x *TimestampDrift) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1348,7 @@ func (x *TimestampDrift) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimestampDrift.ProtoReflect.Descriptor instead.
 func (*TimestampDrift) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{6}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TimestampDrift) GetReferenceWords() int32 {
@@ -1173,7 +1465,7 @@ type TimingReferenceProvenance struct {
 
 func (x *TimingReferenceProvenance) Reset() {
 	*x = TimingReferenceProvenance{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[7]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1185,7 +1477,7 @@ func (x *TimingReferenceProvenance) String() string {
 func (*TimingReferenceProvenance) ProtoMessage() {}
 
 func (x *TimingReferenceProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[7]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1198,7 +1490,7 @@ func (x *TimingReferenceProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimingReferenceProvenance.ProtoReflect.Descriptor instead.
 func (*TimingReferenceProvenance) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{7}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TimingReferenceProvenance) GetStatus() string {
@@ -1264,7 +1556,7 @@ type EvalReportSummary struct {
 
 func (x *EvalReportSummary) Reset() {
 	*x = EvalReportSummary{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[8]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1276,7 +1568,7 @@ func (x *EvalReportSummary) String() string {
 func (*EvalReportSummary) ProtoMessage() {}
 
 func (x *EvalReportSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[8]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1289,7 +1581,7 @@ func (x *EvalReportSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvalReportSummary.ProtoReflect.Descriptor instead.
 func (*EvalReportSummary) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{8}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EvalReportSummary) GetWinnerStrategy() string {
@@ -1345,7 +1637,7 @@ type ReportWarning struct {
 
 func (x *ReportWarning) Reset() {
 	*x = ReportWarning{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[9]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1357,7 +1649,7 @@ func (x *ReportWarning) String() string {
 func (*ReportWarning) ProtoMessage() {}
 
 func (x *ReportWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[9]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1370,7 +1662,7 @@ func (x *ReportWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportWarning.ProtoReflect.Descriptor instead.
 func (*ReportWarning) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{9}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReportWarning) GetCode() string {
@@ -1405,7 +1697,7 @@ type NormalizationPolicy struct {
 
 func (x *NormalizationPolicy) Reset() {
 	*x = NormalizationPolicy{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1709,7 @@ func (x *NormalizationPolicy) String() string {
 func (*NormalizationPolicy) ProtoMessage() {}
 
 func (x *NormalizationPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1430,7 +1722,7 @@ func (x *NormalizationPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NormalizationPolicy.ProtoReflect.Descriptor instead.
 func (*NormalizationPolicy) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{10}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *NormalizationPolicy) GetWerPolicy() string {
@@ -1467,7 +1759,7 @@ type EditOperation struct {
 
 func (x *EditOperation) Reset() {
 	*x = EditOperation{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1479,7 +1771,7 @@ func (x *EditOperation) String() string {
 func (*EditOperation) ProtoMessage() {}
 
 func (x *EditOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1492,7 +1784,7 @@ func (x *EditOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditOperation.ProtoReflect.Descriptor instead.
 func (*EditOperation) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{11}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EditOperation) GetKind() string {
@@ -1541,7 +1833,7 @@ type CommitState struct {
 
 func (x *CommitState) Reset() {
 	*x = CommitState{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1553,7 +1845,7 @@ func (x *CommitState) String() string {
 func (*CommitState) ProtoMessage() {}
 
 func (x *CommitState) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1566,7 +1858,7 @@ func (x *CommitState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitState.ProtoReflect.Descriptor instead.
 func (*CommitState) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{12}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CommitState) GetText() string {
@@ -1601,7 +1893,7 @@ type RetractionEvent struct {
 
 func (x *RetractionEvent) Reset() {
 	*x = RetractionEvent{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1613,7 +1905,7 @@ func (x *RetractionEvent) String() string {
 func (*RetractionEvent) ProtoMessage() {}
 
 func (x *RetractionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1626,7 +1918,7 @@ func (x *RetractionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetractionEvent.ProtoReflect.Descriptor instead.
 func (*RetractionEvent) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{13}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RetractionEvent) GetPreviousText() string {
@@ -1665,7 +1957,7 @@ type SafetyGateReport struct {
 
 func (x *SafetyGateReport) Reset() {
 	*x = SafetyGateReport{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1969,7 @@ func (x *SafetyGateReport) String() string {
 func (*SafetyGateReport) ProtoMessage() {}
 
 func (x *SafetyGateReport) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1982,7 @@ func (x *SafetyGateReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SafetyGateReport.ProtoReflect.Descriptor instead.
 func (*SafetyGateReport) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{14}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SafetyGateReport) GetPassed() bool {
@@ -1755,7 +2047,7 @@ type StageAttribution struct {
 
 func (x *StageAttribution) Reset() {
 	*x = StageAttribution{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1767,7 +2059,7 @@ func (x *StageAttribution) String() string {
 func (*StageAttribution) ProtoMessage() {}
 
 func (x *StageAttribution) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1780,7 +2072,7 @@ func (x *StageAttribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageAttribution.ProtoReflect.Descriptor instead.
 func (*StageAttribution) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{15}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *StageAttribution) GetIngressLostWords() int32 {
@@ -1834,7 +2126,7 @@ type LengthBucketCurve struct {
 
 func (x *LengthBucketCurve) Reset() {
 	*x = LengthBucketCurve{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1846,7 +2138,7 @@ func (x *LengthBucketCurve) String() string {
 func (*LengthBucketCurve) ProtoMessage() {}
 
 func (x *LengthBucketCurve) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1859,7 +2151,7 @@ func (x *LengthBucketCurve) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LengthBucketCurve.ProtoReflect.Descriptor instead.
 func (*LengthBucketCurve) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{16}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LengthBucketCurve) GetBucket() string {
@@ -1941,7 +2233,7 @@ type ScalingPoint struct {
 
 func (x *ScalingPoint) Reset() {
 	*x = ScalingPoint{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1953,7 +2245,7 @@ func (x *ScalingPoint) String() string {
 func (*ScalingPoint) ProtoMessage() {}
 
 func (x *ScalingPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1966,7 +2258,7 @@ func (x *ScalingPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScalingPoint.ProtoReflect.Descriptor instead.
 func (*ScalingPoint) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{17}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ScalingPoint) GetClipId() string {
@@ -2092,7 +2384,7 @@ type ScalingModelFit struct {
 
 func (x *ScalingModelFit) Reset() {
 	*x = ScalingModelFit{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2104,7 +2396,7 @@ func (x *ScalingModelFit) String() string {
 func (*ScalingModelFit) ProtoMessage() {}
 
 func (x *ScalingModelFit) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2117,7 +2409,7 @@ func (x *ScalingModelFit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScalingModelFit.ProtoReflect.Descriptor instead.
 func (*ScalingModelFit) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{18}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ScalingModelFit) GetMetric() string {
@@ -2207,7 +2499,7 @@ type ScalingAnalysis struct {
 
 func (x *ScalingAnalysis) Reset() {
 	*x = ScalingAnalysis{}
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +2511,7 @@ func (x *ScalingAnalysis) String() string {
 func (*ScalingAnalysis) ProtoMessage() {}
 
 func (x *ScalingAnalysis) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_eval_eval_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +2524,7 @@ func (x *ScalingAnalysis) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScalingAnalysis.ProtoReflect.Descriptor instead.
 func (*ScalingAnalysis) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{19}
+	return file_audio_tools_v1_eval_eval_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ScalingAnalysis) GetPoints() []*ScalingPoint {
@@ -2328,7 +2620,7 @@ const file_audio_tools_v1_eval_eval_proto_rawDesc = "" +
 	"\areasons\x18\x03 \x03(\tR\areasons\x12\x1a\n" +
 	"\bstrategy\x18\x04 \x01(\tR\bstrategy\x12%\n" +
 	"\x0epolicy_profile\x18\x05 \x01(\tR\rpolicyProfile\x12\x19\n" +
-	"\bmodel_id\x18\x06 \x01(\tR\amodelId\"\xed\f\n" +
+	"\bmodel_id\x18\x06 \x01(\tR\amodelId\"\x93\x0e\n" +
 	"\x0eStrategyReport\x12\x1a\n" +
 	"\bstrategy\x18\x01 \x01(\tR\bstrategy\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x10\n" +
@@ -2368,7 +2660,23 @@ const file_audio_tools_v1_eval_eval_proto_rawDesc = "" +
 	"\x19word_diarization_measured\x18  \x01(\bR\x17wordDiarizationMeasured\x12=\n" +
 	"\x1bword_diarization_error_rate\x18! \x01(\x01R\x18wordDiarizationErrorRate\x12>\n" +
 	"\x1bdiarization_reference_words\x18\" \x01(\x05R\x19diarizationReferenceWords\x12-\n" +
-	"\x12diarization_errors\x18# \x01(\x05R\x11diarizationErrors\"\x8f\f\n" +
+	"\x12diarization_errors\x18# \x01(\x05R\x11diarizationErrors\x12`\n" +
+	"\x11production_egress\x18$ \x01(\v23.vrooli.audio_tools.v1.eval.ProductionEgressSummaryR\x10productionEgress\x12B\n" +
+	"\x1dpolicy_definition_fingerprint\x18% \x01(\tR\x1bpolicyDefinitionFingerprint\"\xde\x02\n" +
+	"\x17ProductionEgressSummary\x12\x10\n" +
+	"\x03wer\x18\x01 \x01(\x01R\x03wer\x12$\n" +
+	"\rsubstitutions\x18\x02 \x01(\x05R\rsubstitutions\x12\x1e\n" +
+	"\n" +
+	"insertions\x18\x03 \x01(\x05R\n" +
+	"insertions\x12\x1c\n" +
+	"\tdeletions\x18\x04 \x01(\x05R\tdeletions\x12\x1b\n" +
+	"\tref_words\x18\x05 \x01(\x05R\brefWords\x12'\n" +
+	"\x0fcandidate_count\x18\x06 \x01(\x05R\x0ecandidateCount\x12#\n" +
+	"\remitted_count\x18\a \x01(\x05R\femittedCount\x12#\n" +
+	"\rdropped_count\x18\b \x01(\x05R\fdroppedCount\x12%\n" +
+	"\x0erejected_count\x18\t \x01(\x05R\rrejectedCount\x12\x16\n" +
+	"\x06stages\x18\n" +
+	" \x03(\tR\x06stages\"\xf0\f\n" +
 	"\n" +
 	"ClipReport\x12\x17\n" +
 	"\aclip_id\x18\x01 \x01(\tR\x06clipId\x12\x1c\n" +
@@ -2406,7 +2714,28 @@ const file_audio_tools_v1_eval_eval_proto_rawDesc = "" +
 	"\x1btimestamp_drift_skip_reason\x18\x1c \x01(\tR\x18timestampDriftSkipReason\x12f\n" +
 	"\x13timestamp_reference\x18\x1d \x01(\v25.vrooli.audio_tools.v1.eval.TimingReferenceProvenanceR\x12timestampReference\x12[\n" +
 	"\x10word_diarization\x18\x1e \x01(\v20.vrooli.audio_tools.v1.eval.WordDiarizationScoreR\x0fwordDiarization\x12?\n" +
-	"\x1cword_diarization_skip_reason\x18\x1f \x01(\tR\x19wordDiarizationSkipReason\"\xb7\x01\n" +
+	"\x1cword_diarization_skip_reason\x18\x1f \x01(\tR\x19wordDiarizationSkipReason\x12_\n" +
+	"\x11production_egress\x18  \x01(\v22.vrooli.audio_tools.v1.eval.ProductionEgressResultR\x10productionEgress\"\xdd\x03\n" +
+	"\x16ProductionEgressResult\x12\x1e\n" +
+	"\n" +
+	"hypothesis\x18\x01 \x01(\tR\n" +
+	"hypothesis\x12\x10\n" +
+	"\x03wer\x18\x02 \x01(\x01R\x03wer\x12$\n" +
+	"\rsubstitutions\x18\x03 \x01(\x05R\rsubstitutions\x12\x1e\n" +
+	"\n" +
+	"insertions\x18\x04 \x01(\x05R\n" +
+	"insertions\x12\x1c\n" +
+	"\tdeletions\x18\x05 \x01(\x05R\tdeletions\x12\x1b\n" +
+	"\tref_words\x18\x06 \x01(\x05R\brefWords\x12\x1b\n" +
+	"\thyp_words\x18\a \x01(\x05R\bhypWords\x12\x1a\n" +
+	"\bfiltered\x18\b \x01(\bR\bfiltered\x12%\n" +
+	"\x0efilter_reasons\x18\t \x03(\tR\rfilterReasons\x12\x16\n" +
+	"\x06stages\x18\n" +
+	" \x03(\tR\x06stages\x12'\n" +
+	"\x0fcandidate_count\x18\v \x01(\x05R\x0ecandidateCount\x12#\n" +
+	"\remitted_count\x18\f \x01(\x05R\femittedCount\x12#\n" +
+	"\rdropped_count\x18\r \x01(\x05R\fdroppedCount\x12%\n" +
+	"\x0erejected_count\x18\x0e \x01(\x05R\rrejectedCount\"\xb7\x01\n" +
 	"\x14WordDiarizationScore\x12'\n" +
 	"\x0freference_words\x18\x01 \x01(\x05R\x0ereferenceWords\x12#\n" +
 	"\rmatched_words\x18\x02 \x01(\x05R\fmatchedWords\x12\x16\n" +
@@ -2553,58 +2882,62 @@ func file_audio_tools_v1_eval_eval_proto_rawDescGZIP() []byte {
 	return file_audio_tools_v1_eval_eval_proto_rawDescData
 }
 
-var file_audio_tools_v1_eval_eval_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_audio_tools_v1_eval_eval_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_audio_tools_v1_eval_eval_proto_goTypes = []any{
 	(*EvalStrategy)(nil),              // 0: vrooli.audio_tools.v1.eval.EvalStrategy
 	(*EvalReport)(nil),                // 1: vrooli.audio_tools.v1.eval.EvalReport
 	(*PromotionVerdict)(nil),          // 2: vrooli.audio_tools.v1.eval.PromotionVerdict
 	(*StrategyReport)(nil),            // 3: vrooli.audio_tools.v1.eval.StrategyReport
-	(*ClipReport)(nil),                // 4: vrooli.audio_tools.v1.eval.ClipReport
-	(*WordDiarizationScore)(nil),      // 5: vrooli.audio_tools.v1.eval.WordDiarizationScore
-	(*TimestampDrift)(nil),            // 6: vrooli.audio_tools.v1.eval.TimestampDrift
-	(*TimingReferenceProvenance)(nil), // 7: vrooli.audio_tools.v1.eval.TimingReferenceProvenance
-	(*EvalReportSummary)(nil),         // 8: vrooli.audio_tools.v1.eval.EvalReportSummary
-	(*ReportWarning)(nil),             // 9: vrooli.audio_tools.v1.eval.ReportWarning
-	(*NormalizationPolicy)(nil),       // 10: vrooli.audio_tools.v1.eval.NormalizationPolicy
-	(*EditOperation)(nil),             // 11: vrooli.audio_tools.v1.eval.EditOperation
-	(*CommitState)(nil),               // 12: vrooli.audio_tools.v1.eval.CommitState
-	(*RetractionEvent)(nil),           // 13: vrooli.audio_tools.v1.eval.RetractionEvent
-	(*SafetyGateReport)(nil),          // 14: vrooli.audio_tools.v1.eval.SafetyGateReport
-	(*StageAttribution)(nil),          // 15: vrooli.audio_tools.v1.eval.StageAttribution
-	(*LengthBucketCurve)(nil),         // 16: vrooli.audio_tools.v1.eval.LengthBucketCurve
-	(*ScalingPoint)(nil),              // 17: vrooli.audio_tools.v1.eval.ScalingPoint
-	(*ScalingModelFit)(nil),           // 18: vrooli.audio_tools.v1.eval.ScalingModelFit
-	(*ScalingAnalysis)(nil),           // 19: vrooli.audio_tools.v1.eval.ScalingAnalysis
+	(*ProductionEgressSummary)(nil),   // 4: vrooli.audio_tools.v1.eval.ProductionEgressSummary
+	(*ClipReport)(nil),                // 5: vrooli.audio_tools.v1.eval.ClipReport
+	(*ProductionEgressResult)(nil),    // 6: vrooli.audio_tools.v1.eval.ProductionEgressResult
+	(*WordDiarizationScore)(nil),      // 7: vrooli.audio_tools.v1.eval.WordDiarizationScore
+	(*TimestampDrift)(nil),            // 8: vrooli.audio_tools.v1.eval.TimestampDrift
+	(*TimingReferenceProvenance)(nil), // 9: vrooli.audio_tools.v1.eval.TimingReferenceProvenance
+	(*EvalReportSummary)(nil),         // 10: vrooli.audio_tools.v1.eval.EvalReportSummary
+	(*ReportWarning)(nil),             // 11: vrooli.audio_tools.v1.eval.ReportWarning
+	(*NormalizationPolicy)(nil),       // 12: vrooli.audio_tools.v1.eval.NormalizationPolicy
+	(*EditOperation)(nil),             // 13: vrooli.audio_tools.v1.eval.EditOperation
+	(*CommitState)(nil),               // 14: vrooli.audio_tools.v1.eval.CommitState
+	(*RetractionEvent)(nil),           // 15: vrooli.audio_tools.v1.eval.RetractionEvent
+	(*SafetyGateReport)(nil),          // 16: vrooli.audio_tools.v1.eval.SafetyGateReport
+	(*StageAttribution)(nil),          // 17: vrooli.audio_tools.v1.eval.StageAttribution
+	(*LengthBucketCurve)(nil),         // 18: vrooli.audio_tools.v1.eval.LengthBucketCurve
+	(*ScalingPoint)(nil),              // 19: vrooli.audio_tools.v1.eval.ScalingPoint
+	(*ScalingModelFit)(nil),           // 20: vrooli.audio_tools.v1.eval.ScalingModelFit
+	(*ScalingAnalysis)(nil),           // 21: vrooli.audio_tools.v1.eval.ScalingAnalysis
 }
 var file_audio_tools_v1_eval_eval_proto_depIdxs = []int32{
 	3,  // 0: vrooli.audio_tools.v1.eval.EvalReport.per_strategy:type_name -> vrooli.audio_tools.v1.eval.StrategyReport
-	8,  // 1: vrooli.audio_tools.v1.eval.EvalReport.summary:type_name -> vrooli.audio_tools.v1.eval.EvalReportSummary
-	9,  // 2: vrooli.audio_tools.v1.eval.EvalReport.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
-	10, // 3: vrooli.audio_tools.v1.eval.EvalReport.normalization_policy:type_name -> vrooli.audio_tools.v1.eval.NormalizationPolicy
+	10, // 1: vrooli.audio_tools.v1.eval.EvalReport.summary:type_name -> vrooli.audio_tools.v1.eval.EvalReportSummary
+	11, // 2: vrooli.audio_tools.v1.eval.EvalReport.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
+	12, // 3: vrooli.audio_tools.v1.eval.EvalReport.normalization_policy:type_name -> vrooli.audio_tools.v1.eval.NormalizationPolicy
 	2,  // 4: vrooli.audio_tools.v1.eval.EvalReport.promotion_verdicts:type_name -> vrooli.audio_tools.v1.eval.PromotionVerdict
-	4,  // 5: vrooli.audio_tools.v1.eval.StrategyReport.per_clip:type_name -> vrooli.audio_tools.v1.eval.ClipReport
-	9,  // 6: vrooli.audio_tools.v1.eval.StrategyReport.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
-	14, // 7: vrooli.audio_tools.v1.eval.StrategyReport.safety:type_name -> vrooli.audio_tools.v1.eval.SafetyGateReport
-	15, // 8: vrooli.audio_tools.v1.eval.StrategyReport.stage_attribution:type_name -> vrooli.audio_tools.v1.eval.StageAttribution
-	16, // 9: vrooli.audio_tools.v1.eval.StrategyReport.length_curves:type_name -> vrooli.audio_tools.v1.eval.LengthBucketCurve
-	19, // 10: vrooli.audio_tools.v1.eval.StrategyReport.scaling:type_name -> vrooli.audio_tools.v1.eval.ScalingAnalysis
-	11, // 11: vrooli.audio_tools.v1.eval.ClipReport.edit_operations:type_name -> vrooli.audio_tools.v1.eval.EditOperation
-	12, // 12: vrooli.audio_tools.v1.eval.ClipReport.commit_timeline:type_name -> vrooli.audio_tools.v1.eval.CommitState
-	14, // 13: vrooli.audio_tools.v1.eval.ClipReport.safety:type_name -> vrooli.audio_tools.v1.eval.SafetyGateReport
-	6,  // 14: vrooli.audio_tools.v1.eval.ClipReport.timestamp_drift:type_name -> vrooli.audio_tools.v1.eval.TimestampDrift
-	7,  // 15: vrooli.audio_tools.v1.eval.ClipReport.timestamp_reference:type_name -> vrooli.audio_tools.v1.eval.TimingReferenceProvenance
-	5,  // 16: vrooli.audio_tools.v1.eval.ClipReport.word_diarization:type_name -> vrooli.audio_tools.v1.eval.WordDiarizationScore
-	13, // 17: vrooli.audio_tools.v1.eval.SafetyGateReport.retraction_events:type_name -> vrooli.audio_tools.v1.eval.RetractionEvent
-	17, // 18: vrooli.audio_tools.v1.eval.ScalingAnalysis.points:type_name -> vrooli.audio_tools.v1.eval.ScalingPoint
-	9,  // 19: vrooli.audio_tools.v1.eval.ScalingAnalysis.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
-	18, // 20: vrooli.audio_tools.v1.eval.ScalingAnalysis.latency_fit:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
-	18, // 21: vrooli.audio_tools.v1.eval.ScalingAnalysis.compute_fit:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
-	18, // 22: vrooli.audio_tools.v1.eval.ScalingAnalysis.metric_fits:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	5,  // 5: vrooli.audio_tools.v1.eval.StrategyReport.per_clip:type_name -> vrooli.audio_tools.v1.eval.ClipReport
+	11, // 6: vrooli.audio_tools.v1.eval.StrategyReport.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
+	16, // 7: vrooli.audio_tools.v1.eval.StrategyReport.safety:type_name -> vrooli.audio_tools.v1.eval.SafetyGateReport
+	17, // 8: vrooli.audio_tools.v1.eval.StrategyReport.stage_attribution:type_name -> vrooli.audio_tools.v1.eval.StageAttribution
+	18, // 9: vrooli.audio_tools.v1.eval.StrategyReport.length_curves:type_name -> vrooli.audio_tools.v1.eval.LengthBucketCurve
+	21, // 10: vrooli.audio_tools.v1.eval.StrategyReport.scaling:type_name -> vrooli.audio_tools.v1.eval.ScalingAnalysis
+	4,  // 11: vrooli.audio_tools.v1.eval.StrategyReport.production_egress:type_name -> vrooli.audio_tools.v1.eval.ProductionEgressSummary
+	13, // 12: vrooli.audio_tools.v1.eval.ClipReport.edit_operations:type_name -> vrooli.audio_tools.v1.eval.EditOperation
+	14, // 13: vrooli.audio_tools.v1.eval.ClipReport.commit_timeline:type_name -> vrooli.audio_tools.v1.eval.CommitState
+	16, // 14: vrooli.audio_tools.v1.eval.ClipReport.safety:type_name -> vrooli.audio_tools.v1.eval.SafetyGateReport
+	8,  // 15: vrooli.audio_tools.v1.eval.ClipReport.timestamp_drift:type_name -> vrooli.audio_tools.v1.eval.TimestampDrift
+	9,  // 16: vrooli.audio_tools.v1.eval.ClipReport.timestamp_reference:type_name -> vrooli.audio_tools.v1.eval.TimingReferenceProvenance
+	7,  // 17: vrooli.audio_tools.v1.eval.ClipReport.word_diarization:type_name -> vrooli.audio_tools.v1.eval.WordDiarizationScore
+	6,  // 18: vrooli.audio_tools.v1.eval.ClipReport.production_egress:type_name -> vrooli.audio_tools.v1.eval.ProductionEgressResult
+	15, // 19: vrooli.audio_tools.v1.eval.SafetyGateReport.retraction_events:type_name -> vrooli.audio_tools.v1.eval.RetractionEvent
+	19, // 20: vrooli.audio_tools.v1.eval.ScalingAnalysis.points:type_name -> vrooli.audio_tools.v1.eval.ScalingPoint
+	11, // 21: vrooli.audio_tools.v1.eval.ScalingAnalysis.warnings:type_name -> vrooli.audio_tools.v1.eval.ReportWarning
+	20, // 22: vrooli.audio_tools.v1.eval.ScalingAnalysis.latency_fit:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
+	20, // 23: vrooli.audio_tools.v1.eval.ScalingAnalysis.compute_fit:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
+	20, // 24: vrooli.audio_tools.v1.eval.ScalingAnalysis.metric_fits:type_name -> vrooli.audio_tools.v1.eval.ScalingModelFit
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_eval_eval_proto_init() }
@@ -2618,7 +2951,7 @@ func file_audio_tools_v1_eval_eval_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_eval_eval_proto_rawDesc), len(file_audio_tools_v1_eval_eval_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

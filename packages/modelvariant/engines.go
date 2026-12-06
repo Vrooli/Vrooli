@@ -71,6 +71,7 @@ func NewRegistry() *Registry {
 	engines := []Engine{
 		LlamaQuantizeEngine{},
 		PEFTSFTEngine{},
+		ImageLoRAEngine{},
 		HereticEngine{},
 		MergeExportEngine{},
 	}
@@ -248,6 +249,91 @@ func (PEFTSFTEngine) Build(ctx EngineContext) (Invocation, error) {
 	}
 	return Invocation{
 		Engine:     "peft-sft",
+		Executable: tool,
+		Args:       args,
+		WorkDir:    ctx.WorkDir,
+		Env:        env,
+		Notes:      notes,
+	}, nil
+}
+
+// ImageLoRAEngine trains a low-rank adapter for a diffusion base. It is a
+// separate engine from PEFTSFTEngine because the modality, data shape, and
+// output format differ: image recipes read images plus captions, target UNet
+// attention projections, and produce diffusers-compatible LoRA safetensors.
+// The trainer itself is owner-pinned through MODEL_FORGE_IMAGE_LORA_TRAINER.
+type ImageLoRAEngine struct{}
+
+func (ImageLoRAEngine) Name() string { return "diffusers-lora" }
+func (ImageLoRAEngine) Supports(kind RecipeKind) bool {
+	return kind == KindImageLoRASFT
+}
+
+func (ImageLoRAEngine) Probe(env EngineEnv) ToolchainReport {
+	report := probeOneTool("image-lora-trainer", "MODEL_FORGE_IMAGE_LORA_TRAINER", "", env)
+	if !report.Ready {
+		report.Notes = append(report.Notes,
+			"No diffusion trainer is shipped by modelvariant or model-forge. Pin a reviewed diffusers/PEFT trainer before running an image adapter recipe.")
+	}
+	return report
+}
+
+func (ImageLoRAEngine) Build(ctx EngineContext) (Invocation, error) {
+	tool, err := resolveTool("MODEL_FORGE_IMAGE_LORA_TRAINER", "", envFor(ctx))
+	if err != nil {
+		return Invocation{}, err
+	}
+	baseSource, err := baseArtifactSource(ctx.Plan, ctx.Step)
+	if err != nil {
+		return Invocation{}, err
+	}
+	if baseSource == "" {
+		return Invocation{}, fmt.Errorf("%w: image adapter training needs the base diffusion artifact files", ErrInvalidPlan)
+	}
+	if ctx.Plan.Dataset == nil {
+		return Invocation{}, fmt.Errorf("%w: image adapter training needs a pinned dataset", ErrInvalidPlan)
+	}
+	datasetPaths := make([]string, 0, len(ctx.Plan.Dataset.Files))
+	for _, f := range ctx.Plan.Dataset.Files {
+		datasetPaths = append(datasetPaths, f.Path)
+	}
+	p := ctx.Recipe.Parameters
+	args := []string{
+		"--base", baseSource,
+		"--dataset", strings.Join(datasetPaths, ","),
+		"--dataset-id", ctx.Plan.Dataset.ID,
+		"--dataset-revision", ctx.Plan.Dataset.Revision,
+		"--dataset-split", ctx.Plan.Dataset.Split,
+		"--output", ctx.OutputPath,
+		"--recipe", string(ctx.Recipe.Kind),
+		"--rank", fmt.Sprint(p.Rank),
+		"--alpha", fmt.Sprint(p.Alpha),
+		"--dropout", fmt.Sprint(p.Dropout),
+		"--epochs", fmt.Sprint(p.Epochs),
+		"--learning-rate", fmt.Sprint(p.LearningRate),
+		"--batch-size", fmt.Sprint(p.BatchSize),
+		"--gradient-accumulation", fmt.Sprint(p.GradientAccumulation),
+		"--max-seq-len", fmt.Sprint(p.MaxSeqLen),
+		"--target-modules", strings.Join(p.TargetModules, ","),
+		"--resolution", fmt.Sprint(p.Resolution),
+		"--architecture", p.Architecture,
+		"--seed", fmt.Sprint(p.Seed),
+	}
+	if p.MaxSteps > 0 {
+		args = append(args, "--max-steps", fmt.Sprint(p.MaxSteps))
+	}
+	env := []string{}
+	notes := []string{
+		"The trainer must write a diffusers-loadable LoRA safetensors file at the admitted output path and checkpoint under the job work directory.",
+		"image-tools owns adapter import, architecture compatibility, readiness, and composition; this engine only produces weights and lineage.",
+	}
+	if strings.TrimSpace(ctx.ResumeFrom) != "" {
+		args = append(args, "--resume-from", ctx.ResumeFrom)
+		env = append(env, "MODEL_FORGE_RESUME_FROM="+ctx.ResumeFrom)
+		notes = append(notes, "This attempt resumes from an explicit checkpoint discovered after an interruption.")
+	}
+	return Invocation{
+		Engine:     "diffusers-lora",
 		Executable: tool,
 		Args:       args,
 		WorkDir:    ctx.WorkDir,
@@ -470,6 +556,14 @@ func artifactSourceFromFiles(files []FilePin) (string, error) {
 func artifactSource(paths []string) (string, error) {
 	if len(paths) == 0 {
 		return "", nil
+	}
+	// A diffusers snapshot is identified by model_index.json at its root. Its
+	// component files live in sibling subdirectories, so a shared-parent check
+	// would wrongly return a comma-separated file list.
+	for _, path := range paths {
+		if filepath.Base(path) == "model_index.json" {
+			return filepath.Dir(path), nil
+		}
 	}
 	if len(paths) == 1 {
 		path := paths[0]

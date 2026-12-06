@@ -84,7 +84,7 @@ func TestScheduleChoosesLeastLoadedWorker(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	for _, id := range []string{"worker-a", "worker-b"} {
-		if _, err := Register(root, Worker{ID: id, Hostname: "h", Platform: "linux/amd64", GPUCount: 1}, now); err != nil {
+		if _, err := Register(root, Worker{ID: id, Hostname: "h", Platform: "linux/amd64", GPUCount: 1, Slots: 2}, now); err != nil {
 			t.Fatalf("register %s: %v", id, err)
 		}
 	}

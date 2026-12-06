@@ -413,7 +413,12 @@ func (s Service) commitConnection(entry registry.Entry, stagedConfig string) err
 
 // Status prints `kopia repository status` for a repository.
 func (s Service) Status(ctx context.Context, args []string) error {
-	return s.simpleRepoCommand(ctx, args, "repo status", []string{"repository", "status"}, true)
+	// Repository status is a read-only probe and must not hold a caller or
+	// maintenance operation forever when the backend blocks on unavailable
+	// storage. BinaryRunner uses this context to terminate the Kopia child.
+	statusCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	return s.simpleRepoCommand(statusCtx, args, "repo status", []string{"repository", "status"}, true)
 }
 
 // repoStatsSummary is the JSON shape emitted by `repo stats --json`. It reports

@@ -78,12 +78,12 @@ const (
 	// AccountsServiceRevokeDraftProcedure is the fully-qualified name of the AccountsService's
 	// RevokeDraft RPC.
 	AccountsServiceRevokeDraftProcedure = "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeDraft"
-	// AccountsServiceGrantAgentReadProcedure is the fully-qualified name of the AccountsService's
-	// GrantAgentRead RPC.
-	AccountsServiceGrantAgentReadProcedure = "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantAgentRead"
-	// AccountsServiceRevokeAgentReadProcedure is the fully-qualified name of the AccountsService's
-	// RevokeAgentRead RPC.
-	AccountsServiceRevokeAgentReadProcedure = "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeAgentRead"
+	// AccountsServiceGetAccessSettingsProcedure is the fully-qualified name of the AccountsService's
+	// GetAccessSettings RPC.
+	AccountsServiceGetAccessSettingsProcedure = "/vrooli.vrooli_mail.v1.accounts.AccountsService/GetAccessSettings"
+	// AccountsServiceUpdateAccessSettingsProcedure is the fully-qualified name of the AccountsService's
+	// UpdateAccessSettings RPC.
+	AccountsServiceUpdateAccessSettingsProcedure = "/vrooli.vrooli_mail.v1.accounts.AccountsService/UpdateAccessSettings"
 )
 
 // AccountsServiceClient is a client for the vrooli.vrooli_mail.v1.accounts.AccountsService service.
@@ -103,8 +103,8 @@ type AccountsServiceClient interface {
 	RevokeSend(context.Context, *connect.Request[accounts.RevokeSendRequest]) (*connect.Response[accounts.RevokeSendResponse], error)
 	GrantDraft(context.Context, *connect.Request[accounts.GrantDraftRequest]) (*connect.Response[accounts.GrantDraftResponse], error)
 	RevokeDraft(context.Context, *connect.Request[accounts.RevokeDraftRequest]) (*connect.Response[accounts.RevokeDraftResponse], error)
-	GrantAgentRead(context.Context, *connect.Request[accounts.GrantAgentReadRequest]) (*connect.Response[accounts.GrantAgentReadResponse], error)
-	RevokeAgentRead(context.Context, *connect.Request[accounts.RevokeAgentReadRequest]) (*connect.Response[accounts.RevokeAgentReadResponse], error)
+	GetAccessSettings(context.Context, *connect.Request[accounts.GetAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error)
+	UpdateAccessSettings(context.Context, *connect.Request[accounts.UpdateAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error)
 }
 
 // NewAccountsServiceClient constructs a client for the
@@ -209,16 +209,16 @@ func NewAccountsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(accountsServiceMethods.ByName("RevokeDraft")),
 			connect.WithClientOptions(opts...),
 		),
-		grantAgentRead: connect.NewClient[accounts.GrantAgentReadRequest, accounts.GrantAgentReadResponse](
+		getAccessSettings: connect.NewClient[accounts.GetAccessSettingsRequest, accounts.AccessSettings](
 			httpClient,
-			baseURL+AccountsServiceGrantAgentReadProcedure,
-			connect.WithSchema(accountsServiceMethods.ByName("GrantAgentRead")),
+			baseURL+AccountsServiceGetAccessSettingsProcedure,
+			connect.WithSchema(accountsServiceMethods.ByName("GetAccessSettings")),
 			connect.WithClientOptions(opts...),
 		),
-		revokeAgentRead: connect.NewClient[accounts.RevokeAgentReadRequest, accounts.RevokeAgentReadResponse](
+		updateAccessSettings: connect.NewClient[accounts.UpdateAccessSettingsRequest, accounts.AccessSettings](
 			httpClient,
-			baseURL+AccountsServiceRevokeAgentReadProcedure,
-			connect.WithSchema(accountsServiceMethods.ByName("RevokeAgentRead")),
+			baseURL+AccountsServiceUpdateAccessSettingsProcedure,
+			connect.WithSchema(accountsServiceMethods.ByName("UpdateAccessSettings")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -241,8 +241,8 @@ type accountsServiceClient struct {
 	revokeSend           *connect.Client[accounts.RevokeSendRequest, accounts.RevokeSendResponse]
 	grantDraft           *connect.Client[accounts.GrantDraftRequest, accounts.GrantDraftResponse]
 	revokeDraft          *connect.Client[accounts.RevokeDraftRequest, accounts.RevokeDraftResponse]
-	grantAgentRead       *connect.Client[accounts.GrantAgentReadRequest, accounts.GrantAgentReadResponse]
-	revokeAgentRead      *connect.Client[accounts.RevokeAgentReadRequest, accounts.RevokeAgentReadResponse]
+	getAccessSettings    *connect.Client[accounts.GetAccessSettingsRequest, accounts.AccessSettings]
+	updateAccessSettings *connect.Client[accounts.UpdateAccessSettingsRequest, accounts.AccessSettings]
 }
 
 // ListAccounts calls vrooli.vrooli_mail.v1.accounts.AccountsService.ListAccounts.
@@ -320,14 +320,14 @@ func (c *accountsServiceClient) RevokeDraft(ctx context.Context, req *connect.Re
 	return c.revokeDraft.CallUnary(ctx, req)
 }
 
-// GrantAgentRead calls vrooli.vrooli_mail.v1.accounts.AccountsService.GrantAgentRead.
-func (c *accountsServiceClient) GrantAgentRead(ctx context.Context, req *connect.Request[accounts.GrantAgentReadRequest]) (*connect.Response[accounts.GrantAgentReadResponse], error) {
-	return c.grantAgentRead.CallUnary(ctx, req)
+// GetAccessSettings calls vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings.
+func (c *accountsServiceClient) GetAccessSettings(ctx context.Context, req *connect.Request[accounts.GetAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error) {
+	return c.getAccessSettings.CallUnary(ctx, req)
 }
 
-// RevokeAgentRead calls vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeAgentRead.
-func (c *accountsServiceClient) RevokeAgentRead(ctx context.Context, req *connect.Request[accounts.RevokeAgentReadRequest]) (*connect.Response[accounts.RevokeAgentReadResponse], error) {
-	return c.revokeAgentRead.CallUnary(ctx, req)
+// UpdateAccessSettings calls vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings.
+func (c *accountsServiceClient) UpdateAccessSettings(ctx context.Context, req *connect.Request[accounts.UpdateAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error) {
+	return c.updateAccessSettings.CallUnary(ctx, req)
 }
 
 // AccountsServiceHandler is an implementation of the vrooli.vrooli_mail.v1.accounts.AccountsService
@@ -348,8 +348,8 @@ type AccountsServiceHandler interface {
 	RevokeSend(context.Context, *connect.Request[accounts.RevokeSendRequest]) (*connect.Response[accounts.RevokeSendResponse], error)
 	GrantDraft(context.Context, *connect.Request[accounts.GrantDraftRequest]) (*connect.Response[accounts.GrantDraftResponse], error)
 	RevokeDraft(context.Context, *connect.Request[accounts.RevokeDraftRequest]) (*connect.Response[accounts.RevokeDraftResponse], error)
-	GrantAgentRead(context.Context, *connect.Request[accounts.GrantAgentReadRequest]) (*connect.Response[accounts.GrantAgentReadResponse], error)
-	RevokeAgentRead(context.Context, *connect.Request[accounts.RevokeAgentReadRequest]) (*connect.Response[accounts.RevokeAgentReadResponse], error)
+	GetAccessSettings(context.Context, *connect.Request[accounts.GetAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error)
+	UpdateAccessSettings(context.Context, *connect.Request[accounts.UpdateAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error)
 }
 
 // NewAccountsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -449,16 +449,16 @@ func NewAccountsServiceHandler(svc AccountsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(accountsServiceMethods.ByName("RevokeDraft")),
 		connect.WithHandlerOptions(opts...),
 	)
-	accountsServiceGrantAgentReadHandler := connect.NewUnaryHandler(
-		AccountsServiceGrantAgentReadProcedure,
-		svc.GrantAgentRead,
-		connect.WithSchema(accountsServiceMethods.ByName("GrantAgentRead")),
+	accountsServiceGetAccessSettingsHandler := connect.NewUnaryHandler(
+		AccountsServiceGetAccessSettingsProcedure,
+		svc.GetAccessSettings,
+		connect.WithSchema(accountsServiceMethods.ByName("GetAccessSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
-	accountsServiceRevokeAgentReadHandler := connect.NewUnaryHandler(
-		AccountsServiceRevokeAgentReadProcedure,
-		svc.RevokeAgentRead,
-		connect.WithSchema(accountsServiceMethods.ByName("RevokeAgentRead")),
+	accountsServiceUpdateAccessSettingsHandler := connect.NewUnaryHandler(
+		AccountsServiceUpdateAccessSettingsProcedure,
+		svc.UpdateAccessSettings,
+		connect.WithSchema(accountsServiceMethods.ByName("UpdateAccessSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/vrooli.vrooli_mail.v1.accounts.AccountsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -493,10 +493,10 @@ func NewAccountsServiceHandler(svc AccountsServiceHandler, opts ...connect.Handl
 			accountsServiceGrantDraftHandler.ServeHTTP(w, r)
 		case AccountsServiceRevokeDraftProcedure:
 			accountsServiceRevokeDraftHandler.ServeHTTP(w, r)
-		case AccountsServiceGrantAgentReadProcedure:
-			accountsServiceGrantAgentReadHandler.ServeHTTP(w, r)
-		case AccountsServiceRevokeAgentReadProcedure:
-			accountsServiceRevokeAgentReadHandler.ServeHTTP(w, r)
+		case AccountsServiceGetAccessSettingsProcedure:
+			accountsServiceGetAccessSettingsHandler.ServeHTTP(w, r)
+		case AccountsServiceUpdateAccessSettingsProcedure:
+			accountsServiceUpdateAccessSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -566,10 +566,10 @@ func (UnimplementedAccountsServiceHandler) RevokeDraft(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeDraft is not implemented"))
 }
 
-func (UnimplementedAccountsServiceHandler) GrantAgentRead(context.Context, *connect.Request[accounts.GrantAgentReadRequest]) (*connect.Response[accounts.GrantAgentReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.accounts.AccountsService.GrantAgentRead is not implemented"))
+func (UnimplementedAccountsServiceHandler) GetAccessSettings(context.Context, *connect.Request[accounts.GetAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings is not implemented"))
 }
 
-func (UnimplementedAccountsServiceHandler) RevokeAgentRead(context.Context, *connect.Request[accounts.RevokeAgentReadRequest]) (*connect.Response[accounts.RevokeAgentReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeAgentRead is not implemented"))
+func (UnimplementedAccountsServiceHandler) UpdateAccessSettings(context.Context, *connect.Request[accounts.UpdateAccessSettingsRequest]) (*connect.Response[accounts.AccessSettings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings is not implemented"))
 }

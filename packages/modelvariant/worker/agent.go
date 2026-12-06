@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 )
 
@@ -20,8 +21,11 @@ type Agent struct {
 	Client       *Client
 	TTL          time.Duration
 	PollInterval time.Duration
-	Executor     Executor
-	Logf         func(format string, args ...any)
+	// Concurrency bounds how many claimed assignments this agent runs at once.
+	// Zero falls back to the worker's Slots, then one.
+	Concurrency int
+	Executor    Executor
+	Logf        func(format string, args ...any)
 }
 
 func (a *Agent) logf(format string, args ...any) {
@@ -42,6 +46,16 @@ func (a *Agent) pollInterval() time.Duration {
 		return 2 * time.Second
 	}
 	return a.PollInterval
+}
+
+func (a *Agent) concurrency() int {
+	if a.Concurrency > 0 {
+		return a.Concurrency
+	}
+	if a.Worker.Slots > 0 {
+		return a.Worker.Slots
+	}
+	return 1
 }
 
 // Register registers or refreshes the agent's worker record.
@@ -115,22 +129,45 @@ func (a *Agent) Run(ctx context.Context) error {
 	defer heartbeat.Stop()
 	poll := time.NewTicker(a.pollInterval())
 	defer poll.Stop()
+	concurrency := a.concurrency()
+	sem := make(chan struct{}, concurrency)
+	var active sync.WaitGroup
 	for {
 		select {
 		case <-ctx.Done():
 			_, _ = a.Client.SetState(context.WithoutCancel(ctx), a.Worker.ID, "draining")
+			// Do not return while a claimed job is still executing: release is
+			// owned by Once, and abandoning the process would leak the lease.
+			active.Wait()
 			return nil
 		case <-heartbeat.C:
 			if _, err := a.Client.Heartbeat(ctx, a.Worker.ID, a.ttl()); err != nil {
 				a.logf("worker %s heartbeat failed: %v", a.Worker.ID, err)
 			}
 		case <-poll.C:
-			assignment, ran, err := a.Once(ctx)
-			if err != nil {
-				a.logf("worker %s job %s failed: %v", a.Worker.ID, assignment.JobID, err)
-			}
-			if ran && err == nil {
-				a.logf("worker %s completed job %s", a.Worker.ID, assignment.JobID)
+			// Fill free slots. Each goroutine claims its own assignment, so a
+			// worker with Slots=2 can run two independent jobs while the default
+			// Slots=1 behavior remains byte-for-byte the single-job loop.
+		fill:
+			for {
+				select {
+				case sem <- struct{}{}:
+					active.Add(1)
+					go func() {
+						defer active.Done()
+						defer func() { <-sem }()
+						assignment, ran, err := a.Once(ctx)
+						if err != nil {
+							a.logf("worker %s job %s failed: %v", a.Worker.ID, assignment.JobID, err)
+							return
+						}
+						if ran {
+							a.logf("worker %s completed job %s", a.Worker.ID, assignment.JobID)
+						}
+					}()
+				default:
+					break fill
+				}
 			}
 		}
 	}

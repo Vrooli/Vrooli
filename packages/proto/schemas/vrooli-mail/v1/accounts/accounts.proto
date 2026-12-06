@@ -31,8 +31,21 @@ service AccountsService {
   rpc RevokeSend(RevokeSendRequest) returns (RevokeSendResponse);
   rpc GrantDraft(GrantDraftRequest) returns (GrantDraftResponse);
   rpc RevokeDraft(RevokeDraftRequest) returns (RevokeDraftResponse);
-  rpc GrantAgentRead(GrantAgentReadRequest) returns (GrantAgentReadResponse);
-  rpc RevokeAgentRead(RevokeAgentReadRequest) returns (RevokeAgentReadResponse);
+  rpc GetAccessSettings(GetAccessSettingsRequest) returns (AccessSettings);
+  rpc UpdateAccessSettings(UpdateAccessSettingsRequest) returns (AccessSettings);
+}
+
+// Installation-wide defaults for verified agents acting for their owner.
+message AccessSettings {
+  int64 revision = 1;
+  bool allow_owner_agents_read = 2;
+  bool allow_owner_agents_draft = 3;
+}
+message GetAccessSettingsRequest {}
+message UpdateAccessSettingsRequest {
+  int64 expected_revision = 1;
+  bool allow_owner_agents_read = 2;
+  bool allow_owner_agents_draft = 3;
 }
 
 message ListAccountsRequest {}
@@ -88,21 +101,14 @@ message SyncResponse {
   bool reconciling_full_scan = 4;
 }
 
-// An independently verified owner explicitly grants one actor for a bounded
-// time and confirms the primary address. Empty agent_run_id means the owner.
-message GrantSendRequest { string account_id = 1; string confirmed_address = 2; string agent_run_id = 3; int64 expires_at_unix = 4; }
+// An independently verified owner grants themselves access and confirms the sender.
+message GrantSendRequest { string account_id = 1; string confirmed_address = 2; reserved 3; reserved "agent_run_id"; int64 expires_at_unix = 4; }
 message GrantSendResponse {}
-message RevokeSendRequest { string account_id = 1; string agent_run_id = 2; }
+message RevokeSendRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; }
 message RevokeSendResponse {}
 
-// The owner grants draft access to self or one named agent run; no send access
-// is implied. An agent still needs an approved operation grant.
-message GrantDraftRequest { string account_id = 1; string agent_run_id = 2; int64 expires_at_unix = 3; }
+// The owner grants draft access to self. Agent access uses shared authorization.
+message GrantDraftRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; int64 expires_at_unix = 3; }
 message GrantDraftResponse {}
-message RevokeDraftRequest { string account_id = 1; string agent_run_id = 2; }
+message RevokeDraftRequest { string account_id = 1; reserved 2; reserved "agent_run_id"; }
 message RevokeDraftResponse {}
-// Delegates account read access to one named agent run, never send authority.
-message GrantAgentReadRequest { string account_id = 1; string agent_run_id = 2; int64 expires_at_unix = 3; }
-message GrantAgentReadResponse {}
-message RevokeAgentReadRequest { string account_id = 1; string agent_run_id = 2; }
-message RevokeAgentReadResponse {}

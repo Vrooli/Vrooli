@@ -108,6 +108,28 @@ func ValidateParameters(kind RecipeKind, p RecipeParameters) error {
 		default:
 			return fmt.Errorf("unsupported quantization %q", p.Quantization)
 		}
+	case KindImageLoRASFT:
+		if p.Rank <= 0 || p.Rank > 256 {
+			return errors.New("image adapter training requires rank in 1..256")
+		}
+		if p.Alpha <= 0 {
+			return errors.New("image adapter training requires a positive alpha")
+		}
+		if p.Dropout < 0 || p.Dropout > 0.5 {
+			return errors.New("image adapter dropout must be in 0..0.5")
+		}
+		if p.LearningRate <= 0 || p.LearningRate > 1 {
+			return errors.New("image adapter learning rate must be in (0,1]")
+		}
+		if len(p.TargetModules) == 0 {
+			return errors.New("image adapter training requires target modules")
+		}
+		if p.Resolution < 256 || p.Resolution > 1024 || p.Resolution%64 != 0 {
+			return errors.New("image adapter resolution must be a multiple of 64 in 256..1024")
+		}
+		if strings.TrimSpace(p.Architecture) == "" {
+			return errors.New("image adapter training requires a diffusion architecture")
+		}
 	case KindLoRASFT, KindQLoRASFT, KindDistill:
 		if p.Rank <= 0 || p.Rank > 256 {
 			return errors.New("adapter training requires rank in 1..256")

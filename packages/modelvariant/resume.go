@@ -44,7 +44,19 @@ func latestCheckpoint(dir string) (string, error) {
 	}
 	var candidates []candidate
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "checkpoint-") {
+		if !entry.IsDir() {
+			continue
+		}
+		// Accept the diffusers/PEFT "checkpoint-N" convention and the reference
+		// trainer's "step-N" convention. Both are step-numbered directories.
+		prefix := ""
+		for _, candidate := range []string{"checkpoint-", "step-"} {
+			if strings.HasPrefix(entry.Name(), candidate) {
+				prefix = candidate
+				break
+			}
+		}
+		if prefix == "" {
 			continue
 		}
 		info, err := entry.Info()
@@ -52,7 +64,7 @@ func latestCheckpoint(dir string) (string, error) {
 			continue
 		}
 		number := -1
-		if parsed, err := strconv.Atoi(strings.TrimPrefix(entry.Name(), "checkpoint-")); err == nil {
+		if parsed, err := strconv.Atoi(strings.TrimPrefix(entry.Name(), prefix)); err == nil {
 			number = parsed
 		}
 		candidates = append(candidates, candidate{

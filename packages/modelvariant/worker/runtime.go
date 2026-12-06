@@ -75,16 +75,17 @@ type RuntimeEngine struct {
 // RuntimeReceipt is the worker-local proof that a bundle was fetched, verified,
 // extracted, and probed. It is safe to persist beside the job materialization.
 type RuntimeReceipt struct {
-	Schema         string            `json:"schema"`
-	SourceSHA256   string            `json:"source_sha256"`
-	Root           string            `json:"root"`
-	Interpreter    string            `json:"interpreter"`
-	ProbedPython   string            `json:"probed_python"`
-	Environment    map[string]string `json:"environment"`
-	Archive        *MaterializedFile `json:"archive,omitempty"`
-	Packages       []string          `json:"packages,omitempty"`
-	Engines        []string          `json:"engines,omitempty"`
-	MaterializedAt time.Time         `json:"materialized_at"`
+	Schema          string            `json:"schema"`
+	SourceSHA256    string            `json:"source_sha256"`
+	Root            string            `json:"root"`
+	Interpreter     string            `json:"interpreter"`
+	ProbedPython    string            `json:"probed_python"`
+	Environment     map[string]string `json:"environment"`
+	Archive         *MaterializedFile `json:"archive,omitempty"`
+	Packages        []string          `json:"packages,omitempty"`
+	Engines         []string          `json:"engines,omitempty"`
+	PackageVersions map[string]string `json:"package_versions,omitempty"`
+	MaterializedAt  time.Time         `json:"materialized_at"`
 }
 
 // BuildRuntimeBundle validates a bundle and stamps its deterministic digest.
@@ -248,13 +249,74 @@ func MaterializeRuntime(ctx context.Context, fetcher ToolFetcher, bundle Runtime
 	if !runtimeVersionMatches(bundle.Python.Version, probed) {
 		return receipt, fmt.Errorf("runtime python %s does not satisfy bundle requirement %s", probed, bundle.Python.Version)
 	}
-	for _, pkg := range bundle.Packages {
-		receipt.Packages = append(receipt.Packages, pkg.Name+"=="+pkg.Version)
-	}
-	for _, engine := range bundle.Engines {
-		receipt.Engines = append(receipt.Engines, engine.Name+"=="+engine.Version)
+	names := runtimeDistributionNames(bundle)
+	if len(names) > 0 {
+		versions, err := ProbePackages(ctx, interpreter, names)
+		if err != nil {
+			return receipt, err
+		}
+		receipt.PackageVersions = versions
+		for _, pkg := range bundle.Packages {
+			if !runtimeVersionMatches(pkg.Version, versions[pkg.Name]) {
+				return receipt, fmt.Errorf("runtime package %s is %q, bundle requires %s", pkg.Name, versions[pkg.Name], pkg.Version)
+			}
+			receipt.Packages = append(receipt.Packages, pkg.Name+"=="+versions[pkg.Name])
+		}
+		for _, engine := range bundle.Engines {
+			if !runtimeVersionMatches(engine.Version, versions[engine.Name]) {
+				return receipt, fmt.Errorf("runtime engine %s is %q, bundle requires %s", engine.Name, versions[engine.Name], engine.Version)
+			}
+			receipt.Engines = append(receipt.Engines, engine.Name+"=="+versions[engine.Name])
+		}
+	} else {
+		for _, pkg := range bundle.Packages {
+			receipt.Packages = append(receipt.Packages, pkg.Name+"=="+pkg.Version)
+		}
+		for _, engine := range bundle.Engines {
+			receipt.Engines = append(receipt.Engines, engine.Name+"=="+engine.Version)
+		}
 	}
 	return receipt, nil
+}
+
+// ProbePackages consults installed distribution metadata, not imports: a
+// runtime may legitimately keep a package unimported until its engine starts,
+// but the version it declares must still be present.
+func ProbePackages(ctx context.Context, interpreter string, names []string) (map[string]string, error) {
+	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	const script = "import importlib.metadata as m, json, sys; print(json.dumps({n: m.version(n) for n in sys.argv[1:]}))"
+	args := append([]string{"-c", script}, names...)
+	// #nosec G204 -- interpreter is the verified runtime path; names are bundle metadata.
+	command := exec.CommandContext(probeCtx, interpreter, args...)
+	output, err := command.Output()
+	if err != nil {
+		return nil, fmt.Errorf("probe runtime packages: %w", err)
+	}
+	var versions map[string]string
+	if err := json.Unmarshal(output, &versions); err != nil {
+		return nil, fmt.Errorf("decode runtime package probe: %w", err)
+	}
+	return versions, nil
+}
+
+func runtimeDistributionNames(bundle RuntimeBundle) []string {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(bundle.Packages)+len(bundle.Engines))
+	for _, pkg := range bundle.Packages {
+		if name := strings.TrimSpace(pkg.Name); name != "" && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	for _, engine := range bundle.Engines {
+		if name := strings.TrimSpace(engine.Name); name != "" && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // RuntimeEnvironment returns the worker environment that makes a materialized
@@ -308,7 +370,30 @@ func ProbeRuntime(ctx context.Context, interpreter string) (string, error) {
 func RuntimeLabel(digest string) string { return RuntimeLabelPrefix + strings.TrimSpace(digest) }
 
 func runtimeBundleDigest(bundle RuntimeBundle) (string, error) {
+	// The digest covers the environment, not when or where it was cataloged.
+	// Two hosts that build the same interpreter/packages/engines/archive/env get
+	// the same digest, so a plan's worker_runtime_sha256 is portable across
+	// them. Local paths, notes, and declaration order are not identity.
 	bundle.SHA256 = ""
+	bundle.CreatedAt = time.Time{}
+	bundle.Notes = nil
+	if bundle.Archive != nil {
+		archive := *bundle.Archive
+		archive.Path = ""
+		bundle.Archive = &archive
+	}
+	sort.Slice(bundle.Packages, func(i, j int) bool {
+		if bundle.Packages[i].Name != bundle.Packages[j].Name {
+			return bundle.Packages[i].Name < bundle.Packages[j].Name
+		}
+		return bundle.Packages[i].Version < bundle.Packages[j].Version
+	})
+	sort.Slice(bundle.Engines, func(i, j int) bool {
+		if bundle.Engines[i].Name != bundle.Engines[j].Name {
+			return bundle.Engines[i].Name < bundle.Engines[j].Name
+		}
+		return bundle.Engines[i].Version < bundle.Engines[j].Version
+	})
 	body, err := json.Marshal(bundle)
 	if err != nil {
 		return "", err
@@ -323,7 +408,10 @@ func runtimeVersionMatches(required, observed string) bool {
 	if required == "" || observed == "" {
 		return false
 	}
-	return observed == required || strings.HasPrefix(observed, required+".")
+	return observed == required ||
+		strings.HasPrefix(observed, required+".") ||
+		strings.HasPrefix(observed, required+"+") ||
+		strings.HasPrefix(observed, required+"-")
 }
 
 func verifyRuntimeArchive(path string, pin *modelvariant.FilePin) error {
@@ -460,4 +548,94 @@ func RuntimeEngineNames(engines []RuntimeEngine) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// RuntimeCatalogDir is the managed catalog of runtime bundles. publish writes
+// here so an operator can see every runtime the coordinator can hand out.
+func RuntimeCatalogDir(root string) string { return filepath.Join(root, "runtimes") }
+
+// SaveRuntimeBundle writes a validated bundle into the managed catalog by
+// digest. The file name is the digest, so a bundle cannot be replaced by a
+// different environment under the same name.
+func SaveRuntimeBundle(root string, bundle RuntimeBundle) (string, error) {
+	if err := ValidateRuntimeBundle(bundle); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(bundle.SHA256) == "" {
+		return "", errors.New("runtime bundle sha256 is required")
+	}
+	digest, err := runtimeBundleDigest(bundle)
+	if err != nil {
+		return "", err
+	}
+	if digest != bundle.SHA256 {
+		return "", fmt.Errorf("runtime bundle digest %s does not match declared %s", digest, bundle.SHA256)
+	}
+	dir := RuntimeCatalogDir(root)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	body, err := json.MarshalIndent(bundle, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	body = append(body, '\n')
+	path := filepath.Join(dir, bundle.SHA256+".json")
+	temp, err := os.CreateTemp(dir, ".runtime-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	if _, err := temp.Write(body); err != nil {
+		_ = temp.Close()
+		return "", err
+	}
+	if err := temp.Chmod(0o600); err != nil {
+		_ = temp.Close()
+		return "", err
+	}
+	if err := temp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// ListRuntimeBundles returns the managed catalog, newest first. A malformed
+// entry is skipped rather than failing the whole operator report; callers that
+// need strictness can validate the individual file.
+func ListRuntimeBundles(root string) ([]RuntimeBundle, error) {
+	dir := RuntimeCatalogDir(root)
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	bundles := make([]RuntimeBundle, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(dir, entry.Name())) // #nosec G304 -- managed catalog entry.
+		if err != nil {
+			continue
+		}
+		var bundle RuntimeBundle
+		if json.Unmarshal(body, &bundle) != nil || ValidateRuntimeBundle(bundle) != nil {
+			continue
+		}
+		bundles = append(bundles, bundle)
+	}
+	sort.Slice(bundles, func(i, j int) bool {
+		if bundles[i].CreatedAt.Equal(bundles[j].CreatedAt) {
+			return bundles[i].SHA256 < bundles[j].SHA256
+		}
+		return bundles[i].CreatedAt.After(bundles[j].CreatedAt)
+	})
+	return bundles, nil
 }

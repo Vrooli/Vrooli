@@ -324,6 +324,17 @@ func composedAcquisitionIssues(resourceDir string, manifest ResourceManifest) []
 						" reproduced and its artifact_sha256 cannot stay true; regenerate with `uv pip compile --generate-hashes`",
 				})
 			}
+			if len(step.Wheels) > 0 {
+				if err := validateWheelCatalogLock(string(data), step.Wheels); err != nil {
+					issues = append(issues, ValidationIssue{
+						Severity: "error",
+						Message:  "invalid_wheel_catalog: " + lock + ": " + err.Error(),
+					})
+				}
+				// The immutable wheel URLs replace package-index resolution, so
+				// their pinned sources cannot drift to a CPU build at install time.
+				continue
+			}
 			// The index only carries risk where an accelerated build exists to
 			// lose. For a resource that declares no acceleration there is no CPU
 			// variant to silently fall back to, and warning anyway would make

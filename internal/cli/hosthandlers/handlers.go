@@ -1,6 +1,7 @@
 package hosthandlers
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,7 @@ import (
 	"github.com/vrooli/vrooli/internal/volumeremediation"
 	"github.com/vrooli/vrooli/internal/workloadowner"
 	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -668,13 +670,38 @@ func runDesktopSession(runCtx cliapp.RunContext, parent *rootcli.CommandContext)
 		return rootcli.UsageErrorf("host desktop-session", "--session-id is required")
 	}
 	peerRaw, displayRaw := strings.TrimSpace(runCtx.Flag("peer-pid")), strings.TrimSpace(runCtx.Flag("display"))
-	if (peerRaw == "") == (displayRaw == "") {
-		return rootcli.UsageErrorf("host desktop-session", "exactly one of --peer-pid or --display is required")
+	waylandPeer := runCtx.BoolFlag("wayland-user-peer")
+	selectors := 0
+	if peerRaw != "" {
+		selectors++
+	}
+	if displayRaw != "" {
+		selectors++
+	}
+	if waylandPeer {
+		selectors++
+	}
+	if selectors != 1 {
+		return rootcli.UsageErrorf("host desktop-session", "exactly one of --peer-pid or --display or --wayland-user-peer is required")
+	}
+	if sessionID == "active-user" && !waylandPeer {
+		return rootcli.UsageErrorf("host desktop-session", "active-user requires --wayland-user-peer")
+	}
+	if runCtx.BoolFlag("stdio") {
+		if sessionID != "active-user" || !waylandPeer {
+			return rootcli.UsageErrorf("host desktop-session", "--stdio requires active-user and --wayland-user-peer")
+		}
+		service := hostapp.Service{}
+		return serveDesktopSessionChecks(parent.OperationContext(), parent.Input(), runCtx.Stdout(), service.InspectActiveWaylandUserSession)
 	}
 	var facts hostinventory.DesktopSessionFacts
 	var err error
 	service := hostapp.Service{}
-	if displayRaw != "" {
+	if waylandPeer && sessionID == "active-user" {
+		facts, err = service.InspectActiveWaylandUserSession(parent.OperationContext())
+	} else if waylandPeer {
+		facts, err = service.InspectWaylandUserSession(parent.OperationContext(), sessionID)
+	} else if displayRaw != "" {
 		display, parseErr := strconv.ParseUint(displayRaw, 10, 16)
 		if parseErr != nil {
 			return rootcli.UsageErrorf("host desktop-session", "--display must be an integer from 0 through 65535")
@@ -696,6 +723,31 @@ func runDesktopSession(runCtx cliapp.RunContext, parent *rootcli.CommandContext)
 	}
 	_, err = fmt.Fprintf(runCtx.Stdout(), "Session %s: %s\n", facts.SessionID, facts.Reason)
 	return err
+}
+
+// serveDesktopSessionChecks keeps the control-plane process alive but obtains
+// fresh host evidence for every request. It never accepts a caller-supplied
+// session, PID, path, or shell command on the stream.
+func serveDesktopSessionChecks(ctx context.Context, input io.Reader, output io.Writer, inspect func(context.Context) (hostinventory.DesktopSessionFacts, error)) error {
+	scanner := bufio.NewScanner(input)
+	scanner.Buffer(make([]byte, 64), 64)
+	for scanner.Scan() {
+		if scanner.Text() != "check" {
+			return fmt.Errorf("invalid desktop session request")
+		}
+		facts, err := inspect(ctx)
+		if err != nil {
+			return err
+		}
+		body, err := protojson.Marshal(&cliv1.CliDesktopSessionFacts{SessionId: facts.SessionID, Uid: facts.UID, PeerPid: int64(facts.PeerPID), PeerUid: facts.PeerUID, Type: facts.Type, Active: facts.Active, Locked: facts.Locked, Remote: facts.Remote, Matched: facts.Matched, Reason: facts.Reason, ObservedAt: facts.ObservedAt.UTC().Format(time.RFC3339Nano)})
+		if err != nil {
+			return err
+		}
+		if _, err := output.Write(append(body, '\n')); err != nil {
+			return err
+		}
+	}
+	return scanner.Err()
 }
 
 func runHyperframes(runCtx cliapp.RunContext, parent *rootcli.CommandContext) error {

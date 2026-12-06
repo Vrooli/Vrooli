@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -55,7 +56,7 @@ func Build(spec Spec, now time.Time) (modelvariant.DatasetManifest, Report, erro
 	seen := map[string]bool{}
 	clean := make([]inputRow, 0, len(rows))
 	for _, row := range rows {
-		digest := sha256Hex(canonicalContent(row.Payload))
+		digest := sha256Hex(dedupeContent(row.Payload, spec.PinFields))
 		if seen[digest] {
 			report.Duplicates++
 			continue
@@ -96,10 +97,9 @@ func Build(spec Spec, now time.Time) (modelvariant.DatasetManifest, Report, erro
 	}
 	report.Rebalanced = rebalanced
 	report.GroupCount = len(assignments)
-	strategy := normalizedStrategy(spec.Split)
 	splits := map[string][]inputRow{}
 	for _, row := range clean {
-		split := assignments[splitKey(row, strategy)]
+		split := assignments[assignmentKey(row, spec.Split)]
 		splits[split] = append(splits[split], row)
 	}
 	if err := os.MkdirAll(spec.OutputDir, 0o700); err != nil {
@@ -126,8 +126,15 @@ func Build(spec Spec, now time.Time) (modelvariant.DatasetManifest, Report, erro
 		if err != nil {
 			return modelvariant.DatasetManifest{}, report, err
 		}
+		files := []modelvariant.FilePin{pin}
+		pinned, err := pinRowFiles(splitRows, spec.PinFields)
+		if err != nil {
+			return modelvariant.DatasetManifest{}, report, fmt.Errorf("split %q: %w", splitName, err)
+		}
+		files = append(files, pinned...)
+		report.PinnedFiles += len(pinned)
 		manifest.Splits[splitName] = modelvariant.Split{
-			Files:   []modelvariant.FilePin{pin},
+			Files:   files,
 			Purpose: purposeFor(splitName),
 		}
 		report.Splits[splitName] = SplitReport{Rows: len(splitRows), Groups: countGroups(splitRows), File: path, Bytes: bytes, SHA256: pin.SHA256}
@@ -438,6 +445,23 @@ func groupFor(payload map[string]any, source Source, path string) string {
 // canonicalContent is the deduplication identity. It deliberately ignores
 // volatile identifiers so the same training content is not counted twice just
 // because it was assigned a new row id.
+// dedupeContent treats a pinned media field as identity. Two image rows with
+// the same caption but different image files are distinct samples, not
+// duplicates; two rows pointing at the same image file are duplicates.
+func dedupeContent(payload map[string]any, pins []string) []byte {
+	body := canonicalContent(payload)
+	if len(pins) == 0 {
+		return body
+	}
+	var builder strings.Builder
+	builder.Write(body)
+	for _, field := range pins {
+		builder.WriteString("\x00")
+		builder.WriteString(fmt.Sprint(payload[field]))
+	}
+	return []byte(builder.String())
+}
+
 func canonicalContent(payload map[string]any) []byte {
 	if messages, ok := payload["messages"]; ok {
 		if body, err := json.Marshal(messages); err == nil {
@@ -486,10 +510,80 @@ func splitKey(row inputRow, strategy string) string {
 	return row.Group
 }
 
+// pinRowFiles resolves each pin field to a regular file and returns its pin.
+// The same file is pinned once even when several rows reference it.
+func pinRowFiles(rows []inputRow, fields []string) ([]modelvariant.FilePin, error) {
+	if len(fields) == 0 {
+		return nil, nil
+	}
+	seen := map[string]bool{}
+	pins := make([]modelvariant.FilePin, 0, len(rows))
+	for _, row := range rows {
+		base := filepath.Dir(row.Source)
+		for _, field := range fields {
+			raw, _ := row.Payload[field].(string)
+			if strings.TrimSpace(raw) == "" {
+				return nil, fmt.Errorf("row %s has no %s path to pin", row.ID, field)
+			}
+			path := raw
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(base, path)
+			}
+			path = filepath.Clean(path)
+			if seen[path] {
+				continue
+			}
+			info, err := os.Lstat(path)
+			if err != nil {
+				return nil, fmt.Errorf("pin %s=%s: %w", field, raw, err)
+			}
+			if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+				return nil, fmt.Errorf("pin %s=%s must be a regular non-symlink file", field, raw)
+			}
+			digest, _, err := fileDigestAndSize(path)
+			if err != nil {
+				return nil, err
+			}
+			seen[path] = true
+			pins = append(pins, modelvariant.FilePin{Path: path, SHA256: digest, Bytes: info.Size()})
+		}
+	}
+	return pins, nil
+}
+
+func fileDigestAndSize(path string) (string, int64, error) {
+	file, err := os.Open(path) // #nosec G304 -- resolved pin path.
+	if err != nil {
+		return "", 0, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	written, err := io.Copy(hash, file)
+	if err != nil {
+		return "", 0, err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), written, nil
+}
+
 func assignSplits(rows []inputRow, spec SplitSpec) (map[string]string, []string, error) {
 	strategy := normalizedStrategy(spec)
 	if strategy != "group_hash" && strategy != "row_hash" {
 		return nil, nil, fmt.Errorf("split.strategy must be group_hash or row_hash")
+	}
+	if field := strings.TrimSpace(spec.Field); field != "" {
+		assignments := map[string]string{}
+		for _, row := range rows {
+			raw, _ := row.Payload[field].(string)
+			name := strings.TrimSpace(raw)
+			if name != "train" && name != "dev" && name != "heldout" {
+				return nil, nil, fmt.Errorf("row %s has %s=%q; expected train, dev, or heldout", row.ID, field, raw)
+			}
+			if spec.Ratios[name] <= 0 {
+				return nil, nil, fmt.Errorf("row %s assigns split %q but that split has no ratio", row.ID, name)
+			}
+			assignments[row.ID] = name
+		}
+		return assignments, nil, nil
 	}
 	names := splitNames(spec.Ratios)
 	ratios := make([]float64, len(names))
@@ -532,6 +626,16 @@ func assignSplits(rows []inputRow, spec SplitSpec) (map[string]string, []string,
 		rebalanced = append(rebalanced, fmt.Sprintf("%s from %s", move, donor))
 	}
 	return assignments, rebalanced, nil
+}
+
+// assignmentKey is the row identity used to look up its split. An explicit
+// split field is row-scoped; hash strategies are group-scoped so a repository
+// or task family cannot leak across splits.
+func assignmentKey(row inputRow, spec SplitSpec) string {
+	if strings.TrimSpace(spec.Field) != "" {
+		return row.ID
+	}
+	return splitKey(row, normalizedStrategy(spec))
 }
 
 func splitForHash(key string, names []string, ratios []float64) string {

@@ -107,6 +107,163 @@ func (x *Account) GetAddress() string {
 	return ""
 }
 
+// Installation-wide defaults for verified agents acting for their owner.
+type AccessSettings struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Revision              int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	AllowOwnerAgentsRead  bool                   `protobuf:"varint,2,opt,name=allow_owner_agents_read,json=allowOwnerAgentsRead,proto3" json:"allow_owner_agents_read,omitempty"`
+	AllowOwnerAgentsDraft bool                   `protobuf:"varint,3,opt,name=allow_owner_agents_draft,json=allowOwnerAgentsDraft,proto3" json:"allow_owner_agents_draft,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *AccessSettings) Reset() {
+	*x = AccessSettings{}
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessSettings) ProtoMessage() {}
+
+func (x *AccessSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessSettings.ProtoReflect.Descriptor instead.
+func (*AccessSettings) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AccessSettings) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *AccessSettings) GetAllowOwnerAgentsRead() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsRead
+	}
+	return false
+}
+
+func (x *AccessSettings) GetAllowOwnerAgentsDraft() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsDraft
+	}
+	return false
+}
+
+type GetAccessSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAccessSettingsRequest) Reset() {
+	*x = GetAccessSettingsRequest{}
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAccessSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAccessSettingsRequest) ProtoMessage() {}
+
+func (x *GetAccessSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAccessSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetAccessSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{2}
+}
+
+type UpdateAccessSettingsRequest struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	ExpectedRevision      int64                  `protobuf:"varint,1,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	AllowOwnerAgentsRead  bool                   `protobuf:"varint,2,opt,name=allow_owner_agents_read,json=allowOwnerAgentsRead,proto3" json:"allow_owner_agents_read,omitempty"`
+	AllowOwnerAgentsDraft bool                   `protobuf:"varint,3,opt,name=allow_owner_agents_draft,json=allowOwnerAgentsDraft,proto3" json:"allow_owner_agents_draft,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *UpdateAccessSettingsRequest) Reset() {
+	*x = UpdateAccessSettingsRequest{}
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAccessSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAccessSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateAccessSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAccessSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateAccessSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UpdateAccessSettingsRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *UpdateAccessSettingsRequest) GetAllowOwnerAgentsRead() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsRead
+	}
+	return false
+}
+
+func (x *UpdateAccessSettingsRequest) GetAllowOwnerAgentsDraft() bool {
+	if x != nil {
+		return x.AllowOwnerAgentsDraft
+	}
+	return false
+}
+
 type ListAccountsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -115,7 +272,7 @@ type ListAccountsRequest struct {
 
 func (x *ListAccountsRequest) Reset() {
 	*x = ListAccountsRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[1]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -127,7 +284,7 @@ func (x *ListAccountsRequest) String() string {
 func (*ListAccountsRequest) ProtoMessage() {}
 
 func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[1]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -140,7 +297,7 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{1}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{4}
 }
 
 type ListAccountsResponse struct {
@@ -154,7 +311,7 @@ type ListAccountsResponse struct {
 
 func (x *ListAccountsResponse) Reset() {
 	*x = ListAccountsResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[2]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -166,7 +323,7 @@ func (x *ListAccountsResponse) String() string {
 func (*ListAccountsResponse) ProtoMessage() {}
 
 func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[2]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -179,7 +336,7 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*Account {
@@ -205,7 +362,7 @@ type GetAccountRequest struct {
 
 func (x *GetAccountRequest) Reset() {
 	*x = GetAccountRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[3]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -217,7 +374,7 @@ func (x *GetAccountRequest) String() string {
 func (*GetAccountRequest) ProtoMessage() {}
 
 func (x *GetAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[3]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -230,7 +387,7 @@ func (x *GetAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetAccountRequest) GetAccountId() string {
@@ -249,7 +406,7 @@ type GetAccountResponse struct {
 
 func (x *GetAccountResponse) Reset() {
 	*x = GetAccountResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[4]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +418,7 @@ func (x *GetAccountResponse) String() string {
 func (*GetAccountResponse) ProtoMessage() {}
 
 func (x *GetAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[4]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +431,7 @@ func (x *GetAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetAccountResponse) GetAccount() *Account {
@@ -296,7 +453,7 @@ type RegisterAccountRequest struct {
 
 func (x *RegisterAccountRequest) Reset() {
 	*x = RegisterAccountRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[5]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -308,7 +465,7 @@ func (x *RegisterAccountRequest) String() string {
 func (*RegisterAccountRequest) ProtoMessage() {}
 
 func (x *RegisterAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[5]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -321,7 +478,7 @@ func (x *RegisterAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterAccountRequest.ProtoReflect.Descriptor instead.
 func (*RegisterAccountRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RegisterAccountRequest) GetConnectionId() string {
@@ -347,7 +504,7 @@ type RegisterAccountResponse struct {
 
 func (x *RegisterAccountResponse) Reset() {
 	*x = RegisterAccountResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[6]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +516,7 @@ func (x *RegisterAccountResponse) String() string {
 func (*RegisterAccountResponse) ProtoMessage() {}
 
 func (x *RegisterAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[6]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +529,7 @@ func (x *RegisterAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterAccountResponse.ProtoReflect.Descriptor instead.
 func (*RegisterAccountResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RegisterAccountResponse) GetAccount() *Account {
@@ -394,7 +551,7 @@ type RebindAccountRequest struct {
 
 func (x *RebindAccountRequest) Reset() {
 	*x = RebindAccountRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[7]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -406,7 +563,7 @@ func (x *RebindAccountRequest) String() string {
 func (*RebindAccountRequest) ProtoMessage() {}
 
 func (x *RebindAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[7]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -419,7 +576,7 @@ func (x *RebindAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RebindAccountRequest.ProtoReflect.Descriptor instead.
 func (*RebindAccountRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RebindAccountRequest) GetAccountId() string {
@@ -459,7 +616,7 @@ type RebindAccountResponse struct {
 
 func (x *RebindAccountResponse) Reset() {
 	*x = RebindAccountResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[8]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +628,7 @@ func (x *RebindAccountResponse) String() string {
 func (*RebindAccountResponse) ProtoMessage() {}
 
 func (x *RebindAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[8]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +641,7 @@ func (x *RebindAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RebindAccountResponse.ProtoReflect.Descriptor instead.
 func (*RebindAccountResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RebindAccountResponse) GetAccount() *Account {
@@ -506,7 +663,7 @@ type RenewReadGrantRequest struct {
 
 func (x *RenewReadGrantRequest) Reset() {
 	*x = RenewReadGrantRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[9]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -518,7 +675,7 @@ func (x *RenewReadGrantRequest) String() string {
 func (*RenewReadGrantRequest) ProtoMessage() {}
 
 func (x *RenewReadGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[9]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -531,7 +688,7 @@ func (x *RenewReadGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewReadGrantRequest.ProtoReflect.Descriptor instead.
 func (*RenewReadGrantRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RenewReadGrantRequest) GetAccountId() string {
@@ -557,7 +714,7 @@ type RenewReadGrantResponse struct {
 
 func (x *RenewReadGrantResponse) Reset() {
 	*x = RenewReadGrantResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[10]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -569,7 +726,7 @@ func (x *RenewReadGrantResponse) String() string {
 func (*RenewReadGrantResponse) ProtoMessage() {}
 
 func (x *RenewReadGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[10]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -582,7 +739,7 @@ func (x *RenewReadGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewReadGrantResponse.ProtoReflect.Descriptor instead.
 func (*RenewReadGrantResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RenewReadGrantResponse) GetExpiresAtUnix() int64 {
@@ -607,7 +764,7 @@ type RecoveryAccount struct {
 
 func (x *RecoveryAccount) Reset() {
 	*x = RecoveryAccount{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[11]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -619,7 +776,7 @@ func (x *RecoveryAccount) String() string {
 func (*RecoveryAccount) ProtoMessage() {}
 
 func (x *RecoveryAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[11]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -632,7 +789,7 @@ func (x *RecoveryAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryAccount.ProtoReflect.Descriptor instead.
 func (*RecoveryAccount) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RecoveryAccount) GetAccountId() string {
@@ -680,7 +837,7 @@ type ListRecoveryAccountsRequest struct {
 
 func (x *ListRecoveryAccountsRequest) Reset() {
 	*x = ListRecoveryAccountsRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[12]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +849,7 @@ func (x *ListRecoveryAccountsRequest) String() string {
 func (*ListRecoveryAccountsRequest) ProtoMessage() {}
 
 func (x *ListRecoveryAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[12]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +862,7 @@ func (x *ListRecoveryAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecoveryAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListRecoveryAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListRecoveryAccountsRequest) GetAfterAccountId() string {
@@ -732,7 +889,7 @@ type ListRecoveryAccountsResponse struct {
 
 func (x *ListRecoveryAccountsResponse) Reset() {
 	*x = ListRecoveryAccountsResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[13]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -744,7 +901,7 @@ func (x *ListRecoveryAccountsResponse) String() string {
 func (*ListRecoveryAccountsResponse) ProtoMessage() {}
 
 func (x *ListRecoveryAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[13]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -757,7 +914,7 @@ func (x *ListRecoveryAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecoveryAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListRecoveryAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListRecoveryAccountsResponse) GetAccounts() []*RecoveryAccount {
@@ -789,7 +946,7 @@ type GrantBackgroundRequest struct {
 
 func (x *GrantBackgroundRequest) Reset() {
 	*x = GrantBackgroundRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[14]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +958,7 @@ func (x *GrantBackgroundRequest) String() string {
 func (*GrantBackgroundRequest) ProtoMessage() {}
 
 func (x *GrantBackgroundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[14]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +971,7 @@ func (x *GrantBackgroundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantBackgroundRequest.ProtoReflect.Descriptor instead.
 func (*GrantBackgroundRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GrantBackgroundRequest) GetAccountId() string {
@@ -861,7 +1018,7 @@ type GrantBackgroundResponse struct {
 
 func (x *GrantBackgroundResponse) Reset() {
 	*x = GrantBackgroundResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[15]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -873,7 +1030,7 @@ func (x *GrantBackgroundResponse) String() string {
 func (*GrantBackgroundResponse) ProtoMessage() {}
 
 func (x *GrantBackgroundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[15]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -886,7 +1043,7 @@ func (x *GrantBackgroundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantBackgroundResponse.ProtoReflect.Descriptor instead.
 func (*GrantBackgroundResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{15}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GrantBackgroundResponse) GetGrantId() string {
@@ -905,7 +1062,7 @@ type RevokeBackgroundRequest struct {
 
 func (x *RevokeBackgroundRequest) Reset() {
 	*x = RevokeBackgroundRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[16]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1074,7 @@ func (x *RevokeBackgroundRequest) String() string {
 func (*RevokeBackgroundRequest) ProtoMessage() {}
 
 func (x *RevokeBackgroundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[16]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1087,7 @@ func (x *RevokeBackgroundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBackgroundRequest.ProtoReflect.Descriptor instead.
 func (*RevokeBackgroundRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{16}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RevokeBackgroundRequest) GetAccountId() string {
@@ -948,7 +1105,7 @@ type RevokeBackgroundResponse struct {
 
 func (x *RevokeBackgroundResponse) Reset() {
 	*x = RevokeBackgroundResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[17]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1117,7 @@ func (x *RevokeBackgroundResponse) String() string {
 func (*RevokeBackgroundResponse) ProtoMessage() {}
 
 func (x *RevokeBackgroundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[17]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1130,7 @@ func (x *RevokeBackgroundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeBackgroundResponse.ProtoReflect.Descriptor instead.
 func (*RevokeBackgroundResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{17}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{20}
 }
 
 // Sync commands are explicit and process at most one bounded step per call.
@@ -987,7 +1144,7 @@ type StartSyncRequest struct {
 
 func (x *StartSyncRequest) Reset() {
 	*x = StartSyncRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[18]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1156,7 @@ func (x *StartSyncRequest) String() string {
 func (*StartSyncRequest) ProtoMessage() {}
 
 func (x *StartSyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[18]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1169,7 @@ func (x *StartSyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSyncRequest.ProtoReflect.Descriptor instead.
 func (*StartSyncRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{18}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *StartSyncRequest) GetAccountId() string {
@@ -1038,7 +1195,7 @@ type AdvanceSyncRequest struct {
 
 func (x *AdvanceSyncRequest) Reset() {
 	*x = AdvanceSyncRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[19]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1207,7 @@ func (x *AdvanceSyncRequest) String() string {
 func (*AdvanceSyncRequest) ProtoMessage() {}
 
 func (x *AdvanceSyncRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[19]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1220,7 @@ func (x *AdvanceSyncRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdvanceSyncRequest.ProtoReflect.Descriptor instead.
 func (*AdvanceSyncRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{19}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AdvanceSyncRequest) GetAccountId() string {
@@ -1082,7 +1239,7 @@ type GetSyncStatusRequest struct {
 
 func (x *GetSyncStatusRequest) Reset() {
 	*x = GetSyncStatusRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[20]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1251,7 @@ func (x *GetSyncStatusRequest) String() string {
 func (*GetSyncStatusRequest) ProtoMessage() {}
 
 func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[20]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1264,7 @@ func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSyncStatusRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{20}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetSyncStatusRequest) GetAccountId() string {
@@ -1129,7 +1286,7 @@ type SyncResponse struct {
 
 func (x *SyncResponse) Reset() {
 	*x = SyncResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[21]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1298,7 @@ func (x *SyncResponse) String() string {
 func (*SyncResponse) ProtoMessage() {}
 
 func (x *SyncResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[21]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1311,7 @@ func (x *SyncResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncResponse.ProtoReflect.Descriptor instead.
 func (*SyncResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{21}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SyncResponse) GetPhase() string {
@@ -1185,13 +1342,11 @@ func (x *SyncResponse) GetReconcilingFullScan() bool {
 	return false
 }
 
-// An independently verified owner explicitly grants one actor for a bounded
-// time and confirms the primary address. Empty agent_run_id means the owner.
+// An independently verified owner grants themselves access and confirms the sender.
 type GrantSendRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	AccountId        string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	ConfirmedAddress string                 `protobuf:"bytes,2,opt,name=confirmed_address,json=confirmedAddress,proto3" json:"confirmed_address,omitempty"`
-	AgentRunId       string                 `protobuf:"bytes,3,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	ExpiresAtUnix    int64                  `protobuf:"varint,4,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -1199,7 +1354,7 @@ type GrantSendRequest struct {
 
 func (x *GrantSendRequest) Reset() {
 	*x = GrantSendRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[22]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1366,7 @@ func (x *GrantSendRequest) String() string {
 func (*GrantSendRequest) ProtoMessage() {}
 
 func (x *GrantSendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[22]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1379,7 @@ func (x *GrantSendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantSendRequest.ProtoReflect.Descriptor instead.
 func (*GrantSendRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{22}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GrantSendRequest) GetAccountId() string {
@@ -1237,13 +1392,6 @@ func (x *GrantSendRequest) GetAccountId() string {
 func (x *GrantSendRequest) GetConfirmedAddress() string {
 	if x != nil {
 		return x.ConfirmedAddress
-	}
-	return ""
-}
-
-func (x *GrantSendRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
 	}
 	return ""
 }
@@ -1263,7 +1411,7 @@ type GrantSendResponse struct {
 
 func (x *GrantSendResponse) Reset() {
 	*x = GrantSendResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[23]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1275,7 +1423,7 @@ func (x *GrantSendResponse) String() string {
 func (*GrantSendResponse) ProtoMessage() {}
 
 func (x *GrantSendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[23]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1288,20 +1436,19 @@ func (x *GrantSendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantSendResponse.ProtoReflect.Descriptor instead.
 func (*GrantSendResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{23}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{26}
 }
 
 type RevokeSendRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AgentRunId    string                 `protobuf:"bytes,2,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RevokeSendRequest) Reset() {
 	*x = RevokeSendRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[24]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1313,7 +1460,7 @@ func (x *RevokeSendRequest) String() string {
 func (*RevokeSendRequest) ProtoMessage() {}
 
 func (x *RevokeSendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[24]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1326,19 +1473,12 @@ func (x *RevokeSendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSendRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSendRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{24}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RevokeSendRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
-	}
-	return ""
-}
-
-func (x *RevokeSendRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
 	}
 	return ""
 }
@@ -1351,7 +1491,7 @@ type RevokeSendResponse struct {
 
 func (x *RevokeSendResponse) Reset() {
 	*x = RevokeSendResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[25]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1503,7 @@ func (x *RevokeSendResponse) String() string {
 func (*RevokeSendResponse) ProtoMessage() {}
 
 func (x *RevokeSendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[25]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,15 +1516,13 @@ func (x *RevokeSendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSendResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSendResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{25}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{28}
 }
 
-// The owner grants draft access to self or one named agent run; no send access
-// is implied. An agent still needs an approved operation grant.
+// The owner grants draft access to self. Agent access uses shared authorization.
 type GrantDraftRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AgentRunId    string                 `protobuf:"bytes,2,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	ExpiresAtUnix int64                  `protobuf:"varint,3,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1392,7 +1530,7 @@ type GrantDraftRequest struct {
 
 func (x *GrantDraftRequest) Reset() {
 	*x = GrantDraftRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[26]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1542,7 @@ func (x *GrantDraftRequest) String() string {
 func (*GrantDraftRequest) ProtoMessage() {}
 
 func (x *GrantDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[26]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,19 +1555,12 @@ func (x *GrantDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantDraftRequest.ProtoReflect.Descriptor instead.
 func (*GrantDraftRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{26}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GrantDraftRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
-	}
-	return ""
-}
-
-func (x *GrantDraftRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
 	}
 	return ""
 }
@@ -1449,7 +1580,7 @@ type GrantDraftResponse struct {
 
 func (x *GrantDraftResponse) Reset() {
 	*x = GrantDraftResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[27]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +1592,7 @@ func (x *GrantDraftResponse) String() string {
 func (*GrantDraftResponse) ProtoMessage() {}
 
 func (x *GrantDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[27]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,20 +1605,19 @@ func (x *GrantDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantDraftResponse.ProtoReflect.Descriptor instead.
 func (*GrantDraftResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{27}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{30}
 }
 
 type RevokeDraftRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AgentRunId    string                 `protobuf:"bytes,2,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RevokeDraftRequest) Reset() {
 	*x = RevokeDraftRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[28]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1499,7 +1629,7 @@ func (x *RevokeDraftRequest) String() string {
 func (*RevokeDraftRequest) ProtoMessage() {}
 
 func (x *RevokeDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[28]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1512,19 +1642,12 @@ func (x *RevokeDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDraftRequest.ProtoReflect.Descriptor instead.
 func (*RevokeDraftRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{28}
+	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RevokeDraftRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
-	}
-	return ""
-}
-
-func (x *RevokeDraftRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
 	}
 	return ""
 }
@@ -1537,7 +1660,7 @@ type RevokeDraftResponse struct {
 
 func (x *RevokeDraftResponse) Reset() {
 	*x = RevokeDraftResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[29]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1549,7 +1672,7 @@ func (x *RevokeDraftResponse) String() string {
 func (*RevokeDraftResponse) ProtoMessage() {}
 
 func (x *RevokeDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[29]
+	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1562,192 +1685,7 @@ func (x *RevokeDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeDraftResponse.ProtoReflect.Descriptor instead.
 func (*RevokeDraftResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{29}
-}
-
-// Delegates account read access to one named agent run, never send authority.
-type GrantAgentReadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AgentRunId    string                 `protobuf:"bytes,2,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
-	ExpiresAtUnix int64                  `protobuf:"varint,3,opt,name=expires_at_unix,json=expiresAtUnix,proto3" json:"expires_at_unix,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GrantAgentReadRequest) Reset() {
-	*x = GrantAgentReadRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GrantAgentReadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GrantAgentReadRequest) ProtoMessage() {}
-
-func (x *GrantAgentReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GrantAgentReadRequest.ProtoReflect.Descriptor instead.
-func (*GrantAgentReadRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *GrantAgentReadRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *GrantAgentReadRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
-	}
-	return ""
-}
-
-func (x *GrantAgentReadRequest) GetExpiresAtUnix() int64 {
-	if x != nil {
-		return x.ExpiresAtUnix
-	}
-	return 0
-}
-
-type GrantAgentReadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GrantAgentReadResponse) Reset() {
-	*x = GrantAgentReadResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GrantAgentReadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GrantAgentReadResponse) ProtoMessage() {}
-
-func (x *GrantAgentReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GrantAgentReadResponse.ProtoReflect.Descriptor instead.
-func (*GrantAgentReadResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{31}
-}
-
-type RevokeAgentReadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	AgentRunId    string                 `protobuf:"bytes,2,opt,name=agent_run_id,json=agentRunId,proto3" json:"agent_run_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeAgentReadRequest) Reset() {
-	*x = RevokeAgentReadRequest{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeAgentReadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeAgentReadRequest) ProtoMessage() {}
-
-func (x *RevokeAgentReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeAgentReadRequest.ProtoReflect.Descriptor instead.
-func (*RevokeAgentReadRequest) Descriptor() ([]byte, []int) {
 	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *RevokeAgentReadRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *RevokeAgentReadRequest) GetAgentRunId() string {
-	if x != nil {
-		return x.AgentRunId
-	}
-	return ""
-}
-
-type RevokeAgentReadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RevokeAgentReadResponse) Reset() {
-	*x = RevokeAgentReadResponse{}
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[33]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RevokeAgentReadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RevokeAgentReadResponse) ProtoMessage() {}
-
-func (x *RevokeAgentReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_mail_v1_accounts_accounts_proto_msgTypes[33]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RevokeAgentReadResponse.ProtoReflect.Descriptor instead.
-func (*RevokeAgentReadResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP(), []int{33}
 }
 
 var File_vrooli_mail_v1_accounts_accounts_proto protoreflect.FileDescriptor
@@ -1762,7 +1700,16 @@ const file_vrooli_mail_v1_accounts_accounts_proto_rawDesc = "" +
 	"\n" +
 	"binding_id\x18\x04 \x01(\tR\tbindingId\x12!\n" +
 	"\fdisplay_name\x18\x05 \x01(\tR\vdisplayName\x12\x18\n" +
-	"\aaddress\x18\x06 \x01(\tR\aaddress\"\x15\n" +
+	"\aaddress\x18\x06 \x01(\tR\aaddress\"\x9c\x01\n" +
+	"\x0eAccessSettings\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x03R\brevision\x125\n" +
+	"\x17allow_owner_agents_read\x18\x02 \x01(\bR\x14allowOwnerAgentsRead\x127\n" +
+	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\"\x1a\n" +
+	"\x18GetAccessSettingsRequest\"\xba\x01\n" +
+	"\x1bUpdateAccessSettingsRequest\x12+\n" +
+	"\x11expected_revision\x18\x01 \x01(\x03R\x10expectedRevision\x125\n" +
+	"\x17allow_owner_agents_read\x18\x02 \x01(\bR\x14allowOwnerAgentsRead\x127\n" +
+	"\x18allow_owner_agents_draft\x18\x03 \x01(\bR\x15allowOwnerAgentsDraft\"\x15\n" +
 	"\x13ListAccountsRequest\"{\n" +
 	"\x14ListAccountsResponse\x12C\n" +
 	"\baccounts\x18\x01 \x03(\v2'.vrooli.vrooli_mail.v1.accounts.AccountR\baccounts\x12\x1e\n" +
@@ -1835,47 +1782,26 @@ const file_vrooli_mail_v1_accounts_accounts_proto_rawDesc = "" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12%\n" +
 	"\x0ecaptured_count\x18\x02 \x01(\x03R\rcapturedCount\x12&\n" +
 	"\x0fupdated_unix_ms\x18\x03 \x01(\x03R\rupdatedUnixMs\x122\n" +
-	"\x15reconciling_full_scan\x18\x04 \x01(\bR\x13reconcilingFullScan\"\xa8\x01\n" +
+	"\x15reconciling_full_scan\x18\x04 \x01(\bR\x13reconcilingFullScan\"\x9a\x01\n" +
 	"\x10GrantSendRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12+\n" +
-	"\x11confirmed_address\x18\x02 \x01(\tR\x10confirmedAddress\x12 \n" +
-	"\fagent_run_id\x18\x03 \x01(\tR\n" +
-	"agentRunId\x12&\n" +
-	"\x0fexpires_at_unix\x18\x04 \x01(\x03R\rexpiresAtUnix\"\x13\n" +
-	"\x11GrantSendResponse\"T\n" +
+	"\x11confirmed_address\x18\x02 \x01(\tR\x10confirmedAddress\x12&\n" +
+	"\x0fexpires_at_unix\x18\x04 \x01(\x03R\rexpiresAtUnixJ\x04\b\x03\x10\x04R\fagent_run_id\"\x13\n" +
+	"\x11GrantSendResponse\"F\n" +
 	"\x11RevokeSendRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12 \n" +
-	"\fagent_run_id\x18\x02 \x01(\tR\n" +
-	"agentRunId\"\x14\n" +
-	"\x12RevokeSendResponse\"|\n" +
+	"account_id\x18\x01 \x01(\tR\taccountIdJ\x04\b\x02\x10\x03R\fagent_run_id\"\x14\n" +
+	"\x12RevokeSendResponse\"n\n" +
 	"\x11GrantDraftRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12 \n" +
-	"\fagent_run_id\x18\x02 \x01(\tR\n" +
-	"agentRunId\x12&\n" +
-	"\x0fexpires_at_unix\x18\x03 \x01(\x03R\rexpiresAtUnix\"\x14\n" +
-	"\x12GrantDraftResponse\"U\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12&\n" +
+	"\x0fexpires_at_unix\x18\x03 \x01(\x03R\rexpiresAtUnixJ\x04\b\x02\x10\x03R\fagent_run_id\"\x14\n" +
+	"\x12GrantDraftResponse\"G\n" +
 	"\x12RevokeDraftRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12 \n" +
-	"\fagent_run_id\x18\x02 \x01(\tR\n" +
-	"agentRunId\"\x15\n" +
-	"\x13RevokeDraftResponse\"\x80\x01\n" +
-	"\x15GrantAgentReadRequest\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12 \n" +
-	"\fagent_run_id\x18\x02 \x01(\tR\n" +
-	"agentRunId\x12&\n" +
-	"\x0fexpires_at_unix\x18\x03 \x01(\x03R\rexpiresAtUnix\"\x18\n" +
-	"\x16GrantAgentReadResponse\"Y\n" +
-	"\x16RevokeAgentReadRequest\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12 \n" +
-	"\fagent_run_id\x18\x02 \x01(\tR\n" +
-	"agentRunId\"\x19\n" +
-	"\x17RevokeAgentReadResponse2\xd3\x10\n" +
+	"account_id\x18\x01 \x01(\tR\taccountIdJ\x04\b\x02\x10\x03R\fagent_run_id\"\x15\n" +
+	"\x13RevokeDraftResponse2\xd2\x10\n" +
 	"\x0fAccountsService\x12y\n" +
 	"\fListAccounts\x123.vrooli.vrooli_mail.v1.accounts.ListAccountsRequest\x1a4.vrooli.vrooli_mail.v1.accounts.ListAccountsResponse\x12s\n" +
 	"\n" +
@@ -1894,9 +1820,9 @@ const file_vrooli_mail_v1_accounts_accounts_proto_rawDesc = "" +
 	"RevokeSend\x121.vrooli.vrooli_mail.v1.accounts.RevokeSendRequest\x1a2.vrooli.vrooli_mail.v1.accounts.RevokeSendResponse\x12s\n" +
 	"\n" +
 	"GrantDraft\x121.vrooli.vrooli_mail.v1.accounts.GrantDraftRequest\x1a2.vrooli.vrooli_mail.v1.accounts.GrantDraftResponse\x12v\n" +
-	"\vRevokeDraft\x122.vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest\x1a3.vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse\x12\x7f\n" +
-	"\x0eGrantAgentRead\x125.vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest\x1a6.vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse\x12\x82\x01\n" +
-	"\x0fRevokeAgentRead\x126.vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest\x1a7.vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts;accounts_v1b\x06proto3"
+	"\vRevokeDraft\x122.vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest\x1a3.vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse\x12}\n" +
+	"\x11GetAccessSettings\x128.vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest\x1a..vrooli.vrooli_mail.v1.accounts.AccessSettings\x12\x83\x01\n" +
+	"\x14UpdateAccessSettings\x12;.vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest\x1a..vrooli.vrooli_mail.v1.accounts.AccessSettingsBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts;accounts_v1b\x06proto3"
 
 var (
 	file_vrooli_mail_v1_accounts_accounts_proto_rawDescOnce sync.Once
@@ -1910,83 +1836,82 @@ func file_vrooli_mail_v1_accounts_accounts_proto_rawDescGZIP() []byte {
 	return file_vrooli_mail_v1_accounts_accounts_proto_rawDescData
 }
 
-var file_vrooli_mail_v1_accounts_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_vrooli_mail_v1_accounts_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_vrooli_mail_v1_accounts_accounts_proto_goTypes = []any{
 	(*Account)(nil),                      // 0: vrooli.vrooli_mail.v1.accounts.Account
-	(*ListAccountsRequest)(nil),          // 1: vrooli.vrooli_mail.v1.accounts.ListAccountsRequest
-	(*ListAccountsResponse)(nil),         // 2: vrooli.vrooli_mail.v1.accounts.ListAccountsResponse
-	(*GetAccountRequest)(nil),            // 3: vrooli.vrooli_mail.v1.accounts.GetAccountRequest
-	(*GetAccountResponse)(nil),           // 4: vrooli.vrooli_mail.v1.accounts.GetAccountResponse
-	(*RegisterAccountRequest)(nil),       // 5: vrooli.vrooli_mail.v1.accounts.RegisterAccountRequest
-	(*RegisterAccountResponse)(nil),      // 6: vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse
-	(*RebindAccountRequest)(nil),         // 7: vrooli.vrooli_mail.v1.accounts.RebindAccountRequest
-	(*RebindAccountResponse)(nil),        // 8: vrooli.vrooli_mail.v1.accounts.RebindAccountResponse
-	(*RenewReadGrantRequest)(nil),        // 9: vrooli.vrooli_mail.v1.accounts.RenewReadGrantRequest
-	(*RenewReadGrantResponse)(nil),       // 10: vrooli.vrooli_mail.v1.accounts.RenewReadGrantResponse
-	(*RecoveryAccount)(nil),              // 11: vrooli.vrooli_mail.v1.accounts.RecoveryAccount
-	(*ListRecoveryAccountsRequest)(nil),  // 12: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsRequest
-	(*ListRecoveryAccountsResponse)(nil), // 13: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse
-	(*GrantBackgroundRequest)(nil),       // 14: vrooli.vrooli_mail.v1.accounts.GrantBackgroundRequest
-	(*GrantBackgroundResponse)(nil),      // 15: vrooli.vrooli_mail.v1.accounts.GrantBackgroundResponse
-	(*RevokeBackgroundRequest)(nil),      // 16: vrooli.vrooli_mail.v1.accounts.RevokeBackgroundRequest
-	(*RevokeBackgroundResponse)(nil),     // 17: vrooli.vrooli_mail.v1.accounts.RevokeBackgroundResponse
-	(*StartSyncRequest)(nil),             // 18: vrooli.vrooli_mail.v1.accounts.StartSyncRequest
-	(*AdvanceSyncRequest)(nil),           // 19: vrooli.vrooli_mail.v1.accounts.AdvanceSyncRequest
-	(*GetSyncStatusRequest)(nil),         // 20: vrooli.vrooli_mail.v1.accounts.GetSyncStatusRequest
-	(*SyncResponse)(nil),                 // 21: vrooli.vrooli_mail.v1.accounts.SyncResponse
-	(*GrantSendRequest)(nil),             // 22: vrooli.vrooli_mail.v1.accounts.GrantSendRequest
-	(*GrantSendResponse)(nil),            // 23: vrooli.vrooli_mail.v1.accounts.GrantSendResponse
-	(*RevokeSendRequest)(nil),            // 24: vrooli.vrooli_mail.v1.accounts.RevokeSendRequest
-	(*RevokeSendResponse)(nil),           // 25: vrooli.vrooli_mail.v1.accounts.RevokeSendResponse
-	(*GrantDraftRequest)(nil),            // 26: vrooli.vrooli_mail.v1.accounts.GrantDraftRequest
-	(*GrantDraftResponse)(nil),           // 27: vrooli.vrooli_mail.v1.accounts.GrantDraftResponse
-	(*RevokeDraftRequest)(nil),           // 28: vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest
-	(*RevokeDraftResponse)(nil),          // 29: vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse
-	(*GrantAgentReadRequest)(nil),        // 30: vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest
-	(*GrantAgentReadResponse)(nil),       // 31: vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse
-	(*RevokeAgentReadRequest)(nil),       // 32: vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest
-	(*RevokeAgentReadResponse)(nil),      // 33: vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponse
+	(*AccessSettings)(nil),               // 1: vrooli.vrooli_mail.v1.accounts.AccessSettings
+	(*GetAccessSettingsRequest)(nil),     // 2: vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest
+	(*UpdateAccessSettingsRequest)(nil),  // 3: vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest
+	(*ListAccountsRequest)(nil),          // 4: vrooli.vrooli_mail.v1.accounts.ListAccountsRequest
+	(*ListAccountsResponse)(nil),         // 5: vrooli.vrooli_mail.v1.accounts.ListAccountsResponse
+	(*GetAccountRequest)(nil),            // 6: vrooli.vrooli_mail.v1.accounts.GetAccountRequest
+	(*GetAccountResponse)(nil),           // 7: vrooli.vrooli_mail.v1.accounts.GetAccountResponse
+	(*RegisterAccountRequest)(nil),       // 8: vrooli.vrooli_mail.v1.accounts.RegisterAccountRequest
+	(*RegisterAccountResponse)(nil),      // 9: vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse
+	(*RebindAccountRequest)(nil),         // 10: vrooli.vrooli_mail.v1.accounts.RebindAccountRequest
+	(*RebindAccountResponse)(nil),        // 11: vrooli.vrooli_mail.v1.accounts.RebindAccountResponse
+	(*RenewReadGrantRequest)(nil),        // 12: vrooli.vrooli_mail.v1.accounts.RenewReadGrantRequest
+	(*RenewReadGrantResponse)(nil),       // 13: vrooli.vrooli_mail.v1.accounts.RenewReadGrantResponse
+	(*RecoveryAccount)(nil),              // 14: vrooli.vrooli_mail.v1.accounts.RecoveryAccount
+	(*ListRecoveryAccountsRequest)(nil),  // 15: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsRequest
+	(*ListRecoveryAccountsResponse)(nil), // 16: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse
+	(*GrantBackgroundRequest)(nil),       // 17: vrooli.vrooli_mail.v1.accounts.GrantBackgroundRequest
+	(*GrantBackgroundResponse)(nil),      // 18: vrooli.vrooli_mail.v1.accounts.GrantBackgroundResponse
+	(*RevokeBackgroundRequest)(nil),      // 19: vrooli.vrooli_mail.v1.accounts.RevokeBackgroundRequest
+	(*RevokeBackgroundResponse)(nil),     // 20: vrooli.vrooli_mail.v1.accounts.RevokeBackgroundResponse
+	(*StartSyncRequest)(nil),             // 21: vrooli.vrooli_mail.v1.accounts.StartSyncRequest
+	(*AdvanceSyncRequest)(nil),           // 22: vrooli.vrooli_mail.v1.accounts.AdvanceSyncRequest
+	(*GetSyncStatusRequest)(nil),         // 23: vrooli.vrooli_mail.v1.accounts.GetSyncStatusRequest
+	(*SyncResponse)(nil),                 // 24: vrooli.vrooli_mail.v1.accounts.SyncResponse
+	(*GrantSendRequest)(nil),             // 25: vrooli.vrooli_mail.v1.accounts.GrantSendRequest
+	(*GrantSendResponse)(nil),            // 26: vrooli.vrooli_mail.v1.accounts.GrantSendResponse
+	(*RevokeSendRequest)(nil),            // 27: vrooli.vrooli_mail.v1.accounts.RevokeSendRequest
+	(*RevokeSendResponse)(nil),           // 28: vrooli.vrooli_mail.v1.accounts.RevokeSendResponse
+	(*GrantDraftRequest)(nil),            // 29: vrooli.vrooli_mail.v1.accounts.GrantDraftRequest
+	(*GrantDraftResponse)(nil),           // 30: vrooli.vrooli_mail.v1.accounts.GrantDraftResponse
+	(*RevokeDraftRequest)(nil),           // 31: vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest
+	(*RevokeDraftResponse)(nil),          // 32: vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse
 }
 var file_vrooli_mail_v1_accounts_accounts_proto_depIdxs = []int32{
 	0,  // 0: vrooli.vrooli_mail.v1.accounts.ListAccountsResponse.accounts:type_name -> vrooli.vrooli_mail.v1.accounts.Account
 	0,  // 1: vrooli.vrooli_mail.v1.accounts.GetAccountResponse.account:type_name -> vrooli.vrooli_mail.v1.accounts.Account
 	0,  // 2: vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse.account:type_name -> vrooli.vrooli_mail.v1.accounts.Account
 	0,  // 3: vrooli.vrooli_mail.v1.accounts.RebindAccountResponse.account:type_name -> vrooli.vrooli_mail.v1.accounts.Account
-	11, // 4: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse.accounts:type_name -> vrooli.vrooli_mail.v1.accounts.RecoveryAccount
-	1,  // 5: vrooli.vrooli_mail.v1.accounts.AccountsService.ListAccounts:input_type -> vrooli.vrooli_mail.v1.accounts.ListAccountsRequest
-	3,  // 6: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccount:input_type -> vrooli.vrooli_mail.v1.accounts.GetAccountRequest
-	5,  // 7: vrooli.vrooli_mail.v1.accounts.AccountsService.RegisterAccount:input_type -> vrooli.vrooli_mail.v1.accounts.RegisterAccountRequest
-	7,  // 8: vrooli.vrooli_mail.v1.accounts.AccountsService.RebindAccount:input_type -> vrooli.vrooli_mail.v1.accounts.RebindAccountRequest
-	9,  // 9: vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant:input_type -> vrooli.vrooli_mail.v1.accounts.RenewReadGrantRequest
-	12, // 10: vrooli.vrooli_mail.v1.accounts.AccountsService.ListRecoveryAccounts:input_type -> vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsRequest
-	14, // 11: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantBackground:input_type -> vrooli.vrooli_mail.v1.accounts.GrantBackgroundRequest
-	16, // 12: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeBackground:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeBackgroundRequest
-	18, // 13: vrooli.vrooli_mail.v1.accounts.AccountsService.StartSync:input_type -> vrooli.vrooli_mail.v1.accounts.StartSyncRequest
-	19, // 14: vrooli.vrooli_mail.v1.accounts.AccountsService.AdvanceSync:input_type -> vrooli.vrooli_mail.v1.accounts.AdvanceSyncRequest
-	20, // 15: vrooli.vrooli_mail.v1.accounts.AccountsService.GetSyncStatus:input_type -> vrooli.vrooli_mail.v1.accounts.GetSyncStatusRequest
-	22, // 16: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantSend:input_type -> vrooli.vrooli_mail.v1.accounts.GrantSendRequest
-	24, // 17: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeSend:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeSendRequest
-	26, // 18: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantDraft:input_type -> vrooli.vrooli_mail.v1.accounts.GrantDraftRequest
-	28, // 19: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeDraft:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest
-	30, // 20: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantAgentRead:input_type -> vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest
-	32, // 21: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeAgentRead:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest
-	2,  // 22: vrooli.vrooli_mail.v1.accounts.AccountsService.ListAccounts:output_type -> vrooli.vrooli_mail.v1.accounts.ListAccountsResponse
-	4,  // 23: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccount:output_type -> vrooli.vrooli_mail.v1.accounts.GetAccountResponse
-	6,  // 24: vrooli.vrooli_mail.v1.accounts.AccountsService.RegisterAccount:output_type -> vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse
-	8,  // 25: vrooli.vrooli_mail.v1.accounts.AccountsService.RebindAccount:output_type -> vrooli.vrooli_mail.v1.accounts.RebindAccountResponse
-	10, // 26: vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant:output_type -> vrooli.vrooli_mail.v1.accounts.RenewReadGrantResponse
-	13, // 27: vrooli.vrooli_mail.v1.accounts.AccountsService.ListRecoveryAccounts:output_type -> vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse
-	15, // 28: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantBackground:output_type -> vrooli.vrooli_mail.v1.accounts.GrantBackgroundResponse
-	17, // 29: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeBackground:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeBackgroundResponse
-	21, // 30: vrooli.vrooli_mail.v1.accounts.AccountsService.StartSync:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
-	21, // 31: vrooli.vrooli_mail.v1.accounts.AccountsService.AdvanceSync:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
-	21, // 32: vrooli.vrooli_mail.v1.accounts.AccountsService.GetSyncStatus:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
-	23, // 33: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantSend:output_type -> vrooli.vrooli_mail.v1.accounts.GrantSendResponse
-	25, // 34: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeSend:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeSendResponse
-	27, // 35: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantDraft:output_type -> vrooli.vrooli_mail.v1.accounts.GrantDraftResponse
-	29, // 36: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeDraft:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse
-	31, // 37: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantAgentRead:output_type -> vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse
-	33, // 38: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeAgentRead:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponse
+	14, // 4: vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse.accounts:type_name -> vrooli.vrooli_mail.v1.accounts.RecoveryAccount
+	4,  // 5: vrooli.vrooli_mail.v1.accounts.AccountsService.ListAccounts:input_type -> vrooli.vrooli_mail.v1.accounts.ListAccountsRequest
+	6,  // 6: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccount:input_type -> vrooli.vrooli_mail.v1.accounts.GetAccountRequest
+	8,  // 7: vrooli.vrooli_mail.v1.accounts.AccountsService.RegisterAccount:input_type -> vrooli.vrooli_mail.v1.accounts.RegisterAccountRequest
+	10, // 8: vrooli.vrooli_mail.v1.accounts.AccountsService.RebindAccount:input_type -> vrooli.vrooli_mail.v1.accounts.RebindAccountRequest
+	12, // 9: vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant:input_type -> vrooli.vrooli_mail.v1.accounts.RenewReadGrantRequest
+	15, // 10: vrooli.vrooli_mail.v1.accounts.AccountsService.ListRecoveryAccounts:input_type -> vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsRequest
+	17, // 11: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantBackground:input_type -> vrooli.vrooli_mail.v1.accounts.GrantBackgroundRequest
+	19, // 12: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeBackground:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeBackgroundRequest
+	21, // 13: vrooli.vrooli_mail.v1.accounts.AccountsService.StartSync:input_type -> vrooli.vrooli_mail.v1.accounts.StartSyncRequest
+	22, // 14: vrooli.vrooli_mail.v1.accounts.AccountsService.AdvanceSync:input_type -> vrooli.vrooli_mail.v1.accounts.AdvanceSyncRequest
+	23, // 15: vrooli.vrooli_mail.v1.accounts.AccountsService.GetSyncStatus:input_type -> vrooli.vrooli_mail.v1.accounts.GetSyncStatusRequest
+	25, // 16: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantSend:input_type -> vrooli.vrooli_mail.v1.accounts.GrantSendRequest
+	27, // 17: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeSend:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeSendRequest
+	29, // 18: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantDraft:input_type -> vrooli.vrooli_mail.v1.accounts.GrantDraftRequest
+	31, // 19: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeDraft:input_type -> vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest
+	2,  // 20: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings:input_type -> vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest
+	3,  // 21: vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings:input_type -> vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest
+	5,  // 22: vrooli.vrooli_mail.v1.accounts.AccountsService.ListAccounts:output_type -> vrooli.vrooli_mail.v1.accounts.ListAccountsResponse
+	7,  // 23: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccount:output_type -> vrooli.vrooli_mail.v1.accounts.GetAccountResponse
+	9,  // 24: vrooli.vrooli_mail.v1.accounts.AccountsService.RegisterAccount:output_type -> vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse
+	11, // 25: vrooli.vrooli_mail.v1.accounts.AccountsService.RebindAccount:output_type -> vrooli.vrooli_mail.v1.accounts.RebindAccountResponse
+	13, // 26: vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant:output_type -> vrooli.vrooli_mail.v1.accounts.RenewReadGrantResponse
+	16, // 27: vrooli.vrooli_mail.v1.accounts.AccountsService.ListRecoveryAccounts:output_type -> vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse
+	18, // 28: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantBackground:output_type -> vrooli.vrooli_mail.v1.accounts.GrantBackgroundResponse
+	20, // 29: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeBackground:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeBackgroundResponse
+	24, // 30: vrooli.vrooli_mail.v1.accounts.AccountsService.StartSync:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
+	24, // 31: vrooli.vrooli_mail.v1.accounts.AccountsService.AdvanceSync:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
+	24, // 32: vrooli.vrooli_mail.v1.accounts.AccountsService.GetSyncStatus:output_type -> vrooli.vrooli_mail.v1.accounts.SyncResponse
+	26, // 33: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantSend:output_type -> vrooli.vrooli_mail.v1.accounts.GrantSendResponse
+	28, // 34: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeSend:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeSendResponse
+	30, // 35: vrooli.vrooli_mail.v1.accounts.AccountsService.GrantDraft:output_type -> vrooli.vrooli_mail.v1.accounts.GrantDraftResponse
+	32, // 36: vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeDraft:output_type -> vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse
+	1,  // 37: vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings:output_type -> vrooli.vrooli_mail.v1.accounts.AccessSettings
+	1,  // 38: vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings:output_type -> vrooli.vrooli_mail.v1.accounts.AccessSettings
 	22, // [22:39] is the sub-list for method output_type
 	5,  // [5:22] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
@@ -2005,7 +1930,7 @@ func file_vrooli_mail_v1_accounts_accounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_mail_v1_accounts_accounts_proto_rawDesc), len(file_vrooli_mail_v1_accounts_accounts_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

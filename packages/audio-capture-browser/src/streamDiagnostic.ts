@@ -24,6 +24,19 @@ export interface StreamTurnDiagnostic {
   captureCallbackCount: number;
   /** Worst callback processing time divided by that callback's source-audio duration. */
   captureCallbackMaxCostRatio: number | null;
+  /** Bounded history of the most recent input streams; never includes device IDs or labels. */
+  captureSources: CaptureSourceDiagnostic[];
+  /** Total input streams observed; exceeds captureSources.length when older entries were evicted. */
+  captureSourceCount: number;
+  /** Number of canonical PCM samples summarized below. */
+  captureLevelSampleCount: number;
+  /** Peak and RMS PCM amplitude, normalized to [0, 1]. */
+  capturePeakLevel: number;
+  captureRmsLevel: number;
+  /** Fraction of samples at or below the existing signal-detection threshold (256/32768). */
+  captureSilentSampleRatio: number;
+  /** Fraction of samples at or above the near-full-scale clipping threshold (32700/32768). */
+  captureClippedSampleRatio: number;
   /** Canonical stream rate used by captured/committed sample positions. */
   streamSampleRateHz: number;
   /** True once a captured frame contains non-trivial PCM amplitude. */
@@ -77,6 +90,22 @@ export interface StreamTurnDiagnostic {
   events: StreamDiagnosticEvent[];
 }
 
+export interface CaptureSourceDiagnostic {
+  sourceIndex: number;
+  requested?: {
+    echoCancellation?: true;
+    noiseSuppression?: true;
+    autoGainControl?: true;
+  };
+  reported: {
+    sampleRateHz?: number;
+    channelCount?: number;
+    echoCancellation?: boolean;
+    noiseSuppression?: boolean;
+    autoGainControl?: boolean;
+  };
+}
+
 export interface StreamDiagnosticEvent {
   atMs: number;
   kind: "state" | "status" | "error" | "terminal";
@@ -119,6 +148,11 @@ export function publishStreamDiagnostic(diagnostic: StreamTurnDiagnostic): void 
     updatedAtMs: Date.now(),
     latest: {
       ...diagnostic,
+      captureSources: diagnostic.captureSources.map((source) => ({
+        ...source,
+        ...(source.requested ? { requested: { ...source.requested } } : {}),
+        reported: { ...source.reported },
+      })),
       visibleUpdateGapsMs: [...diagnostic.visibleUpdateGapsMs],
       statusCodes: [...diagnostic.statusCodes],
       errorCodes: [...diagnostic.errorCodes],
@@ -143,6 +177,11 @@ export function readStreamDiagnosticTelemetry(): StreamDiagnosticTelemetry | nul
     ...latestTelemetry,
     latest: {
       ...latestTelemetry.latest,
+      captureSources: latestTelemetry.latest.captureSources.map((source) => ({
+        ...source,
+        ...(source.requested ? { requested: { ...source.requested } } : {}),
+        reported: { ...source.reported },
+      })),
       visibleUpdateGapsMs: [...latestTelemetry.latest.visibleUpdateGapsMs],
       statusCodes: [...latestTelemetry.latest.statusCodes],
       errorCodes: [...latestTelemetry.latest.errorCodes],
@@ -171,6 +210,9 @@ export function _resetStreamDiagnosticTelemetryForTesting(): void {
 
 const MAX_EVENTS = 32;
 const MAX_CODES = 12;
+const MAX_CAPTURE_SOURCES = 4;
+const SILENCE_THRESHOLD = 256;
+const CLIPPING_THRESHOLD = 32_700;
 
 /** A bounded in-memory recorder; persistence remains the host's policy. */
 export class StreamDiagnosticRecorder {
@@ -179,6 +221,11 @@ export class StreamDiagnosticRecorder {
   private firstSignalAtMs: number | null = null;
   private committedSample: number | null = null;
   private lastVisibleRevisionAtMs: number | null = null;
+  private levelSampleCount = 0;
+  private levelSquaredSum = 0;
+  private levelPeak = 0;
+  private silentSampleCount = 0;
+  private clippedSampleCount = 0;
   private readonly now: () => number;
 
   constructor(sessionId = "", generation = 0, durability: DurabilityLevel = "reduced", now = monotonicNowMs) {
@@ -195,6 +242,13 @@ export class StreamDiagnosticRecorder {
       captureSampleRate: undefined,
       captureCallbackCount: 0,
       captureCallbackMaxCostRatio: null,
+      captureSources: [],
+      captureSourceCount: 0,
+      captureLevelSampleCount: 0,
+      capturePeakLevel: 0,
+      captureRmsLevel: 0,
+      captureSilentSampleRatio: 0,
+      captureClippedSampleRatio: 0,
       streamSampleRateHz: TARGET_SAMPLE_RATE,
       signalObserved: false,
       startRequestedAtMs: null,
@@ -236,6 +290,11 @@ export class StreamDiagnosticRecorder {
     this.firstSignalAtMs = null;
     this.committedSample = null;
     this.lastVisibleRevisionAtMs = null;
+    this.levelSampleCount = 0;
+    this.levelSquaredSum = 0;
+    this.levelPeak = 0;
+    this.silentSampleCount = 0;
+    this.clippedSampleCount = 0;
   }
 
   state(state: StreamTurnDiagnostic["state"], code: string = state): void {
@@ -254,6 +313,57 @@ export class StreamDiagnosticRecorder {
 
   captureRate(rate: number): void {
     if (Number.isFinite(rate) && rate > 0) this.snapshot.captureSampleRate = rate;
+  }
+
+  captureSource(settings: unknown, speechProcessingRequested = true): void {
+    const value = settings && typeof settings === "object" ? settings as Record<string, unknown> : {};
+    const reported: CaptureSourceDiagnostic["reported"] = {};
+    for (const key of ["sampleRate", "channelCount"] as const) {
+      const setting = value[key];
+      if (typeof setting === "number" && Number.isFinite(setting) && setting > 0) {
+        reported[key === "sampleRate" ? "sampleRateHz" : "channelCount"] = setting;
+      }
+    }
+    for (const key of ["echoCancellation", "noiseSuppression", "autoGainControl"] as const) {
+      const setting = value[key];
+      if (typeof setting === "boolean") reported[key] = setting;
+    }
+    const source: CaptureSourceDiagnostic = {
+      sourceIndex: this.snapshot.captureSourceCount,
+      reported,
+      ...(speechProcessingRequested ? {
+        requested: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      } : {}),
+    };
+    this.snapshot.captureSourceCount += 1;
+    this.snapshot.captureSources.push(source);
+    if (this.snapshot.captureSources.length > MAX_CAPTURE_SOURCES) this.snapshot.captureSources.shift();
+  }
+
+  /** Summarize canonical PCM without retaining or exporting any audio samples. */
+  capturePcm(samples: Int16Array, startSample: bigint, capturedAtMs: number): void {
+    if (samples.length === 0) return;
+    let firstSignalIndex = -1;
+    for (let index = 0; index < samples.length; index += 1) {
+      const value = samples[index] ?? 0;
+      const amplitude = Math.abs(value);
+      this.levelPeak = Math.max(this.levelPeak, amplitude);
+      this.levelSquaredSum += value * value;
+      if (amplitude <= SILENCE_THRESHOLD) this.silentSampleCount += 1;
+      if (amplitude >= CLIPPING_THRESHOLD) this.clippedSampleCount += 1;
+      if (firstSignalIndex < 0 && amplitude > SILENCE_THRESHOLD) firstSignalIndex = index;
+    }
+    this.levelSampleCount += samples.length;
+    this.snapshot.captureLevelSampleCount = this.levelSampleCount;
+    this.snapshot.capturePeakLevel = this.levelPeak / 32_768;
+    this.snapshot.captureRmsLevel = Math.sqrt(this.levelSquaredSum / this.levelSampleCount) / 32_768;
+    this.snapshot.captureSilentSampleRatio = this.silentSampleCount / this.levelSampleCount;
+    this.snapshot.captureClippedSampleRatio = this.clippedSampleCount / this.levelSampleCount;
+    if (firstSignalIndex >= 0) {
+      const samplesFromSignalToCallbackEnd = samples.length - firstSignalIndex - 1;
+      this.signalObserved(samplesFromSignalToCallbackEnd * 1_000 / this.snapshot.streamSampleRateHz, startSample + BigInt(firstSignalIndex), capturedAtMs);
+    }
+    this.captureObserved(capturedAtMs);
   }
 
   startRequested(atMs = this.now()): void {
@@ -423,6 +533,11 @@ export class StreamDiagnosticRecorder {
   read(): StreamTurnDiagnostic {
     return {
       ...this.snapshot,
+      captureSources: this.snapshot.captureSources.map((source) => ({
+        ...source,
+        ...(source.requested ? { requested: { ...source.requested } } : {}),
+        reported: { ...source.reported },
+      })),
       visibleUpdateGapsMs: [...this.snapshot.visibleUpdateGapsMs],
       statusCodes: [...this.snapshot.statusCodes],
       errorCodes: [...this.snapshot.errorCodes],

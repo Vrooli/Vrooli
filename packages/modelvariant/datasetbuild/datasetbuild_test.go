@@ -200,6 +200,77 @@ func TestScanCreditCardUsesLuhn(t *testing.T) {
 	}
 }
 
+func TestBuildPinsMediaFilesAndHonorsExplicitSplitField(t *testing.T) {
+	dir := t.TempDir()
+	sourceDir := filepath.Join(dir, "source")
+	if err := os.MkdirAll(sourceDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	images := []string{"red.png", "blue.png", "green.png", "heldout.png"}
+	for _, name := range images {
+		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte("image:"+name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := []string{
+		`{"id":"a","split":"train","image":"red.png","text":"same caption"}`,
+		`{"id":"b","split":"train","image":"blue.png","text":"same caption"}`,
+		`{"id":"c","split":"train","image":"green.png","text":"same caption"}`,
+		`{"id":"d","split":"heldout","image":"heldout.png","text":"same caption"}`,
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "rows.jsonl"), []byte(strings.Join(rows, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spec := testSpec(t, dir, sourceDir, filepath.Join(dir, "dataset"))
+	spec.Split = SplitSpec{Ratios: map[string]float64{"train": 0.75, "heldout": 0.25}, Field: "split"}
+	spec.PinFields = []string{"image"}
+	manifest, report, err := Build(spec, time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if err := modelvariant.ValidateDataset(manifest); err != nil {
+		t.Fatalf("manifest invalid: %v", err)
+	}
+	if report.PinnedFiles != 4 {
+		t.Fatalf("pinned files = %d, want 4", report.PinnedFiles)
+	}
+	if report.Duplicates != 0 || report.RowsWritten != 4 {
+		t.Fatalf("rows written=%d duplicates=%d; pinned media must be row identity", report.RowsWritten, report.Duplicates)
+	}
+	for name, wantRows := range map[string]int{"train": 3, "heldout": 1} {
+		split, ok := manifest.Splits[name]
+		if !ok {
+			t.Fatalf("%s split missing", name)
+		}
+		// One JSONL manifest plus the referenced images.
+		if len(split.Files) != wantRows+1 {
+			t.Fatalf("%s split has %d files, want %d", name, len(split.Files), wantRows+1)
+		}
+		for _, file := range split.Files {
+			if file.Bytes <= 0 || len(file.SHA256) != 64 {
+				t.Fatalf("%s has an incomplete pin: %+v", name, file)
+			}
+		}
+	}
+}
+
+func TestBuildRejectsMissingPinField(t *testing.T) {
+	dir := t.TempDir()
+	sourceDir := filepath.Join(dir, "source")
+	if err := os.MkdirAll(sourceDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "rows.jsonl"), []byte(`{"id":"a","split":"train","image":"missing.png"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spec := testSpec(t, dir, sourceDir, filepath.Join(dir, "dataset"))
+	spec.Split = SplitSpec{Ratios: map[string]float64{"train": 0.5, "heldout": 0.5}, Field: "split"}
+	spec.PinFields = []string{"image"}
+	if _, _, err := Build(spec, time.Now().UTC()); err == nil {
+		t.Fatal("expected a missing pinned file to fail the build")
+	}
+}
+
 func testSpec(t *testing.T, dir, sourceDir, out string) Spec {
 	t.Helper()
 	rightsBody := []byte(`{"license":"Apache-2.0","reviewed":"2026-12-04"}`)

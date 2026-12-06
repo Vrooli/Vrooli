@@ -40,7 +40,7 @@ func (p *RequestProvider) VerifyRequest(_ context.Context, req *http.Request) (i
 	if subject == "" {
 		return identity.Principal{}, identity.NewFailure(identity.FailureInvalid, identity.SourceConsumerAccessToken)
 	}
-	return identity.Principal{Kind: identity.ActorHuman, Subject: subject, Email: strings.TrimSpace(claims.Email), Verified: true, Source: identity.SourceConsumerAccessToken, Issuer: claims.Issuer}, nil
+	return identity.Principal{Kind: identity.ActorHuman, Subject: subject, ProviderSessionID: strings.TrimSpace(claims.SessionID), Email: strings.TrimSpace(claims.Email), Verified: true, Source: identity.SourceConsumerAccessToken, Issuer: claims.Issuer}, nil
 }
 
 // RequestAccessToken extracts the bearer value accepted by LPBS-backed APIs.

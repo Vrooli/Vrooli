@@ -29,19 +29,20 @@ const (
 type RecipeKind string
 
 const (
-	KindQuantize   RecipeKind = "quantize"
-	KindLoRASFT    RecipeKind = "lora_sft"
-	KindQLoRASFT   RecipeKind = "qlora_sft"
-	KindAbliterate RecipeKind = "abliterate"
-	KindMerge      RecipeKind = "merge"
-	KindExport     RecipeKind = "export"
-	KindDistill    RecipeKind = "distill"
+	KindQuantize     RecipeKind = "quantize"
+	KindLoRASFT      RecipeKind = "lora_sft"
+	KindQLoRASFT     RecipeKind = "qlora_sft"
+	KindImageLoRASFT RecipeKind = "image_lora_sft"
+	KindAbliterate   RecipeKind = "abliterate"
+	KindMerge        RecipeKind = "merge"
+	KindExport       RecipeKind = "export"
+	KindDistill      RecipeKind = "distill"
 )
 
 // Valid reports whether k is one of the closed recipe kinds.
 func (k RecipeKind) Valid() bool {
 	switch k {
-	case KindQuantize, KindLoRASFT, KindQLoRASFT, KindAbliterate, KindMerge, KindExport, KindDistill:
+	case KindQuantize, KindLoRASFT, KindQLoRASFT, KindImageLoRASFT, KindAbliterate, KindMerge, KindExport, KindDistill:
 		return true
 	default:
 		return false
@@ -235,7 +236,12 @@ type RecipeParameters struct {
 	KLWeight             float64  `json:"kl_weight,omitempty"`
 	MaxSteps             int      `json:"max_steps,omitempty"`
 	Strength             float64  `json:"strength,omitempty"`
-	Seed                 int64    `json:"seed,omitempty"`
+	// Resolution is the square training resolution for image recipes.
+	Resolution int `json:"resolution,omitempty"`
+	// Architecture names the diffusion architecture family a recipe targets
+	// (for example sd15 or sdxl). It is empty for text recipes.
+	Architecture string `json:"architecture,omitempty"`
+	Seed         int64  `json:"seed,omitempty"`
 }
 
 // Merge overlays non-zero override fields onto a base parameter set.
@@ -290,6 +296,12 @@ func (p RecipeParameters) Merge(override *RecipeParameters) RecipeParameters {
 	}
 	if override.Strength != 0 {
 		p.Strength = override.Strength
+	}
+	if override.Resolution != 0 {
+		p.Resolution = override.Resolution
+	}
+	if override.Architecture != "" {
+		p.Architecture = override.Architecture
 	}
 	if override.Seed != 0 {
 		p.Seed = override.Seed

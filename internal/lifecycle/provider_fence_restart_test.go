@@ -461,7 +461,7 @@ func TestRestartFencesProviderBeforeStopAndRetainsRunningOwnerOnDrainFailure(t *
 			got := snapshotRestartFenceEvents(service, events)
 			want := []string{"prepare"}
 			if tc.mode == "refuse" || tc.mode == "timeout" || strings.HasPrefix(tc.mode, "drain-") {
-				want = append(want, "drain")
+				want = append(want, "drain", "resume")
 			}
 			if len(got) != len(want) {
 				t.Fatalf("lifecycle events = %v, want %v and no Stop", got, want)
@@ -469,6 +469,14 @@ func TestRestartFencesProviderBeforeStopAndRetainsRunningOwnerOnDrainFailure(t *
 			for i := range want {
 				if got[i] != want[i] {
 					t.Fatalf("lifecycle events = %v, want %v and no Stop", got, want)
+				}
+			}
+			if tc.mode == "refuse" || tc.mode == "timeout" || strings.HasPrefix(tc.mode, "drain-") {
+				service.mu.Lock()
+				closed := service.closed
+				service.mu.Unlock()
+				if closed {
+					t.Fatal("failed pre-stop drain left provider admission closed")
 				}
 			}
 			store, err := runner.runtimeDeps().runtimeRegistry(context.Background(), runner.Home)

@@ -47,7 +47,7 @@ func validateManifest(manifest ResourceManifest, candidate bool) error {
 	if err := validateManifestContract(manifest); err != nil {
 		return err
 	}
-	if err := validateManifestFeatures(manifest); err != nil {
+	if err := validateManifestFeatures(manifest, candidate); err != nil {
 		return err
 	}
 	if err := validateProviderPolicy(manifest); err != nil {
@@ -142,7 +142,7 @@ func validateActivityNetwork(manifest ResourceManifest) error {
 	return nil
 }
 
-func validateManifestFeatures(manifest ResourceManifest) error {
+func validateManifestFeatures(manifest ResourceManifest, candidate bool) error {
 	if err := validateManagedServiceUpdateReadiness(manifest); err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func validateManifestFeatures(manifest ResourceManifest) error {
 	if err := validateDurableData(manifest.Driver, manifest.DurableData); err != nil {
 		return err
 	}
-	if err := validateDeployment(manifest); err != nil {
+	if err := validateDeployment(manifest, candidate); err != nil {
 		return err
 	}
 	return nil
@@ -379,7 +379,7 @@ var (
 	AllowedDeploymentArchs    = []string{"amd64", "arm64"}
 )
 
-func validateDeployment(manifest ResourceManifest) error {
+func validateDeployment(manifest ResourceManifest, candidate bool) error {
 	requirementNames, err := registeredRequirementNames()
 	if err != nil {
 		return err
@@ -394,7 +394,7 @@ func validateDeployment(manifest ResourceManifest) error {
 			return fmt.Errorf("deployment profile name must not be empty")
 		}
 		for platform, target := range map[string]*ResourceDeploymentTarget{string(hostreqspec.PlatformLinux): profile.Linux, string(hostreqspec.PlatformMacOS): profile.MacOS, string(hostreqspec.PlatformWindows): profile.Windows} {
-			validator := deploymentTargetValidator{manifest: manifest, requirementNames: requirementNames, platformSupport: platformSupport}
+			validator := deploymentTargetValidator{manifest: manifest, requirementNames: requirementNames, platformSupport: platformSupport, candidate: candidate}
 			if err := validator.validate(profileName, platform, target); err != nil {
 				return err
 			}
@@ -407,6 +407,7 @@ type deploymentTargetValidator struct {
 	manifest         ResourceManifest
 	requirementNames map[string]struct{}
 	platformSupport  map[string]string
+	candidate        bool
 }
 
 func (v deploymentTargetValidator) validate(profile, platform string, target *ResourceDeploymentTarget) error {
@@ -441,7 +442,7 @@ func (v deploymentTargetValidator) validate(profile, platform string, target *Re
 		return fmt.Errorf("deployment.profiles.%s.%s bundled mode requires cli.adapter.kind=go_module and cli.distribution.kind=prebuilt_artifact", profile, platform)
 	}
 	if target.Mode == "bundled-service" {
-		return validateBundledServiceArtifacts(v.manifest, profile, platform, target.Architectures)
+		return validateBundledServiceArtifacts(v.manifest, profile, platform, target.Architectures, v.candidate)
 	}
 	return nil
 }

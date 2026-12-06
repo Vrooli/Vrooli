@@ -296,14 +296,18 @@ func (ClipboardDirection) EnumDescriptor() ([]byte, []int) {
 	return file_device_control_v1_desktop_desktop_proto_rawDescGZIP(), []int{4}
 }
 
+// Relative motion uses x/y as bounded deltas; it never implies a button.
 type PointerAction_Kind int32
 
 const (
-	PointerAction_KIND_UNSPECIFIED PointerAction_Kind = 0
-	PointerAction_KIND_MOVE        PointerAction_Kind = 1
-	PointerAction_KIND_DOWN        PointerAction_Kind = 2
-	PointerAction_KIND_UP          PointerAction_Kind = 3
-	PointerAction_KIND_CLICK       PointerAction_Kind = 4
+	PointerAction_KIND_UNSPECIFIED   PointerAction_Kind = 0
+	PointerAction_KIND_MOVE          PointerAction_Kind = 1
+	PointerAction_KIND_DOWN          PointerAction_Kind = 2
+	PointerAction_KIND_UP            PointerAction_Kind = 3
+	PointerAction_KIND_CLICK         PointerAction_Kind = 4
+	PointerAction_KIND_RELATIVE_MOVE PointerAction_Kind = 5
+	PointerAction_KIND_RELATIVE_DOWN PointerAction_Kind = 6
+	PointerAction_KIND_RELATIVE_UP   PointerAction_Kind = 7
 )
 
 // Enum value maps for PointerAction_Kind.
@@ -314,13 +318,19 @@ var (
 		2: "KIND_DOWN",
 		3: "KIND_UP",
 		4: "KIND_CLICK",
+		5: "KIND_RELATIVE_MOVE",
+		6: "KIND_RELATIVE_DOWN",
+		7: "KIND_RELATIVE_UP",
 	}
 	PointerAction_Kind_value = map[string]int32{
-		"KIND_UNSPECIFIED": 0,
-		"KIND_MOVE":        1,
-		"KIND_DOWN":        2,
-		"KIND_UP":          3,
-		"KIND_CLICK":       4,
+		"KIND_UNSPECIFIED":   0,
+		"KIND_MOVE":          1,
+		"KIND_DOWN":          2,
+		"KIND_UP":            3,
+		"KIND_CLICK":         4,
+		"KIND_RELATIVE_MOVE": 5,
+		"KIND_RELATIVE_DOWN": 6,
+		"KIND_RELATIVE_UP":   7,
 	}
 )
 
@@ -5067,8 +5077,10 @@ type DesktopReadiness struct {
 	HttpsFramesAllowed    bool                   `protobuf:"varint,16,opt,name=https_frames_allowed,json=httpsFramesAllowed,proto3" json:"https_frames_allowed,omitempty"`
 	PreviewPrivacyAllowed bool                   `protobuf:"varint,17,opt,name=preview_privacy_allowed,json=previewPrivacyAllowed,proto3" json:"preview_privacy_allowed,omitempty"`
 	PreviewPaused         bool                   `protobuf:"varint,18,opt,name=preview_paused,json=previewPaused,proto3" json:"preview_paused,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The selected companion accepts lease-bound relative pointer actions.
+	RelativePointerAllowed bool `protobuf:"varint,19,opt,name=relative_pointer_allowed,json=relativePointerAllowed,proto3" json:"relative_pointer_allowed,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *DesktopReadiness) Reset() {
@@ -5223,6 +5235,13 @@ func (x *DesktopReadiness) GetPreviewPrivacyAllowed() bool {
 func (x *DesktopReadiness) GetPreviewPaused() bool {
 	if x != nil {
 		return x.PreviewPaused
+	}
+	return false
+}
+
+func (x *DesktopReadiness) GetRelativePointerAllowed() bool {
+	if x != nil {
+		return x.RelativePointerAllowed
 	}
 	return false
 }
@@ -6335,21 +6354,24 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\x0eexpected_epoch\x18\x02 \x01(\x04R\rexpectedEpoch\x12\x1a\n" +
 	"\btakeover\x18\x03 \x01(\bR\btakeover\"M\n" +
 	"\fOpenResponse\x12=\n" +
-	"\x05lease\x18\x01 \x01(\v2'.vrooli.device_control.v1.desktop.LeaseR\x05lease\"\x9c\x03\n" +
+	"\x05lease\x18\x01 \x01(\v2'.vrooli.device_control.v1.desktop.LeaseR\x05lease\"\xe3\x03\n" +
 	"\rPointerAction\x12H\n" +
 	"\x04kind\x18\x01 \x01(\x0e24.vrooli.device_control.v1.desktop.PointerAction.KindR\x04kind\x12\x1d\n" +
 	"\n" +
 	"display_id\x18\x02 \x01(\tR\tdisplayId\x12\f\n" +
 	"\x01x\x18\x03 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x04 \x01(\x01R\x01y\x12N\n" +
-	"\x06button\x18\x05 \x01(\x0e26.vrooli.device_control.v1.desktop.PointerAction.ButtonR\x06button\"W\n" +
+	"\x06button\x18\x05 \x01(\x0e26.vrooli.device_control.v1.desktop.PointerAction.ButtonR\x06button\"\x9d\x01\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tKIND_MOVE\x10\x01\x12\r\n" +
 	"\tKIND_DOWN\x10\x02\x12\v\n" +
 	"\aKIND_UP\x10\x03\x12\x0e\n" +
 	"\n" +
-	"KIND_CLICK\x10\x04\"]\n" +
+	"KIND_CLICK\x10\x04\x12\x16\n" +
+	"\x12KIND_RELATIVE_MOVE\x10\x05\x12\x16\n" +
+	"\x12KIND_RELATIVE_DOWN\x10\x06\x12\x14\n" +
+	"\x10KIND_RELATIVE_UP\x10\a\"]\n" +
 	"\x06Button\x12\x16\n" +
 	"\x12BUTTON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eBUTTON_PRIMARY\x10\x01\x12\x14\n" +
@@ -6692,7 +6714,7 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\x05width\x18\x03 \x01(\rR\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\rR\x06height\x12\x14\n" +
 	"\x05scale\x18\x05 \x01(\x02R\x05scale\x12\x1a\n" +
-	"\bselected\x18\x06 \x01(\bR\bselected\"\xd1\x06\n" +
+	"\bselected\x18\x06 \x01(\bR\bselected\"\x8b\a\n" +
 	"\x10DesktopReadiness\x12F\n" +
 	"\x05state\x18\x01 \x01(\x0e20.vrooli.device_control.v1.desktop.ReadinessStateR\x05state\x12\x1f\n" +
 	"\vreason_code\x18\x02 \x01(\tR\n" +
@@ -6717,7 +6739,8 @@ const file_device_control_v1_desktop_desktop_proto_rawDesc = "" +
 	"\x11geometry_revision\x18\x0f \x01(\tR\x10geometryRevision\x120\n" +
 	"\x14https_frames_allowed\x18\x10 \x01(\bR\x12httpsFramesAllowed\x126\n" +
 	"\x17preview_privacy_allowed\x18\x11 \x01(\bR\x15previewPrivacyAllowed\x12%\n" +
-	"\x0epreview_paused\x18\x12 \x01(\bR\rpreviewPaused\"e\n" +
+	"\x0epreview_paused\x18\x12 \x01(\bR\rpreviewPaused\x128\n" +
+	"\x18relative_pointer_allowed\x18\x13 \x01(\bR\x16relativePointerAllowed\"e\n" +
 	"\x13GetReadinessRequest\x12/\n" +
 	"\asurface\x18\x01 \x01(\v2\x15.common.v1.SurfaceRefR\asurface\x12\x1d\n" +
 	"\n" +

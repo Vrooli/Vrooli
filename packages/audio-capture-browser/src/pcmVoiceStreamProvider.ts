@@ -352,6 +352,16 @@ export class PcmVoiceStreamProvider {
     }
   }
 
+  private recordCaptureSource(stream: MediaStream, speechProcessingRequested = true): void {
+    let settings: MediaTrackSettings | undefined;
+    try {
+      settings = stream.getAudioTracks()[0]?.getSettings?.();
+    } catch {
+      // Some browser/device implementations do not expose effective settings.
+    }
+    this.diagnostic.captureSource(settings, speechProcessingRequested);
+  }
+
   private releaseOwnStream(reason: MicReleaseReason): void {
     this.unbindTracks();
     releaseMicLease(this.lease, reason);
@@ -415,6 +425,7 @@ export class PcmVoiceStreamProvider {
       }
       this.lease = lease;
       this.stream = lease.stream; this.bindTracks(lease.stream);
+      this.recordCaptureSource(lease.stream);
       const capture = await this.makeCapture(lease.stream);
       if (this.stopped || recoveryGeneration !== this.captureGeneration) {
         capture.stop();
@@ -475,16 +486,7 @@ export class PcmVoiceStreamProvider {
     const startSample = this.sample;
     this.sample += BigInt(samples.length);
 		this.retainPcm(samples);
-    if (capturedAtMs !== undefined) {
-      for (let index = 0; index < samples.length; index += 1) {
-        if (Math.abs(samples[index] ?? 0) > 256) {
-          const offsetMs = (samples.length - index - 1) * 1_000 / TARGET_SAMPLE_RATE;
-          this.diagnostic.signalObserved(offsetMs, startSample + BigInt(index), capturedAtMs);
-          break;
-        }
-      }
-      this.diagnostic.captureObserved(capturedAtMs);
-    }
+    if (capturedAtMs !== undefined) this.diagnostic.capturePcm(samples, startSample, capturedAtMs);
 		this.diagnostic.capturedSamples(this.sample);
 		if (this.batchSampleCount === 0) this.batchStartSample = startSample;
     let offset = 0;
@@ -1053,6 +1055,8 @@ export class PcmVoiceStreamProvider {
     }
     this.lease = lease;
     this.stream = this.lease.stream; this.bindTracks(this.stream);
+    const adoptedWakeCapture = input !== undefined && "claim" in input;
+    this.recordCaptureSource(this.stream, input === undefined || adoptedWakeCapture);
     this.tailDropArmed = false;
     this.allStartedAt = Date.now();
     // Open admission and start the capture graph while storage recovery runs.
@@ -1153,6 +1157,7 @@ export class PcmVoiceStreamProvider {
         rememberUnfinishedSession({ sessionId: this.sessionId, resumeToken: this.resumeToken });
         persistent.rebindAfterExpiry(this.sessionId, 0n);
         this.diagnostic.reset(this.sessionId, 0, "reduced");
+        if (this.stream) this.recordCaptureSource(this.stream, input === undefined || adoptedWakeCapture);
         this.diagnostic.startRequested(this.startRequestedAtMs ?? undefined);
         this.diagnostic.state("recording");
         this.diagnostic.captureStarted();

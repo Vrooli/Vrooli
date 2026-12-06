@@ -84,8 +84,12 @@ type MessageSummary struct {
 	LabelIds             []string               `protobuf:"bytes,7,rep,name=label_ids,json=labelIds,proto3" json:"label_ids,omitempty"`
 	ProviderInternalDate string                 `protobuf:"bytes,8,opt,name=provider_internal_date,json=providerInternalDate,proto3" json:"provider_internal_date,omitempty"`
 	CapturedUnixMs       int64                  `protobuf:"varint,9,opt,name=captured_unix_ms,json=capturedUnixMs,proto3" json:"captured_unix_ms,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Present only for literal search matches: snippet, header:<field>, or plain_text.
+	MatchSource string `protobuf:"bytes,10,opt,name=match_source,json=matchSource,proto3" json:"match_source,omitempty"`
+	// Zero-based MIME child indices identifying a matched plain-text part.
+	MatchPartPath []uint32 `protobuf:"varint,11,rep,packed,name=match_part_path,json=matchPartPath,proto3" json:"match_part_path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MessageSummary) Reset() {
@@ -179,6 +183,20 @@ func (x *MessageSummary) GetCapturedUnixMs() int64 {
 		return x.CapturedUnixMs
 	}
 	return 0
+}
+
+func (x *MessageSummary) GetMatchSource() string {
+	if x != nil {
+		return x.MatchSource
+	}
+	return ""
+}
+
+func (x *MessageSummary) GetMatchPartPath() []uint32 {
+	if x != nil {
+		return x.MatchPartPath
+	}
+	return nil
 }
 
 type Header struct {
@@ -334,11 +352,18 @@ func (x *MimePart) GetParts() []*MimePart {
 }
 
 type Message struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Summary       *MessageSummary        `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
-	Payload       *MimePart              `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Summary *MessageSummary        `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	Payload *MimePart              `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
+	// Bounded, lossy text derived from captured HTML. It is untrusted and must
+	// be displayed as text; it does not replace the original MIME source.
+	HtmlText string `protobuf:"bytes,3,opt,name=html_text,json=htmlText,proto3" json:"html_text,omitempty"`
+	// Bounded plain text decoded from the explicitly declared MIME charset.
+	// The flag distinguishes an empty body from an unavailable one.
+	PlainText          string `protobuf:"bytes,4,opt,name=plain_text,json=plainText,proto3" json:"plain_text,omitempty"`
+	PlainTextAvailable bool   `protobuf:"varint,5,opt,name=plain_text_available,json=plainTextAvailable,proto3" json:"plain_text_available,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -383,6 +408,27 @@ func (x *Message) GetPayload() *MimePart {
 		return x.Payload
 	}
 	return nil
+}
+
+func (x *Message) GetHtmlText() string {
+	if x != nil {
+		return x.HtmlText
+	}
+	return ""
+}
+
+func (x *Message) GetPlainText() string {
+	if x != nil {
+		return x.PlainText
+	}
+	return ""
+}
+
+func (x *Message) GetPlainTextAvailable() bool {
+	if x != nil {
+		return x.PlainTextAvailable
+	}
+	return false
 }
 
 type ListMessagesRequest struct {
@@ -761,6 +807,320 @@ func (x *GetAttachmentResponse) GetContent() []byte {
 	return nil
 }
 
+// Actions are archive, unarchive, mark_read, mark_unread, star, or unstar.
+// The independently authenticated owner must have current account access and
+// the connected provider must have modify permission.
+type OrganizeMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrganizeMessageRequest) Reset() {
+	*x = OrganizeMessageRequest{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizeMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizeMessageRequest) ProtoMessage() {}
+
+func (x *OrganizeMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizeMessageRequest.ProtoReflect.Descriptor instead.
+func (*OrganizeMessageRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *OrganizeMessageRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *OrganizeMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *OrganizeMessageRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+type OrganizeMessageResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	LabelIds  []string               `protobuf:"bytes,2,rep,name=label_ids,json=labelIds,proto3" json:"label_ids,omitempty"`
+	// Captured messages retain their previous labels until synchronization.
+	CaptureRefreshRequired bool `protobuf:"varint,3,opt,name=capture_refresh_required,json=captureRefreshRequired,proto3" json:"capture_refresh_required,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *OrganizeMessageResponse) Reset() {
+	*x = OrganizeMessageResponse{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrganizeMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrganizeMessageResponse) ProtoMessage() {}
+
+func (x *OrganizeMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrganizeMessageResponse.ProtoReflect.Descriptor instead.
+func (*OrganizeMessageResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *OrganizeMessageResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *OrganizeMessageResponse) GetLabelIds() []string {
+	if x != nil {
+		return x.LabelIds
+	}
+	return nil
+}
+
+func (x *OrganizeMessageResponse) GetCaptureRefreshRequired() bool {
+	if x != nil {
+		return x.CaptureRefreshRequired
+	}
+	return false
+}
+
+// Search ranks one capture-ordered page, not the complete mailbox. Inputs and
+// source text remain private and embedding must use local-only inference.
+type SemanticSearchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Query         string                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Cursor        *Cursor                `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SemanticSearchRequest) Reset() {
+	*x = SemanticSearchRequest{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticSearchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticSearchRequest) ProtoMessage() {}
+
+func (x *SemanticSearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticSearchRequest.ProtoReflect.Descriptor instead.
+func (*SemanticSearchRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SemanticSearchRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *SemanticSearchRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SemanticSearchRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SemanticSearchRequest) GetCursor() *Cursor {
+	if x != nil {
+		return x.Cursor
+	}
+	return nil
+}
+
+type SemanticHit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *MessageSummary        `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	Score         float64                `protobuf:"fixed64,2,opt,name=score,proto3" json:"score,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SemanticHit) Reset() {
+	*x = SemanticHit{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticHit) ProtoMessage() {}
+
+func (x *SemanticHit) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticHit.ProtoReflect.Descriptor instead.
+func (*SemanticHit) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SemanticHit) GetMessage() *MessageSummary {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *SemanticHit) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+type SemanticSearchResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Hits            []*SemanticHit         `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
+	Next            *Cursor                `protobuf:"bytes,2,opt,name=next,proto3" json:"next,omitempty"`
+	RankScope       string                 `protobuf:"bytes,3,opt,name=rank_scope,json=rankScope,proto3" json:"rank_scope,omitempty"`
+	CaptureCoverage string                 `protobuf:"bytes,4,opt,name=capture_coverage,json=captureCoverage,proto3" json:"capture_coverage,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SemanticSearchResponse) Reset() {
+	*x = SemanticSearchResponse{}
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticSearchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticSearchResponse) ProtoMessage() {}
+
+func (x *SemanticSearchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_mail_v1_messages_messages_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticSearchResponse.ProtoReflect.Descriptor instead.
+func (*SemanticSearchResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SemanticSearchResponse) GetHits() []*SemanticHit {
+	if x != nil {
+		return x.Hits
+	}
+	return nil
+}
+
+func (x *SemanticSearchResponse) GetNext() *Cursor {
+	if x != nil {
+		return x.Next
+	}
+	return nil
+}
+
+func (x *SemanticSearchResponse) GetRankScope() string {
+	if x != nil {
+		return x.RankScope
+	}
+	return ""
+}
+
+func (x *SemanticSearchResponse) GetCaptureCoverage() string {
+	if x != nil {
+		return x.CaptureCoverage
+	}
+	return ""
+}
+
 var File_vrooli_mail_v1_messages_messages_proto protoreflect.FileDescriptor
 
 const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
@@ -769,7 +1129,7 @@ const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
 	"\x06Cursor\x12(\n" +
 	"\x10captured_unix_ms\x18\x01 \x01(\x03R\x0ecapturedUnixMs\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x02 \x01(\tR\tmessageId\"\xb4\x02\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\"\xff\x02\n" +
 	"\x0eMessageSummary\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1d\n" +
@@ -781,7 +1141,10 @@ const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
 	"\asnippet\x18\x06 \x01(\tR\asnippet\x12\x1b\n" +
 	"\tlabel_ids\x18\a \x03(\tR\blabelIds\x124\n" +
 	"\x16provider_internal_date\x18\b \x01(\tR\x14providerInternalDate\x12(\n" +
-	"\x10captured_unix_ms\x18\t \x01(\x03R\x0ecapturedUnixMs\"2\n" +
+	"\x10captured_unix_ms\x18\t \x01(\x03R\x0ecapturedUnixMs\x12!\n" +
+	"\fmatch_source\x18\n" +
+	" \x01(\tR\vmatchSource\x12&\n" +
+	"\x0fmatch_part_path\x18\v \x03(\rR\rmatchPartPath\"2\n" +
 	"\x06Header\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"\xc9\x02\n" +
@@ -794,10 +1157,14 @@ const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
 	"\rattachment_id\x18\x06 \x01(\tR\fattachmentId\x12\x1d\n" +
 	"\n" +
 	"size_bytes\x18\a \x01(\x03R\tsizeBytes\x12>\n" +
-	"\x05parts\x18\b \x03(\v2(.vrooli.vrooli_mail.v1.messages.MimePartR\x05parts\"\x97\x01\n" +
+	"\x05parts\x18\b \x03(\v2(.vrooli.vrooli_mail.v1.messages.MimePartR\x05parts\"\x85\x02\n" +
 	"\aMessage\x12H\n" +
 	"\asummary\x18\x01 \x01(\v2..vrooli.vrooli_mail.v1.messages.MessageSummaryR\asummary\x12B\n" +
-	"\apayload\x18\x02 \x01(\v2(.vrooli.vrooli_mail.v1.messages.MimePartR\apayload\"\x8c\x02\n" +
+	"\apayload\x18\x02 \x01(\v2(.vrooli.vrooli_mail.v1.messages.MimePartR\apayload\x12\x1b\n" +
+	"\thtml_text\x18\x03 \x01(\tR\bhtmlText\x12\x1d\n" +
+	"\n" +
+	"plain_text\x18\x04 \x01(\tR\tplainText\x120\n" +
+	"\x14plain_text_available\x18\x05 \x01(\bR\x12plainTextAvailable\"\x8c\x02\n" +
 	"\x13ListMessagesRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x14\n" +
@@ -828,12 +1195,40 @@ const file_vrooli_mail_v1_messages_messages_proto_rawDesc = "" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x02 \x01(\tR\tmediaType\x12\x18\n" +
-	"\acontent\x18\x03 \x01(\fR\acontent2\xff\x02\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\"n\n" +
+	"\x16OrganizeMessageRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\"\x8f\x01\n" +
+	"\x17OrganizeMessageResponse\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1b\n" +
+	"\tlabel_ids\x18\x02 \x03(\tR\blabelIds\x128\n" +
+	"\x18capture_refresh_required\x18\x03 \x01(\bR\x16captureRefreshRequired\"\xa2\x01\n" +
+	"\x15SemanticSearchRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12>\n" +
+	"\x06cursor\x18\x04 \x01(\v2&.vrooli.vrooli_mail.v1.messages.CursorR\x06cursor\"m\n" +
+	"\vSemanticHit\x12H\n" +
+	"\amessage\x18\x01 \x01(\v2..vrooli.vrooli_mail.v1.messages.MessageSummaryR\amessage\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x01R\x05score\"\xdf\x01\n" +
+	"\x16SemanticSearchResponse\x12?\n" +
+	"\x04hits\x18\x01 \x03(\v2+.vrooli.vrooli_mail.v1.messages.SemanticHitR\x04hits\x12:\n" +
+	"\x04next\x18\x02 \x01(\v2&.vrooli.vrooli_mail.v1.messages.CursorR\x04next\x12\x1d\n" +
+	"\n" +
+	"rank_scope\x18\x03 \x01(\tR\trankScope\x12)\n" +
+	"\x10capture_coverage\x18\x04 \x01(\tR\x0fcaptureCoverage2\x85\x05\n" +
 	"\x0fMessagesService\x12y\n" +
 	"\fListMessages\x123.vrooli.vrooli_mail.v1.messages.ListMessagesRequest\x1a4.vrooli.vrooli_mail.v1.messages.ListMessagesResponse\x12s\n" +
 	"\n" +
 	"GetMessage\x121.vrooli.vrooli_mail.v1.messages.GetMessageRequest\x1a2.vrooli.vrooli_mail.v1.messages.GetMessageResponse\x12|\n" +
-	"\rGetAttachment\x124.vrooli.vrooli_mail.v1.messages.GetAttachmentRequest\x1a5.vrooli.vrooli_mail.v1.messages.GetAttachmentResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/messages;messages_v1b\x06proto3"
+	"\rGetAttachment\x124.vrooli.vrooli_mail.v1.messages.GetAttachmentRequest\x1a5.vrooli.vrooli_mail.v1.messages.GetAttachmentResponse\x12\x82\x01\n" +
+	"\x0fOrganizeMessage\x126.vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest\x1a7.vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse\x12\x7f\n" +
+	"\x0eSemanticSearch\x125.vrooli.vrooli_mail.v1.messages.SemanticSearchRequest\x1a6.vrooli.vrooli_mail.v1.messages.SemanticSearchResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/messages;messages_v1b\x06proto3"
 
 var (
 	file_vrooli_mail_v1_messages_messages_proto_rawDescOnce sync.Once
@@ -847,19 +1242,24 @@ func file_vrooli_mail_v1_messages_messages_proto_rawDescGZIP() []byte {
 	return file_vrooli_mail_v1_messages_messages_proto_rawDescData
 }
 
-var file_vrooli_mail_v1_messages_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_vrooli_mail_v1_messages_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_vrooli_mail_v1_messages_messages_proto_goTypes = []any{
-	(*Cursor)(nil),                // 0: vrooli.vrooli_mail.v1.messages.Cursor
-	(*MessageSummary)(nil),        // 1: vrooli.vrooli_mail.v1.messages.MessageSummary
-	(*Header)(nil),                // 2: vrooli.vrooli_mail.v1.messages.Header
-	(*MimePart)(nil),              // 3: vrooli.vrooli_mail.v1.messages.MimePart
-	(*Message)(nil),               // 4: vrooli.vrooli_mail.v1.messages.Message
-	(*ListMessagesRequest)(nil),   // 5: vrooli.vrooli_mail.v1.messages.ListMessagesRequest
-	(*ListMessagesResponse)(nil),  // 6: vrooli.vrooli_mail.v1.messages.ListMessagesResponse
-	(*GetMessageRequest)(nil),     // 7: vrooli.vrooli_mail.v1.messages.GetMessageRequest
-	(*GetMessageResponse)(nil),    // 8: vrooli.vrooli_mail.v1.messages.GetMessageResponse
-	(*GetAttachmentRequest)(nil),  // 9: vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
-	(*GetAttachmentResponse)(nil), // 10: vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
+	(*Cursor)(nil),                  // 0: vrooli.vrooli_mail.v1.messages.Cursor
+	(*MessageSummary)(nil),          // 1: vrooli.vrooli_mail.v1.messages.MessageSummary
+	(*Header)(nil),                  // 2: vrooli.vrooli_mail.v1.messages.Header
+	(*MimePart)(nil),                // 3: vrooli.vrooli_mail.v1.messages.MimePart
+	(*Message)(nil),                 // 4: vrooli.vrooli_mail.v1.messages.Message
+	(*ListMessagesRequest)(nil),     // 5: vrooli.vrooli_mail.v1.messages.ListMessagesRequest
+	(*ListMessagesResponse)(nil),    // 6: vrooli.vrooli_mail.v1.messages.ListMessagesResponse
+	(*GetMessageRequest)(nil),       // 7: vrooli.vrooli_mail.v1.messages.GetMessageRequest
+	(*GetMessageResponse)(nil),      // 8: vrooli.vrooli_mail.v1.messages.GetMessageResponse
+	(*GetAttachmentRequest)(nil),    // 9: vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
+	(*GetAttachmentResponse)(nil),   // 10: vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
+	(*OrganizeMessageRequest)(nil),  // 11: vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
+	(*OrganizeMessageResponse)(nil), // 12: vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
+	(*SemanticSearchRequest)(nil),   // 13: vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
+	(*SemanticHit)(nil),             // 14: vrooli.vrooli_mail.v1.messages.SemanticHit
+	(*SemanticSearchResponse)(nil),  // 15: vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
 }
 var file_vrooli_mail_v1_messages_messages_proto_depIdxs = []int32{
 	2,  // 0: vrooli.vrooli_mail.v1.messages.MimePart.headers:type_name -> vrooli.vrooli_mail.v1.messages.Header
@@ -870,17 +1270,25 @@ var file_vrooli_mail_v1_messages_messages_proto_depIdxs = []int32{
 	1,  // 5: vrooli.vrooli_mail.v1.messages.ListMessagesResponse.messages:type_name -> vrooli.vrooli_mail.v1.messages.MessageSummary
 	0,  // 6: vrooli.vrooli_mail.v1.messages.ListMessagesResponse.next:type_name -> vrooli.vrooli_mail.v1.messages.Cursor
 	4,  // 7: vrooli.vrooli_mail.v1.messages.GetMessageResponse.message:type_name -> vrooli.vrooli_mail.v1.messages.Message
-	5,  // 8: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:input_type -> vrooli.vrooli_mail.v1.messages.ListMessagesRequest
-	7,  // 9: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:input_type -> vrooli.vrooli_mail.v1.messages.GetMessageRequest
-	9,  // 10: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:input_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
-	6,  // 11: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:output_type -> vrooli.vrooli_mail.v1.messages.ListMessagesResponse
-	8,  // 12: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:output_type -> vrooli.vrooli_mail.v1.messages.GetMessageResponse
-	10, // 13: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:output_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	0,  // 8: vrooli.vrooli_mail.v1.messages.SemanticSearchRequest.cursor:type_name -> vrooli.vrooli_mail.v1.messages.Cursor
+	1,  // 9: vrooli.vrooli_mail.v1.messages.SemanticHit.message:type_name -> vrooli.vrooli_mail.v1.messages.MessageSummary
+	14, // 10: vrooli.vrooli_mail.v1.messages.SemanticSearchResponse.hits:type_name -> vrooli.vrooli_mail.v1.messages.SemanticHit
+	0,  // 11: vrooli.vrooli_mail.v1.messages.SemanticSearchResponse.next:type_name -> vrooli.vrooli_mail.v1.messages.Cursor
+	5,  // 12: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:input_type -> vrooli.vrooli_mail.v1.messages.ListMessagesRequest
+	7,  // 13: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:input_type -> vrooli.vrooli_mail.v1.messages.GetMessageRequest
+	9,  // 14: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:input_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentRequest
+	11, // 15: vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage:input_type -> vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
+	13, // 16: vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch:input_type -> vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
+	6,  // 17: vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages:output_type -> vrooli.vrooli_mail.v1.messages.ListMessagesResponse
+	8,  // 18: vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage:output_type -> vrooli.vrooli_mail.v1.messages.GetMessageResponse
+	10, // 19: vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment:output_type -> vrooli.vrooli_mail.v1.messages.GetAttachmentResponse
+	12, // 20: vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage:output_type -> vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
+	15, // 21: vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch:output_type -> vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
+	17, // [17:22] is the sub-list for method output_type
+	12, // [12:17] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_mail_v1_messages_messages_proto_init() }
@@ -894,7 +1302,7 @@ func file_vrooli_mail_v1_messages_messages_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_mail_v1_messages_messages_proto_rawDesc), len(file_vrooli_mail_v1_messages_messages_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

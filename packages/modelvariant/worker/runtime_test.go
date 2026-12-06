@@ -46,6 +46,13 @@ func TestRuntimeBundleDigestIsStableAndSensitive(t *testing.T) {
 	if first.SHA256 == "" || first.SHA256 != second.SHA256 {
 		t.Fatalf("digest is not stable: %q vs %q", first.SHA256, second.SHA256)
 	}
+	later, err := BuildRuntimeBundle(base, at.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later.SHA256 != first.SHA256 {
+		t.Fatalf("creation time changed the semantic digest: %q vs %q", later.SHA256, first.SHA256)
+	}
 	changed := base
 	changed.Packages = append([]RuntimePackage(nil), base.Packages...)
 	changed.Packages[0].Version = "2.4.0"
@@ -56,11 +63,33 @@ func TestRuntimeBundleDigestIsStableAndSensitive(t *testing.T) {
 	if third.SHA256 == first.SHA256 {
 		t.Fatal("package change did not change the digest")
 	}
+	equivalent := base
+	equivalent.CreatedAt = at.Add(48 * time.Hour)
+	equivalent.Notes = []string{"cataloged from another host"}
+	equivalent.Packages = []RuntimePackage{{Name: "torch", Version: "2.4.1"}}
+	equivalent.Archive = &modelvariant.FilePin{Path: "/different/host/runtime.tar.gz", SHA256: strings.Repeat("b", 64), Bytes: 99}
+	withArchive := base
+	withArchive.Archive = equivalent.Archive
+	withArchive.Packages = equivalent.Packages
+	firstArchive, err := BuildRuntimeBundle(withArchive, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withArchive.Archive = &modelvariant.FilePin{Path: "/other/path/runtime.tar.gz", SHA256: strings.Repeat("b", 64), Bytes: 99}
+	withArchive.Notes = []string{"different note"}
+	withArchive.CreatedAt = at.Add(72 * time.Hour)
+	secondArchive, err := BuildRuntimeBundle(withArchive, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstArchive.SHA256 != secondArchive.SHA256 {
+		t.Fatalf("local path/notes/time changed the semantic digest: %q vs %q", firstArchive.SHA256, secondArchive.SHA256)
+	}
 }
 
 func TestMaterializeRuntimeFetchesExtractsAndProbes(t *testing.T) {
 	archive := runtimeArchive(t, map[string]runtimeEntry{
-		"bin/python3": {Body: "#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then echo 3.11.8; else echo \"Python 3.11.8\"; fi\n", Mode: 0o755},
+		"bin/python3":  {Body: "#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then\n  case \"$2\" in\n    *importlib.metadata*) echo '{\"torch\":\"2.4.1\",\"peft\":\"0.12.0\"}' ;;\n    *) echo 3.11.8 ;;\n  esac\n  exit 0\nfi\necho \"Python 3.11.8\"\n", Mode: 0o755},
 		"lib/keep.txt": {Body: "keep\n", Mode: 0o644},
 	})
 	bundle, err := BuildRuntimeBundle(RuntimeBundle{

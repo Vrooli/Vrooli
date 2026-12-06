@@ -20,6 +20,19 @@ func agentWithoutGrant(scopes ...string) context.Context {
 	})
 }
 
+func TestMailInteractivePoliciesRequireExactAccount(t *testing.T) {
+	for _, policy := range []string{"mail-reading", "mail-drafting", "mail-organizing", "mail-approved-sending"} {
+		if err := ValidateInteractiveTarget(policy, "vrooli-mail:account/account-1"); err != nil {
+			t.Fatalf("%s: %v", policy, err)
+		}
+		for _, target := range []string{"vrooli-mail:*", "vrooli-mail:account/*", "vrooli-mail:account/a/b", "vrooli-mail:account/", "other:account/a"} {
+			if err := ValidateInteractiveTarget(policy, target); err == nil {
+				t.Errorf("%s accepted %s", policy, target)
+			}
+		}
+	}
+}
+
 // A refused agent has to be told the exact request that lets the operator
 // approve this one action, without losing errors.Is compatibility.
 func TestRequireOperationRefusalCarriesTheExactRequest(t *testing.T) {
@@ -31,6 +44,10 @@ func TestRequireOperationRefusalCarriesTheExactRequest(t *testing.T) {
 		{"team archive", "prompt-manager:write", "team.manage", "prompt-manager:team/desktop-packaging-delivery", "team-management"},
 		{"narrowest policy wins", "agent-manager:write", "agent.investigate", "agent-manager:run/abc", "agent-investigation"},
 		{"swarm", "swarm-manager:write", "swarm.bookkeeping", "swarm-manager:backlog/execute/x", "swarm-bookkeeping"},
+		{"mail read", "vrooli-mail:read", "mail.message.read", "vrooli-mail:account/account1", "mail-reading"},
+		{"mail draft", "vrooli-mail:write", "mail.draft.write", "vrooli-mail:account/account1", "mail-drafting"},
+		{"mail organize", "vrooli-mail:write", "mail.message.organize", "vrooli-mail:account/account1", "mail-organizing"},
+		{"mail approved send", "vrooli-mail:write", "mail.send.approved", "vrooli-mail:account/account1", "mail-approved-sending"},
 		{"research launch", "research-desk:write", "research.launch", "research-desk:commission/new", "research-management"},
 		{"research control", "research-desk:write", "research.control", "research-desk:commission/old", "research-management"},
 		{"research wind-down", "research-desk:write", "research.wind_down", "research-desk:commission/old", "research-wind-down"},
@@ -254,7 +271,7 @@ func TestAuthorizationDocPolicyTableMatchesCatalogue(t *testing.T) {
 		t.Fatal("the reviewed-policy table is missing from AUTHORIZATION.md")
 	}
 	token := regexp.MustCompile("`([a-z-]+)`")
-	operation := regexp.MustCompile("`([a-z][a-z_-]*\\.[a-z][a-z_-]*)`")
+	operation := regexp.MustCompile("`([a-z][a-z_-]*(?:\\.[a-z][a-z_-]*)+)`")
 	documented := map[string][]string{}
 	for _, line := range lines[start+2:] {
 		if !strings.HasPrefix(line, "|") {

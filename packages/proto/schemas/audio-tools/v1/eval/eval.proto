@@ -103,6 +103,23 @@ message StrategyReport {
   double word_diarization_error_rate = 33;
   int32 diarization_reference_words = 34;
   int32 diarization_errors = 35;
+  ProductionEgressSummary production_egress = 36;
+  // Hash of the resolved egress stages, thresholds, engine, and policy
+  // semantics revision used by this row.
+  string policy_definition_fingerprint = 37;
+}
+
+message ProductionEgressSummary {
+  double wer = 1;
+  int32 substitutions = 2;
+  int32 insertions = 3;
+  int32 deletions = 4;
+  int32 ref_words = 5;
+  int32 candidate_count = 6;
+  int32 emitted_count = 7;
+  int32 dropped_count = 8;
+  int32 rejected_count = 9;
+  repeated string stages = 10;
 }
 
 message ClipReport {
@@ -141,6 +158,26 @@ message ClipReport {
   TimingReferenceProvenance timestamp_reference = 29;
   WordDiarizationScore word_diarization = 30;
   string word_diarization_skip_reason = 31;
+  // Separate production-policy output. hypothesis/wer above remain the raw
+  // recognizer candidate so policy filtering never rewrites ASR quality.
+  ProductionEgressResult production_egress = 32;
+}
+
+message ProductionEgressResult {
+  string hypothesis = 1;
+  double wer = 2;
+  int32 substitutions = 3;
+  int32 insertions = 4;
+  int32 deletions = 5;
+  int32 ref_words = 6;
+  int32 hyp_words = 7;
+  bool filtered = 8;
+  repeated string filter_reasons = 9;
+  repeated string stages = 10;
+  int32 candidate_count = 11;
+  int32 emitted_count = 12;
+  int32 dropped_count = 13;
+  int32 rejected_count = 14;
 }
 
 // WordDiarizationScore is clip-level WDER over reviewed speaker-attributed

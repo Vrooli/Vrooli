@@ -8,6 +8,11 @@ import (
 	"time"
 )
 
+// ErrNoWorkerCapacity means every matching worker has filled its declared
+// slots. It is retryable: the caller should wait for a running job to release
+// its assignment rather than dispatch to a worker with no capacity.
+var ErrNoWorkerCapacity = errors.New("no matching worker has a free slot")
+
 // Requirements selects a worker for one job. Every field is a hard filter; an
 // empty field does not constrain. Capability matching is deliberately simple
 // and inspectable rather than a scoring model.
@@ -75,11 +80,20 @@ func Choose(root string, requirements Requirements, now time.Time) (Worker, erro
 	}
 	candidates := make([]Worker, 0, len(workers))
 	for _, candidate := range workers {
-		if requirements.Matches(candidate, now) {
-			candidates = append(candidates, candidate)
+		if !requirements.Matches(candidate, now) {
+			continue
 		}
+		if load[candidate.ID] >= candidate.SlotsOrDefault() {
+			continue
+		}
+		candidates = append(candidates, candidate)
 	}
 	if len(candidates) == 0 {
+		for _, candidate := range workers {
+			if requirements.Matches(candidate, now) {
+				return Worker{}, fmt.Errorf("%w: every matching worker is at capacity", ErrNoWorkerCapacity)
+			}
+		}
 		return Worker{}, errors.New("no ready worker matches the requested capabilities")
 	}
 	sort.Slice(candidates, func(i, j int) bool {

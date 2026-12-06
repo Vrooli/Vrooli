@@ -98,6 +98,13 @@ func FailureFromError(err error) (Failure, bool) {
 type Principal struct {
 	Kind    ActorKind
 	Subject string
+	// ProviderSubject preserves the exact verified subject from Source when
+	// an operator-owned OwnerBinding maps it to a relying-party subject.
+	ProviderSubject string
+	// ProviderSessionID preserves the verified provider session handle when
+	// the provider supplies one. It is opaque and only valid for provider-owned
+	// revocation checks.
+	ProviderSessionID string
 	// CanonicalSubject is set only when relying-party policy explicitly links
 	// the verified provider subject to a local account. The explicit marker
 	// lets callers partition unlinked provider subjects from bound accounts.

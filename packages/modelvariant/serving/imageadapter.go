@@ -185,6 +185,26 @@ func singleAdapterFile(artifact modelvariant.ArtifactPin) (modelvariant.FilePin,
 	if len(candidates) == 0 && len(artifact.Files) == 1 && strings.EqualFold(artifact.Format, "safetensors") {
 		candidates = append(candidates, artifact.Files[0])
 	}
+	if len(candidates) > 1 {
+		// A training job retains the PEFT copy, checkpoints, and the training
+		// receipt. The diffusers-format weight is the import candidate; select
+		// it by its canonical name rather than by directory order.
+		preferred := make([]modelvariant.FilePin, 0, 2)
+		for _, candidate := range candidates {
+			switch filepath.Base(candidate.Path) {
+			case "pytorch_lora_weights.safetensors":
+				preferred = append(preferred, candidate)
+			}
+		}
+		if len(preferred) != 1 {
+			names := make([]string, 0, len(candidates))
+			for _, candidate := range candidates {
+				names = append(names, candidate.Path)
+			}
+			return modelvariant.FilePin{}, fmt.Errorf("image adapter handoff is ambiguous; expected one pytorch_lora_weights.safetensors among %s", strings.Join(names, ", "))
+		}
+		candidates = preferred
+	}
 	if len(candidates) != 1 {
 		return modelvariant.FilePin{}, errors.New("image adapter handoff requires exactly one safetensors artifact file")
 	}

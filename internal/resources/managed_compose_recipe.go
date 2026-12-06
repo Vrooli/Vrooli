@@ -128,6 +128,109 @@ func copyManagedComposeSource(source, destination string) error {
 	return output.Close()
 }
 
+func copyManagedComposeSourceBounded(source, destination string, maxBytes int64) error {
+	return copyManagedComposeSourceBoundedContext(context.Background(), filepath.Dir(source), filepath.Base(source), destination, maxBytes)
+}
+
+func copyManagedComposeSourceBoundedContext(ctx context.Context, resourceRoot, sourceRel, destination string, maxBytes int64) error {
+	if maxBytes <= 0 {
+		return fmt.Errorf("local compose source requires a positive byte ceiling")
+	}
+	// Resolve the trusted resource root once, then reject links in every path
+	// component below it. Ancestors outside this boundary may use platform links.
+	rootAbs, err := filepath.Abs(resourceRoot)
+	if err != nil {
+		return err
+	}
+	root, err := filepath.EvalSymlinks(rootAbs)
+	if err != nil {
+		return err
+	}
+	abs, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(sourceRel)))
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return fmt.Errorf("local compose source escapes resource root")
+	}
+	current := root
+	for _, component := range strings.Split(rel, string(filepath.Separator)) {
+		if component == "" {
+			continue
+		}
+		current = filepath.Join(current, component)
+		info, statErr := os.Lstat(current)
+		if statErr != nil {
+			return statErr
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("local compose source path contains symlink %q", current)
+		}
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("local compose source must be a regular file")
+	}
+	if info.Size() > maxBytes {
+		return fmt.Errorf("local compose source size %d exceeds declared ceiling %d", info.Size(), maxBytes)
+	}
+	input, err := os.Open(abs)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	opened, err := input.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
+		return fmt.Errorf("local compose source changed while opening")
+	}
+	if err := os.MkdirAll(filepath.Dir(destination), tuning.PermDir); err != nil {
+		return err
+	}
+	output, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, tuning.PermFile)
+	if err != nil {
+		return err
+	}
+	complete := false
+	defer func() {
+		_ = output.Close()
+		if !complete {
+			_ = os.Remove(destination)
+		}
+	}()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	written, err := io.Copy(output, io.LimitReader(&managedUpdateContextReader{ctx: ctx, reader: input}, maxBytes))
+	if err != nil {
+		return err
+	}
+	if written == maxBytes {
+		var probe [1]byte
+		n, readErr := (&managedUpdateContextReader{ctx: ctx, reader: input}).Read(probe[:])
+		if n > 0 {
+			return fmt.Errorf("local compose source exceeded declared byte ceiling %d", maxBytes)
+		}
+		if readErr != nil && readErr != io.EOF {
+			return readErr
+		}
+	}
+	if err := output.Sync(); err != nil {
+		return err
+	}
+	if err := output.Close(); err != nil {
+		return err
+	}
+	complete = true
+	return nil
+}
+
 func flattenManagedComposePrefix(root, prefix string) error {
 	prefixPath := filepath.Join(root, filepath.FromSlash(prefix))
 	info, err := os.Stat(prefixPath)
@@ -168,6 +271,17 @@ func composeManagedServiceStep(ctx context.Context, step binaryfetch.ComposeStep
 			}
 		}
 	case "python-wheels":
+		if len(step.Wheels) > 0 {
+			lockfile := filepath.Join(resourceRoot, filepath.FromSlash(step.Lockfile))
+			lock, err := os.ReadFile(lockfile)
+			if err != nil {
+				return fmt.Errorf("read wheel catalog lock: %w", err)
+			}
+			if err := validateWheelCatalogLock(string(lock), step.Wheels); err != nil {
+				return err
+			}
+			return composeManagedWheelCatalog(ctx, step, dest)
+		}
 		lockfile := filepath.Join(resourceRoot, filepath.FromSlash(step.Lockfile))
 		if err := os.MkdirAll(dest, tuning.PermDir); err != nil {
 			return err
@@ -197,7 +311,13 @@ func composeManagedServiceStep(ctx context.Context, step binaryfetch.ComposeStep
 		return FinalizePythonWheels(step, dest)
 	case "local":
 		source := filepath.Join(resourceRoot, filepath.FromSlash(step.Source))
-		if err := copyManagedComposeSource(source, dest); err != nil {
+		copy := copyManagedComposeSource
+		if step.MaxExpandedBytes > 0 {
+			copy = func(_, dst string) error {
+				return copyManagedComposeSourceBoundedContext(ctx, resourceRoot, step.Source, dst, step.MaxExpandedBytes)
+			}
+		}
+		if err := copy(source, dest); err != nil {
 			return fmt.Errorf("copy local compose source %q: %w", step.Source, err)
 		}
 	default:

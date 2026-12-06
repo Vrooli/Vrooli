@@ -109,3 +109,46 @@ func TestEstimateCapacityRejectsUnknownKind(t *testing.T) {
 		t.Fatal("unknown recipe kind was accepted")
 	}
 }
+
+func TestEstimateCapacityModelsImageLoRAResolution(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	input := testBuildInput(t, KindImageLoRASFT, now)
+	input.RecipeID = "image-lora-sft"
+	input.Catalog = imageCatalog()
+	input.Base.Files[0].Bytes = 4 << 30
+	input.Capacity = Capacity{RAMPeakBytes: 1, VRAMPeakBytes: 1, CPUMilli: 1, DiskPaths: input.Capacity.DiskPaths}
+	basePlan, err := BuildPlan(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	basePlan.Recipe.Requirements = RecipeRequirements{}
+	base, err := EstimateCapacity(basePlan)
+	if err != nil {
+		t.Fatalf("EstimateCapacity image: %v", err)
+	}
+	if !base.GPURequired || base.VRAMPeakBytes <= (2<<30) {
+		t.Fatalf("image estimate is not conservative: %+v", base)
+	}
+	names := map[string]bool{}
+	for _, component := range base.Breakdown {
+		names[component.Name] = true
+	}
+	if !names["diffusion base (fp16)"] || !names["diffusion activations"] {
+		t.Fatalf("image breakdown is missing its dominant terms: %+v", base.Breakdown)
+	}
+
+	high := input
+	high.Overrides = &RecipeParameters{Resolution: 768}
+	highPlan, err := BuildPlan(high)
+	if err != nil {
+		t.Fatal(err)
+	}
+	highPlan.Recipe.Requirements = RecipeRequirements{}
+	larger, err := EstimateCapacity(highPlan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if larger.VRAMPeakBytes <= base.VRAMPeakBytes {
+		t.Fatalf("a larger resolution must increase VRAM: %d vs %d", larger.VRAMPeakBytes, base.VRAMPeakBytes)
+	}
+}

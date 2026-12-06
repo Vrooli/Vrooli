@@ -22,6 +22,30 @@ class Account(_message.Message):
     address: str
     def __init__(self, id: _Optional[str] = ..., provider: _Optional[str] = ..., provider_account_id: _Optional[str] = ..., binding_id: _Optional[str] = ..., display_name: _Optional[str] = ..., address: _Optional[str] = ...) -> None: ...
 
+class AccessSettings(_message.Message):
+    __slots__ = ("revision", "allow_owner_agents_read", "allow_owner_agents_draft")
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_READ_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_DRAFT_FIELD_NUMBER: _ClassVar[int]
+    revision: int
+    allow_owner_agents_read: bool
+    allow_owner_agents_draft: bool
+    def __init__(self, revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ...) -> None: ...
+
+class GetAccessSettingsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class UpdateAccessSettingsRequest(_message.Message):
+    __slots__ = ("expected_revision", "allow_owner_agents_read", "allow_owner_agents_draft")
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_READ_FIELD_NUMBER: _ClassVar[int]
+    ALLOW_OWNER_AGENTS_DRAFT_FIELD_NUMBER: _ClassVar[int]
+    expected_revision: int
+    allow_owner_agents_read: bool
+    allow_owner_agents_draft: bool
+    def __init__(self, expected_revision: _Optional[int] = ..., allow_owner_agents_read: _Optional[bool] = ..., allow_owner_agents_draft: _Optional[bool] = ...) -> None: ...
+
 class ListAccountsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
@@ -185,81 +209,47 @@ class SyncResponse(_message.Message):
     def __init__(self, phase: _Optional[str] = ..., captured_count: _Optional[int] = ..., updated_unix_ms: _Optional[int] = ..., reconciling_full_scan: _Optional[bool] = ...) -> None: ...
 
 class GrantSendRequest(_message.Message):
-    __slots__ = ("account_id", "confirmed_address", "agent_run_id", "expires_at_unix")
+    __slots__ = ("account_id", "confirmed_address", "expires_at_unix")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
     CONFIRMED_ADDRESS_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
     account_id: str
     confirmed_address: str
-    agent_run_id: str
     expires_at_unix: int
-    def __init__(self, account_id: _Optional[str] = ..., confirmed_address: _Optional[str] = ..., agent_run_id: _Optional[str] = ..., expires_at_unix: _Optional[int] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., confirmed_address: _Optional[str] = ..., expires_at_unix: _Optional[int] = ...) -> None: ...
 
 class GrantSendResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class RevokeSendRequest(_message.Message):
-    __slots__ = ("account_id", "agent_run_id")
+    __slots__ = ("account_id",)
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     account_id: str
-    agent_run_id: str
-    def __init__(self, account_id: _Optional[str] = ..., agent_run_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ...) -> None: ...
 
 class RevokeSendResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class GrantDraftRequest(_message.Message):
-    __slots__ = ("account_id", "agent_run_id", "expires_at_unix")
+    __slots__ = ("account_id", "expires_at_unix")
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
     account_id: str
-    agent_run_id: str
     expires_at_unix: int
-    def __init__(self, account_id: _Optional[str] = ..., agent_run_id: _Optional[str] = ..., expires_at_unix: _Optional[int] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ..., expires_at_unix: _Optional[int] = ...) -> None: ...
 
 class GrantDraftResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
 
 class RevokeDraftRequest(_message.Message):
-    __slots__ = ("account_id", "agent_run_id")
+    __slots__ = ("account_id",)
     ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     account_id: str
-    agent_run_id: str
-    def __init__(self, account_id: _Optional[str] = ..., agent_run_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, account_id: _Optional[str] = ...) -> None: ...
 
 class RevokeDraftResponse(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
-class GrantAgentReadRequest(_message.Message):
-    __slots__ = ("account_id", "agent_run_id", "expires_at_unix")
-    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
-    EXPIRES_AT_UNIX_FIELD_NUMBER: _ClassVar[int]
-    account_id: str
-    agent_run_id: str
-    expires_at_unix: int
-    def __init__(self, account_id: _Optional[str] = ..., agent_run_id: _Optional[str] = ..., expires_at_unix: _Optional[int] = ...) -> None: ...
-
-class GrantAgentReadResponse(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
-class RevokeAgentReadRequest(_message.Message):
-    __slots__ = ("account_id", "agent_run_id")
-    ACCOUNT_ID_FIELD_NUMBER: _ClassVar[int]
-    AGENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
-    account_id: str
-    agent_run_id: str
-    def __init__(self, account_id: _Optional[str] = ..., agent_run_id: _Optional[str] = ...) -> None: ...
-
-class RevokeAgentReadResponse(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...

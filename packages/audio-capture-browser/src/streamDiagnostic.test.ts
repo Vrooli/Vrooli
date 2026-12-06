@@ -21,6 +21,13 @@ const diagnostic: StreamTurnDiagnostic = {
   capturedSamples: 6400,
   captureCallbackCount: 0,
   captureCallbackMaxCostRatio: null,
+  captureSources: [],
+  captureSourceCount: 0,
+  captureLevelSampleCount: 0,
+  capturePeakLevel: 0,
+  captureRmsLevel: 0,
+  captureSilentSampleRatio: 0,
+  captureClippedSampleRatio: 0,
   sentSequence: 3,
   processedEndSample: null,
   processedSequence: 2,
@@ -55,14 +62,24 @@ describe("stream diagnostic telemetry", () => {
   it("notifies subscribers and does not expose mutable recorder state", () => {
     const received: string[] = [];
     const unsubscribe = subscribeStreamDiagnosticTelemetry((value) => received.push(value.latest.sessionId));
-    publishStreamDiagnostic(diagnostic);
+    const value = {
+      ...diagnostic,
+      captureSources: [{
+        sourceIndex: 0,
+        requested: { echoCancellation: true as const },
+        reported: { sampleRateHz: 48_000 },
+      }],
+    };
+    publishStreamDiagnostic(value);
     unsubscribe();
-    diagnostic.statusCodes.push("mutated-after-publish");
-    diagnostic.visibleUpdateGapsMs.push(999);
+    value.statusCodes.push("mutated-after-publish");
+    value.visibleUpdateGapsMs.push(999);
+    value.captureSources[0]!.reported.sampleRateHz = 8_000;
 
     expect(received).toEqual(["session-1"]);
     expect(readStreamDiagnosticTelemetry()?.latest.statusCodes).toEqual(["stream_connected"]);
     expect(readStreamDiagnosticTelemetry()?.latest.visibleUpdateGapsMs).toEqual([]);
+    expect(readStreamDiagnosticTelemetry()?.latest.captureSources[0]?.reported.sampleRateHz).toBe(48_000);
   });
 
   it("records capture, retention, and timing observations without transcript data", () => {
@@ -124,6 +141,74 @@ describe("stream diagnostic telemetry", () => {
     recorder.captureCallbackCost(8, 10);
     recorder.captureCallbackCost(Number.NaN, 10);
     expect(recorder.read()).toMatchObject({ captureCallbackCount: 2, captureCallbackMaxCostRatio: 0.8 });
+  });
+
+  it("records requested and browser-reported capture settings without device identifiers", () => {
+    const recorder = new StreamDiagnosticRecorder("session-capture-source");
+    recorder.captureSource({
+      sampleRate: 48_000,
+      channelCount: 1,
+      echoCancellation: false,
+      noiseSuppression: true,
+      autoGainControl: false,
+      deviceId: "private-device-id",
+      groupId: "private-group-id",
+      label: "Private microphone label",
+    });
+    recorder.captureSource({ sampleRate: 44_100 }, false);
+
+    const value = recorder.read();
+    expect(value.captureSources).toEqual([{
+      sourceIndex: 0,
+      requested: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      reported: {
+        sampleRateHz: 48_000,
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: false,
+      },
+    }, {
+      sourceIndex: 1,
+      reported: { sampleRateHz: 44_100 },
+    }]);
+    expect(JSON.stringify(value)).not.toContain("private-device-id");
+    expect(JSON.stringify(value)).not.toContain("Private microphone label");
+  });
+
+  it("keeps recent capture-source settings and reports when older entries were evicted", () => {
+    const recorder = new StreamDiagnosticRecorder("session-capture-source-bound");
+    for (let source = 0; source < 6; source += 1) {
+      recorder.captureSource({ sampleRate: 44_100 + source });
+    }
+
+    expect(recorder.read()).toMatchObject({
+      captureSourceCount: 6,
+      captureSources: [
+        { sourceIndex: 2, reported: { sampleRateHz: 44_102 } },
+        { sourceIndex: 3, reported: { sampleRateHz: 44_103 } },
+        { sourceIndex: 4, reported: { sampleRateHz: 44_104 } },
+        { sourceIndex: 5, reported: { sampleRateHz: 44_105 } },
+      ],
+    });
+  });
+
+  it("summarizes PCM level, silence, and clipping without retaining samples", () => {
+    const recorder = new StreamDiagnosticRecorder("session-level");
+    recorder.capturePcm(new Int16Array([0, 128]), 0n, 120);
+    recorder.capturePcm(new Int16Array([1_000, 32_767]), 2n, 130);
+    const value = recorder.read();
+
+    expect(value).toMatchObject({
+      captureLevelSampleCount: 4,
+      capturePeakLevel: 32_767 / 32_768,
+      captureRmsLevel: Math.sqrt((0 + 128 ** 2 + 1_000 ** 2 + 32_767 ** 2) / 4) / 32_768,
+      captureSilentSampleRatio: 0.5,
+      captureClippedSampleRatio: 0.25,
+      signalObserved: true,
+      firstSignalSample: 2,
+    });
+    expect(JSON.stringify(value)).not.toContain("32767");
   });
 
   it("retains only an observed provider tier in the metadata snapshot", () => {

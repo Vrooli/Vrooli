@@ -32,6 +32,18 @@ var interactivePolicies = []struct {
 	{"ledger-corpus-reading", Policy{[]string{"source-ledger:read"}, []string{"ledger.read"}, []string{"source-ledger"}}},
 	{"ledger-corpus-appending", Policy{[]string{"source-ledger:write"}, []string{"ledger.append"}, []string{"source-ledger"}}},
 	{"ledger-publication-reading", Policy{[]string{"source-ledger:read"}, []string{"ledger.read_publication"}, []string{"source-ledger"}}},
+	{"mail-reading", Policy{[]string{"vrooli-mail:read"}, []string{"mail.message.read"}, []string{"vrooli-mail"}}},
+	{"mail-drafting", Policy{[]string{"vrooli-mail:write"}, []string{"mail.draft.write"}, []string{"vrooli-mail"}}},
+	{"mail-organizing", Policy{[]string{"vrooli-mail:write"}, []string{"mail.message.organize"}, []string{"vrooli-mail"}}},
+	{"mail-approved-sending", Policy{[]string{"vrooli-mail:write"}, []string{"mail.send.approved"}, []string{"vrooli-mail"}}},
+	// Run inference authority is explicitly bound to one Agent Manager run.
+	// The owner still reviews the separate inference source, role, privacy,
+	// consent, and spend scope carried by the same grant.
+	{"run-inference", Policy{[]string{"agent-manager:read"}, []string{"inference.remote"}, []string{"agent-manager"}}},
+	// Browser workflow access is scoped to one existing BAS project. Reading
+	// persisted flows and writing workflows are separate human decisions.
+	{"browser-workflow-reading", Policy{[]string{"browser-automation-studio:read"}, []string{"browser.workflow.read"}, []string{"browser-automation-studio"}}},
+	{"browser-workflow-writing", Policy{[]string{"browser-automation-studio:write"}, []string{"browser.workflow.write"}, []string{"browser-automation-studio"}}},
 	{"agent-investigation", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate"}, []string{"agent-manager"}}},
 	{"agent-management", Policy{[]string{"agent-manager:read", "agent-manager:write"}, []string{"agent.investigate", "agent.manage"}, []string{"agent-manager"}}},
 	// run-deletion permanently deletes named agent-manager runs
@@ -112,6 +124,23 @@ func ValidateInteractiveTarget(policyName, target string) error {
 		return errors.New("target is outside the reviewed policy domain")
 	}
 	switch policyName {
+	case "mail-reading", "mail-drafting", "mail-organizing", "mail-approved-sending":
+		id, matched := strings.CutPrefix(object, "account/")
+		if !matched || len(id) == 0 || len(id) > 128 {
+			return errors.New("requires one exact vrooli-mail:account/<id> target")
+		}
+		for _, c := range id {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+				return errors.New("requires one exact vrooli-mail:account/<id> target")
+			}
+		}
+		return nil
+	case "run-inference":
+		id, matched := strings.CutPrefix(object, "run/")
+		if !matched || !validCanonicalUUID(id) {
+			return errors.New("requires one exact agent-manager:run/<uuid> target")
+		}
+		return nil
 	case "ledger-corpus-reading", "ledger-corpus-appending":
 		if id, matched := strings.CutPrefix(object, "corpus/"); !matched || !validLedgerTarget(id) {
 			return errors.New("requires one exact source-ledger:corpus/<scope> target")
@@ -120,6 +149,12 @@ func ValidateInteractiveTarget(policyName, target string) error {
 	case "ledger-publication-reading":
 		if id, matched := strings.CutPrefix(object, "publication/"); !matched || !validLedgerTarget(id) {
 			return errors.New("requires one exact source-ledger:publication/<id> target")
+		}
+		return nil
+	case "browser-workflow-reading", "browser-workflow-writing":
+		parts := strings.Split(object, "/")
+		if len(parts) != 4 || parts[0] != "project" || parts[2] != "run" || !validCanonicalUUID(parts[1]) || !validCanonicalUUID(parts[3]) {
+			return errors.New("requires one exact browser-automation-studio:project/<uuid>/run/<uuid> target")
 		}
 		return nil
 	}
@@ -144,6 +179,24 @@ func ValidateInteractiveTarget(policyName, target string) error {
 		return errors.New("agent-session-reaping requires agent-session:reap/<exact-scope>/proof/<sha256>")
 	}
 	return nil
+}
+
+func validCanonicalUUID(value string) bool {
+	if len(value) != 36 || strings.ToLower(value) != value {
+		return false
+	}
+	for i, r := range value {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if r != '-' {
+				return false
+			}
+			continue
+		}
+		if !(r >= '0' && r <= '9') && !(r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return strings.Trim(value, "0-") != ""
 }
 
 func validLedgerTarget(id string) bool {

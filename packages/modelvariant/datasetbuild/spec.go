@@ -18,16 +18,20 @@ const SpecSchema = "model-variant-dataset-spec/v1"
 
 // Spec is one operator-authored dataset build request.
 type Spec struct {
-	Schema     string                  `json:"schema"`
-	ID         string                  `json:"id"`
-	Revision   string                  `json:"revision"`
-	Source     string                  `json:"source"`
-	License    string                  `json:"license"`
-	Rights     modelvariant.RightsPin  `json:"rights"`
-	OutputDir  string                  `json:"output_dir"`
-	Sources    []Source                `json:"sources"`
-	Split      SplitSpec               `json:"split"`
-	Scrub      ScrubSpec               `json:"scrub"`
+	Schema    string                 `json:"schema"`
+	ID        string                 `json:"id"`
+	Revision  string                 `json:"revision"`
+	Source    string                 `json:"source"`
+	License   string                 `json:"license"`
+	Rights    modelvariant.RightsPin `json:"rights"`
+	OutputDir string                 `json:"output_dir"`
+	Sources   []Source               `json:"sources"`
+	Split     SplitSpec              `json:"split"`
+	Scrub     ScrubSpec              `json:"scrub"`
+	// PinFields names row fields whose string values are local files that must
+	// be pinned into the split. This is how an image/audio dataset binds the
+	// media it references, not only its JSONL manifest.
+	PinFields  []string                `json:"pin_fields,omitempty"`
 	Seed       int64                   `json:"seed,omitempty"`
 	Provenance modelvariant.Provenance `json:"provenance"`
 	Notes      []string                `json:"notes,omitempty"`
@@ -50,6 +54,10 @@ type SplitSpec struct {
 	Strategy string             `json:"strategy,omitempty"`
 	Ratios   map[string]float64 `json:"ratios"`
 	Salt     string             `json:"salt,omitempty"`
+	// Field is an explicit split column. When set, every row must carry one of
+	// train/dev/heldout in that field and the hash assignment is skipped. Use it
+	// for pre-partitioned media datasets where leakage must be impossible.
+	Field string `json:"field,omitempty"`
 }
 
 // ScrubSpec controls contamination handling.
@@ -78,6 +86,7 @@ type Report struct {
 	RejectedKinds  map[string]int         `json:"rejected_kinds,omitempty"`
 	Splits         map[string]SplitReport `json:"splits"`
 	GroupCount     int                    `json:"group_count"`
+	PinnedFiles    int                    `json:"pinned_files,omitempty"`
 	Rebalanced     []string               `json:"rebalanced,omitempty"`
 	CreatedAt      time.Time              `json:"created_at"`
 }

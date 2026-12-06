@@ -42,6 +42,7 @@ type Report struct {
 	ImageAdapters ImageAdapterSection `json:"image_adapters"`
 	Serving       ServingSection      `json:"serving"`
 	Workers       WorkerSection       `json:"workers"`
+	Runtimes      RuntimeSection      `json:"runtimes"`
 	Lineage       Lineage             `json:"lineage"`
 	Attention     []string            `json:"attention"`
 }
@@ -172,6 +173,8 @@ type WorkerItem struct {
 	Platform   string    `json:"platform"`
 	Labels     []string  `json:"labels,omitempty"`
 	GPUCount   int       `json:"gpu_count,omitempty"`
+	Slots      int       `json:"slots"`
+	Runtime    string    `json:"runtime,omitempty"`
 	ExpiresAt  time.Time `json:"expires_at"`
 	LastSeenAt time.Time `json:"last_heartbeat"`
 }
@@ -188,6 +191,23 @@ type AssignmentItem struct {
 	ClaimedAt  *time.Time `json:"claimed_at,omitempty"`
 }
 
+// RuntimeSection summarizes the managed worker-runtime catalog.
+type RuntimeSection struct {
+	Items []RuntimeItem `json:"items"`
+}
+
+// RuntimeItem is one digest-pinned Python/engine environment.
+type RuntimeItem struct {
+	SHA256       string    `json:"sha256"`
+	Python       string    `json:"python"`
+	Platform     string    `json:"platform"`
+	Packages     []string  `json:"packages,omitempty"`
+	Engines      []string  `json:"engines,omitempty"`
+	ArchiveBytes int64     `json:"archive_bytes,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	Path         string    `json:"path"`
+}
+
 // ImageAdapterSection summarizes Model Forge image-adapter handoffs waiting for
 // the image-tools owner to import and prove them.
 type ImageAdapterSection struct {
@@ -196,19 +216,25 @@ type ImageAdapterSection struct {
 
 // ImageAdapterItem is one image-tools handoff and its owner import state.
 type ImageAdapterItem struct {
-	ID            string    `json:"id"`
-	Name          string    `json:"name"`
-	Architecture  string    `json:"architecture"`
-	VariantID     string    `json:"variant_id"`
-	JobID         string    `json:"job_id"`
-	Ready         bool      `json:"ready"`
-	Enabled       bool      `json:"enabled"`
-	Pending       string    `json:"pending,omitempty"`
-	HandoffPath   string    `json:"handoff_path"`
-	ImportCommand []string  `json:"import_command,omitempty"`
-	Imported      bool      `json:"imported"`
-	ReceiptPath   string    `json:"receipt_path,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Architecture  string   `json:"architecture"`
+	VariantID     string   `json:"variant_id"`
+	JobID         string   `json:"job_id"`
+	Ready         bool     `json:"ready"`
+	Enabled       bool     `json:"enabled"`
+	Pending       string   `json:"pending,omitempty"`
+	HandoffPath   string   `json:"handoff_path"`
+	ImportCommand []string `json:"import_command,omitempty"`
+	Imported      bool     `json:"imported"`
+	ReceiptPath   string   `json:"receipt_path,omitempty"`
+	// ProofPresent records a machine execution proof next to the handoff. It
+	// is not readiness: the operator still attests and flips the seed.
+	ProofPresent     bool      `json:"proof_present"`
+	ProofPath        string    `json:"proof_path,omitempty"`
+	ProofOperator    string    `json:"proof_operator,omitempty"`
+	ProofGeneratedAt string    `json:"proof_generated_at,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
 }
 
 // ServingSection summarizes serving plans on disk.
@@ -249,6 +275,7 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 		ImageAdapters: ImageAdapterSection{Items: []ImageAdapterItem{}},
 		Serving:       ServingSection{Items: []ServingItem{}},
 		Workers:       WorkerSection{Items: []WorkerItem{}, Assignments: []AssignmentItem{}},
+		Runtimes:      RuntimeSection{Items: []RuntimeItem{}},
 		Lineage:       Lineage{Nodes: []LineageNode{}, Edges: []LineageEdge{}},
 		Attention:     []string{},
 	}
@@ -448,13 +475,33 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 		if !imported {
 			receiptPath = ""
 		}
-		report.ImageAdapters.Items = append(report.ImageAdapters.Items, ImageAdapterItem{
+		item := ImageAdapterItem{
 			ID: handoff.Adapter.ID, Name: handoff.Adapter.Name, Architecture: handoff.Adapter.Architecture,
 			VariantID: handoff.VariantID, JobID: handoff.JobID, Ready: handoff.Adapter.Ready,
 			Enabled: handoff.Adapter.Enabled, Pending: handoff.Adapter.Pending,
 			HandoffPath: path, ImportCommand: append([]string(nil), handoff.Import.Command...),
 			Imported: imported, ReceiptPath: receiptPath, CreatedAt: handoff.CreatedAt,
-		})
+		}
+		proofPath := filepath.Join(filepath.Dir(path), "adapter-execution-proof.json")
+		if exists(proofPath) {
+			// #nosec G304 -- path is inside the operator-owned handoff directory.
+			if body, err := os.ReadFile(proofPath); err == nil {
+				var proof struct {
+					Schema      string    `json:"schema"`
+					Operator    string    `json:"operator"`
+					GeneratedAt time.Time `json:"generated_at"`
+				}
+				if json.Unmarshal(body, &proof) == nil && proof.Schema == "image-tools.adapter-execution-proof/v1" {
+					item.ProofPresent = true
+					item.ProofPath = proofPath
+					item.ProofOperator = proof.Operator
+					if !proof.GeneratedAt.IsZero() {
+						item.ProofGeneratedAt = proof.GeneratedAt.UTC().Format(time.RFC3339)
+					}
+				}
+			}
+		}
+		report.ImageAdapters.Items = append(report.ImageAdapters.Items, item)
 		if !imported {
 			report.Attention = append(report.Attention, fmt.Sprintf("image adapter %s has not been imported by image-tools", handoff.Adapter.ID))
 		}
@@ -512,7 +559,7 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 	for _, item := range workers {
 		report.Workers.Items = append(report.Workers.Items, WorkerItem{
 			ID: item.ID, State: item.State, Hostname: item.Hostname, Platform: item.Platform,
-			Labels: item.Labels, GPUCount: item.GPUCount, ExpiresAt: item.ExpiresAt, LastSeenAt: item.LastHeartbeat,
+			Labels: item.Labels, GPUCount: item.GPUCount, Slots: item.SlotsOrDefault(), Runtime: item.Runtime, ExpiresAt: item.ExpiresAt, LastSeenAt: item.LastHeartbeat,
 		})
 		if item.State == "expired" {
 			report.Attention = append(report.Attention, fmt.Sprintf("worker %s lease expired", item.ID))
@@ -533,6 +580,26 @@ func Build(ctx context.Context, root string, now time.Time) (Report, error) {
 		if item.State == "expired" {
 			report.Attention = append(report.Attention, fmt.Sprintf("job %s assignment to worker %s expired", item.JobID, item.WorkerID))
 		}
+	}
+	runtimes, runtimeErr := worker.ListRuntimeBundles(root)
+	if runtimeErr != nil {
+		report.Attention = append(report.Attention, fmt.Sprintf("runtimes: %v", runtimeErr))
+	}
+	for _, bundle := range runtimes {
+		item := RuntimeItem{
+			SHA256: bundle.SHA256, Python: bundle.Python.Version, Platform: bundle.Platform,
+			CreatedAt: bundle.CreatedAt, Path: filepath.Join(worker.RuntimeCatalogDir(root), bundle.SHA256+".json"),
+		}
+		if bundle.Archive != nil {
+			item.ArchiveBytes = bundle.Archive.Bytes
+		}
+		for _, pkg := range bundle.Packages {
+			item.Packages = append(item.Packages, pkg.Name+"="+pkg.Version)
+		}
+		for _, engine := range bundle.Engines {
+			item.Engines = append(item.Engines, engine.Name+"="+engine.Version)
+		}
+		report.Runtimes.Items = append(report.Runtimes.Items, item)
 	}
 	report.Lineage = BuildLineage(jobs, index, adapters, report.Serving.Items)
 	sort.Strings(report.Attention)
@@ -756,11 +823,25 @@ func RenderText(w io.Writer, report Report) error {
 		}
 	}
 	if len(report.Workers.Items) > 0 {
-		if _, err := fmt.Fprintf(w, "\nWORKERS\n%-18s %-12s %-18s %-6s %s\n", "WORKER", "STATE", "PLATFORM", "GPUS", "EXPIRES"); err != nil {
+		if _, err := fmt.Fprintf(w, "\nWORKERS\n%-18s %-12s %-18s %-6s %-6s %-14s %s\n", "WORKER", "STATE", "PLATFORM", "GPUS", "SLOTS", "RUNTIME", "EXPIRES"); err != nil {
 			return err
 		}
 		for _, item := range report.Workers.Items {
-			if _, err := fmt.Fprintf(w, "%-18s %-12s %-18s %-6d %s\n", item.ID, item.State, item.Platform, item.GPUCount, item.ExpiresAt.Format(time.RFC3339)); err != nil {
+			runtimeDigest := short(item.Runtime)
+			if runtimeDigest == "" {
+				runtimeDigest = "—"
+			}
+			if _, err := fmt.Fprintf(w, "%-18s %-12s %-18s %-6d %-6d %-14s %s\n", item.ID, item.State, item.Platform, item.GPUCount, item.Slots, runtimeDigest, item.ExpiresAt.Format(time.RFC3339)); err != nil {
+				return err
+			}
+		}
+	}
+	if len(report.Runtimes.Items) > 0 {
+		if _, err := fmt.Fprintf(w, "\nRUNTIMES\n%-14s %-10s %-16s %-28s %s\n", "DIGEST", "PYTHON", "PLATFORM", "ENGINES", "CREATED"); err != nil {
+			return err
+		}
+		for _, item := range report.Runtimes.Items {
+			if _, err := fmt.Fprintf(w, "%-14s %-10s %-16s %-28s %s\n", short(item.SHA256), item.Python, item.Platform, strings.Join(item.Engines, ","), item.CreatedAt.Format(time.RFC3339)); err != nil {
 				return err
 			}
 		}
@@ -802,6 +883,7 @@ var htmlTemplate = template.Must(template.New("studio").Funcs(template.FuncMap{
 	"empty": empty,
 	"short": short,
 	"gib":   formatGiB,
+	"join":  strings.Join,
 }).Parse(`<!doctype html>
 <html lang="en">
 <head>
@@ -900,15 +982,23 @@ code { font-size: .85em; }
 
 <h2>Workers <span class="badge">{{len .Workers.Items}}</span></h2>
 <table>
-<thead><tr><th>Worker</th><th>State</th><th>Hostname</th><th>Platform</th><th>GPUs</th><th>Expires</th></tr></thead>
+<thead><tr><th>Worker</th><th>State</th><th>Hostname</th><th>Platform</th><th>GPUs</th><th>Slots</th><th>Runtime</th><th>Expires</th></tr></thead>
 <tbody>
-{{range .Workers.Items}}<tr><td><code>{{.ID}}</code></td><td>{{.State}}</td><td>{{empty .Hostname}}</td><td>{{.Platform}}</td><td>{{.GPUCount}}</td><td>{{.ExpiresAt.Format "2006-01-02 15:04:05Z"}}</td></tr>{{else}}<tr><td colspan="6">No workers.</td></tr>{{end}}
+{{range .Workers.Items}}<tr><td><code>{{.ID}}</code></td><td>{{.State}}</td><td>{{empty .Hostname}}</td><td>{{.Platform}}</td><td>{{.GPUCount}}</td><td>{{.Slots}}</td><td><code>{{short .Runtime}}</code></td><td>{{.ExpiresAt.Format "2006-01-02 15:04:05Z"}}</td></tr>{{else}}<tr><td colspan="8">No workers.</td></tr>{{end}}
 </tbody>
 </table>
 <table>
 <thead><tr><th>Job</th><th>Worker</th><th>State</th><th>Role</th><th>Expires</th></tr></thead>
 <tbody>
 {{range .Workers.Assignments}}<tr><td><code>{{.JobID}}</code></td><td><code>{{.WorkerID}}</code></td><td>{{.State}}</td><td><code>{{.Role}}</code></td><td>{{.ExpiresAt.Format "2006-01-02 15:04:05Z"}}</td></tr>{{else}}<tr><td colspan="5">No assignments.</td></tr>{{end}}
+</tbody>
+</table>
+
+<h2>Runtimes <span class="badge">{{len .Runtimes.Items}}</span></h2>
+<table>
+<thead><tr><th>Digest</th><th>Python</th><th>Platform</th><th>Packages</th><th>Engines</th><th>Created</th></tr></thead>
+<tbody>
+{{range .Runtimes.Items}}<tr><td><code>{{short .SHA256}}</code></td><td>{{.Python}}</td><td>{{.Platform}}</td><td>{{join .Packages ", "}}</td><td>{{join .Engines ", "}}</td><td>{{.CreatedAt.Format "2006-01-02 15:04:05Z"}}</td></tr>{{else}}<tr><td colspan="6">No runtime bundles.</td></tr>{{end}}
 </tbody>
 </table>
 

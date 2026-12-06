@@ -10,7 +10,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file vrooli-mail/v1/messages/messages.proto.
  */
 export const file_vrooli_mail_v1_messages_messages: GenFile = /*@__PURE__*/
-  fileDesc("CiZ2cm9vbGktbWFpbC92MS9tZXNzYWdlcy9tZXNzYWdlcy5wcm90bxIednJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzIjYKBkN1cnNvchIYChBjYXB0dXJlZF91bml4X21zGAEgASgDEhIKCm1lc3NhZ2VfaWQYAiABKAkiygEKDk1lc3NhZ2VTdW1tYXJ5EhIKCmFjY291bnRfaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIRCgl0aHJlYWRfaWQYAyABKAkSDwoHc3ViamVjdBgEIAEoCRIOCgZzZW5kZXIYBSABKAkSDwoHc25pcHBldBgGIAEoCRIRCglsYWJlbF9pZHMYByADKAkSHgoWcHJvdmlkZXJfaW50ZXJuYWxfZGF0ZRgIIAEoCRIYChBjYXB0dXJlZF91bml4X21zGAkgASgDIiUKBkhlYWRlchIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJIvUBCghNaW1lUGFydBIPCgdwYXJ0X2lkGAEgASgJEhEKCW1pbWVfdHlwZRgCIAEoCRIQCghmaWxlbmFtZRgDIAEoCRI3CgdoZWFkZXJzGAQgAygLMiYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkhlYWRlchIWCg5ib2R5X2Jhc2U2NHVybBgFIAEoCRIVCg1hdHRhY2htZW50X2lkGAYgASgJEhIKCnNpemVfYnl0ZXMYByABKAMSNwoFcGFydHMYCCADKAsyKC52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuTWltZVBhcnQihQEKB01lc3NhZ2USPwoHc3VtbWFyeRgBIAEoCzIuLnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5NZXNzYWdlU3VtbWFyeRI5CgdwYXlsb2FkGAIgASgLMigudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLk1pbWVQYXJ0IsMBChNMaXN0TWVzc2FnZXNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSDQoFbGltaXQYAiABKAUSNgoGY3Vyc29yGAMgASgLMiYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkN1cnNvchIRCgl0aHJlYWRfaWQYBCABKAkSHQoVcmVmZXJlbmNlc19tZXNzYWdlX2lkGAUgASgJEhAKCGxhYmVsX2lkGAYgASgJEg0KBXF1ZXJ5GAcgASgJIqgBChRMaXN0TWVzc2FnZXNSZXNwb25zZRJACghtZXNzYWdlcxgBIAMoCzIuLnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5NZXNzYWdlU3VtbWFyeRI0CgRuZXh0GAIgASgLMiYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkN1cnNvchIYChBjYXB0dXJlX2NvdmVyYWdlGAMgASgJIjsKEUdldE1lc3NhZ2VSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCSJOChJHZXRNZXNzYWdlUmVzcG9uc2USOAoHbWVzc2FnZRgBIAEoCzInLnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5NZXNzYWdlIlUKFEdldEF0dGFjaG1lbnRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIVCg1hdHRhY2htZW50X2lkGAMgASgJIk4KFUdldEF0dGFjaG1lbnRSZXNwb25zZRIQCghmaWxlbmFtZRgBIAEoCRISCgptZWRpYV90eXBlGAIgASgJEg8KB2NvbnRlbnQYAyABKAwy/wIKD01lc3NhZ2VzU2VydmljZRJ5CgxMaXN0TWVzc2FnZXMSMy52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuTGlzdE1lc3NhZ2VzUmVxdWVzdBo0LnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5MaXN0TWVzc2FnZXNSZXNwb25zZRJzCgpHZXRNZXNzYWdlEjEudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldE1lc3NhZ2VSZXF1ZXN0GjIudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldE1lc3NhZ2VSZXNwb25zZRJ8Cg1HZXRBdHRhY2htZW50EjQudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldEF0dGFjaG1lbnRSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldEF0dGFjaG1lbnRSZXNwb25zZUJUWlJnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1tYWlsL3YxL21lc3NhZ2VzO21lc3NhZ2VzX3YxYgZwcm90bzM");
+  fileDesc("CiZ2cm9vbGktbWFpbC92MS9tZXNzYWdlcy9tZXNzYWdlcy5wcm90bxIednJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzIjYKBkN1cnNvchIYChBjYXB0dXJlZF91bml4X21zGAEgASgDEhIKCm1lc3NhZ2VfaWQYAiABKAki+QEKDk1lc3NhZ2VTdW1tYXJ5EhIKCmFjY291bnRfaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIRCgl0aHJlYWRfaWQYAyABKAkSDwoHc3ViamVjdBgEIAEoCRIOCgZzZW5kZXIYBSABKAkSDwoHc25pcHBldBgGIAEoCRIRCglsYWJlbF9pZHMYByADKAkSHgoWcHJvdmlkZXJfaW50ZXJuYWxfZGF0ZRgIIAEoCRIYChBjYXB0dXJlZF91bml4X21zGAkgASgDEhQKDG1hdGNoX3NvdXJjZRgKIAEoCRIXCg9tYXRjaF9wYXJ0X3BhdGgYCyADKA0iJQoGSGVhZGVyEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAki9QEKCE1pbWVQYXJ0Eg8KB3BhcnRfaWQYASABKAkSEQoJbWltZV90eXBlGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEjcKB2hlYWRlcnMYBCADKAsyJi52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuSGVhZGVyEhYKDmJvZHlfYmFzZTY0dXJsGAUgASgJEhUKDWF0dGFjaG1lbnRfaWQYBiABKAkSEgoKc2l6ZV9ieXRlcxgHIAEoAxI3CgVwYXJ0cxgIIAMoCzIoLnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5NaW1lUGFydCLKAQoHTWVzc2FnZRI/CgdzdW1tYXJ5GAEgASgLMi4udnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLk1lc3NhZ2VTdW1tYXJ5EjkKB3BheWxvYWQYAiABKAsyKC52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuTWltZVBhcnQSEQoJaHRtbF90ZXh0GAMgASgJEhIKCnBsYWluX3RleHQYBCABKAkSHAoUcGxhaW5fdGV4dF9hdmFpbGFibGUYBSABKAgiwwEKE0xpc3RNZXNzYWdlc1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoBRI2CgZjdXJzb3IYAyABKAsyJi52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuQ3Vyc29yEhEKCXRocmVhZF9pZBgEIAEoCRIdChVyZWZlcmVuY2VzX21lc3NhZ2VfaWQYBSABKAkSEAoIbGFiZWxfaWQYBiABKAkSDQoFcXVlcnkYByABKAkiqAEKFExpc3RNZXNzYWdlc1Jlc3BvbnNlEkAKCG1lc3NhZ2VzGAEgAygLMi4udnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLk1lc3NhZ2VTdW1tYXJ5EjQKBG5leHQYAiABKAsyJi52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuQ3Vyc29yEhgKEGNhcHR1cmVfY292ZXJhZ2UYAyABKAkiOwoRR2V0TWVzc2FnZVJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIk4KEkdldE1lc3NhZ2VSZXNwb25zZRI4CgdtZXNzYWdlGAEgASgLMicudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLk1lc3NhZ2UiVQoUR2V0QXR0YWNobWVudFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJEhUKDWF0dGFjaG1lbnRfaWQYAyABKAkiTgoVR2V0QXR0YWNobWVudFJlc3BvbnNlEhAKCGZpbGVuYW1lGAEgASgJEhIKCm1lZGlhX3R5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDCJQChZPcmdhbml6ZU1lc3NhZ2VSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSEgoKbWVzc2FnZV9pZBgCIAEoCRIOCgZhY3Rpb24YAyABKAkiYgoXT3JnYW5pemVNZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCRIRCglsYWJlbF9pZHMYAiADKAkSIAoYY2FwdHVyZV9yZWZyZXNoX3JlcXVpcmVkGAMgASgIIoEBChVTZW1hbnRpY1NlYXJjaFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCRINCgVsaW1pdBgDIAEoBRI2CgZjdXJzb3IYBCABKAsyJi52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuQ3Vyc29yIl0KC1NlbWFudGljSGl0Ej8KB21lc3NhZ2UYASABKAsyLi52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuTWVzc2FnZVN1bW1hcnkSDQoFc2NvcmUYAiABKAEitwEKFlNlbWFudGljU2VhcmNoUmVzcG9uc2USOQoEaGl0cxgBIAMoCzIrLnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5TZW1hbnRpY0hpdBI0CgRuZXh0GAIgASgLMiYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkN1cnNvchISCgpyYW5rX3Njb3BlGAMgASgJEhgKEGNhcHR1cmVfY292ZXJhZ2UYBCABKAkyhQUKD01lc3NhZ2VzU2VydmljZRJ5CgxMaXN0TWVzc2FnZXMSMy52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuTGlzdE1lc3NhZ2VzUmVxdWVzdBo0LnZyb29saS52cm9vbGlfbWFpbC52MS5tZXNzYWdlcy5MaXN0TWVzc2FnZXNSZXNwb25zZRJzCgpHZXRNZXNzYWdlEjEudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldE1lc3NhZ2VSZXF1ZXN0GjIudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldE1lc3NhZ2VSZXNwb25zZRJ8Cg1HZXRBdHRhY2htZW50EjQudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldEF0dGFjaG1lbnRSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLkdldEF0dGFjaG1lbnRSZXNwb25zZRKCAQoPT3JnYW5pemVNZXNzYWdlEjYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLk9yZ2FuaXplTWVzc2FnZVJlcXVlc3QaNy52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuT3JnYW5pemVNZXNzYWdlUmVzcG9uc2USfwoOU2VtYW50aWNTZWFyY2gSNS52cm9vbGkudnJvb2xpX21haWwudjEubWVzc2FnZXMuU2VtYW50aWNTZWFyY2hSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9tYWlsLnYxLm1lc3NhZ2VzLlNlbWFudGljU2VhcmNoUmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktbWFpbC92MS9tZXNzYWdlczttZXNzYWdlc192MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.messages.Cursor
@@ -82,6 +82,20 @@ export type MessageSummary = Message$1<"vrooli.vrooli_mail.v1.messages.MessageSu
    * @generated from field: int64 captured_unix_ms = 9;
    */
   capturedUnixMs: bigint;
+
+  /**
+   * Present only for literal search matches: snippet, header:<field>, or plain_text.
+   *
+   * @generated from field: string match_source = 10;
+   */
+  matchSource: string;
+
+  /**
+   * Zero-based MIME child indices identifying a matched plain-text part.
+   *
+   * @generated from field: repeated uint32 match_part_path = 11;
+   */
+  matchPartPath: number[];
 };
 
 /**
@@ -178,6 +192,27 @@ export type Message = Message$1<"vrooli.vrooli_mail.v1.messages.Message"> & {
    * @generated from field: vrooli.vrooli_mail.v1.messages.MimePart payload = 2;
    */
   payload?: MimePart | undefined;
+
+  /**
+   * Bounded, lossy text derived from captured HTML. It is untrusted and must
+   * be displayed as text; it does not replace the original MIME source.
+   *
+   * @generated from field: string html_text = 3;
+   */
+  htmlText: string;
+
+  /**
+   * Bounded plain text decoded from the explicitly declared MIME charset.
+   * The flag distinguishes an empty body from an unavailable one.
+   *
+   * @generated from field: string plain_text = 4;
+   */
+  plainText: string;
+
+  /**
+   * @generated from field: bool plain_text_available = 5;
+   */
+  plainTextAvailable: boolean;
 };
 
 /**
@@ -369,6 +404,155 @@ export const GetAttachmentResponseSchema: GenMessage<GetAttachmentResponse> = /*
   messageDesc(file_vrooli_mail_v1_messages_messages, 10);
 
 /**
+ * Actions are archive, unarchive, mark_read, mark_unread, star, or unstar.
+ * The independently authenticated owner must have current account access and
+ * the connected provider must have modify permission.
+ *
+ * @generated from message vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest
+ */
+export type OrganizeMessageRequest = Message$1<"vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: string action = 3;
+   */
+  action: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.messages.OrganizeMessageRequest.
+ * Use `create(OrganizeMessageRequestSchema)` to create a new message.
+ */
+export const OrganizeMessageRequestSchema: GenMessage<OrganizeMessageRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_messages_messages, 11);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse
+ */
+export type OrganizeMessageResponse = Message$1<"vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse"> & {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+
+  /**
+   * @generated from field: repeated string label_ids = 2;
+   */
+  labelIds: string[];
+
+  /**
+   * Captured messages retain their previous labels until synchronization.
+   *
+   * @generated from field: bool capture_refresh_required = 3;
+   */
+  captureRefreshRequired: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.messages.OrganizeMessageResponse.
+ * Use `create(OrganizeMessageResponseSchema)` to create a new message.
+ */
+export const OrganizeMessageResponseSchema: GenMessage<OrganizeMessageResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_messages_messages, 12);
+
+/**
+ * Search ranks one capture-ordered page, not the complete mailbox. Inputs and
+ * source text remain private and embedding must use local-only inference.
+ *
+ * @generated from message vrooli.vrooli_mail.v1.messages.SemanticSearchRequest
+ */
+export type SemanticSearchRequest = Message$1<"vrooli.vrooli_mail.v1.messages.SemanticSearchRequest"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: vrooli.vrooli_mail.v1.messages.Cursor cursor = 4;
+   */
+  cursor?: Cursor | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.messages.SemanticSearchRequest.
+ * Use `create(SemanticSearchRequestSchema)` to create a new message.
+ */
+export const SemanticSearchRequestSchema: GenMessage<SemanticSearchRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_messages_messages, 13);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.messages.SemanticHit
+ */
+export type SemanticHit = Message$1<"vrooli.vrooli_mail.v1.messages.SemanticHit"> & {
+  /**
+   * @generated from field: vrooli.vrooli_mail.v1.messages.MessageSummary message = 1;
+   */
+  message?: MessageSummary | undefined;
+
+  /**
+   * @generated from field: double score = 2;
+   */
+  score: number;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.messages.SemanticHit.
+ * Use `create(SemanticHitSchema)` to create a new message.
+ */
+export const SemanticHitSchema: GenMessage<SemanticHit> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_messages_messages, 14);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.messages.SemanticSearchResponse
+ */
+export type SemanticSearchResponse = Message$1<"vrooli.vrooli_mail.v1.messages.SemanticSearchResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.vrooli_mail.v1.messages.SemanticHit hits = 1;
+   */
+  hits: SemanticHit[];
+
+  /**
+   * @generated from field: vrooli.vrooli_mail.v1.messages.Cursor next = 2;
+   */
+  next?: Cursor | undefined;
+
+  /**
+   * @generated from field: string rank_scope = 3;
+   */
+  rankScope: string;
+
+  /**
+   * @generated from field: string capture_coverage = 4;
+   */
+  captureCoverage: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.messages.SemanticSearchResponse.
+ * Use `create(SemanticSearchResponseSchema)` to create a new message.
+ */
+export const SemanticSearchResponseSchema: GenMessage<SemanticSearchResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_messages_messages, 15);
+
+/**
  * Provider text and MIME content are untrusted. No field is safe HTML.
  *
  * @generated from service vrooli.vrooli_mail.v1.messages.MessagesService
@@ -397,6 +581,22 @@ export const MessagesService: GenService<{
     methodKind: "unary";
     input: typeof GetAttachmentRequestSchema;
     output: typeof GetAttachmentResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage
+   */
+  organizeMessage: {
+    methodKind: "unary";
+    input: typeof OrganizeMessageRequestSchema;
+    output: typeof OrganizeMessageResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch
+   */
+  semanticSearch: {
+    methodKind: "unary";
+    input: typeof SemanticSearchRequestSchema;
+    output: typeof SemanticSearchResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_mail_v1_messages_messages, 0);

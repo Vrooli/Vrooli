@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/binaryfetch"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
+	"github.com/vrooli/vrooli/internal/scenario"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
@@ -93,8 +94,20 @@ func candidateFixture(t *testing.T) (ResourceManifest, []byte, binaryfetch.Acqui
 	m := testresource.ResourceManifest("candidate-fixture", testresource.WithResourceDriver("managed-service"))
 	m.ManagedService.Artifact.Layout = "dir"
 	m.ManagedService.Artifact.EntryPath = "source/server.py"
+	m.ManagedService.Artifact.BundleArtifact = "resource-candidate_${os}_${arch}"
 	m.ManagedService.Artifact.SHA256 = ""
 	m.ManagedService.Artifact.SHA256ByPlatform = map[string]string{runtime.GOOS + "-" + runtime.GOARCH: ""}
+	m.CLI.Distribution = &scenario.CLIDistributionConfig{
+		Kind:         scenario.CLIDistributionPrebuiltArtifact,
+		ArtifactName: "resource-candidate_${os}_${arch}",
+	}
+	m.Deployment = manifestpkg.ResourceDeployment{Profiles: map[string]manifestpkg.ResourceDeploymentProfile{
+		"desktop": {
+			Linux:   &manifestpkg.ResourceDeploymentTarget{Support: "conditional", Mode: "bundled-service", Architectures: []string{"amd64"}, Limitations: []string{"fixture"}, Evidence: []string{"manifest-validation"}},
+			MacOS:   &manifestpkg.ResourceDeploymentTarget{Support: "unsupported", Mode: "bundled-service", Reason: "fixture"},
+			Windows: &manifestpkg.ResourceDeploymentTarget{Support: "unsupported", Mode: "bundled-service", Reason: "fixture"},
+		},
+	}}
 	target := binaryfetch.AcquisitionTarget{Layout: "dir", Compose: []binaryfetch.ComposeStep{{Kind: "local", Role: "wrapper", Source: "server.py", Dest: "source/server.py"}}}
 	m.ManagedService.Acquisition = &binaryfetch.Acquisition{Kind: "composed", Targets: []binaryfetch.AcquisitionTarget{target}}
 	raw, err := json.Marshal(m)

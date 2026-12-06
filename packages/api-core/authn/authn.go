@@ -147,6 +147,12 @@ func FromEnvironment(getenv func(string) string) (Config, error) {
 			if recoveryURL == "" {
 				recoveryURL = strings.TrimRight(cfg.TeamDomain, "/") + "/cdn-cgi/access/login"
 			}
+		case "consumer_access_token":
+			issuer := strings.TrimSpace(getenv("VROOLI_AUTH_CONSUMER_ISSUER"))
+			if issuer == "" {
+				issuer = "https://vrooli.com"
+			}
+			providers = append(providers, NewConsumerAccessTokenProvider(issuer))
 		default:
 			return Config{}, errors.New("unsupported VROOLI_AUTH_PROVIDERS value")
 		}
@@ -279,6 +285,9 @@ func (c Config) Authenticate(ctx context.Context, req *http.Request) (identity.P
 		return identity.Principal{}, identity.NewFailure(identity.FailureMissing, identity.SourceUnknown)
 	}
 	selected := principals[0]
+	if selected.ProviderSubject == "" {
+		selected.ProviderSubject = selected.Subject
+	}
 	selected.Sources = appendUnique(selected.Sources, selected.Source)
 	for _, candidate := range principals[1:] {
 		if selected.Kind != candidate.Kind {
@@ -306,13 +315,18 @@ func (c Config) Authenticate(ctx context.Context, req *http.Request) (identity.P
 			selected.ExpiresAt = candidate.ExpiresAt
 		}
 	}
+	ownerBound := false
 	for _, binding := range c.OwnerBindings {
 		if selected.IsHuman() && binding.Source == selected.Source && binding.Subject == selected.Subject {
+			ownerBound = true
 			selected.Subject = binding.CanonicalSubject
 			selected.CanonicalSubject = binding.CanonicalSubject
 			selected.Scopes = appendUniqueStrings(selected.Scopes, binding.Scopes...)
 			break
 		}
+	}
+	if selected.Source == identity.SourceConsumerAccessToken && !ownerBound {
+		return identity.Principal{}, identity.NewFailure(identity.FailureInvalid, identity.SourceConsumerAccessToken)
 	}
 	return selected, nil
 }

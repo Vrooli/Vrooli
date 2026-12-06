@@ -37,7 +37,11 @@ type Worker struct {
 	GPUCount int      `json:"gpu_count,omitempty"`
 	// Runtime is the digest of the runtime bundle this worker materialized. A
 	// worker with no runtime can still run artifact/tool-only jobs.
-	Runtime       string    `json:"runtime,omitempty"`
+	Runtime string `json:"runtime,omitempty"`
+	// Slots is the maximum number of active assignments the scheduler may place
+	// on this worker. Zero means one: a GPU worker stays exclusive unless its
+	// operator explicitly raises the slot count.
+	Slots         int       `json:"slots,omitempty"`
 	State         string    `json:"state"`
 	TTLSeconds    int       `json:"ttl_seconds"`
 	RegisteredAt  time.Time `json:"registered_at"`
@@ -63,6 +67,16 @@ type Assignment struct {
 // Active reports whether the worker is live at the supplied time.
 func (w Worker) Active(now time.Time) bool {
 	return w.State == "ready" && now.UTC().Before(w.ExpiresAt)
+}
+
+// SlotsOrDefault treats an absent slot count as one. This keeps every existing
+// worker record exclusive, so adding concurrency never changes GPU behavior by
+// accident.
+func (w Worker) SlotsOrDefault() int {
+	if w.Slots <= 0 {
+		return 1
+	}
+	return w.Slots
 }
 
 // Register writes or refreshes a worker record.

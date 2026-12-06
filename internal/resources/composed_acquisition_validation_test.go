@@ -87,6 +87,26 @@ func TestComposedAcquisitionWarnsOnImplicitIndexForAcceleratedResource(t *testin
 	}
 }
 
+func TestComposedAcquisitionAcceptsLockBoundWheelCatalogForAcceleratedResource(t *testing.T) {
+	dir := t.TempDir()
+	digest := strings.Repeat("a", 64)
+	writeLock(t, dir, "requirements.lock", "torch==2.8.0+cu126 \\\n    --hash=sha256:"+digest+"\n")
+	manifest := composedManifest("requirements.lock", "")
+	manifest.Acceleration = &manifestpkg.AccelerationSpec{Backends: []string{"cuda", "cpu"}}
+	manifest.ManagedService.Acquisition.Targets[0].Compose[0] = binaryfetch.ComposeStep{
+		Role: "python-wheels", Kind: "python-wheels", Dest: "wheels", Lockfile: "requirements.lock", ModuleOnly: true,
+		Wheels: []binaryfetch.WheelArtifact{{
+			URL:    "https://download.pytorch.org/whl/cu126/torch/torch-2.8.0%2Bcu126-cp312-cp312-manylinux_2_28_x86_64.whl",
+			SHA256: digest, DownloadBytes: 100, MaxExpandedBytes: 200, MaxEntries: 10,
+		}},
+	}
+	for _, issue := range composedAcquisitionIssues(dir, manifest) {
+		if issue.Severity == "error" || strings.Contains(issue.Message, "implicit_wheel_index") {
+			t.Fatalf("exact wheel catalog did not satisfy accelerated input validation: %+v", issue)
+		}
+	}
+}
+
 func TestComposedAcquisitionReportsMissingLockfile(t *testing.T) {
 	dir := t.TempDir()
 	issues := composedAcquisitionIssues(dir, composedManifest("requirements.lock", "https://example.test/simple"))

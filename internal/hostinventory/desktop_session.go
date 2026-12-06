@@ -43,9 +43,104 @@ func (c Collector) InspectDesktopSessionOnDisplay(ctx context.Context, id string
 		facts.Reason = "peer_unavailable"
 		return facts, nil
 	}
-	return inspectDesktopSessionPeer(ctx, id, peer, func(ctx context.Context, sessionID string, pid int) (DesktopSessionFacts, error) {
+	facts, err = inspectDesktopSessionPeer(ctx, id, peer, func(ctx context.Context, sessionID string, pid int) (DesktopSessionFacts, error) {
 		return c.InspectDesktopSession(ctx, sessionID, pid)
 	})
+	// An X socket may belong to Xwayland. This route admits X11 sessions only;
+	// Wayland callers must identify their compositor through the peer-PID form.
+	if err == nil {
+		facts = requireX11DisplayPeer(facts)
+	}
+	return facts, err
+}
+
+func requireX11DisplayPeer(facts DesktopSessionFacts) DesktopSessionFacts {
+	if facts.Type != "x11" && facts.Matched {
+		facts.Matched = false
+		facts.Reason = "not_x11"
+	}
+	return facts
+}
+
+// InspectActiveWaylandUserSession resolves the user's current graphical login
+// at the host boundary, then verifies its scope and a user-owned peer. A new
+// login is returned as a different SessionID so consumers can fence old grants.
+func (c Collector) InspectActiveWaylandUserSession(ctx context.Context, uid uint32) (DesktopSessionFacts, error) {
+	c = c.withDefaults()
+	facts := DesktopSessionFacts{Reason: "wayland_session_unavailable", ObservedAt: c.Clock.Now()}
+	if c.GOOS != "linux" {
+		facts.Reason = "unsupported_platform"
+		return facts, nil
+	}
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	output, err := c.Commands.Run(bounded, "loginctl", "show-user", strconv.FormatUint(uint64(uid), 10), "--property=Display", "--value")
+	if err != nil || len(output) > 128 {
+		return facts, nil
+	}
+	id := strings.TrimSpace(string(output))
+	if !desktopSessionID.MatchString(id) {
+		return facts, nil
+	}
+	facts, err = c.InspectWaylandUserSession(ctx, id)
+	if err == nil && facts.Matched && facts.UID != uid {
+		facts.Matched = false
+		facts.Reason = "peer_user_mismatch"
+	}
+	return facts, err
+}
+
+// InspectWaylandUserSession finds a user-owned process in the exact logind
+// session scope, then applies the same live UID, cgroup and lock checks as an
+// explicit peer. It does not infer portal consent or compositor identity.
+func (c Collector) InspectWaylandUserSession(ctx context.Context, id string) (DesktopSessionFacts, error) {
+	c = c.withDefaults()
+	facts := DesktopSessionFacts{SessionID: id, Reason: "wayland_peer_unavailable", ObservedAt: c.Clock.Now()}
+	if !desktopSessionID.MatchString(id) {
+		return facts, fmt.Errorf("invalid desktop session identity")
+	}
+	if c.GOOS != "linux" {
+		facts.Reason = "unsupported_platform"
+		return facts, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	raw, err := c.Commands.Run(ctx, "loginctl", "show-session", id, "--no-pager", "-p", "Id", "-p", "User", "-p", "Scope", "-p", "Type", "-p", "Active", "-p", "State", "-p", "LockedHint", "-p", "Remote")
+	if err != nil {
+		return facts, nil
+	}
+	observedAt := c.Clock.Now()
+	values, ok := desktopSessionValues(raw)
+	if !ok {
+		return facts, nil
+	}
+	uid, err := strconv.ParseUint(values["User"], 10, 32)
+	if err != nil || values["Id"] != id || values["Scope"] != "session-"+id+".scope" {
+		return facts, nil
+	}
+	path := fmt.Sprintf("/sys/fs/cgroup/user.slice/user-%d.slice/session-%s.scope/cgroup.procs", uid, id)
+	pids, err := c.Files.ReadFile(path)
+	if err != nil || len(pids) > 8192 {
+		return facts, nil
+	}
+	fields := strings.Fields(string(pids))
+	if len(fields) > 256 {
+		return facts, nil
+	}
+	for _, rawPID := range fields {
+		if ctx.Err() != nil {
+			return facts, nil
+		}
+		pid, parseErr := strconv.Atoi(rawPID)
+		if parseErr != nil || pid <= 0 {
+			continue
+		}
+		candidate := c.inspectDesktopSessionValues(id, pid, values, observedAt)
+		if candidate.Matched && candidate.Type == "wayland" && candidate.UID == uint32(uid) && candidate.PeerUID == uint32(uid) {
+			return candidate, nil
+		}
+	}
+	return facts, nil
 }
 
 // inspectDesktopSessionPeer binds the kernel peer identity to the existing host
@@ -99,6 +194,18 @@ func (c Collector) InspectDesktopSession(ctx context.Context, id string, peerPID
 		facts.Reason = "session_unavailable"
 		return facts, nil
 	}
+	values, ok := desktopSessionValues(raw)
+	if !ok {
+		facts.Reason = "invalid_session_facts"
+		return facts, nil
+	}
+	return c.inspectDesktopSessionValues(id, peerPID, values, c.Clock.Now()), nil
+}
+
+func desktopSessionValues(raw []byte) (map[string]string, bool) {
+	if len(raw) > 16*1024 {
+		return nil, false
+	}
 	values := map[string]string{}
 	for _, line := range strings.Split(string(raw), "\n") {
 		key, value, ok := strings.Cut(line, "=")
@@ -106,15 +213,19 @@ func (c Collector) InspectDesktopSession(ctx context.Context, id string, peerPID
 			continue
 		}
 		if _, duplicate := values[key]; duplicate {
-			facts.Reason = "invalid_session_facts"
-			return facts, nil
+			return nil, false
 		}
 		values[key] = value
 	}
+	return values, true
+}
+
+func (c Collector) inspectDesktopSessionValues(id string, peerPID int, values map[string]string, observedAt time.Time) DesktopSessionFacts {
+	facts := DesktopSessionFacts{SessionID: id, PeerPID: peerPID, Reason: "unverified", ObservedAt: observedAt}
 	uid, err := strconv.ParseUint(values["User"], 10, 32)
 	if err != nil || values["Id"] != id {
 		facts.Reason = "session_mismatch"
-		return facts, nil
+		return facts
 	}
 	facts.UID = uint32(uid)
 	facts.sessionUIDVerified = true
@@ -122,43 +233,43 @@ func (c Collector) InspectDesktopSession(ctx context.Context, id string, peerPID
 	for _, key := range []string{"Active", "LockedHint", "Remote"} {
 		if values[key] != "yes" && values[key] != "no" {
 			facts.Reason = "incomplete_session_facts"
-			return facts, nil
+			return facts
 		}
 	}
 	facts.Active = values["Active"] == "yes"
 	facts.Locked = values["LockedHint"] == "yes"
 	facts.Remote = values["Remote"] == "yes"
-	if facts.Type != "x11" {
-		facts.Reason = "not_x11"
-		return facts, nil
+	if facts.Type != "x11" && facts.Type != "wayland" {
+		facts.Reason = "unsupported_session_type"
+		return facts
 	}
 	if facts.Remote {
 		facts.Reason = "remote_session"
-		return facts, nil
+		return facts
 	}
 	if !facts.Active || values["State"] != "active" {
 		facts.Reason = "inactive"
-		return facts, nil
+		return facts
 	}
 	if facts.Locked {
 		facts.Reason = "locked"
-		return facts, nil
+		return facts
 	}
 	prefix := "/proc/" + strconv.Itoa(peerPID) + "/"
 	before, err := c.Files.ReadFile(prefix + "stat")
 	if err != nil {
 		facts.Reason = "peer_unavailable"
-		return facts, nil
+		return facts
 	}
 	start, ok := processStartTime(string(before))
 	if !ok {
 		facts.Reason = "peer_unavailable"
-		return facts, nil
+		return facts
 	}
 	status, err := c.Files.ReadFile(prefix + "status")
 	if err != nil {
 		facts.Reason = "peer_unavailable"
-		return facts, nil
+		return facts
 	}
 	foundUID := false
 	for _, line := range strings.Split(string(status), "\n") {
@@ -174,19 +285,19 @@ func (c Collector) InspectDesktopSession(ctx context.Context, id string, peerPID
 			parsed, err := strconv.ParseUint(value, 10, 32)
 			if err != nil || uint32(parsed) != facts.UID {
 				facts.Reason = "peer_user_mismatch"
-				return facts, nil
+				return facts
 			}
 		}
 		facts.PeerUID = facts.UID
 	}
 	if !foundUID {
 		facts.Reason = "peer_user_unverified"
-		return facts, nil
+		return facts
 	}
 	cgroup, err := c.Files.ReadFile(prefix + "cgroup")
 	if err != nil {
 		facts.Reason = "peer_session_unverified"
-		return facts, nil
+		return facts
 	}
 	belongs := false
 	for _, line := range strings.Split(string(cgroup), "\n") {
@@ -204,16 +315,15 @@ func (c Collector) InspectDesktopSession(ctx context.Context, id string, peerPID
 	afterStart, afterOK := processStartTime(string(after))
 	if err != nil || !afterOK || afterStart != start {
 		facts.Reason = "peer_changed"
-		return facts, nil
+		return facts
 	}
 	if !belongs {
 		facts.Reason = "peer_session_mismatch"
-		return facts, nil
+		return facts
 	}
 	facts.Matched = true
 	facts.Reason = "session_peer_matched"
-	facts.ObservedAt = c.Clock.Now()
-	return facts, nil
+	return facts
 }
 
 func processStartTime(stat string) (string, bool) {

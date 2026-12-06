@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/credentials"
 	"github.com/vrooli/vrooli/resources/kopia/cli/internal/env"
@@ -70,6 +71,58 @@ func argsEqual(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+type deadlineCaptureRunner struct{ deadline time.Time }
+
+func (r *deadlineCaptureRunner) Run(ctx context.Context, _ kexec.Call) ([]byte, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return nil, errors.New("status runner received no deadline")
+	}
+	r.deadline = deadline
+	return []byte("{}"), nil
+}
+
+func TestStatusBoundsKopiaProbe(t *testing.T) {
+	h := newHarness(t)
+	h.store.SeedPassphrase("nightly", "passphrase-value-abcdefghijklmnop")
+	if err := h.reg.Upsert(registry.Entry{Name: "nightly", Backend: registry.BackendFilesystem, ConfigFile: h.rt.RepoConfigFile("nightly"), Path: "/p"}); err != nil {
+		t.Fatal(err)
+	}
+	runner := &deadlineCaptureRunner{}
+	h.svc.Runner = runner
+	started := time.Now()
+	if err := h.svc.Status(context.Background(), []string{"--name", "nightly", "--json"}); err != nil {
+		t.Fatalf("Status() error = %v", err)
+	}
+	remaining := time.Until(runner.deadline)
+	if remaining < 80*time.Second || remaining > 90*time.Second || runner.deadline.Before(started) {
+		t.Fatalf("status probe deadline has %s remaining, want a 90s bounded operation", remaining)
+	}
+}
+
+func TestStatusCancelsKopiaWhenCallerDeadlineExpires(t *testing.T) {
+	h := newHarness(t)
+	h.store.SeedPassphrase("nightly", "passphrase-value-abcdefghijklmnop")
+	if err := h.reg.Upsert(registry.Entry{Name: "nightly", Backend: registry.BackendFilesystem, ConfigFile: h.rt.RepoConfigFile("nightly"), Path: "/p"}); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "slow-kopia")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 5\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.Runner = &kexec.BinaryRunner{BinaryPath: bin}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	err := h.svc.Status(ctx, []string{"--name", "nightly", "--json"})
+	if err == nil {
+		t.Fatal("Status() error = nil, want expired caller deadline")
+	}
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("Status() took %s after caller deadline, want child cancelled promptly", elapsed)
+	}
 }
 
 func TestCreateFilesystemArgv(t *testing.T) {

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-mail/v1/accounts/accounts.proto.
  */
 export const file_vrooli_mail_v1_accounts_accounts: GenFile = /*@__PURE__*/
-  fileDesc("CiZ2cm9vbGktbWFpbC92MS9hY2NvdW50cy9hY2NvdW50cy5wcm90bxIednJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzIn8KB0FjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSGwoTcHJvdmlkZXJfYWNjb3VudF9pZBgDIAEoCRISCgpiaW5kaW5nX2lkGAQgASgJEhQKDGRpc3BsYXlfbmFtZRgFIAEoCRIPCgdhZGRyZXNzGAYgASgJIhUKE0xpc3RBY2NvdW50c1JlcXVlc3QiZQoUTGlzdEFjY291bnRzUmVzcG9uc2USOQoIYWNjb3VudHMYASADKAsyJy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuQWNjb3VudBISCgppbmNvbXBsZXRlGAIgASgIIicKEUdldEFjY291bnRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkiTgoSR2V0QWNjb3VudFJlc3BvbnNlEjgKB2FjY291bnQYASABKAsyJy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuQWNjb3VudCJTChZSZWdpc3RlckFjY291bnRSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSIgoacmVhZF9ncmFudF9leHBpcmVzX2F0X3VuaXgYAiABKAMiUwoXUmVnaXN0ZXJBY2NvdW50UmVzcG9uc2USOAoHYWNjb3VudBgBIAEoCzInLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5BY2NvdW50IoIBChRSZWJpbmRBY2NvdW50UmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhUKDWNvbm5lY3Rpb25faWQYAiABKAkSGwoTZXhwZWN0ZWRfYmluZGluZ19pZBgDIAEoCRIiChpyZWFkX2dyYW50X2V4cGlyZXNfYXRfdW5peBgEIAEoAyJRChVSZWJpbmRBY2NvdW50UmVzcG9uc2USOAoHYWNjb3VudBgBIAEoCzInLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5BY2NvdW50IkQKFVJlbmV3UmVhZEdyYW50UmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhcKD2V4cGlyZXNfYXRfdW5peBgCIAEoAyIxChZSZW5ld1JlYWRHcmFudFJlc3BvbnNlEhcKD2V4cGlyZXNfYXRfdW5peBgBIAEoAyJzCg9SZWNvdmVyeUFjY291bnQSEgoKYWNjb3VudF9pZBgBIAEoCRISCgpiaW5kaW5nX2lkGAIgASgJEhUKDWNvbm5lY3Rpb25faWQYAyABKAkSDwoHYWRkcmVzcxgEIAEoCRIQCghwcm92aWRlchgFIAEoCSJGChtMaXN0UmVjb3ZlcnlBY2NvdW50c1JlcXVlc3QSGAoQYWZ0ZXJfYWNjb3VudF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoBSJ6ChxMaXN0UmVjb3ZlcnlBY2NvdW50c1Jlc3BvbnNlEkEKCGFjY291bnRzGAEgAygLMi8udnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJlY292ZXJ5QWNjb3VudBIXCg9uZXh0X2FjY291bnRfaWQYAiABKAkigQEKFkdyYW50QmFja2dyb3VuZFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIQCghncmFudF9pZBgCIAEoCRISCgphbGxvd19zeW5jGAMgASgIEhQKDGFsbG93X25vdGljZRgEIAEoCBIXCg9leHBpcmVzX2F0X3VuaXgYBSABKAMiKwoXR3JhbnRCYWNrZ3JvdW5kUmVzcG9uc2USEAoIZ3JhbnRfaWQYASABKAkiLQoXUmV2b2tlQmFja2dyb3VuZFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSIaChhSZXZva2VCYWNrZ3JvdW5kUmVzcG9uc2UiNAoQU3RhcnRTeW5jUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEgwKBG1vZGUYAiABKAkiKAoSQWR2YW5jZVN5bmNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkiKgoUR2V0U3luY1N0YXR1c1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSJtCgxTeW5jUmVzcG9uc2USDQoFcGhhc2UYASABKAkSFgoOY2FwdHVyZWRfY291bnQYAiABKAMSFwoPdXBkYXRlZF91bml4X21zGAMgASgDEh0KFXJlY29uY2lsaW5nX2Z1bGxfc2NhbhgEIAEoCCJwChBHcmFudFNlbmRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSGQoRY29uZmlybWVkX2FkZHJlc3MYAiABKAkSFAoMYWdlbnRfcnVuX2lkGAMgASgJEhcKD2V4cGlyZXNfYXRfdW5peBgEIAEoAyITChFHcmFudFNlbmRSZXNwb25zZSI9ChFSZXZva2VTZW5kUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhQKDGFnZW50X3J1bl9pZBgCIAEoCSIUChJSZXZva2VTZW5kUmVzcG9uc2UiVgoRR3JhbnREcmFmdFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIUCgxhZ2VudF9ydW5faWQYAiABKAkSFwoPZXhwaXJlc19hdF91bml4GAMgASgDIhQKEkdyYW50RHJhZnRSZXNwb25zZSI+ChJSZXZva2VEcmFmdFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIUCgxhZ2VudF9ydW5faWQYAiABKAkiFQoTUmV2b2tlRHJhZnRSZXNwb25zZSJaChVHcmFudEFnZW50UmVhZFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIUCgxhZ2VudF9ydW5faWQYAiABKAkSFwoPZXhwaXJlc19hdF91bml4GAMgASgDIhgKFkdyYW50QWdlbnRSZWFkUmVzcG9uc2UiQgoWUmV2b2tlQWdlbnRSZWFkUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhQKDGFnZW50X3J1bl9pZBgCIAEoCSIZChdSZXZva2VBZ2VudFJlYWRSZXNwb25zZTLTEAoPQWNjb3VudHNTZXJ2aWNlEnkKDExpc3RBY2NvdW50cxIzLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5MaXN0QWNjb3VudHNSZXF1ZXN0GjQudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkxpc3RBY2NvdW50c1Jlc3BvbnNlEnMKCkdldEFjY291bnQSMS52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR2V0QWNjb3VudFJlcXVlc3QaMi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR2V0QWNjb3VudFJlc3BvbnNlEoIBCg9SZWdpc3RlckFjY291bnQSNi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmVnaXN0ZXJBY2NvdW50UmVxdWVzdBo3LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZWdpc3RlckFjY291bnRSZXNwb25zZRJ8Cg1SZWJpbmRBY2NvdW50EjQudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJlYmluZEFjY291bnRSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJlYmluZEFjY291bnRSZXNwb25zZRJ/Cg5SZW5ld1JlYWRHcmFudBI1LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZW5ld1JlYWRHcmFudFJlcXVlc3QaNi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmVuZXdSZWFkR3JhbnRSZXNwb25zZRKRAQoUTGlzdFJlY292ZXJ5QWNjb3VudHMSOy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuTGlzdFJlY292ZXJ5QWNjb3VudHNSZXF1ZXN0GjwudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkxpc3RSZWNvdmVyeUFjY291bnRzUmVzcG9uc2USggEKD0dyYW50QmFja2dyb3VuZBI2LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HcmFudEJhY2tncm91bmRSZXF1ZXN0GjcudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdyYW50QmFja2dyb3VuZFJlc3BvbnNlEoUBChBSZXZva2VCYWNrZ3JvdW5kEjcudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZUJhY2tncm91bmRSZXF1ZXN0GjgudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZUJhY2tncm91bmRSZXNwb25zZRJrCglTdGFydFN5bmMSMC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuU3RhcnRTeW5jUmVxdWVzdBosLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5TeW5jUmVzcG9uc2USbwoLQWR2YW5jZVN5bmMSMi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuQWR2YW5jZVN5bmNSZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlN5bmNSZXNwb25zZRJzCg1HZXRTeW5jU3RhdHVzEjQudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdldFN5bmNTdGF0dXNSZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlN5bmNSZXNwb25zZRJwCglHcmFudFNlbmQSMC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR3JhbnRTZW5kUmVxdWVzdBoxLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HcmFudFNlbmRSZXNwb25zZRJzCgpSZXZva2VTZW5kEjEudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZVNlbmRSZXF1ZXN0GjIudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZVNlbmRSZXNwb25zZRJzCgpHcmFudERyYWZ0EjEudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdyYW50RHJhZnRSZXF1ZXN0GjIudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdyYW50RHJhZnRSZXNwb25zZRJ2CgtSZXZva2VEcmFmdBIyLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZXZva2VEcmFmdFJlcXVlc3QaMy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlRHJhZnRSZXNwb25zZRJ/Cg5HcmFudEFnZW50UmVhZBI1LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HcmFudEFnZW50UmVhZFJlcXVlc3QaNi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR3JhbnRBZ2VudFJlYWRSZXNwb25zZRKCAQoPUmV2b2tlQWdlbnRSZWFkEjYudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZUFnZW50UmVhZFJlcXVlc3QaNy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlQWdlbnRSZWFkUmVzcG9uc2VCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktbWFpbC92MS9hY2NvdW50czthY2NvdW50c192MWIGcHJvdG8z");
+  fileDesc("CiZ2cm9vbGktbWFpbC92MS9hY2NvdW50cy9hY2NvdW50cy5wcm90bxIednJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzIn8KB0FjY291bnQSCgoCaWQYASABKAkSEAoIcHJvdmlkZXIYAiABKAkSGwoTcHJvdmlkZXJfYWNjb3VudF9pZBgDIAEoCRISCgpiaW5kaW5nX2lkGAQgASgJEhQKDGRpc3BsYXlfbmFtZRgFIAEoCRIPCgdhZGRyZXNzGAYgASgJImUKDkFjY2Vzc1NldHRpbmdzEhAKCHJldmlzaW9uGAEgASgDEh8KF2FsbG93X293bmVyX2FnZW50c19yZWFkGAIgASgIEiAKGGFsbG93X293bmVyX2FnZW50c19kcmFmdBgDIAEoCCIaChhHZXRBY2Nlc3NTZXR0aW5nc1JlcXVlc3QiewobVXBkYXRlQWNjZXNzU2V0dGluZ3NSZXF1ZXN0EhkKEWV4cGVjdGVkX3JldmlzaW9uGAEgASgDEh8KF2FsbG93X293bmVyX2FnZW50c19yZWFkGAIgASgIEiAKGGFsbG93X293bmVyX2FnZW50c19kcmFmdBgDIAEoCCIVChNMaXN0QWNjb3VudHNSZXF1ZXN0ImUKFExpc3RBY2NvdW50c1Jlc3BvbnNlEjkKCGFjY291bnRzGAEgAygLMicudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkFjY291bnQSEgoKaW5jb21wbGV0ZRgCIAEoCCInChFHZXRBY2NvdW50UmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIk4KEkdldEFjY291bnRSZXNwb25zZRI4CgdhY2NvdW50GAEgASgLMicudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkFjY291bnQiUwoWUmVnaXN0ZXJBY2NvdW50UmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEiIKGnJlYWRfZ3JhbnRfZXhwaXJlc19hdF91bml4GAIgASgDIlMKF1JlZ2lzdGVyQWNjb3VudFJlc3BvbnNlEjgKB2FjY291bnQYASABKAsyJy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuQWNjb3VudCKCAQoUUmViaW5kQWNjb3VudFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIVCg1jb25uZWN0aW9uX2lkGAIgASgJEhsKE2V4cGVjdGVkX2JpbmRpbmdfaWQYAyABKAkSIgoacmVhZF9ncmFudF9leHBpcmVzX2F0X3VuaXgYBCABKAMiUQoVUmViaW5kQWNjb3VudFJlc3BvbnNlEjgKB2FjY291bnQYASABKAsyJy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuQWNjb3VudCJEChVSZW5ld1JlYWRHcmFudFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIXCg9leHBpcmVzX2F0X3VuaXgYAiABKAMiMQoWUmVuZXdSZWFkR3JhbnRSZXNwb25zZRIXCg9leHBpcmVzX2F0X3VuaXgYASABKAMicwoPUmVjb3ZlcnlBY2NvdW50EhIKCmFjY291bnRfaWQYASABKAkSEgoKYmluZGluZ19pZBgCIAEoCRIVCg1jb25uZWN0aW9uX2lkGAMgASgJEg8KB2FkZHJlc3MYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkiRgobTGlzdFJlY292ZXJ5QWNjb3VudHNSZXF1ZXN0EhgKEGFmdGVyX2FjY291bnRfaWQYASABKAkSDQoFbGltaXQYAiABKAUiegocTGlzdFJlY292ZXJ5QWNjb3VudHNSZXNwb25zZRJBCghhY2NvdW50cxgBIAMoCzIvLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZWNvdmVyeUFjY291bnQSFwoPbmV4dF9hY2NvdW50X2lkGAIgASgJIoEBChZHcmFudEJhY2tncm91bmRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSEAoIZ3JhbnRfaWQYAiABKAkSEgoKYWxsb3dfc3luYxgDIAEoCBIUCgxhbGxvd19ub3RpY2UYBCABKAgSFwoPZXhwaXJlc19hdF91bml4GAUgASgDIisKF0dyYW50QmFja2dyb3VuZFJlc3BvbnNlEhAKCGdyYW50X2lkGAEgASgJIi0KF1Jldm9rZUJhY2tncm91bmRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkiGgoYUmV2b2tlQmFja2dyb3VuZFJlc3BvbnNlIjQKEFN0YXJ0U3luY1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRtb2RlGAIgASgJIigKEkFkdmFuY2VTeW5jUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIioKFEdldFN5bmNTdGF0dXNSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkibQoMU3luY1Jlc3BvbnNlEg0KBXBoYXNlGAEgASgJEhYKDmNhcHR1cmVkX2NvdW50GAIgASgDEhcKD3VwZGF0ZWRfdW5peF9tcxgDIAEoAxIdChVyZWNvbmNpbGluZ19mdWxsX3NjYW4YBCABKAgibgoQR3JhbnRTZW5kUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhkKEWNvbmZpcm1lZF9hZGRyZXNzGAIgASgJEhcKD2V4cGlyZXNfYXRfdW5peBgEIAEoA0oECAMQBFIMYWdlbnRfcnVuX2lkIhMKEUdyYW50U2VuZFJlc3BvbnNlIjsKEVJldm9rZVNlbmRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAlKBAgCEANSDGFnZW50X3J1bl9pZCIUChJSZXZva2VTZW5kUmVzcG9uc2UiVAoRR3JhbnREcmFmdFJlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCRIXCg9leHBpcmVzX2F0X3VuaXgYAyABKANKBAgCEANSDGFnZW50X3J1bl9pZCIUChJHcmFudERyYWZ0UmVzcG9uc2UiPAoSUmV2b2tlRHJhZnRSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAlKBAgCEANSDGFnZW50X3J1bl9pZCIVChNSZXZva2VEcmFmdFJlc3BvbnNlMtIQCg9BY2NvdW50c1NlcnZpY2USeQoMTGlzdEFjY291bnRzEjMudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkxpc3RBY2NvdW50c1JlcXVlc3QaNC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuTGlzdEFjY291bnRzUmVzcG9uc2UScwoKR2V0QWNjb3VudBIxLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HZXRBY2NvdW50UmVxdWVzdBoyLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HZXRBY2NvdW50UmVzcG9uc2USggEKD1JlZ2lzdGVyQWNjb3VudBI2LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZWdpc3RlckFjY291bnRSZXF1ZXN0GjcudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJlZ2lzdGVyQWNjb3VudFJlc3BvbnNlEnwKDVJlYmluZEFjY291bnQSNC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmViaW5kQWNjb3VudFJlcXVlc3QaNS52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmViaW5kQWNjb3VudFJlc3BvbnNlEn8KDlJlbmV3UmVhZEdyYW50EjUudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJlbmV3UmVhZEdyYW50UmVxdWVzdBo2LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZW5ld1JlYWRHcmFudFJlc3BvbnNlEpEBChRMaXN0UmVjb3ZlcnlBY2NvdW50cxI7LnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5MaXN0UmVjb3ZlcnlBY2NvdW50c1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuTGlzdFJlY292ZXJ5QWNjb3VudHNSZXNwb25zZRKCAQoPR3JhbnRCYWNrZ3JvdW5kEjYudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdyYW50QmFja2dyb3VuZFJlcXVlc3QaNy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR3JhbnRCYWNrZ3JvdW5kUmVzcG9uc2UShQEKEFJldm9rZUJhY2tncm91bmQSNy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlQmFja2dyb3VuZFJlcXVlc3QaOC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlQmFja2dyb3VuZFJlc3BvbnNlEmsKCVN0YXJ0U3luYxIwLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5TdGFydFN5bmNSZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlN5bmNSZXNwb25zZRJvCgtBZHZhbmNlU3luYxIyLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5BZHZhbmNlU3luY1JlcXVlc3QaLC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuU3luY1Jlc3BvbnNlEnMKDUdldFN5bmNTdGF0dXMSNC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR2V0U3luY1N0YXR1c1JlcXVlc3QaLC52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuU3luY1Jlc3BvbnNlEnAKCUdyYW50U2VuZBIwLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5HcmFudFNlbmRSZXF1ZXN0GjEudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdyYW50U2VuZFJlc3BvbnNlEnMKClJldm9rZVNlbmQSMS52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlU2VuZFJlcXVlc3QaMi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuUmV2b2tlU2VuZFJlc3BvbnNlEnMKCkdyYW50RHJhZnQSMS52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR3JhbnREcmFmdFJlcXVlc3QaMi52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuR3JhbnREcmFmdFJlc3BvbnNlEnYKC1Jldm9rZURyYWZ0EjIudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLlJldm9rZURyYWZ0UmVxdWVzdBozLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5SZXZva2VEcmFmdFJlc3BvbnNlEn0KEUdldEFjY2Vzc1NldHRpbmdzEjgudnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkdldEFjY2Vzc1NldHRpbmdzUmVxdWVzdBouLnZyb29saS52cm9vbGlfbWFpbC52MS5hY2NvdW50cy5BY2Nlc3NTZXR0aW5ncxKDAQoUVXBkYXRlQWNjZXNzU2V0dGluZ3MSOy52cm9vbGkudnJvb2xpX21haWwudjEuYWNjb3VudHMuVXBkYXRlQWNjZXNzU2V0dGluZ3NSZXF1ZXN0Gi4udnJvb2xpLnZyb29saV9tYWlsLnYxLmFjY291bnRzLkFjY2Vzc1NldHRpbmdzQlRaUmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLW1haWwvdjEvYWNjb3VudHM7YWNjb3VudHNfdjFiBnByb3RvMw");
 
 /**
  * Account identifiers are local to Mail. Provider identifiers are opaque and
@@ -58,6 +58,75 @@ export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
   messageDesc(file_vrooli_mail_v1_accounts_accounts, 0);
 
 /**
+ * Installation-wide defaults for verified agents acting for their owner.
+ *
+ * @generated from message vrooli.vrooli_mail.v1.accounts.AccessSettings
+ */
+export type AccessSettings = Message<"vrooli.vrooli_mail.v1.accounts.AccessSettings"> & {
+  /**
+   * @generated from field: int64 revision = 1;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: bool allow_owner_agents_read = 2;
+   */
+  allowOwnerAgentsRead: boolean;
+
+  /**
+   * @generated from field: bool allow_owner_agents_draft = 3;
+   */
+  allowOwnerAgentsDraft: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.accounts.AccessSettings.
+ * Use `create(AccessSettingsSchema)` to create a new message.
+ */
+export const AccessSettingsSchema: GenMessage<AccessSettings> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 1);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest
+ */
+export type GetAccessSettingsRequest = Message<"vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.accounts.GetAccessSettingsRequest.
+ * Use `create(GetAccessSettingsRequestSchema)` to create a new message.
+ */
+export const GetAccessSettingsRequestSchema: GenMessage<GetAccessSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 2);
+
+/**
+ * @generated from message vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest
+ */
+export type UpdateAccessSettingsRequest = Message<"vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest"> & {
+  /**
+   * @generated from field: int64 expected_revision = 1;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: bool allow_owner_agents_read = 2;
+   */
+  allowOwnerAgentsRead: boolean;
+
+  /**
+   * @generated from field: bool allow_owner_agents_draft = 3;
+   */
+  allowOwnerAgentsDraft: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_mail.v1.accounts.UpdateAccessSettingsRequest.
+ * Use `create(UpdateAccessSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateAccessSettingsRequestSchema: GenMessage<UpdateAccessSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 3);
+
+/**
  * @generated from message vrooli.vrooli_mail.v1.accounts.ListAccountsRequest
  */
 export type ListAccountsRequest = Message<"vrooli.vrooli_mail.v1.accounts.ListAccountsRequest"> & {
@@ -68,7 +137,7 @@ export type ListAccountsRequest = Message<"vrooli.vrooli_mail.v1.accounts.ListAc
  * Use `create(ListAccountsRequestSchema)` to create a new message.
  */
 export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 1);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 4);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.ListAccountsResponse
@@ -92,7 +161,7 @@ export type ListAccountsResponse = Message<"vrooli.vrooli_mail.v1.accounts.ListA
  * Use `create(ListAccountsResponseSchema)` to create a new message.
  */
 export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 2);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 5);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GetAccountRequest
@@ -109,7 +178,7 @@ export type GetAccountRequest = Message<"vrooli.vrooli_mail.v1.accounts.GetAccou
  * Use `create(GetAccountRequestSchema)` to create a new message.
  */
 export const GetAccountRequestSchema: GenMessage<GetAccountRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 3);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 6);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GetAccountResponse
@@ -126,7 +195,7 @@ export type GetAccountResponse = Message<"vrooli.vrooli_mail.v1.accounts.GetAcco
  * Use `create(GetAccountResponseSchema)` to create a new message.
  */
 export const GetAccountResponseSchema: GenMessage<GetAccountResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 4);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 7);
 
 /**
  * Registration and rebind require an independently verified human. Expiry is
@@ -151,7 +220,7 @@ export type RegisterAccountRequest = Message<"vrooli.vrooli_mail.v1.accounts.Reg
  * Use `create(RegisterAccountRequestSchema)` to create a new message.
  */
 export const RegisterAccountRequestSchema: GenMessage<RegisterAccountRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 5);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 8);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RegisterAccountResponse
@@ -168,7 +237,7 @@ export type RegisterAccountResponse = Message<"vrooli.vrooli_mail.v1.accounts.Re
  * Use `create(RegisterAccountResponseSchema)` to create a new message.
  */
 export const RegisterAccountResponseSchema: GenMessage<RegisterAccountResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 6);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 9);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RebindAccountRequest
@@ -200,7 +269,7 @@ export type RebindAccountRequest = Message<"vrooli.vrooli_mail.v1.accounts.Rebin
  * Use `create(RebindAccountRequestSchema)` to create a new message.
  */
 export const RebindAccountRequestSchema: GenMessage<RebindAccountRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 7);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 10);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RebindAccountResponse
@@ -217,7 +286,7 @@ export type RebindAccountResponse = Message<"vrooli.vrooli_mail.v1.accounts.Rebi
  * Use `create(RebindAccountResponseSchema)` to create a new message.
  */
 export const RebindAccountResponseSchema: GenMessage<RebindAccountResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 8);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 11);
 
 /**
  * An independent owner explicitly replaces their own read-grant deadline.
@@ -242,7 +311,7 @@ export type RenewReadGrantRequest = Message<"vrooli.vrooli_mail.v1.accounts.Rene
  * Use `create(RenewReadGrantRequestSchema)` to create a new message.
  */
 export const RenewReadGrantRequestSchema: GenMessage<RenewReadGrantRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 9);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 12);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RenewReadGrantResponse
@@ -259,7 +328,7 @@ export type RenewReadGrantResponse = Message<"vrooli.vrooli_mail.v1.accounts.Ren
  * Use `create(RenewReadGrantResponseSchema)` to create a new message.
  */
 export const RenewReadGrantResponseSchema: GenMessage<RenewReadGrantResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 10);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 13);
 
 /**
  * Owner-only local recovery metadata. This does not assert that a Hub binding
@@ -299,7 +368,7 @@ export type RecoveryAccount = Message<"vrooli.vrooli_mail.v1.accounts.RecoveryAc
  * Use `create(RecoveryAccountSchema)` to create a new message.
  */
 export const RecoveryAccountSchema: GenMessage<RecoveryAccount> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 11);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 14);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsRequest
@@ -321,7 +390,7 @@ export type ListRecoveryAccountsRequest = Message<"vrooli.vrooli_mail.v1.account
  * Use `create(ListRecoveryAccountsRequestSchema)` to create a new message.
  */
 export const ListRecoveryAccountsRequestSchema: GenMessage<ListRecoveryAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 12);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 15);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.ListRecoveryAccountsResponse
@@ -343,7 +412,7 @@ export type ListRecoveryAccountsResponse = Message<"vrooli.vrooli_mail.v1.accoun
  * Use `create(ListRecoveryAccountsResponseSchema)` to create a new message.
  */
 export const ListRecoveryAccountsResponseSchema: GenMessage<ListRecoveryAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 13);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 16);
 
 /**
  * Independent-owner approval for one account and binding. Creating a grant
@@ -383,7 +452,7 @@ export type GrantBackgroundRequest = Message<"vrooli.vrooli_mail.v1.accounts.Gra
  * Use `create(GrantBackgroundRequestSchema)` to create a new message.
  */
 export const GrantBackgroundRequestSchema: GenMessage<GrantBackgroundRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 14);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 17);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GrantBackgroundResponse
@@ -400,7 +469,7 @@ export type GrantBackgroundResponse = Message<"vrooli.vrooli_mail.v1.accounts.Gr
  * Use `create(GrantBackgroundResponseSchema)` to create a new message.
  */
 export const GrantBackgroundResponseSchema: GenMessage<GrantBackgroundResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 15);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 18);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeBackgroundRequest
@@ -417,7 +486,7 @@ export type RevokeBackgroundRequest = Message<"vrooli.vrooli_mail.v1.accounts.Re
  * Use `create(RevokeBackgroundRequestSchema)` to create a new message.
  */
 export const RevokeBackgroundRequestSchema: GenMessage<RevokeBackgroundRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 16);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 19);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeBackgroundResponse
@@ -430,7 +499,7 @@ export type RevokeBackgroundResponse = Message<"vrooli.vrooli_mail.v1.accounts.R
  * Use `create(RevokeBackgroundResponseSchema)` to create a new message.
  */
 export const RevokeBackgroundResponseSchema: GenMessage<RevokeBackgroundResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 17);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 20);
 
 /**
  * Sync commands are explicit and process at most one bounded step per call.
@@ -454,7 +523,7 @@ export type StartSyncRequest = Message<"vrooli.vrooli_mail.v1.accounts.StartSync
  * Use `create(StartSyncRequestSchema)` to create a new message.
  */
 export const StartSyncRequestSchema: GenMessage<StartSyncRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 18);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 21);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.AdvanceSyncRequest
@@ -471,7 +540,7 @@ export type AdvanceSyncRequest = Message<"vrooli.vrooli_mail.v1.accounts.Advance
  * Use `create(AdvanceSyncRequestSchema)` to create a new message.
  */
 export const AdvanceSyncRequestSchema: GenMessage<AdvanceSyncRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 19);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 22);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GetSyncStatusRequest
@@ -488,7 +557,7 @@ export type GetSyncStatusRequest = Message<"vrooli.vrooli_mail.v1.accounts.GetSy
  * Use `create(GetSyncStatusRequestSchema)` to create a new message.
  */
 export const GetSyncStatusRequestSchema: GenMessage<GetSyncStatusRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 20);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 23);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.SyncResponse
@@ -520,11 +589,10 @@ export type SyncResponse = Message<"vrooli.vrooli_mail.v1.accounts.SyncResponse"
  * Use `create(SyncResponseSchema)` to create a new message.
  */
 export const SyncResponseSchema: GenMessage<SyncResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 21);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 24);
 
 /**
- * An independently verified owner explicitly grants one actor for a bounded
- * time and confirms the primary address. Empty agent_run_id means the owner.
+ * An independently verified owner grants themselves access and confirms the sender.
  *
  * @generated from message vrooli.vrooli_mail.v1.accounts.GrantSendRequest
  */
@@ -540,11 +608,6 @@ export type GrantSendRequest = Message<"vrooli.vrooli_mail.v1.accounts.GrantSend
   confirmedAddress: string;
 
   /**
-   * @generated from field: string agent_run_id = 3;
-   */
-  agentRunId: string;
-
-  /**
    * @generated from field: int64 expires_at_unix = 4;
    */
   expiresAtUnix: bigint;
@@ -555,7 +618,7 @@ export type GrantSendRequest = Message<"vrooli.vrooli_mail.v1.accounts.GrantSend
  * Use `create(GrantSendRequestSchema)` to create a new message.
  */
 export const GrantSendRequestSchema: GenMessage<GrantSendRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 22);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 25);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GrantSendResponse
@@ -568,7 +631,7 @@ export type GrantSendResponse = Message<"vrooli.vrooli_mail.v1.accounts.GrantSen
  * Use `create(GrantSendResponseSchema)` to create a new message.
  */
 export const GrantSendResponseSchema: GenMessage<GrantSendResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 23);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 26);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeSendRequest
@@ -578,11 +641,6 @@ export type RevokeSendRequest = Message<"vrooli.vrooli_mail.v1.accounts.RevokeSe
    * @generated from field: string account_id = 1;
    */
   accountId: string;
-
-  /**
-   * @generated from field: string agent_run_id = 2;
-   */
-  agentRunId: string;
 };
 
 /**
@@ -590,7 +648,7 @@ export type RevokeSendRequest = Message<"vrooli.vrooli_mail.v1.accounts.RevokeSe
  * Use `create(RevokeSendRequestSchema)` to create a new message.
  */
 export const RevokeSendRequestSchema: GenMessage<RevokeSendRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 24);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 27);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeSendResponse
@@ -603,11 +661,10 @@ export type RevokeSendResponse = Message<"vrooli.vrooli_mail.v1.accounts.RevokeS
  * Use `create(RevokeSendResponseSchema)` to create a new message.
  */
 export const RevokeSendResponseSchema: GenMessage<RevokeSendResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 25);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 28);
 
 /**
- * The owner grants draft access to self or one named agent run; no send access
- * is implied. An agent still needs an approved operation grant.
+ * The owner grants draft access to self. Agent access uses shared authorization.
  *
  * @generated from message vrooli.vrooli_mail.v1.accounts.GrantDraftRequest
  */
@@ -616,11 +673,6 @@ export type GrantDraftRequest = Message<"vrooli.vrooli_mail.v1.accounts.GrantDra
    * @generated from field: string account_id = 1;
    */
   accountId: string;
-
-  /**
-   * @generated from field: string agent_run_id = 2;
-   */
-  agentRunId: string;
 
   /**
    * @generated from field: int64 expires_at_unix = 3;
@@ -633,7 +685,7 @@ export type GrantDraftRequest = Message<"vrooli.vrooli_mail.v1.accounts.GrantDra
  * Use `create(GrantDraftRequestSchema)` to create a new message.
  */
 export const GrantDraftRequestSchema: GenMessage<GrantDraftRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 26);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 29);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.GrantDraftResponse
@@ -646,7 +698,7 @@ export type GrantDraftResponse = Message<"vrooli.vrooli_mail.v1.accounts.GrantDr
  * Use `create(GrantDraftResponseSchema)` to create a new message.
  */
 export const GrantDraftResponseSchema: GenMessage<GrantDraftResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 27);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 30);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeDraftRequest
@@ -656,11 +708,6 @@ export type RevokeDraftRequest = Message<"vrooli.vrooli_mail.v1.accounts.RevokeD
    * @generated from field: string account_id = 1;
    */
   accountId: string;
-
-  /**
-   * @generated from field: string agent_run_id = 2;
-   */
-  agentRunId: string;
 };
 
 /**
@@ -668,7 +715,7 @@ export type RevokeDraftRequest = Message<"vrooli.vrooli_mail.v1.accounts.RevokeD
  * Use `create(RevokeDraftRequestSchema)` to create a new message.
  */
 export const RevokeDraftRequestSchema: GenMessage<RevokeDraftRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 28);
+  messageDesc(file_vrooli_mail_v1_accounts_accounts, 31);
 
 /**
  * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeDraftResponse
@@ -681,84 +728,7 @@ export type RevokeDraftResponse = Message<"vrooli.vrooli_mail.v1.accounts.Revoke
  * Use `create(RevokeDraftResponseSchema)` to create a new message.
  */
 export const RevokeDraftResponseSchema: GenMessage<RevokeDraftResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 29);
-
-/**
- * Delegates account read access to one named agent run, never send authority.
- *
- * @generated from message vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest
- */
-export type GrantAgentReadRequest = Message<"vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest"> & {
-  /**
-   * @generated from field: string account_id = 1;
-   */
-  accountId: string;
-
-  /**
-   * @generated from field: string agent_run_id = 2;
-   */
-  agentRunId: string;
-
-  /**
-   * @generated from field: int64 expires_at_unix = 3;
-   */
-  expiresAtUnix: bigint;
-};
-
-/**
- * Describes the message vrooli.vrooli_mail.v1.accounts.GrantAgentReadRequest.
- * Use `create(GrantAgentReadRequestSchema)` to create a new message.
- */
-export const GrantAgentReadRequestSchema: GenMessage<GrantAgentReadRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 30);
-
-/**
- * @generated from message vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse
- */
-export type GrantAgentReadResponse = Message<"vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse"> & {
-};
-
-/**
- * Describes the message vrooli.vrooli_mail.v1.accounts.GrantAgentReadResponse.
- * Use `create(GrantAgentReadResponseSchema)` to create a new message.
- */
-export const GrantAgentReadResponseSchema: GenMessage<GrantAgentReadResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 31);
-
-/**
- * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest
- */
-export type RevokeAgentReadRequest = Message<"vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest"> & {
-  /**
-   * @generated from field: string account_id = 1;
-   */
-  accountId: string;
-
-  /**
-   * @generated from field: string agent_run_id = 2;
-   */
-  agentRunId: string;
-};
-
-/**
- * Describes the message vrooli.vrooli_mail.v1.accounts.RevokeAgentReadRequest.
- * Use `create(RevokeAgentReadRequestSchema)` to create a new message.
- */
-export const RevokeAgentReadRequestSchema: GenMessage<RevokeAgentReadRequest> = /*@__PURE__*/
   messageDesc(file_vrooli_mail_v1_accounts_accounts, 32);
-
-/**
- * @generated from message vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponse
- */
-export type RevokeAgentReadResponse = Message<"vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponse"> & {
-};
-
-/**
- * Describes the message vrooli.vrooli_mail.v1.accounts.RevokeAgentReadResponse.
- * Use `create(RevokeAgentReadResponseSchema)` to create a new message.
- */
-export const RevokeAgentReadResponseSchema: GenMessage<RevokeAgentReadResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_mail_v1_accounts_accounts, 33);
 
 /**
  * @generated from service vrooli.vrooli_mail.v1.accounts.AccountsService
@@ -885,20 +855,20 @@ export const AccountsService: GenService<{
     output: typeof RevokeDraftResponseSchema;
   },
   /**
-   * @generated from rpc vrooli.vrooli_mail.v1.accounts.AccountsService.GrantAgentRead
+   * @generated from rpc vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings
    */
-  grantAgentRead: {
+  getAccessSettings: {
     methodKind: "unary";
-    input: typeof GrantAgentReadRequestSchema;
-    output: typeof GrantAgentReadResponseSchema;
+    input: typeof GetAccessSettingsRequestSchema;
+    output: typeof AccessSettingsSchema;
   },
   /**
-   * @generated from rpc vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeAgentRead
+   * @generated from rpc vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings
    */
-  revokeAgentRead: {
+  updateAccessSettings: {
     methodKind: "unary";
-    input: typeof RevokeAgentReadRequestSchema;
-    output: typeof RevokeAgentReadResponseSchema;
+    input: typeof UpdateAccessSettingsRequestSchema;
+    output: typeof AccessSettingsSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_mail_v1_accounts_accounts, 0);

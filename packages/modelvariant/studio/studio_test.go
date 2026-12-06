@@ -202,7 +202,19 @@ func testStudioAdapter(t *testing.T, root string, now time.Time) adaptercatalog.
 func TestBuildIncludesWorkersAndAssignments(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	if _, err := worker.Register(root, worker.Worker{ID: "worker-a", Hostname: "host-a", Platform: "linux/amd64", GPUCount: 1, TTLSeconds: 300}, now); err != nil {
+	bundle, err := worker.BuildRuntimeBundle(worker.RuntimeBundle{
+		Platform: "linux/amd64",
+		Python:   worker.RuntimePython{Version: "3.11.8", Executable: "/usr/bin/python3"},
+		Packages: []worker.RuntimePackage{{Name: "torch", Version: "2.4.1"}},
+		Engines:  []worker.RuntimeEngine{{Name: "peft", Version: "0.12.0"}},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.SaveRuntimeBundle(root, bundle); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.Register(root, worker.Worker{ID: "worker-a", Hostname: "host-a", Platform: "linux/amd64", GPUCount: 1, Runtime: bundle.SHA256, TTLSeconds: 300}, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := worker.Dispatch(root, worker.Assignment{
@@ -217,6 +229,12 @@ func TestBuildIncludesWorkersAndAssignments(t *testing.T) {
 	if len(report.Workers.Items) != 1 || report.Workers.Items[0].ID != "worker-a" {
 		t.Fatalf("workers = %+v", report.Workers.Items)
 	}
+	if report.Workers.Items[0].Runtime != bundle.SHA256 {
+		t.Fatalf("worker runtime = %q", report.Workers.Items[0].Runtime)
+	}
+	if len(report.Runtimes.Items) != 1 || report.Runtimes.Items[0].SHA256 != bundle.SHA256 || report.Runtimes.Items[0].Python != "3.11.8" {
+		t.Fatalf("runtimes = %+v", report.Runtimes.Items)
+	}
 	if len(report.Workers.Assignments) != 1 || report.Workers.Assignments[0].WorkerID != "worker-a" {
 		t.Fatalf("assignments = %+v", report.Workers.Assignments)
 	}
@@ -226,6 +244,9 @@ func TestBuildIncludesWorkersAndAssignments(t *testing.T) {
 	}
 	if !strings.Contains(text.String(), "WORKERS") || !strings.Contains(text.String(), "worker-a") {
 		t.Fatalf("text report = %s", text.String())
+	}
+	if !strings.Contains(text.String(), "RUNTIMES") || !strings.Contains(text.String(), "peft=0.12.0") {
+		t.Fatalf("runtime section missing from text report = %s", text.String())
 	}
 }
 
@@ -280,6 +301,22 @@ func TestBuildIncludesImageAdapterHandoffs(t *testing.T) {
 	}
 	if !report.ImageAdapters.Items[0].Imported || report.ImageAdapters.Items[0].ReceiptPath == "" {
 		t.Fatalf("import receipt was not projected: %+v", report.ImageAdapters.Items[0])
+	}
+	proof := map[string]any{
+		"schema": "image-tools.adapter-execution-proof/v1", "operator": "agent:test",
+		"generated_at": now.Format(time.RFC3339),
+	}
+	proofBody, _ := json.Marshal(proof)
+	if err := os.WriteFile(filepath.Join(dir, "adapter-execution-proof.json"), proofBody, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report, err = Build(context.Background(), root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := report.ImageAdapters.Items[0]
+	if !item.ProofPresent || item.ProofOperator != "agent:test" || item.Ready {
+		t.Fatalf("execution proof was not projected correctly: %+v", item)
 	}
 	var text bytes.Buffer
 	if err := RenderText(&text, report); err != nil {

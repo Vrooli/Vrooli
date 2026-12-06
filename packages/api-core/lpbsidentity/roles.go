@@ -46,6 +46,17 @@ var AgentManagerBrowserSessionSettlement = principalrole.NewRole(
 	"LPBS browser session settlement and receipt",
 )
 
+// AgentManagerRunCreditAssertion permits AI Gateway to exchange its verified
+// active run policy for a short-lived LPBS assertion bound to one user session
+// and one exact typed inference operation. It does not dispatch inference.
+var AgentManagerRunCreditAssertion = principalrole.NewRole(
+	Audience,
+	"lpbs:ai-inference.run-assertion.issue",
+	Resource,
+	"-agent-manager-run-credit-issuer",
+	"LPBS Agent Manager run credit assertion issuer",
+)
+
 // ScenarioToDesktopDeployment manages deploy-readiness and the LPBS remote
 // profile handoff used by the desktop pipeline. It carries no billing scope.
 var ScenarioToDesktopDeployment = principalrole.NewRole(

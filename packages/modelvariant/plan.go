@@ -166,7 +166,11 @@ func buildSteps(plan Plan, seed int64) []Step {
 			OutputKind:   "gguf",
 			OutputFormat: "gguf",
 		}}
-	case KindLoRASFT, KindQLoRASFT, KindDistill:
+	case KindLoRASFT, KindQLoRASFT, KindDistill, KindImageLoRASFT:
+		tool := "peft-trainer"
+		if plan.Recipe.Kind == KindImageLoRASFT {
+			tool = "image-lora-trainer"
+		}
 		inputs := append([]string{}, baseSHAs(plan)...)
 		if plan.Dataset != nil {
 			for _, f := range plan.Dataset.Files {
@@ -182,7 +186,7 @@ func buildSteps(plan Plan, seed int64) []Step {
 			ID:           "adapter_train",
 			Operation:    string(plan.Recipe.Kind),
 			Engine:       plan.Recipe.Engine,
-			Tool:         "peft-trainer",
+			Tool:         tool,
 			Parameters:   p,
 			InputSHA256:  inputs,
 			Seed:         seed,

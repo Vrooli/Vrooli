@@ -116,6 +116,50 @@ func EstimateCapacity(plan Plan) (CapacityEstimate, error) {
 		// small, but checkpoints dominate disk.
 		checkpointCopies := int64(2)
 		add("disk", "adapter checkpoints", adapterWeights*checkpointCopies*2, "final adapter plus bounded checkpoint copies")
+	case KindImageLoRASFT:
+		// Diffusion LoRA keeps the base UNet, VAE, and text encoder resident.
+		// Activations scale with pixel area and are the dominant term that the
+		// text formula cannot see, so it is estimated separately.
+		add("vram", "diffusion base (fp16)", baseBytes/2, "half of the pinned artifact bytes in compute dtype")
+		add("ram", "diffusion base (host copy)", baseBytes, "a pinned trainer keeps a host copy while loading")
+		rank := plan.Recipe.Parameters.Rank
+		if rank <= 0 {
+			rank = 8
+		}
+		modules := len(plan.Recipe.Parameters.TargetModules)
+		if modules == 0 {
+			modules = 4
+		}
+		fraction := 0.01 * (float64(rank) / 8.0) * (float64(modules) / 4.0)
+		if fraction < 0.001 {
+			fraction = 0.001
+		}
+		if fraction > 0.1 {
+			fraction = 0.1
+		}
+		trainable := int64(float64(params) * fraction)
+		optimizer := trainable * 8
+		gradients := trainable * 2
+		adapterWeights := trainable * 2
+		add("vram", "adapter optimizer state", optimizer, "8 bytes per trainable parameter (AdamW m/v)")
+		add("vram", "adapter gradients", gradients, "2 bytes per trainable parameter")
+		add("vram", "adapter weights", adapterWeights, "2 bytes per trainable parameter")
+		resolution := plan.Recipe.Parameters.Resolution
+		if resolution <= 0 {
+			resolution = 512
+		}
+		batch := plan.Recipe.Parameters.BatchSize
+		if batch <= 0 {
+			batch = 1
+		}
+		// Diffusion activations scale with pixel area, not text sequence length.
+		// 1024 bytes per pixel is a checkpointed UNet feature-map estimate for a
+		// micro-batch; it grows with resolution as the real workload does.
+		imageActivations := int64(resolution) * int64(resolution) * int64(batch) * 1024
+		add("vram", "diffusion activations", imageActivations, "pixel-area-scaled estimate with gradient checkpointing")
+		add("ram", "diffusion staging", imageActivations/2, "host-side image decode and collation")
+		add("ram", "host overhead", hostOverhead, "process, CUDA context, and filesystem cache headroom")
+		add("disk", "adapter checkpoints", adapterWeights*8, "final adapter plus bounded checkpoint copies")
 	case KindAbliterate:
 		// Directional ablation loads the model in compute dtype, captures
 		// hidden states, and writes a second full copy. It has no optimizer.

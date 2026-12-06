@@ -42,6 +42,12 @@ const (
 	// MessagesServiceGetAttachmentProcedure is the fully-qualified name of the MessagesService's
 	// GetAttachment RPC.
 	MessagesServiceGetAttachmentProcedure = "/vrooli.vrooli_mail.v1.messages.MessagesService/GetAttachment"
+	// MessagesServiceOrganizeMessageProcedure is the fully-qualified name of the MessagesService's
+	// OrganizeMessage RPC.
+	MessagesServiceOrganizeMessageProcedure = "/vrooli.vrooli_mail.v1.messages.MessagesService/OrganizeMessage"
+	// MessagesServiceSemanticSearchProcedure is the fully-qualified name of the MessagesService's
+	// SemanticSearch RPC.
+	MessagesServiceSemanticSearchProcedure = "/vrooli.vrooli_mail.v1.messages.MessagesService/SemanticSearch"
 )
 
 // MessagesServiceClient is a client for the vrooli.vrooli_mail.v1.messages.MessagesService service.
@@ -49,6 +55,8 @@ type MessagesServiceClient interface {
 	ListMessages(context.Context, *connect.Request[messages.ListMessagesRequest]) (*connect.Response[messages.ListMessagesResponse], error)
 	GetMessage(context.Context, *connect.Request[messages.GetMessageRequest]) (*connect.Response[messages.GetMessageResponse], error)
 	GetAttachment(context.Context, *connect.Request[messages.GetAttachmentRequest]) (*connect.Response[messages.GetAttachmentResponse], error)
+	OrganizeMessage(context.Context, *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error)
+	SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error)
 }
 
 // NewMessagesServiceClient constructs a client for the
@@ -81,14 +89,28 @@ func NewMessagesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(messagesServiceMethods.ByName("GetAttachment")),
 			connect.WithClientOptions(opts...),
 		),
+		organizeMessage: connect.NewClient[messages.OrganizeMessageRequest, messages.OrganizeMessageResponse](
+			httpClient,
+			baseURL+MessagesServiceOrganizeMessageProcedure,
+			connect.WithSchema(messagesServiceMethods.ByName("OrganizeMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		semanticSearch: connect.NewClient[messages.SemanticSearchRequest, messages.SemanticSearchResponse](
+			httpClient,
+			baseURL+MessagesServiceSemanticSearchProcedure,
+			connect.WithSchema(messagesServiceMethods.ByName("SemanticSearch")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // messagesServiceClient implements MessagesServiceClient.
 type messagesServiceClient struct {
-	listMessages  *connect.Client[messages.ListMessagesRequest, messages.ListMessagesResponse]
-	getMessage    *connect.Client[messages.GetMessageRequest, messages.GetMessageResponse]
-	getAttachment *connect.Client[messages.GetAttachmentRequest, messages.GetAttachmentResponse]
+	listMessages    *connect.Client[messages.ListMessagesRequest, messages.ListMessagesResponse]
+	getMessage      *connect.Client[messages.GetMessageRequest, messages.GetMessageResponse]
+	getAttachment   *connect.Client[messages.GetAttachmentRequest, messages.GetAttachmentResponse]
+	organizeMessage *connect.Client[messages.OrganizeMessageRequest, messages.OrganizeMessageResponse]
+	semanticSearch  *connect.Client[messages.SemanticSearchRequest, messages.SemanticSearchResponse]
 }
 
 // ListMessages calls vrooli.vrooli_mail.v1.messages.MessagesService.ListMessages.
@@ -106,12 +128,24 @@ func (c *messagesServiceClient) GetAttachment(ctx context.Context, req *connect.
 	return c.getAttachment.CallUnary(ctx, req)
 }
 
+// OrganizeMessage calls vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage.
+func (c *messagesServiceClient) OrganizeMessage(ctx context.Context, req *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error) {
+	return c.organizeMessage.CallUnary(ctx, req)
+}
+
+// SemanticSearch calls vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch.
+func (c *messagesServiceClient) SemanticSearch(ctx context.Context, req *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error) {
+	return c.semanticSearch.CallUnary(ctx, req)
+}
+
 // MessagesServiceHandler is an implementation of the vrooli.vrooli_mail.v1.messages.MessagesService
 // service.
 type MessagesServiceHandler interface {
 	ListMessages(context.Context, *connect.Request[messages.ListMessagesRequest]) (*connect.Response[messages.ListMessagesResponse], error)
 	GetMessage(context.Context, *connect.Request[messages.GetMessageRequest]) (*connect.Response[messages.GetMessageResponse], error)
 	GetAttachment(context.Context, *connect.Request[messages.GetAttachmentRequest]) (*connect.Response[messages.GetAttachmentResponse], error)
+	OrganizeMessage(context.Context, *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error)
+	SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error)
 }
 
 // NewMessagesServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -139,6 +173,18 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(messagesServiceMethods.ByName("GetAttachment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagesServiceOrganizeMessageHandler := connect.NewUnaryHandler(
+		MessagesServiceOrganizeMessageProcedure,
+		svc.OrganizeMessage,
+		connect.WithSchema(messagesServiceMethods.ByName("OrganizeMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagesServiceSemanticSearchHandler := connect.NewUnaryHandler(
+		MessagesServiceSemanticSearchProcedure,
+		svc.SemanticSearch,
+		connect.WithSchema(messagesServiceMethods.ByName("SemanticSearch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_mail.v1.messages.MessagesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagesServiceListMessagesProcedure:
@@ -147,6 +193,10 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 			messagesServiceGetMessageHandler.ServeHTTP(w, r)
 		case MessagesServiceGetAttachmentProcedure:
 			messagesServiceGetAttachmentHandler.ServeHTTP(w, r)
+		case MessagesServiceOrganizeMessageProcedure:
+			messagesServiceOrganizeMessageHandler.ServeHTTP(w, r)
+		case MessagesServiceSemanticSearchProcedure:
+			messagesServiceSemanticSearchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -166,4 +216,12 @@ func (UnimplementedMessagesServiceHandler) GetMessage(context.Context, *connect.
 
 func (UnimplementedMessagesServiceHandler) GetAttachment(context.Context, *connect.Request[messages.GetAttachmentRequest]) (*connect.Response[messages.GetAttachmentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment is not implemented"))
+}
+
+func (UnimplementedMessagesServiceHandler) OrganizeMessage(context.Context, *connect.Request[messages.OrganizeMessageRequest]) (*connect.Response[messages.OrganizeMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage is not implemented"))
+}
+
+func (UnimplementedMessagesServiceHandler) SemanticSearch(context.Context, *connect.Request[messages.SemanticSearchRequest]) (*connect.Response[messages.SemanticSearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch is not implemented"))
 }

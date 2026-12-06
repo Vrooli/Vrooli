@@ -29,6 +29,27 @@ func TestFindResumeCheckpointChoosesHighestStep(t *testing.T) {
 	}
 }
 
+func TestFindResumeCheckpointAcceptsReferenceTrainerStepLayout(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	plan, err := BuildPlan(testBuildInput(t, KindLoRASFT, now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkpoints := filepath.Join(plan.Output.Path, "checkpoints")
+	for _, name := range []string{"step-000004", "step-000012", "step-000009"} {
+		if err := os.MkdirAll(filepath.Join(checkpoints, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := FindResumeCheckpoint(plan)
+	if err != nil {
+		t.Fatalf("FindResumeCheckpoint: %v", err)
+	}
+	if filepath.Base(got) != "step-000012" {
+		t.Fatalf("checkpoint = %s, want step-000012", got)
+	}
+}
+
 func TestFindResumeCheckpointRefusesMissing(t *testing.T) {
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	plan, err := BuildPlan(testBuildInput(t, KindLoRASFT, now))

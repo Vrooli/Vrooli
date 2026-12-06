@@ -40,11 +40,17 @@ func validateDeploymentEvidence(profile, platform string, target *ResourceDeploy
 	return nil
 }
 
-func validateBundledServiceArtifacts(manifest ResourceManifest, profile, platform string, architectures []string) error {
+func validateBundledServiceArtifacts(manifest ResourceManifest, profile, platform string, architectures []string, candidate bool) error {
 	if manifest.ManagedService == nil {
 		return fmt.Errorf("deployment.profiles.%s.%s bundled-service requires managed_service", profile, platform)
 	}
 	for _, arch := range architectures {
+		if candidate {
+			if _, err := manifest.ManagedService.Artifact.BundleArtifactForPlatform(platform, arch); err != nil {
+				return fmt.Errorf("deployment.profiles.%s.%s bundled-service artifact: %w", profile, platform, err)
+			}
+			continue
+		}
 		if _, err := manifest.ManagedService.Artifact.ForPlatform(platform, arch); err != nil {
 			return fmt.Errorf("deployment.profiles.%s.%s bundled-service artifact: %w", profile, platform, err)
 		}

@@ -147,12 +147,23 @@ func composeCandidate(ctx context.Context, manifest ResourceManifest, rawManifes
 			if step.AllowSDists {
 				return empty, errors.New("compose-candidate forbids source distributions")
 			}
-			if step.IndexURL == "" {
-				return empty, errors.New("compose-candidate requires an explicit wheel index")
-			}
-			for _, index := range append([]string{step.IndexURL}, step.ExtraIndexURLs...) {
-				if err := candidatePublicURL(index); err != nil {
-					return empty, err
+			if len(step.Wheels) > 0 {
+				if !step.ModuleOnly {
+					return empty, errors.New("compose-candidate wheel catalogs require module_only")
+				}
+				for _, wheel := range step.Wheels {
+					if err := candidatePublicURL(wheel.URL); err != nil {
+						return empty, err
+					}
+				}
+			} else {
+				if step.IndexURL == "" {
+					return empty, errors.New("compose-candidate requires an explicit wheel index or exact wheel catalog")
+				}
+				for _, index := range append([]string{step.IndexURL}, step.ExtraIndexURLs...) {
+					if err := candidatePublicURL(index); err != nil {
+						return empty, err
+					}
 				}
 			}
 			if err := snapshotComposeInput(ctx, resourceRoot, snapshot, step.Lockfile, hashes); err != nil {
@@ -164,6 +175,11 @@ func composeCandidate(ctx context.Context, manifest ResourceManifest, rawManifes
 			}
 			if len(lock) == 0 || !strings.Contains(string(lock), "--hash=sha256:") {
 				return empty, errors.New("compose-candidate requires a nonempty hashed wheel lock")
+			}
+			if len(step.Wheels) > 0 {
+				if err := validateWheelCatalogLock(string(lock), step.Wheels); err != nil {
+					return empty, err
+				}
 			}
 		default:
 			return empty, fmt.Errorf("unsupported candidate step %q", step.Kind)
