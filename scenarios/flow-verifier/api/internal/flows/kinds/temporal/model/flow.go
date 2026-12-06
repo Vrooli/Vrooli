@@ -16,6 +16,7 @@ type Flow struct {
 	Domain             string
 	Description        string
 	ContractPath       string
+	ContractSHA256     string
 	Model              contract.Model
 	Layout             layout.Layout
 	States             []contract.State
@@ -41,6 +42,7 @@ func FromRaw(raw contract.Contract, initial contract.State, matrix TransitionMat
 		Domain:             raw.Domain,
 		Description:        raw.Description,
 		ContractPath:       raw.ContractPath,
+		ContractSHA256:     raw.ContractSHA256,
 		Model:              raw.Model,
 		Layout:             raw.Layout,
 		States:             append([]contract.State(nil), raw.States...),

@@ -5,9 +5,17 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"sync"
 
+	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
+)
+
+var (
+	creditFeatureRegistryOnce sync.Once
+	creditFeatureRegistry     monetization.CreditFeatureRegistry
+	creditFeatureRegistryErr  error
 )
 
 func spendAuthorizationMatches(request ProviderRequest, authorization *inferencev1.SpendAuthorization) bool {
@@ -72,22 +80,41 @@ func validateGeometrySpendLimit(request ProviderRequest) error {
 	return validateRemoteGeometrySpendLimit(request)
 }
 
-// validateSpendLimit admits generic cost caps only when Gateway has installed
-// a verified Agent Manager own-key account reference in the invocation context.
-// The resource still verifies the signed provider spend authorization before
-// Gateway accepts the result.
-func validateSpendLimit(request ProviderRequest, governedOwnKey bool) error {
+// validateSpendLimit admits generic cost caps only for an authenticated remote
+// funding route. LPBS verifies its caller principal and user identity, then
+// returns a server-issued spend authorization that Gateway checks before acceptance.
+func validateSpendLimit(request ProviderRequest, governedOwnKey bool, creditAdmission ...bool) error {
 	geometryRole := strings.HasPrefix(strings.TrimSpace(request.Role), "device.geometry.")
 	if geometryRole || request.SpendLimit == nil {
 		return validateGeometrySpendLimit(request)
 	}
 	limit := request.SpendLimit
-	if !governedOwnKey || limit.GetMaxCostMicros() <= 0 || limit.GetFundingRoute() != "byok" ||
+	governedCredits := len(creditAdmission) > 0 && creditAdmission[0]
+	governed := limit.GetFundingRoute() == "byok" && governedOwnKey || limit.GetFundingRoute() == "vrooli_credits" && governedCredits
+	if !governed || request.Profile != sharedv1.Profile_PROFILE_REMOTE_ONLY || request.MaxOutputTokens <= 0 || limit.GetMaxCostMicros() <= 0 ||
 		!validOperationID(limit.GetOperationId()) || !validHexDigest(limit.GetInputFingerprint()) ||
-		limit.GetImageCount() != 0 || len(limit.GetReferenceSha256()) != 0 {
-		return fmt.Errorf("%w: generic spend caps require a run-bound BYOK policy and a valid operation binding", ErrUnavailable)
+		limit.GetOperationId() != request.RootOperationID || int(limit.GetImageCount()) != len(request.Attachments) || len(request.Attachments) > 4 || len(limit.GetReferenceSha256()) != len(request.Attachments) {
+		return fmt.Errorf("%w: generic spend caps require an admitted remote funding route and valid operation binding", ErrUnavailable)
+	}
+	if len(request.Attachments) > 0 {
+		if err := validatePinnedImageReferences(request, limit); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// IsCreditFeatureRole reads the generated owner registry so spend admission
+// follows scenario-authored role ownership instead of a second static list.
+func IsCreditFeatureRole(role string) bool {
+	creditFeatureRegistryOnce.Do(func() {
+		creditFeatureRegistry, creditFeatureRegistryErr = monetization.EmbeddedCreditFeatureRegistry()
+	})
+	if creditFeatureRegistryErr != nil {
+		return false
+	}
+	_, ok := creditFeatureRegistry.OwnerForRole(strings.TrimSpace(role))
+	return ok
 }
 
 func validateRemoteGeometrySpendLimit(request ProviderRequest) error {
@@ -107,7 +134,7 @@ func validateRemoteGeometrySpendLimit(request ProviderRequest) error {
 	if limit.GetFundingRoute() != expectedRoute || !validOperationID(limit.GetOperationId()) {
 		return fmt.Errorf("%w: spend authorization route or operation identity does not match the request", ErrUnavailable)
 	}
-	return validatePinnedGeometryReferences(request, limit)
+	return validatePinnedImageReferences(request, limit)
 }
 
 func remoteGeometryLimitMatches(request ProviderRequest, limit *inferencev1.SpendLimit) bool {
@@ -116,14 +143,14 @@ func remoteGeometryLimitMatches(request ProviderRequest, limit *inferencev1.Spen
 		len(limit.GetReferenceSha256()) == len(request.Attachments)
 }
 
-func validatePinnedGeometryReferences(request ProviderRequest, limit *inferencev1.SpendLimit) error {
+func validatePinnedImageReferences(request ProviderRequest, limit *inferencev1.SpendLimit) error {
 	for index, attachment := range request.Attachments {
 		if attachment == nil || len(attachment.GetInlineBytes()) == 0 || attachment.GetModality() != sharedv1.Modality_MODALITY_IMAGE {
-			return fmt.Errorf("%w: spend-limited geometry requires pinned inline image attachments", ErrUnavailable)
+			return fmt.Errorf("%w: spend-limited inference requires pinned inline image attachments", ErrUnavailable)
 		}
 		digest := sha256.Sum256(attachment.GetInlineBytes())
 		if hex.EncodeToString(digest[:]) != strings.ToLower(strings.TrimSpace(limit.GetReferenceSha256()[index])) {
-			return fmt.Errorf("%w: reference image digest does not match the spend limit", ErrUnavailable)
+			return fmt.Errorf("%w: image digest does not match the spend limit", ErrUnavailable)
 		}
 	}
 	return nil

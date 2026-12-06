@@ -1,17 +1,13 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -29,6 +25,12 @@ type gmailSendRequest struct {
 	ThreadID   string `json:"thread_id,omitempty"`
 	Raw        []byte `json:"raw"`
 }
+
+func (in gmailSendRequest) valid() bool {
+	return validMailBindingInput(in.Owner, in.Connection, in.Binding, true) &&
+		(in.ThreadID == "" || validGmailReadID(in.ThreadID)) && len(in.Raw) > 0 && len(in.Raw) <= maxMailSendBytes
+}
+
 type gmailSendReceipt struct {
 	MessageID string `json:"message_id"`
 	ThreadID  string `json:"thread_id"`
@@ -42,13 +44,13 @@ type googleMailSendBroker struct{ googleMailReadBroker }
 // is uncertain; callers must reconcile instead of automatically resending.
 // It never returns provider credentials or provider error bodies.
 func (b googleMailSendBroker) Send(ctx context.Context, in gmailSendRequest) (gmailSendReceipt, error) {
-	if strings.TrimSpace(in.Owner) == "" || len(in.Owner) > 512 || strings.TrimSpace(in.Connection) == "" || len(in.Connection) > 128 || strings.TrimSpace(in.Binding) == "" || len(in.Binding) > 128 || (in.ThreadID != "" && !validGmailReadID(in.ThreadID)) || len(in.Raw) == 0 || len(in.Raw) > maxMailSendBytes {
+	if !in.valid() {
 		return gmailSendReceipt{}, errMailSend
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	query := gmailReadRequest{Owner: in.Owner, Connection: in.Connection, Binding: in.Binding}
-	record, profile, token, err := b.authorizedToken(ctx, query, true)
+	record, profile, token, err := b.authorizedToken(ctx, query, hasGmailSendScope)
 	if err != nil {
 		return gmailSendReceipt{}, errMailSend
 	}
@@ -59,68 +61,41 @@ func (b googleMailSendBroker) Send(ctx context.Context, in gmailSendRequest) (gm
 	if err != nil {
 		return gmailSendReceipt{}, errMailSend
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, gmailSendURL, bytes.NewReader(payload))
+	req, err := newGmailRequest(ctx, http.MethodPost, gmailSendURL, token, payload)
 	if err != nil {
 		return gmailSendReceipt{}, errMailSend
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
 	// Encoding a large MIME body takes time; fence the provider call against
 	// binding, scope, credential or client-profile changes during encoding.
-	current, err := b.current(ctx, query)
-	if err != nil || !sameMailReadRecord(record, current) || !hasGmailSendScope(current) {
-		return gmailSendReceipt{}, errMailSend
-	}
-	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
-	currentProfile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
-	if err != nil || currentProfile != profile {
+	if !b.providerBindingCurrent(ctx, query, record, profile, hasGmailSendScope) {
 		return gmailSendReceipt{}, errMailSend
 	}
 	// RoundTrip does not follow redirects. No idempotency header is supplied,
 	// so the transport must not retry this non-idempotent provider request.
-	resp, err := b.oauth.transport.RoundTrip(req)
-	if err != nil || resp == nil || resp.Body == nil {
-		return gmailSendReceipt{}, errMailSend
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
-	if err != nil || len(body) > 1<<20 || resp.StatusCode != http.StatusOK {
+	response, err := readGmailResponse(b.oauth.transport, req, 1<<20)
+	if err != nil || response.Status != http.StatusOK {
 		return gmailSendReceipt{}, errMailSend
 	}
 	var result struct {
 		ID       string `json:"id"`
 		ThreadID string `json:"threadId"`
 	}
-	if json.Unmarshal(body, &result) != nil || !validGmailReadID(result.ID) || !validGmailReadID(result.ThreadID) || (in.ThreadID != "" && result.ThreadID != in.ThreadID) {
+	if json.Unmarshal(response.Body, &result) != nil || !validGmailReadID(result.ID) || !validGmailReadID(result.ThreadID) || (in.ThreadID != "" && result.ThreadID != in.ThreadID) {
 		return gmailSendReceipt{}, errMailSend
 	}
 	return gmailSendReceipt{MessageID: result.ID, ThreadID: result.ThreadID}, nil
 }
 func gmailSendHandler(broker gmailSendOperation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		googleOAuthHeaders(w)
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", "POST")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		p, ok := identity.PrincipalFromContext(r.Context())
-		if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != mailSendSubject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
-			http.Error(w, "verified Mail sender required", http.StatusForbidden)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), mailSendScope); err != nil {
-			http.Error(w, "mail send scope required", http.StatusForbidden)
-			return
-		}
 		var input gmailSendRequest
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 90<<20))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || strings.TrimSpace(input.Owner) == "" || len(input.Owner) > 512 || strings.TrimSpace(input.Connection) == "" || len(input.Connection) > 128 || strings.TrimSpace(input.Binding) == "" || len(input.Binding) > 128 || (input.ThreadID != "" && !validGmailReadID(input.ThreadID)) || len(input.Raw) == 0 || len(input.Raw) > maxMailSendBytes {
+		if !authorizeGmailOperation(w, r, mailSendSubject, mailSendScope, "verified Mail sender required", "mail send scope required", 90<<20, &input) {
+			return
+		}
+		if !input.valid() {
 			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}
+		p, _ := identity.PrincipalFromContext(r.Context())
 		if !p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt) {
 			http.Error(w, "verified Mail sender required", http.StatusForbidden)
 			return

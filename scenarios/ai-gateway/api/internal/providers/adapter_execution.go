@@ -167,7 +167,7 @@ func (a Adapter) executeMetered(ctx context.Context, req ExecutionRequest) (Exec
 		browserSession = &MeteredBrowserSession{ReservationID: req.BrowserSession.GetReservationId(), RunID: req.BrowserSession.GetRunId(), SessionID: req.BrowserSession.GetSessionId(), GrantReceipt: req.BrowserSession.GetGrantReceipt()}
 	}
 	result, err := a.Metered.Run(ctx, MeteredRequest{
-		Role: req.Role, Messages: []MeteredMessage{{Role: "user", Content: req.InputText}},
+		Role: req.Role, GatewayRole: req.GatewayRole, Messages: []MeteredMessage{{Role: "user", Content: req.InputText}},
 		ConstraintsJSON: req.SchemaJSON, MaxTokens: int(req.MaxOutputTokens),
 		Profile: req.Profile, SpendLimit: req.SpendLimit, Images: images,
 		RootOperationID: req.RootOperationID,

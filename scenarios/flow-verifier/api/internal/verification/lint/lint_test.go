@@ -32,7 +32,7 @@ func TestExampleFormalReplay(t *testing.T) {
 	}
 }
 
-func TestGoLintAcceptsScenarioAPIModuleImport(t *testing.T) {
+func TestGoLintAcceptsAliasedScenarioAPIModuleImport(t *testing.T) {
 	root := t.TempDir()
 	flow := testkit.MustCompile(t, testkit.ValidRawContract())
 	writeFile(t, root, "api/go.mod", "module example-memory\n\ngo 1.25.0\n")
@@ -41,11 +41,11 @@ func TestGoLintAcceptsScenarioAPIModuleImport(t *testing.T) {
 import (
 	"testing"
 
-	"example-memory/internal/example/flow/generated"
+	replay "example-memory/internal/example/flow/generated"
 )
 
 func TestExampleFormalReplay(t *testing.T) {
-	generated.RunReplay(t, func(s generated.Status, e generated.Event) (generated.Status, error) {
+	replay.RunReplay(t, func(s replay.Status, e replay.Event) (replay.Status, error) {
 		return s, nil
 	})
 }
@@ -54,24 +54,35 @@ func TestExampleFormalReplay(t *testing.T) {
 	if err := Check(root, flow); err != nil {
 		t.Fatalf("scenario api/go.mod import should satisfy lint: %v", err)
 	}
+	writeFile(t, root, "api/go.mod", "module wrong-root\n\ngo 1.25.0\n")
+	err := Check(root, flow)
+	if err == nil || !strings.Contains(err.Error(), "flow_test.go: missing replay import \"wrong-root/internal/example/flow/generated\"") {
+		t.Fatalf("expected the scanned file and expected import in the diagnostic, got %v", err)
+	}
 }
 
-func TestGoLintRejectsMissingCall(t *testing.T) {
-	root := t.TempDir()
-	flow := testkit.MustCompile(t, testkit.ValidRawContract())
-	writeFile(t, root, flow.Layout.BaseDir+"/flow_test.go", `package flow
+func TestGoLintRequiresCallableReplayImport(t *testing.T) {
+	for _, tc := range []struct{ name, importPrefix, reason string }{
+		{"blank import", "_ ", "replay import must bind a package name"},
+		{"missing call", "", "no Test* function calls RunReplay"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			flow := testkit.MustCompile(t, testkit.ValidRawContract())
+			writeFile(t, root, flow.Layout.BaseDir+"/flow_test.go", `package flow
 
 import (
 	"testing"
-
-	_ "`+pkgImport(flow.Layout.BaseDir)+`"
+	`+tc.importPrefix+`"`+pkgImport(flow.Layout.BaseDir)+`"
 )
 
 func TestNothing(t *testing.T) {}
 `)
-	err := Check(root, flow)
-	if err == nil || !strings.Contains(err.Error(), "no Test* function") {
-		t.Fatalf("expected missing-call lint failure; got %v", err)
+			err := Check(root, flow)
+			if err == nil || !strings.Contains(err.Error(), tc.reason) {
+				t.Fatalf("expected %q lint failure, got %v", tc.reason, err)
+			}
+		})
 	}
 }
 
@@ -141,7 +152,7 @@ import { exampleFormalFixtures } from "./fixtures";
 `)
 	err := Check(root, flow)
 	if err == nil || !strings.Contains(err.Error(), "no top-level call") {
-		t.Fatalf("expected missing-call lint failure; got %v", err)
+		t.Fatalf("expected blank-import lint failure; got %v", err)
 	}
 }
 

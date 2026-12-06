@@ -6,6 +6,8 @@ import (
 	"log"
 	"time"
 
+	"flow-verifier/handlers/connecterrors"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -124,11 +126,7 @@ func (h *connectHandler) resolveErr(err error, flowID string) error {
 }
 
 func (h *connectHandler) serviceErr(err error) error {
-	mapped := artifacts.ToConnectError(err)
-	if connect.CodeOf(mapped) == connect.CodeInternal {
-		h.deps.Logger.Printf("artifacts: %v", err)
-	}
-	return mapped
+	return connecterrors.Map(err, artifacts.ToConnectError, h.deps.Logger, "artifacts")
 }
 
 func reportToProto(r artifacts.Report) *artifactsv1.ArtifactReport {

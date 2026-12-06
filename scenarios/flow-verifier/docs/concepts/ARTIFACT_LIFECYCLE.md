@@ -10,19 +10,23 @@ generator materialises four files under `<flow-dir>/generated/`:
 | `runtime.{go,ts}` | Typed runtime constants/unions for the host language |
 | `replay.{go,ts}` | Replay helper consumed by the thin flow test |
 
-These files are **derived**: a Vrooli checkout never ships them, and
-every CI pipeline regenerates them from `flow.json` before checking.
-The artifact lifecycle surface lets the UI and the CLI participate in
-that regeneration without spawning a shell.
+Consumer packages can commit these derived files so ordinary builds and replay
+tests work from a checkout. Use `flow-verifier verify run` to regenerate them
+and `flow-verifier verify check` to compare committed bytes against a verified render.
+
+Temporal artifacts record the digest of the contract bytes parsed during discovery.
+Quint checks a private copy of the rendered model. If the contract on disk differs
+after the checks, artifact creation fails.
 
 ## States
 
 | Status   | Meaning |
 | -------- | ------- |
-| `fresh`  | every expected artifact exists and matches the canonical render |
+| `fresh`  | every expected artifact is present as a regular file |
 | `missing` | one or more artifacts are absent on disk |
 
-A verification run can also fail with a typed `failureReason`:
+The status endpoint checks presence. A verification run checks freshness and
+can record a typed `failureReason`:
 
 | `failureReason`       | Pill              | UI affordance |
 | --------------------- | ----------------- | ------------- |

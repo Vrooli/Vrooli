@@ -197,7 +197,8 @@ func TestCallbackModifyConsentIsIndependent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			now := time.Now()
 			vault := &memoryVault{values: map[string]string{}}
-			manager := AttemptManager{Attempts: &memoryAttempts{items: map[[32]byte]Attempt{}}, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
+			store := &memoryAttempts{items: map[[32]byte]Attempt{}}
+			manager := AttemptManager{Attempts: store, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
 			started, err := manager.StartWithPermissions(context.Background(), "owner", "profile", tc.send, tc.modify, true)
 			if err != nil {
 				t.Fatal(err)
@@ -206,6 +207,12 @@ func TestCallbackModifyConsentIsIndependent(t *testing.T) {
 			query := u.Query()
 			if strings.Contains(query.Get("scope"), gmailSendScope) != tc.send || strings.Contains(query.Get("scope"), gmailModifyScope) != tc.modify || query.Get("prompt") != "consent" {
 				t.Fatalf("unexpected consent %v", query)
+			}
+			// Persisted flags are convenience values. Only the profile digest
+			// commits the requested permissions at callback time.
+			for key, attempt := range store.items {
+				attempt.AllowSend, attempt.AllowModify = !tc.send, !tc.modify
+				store.items[key] = attempt
 			}
 			c := &candidateFixture{}
 			exchange := callbackExchange(func(context.Context, Profile, string, string, string) (ExchangeResult, error) {

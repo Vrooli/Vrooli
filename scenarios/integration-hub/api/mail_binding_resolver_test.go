@@ -70,42 +70,35 @@ func TestMailBindingResolutionRequiresLiveBindingAndServiceIdentity(t *testing.T
 	if first.SendEnabled || first.ModifyEnabled {
 		t.Fatal("read-only binding claimed send scope")
 	}
-	store.mu.Lock()
 	key := connectionStoreKey("owner", record.ID)
-	withSend := store.data.Connections[key]
-	withSend.Scopes = append(withSend.Scopes, &commonv1.ConnectionScope{Name: "https://www.googleapis.com/auth/gmail.send", Granted: true})
-	store.data.Connections[key] = withSend
-	store.mu.Unlock()
-	w = invoke(service, body)
-	var sendBinding mailBindingResponse
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &sendBinding) != nil || !sendBinding.SendEnabled {
-		t.Fatalf("send scope not reflected: %d %+v", w.Code, sendBinding)
-	}
-	store.mu.Lock()
-	withSend.Scopes[len(withSend.Scopes)-1].Granted = false
-	store.data.Connections[key] = withSend
-	store.mu.Unlock()
-	w = invoke(service, body)
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &sendBinding) != nil || sendBinding.SendEnabled {
-		t.Fatalf("revoked send scope remained: %d %+v", w.Code, sendBinding)
-	}
-	store.mu.Lock()
-	current := store.data.Connections[key]
-	current.Scopes = append(current.Scopes, &commonv1.ConnectionScope{Name: "https://www.googleapis.com/auth/gmail.modify", Granted: true})
-	store.data.Connections[key] = current
-	store.mu.Unlock()
-	w = invoke(service, body)
-	var modifyBinding mailBindingResponse
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &modifyBinding) != nil || !modifyBinding.ModifyEnabled || modifyBinding.SendEnabled {
-		t.Fatalf("modify scope not independent: %d %+v", w.Code, modifyBinding)
-	}
-	store.mu.Lock()
-	current.Scopes[len(current.Scopes)-1].Granted = false
-	store.data.Connections[key] = current
-	store.mu.Unlock()
-	w = invoke(service, body)
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &modifyBinding) != nil || modifyBinding.ModifyEnabled {
-		t.Fatalf("revoked modify scope remained: %d %+v", w.Code, modifyBinding)
+	for _, tc := range []struct {
+		scope                 string
+		granted, send, modify bool
+	}{
+		{"send", true, true, false},
+		{"send", false, false, false},
+		{"modify", true, false, true},
+		{"modify", false, false, false},
+	} {
+		store.mu.Lock()
+		current := store.data.Connections[key]
+		if tc.granted {
+			current.Scopes = append(current.Scopes, &commonv1.ConnectionScope{
+				Name: "https://www.googleapis.com/auth/gmail." + tc.scope, Granted: true,
+			})
+		} else {
+			current.Scopes[len(current.Scopes)-1].Granted = false
+		}
+		store.data.Connections[key] = current
+		store.mu.Unlock()
+
+		w := invoke(service, body)
+		var resolved mailBindingResponse
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &resolved) != nil ||
+			resolved.SendEnabled != tc.send || resolved.ModifyEnabled != tc.modify {
+			t.Fatalf("%s granted=%t: got status %d, send=%t, modify=%t; want send=%t, modify=%t",
+				tc.scope, tc.granted, w.Code, resolved.SendEnabled, resolved.ModifyEnabled, tc.send, tc.modify)
+		}
 	}
 	if w = invoke(service, `{"owner_subject":"other","connection_id":"`+record.ID+`"}`); w.Code != 404 {
 		t.Fatalf("other owner %d", w.Code)

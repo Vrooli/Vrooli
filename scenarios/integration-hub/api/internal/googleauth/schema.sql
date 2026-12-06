@@ -8,5 +8,5 @@ CREATE TABLE IF NOT EXISTS google_authorization_attempts (
   nonce_digest BLOB NOT NULL,
   profile_digest BLOB NOT NULL,
   expires_at_ns INTEGER NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'claimed', 'expired'))
+  status TEXT NOT NULL CHECK (status IN ('__ATTEMPT_PENDING__', '__ATTEMPT_CLAIMED__', '__ATTEMPT_EXPIRED__'))
 );

@@ -2,8 +2,11 @@ package runs
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
+
+	"flow-verifier/handlers/connecterrors"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -47,11 +50,7 @@ func (h *connectHandler) ListRuns(ctx context.Context, req *connect.Request[runs
 func (h *connectHandler) GetRun(ctx context.Context, req *connect.Request[runsv1.GetRunRequest]) (*connect.Response[runsv1.GetRunResponse], error) {
 	row, err := h.deps.Service.Get(ctx, req.Msg.GetId())
 	if err != nil {
-		connectErr := runs.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("runs.GetRun(%q): %v", req.Msg.GetId(), err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, runs.ToConnectError, h.deps.Logger, fmt.Sprintf("runs.GetRun(%q)", req.Msg.GetId()))
 	}
 	return connect.NewResponse(&runsv1.GetRunResponse{Run: RunToProto(row)}), nil
 }

@@ -7,10 +7,12 @@ import (
 	"time"
 
 	"flow-verifier/internal/flows/kinds/temporal/model"
+	"flow-verifier/internal/verification/artifact"
 )
 
 type capturingRecorder struct {
 	entries []RunEntry
+	err     error
 }
 
 func TestRecordPerFlowUsesStructuredFailureIdentity(t *testing.T) {
@@ -44,7 +46,22 @@ func TestRecordPerFlowUsesStructuredFailureIdentity(t *testing.T) {
 
 func (c *capturingRecorder) Record(_ context.Context, e RunEntry) error {
 	c.entries = append(c.entries, e)
-	return nil
+	return c.err
+}
+
+func TestRecordPerFlowReportsEvidenceFailureAfterPassingChecks(t *testing.T) {
+	failure := errors.New("fixture history unavailable")
+	rec := &capturingRecorder{err: failure}
+	flows := []model.Flow{{FlowID: "first.flow"}, {FlowID: "second.flow"}}
+	err := recordPerFlow(t.Context(), rec, flows, nil, ModeCheck, "/root", "", nil)
+	if !errors.Is(err, failure) || len(rec.entries) != 2 {
+		t.Fatalf("recording attempts = %d, error = %v", len(rec.entries), err)
+	}
+	for _, entry := range rec.entries {
+		if entry.Status != "passed" {
+			t.Errorf("check result for %s = %q, want passed", entry.FlowID, entry.Status)
+		}
+	}
 }
 
 func TestRecordPerFlow_StampsMissingArtifactsReason(t *testing.T) {
@@ -84,5 +101,21 @@ func TestRecordPerFlow_StampsStaleArtifactsReason(t *testing.T) {
 	recordPerFlow(context.Background(), rec, flows, started, ModeCheck, "/root", "", err)
 	if rec.entries[0].FailureReason != FailureReasonStaleArtifacts {
 		t.Fatalf("expected stale_artifacts, got %q", rec.entries[0].FailureReason)
+	}
+}
+
+func TestContractChangesRecordInputFailure(t *testing.T) {
+	rec := &capturingRecorder{}
+	flow := model.Flow{FlowID: "demo.flow", ContractPath: "api/demo/flow/flow.json"}
+	err := withFlowExecutionError(flow.FlowID, artifact.ErrContractChanged)
+	if err := recordPerFlow(t.Context(), rec, []model.Flow{flow}, nil, ModeGenerate, "/root", "", err); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.entries) != 1 {
+		t.Fatalf("got %d entries, want one failed entry", len(rec.entries))
+	}
+	entry := rec.entries[0]
+	if entry.Status != "failed" || entry.FailureReason != FailureReasonIO || len(entry.MissingArtifacts) != 0 {
+		t.Fatalf("unexpected evidence for a changed input: %+v", entry)
 	}
 }

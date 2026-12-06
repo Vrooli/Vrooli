@@ -37,7 +37,7 @@ func TestAuthorizationURLUsesPKCEAndReadOnlyGmailScope(t *testing.T) {
 		t.Fatal("ordinary authorization forced consent")
 	}
 	for _, withSend := range []bool{false, true} {
-		reauth, err := authorizationURL(p, state, nonce, verifier, withSend, true)
+		reauth, err := authorizationURL(p, state, nonce, verifier, consentIntent{send: withSend, reauthorize: true})
 		if err != nil {
 			t.Fatal(err)
 		}

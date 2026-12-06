@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"flow-verifier/internal/testkit"
@@ -36,5 +37,22 @@ func TestFindFlowIgnoresInvalidUnrelatedContracts(t *testing.T) {
 	}
 	if got, want := flow.FlowID, raw.FlowID; got != want {
 		t.Fatalf("flow id = %s, want %s", got, want)
+	}
+}
+
+func TestStatusRejectsDirectoryAtArtifactPath(t *testing.T) {
+	root := t.TempDir()
+	raw := testkit.ValidRawContract()
+	testkit.WriteFlowJSON(t, root, raw.ContractPath, raw)
+	flow, err := findFlow(root, raw.FlowID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, flow.Layout.ModelPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewService(nil).Status(root, raw.FlowID)
+	if err == nil || !strings.Contains(err.Error(), "must be a regular file") {
+		t.Fatalf("Status() = %v, want wrong artifact type error", err)
 	}
 }

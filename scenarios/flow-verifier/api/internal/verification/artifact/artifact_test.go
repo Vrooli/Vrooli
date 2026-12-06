@@ -2,11 +2,14 @@ package artifact
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"flow-verifier/internal/flows/kinds/temporal/contract"
+	"flow-verifier/internal/flows/kinds/temporal/model"
 	"flow-verifier/internal/testkit"
 	"flow-verifier/internal/verification/quint"
 )
@@ -34,12 +37,21 @@ func TestBuildUsesRunnerAndNormalizesGeneratedTraces(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, GeneratorPath, "go.mod"), []byte("module test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runner := testkit.FakeRunner{}
-	flow := testkit.MustCompile(t, testkit.ValidRawContract())
-	writeFile(t, root, flow.ContractPath, "{}")
+	flow := discoveredFixture(t, root)
+	const rendered = "module Example {}"
+	writeFile(t, root, flow.Layout.ModelPath, "unrelated workspace model")
+	runner := inspectingRunner{inspect: func(command quint.Command) {
+		if command.Dir == root || filepath.IsAbs(command.Args[2]) {
+			t.Fatalf("runner used workspace model: %+v", command)
+		}
+		got, err := os.ReadFile(filepath.Join(command.Dir, command.Args[2]))
+		if err != nil || string(got) != rendered {
+			t.Fatalf("runner input = %q, %v", got, err)
+		}
+	}}
 	built, err := Build(context.Background(), flow, BuildOptions{
 		Root:         root,
-		Rendered:     "module Example {}",
+		Rendered:     rendered,
 		QuintVersion: "0.32.0",
 		RunQuint:     true,
 		Runner:       runner,
@@ -73,8 +85,7 @@ func TestBuildReportsRunnerFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, root, filepath.Join(GeneratorPath, "go.mod"), "module test\n")
-	flow := testkit.MustCompile(t, testkit.ValidRawContract())
-	writeFile(t, root, flow.ContractPath, "{}")
+	flow := discoveredFixture(t, root)
 	_, err := Build(context.Background(), flow, BuildOptions{
 		Root:         root,
 		Rendered:     "module Example {}",
@@ -85,6 +96,52 @@ func TestBuildReportsRunnerFailures(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "command failed: quint test") || !strings.Contains(err.Error(), "stderr") {
 		t.Fatalf("Build() error = %v", err)
 	}
+}
+
+func TestBuildRejectsContractChangedDuringVerification(t *testing.T) {
+	root := t.TempDir()
+	flow := discoveredFixture(t, root)
+	runner := changingContractRunner{change: func() {
+		path := filepath.Join(root, flow.ContractPath)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, root, flow.ContractPath, string(data)+"\n")
+	}}
+	_, err := Build(t.Context(), flow, BuildOptions{
+		Root: root, Rendered: "module Example {}", RunQuint: true, Runner: runner,
+	})
+	if !errors.Is(err, ErrContractChanged) {
+		t.Fatalf("Build() = %v, want changed contract error", err)
+	}
+}
+
+func discoveredFixture(t *testing.T, root string) model.Flow {
+	t.Helper()
+	fixture := testkit.ValidRawContract()
+	testkit.WriteFlowJSON(t, root, fixture.ContractPath, fixture)
+	raw, err := contract.LoadRaw(filepath.Join(root, fixture.ContractPath), fixture.ContractPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return testkit.MustCompile(t, raw)
+}
+
+type changingContractRunner struct{ change func() }
+
+func (r changingContractRunner) Run(ctx context.Context, command quint.Command) (quint.Result, error) {
+	if len(command.Args) >= 2 && command.Args[1] == "run" {
+		r.change()
+	}
+	return testkit.FakeRunner{}.Run(ctx, command)
+}
+
+type inspectingRunner struct{ inspect func(quint.Command) }
+
+func (r inspectingRunner) Run(ctx context.Context, command quint.Command) (quint.Result, error) {
+	r.inspect(command)
+	return testkit.FakeRunner{}.Run(ctx, command)
 }
 
 type failingRunner struct{}

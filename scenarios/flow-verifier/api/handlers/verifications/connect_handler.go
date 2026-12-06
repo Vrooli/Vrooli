@@ -3,7 +3,10 @@ package verifications
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+
+	"flow-verifier/handlers/connecterrors"
 
 	"connectrpc.com/connect"
 
@@ -74,11 +77,7 @@ func (h *connectHandler) StartVerification(ctx context.Context, req *connect.Req
 func (h *connectHandler) GetVerification(ctx context.Context, req *connect.Request[verificationsv1.GetVerificationRequest]) (*connect.Response[verificationsv1.GetVerificationResponse], error) {
 	row, err := h.deps.Runs.Get(ctx, req.Msg.GetRunId())
 	if err != nil {
-		connectErr := runs.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("verifications.GetVerification(%q): %v", req.Msg.GetRunId(), err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, runs.ToConnectError, h.deps.Logger, fmt.Sprintf("verifications.GetVerification(%q)", req.Msg.GetRunId()))
 	}
 	return connect.NewResponse(&verificationsv1.GetVerificationResponse{Run: runsH.RunToProto(row)}), nil
 }

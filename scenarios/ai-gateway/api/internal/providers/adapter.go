@@ -135,9 +135,12 @@ type Inventory struct {
 type ExecutionRequest struct {
 	// RootOperationID binds a metered-provider reservation to the Gateway's
 	// caller-visible recovery receipt. It is an idempotency key, not authority.
-	RootOperationID              string
-	Kind                         sharedv1.RequestKind
-	Role                         string
+	RootOperationID string
+	Kind            sharedv1.RequestKind
+	Role            string
+	// GatewayRole is the caller-facing capability role used for LPBS feature
+	// ownership. Role remains the provider-specific role used for model policy.
+	GatewayRole                  string
 	ExpectedModel                string
 	ExpectedArtifactDigest       string
 	ExpectedRightsDecisionSHA256 string

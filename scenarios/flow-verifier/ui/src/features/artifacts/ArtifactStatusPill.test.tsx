@@ -10,11 +10,12 @@ describe("ArtifactStatusPill", () => {
   // cimode is enabled in tests; useTranslation echoes the key path verbatim.
   // The integration test (Inventory row → pill) covers the live-locale
   // rendering separately.
-  it("renders the fresh state with a green tone", () => {
+  it("labels the wire fresh state as file presence", () => {
     renderWithProviders(<ArtifactStatusPill status="fresh" />);
     const pill = screen.getByTestId("artifact-status-fresh");
     expect(pill).toBeInTheDocument();
-    expect(pill).toHaveTextContent("artifacts.statusFresh");
+    expect(pill).not.toHaveClass("text-app-success");
+    expect(pill).toHaveTextContent("artifacts.statusPresent");
   });
 
   it("renders the missing state as Needs generate", () => {

@@ -28,6 +28,7 @@ type connectHandler struct {
 	service                 *internalinference.Service
 	runCallerVerifier       RunCallerVerifier
 	runPolicyResolver       RunInferencePolicyResolver
+	runCreditIssuer         RunCreditAssertionIssuer
 	runBudgetLedger         internalinference.RunBudgetLedger
 	providerAccountResolver ProviderAccountResolver
 }
@@ -66,6 +67,12 @@ func NewConnectHandler(service *internalinference.Service, verifiers ...RunCalle
 func (h *connectHandler) SetRunInferencePolicyResolver(resolver RunInferencePolicyResolver) {
 	if h != nil {
 		h.runPolicyResolver = resolver
+	}
+}
+
+func (h *connectHandler) SetRunCreditAssertionIssuer(issuer RunCreditAssertionIssuer) {
+	if h != nil {
+		h.runCreditIssuer = issuer
 	}
 }
 
@@ -116,6 +123,22 @@ func (h *connectHandler) Run(ctx context.Context, req *connect.Request[inference
 	if err != nil {
 		return nil, err
 	}
+	source, sourceOK := optionalSingleHeader(req.Header(), "X-Vrooli-AI-Source")
+	if !sourceOK {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("inference source header is ambiguous"))
+	}
+	if strings.EqualFold(strings.TrimSpace(source), "vrooli-credits") &&
+		(internalinference.IsCreditFeatureRole(req.Msg.GetRole()) || len(req.Header().Values(cliutil.HeaderAgentIdentityToken)) > 0) {
+		callerAuthorization, callerOK := optionalSingleHeader(req.Header(), providers.CreditCallerAuthorizationHeader)
+		userAuthorization, userOK := optionalSingleHeader(req.Header(), "Authorization")
+		runBound := len(req.Header().Values(cliutil.HeaderAgentIdentityToken)) > 0
+		if !callerOK || strings.TrimSpace(callerAuthorization) == "" || (!runBound && (!userOK || !strings.HasPrefix(strings.ToLower(strings.TrimSpace(userAuthorization)), "bearer "))) {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("Vrooli-credit inference requires a caller identity and, outside an admitted run, an LPBS user assertion"))
+		}
+		if err := bindVrooliCreditSpendLimit(req.Msg); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
 	forceLocalProfile := false
 	programRuntimeSessionID, programRuntimeProgramID := "", ""
 	budgetRunID, budgetRootOperationID := "", ""
@@ -159,7 +182,30 @@ func (h *connectHandler) Run(ctx context.Context, req *connect.Request[inference
 			if resolveErr != nil {
 				return nil, connect.NewError(connect.CodePermissionDenied, resolveErr)
 			}
-			if err := validateRunInferencePolicy(resolved, req.Msg, req.Header()); err != nil {
+			runCaller, hasRunCaller := gatewayidentity.RunCallerFromContext(ctx)
+			if resolved.Policy.Source == "vrooli-credits" {
+				if h.runCreditIssuer == nil || h.runCallerVerifier == nil {
+					return nil, connect.NewError(connect.CodeUnavailable, errors.New("LPBS run credit assertion issuer is unavailable"))
+				}
+				fingerprint := runInputFingerprint(req.Msg)
+				assertion, issueErr := h.runCreditIssuer.Issue(ctx, resolved, req.Msg.GetRole(), req.Msg.GetRootOperationId(), fingerprint, req.Msg.GetSpendLimit().GetMaxCostMicros())
+				if issueErr != nil {
+					return nil, connect.NewError(connect.CodePermissionDenied, issueErr)
+				}
+				authRequest := &http.Request{Method: http.MethodPost, URL: &url.URL{Path: gatewayidentity.RunCallerAssertionRPCPath}, Header: req.Header()}
+				verified, verifyErr := h.runCallerVerifier.VerifyRunCallerAssertion(authRequest, assertion, req.Msg.GetRole(), req.Msg.GetRootOperationId())
+				if verifyErr != nil {
+					return nil, connect.NewError(connect.CodePermissionDenied, errors.New("LPBS run credit assertion did not verify against the admitted operation"))
+				}
+				ctx = providers.WithAccessToken(ctx, "Bearer "+assertion)
+				ctx = gatewayidentity.WithRunCaller(ctx, verified)
+				runCaller, hasRunCaller = verified, true
+			}
+			var verifiedRunCaller *gatewayidentity.RunCaller
+			if hasRunCaller {
+				verifiedRunCaller = &runCaller
+			}
+			if err := validateRunInferencePolicyForCaller(resolved, req.Msg, req.Header(), verifiedRunCaller); err != nil {
 				return nil, connect.NewError(connect.CodePermissionDenied, err)
 			}
 			if resolved.Policy.Source == "own-key" {
@@ -252,6 +298,49 @@ func (h *connectHandler) Run(ctx context.Context, req *connect.Request[inference
 	return connect.NewResponse(response), nil
 }
 
+func bindVrooliCreditSpendLimit(request *inferencev1.RunRequest) error {
+	if request == nil || request.GetProfile() != sharedv1.Profile_PROFILE_REMOTE_ONLY || request.GetSpendLimit() == nil || request.GetMaxOutputTokens() <= 0 || !validVrooliCreditOperationID(request.GetRootOperationId()) {
+		return errors.New("Vrooli-credit inference requires a positive spend ceiling, output bound, and UUID root operation ID")
+	}
+	limit := request.GetSpendLimit()
+	if limit.GetMaxCostMicros() <= 0 || limit.GetFundingRoute() != "vrooli_credits" || limit.GetImageCount() < 0 || limit.GetImageCount() > 4 || len(limit.GetReferenceSha256()) != int(limit.GetImageCount()) {
+		return errors.New("Vrooli-credit spend ceiling has invalid route or image bindings")
+	}
+	images := make([]*sharedv1.Attachment, 0, len(request.GetAttachments()))
+	for _, attachment := range request.GetAttachments() {
+		if attachment == nil || attachment.GetModality() != sharedv1.Modality_MODALITY_IMAGE || attachment.GetInlineBytes() == nil {
+			return errors.New("Vrooli-credit images must be bounded inline image references")
+		}
+		images = append(images, attachment)
+	}
+	if int32(len(images)) != limit.GetImageCount() {
+		return errors.New("Vrooli-credit image references do not match the request")
+	}
+	for index, image := range images {
+		digest := sha256.Sum256(image.GetInlineBytes())
+		if hex.EncodeToString(digest[:]) != limit.GetReferenceSha256()[index] {
+			return errors.New("Vrooli-credit image digest does not match the request")
+		}
+	}
+	limit.OperationId = request.GetRootOperationId()
+	limit.InputFingerprint = runInputFingerprint(request)
+	if len(limit.GetInputFingerprint()) != 64 || limit.GetInputFingerprint() != strings.ToLower(limit.GetInputFingerprint()) {
+		return errors.New("Vrooli-credit input fingerprint could not be computed")
+	}
+	if _, err := hex.DecodeString(limit.GetInputFingerprint()); err != nil {
+		return errors.New("Vrooli-credit input fingerprint could not be computed")
+	}
+	return nil
+}
+
+func validVrooliCreditOperationID(value string) bool {
+	if len(value) != 36 || value[8] != '-' || value[13] != '-' || value[18] != '-' || value[23] != '-' || value != strings.ToLower(value) {
+		return false
+	}
+	decoded, err := hex.DecodeString(strings.ReplaceAll(value, "-", ""))
+	return err == nil && len(decoded) == 16
+}
+
 func validRunBudgetOperationID(value string) bool {
 	return len(value) >= 32 && len(value) <= 128 && strings.TrimSpace(value) == value && !strings.ContainsAny(value, " \t\r\n")
 }
@@ -297,17 +386,35 @@ func optionalSingleHeader(headers http.Header, name string) (string, bool) {
 }
 
 func validateRunInferencePolicy(resolved ResolvedRunInferencePolicy, request *inferencev1.RunRequest, headers http.Header) error {
+	return validateRunInferencePolicyForCaller(resolved, request, headers, nil)
+}
+
+func validateRunInferencePolicyForCaller(resolved ResolvedRunInferencePolicy, request *inferencev1.RunRequest, headers http.Header, runCaller *gatewayidentity.RunCaller) error {
 	if request == nil {
 		return errors.New("Agent Manager inference request is missing")
 	}
-	if err := validateRunInferenceSpendPolicy(resolved, request.GetRole(), request.GetPrivacyClass(), request.GetSpendLimit(), request.GetRootOperationId(), headers); err != nil {
+	if err := validateRunInferenceSpendPolicy(resolved, request.GetRole(), request.GetProfile(), request.GetPrivacyClass(), request.GetSpendLimit(), request.GetRootOperationId(), headers); err != nil {
 		return err
 	}
 	request.SpendLimit.OperationId = request.GetRootOperationId()
 	if !validRunBudgetOperationID(request.SpendLimit.GetOperationId()) {
-		return errors.New("own-key spend limit must bind to the stable root operation ID")
+		return errors.New("run inference spend limit must bind to the stable root operation ID")
 	}
 	request.SpendLimit.InputFingerprint = runInputFingerprint(request)
+	if resolved.Policy.Source == "vrooli-credits" {
+		if runCaller == nil {
+			return errors.New("Agent Manager Vrooli-credit inference requires an LPBS run assertion")
+		}
+		caller := *runCaller
+		binding := caller.AgentManagerRun
+		if binding == nil || caller.Source != "lpbs-agent-manager-run" ||
+			caller.ActorID != resolved.OwnerProviderSubject || caller.OperationID != request.GetRootOperationId() ||
+			caller.MaxCostMicros != request.GetSpendLimit().GetMaxCostMicros() ||
+			binding.RunID != resolved.RunID || binding.AuthorizationID != resolved.GrantID ||
+			binding.RequestFingerprint != request.SpendLimit.GetInputFingerprint() {
+			return errors.New("LPBS run assertion does not match the active Agent Manager grant and exact inference request")
+		}
+	}
 	return nil
 }
 
@@ -315,24 +422,14 @@ func validateRunInferencePolicy(resolved ResolvedRunInferencePolicy, request *in
 // typed Run and Decide. Each method derives a different canonical fingerprint
 // only after this shared source, role, privacy, consent, account, and budget
 // policy has passed.
-func validateRunInferenceSpendPolicy(resolved ResolvedRunInferencePolicy, role string, privacyClass sharedv1.PrivacyClass, spendLimit *inferencev1.SpendLimit, rootOperationID string, headers http.Header) error {
+func validateRunInferenceSpendPolicy(resolved ResolvedRunInferencePolicy, role string, profile sharedv1.Profile, privacyClass sharedv1.PrivacyClass, spendLimit *inferencev1.SpendLimit, rootOperationID string, headers http.Header) error {
 	if resolved.Authority != "human-reviewed-operation-grant" || strings.TrimSpace(resolved.RunID) == "" ||
 		strings.TrimSpace(resolved.Owner) == "" || strings.TrimSpace(resolved.GrantID) == "" || strings.TrimSpace(resolved.Approver) != strings.TrimSpace(resolved.Owner) ||
 		resolved.Role != role || resolved.Policy.MaxSpendMicros <= 0 {
 		return errors.New("Agent Manager inference policy does not match the request")
 	}
-	if resolved.Policy.Source != "own-key" {
-		if resolved.Policy.Source == "vrooli-credits" {
-			return errors.New("Vrooli credit admission is unavailable for Agent Manager run inference dispatch")
-		}
-		return errors.New("run policy source is unsupported")
-	}
-	if !containsString(resolved.Policy.Roles, role) {
-		return errors.New("inference role is outside the run policy")
-	}
-	privacy := strings.ToLower(strings.TrimPrefix(privacyClass.String(), "PRIVACY_CLASS_"))
-	if !containsString(resolved.Policy.PrivacyClasses, privacy) {
-		return errors.New("inference privacy class is outside the run policy")
+	if profile != sharedv1.Profile_PROFILE_REMOTE_ONLY {
+		return errors.New("remote Agent Manager inference requires the remote-only Gateway profile")
 	}
 	if source := strings.ToLower(strings.TrimSpace(headers.Get("X-Vrooli-AI-Source"))); source != "" && source != resolved.Policy.Source {
 		return errors.New("inference source does not match the run policy")
@@ -342,6 +439,31 @@ func validateRunInferenceSpendPolicy(resolved ResolvedRunInferencePolicy, role s
 	}
 	if reference := strings.TrimSpace(headers.Get(PrivacyConsentReferenceHeader)); reference != "" && reference != resolved.Policy.ConsentRef {
 		return errors.New("consent reference does not match the run policy")
+	}
+	if resolved.Policy.Source == "vrooli-credits" {
+		if !containsString(resolved.Policy.Roles, role) {
+			return errors.New("inference role is outside the run policy")
+		}
+		if spendLimit == nil || spendLimit.GetMaxCostMicros() <= 0 || spendLimit.GetMaxCostMicros() > resolved.Policy.MaxSpendMicros ||
+			spendLimit.GetFundingRoute() != "vrooli_credits" || !validVrooliCreditOperationID(rootOperationID) ||
+			int(spendLimit.GetImageCount()) != len(spendLimit.GetReferenceSha256()) {
+			return errors.New("Vrooli-credit spend limit must bind a bounded call to the approved run budget")
+		}
+		privacy := strings.ToLower(strings.TrimPrefix(privacyClass.String(), "PRIVACY_CLASS_"))
+		if !containsString(resolved.Policy.PrivacyClasses, privacy) {
+			return errors.New("inference privacy class is outside the run policy")
+		}
+		return nil
+	}
+	if resolved.Policy.Source != "own-key" {
+		return errors.New("run policy source is unsupported")
+	}
+	if !containsString(resolved.Policy.Roles, role) {
+		return errors.New("inference role is outside the run policy")
+	}
+	privacy := strings.ToLower(strings.TrimPrefix(privacyClass.String(), "PRIVACY_CLASS_"))
+	if !containsString(resolved.Policy.PrivacyClasses, privacy) {
+		return errors.New("inference privacy class is outside the run policy")
 	}
 	if spendLimit == nil || spendLimit.GetMaxCostMicros() <= 0 || spendLimit.GetMaxCostMicros() > resolved.Policy.MaxSpendMicros {
 		return errors.New("inference spend limit is missing or exceeds the run policy")
@@ -461,7 +583,7 @@ func (h *connectHandler) Embed(ctx context.Context, req *connect.Request[inferen
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, internalinference.ErrUnavailable)
 	}
-	if err := rejectAgentRunIdentity(req.Header()); err != nil {
+	if err := h.admitEmbeddingRun(ctx, req.Header(), req.Msg.GetRole(), req.Msg.GetProfile()); err != nil {
 		return nil, err
 	}
 	ctx = caller.Observe(ctx, req.Peer().Addr)
@@ -606,7 +728,7 @@ func validateRunInferenceDecisionPolicy(resolved ResolvedRunInferencePolicy, req
 	if request == nil {
 		return errors.New("Agent Manager decision request is missing")
 	}
-	if err := validateRunInferenceSpendPolicy(resolved, request.GetRole(), request.GetPrivacyClass(), request.GetSpendLimit(), request.GetRootOperationId(), headers); err != nil {
+	if err := validateRunInferenceSpendPolicy(resolved, request.GetRole(), request.GetProfile(), request.GetPrivacyClass(), request.GetSpendLimit(), request.GetRootOperationId(), headers); err != nil {
 		return err
 	}
 	if source := strings.ToLower(strings.TrimSpace(headers.Get("X-Vrooli-AI-Source"))); source != "own-key" {

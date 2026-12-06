@@ -40,11 +40,21 @@ func FindContracts(root string) ([]kind.Spec, error) {
 		return nil, err
 	}
 	specs := make([]kind.Spec, 0, len(paths))
+	declared := make(map[string]string, len(paths))
 	for _, rel := range paths {
-		spec, err := loadContract(root, rel)
+		data, err := readContract(root, rel)
 		if err != nil {
 			return nil, err
 		}
+		spec, err := loadContract(data, rel)
+		if err != nil {
+			return nil, err
+		}
+		id := spec.FlowID()
+		if prior, exists := declared[id]; exists {
+			return nil, duplicateFlowID(id, prior, rel)
+		}
+		declared[id] = rel
 		specs = append(specs, spec)
 	}
 	sort.Slice(specs, func(i, j int) bool { return specs[i].FlowID() < specs[j].FlowID() })
@@ -63,27 +73,28 @@ func FindContract(root, flowID string) (kind.Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	var matches []string
+	var matchPath string
+	var matchData []byte
 	for _, rel := range paths {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		data, err := readContract(root, rel)
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", rel, err)
+			return nil, err
 		}
 		id, err := peekFlowID(data)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 		if id == flowID {
-			matches = append(matches, rel)
+			if matchPath != "" {
+				return nil, duplicateFlowID(flowID, matchPath, rel)
+			}
+			matchPath, matchData = rel, data
 		}
 	}
-	if len(matches) == 0 {
+	if matchPath == "" {
 		return nil, fmt.Errorf("%w: %s", ErrFlowNotFound, flowID)
 	}
-	if len(matches) > 1 {
-		return nil, fmt.Errorf("flow id %s is declared by multiple contracts: %v", flowID, matches)
-	}
-	return loadContract(root, matches[0])
+	return loadContract(matchData, matchPath)
 }
 
 // FindContractsFiltered validates the whole inventory when flowID is empty,
@@ -99,11 +110,19 @@ func FindContractsFiltered(root, flowID string) ([]kind.Spec, error) {
 	return []kind.Spec{spec}, nil
 }
 
-func loadContract(root, rel string) (kind.Spec, error) {
+func duplicateFlowID(id, first, second string) error {
+	return fmt.Errorf("flow id %s is declared by multiple contracts: %s, %s", id, first, second)
+}
+
+func readContract(root, rel string) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", rel, err)
 	}
+	return data, nil
+}
+
+func loadContract(data []byte, rel string) (kind.Spec, error) {
 	kindName, err := peekKind(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", rel, err)
@@ -119,21 +138,6 @@ func loadContract(root, rel string) (kind.Spec, error) {
 	return spec, nil
 }
 
-// Filter returns the subset of specs whose FlowID matches flowID. An
-// empty flowID returns all specs unchanged.
-func Filter(specs []kind.Spec, flowID string) []kind.Spec {
-	if flowID == "" {
-		return specs
-	}
-	out := make([]kind.Spec, 0, len(specs))
-	for _, s := range specs {
-		if s.FlowID() == flowID {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // findContractFiles walks root and returns repo-relative paths of every
 // *.json file living inside a directory named "flow". Ignored
 // directories are skipped.
@@ -141,10 +145,7 @@ func findContractFiles(root string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			if entry != nil && entry.IsDir() && os.IsPermission(err) {
-				return filepath.SkipDir
-			}
-			return err
+			return fmt.Errorf("discover flow contracts: %w", err)
 		}
 		if entry.IsDir() {
 			if ignoredDirs[entry.Name()] && path != root {

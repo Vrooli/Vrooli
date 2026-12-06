@@ -163,6 +163,20 @@ coverage are separate fields. Do not treat generated trace
 the complete transition matrix and named traces, while generated trace
 coverage reports how much the model explorer happened to visit.
 
+The check and generation commands require the named traces to visit every
+declared state and exercise every declared event. They report missing IDs
+before invoking Quint. Use those IDs to add or extend scenarios that express
+the intended behavior, including rejection paths. The check command reports
+stale Quint source without rewriting it.
+
+If the Flow Verifier service is unavailable, run the owning package's
+replay tests against its checked-in artifacts. For example, from
+`scenarios/integration-hub/api` run
+`go test ./internal/googleauth/flow -run TestAttemptFormalReplayAgainstSQLiteAttempts`.
+Replay still checks the implementation against the existing artifact.
+Rerun `flow-verifier verify check` when service returns to recheck Quint
+and artifact freshness through the normal workflow.
+
 Schema v6 contracts may opt into the additive `product` field. It declares
 finite typed variables, complete tuple transitions, invariants, and named
 product traces. Quint generation emits each finite domain, the tuple update
@@ -188,7 +202,10 @@ hand-authored `flow/flow.test.ts` that calls
 `flow-verifier verify check` byte-compares every generated file and runs an
 AST-level lint over the hand-authored test, so a silent bypass — missing
 import, stubbed transition, or call buried inside a guarded block —
-fails the check.
+fails the check. Both `verify check` and `verify run` exit nonzero on a
+failed verification and still print the report, including in JSON mode.
+The synchronous start request has a two-minute work budget with time to
+send the final report. Canceling the request also cancels verification work.
 
 To scaffold a new flow:
 

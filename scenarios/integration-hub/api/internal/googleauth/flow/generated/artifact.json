@@ -1,0 +1,1076 @@
+{
+  "schemaVersion": 6,
+  "flowId": "integration_hub.google_oauth_attempt.lifecycle",
+  "source": {
+    "contractPath": "api/internal/googleauth/flow/flow.json",
+    "contractSha256": "9975c7d59e4a7c13741c2a4c1dde20088131e86dbe4931befd2af43c936eed0d",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/googleauth/flow/generated/model.qnt",
+    "modelSha256": "8269fbcd4648ba7abb06d262dfc1921e2bdc6946cd0cabe90adf754700aaee2d",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/googleauth/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "20261205",
+      "--max-samples",
+      "16",
+      "--n-traces",
+      "16",
+      "--max-steps",
+      "8",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/googleauth/flow/generated/model.qnt",
+      "--seed",
+      "20261205"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/googleauth/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/googleauth/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "SingleClaim",
+      "OwnerAndTimeGates",
+      "CleanupRetrySafety",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "8"
+    ]
+  },
+  "states": [
+    "pending",
+    "claimed",
+    "expired"
+  ],
+  "events": [
+    "claim_owner_before_expiry",
+    "claim_wrong_owner",
+    "claim_after_expiry",
+    "cleanup_before_expiry",
+    "cleanup_at_expiry",
+    "cleanup_after_grace"
+  ],
+  "transitions": [
+    {
+      "from": "pending",
+      "event": "claim_owner_before_expiry",
+      "to": "claimed",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "claim_wrong_owner",
+      "to": "pending",
+      "wantError": true
+    },
+    {
+      "from": "pending",
+      "event": "claim_after_expiry",
+      "to": "pending",
+      "wantError": true
+    },
+    {
+      "from": "pending",
+      "event": "cleanup_before_expiry",
+      "to": "pending",
+      "wantError": true
+    },
+    {
+      "from": "pending",
+      "event": "cleanup_at_expiry",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "cleanup_after_grace",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "claimed",
+      "event": "claim_owner_before_expiry",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "claim_wrong_owner",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "claim_after_expiry",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "cleanup_before_expiry",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "cleanup_at_expiry",
+      "to": "claimed",
+      "wantError": true
+    },
+    {
+      "from": "claimed",
+      "event": "cleanup_after_grace",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "claim_owner_before_expiry",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "claim_wrong_owner",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "claim_after_expiry",
+      "to": "expired",
+      "wantError": true
+    },
+    {
+      "from": "expired",
+      "event": "cleanup_before_expiry",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "cleanup_at_expiry",
+      "to": "expired",
+      "wantError": false
+    },
+    {
+      "from": "expired",
+      "event": "cleanup_after_grace",
+      "to": "expired",
+      "wantError": false
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "owner_claims_once",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "owner_and_time_gates",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_wrong_owner",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "retryable_cleanup",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "claimed_grace",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_009",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_010",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_wrong_owner",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_011",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_012",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_013",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "claimed",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_014",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "claim_after_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_015",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_before_expiry",
+          "want": "pending",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_016",
+      "initial": "pending",
+      "steps": [
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_after_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "claim_owner_before_expiry",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_after_grace",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "cleanup_before_expiry",
+          "want": "expired",
+          "wantError": false
+        },
+        {
+          "event": "claim_wrong_owner",
+          "want": "expired",
+          "wantError": true
+        },
+        {
+          "event": "cleanup_at_expiry",
+          "want": "expired",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "SingleClaim",
+    "OwnerAndTimeGates",
+    "CleanupRetrySafety",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "pending",
+        "claimed",
+        "expired"
+      ],
+      "coveredEvents": [
+        "claim_owner_before_expiry",
+        "claim_wrong_owner",
+        "claim_after_expiry",
+        "cleanup_before_expiry",
+        "cleanup_at_expiry",
+        "cleanup_after_grace"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "pending",
+        "claimed",
+        "expired"
+      ],
+      "coveredEvents": [
+        "claim_owner_before_expiry",
+        "claim_wrong_owner",
+        "claim_after_expiry",
+        "cleanup_before_expiry",
+        "cleanup_at_expiry",
+        "cleanup_after_grace"
+      ],
+      "coveredPairs": [
+        "pending/claim_owner_before_expiry",
+        "pending/claim_wrong_owner",
+        "pending/claim_after_expiry",
+        "pending/cleanup_before_expiry",
+        "pending/cleanup_at_expiry",
+        "pending/cleanup_after_grace",
+        "claimed/claim_owner_before_expiry",
+        "claimed/claim_wrong_owner",
+        "claimed/claim_after_expiry",
+        "claimed/cleanup_before_expiry",
+        "claimed/cleanup_at_expiry",
+        "claimed/cleanup_after_grace",
+        "expired/claim_owner_before_expiry",
+        "expired/claim_wrong_owner",
+        "expired/claim_after_expiry",
+        "expired/cleanup_before_expiry",
+        "expired/cleanup_at_expiry",
+        "expired/cleanup_after_grace"
+      ],
+      "allPairsCovered": true
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

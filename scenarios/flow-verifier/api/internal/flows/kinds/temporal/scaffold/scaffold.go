@@ -107,7 +107,7 @@ func buildTemplateData(flowID string, parts []string, _ layout.Language, parentD
 	domain := parts[0]
 	middle := strings.Join(parts[1:len(parts)-1], "-")
 	name := pascalCase(middle)
-	importPath := generatedImportPath(parentDir)
+	importPath := layout.SubpackageImportPath(layout.Layout{BaseDir: filepath.ToSlash(filepath.Join(parentDir, layout.FlowDirName))})
 	return templateData{
 		FlowID:              flowID,
 		Domain:              domain,
@@ -116,15 +116,6 @@ func buildTemplateData(flowID string, parts []string, _ layout.Language, parentD
 		ModuleName:          name + "Flow",
 		GeneratedImportPath: importPath,
 	}
-}
-
-// generatedImportPath mirrors layout.SubpackageImportPath: it strips
-// a leading "api/" and emits a {{SCENARIO_ID}}-anchored import path
-// suitable for the react-vite template materialization step.
-func generatedImportPath(parentDir string) string {
-	clean := filepath.ToSlash(filepath.Clean(parentDir))
-	clean = strings.TrimPrefix(clean, "api/")
-	return "{{SCENARIO_ID}}/" + clean + "/" + layout.FlowDirName + "/" + layout.GeneratedDirName
 }
 
 func renderFiles(lang layout.Language, data templateData) (map[string]string, error) {

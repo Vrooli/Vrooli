@@ -11,6 +11,7 @@ import (
 
 	"flow-verifier/internal/flows/kinds/temporal/layout"
 	"flow-verifier/internal/flows/kinds/temporal/model"
+	"flow-verifier/internal/testkit"
 )
 
 type memFS struct {
@@ -77,6 +78,35 @@ func TestRunAttachesFlowIdentityToPreflightFailure(t *testing.T) {
 	}
 }
 
+func TestRunReportsMissingNamedTraceCoverageBeforeGeneration(t *testing.T) {
+	flow := testkit.MustCompile(t, testkit.ValidRawContract())
+	flow.Traces = nil
+	err := Run(context.Background(), Options{Root: t.TempDir(), Flows: []model.Flow{flow}, Mode: ModeGenerate})
+	if err == nil || !strings.Contains(err.Error(), "missing events: [") || !strings.Contains(err.Error(), flow.Events[0].ID) {
+		t.Fatalf("expected missing named trace coverage and event ID, got %v", err)
+	}
+}
+
+func TestCheckPreservesStaleModelForReview(t *testing.T) {
+	root := t.TempDir()
+	flow := testkit.MustCompile(t, testkit.ValidRawContract())
+	modelPath := filepath.Join(root, flow.Layout.ModelPath)
+	if err := os.MkdirAll(filepath.Dir(modelPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(modelPath, []byte("// stale model"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := buildOutputPlan(context.Background(), root, flow, "fixture", nil, ModeCheck, osFileSystem{})
+	if err == nil || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("expected stale model error, got %v", err)
+	}
+	current, err := os.ReadFile(modelPath)
+	if err != nil || string(current) != "// stale model" {
+		t.Fatalf("check changed stale model: %q, %v", current, err)
+	}
+}
+
 func TestAssertFreshReportsMissingArtifact(t *testing.T) {
 	m := &memFS{files: map[string][]byte{}}
 	err := AssertFresh(m, "/gen/model.qnt", []byte("(* model *)"), "demo.flow")
@@ -126,8 +156,34 @@ func TestAssertFreshHappyPath(t *testing.T) {
 	if err := AssertFresh(m, "/gen/model.qnt", want, "demo.flow"); err != nil {
 		t.Fatalf("AssertFresh should accept identical content, got: %v", err)
 	}
-	var pathErr *fs.PathError
-	if errors.As(nil, &pathErr) { // silence unused import check on builds with errors not used elsewhere
-		_ = pathErr
+}
+
+func TestUnreadableArtifactRecordsInputFailure(t *testing.T) {
+	root := t.TempDir()
+	const file = "generated/model.qnt"
+	reader := &unreadableOutput{path: filepath.Join(root, file)}
+	flow := model.Flow{FlowID: "demo.flow"}
+	err := applyOutputPlan(reader, root, flow.FlowID, ModeCheck, []OutputFile{{Path: file}})
+	if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), file) {
+		t.Fatalf("check returned %v, want a permission error naming %s", err, file)
 	}
+	rec := &capturingRecorder{}
+	if err := recordPerFlow(t.Context(), rec, []model.Flow{flow}, nil, ModeCheck, root, "", err); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.entries) != 1 || rec.entries[0].FailureReason != FailureReasonIO || len(rec.entries[0].MissingArtifacts) != 0 {
+		t.Fatalf("unexpected run evidence: %+v", rec.entries)
+	}
+}
+
+type unreadableOutput struct {
+	memFS
+	path string
+}
+
+func (f unreadableOutput) ReadFile(path string) ([]byte, error) {
+	if path == f.path {
+		return nil, &fs.PathError{Op: "read", Path: path, Err: fs.ErrPermission}
+	}
+	return f.memFS.ReadFile(path)
 }

@@ -119,3 +119,13 @@ An agent can request read-only access to its owner's connection metadata with
 After approval, listing or inspecting connections is scoped to that owner and
 omits credential references and mutation actions. Connecting accounts, changing
 bindings, and credential management remain independent owner operations.
+
+### Verify the Google OAuth attempt lifecycle
+
+Run `flow-verifier verify check --root scenarios/integration-hub --flow integration_hub.google_oauth_attempt.lifecycle`
+from the repository root to check the model and generated artifacts. From
+`scenarios/integration-hub/api`, run `go test ./internal/googleauth/...` to
+exercise the workflow against SQLite, including rejection of duplicate
+callbacks and isolation between concurrent pending attempts. The Go tests
+use the checked-in artifacts and can run while the Flow Verifier API is
+unavailable. They use synthetic attempts with an in-memory database.

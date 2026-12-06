@@ -294,6 +294,12 @@ local-only and require caller-supplied classification evidence; missing
 profile, privacy class, or valid non-sensitive provenance is rejected before
 role resolution or provider execution.
 
+For an Agent Manager caller, Gateway verifies the active run through the
+existing local-only inference policy before dispatch. A remote source or
+profile is refused; the run does not need Program Runtime attribution merely
+to use local embeddings. If Agent Manager cannot verify the run, the request
+is refused.
+
 | | |
 |---|---|
 | **Request** | `EmbedRequest { texts, role, profile: LOCAL_ONLY, privacy_class, privacy_provenance }` |

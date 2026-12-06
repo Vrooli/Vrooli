@@ -21,7 +21,9 @@ package layout
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Language identifies the runtime emission target.
@@ -109,4 +111,29 @@ func SubpackageImportPath(layout Layout) string {
 		dir = dir[4:]
 	}
 	return "{{SCENARIO_ID}}/" + dir
+}
+
+// ResolveGoModulePath reads root/api/go.mod and returns the module name
+// so generation and replay lint use the same import paths. Returns the empty string if
+// the file is absent (the codegen falls back to the {{SCENARIO_ID}}
+// template placeholder in that case).
+func ResolveGoModulePath(root string) (string, error) {
+	// Most scenarios live under <root>/api; the in-tree built-in flow
+	// runs with root already pointing at the api dir, so probe both.
+	for _, rel := range []string{filepath.Join("api", "go.mod"), "go.mod"} {
+		data, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return "", fmt.Errorf("read %s: %w", rel, err)
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if rest, ok := strings.CutPrefix(line, "module "); ok {
+				return strings.TrimSpace(rest), nil
+			}
+		}
+	}
+	return "", nil
 }

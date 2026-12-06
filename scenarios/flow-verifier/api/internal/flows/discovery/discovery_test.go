@@ -2,8 +2,11 @@ package discovery
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+
 	"testing"
 
 	_ "flow-verifier/internal/flows/kinds/temporal" // register the temporal kind
@@ -34,6 +37,31 @@ func TestFindContractsIgnoresGeneratedAndDependencyDirs(t *testing.T) {
 	}
 }
 
+func TestUnreadableDirectoryMakesDiscoveryIncomplete(t *testing.T) {
+	root := t.TempDir()
+	writeFlow(t, root, "api/visible/flow/flow.json", "example.visible.api")
+	hidden := filepath.Join(root, "unreadable")
+	if err := os.Mkdir(hidden, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(hidden, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(hidden, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := os.ReadDir(hidden); !errors.Is(err, fs.ErrPermission) {
+		t.Skipf("test requires an enforced directory permission error, got %v", err)
+	}
+	for _, selection := range []string{"", "example.visible.api", "missing.flow"} {
+		if specs, err := FindContractsFiltered(root, selection); len(specs) != 0 || !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("selection %q = %d specs, %v; want permission error", selection, len(specs), err)
+		}
+	}
+}
+
 func TestFindContractUsesNotFoundSentinel(t *testing.T) {
 	_, err := FindContract(t.TempDir(), "missing.flow")
 	if !errors.Is(err, ErrFlowNotFound) {
@@ -61,6 +89,23 @@ func TestFindContractIgnoresInvalidUnrelatedContracts(t *testing.T) {
 	}
 	if _, err := FindContracts(root); err == nil {
 		t.Fatal("global inventory should still report invalid unrelated contracts")
+	}
+}
+
+func TestDuplicateFlowIDBlocksInventoryAndTargetedVerification(t *testing.T) {
+	root := t.TempDir()
+	const id = "example.duplicated.api"
+	const first = "api/first/flow/flow.json"
+	const second = "api/second/flow/flow.json"
+	writeFlow(t, root, first, id)
+	writeFlow(t, root, second, id)
+
+	for _, selection := range []string{"", id} {
+		specs, err := FindContractsFiltered(root, selection)
+		if len(specs) != 0 || err == nil || !strings.Contains(err.Error(), id) ||
+			!strings.Contains(err.Error(), first) || !strings.Contains(err.Error(), second) {
+			t.Errorf("selection %q = %d specs, %v; want both conflicting paths", selection, len(specs), err)
+		}
 	}
 }
 

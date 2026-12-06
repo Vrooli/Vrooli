@@ -5,50 +5,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"flow-verifier/internal/flows/kinds/temporal/layout"
 	"flow-verifier/internal/flows/kinds/temporal/model"
 )
-
-// resolvedSubpackageImportPath returns the import path that the
-// hand-authored test must use. For scenarios generated from a
-// template, this is the {{SCENARIO_ID}}-anchored template path; for
-// in-tree flows whose host scenario already has a go.mod, we
-// substitute the resolved module name so the lint matches what a
-// compilable Go file actually imports.
-func resolvedSubpackageImportPath(root string, lay layout.Layout) string {
-	tmpl := layout.SubpackageImportPath(lay)
-	module := readGoModule(root)
-	if module == "" {
-		return tmpl
-	}
-	return strings.Replace(tmpl, "{{SCENARIO_ID}}", module, 1)
-}
-
-func readGoModule(root string) string {
-	// A verifier root is a scenario root, while Go scenarios conventionally
-	// keep their module in api/go.mod.  Probe that canonical location first,
-	// then support flows whose root is already the Go module (the verifier's
-	// own in-tree flow uses that shape).  Code generation uses the same order;
-	// keeping lint aligned with it prevents a valid generated replay from being
-	// reported as if no hand-authored test existed.
-	for _, rel := range []string{filepath.Join("api", "go.mod"), "go.mod"} {
-		data, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil {
-			continue
-		}
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if rest, ok := strings.CutPrefix(line, "module "); ok {
-				return strings.TrimSpace(rest)
-			}
-		}
-	}
-	return ""
-}
 
 const goShape = `    1. imports the generated subpackage
     2. defines exactly one Test* function that calls <subpkg>.RunReplay(t, transition)
@@ -66,7 +27,14 @@ func checkGo(root string, flow model.Flow) error {
 	if err != nil {
 		return fmt.Errorf("%s: read %s: %w", flow.FlowID, flow.Layout.BaseDir, err)
 	}
-	expectedImport := resolvedSubpackageImportPath(root, flow.Layout)
+	module, err := layout.ResolveGoModulePath(root)
+	if err != nil {
+		return fmt.Errorf("%s: %w", flow.FlowID, err)
+	}
+	expectedImport := layout.SubpackageImportPath(flow.Layout)
+	if module != "" {
+		expectedImport = strings.Replace(expectedImport, "{{SCENARIO_ID}}", module, 1)
+	}
 	var failures []string
 	matched := false
 	for _, path := range files {
@@ -89,7 +57,7 @@ func checkGo(root string, flow model.Flow) error {
 	msg := shape(flow, goShape)
 	if len(failures) > 0 {
 		msg += "  Scanned files reported:\n" + strings.Join(failures, "\n") + "\n"
-	} else {
+	} else if len(files) == 0 {
 		msg += "  Scanned files: none with _test.go suffix found.\n"
 	}
 	return fmt.Errorf("%s", msg)
@@ -112,12 +80,18 @@ func scanGoTestFile(path string, expectedImport string, pkgIdent string) (bool, 
 	for _, imp := range file.Imports {
 		value := strings.Trim(imp.Path.Value, "\"")
 		if value == expectedImport {
+			if imp.Name != nil {
+				pkgIdent = imp.Name.Name
+				if pkgIdent == "_" || pkgIdent == "." {
+					return false, "replay import must bind a package name", nil
+				}
+			}
 			hasImport = true
 			break
 		}
 	}
 	if !hasImport {
-		return false, "", nil
+		return false, fmt.Sprintf("missing replay import %q", expectedImport), nil
 	}
 
 	for _, decl := range file.Decls {

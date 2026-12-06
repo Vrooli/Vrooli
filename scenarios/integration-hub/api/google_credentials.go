@@ -22,7 +22,7 @@ type googleAuthority interface {
 	PutCandidate(credentialauthority.Identity, string, string) (credentialauthority.CandidateRef, error)
 	ActivateCandidateIfVersion(credentialauthority.CandidateRef, string) error
 	RejectCandidate(credentialauthority.CandidateRef) error
-	InjectExpected(credentialauthority.Identity, string, string, map[string]string, string) (string, error)
+	ReadActiveExpected(credentialauthority.Identity, string, string) (string, string, error)
 	DeleteExpected(credentialauthority.Identity, string, string) error
 }
 type googleCredentials struct{ authority googleAuthority }
@@ -85,7 +85,7 @@ func (c googleCredentials) Verifier(ctx context.Context, ref string) (string, er
 	if err != nil {
 		return "", errGoogleCredential
 	}
-	return c.inject(ctx, identity, oauthVerifierField, version)
+	return c.readExpected(ctx, identity, oauthVerifierField, version)
 }
 func (c googleCredentials) ClientSecret(ctx context.Context, p googleauth.Profile) (string, error) {
 	if p.Validate() != nil || p.Kind != googleauth.WebClient || len(p.ClientSecretVersion) != 32 {
@@ -98,19 +98,17 @@ func (c googleCredentials) ClientSecret(ctx context.Context, p googleauth.Profil
 	if err != nil {
 		return "", errGoogleCredential
 	}
-	return c.inject(ctx, identity, googleClientSecretField, p.ClientSecretVersion)
+	return c.readExpected(ctx, identity, googleClientSecretField, p.ClientSecretVersion)
 }
-func (c googleCredentials) inject(ctx context.Context, identity credentialauthority.Identity, field, version string) (string, error) {
+func (c googleCredentials) readExpected(ctx context.Context, identity credentialauthority.Identity, field, version string) (string, error) {
 	if c.authority == nil || ctx.Err() != nil {
 		return "", errGoogleCredential
 	}
-	target := map[string]string{}
-	defer delete(target, "VALUE")
-	actual, err := c.authority.InjectExpected(identity, field, "VALUE", target, version)
-	if err != nil || actual != version || strings.TrimSpace(target["VALUE"]) == "" {
+	value, _, err := c.authority.ReadActiveExpected(identity, field, version)
+	if err != nil {
 		return "", errGoogleCredential
 	}
-	return target["VALUE"], nil
+	return value, nil
 }
 
 // Deletion is version-bound so cleanup cannot remove a rotated value.
@@ -139,5 +137,5 @@ func (c googleCredentials) RefreshToken(ctx context.Context, owner, candidateID,
 	if err != nil {
 		return "", errGoogleCredential
 	}
-	return c.inject(ctx, identity, googleRefreshField, version)
+	return c.readExpected(ctx, identity, googleRefreshField, version)
 }

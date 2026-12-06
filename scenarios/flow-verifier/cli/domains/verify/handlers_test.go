@@ -12,8 +12,6 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	cliapptest "github.com/vrooli/cli-core/cliapptest"
 
-	clitest "github.com/vrooli/cli-core/cliapptest"
-
 	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/runs"
 	verificationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/verifications"
 	verificationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/verifications/verifications_v1connect"
@@ -50,7 +48,7 @@ func connectAPI(t *testing.T, svc *fakeService) http.Handler {
 
 func TestVerifyRun_PassesGenerateMode(t *testing.T) {
 	svc := &fakeService{}
-	core := clitest.NewTestApp(t, connectAPI(t, svc))
+	core := cliapptest.NewTestApp(t, connectAPI(t, svc))
 	h := newHandlers(core)
 	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "root"}, {Name: "flow"}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{Flags: map[string]string{"root": "."}})
@@ -65,7 +63,7 @@ func TestVerifyRun_PassesGenerateMode(t *testing.T) {
 
 func TestVerifyCheck_PassesCheckMode(t *testing.T) {
 	svc := &fakeService{}
-	core := clitest.NewTestApp(t, connectAPI(t, svc))
+	core := cliapptest.NewTestApp(t, connectAPI(t, svc))
 	h := newHandlers(core)
 	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "root"}, {Name: "flow"}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{Flags: map[string]string{"root": "."}})
@@ -78,11 +76,40 @@ func TestVerifyCheck_PassesCheckMode(t *testing.T) {
 }
 
 func TestVerifyShow_RendersRun(t *testing.T) {
-	core := clitest.NewTestApp(t, connectAPI(t, &fakeService{}))
+	core := cliapptest.NewTestApp(t, connectAPI(t, &fakeService{}))
 	h := newHandlers(core)
 	schema := cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "run-id", Required: true}}}
 	ctx, out := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{Positionals: map[string]string{"run-id": "r1"}})
 
 	require.NoError(t, h.show(ctx))
 	require.Contains(t, out.String(), "r1")
+}
+
+func TestVerifyFailureRendersReportAndReturnsError(t *testing.T) {
+	for _, tc := range []struct {
+		name, failure string
+		run           func(*handlers, cliapp.RunContext) error
+		runStatus     runsv1.RunStatus
+		json          bool
+	}{
+		{"human check", "stale generated model", (*handlers).check, runsv1.RunStatus_RUN_STATUS_FAILED, false},
+		{"JSON generation", "stale generated model", (*handlers).run, runsv1.RunStatus_RUN_STATUS_FAILED, true},
+		{"partial evidence", "record verification for second.model", (*handlers).check, runsv1.RunStatus_RUN_STATUS_PASSED, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := &verificationsv1.StartVerificationResponse{
+				Status:       "failed",
+				ErrorMessage: tc.failure,
+				Runs:         []*runsv1.Run{{FlowId: "fixture.model", Status: tc.runStatus}},
+			}
+			core := cliapptest.NewTestApp(t, connectAPI(t, &fakeService{startResp: response}))
+			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "root"}, {Name: "flow"}}}
+			ctx, out := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{
+				Flags: map[string]string{"root": "."}, JSON: tc.json,
+			})
+			require.ErrorContains(t, tc.run(newHandlers(core), ctx), tc.failure)
+			require.Contains(t, out.String(), "fixture.model")
+			require.Contains(t, out.String(), tc.failure)
+		})
+	}
 }

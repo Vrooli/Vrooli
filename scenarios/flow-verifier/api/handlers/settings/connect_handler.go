@@ -7,6 +7,8 @@ import (
 
 	"flow-verifier/internal/settings"
 
+	"flow-verifier/handlers/connecterrors"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
@@ -46,11 +48,7 @@ func (h *connectHandler) UpdateSettings(ctx context.Context, req *connect.Reques
 	patch := buildPatch(req.Msg.Settings, req.Msg.UpdateMask)
 	updated, err := h.deps.Service.Upsert(ctx, patch)
 	if err != nil {
-		connectErr := settings.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("settings.UpdateSettings: %v", err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, settings.ToConnectError, h.deps.Logger, "settings.UpdateSettings")
 	}
 	return connect.NewResponse(&settingsv1.UpdateSettingsResponse{Settings: domainToProto(updated)}), nil
 }

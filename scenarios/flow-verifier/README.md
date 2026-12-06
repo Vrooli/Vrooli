@@ -116,13 +116,18 @@ data dependencies.
 
 ```bash
 flow-verifier flows list [--root <path>]
-flow-verifier verify <flowId> [--root <path>]
+flow-verifier verify check [--flow <flow-id>] [--root <path>]
+flow-verifier verify run [--flow <flow-id>] [--root <path>]
 flow-verifier runs list [--flow-id <flowId>] [--limit <n>]
 flow-verifier settings get [--format text|json]
 flow-verifier settings set theme=dark density=compact
 ```
 
-All commands default to human-readable output; `--format json` is opt-in.
+Commands default to human-readable output. Use `--format json` for JSON.
+Use `verify check` to validate existing artifacts and `verify run` to regenerate
+them. Verification exits nonzero if discovery finds no contracts, a check
+fails, or the service cannot record the result. Navigation-only verification
+runs without Quint.
 
 ## Customize Safely
 1. **Read `docs/START-HERE.md` first.** It owns the first implementation workflow.

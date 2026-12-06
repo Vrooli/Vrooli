@@ -1,16 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -27,6 +23,12 @@ type gmailModifyRequest struct {
 	MessageID  string `json:"message_id"`
 	Action     string `json:"action"`
 }
+
+func (in gmailModifyRequest) valid() bool {
+	return validMailBindingInput(in.Owner, in.Connection, in.Binding, true) &&
+		validGmailReadID(in.MessageID) && validMailAction(in.Action)
+}
+
 type gmailModifyReceipt struct {
 	MessageID string   `json:"message_id"`
 	LabelIDs  []string `json:"label_ids"`
@@ -39,18 +41,14 @@ type googleMailModifyBroker struct{ googleMailReadBroker }
 // Modify makes one provider request. Failures are uncertain and require reconciliation.
 // It never returns provider credentials or provider error bodies.
 func (b googleMailModifyBroker) Modify(ctx context.Context, in gmailModifyRequest) (gmailModifyReceipt, error) {
-	if strings.TrimSpace(in.Owner) == "" || len(in.Owner) > 512 || strings.TrimSpace(in.Connection) == "" || len(in.Connection) > 128 || strings.TrimSpace(in.Binding) == "" || len(in.Binding) > 128 || !validGmailReadID(in.MessageID) || !validMailAction(in.Action) {
+	if !in.valid() {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	query := gmailReadRequest{Owner: in.Owner, Connection: in.Connection, Binding: in.Binding}
-	initial, err := b.current(ctx, query)
-	if err != nil || !hasGmailModifyScope(initial) {
-		return gmailModifyReceipt{}, errMailModify
-	}
-	record, profile, token, err := b.authorizedToken(ctx, query, false)
-	if err != nil || !hasGmailModifyScope(record) {
+	record, profile, token, err := b.authorizedToken(ctx, query, hasGmailModifyScope)
+	if err != nil {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	add, remove := mailActionLabels(in.Action)
@@ -61,68 +59,41 @@ func (b googleMailModifyBroker) Modify(ctx context.Context, in gmailModifyReques
 	if err != nil {
 		return gmailModifyReceipt{}, errMailModify
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, gmailModifyURL+in.MessageID+"/modify", bytes.NewReader(payload))
+	req, err := newGmailRequest(ctx, http.MethodPost, gmailModifyURL+in.MessageID+"/modify", token, payload)
 	if err != nil {
 		return gmailModifyReceipt{}, errMailModify
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
 	// Encoding a request takes time; fence the provider call against
 	// binding, scope, credential or client-profile changes during encoding.
-	current, err := b.current(ctx, query)
-	if err != nil || !sameMailReadRecord(record, current) || !hasGmailModifyScope(current) {
-		return gmailModifyReceipt{}, errMailModify
-	}
-	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
-	currentProfile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
-	if err != nil || currentProfile != profile {
+	if !b.providerBindingCurrent(ctx, query, record, profile, hasGmailModifyScope) {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	// RoundTrip does not follow redirects. No idempotency header is supplied,
 	// so the transport must not retry this provider request.
-	resp, err := b.oauth.transport.RoundTrip(req)
-	if err != nil || resp == nil || resp.Body == nil {
-		return gmailModifyReceipt{}, errMailModify
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
-	if err != nil || len(body) > 1<<20 || resp.StatusCode != http.StatusOK {
+	response, err := readGmailResponse(b.oauth.transport, req, 1<<20)
+	if err != nil || response.Status != http.StatusOK {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	var result struct {
 		ID       string   `json:"id"`
 		LabelIDs []string `json:"labelIds"`
 	}
-	if json.Unmarshal(body, &result) != nil || result.ID != in.MessageID || !validReturnedLabels(result.LabelIDs) || !actionReflected(in.Action, result.LabelIDs) {
+	if json.Unmarshal(response.Body, &result) != nil || result.ID != in.MessageID || !validReturnedLabels(result.LabelIDs) || !actionReflected(in.Action, result.LabelIDs) {
 		return gmailModifyReceipt{}, errMailModify
 	}
 	return gmailModifyReceipt{MessageID: result.ID, LabelIDs: result.LabelIDs}, nil
 }
 func gmailModifyHandler(broker gmailModifyOperation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		googleOAuthHeaders(w)
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", "POST")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		p, ok := identity.PrincipalFromContext(r.Context())
-		if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != mailModifySubject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
-			http.Error(w, "verified Mail modifier required", http.StatusForbidden)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), mailModifyScope); err != nil {
-			http.Error(w, "mail modification scope required", http.StatusForbidden)
-			return
-		}
 		var input gmailModifyRequest
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || strings.TrimSpace(input.Owner) == "" || len(input.Owner) > 512 || strings.TrimSpace(input.Connection) == "" || len(input.Connection) > 128 || strings.TrimSpace(input.Binding) == "" || len(input.Binding) > 128 || !validGmailReadID(input.MessageID) || !validMailAction(input.Action) {
+		if !authorizeGmailOperation(w, r, mailModifySubject, mailModifyScope, "verified Mail modifier required", "mail modification scope required", 4096, &input) {
+			return
+		}
+		if !input.valid() {
 			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}
+		p, _ := identity.PrincipalFromContext(r.Context())
 		if !p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt) {
 			http.Error(w, "verified Mail modifier required", http.StatusForbidden)
 			return
@@ -175,12 +146,7 @@ func validReturnedLabels(labels []string) bool {
 	return true
 }
 func hasGmailModifyScope(record ConnectionRecord) bool {
-	for _, s := range record.Scopes {
-		if s.GetName() == "https://www.googleapis.com/auth/gmail.modify" && s.GetGranted() {
-			return true
-		}
-	}
-	return false
+	return hasGrantedScope(record, "https://www.googleapis.com/auth/gmail.modify")
 }
 
 func actionReflected(action string, labels []string) bool {

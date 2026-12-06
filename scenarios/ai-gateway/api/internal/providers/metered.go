@@ -95,6 +95,7 @@ type MeteredClient struct {
 
 type MeteredRequest struct {
 	Role            string                  `json:"role"`
+	GatewayRole     string                  `json:"gateway_role,omitempty"`
 	RootOperationID string                  `json:"-"`
 	Messages        []MeteredMessage        `json:"messages"`
 	ConstraintsJSON string                  `json:"constraints_json,omitempty"`

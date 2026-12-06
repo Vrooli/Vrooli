@@ -120,7 +120,7 @@ func (r *digestCaptureRepository) Run(_ context.Context, request inference.Provi
 
 type localOnlyRunPolicyResolver struct{ sources []string }
 
-func (r *localOnlyRunPolicyResolver) Resolve(_ context.Context, _, _, source string, _ bool) (handler.ResolvedRunInferencePolicy, error) {
+func (r *localOnlyRunPolicyResolver) Resolve(_ context.Context, _, _, _, source string, _ bool) (handler.ResolvedRunInferencePolicy, error) {
 	r.sources = append(r.sources, source)
 	return handler.ResolvedRunInferencePolicy{RunID: "run-1", Role: "classify.fast", Owner: "human-1", Authority: "local-only"}, nil
 }
@@ -130,10 +130,10 @@ type remoteRunPolicyResolver struct {
 	remoteRequested bool
 }
 
-func (r *remoteRunPolicyResolver) Resolve(_ context.Context, _, _, source string, remoteRequested bool) (handler.ResolvedRunInferencePolicy, error) {
+func (r *remoteRunPolicyResolver) Resolve(_ context.Context, _, _, _, source string, remoteRequested bool) (handler.ResolvedRunInferencePolicy, error) {
 	r.requestedSource, r.remoteRequested = source, remoteRequested
 	return handler.ResolvedRunInferencePolicy{
-		RunID: "run-remote", Role: "classify.fast", Owner: "human-1", Authority: "policy-request-only",
+		RunID: "run-remote", Role: "classify.fast", Owner: "human-1", Authority: "human-reviewed-operation-grant", GrantID: "grant-1", Approver: "human-1",
 		Policy: handler.RunInferencePolicy{
 			Source: "own-key", ProviderAccountRef: "provider-account:openrouter-main",
 			Roles: []string{"classify.fast"}, PrivacyClasses: []string{"public"},
@@ -143,6 +143,15 @@ func (r *remoteRunPolicyResolver) Resolve(_ context.Context, _, _, source string
 }
 
 type staticProviderAccountResolver struct{}
+
+type captureRunBudgetLedger struct{ operations []string }
+
+func (l *captureRunBudgetLedger) Reserve(_ context.Context, _, operation, _ string, _, _ int64) (bool, error) {
+	l.operations = append(l.operations, operation)
+	return true, nil
+}
+func (*captureRunBudgetLedger) Settle(context.Context, string, int64) error { return nil }
+func (*captureRunBudgetLedger) Release(context.Context, string) error       { return nil }
 
 func (staticProviderAccountResolver) Resolve(_ context.Context, owner, connectionID string) (handler.ProviderAccount, error) {
 	return handler.ProviderAccount{
@@ -157,9 +166,12 @@ func TestRemoteOnlyRunResolvesFrozenSourceAndBindsPolicyBeforeDispatch(t *testin
 	connectHandler := handler.NewConnectHandler(inference.NewService(repository))
 	connectHandler.SetRunInferencePolicyResolver(resolver)
 	connectHandler.SetProviderAccountResolver(staticProviderAccountResolver{})
+	ledger := &captureRunBudgetLedger{}
+	connectHandler.SetRunBudgetLedger(ledger)
 	request := connect.NewRequest(&inferencev1.RunRequest{
 		Source: "synthetic source", SchemaJson: `{"type":"object"}`, Role: "classify.fast",
-		Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+		RootOperationId: "12345678-1234-4234-9234-123456789abc",
+		Profile:         sharedv1.Profile_PROFILE_REMOTE_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
 		PrivacyProvenance: "connect_test.explicit_public_source",
 		SpendLimit: &inferencev1.SpendLimit{
 			MaxCostMicros: 50_000, OperationId: "12345678-1234-4234-9234-123456789abc",
@@ -167,6 +179,9 @@ func TestRemoteOnlyRunResolvesFrozenSourceAndBindsPolicyBeforeDispatch(t *testin
 		},
 	})
 	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	request.Header().Set(cliutil.HeaderAgentOperationToken, "signed-operation-token")
+	request.Header().Set("X-Vrooli-Program-Runtime-Session-ID", "session-1")
+	request.Header().Set("X-Vrooli-Program-Runtime-Program-ID", "program-1")
 	request.Header().Set(handler.PrivacyConsentReferenceHeader, "privacy-consent:grant-1")
 	response, err := connectHandler.Run(t.Context(), request)
 	require.NoError(t, err)
@@ -180,9 +195,11 @@ func TestRemoteOnlyRunResolvesFrozenSourceAndBindsPolicyBeforeDispatch(t *testin
 	require.NotEqual(t, strings.Repeat("a", 64), repository.spendFingerprints[0], "Gateway must replace the caller's fingerprint")
 
 	request.Msg.Source = "different synthetic source"
+	request.Msg.RootOperationId = "12345678-1234-4234-9234-123456789abd"
 	_, err = connectHandler.Run(t.Context(), request)
 	require.NoError(t, err)
 	require.Len(t, repository.spendFingerprints, 2)
+	require.Len(t, ledger.operations, 2)
 	require.NotEqual(t, repository.spendFingerprints[0], repository.spendFingerprints[1], "different inference inputs must have different spend fingerprints")
 }
 
@@ -197,10 +214,12 @@ func TestAgentManagerRunWithoutRemotePolicyStaysLocalOnly(t *testing.T) {
 		PrivacyProvenance: "connect_test.explicit_public_source",
 	})
 	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	request.Header().Set("X-Vrooli-Program-Runtime-Session-ID", "session-1")
+	request.Header().Set("X-Vrooli-Program-Runtime-Program-ID", "program-1")
 	response, err := connectHandler.Run(t.Context(), request)
 	require.NoError(t, err)
 	require.Nil(t, response.Msg.GetError())
-	require.Empty(t, resolver.sources, "local-only run must not require the remote policy service credential")
+	require.Equal(t, []string{"local"}, resolver.sources, "Agent Manager must confirm the active local run")
 	require.Len(t, repository.requests, 1)
 	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, repository.requests[0].Profile)
 
@@ -210,6 +229,8 @@ func TestAgentManagerRunWithoutRemotePolicyStaysLocalOnly(t *testing.T) {
 		PrivacyProvenance: "connect_test.explicit_public_source",
 	})
 	request.Header().Set(cliutil.HeaderAgentIdentityToken, "signed-run-token")
+	request.Header().Set("X-Vrooli-Program-Runtime-Session-ID", "session-1")
+	request.Header().Set("X-Vrooli-Program-Runtime-Program-ID", "program-1")
 	_, err = connectHandler.Run(t.Context(), request)
 	require.Error(t, err, "local-only run identity must reject remote-only profile")
 	require.Len(t, repository.requests, 1, "remote request must be rejected before repository dispatch")
@@ -307,6 +328,54 @@ func TestEmbedPreservesSourcedPrivacyAndLocalOnlyContract(t *testing.T) {
 	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, repository.requests[0].Profile)
 	require.Equal(t, sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL, repository.requests[0].PrivacyClass)
 	require.Equal(t, "prose_studio.private_editorial_content", repository.requests[0].PrivacyProvenance)
+}
+
+type embeddingRunPolicyResolver struct {
+	calls int
+	deny  bool
+}
+
+func (r *embeddingRunPolicyResolver) Resolve(_ context.Context, _, _, role, source string, remote bool) (handler.ResolvedRunInferencePolicy, error) {
+	r.calls++
+	if r.deny || source != "local" || remote {
+		return handler.ResolvedRunInferencePolicy{}, nil
+	}
+	return handler.ResolvedRunInferencePolicy{RunID: "run-1", Role: role, Owner: "owner", Authority: "local-only"}, nil
+}
+
+func TestEmbedAdmitsActiveLocalAgentRun(t *testing.T) {
+	repository := &embeddingCaptureRepository{}
+	resolver := &embeddingRunPolicyResolver{}
+	h := handler.NewConnectHandler(inference.NewService(repository))
+	h.SetRunInferencePolicyResolver(resolver)
+	newRequest := func() *connect.Request[inferencev1.EmbedRequest] {
+		req := connect.NewRequest(&inferencev1.EmbedRequest{Role: "embedding.default", Texts: []string{"synthetic"}, Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL, PrivacyProvenance: "test.synthetic"})
+		req.Header().Set(cliutil.HeaderAgentIdentityToken, "run-token")
+		return req
+	}
+	response, err := h.Embed(t.Context(), newRequest())
+	require.NoError(t, err)
+	require.Nil(t, response.Msg.GetError())
+	require.Equal(t, 1, resolver.calls)
+	require.Len(t, repository.requests, 1)
+	for _, alter := range []func(*connect.Request[inferencev1.EmbedRequest]){
+		func(r *connect.Request[inferencev1.EmbedRequest]) {
+			r.Msg.Profile = sharedv1.Profile_PROFILE_REMOTE_ONLY
+		},
+		func(r *connect.Request[inferencev1.EmbedRequest]) { r.Header().Set("X-Vrooli-AI-Source", "openrouter") },
+		func(r *connect.Request[inferencev1.EmbedRequest]) {
+			r.Header().Add(cliutil.HeaderAgentIdentityToken, "other")
+		},
+	} {
+		req := newRequest()
+		alter(req)
+		_, err := h.Embed(t.Context(), req)
+		require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	}
+	resolver.deny = true
+	_, err = h.Embed(t.Context(), newRequest())
+	require.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	require.Len(t, repository.requests, 1, "denied requests must never reach the provider")
 }
 
 func TestEmbedConnectHandlerRejectsMismatchedContractBeforeRepository(t *testing.T) {

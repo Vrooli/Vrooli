@@ -27,6 +27,9 @@ type RunCaller struct {
 	ActorID           string
 	AppKey            string
 	OperationID       string
+	MaxCostMicros     int64
+	Source            string
+	AgentManagerRun   *consumeridentity.AgentManagerRunCreditBinding
 }
 
 type runCallerContextKey struct{}
@@ -60,20 +63,37 @@ func (p *LPBSConsumerProvider) VerifyRunCallerAssertion(req *http.Request, raw, 
 	if assertion == nil {
 		return RunCaller{}, fmt.Errorf("LPBS Run assertion is missing its credit scope")
 	}
+	source := assertion.Source
 	expected := consumeridentity.CreditAssertionExpectation{
 		BusinessAccountID: assertion.BusinessAccountID,
 		ActorID:           assertion.ActorID,
 		AppKey:            assertion.AppKey,
 		FeatureID:         "ai-gateway.run/" + strings.TrimSpace(role),
 		MaxCredits:        assertion.MaxCredits,
+		MaxCostMicros:     assertion.MaxCostMicros,
 		Audience:          consumeridentity.CreditGatewayAudience,
 		OperationID:       strings.TrimSpace(operation),
-		Source:            consumeridentity.CreditAssertionSource,
+		Source:            source,
 	}
-	if err := consumeridentity.ValidateCreditAssertionClaims(claims, expected); err != nil {
-		return RunCaller{}, err
+	switch source {
+	case consumeridentity.CreditAssertionSource:
+		if err := consumeridentity.ValidateCreditAssertionClaims(claims, expected); err != nil {
+			return RunCaller{}, err
+		}
+	case consumeridentity.CreditAssertionSourceAgentManagerRun:
+		binding := assertion.AgentManagerRun
+		if binding == nil || consumeridentity.ValidateAgentManagerRunCreditAssertionClaims(claims, expected, *binding, claims.SessionID) != nil {
+			return RunCaller{}, consumeridentity.ErrCreditAssertionMismatch
+		}
+	default:
+		return RunCaller{}, consumeridentity.ErrCreditAssertionMismatch
 	}
-	return RunCaller{BusinessAccountID: assertion.BusinessAccountID, ActorID: assertion.ActorID, AppKey: assertion.AppKey, OperationID: assertion.OperationID}, nil
+	var runBinding *consumeridentity.AgentManagerRunCreditBinding
+	if assertion.AgentManagerRun != nil {
+		binding := *assertion.AgentManagerRun
+		runBinding = &binding
+	}
+	return RunCaller{BusinessAccountID: assertion.BusinessAccountID, ActorID: assertion.ActorID, AppKey: assertion.AppKey, OperationID: assertion.OperationID, MaxCostMicros: assertion.MaxCostMicros, Source: source, AgentManagerRun: runBinding}, nil
 }
 
 func (p *LPBSConsumerProvider) VerifyMeteredInferenceAssertion(req *http.Request, raw, operation string, owner monetization.CreditFeatureOwner) error {

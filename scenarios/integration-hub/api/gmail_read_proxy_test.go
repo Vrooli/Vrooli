@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ type readRoundTrip func(*http.Request) (*http.Response, error)
 
 func (f readRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-type fakeReadBroker struct{ calls int }
+type mailHandlerBroker struct{ calls int }
 
 func TestGmailAttachmentReadURLIsFixedAndRejectsUnsafeParameters(t *testing.T) {
 	in := gmailReadRequest{Owner: "owner", Connection: "connection", Binding: "binding", Operation: "attachment", MessageID: "message", AttachmentID: "part_123"}
@@ -54,46 +55,79 @@ func TestGmailAttachmentReadURLIsFixedAndRejectsUnsafeParameters(t *testing.T) {
 	}
 }
 
-func (b *fakeReadBroker) Read(_ context.Context, _ gmailReadRequest) (gmailReadResult, error) {
+func (b *mailHandlerBroker) Read(context.Context, gmailReadRequest) (gmailReadResult, error) {
 	b.calls++
 	return gmailReadResult{Status: 200, Body: []byte(`{"messages":[]}`)}, nil
 }
-func TestGmailReadHandlerRequiresScopedServiceAndRejectsArbitraryTargets(t *testing.T) {
-	broker := &fakeReadBroker{}
-	h := gmailReadHandler(broker)
-	p := identity.Principal{Kind: identity.ActorService, Subject: mailReadSubject, Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{mailReadScope}}
-	invoke := func(principal identity.Principal, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest("POST", "/internal/mail/read", strings.NewReader(body))
-		req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, req)
-		return w
-	}
-	good := `{"owner_subject":"owner","connection_id":"connection","binding_id":"binding","operation":"messages","max_results":5}`
-	wrong := p
-	wrong.Subject = "other"
-	if w := invoke(wrong, good); w.Code != 403 {
-		t.Fatalf("wrong service %d", w.Code)
-	}
-	wrong = p
-	wrong.Scopes = nil
-	if w := invoke(wrong, good); w.Code != 403 {
-		t.Fatalf("missing scope %d", w.Code)
-	}
-	for _, body := range []string{`{"owner_subject":"owner","connection_id":"c","binding_id":"b","operation":"message","message_id":"../profile"}`, `{"owner_subject":"owner","connection_id":"c","binding_id":"b","operation":"send"}`, `{"owner_subject":"owner","connection_id":"c","binding_id":"b","operation":"profile","url":"https://evil.test"}`} {
-		if w := invoke(p, body); w.Code != 400 {
-			t.Fatalf("unsafe request %d", w.Code)
-		}
-	}
-	if broker.calls != 0 {
-		t.Fatalf("invalid calls reached broker %d", broker.calls)
-	}
-	w := invoke(p, good)
-	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || broker.calls != 1 {
-		t.Fatalf("valid %d calls %d", w.Code, broker.calls)
+
+func (b *mailHandlerBroker) Send(context.Context, gmailSendRequest) (gmailSendReceipt, error) {
+	b.calls++
+	return gmailSendReceipt{MessageID: "message", ThreadID: "thread"}, nil
+}
+
+func (b *mailHandlerBroker) Modify(context.Context, gmailModifyRequest) (gmailModifyReceipt, error) {
+	b.calls++
+	return gmailModifyReceipt{MessageID: "message", LabelIDs: []string{"INBOX"}}, nil
+}
+
+func TestGmailHandlersRequireSeparateScopedServices(t *testing.T) {
+	const binding = `"owner_subject":"owner","connection_id":"connection","binding_id":"binding"`
+	broker := &mailHandlerBroker{}
+	for _, tc := range []struct {
+		name, subject, scope, scopeError, fields, response string
+		handler                                            http.Handler
+		invalidFields                                      []string
+	}{
+		{"read", mailReadSubject, mailReadScope, "mail read scope required", `"operation":"messages","max_results":5`, `"messages"`, gmailReadHandler(broker),
+			[]string{`"operation":"message","message_id":"../profile"`, `"operation":"send"`}},
+		{"send", mailSendSubject, mailSendScope, "mail send scope required", `"raw":"c3ludGhldGlj"`, "message", gmailSendHandler(broker), nil},
+		{"modify", mailModifySubject, mailModifyScope, "mail modification scope required", `"message_id":"message","action":"unarchive"`, "message", gmailModifyHandler(broker), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			broker.calls = 0
+			p := identity.Principal{Kind: identity.ActorService, Subject: tc.subject,
+				Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{tc.scope}}
+			wrong := p
+			wrong.Subject = "other"
+			if tc.name != "read" {
+				p.ExpiresAt = time.Now().Add(time.Hour)
+				wrong = p
+				wrong.Subject, wrong.Scopes = mailReadSubject, []string{mailReadScope}
+			}
+			unscoped := p
+			unscoped.Scopes = nil
+			invoke := func(principal identity.Principal, fields string) *httptest.ResponseRecorder {
+				req := httptest.NewRequest(http.MethodPost, "/internal/mail/"+tc.name, strings.NewReader("{"+binding+","+fields+"}"))
+				w := httptest.NewRecorder()
+				tc.handler.ServeHTTP(w, req.WithContext(identity.WithPrincipal(req.Context(), principal)))
+				return w
+			}
+			for i, principal := range []identity.Principal{wrong, unscoped} {
+				if w := invoke(principal, tc.fields); w.Code != http.StatusForbidden {
+					t.Errorf("principal %q with scopes %v returned %d", principal.Subject, principal.Scopes, w.Code)
+				} else if i == 1 && strings.TrimSpace(w.Body.String()) != tc.scopeError {
+					t.Errorf("scope denial body %q, want %q", strings.TrimSpace(w.Body.String()), tc.scopeError)
+				}
+			}
+			for _, fields := range append(tc.invalidFields, tc.fields+`,"url":"https://evil.test"`) {
+				if w := invoke(p, fields); w.Code != http.StatusBadRequest {
+					t.Errorf("invalid parameters %s returned %d", fields, w.Code)
+				}
+			}
+			if broker.calls != 0 {
+				t.Fatalf("invalid requests reached broker %d times", broker.calls)
+			}
+			w := invoke(p, tc.fields)
+			if w.Code != http.StatusOK || broker.calls != 1 || w.Header().Get("Cache-Control") != "no-store" ||
+				!strings.Contains(w.Body.String(), tc.response) {
+				t.Fatalf("valid request returned %d with %s, broker calls %d", w.Code, w.Body, broker.calls)
+			}
+		})
 	}
 }
-func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
+
+func newGmailBrokerFixture(t *testing.T) (*Store, ConnectionRecord, func(http.RoundTripper) googleMailReadBroker) {
+	t.Helper()
 	store, err := NewStore(filepath.Join(t.TempDir(), "connections.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +155,29 @@ func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
 	store.mu.Lock()
 	store.data.Connections[connectionStoreKey(owner, record.ID)] = record
 	store.mu.Unlock()
+	hub := NewHub(store, creds)
+	return store, record, func(transport http.RoundTripper) googleMailReadBroker {
+		return googleMailReadBroker{
+			hub: hub,
+			oauth: &googleOAuth{
+				authority: func() (*credentialauthority.Authority, error) { return authority, nil },
+				transport: transport, now: time.Now,
+			},
+		}
+	}
+}
+
+func assertGmailFixtureHeaders(t *testing.T, req *http.Request, contentType string) {
+	t.Helper()
+	if req.Header.Get("Authorization") != "Bearer synthetic-access" ||
+		req.Header.Get("Accept") != "application/json" || req.Header.Get("Content-Type") != contentType {
+		t.Fatal("unexpected Gmail provider request headers")
+	}
+}
+
+func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
+	store, record, newBroker := newGmailBrokerFixture(t)
+	owner := record.Owner
 	calls := 0
 	revoke := false
 	transport := readRoundTrip(func(req *http.Request) (*http.Response, error) {
@@ -131,9 +188,10 @@ func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"access_token":"synthetic-access","token_type":"Bearer","expires_in":3600}`))}, nil
 		}
-		if req.URL.Host != "gmail.googleapis.com" || req.Method != "GET" || req.Header.Get("Authorization") != "Bearer synthetic-access" {
+		if req.URL.Host != "gmail.googleapis.com" || req.Method != "GET" {
 			t.Fatalf("provider request %s", req.URL)
 		}
+		assertGmailFixtureHeaders(t, req, "")
 		if revoke {
 			store.mu.Lock()
 			r := store.data.Connections[connectionStoreKey(owner, record.ID)]
@@ -143,8 +201,7 @@ func TestGmailReadBrokerRechecksBindingAndKeepsTokensInternal(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"messages":[]}`))}, nil
 	})
-	oauth := &googleOAuth{authority: func() (*credentialauthority.Authority, error) { return authority, nil }, transport: transport, now: time.Now}
-	broker := googleMailReadBroker{hub: NewHub(store, creds), oauth: oauth}
+	broker := newBroker(transport)
 	in := gmailReadRequest{Owner: owner, Connection: record.ID, Binding: "binding", Operation: "messages", MaxResults: 5}
 	result, err := broker.Read(context.Background(), in)
 	if err != nil || result.Status != 200 || strings.Contains(string(result.Body), "synthetic-access") || !json.Valid(result.Body) {
@@ -189,5 +246,43 @@ func TestSentRecoveryURLsAreTypedAndCannotInjectSearch(t *testing.T) {
 	raw.MessageID = "../other"
 	if _, err = gmailReadURL(raw); err == nil {
 		t.Fatal("path traversal accepted")
+	}
+}
+
+type trackedMailBody struct {
+	io.Reader
+	closed bool
+}
+
+func (body *trackedMailBody) Close() error {
+	body.closed = true
+	return nil
+}
+
+func TestGmailResponseBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name, payload, want string
+		status              int
+		transportError      error
+		wantError           bool
+	}{
+		{"at limit", "abcd", "abcd", http.StatusOK, nil, false},
+		{"over limit", "abcde", "", http.StatusOK, nil, true},
+		{"provider error body", "private details", "", http.StatusNotFound, nil, false},
+		{"connection lost", "partial", "", http.StatusOK, errors.New("fixture transport failed"), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := &trackedMailBody{Reader: strings.NewReader(tc.payload)}
+			calls := 0
+			transport := readRoundTrip(func(*http.Request) (*http.Response, error) {
+				calls++
+				return &http.Response{StatusCode: tc.status, Body: body}, tc.transportError
+			})
+			result, err := readGmailResponse(transport, httptest.NewRequest(http.MethodGet, "/fixture", nil), 4)
+			if (err != nil) != tc.wantError || calls != 1 || !body.closed || string(result.Body) != tc.want ||
+				(!tc.wantError && result.Status != tc.status) {
+				t.Fatalf("response = %+v, error = %v, calls = %d, closed = %t", result, err, calls, body.closed)
+			}
+		})
 	}
 }

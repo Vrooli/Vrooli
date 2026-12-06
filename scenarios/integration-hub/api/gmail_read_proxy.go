@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/googleauth"
 )
 
@@ -45,7 +44,7 @@ type gmailReadOperation interface {
 // gmailReadURL is an allowlist, not a general proxy: no caller-controlled URL,
 // method, headers, search query, or provider write is accepted.
 func gmailReadURL(in gmailReadRequest) (string, error) {
-	if strings.TrimSpace(in.Owner) == "" || len(in.Owner) > 512 || strings.TrimSpace(in.Connection) == "" || len(in.Connection) > 128 || strings.TrimSpace(in.Binding) == "" || len(in.Binding) > 128 || len(in.PageToken) > 4096 || len(in.HistoryID) > 256 {
+	if !validMailBindingInput(in.Owner, in.Connection, in.Binding, true) || len(in.PageToken) > 4096 || len(in.HistoryID) > 256 {
 		return "", errMailRead
 	}
 	if in.Operation != "sent_lookup" && in.RFCMessageID != "" {
@@ -142,17 +141,8 @@ type googleMailReadBroker struct {
 }
 
 func (b googleMailReadBroker) current(ctx context.Context, in gmailReadRequest) (ConnectionRecord, error) {
-	if b.hub == nil || b.hub.store == nil || b.hub.credentials == nil {
-		return ConnectionRecord{}, errMailRead
-	}
-	b.hub.store.mu.Lock()
-	record, err := b.hub.authorizedRecord(in.Owner, in.Connection)
-	b.hub.store.mu.Unlock()
-	if err != nil || !currentMailBinding(record, in.Owner, in.Connection, in.Binding) || record.CredentialAuthorityRef != googleCandidateCredential(in.Owner, record.GoogleCandidateID) || !validAttemptID(record.GoogleCandidateID) || !validProfileID(record.GoogleProfileID) {
-		return ConnectionRecord{}, errMailRead
-	}
-	status, err := b.hub.credentials.Status(ctx, record.CredentialAuthorityRef, googleRefreshField)
-	if err != nil || !status.Configured || status.ProviderState != "available" || status.Version != record.CredentialVersion {
+	record, err := b.hub.loadCurrentMailBinding(ctx, in.Owner, in.Connection, in.Binding)
+	if err != nil {
 		return ConnectionRecord{}, errMailRead
 	}
 	return record, nil
@@ -163,12 +153,12 @@ func sameMailReadRecord(a, b ConnectionRecord) bool {
 
 // authorizedToken resolves a version-bound token inside Integration Hub and
 // rechecks both binding and profile immediately before a provider operation.
-func (b googleMailReadBroker) authorizedToken(ctx context.Context, in gmailReadRequest, requireSend bool) (ConnectionRecord, googleauth.Profile, string, error) {
+func (b googleMailReadBroker) authorizedToken(ctx context.Context, in gmailReadRequest, requiredScope func(ConnectionRecord) bool) (ConnectionRecord, googleauth.Profile, string, error) {
 	if b.oauth == nil || b.oauth.authority == nil || b.oauth.transport == nil || b.oauth.now == nil {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
 	record, err := b.current(ctx, in)
-	if err != nil || (requireSend && !hasGmailSendScope(record)) {
+	if err != nil || (requiredScope != nil && !requiredScope(record)) {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
 	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
@@ -197,23 +187,26 @@ func (b googleMailReadBroker) authorizedToken(ctx context.Context, in gmailReadR
 	if err != nil {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
-	current, err := b.current(ctx, in)
-	if err != nil || !sameMailReadRecord(record, current) || (requireSend && !hasGmailSendScope(current)) {
-		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
-	}
-	nowProfile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
-	if err != nil || nowProfile != profile {
+	if !b.providerBindingCurrent(ctx, in, record, profile, requiredScope) {
 		return ConnectionRecord{}, googleauth.Profile{}, "", errMailRead
 	}
 	return record, profile, token.AccessToken, nil
 }
-func hasGmailSendScope(record ConnectionRecord) bool {
-	for _, s := range record.Scopes {
-		if s.GetName() == "https://www.googleapis.com/auth/gmail.send" && s.GetGranted() {
-			return true
-		}
+
+// providerBindingCurrent checks the binding and profile observed when the
+// token was requested, including the scope of the intended operation.
+func (b googleMailReadBroker) providerBindingCurrent(ctx context.Context, in gmailReadRequest, record ConnectionRecord, profile googleauth.Profile, requiredScope func(ConnectionRecord) bool) bool {
+	current, err := b.current(ctx, in)
+	if err != nil || !sameMailReadRecord(record, current) || (requiredScope != nil && !requiredScope(current)) {
+		return false
 	}
-	return false
+	profiles := googleProfiles{store: b.hub.store, credentials: b.hub.credentials}
+	currentProfile, err := profiles.ResolveProfile(ctx, in.Owner, record.GoogleProfileID)
+	return err == nil && currentProfile == profile
+}
+
+func hasGmailSendScope(record ConnectionRecord) bool {
+	return hasGrantedScope(record, "https://www.googleapis.com/auth/gmail.send")
 }
 func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gmailReadResult, error) {
 	target, err := gmailReadURL(in)
@@ -222,87 +215,97 @@ func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gm
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	record, _, token, err := b.authorizedToken(ctx, in, false)
+	record, _, token, err := b.authorizedToken(ctx, in, nil)
 	if err != nil {
 		return gmailReadResult{}, errMailRead
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	req, err := newGmailRequest(ctx, http.MethodGet, target, token, nil)
 	if err != nil {
-		return gmailReadResult{}, errMailRead
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/json")
-	resp, err := b.oauth.transport.RoundTrip(req)
-	if err != nil || resp == nil {
-		return gmailReadResult{}, errMailRead
-	}
-	if resp.Body == nil {
-		return gmailReadResult{}, errMailRead
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound && (in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "history" || in.Operation == "attachment") {
-		return gmailReadResult{Status: 404}, nil
-	}
-	if resp.StatusCode != http.StatusOK {
 		return gmailReadResult{}, errMailRead
 	}
 	limit := int64(1 << 20)
 	if in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "attachment" {
 		limit = 32 << 20
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || int64(len(data)) > limit || !json.Valid(data) {
+	response, err := readGmailResponse(b.oauth.transport, req, limit)
+	if err != nil {
+		return gmailReadResult{}, errMailRead
+	}
+	if response.Status == http.StatusNotFound && (in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "history" || in.Operation == "attachment") {
+		return response, nil
+	}
+	if response.Status != http.StatusOK || !json.Valid(response.Body) {
 		return gmailReadResult{}, errMailRead
 	}
 	current, err := b.current(ctx, in)
 	if err != nil || !sameMailReadRecord(record, current) {
 		return gmailReadResult{}, errMailRead
 	}
-	return gmailReadResult{Status: 200, Body: data}, nil
+	return response, nil
 }
+
+func newGmailRequest(ctx context.Context, method, target, token string, payload []byte) (*http.Request, error) {
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
+}
+
+// readGmailResponse consumes a single provider response. Only a successful
+// response body can leave the transport boundary.
+func readGmailResponse(transport http.RoundTripper, req *http.Request, limit int64) (gmailReadResult, error) {
+	resp, err := transport.RoundTrip(req)
+	if resp != nil && resp.Body != nil {
+		defer resp.Body.Close()
+	}
+	if err != nil || resp == nil || resp.Body == nil {
+		return gmailReadResult{}, errMailRead
+	}
+	if resp.StatusCode != http.StatusOK {
+		return gmailReadResult{Status: resp.StatusCode}, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil || int64(len(data)) > limit {
+		return gmailReadResult{}, errMailRead
+	}
+	return gmailReadResult{Status: resp.StatusCode, Body: data}, nil
+}
+
 func gmailReadHandler(broker gmailReadOperation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		googleOAuthHeaders(w)
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", "POST")
-			http.Error(w, "method not allowed", 405)
-			return
-		}
-		p, ok := identity.PrincipalFromContext(r.Context())
-		if !ok || !p.IsVerified() || p.Kind != identity.ActorService || p.Subject != mailReadSubject || p.Source != identity.SourceScenarioAuthenticator || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
-			http.Error(w, "verified Mail reader required", 403)
-			return
-		}
-		if _, err := authn.RequireCapability(r.Context(), mailReadScope); err != nil {
-			http.Error(w, "mail read scope required", 403)
-			return
-		}
 		var input gmailReadRequest
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
-			http.Error(w, "invalid request", 400)
+		if !authorizeGmailOperation(w, r, mailReadSubject, mailReadScope, "verified Mail reader required", "mail read scope required", 16<<10, &input) {
 			return
 		}
 		if _, err := gmailReadURL(input); err != nil {
-			http.Error(w, "invalid request", 400)
+			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}
 		if broker == nil {
-			http.Error(w, "mail read unavailable", 503)
+			http.Error(w, "mail read unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		result, err := broker.Read(r.Context(), input)
 		if err != nil {
-			http.Error(w, "mail read unavailable", 503)
+			http.Error(w, "mail read unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		if result.Status == 404 {
-			http.Error(w, "provider item unavailable", 404)
+		if result.Status == http.StatusNotFound {
+			http.Error(w, "provider item unavailable", http.StatusNotFound)
 			return
 		}
-		if result.Status != 200 || !json.Valid(result.Body) {
-			http.Error(w, "mail read unavailable", 503)
+		if result.Status != http.StatusOK || !json.Valid(result.Body) {
+			http.Error(w, "mail read unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

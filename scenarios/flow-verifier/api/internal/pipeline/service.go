@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"time"
@@ -18,12 +19,13 @@ import (
 	"flow-verifier/internal/flows/kinds/navigation"
 	"flow-verifier/internal/flows/kinds/temporal"
 	"flow-verifier/internal/flows/kinds/temporal/model"
+	"flow-verifier/internal/verification/artifact"
 )
 
 // Recorder is the seam pipeline.Verify uses to persist one history row
 // per flow per invocation. Implementations live outside pipeline
-// (handlers/verifications wires it to internal/runs.Service); pipeline
-// only needs Record to fire-and-forget.
+// (handlers/verifications wires it to internal/runs.Service). A recorder
+// failure makes the request fail even when all checks pass.
 type Recorder interface {
 	Record(ctx context.Context, entry RunEntry) error
 }
@@ -94,9 +96,11 @@ func Verify(ctx context.Context, opts VerifyOptions) (VerifyResult, error) {
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	filtered := specs
+	if len(specs) == 0 {
+		return VerifyResult{}, fmt.Errorf("no flow contracts discovered under %q", rootAbs)
+	}
 	var temporalSpecs, navigationSpecs []kind.Spec
-	for _, s := range filtered {
+	for _, s := range specs {
 		switch s.Kind() {
 		case temporal.Name:
 			temporalSpecs = append(temporalSpecs, s)
@@ -131,19 +135,17 @@ func Verify(ctx context.Context, opts VerifyOptions) (VerifyResult, error) {
 		Stdout: teedStdout,
 	})
 
+	var recordErr error
 	if opts.Recorder != nil {
-		recordPerFlow(ctx, opts.Recorder, selected, started, opts.Mode, rootAbs, perFlow.String(), runErr)
+		recordErr = recordPerFlow(ctx, opts.Recorder, selected, started, opts.Mode, rootAbs, perFlow.String(), runErr)
 	}
 
 	// Navigation kind: dispatched independently of the temporal pipeline.
 	// Each navigation spec runs through kind.Verify; findings stream to
 	// stdout and a single Recorder entry is written per spec.
 	navErr := runNavigation(ctx, navigationSpecs, opts, rootAbs, teedStdout)
-	if runErr != nil {
-		return VerifyResult{}, runErr
-	}
-	if navErr != nil {
-		return VerifyResult{}, navErr
+	if err := errors.Join(runErr, navErr, recordErr); err != nil {
+		return VerifyResult{}, err
 	}
 	return VerifyResult{Flows: selected, Mode: opts.Mode}, nil
 }
@@ -156,7 +158,7 @@ func runNavigation(ctx context.Context, specs []kind.Spec, opts VerifyOptions, r
 	if !ok {
 		return fmt.Errorf("navigation kind not registered")
 	}
-	var firstErr error
+	var firstErr, recordErr error
 	for _, s := range specs {
 		started := time.Now().UTC()
 		res, vErr := navKind.Verify(ctx, s)
@@ -177,7 +179,7 @@ func runNavigation(ctx context.Context, specs []kind.Spec, opts VerifyOptions, r
 			failureReason = FailureReasonCounterexample
 		}
 		if opts.Recorder != nil {
-			_ = opts.Recorder.Record(ctx, RunEntry{
+			err := opts.Recorder.Record(ctx, RunEntry{
 				FlowID:        s.FlowID(),
 				FlowPath:      s.ContractPath(),
 				Root:          rootAbs,
@@ -189,6 +191,9 @@ func runNavigation(ctx context.Context, specs []kind.Spec, opts VerifyOptions, r
 				StartedAt:     started,
 				FinishedAt:    finished,
 			})
+			if err != nil && recordErr == nil {
+				recordErr = fmt.Errorf("record verification for %s: %w", s.FlowID(), err)
+			}
 		}
 		if status == "failed" && firstErr == nil {
 			if vErr != nil {
@@ -198,7 +203,7 @@ func runNavigation(ctx context.Context, specs []kind.Spec, opts VerifyOptions, r
 			}
 		}
 	}
-	return firstErr
+	return errors.Join(firstErr, recordErr)
 }
 
 func renderNavigationReport(s kind.Spec, res kind.VerifyResult, vErr error) string {
@@ -230,7 +235,7 @@ func renderNavigationReport(s kind.Spec, res kind.VerifyResult, vErr error) stri
 // first failure, so any flow before the identified failure is recorded as
 // passed, that flow is recorded as failed, and any remaining flows are
 // skipped (not recorded).
-func recordPerFlow(ctx context.Context, rec Recorder, flows []model.Flow, started map[string]time.Time, mode Mode, root string, output string, runErr error) {
+func recordPerFlow(ctx context.Context, rec Recorder, flows []model.Flow, started map[string]time.Time, mode Mode, root string, output string, runErr error) error {
 	finished := time.Now().UTC()
 	failingFlow := ""
 	if runErr != nil && len(flows) > 0 {
@@ -242,6 +247,7 @@ func recordPerFlow(ctx context.Context, rec Recorder, flows []model.Flow, starte
 			failingFlow = flows[0].FlowID
 		}
 	}
+	var recordErr error
 	for _, flow := range flows {
 		entry := RunEntry{
 			FlowID:     flow.FlowID,
@@ -266,6 +272,8 @@ func recordPerFlow(ctx context.Context, rec Recorder, flows []model.Flow, starte
 				case FreshnessStale:
 					entry.FailureReason = FailureReasonStaleArtifacts
 				}
+			} else if errors.Is(runErr, artifact.ErrContractChanged) || errors.As(runErr, new(*fs.PathError)) {
+				entry.FailureReason = FailureReasonIO
 			}
 			failingFlow = flow.FlowID
 		default:
@@ -273,15 +281,18 @@ func recordPerFlow(ctx context.Context, rec Recorder, flows []model.Flow, starte
 			// pipeline aborted on the next one.
 			entry.Status = "passed"
 		}
-		_ = rec.Record(ctx, entry)
+		if err := rec.Record(ctx, entry); err != nil && recordErr == nil {
+			recordErr = fmt.Errorf("record verification for %s: %w", flow.FlowID, err)
+		}
 		if entry.Status == "failed" {
 			// Any flow after the failing one was not processed; do not
 			// emit speculative "skipped" rows. Phase E keeps this
 			// minimal — Phase F can add a "skipped" status if the UI
 			// needs it.
-			return
+			break
 		}
 	}
+	return recordErr
 }
 
 func flowIDFromExecutionError(err error) string {

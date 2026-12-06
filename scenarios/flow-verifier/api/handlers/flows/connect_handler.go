@@ -3,7 +3,10 @@ package flows
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+
+	"flow-verifier/handlers/connecterrors"
 
 	"connectrpc.com/connect"
 
@@ -91,11 +94,7 @@ func (h *connectHandler) GetFlow(_ context.Context, req *connect.Request[flowsv1
 	}
 	detail, err := flows.Detail(root, flowID)
 	if err != nil {
-		connectErr := flows.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("flows.GetFlow(%q): %v", req.Msg.GetFlowId(), err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, flows.ToConnectError, h.deps.Logger, fmt.Sprintf("flows.GetFlow(%q)", req.Msg.GetFlowId()))
 	}
 	return connect.NewResponse(&flowsv1.GetFlowResponse{Flow: detailToProto(detail)}), nil
 }

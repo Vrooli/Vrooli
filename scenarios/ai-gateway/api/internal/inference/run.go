@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/consumeridentity"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 
@@ -296,7 +297,7 @@ func candidateExecutionRequest(request ProviderRequest, definition rolecatalog.I
 	}
 	return providers.ExecutionRequest{
 		RootOperationID: meteredRootOperationID, Kind: sharedv1.RequestKind_REQUEST_KIND_STRUCTURED_EXTRACTION,
-		Role: candidate.ResourceRole, ExpectedModel: role.Model, ExpectedArtifactDigest: plan.expectedArtifactDigest,
+		Role: candidate.ResourceRole, GatewayRole: request.Role, ExpectedModel: role.Model, ExpectedArtifactDigest: plan.expectedArtifactDigest,
 		ExpectedRightsDecisionSHA256: role.RightsDecisionSHA256, ExpectedRightsEvaluatedAt: role.RightsEvaluatedAt,
 		ExpectedRightsReceiptSHA256: role.RightsReceiptSHA256, ExpectedPolicyFileSHA256: role.PolicyFileSHA256,
 		Profile: request.Profile, BrowserSession: request.BrowserSession, InputText: plan.prompt, Timeout: timeout,
@@ -538,7 +539,10 @@ func (r *ResourceRepository) prepareRun(ctx context.Context, request *ProviderRe
 		return definition, ProviderResult{}, true, fmt.Errorf("%w: inference role %q is a decision role; use Decide", ErrUnavailable, request.Role)
 	}
 	governedOwnKey := strings.EqualFold(strings.TrimSpace(providers.Source(ctx)), "own-key") && providers.ProviderAccountRef(ctx) != ""
-	if err := validateSpendLimit(*request, governedOwnKey); err != nil {
+	verifiedRunCreditCaller := hasAgentManagerRunCreditCaller(ctx, *request)
+	governedCredits := strings.EqualFold(strings.TrimSpace(providers.Source(ctx)), "vrooli-credits") &&
+		((IsCreditFeatureRole(request.Role) && providers.HasCreditCallerTokens(ctx)) || verifiedRunCreditCaller)
+	if err := validateSpendLimit(*request, governedOwnKey, governedCredits); err != nil {
 		return definition, ProviderResult{}, true, err
 	}
 	if request.RequestDigest == "" {
@@ -560,6 +564,16 @@ func (r *ResourceRepository) prepareRun(ctx context.Context, request *ProviderRe
 	}
 	result, done, err := r.recoverRun(ctx, *request)
 	return definition, result, done, err
+}
+
+func hasAgentManagerRunCreditCaller(ctx context.Context, request ProviderRequest) bool {
+	caller, ok := gatewayidentity.RunCallerFromContext(ctx)
+	if !ok || caller.Source != consumeridentity.CreditAssertionSourceAgentManagerRun || caller.AgentManagerRun == nil || request.SpendLimit == nil {
+		return false
+	}
+	binding := caller.AgentManagerRun
+	return caller.OperationID == request.RootOperationID && caller.MaxCostMicros == request.SpendLimit.GetMaxCostMicros() &&
+		binding.RunID != "" && binding.AuthorizationID != "" && binding.RequestFingerprint == request.SpendLimit.GetInputFingerprint()
 }
 
 const webConsoleCommandOutputCap = 512

@@ -2,14 +2,17 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"flow-verifier/internal/flows/kinds/temporal/codegen"
 	"flow-verifier/internal/flows/kinds/temporal/contract"
+	"flow-verifier/internal/flows/kinds/temporal/layout"
 	"flow-verifier/internal/flows/kinds/temporal/model"
 	"flow-verifier/internal/fsadapter"
 	"flow-verifier/internal/verification/artifact"
@@ -58,6 +61,9 @@ func withFlowExecutionError(flowID string, err error) error {
 }
 
 func Run(ctx context.Context, options Options) error {
+	if len(options.Flows) == 0 {
+		return nil
+	}
 	stdout := options.Stdout
 	if stdout == nil {
 		stdout = io.Discard
@@ -70,11 +76,18 @@ func Run(ctx context.Context, options Options) error {
 	if runner == nil {
 		runner = quint.ExecRunner{}
 	}
-	if options.Mode == ModeCheck {
-		for _, flow := range options.Flows {
+	for _, flow := range options.Flows {
+		if options.Mode == ModeCheck {
 			if err := contract.ValidateConventionalFiles(options.Root, contractFromFlow(flow)); err != nil {
 				return withFlowExecutionError(flow.FlowID, err)
 			}
+		}
+		coverage := model.NamedTraceCoverage(flow)
+		if !coverage.AllStatesCovered || !coverage.AllEventsCovered {
+			return withFlowExecutionError(flow.FlowID, fmt.Errorf(
+				"named traces do not cover every state and event required by runtime replay; missing states: %v; missing events: %v",
+				coverage.MissingStates, coverage.MissingEvents,
+			))
 		}
 	}
 
@@ -89,7 +102,7 @@ func Run(ctx context.Context, options Options) error {
 
 	wrote := 0
 	for _, flow := range options.Flows {
-		files, err := buildOutputPlan(ctx, options.Root, flow, quintVersion, runner)
+		files, err := buildOutputPlan(ctx, options.Root, flow, quintVersion, runner, options.Mode, fs)
 		if err != nil {
 			return withFlowExecutionError(flow.FlowID, err)
 		}
@@ -121,18 +134,13 @@ type OutputFile struct {
 	Data []byte
 }
 
-func buildOutputPlan(ctx context.Context, root string, flow model.Flow, quintVersion string, runner quint.Runner) ([]OutputFile, error) {
+func buildOutputPlan(ctx context.Context, root string, flow model.Flow, quintVersion string, runner quint.Runner, mode Mode, fs FileSystem) ([]OutputFile, error) {
 	rendered := quint.Render(flow)
-	// Quint reads the model from disk, so ensure the model file
-	// exists at its canonical path before running the verifier.
-	// This is idempotent — write-and-overwrite — and required so a
-	// fresh scenario can bootstrap from contract alone.
-	modelAbs := fsadapter.Abs(root, flow.Layout.ModelPath)
-	if err := os.MkdirAll(filepath.Dir(modelAbs), 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(modelAbs, []byte(rendered), 0o644); err != nil {
-		return nil, err
+	if mode == ModeCheck {
+		modelAbs := fsadapter.Abs(root, flow.Layout.ModelPath)
+		if err := AssertFresh(fs, modelAbs, []byte(rendered), flow.FlowID); err != nil {
+			return nil, err
+		}
 	}
 	built, err := artifact.Build(ctx, flow, artifact.BuildOptions{
 		Root:         root,
@@ -148,7 +156,7 @@ func buildOutputPlan(ctx context.Context, root string, flow model.Flow, quintVer
 	if err != nil {
 		return nil, err
 	}
-	modulePath, err := detectGoModulePath(root)
+	modulePath, err := layout.ResolveGoModulePath(root)
 	if err != nil {
 		return nil, err
 	}
@@ -187,9 +195,12 @@ func applyOutputPlan(fs FileSystem, root string, flowID string, mode Mode, files
 		target := fsadapter.Abs(root, file.Path)
 		rel := normaliseArtifactPath(root, target)
 		current, err := fs.ReadFile(target)
-		if err != nil {
+		if errors.Is(err, iofs.ErrNotExist) {
 			freshness.Missing = append(freshness.Missing, rel)
 			continue
+		}
+		if err != nil {
+			return fmt.Errorf("read generated artifact %s: %w", rel, err)
 		}
 		if string(current) != string(file.Data) {
 			freshness.Stale = append(freshness.Stale, rel)
@@ -210,15 +221,9 @@ func applyOutputPlan(fs FileSystem, root string, flowID string, mode Mode, files
 // the pipeline_test fakes). It now reports through *FreshnessError so
 // recorders can inspect the typed payload uniformly.
 func AssertFresh(fs FileSystem, path string, next []byte, flowID string) error {
-	rel := filepath.ToSlash(filepath.Base(path))
-	current, err := fs.ReadFile(path)
-	if err != nil {
-		return &FreshnessError{FlowID: flowID, Kind: FreshnessMissing, Missing: []string{rel}}
-	}
-	if string(current) != string(next) {
-		return &FreshnessError{FlowID: flowID, Kind: FreshnessStale, Stale: []string{rel}}
-	}
-	return nil
+	return applyOutputPlan(fs, filepath.Dir(path), flowID, ModeCheck, []OutputFile{
+		{Path: filepath.Base(path), Data: next},
+	})
 }
 
 // contractFromFlow rebuilds the minimal contract surface
@@ -230,31 +235,6 @@ func contractFromFlow(flow model.Flow) contract.Contract {
 		FlowID: flow.FlowID,
 		Layout: flow.Layout,
 	}
-}
-
-// detectGoModulePath reads root/api/go.mod and returns the module name
-// so codegen can emit correct import paths. Returns the empty string if
-// the file is absent (the codegen falls back to the {{SCENARIO_ID}}
-// template placeholder in that case).
-func detectGoModulePath(root string) (string, error) {
-	// Most scenarios live under <root>/api; the in-tree built-in flow
-	// runs with root already pointing at the api dir, so probe both.
-	for _, rel := range []string{filepath.Join("api", "go.mod"), "go.mod"} {
-		data, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return "", err
-		}
-		for _, line := range strings.Split(string(data), "\n") {
-			line = strings.TrimSpace(line)
-			if rest, ok := strings.CutPrefix(line, "module "); ok {
-				return strings.TrimSpace(rest), nil
-			}
-		}
-	}
-	return "", nil
 }
 
 type osFileSystem struct{}

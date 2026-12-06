@@ -17,6 +17,7 @@ type Deps struct {
 	Service                    *inference.Service
 	RunCallerVerifier          RunCallerVerifier
 	RunInferencePolicyResolver RunInferencePolicyResolver
+	RunCreditAssertionIssuer   RunCreditAssertionIssuer
 	ProviderAccountResolver    ProviderAccountResolver
 	RunBudgetLedger            inference.RunBudgetLedger
 }
@@ -33,6 +34,10 @@ func Module(deps Deps) module.Module {
 		deps.RunInferencePolicyResolver = NewAgentManagerRunInferencePolicyResolver()
 	}
 	handler.SetRunInferencePolicyResolver(deps.RunInferencePolicyResolver)
+	if deps.RunCreditAssertionIssuer == nil {
+		deps.RunCreditAssertionIssuer = NewAgentManagerRunCreditAssertionIssuer()
+	}
+	handler.SetRunCreditAssertionIssuer(deps.RunCreditAssertionIssuer)
 	if deps.ProviderAccountResolver == nil {
 		deps.ProviderAccountResolver = NewIntegrationHubProviderAccountResolver()
 	}

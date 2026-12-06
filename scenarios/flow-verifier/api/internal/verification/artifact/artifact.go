@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -77,23 +78,26 @@ type BuildOptions struct {
 	Runner       quint.Runner
 }
 
+var ErrContractChanged = errors.New("contract changed since discovery")
+
 func Build(ctx context.Context, flow model.Flow, options BuildOptions) (Artifact, error) {
 	tempDir, err := os.MkdirTemp("", "flow-verifier-")
 	if err != nil {
 		return Artifact{}, err
 	}
 	defer os.RemoveAll(tempDir)
-	defer os.RemoveAll(filepath.Join(options.Root, "_apalache-out"))
 
 	commands := commandContract(flow)
 	if options.RunQuint {
+		modelName := filepath.Base(flow.Layout.ModelPath)
+		if err := os.WriteFile(filepath.Join(tempDir, modelName), []byte(options.Rendered), 0o600); err != nil {
+			return Artifact{}, err
+		}
 		for _, name := range []string{quint.CommandTypecheck, quint.CommandTest, quint.CommandVerify, quint.CommandRun} {
 			args := commands[name]
-			runArgs := args
-			if name == quint.CommandRun {
-				runArgs = replaceTempPattern(args, filepath.Join(tempDir, flowFilePattern(flow)))
-			}
-			result, err := options.Runner.Run(ctx, quint.Command{Args: runArgs, Dir: options.Root})
+			runArgs := replaceTempPattern(args, filepath.Join(tempDir, flowFilePattern(flow)))
+			runArgs[2] = modelName
+			result, err := options.Runner.Run(ctx, quint.Command{Args: runArgs, Dir: tempDir})
 			if err != nil {
 				detail := strings.TrimSpace(result.Stdout + "\n" + result.Stderr)
 				if detail != "" {
@@ -112,13 +116,16 @@ func Build(ctx context.Context, flow model.Flow, options BuildOptions) (Artifact
 	if err != nil {
 		return Artifact{}, err
 	}
+	if contractHash != flow.ContractSHA256 {
+		return Artifact{}, fmt.Errorf("%w: %s", ErrContractChanged, flow.ContractPath)
+	}
 	generatorHash := generatorIdentityHash()
 	return Artifact{
 		SchemaVersion: SchemaVersion,
 		FlowID:        flow.FlowID,
 		Source: Source{
 			ContractPath:        flow.ContractPath,
-			ContractSHA256:      contractHash,
+			ContractSHA256:      flow.ContractSHA256,
 			GeneratorPath:       GeneratorPath,
 			GeneratorSHA256:     generatorHash,
 			GeneratorVersion:    GeneratorVersion,

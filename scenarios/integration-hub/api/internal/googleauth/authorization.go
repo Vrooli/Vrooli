@@ -20,14 +20,19 @@ const (
 // owner and one-use attempt, and validate the callback before exchanging code.
 // This function does not persist those values or authorize an account.
 func AuthorizationURL(profile Profile, state, nonce, verifier string) (string, error) {
-	return authorizationURL(profile, state, nonce, verifier, false, false)
+	return authorizationURL(profile, state, nonce, verifier, consentIntent{})
 }
 
 // AuthorizationURLWithSend is selected only by an explicit owner request.
 func AuthorizationURLWithSend(profile Profile, state, nonce, verifier string) (string, error) {
-	return authorizationURL(profile, state, nonce, verifier, true, false)
+	return authorizationURL(profile, state, nonce, verifier, consentIntent{send: true})
 }
-func authorizationURL(profile Profile, state, nonce, verifier string, send, reauthorize bool, modify ...bool) (string, error) {
+
+type consentIntent struct {
+	send, modify, reauthorize bool
+}
+
+func authorizationURL(profile Profile, state, nonce, verifier string, intent consentIntent) (string, error) {
 	if err := profile.Validate(); err != nil {
 		return "", err
 	}
@@ -40,14 +45,14 @@ func authorizationURL(profile Profile, state, nonce, verifier string, send, reau
 		Scopes:      []string{"openid", "email", gmailReadScope},
 		Endpoint:    oauth2.Endpoint{AuthURL: googleAuthorizationEndpoint, TokenURL: googleTokenEndpoint},
 	}
-	if send {
+	if intent.send {
 		cfg.Scopes = append(cfg.Scopes, gmailSendScope)
 	}
-	if len(modify) > 0 && modify[0] {
+	if intent.modify {
 		cfg.Scopes = append(cfg.Scopes, gmailModifyScope)
 	}
 	options := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce)}
-	if reauthorize {
+	if intent.reauthorize {
 		options = append(options, oauth2.SetAuthURLParam("prompt", "consent"))
 	}
 	return cfg.AuthCodeURL(state, options...), nil

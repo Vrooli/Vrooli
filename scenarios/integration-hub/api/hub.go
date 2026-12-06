@@ -573,13 +573,7 @@ func (h *Hub) bind(reqCtx context.Context, req *connect.Request[commonv1.Connect
 			if statusErr != nil || !status.Configured || status.ProviderState != "available" || status.Version == "" || status.Version != record.CredentialVersion || record.Status != commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gmail credential unavailable or changed"))
 			}
-			readGranted := false
-			for _, scope := range record.Scopes {
-				if scope.GetName() == "https://www.googleapis.com/auth/gmail.readonly" && scope.GetGranted() {
-					readGranted = true
-				}
-			}
-			if !readGranted {
+			if !hasGrantedScope(record, gmailReadScope) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gmail read scope required"))
 			}
 		}

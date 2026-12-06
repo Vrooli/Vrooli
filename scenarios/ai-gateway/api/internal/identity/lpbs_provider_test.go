@@ -90,7 +90,7 @@ func TestLPBSRunCallerAssertionBindsVerifiedPrincipalToRoleAndOperation(t *testi
 
 	caller, err := provider.VerifyRunCallerAssertion(req, token, "extract.structured", "operation-a")
 	require.NoError(t, err)
-	require.Equal(t, RunCaller{BusinessAccountID: "account-a", ActorID: "actor-a", AppKey: "web-console", OperationID: "operation-a"}, caller)
+	require.Equal(t, RunCaller{BusinessAccountID: "account-a", ActorID: "actor-a", AppKey: "web-console", OperationID: "operation-a", Source: consumeridentity.CreditAssertionSource}, caller)
 
 	_, err = provider.VerifyRunCallerAssertion(req, token, "classify.fast", "operation-a")
 	require.Error(t, err, "role must match the LPBS-signed scope")

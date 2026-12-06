@@ -2,7 +2,10 @@ package scenarios
 
 import (
 	"context"
+	"fmt"
 	"log"
+
+	"flow-verifier/handlers/connecterrors"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -61,11 +64,7 @@ func (h *connectHandler) ListScenarios(_ context.Context, _ *connect.Request[sce
 func (h *connectHandler) GetScenario(_ context.Context, req *connect.Request[scenariosv1.GetScenarioRequest]) (*connect.Response[scenariosv1.GetScenarioResponse], error) {
 	detail, err := h.deps.Service.Detail(req.Msg.GetId())
 	if err != nil {
-		connectErr := scenarios.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("scenarios.GetScenario(%q): %v", req.Msg.GetId(), err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, scenarios.ToConnectError, h.deps.Logger, fmt.Sprintf("scenarios.GetScenario(%q)", req.Msg.GetId()))
 	}
 	return connect.NewResponse(&scenariosv1.GetScenarioResponse{Scenario: detailToProto(detail)}), nil
 }
@@ -73,11 +72,7 @@ func (h *connectHandler) GetScenario(_ context.Context, req *connect.Request[sce
 func (h *connectHandler) ListLifecycles(ctx context.Context, req *connect.Request[scenariosv1.ListLifecyclesRequest]) (*connect.Response[scenariosv1.ListLifecyclesResponse], error) {
 	inventory, err := h.deps.Service.ListLifecycles(ctx, req.Msg.GetScenarioId(), req.Msg.GetHuntIndexJson())
 	if err != nil {
-		connectErr := scenarios.ToConnectError(err)
-		if connect.CodeOf(connectErr) == connect.CodeInternal {
-			h.deps.Logger.Printf("scenarios.ListLifecycles(%q): %v", req.Msg.GetScenarioId(), err)
-		}
-		return nil, connectErr
+		return nil, connecterrors.Map(err, scenarios.ToConnectError, h.deps.Logger, fmt.Sprintf("scenarios.ListLifecycles(%q)", req.Msg.GetScenarioId()))
 	}
 	out := &scenariosv1.ListLifecyclesResponse{
 		VrooliRoot:                 inventory.Root,

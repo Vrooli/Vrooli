@@ -1,13 +1,4 @@
-// ArtifactStatusPill is the shared visual that signals whether a flow's
-// generated/ tree is ready. Three states map to three tones:
-//
-//   - "fresh"           → green "Fresh"
-//   - "missing"         → yellow "Needs generate"
-//   - "needs_generate"  → yellow alias used when the signal comes from
-//                          a RunRow's failureReason rather than a live
-//                          artifacts status fetch
-//
-// Used by Inventory rows, Flow Detail, Run Detail, and scenario tables.
+// The artifact status endpoint reports file presence. Verification has its own run status.
 import { useTranslation } from "../../i18n";
 
 export type PillStatus = "fresh" | "missing" | "needs_generate";
@@ -20,7 +11,7 @@ interface Props {
 function tone(status: PillStatus): string {
   switch (status) {
     case "fresh":
-      return "bg-app-success/15 text-app-success";
+      return "bg-app-surface-muted text-app-foreground";
     case "missing":
     case "needs_generate":
       return "bg-app-warning/20 text-app-warning";
@@ -30,7 +21,7 @@ function tone(status: PillStatus): string {
 function label(status: PillStatus, t: ReturnType<typeof useTranslation>["t"]): string {
   switch (status) {
     case "fresh":
-      return t("artifacts.statusFresh", { defaultValue: "Fresh" });
+      return t("artifacts.statusPresent", { defaultValue: "Files present" });
     case "missing":
       return t("artifacts.statusMissing", { defaultValue: "Needs generate" });
     case "needs_generate":

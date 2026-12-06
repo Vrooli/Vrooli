@@ -10,7 +10,7 @@ import (
 
 func TestRunInferencePolicyAdmitsOnlyExactRoleSourceConsentPrivacyAndBudget(t *testing.T) {
 	resolved := ResolvedRunInferencePolicy{
-		RunID: "run-1", Role: "browser.navigate", Owner: "human-1", Authority: "policy-request-only",
+		RunID: "run-1", Role: "browser.navigate", Owner: "human-1", Authority: "human-reviewed-operation-grant", GrantID: "grant-1", Approver: "human-1",
 		Policy: RunInferencePolicy{
 			Source: "own-key", ProviderAccountRef: "provider-account:openrouter-main",
 			Roles: []string{"browser.navigate"}, PrivacyClasses: []string{"public"},
@@ -19,8 +19,9 @@ func TestRunInferencePolicyAdmitsOnlyExactRoleSourceConsentPrivacyAndBudget(t *t
 	}
 	request := &inferencev1.RunRequest{
 		Role: "browser.navigate", Profile: sharedv1.Profile_PROFILE_REMOTE_ONLY,
-		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
-		SpendLimit:   &inferencev1.SpendLimit{MaxCostMicros: 50_000, FundingRoute: "byok"},
+		RootOperationId: "12345678-1234-4234-9234-123456789abc",
+		PrivacyClass:    sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+		SpendLimit:      &inferencev1.SpendLimit{MaxCostMicros: 50_000, FundingRoute: "byok"},
 	}
 	headers := make(http.Header)
 	headers.Set("X-Vrooli-AI-Source", "own-key")

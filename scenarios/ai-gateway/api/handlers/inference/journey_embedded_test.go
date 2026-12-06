@@ -411,7 +411,9 @@ func TestJ18_HostedUncertaintyRecoversThroughGeneratedConnectClient(t *testing.T
 	server := packagedGatewayServer(t, bundle, nil, door, ledger)
 	client := inferenceconnect.NewInferenceServiceClient(server.Client(), server.URL)
 	request := journeyRequest()
-	request.Msg.Role = "extract.structured"
+	// This exercises the device-key hosted door, not an account-funded
+	// credit feature. The latter has a separate caller and spend contract.
+	request.Msg.Role = "write.diverse"
 	request.Msg.Profile = sharedv1.Profile_PROFILE_REMOTE_ONLY
 	request.Msg.Source = "Read this synthetic input and return its result."
 	request.Msg.SchemaJson = `{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}`
@@ -531,6 +533,7 @@ func TestJ18_HostedUncertaintyRecoversAcrossGatewayProcessRestart(t *testing.T) 
 	firstProcess := startGatewayProcess(t, lpbs.URL, credentialsPath, databasePath)
 	client := inferenceconnect.NewInferenceServiceClient(http.DefaultClient, firstProcess.url)
 	request := journeyRequest()
+	request.Msg.Role = "write.diverse"
 	request.Msg.Profile = sharedv1.Profile_PROFILE_REMOTE_ONLY
 	request.Msg.RootOperationId = "f4c2d2aa77e64162b6b91d46c9a7b103"
 	request.Header().Set("X-Vrooli-AI-Source", "vrooli-credits")

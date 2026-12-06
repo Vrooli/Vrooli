@@ -4,22 +4,28 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 
+	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/runs"
 	verificationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/verifications"
 	verificationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/flow-verifier/v1/verifications/verifications_v1connect"
 )
 
 type handlers struct {
-	core   *cliapp.ScenarioApp
-	client verificationsconnect.VerificationsServiceClient
+	client      verificationsconnect.VerificationsServiceClient
+	startClient verificationsconnect.VerificationsServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	return &handlers{core: core, client: verificationsconnect.NewVerificationsServiceClient(httpClient, baseURL)}
+	startHTTPClient, startBaseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 3*time.Minute)
+	return &handlers{
+		client:      verificationsconnect.NewVerificationsServiceClient(httpClient, baseURL),
+		startClient: verificationsconnect.NewVerificationsServiceClient(startHTTPClient, startBaseURL),
+	}
 }
 
 func (h *handlers) run(ctx cliapp.RunContext) error {
@@ -35,7 +41,7 @@ func (h *handlers) start(ctx cliapp.RunContext, mode verificationsv1.Verificatio
 	if err != nil {
 		return fmt.Errorf("resolve --root %q: %w", ctx.Flag("root"), err)
 	}
-	resp, err := h.client.StartVerification(context.Background(), connect.NewRequest(&verificationsv1.StartVerificationRequest{
+	resp, err := h.startClient.StartVerification(context.Background(), connect.NewRequest(&verificationsv1.StartVerificationRequest{
 		// The verifier runs in a different process, whose cwd is its own
 		// scenario. Resolve the user-supplied root on the CLI side so --root .
 		// always means the caller's directory, not the server's directory.
@@ -58,7 +64,21 @@ func (h *handlers) start(ctx cliapp.RunContext, mode verificationsv1.Verificatio
 	if resp.Msg.ErrorMessage != "" {
 		report.Summary = append(report.Summary, "error: "+resp.Msg.ErrorMessage)
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, report)
+	if err := cliapp.RenderProtoList(ctx, resp.Msg, report); err != nil {
+		return err
+	}
+	if resp.Msg.Status != "passed" {
+		if resp.Msg.ErrorMessage != "" {
+			return fmt.Errorf("verification failed: %s", resp.Msg.ErrorMessage)
+		}
+		return fmt.Errorf("verification did not pass (status %q)", resp.Msg.Status)
+	}
+	for _, run := range resp.Msg.Runs {
+		if run.GetStatus() != runsv1.RunStatus_RUN_STATUS_PASSED {
+			return fmt.Errorf("verification for flow %q did not pass (%s)", run.GetFlowId(), run.GetStatus())
+		}
+	}
+	return nil
 }
 
 func (h *handlers) show(ctx cliapp.RunContext) error {

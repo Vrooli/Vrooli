@@ -122,6 +122,10 @@ func (s *Service) Clear(root, flowID string) (ClearResult, error) {
 	if err != nil {
 		return ClearResult{}, err
 	}
+	return clearFlow(root, flow)
+}
+
+func clearFlow(root string, flow model.Flow) (ClearResult, error) {
 	generatedAbs, err := generatedAbs(root, flow)
 	if err != nil {
 		return ClearResult{}, err
@@ -220,15 +224,11 @@ func (s *Service) ClearForScenario(root string) ([]ClearResult, error) {
 	all := temporal.FlowsFromSpecs(specs)
 	out := make([]ClearResult, 0, len(all))
 	for _, flow := range all {
-		generatedAbs, err := generatedAbs(root, flow)
+		result, err := clearFlow(root, flow)
 		if err != nil {
 			return out, err
 		}
-		removed, err := clearDir(generatedAbs)
-		if err != nil {
-			return out, err
-		}
-		out = append(out, ClearResult{FlowID: flow.FlowID, Removed: removed})
+		out = append(out, result)
 	}
 	return out, nil
 }
@@ -249,12 +249,18 @@ func (s *Service) statusForFlow(root string, flow model.Flow) (Report, error) {
 	for _, rel := range wanted {
 		abs := filepath.Join(rootAbs(root), filepath.FromSlash(rel))
 		f := File{Path: rel}
-		if info, err := os.Stat(abs); err == nil {
+		info, err := os.Stat(abs)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			missing = append(missing, rel)
+		case err != nil:
+			return Report{}, fmt.Errorf("inspect artifact %s: %w", rel, err)
+		case !info.Mode().IsRegular():
+			return Report{}, fmt.Errorf("artifact %s must be a regular file", rel)
+		default:
 			f.Exists = true
 			f.Size = info.Size()
 			f.MTime = info.ModTime().UTC()
-		} else {
-			missing = append(missing, rel)
 		}
 		files = append(files, f)
 	}

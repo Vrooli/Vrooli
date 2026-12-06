@@ -17,6 +17,7 @@ import (
 
 	"flow-verifier/internal/flows/kinds/temporal/layout"
 	"flow-verifier/internal/flows/schemas"
+	"flow-verifier/internal/fsadapter"
 )
 
 // SchemaVersion is the on-disk schemaVersion every flow.json must
@@ -49,6 +50,7 @@ type Contract struct {
 	Replay             Replay             `json:"replay"`
 	Product            *Product           `json:"product,omitempty"`
 	ContractPath       string             `json:"-"`
+	ContractSHA256     string             `json:"-"`
 	Layout             layout.Layout      `json:"-"`
 }
 
@@ -256,6 +258,7 @@ func LoadBytes(data []byte, relPath string) (Contract, error) {
 		return Contract{}, fmt.Errorf("parse %s: %w", relPath, err)
 	}
 	c.ContractPath = relPath
+	c.ContractSHA256 = fsadapter.SHA256Bytes(data)
 	lang, err := c.Language()
 	if err != nil {
 		return Contract{}, err

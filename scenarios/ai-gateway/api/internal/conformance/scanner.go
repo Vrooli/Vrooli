@@ -498,6 +498,11 @@ func skipDir(name string) bool {
 
 func scanFile(path string) bool {
 	base := strings.ToLower(filepath.Base(path))
+	// Freshness snapshots are generated cache metadata, not authored source;
+	// scanning them produces false positives from file paths and sizes.
+	if strings.HasSuffix(base, ".freshness.json") {
+		return false
+	}
 	for _, marker := range []string{"_test.", ".test.", ".spec."} {
 		if strings.Contains(base, marker) {
 			return false
