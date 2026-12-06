@@ -16,3 +16,7 @@ accelerate==1.14.0
 tokenizers==0.23.3
 safetensors==0.8.0
 numpy==2.3.2
+# diffusers is host-provided, not pip-pinned here: diffusers 0.38 constrains
+# huggingface-hub<2.0 while transformers 5.x requires huggingface-hub>=2.4.
+# The provisioned environment sees the host's diffusers build; image_lora_train.py
+# reports its version in the training receipt and fails closed if it is absent.

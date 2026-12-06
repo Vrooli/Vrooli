@@ -290,7 +290,7 @@
       "model_id": "siglip2-base",
       "operation": "embedding",
       "grade": "recommended",
-      "reason": "768-dim pooled embeddings separated two subjects (colour, grey and colourised versions of each) with a 0.395 same-minus-cross cosine margin and a correct nearest neighbour for all six images; nomic-embed-vision-v1.5 managed 0.191 once reduced to its class token. Two subjects, six images: a small check.",
+      "reason": "768-dimensional pooled output separated two subjects (colour, grey and colourised versions of each) with a 0.395 same-minus-cross cosine margin and a correct nearest neighbour for all six images; nomic-embed-vision-v1.5 managed 0.191 once reduced to its class token. Two subjects, six images: a small check.",
       "kind": "judged_comparison",
       "ref": "research:runs/capabilities-20261122/outputs/provisioning/embed-jobs.tsv",
       "date": "2026-11-23"
@@ -299,7 +299,7 @@
       "model_id": "nomic-embed-vision-v1.5",
       "operation": "embedding",
       "grade": "experimental",
-      "reason": "Its embedding was the whole 197x768 token grid (151,296 numbers, 3.6 MB per image) until the sidecar reduced it to the class token; then it separates two subjects with a 0.191 cosine margin, half of siglip2-base.",
+      "reason": "Its output was the whole 197x768 token grid (151,296 numbers, 3.6 MB per image) until the sidecar reduced it to the class token; then it separates two subjects with a 0.191 cosine margin, half of siglip2-base.",
       "kind": "judged_comparison",
       "ref": "research:runs/capabilities-20261122/outputs/provisioning/embed-jobs.tsv",
       "date": "2026-11-23"

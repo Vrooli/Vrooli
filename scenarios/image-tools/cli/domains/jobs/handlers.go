@@ -120,6 +120,7 @@ func (h *handlers) rate(ctx cliapp.RunContext) error {
 		return fmt.Errorf("invalid --score %q: expected a whole number from 1 to 5", raw)
 	}
 	resp, err := h.client.RateJob(context.Background(), connect.NewRequest(&jobsv1.RateJobRequest{
+		// #nosec G109 -- score is validated to 1..5 above.
 		JobId: id, Score: int32(score), Note: ctx.Flag("note"), Actor: actor.Name(),
 	}))
 	if err != nil {

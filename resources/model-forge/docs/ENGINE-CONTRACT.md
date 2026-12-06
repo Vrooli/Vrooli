@@ -13,6 +13,7 @@ only name an engine in that registry. If the tool is missing, the plan is
 |---|---|---|---|
 | `llama-quantize` | `MODEL_FORGE_LLAMA_QUANTIZE` | `llama-quantize` | refuses |
 | `peft-sft` | `MODEL_FORGE_PEFT_TRAINER` | none | refuses |
+| `diffusers-lora` | `MODEL_FORGE_IMAGE_LORA_TRAINER` | none | refuses |
 | `heretic` | `MODEL_FORGE_HERETIC` | `heretic` | refuses |
 | `merge-export` | `MODEL_FORGE_MERGE_TOOL` | none | refuses |
 
@@ -82,15 +83,36 @@ The trainer must:
 - never download weights or data;
 - fail closed on a missing dependency.
 
-The same argv contract covers `image-lora-sft`. For a diffusion base, the
-trainer must accept a pinned diffusers snapshot as `--base`, interpret the
-target modules against the diffusion transformer, and emit a standard
-safetensors LoRA file plus its adapter config. It must not import the adapter
-into image-tools itself; that owner still owns architecture compatibility,
-readiness, and composition.
-
 [`../tools/peft_train.py`](../tools/peft_train.py) is a reference adapter. It is
 not bundled or automatically installed.
+
+## `diffusers-lora`
+
+```
+<trainer>   --base <diffusers directory or single-file checkpoint>   --dataset <comma-separated dataset files>   --dataset-id <id> --dataset-revision <revision> --dataset-split <split>   --output <adapter directory>   --recipe image_lora_sft   --rank <n> --alpha <n> --dropout <f> --epochs <f>   --learning-rate <f> --batch-size <n> --gradient-accumulation <n>   --max-seq-len <n> --target-modules <comma-separated>   --resolution <n> --architecture <sd15|sdxl|flux|...> --seed <n>   [--max-steps <n>] [--resume-from <checkpoint>]
+```
+
+The engine passes the diffusers snapshot root when the plan pins
+`model_index.json`; the individual component files remain digest-pinned and are
+re-verified before execution. The trainer must:
+
+- read only the supplied base and image dataset;
+- write the PEFT adapter, a diffusers-format `pytorch_lora_weights.safetensors`,
+  a training receipt, and bounded checkpoints;
+- never download weights or data;
+- never import into image-tools or mark an adapter ready.
+
+`image-lora-sft` is a separate kind (`image_lora_sft`), not text `lora_sft` with
+different data. Its evaluation is a visual grader: base and adapter generate the
+same seeded images and a CLIP-based grader compares concept fidelity on
+held-out references. `image-tools` still owns architecture compatibility,
+import, readiness, and composition.
+
+[`../tools/image_lora_train.py`](../tools/image_lora_train.py) is the reference
+adapter; [`../tools/build_image_dataset.py`](../tools/build_image_dataset.py)
+builds an owned concept dataset, and
+[`../tools/image_lora_eval.py`](../tools/image_lora_eval.py) is the reference
+visual grader.
 
 ## `heretic`
 

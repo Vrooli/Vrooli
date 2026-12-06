@@ -149,7 +149,7 @@ resource-model-forge adapters materialize --id job-1 --target ollama \
 resource-model-forge variants adapter-manifest --role image.character --architecture sd15 --out /path/to/handoff
 
 # Register a worker, dispatch a job, and release the assignment
-resource-model-forge workers register --id gpu-1 --platform linux/amd64 --gpu-count 1
+resource-model-forge workers register --id gpu-1 --platform linux/amd64 --gpu-count 1 --slots 1
 resource-model-forge workers dispatch --job job-1 --worker gpu-1
 resource-model-forge workers assignments
 resource-model-forge workers release --job job-1
@@ -160,15 +160,17 @@ resource-model-forge workers schedule --job job-1 \
   --require-label linux --require-label model-forge --min-gpu 1
 resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
   --token "$TOKEN" --id gpu-1 --label linux --label model-forge \
-  --gpu-count 1 --once --admit --allow-reclaim
+  --gpu-count 1 --slots 1 --once --admit --allow-reclaim
 # A worker with its own data root: fetch plan/inputs by digest, then return the artifact
 resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
   --token "$TOKEN" --id gpu-2 --label linux --label model-forge \
   --remote --once --root /path/to/worker-root
 resource-model-forge workers publish-tools --job job-1 --root /path/to/coordinator-root
 # Cross-host runtime: publish a Python/engine archive by digest, then materialize it on the worker
+# The archive must be relocatable (for example `python -m venv --copies`); absolute links are rejected.
 resource-model-forge workers publish-runtime --python python3 --archive ./runtime.tar.gz \
   --package torch=2.4.1 --engine peft=0.12.0 --root /path/to/coordinator-root --out runtime-bundle.json
+resource-model-forge workers runtimes --root /path/to/coordinator-root
 resource-model-forge workers verify-runtime --bundle runtime-bundle.json \
   --coordinator http://127.0.0.1:18099 --token "$TOKEN" --root /path/to/worker-root
 resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
@@ -178,11 +180,19 @@ resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
 resource-model-forge workers result --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN"
 resource-model-forge workers collect --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN" \
   --root /path/to/coordinator-root --out /path/to/coordinator-root/collected/job-1
+# A worker result survives a coordinator outage; inspect and retry the outbox
+resource-model-forge workers outbox --root /path/to/worker-root
+resource-model-forge workers flush-outbox --coordinator http://127.0.0.1:18099 --token "$TOKEN" \
+  --root /path/to/worker-root
 
 # Two-root transport demo (fake copy engine, real HTTP/digest transfer)
 bash resources/model-forge/examples/remote-worker-demo.sh
 # Cross-host runtime bundle demo (digest-pinned archive, extraction, probe, scheduling label)
 bash resources/model-forge/examples/remote-runtime-demo.sh
+# Durable result outbox demo (fault-injected partition, retry, verified collection)
+bash resources/model-forge/examples/remote-outbox-demo.sh
+# Image LoRA on a real GPU (concept dataset, diffusion training, CLIP eval, handoff)
+bash resources/model-forge/examples/image-lora.sh
 
 # Preflight a recipe's platform, GPU, and pinned toolchain
 resource-model-forge engines qualify --recipe lora-sft
@@ -202,9 +212,11 @@ The first **measured** GPU qualification is in
 [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) and is reproduced by
 [`examples/measured-lora.sh`](examples/measured-lora.sh). It records a real
 LoRA run (5.31 GiB peak VRAM, 206 s), a QLoRA run (4.46 GiB, rejected on
-quality), an abliteration strength sweep (0.5 promoted, 1.0 rejected), and the
-rejected Q4/F16 GGUF exports. The host capacity policy gap that blocked idle
-services from being reclaimed is documented there too.
+quality), an abliteration strength sweep (0.5 promoted, 1.0 rejected), the
+rejected Q4/F16 GGUF exports, and a real image LoRA whose CLIP concept fidelity
+rose from 0.498 to 0.763 on held-out references. The image run is reproduced by
+[`examples/image-lora.sh`](examples/image-lora.sh). The host capacity policy gap
+that blocked idle services from being reclaimed is documented there too.
 
 Abliteration strength is a first-class recipe parameter:
 
@@ -257,7 +269,7 @@ The deeper references are [DATASETS.md](docs/DATASETS.md),
 | `quantize-gguf` | quantize | `llama-quantize` | GGUF | Shrink a GGUF base; compare Q4/Q5 quality and footprint |
 | `lora-sft` | lora_sft | `peft-sft` | adapter | Specialize a compact model on your own task traces |
 | `qlora-sft` | qlora_sft | `peft-sft` | adapter | The same, with a smaller GPU envelope |
-| `image-lora-sft` | lora_sft | `peft-sft` | adapter | Train a diffusion LoRA for image-tools to import and gate |
+| `image-lora-sft` | image_lora_sft | `diffusers-lora` | adapter | Train a diffusion LoRA for image-tools to import and gate |
 | `abliterate-default` | abliterate | `heretic` | full weights | Refusal suppression via training-free weight steering |
 | `abliterate-noslop` | abliterate | `heretic` | full weights | Reduce filler, hedging, and sycophancy |
 | `abliterate-terse` | abliterate | `heretic` | full weights | Shorten responses while guarding task accuracy |

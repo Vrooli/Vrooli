@@ -14,6 +14,7 @@ Boxes are emitted in normalized xyxy coordinates with the class id and, for the
 """
 
 from __future__ import annotations
+from typing import Any
 
 import json
 
@@ -87,7 +88,7 @@ def _iou(a, b):
 
 def nms_by_class(candidates, iou_threshold=NMS_IOU):
     """Keep the best-scoring box of each overlapping group, within one class."""
-    kept = []
+    kept: list[Any] = []
     for cand in sorted(candidates, key=lambda c: c["score"], reverse=True):
         if all(k["class_id"] != cand["class_id"] or _iou(k["xyxy"], cand["xyxy"]) < iou_threshold for k in kept):
             kept.append(cand)

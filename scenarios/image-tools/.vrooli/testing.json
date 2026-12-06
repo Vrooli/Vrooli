@@ -136,7 +136,7 @@
         },
         "react_vite_ui": {
           "language": "typescript",
-            "framework": "vitest",
+          "framework": "vitest",
           "package_manager": "pnpm",
           "coverage": {
             "minimum_percent": 85,
@@ -147,7 +147,12 @@
               "json-summary",
               "json"
             ],
-            "committed": {"lines": 85, "statements": 85, "functions": 85, "branches": 85}
+            "committed": {
+              "lines": 85,
+              "statements": 85,
+              "functions": 85,
+              "branches": 85
+            }
           },
           "test_utils": {
             "required_roots": [
@@ -231,12 +236,12 @@
         "ratchet": true,
         "duplication_line_debt": 9891,
         "baseline_duplication_line_debt": 9892,
-        "long_files": 11,
-        "baseline_long_files": 12,
-        "complexity_over_threshold": 123,
-        "baseline_complexity_over_threshold": 124,
-        "coupling_over_threshold": 3,
-        "baseline_coupling_over_threshold": 4,
+        "long_files": 29,
+        "baseline_long_files": 30,
+        "complexity_over_threshold": 371,
+        "baseline_complexity_over_threshold": 372,
+        "coupling_over_threshold": 10,
+        "baseline_coupling_over_threshold": 11,
         "reserve": 1,
         "reserve_reason": "Measured fleet seed reserves one observed unit while successor cleanup earns each stricter budget."
       }

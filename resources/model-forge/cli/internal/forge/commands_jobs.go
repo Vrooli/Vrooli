@@ -978,6 +978,21 @@ func runJobsEvaluate(deps Deps, args []string) error {
 	if record.State != modelvariant.StateExported && record.State != modelvariant.StateEvaluated {
 		return fmt.Errorf("job %s is %s; evaluate requires exported or evaluated", *jobID, record.State)
 	}
+	// The result must describe the artifact this job actually exported. Without
+	// this check an operator could attach a held-out result from a different
+	// run with a different digest.
+	if record.Result != nil && record.Result.Artifact != nil && len(record.Result.Artifact.Files) > 0 {
+		matched := false
+		for _, file := range record.Result.Artifact.Files {
+			if file.SHA256 == evaluation.CandidateDigest {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return fmt.Errorf("evaluation candidate digest %s is not an exported artifact of job %s", evaluation.CandidateDigest, *jobID)
+		}
+	}
 	policy := modelvariant.GatePolicyFor(record.Plan)
 	if *policyPath != "" {
 		if err := readJSON(*policyPath, &policy); err != nil {

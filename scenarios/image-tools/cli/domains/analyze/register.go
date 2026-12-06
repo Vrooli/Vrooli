@@ -3,6 +3,8 @@ package analyze
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -19,7 +21,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("analyze: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands, h.runCommands()...)
+	group = cmdmerge.Overlay(group, h.runCommands())
 	return group, nil
 }
 

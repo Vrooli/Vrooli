@@ -8,13 +8,13 @@ import argparse
 import sys
 import os
 from collections import OrderedDict
-from typing import Tuple
+from typing import Any, NoReturn, Tuple
 
 # One installed model's graphs are the largest cache unit a worker needs: a SAM
 # encoder/decoder pair, or a face swapper with its detector, embedder and
 # occlusion mask. The warm worker clears the cache whenever the model changes, so
 # this never accumulates every model a long-lived API process has ever used.
-_SESSION_CACHE = OrderedDict()
+_SESSION_CACHE: OrderedDict[Any, Any] = OrderedDict()
 _MAX_SESSIONS = 4
 _ONNX_MAX_INTRA_OP_THREADS = 8
 _ONNX_INTER_OP_THREADS = 1
@@ -84,14 +84,14 @@ def exit_status_for(exc: BaseException) -> int:
     return EXIT_INVALID_INPUT if isinstance(exc, InputError) else 1
 
 
-def fail(msg: str, code: int = 2) -> "None":
+def fail(msg: str, code: int = 2) -> "NoReturn":
     """Print an actionable error to stderr and exit non-zero (the Go runner
     surfaces stderr in the job error), never silently succeed."""
     sys.stderr.write(f"image_tools_sidecar: {msg}\n")
     sys.exit(code)
 
 
-def require_deps() -> Tuple["object", "object", "object"]:
+def require_deps() -> Tuple[Any, Any, Any]:
     """Import the runtime deps with a clear message if the host Python lacks
     them (the documented provisioning step), rather than a raw ImportError."""
     try:

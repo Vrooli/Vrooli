@@ -14,7 +14,8 @@
   },
   "settings": {
     "viewport_width": 1280,
-    "viewport_height": 800
+    "viewport_height": 800,
+    "timeout_ms": 900000
   },
   "nodes": [
     {

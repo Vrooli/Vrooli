@@ -22,7 +22,7 @@
     },
     "ui": {
       "env_var": "UI_PORT",
-      "description": "React UI (FIXED — image-tools is permanently exposed via tunnel-manager and must obey the fixed-UI-port contract)",
+      "description": "React UI (FIXED \u2014 image-tools is permanently exposed via tunnel-manager and must obey the fixed-UI-port contract)",
       "port": 20005
     }
   },
@@ -147,7 +147,7 @@
         "kind": "dir",
         "class": "data",
         "regenerable": false,
-        "subpath": "blobs/input",
+        "subpath": "blobs/inputs",
         "rationale": "Uploaded source images are user-owned inputs and are not reproducible or cleanup candidates.",
         "budget": {
           "max_bytes": "32GiB",
@@ -332,6 +332,102 @@
           "max_bytes": "1MiB",
           "rationale": "Alarm-only bound for the latest retention receipt."
         }
+      },
+      "legacy_input_blobs": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "blobs/input",
+        "rationale": "Legacy singular input blob directory kept while old database keys are resolved; no new writer selects it.",
+        "budget": {
+          "max_bytes": "512MiB",
+          "rationale": "Alarm-only bound for a stale compatibility directory."
+        }
+      },
+      "legacy_output_blobs": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "blobs/outputs",
+        "rationale": "Legacy derived output directory from before the routed cache-root writer; new outputs go to the cache root.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Alarm-only bound for stale derived outputs; retention does not select it automatically until migrated."
+        }
+      },
+      "reference_blobs": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "blobs/reference",
+        "rationale": "Operator-supplied reference images are durable inputs.",
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Alarm-only bound for reference inputs."
+        }
+      },
+      "quarantine_blobs": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "blobs/quarantine",
+        "rationale": "Quarantined blobs await an operator verdict or removal receipt; they are not generic cleanup.",
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Alarm-only bound for quarantined inputs."
+        }
+      },
+      "owner_cache": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "cache",
+        "rationale": "Legacy per-scenario model/tool caches (Hugging Face, XDG, mediapipe) written under the data root before the shared cache root; regenerable.",
+        "budget": {
+          "max_bytes": "512MiB",
+          "rationale": "Alarm-only bound; rebuild on demand."
+        }
+      },
+      "owner_receipts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "receipts",
+        "rationale": "Owner operation receipts outside the retention tree; durable audit state.",
+        "budget": {
+          "max_bytes": "16MiB",
+          "rationale": "Alarm-only bound for small receipts."
+        }
+      },
+      "capacity_use_leases": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": true,
+        "subpath": ".capacity-use-leases",
+        "rationale": "Cross-process artifact use locks created by packages/capacity next to the artifact collection; empty locks after release.",
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Alarm-only bound; lock files are tiny and disappear with their readers."
+        }
+      },
+      "model_removals": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": ".image-tools-model-removals",
+        "rationale": "Owner model-removal receipts that record what was offloaded and why.",
+        "budget": {
+          "max_bytes": "16MiB",
+          "rationale": "Alarm-only bound for removal receipts."
+        }
       }
     },
     "cleanup_providers": [
@@ -506,5 +602,13 @@
         "port": "ui"
       }
     }
+  },
+  "skills": {
+    "usage": {
+      "source": "skills/image-tools/SKILL.md",
+      "programs": []
+    },
+    "feature": [],
+    "waivers": {}
   }
 }

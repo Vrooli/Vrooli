@@ -51,7 +51,7 @@ export function AppRouter() {
   const router = createBrowserRouter(routes, { future: routerFutureFlags });
   // v7_startTransition is read from the RouterProvider prop (it governs React
   // rendering), separately from the data-router future above.
-  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
+  return <RouterProvider router={router} />;
 }
 
 /**
@@ -63,5 +63,5 @@ export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) 
     initialEntries,
     future: routerFutureFlags,
   });
-  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
+  return <RouterProvider router={router} />;
 }

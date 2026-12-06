@@ -3,6 +3,8 @@ package selection
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -20,7 +22,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("select: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands, h.segmentCommand())
+	group = cmdmerge.Overlay(group, []cliapp.Command{h.segmentCommand()})
 	return group, nil
 }
 

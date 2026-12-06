@@ -3,6 +3,8 @@ package ai
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -20,7 +22,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("ai: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands, h.submitCommands()...)
+	group = cmdmerge.Overlay(group, h.submitCommands())
 	return group, nil
 }
 

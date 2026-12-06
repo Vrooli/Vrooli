@@ -324,7 +324,43 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 var Endpoints = []module.EndpointDescriptor{
-	{ID: "cleanup_estimate", Path: "/api/v1/cleanup/estimate", Method: "GET", Summary: "Estimate image-tools output cleanup", Description: "Returns a bounded estimate of terminal managed job-output blobs older than the requested age.", Category: "cleanup", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe, Note: "Controller-owned cleanup probe; binary deletion remains behind the owner contract."}},
-	{ID: "cleanup_preview", Path: "/api/v1/cleanup/preview", Method: "POST", Summary: "Preview image-tools output cleanup", Description: "Recomputes the bounded owner cleanup candidate set before approval.", Category: "cleanup", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe, Note: "Controller-owned cleanup preview."}},
-	{ID: "cleanup_apply", Path: "/api/v1/cleanup/apply", Method: "POST", Summary: "Apply image-tools output cleanup", Description: "Deletes only reviewed terminal job-output blobs through image-tools' storage owner.", Category: "cleanup", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe, Note: "Controller-owned cleanup apply with idempotency and shared recovery locking."}},
+	{ID: "cleanup_estimate", Path: "/api/v1/cleanup/estimate", Method: "GET", Summary: "Estimate image-tools output cleanup", Description: "Returns a bounded estimate of terminal managed job-output blobs older than the requested age.", Category: "cleanup", RESTException: &module.RESTException{
+		Reason: module.RESTReasonOpsProbe,
+		Note:   "Controller-owned cleanup probe; binary deletion remains behind the owner contract.",
+		ProtoPayloads: &module.RESTProtoPayloads{
+			Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+			Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Error: module.RESTPayload{
+				ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+				Transport:     "json",
+				Conformance:   "protojson",
+			},
+		},
+	}},
+	{ID: "cleanup_preview", Path: "/api/v1/cleanup/preview", Method: "POST", Summary: "Preview image-tools output cleanup", Description: "Recomputes the bounded owner cleanup candidate set before approval.", Category: "cleanup", RESTException: &module.RESTException{
+		Reason: module.RESTReasonOpsProbe,
+		Note:   "Controller-owned cleanup preview.",
+		ProtoPayloads: &module.RESTProtoPayloads{
+			Request:  module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Error: module.RESTPayload{
+				ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+				Transport:     "json",
+				Conformance:   "protojson",
+			},
+		},
+	}},
+	{ID: "cleanup_apply", Path: "/api/v1/cleanup/apply", Method: "POST", Summary: "Apply image-tools output cleanup", Description: "Deletes only reviewed terminal job-output blobs through image-tools' storage owner.", Category: "cleanup", RESTException: &module.RESTException{
+		Reason: module.RESTReasonOpsProbe,
+		Note:   "Controller-owned cleanup apply with idempotency and shared recovery locking.",
+		ProtoPayloads: &module.RESTProtoPayloads{
+			Request:  module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Error: module.RESTPayload{
+				ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+				Transport:     "json",
+				Conformance:   "protojson",
+			},
+		},
+	}},
 }

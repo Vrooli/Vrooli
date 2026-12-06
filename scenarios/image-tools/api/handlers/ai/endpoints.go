@@ -19,9 +19,21 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 	{
 		ID: "ai_operation_readback", Path: "/api/v1/ai/operations/{operation_id}", Method: "GET",
-		RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe, Note: "Browser admission recovery reads operation status without resubmitting inference; response is the existing native durable job readback."},
-		Summary:       "Read a durable AI submission by its idempotency key",
-		Description:   "Returns the owner job created for a caller UUID idempotency key; it never submits or resumes work.", Category: "ai",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonOpsProbe,
+			Note:   "Browser admission recovery reads operation status without resubmitting inference; response is the existing native durable job readback.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+				Error: module.RESTPayload{
+					ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+					Transport:     "json",
+					Conformance:   "protojson",
+				},
+			},
+		},
+		Summary:     "Read a durable AI submission by its idempotency key",
+		Description: "Returns the owner job created for a caller UUID idempotency key; it never submits or resumes work.", Category: "ai",
 		Response: &module.Schema{Type: "object", Properties: map[string]string{"job_id": "string", "state": "string", "progress": "integer", "result_ref": "string"}},
 		Errors:   []module.ErrorDesc{{Status: 404, Code: "not_found", Description: "The operation key has not been accepted"}},
 	},

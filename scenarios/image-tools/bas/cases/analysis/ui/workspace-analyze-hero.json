@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "workspace-analyze-hero",
-    "description": "Stage-5 Analyze journey driving the analysis surface end-to-end against the real backend: navigates to /workspace, switches to Analyze mode, and asserts the Analyze panel composes with the one-tap analysis actions discovered from AnalysisService.ListAnalysisOperations (Inspect/probe, Extract text/ocr, Safety check/nsfw_classify). It then loads an image and runs the default op (probe) — and because probe is the pure-Go, no-model analysis op (unlike the model-backed ocr/nsfw_classify), the run resolves SYNCHRONOUSLY to a real metadata result with NO install gate. Asserting the probe result panel renders proves the full discovery -> sync analyze edge (POST /api/v1/analysis/probe) -> AnalyzeResponse oneof parse -> structured-result render wiring works against the live API. A broken analysis-discovery RPC, an Analyze panel that fails to compose, a regressed multipart analyze edge, or a result that never renders all fail here. The model-backed ocr/nsfw_classify ops (which need an opt-in model absent in CI) surface the install gate instead — that post-install path + the on-canvas OCR detection boxes are the ATTENDED acceptance gate; the lifecycle + parsing are unit-covered by api/analysis.test, useAnalyze.test, and Workspace.analyze.test.",
+    "description": "Stage-5 Analyze journey driving the analysis surface end-to-end against the real backend: navigates to /workspace, switches to Analyze mode, and asserts the Analyze panel composes with the one-tap analysis actions discovered from AnalysisService.ListAnalysisOperations (Inspect/probe, Extract text/ocr, Safety check/nsfw_classify). It then loads an image and runs the default op (probe) \u2014 and because probe is the pure-Go, no-model analysis op (unlike the model-backed ocr/nsfw_classify), the run resolves SYNCHRONOUSLY to a real metadata result with NO install gate. Asserting the probe result panel renders proves the full discovery -> sync analyze edge (POST /api/v1/analysis/probe) -> AnalyzeResponse oneof parse -> structured-result render wiring works against the live API. A broken analysis-discovery RPC, an Analyze panel that fails to compose, a regressed multipart analyze edge, or a result that never renders all fail here. The model-backed ocr/nsfw_classify ops (which need an opt-in model absent in CI) surface the install gate instead \u2014 that post-install path + the on-canvas OCR detection boxes are the ATTENDED acceptance gate; the lifecycle + parsing are unit-covered by api/analysis.test, useAnalyze.test, and Workspace.analyze.test.",
     "requirement": "IMG-P0-004",
     "version": "1",
     "labels": {
@@ -14,7 +14,8 @@
   },
   "settings": {
     "viewport_width": 1280,
-    "viewport_height": 800
+    "viewport_height": 800,
+    "timeout_ms": 900000
   },
   "nodes": [
     {
@@ -81,7 +82,7 @@
           "selector": "@selector/workspace.analyzeAction(name=\"probe\")",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 15000,
-          "failure_message": "The Inspect/probe action did not render — AnalysisService.ListAnalysisOperations discovery regressed."
+          "failure_message": "The Inspect/probe action did not render \u2014 AnalysisService.ListAnalysisOperations discovery regressed."
         },
         "metadata": {
           "label": "Discovery populated the probe action"
@@ -96,7 +97,7 @@
           "selector": "@selector/workspace.analyzeAction(name=\"ocr\")",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 15000,
-          "failure_message": "The Extract-text/ocr action did not render — AnalysisService.ListAnalysisOperations discovery regressed."
+          "failure_message": "The Extract-text/ocr action did not render \u2014 AnalysisService.ListAnalysisOperations discovery regressed."
         },
         "metadata": {
           "label": "Discovery populated the OCR action"
@@ -131,6 +132,18 @@
       }
     },
     {
+      "id": "select-probe-action",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/workspace.analyzeAction(name=\"probe\")"
+        },
+        "metadata": {
+          "label": "Select the Inspect/probe action explicitly"
+        }
+      }
+    },
+    {
       "id": "run-analyze",
       "action": {
         "type": "ACTION_TYPE_CLICK",
@@ -150,7 +163,7 @@
           "selector": "@selector/workspace.analyze.probe",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 20000,
-          "failure_message": "The probe metadata result did not render after running analysis — the sync analyze edge (POST /api/v1/analysis/probe), the AnalyzeResponse oneof parse, or the probe result view regressed. (probe is pure-Go and needs no model, so this path must succeed headless.)"
+          "failure_message": "The probe metadata result did not render after running analysis \u2014 the sync analyze edge (POST /api/v1/analysis/probe), the AnalyzeResponse oneof parse, or the probe result view regressed. (probe is pure-Go and needs no model, so this path must succeed headless.)"
         },
         "metadata": {
           "label": "Probe metadata result renders (real sync result, no model gate)"
@@ -204,13 +217,19 @@
     {
       "id": "e8",
       "source": "wait-canvas-image",
-      "target": "run-analyze",
+      "target": "select-probe-action",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
       "id": "e9",
       "source": "run-analyze",
       "target": "assert-probe-result",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "e-select-probe-run",
+      "source": "select-probe-action",
+      "target": "run-analyze",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

@@ -1,4 +1,5 @@
 """Local color or texture transfer into stable hair and upper-clothes masks."""
+from typing import Any
 
 import argparse
 import os
@@ -25,10 +26,10 @@ def bounds(np, mask):
 class RegionTransfer:
     """Reference pixels are prepared once; only placement changes per frame."""
 
-    texture: object = None
-    color: object = None
-    previous: object = None
-    previous_color: object = None
+    texture: Any = None
+    color: Any = None
+    previous: Any = None
+    previous_color: Any = None
 
     @classmethod
     def prepare(cls, np, ndimage, reference, mask, method):

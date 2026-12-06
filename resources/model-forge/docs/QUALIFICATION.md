@@ -426,6 +426,41 @@ The first suite build used a grader with an argv bug; the suite was rebuilt with
 the corrected grader and the model retrained before this measurement. The
 reported suite pins the corrected grader revision.
 
+## Image LoRA training and evaluation
+
+The image path is a real measured arm, not a catalog entry:
+
+| Field | Value |
+|---|---|
+| Job | `job-image-lora-fox-v2`, role `image.local.character` |
+| Base | DreamShaper 8 (SD1.5, diffusers snapshot), pinned file-by-file |
+| Dataset | `ceramic-fox-concept` v2, 40 images, 8 held-out references |
+| Recipe | `image-lora-sft` (`image_lora_sft`, `diffusers-lora`) |
+| Parameters | rank 16, alpha 16, 512 px, batch 1, grad-accum 4, LR 2e-4, 900 steps |
+| Peak VRAM | 2.58 GiB allocated / 2.66 GiB reserved |
+| Train time | 362 s (900 steps) |
+| Base concept similarity | **0.4982** |
+| Adapter concept similarity | **0.7634** |
+| Delta | **+0.2652** (gate required +0.02) |
+| Per-case improvement | **8 / 8** |
+| Diversity | 0.4805 base → 0.3398 adapter (budget allowed 0.20 regression) |
+
+The dataset was synthesized locally from the pinned base, so no third-party
+image was copied. The training split pinned the JSONL manifest and all 40
+images; the held-out split pinned 8 different seeds. Captions bound the concept
+to the `sks` trigger (`a photo of sks figurine`). Evaluation generated the same
+seeded images with the base and the adapter and scored CLIP image similarity to
+the held-out concept references. The trigger-only prompts are the honest test:
+the base has no meaning for `sks`; the adapter maps it to the ceramic fox.
+
+The gate passed and `variants promote` recorded the variant. `variants
+adapter-manifest` produced the image-tools handoff, and the real owner import
+registered `model-forge-job-image-lora-fox-v2` with `ready:false` and
+`enabled:false`. A GPU execution proof was written next to the handoff
+(`adapter-execution-proof.json`) with the generated image's digest, host, and
+command. The operator attestation and seed flip remain human-only and were not
+performed.
+
 ## Distributed worker transport
 
 The previous worker layer was shared-root only: coordination was a directory
@@ -624,6 +659,12 @@ are complete; the remaining readiness step is an operator attestation.
   warm total / **82 ms** eval, then rolled back and evicted.
 - A real held-out task can improve through a pinned LoRA adapter, not only a
   style rubric: task pass rate rose 11.7% → 20.0%.
+- A real image LoRA can be trained on an owned concept dataset, measured with a
+  visual grader, gated, promoted, and handed to image-tools. The measured run
+  raised held-out CLIP concept fidelity from 0.498 to 0.763 (+0.265) with 8/8
+  cases improving, at 2.58 GiB VRAM.
+- A rejected job can be re-evaluated by an explicit, audited operator action
+  after a grader defect, without retraining or rewriting the ledger history.
 - A real Ollama owner imported the qualified GGUF, served it through a planned
   role, and completed a before-digest apply and rollback. The tag was then
   evicted, so no production policy change or unreferenced disk growth remains.
@@ -634,10 +675,20 @@ are complete; the remaining readiness step is an operator attestation.
   coordinator collect and verify it.
 - A worker can fetch a digest-pinned runtime bundle (Python version, packages,
   engines, optional archive), re-verify its SHA-256, extract a relocatable tree,
-  probe the interpreter version, write a receipt with the resolved environment,
-  and advertise `runtime:<digest>`. A plan's `worker_runtime_sha256` is used as
-  the scheduling requirement, so a training job cannot land on a host without
-  the materialized runtime.
+  probe the interpreter version, verify declared package/engine versions, write
+  a receipt with the resolved environment, and advertise `runtime:<digest>`. A
+  plan's `worker_runtime_sha256` is used as the scheduling requirement, so a
+  training job cannot land on a host without the materialized runtime.
+- Workers declare bounded concurrency (`slots`, default 1). The scheduler refuses
+  a worker at capacity, and the agent runs up to its slots; a two-slot worker
+  executed two distinct assignments concurrently in the worker test.
+- A completed remote run is persisted to a durable worker outbox before delivery.
+  The outbox re-uploads artifacts by digest and re-posts the result, keeps the
+  entry on failure with attempt/last-error metadata, and removes it only after
+  both steps succeed. `workers join` flushes before claiming new work.
+- Published runtime bundles land in a managed `<root>/runtimes/<digest>.json`
+  catalog. `workers runtimes` and the Model Studio report/dashboard show the
+  catalog beside the workers that advertise each digest.
 - A closed-vocabulary classifier can improve held-out accuracy from 29.7% to
   40.5%, and an absolute `min_primary` floor correctly rejects it as not
   production-ready.
@@ -682,10 +733,12 @@ are complete; the remaining readiness step is an operator attestation.
 - It does not prove a production role should adopt the 1.5B variant. The live
   roles were explicitly non-production, generate/chat-only experiments; they
   were not qualified for tool calling, reranking, or `code.local`.
-- It does not prove partition-tolerant coordination or multi-job concurrency per
-  GPU worker. The transport exchanges plans, inputs, artifacts, pinned tool
-  executables, and now a digest-pinned runtime bundle by digest, but the
-  coordinator ledger is not a consensus system.
+- It does not prove consensus. The worker outbox makes a completed result
+  replayable after a coordinator outage, but the coordinator ledger remains a
+  single owner rather than a consensus system.
+- It does not prove that a declared worker slot is a memory guarantee. Slots are
+  a scheduling promise; each job's local capacity admission still decides
+  whether it can start, and a refused admission must be retried.
 - It does not prove a production commit-type classifier. The adapter improved to
   40.5% task accuracy and was rejected by the 0.70 production floor. The label
   is derived from an author's verb choice, which caps achievable accuracy.
@@ -694,11 +747,11 @@ are complete; the remaining readiness step is an operator attestation.
   explicit one-case budget, not a claim of zero movement.
 - It does not prove the Q4 artifact on a second runtime or after a second
   quantization step.
-- It does not prove image-LoRA readiness. The adapter is imported and verified
-  but remains `ready: false`; flipping it is a human-only attended step. The
-  `adapters attest-readiness`/`verify-readiness` tooling now checks an operator's
-  proof and seed flip, but no attended GPU proof for this adapter has been run.
-  The full image-tools suite also reports broad pre-existing governance debt.
+- It does not prove image-LoRA readiness. The adapter is imported, verified, and
+  backed by a real GPU execution proof, but it remains `ready: false`. The
+  operator must still review that proof, run `adapters attest-readiness`, and
+  flip the seed. That decision is human-only. The full image-tools suite also
+  reports broad pre-existing governance debt.
 
 ## Verification
 
@@ -724,7 +777,7 @@ The measured work is covered by the normal quality gates:
 - `go test ./packages/modelvariant/worker`: transport, capability scheduling,
   claim/lease, agent execution, blob round-trip, digest rejection, plan
   materialization, tool provisioning, runtime bundle digest/extraction/probe,
-  and result collection tests pass.
+  result collection, and durable outbox replay/retention tests pass.
 - `go test ./scenarios/image-tools/cli/...`: pass, including
   `cli/domains/adapters` and the new readiness proof/attestation/verification
   tests.
@@ -739,6 +792,13 @@ The measured work is covered by the normal quality gates:
   a runtime bundle, starts the coordinator, has a separate-root worker fetch and
   verify the archive, extracts and probes the interpreter, runs it under the
   receipt environment, and registers the runtime digest for scheduling.
+- `resources/model-forge/examples/image-lora.sh`: reproduces the image LoRA
+  arm (dataset synthesis, pinned dataset, GPU training, CLIP evaluation, gate,
+  promotion, and image-tools handoff) on a local GPU.
+- `resources/model-forge/examples/remote-outbox-demo.sh`: passes; a proxy
+  rejects the first result POST, the worker retains the completed result in its
+  outbox, `workers flush-outbox` re-uploads the artifact and posts the result
+  after the partition clears, and `workers collect` verifies the artifact digest.
 - The image-tools readiness commands were smoke-tested with a synthetic proof:
   `attest-readiness` wrote the attestation, `verify-readiness` passed against a
   flipped seed, failed against an unflipped seed, and `readiness-report` required

@@ -284,6 +284,30 @@
   min-width: var(--touch-target);
 }
 
+/* Icon-only and compact controls still need the mobile touch-target floor.
+   These selectors are stable test IDs, so the rule holds regardless of which
+   shared or scenario component renders the control. */
+[data-testid="health-refresh-button"],
+[data-testid="layout-shell-menu"],
+[data-testid="layout-shell-skip"],
+[data-testid="home-choose-button"],
+[data-testid="home-camera-button"],
+[data-testid="home-sample-button"],
+[data-testid="home-view-library"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+}
+
+/* Hidden file/camera triggers are activated by their visible buttons; keep
+   them out of the touch-target measurement instead of rendering a 1x1 clip. */
+[data-testid="home-file-input"],
+[data-testid="home-camera-input"] {
+  display: none;
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

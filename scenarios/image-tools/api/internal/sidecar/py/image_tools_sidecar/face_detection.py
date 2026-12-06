@@ -1,6 +1,7 @@
 """face_detection — run OpenCV YuNet and write anonymous face boxes as JSON."""
 
 from __future__ import annotations
+from typing import Any
 
 import argparse
 import json
@@ -33,7 +34,7 @@ def _detector_factory(cv2):
 
 def _face_row(row):
     vals = [float(v) for v in row]
-    face = {
+    face: dict[str, Any] = {
         "bbox": {
             "x": vals[0],
             "y": vals[1],

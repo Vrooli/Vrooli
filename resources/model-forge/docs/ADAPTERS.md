@@ -43,9 +43,11 @@ template. The matrix is a closed vocabulary, not a guess about a backend.
 ## Lifecycle
 
 Promotion registers an adapter automatically when the job's output kind is
-`adapter` and the recipe serves a text runtime. An `image-lora-sft` job is not
-registered here; it uses `variants adapter-manifest` and image-tools' own
-architecture/readiness gate.
+`adapter` and the recipe serves a text runtime. An `image-lora-sft` job
+(`image_lora_sft` kind, `diffusers-lora` engine) is not registered here. It is
+trained by the reference diffusion trainer, evaluated by the CLIP concept
+fidelity grader, and handed to image-tools with `variants adapter-manifest`.
+image-tools owns the architecture/readiness gate.
 
 ```bash
 resource-model-forge variants promote --job job-lora
@@ -142,3 +144,29 @@ projecting it as a model would create a route the backend cannot serve.
   do that after the adapter is materialized as a model.
 - Image adapters remain image-tools' domain and use `variants adapter-manifest`;
   image-tools imports that bundle with `adapters import-bundle` and writes its own receipt.
+
+## Image adapters you trained
+
+The image path is the same lifecycle with a different engine and grader:
+
+```bash
+# train and evaluate through the normal plan/job surface
+bash resources/model-forge/examples/image-lora.sh
+
+# promote and produce the image-tools handoff
+resource-model-forge variants adapter-manifest \
+  --role image.local.character --architecture sd15
+image-tools adapters import-bundle \
+  "$RESOURCE_DATA_ROOT/catalog/serving/image.local.character-image-tools/image-adapter-handoff.json" --wait
+```
+
+The handoff names exactly one diffusers weight file
+(`pytorch_lora_weights.safetensors`). A training job keeps the PEFT copy,
+checkpoints, and receipt, so `PlanImageAdapter` selects the diffusers weight by
+its canonical name rather than by directory order.
+
+Import is not readiness. The imported adapter is registered with
+`ready:false` and `enabled:false`. An attended GPU run must produce an
+`image-tools.adapter-execution-proof/v1` record; only an operator may then
+create the readiness attestation and flip `ready`. Model-forge produces the
+training and evaluation evidence, never the operator decision.

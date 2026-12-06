@@ -6004,7 +6004,7 @@
           "darwin/arm64",
           "windows/amd64"
         ],
-        "speed_note": "CPU. 768-dim; shares embedding space with nomic-embed-text -> text<->image search out of the box."
+        "speed_note": "CPU. 768-dimensional; shares the same space as nomic-embed-text, so text-to-image search works out of the box."
       },
       "io": {
         "notes": "Feeds semantic image search (e.g. into qdrant via search-hub)."
@@ -6078,11 +6078,11 @@
           "darwin/arm64",
           "windows/amd64"
         ],
-        "speed_note": "Default embedding model since 2026-11-23: 768-dim pooled vector; separated two real subjects with a 0.395 same-minus-cross cosine margin against 0.191 for nomic-embed-vision-v1.5. About 0.1 s warm on CPU. Mean/std and size come from the installed preprocessor_config.json."
+        "speed_note": "Default image encoder since 2026-11-23: 768-dimensional pooled output; separated two real subjects with a 0.395 same-minus-cross cosine margin against 0.191 for nomic-embed-vision-v1.5. About 0.1 s warm on CPU. Mean/std and size come from the installed preprocessor_config.json."
       },
       "io": {
         "native_resolution": "224x224",
-        "notes": "Image embedding only (pooler_output, 768 dimensions). The text tower is not installed, so there is no text-to-image search with this model."
+        "notes": "Image encoder only (pooler_output, 768 dimensions). The text tower is not installed, so there is no text-to-image search with this model."
       },
       "capability_labels": {
         "nsfw_capable": false,

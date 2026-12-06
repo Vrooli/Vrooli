@@ -24,7 +24,7 @@ import (
 
 func workersCommands(deps Deps) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "workers", Description: "Register execution hosts and dispatch jobs over the shared data root", Subcommands: []cliapp.Command{
-		{Name: "register", Description: "Register or refresh a worker", Usage: "resource-model-forge workers register --id ID [--hostname NAME] [--platform OS/ARCH] [--gpu-count N] [--runtime DIGEST] [--label LABEL ...] [--ttl 120s] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersRegister(deps, args) }},
+		{Name: "register", Description: "Register or refresh a worker", Usage: "resource-model-forge workers register --id ID [--hostname NAME] [--platform OS/ARCH] [--gpu-count N] [--runtime DIGEST] [--slots N] [--label LABEL ...] [--ttl 120s] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersRegister(deps, args) }},
 		{Name: "heartbeat", Description: "Refresh a worker lease", Usage: "resource-model-forge workers heartbeat --id ID [--ttl 120s] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersHeartbeat(deps, args) }},
 		{Name: "list", Description: "List workers and their liveness", Usage: "resource-model-forge workers list [--prune] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersList(deps, args) }},
 		{Name: "show", Description: "Show one worker", Usage: "resource-model-forge workers show --id ID [--root PATH] [--json]", Run: func(args []string) error { return runWorkersShow(deps, args) }},
@@ -34,12 +34,15 @@ func workersCommands(deps Deps) cliapp.SubcommandGroup {
 		{Name: "assignments", Description: "List job assignments", Usage: "resource-model-forge workers assignments [--root PATH] [--json]", Run: func(args []string) error { return runWorkersAssignments(deps, args) }},
 		{Name: "schedule", Description: "Schedule a job onto a capability-matching worker", Usage: "resource-model-forge workers schedule --job ID [--worker ID] [--require-label LABEL ...] [--min-gpu N] [--platform OS/ARCH] [--runtime DIGEST] [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersSchedule(deps, args) }},
 		{Name: "serve", Description: "Run the authenticated HTTP worker coordinator", Usage: "resource-model-forge workers serve --token TOKEN [--addr 127.0.0.1:18099] [--root PATH]", Run: func(args []string) error { return runWorkersServe(deps, args) }},
-		{Name: "join", Description: "Join a coordinator as a remote execution agent", Usage: "resource-model-forge workers join --coordinator URL --token TOKEN --id ID [--runtime-bundle FILE] [--runtime-root PATH] [--label LABEL ...] [--gpu-count N] [--once] [--remote] [--work-root PATH] [--admit] [--allow-reclaim] [--root PATH]", Run: func(args []string) error { return runWorkersJoin(deps, args) }},
+		{Name: "join", Description: "Join a coordinator as a remote execution agent", Usage: "resource-model-forge workers join --coordinator URL --token TOKEN --id ID [--runtime-bundle FILE] [--runtime-root PATH] [--slots N] [--label LABEL ...] [--gpu-count N] [--once] [--remote] [--work-root PATH] [--admit] [--allow-reclaim] [--root PATH]", Run: func(args []string) error { return runWorkersJoin(deps, args) }},
 		{Name: "collect", Description: "Collect a worker's uploaded artifacts and verify them locally", Usage: "resource-model-forge workers collect --job ID [--out DIR] [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersCollect(deps, args) }},
 		{Name: "result", Description: "Show a worker's reported result manifest", Usage: "resource-model-forge workers result --job ID [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersResult(deps, args) }},
 		{Name: "publish-tools", Description: "Publish a job's pinned executables into the coordinator blob store", Usage: "resource-model-forge workers publish-tools --job ID [--root PATH] [--json]", Run: func(args []string) error { return runWorkersPublishTools(deps, args) }},
 		{Name: "publish-runtime", Description: "Describe a Python/engine runtime and publish its relocatable archive by digest", Usage: "resource-model-forge workers publish-runtime [--python PATH] [--archive FILE] [--package NAME=VERSION ...] [--engine NAME=VERSION ...] [--env KEY=VALUE ...] [--out FILE] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersPublishRuntime(deps, args) }},
 		{Name: "verify-runtime", Description: "Fetch, verify, extract, and probe a runtime bundle on this host", Usage: "resource-model-forge workers verify-runtime --bundle FILE [--runtime-root PATH] [--coordinator URL --token TOKEN] [--root PATH] [--json]", Run: func(args []string) error { return runWorkersVerifyRuntime(deps, args) }},
+		{Name: "runtimes", Description: "List the managed runtime-bundle catalog", Usage: "resource-model-forge workers runtimes [--root PATH] [--json]", Run: func(args []string) error { return runWorkersRuntimes(deps, args) }},
+		{Name: "outbox", Description: "List results waiting for a coordinator", Usage: "resource-model-forge workers outbox [--root PATH] [--json]", Run: func(args []string) error { return runWorkersOutbox(deps, args) }},
+		{Name: "flush-outbox", Description: "Retry pending worker results against a coordinator", Usage: "resource-model-forge workers flush-outbox --coordinator URL --token TOKEN [--root PATH] [--json]", Run: func(args []string) error { return runWorkersFlushOutbox(deps, args) }},
 	}}
 }
 
@@ -51,6 +54,7 @@ func runWorkersRegister(deps Deps, args []string) error {
 	platform := fs.String("platform", runtime.GOOS+"/"+runtime.GOARCH, "Host platform as OS/ARCH")
 	gpuCount := fs.Int("gpu-count", 0, "GPU count")
 	runtimeDigest := fs.String("runtime", "", "Materialized runtime bundle digest")
+	slots := fs.Int("slots", 1, "Maximum concurrent assignments (default 1 for GPU safety)")
 	ttl := fs.Duration("ttl", worker.DefaultTTL, "Lease duration")
 	rootFlag := fs.String("root", "", "Data root override")
 	asJSON := fs.Bool("json", false, "Emit JSON")
@@ -85,7 +89,7 @@ func runWorkersRegister(deps Deps, args []string) error {
 	}
 	registered, err := worker.Register(root, worker.Worker{
 		ID: *id, Hostname: host, Platform: *platform, Labels: labels,
-		GPUCount: *gpuCount, Runtime: *runtimeDigest, TTLSeconds: int((*ttl) / time.Second),
+		GPUCount: *gpuCount, Runtime: *runtimeDigest, Slots: *slots, TTLSeconds: int((*ttl) / time.Second),
 	}, deps.Now())
 	if err != nil {
 		return err
@@ -93,7 +97,7 @@ func runWorkersRegister(deps Deps, args []string) error {
 	if *asJSON {
 		return writeJSON(deps.Stdout, registered)
 	}
-	_, err = fmt.Fprintf(deps.Stdout, "worker %s registered\nexpires: %s\nplatform: %s\ngpus: %d\nlabels: %s\n", registered.ID, registered.ExpiresAt.Format(time.RFC3339), registered.Platform, registered.GPUCount, strings.Join(registered.Labels, ", "))
+	_, err = fmt.Fprintf(deps.Stdout, "worker %s registered\nexpires: %s\nplatform: %s\ngpus: %d\nslots: %d\nruntime: %s\nlabels: %s\n", registered.ID, registered.ExpiresAt.Format(time.RFC3339), registered.Platform, registered.GPUCount, registered.SlotsOrDefault(), runtimeLabel(registered.Runtime), strings.Join(registered.Labels, ", "))
 	return err
 }
 
@@ -182,7 +186,7 @@ func runWorkersShow(deps Deps, args []string) error {
 	if *asJSON {
 		return writeJSON(deps.Stdout, item)
 	}
-	_, err = fmt.Fprintf(deps.Stdout, "worker %s\nhostname: %s\nplatform: %s\nstate: %s\ngpus: %d\nlabels: %s\nexpires: %s\n", item.ID, item.Hostname, item.Platform, item.State, item.GPUCount, strings.Join(item.Labels, ", "), item.ExpiresAt.Format(time.RFC3339))
+	_, err = fmt.Fprintf(deps.Stdout, "worker %s\nhostname: %s\nplatform: %s\nstate: %s\ngpus: %d\nslots: %d\nruntime: %s\nlabels: %s\nexpires: %s\n", item.ID, item.Hostname, item.Platform, item.State, item.GPUCount, item.SlotsOrDefault(), runtimeLabel(item.Runtime), strings.Join(item.Labels, ", "), item.ExpiresAt.Format(time.RFC3339))
 	return err
 }
 
@@ -413,6 +417,7 @@ func runWorkersJoin(deps Deps, args []string) error {
 	workRoot := fs.String("work-root", "", "Worker-local materialization root (default: <root>/work/remote)")
 	runtimeBundle := fs.String("runtime-bundle", "", "Runtime bundle JSON to materialize before claiming jobs")
 	runtimeRoot := fs.String("runtime-root", "", "Runtime materialization root (default: <root>/runtime)")
+	slots := fs.Int("slots", 1, "Maximum concurrent assignments (default 1 for GPU safety)")
 	admit := fs.Bool("admit", true, "Pass --admit to jobs run")
 	allowReclaim := fs.Bool("allow-reclaim", true, "Pass --allow-reclaim to jobs run")
 	rootFlag := fs.String("root", "", "Data root override")
@@ -458,6 +463,18 @@ func runWorkersJoin(deps Deps, args []string) error {
 			return err
 		}
 	}
+	// Deliver results from an earlier partition before claiming new work. A
+	// failure is a warning: the worker can still run jobs while the entry stays
+	// durable for the next attempt.
+	if report, flushErr := worker.FlushOutbox(context.Background(), client, root, client.BaseURL); flushErr != nil {
+		if _, logErr := fmt.Fprintf(deps.Stderr, "worker %s outbox: %v\n", *id, flushErr); logErr != nil {
+			return logErr
+		}
+	} else if report.Flushed > 0 {
+		if _, logErr := fmt.Fprintf(deps.Stderr, "worker %s delivered %d pending result(s)\n", *id, report.Flushed); logErr != nil {
+			return logErr
+		}
+	}
 	host := strings.TrimSpace(*hostname)
 	if host == "" {
 		host, _ = os.Hostname()
@@ -477,8 +494,8 @@ func runWorkersJoin(deps Deps, args []string) error {
 		return runLocalAssignment(ctx, deps, executable, root, assignment, *admit, *allowReclaim, *asJSON, runtimeEnv)
 	}
 	agent := &worker.Agent{
-		Worker: worker.Worker{ID: *id, Hostname: host, Platform: *platform, Labels: labels, GPUCount: *gpuCount, Runtime: runtimeDigest},
-		Client: client, TTL: *ttl, PollInterval: *poll, Executor: executor,
+		Worker: worker.Worker{ID: *id, Hostname: host, Platform: *platform, Labels: labels, GPUCount: *gpuCount, Runtime: runtimeDigest, Slots: *slots},
+		Client: client, TTL: *ttl, PollInterval: *poll, Concurrency: *slots, Executor: executor,
 		Logf: func(format string, values ...any) { _, _ = fmt.Fprintf(deps.Stderr, format+"\n", values...) },
 	}
 	if *once {
@@ -576,6 +593,7 @@ func runRemoteAssignment(ctx context.Context, deps Deps, client *worker.Client, 
 	upload := worker.ResultUpload{
 		WorkerID: workerID, State: "failed", LocalPlanSHA256: localPlan.PlanSHA256, ReportedAt: time.Now().UTC(),
 	}
+	var artifacts []worker.OutboxArtifact
 	if runErr != nil {
 		upload.Message = runErr.Error()
 	}
@@ -588,12 +606,22 @@ func runRemoteAssignment(ctx context.Context, deps Deps, client *worker.Client, 
 		}
 		if record.Result != nil && record.Result.Artifact != nil {
 			for _, file := range record.Result.Artifact.Files {
-				if err := uploadResultFile(ctx, client, &upload, file); err != nil {
+				info, statErr := os.Stat(file.Path)
+				if statErr != nil {
+					message := fmt.Sprintf("artifact %s is missing: %v", file.Path, statErr)
+					upload.Message = strings.TrimSpace(upload.Message + " " + message)
 					if runErr == nil {
-						runErr = err
+						runErr = errors.New(message)
 					}
-					upload.Message = strings.TrimSpace(upload.Message + " " + err.Error())
+					continue
 				}
+				bytes := file.Bytes
+				if bytes <= 0 {
+					bytes = info.Size()
+				}
+				artifacts = append(artifacts, worker.OutboxArtifact{
+					Name: filepath.Base(file.Path), Path: file.Path, SHA256: file.SHA256, Bytes: bytes,
+				})
 			}
 		}
 	}
@@ -603,35 +631,31 @@ func runRemoteAssignment(ctx context.Context, deps Deps, client *worker.Client, 
 		upload.RunReceipt = body
 		upload.RunReceiptSHA256 = sha256Hex(body)
 	}
-	if _, postErr := client.PostResult(ctx, assignment.JobID, upload); postErr != nil {
+	// Persist before attempting delivery. A coordinator outage after a completed
+	// run must not lose the result; the next join or flush retries it.
+	entry := worker.OutboxEntry{
+		JobID: assignment.JobID, Coordinator: client.BaseURL, WorkerID: workerID,
+		Upload: upload, Artifacts: artifacts,
+	}
+	if _, outboxErr := worker.SaveOutbox(root, entry); outboxErr != nil {
 		if runErr == nil {
-			runErr = fmt.Errorf("report result: %w", postErr)
+			return fmt.Errorf("persist result outbox: %w", outboxErr)
+		}
+		return fmt.Errorf("%v; persist result outbox: %w", runErr, outboxErr)
+	}
+	report, flushErr := worker.FlushOutbox(ctx, client, root, client.BaseURL)
+	if flushErr != nil {
+		if runErr == nil {
+			return flushErr
+		}
+		return fmt.Errorf("%v; %w", runErr, flushErr)
+	}
+	if report.Flushed > 0 {
+		if _, logErr := fmt.Fprintf(deps.Stderr, "worker %s delivered %d pending result(s)\n", workerID, report.Flushed); logErr != nil {
+			return logErr
 		}
 	}
 	return runErr
-}
-
-func uploadResultFile(ctx context.Context, client *worker.Client, upload *worker.ResultUpload, file modelvariant.FilePin) error {
-	handle, err := os.Open(file.Path)
-	if err != nil {
-		return fmt.Errorf("open artifact %s: %w", file.Path, err)
-	}
-	defer handle.Close()
-	info, err := handle.Stat()
-	if err != nil {
-		return err
-	}
-	bytes := file.Bytes
-	if bytes <= 0 {
-		bytes = info.Size()
-	}
-	if _, err := client.PutBlob(ctx, file.SHA256, bytes, handle); err != nil {
-		return fmt.Errorf("upload artifact %s: %w", file.Path, err)
-	}
-	upload.Artifacts = append(upload.Artifacts, worker.ArtifactUpload{
-		Path: filepath.Base(file.Path), SHA256: file.SHA256, Bytes: bytes,
-	})
-	return nil
 }
 
 func runCLICommand(ctx context.Context, deps Deps, executable string, extraEnv map[string]string, args ...string) error {

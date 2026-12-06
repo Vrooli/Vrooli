@@ -71,5 +71,20 @@ func New(d Deps, modules ...module.Module) *Server {
 // middleware. This is what main.go listens on and what
 // internal/testutil/httpx.NewLiveServer wraps for handler tests.
 func (s *Server) Handler() http.Handler {
-	return handlers.RecoveryHandler()(s.router)
+	return handlers.RecoveryHandler()(securityHeaders(s.router))
+}
+
+// securityHeaders stamps the baseline response headers on every API response.
+// HSTS is inert over loopback HTTP, but the header is correct behind a TLS
+// terminator; frame/sniff/XSS headers apply everywhere.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		header.Set("X-Frame-Options", "SAMEORIGIN")
+		header.Set("X-XSS-Protection", "1; mode=block")
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
 }

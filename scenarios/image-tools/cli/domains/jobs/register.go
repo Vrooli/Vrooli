@@ -10,6 +10,8 @@ package jobs
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -35,8 +37,8 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("jobs: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands,
-		cliapp.Command{
+	group = cmdmerge.Overlay(group, []cliapp.Command{
+		{
 			Name:        "download",
 			Description: "Download a job result by id through the blob endpoint",
 			Args: cliapp.ArgSchema{
@@ -57,6 +59,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 				},
 			},
 			RunCtx: h.watch,
-		})
+		},
+	})
 	return group, nil
 }

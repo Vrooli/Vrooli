@@ -12,6 +12,8 @@ package settings
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -30,7 +32,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("settings: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	group = cmdmerge.Overlay(group, []cliapp.Command{{
 		Name:        "clear-default",
 		Description: "Clear the operator pin for an operation (revert to the seed default)",
 		NeedsAPI:    true,
@@ -40,6 +42,6 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			},
 		},
 		RunCtx: h.clearDefault,
-	})
+	}})
 	return group, nil
 }

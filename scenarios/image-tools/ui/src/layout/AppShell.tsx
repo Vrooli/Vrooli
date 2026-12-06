@@ -57,7 +57,7 @@ export function AppShell() {
       })}
       utility={<ShellUtility />}
       renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={item.id === "brand" || NAV_ITEMS.find((entry) => entry.key === item.id)?.end} {...props}>{children}</NavLink>
+        <NavLink to={href} end={NAV_ITEMS.find((entry) => entry.key === item.id)?.end} {...props}>{children}</NavLink>
       )}
       onNavigate={(item) => navigate(item.href)}
       navigationLabel={t(strings.layout.sidebarLabel)}

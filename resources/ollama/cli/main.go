@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
@@ -191,6 +192,12 @@ func newApp() (*cliapp.ResourceApp, error) {
 	edge.Wake = runOllamaWake
 	edgeLog := func(format string, args ...any) { fmt.Fprintf(os.Stderr, format, args...) }
 	normalizer := runtimeprofile.NewEdgeNormalizer(edgeLog)
+	// The authorizer runs for every inference request. Keep one loopback client
+	// for the lifetime of the edge so its transport can reuse idle connections;
+	// constructing a client per request strands one idle socket per digest check.
+	var authorizationClientOnce sync.Once
+	var authorizationClient *ensure.Client
+	var authorizationClientErr error
 	if path, err := policy.DefaultPolicyPath(os.Getenv); err == nil {
 		normalizer.KeepAlive = policy.NewLive(path, edgeLog).KeepAliveSeconds
 	} else {
@@ -200,11 +207,13 @@ func newApp() (*cliapp.ResourceApp, error) {
 	normalizer.Authorize = func(ctx context.Context, model string) error {
 		return authorizeOllamaWithWake(ctx, model,
 			func(ctx context.Context, model string) (string, error) {
-				daemon, err := ensure.NewLoopbackClient()
-				if err != nil {
-					return "", fmt.Errorf("verify local Ollama endpoint for inference authorization: %w", err)
+				authorizationClientOnce.Do(func() {
+					authorizationClient, authorizationClientErr = ensure.NewLoopbackClient()
+				})
+				if authorizationClientErr != nil {
+					return "", fmt.Errorf("verify local Ollama endpoint for inference authorization: %w", authorizationClientErr)
 				}
-				return models.CurrentModelDigest(ctx, daemon, model)
+				return models.CurrentModelDigest(ctx, authorizationClient, model)
 			},
 			func(model string) (string, error) {
 				modelRoot, err := ensure.EffectiveModelRoot()

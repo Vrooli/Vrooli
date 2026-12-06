@@ -1,5 +1,6 @@
 """Pinned fixed-512 LaMa ONNX repair with source-size, outside-mask preservation."""
 from __future__ import annotations
+from typing import cast, Any
 
 import argparse
 import hashlib
@@ -48,9 +49,10 @@ def effective_removal_mask(mask: Image.Image, expansion_pixels=0, removal_region
         for region in removal_regions:
             if not isinstance(region, dict):
                 raise ValueError("each removal region must be a normalized box object")
-            x, y, w, h = (region.get(key) for key in ("x", "y", "width", "height"))
+            x, y, w, h = (cast(float, region.get(key)) for key in ("x", "y", "width", "height"))
             if any(not isinstance(v, (int, float)) or isinstance(v, bool) or not np.isfinite(v) for v in (x, y, w, h)):
                 raise ValueError("removal region coordinates must be finite numbers")
+            x, y, w, h = float(x), float(y), float(w), float(h)
             if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > 1 or y + h > 1:
                 raise ValueError("removal region must have positive area within 0..1")
             x0, y0 = int(np.floor(x * width)), int(np.floor(y * height))

@@ -1,8 +1,8 @@
 {
   "id": "image-lora-sft",
   "display_name": "Image LoRA supervised fine-tune",
-  "kind": "lora_sft",
-  "engine": "peft-sft",
+  "kind": "image_lora_sft",
+  "engine": "diffusers-lora",
   "description": "Train a low-rank adapter on a pinned, rights-reviewed image dataset while holding the diffusion base fixed. The adapter is exported as safetensors for the image-tools owner to import and gate.",
   "when_to_use": [
     "teach a diffusion model a recurring character, object, or visual style",
@@ -15,7 +15,9 @@
     "adapters that have not been proven ready on a specific base architecture"
   ],
   "inputs": {
-    "base_formats": ["safetensors"],
+    "base_formats": [
+      "safetensors"
+    ],
     "requires_dataset": true,
     "requires_adapter": false,
     "requires_teacher": false,
@@ -30,34 +32,50 @@
     "batch_size": 1,
     "gradient_accumulation": 4,
     "max_seq_len": 77,
-    "target_modules": ["to_q", "to_k", "to_v", "to_out.0"],
-    "seed": 42
+    "target_modules": [
+      "to_q",
+      "to_k",
+      "to_v",
+      "to_out.0"
+    ],
+    "seed": 42,
+    "resolution": 512,
+    "architecture": "sd15"
   },
   "outputs": {
     "kind": "adapter",
     "format": "safetensors",
-    "serving": ["image-tools"]
+    "serving": [
+      "image-tools"
+    ]
   },
   "requirements": {
-    "tools": ["peft-trainer"],
-    "min_vram_gb": 12,
-    "min_ram_gb": 24,
-    "min_disk_gb": 20,
-    "platforms": ["linux/amd64"],
+    "tools": [
+      "image-lora-trainer"
+    ],
+    "min_vram_gb": 8,
+    "min_ram_gb": 16,
+    "min_disk_gb": 6,
+    "platforms": [
+      "linux/amd64"
+    ],
     "notes": [
-      "The trainer executable is owner-pinned through MODEL_FORGE_PEFT_TRAINER and must accept the same adapter argv contract as the text recipes.",
-      "The base must be a pinned diffusers snapshot, not a prompt-only model tag.",
-      "image-tools owns adapter import, architecture compatibility, readiness, and composition; this recipe only produces the weights and lineage."
+      "The trainer executable is owner-pinned through MODEL_FORGE_IMAGE_LORA_TRAINER and must accept the image adapter argv contract.",
+      "The base must be a pinned diffusers snapshot (or a single-file checkpoint with a known architecture), not a prompt-only model tag.",
+      "image-tools owns adapter import, architecture compatibility, readiness, and composition; this recipe only produces the weights and lineage.",
+      "The reference SD1.5 run at rank 4, 512px, batch 1 allocated ~2.6 GiB VRAM; the 8 GiB floor leaves headroom for larger ranks or batches. Replace it with a measured peak when one exists."
     ]
   },
   "evaluation": {
     "required": true,
-    "suite_kinds": ["heldout", "visual"],
-    "primary_metric": "pass_rate",
+    "suite_kinds": [
+      "heldout",
+      "visual"
+    ],
+    "primary_metric": "concept_similarity",
     "min_delta": 0.02,
     "guardrails": {
-      "identity_drift": 0.05,
-      "refusal_rate": 0.02
+      "diversity": 0.2
     }
   },
   "rights": {

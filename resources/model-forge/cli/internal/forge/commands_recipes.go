@@ -177,6 +177,12 @@ func formatParameters(p modelvariant.RecipeParameters) string {
 	if len(p.TargetModules) > 0 {
 		add("target_modules", strings.Join(p.TargetModules, ","))
 	}
+	if p.Resolution != 0 {
+		add("resolution", p.Resolution)
+	}
+	if p.Architecture != "" {
+		add("architecture", p.Architecture)
+	}
 	if p.QuantizationBits != 0 {
 		add("quantization_bits", p.QuantizationBits)
 	}

@@ -11,6 +11,8 @@ package adapters
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -36,14 +38,14 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("adapters: load from manifest: %w", err)
 	}
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built := []cliapp.Command{{
 		Name:        "terms",
 		Description: "Print an adapter's full versioned model license terms",
 		NeedsAPI:    true,
 		Args:        cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "license", Required: true, Description: "License id, e.g. openrail-m"}}},
 		RunCtx:      h.terms,
-	})
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	}}
+	built = append(built, cliapp.Command{
 		Name:        "import-bundle",
 		Description: "Verify a Model Forge image-adapter handoff, import it, and write an owner receipt",
 		NeedsAPI:    true,
@@ -57,7 +59,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.importBundle,
 	})
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "attest-readiness",
 		Description: "Record an operator attestation for a verified attended adapter execution proof",
 		Args: cliapp.ArgSchema{
@@ -70,7 +72,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.attestReadiness,
 	})
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "verify-readiness",
 		Description: "Verify that a seed ready flip is backed by a valid operator attestation",
 		Args: cliapp.ArgSchema{
@@ -82,7 +84,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.verifyReadiness,
 	})
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "readiness-report",
 		Description: "Check that every ready adapter has a valid operator attestation",
 		Args: cliapp.ArgSchema{
@@ -93,5 +95,6 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.readinessReport,
 	})
+	group = cmdmerge.Overlay(group, built)
 	return group, nil
 }

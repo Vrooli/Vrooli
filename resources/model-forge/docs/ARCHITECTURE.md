@@ -254,20 +254,40 @@ store, and posts a result manifest. `workers collect` verifies and copies the ar
 coordinator root and marks the result collected. The source and local plan digests differ only because paths
 changed; `work/remote/<job>/materialization.json` records both.
 
+A completed remote run is written to a durable worker-side outbox before any
+delivery attempt. `worker.FlushOutbox` re-uploads each artifact by digest, posts
+the result manifest, and removes the entry only when both succeed. A coordinator
+outage therefore leaves a replayable entry with its attempt count and last
+error; `workers join` flushes pending entries before claiming new work, and
+`workers outbox` / `workers flush-outbox` inspect and retry them. Entries are
+scoped to the coordinator URL and never persist the bearer token.
+
 `workers join --runtime-bundle` closes the training-runtime gap for a worker
 with its own root. The coordinator publishes a `model-variant-runtime-bundle/v1`
 (`python` version, packages, engines, optional `.tar.gz` archive, environment)
 whose SHA-256 covers every field. The worker fetches the archive by digest,
 re-verifies it, extracts only a relocatable tree (absolute or escaping links are
-rejected), probes the interpreter version, writes a receipt with the resolved
-environment, and advertises `runtime:<digest>`. A plan's optional
+rejected), probes the interpreter version, verifies every declared package and
+engine version through installed distribution metadata, writes a receipt with
+the resolved environment, and advertises `runtime:<digest>`. Published bundles
+land in the managed `<root>/runtimes/<digest>.json` catalog; `workers runtimes`
+and the Model Studio report list them beside the workers that advertise them. Build the archive
+with a relocatable environment (for example `python -m venv --copies`); the
+worker refuses an archive whose links point outside its root. A plan's optional
 `worker_runtime_sha256` is used as the scheduler requirement by default, so a
 training job cannot land on a host that has not materialized its runtime.
 
-This is not a distributed consensus system. The transport removes the shared
+The agent runs up to its declared slots concurrently. A slot is a scheduling
+promise, not a memory guarantee: the job's local capacity admission still decides
+whether the work can actually start, and a refused admission must be retried
+rather than treated as a successful run.
+
+This is not a distributed consensus system. The durable outbox makes worker
+results replayable across a coordinator outage, but the coordinator ledger is
+still a single owner, not a consensus system. The transport removes the shared
 coordination directory, the shared artifact directory, the shared toolchain path,
-and (for a training job) the preinstalled Python/engine requirement. Partitioned
-coordinator behavior and multi-job concurrency per GPU worker remain owner work.
+and (for a training job) the preinstalled Python/engine requirement. Bounded
+multi-job concurrency is operator-declared per worker.
 
 Serving plans can also carry **companions** — owner files that must change with
 the policy. The Ollama acceleration claim step is the first companion: plan,
@@ -360,10 +380,16 @@ and traffic remain with the owning service.
 
 A recipe separates **what** from **how**:
 
-- `kind` is the technique (`quantize`, `lora_sft`, `qlora_sft`, `abliterate`,
-  `merge`, `export`, `distill`).
-- `engine` is the pinned tool family (`llama-quantize`, `peft-sft`, `heretic`,
-  `merge-export`).
+- `kind` is the technique (`quantize`, `lora_sft`, `qlora_sft`,
+  `image_lora_sft`, `abliterate`, `merge`, `export`, `distill`).
+- `engine` is the pinned tool family (`llama-quantize`, `peft-sft`,
+  `diffusers-lora`, `heretic`, `merge-export`).
+
+`image_lora_sft` is a separate kind rather than a text LoRA with different
+data. Its trainer reads images plus captions, targets UNet attention
+projections, writes both PEFT and diffusers-format weights, and is evaluated by
+a visual grader instead of a chat grader. The plan/ledger/gate/card machinery is
+unchanged; only the engine, dataset shape, and evaluation differ.
 
 This is why Heretic-style modification and LoRA training share one lifecycle:
 both are recipes; their datasets, parameters, engines, and outputs differ. The

@@ -10,6 +10,8 @@ package models
 import (
 	"fmt"
 
+	"image-tools/cli/internal/cmdmerge"
+
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -44,11 +46,12 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("models: load from manifest: %w", err)
 	}
+	var built []cliapp.Command
 	// `search` is a client-side convenience over ListModels. It reuses that RPC
 	// rather than introducing a new one, so it can't be a manifest connect-rpc
 	// binding (those are keyed by RPC method and `models list` already owns
 	// ListModels). It is appended directly, mirroring the ai submit commands.
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "search",
 		Description: "Find models by case-insensitive substring over id/name/operations",
 		NeedsAPI:    true,
@@ -59,13 +62,13 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.search,
 	})
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "inventory",
 		Description: "Reconcile installed model and adapter receipts with physical storage and recorded successful use",
 		NeedsAPI:    true,
 		RunCtx:      h.inventory,
 	})
-	group.Subcommands = append(group.Subcommands,
+	built = append(built,
 		cliapp.Command{
 			Name:        "strays",
 			Description: "Find model bytes outside image-tools' receipts (library default caches, untracked managed files); changes nothing",
@@ -95,7 +98,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	)
 	// `unkeep` is the explicit spelling of `keep --unkeep`; it reuses the
 	// SetModelKeep binding that `keep` owns in the manifest.
-	group.Subcommands = append(group.Subcommands, cliapp.Command{
+	built = append(built, cliapp.Command{
 		Name:        "unkeep",
 		Description: "Remove a model's keep pin so the adaptive offload policy may remove it when idle",
 		NeedsAPI:    true,
@@ -104,6 +107,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		RunCtx: h.unkeep,
 	})
+	group = cmdmerge.Overlay(group, built)
 	return group, nil
 }
 

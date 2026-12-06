@@ -94,7 +94,7 @@ def stabilize(pairs):
         upcoming = _prepare(*pair)
         forward, backward = _motion(current, upcoming)
         neighbors = [(upcoming, (forward, backward))]
-        if previous is not None:
+        if previous is not None and incoming is not None:
             neighbors.insert(0, (previous, incoming))
         yield _blend(current, neighbors)
         previous, current = current, upcoming

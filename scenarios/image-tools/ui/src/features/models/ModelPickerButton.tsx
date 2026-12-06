@@ -62,9 +62,13 @@ export function ModelPickerButton({ operation, operationLabel, value, onChange, 
   // ExplainResolution reports the backend that will actually execute it. A
   // CPU-only backend can be selected even when the model would fit the GPU.
   const effectiveTier = resolved?.tier;
+  // A forced-CPU request is already a decision: show it as soon as a model is
+  // chosen instead of waiting for the async resolution query. Waiting made the
+  // hint flicker (and a headless assertion could observe the empty state), and
+  // "requested" is the honest label even before the backend confirms the tier.
   const fitKey = !model
     ? ""
-    : forceCpu && effectiveTier === "local-cpu"
+    : forceCpu
       ? strings.models.picker.fit.cpuRequested
       : effectiveTier === "local-gpu"
       ? strings.models.picker.fit.gpu
@@ -73,7 +77,7 @@ export function ModelPickerButton({ operation, operationLabel, value, onChange, 
           ? strings.models.picker.fit.cpuBackend
           : strings.models.picker.fit.cpu
         : "";
-  const FitIcon = effectiveTier === "local-gpu" ? Sparkles : Cpu;
+  const FitIcon = !forceCpu && effectiveTier === "local-gpu" ? Sparkles : Cpu;
 
   return (
     <div className="flex flex-col gap-1">

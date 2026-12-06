@@ -3,6 +3,7 @@ package models
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -19,10 +20,10 @@ func (h *handlers) storage(ctx cliapp.RunContext) error {
 	limit := int32(0)
 	if raw := strings.TrimSpace(ctx.Flag("receipts")); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil || n < 0 {
-			return fmt.Errorf("--receipts must be a non-negative integer")
+		if err != nil || n < 0 || n > math.MaxInt32 {
+			return fmt.Errorf("--receipts must be a non-negative 32-bit integer")
 		}
-		limit = int32(n)
+		limit = int32(n) // #nosec G109 -- n is bounded to MaxInt32 above.
 	}
 	resp, err := h.client.GetModelStorage(context.Background(), connect.NewRequest(&modelsv1.GetModelStorageRequest{ReceiptLimit: limit}))
 	if err != nil {

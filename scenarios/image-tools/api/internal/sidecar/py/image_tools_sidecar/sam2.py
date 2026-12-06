@@ -6,6 +6,7 @@ the SAM 1 ONNX decoder contract from ``segment``.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import argparse
 from functools import lru_cache
@@ -17,9 +18,13 @@ import sys
 import time
 
 try:
-    import resource
+    import resource as _resource_module
 except ImportError:  # Windows does not expose getrusage.
-    resource = None
+    _resource_module = None  # type: ignore[assignment]  # Windows has no resource module
+
+# Keep the established module attribute name: tests and diagnostic callers patch
+# sam2.resource to simulate platform availability.
+resource: Any = _resource_module
 
 from PIL import Image
 

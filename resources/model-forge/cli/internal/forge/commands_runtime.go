@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/vrooli/vrooli/packages/modelvariant"
 	"github.com/vrooli/vrooli/packages/modelvariant/worker"
@@ -113,14 +114,70 @@ func runWorkersPublishRuntime(deps Deps, args []string) error {
 	if err != nil {
 		return err
 	}
+	catalogPath := ""
+	if strings.TrimSpace(*rootFlag) != "" {
+		root, err := resolveRoot(deps, *rootFlag)
+		if err != nil {
+			return err
+		}
+		catalogPath, err = worker.SaveRuntimeBundle(root, bundle)
+		if err != nil {
+			return err
+		}
+	}
 	if err := writeJSONFile(*out, bundle); err != nil {
 		return err
 	}
 	if *asJSON {
 		return writeJSON(deps.Stdout, bundle)
 	}
-	_, err = fmt.Fprintf(deps.Stdout, "runtime bundle %s\npython: %s\narchive: %s\nwrote: %s\n", bundle.SHA256, bundle.Python.Version, archiveLabel(bundle.Archive), *out)
+	_, err = fmt.Fprintf(deps.Stdout, "runtime bundle %s\npython: %s\narchive: %s\ncatalog: %s\nwrote: %s\n", bundle.SHA256, bundle.Python.Version, archiveLabel(bundle.Archive), emptyDash(catalogPath), *out)
 	return err
+}
+
+func runWorkersRuntimes(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers runtimes", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("workers runtimes accepts no positional arguments")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	bundles, err := worker.ListRuntimeBundles(root)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, map[string]any{"runtimes": bundles, "catalog": worker.RuntimeCatalogDir(root)})
+	}
+	if len(bundles) == 0 {
+		_, err = fmt.Fprintf(deps.Stdout, "no runtime bundles in %s\n", worker.RuntimeCatalogDir(root))
+		return err
+	}
+	if _, err := fmt.Fprintf(deps.Stdout, "%-14s %-10s %-16s %-26s %-26s %s\n", "DIGEST", "PYTHON", "PLATFORM", "PACKAGES", "ENGINES", "CREATED"); err != nil {
+		return err
+	}
+	for _, bundle := range bundles {
+		packages := make([]string, 0, len(bundle.Packages))
+		for _, pkg := range bundle.Packages {
+			packages = append(packages, pkg.Name+"="+pkg.Version)
+		}
+		engines := make([]string, 0, len(bundle.Engines))
+		for _, engine := range bundle.Engines {
+			engines = append(engines, engine.Name+"="+engine.Version)
+		}
+		if _, err := fmt.Fprintf(deps.Stdout, "%-14s %-10s %-16s %-26s %-26s %s\n", shortDigest(bundle.SHA256), bundle.Python.Version, bundle.Platform, strings.Join(packages, ","), strings.Join(engines, ","), bundle.CreatedAt.Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func runWorkersVerifyRuntime(deps Deps, args []string) error {
@@ -273,4 +330,91 @@ func mergeCommandEnv(environ []string, overrides map[string]string) []string {
 		}
 	}
 	return out
+}
+
+func runtimeLabel(digest string) string {
+	if strings.TrimSpace(digest) == "" {
+		return "(none)"
+	}
+	return shortDigest(digest)
+}
+
+func runWorkersOutbox(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers outbox", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("workers outbox accepts no positional arguments")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	entries, err := worker.ListOutbox(root)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(deps.Stdout, map[string]any{"outbox": entries, "dir": worker.OutboxDir(root)})
+	}
+	if len(entries) == 0 {
+		_, err = fmt.Fprintf(deps.Stdout, "no pending results in %s\n", worker.OutboxDir(root))
+		return err
+	}
+	if _, err := fmt.Fprintf(deps.Stdout, "%-28s %-10s %-9s %-8s %-20s %s\n", "JOB", "STATE", "ARTIFACTS", "ATTEMPTS", "LAST ATTEMPT", "LAST ERROR"); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		lastAttempt := "never"
+		if entry.LastAttemptAt != nil {
+			lastAttempt = entry.LastAttemptAt.Format(time.RFC3339)
+		}
+		if _, err := fmt.Fprintf(deps.Stdout, "%-28s %-10s %-9d %-8d %-20s %s\n", entry.JobID, entry.Upload.State, len(entry.Artifacts), entry.Attempts, lastAttempt, entry.LastError); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func runWorkersFlushOutbox(deps Deps, args []string) error {
+	fs := flag.NewFlagSet("workers flush-outbox", flag.ContinueOnError)
+	fs.SetOutput(deps.Stderr)
+	coordinator := fs.String("coordinator", "", "Coordinator URL")
+	token := fs.String("token", "", "Coordinator bearer token")
+	rootFlag := fs.String("root", "", "Data root override")
+	asJSON := fs.Bool("json", false, "Emit JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(*coordinator) == "" || strings.TrimSpace(*token) == "" {
+		return errors.New("--coordinator and --token are required and positional arguments are not accepted")
+	}
+	root, err := resolveRoot(deps, *rootFlag)
+	if err != nil {
+		return err
+	}
+	client, err := worker.NewClient(*coordinator, *token)
+	if err != nil {
+		return err
+	}
+	report, flushErr := worker.FlushOutbox(context.Background(), client, root, client.BaseURL)
+	if *asJSON {
+		if err := writeJSON(deps.Stdout, report); err != nil {
+			return err
+		}
+		return flushErr
+	}
+	if _, err := fmt.Fprintf(deps.Stdout, "flushed: %d\nskipped: %d\npending: %d\n", report.Flushed, report.Skipped, report.Pending); err != nil {
+		return err
+	}
+	for _, message := range report.Errors {
+		if _, err := fmt.Fprintf(deps.Stderr, "pending: %s\n", message); err != nil {
+			return err
+		}
+	}
+	return flushErr
 }

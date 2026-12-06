@@ -9,6 +9,7 @@ resident across requests for the same model.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import contextlib
 import importlib
@@ -68,7 +69,7 @@ def main() -> None:
                 active_model = model
             with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):
                 result = _run(argv)
-            response = {"ok": True}
+            response: dict[str, Any] = {"ok": True}
             if isinstance(result, dict):
                 response["meta"] = {str(key): str(value) for key, value in result.items() if value is not None}
         except SystemExit as exc:

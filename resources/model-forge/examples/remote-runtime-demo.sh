@@ -31,6 +31,7 @@ cat > "$tree/bin/python3" <<'SH'
 #!/bin/sh
 if [ "$1" = "-c" ]; then
   case "$2" in
+    *importlib.metadata*) echo '{"torch":"2.4.1","peft":"0.12.0"}' ;;
     *sys.version*) echo 3.11.8 ;;
     *) echo "runtime ok" ;;
   esac
@@ -61,6 +62,13 @@ PY
 )"
 test -n "$digest" || { echo "FAILED: runtime bundle has no digest" >&2; exit 1; }
 echo "runtime digest: $digest"
+"$bin" workers runtimes --root "$coord" --json > "$work/runtimes.json"
+python3 - "$work/runtimes.json" "$digest" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+assert any(item["sha256"] == sys.argv[2] for item in doc["runtimes"]), doc
+print("managed catalog entries:", len(doc["runtimes"]))
+PY
 
 token="runtime-demo-token-1234"
 port=18124

@@ -366,7 +366,7 @@ class _Models:
         self.root = models_root
         self._classifiers: Dict[str, Any] = {}
         self._detector = None
-        self._age = None
+        self._age: Optional[tuple[Any, List[str]]] = None
 
     def path(self, model_id: str, *parts: str) -> str:
         return os.path.join(self.root, "models", model_id, *parts)

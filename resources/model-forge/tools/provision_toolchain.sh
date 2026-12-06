@@ -27,7 +27,7 @@ if [ ! -x "$toolchain_dir/bin/python" ]; then
 fi
 
 "$toolchain_dir/bin/python" -m pip install --quiet --disable-pip-version-check -r "$here/toolchain.lock"
-"$toolchain_dir/bin/python" -c "import torch,transformers,peft,bitsandbytes,datasets;print('torch',torch.__version__,'cuda',torch.cuda.is_available(),'transformers',transformers.__version__,'peft',peft.__version__,'bitsandbytes',bitsandbytes.__version__,'datasets',datasets.__version__)"
+"$toolchain_dir/bin/python" -c "import torch,transformers,peft,bitsandbytes,datasets,diffusers;print('torch',torch.__version__,'cuda',torch.cuda.is_available(),'transformers',transformers.__version__,'peft',peft.__version__,'bitsandbytes',bitsandbytes.__version__,'datasets',datasets.__version__,'diffusers',diffusers.__version__)"
 
 wrap() {
   local name="$1" script="$2" expected
@@ -60,6 +60,7 @@ sha256_file() {
 }
 
 wrap peft-trainer peft_train.py
+wrap image-lora-trainer image_lora_train.py
 wrap heretic abliterate.py
 wrap merge-tool merge_adapter.py
 wrap eval-chat eval_chat_server.py
@@ -72,6 +73,7 @@ cat <<EOF
 model-forge toolchain ready: $toolchain_dir
 
 export MODEL_FORGE_PEFT_TRAINER="$toolchain_dir/bin/peft-trainer"
+export MODEL_FORGE_IMAGE_LORA_TRAINER="$toolchain_dir/bin/image-lora-trainer"
 export MODEL_FORGE_HERETIC="$toolchain_dir/bin/heretic"
 export MODEL_FORGE_MERGE_TOOL="$toolchain_dir/bin/merge-tool"
 export MODEL_FORGE_EVAL_CHAT="$toolchain_dir/bin/eval-chat"

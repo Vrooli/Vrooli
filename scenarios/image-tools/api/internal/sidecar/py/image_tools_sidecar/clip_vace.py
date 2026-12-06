@@ -1,6 +1,7 @@
 """Reference-guided, temporally conditioned video appearance edits."""
 
 from __future__ import annotations
+from typing import Any
 
 import html
 from pathlib import Path
@@ -23,7 +24,7 @@ def edit_clip(np, Image, ndimage, torch, parse, frames, reference, parts, face_i
     size = scaled_size(original_size)
     scaled = [frame.resize(size, Image.Resampling.LANCZOS) for frame in frames]
     masks = []
-    previous = {}
+    previous: dict[int, Any] = {}
     for number, image in enumerate(frames, 1):
         labels = parse(image, size)
         try:

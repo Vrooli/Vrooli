@@ -427,7 +427,22 @@
       ],
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "The UI opens versioned license text as immutable text/plain through a direct browser link; no generated Connect procedure currently preserves this response contract."
+        "note": "The UI opens versioned license text as immutable text/plain through a direct browser link; no generated Connect procedure currently preserves this response contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "text",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -495,7 +510,22 @@
       ],
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Browser admission recovery reads operation status without resubmitting inference; response is the existing native durable job readback."
+        "note": "Browser admission recovery reads operation status without resubmitting inference; response is the existing native durable job readback.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -683,7 +713,22 @@
       "category": "cleanup",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Controller-owned cleanup probe; binary deletion remains behind the owner contract."
+        "note": "Controller-owned cleanup probe; binary deletion remains behind the owner contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -695,7 +740,22 @@
       "category": "cleanup",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Controller-owned cleanup preview."
+        "note": "Controller-owned cleanup preview.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -707,7 +767,22 @@
       "category": "cleanup",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Controller-owned cleanup apply with idempotency and shared recovery locking."
+        "note": "Controller-owned cleanup apply with idempotency and shared recovery locking.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -802,7 +877,22 @@
       },
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Owner-internal telemetry endpoint for system-monitor. It observes durable job wait edges; it cannot cancel jobs or alter admission."
+        "note": "Owner-internal telemetry endpoint for system-monitor. It observes durable job wait edges; it cannot cancel jobs or alter admission.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -2553,6 +2643,34 @@
       }
     },
     {
+      "id": "ops_video_deblur",
+      "path": "/api/v1/video/deblur",
+      "method": "POST",
+      "summary": "Restore video frames with a configured local model",
+      "description": "Accepts params with fps and a video file, and returns a durable job ID. Requires an operator-configured deblur model profile and an Idempotency-Key. Frame-based results may flicker.",
+      "category": "ops",
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "The file part streams binary video. The bounded params part is a JSON object.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "transport": "json",
+            "conformance": "protojson"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
       "id": "ops_video_segment",
       "path": "/api/v1/video/segment",
       "method": "POST",
@@ -3096,7 +3214,22 @@
       ],
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "The review UI must load the retained image directly after an explicit reveal; a Connect unary RPC would base64-encode the bytes and cannot stream them."
+        "note": "The review UI must load the retained image directly after an explicit reveal; a Connect unary RPC would base64-encode the bytes and cannot stream them.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {

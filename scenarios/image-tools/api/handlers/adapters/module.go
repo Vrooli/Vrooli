@@ -304,6 +304,18 @@ var Endpoints = []module.EndpointDescriptor{
 		RESTException: &module.RESTException{
 			Reason: module.RESTReasonBrowserSurface,
 			Note:   "The UI opens versioned license text as immutable text/plain through a direct browser link; no generated Connect procedure currently preserves this response contract.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request: module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{
+					Transport:   "text",
+					Conformance: "external_shape",
+				},
+				Error: module.RESTPayload{
+					ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+					Transport:     "json",
+					Conformance:   "protojson",
+				},
+			},
 		},
 	},
 }

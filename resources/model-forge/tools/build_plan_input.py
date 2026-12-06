@@ -93,11 +93,16 @@ def rights(path: Path) -> dict:
 
 
 def collect_base_files(base_dir: Path) -> list[Path]:
+    # A diffusers snapshot nests weights under unet/, vae/, text_encoder/, and
+    # scheduler/ config. Pin every regular file in the snapshot so a component
+    # cannot drift between plan creation and execution.
     seen: dict[Path, None] = {}
-    for pattern in BASE_PATTERNS:
-        for path in base_dir.glob(pattern):
-            if path.is_file() and not path.is_symlink():
-                seen[path.resolve()] = None
+    for path in base_dir.rglob("*"):
+        if path.is_file() and not path.is_symlink():
+            relative = path.relative_to(base_dir)
+            if any(part.startswith(".") for part in relative.parts):
+                continue
+            seen[path.resolve()] = None
     files = sorted(seen)
     if not any(path.suffix == ".safetensors" for path in files):
         raise SystemExit(f"base dir {base_dir} has no .safetensors weights")

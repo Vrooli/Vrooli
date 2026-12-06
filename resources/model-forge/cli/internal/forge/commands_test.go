@@ -207,7 +207,13 @@ printf '{}' > "$out/adapter_config.json"
 		t.Fatalf("artifact files = %d, want 2", len(got.Result.Artifact.Files))
 	}
 	evalPath := filepath.Join(dir, "evaluation.json")
-	writeTestJSON(t, evalPath, testEvaluation(planPath))
+	evaluation := testEvaluation(planPath)
+	for _, file := range got.Result.Artifact.Files {
+		if filepath.Base(file.Path) == "adapter_model.safetensors" {
+			evaluation.CandidateDigest = file.SHA256
+		}
+	}
+	writeTestJSON(t, evalPath, evaluation)
 	if err := runJobsEvaluate(deps, []string{"--id", testPlanJobID, "--result", evalPath, "--promote"}); err != nil {
 		t.Fatalf("jobs evaluate after run: %v", err)
 	}
@@ -907,13 +913,13 @@ func TestImageLoRARecipePlansAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Recipe.ID != "image-lora-sft" || plan.Recipe.Kind != modelvariant.KindLoRASFT {
+	if plan.Recipe.ID != "image-lora-sft" || plan.Recipe.Kind != modelvariant.KindImageLoRASFT {
 		t.Fatalf("recipe = %+v", plan.Recipe)
 	}
 	if plan.Output.Kind != "adapter" || plan.Output.Format != "safetensors" {
 		t.Fatalf("output = %+v", plan.Output)
 	}
-	if len(plan.Steps) != 1 || plan.Steps[0].Tool != "peft-trainer" || plan.Steps[0].OutputKind != "adapter" {
+	if len(plan.Steps) != 1 || plan.Steps[0].Tool != "image-lora-trainer" || plan.Steps[0].Engine != "diffusers-lora" || plan.Steps[0].OutputKind != "adapter" {
 		t.Fatalf("steps = %+v", plan.Steps)
 	}
 	if len(plan.RuntimeTargets) != 1 || plan.RuntimeTargets[0].Name != "image-tools" {

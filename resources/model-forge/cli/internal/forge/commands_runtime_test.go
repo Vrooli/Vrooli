@@ -49,7 +49,7 @@ func TestPublishAndVerifyRuntimeBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := filepath.Join(tree, "bin", "python3")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then echo 3.11.8; else echo Python 3.11.8; fi\n"), 0o755); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nif [ \"$1\" = \"-c\" ]; then\n  case \"$2\" in\n    *importlib.metadata*) echo '{\"torch\":\"2.4.1\",\"peft\":\"0.12.0\"}' ;;\n    *) echo 3.11.8 ;;\n  esac\n  exit 0\nfi\necho Python 3.11.8\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	archive := filepath.Join(dir, "runtime.tar.gz")

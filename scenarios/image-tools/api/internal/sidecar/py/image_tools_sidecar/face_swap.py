@@ -24,6 +24,7 @@ with no detectable face fails loud (exit 9) instead of returning the input.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import argparse
 import sys
@@ -199,7 +200,7 @@ def _measure_clip_face(np, Image, graphs, image, face, template):
     return (raw, _unit_embedding(np, raw)), tracking, position
 
 
-_EMAP_CACHE = {}
+_EMAP_CACHE: dict[Any, Any] = {}
 
 
 def _emap(path):

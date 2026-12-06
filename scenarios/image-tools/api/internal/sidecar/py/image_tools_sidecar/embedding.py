@@ -2,7 +2,8 @@
 
 The sidecar writes JSON shaped for search/indexing:
 
-  {"embedding": [0.1, ...], "dimensions": 768, "norm": 12.3}
+  {"embedding": [0.1, ...],
+   "dimensions": 768, "norm": 12.3}
 
 It uses the same lightweight runtime as the other ONNX sidecars. Preprocessing is
 data-driven: when the model directory carries a Hugging Face ``preprocessor_config.json``
@@ -36,7 +37,8 @@ def _load_preprocessing(onnx_path: str, size_hw):
     size = config.get("size") or {}
     if isinstance(size, dict) and size.get("height") and size.get("width"):
         size_hw = (int(size["height"]), int(size["width"]))
-    resample = PIL_RESAMPLE.get(config.get("resample"), "BICUBIC")
+    raw_resample = config.get("resample")
+    resample = PIL_RESAMPLE.get(raw_resample, "BICUBIC") if isinstance(raw_resample, int) else "BICUBIC"
     return (
         config.get("image_mean") or IMAGENET["image_mean"],
         config.get("image_std") or IMAGENET["image_std"],

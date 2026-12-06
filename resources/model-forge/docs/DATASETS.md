@@ -224,6 +224,7 @@ redacts contaminated rows next.
       "group_fields": ["repo", "task_family"]
     }
   ],
+  "pin_fields": ["image"],
   "split": {
     "strategy": "group_hash",
     "ratios": {"train": 0.8, "dev": 0.1, "heldout": 0.1},
@@ -255,6 +256,19 @@ Vendor/cache directories such as `.git`, `node_modules`, `__pycache__`, and
 
 `row_hash` hashes each row ID. It is useful for synthetic or already-independent
 rows, but it does not prevent group leakage.
+
+For a pre-partitioned dataset, set `split.field` to a row field that already
+contains `train`, `dev`, or `heldout`. The builder then honors that column and
+skips hash assignment, so the caller cannot accidentally re-shuffle a curated
+media split. Every row must carry a valid field value and that split must have a
+positive ratio.
+
+`pin_fields` names row fields whose string values are local files that must be
+pinned into the split. This is how image and audio datasets bind the media they
+reference: the split contains the JSONL manifest and every referenced file with
+its own SHA-256 and byte length. Pinned media also participates in duplicate
+detection, so two rows with the same caption but different images are distinct
+samples while two rows pointing at the same image are duplicates.
 
 Ratios must sum to 1. `train` and `heldout` must be positive. If a tiny dataset
 leaves a requested split empty, the builder deterministically moves one group

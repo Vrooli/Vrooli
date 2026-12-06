@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"encoding/json"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -67,23 +68,26 @@ func payloadToRequest(raw []byte) *jobsv1.JobRequest {
 		return nil
 	}
 	req := &jobsv1.JobRequest{
-		Operation:  p.Operation,
-		ModelId:    p.ModelID,
-		Backend:    p.Backend,
-		Tier:       p.Tier,
-		Variations: int32(p.Variations),
-		Role:       p.Params["openrouter_role"],
-		Prompt:     p.Params["prompt"],
+		Operation: p.Operation,
+		ModelId:   p.ModelID,
+		Backend:   p.Backend,
+		Tier:      p.Tier,
+
+		Role:   p.Params["openrouter_role"],
+		Prompt: p.Params["prompt"],
 	}
 	req.NegativePrompt = p.Params["negative_prompt"]
+	if p.Variations >= 0 && p.Variations <= math.MaxInt32 {
+		req.Variations = int32(p.Variations)
+	}
 	if v, err := strconv.ParseInt(p.Params["seed"], 10, 64); err == nil {
 		req.Seed = v
 	}
-	if v, err := strconv.Atoi(p.Params["width"]); err == nil {
-		req.Width = int32(v)
+	if v, err := strconv.Atoi(p.Params["width"]); err == nil && v >= 0 && v <= math.MaxInt32 {
+		req.Width = int32(v) // #nosec G109 -- bounds checked above.
 	}
-	if v, err := strconv.Atoi(p.Params["height"]); err == nil {
-		req.Height = int32(v)
+	if v, err := strconv.Atoi(p.Params["height"]); err == nil && v >= 0 && v <= math.MaxInt32 {
+		req.Height = int32(v) // #nosec G109 -- bounds checked above.
 	}
 	for _, a := range p.Adapters {
 		if a.ID != "" {

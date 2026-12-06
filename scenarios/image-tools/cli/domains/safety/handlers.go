@@ -8,6 +8,7 @@ package safety
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -151,13 +152,14 @@ func (h *handlers) feedbackList(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
+	// #nosec G109 -- parseLimit clamps to its caller's bounded maximum.
 	request.Limit = int32(limit)
 	if raw := strings.TrimSpace(ctx.Flag("offset")); raw != "" {
 		offset, err := strconv.Atoi(raw)
-		if err != nil || offset < 0 {
-			return fmt.Errorf("invalid --offset %q: expected a non-negative integer", raw)
+		if err != nil || offset < 0 || offset > math.MaxInt32 {
+			return fmt.Errorf("invalid --offset %q: expected a non-negative 32-bit integer", raw)
 		}
-		request.Offset = int32(offset)
+		request.Offset = int32(offset) // #nosec G109 -- bounds checked above.
 	}
 	resp, err := client.ListSafetyFeedback(context.Background(), connect.NewRequest(request))
 	if err != nil {
@@ -222,13 +224,14 @@ func (h *handlers) quarantine(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
+	// #nosec G109 -- parseLimit clamps to its caller's bounded maximum.
 	request := &safetyv1.ListQuarantinedOutputsRequest{Limit: int32(limit)}
 	if raw := strings.TrimSpace(ctx.Flag("offset")); raw != "" {
 		offset, err := strconv.Atoi(raw)
-		if err != nil || offset < 0 {
-			return fmt.Errorf("invalid --offset %q: expected a non-negative integer", raw)
+		if err != nil || offset < 0 || offset > math.MaxInt32 {
+			return fmt.Errorf("invalid --offset %q: expected a non-negative 32-bit integer", raw)
 		}
-		request.Offset = int32(offset)
+		request.Offset = int32(offset) // #nosec G109 -- bounds checked above.
 	}
 	call := connect.NewRequest(request)
 	if token := strings.TrimSpace(os.Getenv("IMAGE_TOOLS_SAFETY_QUARANTINE_TOKEN")); token != "" {

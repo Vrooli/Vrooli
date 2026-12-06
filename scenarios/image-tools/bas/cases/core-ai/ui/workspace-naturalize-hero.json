@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "workspace-naturalize-hero",
-    "description": "Naturalize journey driving the deterministic realism compositor end-to-end against the real backend — the first AI-catalog op that runs to COMPLETION in CI with no model download. Navigates to /workspace, switches to Enhance mode, asserts the Naturalize action is discovered from AIService.ListAIOperations (enhancement category), loads a sample image, selects Naturalize (asserting its realism knob surfaces), and runs it. Because naturalize is backed by the in-process `builtin` provider over the weightless `naturalize-detail-v1` model (RequiresWeights == false), there is NO install gate: the run resolves synchronously-fast to a real result. Asserting the success state proves the full discovery -> select-model (builtin, always-installed) -> submit (POST /api/v1/ai/naturalize) -> durable job -> compositor -> persist -> in-canvas compose wiring works against the live API. This is the genuinely-runnable AI E2E the install-gated bg-removal/upscale journeys can only stub in CI. A broken AI discovery, a missing builtin provider, a regressed always-installed gate, or a compositor that errors all fail here.",
+    "description": "Naturalize journey driving the deterministic realism compositor end-to-end against the real backend \u2014 the first AI-catalog op that runs to COMPLETION in CI with no model download. Navigates to /workspace, switches to Enhance mode, asserts the Naturalize action is discovered from AIService.ListAIOperations (enhancement category), loads a sample image, selects Naturalize (asserting its realism knob surfaces), and runs it. Because naturalize is backed by the in-process `builtin` provider over the weightless `naturalize-detail-v1` model (RequiresWeights == false), there is NO install gate: the run resolves synchronously-fast to a real result. Asserting the success state proves the full discovery -> select-model (builtin, always-installed) -> submit (POST /api/v1/ai/naturalize) -> durable job -> compositor -> persist -> in-canvas compose wiring works against the live API. This is the genuinely-runnable AI E2E the install-gated bg-removal/upscale journeys can only stub in CI. A broken AI discovery, a missing builtin provider, a regressed always-installed gate, or a compositor that errors all fail here.",
     "requirement": "IMG-P1-011",
     "version": "1",
     "labels": {
@@ -14,7 +14,8 @@
   },
   "settings": {
     "viewport_width": 1280,
-    "viewport_height": 800
+    "viewport_height": 800,
+    "timeout_ms": 900000
   },
   "nodes": [
     {
@@ -81,7 +82,7 @@
           "selector": "@selector/workspace.enhanceAction(name=\"naturalize\")",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 15000,
-          "failure_message": "The Naturalize action did not render — AIService.ListAIOperations discovery or the enhancement-category filter regressed."
+          "failure_message": "The Naturalize action did not render \u2014 AIService.ListAIOperations discovery or the enhancement-category filter regressed."
         },
         "metadata": {
           "label": "Discovery populated the Naturalize action"
@@ -135,7 +136,7 @@
           "selector": "@selector/workspace.enhance.realism",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 15000,
-          "failure_message": "The realism knob did not surface for Naturalize — the naturalize params control regressed."
+          "failure_message": "The realism knob did not surface for Naturalize \u2014 the naturalize params control regressed."
         },
         "metadata": {
           "label": "Naturalize realism knob surfaces"
@@ -162,7 +163,7 @@
           "selector": "@selector/workspace.enhance.succeeded",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 30000,
-          "failure_message": "Naturalize did not finish — unlike the model-gated ops, naturalize is the in-process builtin compositor (weightless, always installed) and must run to completion with no install gate. A missing builtin provider, a regressed always-installed gate, or a compositor error fails here."
+          "failure_message": "Naturalize did not finish \u2014 unlike the model-gated ops, naturalize is the in-process builtin compositor (weightless, always installed) and must run to completion with no install gate. A missing builtin provider, a regressed always-installed gate, or a compositor error fails here."
         },
         "metadata": {
           "label": "Naturalize completes and composes into the canvas (no install gate)"

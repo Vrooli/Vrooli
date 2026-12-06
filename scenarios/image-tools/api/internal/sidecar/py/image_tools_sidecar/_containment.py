@@ -57,7 +57,7 @@ def _own_names():
     return _OWN
 
 
-_OWN = None
+_OWN: set[str] | None = None
 
 
 def _is_local_host(host) -> bool:

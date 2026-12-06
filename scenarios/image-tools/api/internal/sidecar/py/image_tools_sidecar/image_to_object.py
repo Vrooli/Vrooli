@@ -46,7 +46,7 @@ def prepare_foreground(Image, image_path: str, mask_path: str | None = None):
     source_alpha = rgba_arr[..., 3]
     explicit = mask_path is not None
     mask_raster = None
-    if explicit:
+    if explicit and mask_path is not None:
         mask, mask_raster = _common.load_oriented_image(mask_path, MAX_PIXELS, mode="L")
         if mask.size != (width, height):
             raise ValueError("explicit foreground mask dimensions must match the oriented source image")

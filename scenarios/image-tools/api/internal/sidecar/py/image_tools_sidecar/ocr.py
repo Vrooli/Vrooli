@@ -20,6 +20,7 @@ so the isolated environment needs no OpenCV.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import json
 import math
@@ -88,7 +89,7 @@ def _hull(np, points):
     pts = pts[order]
 
     def half(seq):
-        chain = []
+        chain: list[Any] = []
         for p in seq:
             while len(chain) >= 2:
                 (x1, y1), (x2, y2) = chain[-2], chain[-1]
@@ -122,6 +123,8 @@ def _min_area_rect(np, points):
         area = float((hi[0] - lo[0]) * (hi[1] - lo[1]))
         if best is None or area < best[0]:
             best = (area, rot, lo, hi)
+    if best is None:
+        raise ValueError("no readable text block found")
     _, rot, lo, hi = best
     return rot, lo, hi
 
@@ -290,7 +293,7 @@ def _merge_scales(blocks):
     by characters read times confidence, so a whole line read once beats a fragment
     of it read with higher confidence at another scale. A reading whose centre lies
     inside the rotated outline of an already kept one is the same text and dropped."""
-    kept = []
+    kept: list[Any] = []
     for block in sorted(blocks, key=lambda b: -b["confidence"] * len(b["text"].strip())):
         centre = _centre(block["quad"])
         if not any(_inside(centre, other["quad"]) for other in kept):
@@ -302,7 +305,7 @@ def _reading_order(blocks):
     """Top-to-bottom, left-to-right, treating boxes that overlap vertically by
     more than half the shorter height as one row."""
     blocks = sorted(blocks, key=lambda b: (b["box"]["y"], b["box"]["x"]))
-    ordered = []
+    ordered: list[Any] = []
     for block in blocks:
         placed = False
         for row in ordered:

@@ -1,6 +1,8 @@
 package adapters
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -118,5 +120,64 @@ func TestReadinessReportFindsReadyAdapterWithoutAttestation(t *testing.T) {
 	verified, _ := report["verified"].([]string)
 	if len(verified) != 1 || verified[0] != "model-forge-e2e-lora-2" {
 		t.Fatalf("verified = %v", report["verified"])
+	}
+}
+
+func TestLoadExecutionProofAcceptsRealOutput(t *testing.T) {
+	dir := t.TempDir()
+	output := filepath.Join(dir, "generation.png")
+	if err := os.WriteFile(output, []byte("png-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte("png-bytes"))
+	proof := ExecutionProof{
+		Schema: ProofSchema, AdapterID: "model-forge-test", Architecture: "sd15",
+		Command: "image-tools generate --adapter model-forge-test", ExitCode: 0,
+		OutputPath: output, OutputSHA256: hex.EncodeToString(digest[:]), OutputBytes: int64(len("png-bytes")),
+		GeneratedAt: time.Now().UTC(), Operator: "agent:test",
+	}
+	path := filepath.Join(dir, "proof.json")
+	body, err := json.MarshalIndent(proof, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, proofDigest, err := LoadExecutionProof(path)
+	if err != nil {
+		t.Fatalf("LoadExecutionProof: %v", err)
+	}
+	if loaded.AdapterID != "model-forge-test" || len(proofDigest) != 64 {
+		t.Fatalf("loaded = %+v digest=%s", loaded, proofDigest)
+	}
+	// A changed output must invalidate the proof.
+	if err := os.WriteFile(output, []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadExecutionProof(path); err == nil {
+		t.Fatal("tampered proof output was accepted")
+	}
+}
+
+func TestLoadExecutionProofRejectsFailedRun(t *testing.T) {
+	dir := t.TempDir()
+	output := filepath.Join(dir, "generation.png")
+	if err := os.WriteFile(output, []byte("png-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte("png-bytes"))
+	proof := ExecutionProof{
+		Schema: ProofSchema, AdapterID: "model-forge-test", Architecture: "sd15",
+		ExitCode: 1, OutputPath: output, OutputSHA256: hex.EncodeToString(digest[:]),
+		OutputBytes: int64(len("png-bytes")), GeneratedAt: time.Now().UTC(), Operator: "agent:test",
+	}
+	path := filepath.Join(dir, "proof.json")
+	body, _ := json.Marshal(proof)
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadExecutionProof(path); err == nil {
+		t.Fatal("failed attended run was accepted as readiness proof")
 	}
 }

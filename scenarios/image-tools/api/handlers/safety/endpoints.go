@@ -148,6 +148,18 @@ var Endpoints = []module.EndpointDescriptor{
 		RESTException: &module.RESTException{
 			Reason: module.RESTReasonBrowserSurface,
 			Note:   "The review UI must load the retained image directly after an explicit reveal; a Connect unary RPC would base64-encode the bytes and cannot stream them.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request: module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{
+					Transport:   "binary",
+					Conformance: "external_shape",
+				},
+				Error: module.RESTPayload{
+					ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope",
+					Transport:     "json",
+					Conformance:   "protojson",
+				},
+			},
 		},
 	},
 }

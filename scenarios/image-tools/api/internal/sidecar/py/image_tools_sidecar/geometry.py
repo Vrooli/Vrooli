@@ -14,6 +14,7 @@ import json
 import math
 import os
 import zipfile
+from typing import Any
 
 import numpy as np
 
@@ -291,7 +292,7 @@ def _sha256_file(path: str) -> str:
 
 def write_geometry_archive(path: str, geometry: dict, manifest: dict) -> None:
     """Write and validate a self-describing ZIP of NPY arrays."""
-    array_names = ("points", "depth", "normals", "validity", "intrinsics")
+    array_names: tuple[str, ...] = ("points", "depth", "normals", "validity", "intrinsics")
     if "support_plane_rejected" in geometry:
         array_names += ("support_plane_rejected",)
     uncompressed_bytes = sum(np.asarray(geometry[name]).nbytes for name in array_names)
@@ -444,7 +445,7 @@ def run_model(model_path: str, image_path: str, out_path: str, model_id: str, re
         raise ValueError(f"MoGe output raster mismatch: points {raw_points.shape}, mask {mask.shape}, expected {(infer_height, infer_width)}")
     if not np.isfinite(mask).all() or not np.isfinite(raw_points).all() or not np.isfinite(raw_normals).all():
         raise ValueError("MoGe produced non-finite raw predictions")
-    geometry = postprocess(raw_points, raw_normals, mask, outputs["metric_scale"])
+    geometry: dict[str, Any] = postprocess(raw_points, raw_normals, mask, outputs["metric_scale"])
     support_plane = None
     if support_roi is not None:
         support_plane, rejected = fit_support_plane(

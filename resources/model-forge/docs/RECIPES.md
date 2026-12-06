@@ -75,7 +75,7 @@ is no silent merge.
 | `quantize-gguf` | `quantize` | GGUF | reduce serving cost |
 | `lora-sft` | `lora_sft` | adapter | specialize a text model on task traces |
 | `qlora-sft` | `qlora_sft` | adapter | adapter training under a tighter memory budget |
-| `image-lora-sft` | `lora_sft` | adapter | train a diffusion LoRA for image-tools to import and gate |
+| `image-lora-sft` | `image_lora_sft` | adapter | train a diffusion LoRA for image-tools to import and gate |
 | `abliterate-default` | `abliterate` | full model | remove refusals with ARA/directional ablation |
 | `abliterate-noslop` | `abliterate` | full model | reduce filler, hedging, and sycophancy |
 | `abliterate-terse` | `abliterate` | full model | shorten and tighten output |
@@ -95,17 +95,23 @@ that 0.5 reduced the style slop rate without increasing refusals, while 1.0 did
 not meet the slop gate and increased refusals. Tune it explicitly; do not assume
 stronger is better.
 
-`image-lora-sft` uses the same `lora_sft` kind and `peft-sft` engine as text
-adapters. The difference is data: a pinned diffusers base, image-caption rows,
-and target modules that match the diffusion transformer. The output is a
-standard safetensors adapter; `image-tools` still owns import, architecture
-compatibility, readiness, and composition.
+`image-lora-sft` uses the dedicated `image_lora_sft` kind and `diffusers-lora`
+engine. The modality is explicit rather than inferred from a text recipe: the
+trainer reads images plus captions, targets UNet attention projections, and
+writes both PEFT and diffusers-format LoRA weights. The diffusers weight
+(`pytorch_lora_weights.safetensors`) is the import candidate for image-tools.
+
+The recipe adds two parameters: `resolution` (a multiple of 64 in 256..1024)
+and `architecture` (for example `sd15`, `sdxl`, or `flux`). The base must be a
+pinned diffusers snapshot or a single-file checkpoint. `image-tools` still owns
+import, architecture compatibility, readiness, and composition; model-forge
+never marks an image adapter ready.
 
 ## Rules
 
 - `id` is a lowercase identifier and must equal its catalog key.
-- `kind` is one of `quantize`, `lora_sft`, `qlora_sft`, `abliterate`, `merge`,
-  `export`, `distill`.
+- `kind` is one of `quantize`, `lora_sft`, `qlora_sft`, `image_lora_sft`,
+  `abliterate`, `merge`, `export`, `distill`.
 - `engine` is one of the registered engines.
 - `inputs.base_formats` is non-empty; `*` means any.
 - `outputs.kind` and `outputs.format` must be explicit.
@@ -140,6 +146,11 @@ compatibility, readiness, and composition.
 - Provenance must be complete.
 
 ## Parameter bounds
+
+`image_lora_sft` requires a positive `rank` (1..256), a positive `alpha`, a
+`dropout` in 0..0.5, a learning rate in (0,1], at least one target module, a
+`resolution` that is a multiple of 64 in 256..1024, and a non-empty
+`architecture`.
 
 | Kind | Required | Bounds |
 |---|---|---|

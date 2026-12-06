@@ -65,7 +65,7 @@ def _preprocess(np, image, size_hw, resample):
 def _payload(np, raw_output):
     probs = _softmax(np, raw_output)
     labels = ["sfw", "nsfw"]
-    categories = []
+    categories: list[dict[str, Any]] = []
     for idx, score in enumerate(probs.tolist()):
         label = labels[idx] if idx < len(labels) else f"class_{idx}"
         categories.append({"label": label, "score": float(score)})
