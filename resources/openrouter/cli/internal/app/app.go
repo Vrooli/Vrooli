@@ -368,7 +368,7 @@ func runListModels(app *cliapp.ResourceApp, args []string, stdout io.Writer) err
 	resolver := auth.NewResolver()
 	creds, _ := resolver.Resolve(context.Background())
 
-	body, err := fetchModels(context.Background(), http.DefaultClient, runtime, creds)
+	body, err := config.FetchCatalog(context.Background(), http.DefaultClient, config.ModelsEndpoint(runtime.APIBaseURL), creds.APIKey)
 	if err != nil {
 		body = []byte(`{"data":[]}`)
 	}
@@ -700,33 +700,6 @@ func runShowConfig(app *cliapp.ResourceApp, args []string, stdout io.Writer) err
 		firstNonEmpty(payload.APIKeyPreview, "not configured"),
 	)
 	return err
-}
-
-func fetchModels(ctx context.Context, client *http.Client, runtime resourceenv.Runtime, creds auth.Credentials) ([]byte, error) {
-	endpoint := config.ModelsEndpoint(runtime.APIBaseURL)
-	if endpoint == "" {
-		return nil, fmt.Errorf("OpenRouter models endpoint is required")
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-	if creds.Valid() {
-		req.Header.Set("Authorization", "Bearer "+creds.APIKey)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("OpenRouter model fetch failed with status %d", resp.StatusCode)
-	}
-	return body, nil
 }
 
 func extractPrimaryText(body []byte) (string, error) {

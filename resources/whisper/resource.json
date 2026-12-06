@@ -21,7 +21,9 @@
         "reclaim": {
           "pruner": "custom",
           "command": "vrooli resource acquisition model-cache-artifacts whisper",
-          "artifact_names": ["medium-model"]
+          "artifact_names": [
+            "medium-model"
+          ]
         },
         "reacquisition": {
           "command": "vrooli resource acquisition data whisper --group medium-model",
@@ -46,7 +48,9 @@
         "reclaim": {
           "pruner": "custom",
           "command": "vrooli resource acquisition model-cache-artifacts whisper",
-          "artifact_names": ["turbo-model"]
+          "artifact_names": [
+            "turbo-model"
+          ]
         },
         "reacquisition": {
           "command": "vrooli resource acquisition data whisper --group turbo-model",

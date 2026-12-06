@@ -176,6 +176,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   </section>
 
   <section>
+    <h2>Runtimes</h2>
+    <p class="muted">Digest-pinned Python/engine environments a worker can materialize. A plan's <code>worker_runtime_sha256</code> restricts scheduling to a matching worker.</p>
+    <div class="table-wrap"><table id="runtimes"></table></div>
+  </section>
+
+  <section>
     <h2>Action console</h2>
     <p class="muted">Every action is a supported <code>resource-model-forge</code> command. This surface never trains inline or edits a serving policy itself.</p>
     <div class="toolbar">
@@ -258,6 +264,7 @@ function renderCards(r) {
     ['Roles', Object.keys(r.variants.current || {}).length],
     ['Serving plans', r.serving.items.length],
     ['Workers', (r.workers && r.workers.items ? r.workers.items.length : 0)],
+    ['Runtimes', (r.runtimes && r.runtimes.items ? r.runtimes.items.length : 0)],
     ['Attention', r.attention.length],
   ];
   $('cards').replaceChildren();
@@ -376,13 +383,15 @@ function renderImageAdapters(r) {
       cell(item.architecture),
       cell(item.ready ? 'ready' : 'not ready'),
       cell(item.imported ? 'yes' : 'no'),
+      cell(item.proof_present ? 'recorded' : 'missing'),
+      cell(item.proof_operator || '—'),
       codeCell(item.variant_id),
       cell((item.import_command || []).join(' ') || item.handoff_path),
       cell(item.pending || '—'),
     );
     return tr;
   });
-  renderTable('image-adapters', ['Adapter', 'Arch', 'Ready', 'Imported', 'Variant', 'Owner command', 'Pending'], rows);
+  renderTable('image-adapters', ['Adapter', 'Arch', 'Ready', 'Imported', 'GPU proof', 'Proof operator', 'Variant', 'Owner command', 'Pending'], rows);
 }
 
 function renderRoles(r) {
@@ -679,12 +688,14 @@ function renderWorkers(r) {
       cell(item.state),
       cell(item.platform),
       cell(item.gpu_count || 0),
+      cell(item.slots || 1),
+      codeCell(item.runtime ? item.runtime.slice(0, 12) : '—'),
       codeCell(item.expires_at ? item.expires_at.slice(0, 19).replace('T', ' ') : ''),
       actionCell([dispatch]),
     );
     return tr;
   });
-  renderTable('workers', ['Worker', 'State', 'Platform', 'GPUs', 'Expires', 'Actions'], workerRows);
+  renderTable('workers', ['Worker', 'State', 'Platform', 'GPUs', 'Slots', 'Runtime', 'Expires', 'Actions'], workerRows);
 
   const assignments = (r.workers && r.workers.assignments) || [];
   const assignmentRows = assignments.map((item) => {
@@ -702,6 +713,22 @@ function renderWorkers(r) {
     return tr;
   });
   renderTable('assignments', ['Job', 'Worker', 'State', 'Role', 'Claimed', 'Actions'], assignmentRows);
+
+  const runtimes = (r.runtimes && r.runtimes.items) || [];
+  const runtimeRows = runtimes.map((item) => {
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.sha256 ? item.sha256.slice(0, 12) : ''),
+      cell(item.python),
+      cell(item.platform),
+      cell((item.packages || []).join(', ') || '—'),
+      cell((item.engines || []).join(', ') || '—'),
+      cell(item.archive_bytes ? `${(Number(item.archive_bytes) / (1024 ** 3)).toFixed(2)} GiB` : '—'),
+      codeCell(item.created_at ? item.created_at.slice(0, 19).replace('T', ' ') : ''),
+    );
+    return tr;
+  });
+  renderTable('runtimes', ['Digest', 'Python', 'Platform', 'Packages', 'Engines', 'Archive', 'Created'], runtimeRows);
 }
 
 function renderReport(r) {

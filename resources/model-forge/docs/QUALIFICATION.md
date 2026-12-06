@@ -28,9 +28,10 @@ The short version:
   subjects. Held-out task accuracy rose from **11.7% to 20.0%** (10 cases gained,
   5 lost) and overall suite pass rate from **29.8% to 34.5%**.
 - A 3B QLoRA commit-file-risk candidate replaced the author-verb classifier
-  with a balanced diff-derived task. It improved balanced accuracy from
-  **0.327 to 0.610** (+0.283) but was rejected by the 0.80 production floor;
-  per-risk accuracy was low 0.70, medium 0.54, high 0.59.
+  with a balanced diff-derived task. The first attempt improved **0.327 to
+  0.610** and was rejected at 0.80. The optimized compact run then reached
+  **0.8667** (low 1.00, medium 0.84, high 0.76) in **19.5 minutes** and was
+  promoted for `review.local.commit-file-risk`.
 - A real distributed transport scheduled and ran a quantize job over an
   authenticated HTTP coordinator and a separate worker agent. The agent
   registered, claimed, executed, and released the assignment, and the job
@@ -512,10 +513,55 @@ builder now selects a **risk-aware excerpt**: every line matching a high-risk
 phrase gets included with one line of context before the remaining budget is
 filled. That makes the label evidence visible and is the next measured attempt.
 
-The job is rejected and **no production role was promoted**. The base is
-acquired and verified, the dataset and suite are durable, and the per-class
-report is recorded. This replaces the old "no production task role" statement
-with a concrete, reproducible bake-off that is still below its floor.
+The 0.61 job is rejected and no role was promoted for it. The base is
+acquired and verified, and the dataset, suite, and per-class report are
+durable.
+
+### Optimized compact run (promoted)
+
+The next attempt applied the performance work in
+[`PERFORMANCE.md`](PERFORMANCE.md): a compact rubric, a risk-aware excerpt, a
+20-file cap, `max_seq_len 1024`, micro-batch 2, gradient accumulation 4, one
+epoch, and completion-only loss.
+
+| Field | Value |
+|---|---|
+| Job | `job-task-commit-risk-compact-1` |
+| Dataset | `vrooli-commit-file-risk` v3, 2,710 train / 627 held-out |
+| Training | QLoRA 4-bit, rank 32, seq 1024, batch 2, grad-accum 4, 1 epoch |
+| Loss | assistant completion only |
+| Throughput | **2.314 rows/s** |
+| Train time | **1,169 s (19.5 min)** |
+| Peak VRAM | 8.63 GiB allocated / 9.08 GiB reserved |
+| Base pass rate | **0.49** |
+| Adapter pass rate | **0.8667** |
+| Delta | **+0.3767** |
+
+Per-risk accuracy:
+
+| Risk | Correct | Accuracy |
+|---|---|---|
+| low | 100 / 100 | **1.00** |
+| medium | 84 / 100 | **0.84** |
+| high | 76 / 100 | **0.76** |
+
+The gate passed the **0.80** floor and `variants promote` recorded the variant
+for `review.local.commit-file-risk`:
+
+```text
+state    qualified
+reason   gate passed
+role     review.local.commit-file-risk -> job-task-commit-risk-compact-1
+```
+
+This is the first production task role created by the transformation plane. It
+is a real closed-vocabulary specialist, trained on the repository's own history,
+balanced across risk classes, and promoted through the normal gate. Applying the
+serving projection remains the serving owner's step.
+
+The optimized run is also **~57% faster per row** and finishes in roughly
+one-third of the first run's wall-clock time, because it uses one epoch and
+completion-only loss instead of two full-token epochs.
 
 ## Distributed worker transport
 
@@ -722,9 +768,10 @@ are complete; the remaining readiness step is an operator attestation.
 - A rejected job can be re-evaluated by an explicit, audited operator action
   after a grader defect, without retraining or rewriting the ledger history.
 - The unlearnable commit-type benchmark was replaced with a balanced,
-  diff-derived commit-file-risk task. A 3B QLoRA candidate improved balanced
-  accuracy from 0.327 to 0.610 (+0.283) but was correctly rejected by the 0.80
-  floor. The per-class report exposes the remaining gap rather than hiding it.
+  diff-derived commit-file-risk task. The first 3B attempt reached 0.610 and was
+  rejected; the optimized compact run reached **0.8667** in 19.5 minutes and was
+  promoted. The per-class report (low 1.00, medium 0.84, high 0.76) is part of
+  the promotion evidence.
 - A real Ollama owner imported the qualified GGUF, served it through a planned
   role, and completed a before-digest apply and rollback. The tag was then
   evicted, so no production policy change or unreferenced disk growth remains.
@@ -802,10 +849,10 @@ are complete; the remaining readiness step is an operator attestation.
 - It does not prove a production commit-type classifier. The adapter improved to
   40.5% task accuracy and was rejected by the 0.70 production floor. The label
   is derived from an author's verb choice, which caps achievable accuracy.
-- It does not prove a production commit-file-risk model. The 3B candidate is
-  0.610 balanced accuracy, below the 0.80 floor. The prompt excerpt hid
-  high-risk lines beyond the initial budget; the builder now prioritizes
-  high-risk lines, and a re-run is the next measured attempt.
+- It does not prove the commit-file-risk specialist generalizes beyond this
+  repository's history. The compact model reached 0.8667 on a balanced held-out
+  suite and was promoted for `review.local.commit-file-risk`, but the serving
+  projection still needs the serving owner to apply it.
 - It does not prove Q4_K_M is behaviorally identical. One additional refusal
   case was observed on the 24-case style suite, and the acceptance is an
   explicit one-case budget, not a claim of zero movement.

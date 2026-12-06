@@ -216,9 +216,13 @@ The first **measured** GPU qualification is in
 LoRA run (5.31 GiB peak VRAM, 206 s), a QLoRA run (4.46 GiB, rejected on
 quality), an abliteration strength sweep (0.5 promoted, 1.0 rejected), the
 rejected Q4/F16 GGUF exports, and a real image LoRA whose CLIP concept fidelity
-rose from 0.498 to 0.763 on held-out references. The image run is reproduced by
-[`examples/image-lora.sh`](examples/image-lora.sh). The host capacity policy gap
-that blocked idle services from being reclaimed is documented there too.
+rose from 0.498 to 0.763 on held-out references. A balanced commit-file-risk
+specialist reached **0.8667** in 19.5 minutes and was promoted for
+`review.local.commit-file-risk`; the optimized training shape is recorded in
+[`docs/PERFORMANCE.md`](docs/PERFORMANCE.md). The image run is reproduced by
+[`examples/image-lora.sh`](examples/image-lora.sh), and the commit-risk run by
+[`examples/commit-risk.sh`](examples/commit-risk.sh). The host capacity policy
+gap that blocked idle services from being reclaimed is documented there too.
 
 Abliteration strength is a first-class recipe parameter:
 
@@ -263,7 +267,8 @@ Each arrow is a durable artifact or receipt. The pieces:
 The deeper references are [ACQUISITION.md](docs/ACQUISITION.md),
 [DATASETS.md](docs/DATASETS.md), [EVALUATION.md](docs/EVALUATION.md),
 [EXPERIMENTS.md](docs/EXPERIMENTS.md), [TASKS.md](docs/TASKS.md),
-[VARIANTS.md](docs/VARIANTS.md), and [ADAPTERS.md](docs/ADAPTERS.md).
+[PERFORMANCE.md](docs/PERFORMANCE.md), [VARIANTS.md](docs/VARIANTS.md), and
+[ADAPTERS.md](docs/ADAPTERS.md).
 
 ## Recipes
 

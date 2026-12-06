@@ -30,7 +30,7 @@ except ImportError:  # on a host without torch.
     torch = None  # type: ignore[assignment]
 
 
-DEFAULT_SILERO_THRESHOLD = 0.25
+DEFAULT_SILERO_THRESHOLD = 0.20
 
 
 # ---------------------------------------------------------------------------

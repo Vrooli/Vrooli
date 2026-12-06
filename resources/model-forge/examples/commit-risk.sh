@@ -45,6 +45,7 @@ echo "==> build balanced commit-file-risk rows"
 "$python_bin" "$repo_root/resources/model-forge/tools/build_commit_triage.py" \
   --repo "$repo_root" --out "$work/rows.jsonl" \
   --limit 3000 --max-files-per-commit 3 \
+  --compact-rubric --diff-chars 900 --max-prompt-files 20 \
   --max-per-kind 4000 --max-per-risk 1200 --min-rows 300 \
   > "$work/rows-summary.json"
 
@@ -106,10 +107,10 @@ JSON
   --eval-suite "$work/suite.json" --case-manifest-sha "$case_digest" \
   --primary-metric pass_rate --min-delta 0.05 --min-primary 0.80 \
   --guardrails '{}' --guardrail-cases '{}' \
-  --overrides '{"rank":32,"alpha":32,"dropout":0.05,"epochs":2,"learning_rate":0.0001,"batch_size":1,"gradient_accumulation":8,"max_seq_len":1536,"quantization_bits":4,"target_modules":["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"]}' \
+  --overrides '{"rank":32,"alpha":32,"dropout":0.05,"epochs":1,"learning_rate":0.0001,"batch_size":2,"gradient_accumulation":4,"max_seq_len":1024,"quantization_bits":4,"target_modules":["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"],"performance":{"gradient_checkpointing":true,"attn_implementation":"sdpa","tf32":true,"completion_only":true}}' \
   --output-dir "$output_dir/adapter" --work-dir "$output_dir/work" \
   --output-kind adapter --output-format safetensors \
-  --vram-gb 8 --ram-gb 16 --disk-gb 2 \
+  --vram-gb 8 --ram-gb 16 --disk-gb 1 --cpu-milli 2000 \
   --out "$work/plan-input.json" > /dev/null
 "$bin" plans create --input "$work/plan-input.json" --out "$work/plan.json"
 "$bin" plans pin-tools --file "$work/plan.json" --out "$work/plan.pinned.json" \
@@ -119,33 +120,16 @@ echo "==> train under capacity admission"
 export MODEL_FORGE_PEFT_TRAINER="$venv/bin/peft-trainer"
 export VROOLI_BIN="${VROOLI_BIN:-$repo_root/vrooli}"
 "$bin" jobs create --plan "$work/plan.pinned.json"
-"$bin" jobs run --id "$job_id" --admit --allow-reclaim --require-pinned-tools --verify-digests --timeout 90m
+"$bin" jobs run --id "$job_id" --admit --allow-reclaim --require-pinned-tools --verify-digests --timeout 45m
 
-echo "==> evaluate base vs adapter"
-base_port="${BASE_PORT:-18191}"
-candidate_port="${CANDIDATE_PORT:-18192}"
-"$venv/bin/eval-chat" --base "$base_dir" --port "$base_port" --model-name base > "$work/eval-base.log" 2>&1 &
-base_pid=$!
-"$venv/bin/eval-chat" --base "$base_dir" --adapter "$output_dir/adapter" --port "$candidate_port" --model-name adapter > "$work/eval-adapter.log" 2>&1 &
-candidate_pid=$!
-cleanup() { kill "$base_pid" "$candidate_pid" 2>/dev/null || true; }
-trap cleanup EXIT
-for _ in $(seq 1 180); do
-  if curl -sf "http://127.0.0.1:$base_port/health" >/dev/null 2>&1 &&
-     curl -sf "http://127.0.0.1:$candidate_port/health" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
-curl -sf "http://127.0.0.1:$base_port/health" >/dev/null
-curl -sf "http://127.0.0.1:$candidate_port/health" >/dev/null
+echo "==> evaluate base vs adapter in one process"
 base_digest="$("$python_bin" -c "import json;print(json.load(open('$work/plan.pinned.json'))['steps'][0]['input_sha256'][0])")"
 candidate_digest="$(sha256sum "$output_dir/adapter/adapter_model.safetensors" | awk '{print $1}')"
-"$bin" evaluation run --suite "$work/suite.json" --job "$job_id" \
-  --base-url "http://127.0.0.1:$base_port/v1/chat/completions" --base-model base \
-  --candidate-url "http://127.0.0.1:$candidate_port/v1/chat/completions" --candidate-model adapter \
+"$python_bin" "$repo_root/resources/model-forge/tools/eval_adapter_inproc.py" \
+  --base "$base_dir" --adapter "$output_dir/adapter" --suite "$work/suite.json" \
+  --out "$output_dir/eval.json" --job "$job_id" \
   --base-digest "$base_digest" --candidate-digest "$candidate_digest" \
-  --concurrency 1 --out "$output_dir/eval.json"
+  --case-manifest-sha "$case_digest" --max-tokens 32
 
 echo "==> per-class summary"
 "$python_bin" "$repo_root/resources/model-forge/tools/summarize_triage_eval.py" \

@@ -66,10 +66,32 @@ wrong value. `summarize_triage_eval.py` joins the result with the suite to print
 per-risk accuracy and a confusion matrix; an overall pass rate alone can hide a
 class that always fails.
 
+### Optimized shape
+
+The promoted run uses a compact prompt and a focused loss:
+
+```bash
+python resources/model-forge/tools/build_commit_triage.py \
+  --repo . --out rows.jsonl \
+  --limit 3000 --max-files-per-commit 3 \
+  --compact-rubric --diff-chars 900 --max-prompt-files 20 \
+  --max-per-kind 4000 --max-per-risk 1200
+```
+
+Plan overrides: rank 32, seq 1024, micro-batch 2, grad-accum 4, one epoch,
+`performance.completion_only=true`, `gradient_checkpointing=true`,
+`attn_implementation=sdpa`, `tf32=true`. This measured **2.314 rows/s**, 19.5
+minutes, 9.08 GiB reserved, and **0.8667** balanced accuracy.
+
+The evaluation uses one process instead of two HTTP servers:
+`tools/eval_adapter_inproc.py` loads the base once, generates base outputs,
+attaches the adapter in place, and generates the candidate. It halves evaluation
+memory and removes server startup.
+
 ### Production use
 
-A promoted model serves the `review.local.commit-file-risk` role through the
-normal variant catalog and serving projection. The intended workflow is review
-triage: flag high-risk file changes, route them to a stronger reviewer, and keep
-low-risk documentation/test changes moving. It is not an autonomous merge gate;
-the operator still owns the review decision.
+The promoted compact model serves the `review.local.commit-file-risk` role
+through the normal variant catalog and serving projection. The intended
+workflow is review triage: flag high-risk file changes, route them to a stronger
+reviewer, and keep low-risk documentation/test changes moving. It is not an
+autonomous merge gate; the operator still owns the review decision.

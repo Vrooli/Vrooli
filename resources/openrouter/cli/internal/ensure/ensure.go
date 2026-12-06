@@ -23,18 +23,9 @@ import (
 
 const logPrefix = "openrouter-ensure:"
 
-// CatalogChecker is the best-effort live-availability seam. Present reports which
-// of the requested model slugs are visible in the live OpenRouter catalog for
-// the given endpoint families. Any error degrades to a non-blocking warning —
-// ensure refuses only on a definitive policy violation, never on catalog
-// uncertainty (the key may be absent at scenario start).
-type CatalogChecker interface {
-	Present(ctx context.Context, endpoints, models []string) (map[string]bool, error)
-}
-
 // CommandGroup registers the `ensure` verb. The optional checker wires the live
 // catalog availability probe; nil skips it.
-func CommandGroup(checker CatalogChecker) cliapp.CommandGroup {
+func CommandGroup(checker sharedensure.CatalogChecker) cliapp.CommandGroup {
 	return cliapp.CommandGroup{
 		Title: "Dependency Ensurance",
 		Commands: []cliapp.Command{
@@ -48,7 +39,7 @@ func CommandGroup(checker CatalogChecker) cliapp.CommandGroup {
 	}
 }
 
-func runCLI(args []string, checker CatalogChecker) error {
+func runCLI(args []string, checker sharedensure.CatalogChecker) error {
 	var (
 		configB64        string
 		skipCatalogCheck bool
@@ -74,7 +65,7 @@ func runCLI(args []string, checker CatalogChecker) error {
 	if err != nil {
 		return fmt.Errorf("decode --config-base64: %w", err)
 	}
-	cfg, err := ParseConfig(raw)
+	cfg, err := sharedensure.ParseConfig(raw)
 	if err != nil {
 		return err
 	}
@@ -92,10 +83,6 @@ func runCLI(args []string, checker CatalogChecker) error {
 // declared role through policy (unknown roles are fatal), then best-effort verify
 // live catalog availability. The mechanics live in the shared ensure package;
 // this resource supplies its OpenRouter catalog, log prefix, and checker.
-func Run(ctx context.Context, cfg Config, p policy.Policy, checker CatalogChecker, stdout io.Writer) error {
-	return sharedensure.Run(ctx, sharedensure.Config{
-		ModelRoles:       cfg.ModelRoles,
-		DeprecatedModel:  cfg.DeprecatedModel,
-		DeprecatedModels: cfg.DeprecatedModels,
-	}, p.Catalog, checker, stdout, logPrefix)
+func Run(ctx context.Context, cfg sharedensure.Config, p policy.Policy, checker sharedensure.CatalogChecker, stdout io.Writer) error {
+	return sharedensure.Run(ctx, cfg, p.Catalog, checker, stdout, logPrefix)
 }

@@ -101,11 +101,11 @@
     },
     "artifact": {
       "path": "server/speaker-verification",
-      "version": "2026.12.05-silero-vad-025-info",
+      "version": "2026.12.06-silero-vad-020",
       "layout": "dir",
       "entry_path": "runtime/bin/python",
       "sha256_by_platform": {
-        "linux-amd64": "23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377"
+        "linux-amd64": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567"
       },
       "bundle_artifact": "speaker-verification_${os}_${arch}"
     },
@@ -122,7 +122,7 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377",
+          "artifact_sha256": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567",
           "compose": [
             {
               "role": "runtime",

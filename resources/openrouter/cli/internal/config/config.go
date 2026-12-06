@@ -1,9 +1,12 @@
 package config
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -168,38 +171,53 @@ func SaveCredentialsFile(path, apiKey string) error {
 
 // ModelsEndpoint returns the OpenRouter model catalog URL.
 func ModelsEndpoint(apiBase string) string {
-	base := strings.TrimRight(strings.TrimSpace(apiBase), "/")
-	if base == "" {
-		return ""
-	}
-	return base + "/models"
+	return endpoint(apiBase, "/models")
 }
 
 // ChatCompletionsEndpoint returns the OpenRouter chat completions URL.
 func ChatCompletionsEndpoint(apiBase string) string {
-	base := strings.TrimRight(strings.TrimSpace(apiBase), "/")
-	if base == "" {
-		return ""
-	}
-	return base + "/chat/completions"
+	return endpoint(apiBase, "/chat/completions")
 }
 
 // ImagesEndpoint returns the OpenRouter image-generation URL (POST target).
 func ImagesEndpoint(apiBase string) string {
-	base := strings.TrimRight(strings.TrimSpace(apiBase), "/")
-	if base == "" {
-		return ""
-	}
-	return base + "/images"
+	return endpoint(apiBase, "/images")
 }
 
 // ImagesModelsEndpoint returns the OpenRouter dedicated image-model catalog URL.
 func ImagesModelsEndpoint(apiBase string) string {
+	return endpoint(apiBase, "/images/models")
+}
+
+func endpoint(apiBase, suffix string) string {
 	base := strings.TrimRight(strings.TrimSpace(apiBase), "/")
 	if base == "" {
 		return ""
 	}
-	return base + "/images/models"
+	return base + suffix
+}
+
+// FetchCatalog retrieves a complete model catalog response.
+func FetchCatalog(ctx context.Context, client *http.Client, url, apiKey string) ([]byte, error) {
+	if url == "" {
+		return nil, errors.New("OpenRouter catalog endpoint is required")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(apiKey) != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("OpenRouter catalog fetch failed with status %d", resp.StatusCode)
+	}
+	return io.ReadAll(resp.Body)
 }
 
 // NormalizeModelsResponse converts raw OpenRouter API JSON into the repo's
@@ -322,17 +340,16 @@ func (s ContentStore) dirFor(kind string) (string, error) {
 }
 
 func normalizeKind(kind string) string {
-	switch strings.TrimSpace(strings.ToLower(kind)) {
-	case "", "all":
-		return strings.TrimSpace(strings.ToLower(kind))
-	case "prompt", "prompts":
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	switch kind {
+	case "prompts":
 		return "prompt"
-	case "config", "configs":
+	case "configs":
 		return "config"
-	case "route", "routes":
+	case "routes":
 		return "route"
 	default:
-		return strings.TrimSpace(strings.ToLower(kind))
+		return kind
 	}
 }
 

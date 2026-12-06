@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
+	sharedensure "github.com/vrooli/ai-provider-go/ensure"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/vrooli/resources/openrouter/cli/internal/auth"
@@ -28,7 +28,7 @@ type liveCatalogChecker struct {
 
 // NewCatalogChecker builds the production checker, or returns nil when no usable
 // API key is configured (so ensure skips the live check cleanly).
-func NewCatalogChecker(ctx context.Context) CatalogChecker {
+func NewCatalogChecker(ctx context.Context) sharedensure.CatalogChecker {
 	runtime := resourceenv.Load()
 	resolver := auth.NewResolver()
 	creds, _ := resolver.Resolve(ctx)
@@ -45,55 +45,24 @@ func NewCatalogChecker(ctx context.Context) CatalogChecker {
 	}
 }
 
-func (c *liveCatalogChecker) Present(ctx context.Context, endpoints, models []string) (map[string]bool, error) {
+func (c *liveCatalogChecker) Present(ctx context.Context, endpoint string, models []string) (map[string]bool, error) {
 	creds, err := c.resolveKey(ctx)
 	if err != nil || !creds.Valid() {
 		return nil, fmt.Errorf("no usable OpenRouter API key")
 	}
-	want := map[string]bool{}
-	for _, m := range models {
-		want[m] = false
+	url := config.ModelsEndpoint(c.runtime.APIBaseURL)
+	if endpoint == "images" {
+		url = config.ImagesModelsEndpoint(c.runtime.APIBaseURL)
 	}
-
-	urls := map[string]struct{}{}
-	for _, ep := range endpoints {
-		if ep == "images" {
-			urls[config.ImagesModelsEndpoint(c.runtime.APIBaseURL)] = struct{}{}
-		} else {
-			urls[config.ModelsEndpoint(c.runtime.APIBaseURL)] = struct{}{}
-		}
-	}
-	for url := range urls {
-		ids, err := c.fetchIDs(ctx, url, creds.APIKey)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range ids {
-			if _, tracked := want[id]; tracked {
-				want[id] = true
-			}
-		}
-	}
-	return want, nil
+	return sharedensure.ObserveCatalog(ctx, []string{url}, models, func(ctx context.Context, url string) ([]string, error) {
+		return c.fetchIDs(ctx, url, creds.APIKey)
+	})
 }
 
 func (c *liveCatalogChecker) fetchIDs(ctx context.Context, url, apiKey string) ([]string, error) {
-	if strings.TrimSpace(url) == "" {
-		return nil, fmt.Errorf("empty catalog endpoint")
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	body, err := config.FetchCatalog(ctx, c.httpClient, url, apiKey)
 	if err != nil {
 		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("catalog fetch %s returned %d", url, resp.StatusCode)
 	}
 	var parsed struct {
 		Data []struct {
@@ -102,6 +71,9 @@ func (c *liveCatalogChecker) fetchIDs(ctx context.Context, url, apiKey string) (
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, fmt.Errorf("decode catalog %s: %w", url, err)
+	}
+	if parsed.Data == nil {
+		return nil, fmt.Errorf("catalog %s has no model data array", url)
 	}
 	ids := make([]string, 0, len(parsed.Data))
 	for _, m := range parsed.Data {

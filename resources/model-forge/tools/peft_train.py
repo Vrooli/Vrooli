@@ -16,7 +16,9 @@ Required packages: torch, transformers, peft, bitsandbytes (QLoRA only).
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
+import math
 import os
 import platform
 import random
@@ -323,28 +325,40 @@ def main(argv: list[str]) -> int:
     trainable_parameters = sum(parameter.numel() for parameter in model.parameters() if parameter.requires_grad)
     total_parameters = sum(parameter.numel() for parameter in model.parameters())
 
-    training_args = transformers.TrainingArguments(
-        output_dir=str(output / ".checkpoints"),
-        per_device_train_batch_size=args.batch_size,
-        gradient_accumulation_steps=args.gradient_accumulation,
-        learning_rate=args.learning_rate,
-        num_train_epochs=args.epochs,
-        max_steps=args.max_steps,
-        logging_steps=10,
-        save_strategy="epoch",
-        save_total_limit=2,
-        bf16=torch.cuda.is_available() and torch.cuda.is_bf16_supported(),
-        fp16=torch.cuda.is_available() and not torch.cuda.is_bf16_supported(),
-        seed=args.seed,
-        report_to=[],
-        remove_unused_columns=False,
-        dataloader_num_workers=args.dataloader_workers,
-        dataloader_pin_memory=args.dataloader_pin_memory,
-        optim=args.optim,
-        lr_scheduler_type=args.lr_scheduler_type,
-        warmup_ratio=args.warmup_ratio,
-        torch_compile=args.torch_compile,
-    )
+    # Transformers 5.x replaced warmup_ratio with warmup_steps. Build the
+    # kwargs against the installed signature instead of pinning one version's
+    # vocabulary; an operator can still use the same plan on either major.
+    training_kwargs: dict[str, Any] = {
+        "output_dir": str(output / ".checkpoints"),
+        "per_device_train_batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation,
+        "learning_rate": args.learning_rate,
+        "num_train_epochs": args.epochs,
+        "max_steps": args.max_steps,
+        "logging_steps": 10,
+        "save_strategy": "epoch",
+        "save_total_limit": 2,
+        "bf16": torch.cuda.is_available() and torch.cuda.is_bf16_supported(),
+        "fp16": torch.cuda.is_available() and not torch.cuda.is_bf16_supported(),
+        "seed": args.seed,
+        "report_to": [],
+        "remove_unused_columns": False,
+        "dataloader_num_workers": args.dataloader_workers,
+        "dataloader_pin_memory": args.dataloader_pin_memory,
+        "optim": args.optim,
+        "lr_scheduler_type": args.lr_scheduler_type,
+        "torch_compile": args.torch_compile,
+    }
+    parameters = inspect.signature(transformers.TrainingArguments.__init__).parameters
+    if args.warmup_ratio > 0:
+        if "warmup_ratio" in parameters:
+            training_kwargs["warmup_ratio"] = args.warmup_ratio
+        else:
+            steps_per_epoch = math.ceil(len(dataset) / max(1, args.batch_size * args.gradient_accumulation))
+            total_steps = args.max_steps if args.max_steps > 0 else math.ceil(steps_per_epoch * args.epochs)
+            training_kwargs["warmup_steps"] = max(1, int(total_steps * args.warmup_ratio))
+    training_kwargs = {key: value for key, value in training_kwargs.items() if key in parameters}
+    training_args = transformers.TrainingArguments(**training_kwargs)
     if args.completion_only:
         collator = make_completion_collator(torch, tokenizer.pad_token_id)
     else:

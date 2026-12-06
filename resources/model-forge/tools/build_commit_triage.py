@@ -65,6 +65,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--max-per-kind", type=int, default=700)
     parser.add_argument("--max-per-risk", type=int, default=1200)
     parser.add_argument("--min-rows", type=int, default=300)
+    parser.add_argument("--compact-rubric", action="store_true",
+                        help="Use a short rubric so the response fits in a 768-token training sequence")
+    parser.add_argument("--max-prompt-files", type=int, default=40,
+                        help="Maximum changed files listed in the prompt; all files still drive the label")
     return parser.parse_args(argv)
 
 
@@ -174,20 +178,31 @@ def select_excerpt(lines: list[str], diff_chars: int) -> str:
     return "\n".join(selected)
 
 
-def build_prompt(files: list[tuple[str, str]], target: dict, commit_stats: dict, diff_chars: int) -> str:
+COMPACT_RUBRIC = (
+    "Rubric: return {\"risk\":\"low|medium|high\"}.\n"
+    "high: path or diff has auth, permissions, credentials, secrets, passwords, crypto, payment, billing, migrations, schema, database, SQL, destructive deletes, chmod/sudo, sandbox, privilege, security, or policy; or the file deletes >=80 lines.\n"
+    "medium: source or dependency file, or >=30 changed lines.\n"
+    "low: docs, tests, CI, or small non-code changes with no high-risk signal."
+)
+
+
+def build_prompt(files: list[tuple[str, str]], target: dict, commit_stats: dict, diff_chars: int, compact: bool = False, max_files: int = 40) -> str:
     # Keep the prompt inside the training sequence budget. The label still uses
     # every file; the model sees a bounded sample plus the remaining count.
-    listed = files[:40]
+    listed = files[: max(1, max_files)]
     file_lines = "\n".join(f"{status}\t{path}" for status, path in listed)
     if len(files) > len(listed):
         file_lines += f"\n... +{len(files) - len(listed)} more files"
     excerpt = select_excerpt(target["diff"], diff_chars)
-    return (
-        "You triage one changed file in a git commit. Return exactly one JSON object and nothing else.\n\n"
+    rubric = COMPACT_RUBRIC if compact else (
         "Rubric:\n"
         "- risk: high if this file's path or diff indicates auth, permissions, credentials, secrets, passwords, crypto, payment, billing, migrations, schema, database, SQL, destructive deletes, chmod/sudo, sandboxing, privilege, security, or policy; or if this file deletes at least 80 lines.\n"
         "  medium if the file is source code or a dependency manifest/lock (for example .go, .py, .ts, .js, .rs, .sql, go.mod, package.json, uv.lock, requirements.txt), or the file changes at least 30 lines.\n"
-        "  low otherwise: documentation, tests, CI config, and small non-code changes with no high-risk indicators.\n\n"
+        "  low otherwise: documentation, tests, CI config, and small non-code changes with no high-risk indicators."
+    )
+    return (
+        ("You triage one changed file in a git commit. Return exactly one JSON object and nothing else.\n\n" if not compact else "")
+        + rubric + "\n\n"
         f"Commit changes {commit_stats['files']} files, +{commit_stats['added']}/-{commit_stats['deleted']} lines:\n{file_lines}\n\n"
         f"File under review: {target['path']} ({target['status']}, +{target['added']}/-{target['deleted']})\n"
         f"Diff:\n{excerpt}\n\n"
@@ -236,7 +251,7 @@ def parse_commit(block: str, args: argparse.Namespace):
             continue
         labels = label_file(target)
         response = json.dumps(labels, sort_keys=True)
-        prompt = build_prompt(files, target, commit_stats, args.diff_chars)
+        prompt = build_prompt(files, target, commit_stats, args.diff_chars, compact=args.compact_rubric, max_files=args.max_prompt_files)
         if len(prompt) > 7000:
             continue
         text = (

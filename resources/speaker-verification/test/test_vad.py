@@ -201,6 +201,12 @@ class SileroVADFakeBackendTest(unittest.TestCase):
         self.assertAlmostEqual(secs, 1.0, delta=0.05)
         self.assertEqual(self.thresholds, [vad.DEFAULT_SILERO_THRESHOLD])
 
+    def test_default_threshold_matches_whisper_control_sweep(self):
+        self.assertEqual(vad.DEFAULT_SILERO_THRESHOLD, 0.20)
+        detector = vad.SileroVAD()
+        detector.trim(torch.zeros(1, 16000), 16000)
+        self.assertEqual(self.thresholds, [0.20])
+
     def test_explicit_threshold_is_used(self):
         det = vad.SileroVAD(threshold=0.4)
         clip = torch.zeros(1, 16000)

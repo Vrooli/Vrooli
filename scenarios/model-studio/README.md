@@ -35,9 +35,10 @@ model-studio action adapters/materialize \
 
 The dashboard shows a derived lineage graph, follows a job's durable progress
 stream, opens a per-case side-by-side experiment drill-down, displays paired
-case statistics, shows workers plus their job assignments, projects image
-adapter handoffs with the exact image-tools import command and owner receipt
-state, and shows measured resource evidence (wall time, peak VRAM, throughput,
+case statistics, shows workers, their slot counts, runtime-bundle digests, the managed runtime
+catalog, and their job assignments, projects image adapter handoffs with the exact
+image-tools import command and owner receipt state, and shows measured resource
+evidence (wall time, peak VRAM, throughput,
 rows/tokens, and abliteration strength) from the durable receipts. It never
 imports an image adapter itself.
 
