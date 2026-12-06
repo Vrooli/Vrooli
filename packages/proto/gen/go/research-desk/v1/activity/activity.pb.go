@@ -2027,9 +2027,8 @@ type GetOverviewResponse struct {
 	// Pairs of commissions that both have a supervisor window open now (live,
 	// paused or limited) and share a topic: what overlaps today.
 	OpenOverlaps []*Overlap `protobuf:"bytes,12,rep,name=open_overlaps,json=openOverlaps,proto3" json:"open_overlaps,omitempty"`
-	// Operator answers still in a level's INBOX.md, oldest first: each is an
-	// approved decision whose executor has not been started (`needs_you.py
-	// spawn <item_id>` prints the message that starts it).
+	// Operator answers with effects still pending, oldest first, including
+	// exact answers whose existing executor needs recovery.
 	AnswersWaiting []*AnswerWaiting `protobuf:"bytes,13,rep,name=answers_waiting,json=answersWaiting,proto3" json:"answers_waiting,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -2164,8 +2163,10 @@ type AnswerWaiting struct {
 	// True while a manager window is live on the topic: it drains the inbox at
 	// its next review. False means no window reads it.
 	LiveWindowReads bool `protobuf:"varint,6,opt,name=live_window_reads,json=liveWindowReads,proto3" json:"live_window_reads,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Reason and recovery reference recorded for this exact answer.
+	ExecutionFailure string `protobuf:"bytes,7,opt,name=execution_failure,json=executionFailure,proto3" json:"execution_failure,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AnswerWaiting) Reset() {
@@ -2238,6 +2239,13 @@ func (x *AnswerWaiting) GetLiveWindowReads() bool {
 		return x.LiveWindowReads
 	}
 	return false
+}
+
+func (x *AnswerWaiting) GetExecutionFailure() string {
+	if x != nil {
+		return x.ExecutionFailure
+	}
+	return ""
 }
 
 type ListCommissionsRequest struct {
@@ -3163,7 +3171,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	" \x01(\x0e22.vrooli.research_desk.v1.activity.WebConsoleAccessR\x14webConsoleAccessKind\x12,\n" +
 	"\x12web_console_access\x18\v \x01(\tR\x10webConsoleAccess\x12N\n" +
 	"\ropen_overlaps\x18\f \x03(\v2).vrooli.research_desk.v1.activity.OverlapR\fopenOverlaps\x12X\n" +
-	"\x0fanswers_waiting\x18\r \x03(\v2/.vrooli.research_desk.v1.activity.AnswerWaitingR\x0eanswersWaiting\"\xd5\x01\n" +
+	"\x0fanswers_waiting\x18\r \x03(\v2/.vrooli.research_desk.v1.activity.AnswerWaitingR\x0eanswersWaiting\"\x82\x02\n" +
 	"\rAnswerWaiting\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x17\n" +
 	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x16\n" +
@@ -3171,7 +3179,8 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\vanswered_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"answeredAt\x12\x14\n" +
 	"\x05inbox\x18\x05 \x01(\tR\x05inbox\x12*\n" +
-	"\x11live_window_reads\x18\x06 \x01(\bR\x0fliveWindowReads\"c\n" +
+	"\x11live_window_reads\x18\x06 \x01(\bR\x0fliveWindowReads\x12+\n" +
+	"\x11execution_failure\x18\a \x01(\tR\x10executionFailure\"c\n" +
 	"\x16ListCommissionsRequest\x12I\n" +
 	"\x06states\x18\x01 \x03(\x0e21.vrooli.research_desk.v1.activity.CommissionStateR\x06states\"p\n" +
 	"\x17ListCommissionsResponse\x12U\n" +

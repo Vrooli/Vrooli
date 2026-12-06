@@ -284,8 +284,16 @@ type ExperimentRecipe struct {
 	// Controls transcript-bearing fields in the persisted report artifact.
 	// UNSPECIFIED preserves the historical full-report behavior for old recipes.
 	ReportRetentionMode ReportRetentionMode `protobuf:"varint,17,opt,name=report_retention_mode,json=reportRetentionMode,proto3,enum=vrooli.audio_tools.v1.experiment.ReportRetentionMode" json:"report_retention_mode,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Enables the FFT ingress denoiser for compatible streaming strategies.
+	// The experiment recipe owns this setting so replay does not depend on a
+	// mutable global stream configuration.
+	DenoiseEnabled bool `protobuf:"varint,18,opt,name=denoise_enabled,json=denoiseEnabled,proto3" json:"denoise_enabled,omitempty"`
+	// Optional neural VAD probability cutoffs to evaluate as parallel rows.
+	// An empty list uses the unchanged product default. Each value must be in
+	// [0, 1] and applies to every VAD-based strategy under identical conditions.
+	VadProbabilityThresholds []float64 `protobuf:"fixed64,19,rep,packed,name=vad_probability_thresholds,json=vadProbabilityThresholds,proto3" json:"vad_probability_thresholds,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ExperimentRecipe) Reset() {
@@ -435,6 +443,20 @@ func (x *ExperimentRecipe) GetReportRetentionMode() ReportRetentionMode {
 		return x.ReportRetentionMode
 	}
 	return ReportRetentionMode_REPORT_RETENTION_MODE_UNSPECIFIED
+}
+
+func (x *ExperimentRecipe) GetDenoiseEnabled() bool {
+	if x != nil {
+		return x.DenoiseEnabled
+	}
+	return false
+}
+
+func (x *ExperimentRecipe) GetVadProbabilityThresholds() []float64 {
+	if x != nil {
+		return x.VadProbabilityThresholds
+	}
+	return nil
 }
 
 // EvaluationCell is one reproducible provider/strategy/policy/fault unit.
@@ -627,8 +649,18 @@ type AugmentationRecipe struct {
 	SnrDb             []float64              `protobuf:"fixed64,2,rep,packed,name=snr_db,json=snrDb,proto3" json:"snr_db,omitempty"`
 	CompetingVoiceIds []string               `protobuf:"bytes,3,rep,name=competing_voice_ids,json=competingVoiceIds,proto3" json:"competing_voice_ids,omitempty"`
 	CompetingText     string                 `protobuf:"bytes,4,opt,name=competing_text,json=competingText,proto3" json:"competing_text,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// input_gain_db applies deterministic signal-level gain changes. By default
+	// gain is applied to clean clips. This attenuates the recording; it does
+	// not simulate microphone self-noise, room acoustics, or whispered speech.
+	InputGainDb []float64 `protobuf:"fixed64,5,rep,packed,name=input_gain_db,json=inputGainDb,proto3" json:"input_gain_db,omitempty"`
+	// When true, also applies each selected input gain after each selected noise
+	// bed/SNR mix. This attenuates speech and ambient noise together, preserving
+	// their SNR apart from quantization or clipping; it models low captured
+	// level rather than a poor microphone's added noise floor. The cross is
+	// bounded by recipe admission to 16 noise/SNR/gain combinations.
+	CrossNoiseWithInputGain bool `protobuf:"varint,6,opt,name=cross_noise_with_input_gain,json=crossNoiseWithInputGain,proto3" json:"cross_noise_with_input_gain,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *AugmentationRecipe) Reset() {
@@ -687,6 +719,20 @@ func (x *AugmentationRecipe) GetCompetingText() string {
 		return x.CompetingText
 	}
 	return ""
+}
+
+func (x *AugmentationRecipe) GetInputGainDb() []float64 {
+	if x != nil {
+		return x.InputGainDb
+	}
+	return nil
+}
+
+func (x *AugmentationRecipe) GetCrossNoiseWithInputGain() bool {
+	if x != nil {
+		return x.CrossNoiseWithInputGain
+	}
+	return false
 }
 
 type AugmentationCondition struct {
@@ -2507,7 +2553,7 @@ var File_audio_tools_v1_experiment_experiment_proto protoreflect.FileDescriptor
 
 const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\n" +
-	"*audio-tools/v1/experiment/experiment.proto\x12 vrooli.audio_tools.v1.experiment\x1a\x1eaudio-tools/v1/eval/eval.proto\x1a\"audio-tools/v1/common/common.proto\x1a\x1caudio-tools/v1/stt/stt.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\b\n" +
+	"*audio-tools/v1/experiment/experiment.proto\x12 vrooli.audio_tools.v1.experiment\x1a\x1eaudio-tools/v1/eval/eval.proto\x1a\"audio-tools/v1/common/common.proto\x1a\x1caudio-tools/v1/stt/stt.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\t\n" +
 	"\x10ExperimentRecipe\x12\x19\n" +
 	"\bclip_ids\x18\x01 \x03(\tR\aclipIds\x12H\n" +
 	"\n" +
@@ -2528,7 +2574,9 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\x1cdropped_span_threshold_words\x18\x0e \x01(\x05R\x19droppedSpanThresholdWords\x120\n" +
 	"\x14latency_tail_seconds\x18\x0f \x01(\x05R\x12latencyTailSeconds\x12F\n" +
 	"\x05cells\x18\x10 \x03(\v20.vrooli.audio_tools.v1.experiment.EvaluationCellR\x05cells\x12i\n" +
-	"\x15report_retention_mode\x18\x11 \x01(\x0e25.vrooli.audio_tools.v1.experiment.ReportRetentionModeR\x13reportRetentionMode\"\xbc\x02\n" +
+	"\x15report_retention_mode\x18\x11 \x01(\x0e25.vrooli.audio_tools.v1.experiment.ReportRetentionModeR\x13reportRetentionMode\x12'\n" +
+	"\x0fdenoise_enabled\x18\x12 \x01(\bR\x0edenoiseEnabled\x12<\n" +
+	"\x1avad_probability_thresholds\x18\x13 \x03(\x01R\x18vadProbabilityThresholds\"\xbc\x02\n" +
 	"\x0eEvaluationCell\x12\x1b\n" +
 	"\tengine_id\x18\x01 \x01(\tR\bengineId\x12\x1a\n" +
 	"\bstrategy\x18\x02 \x01(\tR\bstrategy\x12%\n" +
@@ -2545,13 +2593,15 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\x17target_duration_seconds\x18\x02 \x01(\x05R\x15targetDurationSeconds\x12\x15\n" +
 	"\x06gap_ms\x18\x03 \x01(\x05R\x05gapMs\x12!\n" +
 	"\ftag_contains\x18\x04 \x01(\tR\vtagContains\x126\n" +
-	"\x17sweep_durations_seconds\x18\x05 \x03(\x05R\x15sweepDurationsSeconds\"\xa3\x01\n" +
+	"\x17sweep_durations_seconds\x18\x05 \x03(\x05R\x15sweepDurationsSeconds\"\x85\x02\n" +
 	"\x12AugmentationRecipe\x12\x1f\n" +
 	"\vnoise_types\x18\x01 \x03(\tR\n" +
 	"noiseTypes\x12\x15\n" +
 	"\x06snr_db\x18\x02 \x03(\x01R\x05snrDb\x12.\n" +
 	"\x13competing_voice_ids\x18\x03 \x03(\tR\x11competingVoiceIds\x12%\n" +
-	"\x0ecompeting_text\x18\x04 \x01(\tR\rcompetingText\"\x98\x01\n" +
+	"\x0ecompeting_text\x18\x04 \x01(\tR\rcompetingText\x12\"\n" +
+	"\rinput_gain_db\x18\x05 \x03(\x01R\vinputGainDb\x12<\n" +
+	"\x1bcross_noise_with_input_gain\x18\x06 \x01(\bR\x17crossNoiseWithInputGain\"\x98\x01\n" +
 	"\x15AugmentationCondition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +

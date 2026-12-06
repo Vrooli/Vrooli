@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "notification-hub",
-  "input_digest": "sha256:ea7706917d1e76be3927eea0886406aebe67e9f32ecbb161a56c107e35ac6253",
+  "input_digest": "sha256:ddb060209621e0ace97b442412eac6a23fd3c48727929331d44c5beea88a6a74",
   "input_files": [
     "schemas/notification-hub/v1/appdelivery/appdelivery.proto",
     "schemas/notification-hub/v1/conversations/conversations.proto",
@@ -28,7 +28,7 @@
   "outputs": {
     "gen/go/notification-hub/v1/appdelivery/appdelivery.pb.go": "sha256:5273631383d0385f878d177c221ae3df544f3256dabe30f08033983738b21afb",
     "gen/go/notification-hub/v1/appdelivery/appdelivery_v1connect/appdelivery.connect.go": "sha256:23b704dce36121fdc24de7cc7489700e6ab63f394ad54b966a4f0594ad5a9ae3",
-    "gen/go/notification-hub/v1/conversations/conversations.pb.go": "sha256:569db20280709fdfca9a14eccb77930ae13439c7c09ec912024f627696d781e8",
+    "gen/go/notification-hub/v1/conversations/conversations.pb.go": "sha256:20ca6c325fc8003065553bfa5e9c04d7403474e934aeaf8dec95c3081ab74df8",
     "gen/go/notification-hub/v1/conversations/conversations_v1connect/conversations.connect.go": "sha256:4d4e59038da517b4d329497b502527f68cef8187ff323421264b2eacb71c79da",
     "gen/go/notification-hub/v1/delivery/delivery.pb.go": "sha256:8aabe842f720dc8d2a2f7020409f3fd45ed0c46a2818699eaca235f85b239569",
     "gen/go/notification-hub/v1/delivery/delivery_v1connect/delivery.connect.go": "sha256:16182a82e29027360862e7e7376d36d31433f24706a8290cb4ca96b65a4fc584",
@@ -47,8 +47,8 @@
     "gen/python/notification_hub/v1/appdelivery/appdelivery_pb2.py": "sha256:57e3317fca134695654ce90f7a65702b587aaeed89a8fad94a94c78015487b39",
     "gen/python/notification_hub/v1/appdelivery/appdelivery_pb2.pyi": "sha256:9d1ead2ae883ea68402a465abf49d973dba63cc2ed8135cebbaa341b7edfe0dd",
     "gen/python/notification_hub/v1/appdelivery/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/notification_hub/v1/conversations/conversations_pb2.py": "sha256:713b686f8a0e6161445ec0c7fe9f3e3b93348b57a8e7f2ddeaac2e2a03de4fc8",
-    "gen/python/notification_hub/v1/conversations/conversations_pb2.pyi": "sha256:ef609af134d08d637366397ba5cef44e999d921c650ac8ad7bd4de51df1b2a77",
+    "gen/python/notification_hub/v1/conversations/conversations_pb2.py": "sha256:0e244c2a6acbb3c087528aaf526079f7db5ca9fcd1b18a3be9dfe36f62138acb",
+    "gen/python/notification_hub/v1/conversations/conversations_pb2.pyi": "sha256:77ff44e5c0ce487601a7d89b6ef92ea12dd05cc7724f4a2b6356fa44f2b27971",
     "gen/python/notification_hub/v1/conversations/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/notification_hub/v1/delivery/delivery_pb2.py": "sha256:03d77f4a9f64124badc49e4e5dd2a49f4a9d66cbaa226dbdbc620dffa4e24f41",
     "gen/python/notification_hub/v1/delivery/delivery_pb2.pyi": "sha256:e525df276e6f329fcde81cb24d9385cba147d04350b7ce31429bb1e6d6304a87",
@@ -74,7 +74,7 @@
     "gen/python/notification_hub/v1/shared/types_pb2.py": "sha256:68c7f7ea73c487a281e532abb39478e8f8ba495d9ad8fe0856390e58bd243b09",
     "gen/python/notification_hub/v1/shared/types_pb2.pyi": "sha256:e7350e7cab9a06a2c8c8960c96cecc4b6e3f7019b97328512edbccf7bbdc397d",
     "gen/typescript/notification-hub/v1/appdelivery/appdelivery_pb.ts": "sha256:7a14b9d502bad6e7734964d01801182894dea8cd5ef423b6a68f065ac312e75f",
-    "gen/typescript/notification-hub/v1/conversations/conversations_pb.ts": "sha256:11105970e40a679e845f8202527ef0b1bf4764cb8085b30bcea80f6ecda6251c",
+    "gen/typescript/notification-hub/v1/conversations/conversations_pb.ts": "sha256:7de3eecd636c5de101d9a3ea75e4f0357d61697f9e5231a941ed366d9a431544",
     "gen/typescript/notification-hub/v1/delivery/delivery_pb.ts": "sha256:d2f6157b800452a9730591b61e829037c18f845282c81269c62ac57af6a014e4",
     "gen/typescript/notification-hub/v1/identity/identity_pb.ts": "sha256:1a315e0dd249a7f6a801e563cb38fd62cded5aca8d37b1aa17bdb05b934e456b",
     "gen/typescript/notification-hub/v1/notifications/notifications_pb.ts": "sha256:7503278ad555b0fce4a52392f2a2b30670032f3ad64f6c821ed1f0f575578ebb",

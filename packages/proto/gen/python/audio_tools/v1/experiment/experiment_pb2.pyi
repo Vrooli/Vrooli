@@ -70,7 +70,7 @@ QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE: QualificationEvidenceKind
 QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY: QualificationEvidenceKind
 
 class ExperimentRecipe(_message.Message):
-    __slots__ = ("clip_ids", "strategies", "realtime_repeats", "chunk_ms", "seed", "long_form", "realized_clip_ids", "realized_reference", "realized_duration_ms", "augmentation", "realized_augmentation_conditions", "speaker", "realized_speaker_conditions", "dropped_span_threshold_words", "latency_tail_seconds", "cells", "report_retention_mode")
+    __slots__ = ("clip_ids", "strategies", "realtime_repeats", "chunk_ms", "seed", "long_form", "realized_clip_ids", "realized_reference", "realized_duration_ms", "augmentation", "realized_augmentation_conditions", "speaker", "realized_speaker_conditions", "dropped_span_threshold_words", "latency_tail_seconds", "cells", "report_retention_mode", "denoise_enabled", "vad_probability_thresholds")
     CLIP_IDS_FIELD_NUMBER: _ClassVar[int]
     STRATEGIES_FIELD_NUMBER: _ClassVar[int]
     REALTIME_REPEATS_FIELD_NUMBER: _ClassVar[int]
@@ -88,6 +88,8 @@ class ExperimentRecipe(_message.Message):
     LATENCY_TAIL_SECONDS_FIELD_NUMBER: _ClassVar[int]
     CELLS_FIELD_NUMBER: _ClassVar[int]
     REPORT_RETENTION_MODE_FIELD_NUMBER: _ClassVar[int]
+    DENOISE_ENABLED_FIELD_NUMBER: _ClassVar[int]
+    VAD_PROBABILITY_THRESHOLDS_FIELD_NUMBER: _ClassVar[int]
     clip_ids: _containers.RepeatedScalarFieldContainer[str]
     strategies: _containers.RepeatedCompositeFieldContainer[_eval_pb2.EvalStrategy]
     realtime_repeats: int
@@ -105,7 +107,9 @@ class ExperimentRecipe(_message.Message):
     latency_tail_seconds: int
     cells: _containers.RepeatedCompositeFieldContainer[EvaluationCell]
     report_retention_mode: ReportRetentionMode
-    def __init__(self, clip_ids: _Optional[_Iterable[str]] = ..., strategies: _Optional[_Iterable[_Union[_eval_pb2.EvalStrategy, _Mapping]]] = ..., realtime_repeats: _Optional[int] = ..., chunk_ms: _Optional[int] = ..., seed: _Optional[int] = ..., long_form: _Optional[_Union[LongFormRecipe, _Mapping]] = ..., realized_clip_ids: _Optional[_Iterable[str]] = ..., realized_reference: _Optional[str] = ..., realized_duration_ms: _Optional[int] = ..., augmentation: _Optional[_Union[AugmentationRecipe, _Mapping]] = ..., realized_augmentation_conditions: _Optional[_Iterable[_Union[AugmentationCondition, _Mapping]]] = ..., speaker: _Optional[_Union[SpeakerExperimentRecipe, _Mapping]] = ..., realized_speaker_conditions: _Optional[_Iterable[_Union[SpeakerCondition, _Mapping]]] = ..., dropped_span_threshold_words: _Optional[int] = ..., latency_tail_seconds: _Optional[int] = ..., cells: _Optional[_Iterable[_Union[EvaluationCell, _Mapping]]] = ..., report_retention_mode: _Optional[_Union[ReportRetentionMode, str]] = ...) -> None: ...
+    denoise_enabled: bool
+    vad_probability_thresholds: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, clip_ids: _Optional[_Iterable[str]] = ..., strategies: _Optional[_Iterable[_Union[_eval_pb2.EvalStrategy, _Mapping]]] = ..., realtime_repeats: _Optional[int] = ..., chunk_ms: _Optional[int] = ..., seed: _Optional[int] = ..., long_form: _Optional[_Union[LongFormRecipe, _Mapping]] = ..., realized_clip_ids: _Optional[_Iterable[str]] = ..., realized_reference: _Optional[str] = ..., realized_duration_ms: _Optional[int] = ..., augmentation: _Optional[_Union[AugmentationRecipe, _Mapping]] = ..., realized_augmentation_conditions: _Optional[_Iterable[_Union[AugmentationCondition, _Mapping]]] = ..., speaker: _Optional[_Union[SpeakerExperimentRecipe, _Mapping]] = ..., realized_speaker_conditions: _Optional[_Iterable[_Union[SpeakerCondition, _Mapping]]] = ..., dropped_span_threshold_words: _Optional[int] = ..., latency_tail_seconds: _Optional[int] = ..., cells: _Optional[_Iterable[_Union[EvaluationCell, _Mapping]]] = ..., report_retention_mode: _Optional[_Union[ReportRetentionMode, str]] = ..., denoise_enabled: _Optional[bool] = ..., vad_probability_thresholds: _Optional[_Iterable[float]] = ...) -> None: ...
 
 class EvaluationCell(_message.Message):
     __slots__ = ("engine_id", "strategy", "policy_profile", "replay_lane", "fault_profile", "warm_start", "repeat_count", "label")
@@ -142,16 +146,20 @@ class LongFormRecipe(_message.Message):
     def __init__(self, enabled: _Optional[bool] = ..., target_duration_seconds: _Optional[int] = ..., gap_ms: _Optional[int] = ..., tag_contains: _Optional[str] = ..., sweep_durations_seconds: _Optional[_Iterable[int]] = ...) -> None: ...
 
 class AugmentationRecipe(_message.Message):
-    __slots__ = ("noise_types", "snr_db", "competing_voice_ids", "competing_text")
+    __slots__ = ("noise_types", "snr_db", "competing_voice_ids", "competing_text", "input_gain_db", "cross_noise_with_input_gain")
     NOISE_TYPES_FIELD_NUMBER: _ClassVar[int]
     SNR_DB_FIELD_NUMBER: _ClassVar[int]
     COMPETING_VOICE_IDS_FIELD_NUMBER: _ClassVar[int]
     COMPETING_TEXT_FIELD_NUMBER: _ClassVar[int]
+    INPUT_GAIN_DB_FIELD_NUMBER: _ClassVar[int]
+    CROSS_NOISE_WITH_INPUT_GAIN_FIELD_NUMBER: _ClassVar[int]
     noise_types: _containers.RepeatedScalarFieldContainer[str]
     snr_db: _containers.RepeatedScalarFieldContainer[float]
     competing_voice_ids: _containers.RepeatedScalarFieldContainer[str]
     competing_text: str
-    def __init__(self, noise_types: _Optional[_Iterable[str]] = ..., snr_db: _Optional[_Iterable[float]] = ..., competing_voice_ids: _Optional[_Iterable[str]] = ..., competing_text: _Optional[str] = ...) -> None: ...
+    input_gain_db: _containers.RepeatedScalarFieldContainer[float]
+    cross_noise_with_input_gain: bool
+    def __init__(self, noise_types: _Optional[_Iterable[str]] = ..., snr_db: _Optional[_Iterable[float]] = ..., competing_voice_ids: _Optional[_Iterable[str]] = ..., competing_text: _Optional[str] = ..., input_gain_db: _Optional[_Iterable[float]] = ..., cross_noise_with_input_gain: _Optional[bool] = ...) -> None: ...
 
 class AugmentationCondition(_message.Message):
     __slots__ = ("id", "kind", "source", "snr_db", "skipped", "note")

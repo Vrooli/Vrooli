@@ -363,12 +363,30 @@ class WorkspaceWritePolicy(_message.Message):
     def __init__(self, paths: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class FeatureFlags(_message.Message):
-    __slots__ = ("enable_browser", "browser_capability_json")
+    __slots__ = ("enable_browser", "browser_capability_json", "inference_capability")
     ENABLE_BROWSER_FIELD_NUMBER: _ClassVar[int]
     BROWSER_CAPABILITY_JSON_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_CAPABILITY_FIELD_NUMBER: _ClassVar[int]
     enable_browser: bool
     browser_capability_json: str
-    def __init__(self, enable_browser: _Optional[bool] = ..., browser_capability_json: _Optional[str] = ...) -> None: ...
+    inference_capability: InferenceCapabilityRequest
+    def __init__(self, enable_browser: _Optional[bool] = ..., browser_capability_json: _Optional[str] = ..., inference_capability: _Optional[_Union[InferenceCapabilityRequest, _Mapping]] = ...) -> None: ...
+
+class InferenceCapabilityRequest(_message.Message):
+    __slots__ = ("source", "provider_account_ref", "roles", "privacy_classes", "consent_ref", "max_spend_micros")
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ACCOUNT_REF_FIELD_NUMBER: _ClassVar[int]
+    ROLES_FIELD_NUMBER: _ClassVar[int]
+    PRIVACY_CLASSES_FIELD_NUMBER: _ClassVar[int]
+    CONSENT_REF_FIELD_NUMBER: _ClassVar[int]
+    MAX_SPEND_MICROS_FIELD_NUMBER: _ClassVar[int]
+    source: str
+    provider_account_ref: str
+    roles: _containers.RepeatedScalarFieldContainer[str]
+    privacy_classes: _containers.RepeatedScalarFieldContainer[str]
+    consent_ref: str
+    max_spend_micros: int
+    def __init__(self, source: _Optional[str] = ..., provider_account_ref: _Optional[str] = ..., roles: _Optional[_Iterable[str]] = ..., privacy_classes: _Optional[_Iterable[str]] = ..., consent_ref: _Optional[str] = ..., max_spend_micros: _Optional[int] = ...) -> None: ...
 
 class ExtraFlagList(_message.Message):
     __slots__ = ("flags",)

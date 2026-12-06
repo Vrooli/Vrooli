@@ -264,7 +264,7 @@ class CPUWorkerReceipt(_message.Message):
     def __init__(self, model: _Optional[str] = ..., artifact_digest_sha256: _Optional[str] = ..., observed_at: _Optional[str] = ...) -> None: ...
 
 class RunResponse(_message.Message):
-    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery", "billing_operation_id", "cpu_worker")
+    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery", "billing_operation_id", "cpu_worker", "program_runtime_session_id", "program_runtime_program_id")
     VALUE_JSON_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -277,6 +277,8 @@ class RunResponse(_message.Message):
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
     BILLING_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     CPU_WORKER_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_RUNTIME_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_RUNTIME_PROGRAM_ID_FIELD_NUMBER: _ClassVar[int]
     value_json: str
     provider: str
     model: str
@@ -289,7 +291,9 @@ class RunResponse(_message.Message):
     recovery: RecoveryReceipt
     billing_operation_id: str
     cpu_worker: CPUWorkerReceipt
-    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ..., billing_operation_id: _Optional[str] = ..., cpu_worker: _Optional[_Union[CPUWorkerReceipt, _Mapping]] = ...) -> None: ...
+    program_runtime_session_id: str
+    program_runtime_program_id: str
+    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ..., billing_operation_id: _Optional[str] = ..., cpu_worker: _Optional[_Union[CPUWorkerReceipt, _Mapping]] = ..., program_runtime_session_id: _Optional[str] = ..., program_runtime_program_id: _Optional[str] = ...) -> None: ...
 
 class RunBatchItem(_message.Message):
     __slots__ = ("source",)
@@ -390,7 +394,7 @@ class DecisionQuestion(_message.Message):
     def __init__(self, id: _Optional[str] = ..., type: _Optional[_Union[DecisionQuestionType, str]] = ..., instructions: _Optional[str] = ..., options: _Optional[_Iterable[_Union[DecisionOption, _Mapping]]] = ..., levels: _Optional[_Iterable[str]] = ..., true_description: _Optional[str] = ..., false_description: _Optional[str] = ...) -> None: ...
 
 class DecideRequest(_message.Message):
-    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance", "pin_resource_role", "residency_lease_id")
+    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance", "pin_resource_role", "residency_lease_id", "root_operation_id", "spend_limit")
     ROLE_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     STATE_JSON_FIELD_NUMBER: _ClassVar[int]
@@ -400,6 +404,8 @@ class DecideRequest(_message.Message):
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     PIN_RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
     RESIDENCY_LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    ROOT_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    SPEND_LIMIT_FIELD_NUMBER: _ClassVar[int]
     role: str
     state: str
     state_json: str
@@ -409,7 +415,9 @@ class DecideRequest(_message.Message):
     privacy_provenance: str
     pin_resource_role: str
     residency_lease_id: str
-    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ..., residency_lease_id: _Optional[str] = ...) -> None: ...
+    root_operation_id: str
+    spend_limit: SpendLimit
+    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ..., residency_lease_id: _Optional[str] = ..., root_operation_id: _Optional[str] = ..., spend_limit: _Optional[_Union[SpendLimit, _Mapping]] = ...) -> None: ...
 
 class AcquireLeaseRequest(_message.Message):
     __slots__ = ("resource_role", "max_dwell_ms", "queue_timeout_ms")

@@ -410,20 +410,22 @@ class GetOverviewResponse(_message.Message):
     def __init__(self, generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., research_home: _Optional[str] = ..., state_counts: _Optional[_Iterable[_Union[StateCount, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[CommissionSummary, _Mapping]]] = ..., overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ..., lenses: _Optional[_Iterable[_Union[Lens, _Mapping]]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., latest_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., web_console_access_kind: _Optional[_Union[WebConsoleAccess, str]] = ..., web_console_access: _Optional[str] = ..., open_overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ..., answers_waiting: _Optional[_Iterable[_Union[AnswerWaiting, _Mapping]]] = ...) -> None: ...
 
 class AnswerWaiting(_message.Message):
-    __slots__ = ("owner", "item_id", "answer", "answered_at", "inbox", "live_window_reads")
+    __slots__ = ("owner", "item_id", "answer", "answered_at", "inbox", "live_window_reads", "execution_failure")
     OWNER_FIELD_NUMBER: _ClassVar[int]
     ITEM_ID_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     ANSWERED_AT_FIELD_NUMBER: _ClassVar[int]
     INBOX_FIELD_NUMBER: _ClassVar[int]
     LIVE_WINDOW_READS_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_FAILURE_FIELD_NUMBER: _ClassVar[int]
     owner: str
     item_id: str
     answer: str
     answered_at: _timestamp_pb2.Timestamp
     inbox: str
     live_window_reads: bool
-    def __init__(self, owner: _Optional[str] = ..., item_id: _Optional[str] = ..., answer: _Optional[str] = ..., answered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inbox: _Optional[str] = ..., live_window_reads: _Optional[bool] = ...) -> None: ...
+    execution_failure: str
+    def __init__(self, owner: _Optional[str] = ..., item_id: _Optional[str] = ..., answer: _Optional[str] = ..., answered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inbox: _Optional[str] = ..., live_window_reads: _Optional[bool] = ..., execution_failure: _Optional[str] = ...) -> None: ...
 
 class ListCommissionsRequest(_message.Message):
     __slots__ = ("states",)

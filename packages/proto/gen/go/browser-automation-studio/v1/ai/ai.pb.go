@@ -2231,6 +2231,14 @@ type StartNavigationRequest struct {
 	EffectPolicy   string                     `protobuf:"bytes,8,opt,name=effect_policy,json=effectPolicy,proto3" json:"effect_policy,omitempty"`
 	Postconditions []*NavigationPostcondition `protobuf:"bytes,9,rep,name=postconditions,proto3" json:"postconditions,omitempty"`
 	Extraction     []*NavigationExtraction    `protobuf:"bytes,10,rep,name=extraction,proto3" json:"extraction,omitempty"`
+	// Optional Playwright observation policy: hybrid (default), accessibility-first,
+	// accessibility-only, or image-only. Unsupported strict observations fail closed.
+	ObservationMode string `protobuf:"bytes,11,opt,name=observation_mode,json=observationMode,proto3" json:"observation_mode,omitempty"`
+	// Optional inference source selection. Empty preserves the authenticated session default.
+	// Agent Manager run-bound remote inference currently supports own-key only.
+	AiSource string `protobuf:"bytes,12,opt,name=ai_source,json=aiSource,proto3" json:"ai_source,omitempty"`
+	// Optional per-call ceiling for run-bound own-key inference, in micros.
+	MaxSpendMicros int64 `protobuf:"varint,13,opt,name=max_spend_micros,json=maxSpendMicros,proto3" json:"max_spend_micros,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -2333,6 +2341,27 @@ func (x *StartNavigationRequest) GetExtraction() []*NavigationExtraction {
 		return x.Extraction
 	}
 	return nil
+}
+
+func (x *StartNavigationRequest) GetObservationMode() string {
+	if x != nil {
+		return x.ObservationMode
+	}
+	return ""
+}
+
+func (x *StartNavigationRequest) GetAiSource() string {
+	if x != nil {
+		return x.AiSource
+	}
+	return ""
+}
+
+func (x *StartNavigationRequest) GetMaxSpendMicros() int64 {
+	if x != nil {
+		return x.MaxSpendMicros
+	}
+	return 0
 }
 
 type StartNavigationResponse struct {
@@ -2491,8 +2520,19 @@ type NavigationStep struct {
 	Error            string                 `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
 	At               *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=at,proto3" json:"at,omitempty"`
 	InferenceReceipt *AIInferenceReceipt    `protobuf:"bytes,10,opt,name=inference_receipt,json=inferenceReceipt,proto3" json:"inference_receipt,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Present for newly recorded steps: true means a model request was
+	// attempted; false means the step ended before inference. Absent is
+	// unknown for historical records written before this field existed.
+	InferenceAttempted *bool `protobuf:"varint,11,opt,name=inference_attempted,json=inferenceAttempted,proto3,oneof" json:"inference_attempted,omitempty"`
+	// Observation modality selected for this step, with bounded selection
+	// rationale and stage timings for held-out evaluation.
+	ObservationMode      string `protobuf:"bytes,12,opt,name=observation_mode,json=observationMode,proto3" json:"observation_mode,omitempty"`
+	ObservationSelection string `protobuf:"bytes,13,opt,name=observation_selection,json=observationSelection,proto3" json:"observation_selection,omitempty"`
+	ObservationReason    string `protobuf:"bytes,14,opt,name=observation_reason,json=observationReason,proto3" json:"observation_reason,omitempty"`
+	ObservationMs        int64  `protobuf:"varint,15,opt,name=observation_ms,json=observationMs,proto3" json:"observation_ms,omitempty"`
+	InferenceMs          int64  `protobuf:"varint,16,opt,name=inference_ms,json=inferenceMs,proto3" json:"inference_ms,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *NavigationStep) Reset() {
@@ -2593,6 +2633,48 @@ func (x *NavigationStep) GetInferenceReceipt() *AIInferenceReceipt {
 		return x.InferenceReceipt
 	}
 	return nil
+}
+
+func (x *NavigationStep) GetInferenceAttempted() bool {
+	if x != nil && x.InferenceAttempted != nil {
+		return *x.InferenceAttempted
+	}
+	return false
+}
+
+func (x *NavigationStep) GetObservationMode() string {
+	if x != nil {
+		return x.ObservationMode
+	}
+	return ""
+}
+
+func (x *NavigationStep) GetObservationSelection() string {
+	if x != nil {
+		return x.ObservationSelection
+	}
+	return ""
+}
+
+func (x *NavigationStep) GetObservationReason() string {
+	if x != nil {
+		return x.ObservationReason
+	}
+	return ""
+}
+
+func (x *NavigationStep) GetObservationMs() int64 {
+	if x != nil {
+		return x.ObservationMs
+	}
+	return 0
+}
+
+func (x *NavigationStep) GetInferenceMs() int64 {
+	if x != nil {
+		return x.InferenceMs
+	}
+	return 0
 }
 
 type GetNavigationStatusResponse struct {
@@ -3170,7 +3252,7 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bselector\x18\x02 \x01(\tR\bselector\x12\x1c\n" +
 	"\tattribute\x18\x03 \x01(\tR\tattribute\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xe0\x03\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\xd2\x04\n" +
 	"\x16StartNavigationRequest\x12&\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\tsessionId\x12\x1f\n" +
@@ -3185,7 +3267,10 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\n" +
 	"extraction\x18\n" +
 	" \x03(\v25.browser_automation_studio.v1.ai.NavigationExtractionR\n" +
-	"extraction\"\xb0\x01\n" +
+	"extraction\x12)\n" +
+	"\x10observation_mode\x18\v \x01(\tR\x0fobservationMode\x12\x1b\n" +
+	"\tai_source\x18\f \x01(\tR\baiSource\x12(\n" +
+	"\x10max_spend_micros\x18\r \x01(\x03R\x0emaxSpendMicros\"\xb0\x01\n" +
 	"\x17StartNavigationResponse\x12#\n" +
 	"\rnavigation_id\x18\x01 \x01(\tR\fnavigationId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x14\n" +
@@ -3195,7 +3280,7 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\x1aGetNavigationStatusRequest\x12,\n" +
 	"\rnavigation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fnavigationId\x12\x1f\n" +
 	"\vwait_millis\x18\x02 \x01(\x03R\n" +
-	"waitMillis\"\xeb\x02\n" +
+	"waitMillis\"\x92\x05\n" +
 	"\x0eNavigationStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x1f\n" +
 	"\vaction_type\x18\x02 \x01(\tR\n" +
@@ -3208,7 +3293,14 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\tR\x05error\x12*\n" +
 	"\x02at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12`\n" +
 	"\x11inference_receipt\x18\n" +
-	" \x01(\v23.browser_automation_studio.v1.ai.AIInferenceReceiptR\x10inferenceReceipt\"\x93\x05\n" +
+	" \x01(\v23.browser_automation_studio.v1.ai.AIInferenceReceiptR\x10inferenceReceipt\x124\n" +
+	"\x13inference_attempted\x18\v \x01(\bH\x00R\x12inferenceAttempted\x88\x01\x01\x12)\n" +
+	"\x10observation_mode\x18\f \x01(\tR\x0fobservationMode\x123\n" +
+	"\x15observation_selection\x18\r \x01(\tR\x14observationSelection\x12-\n" +
+	"\x12observation_reason\x18\x0e \x01(\tR\x11observationReason\x12%\n" +
+	"\x0eobservation_ms\x18\x0f \x01(\x03R\robservationMs\x12!\n" +
+	"\finference_ms\x18\x10 \x01(\x03R\vinferenceMsB\x16\n" +
+	"\x14_inference_attempted\"\x93\x05\n" +
 	"\x1bGetNavigationStatusResponse\x12#\n" +
 	"\rnavigation_id\x18\x01 \x01(\tR\fnavigationId\x12\x1d\n" +
 	"\n" +
@@ -3389,6 +3481,7 @@ func file_browser_automation_studio_v1_ai_ai_proto_init() {
 	}
 	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1].OneofWrappers = []any{}
 	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

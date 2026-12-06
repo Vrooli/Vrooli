@@ -177,4 +177,17 @@ message WorkflowJournalEntry {
   string payload_digest = 7;
   int64 payload_size_bytes = 8;
   google.protobuf.Timestamp created_at = 9;
+  WorkflowApprovalReceipt approval_receipt = 10;
+}
+
+// WorkflowApprovalReceipt identifies an accepted Hub resolution without exposing
+// the signal payload.
+message WorkflowApprovalReceipt {
+  string ask_id = 1;
+  string requester_ref = 2;
+  string resolution_state = 3;
+  string resolution_at = 4;
+  string answered_by_identity_kind = 5;
+  string answered_by_identity_source = 6;
+  google.protobuf.Timestamp wait_started_at = 7;
 }

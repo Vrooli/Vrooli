@@ -63,7 +63,7 @@ class PromotionVerdict(_message.Message):
     def __init__(self, engine_id: _Optional[str] = ..., stable: _Optional[bool] = ..., reasons: _Optional[_Iterable[str]] = ..., strategy: _Optional[str] = ..., policy_profile: _Optional[str] = ..., model_id: _Optional[str] = ...) -> None: ...
 
 class StrategyReport(_message.Message):
-    __slots__ = ("strategy", "label", "wer", "substitutions", "insertions", "deletions", "ref_words", "whisper_calls", "whisper_audio_seconds", "rtf", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "partial_revisions", "per_clip", "wer_delta_vs_winner", "p95_delta_ms_vs_winner", "call_multiplier_vs_winner", "verdict", "reasons", "warnings", "safety", "stage_attribution", "length_curves", "commit_count", "speaker_rejection_count", "scaling", "engine_id", "policy_profile", "replay_lane", "fault_profile", "model_id")
+    __slots__ = ("strategy", "label", "wer", "substitutions", "insertions", "deletions", "ref_words", "whisper_calls", "whisper_audio_seconds", "rtf", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "partial_revisions", "per_clip", "wer_delta_vs_winner", "p95_delta_ms_vs_winner", "call_multiplier_vs_winner", "verdict", "reasons", "warnings", "safety", "stage_attribution", "length_curves", "commit_count", "speaker_rejection_count", "scaling", "engine_id", "policy_profile", "replay_lane", "fault_profile", "model_id", "word_diarization_measured", "word_diarization_error_rate", "diarization_reference_words", "diarization_errors")
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     WER_FIELD_NUMBER: _ClassVar[int]
@@ -95,6 +95,10 @@ class StrategyReport(_message.Message):
     REPLAY_LANE_FIELD_NUMBER: _ClassVar[int]
     FAULT_PROFILE_FIELD_NUMBER: _ClassVar[int]
     MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    WORD_DIARIZATION_MEASURED_FIELD_NUMBER: _ClassVar[int]
+    WORD_DIARIZATION_ERROR_RATE_FIELD_NUMBER: _ClassVar[int]
+    DIARIZATION_REFERENCE_WORDS_FIELD_NUMBER: _ClassVar[int]
+    DIARIZATION_ERRORS_FIELD_NUMBER: _ClassVar[int]
     strategy: str
     label: str
     wer: float
@@ -126,10 +130,14 @@ class StrategyReport(_message.Message):
     replay_lane: str
     fault_profile: str
     model_id: str
-    def __init__(self, strategy: _Optional[str] = ..., label: _Optional[str] = ..., wer: _Optional[float] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., partial_revisions: _Optional[int] = ..., per_clip: _Optional[_Iterable[_Union[ClipReport, _Mapping]]] = ..., wer_delta_vs_winner: _Optional[float] = ..., p95_delta_ms_vs_winner: _Optional[float] = ..., call_multiplier_vs_winner: _Optional[float] = ..., verdict: _Optional[str] = ..., reasons: _Optional[_Iterable[str]] = ..., warnings: _Optional[_Iterable[_Union[ReportWarning, _Mapping]]] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., stage_attribution: _Optional[_Union[StageAttribution, _Mapping]] = ..., length_curves: _Optional[_Iterable[_Union[LengthBucketCurve, _Mapping]]] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., scaling: _Optional[_Union[ScalingAnalysis, _Mapping]] = ..., engine_id: _Optional[str] = ..., policy_profile: _Optional[str] = ..., replay_lane: _Optional[str] = ..., fault_profile: _Optional[str] = ..., model_id: _Optional[str] = ...) -> None: ...
+    word_diarization_measured: bool
+    word_diarization_error_rate: float
+    diarization_reference_words: int
+    diarization_errors: int
+    def __init__(self, strategy: _Optional[str] = ..., label: _Optional[str] = ..., wer: _Optional[float] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., partial_revisions: _Optional[int] = ..., per_clip: _Optional[_Iterable[_Union[ClipReport, _Mapping]]] = ..., wer_delta_vs_winner: _Optional[float] = ..., p95_delta_ms_vs_winner: _Optional[float] = ..., call_multiplier_vs_winner: _Optional[float] = ..., verdict: _Optional[str] = ..., reasons: _Optional[_Iterable[str]] = ..., warnings: _Optional[_Iterable[_Union[ReportWarning, _Mapping]]] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., stage_attribution: _Optional[_Union[StageAttribution, _Mapping]] = ..., length_curves: _Optional[_Iterable[_Union[LengthBucketCurve, _Mapping]]] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., scaling: _Optional[_Union[ScalingAnalysis, _Mapping]] = ..., engine_id: _Optional[str] = ..., policy_profile: _Optional[str] = ..., replay_lane: _Optional[str] = ..., fault_profile: _Optional[str] = ..., model_id: _Optional[str] = ..., word_diarization_measured: _Optional[bool] = ..., word_diarization_error_rate: _Optional[float] = ..., diarization_reference_words: _Optional[int] = ..., diarization_errors: _Optional[int] = ...) -> None: ...
 
 class ClipReport(_message.Message):
-    __slots__ = ("clip_id", "reference", "hypothesis", "wer", "whisper_calls", "whisper_audio_seconds", "rtf", "segment_count", "partial_revisions", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "error", "substitutions", "insertions", "deletions", "ref_words", "hyp_words", "normalized_reference", "normalized_hypothesis", "edit_operations", "commit_timeline", "time_to_first_commit_ms", "commit_count", "speaker_rejection_count", "audio_duration_ms", "safety", "timestamp_drift", "timestamp_drift_skip_reason", "timestamp_reference")
+    __slots__ = ("clip_id", "reference", "hypothesis", "wer", "whisper_calls", "whisper_audio_seconds", "rtf", "segment_count", "partial_revisions", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "error", "substitutions", "insertions", "deletions", "ref_words", "hyp_words", "normalized_reference", "normalized_hypothesis", "edit_operations", "commit_timeline", "time_to_first_commit_ms", "commit_count", "speaker_rejection_count", "audio_duration_ms", "safety", "timestamp_drift", "timestamp_drift_skip_reason", "timestamp_reference", "word_diarization", "word_diarization_skip_reason")
     CLIP_ID_FIELD_NUMBER: _ClassVar[int]
     REFERENCE_FIELD_NUMBER: _ClassVar[int]
     HYPOTHESIS_FIELD_NUMBER: _ClassVar[int]
@@ -159,6 +167,8 @@ class ClipReport(_message.Message):
     TIMESTAMP_DRIFT_FIELD_NUMBER: _ClassVar[int]
     TIMESTAMP_DRIFT_SKIP_REASON_FIELD_NUMBER: _ClassVar[int]
     TIMESTAMP_REFERENCE_FIELD_NUMBER: _ClassVar[int]
+    WORD_DIARIZATION_FIELD_NUMBER: _ClassVar[int]
+    WORD_DIARIZATION_SKIP_REASON_FIELD_NUMBER: _ClassVar[int]
     clip_id: str
     reference: str
     hypothesis: str
@@ -188,7 +198,23 @@ class ClipReport(_message.Message):
     timestamp_drift: TimestampDrift
     timestamp_drift_skip_reason: str
     timestamp_reference: TimingReferenceProvenance
-    def __init__(self, clip_id: _Optional[str] = ..., reference: _Optional[str] = ..., hypothesis: _Optional[str] = ..., wer: _Optional[float] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., segment_count: _Optional[int] = ..., partial_revisions: _Optional[int] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., error: _Optional[str] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., hyp_words: _Optional[int] = ..., normalized_reference: _Optional[str] = ..., normalized_hypothesis: _Optional[str] = ..., edit_operations: _Optional[_Iterable[_Union[EditOperation, _Mapping]]] = ..., commit_timeline: _Optional[_Iterable[_Union[CommitState, _Mapping]]] = ..., time_to_first_commit_ms: _Optional[float] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., audio_duration_ms: _Optional[int] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., timestamp_drift: _Optional[_Union[TimestampDrift, _Mapping]] = ..., timestamp_drift_skip_reason: _Optional[str] = ..., timestamp_reference: _Optional[_Union[TimingReferenceProvenance, _Mapping]] = ...) -> None: ...
+    word_diarization: WordDiarizationScore
+    word_diarization_skip_reason: str
+    def __init__(self, clip_id: _Optional[str] = ..., reference: _Optional[str] = ..., hypothesis: _Optional[str] = ..., wer: _Optional[float] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., segment_count: _Optional[int] = ..., partial_revisions: _Optional[int] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., error: _Optional[str] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., hyp_words: _Optional[int] = ..., normalized_reference: _Optional[str] = ..., normalized_hypothesis: _Optional[str] = ..., edit_operations: _Optional[_Iterable[_Union[EditOperation, _Mapping]]] = ..., commit_timeline: _Optional[_Iterable[_Union[CommitState, _Mapping]]] = ..., time_to_first_commit_ms: _Optional[float] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., audio_duration_ms: _Optional[int] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., timestamp_drift: _Optional[_Union[TimestampDrift, _Mapping]] = ..., timestamp_drift_skip_reason: _Optional[str] = ..., timestamp_reference: _Optional[_Union[TimingReferenceProvenance, _Mapping]] = ..., word_diarization: _Optional[_Union[WordDiarizationScore, _Mapping]] = ..., word_diarization_skip_reason: _Optional[str] = ...) -> None: ...
+
+class WordDiarizationScore(_message.Message):
+    __slots__ = ("reference_words", "matched_words", "errors", "error_rate", "coverage")
+    REFERENCE_WORDS_FIELD_NUMBER: _ClassVar[int]
+    MATCHED_WORDS_FIELD_NUMBER: _ClassVar[int]
+    ERRORS_FIELD_NUMBER: _ClassVar[int]
+    ERROR_RATE_FIELD_NUMBER: _ClassVar[int]
+    COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    reference_words: int
+    matched_words: int
+    errors: int
+    error_rate: float
+    coverage: float
+    def __init__(self, reference_words: _Optional[int] = ..., matched_words: _Optional[int] = ..., errors: _Optional[int] = ..., error_rate: _Optional[float] = ..., coverage: _Optional[float] = ...) -> None: ...
 
 class TimestampDrift(_message.Message):
     __slots__ = ("reference_words", "matched_words", "coverage", "start_abs_p50_ms", "start_abs_p95_ms", "end_abs_p50_ms", "end_abs_p95_ms", "start_bias_ms", "end_bias_ms", "max_start_abs_ms", "max_end_abs_ms", "drift_rate_observed", "start_drift_ms_per_hour", "end_drift_ms_per_hour")
@@ -267,12 +293,14 @@ class ReportWarning(_message.Message):
     def __init__(self, code: _Optional[str] = ..., message: _Optional[str] = ..., severity: _Optional[str] = ...) -> None: ...
 
 class NormalizationPolicy(_message.Message):
-    __slots__ = ("wer_policy", "overlap_agreement_policy")
+    __slots__ = ("wer_policy", "overlap_agreement_policy", "word_diarization_policy")
     WER_POLICY_FIELD_NUMBER: _ClassVar[int]
     OVERLAP_AGREEMENT_POLICY_FIELD_NUMBER: _ClassVar[int]
+    WORD_DIARIZATION_POLICY_FIELD_NUMBER: _ClassVar[int]
     wer_policy: str
     overlap_agreement_policy: str
-    def __init__(self, wer_policy: _Optional[str] = ..., overlap_agreement_policy: _Optional[str] = ...) -> None: ...
+    word_diarization_policy: str
+    def __init__(self, wer_policy: _Optional[str] = ..., overlap_agreement_policy: _Optional[str] = ..., word_diarization_policy: _Optional[str] = ...) -> None: ...
 
 class EditOperation(_message.Message):
     __slots__ = ("kind", "reference_token", "hypothesis_token", "reference_index", "hypothesis_index")

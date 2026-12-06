@@ -1128,16 +1128,17 @@ func (x *WorkflowNodeAttempt) GetValidationError() string {
 // payload remains internal; digest and byte count permit correlation without
 // leaking prompts, model output, or structured results.
 type WorkflowJournalEntry struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ExecutionId      string                 `protobuf:"bytes,2,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
-	Sequence         int64                  `protobuf:"varint,3,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	Kind             string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
-	NodeId           string                 `protobuf:"bytes,5,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	AttemptId        string                 `protobuf:"bytes,6,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
-	PayloadDigest    string                 `protobuf:"bytes,7,opt,name=payload_digest,json=payloadDigest,proto3" json:"payload_digest,omitempty"`
-	PayloadSizeBytes int64                  `protobuf:"varint,8,opt,name=payload_size_bytes,json=payloadSizeBytes,proto3" json:"payload_size_bytes,omitempty"`
-	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	state            protoimpl.MessageState   `protogen:"open.v1"`
+	Id               string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExecutionId      string                   `protobuf:"bytes,2,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
+	Sequence         int64                    `protobuf:"varint,3,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Kind             string                   `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	NodeId           string                   `protobuf:"bytes,5,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	AttemptId        string                   `protobuf:"bytes,6,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	PayloadDigest    string                   `protobuf:"bytes,7,opt,name=payload_digest,json=payloadDigest,proto3" json:"payload_digest,omitempty"`
+	PayloadSizeBytes int64                    `protobuf:"varint,8,opt,name=payload_size_bytes,json=payloadSizeBytes,proto3" json:"payload_size_bytes,omitempty"`
+	CreatedAt        *timestamppb.Timestamp   `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ApprovalReceipt  *WorkflowApprovalReceipt `protobuf:"bytes,10,opt,name=approval_receipt,json=approvalReceipt,proto3" json:"approval_receipt,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1231,6 +1232,107 @@ func (x *WorkflowJournalEntry) GetPayloadSizeBytes() int64 {
 func (x *WorkflowJournalEntry) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *WorkflowJournalEntry) GetApprovalReceipt() *WorkflowApprovalReceipt {
+	if x != nil {
+		return x.ApprovalReceipt
+	}
+	return nil
+}
+
+// WorkflowApprovalReceipt identifies an accepted Hub resolution without exposing
+// the signal payload.
+type WorkflowApprovalReceipt struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	AskId                    string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
+	RequesterRef             string                 `protobuf:"bytes,2,opt,name=requester_ref,json=requesterRef,proto3" json:"requester_ref,omitempty"`
+	ResolutionState          string                 `protobuf:"bytes,3,opt,name=resolution_state,json=resolutionState,proto3" json:"resolution_state,omitempty"`
+	ResolutionAt             string                 `protobuf:"bytes,4,opt,name=resolution_at,json=resolutionAt,proto3" json:"resolution_at,omitempty"`
+	AnsweredByIdentityKind   string                 `protobuf:"bytes,5,opt,name=answered_by_identity_kind,json=answeredByIdentityKind,proto3" json:"answered_by_identity_kind,omitempty"`
+	AnsweredByIdentitySource string                 `protobuf:"bytes,6,opt,name=answered_by_identity_source,json=answeredByIdentitySource,proto3" json:"answered_by_identity_source,omitempty"`
+	WaitStartedAt            *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=wait_started_at,json=waitStartedAt,proto3" json:"wait_started_at,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *WorkflowApprovalReceipt) Reset() {
+	*x = WorkflowApprovalReceipt{}
+	mi := &file_agent_manager_v1_domain_workflow_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowApprovalReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowApprovalReceipt) ProtoMessage() {}
+
+func (x *WorkflowApprovalReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_workflow_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowApprovalReceipt.ProtoReflect.Descriptor instead.
+func (*WorkflowApprovalReceipt) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_workflow_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WorkflowApprovalReceipt) GetAskId() string {
+	if x != nil {
+		return x.AskId
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetRequesterRef() string {
+	if x != nil {
+		return x.RequesterRef
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetResolutionState() string {
+	if x != nil {
+		return x.ResolutionState
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetResolutionAt() string {
+	if x != nil {
+		return x.ResolutionAt
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetAnsweredByIdentityKind() string {
+	if x != nil {
+		return x.AnsweredByIdentityKind
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetAnsweredByIdentitySource() string {
+	if x != nil {
+		return x.AnsweredByIdentitySource
+	}
+	return ""
+}
+
+func (x *WorkflowApprovalReceipt) GetWaitStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitStartedAt
 	}
 	return nil
 }
@@ -1359,7 +1461,7 @@ const file_agent_manager_v1_domain_workflow_proto_rawDesc = "" +
 	"\x19input_snapshot_size_bytes\x18\x13 \x01(\x03R\x16inputSnapshotSizeBytes\x12\x1d\n" +
 	"\n" +
 	"raw_output\x18\x14 \x01(\tR\trawOutput\x12)\n" +
-	"\x10validation_error\x18\x15 \x01(\tR\x0fvalidationError\"\xc1\x02\n" +
+	"\x10validation_error\x18\x15 \x01(\tR\x0fvalidationError\"\x97\x03\n" +
 	"\x14WorkflowJournalEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fexecution_id\x18\x02 \x01(\tR\vexecutionId\x12\x1a\n" +
@@ -1371,7 +1473,17 @@ const file_agent_manager_v1_domain_workflow_proto_rawDesc = "" +
 	"\x0epayload_digest\x18\a \x01(\tR\rpayloadDigest\x12,\n" +
 	"\x12payload_size_bytes\x18\b \x01(\x03R\x10payloadSizeBytes\x129\n" +
 	"\n" +
-	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt*\xdb\x03\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12T\n" +
+	"\x10approval_receipt\x18\n" +
+	" \x01(\v2).agent_manager.v1.WorkflowApprovalReceiptR\x0fapprovalReceipt\"\xe3\x02\n" +
+	"\x17WorkflowApprovalReceipt\x12\x15\n" +
+	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12#\n" +
+	"\rrequester_ref\x18\x02 \x01(\tR\frequesterRef\x12)\n" +
+	"\x10resolution_state\x18\x03 \x01(\tR\x0fresolutionState\x12#\n" +
+	"\rresolution_at\x18\x04 \x01(\tR\fresolutionAt\x129\n" +
+	"\x19answered_by_identity_kind\x18\x05 \x01(\tR\x16answeredByIdentityKind\x12=\n" +
+	"\x1banswered_by_identity_source\x18\x06 \x01(\tR\x18answeredByIdentitySource\x12B\n" +
+	"\x0fwait_started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\rwaitStartedAt*\xdb\x03\n" +
 	"\x17WorkflowExecutionStatus\x12)\n" +
 	"%WORKFLOW_EXECUTION_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!WORKFLOW_EXECUTION_STATUS_PENDING\x10\x01\x12%\n" +
@@ -1399,7 +1511,7 @@ func file_agent_manager_v1_domain_workflow_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_manager_v1_domain_workflow_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agent_manager_v1_domain_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_agent_manager_v1_domain_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_agent_manager_v1_domain_workflow_proto_goTypes = []any{
 	(WorkflowExecutionStatus)(0),    // 0: agent_manager.v1.WorkflowExecutionStatus
 	(*WorkflowRevision)(nil),        // 1: agent_manager.v1.WorkflowRevision
@@ -1411,39 +1523,42 @@ var file_agent_manager_v1_domain_workflow_proto_goTypes = []any{
 	(*WorkflowExecution)(nil),       // 7: agent_manager.v1.WorkflowExecution
 	(*WorkflowNodeAttempt)(nil),     // 8: agent_manager.v1.WorkflowNodeAttempt
 	(*WorkflowJournalEntry)(nil),    // 9: agent_manager.v1.WorkflowJournalEntry
-	nil,                             // 10: agent_manager.v1.WorkflowExecution.EdgeTraversalsEntry
-	(*structpb.Struct)(nil),         // 11: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
-	(*structpb.Value)(nil),          // 13: google.protobuf.Value
-	(*ReceiptObservations)(nil),     // 14: agent_manager.v1.ReceiptObservations
-	(*ExecutionPreferences)(nil),    // 15: agent_manager.v1.ExecutionPreferences
+	(*WorkflowApprovalReceipt)(nil), // 10: agent_manager.v1.WorkflowApprovalReceipt
+	nil,                             // 11: agent_manager.v1.WorkflowExecution.EdgeTraversalsEntry
+	(*structpb.Struct)(nil),         // 12: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
+	(*structpb.Value)(nil),          // 14: google.protobuf.Value
+	(*ReceiptObservations)(nil),     // 15: agent_manager.v1.ReceiptObservations
+	(*ExecutionPreferences)(nil),    // 16: agent_manager.v1.ExecutionPreferences
 }
 var file_agent_manager_v1_domain_workflow_proto_depIdxs = []int32{
-	11, // 0: agent_manager.v1.WorkflowRevision.definition:type_name -> google.protobuf.Struct
-	12, // 1: agent_manager.v1.WorkflowRevision.source_updated_at:type_name -> google.protobuf.Timestamp
-	12, // 2: agent_manager.v1.WorkflowRevision.created_at:type_name -> google.protobuf.Timestamp
+	12, // 0: agent_manager.v1.WorkflowRevision.definition:type_name -> google.protobuf.Struct
+	13, // 1: agent_manager.v1.WorkflowRevision.source_updated_at:type_name -> google.protobuf.Timestamp
+	13, // 2: agent_manager.v1.WorkflowRevision.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: agent_manager.v1.WorkflowExecution.status:type_name -> agent_manager.v1.WorkflowExecutionStatus
-	13, // 4: agent_manager.v1.WorkflowExecution.input:type_name -> google.protobuf.Value
-	13, // 5: agent_manager.v1.WorkflowExecution.output:type_name -> google.protobuf.Value
+	14, // 4: agent_manager.v1.WorkflowExecution.input:type_name -> google.protobuf.Value
+	14, // 5: agent_manager.v1.WorkflowExecution.output:type_name -> google.protobuf.Value
 	3,  // 6: agent_manager.v1.WorkflowExecution.terminal_reason:type_name -> agent_manager.v1.WorkflowTerminalReason
 	4,  // 7: agent_manager.v1.WorkflowExecution.budget_usage:type_name -> agent_manager.v1.WorkflowBudgetUsage
-	10, // 8: agent_manager.v1.WorkflowExecution.edge_traversals:type_name -> agent_manager.v1.WorkflowExecution.EdgeTraversalsEntry
-	12, // 9: agent_manager.v1.WorkflowExecution.created_at:type_name -> google.protobuf.Timestamp
-	12, // 10: agent_manager.v1.WorkflowExecution.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 11: agent_manager.v1.WorkflowExecution.ended_at:type_name -> google.protobuf.Timestamp
-	14, // 12: agent_manager.v1.WorkflowExecution.observations:type_name -> agent_manager.v1.ReceiptObservations
+	11, // 8: agent_manager.v1.WorkflowExecution.edge_traversals:type_name -> agent_manager.v1.WorkflowExecution.EdgeTraversalsEntry
+	13, // 9: agent_manager.v1.WorkflowExecution.created_at:type_name -> google.protobuf.Timestamp
+	13, // 10: agent_manager.v1.WorkflowExecution.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 11: agent_manager.v1.WorkflowExecution.ended_at:type_name -> google.protobuf.Timestamp
+	15, // 12: agent_manager.v1.WorkflowExecution.observations:type_name -> agent_manager.v1.ReceiptObservations
 	6,  // 13: agent_manager.v1.WorkflowExecution.charge_receipt:type_name -> agent_manager.v1.ChargeReceipt
 	5,  // 14: agent_manager.v1.WorkflowExecution.engagement_grant:type_name -> agent_manager.v1.WorkflowEngagementGrant
-	15, // 15: agent_manager.v1.WorkflowExecution.execution_preferences:type_name -> agent_manager.v1.ExecutionPreferences
-	12, // 16: agent_manager.v1.WorkflowNodeAttempt.created_at:type_name -> google.protobuf.Timestamp
-	12, // 17: agent_manager.v1.WorkflowNodeAttempt.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 18: agent_manager.v1.WorkflowNodeAttempt.completed_at:type_name -> google.protobuf.Timestamp
-	12, // 19: agent_manager.v1.WorkflowJournalEntry.created_at:type_name -> google.protobuf.Timestamp
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	16, // 15: agent_manager.v1.WorkflowExecution.execution_preferences:type_name -> agent_manager.v1.ExecutionPreferences
+	13, // 16: agent_manager.v1.WorkflowNodeAttempt.created_at:type_name -> google.protobuf.Timestamp
+	13, // 17: agent_manager.v1.WorkflowNodeAttempt.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 18: agent_manager.v1.WorkflowNodeAttempt.completed_at:type_name -> google.protobuf.Timestamp
+	13, // 19: agent_manager.v1.WorkflowJournalEntry.created_at:type_name -> google.protobuf.Timestamp
+	10, // 20: agent_manager.v1.WorkflowJournalEntry.approval_receipt:type_name -> agent_manager.v1.WorkflowApprovalReceipt
+	13, // 21: agent_manager.v1.WorkflowApprovalReceipt.wait_started_at:type_name -> google.protobuf.Timestamp
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_agent_manager_v1_domain_workflow_proto_init() }
@@ -1461,7 +1576,7 @@ func file_agent_manager_v1_domain_workflow_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_manager_v1_domain_workflow_proto_rawDesc), len(file_agent_manager_v1_domain_workflow_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

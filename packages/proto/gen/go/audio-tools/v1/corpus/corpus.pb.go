@@ -197,9 +197,10 @@ type Clip struct {
 	SourceId string `protobuf:"bytes,19,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
 	// Accent or variety label supplied by the corpus curator (for example,
 	// "en-US" or "en-GB").
-	AccentGroup              string `protobuf:"bytes,20,opt,name=accent_group,json=accentGroup,proto3" json:"accent_group,omitempty"`
-	ManifestTranscriptSha256 string `protobuf:"bytes,21,opt,name=manifest_transcript_sha256,json=manifestTranscriptSha256,proto3" json:"manifest_transcript_sha256,omitempty"`
-	LineageManifestSha256    string `protobuf:"bytes,22,opt,name=lineage_manifest_sha256,json=lineageManifestSha256,proto3" json:"lineage_manifest_sha256,omitempty"`
+	AccentGroup              string             `protobuf:"bytes,20,opt,name=accent_group,json=accentGroup,proto3" json:"accent_group,omitempty"`
+	ManifestTranscriptSha256 string             `protobuf:"bytes,21,opt,name=manifest_transcript_sha256,json=manifestTranscriptSha256,proto3" json:"manifest_transcript_sha256,omitempty"`
+	LineageManifestSha256    string             `protobuf:"bytes,22,opt,name=lineage_manifest_sha256,json=lineageManifestSha256,proto3" json:"lineage_manifest_sha256,omitempty"`
+	AttributionReview        *AttributionReview `protobuf:"bytes,23,opt,name=attribution_review,json=attributionReview,proto3" json:"attribution_review,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -388,6 +389,13 @@ func (x *Clip) GetLineageManifestSha256() string {
 	return ""
 }
 
+func (x *Clip) GetAttributionReview() *AttributionReview {
+	if x != nil {
+		return x.AttributionReview
+	}
+	return nil
+}
+
 // Human review of the transcript itself, distinct from word timing review.
 // The server binds this record to the exact reference text digest.
 type ReferenceReview struct {
@@ -466,6 +474,76 @@ func (x *ReferenceReview) GetReviewGroupId() string {
 	return ""
 }
 
+// Owner-issued review metadata for the exact speaker-attributed timed words.
+// The server derives the digest and authenticated identity binding.
+type AttributionReview struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Reviewer             string                 `protobuf:"bytes,1,opt,name=reviewer,proto3" json:"reviewer,omitempty"`
+	Protocol             string                 `protobuf:"bytes,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	ReviewedAt           string                 `protobuf:"bytes,3,opt,name=reviewed_at,json=reviewedAt,proto3" json:"reviewed_at,omitempty"`
+	TimedReferenceSha256 string                 `protobuf:"bytes,4,opt,name=timed_reference_sha256,json=timedReferenceSha256,proto3" json:"timed_reference_sha256,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *AttributionReview) Reset() {
+	*x = AttributionReview{}
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttributionReview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttributionReview) ProtoMessage() {}
+
+func (x *AttributionReview) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttributionReview.ProtoReflect.Descriptor instead.
+func (*AttributionReview) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AttributionReview) GetReviewer() string {
+	if x != nil {
+		return x.Reviewer
+	}
+	return ""
+}
+
+func (x *AttributionReview) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+func (x *AttributionReview) GetReviewedAt() string {
+	if x != nil {
+		return x.ReviewedAt
+	}
+	return ""
+}
+
+func (x *AttributionReview) GetTimedReferenceSha256() string {
+	if x != nil {
+		return x.TimedReferenceSha256
+	}
+	return ""
+}
+
 // Reviewed word timings and the provenance required to use them as evidence.
 // Human review is asserted by the importer; ingestion validates required fields
 // but does not independently certify that review took place.
@@ -473,13 +551,14 @@ type TimedReference struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Words         []*TimedWord           `protobuf:"bytes,1,rep,name=words,proto3" json:"words,omitempty"`
 	Provenance    *TimingProvenance      `protobuf:"bytes,2,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	WordsSha256   string                 `protobuf:"bytes,3,opt,name=words_sha256,json=wordsSha256,proto3" json:"words_sha256,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TimedReference) Reset() {
 	*x = TimedReference{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[2]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -491,7 +570,7 @@ func (x *TimedReference) String() string {
 func (*TimedReference) ProtoMessage() {}
 
 func (x *TimedReference) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[2]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +583,7 @@ func (x *TimedReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimedReference.ProtoReflect.Descriptor instead.
 func (*TimedReference) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{2}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TimedReference) GetWords() []*TimedWord {
@@ -521,18 +600,28 @@ func (x *TimedReference) GetProvenance() *TimingProvenance {
 	return nil
 }
 
+func (x *TimedReference) GetWordsSha256() string {
+	if x != nil {
+		return x.WordsSha256
+	}
+	return ""
+}
+
 type TimedWord struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Word          string                 `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
-	StartSeconds  float64                `protobuf:"fixed64,2,opt,name=start_seconds,json=startSeconds,proto3" json:"start_seconds,omitempty"`
-	EndSeconds    float64                `protobuf:"fixed64,3,opt,name=end_seconds,json=endSeconds,proto3" json:"end_seconds,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Word         string                 `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
+	StartSeconds float64                `protobuf:"fixed64,2,opt,name=start_seconds,json=startSeconds,proto3" json:"start_seconds,omitempty"`
+	EndSeconds   float64                `protobuf:"fixed64,3,opt,name=end_seconds,json=endSeconds,proto3" json:"end_seconds,omitempty"`
+	// Optional anonymous speaker label, stable only within this clip's
+	// reference. Word intervals may overlap across speakers.
+	SpeakerId     string `protobuf:"bytes,4,opt,name=speaker_id,json=speakerId,proto3" json:"speaker_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TimedWord) Reset() {
 	*x = TimedWord{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[3]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +633,7 @@ func (x *TimedWord) String() string {
 func (*TimedWord) ProtoMessage() {}
 
 func (x *TimedWord) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[3]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +646,7 @@ func (x *TimedWord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimedWord.ProtoReflect.Descriptor instead.
 func (*TimedWord) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{3}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TimedWord) GetWord() string {
@@ -581,6 +670,13 @@ func (x *TimedWord) GetEndSeconds() float64 {
 	return 0
 }
 
+func (x *TimedWord) GetSpeakerId() string {
+	if x != nil {
+		return x.SpeakerId
+	}
+	return ""
+}
+
 type TimingProvenance struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Status          string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"` // draft, aligner_only, human_reviewed
@@ -597,7 +693,7 @@ type TimingProvenance struct {
 
 func (x *TimingProvenance) Reset() {
 	*x = TimingProvenance{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -609,7 +705,7 @@ func (x *TimingProvenance) String() string {
 func (*TimingProvenance) ProtoMessage() {}
 
 func (x *TimingProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[4]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -622,7 +718,7 @@ func (x *TimingProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimingProvenance.ProtoReflect.Descriptor instead.
 func (*TimingProvenance) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{4}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TimingProvenance) GetStatus() string {
@@ -704,7 +800,7 @@ type CreateClipRequest struct {
 
 func (x *CreateClipRequest) Reset() {
 	*x = CreateClipRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -716,7 +812,7 @@ func (x *CreateClipRequest) String() string {
 func (*CreateClipRequest) ProtoMessage() {}
 
 func (x *CreateClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[5]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -729,7 +825,7 @@ func (x *CreateClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateClipRequest.ProtoReflect.Descriptor instead.
 func (*CreateClipRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{5}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateClipRequest) GetAudio() []byte {
@@ -846,7 +942,7 @@ type CreateClipResponse struct {
 
 func (x *CreateClipResponse) Reset() {
 	*x = CreateClipResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +954,7 @@ func (x *CreateClipResponse) String() string {
 func (*CreateClipResponse) ProtoMessage() {}
 
 func (x *CreateClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[6]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +967,7 @@ func (x *CreateClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateClipResponse.ProtoReflect.Descriptor instead.
 func (*CreateClipResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{6}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateClipResponse) GetClip() *Clip {
@@ -892,7 +988,7 @@ type ListClipsRequest struct {
 
 func (x *ListClipsRequest) Reset() {
 	*x = ListClipsRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[7]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -904,7 +1000,7 @@ func (x *ListClipsRequest) String() string {
 func (*ListClipsRequest) ProtoMessage() {}
 
 func (x *ListClipsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[7]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,7 +1013,7 @@ func (x *ListClipsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClipsRequest.ProtoReflect.Descriptor instead.
 func (*ListClipsRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{7}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListClipsRequest) GetTagContains() string {
@@ -950,7 +1046,7 @@ type ListClipsResponse struct {
 
 func (x *ListClipsResponse) Reset() {
 	*x = ListClipsResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[8]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -962,7 +1058,7 @@ func (x *ListClipsResponse) String() string {
 func (*ListClipsResponse) ProtoMessage() {}
 
 func (x *ListClipsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[8]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -975,7 +1071,7 @@ func (x *ListClipsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClipsResponse.ProtoReflect.Descriptor instead.
 func (*ListClipsResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{8}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListClipsResponse) GetClips() []*Clip {
@@ -994,7 +1090,7 @@ type GetClipRequest struct {
 
 func (x *GetClipRequest) Reset() {
 	*x = GetClipRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[9]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1102,7 @@ func (x *GetClipRequest) String() string {
 func (*GetClipRequest) ProtoMessage() {}
 
 func (x *GetClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[9]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1115,7 @@ func (x *GetClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipRequest.ProtoReflect.Descriptor instead.
 func (*GetClipRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{9}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetClipRequest) GetId() string {
@@ -1038,7 +1134,7 @@ type GetClipResponse struct {
 
 func (x *GetClipResponse) Reset() {
 	*x = GetClipResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1146,7 @@ func (x *GetClipResponse) String() string {
 func (*GetClipResponse) ProtoMessage() {}
 
 func (x *GetClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[10]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1159,7 @@ func (x *GetClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipResponse.ProtoReflect.Descriptor instead.
 func (*GetClipResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{10}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetClipResponse) GetClip() *Clip {
@@ -1082,7 +1178,7 @@ type GetClipAudioRequest struct {
 
 func (x *GetClipAudioRequest) Reset() {
 	*x = GetClipAudioRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1190,7 @@ func (x *GetClipAudioRequest) String() string {
 func (*GetClipAudioRequest) ProtoMessage() {}
 
 func (x *GetClipAudioRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[11]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1203,7 @@ func (x *GetClipAudioRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipAudioRequest.ProtoReflect.Descriptor instead.
 func (*GetClipAudioRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{11}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetClipAudioRequest) GetId() string {
@@ -1127,7 +1223,7 @@ type GetClipAudioResponse struct {
 
 func (x *GetClipAudioResponse) Reset() {
 	*x = GetClipAudioResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1235,7 @@ func (x *GetClipAudioResponse) String() string {
 func (*GetClipAudioResponse) ProtoMessage() {}
 
 func (x *GetClipAudioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[12]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1248,7 @@ func (x *GetClipAudioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipAudioResponse.ProtoReflect.Descriptor instead.
 func (*GetClipAudioResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{12}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetClipAudioResponse) GetAudio() []byte {
@@ -1178,7 +1274,7 @@ type DeleteClipRequest struct {
 
 func (x *DeleteClipRequest) Reset() {
 	*x = DeleteClipRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1286,7 @@ func (x *DeleteClipRequest) String() string {
 func (*DeleteClipRequest) ProtoMessage() {}
 
 func (x *DeleteClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[13]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1203,7 +1299,7 @@ func (x *DeleteClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteClipRequest.ProtoReflect.Descriptor instead.
 func (*DeleteClipRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{13}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteClipRequest) GetId() string {
@@ -1221,7 +1317,7 @@ type DeleteClipResponse struct {
 
 func (x *DeleteClipResponse) Reset() {
 	*x = DeleteClipResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1233,7 +1329,7 @@ func (x *DeleteClipResponse) String() string {
 func (*DeleteClipResponse) ProtoMessage() {}
 
 func (x *DeleteClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[14]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1246,7 +1342,7 @@ func (x *DeleteClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteClipResponse.ProtoReflect.Descriptor instead.
 func (*DeleteClipResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{14}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{15}
 }
 
 type ReviewReferenceRequest struct {
@@ -1262,7 +1358,7 @@ type ReviewReferenceRequest struct {
 
 func (x *ReviewReferenceRequest) Reset() {
 	*x = ReviewReferenceRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1274,7 +1370,7 @@ func (x *ReviewReferenceRequest) String() string {
 func (*ReviewReferenceRequest) ProtoMessage() {}
 
 func (x *ReviewReferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[15]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1287,7 +1383,7 @@ func (x *ReviewReferenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReferenceRequest.ProtoReflect.Descriptor instead.
 func (*ReviewReferenceRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{15}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReviewReferenceRequest) GetId() string {
@@ -1334,7 +1430,7 @@ type ReviewReferenceResponse struct {
 
 func (x *ReviewReferenceResponse) Reset() {
 	*x = ReviewReferenceResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +1442,7 @@ func (x *ReviewReferenceResponse) String() string {
 func (*ReviewReferenceResponse) ProtoMessage() {}
 
 func (x *ReviewReferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[16]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,10 +1455,114 @@ func (x *ReviewReferenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReferenceResponse.ProtoReflect.Descriptor instead.
 func (*ReviewReferenceResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{16}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReviewReferenceResponse) GetClip() *Clip {
+	if x != nil {
+		return x.Clip
+	}
+	return nil
+}
+
+type ReviewAttributionRequest struct {
+	state                        protoimpl.MessageState `protogen:"open.v1"`
+	Id                           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ExpectedTimedReferenceSha256 string                 `protobuf:"bytes,2,opt,name=expected_timed_reference_sha256,json=expectedTimedReferenceSha256,proto3" json:"expected_timed_reference_sha256,omitempty"`
+	Protocol                     string                 `protobuf:"bytes,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
+}
+
+func (x *ReviewAttributionRequest) Reset() {
+	*x = ReviewAttributionRequest{}
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewAttributionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewAttributionRequest) ProtoMessage() {}
+
+func (x *ReviewAttributionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewAttributionRequest.ProtoReflect.Descriptor instead.
+func (*ReviewAttributionRequest) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ReviewAttributionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReviewAttributionRequest) GetExpectedTimedReferenceSha256() string {
+	if x != nil {
+		return x.ExpectedTimedReferenceSha256
+	}
+	return ""
+}
+
+func (x *ReviewAttributionRequest) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
+	}
+	return ""
+}
+
+type ReviewAttributionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Clip          *Clip                  `protobuf:"bytes,1,opt,name=clip,proto3" json:"clip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewAttributionResponse) Reset() {
+	*x = ReviewAttributionResponse{}
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewAttributionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewAttributionResponse) ProtoMessage() {}
+
+func (x *ReviewAttributionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewAttributionResponse.ProtoReflect.Descriptor instead.
+func (*ReviewAttributionResponse) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ReviewAttributionResponse) GetClip() *Clip {
 	if x != nil {
 		return x.Clip
 	}
@@ -1381,7 +1581,7 @@ type ReviewReferenceGroupMember struct {
 
 func (x *ReviewReferenceGroupMember) Reset() {
 	*x = ReviewReferenceGroupMember{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1393,7 +1593,7 @@ func (x *ReviewReferenceGroupMember) String() string {
 func (*ReviewReferenceGroupMember) ProtoMessage() {}
 
 func (x *ReviewReferenceGroupMember) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[17]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1406,7 +1606,7 @@ func (x *ReviewReferenceGroupMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReferenceGroupMember.ProtoReflect.Descriptor instead.
 func (*ReviewReferenceGroupMember) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{17}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReviewReferenceGroupMember) GetId() string {
@@ -1435,7 +1635,7 @@ type ReviewReferenceGroupRequest struct {
 
 func (x *ReviewReferenceGroupRequest) Reset() {
 	*x = ReviewReferenceGroupRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +1647,7 @@ func (x *ReviewReferenceGroupRequest) String() string {
 func (*ReviewReferenceGroupRequest) ProtoMessage() {}
 
 func (x *ReviewReferenceGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[18]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +1660,7 @@ func (x *ReviewReferenceGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReferenceGroupRequest.ProtoReflect.Descriptor instead.
 func (*ReviewReferenceGroupRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{18}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReviewReferenceGroupRequest) GetMembers() []*ReviewReferenceGroupMember {
@@ -1501,7 +1701,7 @@ type ReviewReferenceGroupResponse struct {
 
 func (x *ReviewReferenceGroupResponse) Reset() {
 	*x = ReviewReferenceGroupResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1513,7 +1713,7 @@ func (x *ReviewReferenceGroupResponse) String() string {
 func (*ReviewReferenceGroupResponse) ProtoMessage() {}
 
 func (x *ReviewReferenceGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[19]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1526,7 +1726,7 @@ func (x *ReviewReferenceGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewReferenceGroupResponse.ProtoReflect.Descriptor instead.
 func (*ReviewReferenceGroupResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{19}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReviewReferenceGroupResponse) GetClips() []*Clip {
@@ -1564,7 +1764,7 @@ type SourceLineageBackfillEntry struct {
 
 func (x *SourceLineageBackfillEntry) Reset() {
 	*x = SourceLineageBackfillEntry{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[20]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1576,7 +1776,7 @@ func (x *SourceLineageBackfillEntry) String() string {
 func (*SourceLineageBackfillEntry) ProtoMessage() {}
 
 func (x *SourceLineageBackfillEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[20]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1589,7 +1789,7 @@ func (x *SourceLineageBackfillEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceLineageBackfillEntry.ProtoReflect.Descriptor instead.
 func (*SourceLineageBackfillEntry) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{20}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SourceLineageBackfillEntry) GetClipId() string {
@@ -1672,7 +1872,7 @@ type BackfillSourceLineageRequest struct {
 
 func (x *BackfillSourceLineageRequest) Reset() {
 	*x = BackfillSourceLineageRequest{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[21]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1684,7 +1884,7 @@ func (x *BackfillSourceLineageRequest) String() string {
 func (*BackfillSourceLineageRequest) ProtoMessage() {}
 
 func (x *BackfillSourceLineageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[21]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1697,7 +1897,7 @@ func (x *BackfillSourceLineageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackfillSourceLineageRequest.ProtoReflect.Descriptor instead.
 func (*BackfillSourceLineageRequest) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{21}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *BackfillSourceLineageRequest) GetEntries() []*SourceLineageBackfillEntry {
@@ -1724,7 +1924,7 @@ type BackfillSourceLineageResponse struct {
 
 func (x *BackfillSourceLineageResponse) Reset() {
 	*x = BackfillSourceLineageResponse{}
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[22]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1936,7 @@ func (x *BackfillSourceLineageResponse) String() string {
 func (*BackfillSourceLineageResponse) ProtoMessage() {}
 
 func (x *BackfillSourceLineageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[22]
+	mi := &file_audio_tools_v1_corpus_corpus_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1949,7 @@ func (x *BackfillSourceLineageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackfillSourceLineageResponse.ProtoReflect.Descriptor instead.
 func (*BackfillSourceLineageResponse) Descriptor() ([]byte, []int) {
-	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{22}
+	return file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *BackfillSourceLineageResponse) GetWouldUpdateCount() int32 {
@@ -1770,7 +1970,7 @@ var File_audio_tools_v1_corpus_corpus_proto protoreflect.FileDescriptor
 
 const file_audio_tools_v1_corpus_corpus_proto_rawDesc = "" +
 	"\n" +
-	"\"audio-tools/v1/corpus/corpus.proto\x12\x1cvrooli.audio_tools.v1.corpus\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\b\n" +
+	"\"audio-tools/v1/corpus/corpus.proto\x12\x1cvrooli.audio_tools.v1.corpus\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\b\n" +
 	"\x04Clip\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0ereference_text\x18\x02 \x01(\tR\rreferenceText\x12\x12\n" +
@@ -1796,24 +1996,34 @@ const file_audio_tools_v1_corpus_corpus_proto_rawDesc = "" +
 	"\tsource_id\x18\x13 \x01(\tR\bsourceId\x12!\n" +
 	"\faccent_group\x18\x14 \x01(\tR\vaccentGroup\x12<\n" +
 	"\x1amanifest_transcript_sha256\x18\x15 \x01(\tR\x18manifestTranscriptSha256\x126\n" +
-	"\x17lineage_manifest_sha256\x18\x16 \x01(\tR\x15lineageManifestSha256\"\xbd\x01\n" +
+	"\x17lineage_manifest_sha256\x18\x16 \x01(\tR\x15lineageManifestSha256\x12^\n" +
+	"\x12attribution_review\x18\x17 \x01(\v2/.vrooli.audio_tools.v1.corpus.AttributionReviewR\x11attributionReview\"\xbd\x01\n" +
 	"\x0fReferenceReview\x12\x1a\n" +
 	"\breviewer\x18\x01 \x01(\tR\breviewer\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x1f\n" +
 	"\vreviewed_at\x18\x03 \x01(\tR\n" +
 	"reviewedAt\x12)\n" +
 	"\x10reference_sha256\x18\x04 \x01(\tR\x0freferenceSha256\x12&\n" +
-	"\x0freview_group_id\x18\x05 \x01(\tR\rreviewGroupId\"\x9f\x01\n" +
+	"\x0freview_group_id\x18\x05 \x01(\tR\rreviewGroupId\"\xa2\x01\n" +
+	"\x11AttributionReview\x12\x1a\n" +
+	"\breviewer\x18\x01 \x01(\tR\breviewer\x12\x1a\n" +
+	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x1f\n" +
+	"\vreviewed_at\x18\x03 \x01(\tR\n" +
+	"reviewedAt\x124\n" +
+	"\x16timed_reference_sha256\x18\x04 \x01(\tR\x14timedReferenceSha256\"\xc2\x01\n" +
 	"\x0eTimedReference\x12=\n" +
 	"\x05words\x18\x01 \x03(\v2'.vrooli.audio_tools.v1.corpus.TimedWordR\x05words\x12N\n" +
 	"\n" +
 	"provenance\x18\x02 \x01(\v2..vrooli.audio_tools.v1.corpus.TimingProvenanceR\n" +
-	"provenance\"e\n" +
+	"provenance\x12!\n" +
+	"\fwords_sha256\x18\x03 \x01(\tR\vwordsSha256\"\x84\x01\n" +
 	"\tTimedWord\x12\x12\n" +
 	"\x04word\x18\x01 \x01(\tR\x04word\x12#\n" +
 	"\rstart_seconds\x18\x02 \x01(\x01R\fstartSeconds\x12\x1f\n" +
 	"\vend_seconds\x18\x03 \x01(\x01R\n" +
-	"endSeconds\"\x9d\x02\n" +
+	"endSeconds\x12\x1d\n" +
+	"\n" +
+	"speaker_id\x18\x04 \x01(\tR\tspeakerId\"\x9d\x02\n" +
 	"\x10TimingProvenance\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12)\n" +
 	"\x10source_reference\x18\x02 \x01(\tR\x0fsourceReference\x12%\n" +
@@ -1869,6 +2079,12 @@ const file_audio_tools_v1_corpus_corpus_proto_rawDesc = "" +
 	"\breviewer\x18\x04 \x01(\tR\breviewer\x12\x1a\n" +
 	"\bprotocol\x18\x05 \x01(\tR\bprotocol\"Q\n" +
 	"\x17ReviewReferenceResponse\x126\n" +
+	"\x04clip\x18\x01 \x01(\v2\".vrooli.audio_tools.v1.corpus.ClipR\x04clip\"\x8d\x01\n" +
+	"\x18ReviewAttributionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12E\n" +
+	"\x1fexpected_timed_reference_sha256\x18\x02 \x01(\tR\x1cexpectedTimedReferenceSha256\x12\x1a\n" +
+	"\bprotocol\x18\x03 \x01(\tR\bprotocol\"S\n" +
+	"\x19ReviewAttributionResponse\x126\n" +
 	"\x04clip\x18\x01 \x01(\v2\".vrooli.audio_tools.v1.corpus.ClipR\x04clip\"h\n" +
 	"\x1aReviewReferenceGroupMember\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +
@@ -1911,7 +2127,7 @@ const file_audio_tools_v1_corpus_corpus_proto_rawDesc = "" +
 	"\x0eNoiseCondition\x12\x1f\n" +
 	"\x1bNOISE_CONDITION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15NOISE_CONDITION_CLEAN\x10\x01\x12\x19\n" +
-	"\x15NOISE_CONDITION_NOISY\x10\x022\xe1\a\n" +
+	"\x15NOISE_CONDITION_NOISY\x10\x022\xe8\b\n" +
 	"\rCorpusService\x12o\n" +
 	"\n" +
 	"CreateClip\x12/.vrooli.audio_tools.v1.corpus.CreateClipRequest\x1a0.vrooli.audio_tools.v1.corpus.CreateClipResponse\x12l\n" +
@@ -1921,7 +2137,8 @@ const file_audio_tools_v1_corpus_corpus_proto_rawDesc = "" +
 	"\n" +
 	"DeleteClip\x12/.vrooli.audio_tools.v1.corpus.DeleteClipRequest\x1a0.vrooli.audio_tools.v1.corpus.DeleteClipResponse\x12~\n" +
 	"\x0fReviewReference\x124.vrooli.audio_tools.v1.corpus.ReviewReferenceRequest\x1a5.vrooli.audio_tools.v1.corpus.ReviewReferenceResponse\x12\x8d\x01\n" +
-	"\x14ReviewReferenceGroup\x129.vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest\x1a:.vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse\x12\x90\x01\n" +
+	"\x14ReviewReferenceGroup\x129.vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest\x1a:.vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse\x12\x84\x01\n" +
+	"\x11ReviewAttribution\x126.vrooli.audio_tools.v1.corpus.ReviewAttributionRequest\x1a7.vrooli.audio_tools.v1.corpus.ReviewAttributionResponse\x12\x90\x01\n" +
 	"\x15BackfillSourceLineage\x12:.vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest\x1a;.vrooli.audio_tools.v1.corpus.BackfillSourceLineageResponseBPZNgithub.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/corpus;corpus_v1b\x06proto3"
 
 var (
@@ -1937,80 +2154,87 @@ func file_audio_tools_v1_corpus_corpus_proto_rawDescGZIP() []byte {
 }
 
 var file_audio_tools_v1_corpus_corpus_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_audio_tools_v1_corpus_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_audio_tools_v1_corpus_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_audio_tools_v1_corpus_corpus_proto_goTypes = []any{
 	(ClipSource)(0),                       // 0: vrooli.audio_tools.v1.corpus.ClipSource
 	(CorpusSplit)(0),                      // 1: vrooli.audio_tools.v1.corpus.CorpusSplit
 	(NoiseCondition)(0),                   // 2: vrooli.audio_tools.v1.corpus.NoiseCondition
 	(*Clip)(nil),                          // 3: vrooli.audio_tools.v1.corpus.Clip
 	(*ReferenceReview)(nil),               // 4: vrooli.audio_tools.v1.corpus.ReferenceReview
-	(*TimedReference)(nil),                // 5: vrooli.audio_tools.v1.corpus.TimedReference
-	(*TimedWord)(nil),                     // 6: vrooli.audio_tools.v1.corpus.TimedWord
-	(*TimingProvenance)(nil),              // 7: vrooli.audio_tools.v1.corpus.TimingProvenance
-	(*CreateClipRequest)(nil),             // 8: vrooli.audio_tools.v1.corpus.CreateClipRequest
-	(*CreateClipResponse)(nil),            // 9: vrooli.audio_tools.v1.corpus.CreateClipResponse
-	(*ListClipsRequest)(nil),              // 10: vrooli.audio_tools.v1.corpus.ListClipsRequest
-	(*ListClipsResponse)(nil),             // 11: vrooli.audio_tools.v1.corpus.ListClipsResponse
-	(*GetClipRequest)(nil),                // 12: vrooli.audio_tools.v1.corpus.GetClipRequest
-	(*GetClipResponse)(nil),               // 13: vrooli.audio_tools.v1.corpus.GetClipResponse
-	(*GetClipAudioRequest)(nil),           // 14: vrooli.audio_tools.v1.corpus.GetClipAudioRequest
-	(*GetClipAudioResponse)(nil),          // 15: vrooli.audio_tools.v1.corpus.GetClipAudioResponse
-	(*DeleteClipRequest)(nil),             // 16: vrooli.audio_tools.v1.corpus.DeleteClipRequest
-	(*DeleteClipResponse)(nil),            // 17: vrooli.audio_tools.v1.corpus.DeleteClipResponse
-	(*ReviewReferenceRequest)(nil),        // 18: vrooli.audio_tools.v1.corpus.ReviewReferenceRequest
-	(*ReviewReferenceResponse)(nil),       // 19: vrooli.audio_tools.v1.corpus.ReviewReferenceResponse
-	(*ReviewReferenceGroupMember)(nil),    // 20: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupMember
-	(*ReviewReferenceGroupRequest)(nil),   // 21: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest
-	(*ReviewReferenceGroupResponse)(nil),  // 22: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse
-	(*SourceLineageBackfillEntry)(nil),    // 23: vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry
-	(*BackfillSourceLineageRequest)(nil),  // 24: vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest
-	(*BackfillSourceLineageResponse)(nil), // 25: vrooli.audio_tools.v1.corpus.BackfillSourceLineageResponse
-	(*timestamppb.Timestamp)(nil),         // 26: google.protobuf.Timestamp
+	(*AttributionReview)(nil),             // 5: vrooli.audio_tools.v1.corpus.AttributionReview
+	(*TimedReference)(nil),                // 6: vrooli.audio_tools.v1.corpus.TimedReference
+	(*TimedWord)(nil),                     // 7: vrooli.audio_tools.v1.corpus.TimedWord
+	(*TimingProvenance)(nil),              // 8: vrooli.audio_tools.v1.corpus.TimingProvenance
+	(*CreateClipRequest)(nil),             // 9: vrooli.audio_tools.v1.corpus.CreateClipRequest
+	(*CreateClipResponse)(nil),            // 10: vrooli.audio_tools.v1.corpus.CreateClipResponse
+	(*ListClipsRequest)(nil),              // 11: vrooli.audio_tools.v1.corpus.ListClipsRequest
+	(*ListClipsResponse)(nil),             // 12: vrooli.audio_tools.v1.corpus.ListClipsResponse
+	(*GetClipRequest)(nil),                // 13: vrooli.audio_tools.v1.corpus.GetClipRequest
+	(*GetClipResponse)(nil),               // 14: vrooli.audio_tools.v1.corpus.GetClipResponse
+	(*GetClipAudioRequest)(nil),           // 15: vrooli.audio_tools.v1.corpus.GetClipAudioRequest
+	(*GetClipAudioResponse)(nil),          // 16: vrooli.audio_tools.v1.corpus.GetClipAudioResponse
+	(*DeleteClipRequest)(nil),             // 17: vrooli.audio_tools.v1.corpus.DeleteClipRequest
+	(*DeleteClipResponse)(nil),            // 18: vrooli.audio_tools.v1.corpus.DeleteClipResponse
+	(*ReviewReferenceRequest)(nil),        // 19: vrooli.audio_tools.v1.corpus.ReviewReferenceRequest
+	(*ReviewReferenceResponse)(nil),       // 20: vrooli.audio_tools.v1.corpus.ReviewReferenceResponse
+	(*ReviewAttributionRequest)(nil),      // 21: vrooli.audio_tools.v1.corpus.ReviewAttributionRequest
+	(*ReviewAttributionResponse)(nil),     // 22: vrooli.audio_tools.v1.corpus.ReviewAttributionResponse
+	(*ReviewReferenceGroupMember)(nil),    // 23: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupMember
+	(*ReviewReferenceGroupRequest)(nil),   // 24: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest
+	(*ReviewReferenceGroupResponse)(nil),  // 25: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse
+	(*SourceLineageBackfillEntry)(nil),    // 26: vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry
+	(*BackfillSourceLineageRequest)(nil),  // 27: vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest
+	(*BackfillSourceLineageResponse)(nil), // 28: vrooli.audio_tools.v1.corpus.BackfillSourceLineageResponse
+	(*timestamppb.Timestamp)(nil),         // 29: google.protobuf.Timestamp
 }
 var file_audio_tools_v1_corpus_corpus_proto_depIdxs = []int32{
 	0,  // 0: vrooli.audio_tools.v1.corpus.Clip.source:type_name -> vrooli.audio_tools.v1.corpus.ClipSource
-	26, // 1: vrooli.audio_tools.v1.corpus.Clip.created_at:type_name -> google.protobuf.Timestamp
+	29, // 1: vrooli.audio_tools.v1.corpus.Clip.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: vrooli.audio_tools.v1.corpus.Clip.split:type_name -> vrooli.audio_tools.v1.corpus.CorpusSplit
 	2,  // 3: vrooli.audio_tools.v1.corpus.Clip.noise_condition:type_name -> vrooli.audio_tools.v1.corpus.NoiseCondition
-	5,  // 4: vrooli.audio_tools.v1.corpus.Clip.timed_reference:type_name -> vrooli.audio_tools.v1.corpus.TimedReference
+	6,  // 4: vrooli.audio_tools.v1.corpus.Clip.timed_reference:type_name -> vrooli.audio_tools.v1.corpus.TimedReference
 	4,  // 5: vrooli.audio_tools.v1.corpus.Clip.reference_review:type_name -> vrooli.audio_tools.v1.corpus.ReferenceReview
-	6,  // 6: vrooli.audio_tools.v1.corpus.TimedReference.words:type_name -> vrooli.audio_tools.v1.corpus.TimedWord
-	7,  // 7: vrooli.audio_tools.v1.corpus.TimedReference.provenance:type_name -> vrooli.audio_tools.v1.corpus.TimingProvenance
-	0,  // 8: vrooli.audio_tools.v1.corpus.CreateClipRequest.source:type_name -> vrooli.audio_tools.v1.corpus.ClipSource
-	1,  // 9: vrooli.audio_tools.v1.corpus.CreateClipRequest.split:type_name -> vrooli.audio_tools.v1.corpus.CorpusSplit
-	2,  // 10: vrooli.audio_tools.v1.corpus.CreateClipRequest.noise_condition:type_name -> vrooli.audio_tools.v1.corpus.NoiseCondition
-	5,  // 11: vrooli.audio_tools.v1.corpus.CreateClipRequest.timed_reference:type_name -> vrooli.audio_tools.v1.corpus.TimedReference
-	4,  // 12: vrooli.audio_tools.v1.corpus.CreateClipRequest.reference_review:type_name -> vrooli.audio_tools.v1.corpus.ReferenceReview
-	3,  // 13: vrooli.audio_tools.v1.corpus.CreateClipResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	3,  // 14: vrooli.audio_tools.v1.corpus.ListClipsResponse.clips:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	3,  // 15: vrooli.audio_tools.v1.corpus.GetClipResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	3,  // 16: vrooli.audio_tools.v1.corpus.GetClipAudioResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	3,  // 17: vrooli.audio_tools.v1.corpus.ReviewReferenceResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	20, // 18: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest.members:type_name -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupMember
-	3,  // 19: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse.clips:type_name -> vrooli.audio_tools.v1.corpus.Clip
-	1,  // 20: vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry.split:type_name -> vrooli.audio_tools.v1.corpus.CorpusSplit
-	23, // 21: vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest.entries:type_name -> vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry
-	8,  // 22: vrooli.audio_tools.v1.corpus.CorpusService.CreateClip:input_type -> vrooli.audio_tools.v1.corpus.CreateClipRequest
-	10, // 23: vrooli.audio_tools.v1.corpus.CorpusService.ListClips:input_type -> vrooli.audio_tools.v1.corpus.ListClipsRequest
-	12, // 24: vrooli.audio_tools.v1.corpus.CorpusService.GetClip:input_type -> vrooli.audio_tools.v1.corpus.GetClipRequest
-	14, // 25: vrooli.audio_tools.v1.corpus.CorpusService.GetClipAudio:input_type -> vrooli.audio_tools.v1.corpus.GetClipAudioRequest
-	16, // 26: vrooli.audio_tools.v1.corpus.CorpusService.DeleteClip:input_type -> vrooli.audio_tools.v1.corpus.DeleteClipRequest
-	18, // 27: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference:input_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceRequest
-	21, // 28: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup:input_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest
-	24, // 29: vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage:input_type -> vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest
-	9,  // 30: vrooli.audio_tools.v1.corpus.CorpusService.CreateClip:output_type -> vrooli.audio_tools.v1.corpus.CreateClipResponse
-	11, // 31: vrooli.audio_tools.v1.corpus.CorpusService.ListClips:output_type -> vrooli.audio_tools.v1.corpus.ListClipsResponse
-	13, // 32: vrooli.audio_tools.v1.corpus.CorpusService.GetClip:output_type -> vrooli.audio_tools.v1.corpus.GetClipResponse
-	15, // 33: vrooli.audio_tools.v1.corpus.CorpusService.GetClipAudio:output_type -> vrooli.audio_tools.v1.corpus.GetClipAudioResponse
-	17, // 34: vrooli.audio_tools.v1.corpus.CorpusService.DeleteClip:output_type -> vrooli.audio_tools.v1.corpus.DeleteClipResponse
-	19, // 35: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference:output_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceResponse
-	22, // 36: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup:output_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse
-	25, // 37: vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage:output_type -> vrooli.audio_tools.v1.corpus.BackfillSourceLineageResponse
-	30, // [30:38] is the sub-list for method output_type
-	22, // [22:30] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	5,  // 6: vrooli.audio_tools.v1.corpus.Clip.attribution_review:type_name -> vrooli.audio_tools.v1.corpus.AttributionReview
+	7,  // 7: vrooli.audio_tools.v1.corpus.TimedReference.words:type_name -> vrooli.audio_tools.v1.corpus.TimedWord
+	8,  // 8: vrooli.audio_tools.v1.corpus.TimedReference.provenance:type_name -> vrooli.audio_tools.v1.corpus.TimingProvenance
+	0,  // 9: vrooli.audio_tools.v1.corpus.CreateClipRequest.source:type_name -> vrooli.audio_tools.v1.corpus.ClipSource
+	1,  // 10: vrooli.audio_tools.v1.corpus.CreateClipRequest.split:type_name -> vrooli.audio_tools.v1.corpus.CorpusSplit
+	2,  // 11: vrooli.audio_tools.v1.corpus.CreateClipRequest.noise_condition:type_name -> vrooli.audio_tools.v1.corpus.NoiseCondition
+	6,  // 12: vrooli.audio_tools.v1.corpus.CreateClipRequest.timed_reference:type_name -> vrooli.audio_tools.v1.corpus.TimedReference
+	4,  // 13: vrooli.audio_tools.v1.corpus.CreateClipRequest.reference_review:type_name -> vrooli.audio_tools.v1.corpus.ReferenceReview
+	3,  // 14: vrooli.audio_tools.v1.corpus.CreateClipResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	3,  // 15: vrooli.audio_tools.v1.corpus.ListClipsResponse.clips:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	3,  // 16: vrooli.audio_tools.v1.corpus.GetClipResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	3,  // 17: vrooli.audio_tools.v1.corpus.GetClipAudioResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	3,  // 18: vrooli.audio_tools.v1.corpus.ReviewReferenceResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	3,  // 19: vrooli.audio_tools.v1.corpus.ReviewAttributionResponse.clip:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	23, // 20: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest.members:type_name -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupMember
+	3,  // 21: vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse.clips:type_name -> vrooli.audio_tools.v1.corpus.Clip
+	1,  // 22: vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry.split:type_name -> vrooli.audio_tools.v1.corpus.CorpusSplit
+	26, // 23: vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest.entries:type_name -> vrooli.audio_tools.v1.corpus.SourceLineageBackfillEntry
+	9,  // 24: vrooli.audio_tools.v1.corpus.CorpusService.CreateClip:input_type -> vrooli.audio_tools.v1.corpus.CreateClipRequest
+	11, // 25: vrooli.audio_tools.v1.corpus.CorpusService.ListClips:input_type -> vrooli.audio_tools.v1.corpus.ListClipsRequest
+	13, // 26: vrooli.audio_tools.v1.corpus.CorpusService.GetClip:input_type -> vrooli.audio_tools.v1.corpus.GetClipRequest
+	15, // 27: vrooli.audio_tools.v1.corpus.CorpusService.GetClipAudio:input_type -> vrooli.audio_tools.v1.corpus.GetClipAudioRequest
+	17, // 28: vrooli.audio_tools.v1.corpus.CorpusService.DeleteClip:input_type -> vrooli.audio_tools.v1.corpus.DeleteClipRequest
+	19, // 29: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference:input_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceRequest
+	24, // 30: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup:input_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupRequest
+	21, // 31: vrooli.audio_tools.v1.corpus.CorpusService.ReviewAttribution:input_type -> vrooli.audio_tools.v1.corpus.ReviewAttributionRequest
+	27, // 32: vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage:input_type -> vrooli.audio_tools.v1.corpus.BackfillSourceLineageRequest
+	10, // 33: vrooli.audio_tools.v1.corpus.CorpusService.CreateClip:output_type -> vrooli.audio_tools.v1.corpus.CreateClipResponse
+	12, // 34: vrooli.audio_tools.v1.corpus.CorpusService.ListClips:output_type -> vrooli.audio_tools.v1.corpus.ListClipsResponse
+	14, // 35: vrooli.audio_tools.v1.corpus.CorpusService.GetClip:output_type -> vrooli.audio_tools.v1.corpus.GetClipResponse
+	16, // 36: vrooli.audio_tools.v1.corpus.CorpusService.GetClipAudio:output_type -> vrooli.audio_tools.v1.corpus.GetClipAudioResponse
+	18, // 37: vrooli.audio_tools.v1.corpus.CorpusService.DeleteClip:output_type -> vrooli.audio_tools.v1.corpus.DeleteClipResponse
+	20, // 38: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference:output_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceResponse
+	25, // 39: vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup:output_type -> vrooli.audio_tools.v1.corpus.ReviewReferenceGroupResponse
+	22, // 40: vrooli.audio_tools.v1.corpus.CorpusService.ReviewAttribution:output_type -> vrooli.audio_tools.v1.corpus.ReviewAttributionResponse
+	28, // 41: vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage:output_type -> vrooli.audio_tools.v1.corpus.BackfillSourceLineageResponse
+	33, // [33:42] is the sub-list for method output_type
+	24, // [24:33] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_corpus_corpus_proto_init() }
@@ -2024,7 +2248,7 @@ func file_audio_tools_v1_corpus_corpus_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_corpus_corpus_proto_rawDesc), len(file_audio_tools_v1_corpus_corpus_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   23,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

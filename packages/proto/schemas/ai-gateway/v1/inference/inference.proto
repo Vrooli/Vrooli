@@ -233,6 +233,11 @@ message RunResponse {
   string billing_operation_id = 11;
   // Present on successful CPU-only calls.
   CPUWorkerReceipt cpu_worker = 12;
+  // Program Runtime attribution is returned for a remotely authorized run
+  // call so the owning scenario can retain cost and outcome evidence by
+  // invocation. These identifiers are attribution only, never authority.
+  string program_runtime_session_id = 13;
+  string program_runtime_program_id = 14;
 }
 
 message RunBatchItem {
@@ -364,6 +369,13 @@ message DecideRequest {
   // The gateway still applies the role walk, locality, privacy, rights and
   // candidate admission rules; the lease only keeps the exact resident warm.
   string residency_lease_id = 9;
+  // root_operation_id binds credit-backed enum fallback to the same durable
+  // billing and recovery identity used by Run. Required for Vrooli credits.
+  string root_operation_id = 10;
+  // spend_limit admits run-bound BYOK enum fallback and caps this decision
+  // call. The Gateway derives its fingerprint after validating the active
+  // Agent Manager run policy; callers cannot choose an input fingerprint.
+  SpendLimit spend_limit = 11;
 }
 
 enum ResidencyLeaseStatus {

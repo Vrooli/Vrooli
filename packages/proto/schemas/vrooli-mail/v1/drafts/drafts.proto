@@ -1,0 +1,63 @@
+syntax = "proto3";
+package vrooli.vrooli_mail.v1.drafts;
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/drafts;drafts_v1";
+
+// Local drafts can be incomplete. An empty account_id is an unassigned,
+// independently authenticated human's buffer; it has no provider mapping.
+message DraftContent {
+  string sender = 1;
+  repeated string to = 2;
+  repeated string cc = 3;
+  repeated string bcc = 4;
+  string subject = 5;
+  string text_body = 6;
+  string html_body = 7;
+  repeated string attachment_refs = 8;
+  // Explicit reply context is reviewed and sealed with the message. These
+  // values are provider/message identifiers, not proof of sender identity.
+  string thread_id = 9;
+  string in_reply_to = 10;
+  repeated string references = 11;
+  // Empty or parallel to attachment_refs; nonempty entries are inline MIME
+  // Content-IDs without angle brackets. They are part of the reviewed draft.
+  repeated string attachment_content_ids = 12;
+}
+message Draft {
+  string id = 1;
+  string account_id = 2;
+  int64 revision = 3;
+  DraftContent content = 4;
+  bool discarded = 5;
+  int64 updated_unix_ms = 6;
+}
+message CreateDraftRequest { string account_id = 1; string id = 2; DraftContent content = 3; }
+// Creates an unsent draft from one currently captured message. Headers remain
+// untrusted; the user must review the resulting recipient and exact content.
+message CreateReplyDraftRequest { string account_id = 1; string id = 2; string message_id = 3; }
+// Copies supported captured plain text and attachments into an unsent draft.
+// The caller chooses recipients and requests a separate exact-content review.
+message CreateForwardDraftRequest { string account_id = 1; string id = 2; string message_id = 3; }
+message GetDraftRequest { string account_id = 1; string id = 2; }
+message SaveDraftRequest { string account_id = 1; string id = 2; int64 revision = 3; DraftContent content = 4; }
+message AssignDraftRequest { string id = 1; int64 revision = 2; string account_id = 3; }
+message SetDiscardedRequest { string account_id = 1; string id = 2; int64 revision = 3; bool discarded = 4; }
+message DraftResponse { Draft draft = 1; }
+message DraftCursor { int64 updated_unix_ms = 1; string id = 2; }
+message ListDraftsRequest { string account_id = 1; bool include_discarded = 2; int32 page_size = 3; DraftCursor cursor = 4; }
+message ListDraftsResponse { repeated Draft drafts = 1; DraftCursor next = 2; }
+message UploadAttachmentRequest { string account_id = 1; string filename = 2; string media_type = 3; bytes content = 4; }
+message UploadAttachmentResponse { string ref = 1; string filename = 2; string media_type = 3; string sha256 = 4; int64 size_bytes = 5; }
+message DescribeAttachmentsRequest { string account_id = 1; repeated string refs = 2; }
+message DescribeAttachmentsResponse { repeated UploadAttachmentResponse attachments = 1; }
+service DraftsService {
+  rpc CreateDraft(CreateDraftRequest) returns (DraftResponse);
+  rpc CreateReplyDraft(CreateReplyDraftRequest) returns (DraftResponse);
+  rpc CreateForwardDraft(CreateForwardDraftRequest) returns (DraftResponse);
+  rpc GetDraft(GetDraftRequest) returns (DraftResponse);
+  rpc SaveDraft(SaveDraftRequest) returns (DraftResponse);
+  rpc AssignDraft(AssignDraftRequest) returns (DraftResponse);
+  rpc SetDiscarded(SetDiscardedRequest) returns (DraftResponse);
+  rpc ListDrafts(ListDraftsRequest) returns (ListDraftsResponse);
+  rpc UploadAttachment(UploadAttachmentRequest) returns (UploadAttachmentResponse);
+  rpc DescribeAttachments(DescribeAttachmentsRequest) returns (DescribeAttachmentsResponse);
+}

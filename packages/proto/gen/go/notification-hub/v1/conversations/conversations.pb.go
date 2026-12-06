@@ -2418,9 +2418,12 @@ type AnswerRequest struct {
 	// Images uploaded to the Hub's content addressed blob store before Send.
 	Images []*AnswerImage `protobuf:"bytes,7,rep,name=images,proto3" json:"images,omitempty"`
 	// Files uploaded to the Hub's content addressed blob store before Send.
-	Attachments   []*AnswerAttachment `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Attachments []*AnswerAttachment `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	// Hub UI estimate from observed answer interactions, in milliseconds.
+	// Zero means unmeasured. This carries no decision authority.
+	AnswerInteractionMs int32 `protobuf:"varint,9,opt,name=answer_interaction_ms,json=answerInteractionMs,proto3" json:"answer_interaction_ms,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AnswerRequest) Reset() {
@@ -2507,6 +2510,13 @@ func (x *AnswerRequest) GetAttachments() []*AnswerAttachment {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *AnswerRequest) GetAnswerInteractionMs() int32 {
+	if x != nil {
+		return x.AnswerInteractionMs
+	}
+	return 0
 }
 
 type AnswerResponse struct {
@@ -3407,9 +3417,11 @@ type Ask struct {
 	// answer (defaulted, or expired with answer_window "until_answered") and
 	// still takes one late answer. AnswerAsk accepts an answer exactly when this
 	// is true.
-	Answerable    bool `protobuf:"varint,74,opt,name=answerable,proto3" json:"answerable,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Answerable bool `protobuf:"varint,74,opt,name=answerable,proto3" json:"answerable,omitempty"`
+	// Estimate recorded with the accepted verified human answer. Zero means unmeasured.
+	AnswerInteractionMs int32 `protobuf:"varint,75,opt,name=answer_interaction_ms,json=answerInteractionMs,proto3" json:"answer_interaction_ms,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Ask) Reset() {
@@ -3958,6 +3970,13 @@ func (x *Ask) GetAnswerable() bool {
 		return x.Answerable
 	}
 	return false
+}
+
+func (x *Ask) GetAnswerInteractionMs() int32 {
+	if x != nil {
+		return x.AnswerInteractionMs
+	}
+	return 0
 }
 
 // RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the
@@ -5601,7 +5620,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\fmfa_required\x18\x01 \x01(\bR\vmfaRequired\x12#\n" +
 	"\rmfa_challenge\x18\x02 \x01(\tR\fmfaChallenge\x12\x1f\n" +
 	"\vanswered_at\x18\x03 \x01(\tR\n" +
-	"answeredAt\"\xf7\x03\n" +
+	"answeredAt\"\xab\x04\n" +
 	"\rAnswerRequest\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x16\n" +
 	"\x06answer\x18\x02 \x01(\tR\x06answer\x12\x12\n" +
@@ -5610,7 +5629,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x10attachment_notes\x18\x05 \x03(\v2;.vrooli.notification_hub.v1.conversations.AskAttachmentNoteR\x0fattachmentNotes\x121\n" +
 	"\achanges\x18\x06 \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
 	"\x06images\x18\a \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
-	"\vattachments\x18\b \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xd4\x02\n" +
+	"\vattachments\x18\b \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\x122\n" +
+	"\x15answer_interaction_ms\x18\t \x01(\x05R\x13answerInteractionMs\"\xd4\x02\n" +
 	"\x0eAnswerResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x16\n" +
 	"\x06answer\x18\x02 \x01(\tR\x06answer\x12\x1f\n" +
@@ -5673,7 +5693,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	" \x01(\tR\x06packet\x121\n" +
 	"\achanges\x18\v \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
 	"\x06images\x18\f \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
-	"\vattachments\x18\r \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xaa\x1c\n" +
+	"\vattachments\x18\r \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xde\x1c\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fnotification_id\x18\x02 \x01(\tR\x0enotificationId\x12\x1a\n" +
@@ -5763,7 +5783,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\ranswer_window\x18I \x01(\tR\fanswerWindow\x12\x1e\n" +
 	"\n" +
 	"answerable\x18J \x01(\bR\n" +
-	"answerable\x1a>\n" +
+	"answerable\x122\n" +
+	"\x15answer_interaction_ms\x18K \x01(\x05R\x13answerInteractionMs\x1a>\n" +
 	"\x10CorrelationEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xaf\x01\n" +

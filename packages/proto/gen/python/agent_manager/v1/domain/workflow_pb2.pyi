@@ -256,7 +256,7 @@ class WorkflowNodeAttempt(_message.Message):
     def __init__(self, id: _Optional[str] = ..., execution_id: _Optional[str] = ..., node_id: _Optional[str] = ..., ordinal: _Optional[int] = ..., strategy: _Optional[str] = ..., status: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., run_id: _Optional[str] = ..., conversation_id: _Optional[str] = ..., source_attempt_id: _Optional[str] = ..., error_code: _Optional[str] = ..., version: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., child_execution_id: _Optional[str] = ..., profile_identity: _Optional[str] = ..., input_snapshot_digest: _Optional[str] = ..., input_snapshot_size_bytes: _Optional[int] = ..., raw_output: _Optional[str] = ..., validation_error: _Optional[str] = ...) -> None: ...
 
 class WorkflowJournalEntry(_message.Message):
-    __slots__ = ("id", "execution_id", "sequence", "kind", "node_id", "attempt_id", "payload_digest", "payload_size_bytes", "created_at")
+    __slots__ = ("id", "execution_id", "sequence", "kind", "node_id", "attempt_id", "payload_digest", "payload_size_bytes", "created_at", "approval_receipt")
     ID_FIELD_NUMBER: _ClassVar[int]
     EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
@@ -266,6 +266,7 @@ class WorkflowJournalEntry(_message.Message):
     PAYLOAD_DIGEST_FIELD_NUMBER: _ClassVar[int]
     PAYLOAD_SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    APPROVAL_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     id: str
     execution_id: str
     sequence: int
@@ -275,4 +276,23 @@ class WorkflowJournalEntry(_message.Message):
     payload_digest: str
     payload_size_bytes: int
     created_at: _timestamp_pb2.Timestamp
-    def __init__(self, id: _Optional[str] = ..., execution_id: _Optional[str] = ..., sequence: _Optional[int] = ..., kind: _Optional[str] = ..., node_id: _Optional[str] = ..., attempt_id: _Optional[str] = ..., payload_digest: _Optional[str] = ..., payload_size_bytes: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    approval_receipt: WorkflowApprovalReceipt
+    def __init__(self, id: _Optional[str] = ..., execution_id: _Optional[str] = ..., sequence: _Optional[int] = ..., kind: _Optional[str] = ..., node_id: _Optional[str] = ..., attempt_id: _Optional[str] = ..., payload_digest: _Optional[str] = ..., payload_size_bytes: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., approval_receipt: _Optional[_Union[WorkflowApprovalReceipt, _Mapping]] = ...) -> None: ...
+
+class WorkflowApprovalReceipt(_message.Message):
+    __slots__ = ("ask_id", "requester_ref", "resolution_state", "resolution_at", "answered_by_identity_kind", "answered_by_identity_source", "wait_started_at")
+    ASK_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUESTER_REF_FIELD_NUMBER: _ClassVar[int]
+    RESOLUTION_STATE_FIELD_NUMBER: _ClassVar[int]
+    RESOLUTION_AT_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_BY_IDENTITY_KIND_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_BY_IDENTITY_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    WAIT_STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    ask_id: str
+    requester_ref: str
+    resolution_state: str
+    resolution_at: str
+    answered_by_identity_kind: str
+    answered_by_identity_source: str
+    wait_started_at: _timestamp_pb2.Timestamp
+    def __init__(self, ask_id: _Optional[str] = ..., requester_ref: _Optional[str] = ..., resolution_state: _Optional[str] = ..., resolution_at: _Optional[str] = ..., answered_by_identity_kind: _Optional[str] = ..., answered_by_identity_source: _Optional[str] = ..., wait_started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...

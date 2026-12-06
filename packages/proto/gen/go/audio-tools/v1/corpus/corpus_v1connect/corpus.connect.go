@@ -52,6 +52,9 @@ const (
 	// CorpusServiceReviewReferenceGroupProcedure is the fully-qualified name of the CorpusService's
 	// ReviewReferenceGroup RPC.
 	CorpusServiceReviewReferenceGroupProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReferenceGroup"
+	// CorpusServiceReviewAttributionProcedure is the fully-qualified name of the CorpusService's
+	// ReviewAttribution RPC.
+	CorpusServiceReviewAttributionProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewAttribution"
 	// CorpusServiceBackfillSourceLineageProcedure is the fully-qualified name of the CorpusService's
 	// BackfillSourceLineage RPC.
 	CorpusServiceBackfillSourceLineageProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/BackfillSourceLineage"
@@ -77,6 +80,9 @@ type CorpusServiceClient interface {
 	// of clips. Every member must have been reviewed directly and is guarded by
 	// its own digest from the reviewer's displayed version.
 	ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error)
+	// ReviewAttribution binds an authenticated human review to the exact timed
+	// word and speaker annotation currently displayed to the reviewer.
+	ReviewAttribution(context.Context, *connect.Request[corpus.ReviewAttributionRequest]) (*connect.Response[corpus.ReviewAttributionResponse], error)
 	// BackfillSourceLineage applies curator metadata only to clips whose exact
 	// manifest identity still matches; dry_run reports eligible rows without
 	// writing them.
@@ -136,6 +142,12 @@ func NewCorpusServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(corpusServiceMethods.ByName("ReviewReferenceGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewAttribution: connect.NewClient[corpus.ReviewAttributionRequest, corpus.ReviewAttributionResponse](
+			httpClient,
+			baseURL+CorpusServiceReviewAttributionProcedure,
+			connect.WithSchema(corpusServiceMethods.ByName("ReviewAttribution")),
+			connect.WithClientOptions(opts...),
+		),
 		backfillSourceLineage: connect.NewClient[corpus.BackfillSourceLineageRequest, corpus.BackfillSourceLineageResponse](
 			httpClient,
 			baseURL+CorpusServiceBackfillSourceLineageProcedure,
@@ -154,6 +166,7 @@ type corpusServiceClient struct {
 	deleteClip            *connect.Client[corpus.DeleteClipRequest, corpus.DeleteClipResponse]
 	reviewReference       *connect.Client[corpus.ReviewReferenceRequest, corpus.ReviewReferenceResponse]
 	reviewReferenceGroup  *connect.Client[corpus.ReviewReferenceGroupRequest, corpus.ReviewReferenceGroupResponse]
+	reviewAttribution     *connect.Client[corpus.ReviewAttributionRequest, corpus.ReviewAttributionResponse]
 	backfillSourceLineage *connect.Client[corpus.BackfillSourceLineageRequest, corpus.BackfillSourceLineageResponse]
 }
 
@@ -192,6 +205,11 @@ func (c *corpusServiceClient) ReviewReferenceGroup(ctx context.Context, req *con
 	return c.reviewReferenceGroup.CallUnary(ctx, req)
 }
 
+// ReviewAttribution calls vrooli.audio_tools.v1.corpus.CorpusService.ReviewAttribution.
+func (c *corpusServiceClient) ReviewAttribution(ctx context.Context, req *connect.Request[corpus.ReviewAttributionRequest]) (*connect.Response[corpus.ReviewAttributionResponse], error) {
+	return c.reviewAttribution.CallUnary(ctx, req)
+}
+
 // BackfillSourceLineage calls vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage.
 func (c *corpusServiceClient) BackfillSourceLineage(ctx context.Context, req *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error) {
 	return c.backfillSourceLineage.CallUnary(ctx, req)
@@ -218,6 +236,9 @@ type CorpusServiceHandler interface {
 	// of clips. Every member must have been reviewed directly and is guarded by
 	// its own digest from the reviewer's displayed version.
 	ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error)
+	// ReviewAttribution binds an authenticated human review to the exact timed
+	// word and speaker annotation currently displayed to the reviewer.
+	ReviewAttribution(context.Context, *connect.Request[corpus.ReviewAttributionRequest]) (*connect.Response[corpus.ReviewAttributionResponse], error)
 	// BackfillSourceLineage applies curator metadata only to clips whose exact
 	// manifest identity still matches; dry_run reports eligible rows without
 	// writing them.
@@ -273,6 +294,12 @@ func NewCorpusServiceHandler(svc CorpusServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(corpusServiceMethods.ByName("ReviewReferenceGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	corpusServiceReviewAttributionHandler := connect.NewUnaryHandler(
+		CorpusServiceReviewAttributionProcedure,
+		svc.ReviewAttribution,
+		connect.WithSchema(corpusServiceMethods.ByName("ReviewAttribution")),
+		connect.WithHandlerOptions(opts...),
+	)
 	corpusServiceBackfillSourceLineageHandler := connect.NewUnaryHandler(
 		CorpusServiceBackfillSourceLineageProcedure,
 		svc.BackfillSourceLineage,
@@ -295,6 +322,8 @@ func NewCorpusServiceHandler(svc CorpusServiceHandler, opts ...connect.HandlerOp
 			corpusServiceReviewReferenceHandler.ServeHTTP(w, r)
 		case CorpusServiceReviewReferenceGroupProcedure:
 			corpusServiceReviewReferenceGroupHandler.ServeHTTP(w, r)
+		case CorpusServiceReviewAttributionProcedure:
+			corpusServiceReviewAttributionHandler.ServeHTTP(w, r)
 		case CorpusServiceBackfillSourceLineageProcedure:
 			corpusServiceBackfillSourceLineageHandler.ServeHTTP(w, r)
 		default:
@@ -332,6 +361,10 @@ func (UnimplementedCorpusServiceHandler) ReviewReference(context.Context, *conne
 
 func (UnimplementedCorpusServiceHandler) ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup is not implemented"))
+}
+
+func (UnimplementedCorpusServiceHandler) ReviewAttribution(context.Context, *connect.Request[corpus.ReviewAttributionRequest]) (*connect.Response[corpus.ReviewAttributionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.ReviewAttribution is not implemented"))
 }
 
 func (UnimplementedCorpusServiceHandler) BackfillSourceLineage(context.Context, *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error) {

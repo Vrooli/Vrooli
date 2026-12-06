@@ -401,7 +401,7 @@ class NavigationExtraction(_message.Message):
     def __init__(self, name: _Optional[str] = ..., selector: _Optional[str] = ..., attribute: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class StartNavigationRequest(_message.Message):
-    __slots__ = ("session_id", "prompt", "model", "max_steps", "api_key", "navigator_type", "client_source", "effect_policy", "postconditions", "extraction")
+    __slots__ = ("session_id", "prompt", "model", "max_steps", "api_key", "navigator_type", "client_source", "effect_policy", "postconditions", "extraction", "observation_mode", "ai_source", "max_spend_micros")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     PROMPT_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -412,6 +412,9 @@ class StartNavigationRequest(_message.Message):
     EFFECT_POLICY_FIELD_NUMBER: _ClassVar[int]
     POSTCONDITIONS_FIELD_NUMBER: _ClassVar[int]
     EXTRACTION_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_MODE_FIELD_NUMBER: _ClassVar[int]
+    AI_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    MAX_SPEND_MICROS_FIELD_NUMBER: _ClassVar[int]
     session_id: str
     prompt: str
     model: str
@@ -422,7 +425,10 @@ class StartNavigationRequest(_message.Message):
     effect_policy: str
     postconditions: _containers.RepeatedCompositeFieldContainer[NavigationPostcondition]
     extraction: _containers.RepeatedCompositeFieldContainer[NavigationExtraction]
-    def __init__(self, session_id: _Optional[str] = ..., prompt: _Optional[str] = ..., model: _Optional[str] = ..., max_steps: _Optional[int] = ..., api_key: _Optional[str] = ..., navigator_type: _Optional[str] = ..., client_source: _Optional[str] = ..., effect_policy: _Optional[str] = ..., postconditions: _Optional[_Iterable[_Union[NavigationPostcondition, _Mapping]]] = ..., extraction: _Optional[_Iterable[_Union[NavigationExtraction, _Mapping]]] = ...) -> None: ...
+    observation_mode: str
+    ai_source: str
+    max_spend_micros: int
+    def __init__(self, session_id: _Optional[str] = ..., prompt: _Optional[str] = ..., model: _Optional[str] = ..., max_steps: _Optional[int] = ..., api_key: _Optional[str] = ..., navigator_type: _Optional[str] = ..., client_source: _Optional[str] = ..., effect_policy: _Optional[str] = ..., postconditions: _Optional[_Iterable[_Union[NavigationPostcondition, _Mapping]]] = ..., extraction: _Optional[_Iterable[_Union[NavigationExtraction, _Mapping]]] = ..., observation_mode: _Optional[str] = ..., ai_source: _Optional[str] = ..., max_spend_micros: _Optional[int] = ...) -> None: ...
 
 class StartNavigationResponse(_message.Message):
     __slots__ = ("navigation_id", "status", "model", "max_steps", "navigator_type")
@@ -447,7 +453,7 @@ class GetNavigationStatusRequest(_message.Message):
     def __init__(self, navigation_id: _Optional[str] = ..., wait_millis: _Optional[int] = ...) -> None: ...
 
 class NavigationStep(_message.Message):
-    __slots__ = ("index", "action_type", "selector", "value", "url", "description", "success", "error", "at", "inference_receipt")
+    __slots__ = ("index", "action_type", "selector", "value", "url", "description", "success", "error", "at", "inference_receipt", "inference_attempted", "observation_mode", "observation_selection", "observation_reason", "observation_ms", "inference_ms")
     INDEX_FIELD_NUMBER: _ClassVar[int]
     ACTION_TYPE_FIELD_NUMBER: _ClassVar[int]
     SELECTOR_FIELD_NUMBER: _ClassVar[int]
@@ -458,6 +464,12 @@ class NavigationStep(_message.Message):
     ERROR_FIELD_NUMBER: _ClassVar[int]
     AT_FIELD_NUMBER: _ClassVar[int]
     INFERENCE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_ATTEMPTED_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_MODE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_SELECTION_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_REASON_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_MS_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_MS_FIELD_NUMBER: _ClassVar[int]
     index: int
     action_type: str
     selector: str
@@ -468,7 +480,13 @@ class NavigationStep(_message.Message):
     error: str
     at: _timestamp_pb2.Timestamp
     inference_receipt: AIInferenceReceipt
-    def __init__(self, index: _Optional[int] = ..., action_type: _Optional[str] = ..., selector: _Optional[str] = ..., value: _Optional[str] = ..., url: _Optional[str] = ..., description: _Optional[str] = ..., success: _Optional[bool] = ..., error: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inference_receipt: _Optional[_Union[AIInferenceReceipt, _Mapping]] = ...) -> None: ...
+    inference_attempted: bool
+    observation_mode: str
+    observation_selection: str
+    observation_reason: str
+    observation_ms: int
+    inference_ms: int
+    def __init__(self, index: _Optional[int] = ..., action_type: _Optional[str] = ..., selector: _Optional[str] = ..., value: _Optional[str] = ..., url: _Optional[str] = ..., description: _Optional[str] = ..., success: _Optional[bool] = ..., error: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inference_receipt: _Optional[_Union[AIInferenceReceipt, _Mapping]] = ..., inference_attempted: _Optional[bool] = ..., observation_mode: _Optional[str] = ..., observation_selection: _Optional[str] = ..., observation_reason: _Optional[str] = ..., observation_ms: _Optional[int] = ..., inference_ms: _Optional[int] = ...) -> None: ...
 
 class GetNavigationStatusResponse(_message.Message):
     __slots__ = ("navigation_id", "session_id", "status", "step_count", "total_tokens", "started_at", "navigator_type", "terminal", "steps", "verified_success", "extracted_data", "verification_error", "final_url", "error", "summary", "total_duration_ms")

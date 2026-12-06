@@ -70,6 +70,14 @@ message ExperimentRecipe {
   // Controls transcript-bearing fields in the persisted report artifact.
   // UNSPECIFIED preserves the historical full-report behavior for old recipes.
   ReportRetentionMode report_retention_mode = 17;
+  // Enables the FFT ingress denoiser for compatible streaming strategies.
+  // The experiment recipe owns this setting so replay does not depend on a
+  // mutable global stream configuration.
+  bool denoise_enabled = 18;
+  // Optional neural VAD probability cutoffs to evaluate as parallel rows.
+  // An empty list uses the unchanged product default. Each value must be in
+  // [0, 1] and applies to every VAD-based strategy under identical conditions.
+  repeated double vad_probability_thresholds = 19;
 }
 
 enum ReportRetentionMode {
@@ -119,6 +127,16 @@ message AugmentationRecipe {
   repeated double snr_db = 2;
   repeated string competing_voice_ids = 3;
   string competing_text = 4;
+  // input_gain_db applies deterministic signal-level gain changes. By default
+  // gain is applied to clean clips. This attenuates the recording; it does
+  // not simulate microphone self-noise, room acoustics, or whispered speech.
+  repeated double input_gain_db = 5;
+  // When true, also applies each selected input gain after each selected noise
+  // bed/SNR mix. This attenuates speech and ambient noise together, preserving
+  // their SNR apart from quantization or clipping; it models low captured
+  // level rather than a poor microphone's added noise floor. The cross is
+  // bounded by recipe admission to 16 noise/SNR/gain combinations.
+  bool cross_noise_with_input_gain = 6;
 }
 
 message AugmentationCondition {

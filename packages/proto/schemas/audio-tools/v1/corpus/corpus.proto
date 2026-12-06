@@ -40,6 +40,9 @@ service CorpusService {
   // of clips. Every member must have been reviewed directly and is guarded by
   // its own digest from the reviewer's displayed version.
   rpc ReviewReferenceGroup(ReviewReferenceGroupRequest) returns (ReviewReferenceGroupResponse);
+  // ReviewAttribution binds an authenticated human review to the exact timed
+  // word and speaker annotation currently displayed to the reviewer.
+  rpc ReviewAttribution(ReviewAttributionRequest) returns (ReviewAttributionResponse);
   // BackfillSourceLineage applies curator metadata only to clips whose exact
   // manifest identity still matches; dry_run reports eligible rows without
   // writing them.
@@ -94,6 +97,7 @@ message Clip {
   string accent_group = 20;
   string manifest_transcript_sha256 = 21;
   string lineage_manifest_sha256 = 22;
+  AttributionReview attribution_review = 23;
 }
 
 // Human review of the transcript itself, distinct from word timing review.
@@ -106,18 +110,31 @@ message ReferenceReview {
   string review_group_id = 5;
 }
 
+// Owner-issued review metadata for the exact speaker-attributed timed words.
+// The server derives the digest and authenticated identity binding.
+message AttributionReview {
+  string reviewer = 1;
+  string protocol = 2;
+  string reviewed_at = 3;
+  string timed_reference_sha256 = 4;
+}
+
 // Reviewed word timings and the provenance required to use them as evidence.
 // Human review is asserted by the importer; ingestion validates required fields
 // but does not independently certify that review took place.
 message TimedReference {
   repeated TimedWord words = 1;
   TimingProvenance provenance = 2;
+  string words_sha256 = 3;
 }
 
 message TimedWord {
   string word = 1;
   double start_seconds = 2;
   double end_seconds = 3;
+  // Optional anonymous speaker label, stable only within this clip's
+  // reference. Word intervals may overlap across speakers.
+  string speaker_id = 4;
 }
 
 message TimingProvenance {
@@ -195,6 +212,14 @@ message ReviewReferenceRequest {
 }
 
 message ReviewReferenceResponse { Clip clip = 1; }
+
+message ReviewAttributionRequest {
+  string id = 1;
+  string expected_timed_reference_sha256 = 2;
+  string protocol = 3;
+}
+
+message ReviewAttributionResponse { Clip clip = 1; }
 
 // One explicitly reviewed clip and the digest of the reference shown to the
 // reviewer. The server rejects the whole request if any member is stale.

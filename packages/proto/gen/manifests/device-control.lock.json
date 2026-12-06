@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "scenario": "device-control",
-  "input_digest": "sha256:28baec6ec1772252a5b4421b8844d7a495e1ab6fa11d0bd64730180e690e1e62",
+  "input_digest": "sha256:2dedabd217b2136d77c2b332a23a1a83e1e8c641d3450457c170b81726c5f7bb",
   "input_files": [
     "schemas/common/v1/surface.proto",
+    "schemas/device-control/v1/agents/agents.proto",
     "schemas/device-control/v1/auth/auth.proto",
     "schemas/device-control/v1/desktop/desktop.proto",
     "schemas/device-control/v1/devices/devices.proto",
@@ -29,6 +30,8 @@
     }
   },
   "outputs": {
+    "gen/go/device-control/v1/agents/agents.pb.go": "sha256:92c692d381d781721d98fc507ca1c94cfdca65184cdef0ed0f242fa22f96a849",
+    "gen/go/device-control/v1/agents/agents_v1connect/agents.connect.go": "sha256:fc4b31a2d924e211b1417e044743a8bb7e1206db90266070ed0163e1f502f1f4",
     "gen/go/device-control/v1/auth/auth.pb.go": "sha256:9af7dfe7c1c6f44a307f91d43c20cd82ecf943fa673cfb7f381daa6739803f0b",
     "gen/go/device-control/v1/auth/auth_v1connect/auth.connect.go": "sha256:8304866bafaf47fe2107212fa6fc12260b559dd7fc6ea8cbda96c61473d127b0",
     "gen/go/device-control/v1/desktop/desktop.pb.go": "sha256:0409444ac08a5ac58e5520fd42f577d421f42c835f8aa1f7220a44a9e0b4b146",
@@ -48,6 +51,9 @@
     "gen/go/device-control/v1/strategies/strategies.pb.go": "sha256:d8deb8abc815bd1d8f3764f1f81cd592ba3a9a944e6c10da12bc609f27b4cf16",
     "gen/go/device-control/v1/strategies/strategies_v1connect/strategies.connect.go": "sha256:537d7813c378e3c236ea319b60c2340d740b9fb8d7a0cd588e9926727c193df0",
     "gen/python/device_control/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/device_control/v1/agents/agents_pb2.py": "sha256:889d125a93ca3707de9f6b0d61462b7cb9f76bf9f204f06e4eb6c34166a9fc6f",
+    "gen/python/device_control/v1/agents/agents_pb2.pyi": "sha256:6057e734e80ed8de43210510c9fadfecb18341b6e425c48a897eb35522e3bcf2",
+    "gen/python/device_control/v1/agents/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/device_control/v1/auth/auth_pb2.py": "sha256:21c70cba4887be6b371b1b933d8c7fdd68b95e642808ba60c23a0827e27e956a",
     "gen/python/device_control/v1/auth/auth_pb2.pyi": "sha256:fd3c50e95706b2095972dae052ca124dbc753ff3d7eab18ed9b1bdff25118773",
     "gen/python/device_control/v1/auth/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -79,6 +85,7 @@
     "gen/python/device_control/v1/strategies/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/device_control/v1/strategies/strategies_pb2.py": "sha256:9b3720d30caf5bd0c34e688dd3e0bfa992f22cb41a91c0efb9b95c0a04458830",
     "gen/python/device_control/v1/strategies/strategies_pb2.pyi": "sha256:a5ab205e4c3043b7e2b4a38040d5d92ac25f4c401b68a4f10435050143b4117c",
+    "gen/typescript/device-control/v1/agents/agents_pb.ts": "sha256:44786a6b7ee3fc93eeeefe90ea7c438b8c69ffa8adcbb0f158b108253eec4d3f",
     "gen/typescript/device-control/v1/auth/auth_pb.ts": "sha256:2bb886f97303e3631829d43ce146cf4efdf9d6f2366472a173f36f083e1f026c",
     "gen/typescript/device-control/v1/desktop/desktop_pb.ts": "sha256:0fcdb6e7b7596614308f7958dbd41358f367a4283c37d16baf9afd5ffc448bd1",
     "gen/typescript/device-control/v1/devices/devices_pb.ts": "sha256:8d3e9b46b654a01666ddcad3de9d54dc8bc5ed0bd9b93a371a78e0c5722214b9",

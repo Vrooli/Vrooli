@@ -113,6 +113,13 @@ message TranscribeRequest {
   string language = 3; // empty = provider auto-detect
   bool skip_speaker_verification = 4;
   string initial_prompt = 5; // optional Whisper-style prompt
+  // Request anonymous speaker labels on a recording transcript. Labels are
+  // scoped to this recording and do not imply an enrolled identity.
+  bool diarize_speakers = 6;
+  // Apply the canonical ingress denoiser to this file transcription only.
+  // Off by default and independent of the persisted streaming configuration.
+  // Requires a local FFmpeg installation and preserves the source sample count.
+  bool denoise_enabled = 7;
 }
 
 message TranscribeResponse {
@@ -140,6 +147,8 @@ message TranscribeResponse {
   // ingress transform makes source coordinates uncertain. Omitted when the
   // transcript is filtered by egress policy.
   repeated WordTimestamp word_timestamps = 11;
+  // Source-audio diarization intervals. They may overlap when speakers do.
+  repeated DiarizationTurn diarization_turns = 12;
 }
 
 // WordTimestamp is a provider-reported word boundary in seconds. Probability
@@ -149,6 +158,16 @@ message WordTimestamp {
   double start_seconds = 2;
   double end_seconds = 3;
   optional double probability = 4;
+  // Empty when attribution is unknown or speaker diarization was not run.
+  string speaker_id = 5;
+}
+
+// DiarizationTurn identifies one anonymous speaker over a source-audio span.
+// speaker_id is stable only within this recording result.
+message DiarizationTurn {
+  string speaker_id = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
 }
 
 // -----------------------------------------------------------------------------
@@ -221,10 +240,10 @@ message StreamConfig {
   string engine_id = 17;
 
   // denoise_enabled turns on the pre-recognition ingress denoise stage
-  // (ffmpeg afftdn on the canonical-PCM stream, before the VAD and Whisper see
-  // it). Off by default; applies only to the Whisper PCM-buffering strategies
-  // (vad/overlap) and only when ffmpeg is available. Improves silence
-  // detection + accuracy in noisy environments.
+  // (ffmpeg afftdn on canonical PCM before VAD and recognition). Off by
+  // default; applies only to Whisper PCM-buffering strategies (vad/overlap)
+  // when ffmpeg is available. Quality varies by noise type and can decrease;
+  // compare against the original audio before enabling it for regular use.
   bool denoise_enabled = 18;
 
   // overlap_max_stall_rejects is the OverlapAgree stall-fallback commit

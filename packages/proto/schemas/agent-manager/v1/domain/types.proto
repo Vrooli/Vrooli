@@ -231,6 +231,27 @@ message FeatureFlags {
   // Serialized browser capability contract for compatibility with clients
   // predating the typed capability message.
   string browser_capability_json = 2;
+  // Typed request for non-local inference. This describes operator policy;
+  // only Agent Manager may mint a run-bound grant after authorization.
+  InferenceCapabilityRequest inference_capability = 3;
+}
+
+// InferenceCapabilityRequest declares the bounded non-local inference policy
+// requested by an operator. Provider credentials and consent receipts are
+// never represented here, and this request alone does not authorize dispatch.
+message InferenceCapabilityRequest {
+  // Supported values are own-key and vrooli-credits. Empty means local-only.
+  string source = 1;
+  // Opaque provider account reference for own-key; never key material.
+  string provider_account_ref = 2;
+  // Exact AI Gateway roles. Wildcards are not accepted.
+  repeated string roles = 3;
+  // Allowed Gateway privacy classes: public, internal, confidential, secret.
+  repeated string privacy_classes = 4;
+  // Opaque source-specific consent record reference, not a consent receipt.
+  string consent_ref = 5;
+  // Maximum admitted provider cost in Gateway micro-units for the run.
+  int64 max_spend_micros = 6;
 }
 
 // ExtraFlagList wraps a repeated string for use in map values.

@@ -38,7 +38,7 @@ NOISE_CONDITION_CLEAN: NoiseCondition
 NOISE_CONDITION_NOISY: NoiseCondition
 
 class Clip(_message.Message):
-    __slots__ = ("id", "reference_text", "tags", "duration_ms", "sample_rate_hz", "format", "blob_key", "source", "created_at", "corpus_revision", "license_reference", "speaker_pseudonym", "split", "noise_condition", "snr_db", "content_sha256", "timed_reference", "reference_review", "source_id", "accent_group", "manifest_transcript_sha256", "lineage_manifest_sha256")
+    __slots__ = ("id", "reference_text", "tags", "duration_ms", "sample_rate_hz", "format", "blob_key", "source", "created_at", "corpus_revision", "license_reference", "speaker_pseudonym", "split", "noise_condition", "snr_db", "content_sha256", "timed_reference", "reference_review", "source_id", "accent_group", "manifest_transcript_sha256", "lineage_manifest_sha256", "attribution_review")
     ID_FIELD_NUMBER: _ClassVar[int]
     REFERENCE_TEXT_FIELD_NUMBER: _ClassVar[int]
     TAGS_FIELD_NUMBER: _ClassVar[int]
@@ -61,6 +61,7 @@ class Clip(_message.Message):
     ACCENT_GROUP_FIELD_NUMBER: _ClassVar[int]
     MANIFEST_TRANSCRIPT_SHA256_FIELD_NUMBER: _ClassVar[int]
     LINEAGE_MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    ATTRIBUTION_REVIEW_FIELD_NUMBER: _ClassVar[int]
     id: str
     reference_text: str
     tags: _containers.RepeatedScalarFieldContainer[str]
@@ -83,7 +84,8 @@ class Clip(_message.Message):
     accent_group: str
     manifest_transcript_sha256: str
     lineage_manifest_sha256: str
-    def __init__(self, id: _Optional[str] = ..., reference_text: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., duration_ms: _Optional[int] = ..., sample_rate_hz: _Optional[int] = ..., format: _Optional[str] = ..., blob_key: _Optional[str] = ..., source: _Optional[_Union[ClipSource, str]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., corpus_revision: _Optional[str] = ..., license_reference: _Optional[str] = ..., speaker_pseudonym: _Optional[str] = ..., split: _Optional[_Union[CorpusSplit, str]] = ..., noise_condition: _Optional[_Union[NoiseCondition, str]] = ..., snr_db: _Optional[float] = ..., content_sha256: _Optional[str] = ..., timed_reference: _Optional[_Union[TimedReference, _Mapping]] = ..., reference_review: _Optional[_Union[ReferenceReview, _Mapping]] = ..., source_id: _Optional[str] = ..., accent_group: _Optional[str] = ..., manifest_transcript_sha256: _Optional[str] = ..., lineage_manifest_sha256: _Optional[str] = ...) -> None: ...
+    attribution_review: AttributionReview
+    def __init__(self, id: _Optional[str] = ..., reference_text: _Optional[str] = ..., tags: _Optional[_Iterable[str]] = ..., duration_ms: _Optional[int] = ..., sample_rate_hz: _Optional[int] = ..., format: _Optional[str] = ..., blob_key: _Optional[str] = ..., source: _Optional[_Union[ClipSource, str]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., corpus_revision: _Optional[str] = ..., license_reference: _Optional[str] = ..., speaker_pseudonym: _Optional[str] = ..., split: _Optional[_Union[CorpusSplit, str]] = ..., noise_condition: _Optional[_Union[NoiseCondition, str]] = ..., snr_db: _Optional[float] = ..., content_sha256: _Optional[str] = ..., timed_reference: _Optional[_Union[TimedReference, _Mapping]] = ..., reference_review: _Optional[_Union[ReferenceReview, _Mapping]] = ..., source_id: _Optional[str] = ..., accent_group: _Optional[str] = ..., manifest_transcript_sha256: _Optional[str] = ..., lineage_manifest_sha256: _Optional[str] = ..., attribution_review: _Optional[_Union[AttributionReview, _Mapping]] = ...) -> None: ...
 
 class ReferenceReview(_message.Message):
     __slots__ = ("reviewer", "protocol", "reviewed_at", "reference_sha256", "review_group_id")
@@ -99,23 +101,39 @@ class ReferenceReview(_message.Message):
     review_group_id: str
     def __init__(self, reviewer: _Optional[str] = ..., protocol: _Optional[str] = ..., reviewed_at: _Optional[str] = ..., reference_sha256: _Optional[str] = ..., review_group_id: _Optional[str] = ...) -> None: ...
 
+class AttributionReview(_message.Message):
+    __slots__ = ("reviewer", "protocol", "reviewed_at", "timed_reference_sha256")
+    REVIEWER_FIELD_NUMBER: _ClassVar[int]
+    PROTOCOL_FIELD_NUMBER: _ClassVar[int]
+    REVIEWED_AT_FIELD_NUMBER: _ClassVar[int]
+    TIMED_REFERENCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    reviewer: str
+    protocol: str
+    reviewed_at: str
+    timed_reference_sha256: str
+    def __init__(self, reviewer: _Optional[str] = ..., protocol: _Optional[str] = ..., reviewed_at: _Optional[str] = ..., timed_reference_sha256: _Optional[str] = ...) -> None: ...
+
 class TimedReference(_message.Message):
-    __slots__ = ("words", "provenance")
+    __slots__ = ("words", "provenance", "words_sha256")
     WORDS_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    WORDS_SHA256_FIELD_NUMBER: _ClassVar[int]
     words: _containers.RepeatedCompositeFieldContainer[TimedWord]
     provenance: TimingProvenance
-    def __init__(self, words: _Optional[_Iterable[_Union[TimedWord, _Mapping]]] = ..., provenance: _Optional[_Union[TimingProvenance, _Mapping]] = ...) -> None: ...
+    words_sha256: str
+    def __init__(self, words: _Optional[_Iterable[_Union[TimedWord, _Mapping]]] = ..., provenance: _Optional[_Union[TimingProvenance, _Mapping]] = ..., words_sha256: _Optional[str] = ...) -> None: ...
 
 class TimedWord(_message.Message):
-    __slots__ = ("word", "start_seconds", "end_seconds")
+    __slots__ = ("word", "start_seconds", "end_seconds", "speaker_id")
     WORD_FIELD_NUMBER: _ClassVar[int]
     START_SECONDS_FIELD_NUMBER: _ClassVar[int]
     END_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    SPEAKER_ID_FIELD_NUMBER: _ClassVar[int]
     word: str
     start_seconds: float
     end_seconds: float
-    def __init__(self, word: _Optional[str] = ..., start_seconds: _Optional[float] = ..., end_seconds: _Optional[float] = ...) -> None: ...
+    speaker_id: str
+    def __init__(self, word: _Optional[str] = ..., start_seconds: _Optional[float] = ..., end_seconds: _Optional[float] = ..., speaker_id: _Optional[str] = ...) -> None: ...
 
 class TimingProvenance(_message.Message):
     __slots__ = ("status", "source_reference", "alignment_tool", "alignment_model", "reviewer", "review_method", "reviewed_at", "notes")
@@ -244,6 +262,22 @@ class ReviewReferenceRequest(_message.Message):
     def __init__(self, id: _Optional[str] = ..., expected_reference_sha256: _Optional[str] = ..., reference_text: _Optional[str] = ..., reviewer: _Optional[str] = ..., protocol: _Optional[str] = ...) -> None: ...
 
 class ReviewReferenceResponse(_message.Message):
+    __slots__ = ("clip",)
+    CLIP_FIELD_NUMBER: _ClassVar[int]
+    clip: Clip
+    def __init__(self, clip: _Optional[_Union[Clip, _Mapping]] = ...) -> None: ...
+
+class ReviewAttributionRequest(_message.Message):
+    __slots__ = ("id", "expected_timed_reference_sha256", "protocol")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_TIMED_REFERENCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    PROTOCOL_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    expected_timed_reference_sha256: str
+    protocol: str
+    def __init__(self, id: _Optional[str] = ..., expected_timed_reference_sha256: _Optional[str] = ..., protocol: _Optional[str] = ...) -> None: ...
+
+class ReviewAttributionResponse(_message.Message):
     __slots__ = ("clip",)
     CLIP_FIELD_NUMBER: _ClassVar[int]
     clip: Clip

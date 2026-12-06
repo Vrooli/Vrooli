@@ -1715,8 +1715,11 @@ type FeatureFlags struct {
 	// Serialized browser capability contract for compatibility with clients
 	// predating the typed capability message.
 	BrowserCapabilityJson string `protobuf:"bytes,2,opt,name=browser_capability_json,json=browserCapabilityJson,proto3" json:"browser_capability_json,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Typed request for non-local inference. This describes operator policy;
+	// only Agent Manager may mint a run-bound grant after authorization.
+	InferenceCapability *InferenceCapabilityRequest `protobuf:"bytes,3,opt,name=inference_capability,json=inferenceCapability,proto3" json:"inference_capability,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *FeatureFlags) Reset() {
@@ -1763,6 +1766,106 @@ func (x *FeatureFlags) GetBrowserCapabilityJson() string {
 	return ""
 }
 
+func (x *FeatureFlags) GetInferenceCapability() *InferenceCapabilityRequest {
+	if x != nil {
+		return x.InferenceCapability
+	}
+	return nil
+}
+
+// InferenceCapabilityRequest declares the bounded non-local inference policy
+// requested by an operator. Provider credentials and consent receipts are
+// never represented here, and this request alone does not authorize dispatch.
+type InferenceCapabilityRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Supported values are own-key and vrooli-credits. Empty means local-only.
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Opaque provider account reference for own-key; never key material.
+	ProviderAccountRef string `protobuf:"bytes,2,opt,name=provider_account_ref,json=providerAccountRef,proto3" json:"provider_account_ref,omitempty"`
+	// Exact AI Gateway roles. Wildcards are not accepted.
+	Roles []string `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
+	// Allowed Gateway privacy classes: public, internal, confidential, secret.
+	PrivacyClasses []string `protobuf:"bytes,4,rep,name=privacy_classes,json=privacyClasses,proto3" json:"privacy_classes,omitempty"`
+	// Opaque source-specific consent record reference, not a consent receipt.
+	ConsentRef string `protobuf:"bytes,5,opt,name=consent_ref,json=consentRef,proto3" json:"consent_ref,omitempty"`
+	// Maximum admitted provider cost in Gateway micro-units for the run.
+	MaxSpendMicros int64 `protobuf:"varint,6,opt,name=max_spend_micros,json=maxSpendMicros,proto3" json:"max_spend_micros,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *InferenceCapabilityRequest) Reset() {
+	*x = InferenceCapabilityRequest{}
+	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InferenceCapabilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InferenceCapabilityRequest) ProtoMessage() {}
+
+func (x *InferenceCapabilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InferenceCapabilityRequest.ProtoReflect.Descriptor instead.
+func (*InferenceCapabilityRequest) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_types_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *InferenceCapabilityRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *InferenceCapabilityRequest) GetProviderAccountRef() string {
+	if x != nil {
+		return x.ProviderAccountRef
+	}
+	return ""
+}
+
+func (x *InferenceCapabilityRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *InferenceCapabilityRequest) GetPrivacyClasses() []string {
+	if x != nil {
+		return x.PrivacyClasses
+	}
+	return nil
+}
+
+func (x *InferenceCapabilityRequest) GetConsentRef() string {
+	if x != nil {
+		return x.ConsentRef
+	}
+	return ""
+}
+
+func (x *InferenceCapabilityRequest) GetMaxSpendMicros() int64 {
+	if x != nil {
+		return x.MaxSpendMicros
+	}
+	return 0
+}
+
 // ExtraFlagList wraps a repeated string for use in map values.
 //
 // @usage AgentProfile.extra_flags, RunConfig.extra_flags
@@ -1775,7 +1878,7 @@ type ExtraFlagList struct {
 
 func (x *ExtraFlagList) Reset() {
 	*x = ExtraFlagList{}
-	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[6]
+	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1787,7 +1890,7 @@ func (x *ExtraFlagList) String() string {
 func (*ExtraFlagList) ProtoMessage() {}
 
 func (x *ExtraFlagList) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[6]
+	mi := &file_agent_manager_v1_domain_types_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1800,7 +1903,7 @@ func (x *ExtraFlagList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtraFlagList.ProtoReflect.Descriptor instead.
 func (*ExtraFlagList) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_types_proto_rawDescGZIP(), []int{6}
+	return file_agent_manager_v1_domain_types_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ExtraFlagList) GetFlags() []string {
@@ -1848,10 +1951,19 @@ const file_agent_manager_v1_domain_types_proto_rawDesc = "" +
 	"\v_auto_applyB\x13\n" +
 	"\x11_apply_on_failure\",\n" +
 	"\x14WorkspaceWritePolicy\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\"m\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\"\xce\x01\n" +
 	"\fFeatureFlags\x12%\n" +
 	"\x0eenable_browser\x18\x01 \x01(\bR\renableBrowser\x126\n" +
-	"\x17browser_capability_json\x18\x02 \x01(\tR\x15browserCapabilityJson\"%\n" +
+	"\x17browser_capability_json\x18\x02 \x01(\tR\x15browserCapabilityJson\x12_\n" +
+	"\x14inference_capability\x18\x03 \x01(\v2,.agent_manager.v1.InferenceCapabilityRequestR\x13inferenceCapability\"\xf0\x01\n" +
+	"\x1aInferenceCapabilityRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x120\n" +
+	"\x14provider_account_ref\x18\x02 \x01(\tR\x12providerAccountRef\x12\x14\n" +
+	"\x05roles\x18\x03 \x03(\tR\x05roles\x12'\n" +
+	"\x0fprivacy_classes\x18\x04 \x03(\tR\x0eprivacyClasses\x12\x1f\n" +
+	"\vconsent_ref\x18\x05 \x01(\tR\n" +
+	"consentRef\x12(\n" +
+	"\x10max_spend_micros\x18\x06 \x01(\x03R\x0emaxSpendMicros\"%\n" +
 	"\rExtraFlagList\x12\x14\n" +
 	"\x05flags\x18\x01 \x03(\tR\x05flags*\xaa\x01\n" +
 	"\n" +
@@ -2009,34 +2121,35 @@ func file_agent_manager_v1_domain_types_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_manager_v1_domain_types_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_agent_manager_v1_domain_types_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_agent_manager_v1_domain_types_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_agent_manager_v1_domain_types_proto_goTypes = []any{
-	(RunnerType)(0),                 // 0: agent_manager.v1.RunnerType
-	(ModelSelectionType)(0),         // 1: agent_manager.v1.ModelSelectionType
-	(NetworkAccess)(0),              // 2: agent_manager.v1.NetworkAccess
-	(SandboxLifecycleEvent)(0),      // 3: agent_manager.v1.SandboxLifecycleEvent
-	(SandboxAcceptanceMode)(0),      // 4: agent_manager.v1.SandboxAcceptanceMode
-	(SandboxMode)(0),                // 5: agent_manager.v1.SandboxMode
-	(TaskStatus)(0),                 // 6: agent_manager.v1.TaskStatus
-	(RunStatus)(0),                  // 7: agent_manager.v1.RunStatus
-	(RunFinalizationStatus)(0),      // 8: agent_manager.v1.RunFinalizationStatus
-	(RunPhase)(0),                   // 9: agent_manager.v1.RunPhase
-	(RunMode)(0),                    // 10: agent_manager.v1.RunMode
-	(ExecutionMode)(0),              // 11: agent_manager.v1.ExecutionMode
-	(ApprovalState)(0),              // 12: agent_manager.v1.ApprovalState
-	(RunEventType)(0),               // 13: agent_manager.v1.RunEventType
-	(RecoveryAction)(0),             // 14: agent_manager.v1.RecoveryAction
-	(IdempotencyStatus)(0),          // 15: agent_manager.v1.IdempotencyStatus
-	(RunOutcome)(0),                 // 16: agent_manager.v1.RunOutcome
-	(StaleRunAction)(0),             // 17: agent_manager.v1.StaleRunAction
-	(*SandboxFileCriteria)(nil),     // 18: agent_manager.v1.SandboxFileCriteria
-	(*SandboxAcceptanceConfig)(nil), // 19: agent_manager.v1.SandboxAcceptanceConfig
-	(*SandboxLifecycleConfig)(nil),  // 20: agent_manager.v1.SandboxLifecycleConfig
-	(*SandboxConfig)(nil),           // 21: agent_manager.v1.SandboxConfig
-	(*WorkspaceWritePolicy)(nil),    // 22: agent_manager.v1.WorkspaceWritePolicy
-	(*FeatureFlags)(nil),            // 23: agent_manager.v1.FeatureFlags
-	(*ExtraFlagList)(nil),           // 24: agent_manager.v1.ExtraFlagList
-	(*durationpb.Duration)(nil),     // 25: google.protobuf.Duration
+	(RunnerType)(0),                    // 0: agent_manager.v1.RunnerType
+	(ModelSelectionType)(0),            // 1: agent_manager.v1.ModelSelectionType
+	(NetworkAccess)(0),                 // 2: agent_manager.v1.NetworkAccess
+	(SandboxLifecycleEvent)(0),         // 3: agent_manager.v1.SandboxLifecycleEvent
+	(SandboxAcceptanceMode)(0),         // 4: agent_manager.v1.SandboxAcceptanceMode
+	(SandboxMode)(0),                   // 5: agent_manager.v1.SandboxMode
+	(TaskStatus)(0),                    // 6: agent_manager.v1.TaskStatus
+	(RunStatus)(0),                     // 7: agent_manager.v1.RunStatus
+	(RunFinalizationStatus)(0),         // 8: agent_manager.v1.RunFinalizationStatus
+	(RunPhase)(0),                      // 9: agent_manager.v1.RunPhase
+	(RunMode)(0),                       // 10: agent_manager.v1.RunMode
+	(ExecutionMode)(0),                 // 11: agent_manager.v1.ExecutionMode
+	(ApprovalState)(0),                 // 12: agent_manager.v1.ApprovalState
+	(RunEventType)(0),                  // 13: agent_manager.v1.RunEventType
+	(RecoveryAction)(0),                // 14: agent_manager.v1.RecoveryAction
+	(IdempotencyStatus)(0),             // 15: agent_manager.v1.IdempotencyStatus
+	(RunOutcome)(0),                    // 16: agent_manager.v1.RunOutcome
+	(StaleRunAction)(0),                // 17: agent_manager.v1.StaleRunAction
+	(*SandboxFileCriteria)(nil),        // 18: agent_manager.v1.SandboxFileCriteria
+	(*SandboxAcceptanceConfig)(nil),    // 19: agent_manager.v1.SandboxAcceptanceConfig
+	(*SandboxLifecycleConfig)(nil),     // 20: agent_manager.v1.SandboxLifecycleConfig
+	(*SandboxConfig)(nil),              // 21: agent_manager.v1.SandboxConfig
+	(*WorkspaceWritePolicy)(nil),       // 22: agent_manager.v1.WorkspaceWritePolicy
+	(*FeatureFlags)(nil),               // 23: agent_manager.v1.FeatureFlags
+	(*InferenceCapabilityRequest)(nil), // 24: agent_manager.v1.InferenceCapabilityRequest
+	(*ExtraFlagList)(nil),              // 25: agent_manager.v1.ExtraFlagList
+	(*durationpb.Duration)(nil),        // 26: google.protobuf.Duration
 }
 var file_agent_manager_v1_domain_types_proto_depIdxs = []int32{
 	4,  // 0: agent_manager.v1.SandboxAcceptanceConfig.mode:type_name -> agent_manager.v1.SandboxAcceptanceMode
@@ -2044,19 +2157,20 @@ var file_agent_manager_v1_domain_types_proto_depIdxs = []int32{
 	18, // 2: agent_manager.v1.SandboxAcceptanceConfig.deny:type_name -> agent_manager.v1.SandboxFileCriteria
 	3,  // 3: agent_manager.v1.SandboxLifecycleConfig.stop_on:type_name -> agent_manager.v1.SandboxLifecycleEvent
 	3,  // 4: agent_manager.v1.SandboxLifecycleConfig.delete_on:type_name -> agent_manager.v1.SandboxLifecycleEvent
-	25, // 5: agent_manager.v1.SandboxLifecycleConfig.ttl:type_name -> google.protobuf.Duration
-	25, // 6: agent_manager.v1.SandboxLifecycleConfig.idle_timeout:type_name -> google.protobuf.Duration
+	26, // 5: agent_manager.v1.SandboxLifecycleConfig.ttl:type_name -> google.protobuf.Duration
+	26, // 6: agent_manager.v1.SandboxLifecycleConfig.idle_timeout:type_name -> google.protobuf.Duration
 	3,  // 7: agent_manager.v1.SandboxLifecycleConfig.checkpoint_on:type_name -> agent_manager.v1.SandboxLifecycleEvent
 	20, // 8: agent_manager.v1.SandboxConfig.lifecycle:type_name -> agent_manager.v1.SandboxLifecycleConfig
 	19, // 9: agent_manager.v1.SandboxConfig.acceptance:type_name -> agent_manager.v1.SandboxAcceptanceConfig
 	5,  // 10: agent_manager.v1.SandboxConfig.mode:type_name -> agent_manager.v1.SandboxMode
 	2,  // 11: agent_manager.v1.SandboxConfig.network_mode:type_name -> agent_manager.v1.NetworkAccess
 	22, // 12: agent_manager.v1.SandboxConfig.write_policy:type_name -> agent_manager.v1.WorkspaceWritePolicy
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	24, // 13: agent_manager.v1.FeatureFlags.inference_capability:type_name -> agent_manager.v1.InferenceCapabilityRequest
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_agent_manager_v1_domain_types_proto_init() }
@@ -2071,7 +2185,7 @@ func file_agent_manager_v1_domain_types_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_manager_v1_domain_types_proto_rawDesc), len(file_agent_manager_v1_domain_types_proto_rawDesc)),
 			NumEnums:      18,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -461,6 +461,14 @@ message StartNavigationRequest {
   string effect_policy = 8;
   repeated NavigationPostcondition postconditions = 9;
   repeated NavigationExtraction extraction = 10;
+  // Optional Playwright observation policy: hybrid (default), accessibility-first,
+  // accessibility-only, or image-only. Unsupported strict observations fail closed.
+  string observation_mode = 11;
+  // Optional inference source selection. Empty preserves the authenticated session default.
+  // Agent Manager run-bound remote inference currently supports own-key only.
+  string ai_source = 12;
+  // Optional per-call ceiling for run-bound own-key inference, in micros.
+  int64 max_spend_micros = 13;
 }
 
 message StartNavigationResponse {
@@ -507,6 +515,17 @@ message NavigationStep {
   string error = 8;
   google.protobuf.Timestamp at = 9;
   AIInferenceReceipt inference_receipt = 10;
+  // Present for newly recorded steps: true means a model request was
+  // attempted; false means the step ended before inference. Absent is
+  // unknown for historical records written before this field existed.
+  optional bool inference_attempted = 11;
+  // Observation modality selected for this step, with bounded selection
+  // rationale and stage timings for held-out evaluation.
+  string observation_mode = 12;
+  string observation_selection = 13;
+  string observation_reason = 14;
+  int64 observation_ms = 15;
+  int64 inference_ms = 16;
 }
 
 message GetNavigationStatusResponse {

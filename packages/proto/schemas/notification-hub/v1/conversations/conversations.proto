@@ -462,6 +462,9 @@ message AnswerRequest {
   repeated AnswerImage images = 7;
   // Files uploaded to the Hub's content addressed blob store before Send.
   repeated AnswerAttachment attachments = 8;
+  // Hub UI estimate from observed answer interactions, in milliseconds.
+  // Zero means unmeasured. This carries no decision authority.
+  int32 answer_interaction_ms = 9;
 }
 message AnswerResponse {
   string ask_id = 1;
@@ -675,6 +678,8 @@ message Ask {
   // still takes one late answer. AnswerAsk accepts an answer exactly when this
   // is true.
   bool answerable = 74;
+  // Estimate recorded with the accepted verified human answer. Zero means unmeasured.
+  int32 answer_interaction_ms = 75;
 }
 
 // RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the

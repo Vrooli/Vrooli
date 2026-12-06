@@ -1362,9 +1362,14 @@ type RunResponse struct {
 	// metered accounting reconciliation. It is not an authorization token.
 	BillingOperationId string `protobuf:"bytes,11,opt,name=billing_operation_id,json=billingOperationId,proto3" json:"billing_operation_id,omitempty"`
 	// Present on successful CPU-only calls.
-	CpuWorker     *CPUWorkerReceipt `protobuf:"bytes,12,opt,name=cpu_worker,json=cpuWorker,proto3" json:"cpu_worker,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CpuWorker *CPUWorkerReceipt `protobuf:"bytes,12,opt,name=cpu_worker,json=cpuWorker,proto3" json:"cpu_worker,omitempty"`
+	// Program Runtime attribution is returned for a remotely authorized run
+	// call so the owning scenario can retain cost and outcome evidence by
+	// invocation. These identifiers are attribution only, never authority.
+	ProgramRuntimeSessionId string `protobuf:"bytes,13,opt,name=program_runtime_session_id,json=programRuntimeSessionId,proto3" json:"program_runtime_session_id,omitempty"`
+	ProgramRuntimeProgramId string `protobuf:"bytes,14,opt,name=program_runtime_program_id,json=programRuntimeProgramId,proto3" json:"program_runtime_program_id,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *RunResponse) Reset() {
@@ -1479,6 +1484,20 @@ func (x *RunResponse) GetCpuWorker() *CPUWorkerReceipt {
 		return x.CpuWorker
 	}
 	return nil
+}
+
+func (x *RunResponse) GetProgramRuntimeSessionId() string {
+	if x != nil {
+		return x.ProgramRuntimeSessionId
+	}
+	return ""
+}
+
+func (x *RunResponse) GetProgramRuntimeProgramId() string {
+	if x != nil {
+		return x.ProgramRuntimeProgramId
+	}
+	return ""
 }
 
 type RunBatchItem struct {
@@ -2093,8 +2112,15 @@ type DecideRequest struct {
 	// The gateway still applies the role walk, locality, privacy, rights and
 	// candidate admission rules; the lease only keeps the exact resident warm.
 	ResidencyLeaseId string `protobuf:"bytes,9,opt,name=residency_lease_id,json=residencyLeaseId,proto3" json:"residency_lease_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// root_operation_id binds credit-backed enum fallback to the same durable
+	// billing and recovery identity used by Run. Required for Vrooli credits.
+	RootOperationId string `protobuf:"bytes,10,opt,name=root_operation_id,json=rootOperationId,proto3" json:"root_operation_id,omitempty"`
+	// spend_limit admits run-bound BYOK enum fallback and caps this decision
+	// call. The Gateway derives its fingerprint after validating the active
+	// Agent Manager run policy; callers cannot choose an input fingerprint.
+	SpendLimit    *SpendLimit `protobuf:"bytes,11,opt,name=spend_limit,json=spendLimit,proto3" json:"spend_limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DecideRequest) Reset() {
@@ -2188,6 +2214,20 @@ func (x *DecideRequest) GetResidencyLeaseId() string {
 		return x.ResidencyLeaseId
 	}
 	return ""
+}
+
+func (x *DecideRequest) GetRootOperationId() string {
+	if x != nil {
+		return x.RootOperationId
+	}
+	return ""
+}
+
+func (x *DecideRequest) GetSpendLimit() *SpendLimit {
+	if x != nil {
+		return x.SpendLimit
+	}
+	return nil
 }
 
 // AcquireLease resolves resource_role through the local decision policy. The
@@ -3273,7 +3313,7 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x124\n" +
 	"\x16artifact_digest_sha256\x18\x02 \x01(\tR\x14artifactDigestSha256\x12\x1f\n" +
 	"\vobserved_at\x18\x03 \x01(\tR\n" +
-	"observedAt\"\xac\x05\n" +
+	"observedAt\"\xa6\x06\n" +
 	"\vRunResponse\x12\x1d\n" +
 	"\n" +
 	"value_json\x18\x01 \x01(\tR\tvalueJson\x12\x1a\n" +
@@ -3289,7 +3329,9 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	" \x01(\v2/.vrooli.ai_gateway.v1.inference.RecoveryReceiptR\brecovery\x120\n" +
 	"\x14billing_operation_id\x18\v \x01(\tR\x12billingOperationId\x12O\n" +
 	"\n" +
-	"cpu_worker\x18\f \x01(\v20.vrooli.ai_gateway.v1.inference.CPUWorkerReceiptR\tcpuWorker\"&\n" +
+	"cpu_worker\x18\f \x01(\v20.vrooli.ai_gateway.v1.inference.CPUWorkerReceiptR\tcpuWorker\x12;\n" +
+	"\x1aprogram_runtime_session_id\x18\r \x01(\tR\x17programRuntimeSessionId\x12;\n" +
+	"\x1aprogram_runtime_program_id\x18\x0e \x01(\tR\x17programRuntimeProgramId\"&\n" +
 	"\fRunBatchItem\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\"\xeb\x02\n" +
 	"\x0fRunBatchRequest\x12B\n" +
@@ -3331,7 +3373,7 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\aoptions\x18\x04 \x03(\v2..vrooli.ai_gateway.v1.inference.DecisionOptionR\aoptions\x12\x16\n" +
 	"\x06levels\x18\x05 \x03(\tR\x06levels\x12)\n" +
 	"\x10true_description\x18\x06 \x01(\tR\x0ftrueDescription\x12+\n" +
-	"\x11false_description\x18\a \x01(\tR\x10falseDescription\"\xc1\x03\n" +
+	"\x11false_description\x18\a \x01(\tR\x10falseDescription\"\xba\x04\n" +
 	"\rDecideRequest\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1d\n" +
@@ -3342,7 +3384,11 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\rprivacy_class\x18\x06 \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
 	"\x12privacy_provenance\x18\a \x01(\tR\x11privacyProvenance\x12*\n" +
 	"\x11pin_resource_role\x18\b \x01(\tR\x0fpinResourceRole\x12,\n" +
-	"\x12residency_lease_id\x18\t \x01(\tR\x10residencyLeaseId\"\x86\x01\n" +
+	"\x12residency_lease_id\x18\t \x01(\tR\x10residencyLeaseId\x12*\n" +
+	"\x11root_operation_id\x18\n" +
+	" \x01(\tR\x0frootOperationId\x12K\n" +
+	"\vspend_limit\x18\v \x01(\v2*.vrooli.ai_gateway.v1.inference.SpendLimitR\n" +
+	"spendLimit\"\x86\x01\n" +
 	"\x13AcquireLeaseRequest\x12#\n" +
 	"\rresource_role\x18\x01 \x01(\tR\fresourceRole\x12 \n" +
 	"\fmax_dwell_ms\x18\x02 \x01(\x03R\n" +
@@ -3583,43 +3629,44 @@ var file_ai_gateway_v1_inference_inference_proto_depIdxs = []int32{
 	24, // 32: vrooli.ai_gateway.v1.inference.DecideRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
 	40, // 33: vrooli.ai_gateway.v1.inference.DecideRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
 	42, // 34: vrooli.ai_gateway.v1.inference.DecideRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	4,  // 35: vrooli.ai_gateway.v1.inference.AcquireLeaseResponse.status:type_name -> vrooli.ai_gateway.v1.inference.ResidencyLeaseStatus
-	4,  // 36: vrooli.ai_gateway.v1.inference.RenewLeaseResponse.status:type_name -> vrooli.ai_gateway.v1.inference.ResidencyLeaseStatus
-	3,  // 37: vrooli.ai_gateway.v1.inference.DecisionAnswer.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
-	32, // 38: vrooli.ai_gateway.v1.inference.DecisionAnswer.probabilities:type_name -> vrooli.ai_gateway.v1.inference.DecisionProbability
-	6,  // 39: vrooli.ai_gateway.v1.inference.DecisionCandidate.status:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidateStatus
-	33, // 40: vrooli.ai_gateway.v1.inference.DecideResponse.answers:type_name -> vrooli.ai_gateway.v1.inference.DecisionAnswer
-	5,  // 41: vrooli.ai_gateway.v1.inference.DecideResponse.method:type_name -> vrooli.ai_gateway.v1.inference.DecisionMethod
-	7,  // 42: vrooli.ai_gateway.v1.inference.DecideResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	8,  // 43: vrooli.ai_gateway.v1.inference.DecideResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
-	34, // 44: vrooli.ai_gateway.v1.inference.DecideResponse.candidates:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidate
-	24, // 45: vrooli.ai_gateway.v1.inference.DecideBatchRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
-	36, // 46: vrooli.ai_gateway.v1.inference.DecideBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.DecideBatchItem
-	40, // 47: vrooli.ai_gateway.v1.inference.DecideBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	42, // 48: vrooli.ai_gateway.v1.inference.DecideBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	35, // 49: vrooli.ai_gateway.v1.inference.DecideBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.DecideResponse
-	7,  // 50: vrooli.ai_gateway.v1.inference.DecideBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	14, // 51: vrooli.ai_gateway.v1.inference.InferenceService.Run:input_type -> vrooli.ai_gateway.v1.inference.RunRequest
-	18, // 52: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:input_type -> vrooli.ai_gateway.v1.inference.RunBatchRequest
-	20, // 53: vrooli.ai_gateway.v1.inference.InferenceService.Embed:input_type -> vrooli.ai_gateway.v1.inference.EmbedRequest
-	25, // 54: vrooli.ai_gateway.v1.inference.InferenceService.Decide:input_type -> vrooli.ai_gateway.v1.inference.DecideRequest
-	37, // 55: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:input_type -> vrooli.ai_gateway.v1.inference.DecideBatchRequest
-	26, // 56: vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease:input_type -> vrooli.ai_gateway.v1.inference.AcquireLeaseRequest
-	28, // 57: vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease:input_type -> vrooli.ai_gateway.v1.inference.RenewLeaseRequest
-	30, // 58: vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease:input_type -> vrooli.ai_gateway.v1.inference.ReleaseLeaseRequest
-	16, // 59: vrooli.ai_gateway.v1.inference.InferenceService.Run:output_type -> vrooli.ai_gateway.v1.inference.RunResponse
-	19, // 60: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:output_type -> vrooli.ai_gateway.v1.inference.RunBatchResponse
-	21, // 61: vrooli.ai_gateway.v1.inference.InferenceService.Embed:output_type -> vrooli.ai_gateway.v1.inference.EmbedResponse
-	35, // 62: vrooli.ai_gateway.v1.inference.InferenceService.Decide:output_type -> vrooli.ai_gateway.v1.inference.DecideResponse
-	38, // 63: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:output_type -> vrooli.ai_gateway.v1.inference.DecideBatchResponse
-	27, // 64: vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease:output_type -> vrooli.ai_gateway.v1.inference.AcquireLeaseResponse
-	29, // 65: vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease:output_type -> vrooli.ai_gateway.v1.inference.RenewLeaseResponse
-	31, // 66: vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease:output_type -> vrooli.ai_gateway.v1.inference.ReleaseLeaseResponse
-	59, // [59:67] is the sub-list for method output_type
-	51, // [51:59] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	10, // 35: vrooli.ai_gateway.v1.inference.DecideRequest.spend_limit:type_name -> vrooli.ai_gateway.v1.inference.SpendLimit
+	4,  // 36: vrooli.ai_gateway.v1.inference.AcquireLeaseResponse.status:type_name -> vrooli.ai_gateway.v1.inference.ResidencyLeaseStatus
+	4,  // 37: vrooli.ai_gateway.v1.inference.RenewLeaseResponse.status:type_name -> vrooli.ai_gateway.v1.inference.ResidencyLeaseStatus
+	3,  // 38: vrooli.ai_gateway.v1.inference.DecisionAnswer.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
+	32, // 39: vrooli.ai_gateway.v1.inference.DecisionAnswer.probabilities:type_name -> vrooli.ai_gateway.v1.inference.DecisionProbability
+	6,  // 40: vrooli.ai_gateway.v1.inference.DecisionCandidate.status:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidateStatus
+	33, // 41: vrooli.ai_gateway.v1.inference.DecideResponse.answers:type_name -> vrooli.ai_gateway.v1.inference.DecisionAnswer
+	5,  // 42: vrooli.ai_gateway.v1.inference.DecideResponse.method:type_name -> vrooli.ai_gateway.v1.inference.DecisionMethod
+	7,  // 43: vrooli.ai_gateway.v1.inference.DecideResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	8,  // 44: vrooli.ai_gateway.v1.inference.DecideResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
+	34, // 45: vrooli.ai_gateway.v1.inference.DecideResponse.candidates:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidate
+	24, // 46: vrooli.ai_gateway.v1.inference.DecideBatchRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
+	36, // 47: vrooli.ai_gateway.v1.inference.DecideBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.DecideBatchItem
+	40, // 48: vrooli.ai_gateway.v1.inference.DecideBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	42, // 49: vrooli.ai_gateway.v1.inference.DecideBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	35, // 50: vrooli.ai_gateway.v1.inference.DecideBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.DecideResponse
+	7,  // 51: vrooli.ai_gateway.v1.inference.DecideBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	14, // 52: vrooli.ai_gateway.v1.inference.InferenceService.Run:input_type -> vrooli.ai_gateway.v1.inference.RunRequest
+	18, // 53: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:input_type -> vrooli.ai_gateway.v1.inference.RunBatchRequest
+	20, // 54: vrooli.ai_gateway.v1.inference.InferenceService.Embed:input_type -> vrooli.ai_gateway.v1.inference.EmbedRequest
+	25, // 55: vrooli.ai_gateway.v1.inference.InferenceService.Decide:input_type -> vrooli.ai_gateway.v1.inference.DecideRequest
+	37, // 56: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:input_type -> vrooli.ai_gateway.v1.inference.DecideBatchRequest
+	26, // 57: vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease:input_type -> vrooli.ai_gateway.v1.inference.AcquireLeaseRequest
+	28, // 58: vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease:input_type -> vrooli.ai_gateway.v1.inference.RenewLeaseRequest
+	30, // 59: vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease:input_type -> vrooli.ai_gateway.v1.inference.ReleaseLeaseRequest
+	16, // 60: vrooli.ai_gateway.v1.inference.InferenceService.Run:output_type -> vrooli.ai_gateway.v1.inference.RunResponse
+	19, // 61: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:output_type -> vrooli.ai_gateway.v1.inference.RunBatchResponse
+	21, // 62: vrooli.ai_gateway.v1.inference.InferenceService.Embed:output_type -> vrooli.ai_gateway.v1.inference.EmbedResponse
+	35, // 63: vrooli.ai_gateway.v1.inference.InferenceService.Decide:output_type -> vrooli.ai_gateway.v1.inference.DecideResponse
+	38, // 64: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:output_type -> vrooli.ai_gateway.v1.inference.DecideBatchResponse
+	27, // 65: vrooli.ai_gateway.v1.inference.ResidencyService.AcquireLease:output_type -> vrooli.ai_gateway.v1.inference.AcquireLeaseResponse
+	29, // 66: vrooli.ai_gateway.v1.inference.ResidencyService.RenewLease:output_type -> vrooli.ai_gateway.v1.inference.RenewLeaseResponse
+	31, // 67: vrooli.ai_gateway.v1.inference.ResidencyService.ReleaseLease:output_type -> vrooli.ai_gateway.v1.inference.ReleaseLeaseResponse
+	60, // [60:68] is the sub-list for method output_type
+	52, // [52:60] is the sub-list for method input_type
+	52, // [52:52] is the sub-list for extension type_name
+	52, // [52:52] is the sub-list for extension extendee
+	0,  // [0:52] is the sub-list for field type_name
 }
 
 func init() { file_ai_gateway_v1_inference_inference_proto_init() }

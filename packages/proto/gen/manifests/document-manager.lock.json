@@ -1,8 +1,9 @@
 {
   "schema_version": 1,
   "scenario": "document-manager",
-  "input_digest": "sha256:36830cf7b0270d8dade17c88e37b118b47fe3eb87391230aa77b7ca18caa7291",
+  "input_digest": "sha256:d875a35416e41fdfa9e4ef70b7b83bc44dd74812a8c01470b5ec434cc59b5d1a",
   "input_files": [
+    "schemas/document-manager/v1/contentaccess/contentaccess.proto",
     "schemas/document-manager/v1/corpus/corpus.proto",
     "schemas/document-manager/v1/enrichment/enrichment.proto",
     "schemas/document-manager/v1/intake/intake.proto",
@@ -23,6 +24,8 @@
     }
   },
   "outputs": {
+    "gen/go/document-manager/v1/contentaccess/contentaccess.pb.go": "sha256:732fda2402be12b4ab492489c010a49681a8dc4b1cb80541d830d1d15f84ba37",
+    "gen/go/document-manager/v1/contentaccess/contentaccess_v1connect/contentaccess.connect.go": "sha256:226fcad65432cab0b0ca5e472e05902ca3188e95086da9b80a5c3c61e7bd45fe",
     "gen/go/document-manager/v1/corpus/corpus.pb.go": "sha256:32b08340e4b04a863b22a8fdc336579f1b5ca75a5a2c41a0636cee21eda7d1f7",
     "gen/go/document-manager/v1/corpus/corpus_v1connect/corpus.connect.go": "sha256:17ce90e244f38b4d0b83971e531b440a4318d2bffb55ce285f8d49401a2f378a",
     "gen/go/document-manager/v1/enrichment/enrichment.pb.go": "sha256:1e226217c1fdf3e787d9e536b9e43b3041618adde56d3000a13e3e4b226e914c",
@@ -35,6 +38,9 @@
     "gen/go/document-manager/v1/shared/errors.pb.go": "sha256:4709f532b2629baea79532fc3725f4b20d897acf1a3b67709a2d9d7ca9cd1008",
     "gen/go/document-manager/v1/shared/health.pb.go": "sha256:7a633b99d874a8a3dc0491448cb803195ee815225b3877ca87903175c9855c23",
     "gen/python/document_manager/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/document_manager/v1/contentaccess/contentaccess_pb2.py": "sha256:b1f58246f50ab118db500ee9ff4cf02325746b6609c9382489adc50e97c35032",
+    "gen/python/document_manager/v1/contentaccess/contentaccess_pb2.pyi": "sha256:48fb87d47d0e993f69c857574ee2a0da8243f036cf11dc0e24aa9658475ed1d3",
+    "gen/python/document_manager/v1/contentaccess/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/document_manager/v1/corpus/corpus_pb2.py": "sha256:2580fb3a31f25f418c75f298ce2a7461cb1c088816117054ea72425849c14e1c",
     "gen/python/document_manager/v1/corpus/corpus_pb2.pyi": "sha256:fbadf8fb3ac882e90fb80973c34c6df68dd3db8067e70017daf4360f49efcf42",
     "gen/python/document_manager/v1/corpus/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -55,6 +61,7 @@
     "gen/python/document_manager/v1/shared/health_pb2.py": "sha256:6f7003ff660828b776dd72bf0ba42dfb077d3395ea050584e1a5351fd6236274",
     "gen/python/document_manager/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/document_manager/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/document-manager/v1/contentaccess/contentaccess_pb.ts": "sha256:4760d38eac699bc55b187a2ad4a8e082241231fce1c4ae669946d82e573243c3",
     "gen/typescript/document-manager/v1/corpus/corpus_pb.ts": "sha256:30ae9b4e768b910026ecb4b34088bbf4487f504bc2277b0f6ca302eaa6e00389",
     "gen/typescript/document-manager/v1/enrichment/enrichment_pb.ts": "sha256:600025d2a928c8085d91d2575c9c51771dd5a71f9d701045f2b51e15196a3b90",
     "gen/typescript/document-manager/v1/intake/intake_pb.ts": "sha256:15b9947d4f9f332d85be84ca38db74bece8f069b45b816e9bf23808d721c6396",

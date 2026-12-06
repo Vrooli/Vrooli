@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package vrooli.document_manager.v1.contentaccess;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/document-manager/v1/contentaccess;contentaccess_v1";
+
+// Access to original bytes requires a verified caller and an object grant.
+service ContentAccessService {
+  rpc IngestOwned(IngestOwnedRequest) returns (IngestOwnedResponse);
+  rpc ReadOriginal(ReadOriginalRequest) returns (ReadOriginalResponse);
+  rpc DelegateRead(DelegateReadRequest) returns (DelegateReadResponse);
+  rpc RevokeRead(RevokeReadRequest) returns (RevokeReadResponse);
+}
+
+message IngestOwnedRequest {
+  bytes content = 1;
+  string source_name = 2;
+  string privacy_class = 3;
+  google.protobuf.Timestamp grant_expires_at = 4;
+}
+message IngestOwnedResponse {
+  string document_id = 1;
+  string content_sha256 = 2;
+  string media_type = 3;
+}
+message ReadOriginalRequest { string document_id = 1; }
+message ReadOriginalResponse {
+  string document_id = 1;
+  string content_sha256 = 2;
+  string media_type = 3;
+  bytes content = 4;
+}
+
+// The independent human owner authorizes one specific Agent Manager run.
+message DelegateReadRequest {
+  string document_id = 1;
+  string agent_run_id = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+message DelegateReadResponse {}
+message RevokeReadRequest { string document_id = 1; string agent_run_id = 2; }
+message RevokeReadResponse {}

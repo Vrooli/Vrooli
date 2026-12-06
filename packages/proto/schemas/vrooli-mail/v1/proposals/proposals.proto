@@ -1,0 +1,91 @@
+syntax = "proto3";
+package vrooli.vrooli_mail.v1.proposals;
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/proposals;proposals_v1";
+
+// A decision request reviews the exact saved draft; it never sends an email.
+service ProposalsService {
+  rpc RequestReview(RequestReviewRequest) returns (RequestReviewResponse);
+  rpc ReconcileReview(ReconcileReviewRequest) returns (RequestReviewResponse);
+  rpc ReconcileSend(ReconcileSendRequest) returns (ReconcileSendResponse);
+  rpc SendApproved(SendApprovedRequest) returns (SendApprovedResponse);
+  rpc GetFollowUp(GetFollowUpRequest) returns (GetFollowUpResponse);
+  rpc ListFollowUps(ListFollowUpsRequest) returns (ListFollowUpsResponse);
+  rpc CreateReplyWait(CreateReplyWaitRequest) returns (CreateReplyWaitResponse);
+  rpc GetReplyWait(GetReplyWaitRequest) returns (GetReplyWaitResponse);
+  // Agent Manager's dedicated service identity checks a specific parked run.
+  rpc GetReplyWaitForRun(GetReplyWaitForRunRequest) returns (GetReplyWaitResponse);
+}
+message ReviewFile {
+  string name = 1;
+  string ref = 2;
+  string sha256 = 3;
+  // Directly supplied review bytes. Only an independently authenticated human
+  // may supply these; otherwise ref identifies a delegated original document.
+  bytes content = 4;
+  string media_type = 5;
+}
+message RequestReviewRequest {
+  string account_id = 1;
+  string draft_id = 2;
+  int64 draft_revision = 3;
+  // Stable caller-provided ID: retry an uncertain request with the same ID and terms.
+  string proposal_id = 4;
+  string question = 5;
+  string why = 6;
+  string verification_status = 7;
+  string verification_details = 8;
+  int64 verification_checked_at_unix = 9;
+  string follow_up_owner = 10;
+  string on_reply = 11;
+  string on_silence = 12;
+  int64 deadline_unix = 13;
+  repeated ReviewFile review_files = 14;
+  // Request a possible-reply notice only to the verified account owner.
+  bool notify_account_owner = 15;
+  // Optional exact agent run to associate with follow-up; no wake or read
+  // authority is implied by recording or approving this target.
+  string follow_up_agent_run_id = 16;
+}
+message RequestReviewResponse { string ask_id = 1; bool usable = 2; }
+
+// Read-only recovery of a prior request; it never creates an ask.
+message ReconcileReviewRequest { string account_id = 1; string proposal_id = 2; }
+
+// Looks for evidence of an uncertain submission; it never sends or retries.
+message ReconcileSendRequest { string account_id = 1; string command_id = 2; }
+message ReconcileSendResponse { string provider_message_id = 1; string provider_thread_id = 2; }
+
+// Executes a single previously approved exact draft revision. command_id must
+// remain stable across uncertain outcomes; it is not a provider retry key.
+message SendApprovedRequest { string account_id = 1; string proposal_id = 2; string command_id = 3; }
+message SendApprovedResponse { string provider_message_id = 1; string provider_thread_id = 2; }
+
+// Returns the saved follow-up plan for a verified sent command. It does not
+// classify a reply or initiate a notification or follow-up.
+message GetFollowUpRequest { string account_id = 1; string command_id = 2; }
+message GetFollowUpResponse {
+  string proposal_id = 1;
+  string provider_message_id = 2;
+  string provider_thread_id = 3;
+  string owner = 4;
+  string on_reply = 5;
+  string on_silence = 6;
+  string internet_message_id = 7;
+  string follow_up_agent_run_id = 8;
+}
+// When assigned_to_me is true, only a verified agent run's reviewed targets
+// are returned. Empty pages can still have a continuation cursor.
+message ListFollowUpsRequest { string account_id = 1; int32 limit = 2; string after_command_id = 3; bool assigned_to_me = 4; }
+// Captured header matches are possible replies, not verified sender identities.
+// Counts reflect captured evidence only and do not assert mailbox completeness.
+message FollowUpEntry { string command_id = 1; GetFollowUpResponse follow_up = 2; int64 possible_reply_count = 3; bool reply_evidence_available = 4; }
+message ListFollowUpsResponse { repeated FollowUpEntry entries = 1; string next_command_id = 2; }
+
+// Only the verified agent run named in the reviewed follow-up may create or
+// inspect its wait. request_id and terms must remain stable across retries.
+message CreateReplyWaitRequest { string account_id = 1; string command_id = 2; string request_id = 3; int64 expires_at_unix = 4; }
+message CreateReplyWaitResponse { string handle = 1; int64 expires_at_unix = 2; }
+message GetReplyWaitRequest { string handle = 1; }
+message GetReplyWaitForRunRequest { string handle = 1; string run_id = 2; }
+// Possible replies are unverified captured header matches, not sender identity.
+message GetReplyWaitResponse { int64 possible_reply_count = 1; int64 expires_at_unix = 2; }

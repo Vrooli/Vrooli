@@ -99,6 +99,10 @@ message StrategyReport {
   // Actual provider model used for this row, retained so qualification is
   // invalidated by a model change instead of inheriting stale evidence.
   string model_id = 31;
+  bool word_diarization_measured = 32;
+  double word_diarization_error_rate = 33;
+  int32 diarization_reference_words = 34;
+  int32 diarization_errors = 35;
 }
 
 message ClipReport {
@@ -135,6 +139,19 @@ message ClipReport {
   TimestampDrift timestamp_drift = 27;
   string timestamp_drift_skip_reason = 28;
   TimingReferenceProvenance timestamp_reference = 29;
+  WordDiarizationScore word_diarization = 30;
+  string word_diarization_skip_reason = 31;
+}
+
+// WordDiarizationScore is clip-level WDER over reviewed speaker-attributed
+// words. Anonymous speaker mapping is clip-local; overlap words count once per
+// speaker word and lexical order is aligned within each speaker stream.
+message WordDiarizationScore {
+  int32 reference_words = 1;
+  int32 matched_words = 2;
+  int32 errors = 3;
+  double error_rate = 4;
+  double coverage = 5;
 }
 
 // TimestampDrift summarizes boundary error for exact lexical matches. It is
@@ -185,6 +202,7 @@ message ReportWarning {
 message NormalizationPolicy {
   string wer_policy = 1;
   string overlap_agreement_policy = 2;
+  string word_diarization_policy = 3;
 }
 
 message EditOperation {

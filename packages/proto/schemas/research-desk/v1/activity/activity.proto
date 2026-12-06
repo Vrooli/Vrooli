@@ -386,9 +386,8 @@ message GetOverviewResponse {
   // Pairs of commissions that both have a supervisor window open now (live,
   // paused or limited) and share a topic: what overlaps today.
   repeated Overlap open_overlaps = 12;
-  // Operator answers still in a level's INBOX.md, oldest first: each is an
-  // approved decision whose executor has not been started (`needs_you.py
-  // spawn <item_id>` prints the message that starts it).
+  // Operator answers with effects still pending, oldest first, including
+  // exact answers whose existing executor needs recovery.
   repeated AnswerWaiting answers_waiting = 13;
 }
 
@@ -406,6 +405,8 @@ message AnswerWaiting {
   // True while a manager window is live on the topic: it drains the inbox at
   // its next review. False means no window reads it.
   bool live_window_reads = 6;
+  // Reason and recovery reference recorded for this exact answer.
+  string execution_failure = 7;
 }
 
 message ListCommissionsRequest {
