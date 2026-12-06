@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import textwrap
+import time
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -17,7 +18,7 @@ import feature_art
 import feature_sound
 import proof_visuals
 from proof_visuals import H, W
-from render import FPS, RATE, SAMPLES_PER_FRAME, read_voice, write_captions, write_wav
+from render import FPS, RATE, SAMPLES_PER_FRAME, read_voice, stamp_render, utc_now, write_captions, write_wav
 from select_takes import pick
 
 
@@ -191,10 +192,13 @@ def main():
     if args.storyboard:
         storyboard(project, args.output)
         return
+    started_at, clock = utc_now(), time.monotonic()
     timing = align(project, args.takes, args.output)
     (args.output / "timing.json").write_text(json.dumps(timing, indent=2) + "\n")
     write_captions(args.output, timing["captions"])
     encode(project, timing, args.output)
+    stamp_render(args.output, timing, "motion-desk/render_longform.py", started_at, clock,
+                 sorted(p.name for p in args.output.glob("*.mp4")))
 
 
 if __name__ == "__main__":

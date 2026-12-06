@@ -8,7 +8,17 @@ import tseslint from "typescript-eslint";
 import stringsPlugin from "./eslint-rules/index.js";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "coverage", "src/**/flow/generated/**"] },
+  {
+    // Intentional fail/pass source fixtures are consumed by the shared
+    // contract checker, not treated as product TypeScript by ESLint.
+    ignores: [
+      "dist",
+      "node_modules",
+      "coverage",
+      "src/**/flow/generated/**",
+      "scripts/fixtures/usage-contracts/**",
+    ],
+  },
   {
     extends: [
       js.configs.recommended,

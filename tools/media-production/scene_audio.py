@@ -2,11 +2,13 @@
 """Render an editable scene audio package from aligned narration and separate tracks."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import wave
 
 from episode import file_hash
@@ -211,7 +213,12 @@ def mix(stems, output, total):
     ffmpeg([*inputs, "-filter_complex", ";".join(tracks), "-map", "[mix]"], output)
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def render(recipe, output):
+    started_at, clock = utc_now(), time.monotonic()
     spec = json.loads(recipe.read_text())
     if spec["schema"] != SCHEMA:
         raise ValueError("Unsupported scene audio recipe")
@@ -240,7 +247,10 @@ def render(recipe, output):
         validate_scene_wav(master, total, "master")
         receipt = dict(schema=SCHEMA, sample_rate=RATE, frames=total, recipe_sha256=file_hash(recipe),
                        alignment_sha256=file_hash(beats_path), dialogue=beats, stems=stems,
-                       master=dict(file=master.name, sha256=file_hash(master)))
+                       master=dict(file=master.name, sha256=file_hash(master)),
+                       render=dict(tool="media-production/scene_audio.py", started_at=started_at,
+                                   finished_at=utc_now(), wall_s=round(time.monotonic() - clock, 3),
+                                   output_seconds=total / RATE, outputs=[master.name]))
         (stage / "mix.json").write_text(json.dumps(receipt, indent=2) + "\n")
         stage.rename(output)
     return receipt

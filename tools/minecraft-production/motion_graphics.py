@@ -33,7 +33,7 @@ def polygon(points):
     return "m " + " l ".join(f"{x:.0f} {y:.0f}" for x, y in points)
 
 
-def compile_graphics(cues, length, stamp):
+def compile_graphics(cues, length, stamp, width=1080, height=1920):
     for cue in cues:
         start, end = cue["start"], cue["end"]
         if not 0 <= start < end <= length:
@@ -43,7 +43,7 @@ def compile_graphics(cues, length, stamp):
         required = 2 if kind == "arrow" else 3
         if kind not in {"arrow", "tile"} or len(points) < required or any(
                 len(point) != 2 or not all(isfinite(v) for v in point)
-                or not (0 <= point[0] <= 1080 and 0 <= point[1] <= 1920) for point in points):
+                or not (0 <= point[0] <= width and 0 <= point[1] <= height) for point in points):
             raise ValueError(f"Invalid vector geometry: {cue}")
         width = cue.get("width", 20)
         color = cue.get("color", "FFD865")

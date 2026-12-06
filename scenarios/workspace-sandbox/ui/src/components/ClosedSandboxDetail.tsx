@@ -30,7 +30,7 @@ import {
 import type { DiffArchive, DiffResult } from "../lib/api";
 import { formatBytes, formatRelativeTime } from "../lib/api";
 import { sandboxDisplayName, formatOwner } from "../lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { ScrollArea } from "./ui/scroll-area";
 import { Badge } from "./ui/badge";
 import { DiffViewer } from "./DiffViewer";

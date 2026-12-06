@@ -24,7 +24,7 @@ import {
   type HistoryFilter,
   type Sandbox,
 } from "../../lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
 import { ScrollArea } from "../ui/scroll-area";
 import { useHistory } from "../../lib/hooks";
 import { SELECTORS } from "../../consts/selectors";

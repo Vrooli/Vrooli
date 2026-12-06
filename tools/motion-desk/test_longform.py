@@ -1,12 +1,32 @@
+import json
 import math
+from pathlib import Path
+import tempfile
+import time
 import unittest
 
 from package_longform import metadata
 from render_longform import RATE, timed_captions
 from proof_visuals import frame, prime_plot
+from render import stamp_render, utc_now
 
 
 class LongFormTests(unittest.TestCase):
+    def test_render_receipt_keeps_timing_and_adds_wall_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            timing = {"fps": 30, "frame_count": 90, "duration_s": 3.0, "scenes": [], "captions": []}
+            started, clock = utc_now(), time.monotonic() - 2.5
+            stamp_render(out, timing, "motion-desk/render.py", started, clock, ["landscape.mp4"])
+            saved = json.loads((out / "timing.json").read_text())
+            self.assertEqual({k: saved[k] for k in ("fps", "frame_count", "duration_s")},
+                             {"fps": 30, "frame_count": 90, "duration_s": 3.0})
+            stamp = saved["render"]
+            self.assertEqual((stamp["tool"], stamp["started_at"], stamp["output_seconds"], stamp["outputs"]),
+                             ("motion-desk/render.py", started, 3.0, ["landscape.mp4"]))
+            self.assertGreaterEqual(stamp["wall_s"], 2.5)
+            self.assertLessEqual(stamp["started_at"], stamp["finished_at"])
+
     def test_prime_power_staircase_counts_eight_as_another_log_two(self):
         curve = prime_plot()
         expected = math.log(2) * 3 + math.log(3) + math.log(5) + math.log(7)

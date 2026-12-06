@@ -116,6 +116,63 @@ and `max_zoom`. Use the visible picture aperture dimensions for a letterboxed
 output. This check establishes that the crop has enough native pixels.
 Inspect exported frames for focus, compression, framing and placement.
 
+## Score a whole film for a critic who cannot watch it
+
+A critic agent cannot play a film. `film_scorecard.py` measures one exact cut and builds a packet that a critic agent reads instead. The packet holds frames in time order, the timed transcript and the measurements. The critic fills a scored section, and the tool prints the command that records it as a verdict on that exact version.
+
+```sh
+python3 tools/media-production/film_scorecard.py build cut.mp4 scorecard \
+  --script SCRIPT.md --brief brief.json --reference tier-1.some-short=comparable.mp4
+python3 tools/media-production/film_scorecard.py critic-brief scorecard > critic-brief.md
+# a fresh critic agent reads only the packet and that brief, and writes scorecard/critic.json
+python3 tools/media-production/film_scorecard.py record scorecard --model claude-sonnet-5-5
+```
+
+`build` publishes a new folder. Every input except the cut is optional.
+
+**`scorecard.json`** holds the cut's hash and the machine parts. No model judgment goes into them:
+
+- **Format:** duration, resolution, frame rate, aspect and codecs. All come from ffprobe.
+- **Loudness:** integrated LUFS and true peak from `ebur128`, and clipping from `astats` peak level and flat factor.
+- **Sound bed:** momentary loudness while speaking against real pauses of 0.8 s or more. It shows whether music, ambience or effects carry the pauses, and how far the voice sits above them.
+- **Silence and sync:** silence spans from `silencedetect`, and the A/V start offset.
+- **Cuts and motion:** shot boundaries from `scdet` scene scores. Each shot gets its motion from the mean frame difference, plus counts of repeated frames (judder) and sudden jumps. Frozen and black stretches come from `freezedetect` and `blackdetect`.
+- **Speech:** a transcript with word times from the local Whisper endpoint, through the same `narration.transcribe` route the aligner uses. Words heard with confidence below 0.7 are marked `(?)`: they are uncertain hearing, not evidence of what the voice says. If Whisper does not answer, speech is `unknown` with the reason, and everything else still runs.
+- **Script:** given `--script`, the word error rate against the script, plus missing lines and extra passages. A script can be a Markdown table with a `Line` or `Spoken copy` column, Markdown paragraphs, JSON beats, captions or plain text.
+- **Captions:** read from `--captions`, the first embedded text track, or a same-name `.srt`, `.vtt` or `.ass` sidecar. The parser counts and skips odd entries instead of failing on them. Such entries include ASS vector drawings, blocks with no timing and image-based tracks. Cue timing is checked against the first spoken word of each cue.
+
+Each finding names the threshold in `PROFILE` that it was measured against.
+
+**`packet/`** is anonymous: it holds no file names or paths. It contains:
+
+- contact sheets of 8 portrait or 12 landscape frames, each labelled with its ID, time and reason;
+- motion strips: the 8 most animated one-second stretches without a cut, each shown as four frames 1/3 s apart, so a critic can see an animation, a move or a callout entering;
+- `transcript.md`, with cuts and still stretches interleaved;
+- `summary.md`, the measurements;
+- `brief.md`, holding the audience and purpose when `--brief` gives them;
+- a packet of the same form for each `--reference` and `--previous` cut. Each reference is named by its stable reference item ID (`ID=CUT`) in the scorecard, and as `ref-1`, `ref-2` and so on in the packet.
+
+Frames are taken at the first and last moment, just after each cut, at each still stretch, at the midpoint of shots of 6 s or longer, and as each caption enters. A floor of one frame every duration/60 s, and at least every 2 s, guarantees coverage. The set is thinned to `--max-frames` (120), floor frames first, while every gap stays at or below 1.5 floor steps. A 10-minute film gets 60 to 120 frames.
+
+`critic-brief` prints the shared critic brief from `scenarios/research-desk/skills/research-coordination/templates/review-briefs.md` with its placeholders filled. It then adds how the packet stands in for playback, the rubric and the cold-viewer questions. The rubric is the dimensions, score anchors and lanes, read at print time from the topic's `VIDEO-QUALITY-BENCHMARK.md`. Pass `--packet` and `--answer` when the critic works on a copy of the packet in its own folder. A blind critic must not be able to read the benchmark's calibration table.
+
+`record` takes `critic.json` into the scorecard's `critic` section and validates it. The section must have:
+
+- every rubric dimension, scored 1-10 in half points with evidence, or marked not applicable with a reason;
+- an overall score;
+- defects ordered worst first, each with a timestamp inside the film;
+- an answer to every cold-viewer question;
+- a win, lose or tie against each reference.
+
+It finds the registered deliverable version whose file is this exact cut with a read-only `deliverable_records.py` scan. It then writes `critic-verdict.json` as a [critic verdict](../deliverable-records/README.md#judges-scales-and-blind-comparisons):
+
+- `judge` is `critic:film-packet-v1.<model>`, one id per critic brief and model;
+- `source` is `critic-file`, and `ref` is the filled scorecard;
+- the decision is `rate_only`, with the overall score;
+- `comparisons` are made against the reference IDs.
+
+It prints the `deliverable_records.py verdict` command and never runs it. If deliverable-records would refuse the record, `record` says why. Change `CRITIC_BRIEF` in the script when the packet notes, answer shape or cold-viewer questions change. Calibration then starts again for the new brief.
+
 ## Verify a local short release
 
 Run `python3 tools/media-production/release-check.py /path/to/publish.json`.

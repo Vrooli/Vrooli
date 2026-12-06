@@ -198,6 +198,24 @@ class SceneAudioTests(unittest.TestCase):
                         rebuild_master(mix, root / "rejected.wav")
                     self.assertFalse((root / "rejected.wav").exists())
 
+    def test_scene_receipt_records_render_wall_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            takes = make_inputs(root)
+            with patch("narration.transcribe", return_value=WORDS):
+                align_take(takes, "base.wav", output=root / "edit")
+            recipe = root / "scene.json"
+            recipe.write_text(json.dumps(dict(schema="vrooli.media.scene-audio/v1", duration=1.2,
+                                               beats="edit/beats.json")))
+            render(recipe, root / "bundle")
+            stamp = json.loads((root / "bundle/mix.json").read_text())["render"]
+            self.assertEqual(stamp["tool"], "media-production/scene_audio.py")
+            self.assertEqual(stamp["output_seconds"], 1.2)
+            self.assertEqual(stamp["outputs"], ["mix.wav"])
+            self.assertGreater(stamp["wall_s"], 0)
+            self.assertLessEqual(stamp["started_at"], stamp["finished_at"])
+            self.assertTrue(stamp["started_at"].endswith("Z"))
+
     def test_scene_refuses_caption_escapes_and_copy_drift(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -244,7 +262,9 @@ class SceneAudioTests(unittest.TestCase):
             )))
             first = render(recipe, root / "first")
             second = render(recipe, root / "second")
-            self.assertEqual(first, second)
+            # The render block is an observation of this run; everything else is the mix's identity.
+            self.assertEqual({k: v for k, v in first.items() if k != "render"},
+                             {k: v for k, v in second.items() if k != "render"})
             self.assertEqual(first["frames"], 57600)
             for item in [*first["stems"].values(), first["master"]]:
                 path = root / "first" / item["file"]

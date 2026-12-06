@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
+	graphconnect "github.com/vrooli/vrooli/packages/proto/gen/go/typescript-code-graph/v1/graph/graph_v1connect"
 	_ "modernc.org/sqlite"
 
 	graphH "typescript-code-graph/handlers/graph"
@@ -131,6 +132,13 @@ func main() {
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
 	devrouting.Register(rootMux, db)
+	// Full project extraction can outlast the ordinary API write deadline.
+	// Give this RPC time to return its graph while preserving cancellation.
+	extractHandler, err := apiserver.WithOperationBudget(handler, 90*time.Second)
+	if err != nil {
+		log.Fatalf("configure graph extraction budget: %v", err)
+	}
+	rootMux.Handle("POST "+graphconnect.TypeScriptCodeGraphServiceExtractProcedure, extractHandler)
 	rootMux.Handle("/", handler)
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the

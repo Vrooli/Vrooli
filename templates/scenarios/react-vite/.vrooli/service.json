@@ -1,6 +1,44 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "storage": {
+    "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "{{SCENARIO_ID}}.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "sensitive": true,
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Initial alarm threshold for the starter notes workload."
+        },
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "The starter workload reuses pages as notes are edited and removed."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "{{SCENARIO_ID}}.db-wal",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny"
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "{{SCENARIO_ID}}.db-shm",
+        "regenerable": false,
+        "agent_removal": "deny"
+      }
+    }
+  },
   "skills": {
     "usage": {
       "source": "skills/{{SCENARIO_ID}}/SKILL.md"

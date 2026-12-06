@@ -57,7 +57,9 @@
   /* @tier Expression */
   --color-info: #0284c7;
   /* @tier Expression */
-  --color-muted-foreground: #64748b;
+  --color-info-foreground: color-mix(in srgb, var(--color-info) 68%, var(--color-foreground));
+  /* @tier Expression */
+  --color-muted-foreground: #5b6b82;
   /* @tier Expression */
   --color-on-primary: var(--color-primary-foreground);
   /* @tier Expression */
@@ -71,13 +73,15 @@
   /* @tier Expression */
   --color-primary-strong: var(--color-primary);
   /* @tier Expression */
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 76%, var(--color-foreground));
+  /* @tier Expression */
   --color-scrim: color-mix(in srgb, var(--color-shell) 52%, transparent);
   /* @tier Expression */
   --color-shell: #020617;
   /* @tier Expression */
   --color-success: #16a34a;
   /* @tier Expression */
-  --color-success-foreground: color-mix(in srgb, var(--color-success) 76%, var(--color-foreground));
+  --color-success-foreground: color-mix(in srgb, var(--color-success) 68%, var(--color-foreground));
   /* @tier Expression */
   --color-surface: #ffffff;
   /* @tier Expression */
@@ -89,7 +93,7 @@
   /* @tier Expression */
   --color-warning: #d97706;
   /* @tier Expression */
-  --color-warning-foreground: color-mix(in srgb, var(--color-warning) 72%, var(--color-foreground));
+  --color-warning-foreground: color-mix(in srgb, var(--color-warning) 68%, var(--color-foreground));
   /* @tier Expression */
   --color-warning-subtle: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface));
   /* @tier Rhythm */

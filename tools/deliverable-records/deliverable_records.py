@@ -17,9 +17,14 @@ from pathlib import Path, PurePosixPath
 DIRECTORY = ".deliverables"
 TOKEN = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}\Z")
 DIGEST = re.compile(r"[a-f0-9]{64}\Z")
+FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 SKIP_DIRECTORIES = frozenset({".git", ".venv", "__pycache__", "node_modules", "backup", "backups", "backup-sets"})
 SCHEMA = 1
 PARTNER_SUMMARY_LIMIT = 600
+SUMMARY_LIMIT = 400
+KINDS_FILE = Path(__file__).with_name("kinds.json")
+KINDS = json.loads(KINDS_FILE.read_text(encoding="utf-8"))["kinds"]
+UNLISTED_KIND = {"label": "Deliverable", "group": "outcome"}
 
 
 class RecordError(ValueError):
@@ -82,15 +87,57 @@ def _provenance(record):
     return {"source": _token(record["source"], "source"), "ref": _text(record["ref"], "ref")}
 
 
+def kind_info(kind):
+    """The reader's label and the group (`outcome` or `process`) of a recorded kind.
+
+    Records made before the list existed may name a kind it lacks; they read as unlabelled outcomes.
+    """
+    row = KINDS.get(kind, UNLISTED_KIND)
+    return {"label": row["label"], "group": row["group"], "listed": kind in KINDS}
+
+
+def _one_line(value, name, limit):
+    value = _text(value, name)
+    if len(value) > limit or not value.isprintable():
+        raise RecordError(f"{name} must be printable text on one line, at most {limit} characters")
+    return value
+
+
+def _new_record_rules(record):
+    """What a new version must say so that every reader can name, group and describe it."""
+    kind = record["kind"]
+    row = KINDS.get(kind)
+    if row is None:
+        raise RecordError(f"unknown kind {kind!r}: use one of {', '.join(sorted(k for k, v in KINDS.items() if 'use' not in v))}; "
+                          f"add a kind to {KINDS_FILE} when none of these describes the output")
+    if "use" in row:
+        raise RecordError(f"kind {kind!r} is an old spelling: use {row['use']!r}")
+    if row.get("made_with") and "made_with" not in record:
+        raise RecordError(f"made_with is required for a {kind}: list every model, voice, tool or acquired asset that shaped it as "
+                          '{"name", "use", "license", "concern"} (license and concern when known; [] only when nothing did). '
+                          "Use the best available whatever its license; the operator decides about licenses after seeing the result")
+    if row["group"] == "outcome" and not record.get("summary"):
+        raise RecordError(f"summary is required for a {kind}: one or two plain sentences, at most {SUMMARY_LIMIT} "
+                          "characters, saying what this is and what it shows; the operator reads it in the weekly review")
+
+
+def _made_with(value):
+    """What shaped the output, so a license question travels with it instead of stopping the work."""
+    if not isinstance(value, list):
+        raise RecordError("made_with must be a list")
+    items = []
+    for item in value:
+        _fields(item, ("name", "use"), ("license", "concern"))
+        items.append({field: _one_line(item[field], f"made_with.{field}", 300) for field in ("name", "use", "license", "concern")
+                      if field in item})
+    return items
+
+
 def _weekly_outcome(record):
     _fields(record, ("title", "summary"))
     result = {}
     for field, limit in (("title", 120), ("summary", 400)):
-        name = f"weekly_outcome.{field}"
-        value = _text(record[field], name)
-        if len(value) > limit or not value.isprintable():
-            raise RecordError(f"{name} must be printable text on one line, at most {limit} characters")
-        result[field] = value
+        result[field] = _one_line(record[field], f"weekly_outcome.{field}", limit)
     return result
 
 
@@ -186,8 +233,8 @@ def _ref(record, owner, *, register=False, verify=True, files=None, retain=None)
 
 def _manifest(record, owner, *, register=False, verify=True, retain=None):
     required = ["deliverable_id", "version", "title", "kind", "at", "path", "provenance"]
-    optional = ["line", "note", "partner_summary", "preview", "evidence", "recorded_at", "schema_version",
-                "review_requested", "review_prompt", "parts", "weekly_outcome"]
+    optional = ["line", "note", "summary", "made_with", "partner_summary", "preview", "evidence", "recorded_at",
+                "schema_version", "review_requested", "review_prompt", "parts", "weekly_outcome"]
     if register:
         optional.extend(("bytes", "sha256"))
     else:
@@ -200,6 +247,10 @@ def _manifest(record, owner, *, register=False, verify=True, retain=None):
         if field in out and out[field] is not None and out[field] != "":
             _text(out[field], field)
     _text(out["title"], "title")
+    if "summary" in out:
+        out["summary"] = _one_line(out["summary"], "summary", SUMMARY_LIMIT)
+    if "made_with" in out:
+        out["made_with"] = _made_with(out["made_with"])
     if "review_prompt" in out and len(_text(out["review_prompt"], "review_prompt")) > 200:
         raise RecordError("review_prompt must be 200 characters or fewer")
     _day(out["at"])
@@ -371,6 +422,7 @@ def _delegation_registration(owner, manifest):
                   else _manifest(parsed, owner, register=True))
         return _match_registration(target, record, existing, supplied_time=supplied_time)
 
+    _new_record_rules(parsed)
     _mkdirs(owner, DIRECTORY, parsed["deliverable_id"])
     with tempfile.TemporaryDirectory(prefix=".pending-", dir=version.parent) as pending:
         stage = Path(pending)
@@ -396,13 +448,16 @@ def _delegation_registration(owner, manifest):
 def register(owner, manifest, *, runtime_home=None, portfolio=None):
     """Pin the exact payload at this version in the directory that owns it."""
     owner = _directory(owner)
-    if runtime_home is not None and not is_portfolio_owner(owner, runtime_home, portfolio=portfolio):
-        raise RecordError(f"owner is outside the portfolio discovery layout: {owner}")
+    if runtime_home is not None:
+        if not is_portfolio_owner(owner, runtime_home, portfolio=portfolio):
+            raise RecordError(f"owner is outside the portfolio discovery layout: {owner}")
+        _refuse_other_owner(owner, manifest, runtime_home, portfolio)
     if _delegation_owner(owner):
         return _delegation_registration(owner, manifest)
     record = _manifest(manifest, owner, register=True)
     target = _version_dir(owner, record) / "manifest.json"
     if not os.path.lexists(target):
+        _new_record_rules(record)
         _refuse_identical(owner, record)
     _mkdirs(owner, DIRECTORY, record["deliverable_id"], record["version"])
     if _append(target, record):
@@ -414,8 +469,67 @@ def register(owner, manifest, *, runtime_home=None, portfolio=None):
 DISPOSITIONS = {"approve", "revise"}
 VERDICTS = ("approve", "revise", "rate_only", "feedback_only")
 OPERATOR_SOURCES = ("hub", "operator-chat", "operator-file")
+CRITIC_SOURCES = ("critic-file",)
+CRITIC_DECISIONS = ("rate_only", "feedback_only")
+CRITIC = re.compile(r"critic:[a-z0-9][a-z0-9._-]{0,127}\Z")
+SCALES = ("relative", "absolute")
+RESULTS = ("win", "lose", "tie")
 SUMMARY_SOURCES = ("owner", "operator")
 OWNER_ACTIONS = ("revising", "applied", "declined")
+
+
+def judge_of(verdict):
+    """Who judged a version: `operator` or `critic:<id>`.
+
+    A verdict without `judge` is the operator's: until critic verdicts existed the writer accepted only an
+    operator source (hub, operator-chat, operator-file), and each of those names him."""
+    return verdict.get("judge", "operator")
+
+
+def _comparisons(value):
+    """Blind comparisons against frozen references: which won, how many critical defects, and where."""
+    if not isinstance(value, list) or not value:
+        raise RecordError("comparisons must be a nonempty list")
+    out, seen = [], set()
+    for item in value:
+        _fields(item, ("reference", "result", "critical", "cites"))
+        reference = _one_line(item["reference"], "comparisons.reference", 200)
+        if reference in seen:
+            raise RecordError(f"comparisons name {reference!r} twice")
+        seen.add(reference)
+        if item["result"] not in RESULTS:
+            raise RecordError(f"comparisons.result must be one of {', '.join(RESULTS)}")
+        if type(item["critical"]) is not int or item["critical"] < 0:
+            raise RecordError("comparisons.critical must be a whole number of critical defects, 0 or more")
+        if not isinstance(item["cites"], list):
+            raise RecordError("comparisons.cites must be a list of pages or timestamps")
+        cites = [_one_line(cite, "comparisons.cites", 200) for cite in item["cites"]]
+        out.append({"reference": reference, "result": item["result"], "critical": item["critical"], "cites": cites})
+    return out
+
+
+def _judgement(out):
+    """Check who judged and what the judgement claims. A critic scores and compares; only the operator approves,
+    asks for a revision, answers the partner question or rates the review experience."""
+    judge = judge_of(out)
+    if judge == "operator":
+        if out["source"] not in OPERATOR_SOURCES:
+            raise RecordError(f"source must be one of {', '.join(OPERATOR_SOURCES)}; a critic verdict names its judge "
+                              "as critic:<id> with source critic-file")
+    else:
+        if not isinstance(judge, str) or not CRITIC.fullmatch(judge):
+            raise RecordError("judge must be operator or critic:<id>, the id stable per critic brief and model")
+        if out["source"] not in CRITIC_SOURCES:
+            raise RecordError("a critic verdict's source is critic-file: its ref is the critic's filled scorecard")
+        if out["decision"] not in CRITIC_DECISIONS or "partner" in out or "review_scope" in out:
+            raise RecordError("a critic verdict is rate_only or feedback_only; only the operator approves, asks for a "
+                              "revision, answers the partner question or rates the review experience")
+    if "scale" in out and out["scale"] not in SCALES:
+        raise RecordError("scale must be relative (against our earlier work) or absolute (against real releases)")
+    if "publish_as_is" in out and type(out["publish_as_is"]) is not bool:
+        raise RecordError("publish_as_is must be a boolean")
+    if "comparisons" in out:
+        out["comparisons"] = _comparisons(out["comparisons"])
 
 
 def _partner(record):
@@ -439,7 +553,8 @@ def _verdict(record, *, persisted=False):
     required = ["deliverable_id", "version", "sha256", "decision", "source", "ref", "at"]
     if persisted:
         required.extend(("schema_version", "manifest_sha256"))
-    _fields(record, required, ("note", "score", "review_scope", "schema_version", "manifest_sha256", "reviewed_sha256", "partner"))
+    _fields(record, required, ("note", "score", "review_scope", "schema_version", "manifest_sha256", "reviewed_sha256", "partner",
+                               "judge", "scale", "publish_as_is", "comparisons"))
     out = dict(record)
     if "partner" in out:
         out["partner"] = _partner(out["partner"])
@@ -457,8 +572,7 @@ def _verdict(record, *, persisted=False):
         raise RecordError("review-experience feedback cannot change a deliverable's disposition")
     if out["decision"] == "approve" and "manifest_sha256" not in out:
         raise RecordError("approval requires the digest of the manifest the operator reviewed")
-    if out["source"] not in OPERATOR_SOURCES:
-        raise RecordError(f"source must be one of {', '.join(OPERATOR_SOURCES)}")
+    _judgement(out)
     _text(out["ref"], "ref")
     if "note" in out and out["note"] != "":
         _text(out["note"], "note")
@@ -493,7 +607,7 @@ def _check_subject(verdict, manifest, manifest_sha256):
 
 
 def record_verdict(owner, verdict):
-    """Append an operator decision about exactly one registered version."""
+    """Append an operator decision, or a critic's judgement, about exactly one registered version."""
     owner = _directory(owner)
     record = _verdict(verdict)
     target = _version_dir(owner, record) / "manifest.json"
@@ -522,7 +636,7 @@ def _owner_disposition(record, *, persisted=False):
     required = ["deliverable_id", "version", "verdict_ref", "action", "owner", "note", "at"]
     if persisted:
         required.append("schema_version")
-    _fields(record, required, ("due", "schema_version"))
+    _fields(record, required, ("due", "applied_version", "schema_version"))
     out = dict(record)
     for field in ("deliverable_id", "version"):
         _token(out[field], field)
@@ -536,6 +650,10 @@ def _owner_disposition(record, *, persisted=False):
         _day(out["due"])
     elif "due" in out:
         raise RecordError("only revising carries a due date")
+    if "applied_version" in out:
+        _token(out["applied_version"], "applied_version")
+        if out["action"] != "applied" or out["applied_version"] == out["version"]:
+            raise RecordError("applied_version must name a different version and requires action applied")
     out["at"] = _timestamp(out["at"], "at")
     out["schema_version"] = SCHEMA
     return out
@@ -554,16 +672,116 @@ def record_disposition(owner, disposition):
     manifest = _manifest(_read(target), owner, verify=False)
     _check_location(target, manifest)
     verdicts = target.parent / "verdicts"
-    refs = set()
+    operator_verdicts = []
     if verdicts.is_dir():
-        refs = {_verdict(_read(event), persisted=True)["ref"] for event in _children(verdicts, [], directories=False)}
-    if record["verdict_ref"] not in refs:
+        operator_verdicts = [event for event in (_verdict(_read(path), persisted=True)
+                             for path in _children(verdicts, [], directories=False))
+                             if judge_of(event) == "operator" and event["ref"] == record["verdict_ref"]]
+    if not operator_verdicts:
         raise RecordError("verdict_ref must name an operator verdict recorded on this exact version")
     path = target.parent / "dispositions" / _disposition_name(record)
+    if path.is_file() and _owner_disposition(_read(path), persisted=True) == record:
+        return record
+    if replacement := record.get("applied_version"):
+        topic = owner.parent.parent if owner.parent.name in ("runs", "work", "support") else owner
+        owners = topic_owners(topic) if topic != owner or owner.parent.name == "topics" else [owner]
+        entries = scan(owners, recursive=False)["entries"]
+        matches = [entry for entry in entries if entry["manifest"]["deliverable_id"] == record["deliverable_id"]
+                   and entry["manifest"]["version"] == replacement and entry["status"] == "verified"]
+        if len(matches) != 1:
+            raise RecordError("applied_version must name one verified artifact of the same deliverable")
+        at = _instant(record["at"], "at")
+        if (_instant(matches[0]["manifest"]["recorded_at"], "recorded_at") > at
+                or any(_instant(event["at"], "at") > at for event in operator_verdicts)):
+            raise RecordError("an applied disposition cannot predate the verdict or the revised artifact registration")
     _mkdirs(target.parent, "dispositions")
     if _append(path, record) or _owner_disposition(_read(path), persisted=True) == record:
         return record
     raise RecordError(f"owner disposition already recorded with different content: {path}")
+
+
+AMENDMENTS = ("withdraw", "describe")
+
+
+def _amendment(record, *, persisted=False):
+    """What an owner says about a sealed version afterwards: it is withdrawn, or this sentence describes it."""
+    required = ["deliverable_id", "version", "action", "by", "note", "at"]
+    if persisted:
+        required.append("schema_version")
+    _fields(record, required, ("summary", "replaced_by", "schema_version"))
+    out = dict(record)
+    if out["action"] not in AMENDMENTS:
+        raise RecordError(f"action must be one of {', '.join(AMENDMENTS)}")
+    for field in ("deliverable_id", "version"):
+        # A withdrawal names the folder as it is, so a hand-made record with a malformed name can be retired.
+        if out["action"] != "withdraw" or not FOLDER.fullmatch(_text(out[field], field)):
+            _token(out[field], field)
+    for field in ("by", "note"):
+        _text(out[field], field)
+    if (out["action"] == "describe") != ("summary" in out):
+        raise RecordError("describe carries the summary, and only describe does")
+    if "summary" in out:
+        out["summary"] = _one_line(out["summary"], "summary", SUMMARY_LIMIT)
+    if "replaced_by" in out:
+        if out["action"] != "withdraw":
+            raise RecordError("only a withdrawal names what replaced the version")
+        _text(out["replaced_by"], "replaced_by")
+    out["at"] = _timestamp(out["at"], "at")
+    out["schema_version"] = SCHEMA
+    return out
+
+
+def _amendment_name(record):
+    key = json.dumps([record["action"], record["by"], record["at"]], ensure_ascii=False)
+    return hashlib.sha256(key.encode()).hexdigest() + ".json"
+
+
+def record_amendment(owner, amendment):
+    """Append an owner's withdrawal or description of one recorded version. Nothing is rewritten or removed.
+
+    A withdrawn version leaves every scan, with its files and history in place: use it for a record
+    made by mistake or under an ID another owner holds. A description gives a version recorded
+    without a summary the sentence readers see. A withdrawal needs only the version's folder, so
+    a record that no longer parses can be withdrawn too.
+    """
+    owner = _directory(owner)
+    record = _amendment(amendment)
+    version = owner / DIRECTORY / record["deliverable_id"] / record["version"]  # names checked by _amendment
+    target = version / "manifest.json"
+    if not os.path.lexists(target):
+        raise RecordError(f"no recorded version at {version}")
+    if record["action"] == "describe":
+        _check_location(target, _manifest(_read(target), owner, verify=False))
+    path = version / "amendments" / _amendment_name(record)
+    _mkdirs(version, "amendments")
+    if _append(path, record) or _amendment(_read(path), persisted=True) == record:
+        return record
+    raise RecordError(f"owner amendment already recorded with different content: {path}")
+
+
+def _amendments(version, issues=None):
+    """The valid amendments of one version in time order."""
+    directory = version / "amendments"
+    found = []
+    if not directory.is_dir() or directory.is_symlink():
+        return found
+    for event in sorted(directory.iterdir()):
+        if event.name.startswith("."):
+            continue
+        try:
+            record = _amendment(_read(event), persisted=True)
+            if (record["deliverable_id"], record["version"]) != (version.parent.name, version.name) \
+                    or event.name != _amendment_name(record):
+                raise RecordError("owner amendment does not match its version or its location")
+            found.append(record)
+        except (OSError, RuntimeError, RecordError) as error:
+            if issues is not None:
+                _issue(issues, "invalid_amendment", event, error)
+    return sorted(found, key=lambda record: _instant(record["at"], "at"))
+
+
+def _withdrawal(version):
+    return next((record for record in _amendments(version) if record["action"] == "withdraw"), None)
 
 
 def _relocation(record, *, persisted=False):
@@ -694,7 +912,8 @@ def _identical_version(owner, record):
         return None
     for other in sorted(family.iterdir()):
         target = other / "manifest.json"
-        if other.name == record["version"] or other.name.startswith(".") or not target.is_file():
+        if (other.name == record["version"] or other.name.startswith(".") or not target.is_file()
+                or _withdrawal(other)):
             continue
         try:
             if _read(target).get("sha256") == record["sha256"]:
@@ -817,6 +1036,9 @@ def _scan_entry(path, owner, issues):
             except (OSError, RuntimeError, RecordError) as error:
                 _issue(issues, "invalid_verdict", event, error)
     verdicts_valid = len(issues) == verdict_issues
+    # Operator decisions keep their own list, so no reader of his verdicts can mistake a critic's score for his.
+    critiques = [event for event in verdicts if judge_of(event) != "operator"]
+    verdicts = [event for event in verdicts if judge_of(event) == "operator"]
     dispositions = []
     disposition_directory = path.parent / "dispositions"
     if disposition_directory.exists() or disposition_directory.is_symlink():
@@ -838,10 +1060,14 @@ def _scan_entry(path, owner, issues):
     for at, decisions in decisions_at.items():
         if len(decisions) > 1:
             _issue(issues, "conflicting_verdicts", verdict_directory, f"different operator verdicts at {at}")
+    def in_time(events):
+        return sorted(events, key=lambda event: (_instant(event["at"], "at"), event["source"], event["ref"]))
+
     return {
         "manifest": manifest,
         "relocations": relocations,
-        "verdicts": sorted(verdicts, key=lambda event: (_instant(event["at"], "at"), event["source"], event["ref"])),
+        "verdicts": in_time(verdicts),
+        "critiques": in_time(critiques),
         "verdicts_valid": verdicts_valid,
         "dispositions": sorted(dispositions, key=lambda event: _instant(event["at"], "at")),
         "owner": str(owner),
@@ -887,16 +1113,36 @@ def is_portfolio_owner(owner, runtime_home, *, portfolio=None):
     return False
 
 
+def topic_owners(topic):
+    """The owner homes of one research topic that hold records: the topic and its direct runs, work and support folders."""
+    topic = Path(topic)
+    candidates = [topic, *(child for group in ("runs", "work", "support") for child in _owner_children(topic / group))]
+    return [path for path in candidates if os.path.lexists(path / DIRECTORY)]
+
+
+def _portfolio_owners(runtime_home, portfolio=None):
+    """Every owner home the portfolio scan reads that holds records."""
+    topics, pages, delegations = owner_roots(runtime_home, portfolio=portfolio)
+    candidates = [topics, pages, delegations, *_owner_children(pages), *_owner_children(delegations)]
+    found = [path for path in candidates if os.path.lexists(path / DIRECTORY)]
+    return found + [owner for topic in _owner_children(topics) for owner in topic_owners(topic)]
+
+
+def _refuse_other_owner(owner, manifest, runtime_home, portfolio):
+    """One version has one owner. A second copy makes the scan distrust both (`duplicate_version`)."""
+    identity, version = manifest.get("deliverable_id"), manifest.get("version")
+    if not all(isinstance(value, str) and TOKEN.fullmatch(value) for value in (identity, version)):
+        return  # the manifest checks report a malformed identity
+    for other in _portfolio_owners(runtime_home, portfolio):
+        held = other / DIRECTORY / identity / version
+        if not other.samefile(owner) and os.path.lexists(held / "manifest.json") and not _withdrawal(held):
+            raise RecordError(f"{identity}@{version} is already recorded by {other}: register a new version there, "
+                              "or give this output its own deliverable_id")
+
+
 def scan_portfolio(runtime_home, *, portfolio=None, extra_owners=()):
     """Scan topic, run, support, page and steward-delegation owner homes."""
-    topics, pages, delegations = owner_roots(runtime_home, portfolio=portfolio)
-    candidates = [*_owner_children(pages), *_owner_children(delegations)]
-    for topic in _owner_children(topics):
-        candidates.append(topic)
-        for group in ("runs", "work", "support"):
-            candidates.extend(_owner_children(topic / group))
-    owners = [topics, pages, delegations, *extra_owners]
-    owners.extend(path for path in candidates if os.path.lexists(path / DIRECTORY))
+    owners = [*owner_roots(runtime_home, portfolio=portfolio), *extra_owners, *_portfolio_owners(runtime_home, portfolio)]
     return scan(owners, recursive=False)
 
 
@@ -918,6 +1164,7 @@ def scan(roots, *, recursive=True):
         roots = (roots,)
     issues = []
     entries = []
+    withdrawn = []
     records = set()
     for root in sorted({Path(os.path.abspath(os.path.expanduser(root))) for root in roots}):
         records.update(_record_directories(root, issues, recursive))
@@ -930,13 +1177,22 @@ def scan(roots, *, recursive=True):
                 # A registration creates the directory before atomically publishing its manifest.
                 if _pending_version(path):
                     continue
+                amendments = _amendments(version, issues)
+                retired = next((record for record in amendments if record["action"] == "withdraw"), None)
+                if retired:
+                    withdrawn.append({**retired, "manifest_path": str(path)})
+                    continue
                 entry = _scan_entry(path, directory.parent, issues)
                 if entry is None:
                     continue
+                entry["amendments"] = amendments
+                described = [record["summary"] for record in amendments if record["action"] == "describe"]
+                # What a reader is told this version is: the owner's latest description, else the recorded summary.
+                entry["summary"] = described[-1] if described else entry["manifest"].get("summary")
                 entries.append(entry)
                 manifest = entry["manifest"]
                 versions.setdefault((manifest["deliverable_id"], manifest["version"]), []).append(entry)
-                for event in entry["verdicts"]:
+                for event in entry["verdicts"] + entry["critiques"]:
                     events.setdefault((event["source"], event["ref"]), []).append(entry)
     for group in versions.values():
         if len(group) > 1:
@@ -957,8 +1213,9 @@ def scan(roots, *, recursive=True):
         if len(group) > 1:
             for entry in group:
                 entry["verdicts_valid"] = False
-                _issue(issues, "duplicate_verdict_source", entry["manifest_path"], "operator source used for several versions")
-    return {"entries": entries, "issues": sorted(issues, key=lambda issue: (issue["path"], issue["code"], issue["message"]))}
+                _issue(issues, "duplicate_verdict_source", entry["manifest_path"], "verdict source used for several versions")
+    return {"entries": entries, "withdrawn": sorted(withdrawn, key=lambda record: record["manifest_path"]),
+            "issues": sorted(issues, key=lambda issue: (issue["path"], issue["code"], issue["message"]))}
 
 
 def effective_verdict(entry, as_of=None, *, disposition_only=False):
@@ -1044,10 +1301,188 @@ def partner_entries(result, as_of=None, *, start=None, end=None):
     return [selected[key][1] for key in sorted(selected)]
 
 
+def judgements(entry):
+    """The judgements a version counts: operator verdicts and critiques, in time order, without review-experience
+    ratings (they score the review, not the work). A version whose verdicts do not verify counts none."""
+    if not entry["verdicts_valid"]:
+        return []
+    events = entry["verdicts"] + entry["critiques"]
+    return sorted((event for event in events if event.get("review_scope") != "review-experience"),
+                  key=lambda event: _instant(event["at"], "at"))
+
+
+def event_path(entry, verdict):
+    """The event file that holds one of a scanned version's verdicts or critiques."""
+    return Path(entry["manifest_path"]).parent / "verdicts" / _event_name(verdict)
+
+
+def version_order(entry):
+    """Where a version sits in its work: delivery day, then the earliest instant the records prove it existed
+    (its registration, or any verdict on it: a version registered after the fact carries a late `recorded_at`), then name."""
+    manifest = entry["manifest"]
+    proven = [_instant(manifest["recorded_at"], "recorded_at"), *(_instant(event["at"], "at") for event in judgements(entry))]
+    return _day(manifest["at"]), min(proven), manifest["version"]
+
+
+def scores(entry):
+    """Each judge's latest score on this version: {judge: verdict}."""
+    return {judge_of(event): event for event in judgements(entry) if "score" in event}
+
+
+def _beats(new, kept):
+    """Whether `new` beats the kept version: by the operator when he scored both; otherwise by the critics that scored
+    both, more of them higher than lower. None when no judge scored both. A judge's scores are never compared with
+    another judge's."""
+    ours, theirs = scores(new), scores(kept)
+    common = ours.keys() & theirs.keys()
+    if "operator" in common:
+        common = {"operator"}
+    if not common:
+        return None
+    higher = sum(ours[judge]["score"] > theirs[judge]["score"] for judge in common)
+    lower = sum(ours[judge]["score"] < theirs[judge]["score"] for judge in common)
+    return higher > lower
+
+
+def keep(entries):
+    """The critic loop's keep rule, read from the records of one work's versions.
+
+    In version order, the first scored version is kept as the baseline. Each later scored version is kept when it beats
+    the last kept version, and discarded when it does not (a tie is discarded). A version nobody scored, or one that no
+    judge scored beside the last kept version, is undecided. Returns ({version: True | False | None}, best kept entry,
+    {kept version: the kept entry it beat, or None for the baseline})."""
+    state, beat, best = {}, {}, None
+    for entry in sorted(entries, key=version_order):
+        version = entry["manifest"]["version"]
+        state[version] = None if not scores(entry) else True if best is None else _beats(entry, best)
+        if state[version]:
+            beat[version], best = best, entry
+    return state, best, beat
+
+
+def _problem(event, dispositions):
+    """Where the owner stands on an operator verdict that asks for change: a revise decision, or a rating or feedback
+    carrying his words. Open until the owner records applied or declined; revising is open with its due day."""
+    if event["decision"] == "approve" or (event["decision"] != "revise" and not event.get("note")):
+        return None
+    latest = [row for row in dispositions if row["verdict_ref"] == event["ref"]]
+    if not latest:
+        return {"state": "open"}
+    row = latest[-1]
+    result = {"state": row["action"]}
+    if row["action"] == "revising":
+        result["due"] = row["due"]
+    if row.get("applied_version"):
+        result["applied_version"] = row["applied_version"]
+    return result
+
+
+def anchors(topic, work=None):
+    """What every critic brief reads about a work in a research topic.
+
+    Per work (one deliverable_id): each version the operator judged, with his exact words, score, scale and
+    publish_as_is; his open problems; the best kept version (`keep`); and the current candidate, the newest version by
+    `version_order`. Without `work`, every work with an operator verdict or a critique is listed."""
+    topic = _directory(topic)
+    entries = scan(topic_owners(topic), recursive=False)["entries"]
+    works = {}
+    for entry in entries:
+        works.setdefault(entry["manifest"]["deliverable_id"], []).append(entry)
+    if work is not None:
+        if work not in works:
+            raise RecordError(f"no recorded version of {work!r} in {topic}")
+        works = {work: works[work]}
+    def artifact(entry):
+        return {"path": str(Path(entry["path"]).relative_to(topic)),
+                "sha256": entry["manifest"]["sha256"], "status": entry["status"]}
+
+    out = []
+    for identity in sorted(works):
+        versions = sorted(works[identity], key=version_order)
+        if work is None and not any(judgements(entry) for entry in versions):
+            continue
+        state, best, beat = keep(versions)
+        by_version = {entry["manifest"]["version"]: entry for entry in versions}
+        rated, problems = [], []
+        for entry in versions:
+            manifest = entry["manifest"]
+            judged = [event for event in judgements(entry) if judge_of(event) == "operator"]
+            if not judged:
+                continue
+            row = {"version": manifest["version"], "at": manifest["at"], **artifact(entry), "verdicts": []}
+            for field in ("score", "scale", "publish_as_is"):
+                stated = [event[field] for event in judged if field in event]
+                row[field] = stated[-1] if stated else None
+            for event in judged:
+                said = {"at": event["at"], "decision": event["decision"], "source": event["source"], "ref": event["ref"]}
+                said |= {field: event[field] for field in ("score", "scale", "publish_as_is", "note") if field in event}
+                problem = _problem(event, entry["dispositions"])
+                if problem:
+                    said["problem"] = problem
+                    if disposition := next((row for row in reversed(entry["dispositions"])
+                                            if row["verdict_ref"] == event["ref"]), None):
+                        said["disposition"] = {field: disposition[field] for field in ("at", "action", "note")}
+                    if replacement := by_version.get(problem.get("applied_version")):
+                        said["applied_artifact"] = artifact(replacement)
+                    if problem["state"] in ("open", "revising"):
+                        problems.append({"version": manifest["version"], "ref": event["ref"], **problem})
+                row["verdicts"].append(said)
+            rated.append(row)
+        newest = versions[-1]
+        candidate = {"version": newest["manifest"]["version"], "at": newest["manifest"]["at"],
+                     "title": newest["manifest"]["title"], **artifact(newest),
+                     "judges": sorted(scores(newest)), "kept": state[newest["manifest"]["version"]]}
+        best_kept = None
+        if best is not None:
+            version = best["manifest"]["version"]
+            previous = beat[version]
+            judge = "operator" if "operator" in scores(best) and (previous is None or "operator" in scores(previous)) else "critics"
+            best_kept = {"version": version, "at": best["manifest"]["at"], "decided_by": judge,
+                         "beat": previous["manifest"]["version"] if previous else None, **artifact(best)}
+        out.append({"work": identity, "title": newest["manifest"]["title"], "versions": len(versions),
+                    "operator": rated, "open_problems": problems, "best_kept": best_kept, "candidate": candidate})
+    return {"topic": str(topic), "works": out}
+
+
+def _anchors_text(result):
+    lines = [f"Version anchors · {result['topic']}"]
+    for work in result["works"]:
+        lines += ["", f"{work['work']} · {work['title']} · {work['versions']} versions"]
+        for row in work["operator"]:
+            said = [f"{row['score']:g}/10" if row["score"] is not None else "no score",
+                    f"{row['scale']} scale" if row["scale"] else "scale not stated"]
+            if row["publish_as_is"] is not None:
+                said.append("publishable as is" if row["publish_as_is"] else "not publishable as is")
+            lines.append(f"  operator on {row['version']} ({row['at']}): {', '.join(said)}")
+            lines.append(f"    artifact: {row['path']} · {row['status']} · SHA-256 {row['sha256']}")
+            for event in row["verdicts"]:
+                problem = event.get("problem")
+                mark = "" if not problem else f" [{problem['state']}{' until ' + problem['due'] if 'due' in problem else ''}]"
+                lines.append(f"    {event['at'][:10]} {event['decision']} via {event['source']}{mark}")
+                lines += [f"      {line}" for line in event.get("note", "").splitlines() if line.strip()]
+                if problem and problem.get("applied_version"):
+                    applied = event.get("applied_artifact")
+                    location = f" · {applied['path']} · {applied['status']}" if applied else " · artifact unavailable"
+                    lines.append(f"      applied in {problem['applied_version']}{location}")
+        lines.append(f"  open problems: {len(work['open_problems'])}")
+        best = work["best_kept"]
+        if best:
+            beat = f", beat {best['beat']}" if best["beat"] else ", the first scored version"
+            lines.append(f"  best kept: {best['version']} ({best['at']}; decided by {best['decided_by']}{beat})")
+            lines.append(f"    artifact: {best['path']} · {best['status']} · SHA-256 {best['sha256']}")
+        else:
+            lines.append("  best kept: none (no version is scored)")
+        candidate = work["candidate"]
+        kept = {True: "kept", False: "discarded", None: "undecided"}[candidate["kept"]]
+        lines.append(f"  candidate: {candidate['version']} ({candidate['at']}) {candidate['path']} · {kept}"
+                     f"{' · scored by ' + ', '.join(candidate['judges']) if candidate['judges'] else ' · unscored'}")
+    return "\n".join(lines)
+
+
 def _cli(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for action in ("register", "verdict", "dispose"):
+    for action in ("register", "verdict", "dispose", "amend"):
         change = commands.add_parser(action)
         change.add_argument("--owner", required=True)
         change.add_argument("--record", required=True, help="JSON input file or - for stdin")
@@ -1059,6 +1494,11 @@ def _cli(argv=None):
     move.add_argument("--to", dest="target", required=True, help="owner-relative new path (must not exist)")
     move.add_argument("--by", required=True, help="who moved it")
     move.add_argument("--note", required=True, help="why, in one line")
+    commands.add_parser("kinds", help="list the kinds a new record may name")
+    anchor = commands.add_parser("anchors", help="per work in a topic: his rated versions, open problems, best kept version, candidate")
+    anchor.add_argument("--topic", required=True, help="research topic directory")
+    anchor.add_argument("--work", help="one deliverable_id")
+    anchor.add_argument("--json", action="store_true")
     for action in ("scan", "audit"):
         read = commands.add_parser(action)
         scope = read.add_mutually_exclusive_group(required=True)
@@ -1066,7 +1506,14 @@ def _cli(argv=None):
         scope.add_argument("--runtime-home", help="runtime home with the canonical portfolio owner layout")
     args = parser.parse_args(argv)
     try:
-        if args.command == "relocate":
+        if args.command == "kinds":
+            result = {kind: row for kind, row in KINDS.items() if "use" not in row}
+        elif args.command == "anchors":
+            result = anchors(args.topic, args.work)
+            if not args.json:
+                print(_anchors_text(result))
+                return 0
+        elif args.command == "relocate":
             result = relocate(args.owner, args.source, args.target, by=args.by, note=args.note)
         elif args.command in ("scan", "audit"):
             result = scan_portfolio(args.runtime_home) if args.runtime_home is not None else scan(args.root)
@@ -1081,6 +1528,8 @@ def _cli(argv=None):
                 result = register(args.owner, record, runtime_home=args.runtime_home)
             elif args.command == "dispose":
                 result = record_disposition(args.owner, record)
+            elif args.command == "amend":
+                result = record_amendment(args.owner, record)
             else:
                 result = record_verdict(args.owner, record)
     except (OSError, RuntimeError, ValueError) as error:

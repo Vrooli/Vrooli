@@ -22,7 +22,7 @@ import {
   ChevronRight,
   Tag,
 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ScrollArea } from "./ui/scroll-area";

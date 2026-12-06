@@ -195,7 +195,7 @@ class Shoot:
                    "enableVsync": "false", "renderDistance": a.render_distance,
                    "simulationDistance": 5, "maxFps": a.fps, "renderClouds": '"false"',
                    "fov": -0.5, "entityShadows": "true", "bobView": "false",
-                   "gamma": 0.55, "tutorialStep": "none"}
+                   "gamma": getattr(a, "gamma", 0.55), "tutorialStep": "none"}
         if a.profile:
             for name in ("mods", "config", "shaderpacks", "resourcepacks", "options.txt"):
                 source = a.profile / name

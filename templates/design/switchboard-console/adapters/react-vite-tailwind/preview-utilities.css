@@ -75,9 +75,6 @@
 .hidden {
     display: none
 }
-.h-4 {
-    height: 1rem
-}
 .min-h-11 {
     min-height: 2.75rem
 }
@@ -89,9 +86,6 @@
 }
 .min-h-\[var\(--control-size-sm\)\] {
     min-height: var(--control-size-sm)
-}
-.w-4 {
-    width: 1rem
 }
 .min-w-0 {
     min-width: 0px
@@ -171,16 +165,10 @@
 .rounded-panel {
     border-radius: var(--radius-panel)
 }
-.rounded-pill {
-    border-radius: var(--radius-pill)
-}
 .border {
     border-width: 1px
 }
 .border-\[var\(--color-border\)\] {
-    border-color: var(--color-border)
-}
-.border-app-border {
     border-color: var(--color-border)
 }
 .border-transparent {
@@ -205,10 +193,6 @@
     padding-left: 0px;
     padding-right: 0px
 }
-.px-2 {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem
-}
 .px-\[var\(--space-md\)\] {
     padding-left: var(--space-md);
     padding-right: var(--space-md)
@@ -216,10 +200,6 @@
 .px-\[var\(--space-sm\)\] {
     padding-left: var(--space-sm);
     padding-right: var(--space-sm)
-}
-.py-1 {
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem
 }
 .text-xs {
     font-size: 0.75rem;

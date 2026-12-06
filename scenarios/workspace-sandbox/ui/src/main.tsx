@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import App from "./App";
 import { onProfilerRender } from "./lib/profiler";
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import "./styles.css";
 
 const queryClient = new QueryClient();
@@ -11,6 +12,9 @@ const queryClient = new QueryClient();
 if (window.top !== window.self) {
   initIframeBridgeChild();
 }
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

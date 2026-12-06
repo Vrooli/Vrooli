@@ -109,6 +109,32 @@ func (desktopResponseService) Call(context.Context, internal.Request) (internal.
 	return internal.Response{Body: []byte(`{"state":6}`)}, nil
 }
 
+type timeoutCaptureService struct{ request internal.Request }
+
+func (s *timeoutCaptureService) Call(_ context.Context, request internal.Request) (internal.Response, error) {
+	s.request = request
+	return internal.Response{}, nil
+}
+
+func TestDesktopReadinessAllowsTimeForPortalGrant(t *testing.T) {
+	for _, tc := range []struct {
+		scenario, procedure string
+		timeout             int64
+	}{
+		{"device-control", "vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness", 38},
+		{"device-control", "vrooli.device_control.v1.desktop.DesktopSessionService/ReadFrame", 30},
+		{"other", "vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness", 30},
+	} {
+		svc := &timeoutCaptureService{}
+		h := NewHandler(Deps{Service: svc})
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		req = req.WithContext(auth.WithIdentity(req.Context(), auth.Identity{OwnerID: "owner-1"}))
+		req = mux.SetURLVars(req, map[string]string{"node": "node-1", "scenario": tc.scenario, "procedure": tc.procedure})
+		h.Call(httptest.NewRecorder(), req)
+		require.Equal(t, tc.timeout, svc.request.TimeoutSeconds)
+	}
+}
+
 func TestDesktopScenarioProxyPreservesConnectJSONForBrowser(t *testing.T) {
 	h := NewHandler(Deps{Service: desktopResponseService{}})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/targets/node-1/scenarios/device-control/vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness", nil)

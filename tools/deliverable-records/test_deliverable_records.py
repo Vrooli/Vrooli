@@ -30,6 +30,9 @@ class DeliverableRecordsTests(unittest.TestCase):
             "kind": "cover",
             "title": "Work",
             "provenance": {"source": "owner", "ref": "RETURN.md"},
+            "summary": "The front cover at print size.",
+            "made_with": [{"name": "FLUX.2 Klein 9B", "use": "cover painting", "license": "non-commercial",
+                           "concern": "Selling the book needs a commercial license or a repaint."}],
             "partner_summary": "A book cover.",
         }
 
@@ -39,6 +42,125 @@ class DeliverableRecordsTests(unittest.TestCase):
             (self.owner / f"{version}.png").write_bytes(PNG + version.encode())
             changes["path"] = f"{version}.png"
         return records.register(self.owner, self.manifest | changes)
+
+    def test_a_new_record_names_a_listed_kind_and_says_what_an_outcome_shows(self):
+        for kind, message in (("made-up-kind", "unknown kind"), ("strategy", "use 'strategy-memo'")):
+            with self.subTest(kind=kind), self.assertRaisesRegex(records.RecordError, message):
+                self.register(kind=kind)
+        outcome = dict(self.manifest)
+        del outcome["summary"]
+        with self.assertRaisesRegex(records.RecordError, "summary is required for a cover"):
+            records.register(self.owner, outcome)
+        with self.assertRaisesRegex(records.RecordError, "summary must be printable text on one line"):
+            self.register(summary="Two\nlines")
+        with self.assertRaisesRegex(records.RecordError, "summary is required for a cover"):
+            records.register(self.delegation_owner(), outcome)
+        self.assertFalse((self.owner / records.DIRECTORY).exists())
+        # A record an owner keeps about how work was done needs no reader's summary.
+        process = records.register(self.owner, outcome | {"kind": "work-record"})
+        self.assertNotIn("summary", process)
+        self.assertEqual(records.kind_info("work-record"), {"label": "Work record", "group": "process", "listed": True})
+        self.assertEqual(records.kind_info("made-up-kind"), {"label": "Deliverable", "group": "outcome", "listed": False})
+
+    def test_media_records_say_what_shaped_them_and_carry_any_license_concern(self):
+        recorded = self.register()
+        self.assertEqual(recorded["made_with"][0]["concern"], "Selling the book needs a commercial license or a repaint.")
+        silent = {key: value for key, value in self.manifest.items() if key != "made_with"}
+        with self.assertRaisesRegex(records.RecordError, "made_with is required for a cover"):
+            records.register(self.owner, silent | {"version": "v2"})
+        for bad, message in (("FLUX", "made_with must be a list"), ([{"name": "FLUX"}], "missing"),
+                             ([{"name": "FLUX", "use": "art", "terms": "x"}], "terms")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(records.RecordError, message):
+                self.register(version="v3", made_with=bad)
+        self.assertEqual(self.register(version="v4", made_with=[])["made_with"], [])  # nothing licensed went in: said, not skipped
+        (self.owner / "notes.png").write_bytes(PNG + b"notes")
+        records.register(self.owner, silent | {"deliverable_id": "notes", "kind": "report", "path": "notes.png"})
+
+    def test_records_made_before_the_rules_still_scan_and_retry(self):
+        registered = self.register()
+        path = self.owner / records.DIRECTORY / "work" / "v1" / "manifest.json"
+        old = json.loads(path.read_text())
+        del old["summary"]
+        old["kind"] = "strategy"
+        path.chmod(0o600)
+        path.write_text(json.dumps(old))
+        entry, = records.scan([self.owner])["entries"]
+        self.assertEqual((entry["status"], entry["manifest"]["kind"]), ("verified", "strategy"))
+        self.assertEqual(records.kind_info("strategy")["label"], "Strategy memo")
+        retry = {key: value for key, value in old.items() if key not in ("bytes", "sha256", "schema_version")}
+        self.assertEqual(records.register(self.owner, retry)["recorded_at"], registered["recorded_at"])
+
+    def test_every_listed_kind_has_a_label_a_group_and_a_live_replacement(self):
+        for kind, row in records.KINDS.items():
+            with self.subTest(kind=kind):
+                self.assertRegex(kind, records.TOKEN)
+                self.assertTrue(row["label"])
+                self.assertIn(row["group"], ("outcome", "process"))
+                if "use" in row:
+                    self.assertNotIn("use", records.KINDS[row["use"]])
+                    self.assertEqual(row["group"], records.KINDS[row["use"]]["group"])
+
+    def test_a_version_recorded_by_one_portfolio_owner_is_refused_in_another(self):
+        home = self.root / "home"
+        first, second = (home / "portfolio" / "steward" / "delegations" / name for name in ("first", "second"))
+        for owner in (first, second):
+            shutil.copytree(self.owner, owner)
+        for root in records.owner_roots(home):
+            root.mkdir(parents=True, exist_ok=True)
+        recorded = records.register(first, self.manifest, runtime_home=home)
+        with self.assertRaisesRegex(records.RecordError, f"work@v1 is already recorded by {first}"):
+            records.register(second, self.manifest | {"title": "A retry of the same work"}, runtime_home=home)
+        self.assertFalse((second / records.DIRECTORY).exists())
+        self.assertEqual(records.register(first, self.manifest, runtime_home=home), recorded)
+        records.register(second, self.manifest | {"deliverable_id": "work-retry"}, runtime_home=home)
+        result = records.scan_portfolio(home)
+        self.assertEqual(([row["status"] for row in result["entries"]], result["issues"]), (["verified", "verified"], []))
+
+    def test_an_owner_withdraws_a_mistaken_record_and_describes_an_old_one_without_rewriting_either(self):
+        home = self.root / "home"
+        first, second = (home / "portfolio" / "steward" / "delegations" / name for name in ("first", "second"))
+        for root in records.owner_roots(home):
+            root.mkdir(parents=True, exist_ok=True)
+        for owner in (first, second):
+            shutil.copytree(self.owner, owner)
+            records.register(owner, self.manifest | {"kind": "work-record"})  # no runtime home: the old collision
+        self.assertEqual({row["status"] for row in records.scan_portfolio(home)["entries"]}, {"duplicate"})
+        kept = (first / records.DIRECTORY / "work" / "v1" / "manifest.json").read_bytes()
+        event = {"deliverable_id": "work", "version": "v1", "action": "withdraw", "by": "second packet",
+                 "note": "Recorded under an ID the first packet holds.", "replaced_by": "work-second@v1",
+                 "at": "2026-12-02T20:00:00Z"}
+        recorded = records.record_amendment(second, event)
+        self.assertEqual(records.record_amendment(second, event), recorded)
+        result = records.scan_portfolio(home)
+        self.assertEqual(([(Path(row["owner"]).name, row["status"]) for row in result["entries"]], result["issues"]),
+                         ([("first", "verified")], []))
+        self.assertEqual([(row["replaced_by"], Path(row["manifest_path"]).parents[3].name) for row in result["withdrawn"]],
+                         [("work-second@v1", "second")])
+        self.assertTrue((second / records.DIRECTORY / "work" / "v1" / "files" / "work.png").is_file())
+        # The withdrawn copy no longer holds the identity or its bytes.
+        records.register(second, self.manifest | {"deliverable_id": "work-second", "kind": "work-record"}, runtime_home=home)
+        described = records.record_amendment(first, {
+            "deliverable_id": "work", "version": "v1", "action": "describe", "by": "first packet",
+            "note": "Recorded before summaries were required.", "summary": "The cover as first drawn.",
+            "at": "2026-12-02T20:05:00Z"})
+        entries = {Path(row["owner"]).name: row for row in records.scan_portfolio(home)["entries"]}
+        self.assertEqual((entries["first"]["summary"], entries["first"]["amendments"]), ("The cover as first drawn.", [described]))
+        self.assertEqual(entries["second"]["summary"], "The front cover at print size.")
+        self.assertEqual((first / records.DIRECTORY / "work" / "v1" / "manifest.json").read_bytes(), kept)
+        for bad, message in (({"action": "describe"}, "describe carries the summary"),
+                             ({"action": "withdraw", "summary": "x"}, "only describe does"),
+                             ({"action": "retire"}, "action must be one of"), ({"version": "v9"}, "no recorded version")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(records.RecordError, message):
+                records.record_amendment(first, event | {"at": "2026-12-02T21:00:00Z"} | bad)
+        # A record that no longer parses can still be withdrawn by its folder.
+        broken = first / records.DIRECTORY / "Hand-Made" / "v1"
+        broken.mkdir(parents=True)
+        (broken / "manifest.json").write_text('{"deliverable_id": "other"}')
+        self.assertEqual([issue["code"] for issue in records.scan_portfolio(home)["issues"]], ["invalid_manifest"])
+        with self.assertRaisesRegex(records.RecordError, "lowercase identifier"):
+            records.record_amendment(first, event | {"deliverable_id": "../escape"})
+        records.record_amendment(first, event | {"deliverable_id": "Hand-Made", "replaced_by": "work@v1"})
+        self.assertEqual(records.scan_portfolio(home)["issues"], [])
 
     def delegation_owner(self):
         owner = self.root / "portfolio" / "steward" / "delegations" / "packet"
@@ -153,7 +275,7 @@ class DeliverableRecordsTests(unittest.TestCase):
             records.register(owner, self.manifest | {"parts": [{"role": "print", "path": "missing.pdf"}]})
         identity = owner / records.DIRECTORY / "work"
         self.assertFalse(list(identity.iterdir()))
-        self.assertEqual(records.scan(owner), {"entries": [], "issues": []})
+        self.assertEqual(records.scan(owner), {"entries": [], "withdrawn": [], "issues": []})
         sealed = records.register(owner, self.manifest)
         self.assertEqual(records.register(owner, self.manifest), sealed)
 
@@ -495,6 +617,202 @@ class DeliverableRecordsTests(unittest.TestCase):
         result = records.scan(self.root)
         self.assertIn("invalid_relocation", [issue["code"] for issue in result["issues"]])
         self.assertEqual(result["entries"][0]["status"], "missing")
+
+    def critique(self, version="v1", **changes):
+        return self.event(version=version, decision="rate_only", score=6, judge="critic:book-reader-v1",
+                          source="critic-file", ref=f"runs/critic/{version}/scorecard.json", at="2026-11-26T10:00:00Z",
+                          comparisons=[{"reference": "peer-1", "result": "lose", "critical": 1, "cites": ["p. 12"]}]) | changes
+
+    def test_a_critic_verdict_names_its_judge_and_never_reads_as_the_operators(self):
+        self.register()
+        records.record_verdict(self.owner, self.event(decision="rate_only", score=9, ref="hub-rating"))
+        recorded = records.record_verdict(self.owner, self.critique(scale="absolute", publish_as_is=False))
+        self.assertEqual(recorded["comparisons"][0], {"reference": "peer-1", "result": "lose", "critical": 1, "cites": ["p. 12"]})
+        entry, = records.scan(self.root)["entries"]
+        self.assertEqual([records.judge_of(v) for v in entry["verdicts"]], ["operator"])
+        self.assertEqual([v["judge"] for v in entry["critiques"]], ["critic:book-reader-v1"])
+        # His latest decision is still his own, though the critique is newer.
+        self.assertEqual(records.effective_verdict(entry)["ref"], "hub-rating")
+        with self.assertRaisesRegex(records.RecordError, "verdict_ref"):
+            records.record_disposition(self.owner, {"deliverable_id": "work", "version": "v1", "action": "applied",
+                                                    "verdict_ref": "runs/critic/v1/scorecard.json", "owner": "books",
+                                                    "note": "A critique is not his verdict.", "at": "2026-11-27T10:00:00Z"})
+
+    def test_judge_scale_publish_and_comparisons_are_validated_strictly(self):
+        self.register()
+        comparison = {"reference": "peer-1", "result": "win", "critical": 0, "cites": ["0:12"]}
+        refused = {
+            "critic with an operator source": ({"source": "hub"}, "source is critic-file"),
+            "operator with a critic source": ({"judge": "operator"}, "source must be one of hub"),
+            "unstated judge with a critic source": ({"judge": None}, "source must be one of hub"),
+            "critic approval": ({"decision": "approve"}, "only the operator approves"),
+            "critic revise": ({"decision": "revise"}, "only the operator approves"),
+            "critic partner answer": ({"decision": "feedback_only", "partner": {"show": False, "preview_sha256": "0" * 64}},
+                                      "only the operator"),
+            "critic review rating": ({"review_scope": "review-experience"}, "only the operator"),
+            "anonymous critic": ({"judge": "critic:"}, "judge must be operator or critic"),
+            "uppercase critic": ({"judge": "critic:Reader"}, "judge must be operator or critic"),
+            "unprefixed judge": ({"judge": "reader"}, "judge must be operator or critic"),
+            "scale": ({"scale": "huge"}, "scale must be relative"),
+            "publish_as_is": ({"publish_as_is": "no"}, "publish_as_is must be a boolean"),
+            "no comparisons": ({"comparisons": []}, "nonempty list"),
+            "result": ({"comparisons": [comparison | {"result": "better"}]}, "result must be one of"),
+            "negative critical": ({"comparisons": [comparison | {"critical": -1}]}, "critical must be a whole number"),
+            "boolean critical": ({"comparisons": [comparison | {"critical": True}]}, "critical must be a whole number"),
+            "cites text": ({"comparisons": [comparison | {"cites": "0:12"}]}, "cites must be a list"),
+            "cite line": ({"comparisons": [comparison | {"cites": ["0:12\n0:13"]}]}, "comparisons.cites must be printable"),
+            "missing cites": ({"comparisons": [{k: v for k, v in comparison.items() if k != "cites"}]}, "missing"),
+            "extra field": ({"comparisons": [comparison | {"why": "x"}]}, "unknown"),
+            "same reference twice": ({"comparisons": [comparison, comparison | {"result": "lose"}]}, "twice"),
+        }
+        for name, (changes, message) in refused.items():
+            event = self.critique(**changes)
+            event = {key: value for key, value in event.items() if value is not None}
+            with self.subTest(name), self.assertRaisesRegex(records.RecordError, message):
+                records.record_verdict(self.owner, event)
+        self.assertFalse((self.owner / records.DIRECTORY / "work" / "v1" / "verdicts").exists())
+
+    def test_his_later_words_on_a_rated_version_keep_his_score(self):
+        self.register()
+        records.record_verdict(self.owner, self.event(decision="rate_only", score=9, ref="hub-rating"))
+        records.record_verdict(self.owner, self.event(decision="feedback_only", judge="operator", scale="relative",
+                                                      publish_as_is=False, source="operator-chat", ref="chat-clarification",
+                                                      at="2026-12-04T11:21:31-05:00", note="I would not publish it."))
+        entry, = records.scan(self.root)["entries"]
+        self.assertEqual([v.get("score") for v in entry["verdicts"]], [9, None])
+        self.assertEqual(records.scores(entry)["operator"]["score"], 9)
+        work, = records.anchors(self.owner)["works"]
+        rated, = work["operator"]
+        self.assertEqual((rated["score"], rated["scale"], rated["publish_as_is"]), (9, "relative", False))
+        self.assertEqual(rated["verdicts"][-1]["note"], "I would not publish it.")
+
+    def test_a_critic_source_used_for_two_versions_is_reported(self):
+        self.register()
+        self.register(version="v2")
+        records.record_verdict(self.owner, self.critique())
+        records.record_verdict(self.owner, self.critique(version="v2", ref="runs/critic/v1/scorecard.json"))
+        result = records.scan(self.root)
+        self.assertEqual({issue["code"] for issue in result["issues"]}, {"duplicate_verdict_source"})
+        self.assertFalse(any(entry["verdicts_valid"] for entry in result["entries"]))
+
+    def topic_with_runs(self):
+        """A topic whose work was revised across run owners and registered after the fact, out of order."""
+        topic = self.root / "topic"
+        runs = {name: topic / "runs" / name for name in ("first", "callouts", "graphics", "revised", "next")}
+        for owner in runs.values():
+            owner.mkdir(parents=True)
+        recorded = {}
+        for name, at in (("first", "2026-11-30T07:00:00Z"), ("graphics", "2026-11-30T15:14:00Z"),
+                         ("revised", "2026-11-30T15:16:00Z"), ("callouts", "2026-11-30T16:07:00Z"),
+                         ("next", "2026-12-05T09:00:00Z")):
+            (runs[name] / "cut.png").write_bytes(PNG + name.encode())
+            day = "2026-12-05" if name == "next" else "2026-11-27"
+            recorded[name] = records.register(runs[name], self.manifest | {"version": name, "path": "cut.png", "at": day,
+                                                                           "recorded_at": at, "title": f"Work · {name}"})
+
+        def verdict(name, **changes):
+            path = runs[name] / records.DIRECTORY / "work" / name / "manifest.json"
+            event = {"deliverable_id": "work", "version": name, "sha256": recorded[name]["sha256"],
+                     "manifest_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "decision": "rate_only",
+                     "source": "hub", "ref": f"{name}-answer"} | changes
+            return records.record_verdict(runs[name], event)
+        return topic, runs, verdict
+
+    def test_anchors_order_back_registered_versions_and_keep_only_what_beat_the_last_kept(self):
+        topic, runs, verdict = self.topic_with_runs()
+        verdict("first", score=7, at="2026-11-27T20:49:00Z", note="Much better. A 7.")
+        verdict("callouts", decision="feedback_only", at="2026-11-27T23:33:00Z", note="Still a 7. Maybe a 6.")
+        verdict("graphics", score=8.5, at="2026-11-28T03:43:00Z", note="An 8.5. The ending says pick one.")
+        verdict("revised", score=9, at="2026-11-30T15:33:00Z")
+        anchors = records.anchors(topic)
+        work, = anchors["works"]
+        self.assertEqual([row["version"] for row in work["operator"]], ["first", "callouts", "graphics", "revised"])
+        self.assertEqual(work["best_kept"], {
+            "version": "revised", "at": "2026-11-27", "decided_by": "operator", "beat": "graphics",
+            "path": "runs/revised/cut.png",
+            "sha256": hashlib.sha256((runs["revised"] / "cut.png").read_bytes()).hexdigest(),
+            "status": work["operator"][-1]["status"],
+        })
+        # The newest version is the candidate; nobody has scored it.
+        self.assertEqual((work["candidate"]["version"], work["candidate"]["kept"], work["candidate"]["path"]),
+                         ("next", None, "runs/next/cut.png"))
+        self.assertEqual([p["version"] for p in work["open_problems"]], ["first", "callouts", "graphics"])
+
+        # A critic scores the candidate; it decides nothing until it also scores the version to beat.
+        critic = {"judge": "critic:film-v1", "source": "critic-file", "at": "2026-12-05T10:00:00Z"}
+        verdict("next", score=9.5, ref="critic/next.json", **critic)
+        self.assertIsNone(records.anchors(topic, "work")["works"][0]["candidate"]["kept"])
+        verdict("revised", score=8, ref="critic/revised.json", **critic)
+        work, = records.anchors(topic, "work")["works"]
+        self.assertEqual(work["best_kept"], {
+            "version": "next", "at": "2026-12-05", "decided_by": "critics", "beat": "revised",
+            "path": "runs/next/cut.png",
+            "sha256": hashlib.sha256((runs["next"] / "cut.png").read_bytes()).hexdigest(),
+            "status": work["candidate"]["status"],
+        })
+        self.assertTrue(work["candidate"]["kept"])
+        # His scores outrank the critic's: when he scores both, his order decides.
+        verdict("next", score=8.5, ref="next-answer", at="2026-12-06T10:00:00Z")
+        work, = records.anchors(topic, "work")["works"]
+        self.assertEqual((work["best_kept"]["version"], work["candidate"]["kept"]), ("revised", False))
+
+    def test_anchors_close_a_problem_when_the_owner_applies_or_declines_it(self):
+        topic, runs, verdict = self.topic_with_runs()
+        verdict("first", decision="revise", at="2026-11-27T20:49:00Z")
+        verdict("graphics", score=8.5, at="2026-11-28T03:43:00Z", note="The ending says pick one.")
+        verdict("revised", decision="approve", at="2026-11-30T15:33:00Z", note="Good.")
+
+        def dispose(name, action, **changes):
+            records.record_disposition(runs[name], {"deliverable_id": "work", "version": name, "verdict_ref": f"{name}-answer",
+                                                    "action": action, "owner": "video", "note": "Handled.",
+                                                    "at": "2026-12-01T10:00:00Z"} | changes)
+        dispose("first", "revising", due="2026-12-03")
+        work, = records.anchors(topic)["works"]
+        self.assertEqual(work["open_problems"], [{"version": "first", "ref": "first-answer", "state": "revising", "due": "2026-12-03"},
+                                                 {"version": "graphics", "ref": "graphics-answer", "state": "open"}])
+        dispose("first", "applied", at="2026-12-02T10:00:00Z")
+        dispose("graphics", "declined")
+        work, = records.anchors(topic)["works"]
+        self.assertEqual(work["open_problems"], [])
+        self.assertNotIn("problem", work["operator"][-1]["verdicts"][0])  # an approval is not a problem
+        with self.assertRaisesRegex(records.RecordError, "no recorded version of 'other'"):
+            records.anchors(topic, "other")
+
+    def test_applied_disposition_links_to_a_verified_replacement_in_another_run(self):
+        topic, runs, verdict = self.topic_with_runs()
+        verdict("first", decision="revise", at="2026-11-27T20:49:00Z")
+        disposition = {"deliverable_id": "work", "version": "first", "verdict_ref": "first-answer",
+                       "action": "applied", "owner": "video", "note": "Revised the ending.",
+                       "at": "2026-12-05T10:00:00Z", "applied_version": "next"}
+        with self.assertRaisesRegex(records.RecordError, "one verified artifact"):
+            records.record_disposition(runs["first"], disposition | {"applied_version": "missing"})
+        with self.assertRaisesRegex(records.RecordError, "cannot predate"):
+            records.record_disposition(runs["first"], disposition | {"at": "2026-12-05T08:00:00Z"})
+        self.assertEqual(records.record_disposition(runs["first"], disposition),
+                         records.record_disposition(runs["first"], disposition))
+        work, = records.anchors(topic)["works"]
+        result = work["operator"][0]["verdicts"][0]
+        self.assertEqual(result["problem"], {"state": "applied", "applied_version": "next"})
+        self.assertEqual(result["applied_artifact"]["path"], "runs/next/cut.png")
+
+    def test_anchors_cli_prints_text_and_json(self):
+        topic, runs, verdict = self.topic_with_runs()
+        verdict("graphics", score=8.5, at="2026-11-28T03:43:00Z", note="An 8.5.\nThe ending says pick one.",
+                scale="relative", publish_as_is=False)
+        tool = Path(records.__file__)
+        text = subprocess.run([sys.executable, "-I", str(tool), "anchors", "--topic", str(topic)],
+                              check=True, capture_output=True, text=True).stdout
+        self.assertIn("operator on graphics (2026-11-27): 8.5/10, relative scale, not publishable as is", text)
+        self.assertIn("      The ending says pick one.", text)
+        self.assertIn("best kept: graphics (2026-11-27; decided by operator, the first scored version)", text)
+        self.assertIn("candidate: next (2026-12-05) runs/next/cut.png · undecided · unscored", text)
+        data = json.loads(subprocess.run([sys.executable, "-I", str(tool), "anchors", "--topic", str(topic), "--work", "work",
+                                          "--json"], check=True, capture_output=True, text=True).stdout)
+        rated = data["works"][0]["operator"][0]
+        self.assertEqual(rated["score"], 8.5)
+        self.assertEqual(rated["path"], "runs/graphics/cut.png")
+        self.assertEqual(rated["sha256"], hashlib.sha256((runs["graphics"] / "cut.png").read_bytes()).hexdigest())
+        self.assertIn(f"artifact: {rated['path']} · {rated['status']} · SHA-256 {rated['sha256']}", text)
 
     def test_empty_version_directory_is_an_audit_issue(self):
         directory = self.owner / records.DIRECTORY / "work" / "v1"

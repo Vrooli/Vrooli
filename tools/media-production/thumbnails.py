@@ -2,12 +2,14 @@
 """Export comparable thumbnail concepts from versioned image or video recipes."""
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
 import re
 import subprocess
+import time
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, features
 
@@ -119,6 +121,10 @@ def encode(image, limit):
     raise ValueError(f"JPEG exceeds {limit} bytes")
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def export(manifest, output, font):
     variants = json.loads(manifest.read_text())["variants"]
     ids = [variant["id"] for variant in variants]
@@ -132,6 +138,7 @@ def export(manifest, output, font):
     output.mkdir(parents=True, exist_ok=True)
     receipts = []
     for variant in variants:
+        started_at, clock = utc_now(), time.monotonic()
         width, height, limit = PROFILES[variant["profile"]]
         image = compose(variant, (width, height), manifest.parent, font)
         data = encode(image, limit)
@@ -139,7 +146,10 @@ def export(manifest, output, font):
         (output / name).write_bytes(data)
         receipts.append(dict(file=name, profile=variant["profile"], hypothesis=variant["hypothesis"],
                              width=width, height=height, bytes=len(data),
-                             sha256=hashlib.sha256(data).hexdigest(), plates=variant["plates"]))
+                             sha256=hashlib.sha256(data).hexdigest(), plates=variant["plates"],
+                             render=dict(tool="media-production/thumbnails.py", started_at=started_at,
+                                         finished_at=utc_now(), wall_s=round(time.monotonic() - clock, 3),
+                                         outputs=[name])))
     (output / "exports.json").write_text(json.dumps(receipts, indent=2) + "\n")
 
 

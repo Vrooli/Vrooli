@@ -241,11 +241,17 @@ func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
 		writeProxyError(w, http.StatusRequestEntityTooLarge, errors.New("scenario request exceeds byte limit"))
 		return
 	}
+	timeoutSeconds := int64(30)
+	if scenarioName == deviceControlScenario && serviceName == desktopSessionService && methodName == "GetReadiness" {
+		// A Wayland portal may wait 30 seconds for the local user's grant.
+		// Leave time for the result to cross Bridge and the upstream proxy.
+		timeoutSeconds = 38
+	}
 	request := internal.Request{
 		Actor: "owner", NodeID: nodeID, Scenario: scenarioName, Service: serviceName, Method: methodName,
 		HTTPPath:   strings.Trim(vars["procedure"], "/"),
 		HTTPMethod: r.Header.Get("X-Vrooli-HTTP-Method"),
-		Body:       body, TimeoutSeconds: 30, MaxResponseBytes: internal.MaxResponseBytes,
+		Body:       body, TimeoutSeconds: timeoutSeconds, MaxResponseBytes: internal.MaxResponseBytes,
 	}
 	response, err := h.deps.Service.Call(r.Context(), request)
 	if err != nil {

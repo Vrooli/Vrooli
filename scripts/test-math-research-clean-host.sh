@@ -43,6 +43,10 @@ resource="$sandbox/user/.vrooli/bin/resource-mathlib"
 clean_run "$resource" profile inspect --json | tee "$evidence_dir/profile.json"
 jq -e '.ready == true and (.lean_path | length > 0)' "$evidence_dir/profile.json" >/dev/null
 
+clean_run env PATH="$(dirname "$resource"):$sandbox/bin:$go_root/bin:/usr/local/bin:/usr/bin:/bin" \
+  python3 scenarios/math-research/prover-workspace/test_premises.py -v \
+  2>&1 | tee "$evidence_dir/premise-tests.log"
+
 cd scenarios/math-research/api
 clean_run env MATH_RESEARCH_TEST_RESOURCE="$resource" \
   go test -count=1 -json ./internal/verify -run '^(TestOfflineVerifier|TestResearchExamples)$' \

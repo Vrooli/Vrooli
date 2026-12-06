@@ -36,6 +36,32 @@ arrival. The optional `tail` sets the post-speech hold in seconds.
 Edit `phrases` at natural pauses. The renderer uses each phrase's measured
 audio extent for its subtitle cue.
 
+## Target text profiles
+
+An optional profile set applies target-specific, editable typography and scene
+placement. A profile can set the normalized heading `box`, local `font`,
+short-edge-relative `size`, `color`, and `motion` (`spring` or `none`), plus
+spring `entrance` duration and offset. `safe_rect` places the scene panel,
+`caption_center` positions burned captions, and `chrome` can hide metadata or
+the progress line when those controls have no qualified placement. These
+values are measured against the local profile mask; they do not imply measured
+platform safe zones.
+
+```bash
+python3 -s render.py EPISODE.json VOICE_DIR NEW_OUTPUT \
+  --format portrait --storyboard \
+  --text-profiles PROFILE_SET.json --profile tiktok-organic
+python3 -s text_profiles.py PROFILE_SET.json EPISODE.json
+```
+
+The selected profile must match the requested aspect. Storyboards use the
+existing 720×1280/1280×720 renderer raster. `preview_targets.py` can then
+produce a 1080×1920/1920×1080 review image with a clearly labeled fixture mask.
+`text_profiles.py` currently measures heading boxes against the profile safe
+rectangle and listed UI zones; it does not certify every animated glyph,
+caption or scene element. The platform profiles in the AV10 run document their
+source dates and limits.
+
 Episode data and retained voice takes are enough to reconstruct the pilot.
 The follow-up teaser uses the same renderer, voice, caption and verification
 paths with a different scene component and episode file.

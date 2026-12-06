@@ -32,6 +32,14 @@ def sample(keys, time):
     return keys[-1][1]
 
 
+def spring_progress(value):
+    """A damped, zero-velocity spring that settles near 1 with a small overshoot."""
+    value = clamp(value)
+    if value == 0 or value == 1:
+        return value
+    return 1 - math.exp(-5 * value) * (math.cos(6 * value) + (5 / 6) * math.sin(6 * value))
+
+
 def rolling_pose(lap, radius_ratio=1):
     """Clockwise screen coordinates. A mark starts upright at zero."""
     orbit = math.pi + TAU * lap
@@ -50,6 +58,7 @@ def font(size, family="sans"):
 class Layout:
     width: int
     height: int
+    panel_override: tuple | None = None
 
     @property
     def portrait(self):
@@ -57,6 +66,8 @@ class Layout:
 
     @property
     def panel(self):
+        if self.panel_override is not None:
+            return self.panel_override
         return (54, 301, 666, 981) if self.portrait else (514, 117, 1223, 620)
 
     @property
@@ -153,6 +164,44 @@ def radius_scene(draw, layout, scene, time):
     draw.text((x,y), "r  +  r  =  2r", font=font(28, "mono"), fill=PAPER, anchor="mm")
 
 
+def rule_board_scene(draw, layout, scene, time):
+    """Editable two-rule board graphic for short explanatory beats."""
+    progress = sample(scene["motion"], time)
+    x0, y0, x1, y1 = layout.panel
+    center_x = (x0 + x1) / 2
+    gap = 28 if layout.portrait else 38
+    tile = min((x1 - x0 - 3 * gap) / 2, (y1 - y0) * .34)
+    top = y0 + (y1 - y0) * .22
+    centers = [(center_x - tile/2 - gap/2, top + tile/2),
+               (center_x + tile/2 + gap/2, top + tile/2)]
+    labels = (scene.get("white_label", "WHITE"), scene.get("black_label", "BLACK"))
+    directions = (scene.get("white_rule", "TURN RIGHT"), scene.get("black_rule", "TURN LEFT"))
+    fills = ("#f8f1df", "#111923")
+    ink = ("#101d2a", "#f8f1df")
+    for index, ((cx, cy), label, direction) in enumerate(zip(centers, labels, directions)):
+        half = tile/2
+        draw.rounded_rectangle((cx-half, cy-half, cx+half, cy+half),
+                               radius=max(8, int(tile*.045)), fill=fills[index], outline=GOLD if index == 0 else TEAL, width=4)
+        draw.text((cx, cy-tile*.15), label, fill=ink[index], font=font(max(15,int(tile*.12)), "mono"), anchor="mm")
+        draw.text((cx, cy+tile*.37), direction, fill=GOLD if index == 0 else TEAL,
+                  font=font(max(13,int(tile*.075)), "bold"), anchor="mm")
+        shaft_y = cy + tile*.09
+        arrow_color = GOLD if index == 0 else TEAL
+        advance = progress if index == 0 else (progress - .45) / .55
+        amount = (spring_progress(advance) if scene.get("motion_curve") == "spring"
+                  else clamp(advance))
+        if amount > .015:
+            reach = tile * .32 * amount
+            head = tile * .10 * amount
+            thick = max(5, int(tile*.035))
+            direction_sign = 1 if index == 0 else -1
+            tip = cx + direction_sign * reach
+            base = tip - direction_sign * head
+            draw.line((cx, shaft_y, tip, shaft_y), fill=arrow_color, width=thick)
+            draw.line((base, shaft_y-tile*.12*amount, tip, shaft_y, base, shaft_y+tile*.12*amount),
+                      fill=arrow_color, width=thick, joint="curve")
+
+
 def lengths_scene(draw, layout, scene, time):
     reveal = sample(scene["motion"], time)
     x0,y0,x1,y1 = layout.panel
@@ -194,7 +243,7 @@ def queue_scene(draw, layout, scene, time):
               font=font(20,"mono"), fill=PAPER, anchor="mm")
 
 
-SCENES = {"orbit": orbit_scene, "radius": radius_scene, "lengths": lengths_scene,
+SCENES = {"orbit": orbit_scene, "radius": radius_scene, "rule-board": rule_board_scene, "lengths": lengths_scene,
           "queue": queue_scene}
 
 
@@ -243,25 +292,56 @@ def backdrop(layout):
     return image
 
 
-def frame(project, layout, scene, time, total_progress, caption=""):
-    image = backdrop(layout).copy()
+def frame(project, layout, scene, time, total_progress, caption="", target_profile=None):
+    profile_active = target_profile is not None
+    chrome = (target_profile or {}).get("chrome", {})
+    scene_layout = layout
+    safe = (target_profile or {}).get("safe_rect")
+    if safe:
+        if isinstance(safe, dict):
+            safe = [safe["left"], safe["top"], safe["right"], safe["bottom"]]
+        scene_layout = Layout(layout.width, layout.height,
+                              tuple(round(v * span) for v, span in zip(safe, (layout.width, layout.height,
+                                                                            layout.width, layout.height))))
+    image = backdrop(scene_layout).copy()
     draw = ImageDraw.Draw(image)
     left = 54
     top = 60 if layout.portrait else 54
-    draw.rectangle((left,top,left+25,top+5), fill=TEAL)
-    draw.text((left+39,top+2), project["series"], font=font(19,"mono"), fill=TEAL, anchor="lm")
-    draw.text((layout.width-55,top+2),project["id"],font=font(18,"mono"),fill=MUTED,anchor="rm")
-    heading_size = 58 if layout.portrait else 53
-    heading_width = layout.width-108 if layout.portrait else 440
-    heading = font(heading_size, "serif")
+    if not profile_active or chrome.get("metadata", True):
+        draw.rectangle((left,top,left+25,top+5), fill=TEAL)
+        draw.text((left+39,top+2), project["series"], font=font(19,"mono"), fill=TEAL, anchor="lm")
+        draw.text((layout.width-55,top+2),project["id"],font=font(18,"mono"),fill=MUTED,anchor="rm")
+    # Target profiles only tune the editable heading overlay.  Normalized
+    # coordinates make the same recipe portable between the existing preview
+    # sizes; profile validation and collision reporting live in text_profiles.
+    text_config = (target_profile or {}).get("text", {}).get("heading", {})
+    default_box = [.075, .084 if layout.portrait else .25,
+                   .915 if layout.portrait else .42, .24 if layout.portrait else .40]
+    box = text_config.get("box", default_box)
+    heading_size = max(12, round(text_config.get(
+        "size", .080 if layout.portrait else .074) * min(layout.width, layout.height)))
+    heading_width = max(40, round((box[2] - box[0]) * layout.width))
+    heading_x = round(box[0] * layout.width)
+    heading_y = round(box[1] * layout.height)
+    heading_face = text_config.get("font", "serif")
+    heading = font(heading_size, heading_face)
     lines = wrap(scene["heading"], heading, heading_width)
+    entrance = text_config.get("entrance", {})
+    motion_curve = text_config.get("motion", entrance.get("curve", "none"))
+    if motion_curve == "spring":
+        duration = max(.05, float(entrance.get("duration", .24)))
+        amount = spring_progress(clamp(time / duration))
+        heading_y += round((1 - amount) * float(entrance.get("offset_px", 18)))
+    heading_color = text_config.get("color", PAPER)
     for index, line in enumerate(lines):
-        y = (108 if layout.portrait else 185) + index*(heading_size+4)
-        draw.text((left,y),line,font=heading,fill=PAPER,anchor="lt")
-    SCENES[scene["kind"]](draw, layout, scene, time)
+        draw.text((heading_x, heading_y + index*(heading_size+4)), line,
+                  font=heading, fill=heading_color, anchor="lt")
+    SCENES[scene["kind"]](draw, scene_layout, scene, time)
     if caption:
         face, lines = caption_lines(caption, layout)
-        x,y = layout.caption_center
+        center = (target_profile or {}).get("caption_center")
+        x,y = (tuple(round(v*span) for v,span in zip(center,(layout.width,layout.height)))
+               if center else layout.caption_center)
         line_height = 41 if layout.portrait else 35
         extent = max(face.getlength(line) for line in lines)/2 + 23
         height = (line_height*len(lines))/2+8
@@ -270,7 +350,8 @@ def frame(project, layout, scene, time, total_progress, caption=""):
         for index,line in enumerate(lines):
             draw.text((x,y + (index-(len(lines)-1)/2)*line_height), line,
                       font=face,fill=PAPER,anchor="mm")
-    y = layout.height - (91 if layout.portrait else 20)
-    draw.line((left,y,layout.width-left,y),fill=LINE,width=2)
-    draw.line((left,y,left+(layout.width-2*left)*total_progress,y),fill=TEAL,width=2)
+    if not profile_active or chrome.get("progress", True):
+        y = layout.height - (91 if layout.portrait else 20)
+        draw.line((left,y,layout.width-left,y),fill=LINE,width=2)
+        draw.line((left,y,left+(layout.width-2*left)*total_progress,y),fill=TEAL,width=2)
     return image

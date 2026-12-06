@@ -3,10 +3,12 @@
 
 import argparse
 from bisect import bisect_right
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
 import subprocess
+import time
 
 import numpy as np
 
@@ -152,7 +154,7 @@ def write_captions(out, cues):
         (out / f"captions.{extension}").write_text(prefix + "\n\n".join(blocks) + "\n")
 
 
-def render(project, timing, layout, mix, path, captions=True):
+def render(project, timing, layout, mix, path, captions=True, target_profile=None):
     cues = timing["captions"]
     scene_starts = [scene["start_frame"] for scene in timing["scenes"]]
     cue_starts = [cue["start_s"] for cue in cues]
@@ -177,7 +179,7 @@ def render(project, timing, layout, mix, path, captions=True):
                 cue = cues[cue_index] if cue_index >= 0 else None
                 text = cue["text"] if captions and cue and current < cue["end_s"] else ""
                 image = frame(project, layout, project["scenes"][scene_index], local,
-                              index/max(1, frames-1), text)
+                              index/max(1, frames-1), text, target_profile)
                 process.stdin.write(image.tobytes())
         except BaseException:
             process.terminate()
@@ -189,6 +191,18 @@ def render(project, timing, layout, mix, path, captions=True):
     print(f"Rendered {path} ({frames/FPS:.3f}s)", flush=True)
 
 
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def stamp_render(output, timing, tool, started_at, clock, outputs):
+    """Rewrite timing.json with the render's wall time, so the research model can read making time."""
+    timing["render"] = {"tool": tool, "started_at": started_at, "finished_at": utc_now(),
+                        "wall_s": round(time.monotonic() - clock, 3), "output_seconds": timing["duration_s"],
+                        "outputs": outputs}
+    (output / "timing.json").write_text(json.dumps(timing, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("episode", type=Path)
@@ -197,22 +211,47 @@ def main():
     parser.add_argument("--format", choices=(*FORMATS, "both"), default="both")
     parser.add_argument("--clean", action="store_true", help="Render picture without burned captions")
     parser.add_argument("--storyboard", action="store_true", help="Make stills without rendering audio/video")
+    parser.add_argument("--storyboard-time", type=float, default=.78,
+                        help="Normalized scene time used for storyboard stills (default: 0.78)")
+    parser.add_argument("--text-profiles", type=Path,
+                        help="Apply a reusable target profile's editable title controls")
+    parser.add_argument("--profile", help="Profile id in --text-profiles")
     args = parser.parse_args()
+    if not 0 <= args.storyboard_time <= 1:
+        parser.error("--storyboard-time must be between 0 and 1")
     project = episode_from(args.episode)
+    target_profile = None
+    if bool(args.text_profiles) != bool(args.profile):
+        parser.error("--text-profiles and --profile must be supplied together")
+    if args.text_profiles:
+        from text_profiles import validate_profiles
+        profile_set = validate_profiles(args.text_profiles)
+        target_profile = next((p for p in profile_set["profiles"] if p["id"] == args.profile), None)
+        if target_profile is None:
+            parser.error(f"unknown profile: {args.profile}")
+        portrait = target_profile["output"]["height"] > target_profile["output"]["width"]
+        if args.format != "both" and (args.format == "portrait") != portrait:
+            parser.error("selected profile aspect does not match --format")
+        if args.format == "both":
+            parser.error("a target profile has one aspect; select --format portrait or landscape")
     args.output.mkdir(parents=True, exist_ok=False)
     formats = FORMATS if args.format == "both" else {args.format: FORMATS[args.format]}
     if args.storyboard:
         for name, layout in formats.items():
             for scene in project["scenes"]:
-                frame(project, layout, scene, .78, .5).save(
+                frame(project, layout, scene, args.storyboard_time, .5,
+                      target_profile=target_profile).save(
                     args.output / f"{name}-{scene['id']}.png")
         return
+    started_at, clock = utc_now(), time.monotonic()
     timing = track_audio(project, args.voice_dir, args.output)
     (args.output / "timing.json").write_text(json.dumps(timing, indent=2) + "\n")
     write_captions(args.output, timing["captions"])
     for name, layout in formats.items():
         render(project, timing, layout, args.output / "mix.wav",
-               args.output / f"{name}.mp4", not args.clean)
+               args.output / f"{name}.mp4", not args.clean, target_profile)
+    stamp_render(args.output, timing, "motion-desk/render.py", started_at, clock,
+                 [f"{name}.mp4" for name in formats])
 
 
 if __name__ == "__main__":

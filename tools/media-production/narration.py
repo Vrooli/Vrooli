@@ -73,19 +73,30 @@ def expand_numerals(heard, script):
             yield token
 
 
-def align(text, segments, duration, caption_phrases=None):
-    script = text.split()
+def heard_words(segments):
+    """Whisper word tokens joined into spoken words, with their start and end times.
+
+    `text` is the word as written, with its punctuation, for display only.
+    """
     heard = []
     for segment in segments:
         for token in segment.get("words", []):
             if not normalize(token["word"]):
+                if heard:
+                    heard[-1]["text"] += token["word"].strip()
                 continue
             if heard and not token["word"][0].isspace():
                 heard[-1]["word"] += token["word"]
+                heard[-1]["text"] += token["word"]
                 heard[-1]["end"] = token["end"]
             else:
-                heard.append(dict(token))
-    heard = list(expand_numerals(heard, script))
+                heard.append(dict(token, text=token["word"].strip()))
+    return heard
+
+
+def align(text, segments, duration, caption_phrases=None):
+    script = text.split()
+    heard = list(expand_numerals(heard_words(segments), script))
     matcher = SequenceMatcher(a=list(map(normalize, script)),
                               b=[normalize(word["word"]) for word in heard],
                               autojunk=False)

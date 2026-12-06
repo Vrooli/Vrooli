@@ -61,7 +61,7 @@
     "dev": "vrooli lifecycle protect -- vite",
     "lint": "eslint . && pnpm lint:usage-contracts",
     "lint:fix": "eslint . --fix",
-    "lint:usage-contracts": "node ../../../scenarios/react-component-library/ui/scripts/check-usage-contracts.mjs --roots scenarios/{{SCENARIO_ID}}/ui/src",
+    "lint:usage-contracts": "node --test scripts/usage-contract-fixture.test.mjs && node ../../../scenarios/react-component-library/ui/scripts/check-usage-contracts.mjs --roots scenarios/{{SCENARIO_ID}}/ui/src",
     "preview": "vite preview",
     "selector:check": "node scripts/generate-selector-manifest.mjs --check",
     "selector:manifest": "node scripts/generate-selector-manifest.mjs",

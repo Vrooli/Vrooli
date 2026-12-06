@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Assemble a full-bleed vertical cut from source ranges, narration, and a sound bed."""
+"""Assemble a full-bleed target-profile cut from source ranges, narration, and sound."""
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -70,16 +71,111 @@ def timecode(seconds, ass=True):
     return f"{hours:02}:{minutes:02}:{whole:02},{fraction:03}"
 
 
-def compile_captions(voice, out, length, callouts=(), graphics=()):
-    ass = [STYLES, *compile_graphics(graphics, length, timecode)]
+def _ass_color(value):
+    value = value.removeprefix("#")
+    if len(value) != 6 or any(char not in "0123456789abcdefABCDEF" for char in value):
+        raise ValueError(f"Invalid profile color: {value!r}")
+    red, green, blue = value[0:2], value[2:4], value[4:6]
+    return f"&H00{blue}{green}{red}&"
+
+
+def _fit_ass_text(text, font_name, font_size, max_width, max_lines):
+    """Keep profile text inside its recorded box; wrap at words and shrink minimally."""
+    from PIL import ImageFont
+
+    font_path = run("fc-match", "-f", "%{file}", font_name, capture_output=True, text=True).stdout
+    if not font_path:
+        raise ValueError(f"No local font file for target profile font {font_name!r}")
+    for size in range(int(font_size), 35, -1):
+        font = ImageFont.truetype(font_path, size=size)
+        lines, current = [], ""
+        for word in text.split():
+            candidate = f"{current} {word}".strip()
+            if font.getlength(candidate) <= max_width:
+                current = candidate
+                continue
+            if not current:
+                break
+            lines.append(current)
+            current = word
+        else:
+            if current:
+                lines.append(current)
+            if len(lines) <= max_lines:
+                return size, r"\N".join(lines)
+    raise ValueError(f"Target profile text cannot fit its accessible box: {text!r}")
+
+
+def load_target_profile(plan, root):
+    """Resolve output dimensions and editable typography from a target profile."""
+    profile_set_path = plan.get("profile_set")
+    profile_id = plan.get("profile")
+    if not profile_set_path and not profile_id:
+        return None
+    if not profile_set_path or not profile_id:
+        raise ValueError("A target profile requires both profile_set and profile")
+    profiles = json.loads((root / profile_set_path).read_text())
+    profile = next((item for item in profiles["profiles"] if item["id"] == profile_id), None)
+    if profile is None:
+        raise ValueError(f"Target profile is absent from its profile set: {profile_id}")
+    output = profile.get("output", {})
+    width, height = output.get("width"), output.get("height")
+    if (type(width) is not int or type(height) is not int or width < 2 or height < 2
+            or width % 2 or height % 2):
+        raise ValueError(f"Target profile needs positive even output dimensions: {profile_id}")
+    aspect = output.get("aspect")
+    actual_aspect = f"{width // math.gcd(width, height)}:{height // math.gcd(width, height)}"
+    if aspect != actual_aspect:
+        raise ValueError(f"Target profile aspect {aspect!r} differs from {width}x{height}")
+    global WIDTH, HEIGHT, STYLES
+    WIDTH, HEIGHT = width, height
+    STYLES = STYLES.replace("PlayResX: 1080", f"PlayResX: {WIDTH}")
+    STYLES = STYLES.replace("PlayResY: 1920", f"PlayResY: {HEIGHT}")
+    heading = profile["text"]["heading"]
+    box = heading["box"]
+    caption = profile["text"].get("caption", {})
+    caption_size = caption.get("size", 55)
+    if isinstance(caption_size, bool) or not isinstance(caption_size, (int, float)) or caption_size <= 0:
+        raise ValueError(f"Invalid profile caption size for {profile_id}")
+    if caption_size <= 1:
+        caption_size = round(caption_size * min(WIDTH, HEIGHT))
+    return {
+        "id": profile_id,
+        "status": profile.get("mask_status", profile.get("status", "unverified")),
+        "heading": {
+            "x": round((box[0] + box[2]) * .5 * WIDTH),
+            "y": round((box[1] + box[3]) * .5 * HEIGHT),
+            "font": "DejaVu Serif" if heading.get("font") == "serif" else "DejaVu Sans",
+            "size": max(1, round(heading["size"] * min(WIDTH, HEIGHT))),
+            "width": max(1, round((box[2] - box[0]) * WIDTH) - 32),
+            "color": heading.get("color", "#f8f1df"),
+            "motion": heading.get("motion", "none"),
+            "entrance": heading.get("entrance", {}).get("duration", 0),
+        },
+        "caption": {
+            "x": round(profile["caption_center"][0] * WIDTH),
+            "y": round(profile["caption_center"][1] * HEIGHT),
+            "font": "DejaVu Serif" if caption.get("font") == "serif" else "DejaVu Sans",
+            "size": round(caption_size),
+            "width": max(1, round((profile["safe_rect"]["right"] - profile["safe_rect"]["left"]) * WIDTH) - 32),
+            "color": caption.get("color", "#fff9ee"),
+        },
+    }
+
+
+def compile_captions(voice, out, length, callouts=(), graphics=(), profile=None):
+    ass = [STYLES, *compile_graphics(graphics, length, timecode, WIDTH, HEIGHT)]
     srt = []
     last_end = 0
     for beat, placement in voice:
         start = placement["at"]
         style = placement.get("style", "dialogue")
         # Placement is measured from the top of frame, in output pixels.
-        y = placement.get("caption_y", 1430)
-        if not 290 <= y <= 1500 or style not in STYLE_NAMES:
+        position = profile["caption"] if profile and placement.get("profile_slot") == "caption" else None
+        y = placement.get("caption_y", position["y"] if position else 1430)
+        x = placement.get("caption_x", position["x"] if position else 510)
+        y_min, y_max = (0, HEIGHT) if position else (290, 1500)
+        if not y_min <= y <= y_max or style not in STYLE_NAMES:
             raise ValueError(f"Invalid caption placement for {beat['id']}")
         if start < last_end - .001 or start + beat["duration"] > length + .001:
             raise ValueError(f"Narration overlaps or exceeds cut at {beat['id']}")
@@ -89,23 +185,33 @@ def compile_captions(voice, out, length, callouts=(), graphics=()):
             text = cue["text"]
             if any(mark in text for mark in "{}\\\n"):
                 raise ValueError(f"Unsupported character in subtitle {text!r}")
-            ass.append(
-                f"Dialogue: 2,{timecode(before)},{timecode(after)},{style},,0,0,0,,"
-                rf"{{\pos(510,{y})}}{text}"
-            )
+            sidecar_text = text
+            ass_text = text
+            tags = rf"\pos({x},{y})"
+            if position:
+                size, ass_text = _fit_ass_text(text, position["font"], position["size"], position["width"], 2)
+                tags += rf"\fn{position['font']}\fs{size}\c{_ass_color(position['color'])}"
+            ass.append(f"Dialogue: 2,{timecode(before)},{timecode(after)},{style},,0,0,0,,{{{tags}}}{ass_text}")
             srt.append(f"{len(srt)+1}\n{timecode(before, False)} --> "
-                       f"{timecode(after, False)}\n{text}\n")
+                       f"{timecode(after, False)}\n{sidecar_text}\n")
     for cue in callouts:
         start, end, text = cue["start"], cue["end"], cue["text"]
-        y = cue.get("y", 350)
-        if not 0 <= start < end <= length or not 290 <= y <= 1500:
+        slot = profile["heading"] if profile and cue.get("profile_slot") == "heading" else None
+        x = cue.get("x", slot["x"] if slot else 510)
+        y = cue.get("y", slot["y"] if slot else 350)
+        if not 0 <= start < end <= length or not 0 <= y <= HEIGHT:
             raise ValueError(f"Callout outside the cut or safe region: {cue}")
         if not text or len(text) > 28 or any(mark in text for mark in "{}\\\n"):
             raise ValueError(f"Invalid callout text: {text!r}")
-        ass.append(
-            f"Dialogue: 1,{timecode(start)},{timecode(end)},callout,,0,0,0,,"
-            rf"{{\pos(510,{y})}}{text}"
-        )
+        tags = rf"\pos({x},{y})"
+        if slot:
+            size, text = _fit_ass_text(text, slot["font"], slot["size"], slot["width"], 2)
+            tags += rf"\fn{slot['font']}\fs{size}\c{_ass_color(slot['color'])}"
+            motion = slot.get("motion")
+            entrance_ms = min(900, max(1, round(float(slot.get("entrance", 0)) * 1000)))
+            if motion == "spring" and entrance_ms:
+                tags += rf"\fscx92\fscy92\t(0,{entrance_ms},\fscx108\fscy108)\t({entrance_ms},{entrance_ms+120},\fscx100\fscy100)"
+        ass.append(f"Dialogue: 1,{timecode(start)},{timecode(end)},callout,,0,0,0,,{{{tags}}}{text}")
     (out / "captions.ass").write_text("\n".join(ass) + "\n")
     (out / "captions.srt").write_text("\n".join(srt) + "\n")
 
@@ -195,13 +301,14 @@ def scene_caption_placements(beats, narration):
         start = beat["at"]
         if not math.isclose(placement.get("at", start), start, rel_tol=0, abs_tol=.000001):
             raise ValueError(f"Caption placement differs from scene audio timing at {beat['id']}")
-        style = {key: placement[key] for key in ("style", "caption_y") if key in placement}
+        style = {key: placement[key] for key in ("style", "caption_y", "caption_x", "profile_slot") if key in placement}
         yield beat, beat | style
 
 
 def edit(manifest, output, encoder):
     plan = json.loads(manifest.read_text())
     root = manifest.parent.resolve()
+    profile = load_target_profile(plan, root)
     length = sum(map(shot_frames, plan["shots"])) / FPS
     if length < plan.get("minimum_duration", 1):
         raise ValueError("The cut is shorter than its required runtime")
@@ -209,6 +316,15 @@ def edit(manifest, output, encoder):
         master, beats = load_master(root / plan["scene_audio"], length)
         voice = list(scene_caption_placements(beats, plan.get("narration", ())))
         audio_args = (["-i", str(master)], "1:a:0")
+    elif "source_audio" in plan:
+        source_audio = plan["source_audio"]
+        audio_path = (root / source_audio["path"]).resolve(strict=True)
+        with audio_path.open("rb") as audio_file:
+            digest = hashlib.file_digest(audio_file, "sha256").hexdigest()
+        if digest != source_audio.get("sha256"):
+            raise ValueError(f"Source audio hash differs from editable project: {audio_path}")
+        audio_args = (["-i", str(audio_path)], "1:a:0")
+        voice = list(scene_caption_placements(plan.get("caption_beats", ()), plan.get("narration", ())))
     else:
         voice_dir = root / plan["voice_dir"]
         bed = root / plan["sound_bed"]
@@ -220,7 +336,7 @@ def edit(manifest, output, encoder):
     output.parent.mkdir(parents=True, exist_ok=True)
     with disk_job(output.parent, "vertical-edit", 2 * 1024**3):
         compile_captions(voice, output.parent, length, plan.get("callouts", ()),
-                         plan.get("graphics", ()))
+                         plan.get("graphics", ()), profile)
         with tempfile.TemporaryDirectory(prefix="vertical-edit-", dir=output.parent) as temp:
             base = assemble_picture(plan["shots"], root, Path(temp), encoder)
             export_picture(base, audio_args, output, length, encoder)
