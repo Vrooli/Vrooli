@@ -88,12 +88,18 @@
       "workload_capable"
     ],
     "rankedPreferences": [
+      "recognition_quality",
       "dictation_performance",
       "low_footprint",
       "native_streaming",
       "accelerated"
     ],
     "dictationPerformanceOrder": [
+      "nemotron-streaming",
+      "sherpa-streaming"
+    ],
+    "recognitionQualityOrder": [
+      "whisper-local",
       "nemotron-streaming",
       "sherpa-streaming"
     ],

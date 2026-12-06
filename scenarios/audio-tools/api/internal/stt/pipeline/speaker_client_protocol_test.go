@@ -121,6 +121,28 @@ func TestSpeakerClientEnrollMultipartProtocol(t *testing.T) {
 	}
 }
 
+func TestSpeakerClientEnrollTypesInsufficientVoicedAudio(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/profiles" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = io.WriteString(w, `{"error":"insufficient voiced audio","voiced_seconds":1.2,"min_voiced_seconds":3.0}`)
+	}))
+	defer server.Close()
+	client := &SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
+
+	_, err := client.Enroll(t.Context(), []byte("wav bytes"), "alice", "Alice", "", "quiet", "take.wav")
+	var insufficient *InsufficientVoicedAudioError
+	if !errors.As(err, &insufficient) {
+		t.Fatalf("Enroll() error = %v, want InsufficientVoicedAudioError", err)
+	}
+	if insufficient.VoicedSeconds != 1.2 || insufficient.MinimumSeconds != 3.0 {
+		t.Fatalf("Enroll() typed error = %+v, want 1.2/3.0 seconds", insufficient)
+	}
+}
+
 func mimeParse(value string) (string, map[string]string, error) {
 	return mime.ParseMediaType(value)
 }

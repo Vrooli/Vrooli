@@ -30,6 +30,49 @@ func TestResolvePrefersAvailableNativeStreamingEngine(t *testing.T) {
 	}
 }
 
+func TestResolvePrefersDeclaredRecognitionQualityBeforeNativeStreaming(t *testing.T) {
+	registry := New(Manifest{
+		Engines: []Engine{
+			{ID: "whisper-local", Kind: KindLocalResource},
+			{ID: "sherpa-streaming", Kind: KindLocalResource, Provides: Provides{NativeStreaming: true}},
+		},
+		SelectionPolicy: SelectionPolicy{
+			RankedPreferences:       []string{"recognition_quality", "native_streaming"},
+			RecognitionQualityOrder: []string{"whisper-local", "sherpa-streaming"},
+		},
+	})
+
+	serviceable := EngineFacts{PlatformSupported: true, Installed: true, Running: true, Healthy: true, WorkloadCapable: true}
+	resolution, err := registry.ResolveFacts(map[string]EngineFacts{
+		"whisper-local":    serviceable,
+		"sherpa-streaming": serviceable,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "whisper-local", resolution.Selected)
+	require.Contains(t, resolution.Candidates[0].Reason, "recognition_quality")
+}
+
+func TestResolveFallsBackWhenHighestQualityEngineIsUnavailable(t *testing.T) {
+	registry := New(Manifest{
+		Engines: []Engine{
+			{ID: "whisper-local", Kind: KindLocalResource},
+			{ID: "sherpa-streaming", Kind: KindLocalResource, Provides: Provides{NativeStreaming: true}},
+		},
+		SelectionPolicy: SelectionPolicy{
+			RankedPreferences:       []string{"recognition_quality", "native_streaming"},
+			RecognitionQualityOrder: []string{"whisper-local", "sherpa-streaming"},
+		},
+	})
+
+	serviceable := EngineFacts{PlatformSupported: true, Installed: true, Running: true, Healthy: true, WorkloadCapable: true}
+	resolution, err := registry.ResolveFacts(map[string]EngineFacts{
+		"whisper-local":    {},
+		"sherpa-streaming": serviceable,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "sherpa-streaming", resolution.Selected)
+}
+
 func TestResolveRejectsUnavailableAndReturnsTypedNoEngine(t *testing.T) {
 	r := New(Manifest{Engines: []Engine{{ID: "only"}}})
 	resolution, err := r.Resolve(func(string) bool { return false })
@@ -573,6 +616,20 @@ func TestValidateRejectsUnknownSelectionSignal(t *testing.T) {
 	require.ErrorContains(t, New(m).Validate(), "unknown signal")
 }
 
+func TestValidateRecognitionQualityOrderRequiresPreferenceAndLocalEngines(t *testing.T) {
+	base := Manifest{
+		Engines:          []Engine{{ID: "engine", Kind: KindLocalResource, Resource: "resource", Strategies: []string{"vad_segment"}}},
+		SpeakerIsolation: SpeakerIsolation{Active: "off", Methods: map[string]SpeakerMethod{"off": {}}},
+	}
+	base.SelectionPolicy.RecognitionQualityOrder = []string{"engine"}
+	require.ErrorContains(t, New(base).Validate(), "recognition_quality requires")
+
+	base.SelectionPolicy.RankedPreferences = []string{"recognition_quality"}
+	base.Engines[0].Kind = KindBYOKAPI
+	base.Engines[0].Resource = ""
+	require.ErrorContains(t, New(base).Validate(), "must name a local resource engine")
+}
+
 func TestValidateRejectsUndeclaredActiveSpeakerMethod(t *testing.T) {
 	m := Manifest{
 		Engines: []Engine{{
@@ -627,9 +684,9 @@ func TestResolveFactsPrefersLowFootprintStreamingOverAccelerated(t *testing.T) {
 	require.Contains(t, resolution.Candidates[0].Reason, "native_streaming=true")
 }
 
-// The shipped selection policy must make the operator's low-footprint
-// preference decisive when more than one native streamer is healthy.
-func TestShippedPolicyPrefersSherpaOverKyutai(t *testing.T) {
+// The shipped selection policy ranks the strongest diagnostic transcription
+// engine first, while preserving deterministic fallback order.
+func TestShippedPolicyPrefersWhisperForRecognitionQuality(t *testing.T) {
 	registry := Default()
 	serviceable := EngineFacts{PlatformSupported: true, Installed: true, Running: true, Healthy: true, WorkloadCapable: true}
 	resolution, err := registry.ResolveFacts(map[string]EngineFacts{
@@ -638,7 +695,7 @@ func TestShippedPolicyPrefersSherpaOverKyutai(t *testing.T) {
 		"sherpa-streaming": serviceable,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "sherpa-streaming", resolution.Selected)
+	require.Equal(t, "whisper-local", resolution.Selected)
 }
 
 func TestShippedDictationOrderReturnsEligibleFallbacks(t *testing.T) {
@@ -655,16 +712,16 @@ func TestShippedDictationOrderReturnsEligibleFallbacks(t *testing.T) {
 	facts["nemotron-streaming"] = nemotron
 	resolution, err := registry.ResolveFacts(facts)
 	require.NoError(t, err)
-	require.Equal(t, "nemotron-streaming", resolution.Selected)
-	require.Equal(t, []string{"nemotron-streaming", "sherpa-streaming", "kyutai", "whisper-local"}, resolution.RankedEngineIDs)
+	require.Equal(t, "whisper-local", resolution.Selected)
+	require.Equal(t, []string{"whisper-local", "nemotron-streaming", "sherpa-streaming", "kyutai"}, resolution.RankedEngineIDs)
 
 	// Capacity or runtime liveness failures exclude the preferred engine
 	// without changing the order of the remaining eligible candidates.
 	facts["nemotron-streaming"] = EngineFacts{PlatformSupported: true, ServiceabilityObserved: true, WorkloadCapable: true}
 	resolution, err = registry.ResolveFacts(facts)
 	require.NoError(t, err)
-	require.Equal(t, "sherpa-streaming", resolution.Selected)
-	require.Equal(t, []string{"sherpa-streaming", "kyutai", "whisper-local"}, resolution.RankedEngineIDs)
+	require.Equal(t, "whisper-local", resolution.Selected)
+	require.Equal(t, []string{"whisper-local", "sherpa-streaming", "kyutai"}, resolution.RankedEngineIDs)
 }
 
 func TestLiveResolverUsesObservedPlacementForAutoAdmissionAndCachedPicker(t *testing.T) {

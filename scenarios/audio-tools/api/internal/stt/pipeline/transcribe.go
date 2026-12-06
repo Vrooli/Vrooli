@@ -20,6 +20,7 @@ import (
 	"audio-tools/internal/envx"
 	"audio-tools/internal/logx"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
+	"golang.org/x/text/language"
 )
 
 // PackageLogger is the package-level logx.Logger used by stateless
@@ -107,6 +108,7 @@ type TranscriptionResult struct {
 	NoSpeechProb           float64
 	AvgLogProb             float64
 	Words                  []TimedWord
+	WordTimingsPartial     bool
 }
 
 // TimedWord is a single word with its audio-relative start/end seconds and
@@ -202,8 +204,8 @@ func transcribeBytes(
 	}
 
 	targetURL := whisperURL
-	if language != "" {
-		targetURL += "&language=" + language
+	if code := whisperLanguageCode(language); code != "" {
+		targetURL += "&language=" + url.QueryEscape(code)
 	}
 	if initialPrompt != "" {
 		targetURL += "&initial_prompt=" + url.QueryEscape(initialPrompt)
@@ -355,11 +357,29 @@ func transcribeBytes(
 		out.HasConfidence = true
 		out.NoSpeechProb = sumNoSpeech / float64(n)
 		out.AvgLogProb = sumLogprob / float64(n)
-		if missingWordGeometry {
-			out.Words = nil
-		}
+		out.WordTimingsPartial = missingWordGeometry
 	}
 	return out, nil
+}
+
+// whisperLanguageCode translates the product's BCP 47 locale hints (for
+// example, en-US) into the ISO 639-1 language codes accepted by Whisper. An
+// empty or unparseable hint leaves language detection to the model.
+func whisperLanguageCode(hint string) string {
+	hint = strings.TrimSpace(hint)
+	if hint == "" || strings.EqualFold(hint, "und") {
+		return ""
+	}
+	tag, err := language.Parse(hint)
+	if err != nil {
+		return ""
+	}
+	base, _ := tag.Base()
+	code := base.String()
+	if code == "und" {
+		return ""
+	}
+	return code
 }
 
 // whisperHallucinations contains phrases Whisper commonly produces when
@@ -388,12 +408,75 @@ var whisperHallucinations = map[string]struct{}{
 	"(blank_audio)":          {},
 }
 
+const (
+	dominantRepeatMinTokens      = 24
+	dominantRepeatMinPhraseWords = 3
+	dominantRepeatMaxPhraseWords = 6
+	dominantRepeatMinCount       = 8
+	dominantRepeatShareNumerator = 4
+	dominantRepeatShareDenom     = 5
+)
+
 func IsWhisperHallucination(text string) bool {
 	normalized := strings.ToLower(strings.TrimSpace(text))
 	normalized = strings.Trim(normalized, "[]()")
 	normalized = strings.TrimRight(normalized, ".,;:!?")
-	_, found := whisperHallucinations[normalized]
-	return found
+	if _, found := whisperHallucinations[normalized]; found {
+		return true
+	}
+	return isDominantRepeatedPhrase(normalized)
+}
+
+// isDominantRepeatedPhrase catches severe decoder loops such as Whisper
+// emitting the same three-word phrase dozens of times for a four-second clip.
+// The deliberately high floor leaves ordinary stutters and repeated words
+// untouched; only a 3–6 word phrase with three distinct words, repeated at
+// least eight times and covering at least 80% of a 24+ token transcript is
+// treated as a hallucination.
+func isDominantRepeatedPhrase(text string) bool {
+	words := strings.Fields(text)
+	if len(words) < dominantRepeatMinTokens {
+		return false
+	}
+	minimumCoveredWords := (len(words)*dominantRepeatShareNumerator + dominantRepeatShareDenom - 1) / dominantRepeatShareDenom
+	maxPhraseLen := min(dominantRepeatMaxPhraseWords, len(words))
+	for i := range words {
+		words[i] = NormalizeToken(words[i])
+	}
+	for phraseLen := dominantRepeatMinPhraseWords; phraseLen <= maxPhraseLen; phraseLen++ {
+		type occurrenceCount struct {
+			count    int
+			nextWord int
+		}
+		counts := make(map[string]occurrenceCount)
+		for i := 0; i+phraseLen <= len(words); i++ {
+			phraseWords := words[i : i+phraseLen]
+			phrase := strings.Join(phraseWords, " ")
+			if phrase == "" || distinctTokenCount(phraseWords) < 3 {
+				continue
+			}
+			seen := counts[phrase]
+			if i >= seen.nextWord {
+				seen.count++
+				seen.nextWord = i + phraseLen
+				counts[phrase] = seen
+			}
+		}
+		for _, occurrences := range counts {
+			if occurrences.count >= dominantRepeatMinCount && occurrences.count*phraseLen >= minimumCoveredWords {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func distinctTokenCount(words []string) int {
+	seen := make(map[string]struct{}, len(words))
+	for _, word := range words {
+		seen[word] = struct{}{}
+	}
+	return len(seen)
 }
 
 // LastNWords returns the last n whitespace-delimited words of s.

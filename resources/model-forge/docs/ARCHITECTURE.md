@@ -240,8 +240,8 @@ worker, and `jobs run --worker` must claim the active assignment before it
 touches the plan. The transport form adds an authenticated HTTP coordinator
 (`workers serve`), capability scheduling (`workers schedule`), and a remote agent
 (`workers join`) that heartbeats, claims, executes, and releases. Scheduling
-matches required labels, GPU floor, platform, and an optional pinned worker, then
-prefers the least-loaded match. Expired workers, expired assignments, wrong
+matches required labels, GPU floor, platform, runtime-bundle digest, and an
+optional pinned worker, then prefers the least-loaded match. Expired workers, expired assignments, wrong
 workers, and released assignments are refused.
 
 `workers join --remote` goes one step further: it fetches the plan, materializes
@@ -254,11 +254,20 @@ store, and posts a result manifest. `workers collect` verifies and copies the ar
 coordinator root and marks the result collected. The source and local plan digests differ only because paths
 changed; `work/remote/<job>/materialization.json` records both.
 
+`workers join --runtime-bundle` closes the training-runtime gap for a worker
+with its own root. The coordinator publishes a `model-variant-runtime-bundle/v1`
+(`python` version, packages, engines, optional `.tar.gz` archive, environment)
+whose SHA-256 covers every field. The worker fetches the archive by digest,
+re-verifies it, extracts only a relocatable tree (absolute or escaping links are
+rejected), probes the interpreter version, writes a receipt with the resolved
+environment, and advertises `runtime:<digest>`. A plan's optional
+`worker_runtime_sha256` is used as the scheduler requirement by default, so a
+training job cannot land on a host that has not materialized its runtime.
+
 This is not a distributed consensus system. The transport removes the shared
-coordination directory, the shared artifact directory, and (for pinned tools)
-the shared toolchain path. A training worker still needs the Python/engine
-runtime; partitioned coordinator behavior and multi-job concurrency per GPU
-worker remain owner work.
+coordination directory, the shared artifact directory, the shared toolchain path,
+and (for a training job) the preinstalled Python/engine requirement. Partitioned
+coordinator behavior and multi-job concurrency per GPU worker remain owner work.
 
 Serving plans can also carry **companions** — owner files that must change with
 the policy. The Ollama acceleration claim step is the first companion: plan,

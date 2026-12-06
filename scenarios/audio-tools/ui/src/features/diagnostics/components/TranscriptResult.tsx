@@ -30,7 +30,7 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   partial?: boolean;
 }) {
   const { t } = useTranslation();
-  const { text, wordTimestamps, durationSeconds, diarizationTurns, speakerAttributionUnavailable, speakerAttributionPartial, speakerAttributionAvailable, speakerExtraction } = result;
+  const { text, wordTimestamps, durationSeconds, diarizationTurns, speakerAttributionUnavailable, speakerAttributionPartial, speakerAttributionAvailable, wordTimingPartial, speakerExtraction } = result;
   const labeledText = useMemo(() => {
     if (!speakerAttributionAvailable || !wordTimestamps?.length) return text;
     const expected = text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
@@ -51,7 +51,7 @@ export function TranscriptResult({ result, baseName, partial = false }: {
     return output;
   }, [speakerAttributionAvailable, text, wordTimestamps]);
   const speakerStatus = speakerExtraction && t(speakerExtractionCopy[speakerExtraction]);
-  const captions = useMemo(() => speakerExtraction === "rejected" ? null :
+  const captions = useMemo(() => speakerExtraction === "rejected" || wordTimingPartial ? null :
     transcriptWebVtt(text, wordTimestamps ?? [], durationSeconds ?? 0, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial),
   [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial, speakerExtraction]);
   if (!result.text || result.speakerExtraction === "rejected") {
@@ -110,7 +110,7 @@ export function TranscriptResult({ result, baseName, partial = false }: {
           </Button>
         )}
       </div>
-      {!captions && <p className="mt-2 text-xs text-app-muted-foreground">{t(strings.diagnostics.captionTimingUnavailable)}</p>}
+      {!captions && <p className="mt-2 text-xs text-app-muted-foreground">{t(wordTimingPartial ? strings.diagnostics.captionTimingPartial : strings.diagnostics.captionTimingUnavailable)}</p>}
     </div>
   );
 }

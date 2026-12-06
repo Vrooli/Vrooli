@@ -170,7 +170,12 @@ func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingj
 		out.ProviderId, out.ModelId, out.ProviderTier = part.GetProviderId(), part.GetModelId(), part.GetProviderTier()
 	}
 	if out.GetPolicyDetails()["recording_word_timing"] != "unavailable" {
-		times, ok := recordingWindowTimes(part, float64(window.StartSample)/rate, float64(window.EndSample-window.StartSample)/rate)
+		start, duration := float64(window.StartSample)/rate, float64(window.EndSample-window.StartSample)/rate
+		partial := part.GetPolicyDetails()["word_timing"] == "partial"
+		times, ok := recordingWindowTimes(part, start, duration)
+		if partial {
+			times, ok = recordingWindowPartialTimes(part, start, duration)
+		}
 		if ok {
 			if len(out.WordTimestamps) != 0 {
 				// Keep the window boundary with the timed text. The caption
@@ -183,6 +188,9 @@ func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingj
 				}
 			}
 			out.WordTimestamps = append(out.WordTimestamps, times...)
+			if partial {
+				setRecordingPolicyDetail(out, "recording_word_timing", "partial")
+			}
 		} else {
 			// The source position is independent of the provider's word timing.
 			// Retain its transcript and suppress captions for the incomplete clock.
@@ -209,6 +217,23 @@ func mergeRecordingWindow(out, part *sttv1.TranscribeResponse, window recordingj
 	out.DurationSeconds = float64(window.EndSample) / rate
 	out.LatencyMs += part.GetLatencyMs()
 	return nil
+}
+
+func recordingWindowPartialTimes(part *sttv1.TranscribeResponse, start, duration float64) ([]*sttv1.WordTimestamp, bool) {
+	words := make([]*sttv1.WordTimestamp, 0, len(part.GetWordTimestamps()))
+	previousStart := 0.0
+	for _, word := range part.GetWordTimestamps() {
+		if word == nil || math.IsNaN(word.StartSeconds) || math.IsNaN(word.EndSeconds) ||
+			word.StartSeconds < previousStart || word.EndSeconds < word.StartSeconds || word.EndSeconds > duration+0.02 {
+			return nil, false
+		}
+		previousStart = word.StartSeconds
+		word = proto.CloneOf(word)
+		word.StartSeconds = start + min(word.StartSeconds, duration)
+		word.EndSeconds = start + min(word.EndSeconds, duration)
+		words = append(words, word)
+	}
+	return words, true
 }
 
 func setRecordingPolicyDetail(out *sttv1.TranscribeResponse, key, value string) {

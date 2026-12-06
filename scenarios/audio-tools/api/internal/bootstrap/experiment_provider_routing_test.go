@@ -6,8 +6,26 @@ import (
 	"slices"
 	"testing"
 
+	intcorpus "audio-tools/internal/corpus"
 	"audio-tools/internal/providercatalog"
+	"github.com/stretchr/testify/require"
+	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
 )
+
+func TestQualityEvidenceClipIDsMatchesRecipeSelection(t *testing.T) {
+	clips := []intcorpus.Clip{
+		{ID: "selected-vctk", Tags: []string{"vctk-heldout"}},
+		{ID: "other-dataset", Tags: []string{"other"}},
+	}
+	recipe := &experimentv1.ExperimentRecipe{
+		ClipIds:  []string{"other-dataset", "selected-vctk"},
+		LongForm: &experimentv1.LongFormRecipe{TagContains: "vctk"},
+	}
+	require.Equal(t, []string{"selected-vctk"}, qualityEvidenceClipIDs(clips, recipe))
+	require.Equal(t, []string{"selected-vctk"}, qualityEvidenceClipIDs(clips, &experimentv1.ExperimentRecipe{
+		LongForm: &experimentv1.LongFormRecipe{TagContains: "vctk"},
+	}))
+}
 
 func TestExperimentProviderFactoryCoversDeclaredLocalSTTEngines(t *testing.T) {
 	factory := evalProviderFactory(Env{}, nil)

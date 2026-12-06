@@ -87,6 +87,12 @@ func estimateCellWorkSeconds(cell *experimentv1.EvaluationCell, durationSeconds 
 	if qualitySeconds < 1 {
 		qualitySeconds = 1
 	}
+	// Native passthrough quality is itself paced at 1x. It cannot use the
+	// unpaced batch-quality assumption above, so reserve one full audio pass
+	// before adding the requested real-time repeats.
+	if strings.EqualFold(strings.TrimSpace(cell.GetStrategy()), "passthrough") {
+		qualitySeconds = int64(durationSeconds)
+	}
 	return saturatedMul(saturatedAdd(saturatedMul(int64(durationSeconds), int64(repeats)), qualitySeconds), conditions)
 }
 

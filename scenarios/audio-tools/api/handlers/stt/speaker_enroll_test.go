@@ -150,6 +150,29 @@ func TestEnrollSpeakerProfile_PersistsAndSurfacesMetadata(t *testing.T) {
 	require.InDelta(t, 2.5, status.Msg.GetStatus().GetProfiles()[0].GetTotalVoicedSeconds(), 1e-9)
 }
 
+func TestEnrollSpeakerProfileSurfacesInsufficientVoicedAudioAsInputError(t *testing.T) {
+	spStore := newSpeakerStoreT(t)
+	resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":"insufficient voiced audio","voiced_seconds":1.2,"min_voiced_seconds":3.0}`))
+	}))
+	defer resource.Close()
+	speakerClient := &sttpipeline.SpeakerClient{BaseURL: resource.URL, Doer: resource.Client()}
+	client := newSTTClient(t, Deps{Speaker: spStore, SpeakerResource: speakerClient})
+
+	_, err := client.EnrollSpeakerProfile(context.Background(), connect.NewRequest(&sttv1.EnrollSpeakerProfileRequest{
+		Audio: []byte("quiet clip"),
+	}))
+	require.Error(t, err)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Contains(t, err.Error(), "1.2s detected")
+	require.Contains(t, err.Error(), "3.0s required")
+	profiles, listErr := spStore.List(context.Background())
+	require.NoError(t, listErr)
+	require.Empty(t, profiles, "rejected audio must not create a local profile")
+}
+
 // TestEnrollSpeakerProfile_UnknownFormatEnrollsRaw proves the degraded path:
 // when the engine is wired but the format is unknown, enrollment still succeeds
 // by sending the raw bytes (the resource decodes by sniffing) rather than

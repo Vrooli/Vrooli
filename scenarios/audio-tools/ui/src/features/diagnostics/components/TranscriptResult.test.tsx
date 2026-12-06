@@ -8,6 +8,24 @@ import { renderWithProviders } from "../../../test-utils";
 import { TranscriptResult } from "./TranscriptResult";
 
 describe("TranscriptResult", () => {
+  it("keeps the full transcript and withholds captions for partial timings", () => {
+    renderWithProviders(<TranscriptResult baseName="meeting" result={{
+      text: "I have more",
+      trace: { providerTier: "local", providerId: "whisper", modelId: "small", latencyMs: 15 },
+      durationSeconds: 40,
+      wordTimingPartial: true,
+      wordTimestamps: [
+        create(WordTimestampSchema, { word: " have", startSeconds: 34, endSeconds: 34.2 }),
+        create(WordTimestampSchema, { word: " more", startSeconds: 34.2, endSeconds: 34.5 }),
+      ],
+    }} />);
+
+    expect(screen.getByText("I have more")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: strings.diagnostics.downloadCaptions })).not.toBeInTheDocument();
+    expect(screen.getByText(strings.diagnostics.captionTimingPartial)).toBeInTheDocument();
+  });
+
   it("shows when speaker attribution is partial while keeping unknown words clear", () => {
     renderWithProviders(<TranscriptResult baseName="meeting" result={{
       text: "Hello there.",

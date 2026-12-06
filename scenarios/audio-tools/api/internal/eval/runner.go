@@ -172,6 +172,21 @@ func RunReportForCells(ctx context.Context, deps RunnerDeps, clips []Clip, cells
 	return report, nil
 }
 
+// ValidateProviderCells checks that every explicit cell resolves to a provider
+// and uses a strategy that provider supports. Admission and dry-run callers use
+// this before persisting work; RunReportForCells repeats the check at execution
+// time so persisted recipes remain safe if provider configuration changes.
+func ValidateProviderCells(deps RunnerDeps, cells []*experimentv1.EvaluationCell) error {
+	if len(cells) == 0 {
+		return nil
+	}
+	_, err := (reportRunner{deps: deps}).buildCellSpecs(cells, nil)
+	if err != nil {
+		return fmt.Errorf("validate provider cells: %w", err)
+	}
+	return nil
+}
+
 func (h reportRunner) prepareDiarization(ctx context.Context, clips []Clip) []Clip {
 	for i := range clips {
 		clip := &clips[i]
@@ -470,6 +485,13 @@ func (h reportRunner) buildCellSpecs(cells []*experimentv1.EvaluationCell, thres
 		if !ok {
 			return nil, fmt.Errorf("cells[%d] has unsupported strategy %q", i, cell.GetStrategy())
 		}
+		traits := provider.Traits()
+		if batch && !traits.Batch {
+			return nil, fmt.Errorf("cells[%d] engine %q does not support batch transcription", i, engineID)
+		}
+		if !traits.Supports(kind) {
+			return nil, fmt.Errorf("cells[%d] engine %q does not support strategy %q", i, engineID, kind)
+		}
 		label := cell.GetLabel()
 		if label == "" {
 			label = engineID + ":" + cell.GetStrategy()
@@ -572,18 +594,21 @@ func batchSession(meter *MeteredProvider, format string) Session {
 		format = "pcm_s16le"
 	}
 	return func(ctx context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+		defer close(events)
 		var audio []byte
 		for chunk := range chunks {
 			audio = append(audio, chunk.Audio...)
 		}
 		result, err := meter.Transcribe(ctx, sttchain.Request{Audio: audio, Format: format})
-		transcript := ""
-		if result != nil {
-			transcript = result.Text
+		if err != nil {
+			return fmt.Errorf("batch transcription failed: %w", err)
 		}
+		if result == nil {
+			return fmt.Errorf("batch transcription returned no result")
+		}
+		transcript := result.Text
 		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: transcript}}
 		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: transcript}}
-		close(events)
-		return err
+		return nil
 	}
 }

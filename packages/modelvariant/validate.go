@@ -350,6 +350,9 @@ func ValidatePlan(p Plan) error {
 	if err := ValidateArtifactPin(p.Base); err != nil {
 		return fmt.Errorf("plan base: %w", err)
 	}
+	if p.WorkerRuntimeSHA256 != "" && !digestPattern.MatchString(p.WorkerRuntimeSHA256) {
+		return fmt.Errorf("%w: worker runtime must be a 64-hex digest", ErrInvalidPlan)
+	}
 	if p.BaseRuntimeIdentity != nil {
 		if p.BaseRuntimeIdentity.Provider == "" || p.BaseRuntimeIdentity.Model == "" || !digestPattern.MatchString(p.BaseRuntimeIdentity.ArtifactSHA) {
 			return fmt.Errorf("%w: base runtime identity is incomplete", ErrInvalidPlan)

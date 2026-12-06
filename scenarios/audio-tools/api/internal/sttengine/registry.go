@@ -113,8 +113,14 @@ type Manifest struct {
 }
 
 type SelectionPolicy struct {
-	HardFilters               []string `json:"hardFilters"`
-	RankedPreferences         []string `json:"rankedPreferences"`
+	HardFilters       []string `json:"hardFilters"`
+	RankedPreferences []string `json:"rankedPreferences"`
+	// RecognitionQualityOrder is the data-backed transcript-quality ranking
+	// across local batch and streaming engines. Unranked engines come after all
+	// declared candidates at this preference.
+	RecognitionQualityOrder []string `json:"recognitionQualityOrder,omitempty"`
+	// DictationPerformanceOrder is the latency/performance ranking among local
+	// native streaming engines only.
 	DictationPerformanceOrder []string `json:"dictationPerformanceOrder,omitempty"`
 	TiebreakRank              []string `json:"tiebreakRank"`
 	ProbeTTLSeconds           int      `json:"probeTtlSeconds"`
@@ -373,6 +379,10 @@ func selectionReason(policy SelectionPolicy, candidates []Candidate, selected in
 			if rank := slices.Index(policy.DictationPerformanceOrder, candidates[selected].Engine.ID); rank >= 0 {
 				return fmt.Sprintf("dictation_performance: highest serviceable engine at declared rank %d", rank+1)
 			}
+		case "recognition_quality":
+			if rank := slices.Index(policy.RecognitionQualityOrder, candidates[selected].Engine.ID); rank >= 0 {
+				return fmt.Sprintf("recognition_quality: highest serviceable engine at declared rank %d", rank+1)
+			}
 		case "native_streaming":
 			if candidates[selected].Engine.Provides.NativeStreaming {
 				return "native_streaming=true ranked above buffered candidates"
@@ -417,6 +427,10 @@ func betterByPolicy(policy SelectionPolicy, left, right Engine, facts map[string
 			if l, r := policy.dictationRank(left.ID), policy.dictationRank(right.ID); l != r {
 				return l < r
 			}
+		case "recognition_quality":
+			if l, r := policy.recognitionQualityRank(left.ID), policy.recognitionQualityRank(right.ID); l != r {
+				return l < r
+			}
 		case "accelerated":
 			if facts[left.ID].Accelerated != facts[right.ID].Accelerated {
 				return facts[left.ID].Accelerated
@@ -438,6 +452,14 @@ func (p SelectionPolicy) dictationRank(id string) int {
 	rank := slices.Index(p.DictationPerformanceOrder, id)
 	if rank < 0 {
 		return len(p.DictationPerformanceOrder)
+	}
+	return rank
+}
+
+func (p SelectionPolicy) recognitionQualityRank(id string) int {
+	rank := slices.Index(p.RecognitionQualityOrder, id)
+	if rank < 0 {
+		return len(p.RecognitionQualityOrder)
 	}
 	return rank
 }
@@ -514,12 +536,34 @@ func (r *Registry) Validate() error {
 	if err := r.validateDictationPerformanceOrder(); err != nil {
 		return err
 	}
+	if err := r.validateRecognitionQualityOrder(); err != nil {
+		return err
+	}
 	si := r.manifest.SpeakerIsolation
 	if si.Active == "" {
 		return fmt.Errorf("speakerIsolation.active must be set")
 	}
 	if _, ok := si.Methods[si.Active]; !ok {
 		return fmt.Errorf("speakerIsolation.active %q is not in methods", si.Active)
+	}
+	return nil
+}
+
+func (r *Registry) validateRecognitionQualityOrder() error {
+	policy := r.manifest.SelectionPolicy
+	if slices.Contains(policy.RankedPreferences, "recognition_quality") != (len(policy.RecognitionQualityOrder) > 0) {
+		return fmt.Errorf("selectionPolicy: recognition_quality requires a nonempty recognitionQualityOrder and vice versa")
+	}
+	seen := make(map[string]struct{}, len(policy.RecognitionQualityOrder))
+	for _, id := range policy.RecognitionQualityOrder {
+		engine, known := r.Engine(id)
+		if !known || engine.Kind != KindLocalResource {
+			return fmt.Errorf("selectionPolicy.recognitionQualityOrder: %q must name a local resource engine", id)
+		}
+		if _, duplicate := seen[id]; duplicate {
+			return fmt.Errorf("selectionPolicy.recognitionQualityOrder: duplicate engine %q", id)
+		}
+		seen[id] = struct{}{}
 	}
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 	"audio-tools/internal/voiceclone"
 	"github.com/vrooli/api-core/schedule"
 	evalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/eval"
+	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
 )
 
 type LabRuntimeDeps struct {
@@ -24,6 +25,7 @@ type LabRuntimeDeps struct {
 	ExperimentManager *intexp.Manager
 	Experiments       *intexp.Service
 	VoiceClone        *voiceclone.Service
+	ValidateCells     func([]*experimentv1.EvaluationCell) error
 }
 
 func ComposeWithLab(d CompositionDeps, lab LabRuntimeDeps) *Server {
@@ -41,7 +43,7 @@ func MetricsOnlyReportToProto(report inteval.EvalReport) *evalv1.EvalReport {
 func labModules(d CompositionDeps, lab LabRuntimeDeps) []modulekit.Module {
 	modules := []modulekit.Module{
 		corpusH.Module(corpusH.Deps{Logger: d.Logger, Clock: schedule.System(), Service: lab.Corpus}),
-		experimentH.Module(experimentH.Deps{Logger: d.Logger, Manager: lab.ExperimentManager, Service: lab.Experiments, EstimateClipSeconds: report.EstimateClipSeconds(lab.Corpus)}),
+		experimentH.Module(experimentH.Deps{Logger: d.Logger, Manager: lab.ExperimentManager, Service: lab.Experiments, EstimateClipSeconds: report.EstimateClipSeconds(lab.Corpus), ValidateCells: lab.ValidateCells}),
 		validationH.Module(validationH.Deps{ScenarioDir: "", StreamLedgers: d.StreamLedgers}),
 		soakH.Module(soakH.Deps{Ledgers: d.StreamLedgers, Experiments: lab.Experiments, TestIsolationActive: d.Env.TestIsolationActive}),
 	}

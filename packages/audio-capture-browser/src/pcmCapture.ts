@@ -222,36 +222,82 @@ export async function createCanonicalPcmCapture(
   });
   if (!processorName) return createScriptProcessorPcmCapture(context, stream, onFrame);
 
-  let capture: PcmCapture;
+  let workletCapture: PcmCapture;
   let stopped = false;
-  let receivedFrame = false;
+  let selectedCapture: "worklet" | "script" | null = null;
+  let scriptCapture: PcmCapture | undefined;
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-  const deliverFrame = (samples: Float32Array, sampleRate: number) => {
-    receivedFrame = true;
-    if (fallbackTimer) clearTimeout(fallbackTimer);
-    onFrame(samples, sampleRate);
+  const clearFallbackTimer = () => {
+    if (!fallbackTimer) return;
+    clearTimeout(fallbackTimer);
+    fallbackTimer = undefined;
   };
 
   try {
-    capture = connectAudioWorkletCapture(context, stream, deliverFrame, processorName);
+    workletCapture = connectAudioWorkletCapture(context, stream, (samples, sampleRate) => {
+      if (stopped || selectedCapture === "script") return;
+      if (selectedCapture === null) {
+        selectedCapture = "worklet";
+        clearFallbackTimer();
+        scriptCapture?.stop();
+        scriptCapture = undefined;
+      }
+      onFrame(samples, sampleRate);
+    }, processorName);
   } catch {
     return createScriptProcessorPcmCapture(context, stream, onFrame);
   }
 
-  // Switch only before the worklet delivers any PCM. Stopping it first fences
-  // queued port messages from the graph that no longer owns capture.
+  const startScriptCapture = () => createScriptProcessorPcmCapture(context, stream, (samples, sampleRate) => {
+    if (stopped || selectedCapture === "worklet") return;
+    if (selectedCapture === null) {
+      selectedCapture = "script";
+      clearFallbackTimer();
+      workletCapture.stop();
+    }
+    onFrame(samples, sampleRate);
+  });
+
+  // ScriptProcessor's first callback contains the samples accumulated since
+  // its graph started. Keep that bounded compatibility path running while the
+  // Worklet proves it can deliver; otherwise a stalled Worklet would lose the
+  // opening audio before fallback starts. The first path to deliver owns the
+  // whole turn, and stopping the other path fences queued duplicate frames.
+  try {
+    scriptCapture = startScriptCapture();
+  } catch {
+    // Some worklet-capable browsers may not support the compatibility node.
+    // Keep the preferred graph alive and let its own first frame select it.
+  }
+
+  // If neither graph has delivered yet, select the already-running fallback
+  // at the existing bound. It can deliver the samples accumulated from graph
+  // startup; no late Worklet callback is allowed to replace it.
   fallbackTimer = setTimeout(() => {
-    if (stopped || receivedFrame) return;
-    capture.stop();
-    capture = createScriptProcessorPcmCapture(context, stream, onFrame);
+    fallbackTimer = undefined;
+    if (stopped || selectedCapture !== null) return;
+    if (scriptCapture) {
+      selectedCapture = "script";
+      workletCapture.stop();
+      return;
+    }
+    // If the initial compatibility graph failed to connect, retry it once at
+    // the fallback boundary while retaining the working Worklet when possible.
+    try {
+      scriptCapture = startScriptCapture();
+    } catch {
+      // The Worklet remains the only viable capture graph.
+    }
   }, WORKLET_FIRST_FRAME_BUDGET_MS);
 
   return {
     stop() {
       if (stopped) return;
       stopped = true;
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      capture.stop();
+      clearFallbackTimer();
+      workletCapture.stop();
+      scriptCapture?.stop();
+      scriptCapture = undefined;
     },
   };
 }

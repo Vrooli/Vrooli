@@ -158,13 +158,15 @@ func TestTranscribeBytesParsesConfidenceAndVADFilter(t *testing.T) {
 
 	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
 	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), engine,
-		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en", "", true)
+		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en-US", "", true)
 	require.NoError(t, err)
 	require.Equal(t, "hello", tr.Text)
 	require.True(t, tr.HasConfidence)
 	require.InDelta(t, 0.3, tr.NoSpeechProb, 1e-9, "mean no_speech_prob")
 	require.InDelta(t, -0.6, tr.AvgLogProb, 1e-9, "mean avg_logprob")
 	require.Contains(t, gotQuery, "vad_filter=true")
+	require.Contains(t, gotQuery, "language=en")
+	require.NotContains(t, gotQuery, "language=en-US")
 	require.Contains(t, gotQuery, "word_timestamps=true",
 		"word_timestamps must always be requested; OverlapAgree depends on it")
 }
@@ -220,6 +222,23 @@ func TestTranscribeBytesParsesWordTimestamps(t *testing.T) {
 	require.Equal(t, "you", tr.Words[4].Word)
 	require.InDelta(t, 1.70, tr.Words[4].End, 1e-9)
 	require.InDelta(t, 0.93, tr.Words[4].Prob, 1e-9)
+}
+
+func TestTranscribeBytesRetainsAvailableWordsWhenGeometryIsMissing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"text":"hello brave world","segments":[{"no_speech_prob":0.1,"avg_logprob":-0.2,"words":[
+			{"word":"hello","start":0.0,"end":0.2,"probability":0.9},
+			{"word":" brave","start":null,"end":0.5,"probability":0.8},
+			{"word":" world","start":0.5,"end":0.8,"probability":0.9}
+		]}]}`))
+	}))
+	defer srv.Close()
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr", srv.Client(), engine,
+		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en", "", false)
+	require.NoError(t, err)
+	require.True(t, tr.WordTimingsPartial)
+	require.Equal(t, []string{"hello", " world"}, []string{tr.Words[0].Word, tr.Words[1].Word})
 }
 
 // TestTranscribeBytesNoSegmentsNoConfidence asserts a response without a

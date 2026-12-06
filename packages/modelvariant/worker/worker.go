@@ -29,12 +29,15 @@ var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
 
 // Worker is one registered execution host.
 type Worker struct {
-	Schema        string    `json:"schema"`
-	ID            string    `json:"id"`
-	Hostname      string    `json:"hostname"`
-	Platform      string    `json:"platform"`
-	Labels        []string  `json:"labels,omitempty"`
-	GPUCount      int       `json:"gpu_count,omitempty"`
+	Schema   string   `json:"schema"`
+	ID       string   `json:"id"`
+	Hostname string   `json:"hostname"`
+	Platform string   `json:"platform"`
+	Labels   []string `json:"labels,omitempty"`
+	GPUCount int      `json:"gpu_count,omitempty"`
+	// Runtime is the digest of the runtime bundle this worker materialized. A
+	// worker with no runtime can still run artifact/tool-only jobs.
+	Runtime       string    `json:"runtime,omitempty"`
 	State         string    `json:"state"`
 	TTLSeconds    int       `json:"ttl_seconds"`
 	RegisteredAt  time.Time `json:"registered_at"`

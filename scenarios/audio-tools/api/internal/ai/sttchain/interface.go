@@ -82,6 +82,11 @@ type Result struct {
 	// audio cursor to a real word boundary so committed text is never
 	// re-emitted on the next transcription.
 	Words []TimedWord
+	// PartialWords preserves individually valid timestamps when the backend
+	// omitted or rejected some word geometry. Streaming strategies must not use
+	// these to advance their committed audio cursor.
+	PartialWords       []TimedWord
+	WordTimingsPartial bool
 }
 
 // TimedWord is a per-word timestamp pair (seconds, relative to the request

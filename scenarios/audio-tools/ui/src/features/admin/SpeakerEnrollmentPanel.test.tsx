@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
 
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
@@ -60,5 +61,23 @@ describe("SpeakerEnrollmentPanel", () => {
     await waitFor(() =>
       expect(screen.getByTestId("speaker-enroll-last-clip")).toHaveTextContent("laptop-normal"),
     );
+  });
+
+  it("explains insufficient detected speech and leaves enrollment retryable", async () => {
+    enrollMock.mockReset();
+    enrollMock.mockRejectedValue(
+      new ConnectError("insufficient voiced audio: 1.2s detected; 3.0s required", Code.FailedPrecondition),
+    );
+    const handle: EnrollRecordHandle = {
+      done: Promise.resolve({ audio: new Uint8Array([1, 2, 3]), format: AudioFormat.WEBM }),
+      stop: vi.fn(),
+    };
+    const recordClip = vi.fn().mockResolvedValue(handle);
+    renderPanel(recordClip);
+
+    fireEvent.click(screen.getByTestId("speaker-enroll-record"));
+
+    expect(await screen.findByTestId("speaker-enroll-error")).toHaveTextContent("speakerAdmin.enrollInsufficientAudio");
+    expect(screen.getByTestId("speaker-enroll-record")).toBeEnabled();
   });
 });

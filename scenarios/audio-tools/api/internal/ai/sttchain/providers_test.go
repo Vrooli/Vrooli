@@ -104,9 +104,8 @@ func TestLocalProvider_WithholdsImpossibleSingleWordTiming(t *testing.T) {
 	infoFake := &whisperinfomocks.FakeClient{Info: whisperinfo.Info{ModelID: "whisper-small"}}
 	provider := sttchain.NewLocalProviderWith(svc, nil, infoFake)
 
-	// A single token cannot occupy nearly 24 seconds. The transcript and
-	// confidence remain useful, but downstream captions and diarization must
-	// not receive this internally inconsistent timestamp sequence.
+	// A single token cannot occupy nearly 24 seconds. Keep the valid trailing
+	// words for diarization while making the incomplete alignment explicit.
 	audio := make([]byte, 120*audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample)
 	audio[0] = 1
 	result, err := provider.Transcribe(context.Background(), sttchain.Request{
@@ -116,6 +115,8 @@ func TestLocalProvider_WithholdsImpossibleSingleWordTiming(t *testing.T) {
 	require.Equal(t, "I have more", result.Text)
 	require.NotNil(t, result.Confidence)
 	require.Empty(t, result.Words)
+	require.True(t, result.WordTimingsPartial)
+	require.Equal(t, []string{" have", " more"}, []string{result.PartialWords[0].Word, result.PartialWords[1].Word})
 }
 
 func TestLocalProvider_NilSvc(t *testing.T) {

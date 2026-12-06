@@ -14,6 +14,11 @@ func TestIsWhisperHallucination(t *testing.T) {
 		"[BLANK_AUDIO]":        true,
 		"good morning":         false,
 		"genuine text here":    false,
+		strings.TrimSpace(strings.Repeat("it's no me, ", 44)):                     true,
+		strings.TrimSpace(strings.Repeat("it's no me, ", 7) + "then we stopped."): false,
+		strings.TrimSpace(strings.Repeat("no, ", 30)):                             false,
+		strings.TrimSpace(strings.Repeat("thank you, ", 20)):                      false,
+		"I heard the phrase three times: it's no me, it's no me, it's no me.":     false,
 	}
 	for in, want := range cases {
 		if got := IsWhisperHallucination(in); got != want {
@@ -95,5 +100,22 @@ func TestResolveWhisperURLDefault(t *testing.T) {
 	}
 	if !strings.HasPrefix(got, "http") {
 		t.Fatalf("expected http(s) URL, got %q", got)
+	}
+}
+
+func TestWhisperLanguageCodeReducesLocaleToISO639Base(t *testing.T) {
+	for _, tc := range []struct{ hint, want string }{
+		{hint: "en-US", want: "en"},
+		{hint: "pt-BR", want: "pt"},
+		{hint: "zh-Hant-TW", want: "zh"},
+		{hint: "", want: ""},
+		{hint: "und", want: ""},
+		{hint: "not a locale", want: ""},
+	} {
+		t.Run(tc.hint, func(t *testing.T) {
+			if got := whisperLanguageCode(tc.hint); got != tc.want {
+				t.Fatalf("whisperLanguageCode(%q) = %q, want %q", tc.hint, got, tc.want)
+			}
+		})
 	}
 }

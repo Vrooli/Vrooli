@@ -91,7 +91,8 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 	}
 	result := BatchResult{
 		Text: transcription.Text, DetectedLanguage: req.Language,
-		DurationSeconds: transcription.DecodedDurationSeconds,
+		DurationSeconds:    transcription.DecodedDurationSeconds,
+		WordTimingsPartial: transcription.WordTimingsPartial,
 	}
 	if identity := transcription.ManagedWhisper; identity != nil {
 		result.ManagedWhisper = identity
@@ -109,32 +110,39 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 	if transcription.HasConfidence {
 		result.Confidence = &Confidence{NoSpeechProb: transcription.NoSpeechProb, AvgLogProb: transcription.AvgLogProb}
 	}
-	if len(transcription.Words) > 0 && whisperWordGeometryValid(transcription) {
-		result.Words = make([]TimedWord, len(transcription.Words))
-		for i, word := range transcription.Words {
-			result.Words[i] = TimedWord{Word: word.Word, Start: word.Start, End: word.End, Prob: word.Prob}
+	if len(transcription.Words) > 0 {
+		words, partial := validWhisperWordGeometry(transcription)
+		result.WordTimingsPartial = partial || transcription.WordTimingsPartial
+		if result.WordTimingsPartial {
+			result.PartialWords = words
+		} else {
+			result.Words = words
 		}
 	}
 	return result, nil
 }
 
-// Captions need a complete timing sequence. Withhold a suspect sequence
-// while retaining the original transcript and confidence.
-func whisperWordGeometryValid(result voice.TranscriptionResult) bool {
+// Keep individually valid timings for diagnostic and diarization use, while
+// withholding malformed entries. Callers must honor the partial flag.
+func validWhisperWordGeometry(result voice.TranscriptionResult) ([]TimedWord, bool) {
 	duration := result.DecodedDurationSeconds
 	if duration <= 0 || math.IsNaN(duration) || math.IsInf(duration, 0) {
-		return false
+		return nil, len(result.Words) > 0
 	}
 	previousStart := 0.0
+	words := make([]TimedWord, 0, len(result.Words))
+	partial := false
 	for _, word := range result.Words {
 		if math.IsNaN(word.Start) || math.IsNaN(word.End) ||
 			word.Start < previousStart || word.End < word.Start || word.End > duration ||
 			word.End-word.Start > maxWhisperWordSpanSeconds {
-			return false
+			partial = true
+			continue
 		}
 		previousStart = word.Start
+		words = append(words, TimedWord{Word: word.Word, Start: word.Start, End: word.End, Prob: word.Prob})
 	}
-	return true
+	return words, partial
 }
 
 var (

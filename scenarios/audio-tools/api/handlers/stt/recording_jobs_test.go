@@ -294,6 +294,25 @@ func TestCheckpointedTranscriptsSurviveMissingTimingsButDoNotOfferBrokenCaptions
 	require.ErrorIs(t, mergeRecordingWindow(output, part, window), errCheckpointTimes)
 }
 
+func TestCheckpointedTranscriptsRetainValidatedPartialTimings(t *testing.T) {
+	const rate = audioformat.CanonicalSampleRate
+	output := &sttv1.TranscribeResponse{ProviderId: "local", ModelId: "small"}
+	part := &sttv1.TranscribeResponse{
+		Text: "I have more", ProviderId: "local", ModelId: "small",
+		PolicyDetails: map[string]string{"word_timing": "partial"},
+		WordTimestamps: []*sttv1.WordTimestamp{
+			{Word: " have", StartSeconds: 4, EndSeconds: 4.2},
+			{Word: " more", StartSeconds: 4.2, EndSeconds: 4.5},
+		},
+	}
+	window := recordingjobs.Window{StartSample: 60 * rate, EndSample: 70 * rate}
+	require.NoError(t, mergeRecordingWindow(output, part, window))
+	require.Equal(t, "I have more", output.GetText())
+	require.Len(t, output.GetWordTimestamps(), 2)
+	require.InDelta(t, 64.0, output.GetWordTimestamps()[0].GetStartSeconds(), 1e-9)
+	require.Equal(t, "partial", output.GetPolicyDetails()["recording_word_timing"])
+}
+
 func TestCheckpointedSpeakerExtractionDescribesAllCommittedWindows(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string

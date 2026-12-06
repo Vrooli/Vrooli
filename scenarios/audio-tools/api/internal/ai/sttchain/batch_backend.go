@@ -22,14 +22,16 @@ type BatchBackend interface {
 // BatchResult contains only signals batch providers can return. Empty words
 // and confidence mean unknown; adapters must not synthesize backend evidence.
 type BatchResult struct {
-	Text              string
-	DetectedLanguage  string
-	Words             []TimedWord
-	Confidence        *Confidence
-	ModelID           string
-	CompositionSHA256 string
-	DurationSeconds   float64
-	ManagedWhisper    *activityedge.WhisperInferenceIdentity
+	Text               string
+	DetectedLanguage   string
+	Words              []TimedWord
+	PartialWords       []TimedWord
+	WordTimingsPartial bool
+	Confidence         *Confidence
+	ModelID            string
+	CompositionSHA256  string
+	DurationSeconds    float64
+	ManagedWhisper     *activityedge.WhisperInferenceIdentity
 }
 
 // BatchProvider adapts a protocol-specific BatchBackend to the common STT
@@ -89,7 +91,7 @@ func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, e
 	if err != nil {
 		return nil, err
 	}
-	return &Result{
+	result := &Result{
 		Text:              got.Text,
 		DetectedLanguage:  firstNonEmpty(got.DetectedLanguage, req.Language),
 		Tier:              TierLocal,
@@ -99,9 +101,15 @@ func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, e
 		DurationSeconds:   got.DurationSeconds,
 		ManagedWhisper:    got.ManagedWhisper,
 		Latency:           p.clock.Now().Sub(started),
-		Words:             append([]TimedWord(nil), got.Words...),
 		Confidence:        got.Confidence,
-	}, nil
+	}
+	if got.WordTimingsPartial {
+		result.PartialWords = append([]TimedWord(nil), got.PartialWords...)
+		result.WordTimingsPartial = true
+	} else {
+		result.Words = append([]TimedWord(nil), got.Words...)
+	}
+	return result, nil
 }
 
 func (p *BatchProvider) TranscribeStreaming(context.Context, StreamStart, <-chan AudioChunk) (<-chan StreamEvent, error) {

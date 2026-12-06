@@ -93,6 +93,13 @@ func (h *connectHandler) EnrollSpeakerProfile(ctx context.Context, req *connect.
 		if errors.As(err, &mismatch) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("speaker_reenrollment_required: %w", mismatch))
 		}
+		var insufficient *sttpipeline.InsufficientVoicedAudioError
+		if errors.As(err, &insufficient) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+				"insufficient voiced audio: %.1fs detected; %.1fs required",
+				insufficient.VoicedSeconds, insufficient.MinimumSeconds,
+			))
+		}
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("native speaker enrollment: %w", err))
 	}
 	if enroll.ProfileID != "" {

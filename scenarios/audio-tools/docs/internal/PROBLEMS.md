@@ -3695,6 +3695,10 @@ A 32-clip metrics-only Sherpa pilot replayed four reviewed utterances across the
 
 Candidate enhancer review found two model cards to evaluate at the existing canonical-PCM ingress seam: [Weya Hush](https://huggingface.co/weya-ai/hush) declares Apache-2.0 and matches the 16 kHz input; [Inworld Voice Isolator](https://huggingface.co/inworld/voice-isolator) declares Apache-2.0 and targets whispered speech and environmental/competing-voice interference, but needs 48 kHz conversion and has a documented lookahead trade-off. Those performance and task claims are publisher-reported, not measured on this host. Hush's production path depends on a native library; verify the exact runtime artifact's license, source/build provenance, supported platforms, and checksums before adoption. Neither candidate is a target-speaker selector, neither restores clipped or absent signal, and suppressing quieter voices could damage multi-speaker transcripts. No adapter or dependency has been added; expose a candidate as an explicit experiment variant and measure transcript quality plus paced latency against the same reviewed audio before product integration.
 
+Hush source/runtime qualification follow-up (2026-12-05): Hugging Face metadata identifies model revision `a55d932cbf6344d284ac985f21e7f6e5bc4d38a5`; the ONNX archive is 8,558,968 bytes with LFS SHA-256 `45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6`. The upstream source commit inspected was `9f6414e91461a8f4bdf9840c0cdcdcb7da986339`; repository `LICENSE` declares Apache-2.0, while its native `weya_nc` crate manifest declares MIT. That crate contains a `Cargo.lock` and vendored DeepFilterNet source, but the resource lifecycle has no Rust/Cargo source-build kind or pinned Rust toolchain contract; Audio Tools' experiment recipe also has no typed Hush candidate field. The model and source can be named immutably, but a Vrooli-owned, reproducible native runtime artifact and a persisted experiment selector cannot be admitted through the current supported seams. Do not add a resource that shells out to raw Cargo, declare the mutable HF branch as a resource artifact, or silently overload another recipe option. Candidate integration remains blocked until a resource owner provides a governed Rust build/release path (including transitive license inventory and platform artifact hashes) and the experiment contract owner adds an explicit candidate field. Any eventual Hush experiment must remain single-foreground-voice diagnostic; retain original audio for diarized/multi-speaker transcription.
+
+HushMic v0.7.0 was checked as a possible Rust/runtime route (tag commit `9511b7fbedf78bd8b44cb1e68aae41bc121c4225`). Its `hushmic-denoiser` crate is MIT OR Apache-2.0, declares Rust 1.88, pins `ort` 2.0.0-rc.12 and has a workspace `Cargo.lock`; the matching Ceva DPDFNet models are Apache-2.0 and v0.7.0 release assets provide SHA-256s, including `dpdfnet8_48khz_hr.onnx` (`7b3afbb260a08fe9af3d16e3bda992971be1e7e951d1dee7c2d235f5c43f5631`). It does not close the Weya Hush runtime gap: the crate accepts only 48 kHz mono and documents 50 ms algorithmic latency, whereas Weya Hush's ONNX archive is a 16 kHz model with a different graph/input contract. The crate's default runtime is dynamically loaded ONNX Runtime (`ORT_DYLIB_PATH`/system soname); it is a library, not an inference service, and no WASM target/runtime path is declared in the v0.7.0 crate tree. The upstream HushMic Linux release is a PipeWire desktop application, not an Audio Tools PCM service. Vrooli can checksum-pin URL artifacts, but it cannot build/serve this Rust crate through an existing resource lifecycle; a resource-owned HTTP adapter, pinned ORT runtime, exact Rust toolchain, and signed platform build would still be needed. Keep HushMic as a separately named 48 kHz denoiser candidate only if that different model family merits evaluation; do not relabel it as Weya Hush or reuse the Weya Hush 16 kHz model with it.
+
 A target-speaker extraction ablation was run on four bus-noise clips at 10 and 20 dB SNR. A 3.8-second whispered enrollment profile raised 10 dB WER from 35.67% to 55.26% (122 to 189 edits / 342 words); extraction plus verification scored 61.11%. With an 8.5-second normal-speech enrollment from a separate clip, extraction WER was 52.63% at 10 dB and 46.20% at 20 dB, against 35.67% and 28.07% without extraction. The target collection's maintainer states one reader recorded the clips, but this is still one voice and two four-clip screens. The 108.6-second utterance produced 32 Whisper calls with extraction versus 8 without in the normal-enrollment 10 dB run; calls across all four clips rose 15→52. Separately, an attempt to enroll with eight additional whispered clips failed on a 12.97-second file because Silero reported 0.0 voiced seconds against a 3-second enrollment minimum. No result qualifies this route, but these runs show extraction currently loses words and increases segmentation/call work on public-noise mixes, while enrollment VAD rejects at least one whispered clip. Keep extraction opt-in and do not recommend it for these conditions; fix or explicitly qualify whisper enrollment and investigate extraction segmentation before further promotion. Metrics-only reports: `.../chime-public-noise-v2/target-extraction-pilot-report.json`, `.../target-extraction-clean-profile-report.json`, and `.../target-extraction-bus20-report.json`.
 
 A separate 0 dB competing-speech screen used the same four bus/10 dB target clips plus Kokoro voice `toby`. The exact augmentation realized at 0.00 dB with no clipping. Target-only WER was 155.56% with and without extraction (532 edits / 342 words, including 240 insertions); extraction raised calls from 15 to 49. This does not evaluate speaker-attributed transcript quality, but it shows no measurable removal of the competing voice in this one small screen. An earlier attempt used an invalid `af_bella` voice ID and was correctly marked skipped; the eval-harness example now uses the currently registered `toby` ID and documents checking realized augmentation status. Metrics-only report: `.../chime-public-noise-v2/target-extraction-competing-toby-report.json`.
@@ -3723,4 +3727,178 @@ prevents the reproduced interval from reaching captions and word attribution;
 it does not repair alignment or qualify diarization. The experiment result and
 post-fix response are retained under
 `/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/`;
-the currently serving lab copy is `/tmp/audio-tools-geometry-verify/scenarios/audio-tools`.
+the currently serving lab copy is
+`/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/isolated-lab-source-2026-12-05/scenarios/audio-tools`.
+
+The all-or-nothing behavior also discarded every valid word time when one word
+failed geometry validation. The adapter now retains individually valid entries
+as partial alignment, with explicit `word_timing=partial` policy metadata;
+checkpoint aggregation carries these as `recording_word_timing=partial` for
+speaker attribution. Streaming cursor code receives only complete sequences.
+The UI keeps the full transcript and TXT export, labels partial timing, and
+blocks VTT unless full lexical timing coverage is present. Regression coverage
+passes for missing and impossible timing plus checkpoint aggregation. This
+restores partial timing evidence but does not reconcile untimed words to exact
+transcript offsets or repair model alignment, and AMI quality remains
+unqualified.
+
+## 2026-12-05 — Speaker verification rejected quiet whispered enrollment clips
+
+The running speaker-verification resource uses the pinned Silero package in
+its installed Linux artifact. Rechecking with that exact runtime reproduced a
+12.97-second whispered clip returning 0.0 voiced seconds at the default 0.5
+threshold. Across the source-reviewed Hey Lemon whisper subset (16 clips), the
+same packaged detector admitted 8 clips at the existing 3-second floor; a 0.25
+threshold admitted 13. All 10 source-provided non-speech controls (silence,
+room noise, hum, and a noise burst) remained below the floor at 0.25. At 0.15,
+one 120 Hz hum was admitted, so that more aggressive setting was rejected.
+The resource source default is now 0.25 with validation of probability bounds,
+VAD regression tests, `/v1/info` threshold reporting, and 14,000-byte VAD and
+42,000-byte server source bounds. The candidate builder initially rejected a
+bundled-service deployment profile when composed output digests were absent;
+candidate validation now propagates its preparation mode through that profile
+validator. Two offline builds produced the same artifact digest, and the
+candidate runtime admitted 13/16 whispers while rejecting all 10 non-speech
+controls. The release is installed and healthy as
+`2026.12.05-silero-vad-025-info` (digest
+`23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377`); live
+`/v1/info` reports threshold 0.25. A 56-second whispered clip enrolled with
+8.68 voiced seconds, then its temporary profile was deleted and confirmed
+absent. Threshold 0.25 still misses three whisper clips at the 3-second floor.
+The follow-up API/UI path preserves the resource's exact HTTP 422
+insufficient-voiced-audio response as a typed client error and Connect
+`FailedPrecondition`, including detected/minimum seconds. The enrollment panel
+maps that expected input condition to localized recovery guidance; protocol,
+handler-boundary, and UI regressions cover the path. Other backend failures
+remain `Unavailable` and are surfaced as errors rather than mistaken for quiet
+audio.
+These diagnostics cover one reader and one dataset, not qualification for
+public noise, movement, competing voices, or low-quality microphones. The source
+clips, exact dataset revision, SHA-256 manifest, and reproducible candidate
+receipts are kept under
+`/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/hey-lemon-nonspeech-diagnostic/`.
+
+## 2026-12-05 — Libri-Adapt archive host is unavailable for a verifiable import
+
+The official Libri-Adapt repository at revision
+`46c92474f2fbf6a43caa54c262a78784052d7419` declares CC BY 4.0 and points to
+per-microphone English archives on `sensix.tech`, with CSV manifests needed to
+verify test-split membership, transcripts, file sizes, and source lineage. DNS
+resolution for that host failed in the current environment. No audio was
+downloaded or imported because exact file and speaker lineage could not be
+verified. Do not substitute an unverified mirror. The route diagnosis is
+`/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/libriadapt-diagnostic-20261205/diagnosis.json`.
+Retry when the official host resolves or an exact-content, rights-cleared
+mirror and its manifests are available.
+
+## 2026-12-05 — Obstructed distant speech triggers a repeated-text Whisper failure
+
+The 532-clip held-out BERSt phone-position diagnostic used the pinned test
+revision `fed35c477427cff44206464b7f85e68d1fc99062` (CC BY 4.0). Whisper Small
+batch scored 46.75% WER (1,065/2,278 words); the paired VAD-segment strategy
+scored 46.88% (1,068/2,278), so segmentation did not improve this corpus. On
+the same four-second Samsung Galaxy A32 recording made with the phone in a bag
+behind a wall, both strategies produced 132 words against a five-word reference:
+“it's no me” repeated 44 times (127 insertions, 26.4 WER). This is a confirmed
+severe hallucination for that clip. The full phone-position-13 aggregate is
+144.7% WER and is dominated by this one clip. Shout-level WER is 59.8% versus
+36.4% for non-shout clips.
+
+Do not treat this as a reviewed acceptance cohort: the dataset authors checked
+the references, but Audio Tools' authenticated review receipt is absent. The
+result does not cover running, whispering, real overlapping speech, wind, or
+microphone self-noise. The saved transcript and paired reports are under
+`/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/berst-test-fed35c477427/prepared/`;
+the batch and VAD experiments are `880741ea-74f9-4be7-b1ad-dbe468d1e707` and
+`fda6e79c-5e72-4415-b877-cd8bdf1d7b0e`. This repeated-text failure warrants a
+bounded decoder/hallucination mitigation diagnostic, but any suppression must
+be evaluated against legitimate repetitions and quiet speech before it can be
+enabled on a product path.
+
+The shared Whisper hallucination predicate now also rejects a dominant repeated
+phrase loop when a 3–6 word phrase with three distinct words appears at least
+eight non-overlapping times and covers at least 80% of a transcript containing
+24 or more tokens. This suppresses the recorded 44-repeat hypothesis while
+preserving short repetitions, repeated one- or two-word answers, and a seven-repeat
+control. The predicate is already used by the shared unary and streaming egress
+policy when hallucination filtering is enabled. Focused pipeline, quality,
+egress, and engine-registry tests pass. This is a conservative deterministic
+guard, not a decoder fix or evidence of BERSt WER improvement; the full
+diagnostic audio replay and a broader legitimate-repetition/quiet-speech
+evaluation remain open.
+
+Follow-up diarization review found another attribution edge case: a word was
+left unknown only when two overlapping speakers tied for greatest word
+coverage. A longer turn could win even when another distinct speaker was
+concurrently active over a substantial portion of the same word. Word-to-turn
+joining now returns unknown when the actual simultaneous overlap occupies at
+least 20% of that word, while retaining a strong majority assignment for
+smaller overlap and for sequential turns. Focused tests cover the substantial,
+threshold, and small-overlap cases. A sorted sweep builds concurrent intervals
+once per recording, and word lookups binary-search to the relevant range to
+avoid pairwise turn scans across long transcripts. This reduces unsupported
+speaker guesses; the threshold and resulting coverage tradeoff still need
+held-out AMI/CHiME evaluation before any diarization quality claim.
+
+## 2026-12-05 — Quality receipt denominator must come from the recipe
+
+The quality-evidence producer previously inferred its expected corpus from the
+clip rows that happened to appear in the completed report. That made the
+producer unable to detect a requested clip omitted from every result row: the
+measured subset could define its own smaller denominator. The producer now
+receives the pre-evaluation clip IDs selected by the recipe, loads provenance
+for that exact cohort, and rejects omitted, extra, duplicate, or unavailable
+selected clip rows. A regression removes one selected row from an otherwise
+passing fixture and confirms the receipt fails. Bootstrap derives the ID set
+using the same explicit clip and long-form tag selectors as corpus loading.
+
+The same review found evaluator strategy validation reimplemented provider
+whitelist semantics incorrectly. An empty `ProviderTraits.Strategies` is
+documented to defer to the global compatibility matrix, but the evaluator
+treated it as support for no strategies. Validation now calls
+`ProviderTraits.Supports`, with a regression for the empty-whitelist case.
+Focused `audio_lab` tests pass for evaluator, experiment report, model
+promotion, and bootstrap. Quality acceptance remains unknown until the
+selected corpus has valid owner reviews and all required paired conditions.
+
+The available diagnostic experiment augmenter is not a substitute for the
+manifest generator. `recipe.GenerateNoise("white", ...)` uses Go `math/rand`
+uniform samples with a recipe seed, while `voice-pilot-en-v1` specifies
+per-source NumPy PCG64 Gaussian samples seeded from source ID and SNR, followed
+by manifest-specific mixture scaling to avoid clipping. Its `OverlayAtSNR`
+path also uses its own rounding and clipping behavior. Do not use the diagnostic
+augmenter to restore the 720 qualification variants or change it in place,
+because existing experiment recipes depend on its reproducibility. Implement
+any corpus-restoration generator as a separately versioned, hash-verified
+corpus import tool, with checked vectors for both expected variant hashes
+before importing any records.
+
+## 2026-12-05 — Automatic STT selection now prioritizes recognition quality
+
+Matched diagnostics found local Whisper Small had lower WER than the selected
+Sherpa streamer on whispered clips (22.10% vs 66.54%), fan noise (13.89% vs
+45.58%), and controlled public-noise mixtures (39.47% vs 72.40%). Automatic
+selection now ranks local recognition quality ahead of native streaming,
+footprint, and acceleration, using the manifest order Whisper Small, Nemotron,
+Sherpa. Existing serviceability filters choose the next ranked route if one is
+unavailable, and explicit engine pins remain available.
+
+These cohorts are one-speaker diagnostics, not qualification, and the route
+change can increase first-partial and finalization latency because Whisper uses
+VAD/batch inference. The new rank is explicit in the engine manifest and the
+UI explains automatic selection. A fresh paced browser cohort and broader
+reviewed quality evidence remain necessary before this policy is qualified.
+
+## 2026-12-06 — Diarization turns could exceed the source recording
+
+The diarization HTTP adapter rejects malformed or non-finite intervals but
+cannot compare them with source duration. Transcript assembly previously
+attached every returned turn, so an interval ending at 120 seconds could label
+words from a one-second recording. Assembly now bounds turns against the
+transcript's exact audio duration, retains valid ranges, clamps at most 20 ms
+of final-frame rounding, and withholds longer or otherwise invalid ranges.
+Partial results are disclosed in `speaker_diarization`; when no trustworthy
+turns remain, speaker attribution is unavailable and the lexical transcript is
+preserved. Handler tests cover in-range turns, out-of-range turns, duration
+absence, and tail rounding. This prevents unsupported labels but does not
+qualify diarization quality or speaker identity on overlapping recordings.

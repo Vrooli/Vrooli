@@ -185,6 +185,35 @@ func (e *speakerHTTPError) Error() string {
 	return fmt.Sprintf("unexpected status %d: %s", e.status, e.body)
 }
 
+// InsufficientVoicedAudioError is a recoverable enrollment rejection returned
+// when a clip contains less detected speech than the resource's enrollment
+// floor. Keeping the measured values typed lets API callers map this expected
+// input condition separately from an unavailable speaker runtime.
+type InsufficientVoicedAudioError struct {
+	VoicedSeconds  float64
+	MinimumSeconds float64
+}
+
+func (e *InsufficientVoicedAudioError) Error() string {
+	return "insufficient voiced audio"
+}
+
+func enrollmentError(err error) error {
+	var responseErr *speakerHTTPError
+	if !errors.As(err, &responseErr) || responseErr.status != http.StatusUnprocessableEntity {
+		return err
+	}
+	var body struct {
+		Error          string  `json:"error"`
+		VoicedSeconds  float64 `json:"voiced_seconds"`
+		MinimumSeconds float64 `json:"min_voiced_seconds"`
+	}
+	if json.Unmarshal([]byte(responseErr.body), &body) != nil || body.Error != "insufficient voiced audio" {
+		return err
+	}
+	return &InsufficientVoicedAudioError{VoicedSeconds: body.VoicedSeconds, MinimumSeconds: body.MinimumSeconds}
+}
+
 func readBounded(body io.Reader, maxBytes int64) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
 	if err != nil {
@@ -345,7 +374,7 @@ func (c *SpeakerClient) Enroll(
 		audio,
 		&out,
 	)
-	return out, err
+	return out, enrollmentError(err)
 }
 
 // GetProfile returns one profile's metadata + clip list.

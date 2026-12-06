@@ -106,6 +106,7 @@ var knownSelectionSignals = map[string]struct{}{
 	"native_streaming":      {},
 	"low_footprint":         {},
 	"dictation_performance": {},
+	"recognition_quality":   {},
 }
 
 // Validate enforces the manifest invariants the schema cannot express in pure

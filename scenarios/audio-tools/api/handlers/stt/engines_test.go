@@ -220,5 +220,5 @@ func TestListEnginesPinsIntentButRejectsAnUnavailableEngine(t *testing.T) {
 	require.True(t, recovered.GetIsActive())
 	require.True(t, recovered.GetAvailable())
 	require.Equal(t, "selected", recovered.GetVerdict())
-	require.Contains(t, recovered.GetReason(), "lifecycle external")
+	require.Contains(t, recovered.GetReason(), "provider health reports serviceable")
 }

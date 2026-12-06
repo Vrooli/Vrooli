@@ -7,6 +7,7 @@ import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import App from "./App";
 import { onProfilerRender } from "./lib/profiler";
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -46,6 +47,9 @@ installChunkReloadGuard();
 
 // StrictMode disabled: double-renders push borderline render counts over
 // React's 50-render limit during rapid state transitions (e.g. fresh chat send).
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
+
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element not found");

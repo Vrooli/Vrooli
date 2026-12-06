@@ -55,6 +55,7 @@ type Deps struct {
 	Manager             ExperimentManager
 	Service             *intexp.Service
 	EstimateClipSeconds func(context.Context, []string) (int32, error)
+	ValidateCells       func([]*experimentv1.EvaluationCell) error
 }
 
 type connectHandler struct{ deps Deps }
@@ -82,6 +83,11 @@ func (h *connectHandler) StartExperiment(ctx context.Context, req *connect.Reque
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if h.deps.ValidateCells != nil {
+		if err := h.deps.ValidateCells(recipe.GetCells()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
 	}
 	recipeJSON, err := protojson.Marshal(recipe)
 	if err != nil {

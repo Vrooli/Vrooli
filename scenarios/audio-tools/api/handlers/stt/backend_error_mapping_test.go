@@ -61,6 +61,21 @@ func TestResponseFromResultOmitsTimingsWhenSourceCoordinatesChanged(t *testing.T
 	}
 }
 
+func TestResponseFromResultLabelsPartialWordTimings(t *testing.T) {
+	h := &connectHandler{}
+	res := &sttchain.Result{
+		Text: "I have more", Tier: sttchain.TierLocal, WordTimingsPartial: true,
+		PartialWords: []sttchain.TimedWord{{Word: " have", Start: 34, End: 34.2}, {Word: " more", Start: 34.2, End: 34.5}},
+	}
+	resp := h.responseFromResult(context.Background(), res, []byte("audio"), sttpkg.StreamConfig{}, true)
+	if resp.GetPolicyDetails()["word_timing"] != "partial" {
+		t.Fatalf("policy details = %#v", resp.GetPolicyDetails())
+	}
+	if got := resp.GetWordTimestamps(); len(got) != 2 || got[0].GetWord() != " have" || got[1].GetWord() != " more" {
+		t.Fatalf("partial timings = %+v", got)
+	}
+}
+
 // The streaming-error event carries a distinct code and a clean message for the
 // typed backend error (the UI keys off the code for a "starting…" affordance).
 func TestProtoForEventBackendDown(t *testing.T) {

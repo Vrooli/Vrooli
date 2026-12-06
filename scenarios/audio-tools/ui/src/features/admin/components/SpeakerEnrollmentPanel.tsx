@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 import { Panel } from "../../../components/ui/panel";
 import { Button } from "../../../components/ui/button";
@@ -91,6 +92,16 @@ export function SpeakerEnrollmentPanel({ recordClip = recordEnrollmentClip }: Sp
     else attemptRef.current?.abort();
   };
 
+  const enrollFailure = enrollMut.error instanceof Error ? enrollMut.error.message : "";
+  const isInsufficientAudio = enrollMut.error instanceof ConnectError &&
+    enrollMut.error.code === Code.FailedPrecondition &&
+    enrollFailure.toLowerCase().includes("insufficient voiced audio");
+  const enrollFailureMessage = isInsufficientAudio
+    ? t(strings.speakerAdmin.enrollInsufficientAudio)
+    : enrollMut.error
+      ? enrollFailure || t(strings.diagnostics.liveStartFailed)
+      : null;
+
   return (
     <Panel title={t(strings.speakerAdmin.enrollTitle)}>
       <div className="flex flex-col gap-3 px-4 py-3 text-sm">
@@ -134,6 +145,11 @@ export function SpeakerEnrollmentPanel({ recordClip = recordEnrollmentClip }: Sp
           {recording && <span className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.enrollRecording)}</span>}
         </div>
         {recordError && <p role="alert" className="text-xs text-app-danger">{recordError}</p>}
+        {enrollFailureMessage && (
+          <p data-testid="speaker-enroll-error" role="alert" className="text-xs text-app-danger">
+            {enrollFailureMessage}
+          </p>
+        )}
         {last && (
           <div data-testid="speaker-enroll-last-clip" className="text-xs text-app-muted-foreground">
             {t(strings.speakerAdmin.enrollLastClip)}:{" "}

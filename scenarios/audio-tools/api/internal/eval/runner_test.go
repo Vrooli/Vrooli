@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -44,6 +45,71 @@ func TestRunnerBuildCellSpecsUsesDeclaredEngineFactory(t *testing.T) {
 	require.Equal(t, "kyutai native", specs[0].Label)
 	_, err = runner.buildCellSpecs([]*experimentv1.EvaluationCell{{EngineId: "missing", Strategy: "passthrough"}}, nil)
 	require.ErrorContains(t, err, "unavailable engine")
+}
+
+func TestRunnerBuildCellSpecsRejectsBatchForStreamingOnlyProvider(t *testing.T) {
+	provider := mocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{
+		Stream: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyPassthrough},
+	})
+	runner := reportRunner{deps: RunnerDeps{NewProviderForEngine: func(string) sttchain.Provider { return provider }}}
+
+	_, err := runner.buildCellSpecs([]*experimentv1.EvaluationCell{{EngineId: "sherpa-streaming", Strategy: "batch"}}, nil)
+	require.ErrorContains(t, err, `engine "sherpa-streaming" does not support batch transcription`)
+
+	_, err = runner.buildCellSpecs([]*experimentv1.EvaluationCell{{EngineId: "sherpa-streaming", Strategy: "vad_segment"}}, nil)
+	require.ErrorContains(t, err, `engine "sherpa-streaming" does not support strategy "vad_segment"`)
+
+	specs, err := runner.buildCellSpecs([]*experimentv1.EvaluationCell{{EngineId: "sherpa-streaming", Strategy: "passthrough"}}, nil)
+	require.NoError(t, err)
+	require.Len(t, specs, 1)
+}
+
+func TestRunnerBuildCellSpecsHonorsEmptyStrategyWhitelist(t *testing.T) {
+	provider := mocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+	runner := reportRunner{deps: RunnerDeps{NewProviderForEngine: func(string) sttchain.Provider { return provider }}}
+
+	specs, err := runner.buildCellSpecs([]*experimentv1.EvaluationCell{{EngineId: "extensible-provider", Strategy: "vad_segment"}}, nil)
+	require.NoError(t, err)
+	require.Len(t, specs, 1)
+}
+
+func TestValidateProviderCellsRejectsUnsupportedBatch(t *testing.T) {
+	provider := mocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyPassthrough}})
+	deps := RunnerDeps{NewProviderForEngine: func(string) sttchain.Provider { return provider }}
+	err := ValidateProviderCells(deps, []*experimentv1.EvaluationCell{{EngineId: "sherpa-streaming", Strategy: "batch"}})
+	require.ErrorContains(t, err, "does not support batch transcription")
+}
+
+func TestBatchSessionPropagatesProviderErrors(t *testing.T) {
+	providerErr := errors.New("streaming-only provider")
+	provider := mocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyBuffered}})
+	provider.Err = providerErr
+	for _, tc := range []struct {
+		name        string
+		provider    *mocks.FakeProvider
+		wantErrText string
+	}{
+		{name: "provider error", provider: provider, wantErrText: "batch transcription failed"},
+		{name: "nil result", provider: mocks.NewFakeProviderBuilder(sttchain.TierLocal).WithTraits(sttchain.ProviderTraits{Batch: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyBuffered}}).Build(), wantErrText: "batch transcription returned no result"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.name == "nil result" {
+				tc.provider.TranscribeFn = func(context.Context, sttchain.Request) (*sttchain.Result, error) { return nil, nil }
+			}
+			session := batchSession(NewMeteredProvider(tc.provider, 32_000), "pcm_s16le")
+			chunks := make(chan sttchain.AudioChunk)
+			close(chunks)
+			events := make(chan sttchain.StreamEvent, 2)
+
+			err := session(context.Background(), chunks, events)
+			require.ErrorContains(t, err, tc.wantErrText)
+			_, ok := <-events
+			require.False(t, ok, "events must close when the batch session fails")
+			if tc.name == "provider error" {
+				require.ErrorIs(t, err, providerErr)
+			}
+		})
+	}
 }
 
 type recordingDiarizationClient struct {

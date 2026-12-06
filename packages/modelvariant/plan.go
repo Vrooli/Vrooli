@@ -31,6 +31,7 @@ type BuildInput struct {
 	Overrides           *RecipeParameters
 	Seed                int64
 	RuntimeTargets      []RuntimePin
+	WorkerRuntimeSHA256 string
 	ToolPins            []ToolPin
 	Now                 time.Time
 }
@@ -123,6 +124,7 @@ func BuildPlan(in BuildInput) (Plan, error) {
 	plan.Steps = buildSteps(plan, in.Seed)
 	plan.Tools = toolsForPlan(plan, in.ToolPins)
 	plan.RuntimeTargets = runtimeTargets(recipe, in.RuntimeTargets)
+	plan.WorkerRuntimeSHA256 = strings.TrimSpace(in.WorkerRuntimeSHA256)
 	plan.Rights.Lineage = lineageFor(plan)
 	digest, err := PlanDigest(plan)
 	if err != nil {

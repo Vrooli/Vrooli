@@ -100,6 +100,7 @@ type planInput struct {
 	Overrides           *modelvariant.RecipeParameters `json:"overrides,omitempty"`
 	Seed                int64                          `json:"seed,omitempty"`
 	RuntimeTargets      []modelvariant.RuntimePin      `json:"runtime_targets,omitempty"`
+	WorkerRuntimeSHA256 string                         `json:"worker_runtime_sha256,omitempty"`
 	ToolPins            []modelvariant.ToolPin         `json:"tool_pins,omitempty"`
 }
 
@@ -126,6 +127,7 @@ func (in planInput) buildInput(cat modelvariant.Catalog) modelvariant.BuildInput
 		Overrides:           in.Overrides,
 		Seed:                in.Seed,
 		RuntimeTargets:      in.RuntimeTargets,
+		WorkerRuntimeSHA256: in.WorkerRuntimeSHA256,
 		ToolPins:            in.ToolPins,
 	}
 }

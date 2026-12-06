@@ -16,6 +16,9 @@ type Requirements struct {
 	Labels   []string `json:"labels,omitempty"`
 	MinGPU   int      `json:"min_gpu,omitempty"`
 	Platform string   `json:"platform,omitempty"`
+	// Runtime requires the worker to have materialized this bundle digest (or
+	// to advertise the equivalent runtime:<digest> label).
+	Runtime string `json:"runtime,omitempty"`
 }
 
 // Matches reports whether a worker satisfies every requirement.
@@ -33,6 +36,9 @@ func (r Requirements) Matches(worker Worker, now time.Time) bool {
 		if !strings.HasPrefix(worker.Platform, platform) {
 			return false
 		}
+	}
+	if !RuntimeBundleMatches(worker, r.Runtime) {
+		return false
 	}
 	have := map[string]bool{}
 	for _, label := range worker.Labels {

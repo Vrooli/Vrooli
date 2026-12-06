@@ -53,6 +53,30 @@ func TestPlanDigestDetectsTamper(t *testing.T) {
 	}
 }
 
+func TestPlanPinsWorkerRuntime(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	baseline, err := BuildPlan(testBuildInput(t, KindLoRASFT, now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := testBuildInput(t, KindLoRASFT, now)
+	input.WorkerRuntimeSHA256 = strings.Repeat("a", 64)
+	plan, err := BuildPlan(input)
+	if err != nil {
+		t.Fatalf("BuildPlan with worker runtime: %v", err)
+	}
+	if plan.WorkerRuntimeSHA256 != input.WorkerRuntimeSHA256 {
+		t.Fatalf("worker runtime = %q", plan.WorkerRuntimeSHA256)
+	}
+	if plan.PlanSHA256 == baseline.PlanSHA256 {
+		t.Fatal("worker runtime did not change the plan digest")
+	}
+	input.WorkerRuntimeSHA256 = "not-a-digest"
+	if _, err := BuildPlan(input); err == nil {
+		t.Fatal("invalid worker runtime digest was accepted")
+	}
+}
+
 func TestPlanRequiresDatasetForTraining(t *testing.T) {
 	input := testBuildInput(t, KindLoRASFT, time.Now().UTC())
 	input.Dataset = nil

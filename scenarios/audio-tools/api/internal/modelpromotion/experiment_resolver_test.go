@@ -441,7 +441,11 @@ func persistQualityReceipt(t *testing.T, ctx context.Context, repo experiment.Re
 			DroppedSpanThresholdWords: inteval.DefaultDroppedSpanThresholdWords,
 		},
 	}}}
-	evidence := expreport.QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), report, experimentFixtureBuild)
+	expectedClipIDs := make([]string, 0, len(clips))
+	for _, clip := range clips {
+		expectedClipIDs = append(expectedClipIDs, clip.ID)
+	}
+	evidence := expreport.QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), report, experimentFixtureBuild, expectedClipIDs)
 	require.Len(t, evidence, 1)
 	if clipCount >= intcorpus.RequiredQualityClips {
 		require.True(t, evidence[0].Passed, string(evidence[0].MachineJSON))

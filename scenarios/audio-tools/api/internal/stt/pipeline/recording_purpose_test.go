@@ -18,17 +18,17 @@ func TestOrdinaryRecordingUsesWorkerDeadlineAndPropagatesCancellation(t *testing
 	arrived := make(chan string, 8)
 	canceled := make(chan string, 8)
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		language := req.URL.Query().Get("language")
+		prompt := req.URL.Query().Get("initial_prompt")
 		if _, err := io.Copy(io.Discard, req.Body); err != nil {
 			return
 		}
-		if language == "canceled" {
-			arrived <- language
+		if prompt == "cancellation-probe" {
+			arrived <- prompt
 		}
 		select {
 		case <-req.Context().Done():
-			if language == "canceled" {
-				canceled <- language
+			if prompt == "cancellation-probe" {
+				canceled <- prompt
 			}
 		case <-time.After(200 * time.Millisecond):
 			_, _ = fmt.Fprint(w, `{"text":"delayed local transcript"}`)
@@ -41,8 +41,8 @@ func TestOrdinaryRecordingUsesWorkerDeadlineAndPropagatesCancellation(t *testing
 	// The same pinned Whisper URL serves both purposes. The fixture uses a
 	// short shared deadline to avoid making these controls wait two minutes.
 	audio := []byte{0, 0, 1, 0}
-	transcribe := func(ctx context.Context, language string) (TranscriptionResult, error) {
-		return svc.Transcribe(ctx, audio, "pcm_s16le", language, "", false)
+	transcribe := func(ctx context.Context, language, prompt string) (TranscriptionResult, error) {
+		return svc.Transcribe(ctx, audio, "pcm_s16le", language, prompt, false)
 	}
 	bounded, stop := context.WithTimeout(context.Background(), 2*time.Second)
 	defer stop()
@@ -53,12 +53,12 @@ func TestOrdinaryRecordingUsesWorkerDeadlineAndPropagatesCancellation(t *testing
 		{bounded, "interactive"},
 		{WithOrdinaryRecording(context.Background()), "missing-deadline"},
 	} {
-		_, err := transcribe(fixture.ctx, fixture.language)
+		_, err := transcribe(fixture.ctx, fixture.language, "")
 		var backend *STTBackendError
 		require.ErrorAs(t, err, &backend)
 		require.Equal(t, STTBackendStateDegraded, backend.EffectiveState())
 	}
-	result, err := transcribe(WithOrdinaryRecording(bounded), "ordinary")
+	result, err := transcribe(WithOrdinaryRecording(bounded), "en-US", "")
 	require.NoError(t, err)
 	require.Equal(t, "delayed local transcript", result.Text)
 
@@ -68,12 +68,12 @@ func TestOrdinaryRecordingUsesWorkerDeadlineAndPropagatesCancellation(t *testing
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := transcribe(operation, "canceled")
+		_, err := transcribe(operation, "en-US", "cancellation-probe")
 		done <- err
 	}()
 	select {
 	case name := <-arrived:
-		require.Equal(t, "canceled", name)
+		require.Equal(t, "cancellation-probe", name)
 	case <-bounded.Done():
 		t.Fatal("ordinary request never reached the upstream")
 	}
@@ -86,13 +86,13 @@ func TestOrdinaryRecordingUsesWorkerDeadlineAndPropagatesCancellation(t *testing
 	}
 	select {
 	case name := <-canceled:
-		require.Equal(t, "canceled", name)
+		require.Equal(t, "cancellation-probe", name)
 	case <-bounded.Done():
 		t.Fatal("upstream did not observe ordinary request cancellation")
 	}
 
 	deadline, cancelDeadline := context.WithTimeout(WithOrdinaryRecording(bounded), 75*time.Millisecond)
 	defer cancelDeadline()
-	_, err = transcribe(deadline, "deadline")
+	_, err = transcribe(deadline, "en-US", "")
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

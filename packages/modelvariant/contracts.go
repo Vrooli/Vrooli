@@ -458,13 +458,16 @@ type Plan struct {
 	Steps               []Step           `json:"steps"`
 	Tools               []ToolPin        `json:"tools"`
 	RuntimeTargets      []RuntimePin     `json:"runtime_targets"`
-	Output              ArtifactTarget   `json:"output"`
-	Capacity            Capacity         `json:"capacity"`
-	Rights              RightsPin        `json:"rights"`
-	BaseRights          RightsPin        `json:"base_rights"`
-	DatasetRights       *RightsPin       `json:"dataset_rights,omitempty"`
-	CreatedAt           time.Time        `json:"created_at"`
-	PlanSHA256          string           `json:"plan_sha256"`
+	// WorkerRuntimeSHA256 pins the worker-side Python/engine bundle a training
+	// job needs. Empty means the job only needs artifacts and pinned tools.
+	WorkerRuntimeSHA256 string         `json:"worker_runtime_sha256,omitempty"`
+	Output              ArtifactTarget `json:"output"`
+	Capacity            Capacity       `json:"capacity"`
+	Rights              RightsPin      `json:"rights"`
+	BaseRights          RightsPin      `json:"base_rights"`
+	DatasetRights       *RightsPin     `json:"dataset_rights,omitempty"`
+	CreatedAt           time.Time      `json:"created_at"`
+	PlanSHA256          string         `json:"plan_sha256"`
 }
 
 // RuntimeIdentity records the serving runtime's observed identity for the base

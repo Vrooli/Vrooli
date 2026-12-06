@@ -166,12 +166,23 @@ resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
   --token "$TOKEN" --id gpu-2 --label linux --label model-forge \
   --remote --once --root /path/to/worker-root
 resource-model-forge workers publish-tools --job job-1 --root /path/to/coordinator-root
+# Cross-host runtime: publish a Python/engine archive by digest, then materialize it on the worker
+resource-model-forge workers publish-runtime --python python3 --archive ./runtime.tar.gz \
+  --package torch=2.4.1 --engine peft=0.12.0 --root /path/to/coordinator-root --out runtime-bundle.json
+resource-model-forge workers verify-runtime --bundle runtime-bundle.json \
+  --coordinator http://127.0.0.1:18099 --token "$TOKEN" --root /path/to/worker-root
+resource-model-forge workers join --coordinator http://127.0.0.1:18099 \
+  --token "$TOKEN" --id gpu-2 --remote --runtime-bundle runtime-bundle.json \
+  --root /path/to/worker-root
+# A plan's "worker_runtime_sha256" makes workers schedule choose only compatible runtimes.
 resource-model-forge workers result --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN"
 resource-model-forge workers collect --job job-1 --coordinator http://127.0.0.1:18099 --token "$TOKEN" \
   --root /path/to/coordinator-root --out /path/to/coordinator-root/collected/job-1
 
 # Two-root transport demo (fake copy engine, real HTTP/digest transfer)
 bash resources/model-forge/examples/remote-worker-demo.sh
+# Cross-host runtime bundle demo (digest-pinned archive, extraction, probe, scheduling label)
+bash resources/model-forge/examples/remote-runtime-demo.sh
 
 # Preflight a recipe's platform, GPU, and pinned toolchain
 resource-model-forge engines qualify --recipe lora-sft

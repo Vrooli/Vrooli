@@ -2,6 +2,7 @@ package quality_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"audio-tools/internal/ai/sttchain"
@@ -20,6 +21,17 @@ func TestPolicyDropsKnownHallucination(t *testing.T) {
 	}
 	if decision.FilterReason != "hallucination" {
 		t.Fatalf("decision.FilterReason = %q, want hallucination", decision.FilterReason)
+	}
+}
+
+func TestPolicyDropsDominantRepeatedPhraseLoop(t *testing.T) {
+	text := strings.TrimSpace(strings.Repeat("it's no me, ", 44))
+	decision := quality.New(sttpkg.Defaults(), nil, nil).Apply(context.Background(), text, "en", nil, nil)
+	if !decision.Filtered {
+		t.Fatal("decision.Filtered = false, want repeated-text loop to be filtered")
+	}
+	if decision.Text != "" || decision.FilterReason != "hallucination" {
+		t.Fatalf("decision = %+v, want empty text with hallucination reason", decision)
 	}
 }
 

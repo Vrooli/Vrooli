@@ -32,11 +32,13 @@ func TestAutomaticRouteSelectsFirstApplicableEngine(t *testing.T) {
 		preference                       stt.StrategyPreference
 		nemotronUp                       bool
 		cpuOnly                          bool
+		whisperDown                      bool
 		wantError                        error
 	}{
-		{name: "preferred ready", language: "en-US", nemotronUp: true, expected: "nemotron-streaming"},
-		{name: "CPU placement skips the unqualified engine", language: "en-US", nemotronUp: true, cpuOnly: true, expected: "sherpa-streaming"},
-		{name: "preferred absent", language: "en-US", expected: "sherpa-streaming"},
+		{name: "quality-ranked local engine available", language: "en-US", nemotronUp: true, expected: "whisper-local"},
+		{name: "quality-ranked local engine wins on CPU placement", language: "en-US", nemotronUp: true, cpuOnly: true, expected: "whisper-local"},
+		{name: "quality-ranked local engine available without accelerator", language: "en-US", expected: "whisper-local"},
+		{name: "fallback when quality-ranked engine is unavailable", language: "en-US", whisperDown: true, expected: "sherpa-streaming"},
 		{name: "language bypasses English fallback", language: "es-ES", expected: "whisper-local"},
 		{name: "strategy bypasses ineligible streaming engines", nemotronUp: true, preference: stt.PreferenceVAD, expected: "whisper-local"},
 		{name: "explicit pin stays fixed", pinned: "sherpa-streaming", nemotronUp: true, expected: "sherpa-streaming"},
@@ -44,6 +46,9 @@ func TestAutomaticRouteSelectsFirstApplicableEngine(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			engines := map[string]sttchain.Provider{"sherpa-streaming": native, "whisper-local": batch}
+			if tt.whisperDown {
+				delete(engines, "whisper-local")
+			}
 			if tt.nemotronUp {
 				engines["nemotron-streaming"] = native
 			}

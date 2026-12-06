@@ -59,7 +59,7 @@ func TestDiarizeRecordingWrapsCanonicalPCMInBoundedWAVSpool(t *testing.T) {
 }
 
 func TestAttachDiarizationPreservesOverlapAndLeavesAmbiguousWordsUnattributed(t *testing.T) {
-	result := &sttv1.TranscribeResponse{WordTimestamps: []*sttv1.WordTimestamp{
+	result := &sttv1.TranscribeResponse{DurationSeconds: 1.2, WordTimestamps: []*sttv1.WordTimestamp{
 		{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4},
 		{Word: "overlap", StartSeconds: 0.5, EndSeconds: 0.7},
 		{Word: "there", StartSeconds: 0.8, EndSeconds: 1.1},
@@ -78,8 +78,72 @@ func TestAttachDiarizationPreservesOverlapAndLeavesAmbiguousWordsUnattributed(t 
 	require.Equal(t, diarizationPartial, result.GetPolicyDetails()["recording_speaker_attribution"])
 }
 
+func TestAttachDiarizationWithholdsTurnsBeyondRecordingDuration(t *testing.T) {
+	result := &sttv1.TranscribeResponse{DurationSeconds: 1, WordTimestamps: []*sttv1.WordTimestamp{
+		{Word: "first", StartSeconds: 0.1, EndSeconds: 0.4},
+		{Word: "second", StartSeconds: 0.6, EndSeconds: 0.8},
+	}}
+	attachDiarization(result, []diarization.Turn{
+		{Start: 0, End: 0.5, Speaker: 1},
+		{Start: 0.5, End: 120, Speaker: 2},
+	})
+
+	require.Equal(t, "speaker_1", result.GetWordTimestamps()[0].GetSpeakerId())
+	require.Empty(t, result.GetWordTimestamps()[1].GetSpeakerId(), "an out-of-range turn must not label in-range words")
+	require.Len(t, result.GetDiarizationTurns(), 1, "the valid in-range turn should be preserved")
+	require.Equal(t, diarizationPartial, result.GetPolicyDetails()[diarizationOutcomeKey])
+	require.Equal(t, diarizationPartial, result.GetPolicyDetails()["recording_speaker_attribution"])
+}
+
+func TestAttachDiarizationClampsSmallTailRoundingAndFailsClosedWithoutDuration(t *testing.T) {
+	t.Run("small tail rounding", func(t *testing.T) {
+		result := &sttv1.TranscribeResponse{DurationSeconds: 1}
+		attachDiarization(result, []diarization.Turn{{Start: 0.2, End: 1.01, Speaker: 1}})
+
+		require.Len(t, result.GetDiarizationTurns(), 1)
+		require.InDelta(t, 1, result.GetDiarizationTurns()[0].GetEndSeconds(), 1e-9)
+		require.Equal(t, diarizationPartial, result.GetPolicyDetails()[diarizationOutcomeKey])
+	})
+
+	t.Run("unknown source duration", func(t *testing.T) {
+		result := &sttv1.TranscribeResponse{
+			WordTimestamps: []*sttv1.WordTimestamp{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4}},
+		}
+		attachDiarization(result, []diarization.Turn{{Start: 0, End: 120, Speaker: 1}})
+
+		require.Empty(t, result.GetDiarizationTurns())
+		require.Empty(t, result.GetWordTimestamps()[0].GetSpeakerId())
+		require.Equal(t, diarizationPartial, result.GetPolicyDetails()[diarizationOutcomeKey])
+		require.Equal(t, diarizationUnavailable, result.GetPolicyDetails()["recording_speaker_attribution"])
+	})
+}
+
+func TestDiarizedWordSpeakerLeavesMeaningfulCompetingOverlapUnknown(t *testing.T) {
+	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+		{Start: 0, End: 0.75, Speaker: 1},
+		{Start: 0.45, End: 0.8, Speaker: 2},
+	})
+	require.Empty(t, got, "a longer turn must not win when another speaker overlaps a meaningful part of the word")
+}
+
+func TestDiarizedWordSpeakerTreatsCompetingCoverageThresholdAsUnknown(t *testing.T) {
+	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+		{Start: 0, End: 0.7, Speaker: 1},
+		{Start: 0.5, End: 1, Speaker: 2},
+	})
+	require.Empty(t, got, "a competing speaker at the threshold is ambiguous")
+}
+
+func TestDiarizedWordSpeakerKeepsAttributionAcrossSmallBoundaryOverlap(t *testing.T) {
+	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+		{Start: 0, End: 0.85, Speaker: 1},
+		{Start: 0.8, End: 1.2, Speaker: 2},
+	})
+	require.Equal(t, "speaker_1", got, "brief boundary overlap should not suppress a strong majority attribution")
+}
+
 func TestAttachDiarizationReportsTurnsOnlyWithoutTimedWords(t *testing.T) {
-	result := &sttv1.TranscribeResponse{Text: "transcript without word timestamps"}
+	result := &sttv1.TranscribeResponse{Text: "transcript without word timestamps", DurationSeconds: 1.1}
 	attachDiarization(result, []diarization.Turn{{Start: 0.2, End: 1.1, Speaker: 1}})
 
 	require.Len(t, result.GetDiarizationTurns(), 1)

@@ -422,7 +422,11 @@ func (h *connectHandler) responseFromResult(ctx context.Context, res *sttchain.R
 		FilterReason:     decision.FilterReason,
 	}
 	if !decision.Filtered && sourceCoordinatesKnown {
-		for _, word := range res.Words {
+		words := res.Words
+		if res.WordTimingsPartial {
+			words = res.PartialWords
+		}
+		for _, word := range words {
 			item := &sttv1.WordTimestamp{Word: word.Word, StartSeconds: word.Start, EndSeconds: word.End}
 			if res.Tier == sttchain.TierLocal && res.Confidence != nil {
 				probability := word.Prob
@@ -448,6 +452,12 @@ func (h *connectHandler) responseFromResult(ctx context.Context, res *sttchain.R
 			resp.PolicyDetails["served_by_engine"] = res.ProviderID
 			resp.PolicyDetails["engine_substitution"] = "true"
 		}
+	}
+	if res.WordTimingsPartial {
+		if resp.PolicyDetails == nil {
+			resp.PolicyDetails = make(map[string]string, 1)
+		}
+		resp.PolicyDetails["word_timing"] = "partial"
 	}
 	if identity := res.ManagedWhisper; identity != nil {
 		if resp.PolicyDetails == nil {

@@ -310,12 +310,14 @@ without a clear timing match remain unlabeled. If the local diarization service
 is unavailable, the lexical transcript is still returned and
 `policy_details.speaker_diarization=unavailable` reports the degraded result.
 `policy_details.speaker_diarization=available` confirms that speaker turns were
-returned. The separate `recording_speaker_attribution` detail reports
+returned; `partial` means invalid turns outside the source duration were
+withheld and small final-frame overrun was clamped. The separate
+`recording_speaker_attribution` detail reports
 `available` when every timed word has a speaker, `partial` when only some do,
 `turns_only` when no word-level attribution could be produced, and `unavailable`
-when diarization itself failed. A turns-only result still includes the lexical
-transcript and speaker time ranges, but it does not associate transcript words
-with those speakers.
+when no trustworthy turns remain or diarization failed. A turns-only result
+still includes the lexical transcript and speaker time ranges, but it does not
+associate transcript words with those speakers.
 Requesting diarization bypasses enrolled-speaker filtering so all voices in the
 recording remain eligible for transcription. Recording jobs use checkpointed
 local transcription so speaker turns can be joined to word timestamps. For a

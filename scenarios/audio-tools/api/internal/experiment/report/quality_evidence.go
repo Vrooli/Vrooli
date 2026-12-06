@@ -27,20 +27,16 @@ type qualityGroup struct {
 }
 
 // QualityEvidenceForReport turns a completed report into one persisted
-// transcript-free quality receipt per provider cell. It is deliberately
-// fail-closed: the producer emits a failed receipt when the corpus or report
-// is incomplete, and never substitutes a bundled smoke fixture for a cohort.
-func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport, build string) []intexp.QualificationEvidence {
-	// The corpus service is global, but a report is scoped to the recipe's
-	// selected clips. Assess the realized cohort represented by the report;
-	// otherwise unrelated legacy/dev rows can poison a held-out receipt even
-	// though they were neither requested nor measured. Per-cell completeness
-	// below still fails a provider cell that omits any clip in this union.
-	cohortClips := measuredCohortClips(clips, report)
+// transcript-free quality receipt per provider cell. expectedClipIDs is the
+// recipe's selected corpus input set, before evaluation. Keeping it separate
+// from measured rows lets the receipt fail closed when a report silently omits
+// a requested clip; measured rows alone cannot establish their own denominator.
+func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport, build string, expectedClipIDs []string) []intexp.QualificationEvidence {
+	cohortClips, missingMetadata := selectedCohortClips(clips, expectedClipIDs)
 	cohort := intcorpus.AssessQualityCohort(cohortClips, acceptance.Cohort)
 	out := make([]intexp.QualificationEvidence, 0, len(report.PerStrategy))
 	for _, cell := range report.PerStrategy {
-		passed, metrics, reasons := assessQualityCell(cohortClips, cell, report.QualityMeasured, cohort, build)
+		passed, metrics, reasons := assessQualityCell(cohortClips, missingMetadata, expectedClipIDs, cell, report.QualityMeasured, cohort, build)
 		capability := "unknown"
 		canonicalModelID := cell.ModelID
 		if model, ok := modelcatalog.Default().ByEngineModelID(cell.EngineID, cell.ModelID); !ok {
@@ -111,24 +107,34 @@ func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport,
 	return out
 }
 
-func measuredCohortClips(clips []intcorpus.Clip, report inteval.EvalReport) []intcorpus.Clip {
-	ids := make(map[string]struct{})
-	for _, cell := range report.PerStrategy {
-		for _, measured := range cell.PerClip {
-			ids[measured.ClipID] = struct{}{}
-		}
-	}
-	out := make([]intcorpus.Clip, 0, len(ids))
+func selectedCohortClips(clips []intcorpus.Clip, expectedIDs []string) ([]intcorpus.Clip, []string) {
+	byID := make(map[string]intcorpus.Clip, len(clips))
 	for _, clip := range clips {
-		if _, ok := ids[clip.ID]; ok {
-			out = append(out, clip)
-		}
+		byID[clip.ID] = clip
 	}
-	return out
+	out := make([]intcorpus.Clip, 0, len(expectedIDs))
+	missing := make([]string, 0)
+	seen := make(map[string]struct{}, len(expectedIDs))
+	for _, id := range expectedIDs {
+		if _, duplicate := seen[id]; duplicate {
+			continue
+		}
+		seen[id] = struct{}{}
+		clip, ok := byID[id]
+		if !ok {
+			missing = append(missing, id)
+			continue
+		}
+		out = append(out, clip)
+	}
+	return out, missing
 }
 
-func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, measured bool, cohort intcorpus.QualityCohortReport, build string) (bool, []trustfloor.CorpusQualityMetric, []string) {
+func assessQualityCell(clips []intcorpus.Clip, missingMetadata, expectedIDs []string, cell inteval.StrategyReport, measured bool, cohort intcorpus.QualityCohortReport, build string) (bool, []trustfloor.CorpusQualityMetric, []string) {
 	reasons := append([]string(nil), cohort.Reasons...)
+	for _, id := range missingMetadata {
+		reasons = append(reasons, fmt.Sprintf("selected corpus clip %q is missing provenance metadata", id))
+	}
 	reasons = qualityCellPrerequisiteReasons(reasons, cell, measured, build)
 	if reason := cell.IncompleteReason(); reason != "" {
 		return false, nil, append(reasons, reason)
@@ -164,8 +170,20 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 			groups[key] = g
 		}
 	}
-	if len(seen) != len(clips) {
-		reasons = append(reasons, fmt.Sprintf("report covers %d of %d corpus clips", len(seen), len(clips)))
+	expected := make(map[string]struct{}, len(expectedIDs))
+	for _, id := range expectedIDs {
+		expected[id] = struct{}{}
+		if !seen[id] {
+			reasons = append(reasons, fmt.Sprintf("report omits selected corpus clip %q", id))
+		}
+	}
+	for id := range seen {
+		if _, ok := expected[id]; !ok {
+			reasons = append(reasons, fmt.Sprintf("report contains unselected corpus clip %q", id))
+		}
+	}
+	if len(seen) != len(expected) {
+		reasons = append(reasons, fmt.Sprintf("report covers %d of %d selected corpus clips", len(seen), len(expected)))
 	}
 	metrics := make([]trustfloor.CorpusQualityMetric, 0, 12)
 	for _, accent := range qualityAccents {

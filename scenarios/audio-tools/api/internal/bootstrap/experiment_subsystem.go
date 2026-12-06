@@ -5,12 +5,14 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	sttchain "audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/blobbytes"
 	"audio-tools/internal/buildidentity"
 	intcorpus "audio-tools/internal/corpus"
+	inteval "audio-tools/internal/eval"
 	intexp "audio-tools/internal/experiment"
 	"audio-tools/internal/experiment/evaldeps"
 	expreport "audio-tools/internal/experiment/report"
@@ -89,7 +91,7 @@ func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedD
 					if listErr != nil {
 						return intexp.RunResult{}, fmt.Errorf("load corpus provenance for quality evidence: %w", listErr)
 					}
-					qualityEvidence = expreport.QualityEvidenceForReport(clips, report, buildidentity.SourceIdentity)
+					qualityEvidence = expreport.QualityEvidenceForReport(clips, report, buildidentity.SourceIdentity, qualityEvidenceClipIDs(clips, recipe))
 				}
 				metricsOnly := recipe.GetReportRetentionMode() == experimentv1.ReportRetentionMode_REPORT_RETENTION_MODE_METRICS_ONLY
 				persistedRecipe := recipeForCompletedExperiment(recipe, metricsOnly)
@@ -121,8 +123,53 @@ func buildExperimentSubsystem(ctx context.Context, env Env, db *database.RoutedD
 		}
 	}
 
-	out.labRuntime = &labRuntimeDeps{Corpus: corpusSvc, Experiments: experimentSvc, ExperimentManager: experimentMgr}
+	out.labRuntime = &labRuntimeDeps{
+		Corpus: corpusSvc, Experiments: experimentSvc, ExperimentManager: experimentMgr,
+		ValidateCells: func(cells []*experimentv1.EvaluationCell) error {
+			return inteval.ValidateProviderCells(evalDeps, cells)
+		},
+	}
 	return out
+}
+
+// qualityEvidenceClipIDs reproduces the corpus selection made by the recipe
+// loader before report execution. Evidence uses this intended set as its
+// denominator so a truncated report cannot qualify itself by omitting clips.
+func qualityEvidenceClipIDs(clips []intcorpus.Clip, recipe *experimentv1.ExperimentRecipe) []string {
+	if recipe == nil {
+		return nil
+	}
+	requested := recipe.GetClipIds()
+	requestedSet := make(map[string]struct{}, len(requested))
+	for _, id := range requested {
+		requestedSet[id] = struct{}{}
+	}
+	tagContains := ""
+	if longForm := recipe.GetLongForm(); longForm != nil {
+		tagContains = longForm.GetTagContains()
+	}
+	selected := make([]string, 0, len(clips))
+	for _, clip := range clips {
+		if len(requestedSet) > 0 {
+			if _, ok := requestedSet[clip.ID]; !ok {
+				continue
+			}
+		}
+		if tagContains != "" {
+			matched := false
+			for _, tag := range clip.Tags {
+				if strings.Contains(tag, tagContains) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+		selected = append(selected, clip.ID)
+	}
+	return selected
 }
 
 // evalProviderFactory binds executable adapters to provider declarations, then

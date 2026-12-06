@@ -4,6 +4,7 @@ package experiment
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -184,6 +185,28 @@ func TestStartExperimentDryRunStillValidates(t *testing.T) {
 	require.Empty(t, mgr.spec.Name, "invalid dry run must not submit")
 }
 
+func TestStartExperimentRejectsUnsupportedProviderCellBeforeSubmit(t *testing.T) {
+	mgr := &captureSubmitManager{}
+	h := NewConnectHandler(Deps{
+		Logger: logx.Std{}, Manager: mgr, Service: &intexp.Service{},
+		ValidateCells: func(cells []*experimentv1.EvaluationCell) error {
+			require.Len(t, cells, 1)
+			return errors.New(`cells[0] engine "sherpa-streaming" does not support batch transcription`)
+		},
+	})
+
+	_, err := h.StartExperiment(context.Background(), connect.NewRequest(&experimentv1.StartExperimentRequest{
+		DryRun: true,
+		Recipe: &experimentv1.ExperimentRecipe{Cells: []*experimentv1.EvaluationCell{{
+			EngineId: "sherpa-streaming", Strategy: "batch", ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC, RepeatCount: 1,
+		}}},
+	}))
+
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.Contains(t, err.Error(), "does not support batch transcription")
+	require.Empty(t, mgr.spec.Name, "invalid provider cells must not submit")
+}
+
 type noOpManager struct{}
 
 func (noOpManager) Submit(context.Context, intexp.SubmitSpec) (intexp.Experiment, error) {
@@ -358,7 +381,7 @@ func TestStartExperimentRealtimeCellBudgetIncludesQualityPass(t *testing.T) {
 	}))
 
 	require.NoError(t, err)
-	require.Equal(t, 13, mgr.spec.EstimatedSeconds, "11s paced duration plus the bounded unpaced quality allowance")
+	require.Equal(t, 22, mgr.spec.EstimatedSeconds, "native passthrough reserves a paced quality pass plus one paced repeat")
 }
 
 func TestEstimatedConditionCountCombinesDeclaredAndRealizedFactors(t *testing.T) {
@@ -432,6 +455,15 @@ func TestEstimateRecipeWorkSecondsSaturatesOnOverflow(t *testing.T) {
 		Speaker: &experimentv1.SpeakerExperimentRecipe{AblationEnabled: true},
 	}
 	require.Equal(t, int64(math.MaxInt64), estimateRecipeWorkSeconds(recipe, math.MaxInt32))
+}
+
+func TestEstimateNativePassthroughIncludesPacedQualityPass(t *testing.T) {
+	recipe := &experimentv1.ExperimentRecipe{Cells: []*experimentv1.EvaluationCell{{
+		EngineId: "sherpa-streaming", Strategy: "passthrough",
+		ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_REALTIME, RepeatCount: 1,
+	}}}
+	require.Equal(t, int64(20), estimateRecipeWorkSeconds(recipe, 10), "native passthrough has one paced quality pass plus one paced repeat")
+	require.Equal(t, 140*time.Second, experimentRuntimeBudget(20), "known streaming work should retain the configured safety slack")
 }
 
 func TestEstimateRecipeWorkSecondsCountsOnlyVADThresholdVariants(t *testing.T) {

@@ -48,10 +48,18 @@ func qualityFixtureClips(n int) []intcorpus.Clip {
 	return clips
 }
 
+func qualityFixtureIDs(clips []intcorpus.Clip) []string {
+	ids := make([]string, 0, len(clips))
+	for _, clip := range clips {
+		ids = append(ids, clip.ID)
+	}
+	return ids
+}
+
 func TestQualityEvidenceFailsClosedForUnreviewedReferences(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
 	clips[0].ReferenceReview = nil
-	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
+	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	require.Contains(t, string(evidence[0].MachineJSON), "has no human-reviewed reference")
@@ -77,7 +85,7 @@ func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 	}
 	clips[0].AccentGroup, clips[0].Tags = "uk", nil
 	clips = corpustest.ReviewedClips(t, clips)
-	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
+	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.True(t, evidence[0].Passed, "%s", evidence[0].MachineJSON)
 	var machine map[string]any
@@ -105,7 +113,7 @@ func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 func TestQualityEvidenceRejectsOutOfBandNoiseMetadata(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
 	clips[1].SNRDB = 20.02
-	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
+	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	require.Contains(t, string(evidence[0].MachineJSON), "has noisy condition without 20 or 10 dB SNR")
@@ -120,7 +128,7 @@ func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.
 			break
 		}
 	}
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -145,7 +153,7 @@ func TestQualityEvidenceFailsClosedWhenAccentNoiseSubgroupIsMissing(t *testing.T
 			clips[i].AccentGroup = ""
 		}
 	}
-	evidence := QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), qualityFixtureReport(clips), "build-1")
+	evidence := QualityEvidenceForReport(corpustest.ReviewedClips(t, clips), qualityFixtureReport(clips), "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -168,7 +176,7 @@ func TestQualityEvidenceUsesCanonicalStrategyForExplicitCell(t *testing.T) {
 	report.PerStrategy[0].Strategy = "whisper-local/vad_segment/realtime"
 	report.PerStrategy[0].BaseStrategy = "vad_segment"
 	report.PerStrategy[0].ReplayLane = "realtime"
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.Equal(t, "vad_segment", evidence[0].Strategy)
 	var machine map[string]any
@@ -183,7 +191,7 @@ func TestQualityEvidenceResolvesCanonicalModelFromRuntimeID(t *testing.T) {
 	report := qualityFixtureReport(clips)
 	report.PerStrategy[0].EngineID = "sherpa-streaming"
 	report.PerStrategy[0].ModelID = "sherpa-onnx/streaming-zipformer-en-2023-06-26"
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.True(t, evidence[0].Passed, evidence[0].MachineJSON)
 	require.Equal(t, "sherpa-zipformer-en-2023-06-26", evidence[0].ModelID)
@@ -198,7 +206,7 @@ func TestQualityEvidenceForReportScopesCohortToMeasuredClips(t *testing.T) {
 	measured := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	legacy := intcorpus.Clip{ID: "legacy", ReferenceText: "legacy", CorpusRevision: "old"}
 	all := append(append([]intcorpus.Clip{}, measured...), legacy)
-	evidence := QualityEvidenceForReport(all, qualityFixtureReport(measured), "build-1")
+	evidence := QualityEvidenceForReport(all, qualityFixtureReport(measured), "build-1", qualityFixtureIDs(measured))
 	require.Len(t, evidence, 1)
 	require.True(t, evidence[0].Passed, evidence[0].MachineJSON)
 	var machine map[string]any
@@ -208,9 +216,19 @@ func TestQualityEvidenceForReportScopesCohortToMeasuredClips(t *testing.T) {
 	require.Equal(t, float64(intcorpus.RequiredQualityClips), corpus["clip_count"])
 }
 
+func TestQualityEvidenceRejectsReportThatOmitsSelectedClip(t *testing.T) {
+	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
+	report := qualityFixtureReport(clips)
+	report.PerStrategy[0].PerClip = report.PerStrategy[0].PerClip[:len(report.PerStrategy[0].PerClip)-1]
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
+	require.Len(t, evidence, 1)
+	require.False(t, evidence[0].Passed)
+	require.Contains(t, string(evidence[0].MachineJSON), "report omits selected corpus clip")
+}
+
 func TestQualityEvidenceRetainsFailedReceiptForIncompleteCorpus(t *testing.T) {
 	clips := qualityFixtureClips(1)
-	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "unknown")
+	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "unknown", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -228,7 +246,7 @@ func TestQualityEvidenceRejectsSafetyFailureEvenWhenWERIsInBand(t *testing.T) {
 		DroppedSpanThresholdWords: inteval.DefaultDroppedSpanThresholdWords,
 		Reasons:                   []string{"max contiguous dropped span is 27 words (threshold 4)"},
 	}
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -244,7 +262,7 @@ func TestQualityEvidenceRejectsReportsWithoutSafetyObservation(t *testing.T) {
 	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
 	report.PerStrategy[0].Safety = inteval.SafetyGateReport{}
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	var machine map[string]any
@@ -256,11 +274,11 @@ func TestQualityEvidenceRejectsReportsWithoutSafetyObservation(t *testing.T) {
 func TestQualityEvidenceExcludesMetricsFromFailedReplay(t *testing.T) {
 	clips := corpustest.ReviewedClips(t, qualityFixtureClips(intcorpus.RequiredQualityClips))
 	report := qualityFixtureReport(clips)
-	require.True(t, QualityEvidenceForReport(clips, report, "build-1")[0].Passed)
+	require.True(t, QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))[0].Passed)
 	const private = "private provider payload"
 	row := &report.PerStrategy[0]
 	row.PerClip[0].Err = errors.New(private)
-	evidence := QualityEvidenceForReport(clips, report, "build-1")
+	evidence := QualityEvidenceForReport(clips, report, "build-1", qualityFixtureIDs(clips))
 	require.Len(t, evidence, 1)
 	require.False(t, evidence[0].Passed)
 	require.NotContains(t, string(evidence[0].MachineJSON), private)

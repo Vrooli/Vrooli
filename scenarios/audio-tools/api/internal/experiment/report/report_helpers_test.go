@@ -166,7 +166,9 @@ func TestRunExperimentReport_ProviderCellsEvaluateEveryAugmentationCondition(t *
 	if err != nil {
 		t.Fatalf("create clip: %v", err)
 	}
-	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{
+		Batch: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyBuffered},
+	})
 	provider.Result = &sttchain.Result{Text: "expected", Tier: sttchain.TierLocal}
 	deps := evaldeps.New(nil, corpus, func(engineID string) sttchain.Provider {
 		if engineID == "test-engine" {
@@ -197,7 +199,9 @@ func TestRunExperimentReport_ProviderCellsEvaluateEveryAugmentationCondition(t *
 }
 
 func TestRunProviderCellConditionReports_SkipsSpeakerStagesForBatchCells(t *testing.T) {
-	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{
+		Batch: true, Stream: true, Strategies: []sttchain.StrategyKind{sttchain.StrategyBuffered, sttchain.StrategyVADSegment},
+	})
 	provider.Result = &sttchain.Result{Text: "expected", Tier: sttchain.TierLocal}
 	cells := []*experimentv1.EvaluationCell{
 		{EngineId: "batch-engine", Strategy: "batch", ReplayLane: experimentv1.ReplayLane_REPLAY_LANE_DETERMINISTIC, RepeatCount: 1},

@@ -116,6 +116,7 @@ export interface TranscribeResult {
   speakerAttributionUnavailable?: boolean;
   speakerAttributionPartial?: boolean;
   speakerAttributionAvailable?: boolean;
+  wordTimingPartial?: boolean;
 }
 
 export function transcriptionResult(response: TranscribeResponse): TranscribeResult {
@@ -128,6 +129,8 @@ export function transcriptionResult(response: TranscribeResponse): TranscribeRes
     speakerAttributionUnavailable: response.policyDetails?.recording_speaker_attribution === "unavailable",
     speakerAttributionPartial: response.policyDetails?.recording_speaker_attribution === "partial",
     speakerAttributionAvailable: response.policyDetails?.speaker_diarization === "available",
+    wordTimingPartial: response.policyDetails?.word_timing === "partial" ||
+      response.policyDetails?.recording_word_timing === "partial",
     speakerExtraction: disposition === "separated" || disposition === "original" || disposition === "rejected"
       || disposition === "mixed" || disposition === "incomplete"
       ? disposition
