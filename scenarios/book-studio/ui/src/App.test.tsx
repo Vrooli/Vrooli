@@ -9,13 +9,15 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
  * because `<App>` mounts `createBrowserRouter`, which doesn't play with the
  * memory-router wrapper inside `renderWithProviders`.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 
 import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
 import { TestAppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
+
+vi.mock("./features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null }));
 
 describe("App composition", () => {
   afterEach(() => {

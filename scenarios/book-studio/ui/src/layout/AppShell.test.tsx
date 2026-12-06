@@ -24,6 +24,8 @@ vi.mock("@vrooli/react-component-library/AppNotificationSettings/1", () => ({ Ap
 const renderShell = (path = "/") =>
   renderWithProviders(<TestAppRouter initialEntries={[path]} />, { withoutRouter: true });
 
+vi.mock("../features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null }));
+
 describe("AppShell structure (cimode)", () => {
   afterEach(() => {
     cleanup();

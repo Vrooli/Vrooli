@@ -1,0 +1,94 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "book-studio",
+  "generator": "v1.0.0",
+  "manifest_hash": "d8fafec0614e3a2478da98417fa951ad69dd1f22e233d56f002f50d0d490587a",
+  "commands": [
+    {
+      "path": "editions add-note",
+      "group": "editions",
+      "command": "add-note"
+    },
+    {
+      "path": "editions anchors",
+      "group": "editions",
+      "command": "anchors"
+    },
+    {
+      "path": "editions build",
+      "group": "editions",
+      "command": "build"
+    },
+    {
+      "path": "editions changes",
+      "group": "editions",
+      "command": "changes"
+    },
+    {
+      "path": "editions download",
+      "group": "editions",
+      "command": "download"
+    },
+    {
+      "path": "editions list",
+      "group": "editions",
+      "command": "list"
+    },
+    {
+      "path": "editions notes",
+      "group": "editions",
+      "command": "notes"
+    },
+    {
+      "path": "editions promote",
+      "group": "editions",
+      "command": "promote"
+    },
+    {
+      "path": "editions verify-packet",
+      "group": "editions",
+      "command": "verify-packet"
+    },
+    {
+      "path": "notes attach",
+      "group": "notes",
+      "command": "attach",
+      "declared_exception": "upload",
+      "observed_primitive": "upload"
+    },
+    {
+      "path": "notes count",
+      "group": "notes",
+      "command": "count",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.CountNotes",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "notes create",
+      "group": "notes",
+      "command": "create",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.CreateNote",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "notes get",
+      "group": "notes",
+      "command": "get",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.GetNote",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "notes list",
+      "group": "notes",
+      "command": "list",
+      "binding": "vrooli.book_studio.v1.notes.NotesService.ListNotes",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    }
+  ]
+}

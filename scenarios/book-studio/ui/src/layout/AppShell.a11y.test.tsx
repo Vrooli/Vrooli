@@ -4,7 +4,7 @@
  * produces (skip link, navigation landmarks, main). Feature cards keep their
  * own a11y tests.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
@@ -15,20 +15,24 @@ import { TestAppRouter } from "../app/routes";
 describe("AppShell accessibility", () => {
   beforeEach(async () => {
     await setLocale("en");
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => Response.json(path.endsWith("/editions") ? [] : { available: false })));
   });
 
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
   });
 
   it("renders the shell without axe violations in English", async () => {
     const { container } = renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    await screen.findByText("No editions have been imported.");
     await expectNoA11yViolations(container);
   });
 
-  it("exposes one primary navigation landmark, a main region, and a skip link", () => {
+  it("exposes one primary navigation landmark, a main region, and a skip link", async () => {
     renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
 
+    await screen.findByText("No editions have been imported.");
     expect(screen.getAllByRole("navigation", { name: "Primary navigation" })).toHaveLength(1);
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();

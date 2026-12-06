@@ -14,6 +14,7 @@ from typing import BinaryIO
 
 
 EDITABLE = "book-studio.version-manifest.v1"
+PANEL = "book-studio.fixed-layout-review-handoff.v1"
 FIXED = "book-studio.fixed-layout-page-review-handoff.v1"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 RETAINED_MANIFEST = ".edition.json"
@@ -32,6 +33,9 @@ class Edition:
     pages: tuple[int, ...]
     label: str
     version: str | None
+    proof_files: tuple[str, str]
+    panels: dict[str, int]
+    epub_pages: tuple[str, ...]
 
     @classmethod
     def read(cls, manifest: Path, expected: str) -> "Edition":
@@ -40,18 +44,35 @@ class Edition:
         document = json.loads(manifest.read_bytes())
         if not isinstance(document, dict):
             raise ValueError("edition manifest must be an object")
-        if document.get("schema") == FIXED:
+        schema = document.get("schema")
+        panels = {}
+        epub_pages = ()
+        if schema == PANEL:
             kind = "fixed-layout"
             files = document["files_sha256"]
-            required = {"read-aloud-review.pdf", "read-aloud-review.epub"}
+            proof_files = ("issue-print.pdf", "issue-review.epub")
+            required = set(proof_files)
+            panels = {panel_id: anchor["page"] for panel_id, anchor in document["anchors"].items()}
+            if not panels or any(not re.fullmatch(r"story-[1-9][0-9]*/panel-[1-9][0-9]*", panel_id)
+                                 or type(page) is not int or not 1 <= page <= 10_000
+                                 for panel_id, page in panels.items()):
+                raise ValueError("invalid fixed-layout panel anchors")
+            pages = tuple(range(1, max(panels.values()) + 1))
+        elif schema == FIXED:
+            kind = "fixed-layout"
+            files = document["files_sha256"]
+            proof_files = ("read-aloud-review.pdf", "read-aloud-review.epub")
+            required = set(proof_files)
             pages = tuple(page["pdf_page"] for page in document["pages"])
+            epub_pages = tuple(page.get("epub_path", "") for page in document["pages"])
             if (not pages or any(type(page) is not int for page in pages) or
                     pages != tuple(range(1, len(pages) + 1))):
                 raise ValueError("fixed-layout pages must be consecutive from page one")
         elif document.get("schema") == EDITABLE:
             kind = "editable"
             files = document["files"]
-            required = {"interior.pdf", "interior.epub", "source.json", "page-map.json"}
+            proof_files = ("interior.pdf", "interior.epub")
+            required = {*proof_files, "source.json", "page-map.json"}
             pages = ()
         else:
             raise ValueError("unsupported edition manifest schema")
@@ -68,7 +89,7 @@ class Edition:
         version = document.get("version") if kind == "editable" else None
         if not isinstance(label, str) or (version is not None and not isinstance(version, str)):
             raise ValueError("invalid edition label or version")
-        return cls(expected, kind, files, pages, label, version)
+        return cls(expected, kind, files, pages, label, version, proof_files, panels, epub_pages)
 
 
 class FileEditionRepository:
@@ -114,6 +135,9 @@ class FileEditionRepository:
             return []
         return [self.get(path.name) for path in sorted(self.root.iterdir())
                 if SHA256.fullmatch(path.name)]
+
+    def verify(self, identity: str) -> Edition:
+        return self._verify(self._directory(identity), self.get(identity))
 
     @contextmanager
     def open_artifact(self, identity: str, name: str) -> Iterator[BinaryIO]:

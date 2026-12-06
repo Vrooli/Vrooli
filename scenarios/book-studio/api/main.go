@@ -26,7 +26,16 @@ import (
 
 type reviewWorker func(context.Context, io.Reader, ...string) ([]byte, error)
 
+// review.py reserves this exit status for publisher artifact binding failures.
+const publisherPacketBindingExitCode = 3
+
 var editionID = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+var noteID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+const revisionBuildBudget = 100 * time.Second
+
+var revisionVersion = regexp.MustCompile(`^[0-9]{1,12}\.[0-9]{1,12}\.[0-9]{1,12}$`)
 
 func requireReview(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -43,12 +52,45 @@ func requireReview(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
+type rendererConfig struct {
+	Directory string `json:"directory"`
+	EPUBCheck string `json:"epubcheck_jar"`
+	Python    string `json:"python"`
+}
+
+func rendererFromEnv() rendererConfig {
+	return rendererConfig{
+		Directory: os.Getenv("BOOK_STUDIO_RENDERER_DIR"),
+		EPUBCheck: os.Getenv("BOOK_STUDIO_EPUBCHECK_JAR"),
+		Python:    os.Getenv("BOOK_STUDIO_RENDERER_PYTHON"),
+	}
+}
+
+func (renderer rendererConfig) ready() bool {
+	info, err := os.Stat(renderer.Directory)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	for _, path := range []string{renderer.EPUBCheck, filepath.Join(renderer.Directory, "export_revision.py"), filepath.Join(renderer.Directory, "renderer_adapter.py")} {
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+func reviewHandler(auth authn.Config, worker reviewWorker, renderer rendererConfig) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+	mux.Handle("POST /api/session", sessionHandler(managedLogin))
+	mux.HandleFunc("GET /api/revision-renderer", requireReview(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]bool{"available": renderer.ready()})
+	}))
 	mux.HandleFunc("GET /api/editions", requireReview(func(w http.ResponseWriter, r *http.Request) {
 		data, err := worker(r.Context(), nil, "editions")
 		if err != nil || !json.Valid(data) {
@@ -60,7 +102,7 @@ func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
 	}))
 	mux.HandleFunc("GET /api/editions/{edition}/proof/{format}", requireReview(func(w http.ResponseWriter, r *http.Request) {
 		id, format := r.PathValue("edition"), r.PathValue("format")
-		if !editionID.MatchString(id) || (format != "pdf" && format != "epub") {
+		if !editionID.MatchString(id) || (format != "pdf" && format != "epub" && format != "publisher-epub" && format != "publisher-listing" && format != "publisher-packet" && format != "reader-sample") {
 			http.NotFound(w, r)
 			return
 		}
@@ -71,8 +113,29 @@ func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
 		}
 		defer os.RemoveAll(folder)
 		filename := id + "." + format
+		switch format {
+		case "publisher-epub":
+			filename = id + "-publisher.epub"
+		case "publisher-listing":
+			filename = id + "-listing.md"
+		case "publisher-packet":
+			filename = id + "-publisher-packet.zip"
+		case "reader-sample":
+			filename = id + "-reader-sample.pdf"
+		}
 		destination := filepath.Join(folder, filename)
 		if _, err := worker(r.Context(), nil, "download", id, format, destination); err != nil {
+			var exitError *exec.ExitError
+			if errors.As(err, &exitError) && exitError.ExitCode() == publisherPacketBindingExitCode {
+				switch format {
+				case "publisher-packet":
+					http.Error(w, "Publisher packet has an incomplete or mismatched cover or reader sample receipt", http.StatusConflict)
+					return
+				case "reader-sample":
+					http.Error(w, "Reader sample has an incomplete or mismatched receipt", http.StatusConflict)
+					return
+				}
+			}
 			http.Error(w, "Verified proof unavailable", http.StatusNotFound)
 			return
 		}
@@ -82,9 +145,14 @@ func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
 			return
 		}
 		defer proof.Close()
-		contentType := "application/pdf"
-		if format == "epub" {
-			contentType = "application/epub+zip"
+		contentType := "application/epub+zip"
+		switch format {
+		case "pdf", "reader-sample":
+			contentType = "application/pdf"
+		case "publisher-listing":
+			contentType = "text/markdown; charset=utf-8"
+		case "publisher-packet":
+			contentType = "application/zip"
 		}
 		w.Header().Set("Content-Type", contentType)
 		disposition := "attachment"
@@ -104,6 +172,20 @@ func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
 		data, err := worker(r.Context(), nil, "anchors", id)
 		if err != nil || !json.Valid(data) {
 			http.Error(w, "Review anchors unavailable", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
+	mux.HandleFunc("GET /api/editions/{edition}/revision-pages", requireReview(func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("edition")
+		if !editionID.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := worker(r.Context(), nil, "revision-pages", id)
+		if err != nil || !json.Valid(data) {
+			http.Error(w, "Revision comparison unavailable", http.StatusNotFound)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -174,6 +256,119 @@ func reviewHandler(auth authn.Config, worker reviewWorker) http.Handler {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write(data)
 	})
+	mux.HandleFunc("POST /api/editions/{edition}/promote", requireReview(func(w http.ResponseWriter, r *http.Request) {
+		candidate := r.PathValue("edition")
+		if !editionID.MatchString(candidate) {
+			http.NotFound(w, r)
+			return
+		}
+		principal, err := authn.RequireOperation(r.Context(), "book-studio:write", "book-studio.editions.promote", candidate)
+		if err != nil {
+			http.Error(w, "Edition promotion access required", http.StatusForbidden)
+			return
+		}
+		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || media != "application/json" {
+			http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+			return
+		}
+		var body struct {
+			Base string `json:"base_edition_id"`
+		}
+		reader := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+		reader.DisallowUnknownFields()
+		if err := reader.Decode(&body); err != nil || !editionID.MatchString(body.Base) || body.Base == candidate {
+			http.Error(w, "Expected a distinct base edition", http.StatusBadRequest)
+			return
+		}
+		if err := reader.Decode(new(any)); !errors.Is(err, io.EOF) {
+			http.Error(w, "Expected one promotion", http.StatusBadRequest)
+			return
+		}
+		data, err := worker(r.Context(), nil, "promote", body.Base, candidate)
+		var result struct {
+			Selected string `json:"selected_edition_id"`
+		}
+		success := err == nil && json.Unmarshal(data, &result) == nil && result.Selected == candidate
+		log.Printf("book-studio.editions.promote source=%q actor=%q base=%s candidate=%s success=%t",
+			principal.Source, principal.Subject, body.Base, candidate, success)
+		if !success {
+			http.Error(w, "Could not promote this revision against the supplied base", http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(data)
+	}))
+	draftHandler := func(build bool) http.HandlerFunc {
+		return requireReview(func(w http.ResponseWriter, r *http.Request) {
+			id, note := r.PathValue("edition"), r.PathValue("note")
+			if !editionID.MatchString(id) || !noteID.MatchString(note) {
+				http.NotFound(w, r)
+				return
+			}
+			operation := "book-studio.editions.draft"
+			if build {
+				operation = "book-studio.editions.build"
+			}
+			if _, err := authn.RequireOperation(r.Context(), "book-studio:write", operation, id); err != nil {
+				http.Error(w, "Edition draft access required", http.StatusForbidden)
+				return
+			}
+			media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if err != nil || media != "application/json" {
+				http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+				return
+			}
+			var body struct {
+				Replacement string `json:"replacement"`
+				Version     string `json:"version"`
+			}
+			reader := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
+			reader.DisallowUnknownFields()
+			if err := reader.Decode(&body); err != nil || strings.TrimSpace(body.Replacement) == "" ||
+				utf8.RuneCountInString(body.Replacement) > 4000 {
+				http.Error(w, "Expected replacement text of 1–4000 characters", http.StatusBadRequest)
+				return
+			}
+			if err := reader.Decode(new(any)); !errors.Is(err, io.EOF) {
+				http.Error(w, "Expected one draft", http.StatusBadRequest)
+				return
+			}
+			args := []string{"draft", id, note}
+			if build {
+				if !revisionVersion.MatchString(body.Version) {
+					http.Error(w, "Expected a three-part revision version", http.StatusBadRequest)
+					return
+				}
+				if !renderer.ready() {
+					http.Error(w, "Revision renderer unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				args = append(args, "--build-version", body.Version)
+			} else if body.Version != "" {
+				http.Error(w, "Version is only accepted for proof builds", http.StatusBadRequest)
+				return
+			}
+			data, err := worker(r.Context(), strings.NewReader(body.Replacement), args...)
+			if err != nil || !json.Valid(data) {
+				http.Error(w, "Could not draft replacement for this note", http.StatusUnprocessableEntity)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if build {
+				w.WriteHeader(http.StatusCreated)
+			} else {
+				w.Header().Set("Content-Disposition", "attachment; filename=chapter-draft.json")
+			}
+			_, _ = w.Write(data)
+		})
+	}
+	mux.HandleFunc("POST /api/editions/{edition}/notes/{note}/draft", draftHandler(false))
+	buildHandler, err := server.WithOperationBudget(draftHandler(true), revisionBuildBudget)
+	if err != nil {
+		panic(err)
+	}
+	mux.Handle("POST /api/editions/{edition}/notes/{note}/build", buildHandler)
 	return authn.Middleware(auth)(mux)
 }
 
@@ -181,7 +376,12 @@ func main() {
 	if preflight.Run(preflight.Config{ScenarioName: "book-studio"}) {
 		return
 	}
-	auth, err := authn.FromEnvironment(os.Getenv)
+	auth, err := authn.FromEnvironment(func(key string) string {
+		if key == "VROOLI_AUTH_SCENARIO_COOKIE" {
+			return sessionCookie
+		}
+		return os.Getenv(key)
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -198,19 +398,44 @@ func main() {
 		log.Fatal(err)
 	}
 	store := filepath.Join(paths.DataDir, "editions")
-	if err := server.Run(server.Config{Handler: reviewHandler(auth, pythonReviewWorker(store))}); err != nil {
+	renderer := rendererFromEnv()
+	if renderer == (rendererConfig{}) {
+		raw, err := os.ReadFile(filepath.Join(paths.DataDir, "renderer.json"))
+		if err == nil {
+			if err := json.Unmarshal(raw, &renderer); err != nil {
+				log.Printf("Book Studio renderer configuration is invalid: %v", err)
+				renderer = rendererConfig{}
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Book Studio renderer configuration unavailable: %v", err)
+		}
+	}
+	log.Printf("Book Studio revision renderer available=%t", renderer.ready())
+	if err := server.Run(server.Config{Handler: reviewHandler(auth, pythonReviewWorker(store, renderer), renderer)}); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func pythonReviewWorker(store string) reviewWorker {
+func pythonReviewWorker(store string, renderer rendererConfig) reviewWorker {
 	return func(ctx context.Context, input io.Reader, args ...string) ([]byte, error) {
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
+		timeout := 15 * time.Second
+		executable := "uv"
 		base := []string{"run", "--no-project", "python", "-m", "book_studio.review", "--store-dir", store}
-		command := exec.CommandContext(ctx, "uv", append(base, args...)...)
+		if len(args) == 5 && args[0] == "draft" && args[3] == "--build-version" {
+			timeout = revisionBuildBudget
+			executable = renderer.Python
+			if executable == "" {
+				executable = "python3"
+			}
+			base = []string{"-m", "book_studio.review", "--store-dir", store}
+		}
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		command := exec.CommandContext(ctx, executable, append(base, args...)...)
 		command.Stdin = input
-		command.Env = append(os.Environ(), "PYTHONPATH=src")
+		command.Env = append(os.Environ(), "PYTHONPATH=src",
+			"BOOK_STUDIO_RENDERER_DIR="+renderer.Directory,
+			"BOOK_STUDIO_EPUBCHECK_JAR="+renderer.EPUBCheck)
 		return command.Output()
 	}
 }

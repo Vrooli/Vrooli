@@ -1,11 +1,14 @@
+import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
+from book_studio.build_revision import render_revision
 from book_studio.editions import EDITABLE, FIXED, FileEditionRepository, digest
-from book_studio.review import FileNoteRepository, Reviews
+from book_studio.review import FileNoteRepository, PublisherPacketBindingError, Reviews, download_publisher_packet
 
 
 class EditionReviewTests(unittest.TestCase):
@@ -48,6 +51,63 @@ class EditionReviewTests(unittest.TestCase):
     def review(self) -> Reviews:
         return Reviews(FileEditionRepository(self.editions.root),
                        FileNoteRepository(self.root / "notes"))
+
+    def test_publisher_packet_rejects_incomplete_sample_and_orphan_cover_receipts(self) -> None:
+        for present, missing in (
+            ("reader-sample.pdf", "reader-sample-receipt.json"),
+            ("reader-sample-receipt.json", "reader-sample.pdf"),
+            ("press-cover-receipt.json", "press-cover.pdf"),
+        ):
+            with self.subTest(present=present):
+                manifest = self.package(EDITABLE, present)
+                data = json.loads(manifest.read_text())
+                path = manifest.parent / present
+                path.write_bytes(b"optional artifact fixture")
+                data["files"][present] = digest(path)
+                manifest.write_text(json.dumps(data))
+                edition = self.editions.import_package(manifest, digest(manifest))
+                destination = manifest.parent / "publisher.zip"
+                with self.assertRaises(ValueError) as error:
+                    download_publisher_packet(self.editions, edition, destination)
+                self.assertEqual(str(error.exception), f"{present} requires {missing}")
+                self.assertFalse(destination.exists())
+
+    def test_publisher_packet_reports_malformed_receipts_as_binding_conflicts(self) -> None:
+        for fixture, name, contents in (
+            ("invalid-json", "press-cover.pdf", b"{"),
+            ("invalid-utf8", "reader-sample.pdf", b"\xff"),
+            ("utf16-json", "reader-sample.pdf", "{}".encode("utf-16")),
+        ):
+            with self.subTest(fixture=fixture):
+                manifest = self.package(EDITABLE, fixture)
+                data = json.loads(manifest.read_text())
+                receipt = name.removesuffix(".pdf") + "-receipt.json"
+                for filename, payload in ((name, b"optional artifact fixture"), (receipt, contents)):
+                    path = manifest.parent / filename
+                    path.write_bytes(payload)
+                    data["files"][filename] = digest(path)
+                manifest.write_text(json.dumps(data))
+                edition = self.editions.import_package(manifest, digest(manifest))
+                destination = manifest.parent / "publisher.zip"
+                with self.assertRaisesRegex(PublisherPacketBindingError, "is not valid JSON"):
+                    download_publisher_packet(self.editions, edition, destination)
+                self.assertFalse(destination.exists())
+
+    def test_publisher_packet_preserves_unbound_cover_as_separate_review_proof(self) -> None:
+        manifest = self.package(EDITABLE, "standalone-cover")
+        data = json.loads(manifest.read_text())
+        for name in ("press-cover.pdf", "publisher.epub", "publisher-listing.md", "publisher-epubcheck.txt"):
+            path = manifest.parent / name
+            path.write_bytes(b"review artifact fixture")
+            data["files"][name] = digest(path)
+        manifest.write_text(json.dumps(data))
+        edition = self.editions.import_package(manifest, digest(manifest))
+        destination = manifest.parent / "publisher.zip"
+        download_publisher_packet(self.editions, edition, destination)
+        with ZipFile(destination) as packet:
+            self.assertEqual(set(packet.namelist()), {
+                "print-interior.pdf", "publisher.epub", "listing-draft.md", "epubcheck.txt", "manifest.json",
+            })
 
     # [REQ:BOOK-P0-001]
     def test_import_is_idempotent_and_failed_import_does_not_publish(self) -> None:
@@ -98,3 +158,38 @@ class EditionReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             with reopened.open_artifact(second.identity, filename):
                 self.fail("changed proof bytes were exposed")
+
+    # [REQ:BOOK-P1-001] A rebuild preserves the selected native export settings.
+    def test_render_revision_preserves_recorded_epub_options(self) -> None:
+        options = {
+            "scalable_form_labels": "--epub-scalable-form-labels",
+            "scalable_prompt_labels": "--epub-scalable-prompt-labels",
+        }
+        profiles = (
+            ({}, set()),
+            ({"spine_documents": 1}, set()),
+            ({"spine_documents": 22, "scalable_form_labels": True}, {"scalable_form_labels"}),
+            ({"spine_documents": 34, "scalable_prompt_labels": True}, {"scalable_prompt_labels"}),
+            ({"spine_documents": 2, **dict.fromkeys(options, True)}, set(options)),
+            ({"spine_documents": 24, "section_starts": ["form-13-5", "form-15-5"]}, set()),
+        )
+        for digital, enabled in profiles:
+            with self.subTest(digital=digital):
+                manifest = {"format": "trade", "digital": digital}
+                editions = Mock(root=self.editions.root)
+                editions.open_artifact.return_value = io.StringIO(json.dumps(manifest))
+                base = Mock(identity="retained-base", label="example-book")
+                renderer = self.root / "renderer"
+                epubcheck = self.root / "epubcheck.jar"
+                with patch("book_studio.build_revision.subprocess.run") as run, \
+                        patch("book_studio.build_revision.intake_revision"):
+                    render_revision(b"{}", editions, base, renderer, epubcheck, "0.9.3")
+                self.assertEqual(run.call_count, 2)
+                export = run.call_args_list[1].args[0]
+                self.assertEqual(export[1], str(renderer / "export_revision.py"))
+                self.assertEqual("--epub-chapters" in export, digital.get("spine_documents", 0) > 1)
+                anchors = [export[index + 1] for index, value in enumerate(export)
+                           if value == "--epub-section-start"]
+                self.assertEqual(anchors, digital.get("section_starts", []))
+                for setting, flag in options.items():
+                    self.assertEqual(flag in export, setting in enabled)

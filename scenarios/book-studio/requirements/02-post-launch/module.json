@@ -15,9 +15,11 @@
       "title": "Revise an editable chapter from review",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:BOOK-P1-001] tag) once the behavior exists.",
+          "type": "test",
+          "ref": "api/review_integration_test.go",
+          "phase": "integration",
           "status": "planned",
-          "type": "manual"
+          "notes": "Optional private-fixture Chrome replay uses the shared renderer to build and review fresh proofs, promotes only after confirmation, and rejects stale competing promotion."
         }
       ]
     }

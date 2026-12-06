@@ -34,11 +34,54 @@ PYTHONPATH=api/src python3 -m book_studio.review --store-dir "$STORE" download "
 Use `epub` for the digital edition. Downloads verify the exact edition bytes and
 require a new output path.
 
+For a running scenario, use the authenticated CLI to list editions and download
+a proof to a new path. The CLI uses the configured scenario API identity.
+
+```bash
+book-studio editions list --json
+book-studio editions anchors "$EDITION_ID"
+book-studio editions add-note "$EDITION_ID" --page "$PAGE" --block "$BLOCK_ID" --text-file "$NOTE_FILE"
+book-studio editions notes "$EDITION_ID" --json
+book-studio editions build "$EDITION_ID" "$NOTE_ID" --version "$VERSION" --text-file "$REPLACEMENT" --json
+book-studio editions download "$EDITION_ID" pdf "$OUTPUT_PDF" --json
+book-studio editions changes "$CANDIDATE_ID"
+book-studio editions promote "$CANDIDATE_ID" --base "$EDITION_ID" --json
+```
+
+Omit `--block` for a whole-page note on a fixed-layout edition.
+The build command needs the renderer configured on the scenario API. It returns
+a candidate edition ID for review and preserves the current selection. After
+review, promotion requires the exact candidate and current base IDs.
+For a publisher review edition, use `publisher-epub` to download the separately
+validated publisher file.
+A successful download reports the byte count and SHA-256. The file is published
+only after the complete response arrives.
+
+The publisher ZIP can be checked offline against its edition ID and member
+hashes. An edition with a matched cover or learner sample includes the PDF and
+its binding receipt. The verifier checks that each receipt identifies both the
+packaged print interior and its companion PDF. Add the download receipt's
+SHA-256 to check the entire archive against that receipt.
+
+```bash
+book-studio editions download "$PUBLISHER_EDITION_ID" publisher-packet "$PACKET" --json
+book-studio editions verify-packet "$PUBLISHER_EDITION_ID" "$PACKET" --sha256 "$ZIP_SHA256"
+```
+
+For a facilitator handout, use **Download reader sample** in the review workspace
+or download just the PDF through the CLI. Book Studio checks the sample receipt
+against both the retained print interior and the sample before serving it.
+
+```bash
+book-studio editions download "$PUBLISHER_EDITION_ID" reader-sample reader-sample.pdf --json
+```
+
 ## What's In This Scenario
 
-- The running API protects `GET /api/editions` with shared Vrooli authorization.
-  The local edition and review commands exercise the repository directly. The
-  React/Vite UI still shows scaffold views.
+- The review home selects editions, opens or downloads verified proofs, and
+  saves notes through the private API. The local edition and review commands
+  exercise the same repository directly. The remaining example routes are
+  scaffold views.
 - Lifecycle metadata, Makefile entrypoints, health checks, endpoint
   metadata, testing config, and CLI install wiring.
 - Domain-first API shape with per-domain service, repository, schema,

@@ -15,16 +15,18 @@
       "title": "Import exact editions",
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "ref": "api/tests/test_edition_review.py",
           "phase": "unit",
           "status": "planned",
-          "notes": "Focused tests exercise both manifest types and reject missing or altered artifacts without publishing a new edition. Scenario-level intake remains open."
+          "notes": "Exercises both manifest types and rejects missing or altered artifacts without publishing an edition."
         },
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:BOOK-P0-001] tag) once the behavior exists.",
+          "type": "test",
+          "ref": "api/review_integration_test.go",
+          "phase": "integration",
           "status": "planned",
-          "type": "manual"
+          "notes": "Optional private-fixture replay imports exact planner and picture-book proofs."
         }
       ]
     },
@@ -37,16 +39,18 @@
       "title": "Reopen anchored notes and proofs",
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "ref": "api/tests/test_edition_review.py",
           "phase": "unit",
           "status": "planned",
-          "notes": "Focused tests exercise repository reopening, anchor isolation and proof integrity. Authenticated transport and lifecycle restart evidence remain open."
+          "notes": "Exercises persisted notes, anchor isolation, and proof integrity."
         },
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:BOOK-P0-002] tag) once the behavior exists.",
+          "type": "test",
+          "ref": "api/review_integration_test.go",
+          "phase": "integration",
           "status": "planned",
-          "type": "manual"
+          "notes": "Optional private-fixture HTTP replay restarts the isolated server, checks exact proof downloads and reopens anchored notes."
         }
       ]
     }

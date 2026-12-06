@@ -33,7 +33,18 @@
   },
   "credentials": {},
   "dependencies": {
-    "resources": {}
+    "resources": {},
+    "scenarios": {
+      "scenario-authenticator": {
+        "type": "scenario",
+        "enabled": true,
+        "required": true,
+        "startup_policy": "try_start",
+        "description": "Verifies the audience-specific account identity for private Book Studio review.",
+        "supervision_precedence": "required",
+        "degraded_behavior": "Private edition routes fail closed when account identity cannot be verified."
+      }
+    }
   },
   "generation": {
     "content_sha": "5d48d0ac341f7d4433589b3012737004803ef6ca0c4854ca7b890053019a02ff",
@@ -140,5 +151,35 @@
         ".vrooli/service.json"
       ]
     }
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "default_mode": "local_multi_user",
+    "supported_modes": [
+      "local_multi_user",
+      "remote_vrooli"
+    ],
+    "human_sign_in": "required",
+    "provider": "scenario-authenticator",
+    "resource": "book-studio",
+    "audience": "scenario-authenticator:book-studio",
+    "offline": false,
+    "protected_routes": [
+      "/api/editions"
+    ],
+    "capabilities": [
+      {
+        "id": "book-studio:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "book-studio:write",
+        "effect": "write",
+        "agent_eligible": true
+      }
+    ],
+    "requires_authenticator": true
   }
 }

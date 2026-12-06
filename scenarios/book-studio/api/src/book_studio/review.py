@@ -2,16 +2,21 @@
 
 import argparse
 from dataclasses import asdict, dataclass
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
+import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 from typing import Protocol
 from uuid import uuid4
+from zipfile import BadZipFile, ZipFile, ZipInfo
+from xml.etree import ElementTree
 
-from .editions import FileEditionRepository, digest
+from .editions import Edition, FileEditionRepository, digest
 
 
 @dataclass(frozen=True)
@@ -51,19 +56,123 @@ class FileNoteRepository:
         return [Note(**json.loads(path.read_bytes())) for path in sorted(directory.glob("*.json"))]
 
 
+def page_story(document: bytes) -> list[str]:
+    """Return plain paragraph copy from a fixed-layout story page."""
+    try:
+        root = ElementTree.fromstring(document)
+    except ElementTree.ParseError:
+        return []
+    story = root.find(".//{*}div[@class='story']")
+    return ["".join(p.itertext()) for p in story.findall("{*}p")] if story is not None else []
+
+
 class Reviews:
     def __init__(self, editions: FileEditionRepository, notes: NoteRepository):
         self.editions = editions
         self.notes = notes
 
+    def display_title(self, edition: Edition) -> str:
+        if edition.kind != "editable":
+            return edition.label
+        try:
+            with self.editions.open_artifact(edition.identity, "source.json") as stream:
+                source = json.load(stream)
+        except (OSError, ValueError):
+            return edition.label
+        title = source.get("title") if isinstance(source, dict) else None
+        return title.strip() if isinstance(title, str) and title.strip() else edition.label
+
+    def revision_origin(self, edition_id: str) -> dict | None:
+        edition = self.editions.get(edition_id)
+        if "review-origin.json" not in edition.files:
+            return None
+        with self.editions.open_artifact(edition_id, "review-origin.json") as stream:
+            origin = json.load(stream)
+        if not isinstance(origin, dict) or not isinstance(origin.get("base_edition_id"), str):
+            raise ValueError("revision origin has no base edition")
+        return origin
+
+    def revision_base(self, edition_id: str) -> str | None:
+        origin = self.revision_origin(edition_id)
+        return origin["base_edition_id"] if origin else None
+
+    def revision_pages(self, edition_id: str) -> list[dict[str, object]]:
+        origin = self.revision_origin(edition_id)
+        if origin is None:
+            raise ValueError("edition has no revision base")
+        base_id = origin["base_edition_id"]
+        candidate_edition = self.editions.get(edition_id)
+        if candidate_edition.kind == "fixed-layout":
+            return self.fixed_copy_pages(base_id, edition_id)
+        with self.editions.open_artifact(base_id, "page-map.json") as stream:
+            base = {page["id"]: page for page in json.load(stream)["pages"]}
+        with self.editions.open_artifact(edition_id, "page-map.json") as stream:
+            candidate = {page["id"]: page for page in json.load(stream)["pages"]}
+        base_pdf = {anchor["page"]: anchor["pdf_pages"] for anchor in self.anchors(base_id)}
+        rows = [
+            {"id": page_id,
+             "base_pdf_pages": base_pdf.get(base[page_id]["index"], []) if page_id in base else [],
+             "base_page": base[page_id]["index"] if page_id in base else None,
+             "candidate_page": candidate[page_id]["index"] if page_id in candidate else None}
+            for page_id in dict.fromkeys([*candidate, *base])
+            if base.get(page_id) != candidate.get(page_id)
+        ]
+        anchor = origin.get("source_anchor")
+        if anchor:
+            for row in rows:
+                old, new = ([
+                    block["text"] for block in pages.get(row["id"], {}).get("blocks", [])
+                    if block.get("attrs", {}).get("data-source-id") == anchor
+                ] for pages in (base, candidate))
+                if len(old) == len(new) == 1 and old != new:
+                    row["copy"] = {"before": old, "after": new}
+        return rows
+
+    def fixed_copy_pages(self, base_id: str, candidate_id: str) -> list[dict[str, object]]:
+        base = self.editions.get(base_id)
+        candidate = self.editions.get(candidate_id)
+        pages = base.epub_pages
+        if (not pages or not all(pages) or len(set(pages)) != len(pages)
+                or pages != candidate.epub_pages):
+            raise ValueError("fixed-layout copy comparison requires matching page documents")
+        with (self.editions.open_artifact(base_id, base.proof_files[1]) as before,
+              self.editions.open_artifact(candidate_id, candidate.proof_files[1]) as after,
+              ZipFile(before) as old, ZipFile(after) as new):
+            names = set(old.namelist())
+            if (names != set(new.namelist()) or len(names) != len(old.namelist())
+                    or len(names) != len(new.namelist()) or not set(pages) <= names):
+                raise ValueError("fixed-layout EPUB contents differ outside the page map")
+            changed = {name for name in names if old.read(name) != new.read(name)}
+            if not changed <= set(pages):
+                raise ValueError("fixed-layout copy revision changes non-page EPUB assets")
+            rows = []
+            for page, member in enumerate(pages, start=1):
+                if member in changed:
+                    row = {"id": member, "base_page": page, "base_pdf_pages": [page], "candidate_page": page}
+                    before, after = page_story(old.read(member)), page_story(new.read(member))
+                    if before and after and before != after:
+                        row["copy"] = {"before": before, "after": after}
+                    rows.append(row)
+            return rows
+
     def anchors(self, edition_id: str) -> list[dict[str, object]]:
         edition = self.editions.get(edition_id)
         if edition.kind == "fixed-layout":
-            return [{"page": page, "pdf_pages": [page], "blocks": []}
+            panels = {}
+            for panel_id, page in edition.panels.items():
+                panels.setdefault(page, []).append({"id": panel_id, "label": panel_id.rsplit("-", 1)[-1]})
+            return [{"page": page, "pdf_pages": [page], "blocks": panels.get(page, [])}
                     for page in edition.pages]
 
         with self.editions.open_artifact(edition_id, "page-map.json") as stream:
             page_map = json.load(stream)
+        with self.editions.open_artifact(edition_id, "source.json") as stream:
+            source = json.load(stream)
+        sections = {
+            f"chapter-{chapter_number}/section-{section_number}": section
+            for chapter_number, chapter in enumerate(source.get("chapters", []), 1)
+            for section_number, section in enumerate(chapter.get("sections", []), 1)
+        }
         physical = {}
         if "pdf-page-map.json" in edition.files:
             with self.editions.open_artifact(edition_id, "pdf-page-map.json") as stream:
@@ -73,10 +182,18 @@ class Reviews:
                 raise ValueError("PDF page map does not identify this edition")
             physical = {row["logical_page"]: row["physical_pages"]
                         for row in mapping["logical_pages"]}
+        def review_block(block):
+            result = {"id": block["id"], "label": block.get("text", "").strip()[:120] or block["id"]}
+            section = sections.get(block.get("attrs", {}).get("data-source-id"))
+            if section is not None:
+                result["replacement_supported"] = section.get("type") in {"paragraph", "subheading"}
+                if section.get("type") == "paragraph" and section.get("epub_text"):
+                    result["separate_epub_text"] = True
+            return result
+
         return [
             {"page": sheet["index"], "pdf_pages": physical.get(sheet["index"], []),
-             "blocks": [{"id": block["id"], "label": block.get("text", "").strip()[:120] or block["id"]}
-                        for block in sheet["blocks"]]}
+             "blocks": [review_block(block) for block in sheet["blocks"]]}
             for sheet in page_map["pages"]
         ]
 
@@ -88,8 +205,8 @@ class Reviews:
             raise ValueError("enter a note of 1–2000 characters")
         edition = self.editions.get(edition_id)
         if edition.kind == "fixed-layout":
-            if page not in edition.pages or block_id is not None:
-                raise ValueError("fixed-layout notes require a retained page")
+            if page not in edition.pages or (block_id is not None and edition.panels.get(block_id) != page):
+                raise ValueError("fixed-layout notes require a retained page and matching panel")
         else:
             with self.editions.open_artifact(edition_id, "page-map.json") as stream:
                 pages = json.load(stream)["pages"]
@@ -106,12 +223,87 @@ class Reviews:
         return self.notes.list(self.editions.get(edition_id).identity)
 
 
+class PublisherPacketBindingError(ValueError):
+    """An optional publisher artifact is missing its verified binding."""
+
+
+def verify_publisher_binding(editions: FileEditionRepository, edition: Edition,
+                             name: str, receipt: str, interior_field: str, artifact_field: str) -> None:
+    with editions.open_artifact(edition.identity, receipt) as stream:
+        try:
+            binding = json.loads(stream.read().decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            raise PublisherPacketBindingError(f"{receipt} is not valid JSON") from error
+    if (not isinstance(binding, dict)
+            or binding.get(interior_field) != edition.files[edition.proof_files[0]]
+            or binding.get(artifact_field) != edition.files[name]):
+        raise PublisherPacketBindingError(f"{name} receipt does not bind this exact print interior and artifact")
+
+
+def download_publisher_packet(editions: FileEditionRepository, edition: Edition,
+                              destination: Path) -> dict:
+    members = {
+        "print-interior.pdf": edition.proof_files[0],
+        "publisher.epub": "publisher.epub",
+        "listing-draft.md": "publisher-listing.md",
+        "epubcheck.txt": "publisher-epubcheck.txt",
+    }
+    for member, name, receipt, interior_field, artifact_field in (
+        ("print-cover.pdf", "press-cover.pdf", "press-cover-receipt.json", "interior_sha256", "wrap_sha256"),
+        ("reader-sample.pdf", "reader-sample.pdf", "reader-sample-receipt.json", "source_sha256", "sample_sha256"),
+    ):
+        has_artifact = name in edition.files
+        has_receipt = receipt in edition.files
+        if has_receipt and not has_artifact:
+            raise PublisherPacketBindingError(f"{receipt} requires {name}")
+        if name == "reader-sample.pdf" and has_artifact and not has_receipt:
+            raise PublisherPacketBindingError(f"{name} requires {receipt}")
+        # A retained cover can be a standalone review proof. Its receipt opts it into the publisher packet.
+        if not has_receipt:
+            continue
+        verify_publisher_binding(editions, edition, name, receipt, interior_field, artifact_field)
+        members[member] = name
+        members[receipt] = receipt
+    manifest = {"edition_id": edition.identity,
+                "files_sha256": {member: edition.files[source] for member, source in members.items()}}
+    with NamedTemporaryFile(dir=destination.parent, prefix=".publisher-packet-", delete=False) as output:
+        staging = Path(output.name)
+        try:
+            with ZipFile(output, "w") as packet:
+                for member, name in members.items():
+                    with (editions.open_artifact(edition.identity, name) as source,
+                          packet.open(ZipInfo(member), "w") as target):
+                        shutil.copyfileobj(source, target)
+                packet.writestr(ZipInfo("manifest.json"), json.dumps(manifest, sort_keys=True) + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+            output.close()
+            with ZipFile(staging) as packet:
+                for member, expected in manifest["files_sha256"].items():
+                    with packet.open(member) as source:
+                        if file_digest(source, "sha256").hexdigest() != expected:
+                            raise ValueError(f"publisher packet changed while copying {member}")
+            sha256 = digest(staging)
+            os.link(staging, destination)
+        finally:
+            staging.unlink(missing_ok=True)
+    return {"edition_id": edition.identity, "file": "publisher-packet.zip",
+            "sha256": sha256, "destination": str(destination)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--store-dir", type=Path, required=True,
                         help="edition directory used during import")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("editions", help="list imported editions")
+    draft = commands.add_parser("draft", help="prepare manuscript text from an anchored note")
+    draft.add_argument("edition_id")
+    draft.add_argument("note_id")
+    draft.add_argument("--build-version")
+    promote = commands.add_parser("promote", help="select a verified successor of the current edition")
+    promote.add_argument("base_id")
+    promote.add_argument("candidate_id")
     add = commands.add_parser("add", help="save a note on an imported edition")
     add.add_argument("edition_id")
     add.add_argument("--page", required=True, type=int)
@@ -119,13 +311,16 @@ def main() -> None:
     body = add.add_mutually_exclusive_group(required=True)
     body.add_argument("--text")
     body.add_argument("--stdin", action="store_true", help="read note text from standard input")
+    changes = commands.add_parser("revision-pages", help="compare the retained logical page maps")
+    changes.add_argument("edition_id")
     anchors = commands.add_parser("anchors", help="list review anchors and mapped PDF pages")
     anchors.add_argument("edition_id")
     listing = commands.add_parser("list", help="read the notes on an imported edition")
     listing.add_argument("edition_id")
     download = commands.add_parser("download", help="copy a verified PDF or EPUB from an imported edition")
     download.add_argument("edition_id")
-    download.add_argument("format", choices=("pdf", "epub"))
+    download.add_argument("format", choices=("pdf", "epub", "publisher-epub", "publisher-listing", "publisher-packet",
+                                             "reader-sample"))
     download.add_argument("destination", type=Path)
     args = parser.parse_args()
     editions = FileEditionRepository(args.store_dir)
@@ -133,9 +328,37 @@ def main() -> None:
                       FileNoteRepository(args.store_dir / ".review-notes"))
     try:
         if args.command == "editions":
+            from .selection import EditionSelection
+
+            selected = EditionSelection(editions).current_by_book()
             result = [{"edition_id": edition.identity, "kind": edition.kind,
-                       "label": edition.label, "version": edition.version}
+                       "label": edition.label, "title": reviews.display_title(edition), "version": edition.version,
+                       "base_edition_id": reviews.revision_base(edition.identity),
+                       "publisher_epub": "publisher.epub" in edition.files,
+                       "publisher_listing": "publisher-listing.md" in edition.files,
+                       "reader_sample": {"reader-sample.pdf", "reader-sample-receipt.json"} <= edition.files.keys(),
+                       "selected": edition.kind == "editable" and selected.get(edition.label) == edition.identity}
                       for edition in editions.list()]
+        elif args.command == "draft":
+            from .revision import MAX_TEXT_LENGTH, prepare_chapter_draft
+
+            replacement = sys.stdin.read(MAX_TEXT_LENGTH + 1)
+            if len(replacement) > MAX_TEXT_LENGTH:
+                raise ValueError("replacement exceeds 4,000 characters")
+            result = asdict(prepare_chapter_draft(editions, reviews.notes, args.edition_id,
+                                                  args.note_id, replacement))
+            if args.build_version:
+                from .build_revision import build_revision
+
+                result = build_revision(
+                    json.dumps(result).encode(), args.store_dir,
+                    Path(os.environ["BOOK_STUDIO_RENDERER_DIR"]), Path(os.environ["BOOK_STUDIO_EPUBCHECK_JAR"]),
+                    args.build_version,
+                )
+        elif args.command == "promote":
+            from .selection import EditionSelection
+
+            result = {"selected_edition_id": EditionSelection(editions).promote(args.base_id, args.candidate_id)}
         elif args.command == "add":
             note_text = sys.stdin.read(2001) if args.stdin else args.text
             if len(note_text) > 2000:
@@ -143,12 +366,25 @@ def main() -> None:
             result = asdict(reviews.add(args.edition_id, args.page, args.block_id, note_text))
         elif args.command == "list":
             result = [asdict(note) for note in reviews.list(args.edition_id)]
+        elif args.command == "revision-pages":
+            result = reviews.revision_pages(args.edition_id)
         elif args.command == "anchors":
             result = reviews.anchors(args.edition_id)
+        elif args.format == "publisher-packet":
+            result = download_publisher_packet(editions, editions.get(args.edition_id), args.destination)
         else:
             edition = editions.get(args.edition_id)
-            stem = "interior" if edition.kind == "editable" else "read-aloud-review"
-            filename = f"{stem}.{args.format}"
+            filename = {
+                "pdf": edition.proof_files[0], "epub": edition.proof_files[1],
+                "publisher-epub": "publisher.epub", "publisher-listing": "publisher-listing.md",
+                "reader-sample": "reader-sample.pdf",
+            }[args.format]
+            if args.format == "reader-sample":
+                receipt = "reader-sample-receipt.json"
+                if filename in edition.files or receipt in edition.files:
+                    if filename not in edition.files or receipt not in edition.files:
+                        raise PublisherPacketBindingError("reader sample requires both the PDF and its receipt")
+                    verify_publisher_binding(editions, edition, filename, receipt, "source_sha256", "sample_sha256")
             with editions.open_artifact(edition.identity, filename) as proof:
                 with NamedTemporaryFile(dir=args.destination.parent, prefix=".proof-", delete=False) as output:
                     staging = Path(output.name)
@@ -164,7 +400,9 @@ def main() -> None:
                         staging.unlink(missing_ok=True)
             result = {"edition_id": edition.identity, "file": filename,
                       "sha256": edition.files[filename], "destination": str(args.destination)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except PublisherPacketBindingError as error:
+        parser.exit(3, f"{error}\n")
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError, BadZipFile) as error:
         parser.exit(2, f"{error}\n")
     print(json.dumps(result, ensure_ascii=False))
 

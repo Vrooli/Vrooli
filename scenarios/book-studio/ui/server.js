@@ -1,5 +1,8 @@
 import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
 
+const revisionBuildPath = /^\/api\/editions\/[a-f0-9]{64}\/notes\/[a-f0-9]{32}\/build$/
+const revisionBuildProxyTimeout = 120_000
+
 const connectRpcPath = /^\/vrooli\.book_studio\.v1\./
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
@@ -26,6 +29,19 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'book-studio',
+  setupBeforeProxy(app) {
+    app.use((req, res, next) => {
+      if (req.method !== 'POST' || !revisionBuildPath.test(req.path)) {
+        next()
+        return
+      }
+
+      proxyToApi(req, res, req.originalUrl || req.url, {
+        apiPort,
+        timeout: revisionBuildProxyTimeout,
+      }).catch(next)
+    })
+  },
   setupRoutes(app) {
     app.use((req, res, next) => {
       if (!connectRpcPath.test(req.path)) {

@@ -15,6 +15,8 @@ import { TestAppRouter } from "./routes";
 vi.mock("@vrooli/react-component-library/AppNotificationSettings/1", () => ({ AppNotificationSettings: () => null }));
 
 
+vi.mock("../features/review/ReviewWorkspace", () => ({ ReviewWorkspace: () => null }));
+
 describe("AppRouter", () => {
   afterEach(() => {
     cleanup();
