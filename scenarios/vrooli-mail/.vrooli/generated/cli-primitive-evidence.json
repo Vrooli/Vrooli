@@ -4,8 +4,16 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-mail",
   "generator": "v1.0.0",
-  "manifest_hash": "ec511934c35e4efc6da14def6af897504f8a2e18cc519a05520c844ad1bd8232",
+  "manifest_hash": "f8a1ea699f5c1fda4eaabbedae7b208b795963258425babca2f9866582e7da1a",
   "commands": [
+    {
+      "path": "accounts access-settings",
+      "group": "accounts",
+      "command": "access-settings",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccessSettings",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
     {
       "path": "accounts get",
       "group": "accounts",
@@ -13,6 +21,14 @@
       "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.GetAccount",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "accounts grant-background",
+      "group": "accounts",
+      "command": "grant-background",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.GrantBackground",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "accounts grant-draft",
@@ -47,10 +63,34 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "accounts recovery-list",
+      "group": "accounts",
+      "command": "recovery-list",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.ListRecoveryAccounts",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "accounts register",
       "group": "accounts",
       "command": "register",
       "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.RegisterAccount",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts renew-read",
+      "group": "accounts",
+      "command": "renew-read",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.RenewReadGrant",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts revoke-background",
+      "group": "accounts",
+      "command": "revoke-background",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeBackground",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -67,6 +107,54 @@
       "group": "accounts",
       "command": "revoke-send",
       "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.RevokeSend",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts sync-advance",
+      "group": "accounts",
+      "command": "sync-advance",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.AdvanceSync",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts sync-start",
+      "group": "accounts",
+      "command": "sync-start",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.StartSync",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts sync-status",
+      "group": "accounts",
+      "command": "sync-status",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.GetSyncStatus",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "accounts update-access-settings",
+      "group": "accounts",
+      "command": "update-access-settings",
+      "binding": "vrooli.vrooli_mail.v1.accounts.AccountsService.UpdateAccessSettings",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "delivery await-reply",
+      "group": "delivery",
+      "command": "await-reply",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "delivery create-reply-wait",
+      "group": "delivery",
+      "command": "create-reply-wait",
+      "binding": "vrooli.vrooli_mail.v1.proposals.ProposalsService.CreateReplyWait",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -95,6 +183,14 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "delivery reply-wait-status",
+      "group": "delivery",
+      "command": "reply-wait-status",
+      "binding": "vrooli.vrooli_mail.v1.proposals.ProposalsService.GetReplyWait",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "delivery send-approved",
       "group": "delivery",
       "command": "send-approved",
@@ -111,12 +207,28 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "drafts forward",
+      "group": "drafts",
+      "command": "forward",
+      "binding": "vrooli.vrooli_mail.v1.drafts.DraftsService.CreateForwardDraft",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "drafts get",
       "group": "drafts",
       "command": "get",
       "binding": "vrooli.vrooli_mail.v1.drafts.DraftsService.GetDraft",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "drafts reply",
+      "group": "drafts",
+      "command": "reply",
+      "binding": "vrooli.vrooli_mail.v1.drafts.DraftsService.CreateReplyDraft",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "drafts save",
@@ -135,10 +247,34 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "messages download-attachment",
+      "group": "messages",
+      "command": "download-attachment",
+      "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.GetAttachment",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "messages get",
       "group": "messages",
       "command": "get",
       "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.GetMessage",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "messages organize",
+      "group": "messages",
+      "command": "organize",
+      "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.OrganizeMessage",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "messages semantic-search",
+      "group": "messages",
+      "command": "semantic-search",
+      "binding": "vrooli.vrooli_mail.v1.messages.MessagesService.SemanticSearch",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

@@ -66,6 +66,9 @@ func (s Store) StageHistory(ctx context.Context, expected State, ids []string, n
 	if err != nil {
 		return State{}, err
 	}
+	if err = checkSyncCommit(ctx, tx, expected.AccountID, expected.BindingID); err != nil {
+		return State{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return State{}, err
 	}
@@ -237,12 +240,15 @@ func (s Store) ApplyHistoryChunk(ctx context.Context, expected State, messages [
 			return State{}, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE mail_sync_state SET phase=?,start_history_id=?,page_token=?,reconcile_full=?,revision=revision+1,updated_unix_ms=? WHERE account_id=?`, phase, history, page, phase != "idle" && current.ReconcileFull, now, expected.AccountID)
+	_, err = tx.ExecContext(ctx, `UPDATE mail_sync_state SET phase=?,start_history_id=?,page_token=?,reconcile_full=?,captured_count=(SELECT count(*) FROM mail_captured_messages WHERE account_id=?),revision=revision+1,updated_unix_ms=? WHERE account_id=?`, phase, history, page, phase != "idle" && current.ReconcileFull, expected.AccountID, now, expected.AccountID)
 	if err != nil {
 		return State{}, err
 	}
 	v, err := state(ctx, tx, expected.AccountID)
 	if err != nil {
+		return State{}, err
+	}
+	if err = checkSyncCommit(ctx, tx, expected.AccountID, expected.BindingID); err != nil {
 		return State{}, err
 	}
 	if err = tx.Commit(); err != nil {

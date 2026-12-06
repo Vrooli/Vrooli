@@ -84,26 +84,26 @@ and use matrix/trace helpers from the relevant testutil package.
 | | |
 |---|---|
 | **Seam** | Wall-clock time |
-| **Interface** | `internal/clock/clock.go::Clock` (`Now() time.Time`) |
-| **Production wiring** | `main.go` constructs `clock.System{}` and passes it via `server.Deps`. |
-| **Test fake** | `internal/testutil/mocks::FakeClock` (`Now`, `Advance`, `SetNow`). |
-| **Why it exists** | Middleware computes request-duration log lines from two `Now()` calls. With `time.Now()` direct, duration assertions are flaky on loaded CI and undefined on fast hardware. With `FakeClock.Advance(150 * time.Millisecond)` inside the inner handler, the duration string is bit-for-bit deterministic. See `internal/middleware/logging_test.go::TestLoggingMiddleware_LogsDuration`. |
+| **Interface** | `api-core/schedule.Clock` (`Now() time.Time`) |
+| **Production wiring** | `main.go` passes `schedule.System()` to server and domain modules. |
+| **Test fake** | `api-core/scheduletest` provides controllable clocks. |
+| **Why it exists** | A controllable clock makes time-dependent behavior deterministic in tests. |
 
 ### Pinger (database reachability)
 
 | | |
 |---|---|
 | **Seam** | Database reachability probe |
-| **Interface** | `internal/database/pinger.go::Pinger` (`PingContext(ctx) error`) |
-| **Production wiring** | `main.go` opens `*sql.DB` via `database.Connect(...)` against `modernc.org/sqlite` (pure-Go, CGO-clean). `*sql.DB` satisfies `Pinger` directly — no wrapper. |
-| **Test fake** | `internal/testutil/mocks::FakePinger` (`PingErr error`, atomic `Calls` counter). |
+| **Interface** | `api-core/database.Pinger` (`PingContext(ctx) error`) |
+| **Production wiring** | `main.go` opens a routed SQLite database via `database.Open` and passes the routed handle to the health module. |
+| **Test fake** | `api-core/databasetest.FakePinger` (`PingErr error`, atomic `Calls` counter). |
 | **Why it exists** | The `/health` handler probes the database. Without the seam, every handler test would either open the on-disk SQLite file (slow at scale, parallel-test contention) or skip the database branch entirely (untested degradation path). With `FakePinger{PingErr: errors.New("connection refused")}`, the unhealthy branch is one line. See `handlers/health/handler_test.go`. |
 
 ### `database.SchemaExecer`
 
 Shared interface, behavior, and test fake are owned by the `api-core` package. Consult its seam registry in the repository when implementing a consumer.
 
-Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; each domain's sqlite helper composes scenario-specific providers (`localdb.SystemSchema`, then each `internal/<domain>.Schema`) before applying them.
+Production wiring: `main.go` applies the providers from `internal/modules.AllSchemas()` to the routed primary pool and configures the same providers for test pools. Paired database and file routing is registered through `devrouting.RegisterWithFileRootsService`.
 
 ### Connect router (proto-typed transport)
 

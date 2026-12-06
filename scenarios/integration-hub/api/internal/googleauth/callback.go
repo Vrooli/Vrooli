@@ -69,7 +69,7 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 		}
 	}()
 	profile, e := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
-	if e != nil || profile.Validate() != nil || profileDigestForAttempt(profile, attempt.AllowSend) != attempt.ProfileDigest {
+	if e != nil || profile.Validate() != nil || profileDigestForAttempt(profile, attempt.AllowSend, attempt.AllowModify) != attempt.ProfileDigest {
 		return CallbackResult{}, ErrCallback
 	}
 	verifier, e := h.Secrets.Verifier(ctx, attempt.SecretRef)
@@ -97,17 +97,22 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 	}
 	// A rotation during token exchange invalidates the attempt before custody.
 	current, e := h.Attempts.Profiles.ResolveProfile(ctx, owner, attempt.ProfileID)
-	if e != nil || current.Validate() != nil || profileDigestForAttempt(current, attempt.AllowSend) != attempt.ProfileDigest || !h.Attempts.Now().Before(attempt.ExpiresAt) {
+	if e != nil || current.Validate() != nil || profileDigestForAttempt(current, attempt.AllowSend, attempt.AllowModify) != attempt.ProfileDigest || !h.Attempts.Now().Before(attempt.ExpiresAt) {
 		return CallbackResult{}, ErrCallback
 	}
 	// A provider may return project-wide extra grants; retain only scopes this
 	// particular owner-approved attempt requested, and require requested send.
 	var scopes []string
-	hasSend := false
+	hasSend, hasModify := false, false
 	for _, scope := range tokens.GrantedScopes {
 		switch scope {
 		case "openid", "email", gmailReadScope:
 			scopes = append(scopes, scope)
+		case gmailModifyScope:
+			if attempt.AllowModify {
+				scopes = append(scopes, scope)
+				hasModify = true
+			}
 		case gmailSendScope:
 			if attempt.AllowSend {
 				scopes = append(scopes, scope)
@@ -115,7 +120,7 @@ func (h CallbackHandler) Complete(ctx context.Context, owner, state, code string
 			}
 		}
 	}
-	if attempt.AllowSend && !hasSend {
+	if (attempt.AllowSend && !hasSend) || (attempt.AllowModify && !hasModify) {
 		return CallbackResult{}, ErrCallback
 	}
 	candidate, e := h.Candidates.StageVerified(ctx, owner, attempt.ID, attempt.ProfileID, account, tokens.RefreshToken, scopes)

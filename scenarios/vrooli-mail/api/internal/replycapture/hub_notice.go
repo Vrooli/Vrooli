@@ -24,6 +24,10 @@ type HubNoticeSender struct {
 	Client        *http.Client
 }
 
+// ErrExpiredNoticeAbsent is a definitive Hub response that the expired
+// idempotency key was never accepted; transport errors are not proof of this.
+var ErrExpiredNoticeAbsent = errors.New("expired reply notice was not accepted")
+
 func NewHubNoticeSender(credential servicetoken.CredentialSource) HubNoticeSender {
 	tokens := hubsender.NewTokens("vrooli-mail", credential)
 	return HubNoticeSender{Resolve: func(ctx context.Context) (string, error) {
@@ -52,6 +56,10 @@ func (h HubNoticeSender) SendPossibleReply(ctx context.Context, owner, key strin
 	request := connect.NewRequest(&v1.SendScopedRequest{ExpectedRecipient: owner, Category: "mail-reply", ExpiresAt: expiry.UTC().Format(time.RFC3339Nano), Notice: &v1.SendRequest{Title: "Possible email reply", Body: "A possible reply to a reviewed email was captured. Open Vrooli Mail to inspect it.", SensitivityLabel: "private", IdempotencyKey: key}})
 	request.Header().Set("Authorization", auth)
 	result, err := client.SendScoped(ctx, request)
+	var responseError *connect.Error
+	if errors.As(err, &responseError) && responseError.Code() == connect.CodeNotFound && responseError.Message() == "expired scoped notice was not accepted" {
+		return "", ErrExpiredNoticeAbsent
+	}
 	if err != nil || result == nil || result.Msg == nil || result.Msg.Notification == nil {
 		return "", errors.New("reply notice unavailable")
 	}

@@ -10,12 +10,63 @@ import (
 
 	"github.com/vrooli/api-core/identity"
 	_ "modernc.org/sqlite"
+	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/communication"
 	"vrooli-mail/internal/gmail"
 	"vrooli-mail/internal/mailbox"
 )
 
 type noticeFollowUp struct{ enabled bool }
+
+type backgroundNoticeFixture struct{ calls, denyAt int }
+
+func (a *backgroundNoticeFixture) Authorize(_ context.Context, grant, operation string) (accounts.BackgroundScope, error) {
+	a.calls++
+	if grant != "grant" || operation != accounts.BackgroundNoticeOperation || (a.denyAt > 0 && a.calls >= a.denyAt) {
+		return accounts.BackgroundScope{}, errors.New("denied")
+	}
+	return accounts.BackgroundScope{OwnerSubject: "owner", AccountID: "account", BindingID: "binding"}, nil
+}
+
+type backgroundFollowFixture struct{ enabled bool }
+
+func (f backgroundFollowFixture) Get(context.Context, string, string) (communication.FollowUp, error) {
+	return communication.FollowUp{}, errors.New("human path used")
+}
+func (f backgroundFollowFixture) GetForBackground(_ context.Context, account, command, grant string, _ communication.BackgroundNoticeAuthority) (communication.FollowUp, error) {
+	if account != "account" || command != "command" || grant != "grant" {
+		return communication.FollowUp{}, errors.New("wrong scope")
+	}
+	return communication.FollowUp{ThreadID: "thread", InternetMessageID: "<original@example.test>", NotifyAccountOwner: f.enabled}, nil
+}
+
+func TestBackgroundNoticeChecksGrantAtDispatchAndApprovedTerms(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, schema := range []string{mailbox.Schema(), communication.Schema()} {
+		if _, err = db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	message := gmail.Message{ID: "reply", ThreadID: "thread", Payload: &gmail.MessagePart{Headers: []gmail.MessageHeader{{Name: "In-Reply-To", Value: "<original@example.test>"}}}}
+	raw, _ := json.Marshal(message)
+	if _, err = db.Exec(`INSERT INTO mail_captured_messages VALUES ('account','reply','thread','history',?,1,1); INSERT INTO mail_reply_candidates (owner_subject,account_id,command_id,provider_message_id,observed_unix_ms,active) VALUES ('owner','account','command','reply',1,1)`, raw); err != nil {
+		t.Fatal(err)
+	}
+	sender := &fakeNoticeSender{}
+	n := Notifier{DB: db, FollowUps: backgroundFollowFixture{enabled: true}, Sender: sender, Now: time.Now}
+	authority := &backgroundNoticeFixture{denyAt: 3}
+	if err = n.ProcessBackground(context.Background(), "grant", authority, 1); err == nil || len(sender.calls) != 0 {
+		t.Fatalf("revocation: %v %+v", err, sender.calls)
+	}
+	authority.calls, authority.denyAt = 0, 0
+	if err = n.ProcessBackground(context.Background(), "grant", authority, 1); err != nil || len(sender.calls) != 1 || sender.calls[0].owner != "owner" {
+		t.Fatalf("notice: %v %+v", err, sender.calls)
+	}
+}
 
 func (f noticeFollowUp) Get(_ context.Context, account, command string) (communication.FollowUp, error) {
 	if account != "account" || command != "command" {
@@ -42,14 +93,58 @@ type fakeNoticeSender struct {
 	calls     []noticeCall
 	fail      bool
 	failFirst bool
+	failure   error
 }
 
 func (s *fakeNoticeSender) SendPossibleReply(_ context.Context, owner, key string, expiry time.Time) (string, error) {
 	s.calls = append(s.calls, noticeCall{owner, key, expiry})
+	if s.failure != nil {
+		return "", s.failure
+	}
 	if s.fail || (s.failFirst && len(s.calls) == 1) {
 		return "", errors.New("lost response")
 	}
 	return "notice-id", nil
+}
+
+func TestExpiredNoticeRenewsOnlyAfterHubProvesAbsence(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, schema := range []string{mailbox.Schema(), communication.Schema()} {
+		if _, err = db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	message := gmail.Message{ID: "reply", ThreadID: "thread", Payload: &gmail.MessagePart{Headers: []gmail.MessageHeader{{Name: "In-Reply-To", Value: "<original@example.test>"}}}}
+	raw, _ := json.Marshal(message)
+	if _, err = db.Exec(`INSERT INTO mail_captured_messages VALUES ('account','reply','thread','history',?,1,1); INSERT INTO mail_reply_candidates (owner_subject,account_id,command_id,provider_message_id,observed_unix_ms,active) VALUES ('owner','account','command','reply',1,1)`, raw); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(10000, 0)
+	sender := &fakeNoticeSender{failure: errors.New("uncertain")}
+	n := Notifier{DB: db, FollowUps: noticeFollowUp{enabled: true}, Sender: sender, Now: func() time.Time { return now }}
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true})
+	scope := communication.ProposalScope{OwnerSubject: "owner", AccountID: "account"}
+	if err = n.Process(ctx, scope, 1); err == nil {
+		t.Fatal("expected uncertain result")
+	}
+	now = now.Add(24 * time.Hour)
+	if err = n.Process(ctx, scope, 1); err == nil || sender.calls[0] != sender.calls[1] {
+		t.Fatal("uncertain retry changed terms")
+	}
+	now = now.Add(time.Minute)
+	sender.failure = ErrExpiredNoticeAbsent
+	if err = n.Process(ctx, scope, 1); err == nil || sender.calls[1] != sender.calls[2] {
+		t.Fatal("absence check changed terms")
+	}
+	now = now.Add(time.Minute)
+	sender.failure = nil
+	if err = n.Process(ctx, scope, 1); err != nil || len(sender.calls) != 4 || sender.calls[3].key == sender.calls[0].key || !sender.calls[3].expiry.After(now) {
+		t.Fatalf("renewed notice: %v %+v", err, sender.calls)
+	}
 }
 
 func TestUncertainNoticeDoesNotBlockLaterReply(t *testing.T) {

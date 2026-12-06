@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"time"
-
-	"github.com/vrooli/api-core/identity"
 )
 
 var ErrDraftGrant = errors.New("draft grant unavailable")
@@ -16,10 +14,9 @@ type DraftGrantManager struct {
 	Now      func() time.Time
 }
 
-// Grant explicitly permits the human owner or a specific agent run to work on
-// drafts for a currently bound account. It never grants send authority.
-func (m DraftGrantManager) Grant(ctx context.Context, accountID, agentRun string, expires time.Time) error {
-	if m.DB == nil || m.Bindings == nil || m.Now == nil || !validConnectionID(accountID) || !validGrantRun(agentRun) {
+// Grant permits the human owner to work on drafts for a bound account.
+func (m DraftGrantManager) Grant(ctx context.Context, accountID string, expires time.Time) error {
+	if m.DB == nil || m.Bindings == nil || m.Now == nil || !validConnectionID(accountID) {
 		return ErrDraftGrant
 	}
 	now := m.Now()
@@ -46,10 +43,6 @@ func (m DraftGrantManager) Grant(ctx context.Context, accountID, agentRun string
 	if err != nil || current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != account.Provider || current.ProviderAccountID != account.ProviderAccountID || current.Address != account.Address {
 		return ErrDraftGrant
 	}
-	kind, source, issuer, subject := string(p.Kind), string(p.Source), p.Issuer, p.Subject
-	if agentRun != "" {
-		kind, source, issuer, subject = string(identity.ActorAgent), string(identity.SourceAgentProvenance), "", agentRun
-	}
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return ErrDraftGrant
@@ -66,7 +59,7 @@ func (m DraftGrantManager) Grant(ctx context.Context, accountID, agentRun string
 	if err = tx.QueryRowContext(ctx, `SELECT 1 FROM mail_account_read_grants g JOIN mail_account_bindings b ON b.account_id=g.account_id JOIN mail_accounts a ON a.id=b.account_id AND a.binding_id=b.binding_id WHERE g.account_id=? AND g.actor_kind=? AND g.actor_source=? AND g.actor_issuer=? AND g.actor_subject=? AND g.expires_at_unix>? AND b.owner_subject=? AND b.connection_id=? AND b.binding_id=? AND a.provider=? AND a.provider_account_id=? AND a.address=?`, accountID, string(p.Kind), string(p.Source), p.Issuer, p.Subject, now.Unix(), owner, connection, binding, account.Provider, account.ProviderAccountID, account.Address).Scan(&existing); err != nil {
 		return ErrDraftGrant
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO mail_account_draft_grants (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject,expires_at_unix) VALUES (?,?,?,?,?,?,?) ON CONFLICT (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject) DO UPDATE SET expires_at_unix=excluded.expires_at_unix WHERE mail_account_draft_grants.expires_at_unix=excluded.expires_at_unix`, accountID, owner, kind, source, issuer, subject, expires.Unix())
+	result, err := tx.ExecContext(ctx, `INSERT INTO mail_account_draft_grants (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject,expires_at_unix) VALUES (?,?,?,?,?,?,?) ON CONFLICT (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject) DO UPDATE SET expires_at_unix=excluded.expires_at_unix WHERE mail_account_draft_grants.expires_at_unix=excluded.expires_at_unix`, accountID, owner, string(p.Kind), string(p.Source), p.Issuer, p.Subject, expires.Unix())
 	if err != nil {
 		return ErrDraftGrant
 	}
@@ -79,19 +72,15 @@ func (m DraftGrantManager) Grant(ctx context.Context, accountID, agentRun string
 	}
 	return nil
 }
-func (m DraftGrantManager) Revoke(ctx context.Context, accountID, agentRun string) error {
-	if m.DB == nil || m.Now == nil || !validConnectionID(accountID) || !validGrantRun(agentRun) {
+func (m DraftGrantManager) Revoke(ctx context.Context, accountID string) error {
+	if m.DB == nil || m.Now == nil || !validConnectionID(accountID) {
 		return ErrDraftGrant
 	}
 	p, err := grantOwner(ctx, accountID, m.Now(), "mail.account.grant_draft")
 	if err != nil {
 		return ErrDraftGrant
 	}
-	kind, source, issuer, subject := string(p.Kind), string(p.Source), p.Issuer, p.Subject
-	if agentRun != "" {
-		kind, source, issuer, subject = string(identity.ActorAgent), string(identity.SourceAgentProvenance), "", agentRun
-	}
-	_, err = m.DB.ExecContext(ctx, `DELETE FROM mail_account_draft_grants WHERE account_id=? AND owner_subject=? AND actor_kind=? AND actor_source=? AND actor_issuer=? AND actor_subject=? AND EXISTS (SELECT 1 FROM mail_account_bindings WHERE account_id=? AND owner_subject=?)`, accountID, p.OwnerSubject(), kind, source, issuer, subject, accountID, p.OwnerSubject())
+	_, err = m.DB.ExecContext(ctx, `DELETE FROM mail_account_draft_grants WHERE account_id=? AND owner_subject=? AND actor_kind=? AND actor_source=? AND actor_issuer=? AND actor_subject=? AND EXISTS (SELECT 1 FROM mail_account_bindings WHERE account_id=? AND owner_subject=?)`, accountID, p.OwnerSubject(), string(p.Kind), string(p.Source), p.Issuer, p.Subject, accountID, p.OwnerSubject())
 	if err != nil {
 		return ErrDraftGrant
 	}

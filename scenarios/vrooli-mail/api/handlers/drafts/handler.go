@@ -7,9 +7,15 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/drafts"
 	domain "vrooli-mail/internal/drafts"
+	"vrooli-mail/internal/forwarddraft"
+	"vrooli-mail/internal/replydraft"
 )
 
-type Handler struct{ Service domain.Service }
+type Handler struct {
+	Service  domain.Service
+	Replies  *replydraft.Service
+	Forwards *forwarddraft.Service
+}
 
 func (h Handler) DescribeAttachments(ctx context.Context, r *connect.Request[pb.DescribeAttachmentsRequest]) (*connect.Response[pb.DescribeAttachmentsResponse], error) {
 	items, err := h.Service.DescribeAttachments(ctx, r.Msg.AccountId, r.Msg.Refs)
@@ -38,7 +44,7 @@ func content(c *pb.DraftContent) domain.Content {
 	if c == nil {
 		return domain.Content{}
 	}
-	return domain.Content{Sender: c.Sender, To: c.To, Cc: c.Cc, Bcc: c.Bcc, Subject: c.Subject, TextBody: c.TextBody, HTMLBody: c.HtmlBody, AttachmentRefs: c.AttachmentRefs}
+	return domain.Content{Sender: c.Sender, To: c.To, Cc: c.Cc, Bcc: c.Bcc, Subject: c.Subject, TextBody: c.TextBody, HTMLBody: c.HtmlBody, AttachmentRefs: c.AttachmentRefs, AttachmentContentIDs: c.AttachmentContentIds, ThreadID: c.ThreadId, InReplyTo: c.InReplyTo, References: c.References}
 }
 func response(d domain.Draft, err error) (*connect.Response[pb.DraftResponse], error) {
 	if err != nil {
@@ -54,10 +60,30 @@ func response(d domain.Draft, err error) (*connect.Response[pb.DraftResponse], e
 		}
 	}
 	c := d.Content
-	return connect.NewResponse(&pb.DraftResponse{Draft: &pb.Draft{Id: d.ID, AccountId: d.Scope.AccountID, Revision: d.Revision, Discarded: d.Discarded, UpdatedUnixMs: d.UpdatedUnixMS, Content: &pb.DraftContent{Sender: c.Sender, To: c.To, Cc: c.Cc, Bcc: c.Bcc, Subject: c.Subject, TextBody: c.TextBody, HtmlBody: c.HTMLBody, AttachmentRefs: c.AttachmentRefs}}}), nil
+	return connect.NewResponse(&pb.DraftResponse{Draft: &pb.Draft{Id: d.ID, AccountId: d.Scope.AccountID, Revision: d.Revision, Discarded: d.Discarded, UpdatedUnixMs: d.UpdatedUnixMS, Content: &pb.DraftContent{Sender: c.Sender, To: c.To, Cc: c.Cc, Bcc: c.Bcc, Subject: c.Subject, TextBody: c.TextBody, HtmlBody: c.HTMLBody, AttachmentRefs: c.AttachmentRefs, AttachmentContentIds: c.AttachmentContentIDs, ThreadId: c.ThreadID, InReplyTo: c.InReplyTo, References: c.References}}}), nil
 }
 func (h Handler) CreateDraft(ctx context.Context, r *connect.Request[pb.CreateDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
 	return response(h.Service.Create(ctx, r.Msg.AccountId, r.Msg.Id, content(r.Msg.Content)))
+}
+func (h Handler) CreateReplyDraft(ctx context.Context, r *connect.Request[pb.CreateReplyDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
+	if h.Replies == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, replydraft.ErrUnavailable)
+	}
+	d, err := h.Replies.Create(ctx, r.Msg.GetAccountId(), r.Msg.GetId(), r.Msg.GetMessageId())
+	if errors.Is(err, replydraft.ErrUnavailable) {
+		return nil, connect.NewError(connect.CodePermissionDenied, replydraft.ErrUnavailable)
+	}
+	return response(d, err)
+}
+func (h Handler) CreateForwardDraft(ctx context.Context, r *connect.Request[pb.CreateForwardDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
+	if h.Forwards == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, forwarddraft.ErrUnavailable)
+	}
+	d, err := h.Forwards.Create(ctx, r.Msg.GetAccountId(), r.Msg.GetId(), r.Msg.GetMessageId())
+	if errors.Is(err, forwarddraft.ErrUnavailable) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, forwarddraft.ErrUnavailable)
+	}
+	return response(d, err)
 }
 func (h Handler) GetDraft(ctx context.Context, r *connect.Request[pb.GetDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
 	return response(h.Service.Get(ctx, r.Msg.AccountId, r.Msg.Id))

@@ -20,6 +20,7 @@ it("keeps the same reference after a lost response and recovers without submitti
   await user.type(screen.getByLabelText("Why is this email needed?"), "Relevant context");
   await user.type(screen.getByLabelText("Verification details"), "Address not checked");
   await user.type(screen.getByLabelText("Follow-up owner"), "Owner");
+  await user.type(screen.getByLabelText(strings.followUpRun.label), "run-123");
   await user.type(screen.getByLabelText("What happens on reply?"), "Read it");
   await user.type(screen.getByLabelText("What happens without a reply?"), "Wait");
   const future = new Date(Date.now() + 86400000); const local = new Date(future.getTime() - future.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -27,7 +28,7 @@ it("keeps the same reference after a lost response and recovers without submitti
   await user.click(screen.getByRole("button", { name: "Request review" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("may have reached Notification Hub");
   const sent = mocks.requestReview.mock.calls[0]?.[0];
-  expect(sent).toEqual(expect.objectContaining({ accountId: "account", draftId: "draft", draftRevision: 3n, verificationStatus: "unverified", why: "Relevant context", notifyAccountOwner: true }));
+  expect(sent).toEqual(expect.objectContaining({ accountId: "account", draftId: "draft", draftRevision: 3n, verificationStatus: "unverified", why: "Relevant context", notifyAccountOwner: true, followUpAgentRunId: "run-123" }));
   view.unmount();
   render(<ReviewRequestPanel account="account" draft={draft} dirty={false} busy={false} />);
   expect(screen.getByText(sent.proposalId)).toBeInTheDocument();

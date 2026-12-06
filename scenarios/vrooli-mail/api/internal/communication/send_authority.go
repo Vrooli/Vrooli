@@ -5,7 +5,6 @@ import (
 	"net/mail"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"vrooli-mail/internal/accounts"
 )
@@ -33,7 +32,7 @@ func (a AccountSendAuthority) AuthorizeSend(ctx context.Context, scope ProposalS
 	if _, err := snapshot.Digest(); err != nil {
 		return ErrSendNotAuthorized
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:write")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
 		return ErrSendNotAuthorized
 	}

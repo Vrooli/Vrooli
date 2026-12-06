@@ -21,6 +21,7 @@ type RecipientCheck struct {
 
 type DecisionContext struct {
 	Question, Why, FollowUpOwner, OnReply, OnSilence string
+	FollowUpAgentRunID                               string
 	Verification                                     RecipientCheck
 	NotifyAccountOwner                               bool
 	ReviewFiles                                      []ReviewFile
@@ -88,10 +89,28 @@ func DecisionData(snapshot Snapshot, review DecisionContext) (map[string]any, er
 		references = append(references, ref)
 	}
 	followUp := map[string]any{"owner": review.FollowUpOwner, "onReply": review.OnReply, "onSilence": review.OnSilence}
+	if review.FollowUpAgentRunID != "" {
+		if !validFollowUpRunID(review.FollowUpAgentRunID) {
+			return nil, ErrInvalidDecision
+		}
+		followUp["agentRunId"] = review.FollowUpAgentRunID
+	}
 	if review.NotifyAccountOwner {
 		followUp["notifyAccountOwner"] = true
 	}
 	return map[string]any{"question": review.Question, "accountId": snapshot.AccountID, "providerId": snapshot.ProviderID, "providerAccountId": snapshot.ProviderAccountID, "bindingId": snapshot.BindingID, "sender": snapshot.Sender, "recipients": recipients, "subject": snapshot.Subject, "body": snapshot.TextBody, "htmlBody": snapshot.HTMLBody, "threadId": snapshot.ThreadID, "inReplyTo": snapshot.InReplyTo, "references": references, "context": review.Why, "verification": verification, "reviewFiles": files, "attachments": attachments, "followUp": followUp, "revision": digest, "options": []any{map[string]any{"key": "approve", "label": "Approve this email", "effect": "Authorize this exact revision through Mail."}, map[string]any{"key": "decline", "label": "Do not send", "effect": "Keep the message unsent."}}}, nil
+}
+
+func validFollowUpRunID(id string) bool {
+	if len(id) == 0 || len(id) > 256 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func validSHA256(value string) bool {

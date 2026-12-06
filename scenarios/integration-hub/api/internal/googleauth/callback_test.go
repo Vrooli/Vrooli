@@ -182,3 +182,57 @@ func TestCallbackRetainsOnlyExplicitlyRequestedSendScope(t *testing.T) {
 		})
 	}
 }
+
+func TestCallbackModifyConsentIsIndependent(t *testing.T) {
+	for _, tc := range []struct {
+		name                                             string
+		send, modify, providerSend, providerModify, fail bool
+	}{
+		{"extra scopes filtered", false, false, true, true, false},
+		{"modify only", false, true, true, true, false},
+		{"both", true, true, true, true, false},
+		{"missing modify", false, true, false, false, true},
+		{"missing send", true, true, false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Now()
+			vault := &memoryVault{values: map[string]string{}}
+			manager := AttemptManager{Attempts: &memoryAttempts{items: map[[32]byte]Attempt{}}, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
+			started, err := manager.StartWithPermissions(context.Background(), "owner", "profile", tc.send, tc.modify, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			u, _ := url.Parse(started.AuthorizationURL)
+			query := u.Query()
+			if strings.Contains(query.Get("scope"), gmailSendScope) != tc.send || strings.Contains(query.Get("scope"), gmailModifyScope) != tc.modify || query.Get("prompt") != "consent" {
+				t.Fatalf("unexpected consent %v", query)
+			}
+			c := &candidateFixture{}
+			exchange := callbackExchange(func(context.Context, Profile, string, string, string) (ExchangeResult, error) {
+				scopes := []string{"openid", gmailReadScope}
+				if tc.providerSend {
+					scopes = append(scopes, gmailSendScope)
+				}
+				if tc.providerModify {
+					scopes = append(scopes, gmailModifyScope)
+				}
+				return ExchangeResult{IDToken: "synthetic", RefreshToken: "synthetic", GrantedScopes: scopes}, nil
+			})
+			h := CallbackHandler{Attempts: manager, Secrets: callbackSecrets{vault}, Exchange: exchange, Verifiers: consentFactory{}, Candidates: c}
+			_, err = h.Complete(context.Background(), "owner", query.Get("state"), "code")
+			if tc.fail {
+				if !errors.Is(err, ErrCallback) || c.calls != 0 {
+					t.Fatalf("err=%v calls=%d", err, c.calls)
+				}
+				return
+			}
+			if err != nil || c.calls != 1 {
+				t.Fatalf("err=%v calls=%d", err, c.calls)
+			}
+			scopes := strings.Join(c.scopes, " ")
+			if strings.Contains(scopes, gmailSendScope) != tc.send || strings.Contains(scopes, gmailModifyScope) != tc.modify {
+				t.Fatalf("scopes=%v", c.scopes)
+			}
+		})
+	}
+}

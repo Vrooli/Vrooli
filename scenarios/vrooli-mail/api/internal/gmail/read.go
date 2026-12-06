@@ -2,6 +2,7 @@ package gmail
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -160,6 +161,31 @@ func (r Reader) GetMessage(ctx context.Context, bindingID, messageID string) (Me
 	}
 	return message, nil
 }
+
+// GetAttachment reads at most 20 MiB of untrusted bytes from the fixed Gmail
+// attachment endpoint. Callers must authorize both the account and the exact
+// captured message part before invoking it and again before exposing bytes.
+func (r Reader) GetAttachment(ctx context.Context, bindingID, messageID, attachmentID string) ([]byte, error) {
+	if !validProviderID(messageID) || !validProviderID(attachmentID) {
+		return nil, ErrReadUnavailable
+	}
+	var body PartBody
+	if err := r.get(ctx, bindingID, "/attachments/"+messageID+"/"+attachmentID, nil, &body, "attachment", 32<<20); err != nil {
+		return nil, err
+	}
+	const maxAttachmentBytes = 20 << 20
+	if body.Size < 0 || body.Size > maxAttachmentBytes || len(body.Data) > base64.URLEncoding.EncodedLen(maxAttachmentBytes) {
+		return nil, ErrMessageTooLarge
+	}
+	data, err := base64.RawURLEncoding.DecodeString(body.Data)
+	if err != nil {
+		data, err = base64.URLEncoding.DecodeString(body.Data)
+	}
+	if err != nil || int64(len(data)) != body.Size || len(data) > maxAttachmentBytes {
+		return nil, ErrReadUnavailable
+	}
+	return data, nil
+}
 func validProviderID(id string) bool {
 	if len(id) == 0 || len(id) > 256 {
 		return false
@@ -183,7 +209,7 @@ func (r Reader) get(ctx context.Context, bindingID, path string, q url.Values, r
 	if status == http.StatusNotFound && kind == "history" {
 		return ErrHistoryExpired
 	}
-	if status == http.StatusNotFound && kind == "message" {
+	if status == http.StatusNotFound && (kind == "message" || kind == "attachment") {
 		return ErrMessageGone
 	}
 	if status != http.StatusOK || int64(len(data)) > limit || json.Unmarshal(data, result) != nil {

@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS mail_accounts (
   address TEXT NOT NULL,
   UNIQUE (provider, provider_account_id)
 );
-
 -- Explicit object grants are separate from provider scopes and agent run
 -- delegation. Only an authorized grant-management operation may write them.
 CREATE TABLE IF NOT EXISTS mail_account_read_grants (
@@ -31,6 +30,25 @@ CREATE TABLE IF NOT EXISTS mail_account_bindings (
   binding_id TEXT NOT NULL,
   UNIQUE(owner_subject, connection_id, binding_id)
 );
+
+-- Owner-approved, account- and binding-scoped standing authority for a
+-- verified Mail service principal. Revocation is retained to fence replay.
+CREATE TABLE IF NOT EXISTS mail_background_grants (
+  grant_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES mail_accounts(id) ON DELETE CASCADE,
+  owner_subject TEXT NOT NULL,
+  binding_id TEXT NOT NULL,
+  approver_kind TEXT NOT NULL,
+  approver_source TEXT NOT NULL,
+  approver_issuer TEXT NOT NULL,
+  approver_subject TEXT NOT NULL,
+  allow_sync INTEGER NOT NULL CHECK (allow_sync IN (0,1)),
+  allow_notice INTEGER NOT NULL CHECK (allow_notice IN (0,1)),
+  expires_at_unix INTEGER NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0,1)),
+  CHECK (allow_sync=1 OR allow_notice=1)
+);
+CREATE INDEX IF NOT EXISTS mail_background_grants_account ON mail_background_grants(owner_subject,account_id,revoked,expires_at_unix);
 
 -- Draft authority is distinct from read, modify and send authority.
 CREATE TABLE IF NOT EXISTS mail_account_draft_grants (

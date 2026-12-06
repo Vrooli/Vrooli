@@ -19,6 +19,42 @@ import (
 
 type gatewayTransport func(*http.Request) (*http.Response, error)
 
+func TestHubGatewayMapsAttachmentToTypedRead(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(accounts.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO mail_accounts VALUES ('a','gmail','google','binding','a','a@example.test'); INSERT INTO mail_account_bindings VALUES ('a','owner','connection','binding')`); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	cfg := HubGatewayConfig{ResolveURL: func(context.Context) (string, error) { return "https://hub.example.test", nil }, HTTPClient: &http.Client{Transport: gatewayTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		var input hubReadRequest
+		if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+			t.Fatal(err)
+		}
+		if input.Operation != "attachment" || input.MessageID != "message" || input.AttachmentID != "attachment" || input.Owner != "owner" || input.Binding != "binding" {
+			t.Fatalf("input %+v", input)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"size":5,"data":"aGVsbG8"}`)), Header: make(http.Header)}, nil
+	})}, TokenOptions: []servicetoken.Option{servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+		return servicetoken.Exchanged{AccessToken: "token", ExpiresAt: time.Now().Add(time.Hour), Subject: hubReadSubject, Audience: hubReadAudience, Scopes: []string{hubReadScope}}, nil
+	})}}
+	gateway, err := NewHubGateway(db, func(context.Context) (string, error) { return "credential", nil }, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := (Reader{Gateway: gateway}).GetAttachment(context.Background(), "binding", "message", "attachment")
+	if err != nil || string(data) != "hello" || calls != 1 {
+		t.Fatalf("attachment %q calls=%d err=%v", data, calls, err)
+	}
+}
+
 func (f gatewayTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestHubGatewayUsesBoundIdentityAndServicePrincipal(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")

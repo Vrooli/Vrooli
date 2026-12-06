@@ -89,7 +89,8 @@ enforced. Plain CRUD with no ordering constraints does not appear here.
 
 | Domain/Flow | States | Illegal Transitions | Enforcement |
 |---|---|---|---|
-| _(your flow)_ | The ordered/terminal states. | Transitions the contract forbids. | `*.flow.json` contract, generated Quint model, replay tests. |
+| mail / send ledger | ready, submitting, uncertain, sent, rejected | A command cannot be claimed again after submission; uncertainty cannot become rejection; terminal states cannot return to ready. | `api/internal/communication/flow/flow.json`, checked Quint model, full state/event replay against the SQLite ledger. Receipt identity, authorization, provider behavior and concurrent claims require separate tests. |
+| mail / mailbox sync | uninitialized, full, catchup, idle | A history checkpoint cannot finish before catch-up; incremental capture cannot start before idle. | `api/internal/mailbox/flow/flow.json`, checked model and generated transition replay; transaction and binding tests cover separate effects. |
 
 ## Maturity Ladder
 

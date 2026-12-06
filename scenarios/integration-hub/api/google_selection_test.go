@@ -53,10 +53,13 @@ func TestGoogleCandidateSelectionIsOwnerScopedUnboundAndRestartSafe(t *testing.T
 		t.Fatalf("list %+v %v", list, err)
 	}
 	mutation := connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: record.ID, CredentialValue: "wrong", BindingScenarioSlug: "vrooli-mail"})
-	for name, call := range map[string]func() (any, error){"rotate": func() (any, error) { return hub.RotateConnection(authenticated, mutation) }, "probe": func() (any, error) { return hub.ProbeConnection(authenticated, mutation) }, "revoke": func() (any, error) { return hub.RevokeConnection(authenticated, mutation) }, "delete": func() (any, error) { return hub.DeleteConnection(authenticated, mutation) }} {
+	for name, call := range map[string]func() (any, error){"rotate": func() (any, error) { return hub.RotateConnection(authenticated, mutation) }, "probe": func() (any, error) { return hub.ProbeConnection(authenticated, mutation) }, "revoke": func() (any, error) { return hub.RevokeConnection(authenticated, mutation) }} {
 		if _, err = call(); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if _, err = hub.DeleteConnection(authenticated, mutation); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("delete without request ID: %v", err)
 	}
 }
 func TestCandidateSelectionRequiresCurrentCredentialAndVerifiedOwner(t *testing.T) {

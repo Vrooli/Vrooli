@@ -29,7 +29,7 @@ func TestBindingClientChecksIdentityAndRevalidatesEveryRequest(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input["owner_subject"] != "owner" || input["connection_id"] != "connection" {
 			t.Fatalf("input %v %v", input, err)
 		}
-		body := `{"owner_subject":"owner","connection_id":"connection","binding_id":"` + id + `","provider":"gmail","provider_account_id":"google-sub","address":"a@example.test","credential_version":"version"}`
+		body := `{"owner_subject":"owner","connection_id":"connection","binding_id":"` + id + `","provider":"gmail","provider_account_id":"google-sub","address":"a@example.test","credential_version":"version","modify_enabled":true}`
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}, TokenOptions: []servicetoken.Option{servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
 		return servicetoken.Exchanged{AccessToken: "fixture-token", ExpiresAt: time.Now().Add(time.Hour), Subject: bindingResolverSubject, Audience: bindingResolverAudience, Scopes: []string{bindingResolverScope}}, nil
@@ -38,7 +38,7 @@ func TestBindingClientChecksIdentityAndRevalidatesEveryRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := client.Resolve(context.Background(), "owner", "connection", "")
-	if err != nil || got.BindingID != id {
+	if err != nil || got.BindingID != id || !got.ModifyEnabled || got.SendEnabled {
 		t.Fatalf("initial %+v %v", got, err)
 	}
 	if _, err = client.Resolve(context.Background(), "owner", "connection", "mb-"+strings.Repeat("y", 43)); !errors.Is(err, ErrBindingUnavailable) {

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/drafts"
 )
 
@@ -50,7 +50,7 @@ func (s ReviewedSender) Send(ctx context.Context, accountID, proposalID, command
 	if s.Drafts == nil || s.Accounts == nil || s.Grants == nil || s.Links == nil || s.Commands == nil || s.Approvals == nil || s.Provider == nil || !validLocalAccountID(accountID) || strings.TrimSpace(proposalID) == "" || len(proposalID) > 256 || strings.TrimSpace(commandID) == "" || len(commandID) > 256 {
 		return ProviderReceipt{}, ErrSendNotAuthorized
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:write")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.send.approved", accountID)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
 		return ProviderReceipt{}, ErrSendNotAuthorized
 	}

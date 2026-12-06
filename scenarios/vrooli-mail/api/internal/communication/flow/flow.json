@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "mail.send.ledger",
+  "domain": "mail",
+  "description": "Durable send command transitions; authorization, exact receipt identity and SQL atomicity are separate obligations.",
+  "model": {"module": "MailSendLedger", "seed": "20261205", "maxSteps": 12, "traceCount": 16, "verify": {"invariants": ["TypeOK", "ClaimRequiresReady", "RejectRequiresSubmitting"]}},
+  "states": [
+    {"id": "ready", "quint": "Ready", "initial": true},
+    {"id": "submitting", "quint": "Submitting"},
+    {"id": "uncertain", "quint": "Uncertain"},
+    {"id": "sent", "quint": "Sent"},
+    {"id": "rejected", "quint": "Rejected"}
+  ],
+  "events": [
+    {"id": "claim", "quint": "Claim"},
+    {"id": "mark_uncertain", "quint": "MarkUncertain"},
+    {"id": "receipt", "quint": "Receipt"},
+    {"id": "reject", "quint": "Reject"}
+  ],
+  "transitionDefaults": {"invalid": {"to": "self", "wantError": true}},
+  "transitions": [
+    {"from": "ready", "event": "claim", "to": "submitting"},
+    {"from": "submitting", "event": "mark_uncertain", "to": "uncertain"},
+    {"from": "submitting", "event": "receipt", "to": "sent"},
+    {"from": "uncertain", "event": "receipt", "to": "sent"},
+    {"from": "sent", "event": "receipt", "to": "sent"},
+    {"from": "submitting", "event": "reject", "to": "rejected"}
+  ],
+  "invariants": [
+    {"id": "type_ok", "quint": "TypeOK", "description": "States and events stay in the declared sets."},
+    {"id": "claim_requires_ready", "quint": "ClaimRequiresReady", "description": "An uncertain or completed send cannot be claimed again.", "expression": "not(isValid(status, Claim)) or status == Ready"},
+    {"id": "reject_requires_submitting", "quint": "RejectRequiresSubmitting", "description": "An uncertain outcome cannot become a definitive rejection without evidence.", "expression": "not(isValid(status, Reject)) or status == Submitting"}
+  ],
+  "traces": [
+    {"name": "uncertain_then_confirmed", "initial": "ready", "steps": [
+      {"event": "claim", "want": "submitting", "wantError": false},
+      {"event": "mark_uncertain", "want": "uncertain", "wantError": false},
+      {"event": "claim", "want": "uncertain", "wantError": true},
+      {"event": "reject", "want": "uncertain", "wantError": true},
+      {"event": "receipt", "want": "sent", "wantError": false},
+      {"event": "receipt", "want": "sent", "wantError": false}
+    ]},
+    {"name": "definitive_rejection", "initial": "ready", "steps": [
+      {"event": "claim", "want": "submitting", "wantError": false},
+      {"event": "reject", "want": "rejected", "wantError": false},
+      {"event": "claim", "want": "rejected", "wantError": true}
+    ]}
+  ],
+  "runtime": {"go": {"package": "flow", "statusType": "Status", "eventType": "Event", "constantPrefix": "Send"}, "sideEffects": ["Claim is an atomic conditional write.", "A sent receipt replay requires identical provider identifiers.", "Approval, authorization and provider evidence are independently checked by callers."]},
+  "replay": {"transition": {"function": "TransitionSend", "stateType": "State", "statusField": "Status"}}
+}

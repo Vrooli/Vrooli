@@ -2,6 +2,7 @@ package mailbox
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"time"
@@ -41,6 +42,60 @@ type Service struct {
 	AfterAdvance func(context.Context, string)
 }
 
+type syncGuardKey struct{}
+type syncGuard struct {
+	check  func(context.Context) error
+	commit func(context.Context, *sql.Tx, string, string) error
+}
+
+// withSyncGuard carries the caller's authorization into bounded engine work.
+// The engine invokes it again before provider reads and durable writes.
+func withSyncGuard(ctx context.Context, guard syncGuard) context.Context {
+	return context.WithValue(ctx, syncGuardKey{}, guard)
+}
+
+func checkSyncGuard(ctx context.Context) error {
+	if guard, ok := ctx.Value(syncGuardKey{}).(syncGuard); ok {
+		return guard.check(ctx)
+	}
+	return nil
+}
+
+func checkSyncCommit(ctx context.Context, tx *sql.Tx, account, binding string) error {
+	if guard, ok := ctx.Value(syncGuardKey{}).(syncGuard); ok {
+		return guard.commit(ctx, tx, account, binding)
+	}
+	return nil
+}
+
+func (s Service) guarded(ctx context.Context, account, operation, binding string) context.Context {
+	return withSyncGuard(ctx, syncGuard{check: func(ctx context.Context) error {
+		current, err := s.authorize(ctx, account, operation)
+		if err != nil || current.BindingID != binding {
+			return ErrSyncDenied
+		}
+		return nil
+	}, commit: func(ctx context.Context, tx *sql.Tx, actualAccount, actualBinding string) error {
+		if actualAccount != account || actualBinding != binding {
+			return ErrSyncDenied
+		}
+		human, err := authn.RequireIndependentHuman(ctx)
+		if err != nil || (!human.ExpiresAt.IsZero() && !s.Now().Before(human.ExpiresAt)) {
+			return ErrSyncDenied
+		}
+		p, err := authn.RequireOperation(ctx, "vrooli-mail:write", operation, "vrooli-mail:account/"+account)
+		if err != nil || !p.IsHuman() || p.Subject != human.Subject || p.Issuer != human.Issuer || p.Source != human.Source {
+			return ErrSyncDenied
+		}
+		var found int
+		err = tx.QueryRowContext(ctx, `SELECT 1 FROM mail_account_read_grants g JOIN mail_account_bindings b ON b.account_id=g.account_id JOIN mail_accounts a ON a.id=b.account_id AND a.binding_id=b.binding_id WHERE g.account_id=? AND b.binding_id=? AND b.owner_subject=? AND g.actor_kind=? AND g.actor_source=? AND g.actor_issuer=? AND g.actor_subject=? AND g.expires_at_unix>?`, account, binding, p.OwnerSubject(), string(p.Kind), string(p.Source), p.Issuer, p.Subject, s.Now().Unix()).Scan(&found)
+		if err != nil {
+			return ErrSyncDenied
+		}
+		return nil
+	}})
+}
+
 func (s Service) authorize(ctx context.Context, account, operation string) (accounts.Account, error) {
 	if s.Accounts == nil || s.Grants == nil || s.Now == nil || !valid(account, 128) {
 		return accounts.Account{}, ErrSyncDenied
@@ -70,9 +125,11 @@ func (s Service) Start(ctx context.Context, account, mode string) (State, error)
 	if s.Engine == nil {
 		return State{}, ErrSyncDenied
 	}
-	if _, err := s.authorize(ctx, account, "mail.sync.start"); err != nil {
+	a, err := s.authorize(ctx, account, "mail.sync.start")
+	if err != nil {
 		return State{}, err
 	}
+	ctx = s.guarded(ctx, account, "mail.sync.start", a.BindingID)
 	switch mode {
 	case "full":
 		return s.Engine.Begin(ctx, account)
@@ -127,6 +184,7 @@ func (s Service) Advance(ctx context.Context, account string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
+	ctx = s.guarded(ctx, account, "mail.sync.advance", a.BindingID)
 	state, err := s.States.Load(ctx, account, a.BindingID)
 	if err != nil {
 		return State{}, err

@@ -13,6 +13,7 @@ import (
 	proposalsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/proposals/proposals_v1connect"
 	"vrooli-mail/internal/communication"
 	"vrooli-mail/internal/module"
+	"vrooli-mail/internal/replyawait"
 )
 
 type Requester interface {
@@ -31,11 +32,22 @@ type FollowUpReader interface {
 type FollowUpLister interface {
 	List(context.Context, string, string, int) ([]communication.FollowUpEntry, string, error)
 }
+type AssignedFollowUpLister interface {
+	ListAssigned(context.Context, string, string, int) ([]communication.FollowUpEntry, string, error)
+}
+type ReplyWaiter interface {
+	Create(context.Context, string, string, string, time.Time) (replyawait.Wait, error)
+	Status(context.Context, string) (replyawait.Wait, error)
+}
+type ManagerReplyWaiter interface {
+	StatusForRun(context.Context, string, string) (replyawait.Wait, error)
+}
 type Handler struct {
-	Service  Requester
-	Recovery SendRecovery
-	Sender   ApprovedSender
-	FollowUp FollowUpReader
+	Service   Requester
+	Recovery  SendRecovery
+	Sender    ApprovedSender
+	FollowUp  FollowUpReader
+	ReplyWait ReplyWaiter
 }
 
 var _ proposalsconnect.ProposalsServiceHandler = Handler{}
@@ -52,7 +64,10 @@ func ModuleWithSend(service Requester, recovery SendRecovery, sender ApprovedSen
 	if len(followUps) > 0 {
 		followUp = followUps[0]
 	}
-	implementation := Handler{Service: service, Recovery: recovery, Sender: sender, FollowUp: followUp}
+	return ModuleWithReplyWaits(service, recovery, sender, followUp, nil)
+}
+func ModuleWithReplyWaits(service Requester, recovery SendRecovery, sender ApprovedSender, followUp FollowUpReader, waits ReplyWaiter) module.Module {
+	implementation := Handler{Service: service, Recovery: recovery, Sender: sender, FollowUp: followUp, ReplyWait: waits}
 	path, handler := proposalsconnect.NewProposalsServiceHandler(implementation)
 	_, reviewHandler := proposalsconnect.NewProposalsServiceHandler(implementation, connect.WithReadMaxBytes(90<<20))
 	reviewHandler = limitReviewUploads(reviewHandler)
@@ -87,6 +102,9 @@ func limitReviewUploads(next http.Handler) http.Handler {
 }
 
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "proposals_get_reply_wait_for_run", Path: proposalsconnect.ProposalsServiceGetReplyWaitForRunProcedure, Method: "POST", Summary: "Get a parked run's reply wait status", Description: "Checks possible replies for the dedicated Agent Manager service and exact run.", Category: "proposals"},
+	{ID: "proposals_create_reply_wait", Path: proposalsconnect.ProposalsServiceCreateReplyWaitProcedure, Method: "POST", Summary: "Create an assigned reply wait", Description: "Creates a bounded wait for the verified assigned agent run.", Category: "proposals"},
+	{ID: "proposals_get_reply_wait", Path: proposalsconnect.ProposalsServiceGetReplyWaitProcedure, Method: "POST", Summary: "Get assigned reply wait status", Description: "Checks possible captured replies for the same authorized run.", Category: "proposals"},
 	{ID: "proposals_list_follow_ups", Path: proposalsconnect.ProposalsServiceListFollowUpsProcedure, Method: "POST", Summary: "List sent follow-up plans", Description: "Lists authorized sent commands with their saved follow-up plans.", Category: "proposals"},
 	{ID: "proposals_get_follow_up", Path: proposalsconnect.ProposalsServiceGetFollowUpProcedure, Method: "POST", Summary: "Get sent follow-up context", Description: "Reads the approved follow-up plan for a verified sent command.", Category: "proposals"},
 	{ID: "proposals_send_approved", Path: proposalsconnect.ProposalsServiceSendApprovedProcedure, Method: "POST", Summary: "Send an approved email", Description: "Submits one exact approved draft with current account and sender authority.", Category: "proposals"},
@@ -99,7 +117,7 @@ func (h Handler) RequestReview(ctx context.Context, req *connect.Request[proposa
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("review unavailable"))
 	}
 	m := req.Msg
-	review := communication.DecisionContext{Question: m.GetQuestion(), Why: m.GetWhy(), FollowUpOwner: m.GetFollowUpOwner(), OnReply: m.GetOnReply(), OnSilence: m.GetOnSilence(), NotifyAccountOwner: m.GetNotifyAccountOwner(), Verification: communication.RecipientCheck{Status: m.GetVerificationStatus(), Details: m.GetVerificationDetails()}}
+	review := communication.DecisionContext{Question: m.GetQuestion(), Why: m.GetWhy(), FollowUpOwner: m.GetFollowUpOwner(), FollowUpAgentRunID: m.GetFollowUpAgentRunId(), OnReply: m.GetOnReply(), OnSilence: m.GetOnSilence(), NotifyAccountOwner: m.GetNotifyAccountOwner(), Verification: communication.RecipientCheck{Status: m.GetVerificationStatus(), Details: m.GetVerificationDetails()}}
 	if m.GetVerificationCheckedAtUnix() != 0 {
 		checked := time.Unix(m.GetVerificationCheckedAtUnix(), 0).UTC()
 		review.Verification.CheckedAt = &checked
@@ -128,6 +146,39 @@ func (h Handler) RequestReview(ctx context.Context, req *connect.Request[proposa
 	return connect.NewResponse(&proposalsv1.RequestReviewResponse{AskId: receipt.AskID, Usable: receipt.Usable}), nil
 }
 
+func (h Handler) CreateReplyWait(ctx context.Context, req *connect.Request[proposalsv1.CreateReplyWaitRequest]) (*connect.Response[proposalsv1.CreateReplyWaitResponse], error) {
+	if h.ReplyWait == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, replyawait.ErrUnavailable)
+	}
+	w, err := h.ReplyWait.Create(ctx, req.Msg.GetAccountId(), req.Msg.GetCommandId(), req.Msg.GetRequestId(), time.Unix(req.Msg.GetExpiresAtUnix(), 0))
+	if err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, replyawait.ErrUnavailable)
+	}
+	return connect.NewResponse(&proposalsv1.CreateReplyWaitResponse{Handle: w.Handle, ExpiresAtUnix: w.ExpiresAt.Unix()}), nil
+}
+func (h Handler) GetReplyWait(ctx context.Context, req *connect.Request[proposalsv1.GetReplyWaitRequest]) (*connect.Response[proposalsv1.GetReplyWaitResponse], error) {
+	if h.ReplyWait == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, replyawait.ErrUnavailable)
+	}
+	w, err := h.ReplyWait.Status(ctx, req.Msg.GetHandle())
+	if err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, replyawait.ErrUnavailable)
+	}
+	return connect.NewResponse(&proposalsv1.GetReplyWaitResponse{PossibleReplyCount: w.PossibleReplyCount, ExpiresAtUnix: w.ExpiresAt.Unix()}), nil
+}
+
+func (h Handler) GetReplyWaitForRun(ctx context.Context, req *connect.Request[proposalsv1.GetReplyWaitForRunRequest]) (*connect.Response[proposalsv1.GetReplyWaitResponse], error) {
+	manager, ok := h.ReplyWait.(ManagerReplyWaiter)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnavailable, replyawait.ErrUnavailable)
+	}
+	w, err := manager.StatusForRun(ctx, req.Msg.GetHandle(), req.Msg.GetRunId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, replyawait.ErrUnavailable)
+	}
+	return connect.NewResponse(&proposalsv1.GetReplyWaitResponse{PossibleReplyCount: w.PossibleReplyCount, ExpiresAtUnix: w.ExpiresAt.Unix()}), nil
+}
+
 func (h Handler) GetFollowUp(ctx context.Context, req *connect.Request[proposalsv1.GetFollowUpRequest]) (*connect.Response[proposalsv1.GetFollowUpResponse], error) {
 	if h.FollowUp == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("follow-up context unavailable"))
@@ -139,7 +190,7 @@ func (h Handler) GetFollowUp(ctx context.Context, req *connect.Request[proposals
 	return connect.NewResponse(followUpResponse(follow)), nil
 }
 func followUpResponse(follow communication.FollowUp) *proposalsv1.GetFollowUpResponse {
-	return &proposalsv1.GetFollowUpResponse{ProposalId: follow.ProposalID, ProviderMessageId: follow.MessageID, ProviderThreadId: follow.ThreadID, InternetMessageId: follow.InternetMessageID, Owner: follow.Owner, OnReply: follow.OnReply, OnSilence: follow.OnSilence}
+	return &proposalsv1.GetFollowUpResponse{ProposalId: follow.ProposalID, ProviderMessageId: follow.MessageID, ProviderThreadId: follow.ThreadID, InternetMessageId: follow.InternetMessageID, Owner: follow.Owner, FollowUpAgentRunId: follow.AgentRunID, OnReply: follow.OnReply, OnSilence: follow.OnSilence}
 }
 func (h Handler) ListFollowUps(ctx context.Context, req *connect.Request[proposalsv1.ListFollowUpsRequest]) (*connect.Response[proposalsv1.ListFollowUpsResponse], error) {
 	lister, ok := h.FollowUp.(FollowUpLister)
@@ -153,13 +204,24 @@ func (h Handler) ListFollowUps(ctx context.Context, req *connect.Request[proposa
 	if limit < 1 || limit > 100 || len(req.Msg.GetAfterCommandId()) > 256 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid follow-up page"))
 	}
-	entries, next, err := lister.List(ctx, req.Msg.GetAccountId(), req.Msg.GetAfterCommandId(), limit)
+	var entries []communication.FollowUpEntry
+	var next string
+	var err error
+	if req.Msg.GetAssignedToMe() {
+		assigned, ok := h.FollowUp.(AssignedFollowUpLister)
+		if !ok {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("assigned follow-up context unavailable"))
+		}
+		entries, next, err = assigned.ListAssigned(ctx, req.Msg.GetAccountId(), req.Msg.GetAfterCommandId(), limit)
+	} else {
+		entries, next, err = lister.List(ctx, req.Msg.GetAccountId(), req.Msg.GetAfterCommandId(), limit)
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("follow-up context unavailable"))
 	}
 	result := &proposalsv1.ListFollowUpsResponse{NextCommandId: next}
 	for _, entry := range entries {
-		result.Entries = append(result.Entries, &proposalsv1.FollowUpEntry{CommandId: entry.CommandID, FollowUp: followUpResponse(entry.FollowUp)})
+		result.Entries = append(result.Entries, &proposalsv1.FollowUpEntry{CommandId: entry.CommandID, FollowUp: followUpResponse(entry.FollowUp), PossibleReplyCount: entry.PossibleReplyCount, ReplyEvidenceAvailable: entry.ReplyEvidenceAvailable})
 	}
 	return connect.NewResponse(result), nil
 }

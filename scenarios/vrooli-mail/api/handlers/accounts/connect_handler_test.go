@@ -138,10 +138,11 @@ func TestAccountRegistrationTransportRequiresHumanAndRebinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	person := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Issuer: "issuer", Verified: true, Scopes: []string{"vrooli-mail:write"}}
+	person := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Issuer: "issuer", Verified: true, Scopes: []string{"vrooli-mail:write", "vrooli-mail:read"}}
 	binding := &transportBinding{value: domain.Binding{OwnerSubject: "owner", ConnectionID: "connection", BindingID: "first", Provider: "gmail", ProviderAccountID: "provider-id", Address: "owner@example.test"}}
 	registrar := &domain.Registrar{DB: db, Bindings: binding, Now: func() time.Time { return now }}
-	_, handler := accountsconnect.NewAccountsServiceHandler(NewHandler(domain.NewSQLRepository(db), nil).WithRegistrar(registrar))
+	background := &domain.BackgroundGrantManager{DB: db, Bindings: binding, Now: func() time.Time { return now }}
+	_, handler := accountsconnect.NewAccountsServiceHandler(NewHandler(domain.NewSQLRepository(db), nil).WithRegistrar(registrar).WithBackgroundGrants(background))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Fixture-Human") == "yes" {
 			r = r.WithContext(identity.WithPrincipal(r.Context(), person))
@@ -161,6 +162,37 @@ func TestAccountRegistrationTransportRequiresHumanAndRebinds(t *testing.T) {
 	result, err := client.RegisterAccount(context.Background(), reg)
 	if err != nil || result.Msg.Account.GetBindingId() != "first" {
 		t.Fatalf("register: %+v %v", result, err)
+	}
+	backgroundReq := connect.NewRequest(&accountsv1.GrantBackgroundRequest{AccountId: result.Msg.Account.Id, GrantId: "grant", AllowSync: true, ExpiresAtUnix: now.Add(30 * time.Minute).Unix()})
+	if _, err = client.GrantBackground(context.Background(), backgroundReq); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("anonymous background grant: %v", err)
+	}
+	backgroundReq.Header().Set("X-Fixture-Human", "yes")
+	if _, err = client.GrantBackground(context.Background(), backgroundReq); err != nil {
+		t.Fatalf("background grant: %v", err)
+	}
+	revokeBackground := connect.NewRequest(&accountsv1.RevokeBackgroundRequest{AccountId: result.Msg.Account.Id})
+	revokeBackground.Header().Set("X-Fixture-Human", "yes")
+	if _, err = client.RevokeBackground(context.Background(), revokeBackground); err != nil {
+		t.Fatalf("background revoke: %v", err)
+	}
+	recovery := connect.NewRequest(&accountsv1.ListRecoveryAccountsRequest{})
+	if _, err = client.ListRecoveryAccounts(context.Background(), recovery); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("anonymous recovery: %v", err)
+	}
+	recovery.Header().Set("X-Fixture-Human", "yes")
+	list, err := client.ListRecoveryAccounts(context.Background(), recovery)
+	if err != nil || len(list.Msg.Accounts) != 1 || list.Msg.Accounts[0].BindingId != "first" {
+		t.Fatalf("recovery: %+v %v", list, err)
+	}
+	renew := connect.NewRequest(&accountsv1.RenewReadGrantRequest{AccountId: result.Msg.Account.Id, ExpiresAtUnix: now.Add(2 * time.Hour).Unix()})
+	if _, err = client.RenewReadGrant(context.Background(), renew); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("anonymous renewal: %v", err)
+	}
+	renew.Header().Set("X-Fixture-Human", "yes")
+	receipt, err := client.RenewReadGrant(context.Background(), renew)
+	if err != nil || receipt.Msg.ExpiresAtUnix != renew.Msg.ExpiresAtUnix {
+		t.Fatalf("renewal: %+v %v", receipt, err)
 	}
 	binding.value.BindingID = "second"
 	rebind := connect.NewRequest(&accountsv1.RebindAccountRequest{AccountId: result.Msg.Account.Id, ConnectionId: "connection", ExpectedBindingId: "first", ReadGrantExpiresAtUnix: now.Add(time.Hour).Unix()})

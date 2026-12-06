@@ -2,6 +2,9 @@ package codegen
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 
 	"flow-verifier/internal/flows/kinds/temporal/layout"
 	"flow-verifier/internal/flows/kinds/temporal/model"
@@ -40,6 +43,9 @@ func Render(flow model.Flow, built artifact.Artifact, opts Options) (RenderResul
 		if err != nil {
 			return RenderResult{}, err
 		}
+		if err := validateGoDeclarations(runtime, replay); err != nil {
+			return RenderResult{}, err
+		}
 		return RenderResult{Files: []File{
 			{Path: flow.Layout.RuntimePath, Data: []byte(runtime), Generated: true},
 			{Path: flow.Layout.ReplayHelperPath, Data: []byte(replay), Generated: true},
@@ -60,4 +66,53 @@ func Render(flow model.Flow, built artifact.Artifact, opts Options) (RenderResul
 	default:
 		return RenderResult{}, fmt.Errorf("unsupported language %q for %s", flow.Layout.Language, flow.FlowID)
 	}
+}
+
+// Parsing alone accepts redeclarations. Check the package-level namespace
+// across both generated files so normalization cannot produce code that a Go
+// compiler will reject even though the temporal model itself is valid.
+func validateGoDeclarations(sources ...string) error {
+	names := map[string]bool{}
+	for _, source := range sources {
+		file, err := parser.ParseFile(token.NewFileSet(), "generated.go", source, 0)
+		if err != nil {
+			return fmt.Errorf("parse generated Go: %w", err)
+		}
+		add := func(name string) error {
+			if name == "_" {
+				return nil
+			}
+			if names[name] {
+				return fmt.Errorf("generated Go identifier %q is declared more than once", name)
+			}
+			names[name] = true
+			return nil
+		}
+		for _, declaration := range file.Decls {
+			switch decl := declaration.(type) {
+			case *ast.FuncDecl:
+				if decl.Recv == nil {
+					if err := add(decl.Name.Name); err != nil {
+						return err
+					}
+				}
+			case *ast.GenDecl:
+				for _, spec := range decl.Specs {
+					switch s := spec.(type) {
+					case *ast.TypeSpec:
+						if err := add(s.Name.Name); err != nil {
+							return err
+						}
+					case *ast.ValueSpec:
+						for _, name := range s.Names {
+							if err := add(name.Name); err != nil {
+								return err
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return nil
 }

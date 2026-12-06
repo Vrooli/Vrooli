@@ -133,6 +133,9 @@ func (s Store) BeginFull(ctx context.Context, account, binding, history string) 
 	if err != nil {
 		return State{}, err
 	}
+	if err = checkSyncCommit(ctx, tx, account, binding); err != nil {
+		return State{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return State{}, err
 	}
@@ -204,6 +207,9 @@ func (s Store) CapturePage(ctx context.Context, expected State, messages []gmail
 	if err != nil {
 		return State{}, err
 	}
+	if err = checkSyncCommit(ctx, tx, expected.AccountID, expected.BindingID); err != nil {
+		return State{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return State{}, err
 	}
@@ -245,6 +251,9 @@ func (s Store) BeginIncremental(ctx context.Context, account, binding string) (S
 	}
 	v, err := state(ctx, tx, account)
 	if err != nil {
+		return State{}, err
+	}
+	if err = checkSyncCommit(ctx, tx, account, binding); err != nil {
 		return State{}, err
 	}
 	if err = tx.Commit(); err != nil {

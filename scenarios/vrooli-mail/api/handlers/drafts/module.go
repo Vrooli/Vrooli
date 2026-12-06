@@ -11,7 +11,10 @@ import (
 	draftsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/drafts/drafts_v1connect"
 	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/drafts"
+	"vrooli-mail/internal/forwarddraft"
+	"vrooli-mail/internal/mailbox"
 	"vrooli-mail/internal/module"
+	"vrooli-mail/internal/replydraft"
 )
 
 func Module(db *database.RoutedDB) module.Module {
@@ -23,12 +26,25 @@ func ModuleWithBindingResolver(db *database.RoutedDB, resolver accounts.BindingR
 	return ModuleWithAttachmentStore(db, resolver, nil)
 }
 
-func ModuleWithAttachmentStore(db *database.RoutedDB, resolver accounts.BindingResolver, attachments *drafts.AttachmentStore) module.Module {
-	service := drafts.Service{Repository: drafts.NewSQLRepository(db), Grants: accounts.BindingAwareGrants{Local: accounts.NewSQLGrantReader(db), DB: db, Bindings: resolver}, AttachmentStorage: attachments}
+func ModuleWithAttachmentStore(db *database.RoutedDB, resolver accounts.BindingResolver, attachments *drafts.AttachmentStore, providers ...mailbox.AttachmentReader) module.Module {
+	grants := accounts.BindingAwareGrants{Local: accounts.NewSQLGrantReader(db), DB: db, Bindings: resolver}
+	return ModuleWithPolicy(db, resolver, attachments, grants, providers...)
+}
+
+func ModuleWithPolicy(db *database.RoutedDB, resolver accounts.BindingResolver, attachments *drafts.AttachmentStore, grants accounts.BindingAwareGrants, providers ...mailbox.AttachmentReader) module.Module {
+	service := drafts.Service{Repository: drafts.NewSQLRepository(db), Grants: grants, AttachmentStorage: attachments}
 	if attachments != nil {
 		service.Attachments = attachments
 	}
-	implementation := Handler{Service: service}
+	reads := mailbox.ReadService{DB: db, Grants: grants, Now: time.Now}
+	accountReader := accounts.NewSQLRepository(db)
+	replies := &replydraft.Service{Messages: reads, Accounts: accountReader, Drafts: service}
+	var provider mailbox.AttachmentReader
+	if len(providers) > 0 {
+		provider = providers[0]
+	}
+	forwards := &forwarddraft.Service{Messages: reads, Accounts: accountReader, Attachments: mailbox.AttachmentService{Messages: reads, Accounts: accountReader, Provider: provider}, Drafts: service}
+	implementation := Handler{Service: service, Replies: replies, Forwards: forwards}
 	path, handler := draftsconnect.NewDraftsServiceHandler(implementation)
 	_, upload := draftsconnect.NewDraftsServiceHandler(implementation, connect.WithReadMaxBytes(90<<20))
 	slots := make(chan struct{}, 2)
@@ -52,6 +68,8 @@ func ModuleWithAttachmentStore(db *database.RoutedDB, resolver accounts.BindingR
 }
 
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "drafts_create_forward", Path: draftsconnect.DraftsServiceCreateForwardDraftProcedure, Method: "POST", Summary: "Prepare a forward draft", Description: "Copies supported captured text and attachments into an unsent draft.", Category: "drafts"},
+	{ID: "drafts_create_reply", Path: draftsconnect.DraftsServiceCreateReplyDraftProcedure, Method: "POST", Summary: "Prepare a reply draft", Description: "Creates an unsent draft from an authorized captured message; sender headers are untrusted.", Category: "drafts"},
 	{ID: "drafts_describe_attachments", Path: draftsconnect.DraftsServiceDescribeAttachmentsProcedure, Method: "POST", Summary: "Describe outgoing draft attachments", Description: "Reads account-scoped attachment metadata for a draft preview.", Category: "drafts"},
 	{ID: "drafts_upload_attachment", Path: draftsconnect.DraftsServiceUploadAttachmentProcedure, Method: "POST", Summary: "Store an outgoing draft attachment", Description: "Stores account-scoped immutable bytes for a draft; does not send email.", Category: "drafts"},
 	{ID: "drafts_list", Path: draftsconnect.DraftsServiceListDraftsProcedure, Method: "POST", Summary: "List local drafts", Description: "Lists drafts within the caller's authorized account scope.", Category: "drafts"},

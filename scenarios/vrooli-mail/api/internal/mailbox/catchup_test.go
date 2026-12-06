@@ -3,8 +3,10 @@ package mailbox
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -106,7 +108,7 @@ func TestCatchUpAtomicallyReconcilesOnlyAfterFinalPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	final, err := syncer.CatchUpStep(ctx, "a")
-	if err != nil || final.Phase != "idle" || final.StartHistoryID != "final" {
+	if err != nil || final.Phase != "idle" || final.StartHistoryID != "final" || final.CapturedCount != 1 {
 		t.Fatalf("final %+v %v", final, err)
 	}
 	if err = db.QueryRow(`SELECT count(*) FROM mail_captured_messages WHERE provider_message_id='stale'`).Scan(&stale); err != nil || stale != 0 {
@@ -220,7 +222,7 @@ func TestIncrementalHistoryKeepsUnchangedMailAndHandlesExpiredCursor(t *testing.
 	p.wantStart = "final"
 	p.histories[""] = gmail.HistoryPage{History: []gmail.HistoryRecord{{ID: "7", MessagesAdded: []gmail.HistoryChange{{Message: gmail.MessageRef{ID: "updated"}}}, MessagesDeleted: []gmail.HistoryChange{{Message: gmail.MessageRef{ID: "deleted"}}}}}, HistoryID: "new-final"}
 	finished, err := syncer.CatchUpStep(ctx, "a")
-	if err != nil || finished.Phase != "idle" || finished.StartHistoryID != "new-final" {
+	if err != nil || finished.Phase != "idle" || finished.StartHistoryID != "new-final" || finished.CapturedCount != 2 {
 		t.Fatalf("incremental complete %+v %v", finished, err)
 	}
 	var keep, del, update int
@@ -250,5 +252,69 @@ func TestIncrementalHistoryKeepsUnchangedMailAndHandlesExpiredCursor(t *testing.
 	}
 	if err = db.QueryRow(`SELECT count(*) FROM mail_captured_messages WHERE provider_message_id='unchanged'`).Scan(&keep); err != nil || keep != 1 {
 		t.Fatalf("expired cursor removed cached mail: %d %v", keep, err)
+	}
+}
+
+func TestIncrementalLabelChangesRefreshOnlyTheSelectedAccount(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, schema := range []string{accounts.Schema(), Schema()} {
+		if _, err = db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = db.Exec(`INSERT INTO mail_accounts VALUES ('a','gmail','provider-a','binding-a','a','a@example.test'),('b','gmail','provider-b','binding-b','b','b@example.test'); INSERT INTO mail_account_bindings VALUES ('a','owner-a','connection-a','binding-a'),('b','owner-b','connection-b','binding-b')`); err != nil {
+		t.Fatal(err)
+	}
+	old := gmail.Message{ID: "same", ThreadID: "thread", LabelIDs: []string{"INBOX", "UNREAD"}, Payload: &gmail.MessagePart{MimeType: "text/plain"}}
+	raw, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO mail_captured_messages VALUES ('b','same','thread','h',?,1,1)`, raw); err != nil {
+		t.Fatal(err)
+	}
+	binding := &bindingFixture{binding: accounts.Binding{OwnerSubject: "owner-a", ConnectionID: "connection-a", BindingID: "binding-a", Provider: "gmail", ProviderAccountID: "provider-a", Address: "a@example.test"}}
+	provider := &catchupFixture{providerFixture: providerFixture{pages: map[string]gmail.MessagePage{"": {Messages: []gmail.MessageRef{{ID: "same", ThreadID: "thread"}}}}, messages: map[string]gmail.Message{"same": old}}, histories: map[string]gmail.HistoryPage{"": {HistoryID: "checkpoint"}}}
+	store := Store{DB: db, Now: func() time.Time { return time.Unix(100, 0) }}
+	engine := FullSync{DB: db, Store: store, Bindings: binding, Provider: provider}
+	ctx := context.Background()
+	if _, err = engine.Begin(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = engine.Step(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = engine.CatchUpStep(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	provider.wantStart = "checkpoint"
+	changed := old
+	changed.LabelIDs = []string{"STARRED"}
+	provider.messages["same"] = changed
+	provider.histories[""] = gmail.HistoryPage{History: []gmail.HistoryRecord{{ID: "next", LabelsRemoved: []gmail.HistoryChange{{Message: gmail.MessageRef{ID: "same"}, LabelIDs: []string{"INBOX", "UNREAD"}}}, LabelsAdded: []gmail.HistoryChange{{Message: gmail.MessageRef{ID: "same"}, LabelIDs: []string{"STARRED"}}}}}, HistoryID: "after"}
+	if _, err = engine.BeginIncremental(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := engine.CatchUpStep(ctx, "a")
+	if err != nil || finished.Phase != "idle" || finished.CapturedCount != 1 || finished.StartHistoryID != "after" {
+		t.Fatalf("sync %+v %v", finished, err)
+	}
+	for _, item := range []struct {
+		account string
+		labels  []string
+	}{{"a", []string{"STARRED"}}, {"b", []string{"INBOX", "UNREAD"}}} {
+		var body []byte
+		if err = db.QueryRow(`SELECT payload_json FROM mail_captured_messages WHERE account_id=? AND provider_message_id='same'`, item.account).Scan(&body); err != nil {
+			t.Fatal(err)
+		}
+		var msg gmail.Message
+		if err = json.Unmarshal(body, &msg); err != nil || !reflect.DeepEqual(msg.LabelIDs, item.labels) {
+			t.Fatalf("account %s labels %v err=%v", item.account, msg.LabelIDs, err)
+		}
 	}
 }

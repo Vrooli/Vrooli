@@ -147,6 +147,39 @@ func (f *outgoingFixture) Read(_ context.Context, scope drafts.Scope, ref string
 	return f.item, f.content, nil
 }
 
+func TestInlineDraftMappingIsPartOfReviewedSnapshot(t *testing.T) {
+	data := []byte("image")
+	sum := sha256.Sum256(data)
+	source := &outgoingFixture{item: drafts.Attachment{Ref: "inline-ref", Filename: "image.png", MediaType: "image/png", SHA256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(data))}, content: data}
+	account := accounts.Account{ID: "account", Provider: "gmail", ProviderAccountID: "provider", BindingID: "binding"}
+	draft := drafts.Draft{Scope: drafts.Scope{OwnerSubject: "owner", AccountID: "account"}, Content: drafts.Content{Sender: "sender@example.test", To: []string{"to@example.test"}, HTMLBody: `<img src="cid:logo@example.test">`, AttachmentRefs: []string{"inline-ref"}, AttachmentContentIDs: []string{"logo@example.test"}}}
+	snapshot, err := snapshotFromDraft(context.Background(), account, draft, source)
+	if err != nil || len(snapshot.Attachments) != 1 || snapshot.Attachments[0].Disposition != "inline" || snapshot.Attachments[0].ContentID != "logo@example.test" {
+		t.Fatalf("snapshot=%+v err=%v", snapshot, err)
+	}
+	before, err := snapshot.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft.Content.AttachmentContentIDs[0] = "other@example.test"
+	if _, err = snapshotFromDraft(context.Background(), account, draft, source); err == nil {
+		t.Fatal("unresolved inline reference accepted")
+	}
+	draft.Content.HTMLBody = `<img src="cid:other@example.test">`
+	changed, err := snapshotFromDraft(context.Background(), account, draft, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := changed.Digest()
+	if err != nil || before == after {
+		t.Fatalf("mapping changed without digest change: %v", err)
+	}
+	draft.Content.AttachmentContentIDs = []string{"one@example.test", "other@example.test"}
+	if _, err = snapshotFromDraft(context.Background(), account, draft, source); err == nil {
+		t.Fatal("mismatched inline mapping accepted")
+	}
+}
+
 func TestOutgoingAttachmentIsProjectedSealedAndRechecked(t *testing.T) {
 	ctx := context.Background()
 	data := []byte("synthetic outgoing bytes")

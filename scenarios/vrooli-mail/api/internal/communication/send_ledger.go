@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 )
 
 var ErrSendConflict = errors.New("send command conflict or invalid transition")
@@ -177,16 +178,21 @@ func (l *SQLSendLedger) ClaimReviewedSubmission(ctx context.Context, scope Propo
 	if !scope.valid() || strings.TrimSpace(commandID) == "" || strings.TrimSpace(proposalID) == "" || strings.TrimSpace(link.DraftID) == "" || link.Revision < 1 || !validSHA256(link.Digest) {
 		return ErrSendConflict
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:write")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) || strings.TrimSpace(senderAddress) == "" {
 		return ErrSendConflict
+	}
+	sharedGrant := false
+	if p.Kind == identity.ActorAgent && p.Source == identity.SourceAgentProvenance {
+		current, e := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.send.approved", "vrooli-mail:account/"+scope.AccountID)
+		sharedGrant = e == nil && current.Kind == p.Kind && current.Source == p.Source && current.Subject == p.Subject && current.Issuer == p.Issuer && current.OwnerSubject() == p.OwnerSubject()
 	}
 	result, err := l.db.ExecContext(ctx, `UPDATE mail_send_commands SET state='submitting'
         WHERE command_id=? AND owner_subject=? AND account_id=? AND proposal_id=? AND snapshot_digest=? AND state='ready'
         AND EXISTS (SELECT 1 FROM mail_proposal_draft_links l JOIN mail_drafts d ON d.id=l.draft_id AND d.owner_subject=l.owner_subject AND d.account_id=l.account_id AND d.revision=l.draft_revision AND d.discarded=0
           WHERE l.proposal_id=? AND l.owner_subject=? AND l.account_id=? AND l.draft_id=? AND l.draft_revision=? AND l.snapshot_digest=?)
-        AND EXISTS (SELECT 1 FROM mail_account_send_grants g WHERE g.account_id=mail_send_commands.account_id AND g.owner_subject=mail_send_commands.owner_subject AND g.actor_kind=? AND g.actor_source=? AND g.actor_issuer=? AND g.actor_subject=? AND g.expires_at_unix>?)
+        AND (? OR (? AND EXISTS (SELECT 1 FROM mail_account_send_grants g WHERE g.account_id=mail_send_commands.account_id AND g.owner_subject=mail_send_commands.owner_subject AND g.actor_kind=? AND g.actor_source=? AND g.actor_issuer=? AND g.actor_subject=? AND g.expires_at_unix>?)))
         AND EXISTS (SELECT 1 FROM mail_verified_sender_aliases a JOIN mail_account_bindings b ON b.account_id=a.account_id AND b.binding_id=a.binding_id AND b.owner_subject=mail_send_commands.owner_subject WHERE a.account_id=mail_send_commands.account_id AND a.binding_id=mail_send_commands.binding_id AND a.address=? AND a.verified_at_unix>0 AND a.verified_at_unix<=? AND a.expires_at_unix>?)`,
-		commandID, scope.OwnerSubject, scope.AccountID, proposalID, link.Digest, proposalID, scope.OwnerSubject, scope.AccountID, link.DraftID, link.Revision, link.Digest, string(p.Kind), string(p.Source), p.Issuer, p.Subject, time.Now().Unix(), senderAddress, time.Now().Unix(), time.Now().Unix())
+		commandID, scope.OwnerSubject, scope.AccountID, proposalID, link.Digest, proposalID, scope.OwnerSubject, scope.AccountID, link.DraftID, link.Revision, link.Digest, sharedGrant, p.IsHuman(), string(p.Kind), string(p.Source), p.Issuer, p.Subject, time.Now().Unix(), senderAddress, time.Now().Unix(), time.Now().Unix())
 	return transitionResult(result, err)
 }

@@ -180,22 +180,21 @@ completion on the API and CLI side; its UI predates the library shell.
 ## Account permissions
 
 A verified human owner with a current account read grant can separately grant
-bounded draft or send access to themselves or one Agent Manager run. The run
-also needs its own approved operation grant. Draft access does not grant send
+bounded draft or send access to themselves. Agent access uses the shared
+Agent Manager operation grants or the configured owner-agent settings. Draft access does not grant send
 access; sending still requires the exact approved draft and a current sender
 attestation. Send grants require Gmail send consent and a provider check of the
 confirmed primary address.
 
 ```bash
 vrooli-mail accounts grant-draft --account ACCOUNT_ID --expires-at 2030-01-01T12:00:00Z
-vrooli-mail accounts grant-draft --account ACCOUNT_ID --run RUN_ID --expires-at 2030-01-01T12:00:00Z
-vrooli-mail accounts revoke-draft --account ACCOUNT_ID --run RUN_ID
+vrooli-mail accounts revoke-draft --account ACCOUNT_ID
 vrooli-mail accounts grant-send --account ACCOUNT_ID --address OWNER@example.com --expires-at 2030-01-01T12:00:00Z
 vrooli-mail accounts revoke-send --account ACCOUNT_ID
 ```
 
-Replace the example expiration with a future time within 30 days. An omitted
-`--run` names the signed-in human. Identical grant retries are safe; to change
+Replace the example expiration with a future time within 30 days. These commands
+name the signed-in human. Identical grant retries are safe; to change
 an existing grant's expiration, revoke it and create a new one. Rebinding an
 account removes its previous grants. The necessary service principals are
 only declared in this repository; credentials are not issued by these commands.

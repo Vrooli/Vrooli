@@ -35,6 +35,25 @@ func (f readRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 type fakeReadBroker struct{ calls int }
 
+func TestGmailAttachmentReadURLIsFixedAndRejectsUnsafeParameters(t *testing.T) {
+	in := gmailReadRequest{Owner: "owner", Connection: "connection", Binding: "binding", Operation: "attachment", MessageID: "message", AttachmentID: "part_123"}
+	got, err := gmailReadURL(in)
+	if err != nil || got != "https://gmail.googleapis.com/gmail/v1/users/me/messages/message/attachments/part_123" {
+		t.Fatalf("url %q %v", got, err)
+	}
+	for _, id := range []string{"../profile", "a/b", "", "a?alt=media"} {
+		bad := in
+		bad.AttachmentID = id
+		if _, err = gmailReadURL(bad); err == nil {
+			t.Fatalf("unsafe attachment id %q", id)
+		}
+	}
+	in.Operation = "profile"
+	if _, err = gmailReadURL(in); err == nil {
+		t.Fatal("unexpected attachment parameter accepted")
+	}
+}
+
 func (b *fakeReadBroker) Read(_ context.Context, _ gmailReadRequest) (gmailReadResult, error) {
 	b.calls++
 	return gmailReadResult{Status: 200, Body: []byte(`{"messages":[]}`)}, nil

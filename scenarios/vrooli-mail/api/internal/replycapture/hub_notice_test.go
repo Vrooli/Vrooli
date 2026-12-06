@@ -2,6 +2,7 @@ package replycapture
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -17,10 +18,14 @@ type noticeHubFixture struct {
 	request       *v1.SendScopedRequest
 	authorization string
 	wrongOwner    bool
+	failure       error
 }
 
 func (f *noticeHubFixture) SendScoped(_ context.Context, r *connect.Request[v1.SendScopedRequest]) (*connect.Response[v1.SendResponse], error) {
 	f.request, f.authorization = r.Msg, r.Header().Get("Authorization")
+	if f.failure != nil {
+		return nil, f.failure
+	}
 	owner := r.Msg.ExpectedRecipient
 	if f.wrongOwner {
 		owner = "another-owner"
@@ -41,5 +46,13 @@ func TestHubNoticeAssertsRecipientAndUsesPrivateGenericContent(t *testing.T) {
 	f.wrongOwner = true
 	if _, err = sender.SendPossibleReply(context.Background(), "owner", "key", time.Unix(10000, 0)); err == nil {
 		t.Fatal("wrong-recipient receipt accepted")
+	}
+	f.failure = connect.NewError(connect.CodeNotFound, errors.New("expired scoped notice was not accepted"))
+	if _, err = sender.SendPossibleReply(context.Background(), "owner", "key", time.Unix(10000, 0)); !errors.Is(err, ErrExpiredNoticeAbsent) {
+		t.Fatalf("missing absence proof: %v", err)
+	}
+	f.failure = connect.NewError(connect.CodeNotFound, errors.New("unrelated missing endpoint"))
+	if _, err = sender.SendPossibleReply(context.Background(), "owner", "key", time.Unix(10000, 0)); errors.Is(err, ErrExpiredNoticeAbsent) || err == nil {
+		t.Fatalf("unrelated missing endpoint treated as proof: %v", err)
 	}
 }

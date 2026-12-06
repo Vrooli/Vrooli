@@ -67,7 +67,7 @@ func TestSendGrantHTTPRequiresOwnerAndExplicitVerifiedAddress(t *testing.T) {
 	defer server.Close()
 	client := accountsconnect.NewAccountsServiceClient(server.Client(), server.URL)
 	call := func(token, address string) error {
-		req := connect.NewRequest(&accountsv1.GrantSendRequest{AccountId: account.ID, ConfirmedAddress: address, AgentRunId: "run-1", ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
+		req := connect.NewRequest(&accountsv1.GrantSendRequest{AccountId: account.ID, ConfirmedAddress: address, ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
 		if token != "" {
 			req.Header().Set("Authorization", "Bearer "+token)
 		}
@@ -85,37 +85,40 @@ func TestSendGrantHTTPRequiresOwnerAndExplicitVerifiedAddress(t *testing.T) {
 	if err = call("owner", account.Address); err != nil {
 		t.Fatal(err)
 	}
-	draftReq := connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: account.ID, AgentRunId: "run-1", ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
+	draftReq := connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: account.ID, ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
 	draftReq.Header().Set("Authorization", "Bearer other")
 	if _, err = client.GrantDraft(context.Background(), draftReq); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("other owner draft grant: %v", err)
 	}
-	draftReq = connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: account.ID, AgentRunId: "run-1", ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
+	draftReq = connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: account.ID, ExpiresAtUnix: time.Now().Add(20 * time.Minute).Unix()})
 	draftReq.Header().Set("Authorization", "Bearer owner")
 	if _, err = client.GrantDraft(context.Background(), draftReq); err != nil {
 		t.Fatal(err)
 	}
 	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run-1", Owner: "owner", Source: identity.SourceAgentProvenance, Verified: true}
-	if ok, err := domain.NewSQLGrantReader(db).CanSend(context.Background(), agent, account.ID); err != nil || !ok {
+	if ok, err := domain.NewSQLGrantReader(db).CanSend(context.Background(), owner, account.ID); err != nil || !ok {
 		t.Fatalf("grant %v %v", ok, err)
 	}
-	if ok, err := domain.NewSQLGrantReader(db).CanDraft(context.Background(), agent, account.ID); err != nil || !ok {
+	if ok, err := domain.NewSQLGrantReader(db).CanSend(context.Background(), agent, account.ID); err != nil || ok {
+		t.Fatalf("owner grant authorized agent %v %v", ok, err)
+	}
+	if ok, err := domain.NewSQLGrantReader(db).CanDraft(context.Background(), owner, account.ID); err != nil || !ok {
 		t.Fatalf("draft grant %v %v", ok, err)
 	}
-	revokeDraft := connect.NewRequest(&accountsv1.RevokeDraftRequest{AccountId: account.ID, AgentRunId: "run-1"})
+	revokeDraft := connect.NewRequest(&accountsv1.RevokeDraftRequest{AccountId: account.ID})
 	revokeDraft.Header().Set("Authorization", "Bearer owner")
 	if _, err = client.RevokeDraft(context.Background(), revokeDraft); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := domain.NewSQLGrantReader(db).CanDraft(context.Background(), agent, account.ID); err != nil || ok {
+	if ok, err := domain.NewSQLGrantReader(db).CanDraft(context.Background(), owner, account.ID); err != nil || ok {
 		t.Fatalf("revoked draft %v %v", ok, err)
 	}
-	req := connect.NewRequest(&accountsv1.RevokeSendRequest{AccountId: account.ID, AgentRunId: "run-1"})
+	req := connect.NewRequest(&accountsv1.RevokeSendRequest{AccountId: account.ID})
 	req.Header().Set("Authorization", "Bearer owner")
 	if _, err = client.RevokeSend(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := domain.NewSQLGrantReader(db).CanSend(context.Background(), agent, account.ID); err != nil || ok {
+	if ok, err := domain.NewSQLGrantReader(db).CanSend(context.Background(), owner, account.ID); err != nil || ok {
 		t.Fatalf("revoked %v %v", ok, err)
 	}
 }

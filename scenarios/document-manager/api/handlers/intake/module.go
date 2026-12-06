@@ -31,6 +31,11 @@ func moduleWithCorpus(db *database.RoutedDB, roots *filerouting.RoutedRoots, log
 		filePath = rootPaths[0]
 	}
 	service := intake.NewService(intake.NewSQLiteRepository(db), intake.RoutedFileStore{Roots: roots, RootPath: filePath}, intake.CommandPDFClassifier{})
+	return ModuleWithService(service, corpusService)
+}
+
+// ModuleWithService mounts the same intake service used by content access.
+func ModuleWithService(service intake.Service, corpusService *corpus.Service) module.Module {
 	var path string
 	var handler http.Handler
 	if corpusService != nil {

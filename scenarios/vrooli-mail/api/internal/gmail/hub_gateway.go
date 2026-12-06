@@ -64,6 +64,7 @@ type hubReadRequest struct {
 	Binding      string `json:"binding_id"`
 	Operation    string `json:"operation"`
 	MessageID    string `json:"message_id,omitempty"`
+	AttachmentID string `json:"attachment_id,omitempty"`
 	RFCMessageID string `json:"rfc_message_id,omitempty"`
 	PageToken    string `json:"page_token,omitempty"`
 	HistoryID    string `json:"history_id,omitempty"`
@@ -99,6 +100,12 @@ func (g *HubGateway) Read(ctx context.Context, binding, path string, q url.Value
 		input.PageToken = q.Get("pageToken")
 		input.HistoryID = q.Get("startHistoryId")
 		input.MaxResults, _ = strconv.Atoi(q.Get("maxResults"))
+	case strings.HasPrefix(path, "/attachments/"):
+		parts := strings.Split(strings.TrimPrefix(path, "/attachments/"), "/")
+		if len(parts) != 2 || !validProviderID(parts[0]) || !validProviderID(parts[1]) {
+			return 0, nil, ErrReadUnavailable
+		}
+		input.Operation, input.MessageID, input.AttachmentID = "attachment", parts[0], parts[1]
 	case strings.HasPrefix(path, "/messages/") && validProviderID(strings.TrimPrefix(path, "/messages/")):
 		input.Operation = "message"
 		input.MessageID = strings.TrimPrefix(path, "/messages/")

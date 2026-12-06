@@ -22,8 +22,8 @@ export function useAttachmentPreview(account: string, refs: readonly string[]) {
   return { items: refs.length === 0 ? [] : state.key === key ? state.items : undefined, error: state.key === key && !!state.error };
 }
 
-export function AttachmentPreview({ items }: { items: readonly UploadAttachmentResponse[] }) {
+export function AttachmentPreview({ items, contentIDs = [] }: { items: readonly UploadAttachmentResponse[]; contentIDs?: readonly string[] }) {
   const { t } = useTranslation();
   if (!items.length) return <span>{t(strings.outgoingFiles.none)}</span>;
-  return <ul>{items.map((item, i) => <li key={`${item.ref}-${i}`}><strong>{item.filename}</strong> · {item.mediaType} · {item.sizeBytes.toString()} {t(strings.outgoingFiles.bytes)}<br /><code>{item.sha256}</code></li>)}</ul>;
+  return <ul>{items.map((item, i) => <li key={`${item.ref}-${i}`}><strong>{item.filename}</strong> · {item.mediaType} · {item.sizeBytes.toString()} {t(strings.outgoingFiles.bytes)}{contentIDs[i] && <> · {t(strings.draftForward.inlineContentID)} <code>{contentIDs[i]}</code></>}<br /><code>{item.sha256}</code></li>)}</ul>;
 }

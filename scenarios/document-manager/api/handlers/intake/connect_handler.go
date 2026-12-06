@@ -32,7 +32,7 @@ func NewConnectHandler(service internal.Service, corpusServices ...corpus.Servic
 }
 
 func (h *connectHandler) Ingest(ctx context.Context, req *connect.Request[intakev1.IngestRequest]) (*connect.Response[intakev1.IngestResponse], error) {
-	d, duplicate, err := h.service.Ingest(internal.IngestInput{Content: req.Msg.Content, SourceName: req.Msg.SourceName, PrivacyClass: privacyName(req.Msg.PrivacyClass)})
+	d, duplicate, err := h.service.Ingest(ctx, internal.IngestInput{Content: req.Msg.Content, SourceName: req.Msg.SourceName, PrivacyClass: privacyName(req.Msg.PrivacyClass)})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -45,7 +45,7 @@ func (h *connectHandler) Ingest(ctx context.Context, req *connect.Request[intake
 }
 
 func (h *connectHandler) GetDocument(ctx context.Context, req *connect.Request[intakev1.GetDocumentRequest]) (*connect.Response[intakev1.GetDocumentResponse], error) {
-	d, err := h.service.Get(req.Msg.Id)
+	d, err := h.service.Get(ctx, req.Msg.Id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
@@ -53,7 +53,7 @@ func (h *connectHandler) GetDocument(ctx context.Context, req *connect.Request[i
 }
 
 func (h *connectHandler) ListDocuments(ctx context.Context, req *connect.Request[intakev1.ListDocumentsRequest]) (*connect.Response[intakev1.ListDocumentsResponse], error) {
-	docs, err := h.service.List(int(req.Msg.Limit))
+	docs, err := h.service.List(ctx, int(req.Msg.Limit))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -65,7 +65,7 @@ func (h *connectHandler) ListDocuments(ctx context.Context, req *connect.Request
 }
 
 func (h *connectHandler) ListSources(ctx context.Context, req *connect.Request[intakev1.ListSourcesRequest]) (*connect.Response[intakev1.ListSourcesResponse], error) {
-	sources, err := h.service.Sources()
+	sources, err := h.service.Sources(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -88,7 +88,7 @@ func (h *connectHandler) ConfigureWatch(ctx context.Context, req *connect.Reques
 			if err != nil {
 				return nil, connect.NewError(connect.CodeInvalidArgument, err)
 			}
-			if _, _, err := h.service.Ingest(internal.IngestInput{Content: content, SourceName: entry.Name()}); err != nil {
+			if _, _, err := h.service.Ingest(ctx, internal.IngestInput{Content: content, SourceName: entry.Name()}); err != nil {
 				return nil, connect.NewError(connect.CodeInternal, err)
 			}
 		}
@@ -97,7 +97,7 @@ func (h *connectHandler) ConfigureWatch(ctx context.Context, req *connect.Reques
 }
 
 func (h *connectHandler) GetTypeVerdict(ctx context.Context, req *connect.Request[intakev1.GetTypeVerdictRequest]) (*connect.Response[intakev1.GetTypeVerdictResponse], error) {
-	d, err := h.service.Get(req.Msg.Id)
+	d, err := h.service.Get(ctx, req.Msg.Id)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}

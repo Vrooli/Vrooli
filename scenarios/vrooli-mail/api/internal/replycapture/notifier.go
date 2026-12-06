@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/communication"
 	"vrooli-mail/internal/gmail"
 )
@@ -50,9 +52,51 @@ func (n Notifier) Process(ctx context.Context, scope communication.ProposalScope
 	if !ok || !p.IsVerified() || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !n.Now().Before(p.ExpiresAt)) {
 		return errors.New("reply notification unavailable")
 	}
+	return n.process(ctx, scope, budget, func(context.Context) error { return nil })
+}
+
+type backgroundFollowUps interface {
+	GetForBackground(context.Context, string, string, string, communication.BackgroundNoticeAuthority) (communication.FollowUp, error)
+}
+type backgroundFollowUpAdapter struct {
+	reader    backgroundFollowUps
+	grant     string
+	authority communication.BackgroundNoticeAuthority
+}
+
+func (a backgroundFollowUpAdapter) Get(ctx context.Context, account, command string) (communication.FollowUp, error) {
+	return a.reader.GetForBackground(ctx, account, command, a.grant, a.authority)
+}
+
+// ProcessBackground uses the service identity and separate standing notice
+// grant; approved per-message notification terms still control each notice.
+func (n Notifier) ProcessBackground(ctx context.Context, grantID string, authority communication.BackgroundNoticeAuthority, budget int) error {
+	reader, ok := n.FollowUps.(backgroundFollowUps)
+	if !ok || authority == nil || n.DB == nil || n.Sender == nil || n.Now == nil || budget < 1 || budget > 20 {
+		return errors.New("reply notification unavailable")
+	}
+	scope, err := authority.Authorize(ctx, grantID, accounts.BackgroundNoticeOperation)
+	if err != nil {
+		return errors.New("reply notification unavailable")
+	}
+	check := func(ctx context.Context) error {
+		current, err := authority.Authorize(ctx, grantID, accounts.BackgroundNoticeOperation)
+		if err != nil || current != scope {
+			return errors.New("reply notification unavailable")
+		}
+		return nil
+	}
+	n.FollowUps = backgroundFollowUpAdapter{reader: reader, grant: grantID, authority: authority}
+	return n.process(ctx, communication.ProposalScope{OwnerSubject: scope.OwnerSubject, AccountID: scope.AccountID}, budget, check)
+}
+
+func (n Notifier) process(ctx context.Context, scope communication.ProposalScope, budget int, check func(context.Context) error) error {
 	var failures []error
 	for i := 0; i < budget; i++ {
-		found, err := n.step(ctx, scope)
+		if err := check(ctx); err != nil {
+			return err
+		}
+		found, err := n.step(ctx, scope, check)
 		if err != nil {
 			var deferred deferredNotice
 			if !errors.As(err, &deferred) {
@@ -72,7 +116,7 @@ func (n Notifier) Process(ctx context.Context, scope communication.ProposalScope
 	return errors.Join(failures...)
 }
 
-func (n Notifier) step(ctx context.Context, scope communication.ProposalScope) (bool, error) {
+func (n Notifier) step(ctx context.Context, scope communication.ProposalScope, check func(context.Context) error) (bool, error) {
 	var command, id, thread string
 	var payload []byte
 	err := n.DB.QueryRowContext(ctx, `SELECT c.command_id,c.provider_message_id,m.provider_thread_id,m.payload_json FROM mail_reply_candidates c JOIN mail_captured_messages m ON m.account_id=c.account_id AND m.provider_message_id=c.provider_message_id LEFT JOIN mail_reply_notice_retries r ON r.owner_subject=c.owner_subject AND r.account_id=c.account_id AND r.command_id=c.command_id AND r.provider_message_id=c.provider_message_id WHERE c.owner_subject=? AND c.account_id=? AND c.active=1 AND c.notified_unix_ms=0 AND (r.command_id IS NULL OR r.retry_after_unix_ms<=?) ORDER BY c.observed_unix_ms,c.command_id,c.provider_message_id LIMIT 1`, scope.OwnerSubject, scope.AccountID, n.Now().UnixMilli()).Scan(&command, &id, &thread, &payload)
@@ -107,7 +151,7 @@ func (n Notifier) step(ctx context.Context, scope communication.ProposalScope) (
 	}
 	var storedKey, notification string
 	err = n.DB.QueryRowContext(ctx, `SELECT notice_key,expires_unix_ms,notification_id FROM mail_reply_notices WHERE owner_subject=? AND account_id=? AND command_id=? AND provider_message_id=?`, scope.OwnerSubject, scope.AccountID, command, id).Scan(&storedKey, &expiry, &notification)
-	if err != nil || storedKey != key {
+	if err != nil || (storedKey != key && storedKey != key+"-"+strconv.FormatInt(expiry, 10)) {
 		return false, errors.New("reply notice unavailable")
 	}
 	if notification == "" {
@@ -119,7 +163,19 @@ func (n Notifier) step(ctx context.Context, scope communication.ProposalScope) (
 		if e != nil || current != follow {
 			return false, errors.New("reply authority or follow-up changed")
 		}
-		notification, err = n.Sender.SendPossibleReply(ctx, scope.OwnerSubject, key, time.UnixMilli(expiry))
+		if err = check(ctx); err != nil {
+			return false, err
+		}
+		notification, err = n.Sender.SendPossibleReply(ctx, scope.OwnerSubject, storedKey, time.UnixMilli(expiry))
+		if errors.Is(err, ErrExpiredNoticeAbsent) && !n.Now().Before(time.UnixMilli(expiry)) {
+			newExpiry := n.Now().UTC().Add(23 * time.Hour).UnixMilli()
+			newKey := key + "-" + strconv.FormatInt(newExpiry, 10)
+			_, e := n.DB.ExecContext(ctx, `UPDATE mail_reply_notices SET notice_key=?,expires_unix_ms=? WHERE owner_subject=? AND account_id=? AND command_id=? AND provider_message_id=? AND notice_key=? AND expires_unix_ms=? AND notification_id=''`, newKey, newExpiry, scope.OwnerSubject, scope.AccountID, command, id, storedKey, expiry)
+			if e != nil {
+				return false, e
+			}
+			return false, deferredNotice{command, id, errors.New("expired reply notice renewed")}
+		}
 		if err != nil || notification == "" {
 			return false, deferredNotice{command, id, errors.New("reply notice outcome unavailable")}
 		}

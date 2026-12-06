@@ -1,6 +1,7 @@
 package drafts
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -68,7 +69,15 @@ type SQLRepository struct {
 
 func NewSQLRepository(db DB) *SQLRepository { return &SQLRepository{db: db, now: time.Now} }
 func encode(content Content) ([]byte, error) {
-	for _, v := range append(append(append(append([]string{content.Sender, content.Subject, content.TextBody, content.HTMLBody}, content.To...), content.Cc...), content.Bcc...), content.AttachmentRefs...) {
+	if len(content.AttachmentContentIDs) != 0 && len(content.AttachmentContentIDs) != len(content.AttachmentRefs) {
+		return nil, ErrInvalid
+	}
+	for _, id := range content.AttachmentContentIDs {
+		if !utf8.ValidString(id) || len(id) > 254 || strings.ContainsAny(id, "\r\n\x00") {
+			return nil, ErrInvalid
+		}
+	}
+	for _, v := range append(append(append(append(append([]string{content.Sender, content.Subject, content.TextBody, content.HTMLBody, content.ThreadID, content.InReplyTo}, content.To...), content.Cc...), content.Bcc...), content.AttachmentRefs...), content.References...) {
 		if !utf8.ValidString(v) {
 			return nil, ErrInvalid
 		}
@@ -93,11 +102,22 @@ func (r *SQLRepository) Create(ctx context.Context, scope Scope, id string, cont
 	if scope.AccountID == "" && len(content.AttachmentRefs) > 0 {
 		return Draft{}, ErrInvalid
 	}
-	_, err = r.db.ExecContext(ctx, `INSERT INTO mail_drafts (id,owner_subject,account_id,revision,content,updated_unix_ms) VALUES (?,?,?,1,?,?)`, id, scope.OwnerSubject, scope.AccountID, data, r.now().UnixMilli())
+	_, err = r.db.ExecContext(ctx, `INSERT INTO mail_drafts (id,owner_subject,account_id,revision,content,updated_unix_ms) VALUES (?,?,?,1,?,?) ON CONFLICT(id) DO NOTHING`, id, scope.OwnerSubject, scope.AccountID, data, r.now().UnixMilli())
 	if err != nil {
 		return Draft{}, err
 	}
-	return r.Get(ctx, scope, id)
+	// A lost receipt may be retried with the same ID and original terms. Never
+	// return a different owner's draft, changed content, or a later revision as
+	// the receipt for this create. Concurrent inserts converge on one row.
+	draft, err := r.Get(ctx, scope, id)
+	if err != nil {
+		return Draft{}, err
+	}
+	stored, err := encode(draft.Content)
+	if err != nil || draft.Revision != 1 || draft.Discarded || !bytes.Equal(stored, data) {
+		return Draft{}, ErrConflict
+	}
+	return draft, nil
 }
 func (r *SQLRepository) Get(ctx context.Context, scope Scope, id string) (Draft, error) {
 	if !valid(scope, id) {
@@ -127,11 +147,14 @@ func (r *SQLRepository) Save(ctx context.Context, scope Scope, id string, revisi
 	if err != nil {
 		return Draft{}, err
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE mail_drafts SET content=?,revision=revision+1,updated_unix_ms=? WHERE id=? AND owner_subject=? AND account_id=? AND revision=? AND discarded=0`, data, r.now().UnixMilli(), id, scope.OwnerSubject, scope.AccountID, revision)
+	updated := r.now().UnixMilli()
+	result, err := r.db.ExecContext(ctx, `UPDATE mail_drafts SET content=?,revision=revision+1,updated_unix_ms=? WHERE id=? AND owner_subject=? AND account_id=? AND revision=? AND discarded=0`, data, updated, id, scope.OwnerSubject, scope.AccountID, revision)
 	if err = changed(result, err); err != nil {
 		return Draft{}, err
 	}
-	return r.Get(ctx, scope, id)
+	// A later editor may write immediately after the update. Return the terms
+	// this statement committed, not a second read of a potentially newer row.
+	return Draft{ID: id, Scope: scope, Revision: revision + 1, Content: content, UpdatedUnixMS: updated}, nil
 }
 
 // Assign moves only an unassigned buffer to an explicitly authorized account.

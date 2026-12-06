@@ -17,9 +17,11 @@
 package modules
 
 import (
+	"document-manager/internal/contentaccess"
 	"document-manager/internal/module"
 
 	capsH "document-manager/handlers/capabilities"
+	contentH "document-manager/handlers/contentaccess"
 
 	apidb "github.com/vrooli/api-core/database"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -31,6 +33,7 @@ import (
 	retrievalH "document-manager/handlers/retrieval"
 	localdb "document-manager/internal/database"
 
+	contentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/document-manager/v1/contentaccess"
 	corpusv1 "github.com/vrooli/vrooli/packages/proto/gen/go/document-manager/v1/corpus"
 	enrichmentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/document-manager/v1/enrichment"
 	intakev1 "github.com/vrooli/vrooli/packages/proto/gen/go/document-manager/v1/intake"
@@ -46,6 +49,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, healthH.Endpoints...)
 	out = append(out, capsH.Endpoints...)
 	out = append(out, intakeH.Endpoints...)
+	out = append(out, contentH.Endpoints...)
 	out = append(out, corpusH.Endpoints...)
 	out = append(out, enrichmentH.Endpoints...)
 	out = append(out, retrievalH.Endpoints...)
@@ -75,6 +79,7 @@ type ProtoFileEntry struct {
 // Connect-mounted domain module, in registration order.
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "contentaccess", File: contentv1.File_document_manager_v1_contentaccess_contentaccess_proto},
 		{Module: "intake", File: intakev1.File_document_manager_v1_intake_intake_proto},
 		{Module: "corpus", File: corpusv1.File_document_manager_v1_corpus_corpus_proto},
 		{Module: "enrichment", File: enrichmentv1.File_document_manager_v1_enrichment_enrichment_proto},
@@ -94,6 +99,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(intakeH.Schema),
+		apidb.SchemaProviderFunc(contentaccess.Schema),
 		apidb.SchemaProviderFunc(corpusH.Schema),
 		apidb.SchemaProviderFunc(enrichmentH.Schema),
 		apidb.SchemaProviderFunc(retrievalH.Schema),

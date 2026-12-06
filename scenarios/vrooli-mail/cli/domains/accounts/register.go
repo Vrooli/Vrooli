@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -15,15 +16,66 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	h := &handlers{client: accountsconnect.NewAccountsServiceClient(httpClient, baseURL)}
 	service := accountsconnect.AccountsServiceName + "."
 	return cliapp.LoadFromManifestPrimitives(manifest, "accounts", map[string]cliapp.PrimitiveHandler{
-		service + "ListAccounts":    cliapp.ProtoList(h.list, h.listReport),
-		service + "GetAccount":      cliapp.ProtoList(h.get, h.getReport),
-		service + "RegisterAccount": cliapp.ProtoMutation(h.registerAccount, h.registerReport),
-		service + "RebindAccount":   cliapp.ProtoMutation(h.rebindAccount, h.rebindReport),
-		service + "GrantDraft":      cliapp.ProtoMutation(h.grantDraft, h.grantDraftReport),
-		service + "RevokeDraft":     cliapp.ProtoMutation(h.revokeDraft, h.revokeDraftReport),
-		service + "GrantSend":       cliapp.ProtoMutation(h.grantSend, h.grantSendReport),
-		service + "RevokeSend":      cliapp.ProtoMutation(h.revokeSend, h.revokeSendReport),
+		service + "ListAccounts":         cliapp.ProtoList(h.list, h.listReport),
+		service + "GetAccount":           cliapp.ProtoList(h.get, h.getReport),
+		service + "GetAccessSettings":    cliapp.ProtoList(h.getAccessSettings, h.accessSettingsReport),
+		service + "UpdateAccessSettings": cliapp.ProtoMutation(h.updateAccessSettings, h.updateAccessSettingsReport),
+		service + "RegisterAccount":      cliapp.ProtoMutation(h.registerAccount, h.registerReport),
+		service + "RebindAccount":        cliapp.ProtoMutation(h.rebindAccount, h.rebindReport),
+		service + "RenewReadGrant":       cliapp.ProtoMutation(h.renewRead, h.renewReadReport),
+		service + "ListRecoveryAccounts": cliapp.ProtoList(h.listRecovery, h.listRecoveryReport),
+		service + "StartSync":            cliapp.ProtoMutation(h.startSync, h.syncMutationReport),
+		service + "AdvanceSync":          cliapp.ProtoMutation(h.advanceSync, h.syncMutationReport),
+		service + "GetSyncStatus":        cliapp.ProtoList(h.syncStatus, h.syncStatusReport),
+		service + "GrantBackground":      cliapp.ProtoMutation(h.grantBackground, h.backgroundGrantReport),
+		service + "RevokeBackground":     cliapp.ProtoMutation(h.revokeBackground, h.backgroundRevokeReport),
+		service + "GrantDraft":           cliapp.ProtoMutation(h.grantDraft, h.grantDraftReport),
+		service + "RevokeDraft":          cliapp.ProtoMutation(h.revokeDraft, h.revokeDraftReport),
+		service + "GrantSend":            cliapp.ProtoMutation(h.grantSend, h.grantSendReport),
+		service + "RevokeSend":           cliapp.ProtoMutation(h.revokeSend, h.revokeSendReport),
 	})
+}
+
+func (h *handlers) listRecovery(ctx cliapp.OperationContext) (*accountsv1.ListRecoveryAccountsResponse, error) {
+	resp, err := h.client.ListRecoveryAccounts(context.Background(), connect.NewRequest(&accountsv1.ListRecoveryAccountsRequest{AfterAccountId: ctx.Flag("after"), Limit: 50}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("list account recovery metadata", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no recovery list")
+	}
+	return resp.Msg, nil
+}
+func (*handlers) listRecoveryReport(_ cliapp.OperationContext, msg *accountsv1.ListRecoveryAccountsResponse) cliapp.ListReport {
+	items := make([]string, 0, len(msg.Accounts))
+	for _, a := range msg.Accounts {
+		if a != nil {
+			items = append(items, fmt.Sprintf("%s — %s [%s] connection: %s binding: %s", a.AccountId, a.Address, a.Provider, a.ConnectionId, a.BindingId))
+		}
+	}
+	summary := []string{"Local recovery metadata; bindings may no longer be active."}
+	if msg.NextAccountId != "" {
+		summary = append(summary, "Next page: --after "+msg.NextAccountId)
+	}
+	return cliapp.ListReport{Summary: summary, ResultsHeading: "Accounts", Results: items}
+}
+
+func (h *handlers) renewRead(ctx cliapp.OperationContext) (*accountsv1.RenewReadGrantResponse, error) {
+	expiry, err := deadline(ctx.Flag("expires-at"))
+	if err != nil {
+		return nil, err
+	}
+	resp, err := h.client.RenewReadGrant(context.Background(), connect.NewRequest(&accountsv1.RenewReadGrantRequest{AccountId: ctx.Flag("account"), ExpiresAtUnix: expiry}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("renew read access", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no renewal receipt")
+	}
+	return resp.Msg, nil
+}
+func (*handlers) renewReadReport(ctx cliapp.OperationContext, msg *accountsv1.RenewReadGrantResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Read access for %s expires at %s.", ctx.Flag("account"), time.Unix(msg.ExpiresAtUnix, 0).UTC().Format(time.RFC3339))}}
 }
 
 func (h *handlers) registerAccount(ctx cliapp.OperationContext) (*accountsv1.RegisterAccountResponse, error) {

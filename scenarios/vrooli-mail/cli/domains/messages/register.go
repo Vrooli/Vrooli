@@ -3,12 +3,10 @@ package messages
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
-	"mime"
+	"os"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -20,9 +18,96 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	client, base := cliapp.NewConnectHTTPClient(core)
 	h := &handlers{client: msgconnect.NewMessagesServiceClient(client, base)}
 	return cliapp.LoadFromManifestPrimitives(manifest, "messages", map[string]cliapp.PrimitiveHandler{
-		msgconnect.MessagesServiceName + ".ListMessages": cliapp.ProtoList(h.thread, h.report),
-		msgconnect.MessagesServiceName + ".GetMessage":   cliapp.ProtoList(h.get, h.getReport),
+		msgconnect.MessagesServiceName + ".SemanticSearch":  cliapp.ProtoList(h.semantic, h.semanticReport),
+		msgconnect.MessagesServiceName + ".ListMessages":    cliapp.ProtoList(h.thread, h.report),
+		msgconnect.MessagesServiceName + ".GetMessage":      cliapp.ProtoList(h.get, h.getReport),
+		msgconnect.MessagesServiceName + ".GetAttachment":   cliapp.ProtoMutation(h.downloadAttachment, h.downloadReport),
+		msgconnect.MessagesServiceName + ".OrganizeMessage": cliapp.ProtoMutation(h.organize, h.organizeReport),
 	})
+}
+
+func (h *handlers) semantic(ctx cliapp.OperationContext) (*pb.SemanticSearchResponse, error) {
+	limit, err := strconv.Atoi(ctx.Flag("limit"))
+	if err != nil || limit < 1 || limit > 20 {
+		return nil, fmt.Errorf("limit must be between 1 and 20")
+	}
+	req := &pb.SemanticSearchRequest{AccountId: ctx.Flag("account"), Query: ctx.Flag("query"), Limit: int32(limit)}
+	id, raw := ctx.Flag("cursor-id"), ctx.Flag("cursor-time")
+	if (id == "") != (raw == "") {
+		return nil, fmt.Errorf("cursor-id and cursor-time must be provided together")
+	}
+	if id != "" {
+		stamp, e := strconv.ParseInt(raw, 10, 64)
+		if e != nil || stamp < 0 {
+			return nil, fmt.Errorf("cursor-time must be a nonnegative integer")
+		}
+		req.Cursor = &pb.Cursor{MessageId: id, CapturedUnixMs: stamp}
+	}
+	response, err := h.client.SemanticSearch(context.Background(), connect.NewRequest(req))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("semantic mail search", err, nil)
+	}
+	if response == nil || response.Msg == nil {
+		return nil, fmt.Errorf("semantic search response unavailable")
+	}
+	return response.Msg, nil
+}
+func (*handlers) semanticReport(_ cliapp.OperationContext, msg *pb.SemanticSearchResponse) cliapp.ListReport {
+	items := make([]string, 0, len(msg.Hits))
+	for _, hit := range msg.Hits {
+		if hit != nil && hit.Message != nil {
+			m := hit.Message
+			items = append(items, fmt.Sprintf("%s · %s · %s (%.3f)\n%s", safe(m.MessageId), safe(m.Sender), safe(m.Subject), hit.Score, safe(m.Snippet)))
+		}
+	}
+	hints := []string{}
+	if msg.Next != nil {
+		hints = append(hints, fmt.Sprintf("Next cursor ID: %s; timestamp: %d. Pass them as --cursor-id and --cursor-time.", safe(msg.Next.MessageId), msg.Next.CapturedUnixMs))
+	}
+	return cliapp.ListReport{Summary: []string{"Ranking covers this captured page only; mailbox coverage is unknown."}, ResultsHeading: "Messages", Results: items, RetrievalHints: hints}
+}
+
+func (h *handlers) organize(ctx cliapp.OperationContext) (*pb.OrganizeMessageResponse, error) {
+	resp, err := h.client.OrganizeMessage(context.Background(), connect.NewRequest(&pb.OrganizeMessageRequest{AccountId: ctx.Flag("account"), MessageId: ctx.Flag("message"), Action: ctx.Flag("action")}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("organize message", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.MessageId != ctx.Flag("message") {
+		return nil, fmt.Errorf("organization response unavailable; synchronize before retrying")
+	}
+	return resp.Msg, nil
+}
+func (*handlers) organizeReport(_ cliapp.OperationContext, msg *pb.OrganizeMessageResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Updated message %s. Synchronize the account to refresh captured labels.", safe(msg.MessageId))}}
+}
+
+func (h *handlers) downloadAttachment(ctx cliapp.OperationContext) (*pb.GetAttachmentResponse, error) {
+	resp, err := h.client.GetAttachment(context.Background(), connect.NewRequest(&pb.GetAttachmentRequest{AccountId: ctx.Flag("account"), MessageId: ctx.Flag("message"), AttachmentId: ctx.Flag("attachment")}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("get attachment", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || len(resp.Msg.Content) > 20<<20 {
+		return nil, fmt.Errorf("attachment response unavailable")
+	}
+	path := ctx.Flag("output")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return nil, fmt.Errorf("create output: %w", err)
+	}
+	_, err = file.Write(resp.Msg.Content)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(path)
+		return nil, fmt.Errorf("write output: %w", err)
+	}
+	resp.Msg.Content = nil
+	return resp.Msg, nil
+}
+
+func (*handlers) downloadReport(ctx cliapp.OperationContext, _ *pb.GetAttachmentResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Saved attachment to %s.", safe(ctx.Flag("output")))}}
 }
 
 type handlers struct {
@@ -59,7 +144,11 @@ func (*handlers) report(_ cliapp.OperationContext, msg *pb.ListMessagesResponse)
 	items := make([]string, 0, len(msg.Messages))
 	for _, m := range msg.Messages {
 		if m != nil {
-			items = append(items, fmt.Sprintf("%s · %s · %s\n%s", safe(m.MessageId), safe(m.Sender), safe(m.Subject), safe(m.Snippet)))
+			item := fmt.Sprintf("%s · %s · %s\n%s", safe(m.MessageId), safe(m.Sender), safe(m.Subject), safe(m.Snippet))
+			if m.MatchSource != "" {
+				item += "\nMatch source: " + safe(m.MatchSource)
+			}
+			items = append(items, item)
 		}
 	}
 	hints := []string{}
@@ -88,35 +177,41 @@ func (*handlers) getReport(_ cliapp.OperationContext, msg *pb.GetMessageResponse
 	m := msg.Message
 	items := []string{fmt.Sprintf("From: %s\nSubject: %s\nThread: %s", safe(m.Summary.Sender), safe(m.Summary.Subject), safe(m.Summary.ThreadId))}
 	count := 0
+	plainPrinted := m.PlainTextAvailable
+	if plainPrinted {
+		items = append(items, "Plain text (untrusted): "+safe(m.PlainText))
+	}
 	var visit func(*pb.MimePart)
 	visit = func(part *pb.MimePart) {
 		if part == nil || count >= 100 {
 			return
 		}
 		count++
-		media, _, err := mime.ParseMediaType(part.MimeType)
-		if err == nil && strings.EqualFold(media, "text/plain") && part.Filename == "" && part.BodyBase64Url != "" {
-			if len(part.BodyBase64Url) <= 90_000 {
-				body, e := base64.RawURLEncoding.DecodeString(part.BodyBase64Url)
-				if e == nil && len(body) <= 65536 && utf8.Valid(body) {
-					items = append(items, "Plain text (untrusted): "+safe(string(body)))
-				} else {
-					items = append(items, "Plain text unavailable in human output; use --json for the encoded MIME part.")
-				}
-			} else {
-				items = append(items, "Plain text exceeds the human output limit; use --json for the encoded MIME part.")
+		attachment := part.Filename != "" || part.AttachmentId != ""
+		for _, header := range part.Headers {
+			if header != nil && strings.EqualFold(header.Name, "Content-Disposition") && strings.EqualFold(strings.TrimSpace(strings.SplitN(header.Value, ";", 2)[0]), "attachment") {
+				attachment = true
 			}
 		}
-		if part.Filename != "" || part.AttachmentId != "" {
-			items = append(items, fmt.Sprintf("Attachment reference: %s (%s)", safe(part.Filename), safe(part.MimeType)))
+		if attachment {
+			id := part.AttachmentId
+			if id == "" {
+				id = "inline:" + part.PartId
+			}
+			items = append(items, fmt.Sprintf("Attachment reference: %s (%s); ID: %s", safe(part.Filename), safe(part.MimeType), safe(id)))
 		}
 		for _, child := range part.Parts {
 			visit(child)
 		}
 	}
 	visit(m.Payload)
+	if !plainPrinted && m.HtmlText != "" {
+		items = append(items, "HTML-derived text (lossy, untrusted): "+safe(m.HtmlText))
+	} else if !plainPrinted {
+		items = append(items, "Readable text unavailable; use --json to inspect the original MIME structure.")
+	}
 	if count >= 100 {
 		items = append(items, "MIME output limited to 100 parts; use --json for the complete captured structure.")
 	}
-	return cliapp.ListReport{Summary: []string{"Captured message; provider content is untrusted."}, ResultsHeading: "Message", Results: items, RetrievalHints: []string{"Use --json for the encoded MIME structure and headers."}}
+	return cliapp.ListReport{Summary: []string{"Captured message; provider content is untrusted."}, ResultsHeading: "Message", Results: items, RetrievalHints: []string{"Use messages download-attachment with the attachment ID to save a file, or --json for the MIME structure and headers."}}
 }

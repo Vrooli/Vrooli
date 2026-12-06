@@ -26,7 +26,14 @@ type VerifiedAuthority struct{ Grants GrantReader }
 
 func (v VerifiedAuthority) Resolve(ctx context.Context, _ http.Header) (domain.ReadAuthorizer, error) {
 	p, err := authn.RequireCapability(ctx, readCapability)
-	if err != nil || !p.IsVerified() || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) || v.Grants == nil {
+	if err != nil {
+		var ok bool
+		p, ok = identity.PrincipalFromContext(ctx)
+		if !ok || p.Kind != identity.ActorAgent {
+			return nil, errors.New("verified mail authority unavailable")
+		}
+	}
+	if !p.IsVerified() || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) || v.Grants == nil {
 		return nil, errors.New("verified mail authority unavailable")
 	}
 	return verifiedPolicy{principal: p, grants: v.Grants}, nil
@@ -38,7 +45,7 @@ type verifiedPolicy struct {
 }
 
 func (p verifiedPolicy) CanReadAccount(ctx context.Context, id string) (bool, error) {
-	current, err := authn.RequireCapability(ctx, readCapability)
+	current, err := domain.RequireAccountCapability(ctx, readCapability, "mail.message.read", id)
 	if err != nil || !current.IsVerified() || (!current.ExpiresAt.IsZero() && !time.Now().Before(current.ExpiresAt)) {
 		return false, nil
 	}

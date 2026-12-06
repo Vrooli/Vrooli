@@ -17,10 +17,22 @@ import (
 
 type fixture struct {
 	connectdrafts.UnimplementedDraftsServiceHandler
-	create *pb.CreateDraftRequest
-	save   *pb.SaveDraftRequest
-	get    *pb.GetDraftRequest
-	upload *pb.UploadAttachmentRequest
+	create  *pb.CreateDraftRequest
+	reply   *pb.CreateReplyDraftRequest
+	forward *pb.CreateForwardDraftRequest
+	save    *pb.SaveDraftRequest
+	get     *pb.GetDraftRequest
+	upload  *pb.UploadAttachmentRequest
+}
+
+func (f *fixture) CreateForwardDraft(_ context.Context, r *connect.Request[pb.CreateForwardDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
+	f.forward = r.Msg
+	return connect.NewResponse(&pb.DraftResponse{Draft: &pb.Draft{Id: r.Msg.Id, AccountId: r.Msg.AccountId, Revision: 1, Content: &pb.DraftContent{}}}), nil
+}
+
+func (f *fixture) CreateReplyDraft(_ context.Context, r *connect.Request[pb.CreateReplyDraftRequest]) (*connect.Response[pb.DraftResponse], error) {
+	f.reply = r.Msg
+	return connect.NewResponse(&pb.DraftResponse{Draft: &pb.Draft{Id: r.Msg.Id, AccountId: r.Msg.AccountId, Revision: 1, Content: &pb.DraftContent{}}}), nil
 }
 
 func (f *fixture) UploadAttachment(_ context.Context, r *connect.Request[pb.UploadAttachmentRequest]) (*connect.Response[pb.UploadAttachmentResponse], error) {
@@ -72,6 +84,18 @@ func TestCommandsCarrySavedContentAndRevision(t *testing.T) {
 		return ""
 	}
 	file := filepath.Join(t.TempDir(), "draft.json")
+	if out := run("reply", "--account", "account", "--id", "reply-draft", "--message", "message"); !strings.Contains(out, "revision 1") {
+		t.Fatal(out)
+	}
+	if f.reply == nil || f.reply.AccountId != "account" || f.reply.Id != "reply-draft" || f.reply.MessageId != "message" {
+		t.Fatalf("reply %+v", f.reply)
+	}
+	if out := run("forward", "--account", "account", "--id", "forward-draft", "--message", "message"); !strings.Contains(out, "revision 1") {
+		t.Fatal(out)
+	}
+	if f.forward == nil || f.forward.AccountId != "account" || f.forward.Id != "forward-draft" || f.forward.MessageId != "message" {
+		t.Fatalf("forward %+v", f.forward)
+	}
 	if err = os.WriteFile(file, []byte(`{"id":"draft","accountId":"account","content":{"to":["a@example.test"],"textBody":"hello"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}

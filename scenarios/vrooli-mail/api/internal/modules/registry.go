@@ -35,6 +35,7 @@ import (
 	localdb "vrooli-mail/internal/database"
 	"vrooli-mail/internal/drafts"
 	"vrooli-mail/internal/mailbox"
+	"vrooli-mail/internal/settings"
 
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts"
 	draftsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/drafts"
@@ -105,6 +106,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(communication.Schema),
 		apidb.SchemaProviderFunc(drafts.Schema),
 		apidb.SchemaProviderFunc(mailbox.Schema),
+		apidb.SchemaProviderFunc(settings.Schema),
 		apidb.SchemaProviderFunc(notesH.Schema), // EXAMPLE-DOMAIN:notes
 	}
 }

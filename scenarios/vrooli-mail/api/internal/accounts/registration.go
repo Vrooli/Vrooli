@@ -13,6 +13,7 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/settings"
 )
 
 var ErrRegistration = errors.New("mail account registration unavailable")
@@ -108,24 +109,141 @@ func validConnectionID(id string) bool {
 	return true
 }
 
+// RenewReadGrant is an explicit independent-owner action, separate from an
+// idempotent registration replay. It can restore an expired self grant but
+// never grants draft or send access or accepts a stale provider binding.
+func (r Registrar) RenewReadGrant(ctx context.Context, accountID string, expires time.Time) error {
+	if r.DB == nil || r.Bindings == nil || r.Now == nil || !validConnectionID(accountID) {
+		return ErrRegistration
+	}
+	now := r.Now()
+	if expires.IsZero() || !expires.After(now) || expires.After(now.Add(366*24*time.Hour)) {
+		return ErrRegistration
+	}
+	p, err := authn.RequireIndependentHuman(ctx)
+	if err != nil || !p.IsHuman() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || (!p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt)) || strings.TrimSpace(p.OwnerSubject()) == "" {
+		return ErrRegistration
+	}
+	actual, err := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.account.renew-read", "vrooli-mail:account/"+accountID)
+	if err != nil || !actual.IsHuman() || actual.Subject != p.Subject || actual.Issuer != p.Issuer || actual.Source != p.Source {
+		return ErrRegistration
+	}
+	// Read metadata before the external check; the conditional write below
+	// fences a concurrent rebind or account identity change.
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ErrRegistration
+	}
+	var owner, connection, binding, provider, providerID, address string
+	err = tx.QueryRowContext(ctx, `SELECT b.owner_subject,b.connection_id,b.binding_id,a.provider,a.provider_account_id,a.address FROM mail_account_bindings b JOIN mail_accounts a ON a.id=b.account_id AND a.binding_id=b.binding_id WHERE b.account_id=?`, accountID).Scan(&owner, &connection, &binding, &provider, &providerID, &address)
+	_ = tx.Rollback()
+	if err != nil || owner != p.OwnerSubject() {
+		return ErrRegistration
+	}
+	current, err := r.Bindings.Resolve(ctx, owner, connection, binding)
+	if err != nil || current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != provider || current.ProviderAccountID != providerID || current.Address != address {
+		return ErrRegistration
+	}
+	if !expires.After(r.Now()) || (!p.ExpiresAt.IsZero() && !r.Now().Before(p.ExpiresAt)) {
+		return ErrRegistration
+	}
+	tx, err = r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ErrRegistration
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `INSERT INTO mail_account_read_grants (account_id,actor_kind,actor_source,actor_issuer,actor_subject,expires_at_unix) SELECT a.id,?,?,?,?,? FROM mail_accounts a JOIN mail_account_bindings b ON b.account_id=a.id AND b.binding_id=a.binding_id WHERE a.id=? AND b.owner_subject=? AND b.connection_id=? AND b.binding_id=? AND a.provider=? AND a.provider_account_id=? AND a.address=? ON CONFLICT(account_id,actor_kind,actor_source,actor_issuer,actor_subject) DO UPDATE SET expires_at_unix=excluded.expires_at_unix`, string(p.Kind), string(p.Source), p.Issuer, p.Subject, expires.Unix(), accountID, owner, connection, binding, provider, providerID, address)
+	if err != nil {
+		return ErrRegistration
+	}
+	count, err := result.RowsAffected()
+	if err != nil || count != 1 || tx.Commit() != nil {
+		return ErrRegistration
+	}
+	return nil
+}
+
 // BindingAwareGrants rechecks the exact Hub binding for each granted operation.
 // It never discloses binding metadata for a caller lacking the local grant.
 type BindingAwareGrants struct {
-	Local    *SQLGrantReader
-	DB       SQLExecutor
-	Bindings BindingResolver
+	Local      *SQLGrantReader
+	DB         SQLExecutor
+	Bindings   BindingResolver
+	AgentRead  bool
+	AgentDraft bool
+	Settings   settings.Repository
 }
 
 func (g BindingAwareGrants) CanRead(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
-	return g.authorize(ctx, p, accountID, func() (bool, error) { return g.Local.CanRead(ctx, p, accountID) })
+	return g.authorize(ctx, p, accountID, func() (bool, error) {
+		broad, err := g.agentAccess(ctx, true)
+		if err != nil {
+			return false, err
+		}
+		if broad && eligibleOwnerAgent(p) {
+			return true, nil
+		}
+		if ownerAgentOperation(ctx, p, accountID, "vrooli-mail:read", "mail.message.read") {
+			return true, nil
+		}
+		return g.Local.CanRead(ctx, p, accountID)
+	})
 }
 
 func (g BindingAwareGrants) CanDraft(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
-	return g.authorize(ctx, p, accountID, func() (bool, error) { return g.Local.CanDraft(ctx, p, accountID) })
+	return g.authorize(ctx, p, accountID, func() (bool, error) {
+		broad, err := g.agentAccess(ctx, false)
+		if err != nil {
+			return false, err
+		}
+		if broad && eligibleOwnerAgent(p) {
+			return true, nil
+		}
+		if ownerAgentOperation(ctx, p, accountID, "vrooli-mail:write", "mail.draft.write") {
+			return true, nil
+		}
+		return g.Local.CanDraft(ctx, p, accountID)
+	})
+}
+
+func (g BindingAwareGrants) agentAccess(ctx context.Context, read bool) (bool, error) {
+	if g.Settings == nil {
+		if read {
+			return g.AgentRead, nil
+		}
+		return g.AgentDraft, nil
+	}
+	p, err := g.Settings.Read(ctx)
+	if err != nil {
+		return false, err
+	}
+	if read {
+		return p.AllowOwnerAgentsRead, nil
+	}
+	return p.AllowOwnerAgentsDraft, nil
+}
+
+// ownerAgentOperation delegates scoped agent consent to the shared operation
+// evaluator; the binding check still verifies the account belongs to its owner.
+func ownerAgentOperation(ctx context.Context, p identity.Principal, accountID, capability, operation string) bool {
+	if !eligibleOwnerAgent(p) {
+		return false
+	}
+	actor, err := authn.RequireOperation(ctx, capability, operation, "vrooli-mail:account/"+accountID)
+	return err == nil && actor.Kind == p.Kind && actor.Source == p.Source && actor.Subject == p.Subject && actor.Issuer == p.Issuer && actor.OwnerSubject() == p.OwnerSubject()
+}
+
+func eligibleOwnerAgent(p identity.Principal) bool {
+	return p.IsVerified() && p.Kind == identity.ActorAgent && p.Source == identity.SourceAgentProvenance && strings.TrimSpace(p.Subject) != "" && strings.TrimSpace(p.OwnerSubject()) != "" && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
 }
 
 func (g BindingAwareGrants) CanSend(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
-	return g.authorizeBinding(ctx, p, accountID, true, func() (bool, error) { return g.Local.CanSend(ctx, p, accountID) })
+	return g.authorizeBinding(ctx, p, accountID, true, func() (bool, error) {
+		if ownerAgentOperation(ctx, p, accountID, "vrooli-mail:write", "mail.send.approved") {
+			return true, nil
+		}
+		return g.Local.CanSend(ctx, p, accountID)
+	})
 }
 
 func (g BindingAwareGrants) IsVerifiedSender(ctx context.Context, accountID, bindingID, address string) (bool, error) {
@@ -166,7 +284,20 @@ func (g BindingAwareGrants) authorizeBinding(ctx context.Context, p identity.Pri
 	if err != nil {
 		return false, err
 	}
-	return current.OwnerSubject == owner && current.ConnectionID == connection && current.BindingID == binding && current.Provider == provider && current.ProviderAccountID == providerAccount && current.Address == address && (!requireSend || current.SendEnabled), nil
+	if current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != provider || current.ProviderAccountID != providerAccount || current.Address != address || (requireSend && !current.SendEnabled) {
+		return false, nil
+	}
+	// The Hub lookup can take time. Do not return authority based on a local
+	// grant or binding that was revoked or replaced while it was in flight.
+	var present int
+	err = g.DB.QueryRowContext(ctx, `SELECT 1 FROM mail_account_bindings b JOIN mail_accounts a ON a.id=b.account_id AND a.binding_id=b.binding_id WHERE b.account_id=? AND b.owner_subject=? AND b.connection_id=? AND b.binding_id=? AND a.provider=? AND a.provider_account_id=? AND a.address=?`, accountID, owner, connection, binding, provider, providerAccount, address).Scan(&present)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return local()
 }
 
 // Rebind explicitly reconnects an existing mailbox to a new Hub binding for
@@ -213,6 +344,7 @@ func (r Registrar) Rebind(ctx context.Context, accountID, connectionID, expected
 		return Account{}, ErrRegistration
 	}
 	for _, query := range []string{
+		`UPDATE mail_background_grants SET revoked=1 WHERE account_id=?`,
 		`DELETE FROM mail_account_read_grants WHERE account_id=?`,
 		`DELETE FROM mail_account_draft_grants WHERE account_id=?`,
 		`DELETE FROM mail_account_send_grants WHERE account_id=?`,

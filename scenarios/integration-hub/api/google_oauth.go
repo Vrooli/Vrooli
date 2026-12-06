@@ -61,6 +61,29 @@ func (g *googleOAuth) StartWithSend(ctx context.Context, owner, profileID string
 	}
 	return manager.StartWithSend(ctx, owner, profileID)
 }
+
+func (g *googleOAuth) Reauthorize(ctx context.Context, owner, profileID string, allowSend bool) (googleauth.StartResult, error) {
+	manager, vault, err := g.manager()
+	if err != nil {
+		return googleauth.StartResult{}, err
+	}
+	if _, err = googleauth.CleanupExpired(ctx, googleauth.NewSQLiteAttempts(g.db), vault, g.now(), 20); err != nil {
+		return googleauth.StartResult{}, err
+	}
+	return manager.Reauthorize(ctx, owner, profileID, allowSend)
+}
+
+// StartWithPermissions requires independently authenticated owner intent for each scope.
+func (g *googleOAuth) StartWithPermissions(ctx context.Context, owner, profileID string, send, modify, reauthorize bool) (googleauth.StartResult, error) {
+	manager, vault, err := g.manager()
+	if err != nil {
+		return googleauth.StartResult{}, err
+	}
+	if _, err = googleauth.CleanupExpired(ctx, googleauth.NewSQLiteAttempts(g.db), vault, g.now(), 20); err != nil {
+		return googleauth.StartResult{}, err
+	}
+	return manager.StartWithPermissions(ctx, owner, profileID, send, modify, reauthorize)
+}
 func (g *googleOAuth) Complete(ctx context.Context, owner, state, code string) (googleauth.CallbackResult, error) {
 	manager, vault, err := g.manager()
 	if err != nil {
@@ -109,8 +132,10 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 			return
 		}
 		var request struct {
-			ProfileID         string `json:"profile_id"`
-			RequestSendAccess bool   `json:"request_send_access"`
+			ProfileID           string `json:"profile_id"`
+			RequestSendAccess   bool   `json:"request_send_access"`
+			RequestModifyAccess bool   `json:"request_modify_access"`
+			Reauthorize         bool   `json:"reauthorize"`
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 		decoder.DisallowUnknownFields()
@@ -118,10 +143,10 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 			http.Error(w, "invalid request", 400)
 			return
 		}
-		if request.RequestSendAccess {
+		if request.RequestSendAccess || request.RequestModifyAccess || request.Reauthorize {
 			contentType, _, contentErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
 			if contentErr != nil || contentType != "application/json" {
-				http.Error(w, "send authorization requires a JSON request", http.StatusUnsupportedMediaType)
+				http.Error(w, "authorization requires a JSON request", http.StatusUnsupportedMediaType)
 				return
 			}
 		}
@@ -130,7 +155,25 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 			return
 		}
 		var result googleauth.StartResult
-		if request.RequestSendAccess {
+		if request.RequestModifyAccess {
+			provider, ok := oauth.(interface {
+				StartWithPermissions(context.Context, string, string, bool, bool, bool) (googleauth.StartResult, error)
+			})
+			if !ok {
+				http.Error(w, "Google modify authorization unavailable", 503)
+				return
+			}
+			result, err = provider.StartWithPermissions(r.Context(), owner, request.ProfileID, request.RequestSendAccess, true, request.Reauthorize)
+		} else if request.Reauthorize {
+			provider, ok := oauth.(interface {
+				Reauthorize(context.Context, string, string, bool) (googleauth.StartResult, error)
+			})
+			if !ok {
+				http.Error(w, "Google reauthorization unavailable", 503)
+				return
+			}
+			result, err = provider.Reauthorize(r.Context(), owner, request.ProfileID, request.RequestSendAccess)
+		} else if request.RequestSendAccess {
 			provider, ok := oauth.(interface {
 				StartWithSend(context.Context, string, string) (googleauth.StartResult, error)
 			})

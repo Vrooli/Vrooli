@@ -8,6 +8,7 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 )
 
 var ErrDenied = errors.New("draft access denied")
@@ -98,7 +99,7 @@ func (s Service) authorize(ctx context.Context, accountID string) (Scope, identi
 			return Scope{}, identity.Principal{}, ErrDenied
 		}
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:write")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.draft.write", accountID)
 	if err != nil || !verified(p) {
 		return Scope{}, identity.Principal{}, ErrDenied
 	}

@@ -12,6 +12,83 @@ import (
 	"github.com/vrooli/vrooli/scenarios/integration-hub/api/internal/googleauth"
 )
 
+type multipleCandidateCredentials struct{ values map[string]string }
+
+func (c *multipleCandidateCredentials) Provision(_ context.Context, r CredentialProvisionRequest) error {
+	if c.values == nil {
+		c.values = map[string]string{}
+	}
+	c.values[r.Identity] = r.Value
+	return nil
+}
+func (c *multipleCandidateCredentials) Status(_ context.Context, id, field string) (CredentialStatus, error) {
+	if c.values[id] == "" || field != googleRefreshField {
+		return CredentialStatus{}, nil
+	}
+	return CredentialStatus{Configured: true, Version: "version-1", ProviderState: "available"}, nil
+}
+func (*multipleCandidateCredentials) Delete(context.Context, string, string) error { return nil }
+
+func TestGmailReauthorizationAllowsReplacementOnlyAfterUnbind(t *testing.T) {
+	store, err := NewStore(filepath.Join(t.TempDir(), "connections.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds := &multipleCandidateCredentials{}
+	stage := googleCandidateStager{store: store, credentials: creds}
+	ctx := context.Background()
+	owner := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true}
+	auth := identity.WithPrincipal(ctx, owner)
+	firstID, nextID := strings.Repeat("a", 43), strings.Repeat("b", 43)
+	scopes := []string{"openid", "https://www.googleapis.com/auth/gmail.readonly"}
+	account := googleauth.GoogleIdentity{Subject: "same-subject", Email: "owner@example.test"}
+	if _, err = stage.StageVerified(ctx, "owner", firstID, "profile", account, "first-synthetic-token", scopes); err != nil {
+		t.Fatal(err)
+	}
+	first, err := stage.selectCandidate(ctx, "owner", firstID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := NewHub(store, creds)
+	req := func(connection, id string) *connect.Request[commonv1.ConnectionMutationRequest] {
+		return connect.NewRequest(&commonv1.ConnectionMutationRequest{ConnectionId: connection, RequestId: id, BindingScenarioSlug: "vrooli-mail", BindingContext: "mailbox"})
+	}
+	if _, err = hub.BindConnection(auth, req(first.ID, "bind-first")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = stage.StageVerified(ctx, "owner", nextID, "profile", account, "second-synthetic-token", append(scopes, "https://www.googleapis.com/auth/gmail.send")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = stage.selectCandidate(ctx, "owner", nextID); err == nil {
+		t.Fatal("replaced a bound connection")
+	}
+	if _, err = hub.UnbindConnection(auth, req(first.ID, "unbind-first")); err != nil {
+		t.Fatal(err)
+	}
+	second, err := stage.selectCandidate(ctx, "owner", nextID)
+	if err != nil || second.ID == first.ID {
+		t.Fatalf("replacement: %+v %v", second, err)
+	}
+	var hasSend bool
+	for _, scope := range second.Scopes {
+		if scope.GetName() == "https://www.googleapis.com/auth/gmail.send" && scope.GetGranted() {
+			hasSend = true
+		}
+	}
+	if !hasSend {
+		t.Fatal("replacement lost explicitly granted send scope")
+	}
+	if _, err = hub.BindConnection(auth, req(second.ID, "bind-second")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = hub.BindConnection(auth, req(first.ID, "bind-first-again")); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("duplicate active binding: %v", err)
+	}
+	if len(creds.values) != 2 {
+		t.Fatal("replacement overwrote the original credential")
+	}
+}
+
 func TestGmailBindingIsReadOnlyExplicitDurableAndIdempotent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "connections.json")
 	store, err := NewStore(path)

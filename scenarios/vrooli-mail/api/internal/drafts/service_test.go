@@ -82,8 +82,8 @@ func TestServiceDerivesOwnerAndRequiresAccountGrant(t *testing.T) {
 	if _, err = db.Exec(`INSERT INTO mail_account_draft_grants VALUES (?,?,?,?,?,?,?)`, "account-a", "owner", string(agent.Kind), string(agent.Source), agent.Issuer, agent.Subject, time.Now().Add(time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Get(ctx(agent), "account-a", "draft"); err != nil {
-		t.Fatalf("delegated agent: %v", err)
+	if _, err = service.Get(ctx(agent), "account-a", "draft"); !errors.Is(err, ErrDenied) {
+		t.Fatalf("stale Mail-specific agent grant accepted: %v", err)
 	}
 	if _, err = db.Exec(`DELETE FROM mail_account_draft_grants`); err != nil {
 		t.Fatal(err)

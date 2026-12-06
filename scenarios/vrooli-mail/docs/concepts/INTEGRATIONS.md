@@ -61,3 +61,14 @@ when each integration is built.
 - [`DATA.md`](DATA.md) — storage ownership
 - [`../reference/configuration.md`](../reference/configuration.md) — environment and service manifest
 - [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — deployment readiness
+
+### Private search federation
+
+As of 2026-12-05, Mail has no Search Hub provider descriptor. Search Hub's
+`callProviderDirect` constructs provider requests from descriptor headers and
+does not attach the original caller's verified identity in that path
+(`scenarios/search-hub/api/internal/routing/router.go`). A private Mail
+provider needs an authenticated, account-scoped caller propagation contract
+and cross-owner isolation tests before registration. Mail's current literal
+search operates directly on captured, authorized account data; it is not
+natural-language or federated search.

@@ -68,18 +68,22 @@ type DraftAttachmentReader interface {
 }
 
 func snapshotFromDraft(ctx context.Context, account accounts.Account, draft drafts.Draft, source DraftAttachmentReader) (Snapshot, error) {
-	if account.ID == "" || account.ID != draft.Scope.AccountID || draft.Discarded || len(draft.Content.AttachmentRefs) > 16 || (len(draft.Content.AttachmentRefs) > 0 && source == nil) {
+	if account.ID == "" || account.ID != draft.Scope.AccountID || draft.Discarded || len(draft.Content.AttachmentRefs) > 16 || (len(draft.Content.AttachmentRefs) > 0 && source == nil) || (len(draft.Content.AttachmentContentIDs) != 0 && len(draft.Content.AttachmentContentIDs) != len(draft.Content.AttachmentRefs)) {
 		return Snapshot{}, ErrDecisionFilesUnavailable
 	}
-	s := Snapshot{AccountID: account.ID, ProviderID: account.Provider, ProviderAccountID: account.ProviderAccountID, BindingID: account.BindingID, Sender: draft.Content.Sender, To: append([]string(nil), draft.Content.To...), Cc: append([]string(nil), draft.Content.Cc...), Bcc: append([]string(nil), draft.Content.Bcc...), Subject: draft.Content.Subject, TextBody: draft.Content.TextBody, HTMLBody: draft.Content.HTMLBody}
+	s := Snapshot{AccountID: account.ID, ProviderID: account.Provider, ProviderAccountID: account.ProviderAccountID, BindingID: account.BindingID, Sender: draft.Content.Sender, To: append([]string(nil), draft.Content.To...), Cc: append([]string(nil), draft.Content.Cc...), Bcc: append([]string(nil), draft.Content.Bcc...), Subject: draft.Content.Subject, TextBody: draft.Content.TextBody, HTMLBody: draft.Content.HTMLBody, ThreadID: draft.Content.ThreadID, InReplyTo: draft.Content.InReplyTo, References: append([]string(nil), draft.Content.References...)}
 	var total int64
-	for _, ref := range draft.Content.AttachmentRefs {
+	for i, ref := range draft.Content.AttachmentRefs {
 		item, content, err := source.Read(ctx, draft.Scope, ref)
 		if err != nil || item.Ref != ref || item.SizeBytes < 0 || item.SizeBytes > maxMessageAttachmentBytes-total {
 			return Snapshot{}, ErrDecisionFilesUnavailable
 		}
 		total += item.SizeBytes
 		attachment := Attachment{Filename: item.Filename, MediaType: item.MediaType, Disposition: "attachment", SHA256: item.SHA256, SizeBytes: item.SizeBytes}
+		if len(draft.Content.AttachmentContentIDs) > 0 && draft.Content.AttachmentContentIDs[i] != "" {
+			attachment.Disposition = "inline"
+			attachment.ContentID = draft.Content.AttachmentContentIDs[i]
+		}
 		if !matchesDraftAttachment(item, content, ref, attachment) {
 			return Snapshot{}, ErrDecisionFilesUnavailable
 		}

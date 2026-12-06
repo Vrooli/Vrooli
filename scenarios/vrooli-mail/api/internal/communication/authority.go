@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 )
 
 var ErrDeniedProposal = errors.New("mail proposal authority denied")
@@ -25,7 +25,7 @@ func AuthorizeProposal(ctx context.Context, accountID string, grants DraftGrants
 	if grants == nil || !validLocalAccountID(accountID) {
 		return ProposalScope{}, ErrDeniedProposal
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:write")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.draft.write", accountID)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
 		return ProposalScope{}, ErrDeniedProposal
 	}

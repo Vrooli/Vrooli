@@ -31,43 +31,43 @@ func TestDraftGrantRequiresOwnerAndNeverGrantsSend(t *testing.T) {
 	}
 	manager := DraftGrantManager{DB: db, Bindings: binding, Now: func() time.Time { return now }}
 	expires := now.Add(30 * time.Minute)
-	if err = manager.Grant(context.Background(), account.ID, "", expires); err == nil {
+	if err = manager.Grant(context.Background(), account.ID, expires); err == nil {
 		t.Fatal("anonymous grant")
 	}
 	other := p
 	other.Subject = "other"
-	if err = manager.Grant(identity.WithPrincipal(context.Background(), other), account.ID, "", expires); err == nil {
+	if err = manager.Grant(identity.WithPrincipal(context.Background(), other), account.ID, expires); err == nil {
 		t.Fatal("other owner grant")
 	}
-	if err = manager.Grant(ctx, account.ID, "run-1", expires); err != nil {
+	if err = manager.Grant(ctx, account.ID, expires); err != nil {
 		t.Fatal(err)
 	}
-	if err = manager.Grant(ctx, account.ID, "run-1", expires); err != nil {
+	if err = manager.Grant(ctx, account.ID, expires); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
-	if err = manager.Grant(ctx, account.ID, "run-1", expires.Add(time.Minute)); err == nil {
+	if err = manager.Grant(ctx, account.ID, expires.Add(time.Minute)); err == nil {
 		t.Fatal("retry extended grant")
 	}
 	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run-1", Owner: "owner", Source: identity.SourceAgentProvenance, Verified: true}
 	policy := BindingAwareGrants{Local: NewSQLGrantReader(db), DB: db, Bindings: binding}
-	if ok, err := policy.CanDraft(ctx, agent, account.ID); err != nil || !ok {
+	if ok, err := policy.CanDraft(ctx, p, account.ID); err != nil || !ok {
 		t.Fatalf("draft grant %v %v", ok, err)
 	}
 	if ok, err := policy.CanSend(ctx, agent, account.ID); err != nil || ok {
 		t.Fatalf("draft implied send %v %v", ok, err)
 	}
-	if err = manager.Grant(identity.WithPrincipal(context.Background(), agent), account.ID, "run-2", expires); err == nil {
+	if err = manager.Grant(identity.WithPrincipal(context.Background(), agent), account.ID, expires); err == nil {
 		t.Fatal("agent granted draft authority")
 	}
 	binding.available = false
-	if ok, err := policy.CanDraft(ctx, agent, account.ID); err == nil || ok {
+	if ok, err := policy.CanDraft(ctx, p, account.ID); err == nil || ok {
 		t.Fatal("revoked binding accepted")
 	}
 	binding.available = true
-	if err = manager.Revoke(ctx, account.ID, "run-1"); err != nil {
+	if err = manager.Revoke(ctx, account.ID); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := policy.CanDraft(ctx, agent, account.ID); err != nil || ok {
+	if ok, err := policy.CanDraft(ctx, p, account.ID); err != nil || ok {
 		t.Fatalf("revoked grant %v %v", ok, err)
 	}
 }

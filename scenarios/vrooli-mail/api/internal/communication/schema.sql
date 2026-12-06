@@ -45,6 +45,27 @@ CREATE TABLE IF NOT EXISTS mail_reply_candidates (
 );
 CREATE INDEX IF NOT EXISTS mail_reply_candidates_pending ON mail_reply_candidates(account_id, active, notified_unix_ms, observed_unix_ms);
 
+-- An agent may await only a sent plan explicitly reviewed for that exact run.
+-- Handles contain no message content and retain their original scope on retry.
+CREATE TABLE IF NOT EXISTS mail_reply_waits (
+  handle TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL,
+  owner_subject TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  binding_id TEXT NOT NULL,
+  command_id TEXT NOT NULL,
+  agent_run_id TEXT NOT NULL,
+  expires_at_unix INTEGER NOT NULL,
+  UNIQUE(owner_subject, account_id, command_id, agent_run_id, request_id)
+);
+
+-- Reference to the shared authorization that admitted a scoped wait. No
+-- bearer credential or duplicate copy of the grant is stored in Mail.
+CREATE TABLE IF NOT EXISTS mail_reply_wait_authorizations (
+  handle TEXT PRIMARY KEY REFERENCES mail_reply_waits(handle) ON DELETE CASCADE,
+  authorization_id TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS mail_reply_notices (
   owner_subject TEXT NOT NULL,
   account_id TEXT NOT NULL,

@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"document-manager/cli/domains/content"
 	"document-manager/cli/domains/corpus"
 	"document-manager/cli/domains/enrichment"
 	"document-manager/cli/domains/intake"
@@ -40,6 +41,11 @@ func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 // handlers bindings seam) for the contract.
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
 	groups := []cliapp.SubcommandGroup{}
+	contentGroup, err := content.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, contentGroup)
 	intakeGroup, err := intake.Register(core, manifest)
 	if err != nil {
 		return nil, err

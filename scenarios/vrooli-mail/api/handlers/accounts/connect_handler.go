@@ -15,6 +15,7 @@ import (
 	domain "vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/gmail"
 	"vrooli-mail/internal/mailbox"
+	"vrooli-mail/internal/settings"
 )
 
 // AuthorityResolver authenticates the caller and supplies an account-specific
@@ -24,12 +25,70 @@ type AuthorityResolver interface {
 }
 
 type Handler struct {
-	repo        domain.Repository
-	authority   AuthorityResolver
-	registrar   *domain.Registrar
-	sync        *mailbox.Service
-	sendGrants  *domain.SendGrantManager
-	draftGrants *domain.DraftGrantManager
+	repo             domain.Repository
+	authority        AuthorityResolver
+	registrar        *domain.Registrar
+	sync             *mailbox.Service
+	sendGrants       *domain.SendGrantManager
+	draftGrants      *domain.DraftGrantManager
+	backgroundGrants *domain.BackgroundGrantManager
+	settings         settings.Service
+}
+
+func (h *Handler) WithSettings(service settings.Service) *Handler { h.settings = service; return h }
+
+func settingsResponse(p settings.Policy) *accountsv1.AccessSettings {
+	return &accountsv1.AccessSettings{Revision: p.Revision, AllowOwnerAgentsRead: p.AllowOwnerAgentsRead, AllowOwnerAgentsDraft: p.AllowOwnerAgentsDraft}
+}
+func (h *Handler) GetAccessSettings(ctx context.Context, _ *connect.Request[accountsv1.GetAccessSettingsRequest]) (*connect.Response[accountsv1.AccessSettings], error) {
+	p, err := h.settings.Get(ctx)
+	if err != nil {
+		if errors.Is(err, settings.ErrDenied) {
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		}
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(settingsResponse(p)), nil
+}
+func (h *Handler) UpdateAccessSettings(ctx context.Context, req *connect.Request[accountsv1.UpdateAccessSettingsRequest]) (*connect.Response[accountsv1.AccessSettings], error) {
+	if req == nil || req.Msg == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("settings required"))
+	}
+	p, err := h.settings.Update(ctx, settings.Policy{AllowOwnerAgentsRead: req.Msg.GetAllowOwnerAgentsRead(), AllowOwnerAgentsDraft: req.Msg.GetAllowOwnerAgentsDraft()}, req.Msg.GetExpectedRevision())
+	if err != nil {
+		if errors.Is(err, settings.ErrDenied) {
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		}
+		if errors.Is(err, settings.ErrConflict) {
+			return nil, connect.NewError(connect.CodeAborted, err)
+		}
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(settingsResponse(p)), nil
+}
+
+func (h *Handler) WithBackgroundGrants(manager *domain.BackgroundGrantManager) *Handler {
+	h.backgroundGrants = manager
+	return h
+}
+
+func (h *Handler) GrantBackground(ctx context.Context, req *connect.Request[accountsv1.GrantBackgroundRequest]) (*connect.Response[accountsv1.GrantBackgroundResponse], error) {
+	if h.backgroundGrants == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, domain.ErrBackgroundGrant)
+	}
+	if err := h.backgroundGrants.Grant(ctx, req.Msg.GetAccountId(), req.Msg.GetGrantId(), req.Msg.GetAllowSync(), req.Msg.GetAllowNotice(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, domain.ErrBackgroundGrant)
+	}
+	return connect.NewResponse(&accountsv1.GrantBackgroundResponse{GrantId: req.Msg.GetGrantId()}), nil
+}
+func (h *Handler) RevokeBackground(ctx context.Context, req *connect.Request[accountsv1.RevokeBackgroundRequest]) (*connect.Response[accountsv1.RevokeBackgroundResponse], error) {
+	if h.backgroundGrants == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, domain.ErrBackgroundGrant)
+	}
+	if err := h.backgroundGrants.Revoke(ctx, req.Msg.GetAccountId()); err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, domain.ErrBackgroundGrant)
+	}
+	return connect.NewResponse(&accountsv1.RevokeBackgroundResponse{}), nil
 }
 
 var _ accountsconnect.AccountsServiceHandler = (*Handler)(nil)
@@ -134,6 +193,35 @@ func (h *Handler) RebindAccount(ctx context.Context, req *connect.Request[accoun
 	return connect.NewResponse(&accountsv1.RebindAccountResponse{Account: toProto(account)}), nil
 }
 
+func (h *Handler) RenewReadGrant(ctx context.Context, req *connect.Request[accountsv1.RenewReadGrantRequest]) (*connect.Response[accountsv1.RenewReadGrantResponse], error) {
+	if h.registrar == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("read grant renewal unavailable"))
+	}
+	if err := h.registrar.RenewReadGrant(ctx, req.Msg.GetAccountId(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("read grant renewal denied"))
+	}
+	return connect.NewResponse(&accountsv1.RenewReadGrantResponse{ExpiresAtUnix: req.Msg.GetExpiresAtUnix()}), nil
+}
+
+func (h *Handler) ListRecoveryAccounts(ctx context.Context, req *connect.Request[accountsv1.ListRecoveryAccountsRequest]) (*connect.Response[accountsv1.ListRecoveryAccountsResponse], error) {
+	if h.registrar == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("account recovery unavailable"))
+	}
+	limit := int(req.Msg.GetLimit())
+	if limit == 0 {
+		limit = 50
+	}
+	items, next, err := h.registrar.ListRecoveryAccounts(ctx, req.Msg.GetAfterAccountId(), limit)
+	if err != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("account recovery unavailable"))
+	}
+	response := &accountsv1.ListRecoveryAccountsResponse{NextAccountId: next}
+	for _, item := range items {
+		response.Accounts = append(response.Accounts, &accountsv1.RecoveryAccount{AccountId: item.AccountID, BindingId: item.BindingID, ConnectionId: item.ConnectionID, Address: item.Address, Provider: item.Provider})
+	}
+	return connect.NewResponse(response), nil
+}
+
 func syncResponse(s mailbox.State) *accountsv1.SyncResponse {
 	return &accountsv1.SyncResponse{Phase: s.Phase, CapturedCount: s.CapturedCount, UpdatedUnixMs: s.UpdatedUnixMS, ReconcilingFullScan: s.ReconcileFull}
 }
@@ -186,7 +274,7 @@ func (h *Handler) GrantSend(ctx context.Context, req *connect.Request[accountsv1
 	if h.sendGrants == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("send grant unavailable"))
 	}
-	if err := h.sendGrants.Grant(ctx, req.Msg.GetAccountId(), req.Msg.GetConfirmedAddress(), req.Msg.GetAgentRunId(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
+	if err := h.sendGrants.Grant(ctx, req.Msg.GetAccountId(), req.Msg.GetConfirmedAddress(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("send grant unavailable"))
 	}
 	return connect.NewResponse(&accountsv1.GrantSendResponse{}), nil
@@ -195,7 +283,7 @@ func (h *Handler) RevokeSend(ctx context.Context, req *connect.Request[accountsv
 	if h.sendGrants == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("send grant unavailable"))
 	}
-	if err := h.sendGrants.Revoke(ctx, req.Msg.GetAccountId(), req.Msg.GetAgentRunId()); err != nil {
+	if err := h.sendGrants.Revoke(ctx, req.Msg.GetAccountId()); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("send grant unavailable"))
 	}
 	return connect.NewResponse(&accountsv1.RevokeSendResponse{}), nil
@@ -205,7 +293,7 @@ func (h *Handler) GrantDraft(ctx context.Context, req *connect.Request[accountsv
 	if h.draftGrants == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("draft grant unavailable"))
 	}
-	if err := h.draftGrants.Grant(ctx, req.Msg.GetAccountId(), req.Msg.GetAgentRunId(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
+	if err := h.draftGrants.Grant(ctx, req.Msg.GetAccountId(), time.Unix(req.Msg.GetExpiresAtUnix(), 0)); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("draft grant unavailable"))
 	}
 	return connect.NewResponse(&accountsv1.GrantDraftResponse{}), nil
@@ -214,7 +302,7 @@ func (h *Handler) RevokeDraft(ctx context.Context, req *connect.Request[accounts
 	if h.draftGrants == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("draft grant unavailable"))
 	}
-	if err := h.draftGrants.Revoke(ctx, req.Msg.GetAccountId(), req.Msg.GetAgentRunId()); err != nil {
+	if err := h.draftGrants.Revoke(ctx, req.Msg.GetAccountId()); err != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("draft grant unavailable"))
 	}
 	return connect.NewResponse(&accountsv1.RevokeDraftResponse{}), nil

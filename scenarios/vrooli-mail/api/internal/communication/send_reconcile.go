@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 )
 
 var ErrSendReconciliation = errors.New("sent evidence unavailable or inconclusive")
@@ -78,7 +78,7 @@ func (r SendReconciler) Reconcile(ctx context.Context, accountID, commandID stri
 	return receipt, nil
 }
 func (r SendReconciler) authorize(ctx context.Context, accountID string) (ProposalScope, error) {
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:read")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", accountID)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
 		return ProposalScope{}, ErrSendReconciliation
 	}

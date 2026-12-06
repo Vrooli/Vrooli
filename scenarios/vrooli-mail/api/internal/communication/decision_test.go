@@ -13,7 +13,7 @@ import (
 func TestDecisionDataUsesExactSnapshotAndHubSchema(t *testing.T) {
 	snapshot := exampleSnapshot()
 	checked := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	ctx := DecisionContext{Question: "Send?", Why: "Relevant to the recipient.", FollowUpOwner: "Team", OnReply: "Review response.", OnSilence: "Review in a week.", NotifyAccountOwner: true, Verification: RecipientCheck{Status: "partial", Details: "Mailbox listed; role unconfirmed.", CheckedAt: &checked}, ReviewFiles: []ReviewFile{{Name: "example", Ref: "review/example", SHA256: strings.Repeat("b", 64)}}, OutgoingRefs: []string{"outgoing.pdf"}}
+	ctx := DecisionContext{Question: "Send?", Why: "Relevant to the recipient.", FollowUpOwner: "Team", FollowUpAgentRunID: "run-123", OnReply: "Review response.", OnSilence: "Review in a week.", NotifyAccountOwner: true, Verification: RecipientCheck{Status: "partial", Details: "Mailbox listed; role unconfirmed.", CheckedAt: &checked}, ReviewFiles: []ReviewFile{{Name: "example", Ref: "review/example", SHA256: strings.Repeat("b", 64)}}, OutgoingRefs: []string{"outgoing.pdf"}}
 	data, err := DecisionData(snapshot, ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -23,6 +23,14 @@ func TestDecisionDataUsesExactSnapshotAndHubSchema(t *testing.T) {
 	}
 	if data["followUp"].(map[string]any)["notifyAccountOwner"] != true {
 		t.Fatal("owner notification choice missing")
+	}
+	if data["followUp"].(map[string]any)["agentRunId"] != "run-123" {
+		t.Fatal("follow-up agent target missing")
+	}
+	bad := ctx
+	bad.FollowUpAgentRunID = "../other"
+	if _, err := DecisionData(snapshot, bad); err == nil {
+		t.Fatal("unsafe follow-up target accepted")
 	}
 	digest, _ := snapshot.Digest()
 	if data["revision"] != digest {

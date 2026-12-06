@@ -19,7 +19,11 @@ type Content struct {
 	TextBody string   `json:"text_body"`
 	HTMLBody string   `json:"html_body"`
 	// References are account-scoped attachment identities, never file paths.
-	AttachmentRefs []string `json:"attachment_refs"`
+	AttachmentRefs       []string `json:"attachment_refs"`
+	AttachmentContentIDs []string `json:"attachment_content_ids,omitempty"`
+	ThreadID             string   `json:"thread_id,omitempty"`
+	InReplyTo            string   `json:"in_reply_to,omitempty"`
+	References           []string `json:"references,omitempty"`
 }
 type Draft struct {
 	ID            string

@@ -90,7 +90,7 @@ export function ReviewRequestPanel({ account, draft, dirty, busy }: { account: s
     if (existing.reference) { setReference(existing.reference); setError("A review reference already exists for this draft. Check it before requesting another review."); return; }
     const next = { proposalId: crypto.randomUUID(), revision: draft.revision.toString() };
     try { saveReference(next); } catch { setError("This browser could not save the review reference. Enable browser storage before requesting review."); return; }
-    const input = { accountId: account, draftId: draft.id, draftRevision: draft.revision, proposalId: next.proposalId, question: String(data.get("question")), why: String(data.get("why")), verificationStatus: verification, verificationDetails: String(data.get("verificationDetails")), verificationCheckedAtUnix: BigInt(checked), followUpOwner: String(data.get("followUpOwner")), onReply: String(data.get("onReply")), onSilence: String(data.get("onSilence")), notifyAccountOwner: data.get("notifyAccountOwner") === "on", deadlineUnix: BigInt(deadline), reviewFiles: files };
+    const input = { accountId: account, draftId: draft.id, draftRevision: draft.revision, proposalId: next.proposalId, question: String(data.get("question")), why: String(data.get("why")), verificationStatus: verification, verificationDetails: String(data.get("verificationDetails")), verificationCheckedAtUnix: BigInt(checked), followUpOwner: String(data.get("followUpOwner")), followUpAgentRunId: String(data.get("followUpAgentRunId") || ""), onReply: String(data.get("onReply")), onSilence: String(data.get("onSilence")), notifyAccountOwner: data.get("notifyAccountOwner") === "on", deadlineUnix: BigInt(deadline), reviewFiles: files };
     pendingRequest.current = input;
     await submit(input, next, true);
   };
@@ -141,7 +141,7 @@ export function ReviewRequestPanel({ account, draft, dirty, busy }: { account: s
       {reference.askId && reference.usable && <SendApprovedPanel key={reference.proposalId} account={account} draft={draft} proposal={reference.proposalId} reviewedRevision={reference.revision} dirty={dirty} busy={busy} />}
     </div> : <form onSubmit={(event) => void request(event)}>
       <details className="draft-review-preview"><summary>Preview saved message · revision {draft.revision.toString()}</summary><dl><dt>From</dt><dd>{draft.content?.sender || "(empty)"}</dd><dt>To</dt><dd>{draft.content?.to.join(", ") || "(empty)"}</dd><dt>Cc</dt><dd>{draft.content?.cc.join(", ") || "(none)"}</dd><dt>Bcc</dt><dd>{draft.content?.bcc.join(", ") || "(none)"}</dd><dt>Subject</dt><dd>{draft.content?.subject || "(empty)"}</dd><dt>Message</dt><dd><pre>{draft.content?.textBody || "(empty)"}</pre></dd><dt>HTML source</dt><dd><pre>{draft.content?.htmlBody || "(none)"}</pre></dd></dl></details>
-      <p>{t(strings.outgoingFiles.label)}</p>{outgoing.items ? <AttachmentPreview items={outgoing.items} /> : <p role={outgoing.error ? "alert" : "status"}>{t(outgoing.error ? strings.outgoingFiles.unavailable : strings.outgoingFiles.loading)}</p>}
+      <p>{t(strings.outgoingFiles.label)}</p>{outgoing.items ? <AttachmentPreview items={outgoing.items} contentIDs={draft.content?.attachmentContentIds} /> : <p role={outgoing.error ? "alert" : "status"}>{t(outgoing.error ? strings.outgoingFiles.unavailable : strings.outgoingFiles.loading)}</p>}
       <fieldset disabled={working || busy || dirty || storageProblem}>
         <label>Decision question<input name="question" required defaultValue="Should this email be sent?" /></label>
         <label>Why is this email needed?<textarea name="why" required rows={3} /></label>
@@ -149,6 +149,7 @@ export function ReviewRequestPanel({ account, draft, dirty, busy }: { account: s
         <label>Verification details<textarea name="verificationDetails" required rows={2} placeholder="What is known, and what remains uncertain?" /></label>
         {verification !== "unverified" && <label>Verification checked at<input name="checked" type="datetime-local" required /></label>}
         <label>Follow-up owner<input name="followUpOwner" required /></label>
+        <label>{t(strings.followUpRun.label)}<input name="followUpAgentRunId" maxLength={256} pattern="[A-Za-z0-9_-]+" /></label><p>{t(strings.followUpRun.explanation)}</p>
         <label>What happens on reply?<textarea name="onReply" required rows={2} /></label>
         <label>What happens without a reply?<textarea name="onSilence" required rows={2} /></label>
         <label><input type="checkbox" name="notifyAccountOwner" defaultChecked /> {t(strings.replyNotice.choice)}</label>

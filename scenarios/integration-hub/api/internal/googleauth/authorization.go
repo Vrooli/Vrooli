@@ -11,6 +11,7 @@ const (
 	googleAuthorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
 	googleTokenEndpoint         = "https://oauth2.googleapis.com/token"
 	gmailReadScope              = "https://www.googleapis.com/auth/gmail.readonly"
+	gmailModifyScope            = "https://www.googleapis.com/auth/gmail.modify"
 	gmailSendScope              = "https://www.googleapis.com/auth/gmail.send"
 )
 
@@ -19,14 +20,14 @@ const (
 // owner and one-use attempt, and validate the callback before exchanging code.
 // This function does not persist those values or authorize an account.
 func AuthorizationURL(profile Profile, state, nonce, verifier string) (string, error) {
-	return authorizationURL(profile, state, nonce, verifier, false)
+	return authorizationURL(profile, state, nonce, verifier, false, false)
 }
 
 // AuthorizationURLWithSend is selected only by an explicit owner request.
 func AuthorizationURLWithSend(profile Profile, state, nonce, verifier string) (string, error) {
-	return authorizationURL(profile, state, nonce, verifier, true)
+	return authorizationURL(profile, state, nonce, verifier, true, false)
 }
-func authorizationURL(profile Profile, state, nonce, verifier string, send bool) (string, error) {
+func authorizationURL(profile Profile, state, nonce, verifier string, send, reauthorize bool, modify ...bool) (string, error) {
 	if err := profile.Validate(); err != nil {
 		return "", err
 	}
@@ -42,7 +43,14 @@ func authorizationURL(profile Profile, state, nonce, verifier string, send bool)
 	if send {
 		cfg.Scopes = append(cfg.Scopes, gmailSendScope)
 	}
-	return cfg.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce)), nil
+	if len(modify) > 0 && modify[0] {
+		cfg.Scopes = append(cfg.Scopes, gmailModifyScope)
+	}
+	options := []oauth2.AuthCodeOption{oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("nonce", nonce)}
+	if reauthorize {
+		options = append(options, oauth2.SetAuthURLParam("prompt", "consent"))
+	}
+	return cfg.AuthCodeURL(state, options...), nil
 }
 
 func validToken(s string, min, max int) bool {

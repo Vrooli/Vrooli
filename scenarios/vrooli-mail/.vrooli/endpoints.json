@@ -57,11 +57,59 @@
       }
     },
     {
+      "id": "accounts_get_access_settings",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GetAccessSettings",
+      "method": "POST",
+      "summary": "Get agent access settings",
+      "description": "Read installation-wide Mail agent access settings.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_update_access_settings",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/UpdateAccessSettings",
+      "method": "POST",
+      "summary": "Update agent access settings",
+      "description": "A verified independent owner updates Mail agent access using a revision check.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_grant_background",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantBackground",
+      "method": "POST",
+      "summary": "Grant background account authority",
+      "description": "Records an owner-approved bounded standing grant; it does not start background work.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_revoke_background",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeBackground",
+      "method": "POST",
+      "summary": "Revoke background account authority",
+      "description": "Revokes all owner-approved background grants for an account.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_recovery_list",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/ListRecoveryAccounts",
+      "method": "POST",
+      "summary": "List account recovery metadata",
+      "description": "An independent owner lists local account and binding IDs without asserting that bindings are live.",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_renew_read",
+      "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RenewReadGrant",
+      "method": "POST",
+      "summary": "Renew account read authority",
+      "description": "An independent owner renews their own bounded read grant with a current Hub binding.",
+      "category": "accounts"
+    },
+    {
       "id": "accounts_grant_draft",
       "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantDraft",
       "method": "POST",
       "summary": "Grant account draft authority",
-      "description": "An independent owner grants bounded draft access to one actor.",
+      "description": "An independent owner grants themselves bounded draft access.",
       "category": "accounts"
     },
     {
@@ -69,7 +117,7 @@
       "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeDraft",
       "method": "POST",
       "summary": "Revoke account draft authority",
-      "description": "An independent owner revokes an actor's draft grant.",
+      "description": "An independent owner revokes their own draft access.",
       "category": "accounts"
     },
     {
@@ -77,7 +125,7 @@
       "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/GrantSend",
       "method": "POST",
       "summary": "Grant account send authority",
-      "description": "An independent owner grants a bounded actor and confirms the verified primary sender.",
+      "description": "An independent owner grants themselves bounded access and confirms the primary sender.",
       "category": "accounts"
     },
     {
@@ -85,7 +133,7 @@
       "path": "/vrooli.vrooli_mail.v1.accounts.AccountsService/RevokeSend",
       "method": "POST",
       "summary": "Revoke account send authority",
-      "description": "An independent owner revokes an actor's send grant.",
+      "description": "An independent owner revokes their own send access.",
       "category": "accounts"
     },
     {
@@ -143,6 +191,22 @@
       "summary": "Get a permitted mail account",
       "description": "Reads one account when the caller has an account-specific grant.",
       "category": "accounts"
+    },
+    {
+      "id": "drafts_create_forward",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/CreateForwardDraft",
+      "method": "POST",
+      "summary": "Prepare a forward draft",
+      "description": "Copies supported captured text and attachments into an unsent draft.",
+      "category": "drafts"
+    },
+    {
+      "id": "drafts_create_reply",
+      "path": "/vrooli.vrooli_mail.v1.drafts.DraftsService/CreateReplyDraft",
+      "method": "POST",
+      "summary": "Prepare a reply draft",
+      "description": "Creates an unsent draft from an authorized captured message; sender headers are untrusted.",
+      "category": "drafts"
     },
     {
       "id": "drafts_describe_attachments",
@@ -209,6 +273,14 @@
       "category": "drafts"
     },
     {
+      "id": "messages_semantic_search",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/SemanticSearch",
+      "method": "POST",
+      "summary": "Search captured mail by meaning",
+      "description": "Ranks one authorized capture page using local-only embeddings; ranking and coverage are page-limited.",
+      "category": "messages"
+    },
+    {
       "id": "messages_list",
       "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/ListMessages",
       "method": "POST",
@@ -223,6 +295,46 @@
       "summary": "Get a cached message",
       "description": "Retrieves an authorized untrusted MIME message.",
       "category": "messages"
+    },
+    {
+      "id": "messages_organize",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/OrganizeMessage",
+      "method": "POST",
+      "summary": "Organize a captured message",
+      "description": "Applies a reversible provider action for the authorized owner; synchronization refreshes the capture.",
+      "category": "messages"
+    },
+    {
+      "id": "messages_get_attachment",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/GetAttachment",
+      "method": "POST",
+      "summary": "Get a captured message attachment",
+      "description": "Retrieves an authorized untrusted attachment referenced by a captured message.",
+      "category": "messages"
+    },
+    {
+      "id": "proposals_get_reply_wait_for_run",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/GetReplyWaitForRun",
+      "method": "POST",
+      "summary": "Get a parked run's reply wait status",
+      "description": "Checks possible replies for the dedicated Agent Manager service and exact run.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_create_reply_wait",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/CreateReplyWait",
+      "method": "POST",
+      "summary": "Create an assigned reply wait",
+      "description": "Creates a bounded wait for the verified assigned agent run.",
+      "category": "proposals"
+    },
+    {
+      "id": "proposals_get_reply_wait",
+      "path": "/vrooli.vrooli_mail.v1.proposals.ProposalsService/GetReplyWait",
+      "method": "POST",
+      "summary": "Get assigned reply wait status",
+      "description": "Checks possible captured replies for the same authorized run.",
+      "category": "proposals"
     },
     {
       "id": "proposals_list_follow_ups",

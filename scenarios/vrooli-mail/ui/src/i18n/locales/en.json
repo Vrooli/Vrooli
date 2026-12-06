@@ -35,6 +35,14 @@
       "description": "A worked example domain: list, create, measure. Copy the shape once, then remove it with detemplate."
     },
     "settings": {
+      "agentAccess": "Agent access",
+      "agentRead": "Allow agents to read",
+      "agentReadHint": "Agents acting for an account owner can read that owner’s mail.",
+      "agentDraft": "Allow agents to draft",
+      "agentDraftHint": "Agents acting for an account owner can create and edit drafts.",
+      "agentSave": "Save agent access",
+      "agentScopeHint": "Applies to all owners. Existing agent identity and capabilities still apply. Sending still requires approval.",
+      "agentError": "Could not load or save agent access. Refresh the page and try again; another operator may have changed it.",
       "title": "Settings",
       "themeHeading": "Appearance",
       "localeHeading": "Language",
@@ -194,6 +202,46 @@
     "open": "Open decision in Notification Hub",
     "unavailable": "Notification Hub is unavailable. Keep the review reference and try again later."
   },
+  "followUpRun": { "label": "Follow-up agent run ID (optional)", "explanation": "Recording a run does not wake it or grant mailbox access." },
+  "replyEvidence": { "possibleReplies": "Possible replies captured" },
+  "messageAttachments": {
+    "title": "Attachments",
+    "warning": "Attachments come from the sender. Open them only if you trust the source.",
+    "download": "Download",
+    "unnamed": "Unnamed attachment",
+    "error": "The attachment could not be downloaded."
+  },
+  "mailSemantic": {
+    "mode": "Search mode",
+    "literal": "Exact text",
+    "meaning": "Meaning",
+    "coverage": "Meaning search ranks each captured page separately across this mailbox. It uses local inference and searches the subject, sender, and beginning of plain-text bodies; attachments and HTML are excluded. Mailbox coverage is unknown.",
+    "chooseAccount": "Choose one mailbox to search by meaning.",
+    "error": "Meaning search is unavailable. Check the local AI Gateway and try again."
+  },
+  "mailSearchSource": {
+    "matched": "Match",
+    "snippet": "Preview",
+    "subject": "Subject",
+    "from": "Sender",
+    "to": "Recipient",
+    "cc": "Cc",
+    "body": "Plain-text body"
+  },
+  "mailOrganize": {
+    "title": "Organize message",
+    "note": "These actions affect this message in its mailbox. Captured labels update after synchronization.",
+    "archive": "Archive",
+    "unarchive": "Move to inbox",
+    "markRead": "Mark read",
+    "markUnread": "Mark unread",
+    "star": "Star",
+    "unstar": "Remove star",
+    "working": "Updating message…",
+    "done": "Message updated. Synchronize this mailbox to refresh captured labels.",
+    "uncertain": "The result is unknown. Synchronize this mailbox and check the message before trying again.",
+    "denied": "This action is unavailable. Check mailbox access and modify permission."
+  },
   "capturedMail": {
     "title": "Captured mail",
     "intro": "Browse messages saved for an account.",
@@ -212,6 +260,7 @@
     "messageLoading": "Loading message…",
     "messageError": "Message could not be loaded.",
     "noPlain": "Plain text is not available.",
+    "htmlFallback": "Text derived from HTML; formatting and content may be missing. Links and sender content are untrusted.",
     "thread": "Captured thread",
     "threadLoading": "Loading thread…",
     "threadError": "Thread could not be loaded.",
@@ -251,5 +300,22 @@
     "uncertain": "The operation may have changed sync state. Check status before trying again.",
     "noTime": "Not yet updated",
     "stepNote": "Each action processes one bounded step; it does not run in the background."
+  },
+  "draftForward": {
+    "action": "Forward",
+    "inlineContentID": "Inline content ID:",
+    "inlineNote": "If you remove an inline file, remove its Content-ID reference from the HTML before requesting review.",
+    "warning": "Creates an unsent draft with supported text, HTML source and attachments. HTML may contain remote content. Choose recipients and review both bodies before requesting approval.",
+    "editorNote": "Plain text and HTML are separate versions. Review and edit both; HTML may include remote content.",
+    "error": "The forward draft could not be confirmed. The source may be unavailable or unsupported. Retry with the same draft ID, or check Drafts if it was edited."
+  },
+  "draftReply": {
+    "replying": "Replying to",
+    "thread": "Thread",
+    "action": "Reply",
+    "warning": "Verify the reply address: message headers can be forged. A draft is created for review; no email is sent.",
+    "error": "The reply draft could not be confirmed. Try again to use the same draft ID. If it was edited or discarded, open it from Drafts.",
+    "opening": "Opening draft…",
+    "openError": "The draft could not be opened. Check your draft access and try again from your drafts."
   }
 }

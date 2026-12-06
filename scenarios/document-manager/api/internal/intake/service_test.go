@@ -1,6 +1,7 @@
 package intake_test
 
 import (
+	"context"
 	"testing"
 
 	"document-manager/internal/intake"
@@ -9,7 +10,7 @@ import (
 
 type memoryFiles struct{ writes map[string][]byte }
 
-func (m *memoryFiles) Put(key string, data []byte) (string, error) {
+func (m *memoryFiles) Put(_ context.Context, key string, data []byte) (string, error) {
 	if m.writes == nil {
 		m.writes = map[string][]byte{}
 	}
@@ -19,7 +20,7 @@ func (m *memoryFiles) Put(key string, data []byte) (string, error) {
 
 type fakeClassifier struct{}
 
-func (fakeClassifier) Classify(string) (intake.TypeVerdict, error) {
+func (fakeClassifier) Classify(context.Context, string) (intake.TypeVerdict, error) {
 	return intake.TypeVerdict{PDFType: "text_based", Confidence: 0.99}, nil
 }
 
@@ -27,14 +28,14 @@ func TestIngestIdenticalBytesStoresOneDocumentAndBlob(t *testing.T) { // [REQ:DO
 	repo := &mocks.Repository{}
 	files := &memoryFiles{}
 	svc := intake.NewService(repo, files, fakeClassifier{})
-	first, duplicate, err := svc.Ingest(intake.IngestInput{Content: []byte("same bytes"), SourceName: "one.txt"})
+	first, duplicate, err := svc.Ingest(context.Background(), intake.IngestInput{Content: []byte("same bytes"), SourceName: "one.txt"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if duplicate {
 		t.Fatal("first ingest marked duplicate")
 	}
-	second, duplicate, err := svc.Ingest(intake.IngestInput{Content: []byte("same bytes"), SourceName: "renamed.pdf"})
+	second, duplicate, err := svc.Ingest(context.Background(), intake.IngestInput{Content: []byte("same bytes"), SourceName: "renamed.pdf"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestIngestIdenticalBytesStoresOneDocumentAndBlob(t *testing.T) { // [REQ:DO
 }
 
 func TestPDFVerdictIsStoredAtIntake(t *testing.T) { // [REQ:DOC-P0-003] [REQ:DOC-P0-004] [REQ:DOC-P0-012]
-	doc, _, err := intake.NewService(&mocks.Repository{}, &memoryFiles{}, fakeClassifier{}).Ingest(intake.IngestInput{Content: []byte("%PDF-1.7 scanned"), SourceName: "misnamed.bin"})
+	doc, _, err := intake.NewService(&mocks.Repository{}, &memoryFiles{}, fakeClassifier{}).Ingest(context.Background(), intake.IngestInput{Content: []byte("%PDF-1.7 scanned"), SourceName: "misnamed.bin"})
 	if err != nil {
 		t.Fatal(err)
 	}

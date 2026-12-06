@@ -8,10 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliapptest"
+	"github.com/vrooli/cli-core/cliutil"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/proposals"
 	proposalsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/proposals/proposals_v1connect"
 )
@@ -22,8 +24,20 @@ type fixture struct {
 	recovered *pb.ReconcileSendRequest
 	follow    *pb.GetFollowUpRequest
 	list      *pb.ListFollowUpsRequest
+	wait      *pb.CreateReplyWaitRequest
+	status    *pb.GetReplyWaitRequest
+	count     int64
 	calls     int
 	fail      bool
+}
+
+func (f *fixture) CreateReplyWait(_ context.Context, r *connect.Request[pb.CreateReplyWaitRequest]) (*connect.Response[pb.CreateReplyWaitResponse], error) {
+	f.wait = r.Msg
+	return connect.NewResponse(&pb.CreateReplyWaitResponse{Handle: strings.Repeat("a", 64), ExpiresAtUnix: r.Msg.ExpiresAtUnix}), nil
+}
+func (f *fixture) GetReplyWait(_ context.Context, r *connect.Request[pb.GetReplyWaitRequest]) (*connect.Response[pb.GetReplyWaitResponse], error) {
+	f.status = r.Msg
+	return connect.NewResponse(&pb.GetReplyWaitResponse{PossibleReplyCount: f.count, ExpiresAtUnix: time.Now().Add(time.Hour).Unix()}), nil
 }
 
 func (f *fixture) ListFollowUps(_ context.Context, r *connect.Request[pb.ListFollowUpsRequest]) (*connect.Response[pb.ListFollowUpsResponse], error) {
@@ -70,7 +84,8 @@ func TestDeliveryCommandsUseStableIDsAndNeverRetryAutomatically(t *testing.T) {
 				if err != nil {
 					return "", err
 				}
-				return output.String(), cmd.RunCtx(ctx)
+				err = cmd.RunCtx(ctx)
+				return output.String(), err
 			}
 		}
 		t.Fatalf("missing %s", name)
@@ -89,9 +104,31 @@ func TestDeliveryCommandsUseStableIDsAndNeverRetryAutomatically(t *testing.T) {
 	if err != nil || f.follow == nil || f.follow.AccountId != "account" || f.follow.CommandId != "stable" || f.calls != 1 {
 		t.Fatalf("follow-up err=%v fixture=%+v", err, f)
 	}
-	_, err = run("follow-ups", "--account", "account", "--after", "prior")
-	if err != nil || f.list == nil || f.list.AccountId != "account" || f.list.AfterCommandId != "prior" || f.calls != 1 {
+	_, err = run("follow-ups", "--account", "account", "--after", "prior", "--mine")
+	if err != nil || f.list == nil || f.list.AccountId != "account" || f.list.AfterCommandId != "prior" || !f.list.AssignedToMe || f.calls != 1 {
 		t.Fatalf("list err=%v fixture=%+v", err, f)
+	}
+	expires := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	output, err := run("create-reply-wait", "--account", "account", "--command", "stable", "--request", "retry-id", "--expires-at", expires.Format(time.RFC3339))
+	if err != nil || f.wait == nil || f.wait.RequestId != "retry-id" || f.wait.CommandId != "stable" || f.wait.ExpiresAtUnix != expires.Unix() || !strings.Contains(output, strings.Repeat("a", 64)) {
+		t.Fatalf("create wait output=%q err=%v fixture=%+v", output, err, f)
+	}
+	f.count = 1
+	output, err = run("reply-wait-status", "--handle", strings.Repeat("a", 64))
+	if err != nil || f.status == nil || f.status.Handle != strings.Repeat("a", 64) || !strings.Contains(output, "unverified") {
+		t.Fatalf("wait status output=%q err=%v fixture=%+v", output, err, f)
+	}
+	f.count = 0
+	oldPark := parkForAwait
+	defer func() { parkForAwait = oldPark }()
+	var park cliutil.ParkRequest
+	parkForAwait = func(in cliutil.ParkRequest) (*cliutil.ParkResult, bool, error) {
+		park = in
+		return &cliutil.ParkResult{Message: "parked"}, true, nil
+	}
+	output, err = run("await-reply", "--handle", strings.Repeat("a", 64))
+	if err != nil || park.Producer != "vrooli-mail-reply" || park.Key != strings.Repeat("a", 64) || park.Deadline.IsZero() || !strings.Contains(output, "parked") {
+		t.Fatalf("park output=%q err=%v request=%+v", output, err, park)
 	}
 	f.fail = false
 	_, err = run("send-approved", "--account", "account", "--proposal", "proposal", "--command", "other")

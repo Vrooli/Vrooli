@@ -26,13 +26,13 @@ func NewService(repo Repository, files FileStore, classifier PDFClassifier) Serv
 	return Service{Repo: repo, Files: files, Classifier: classifier}
 }
 
-func (s Service) Ingest(input IngestInput) (Document, bool, error) {
+func (s Service) Ingest(ctx context.Context, input IngestInput) (Document, bool, error) {
 	if len(input.Content) == 0 {
 		return Document{}, false, fmt.Errorf("content is required")
 	}
 	sum := sha256.Sum256(input.Content)
 	hash := hex.EncodeToString(sum[:])
-	if existing, err := s.Repo.FindByHash(hash); err == nil {
+	if existing, err := s.Repo.FindByHash(ctx, hash); err == nil {
 		return existing, true, nil
 	} else if _, ok := err.(ErrNotFound); !ok {
 		return Document{}, false, err
@@ -44,27 +44,29 @@ func (s Service) Ingest(input IngestInput) (Document, bool, error) {
 	}
 	doc := Document{ContentSHA256: hash, SourceName: input.SourceName, DetectedMIME: mime, PrivacyClass: privacyClass, CreatedAt: time.Now().UTC()}
 	if mime == "application/pdf" && s.Classifier != nil {
-		path, err := s.Files.Put(hash+".pdf", input.Content)
+		path, err := s.Files.Put(ctx, hash+".pdf", input.Content)
 		if err != nil {
 			return Document{}, false, err
 		}
-		verdict, err := s.Classifier.Classify(path)
+		verdict, err := s.Classifier.Classify(ctx, path)
 		if err != nil {
 			return Document{}, false, err
 		}
 		doc.PDFType, doc.PDFConfidence = verdict.PDFType, verdict.Confidence
 	} else {
-		if _, err := s.Files.Put(hash, input.Content); err != nil {
+		if _, err := s.Files.Put(ctx, hash, input.Content); err != nil {
 			return Document{}, false, err
 		}
 	}
-	created, err := s.Repo.Create(doc)
+	created, err := s.Repo.Create(ctx, doc)
 	return created, false, err
 }
 
-func (s Service) Get(id string) (Document, error)    { return s.Repo.Get(id) }
-func (s Service) List(limit int) ([]Document, error) { return s.Repo.List(limit) }
-func (s Service) Sources() ([]string, error)         { return s.Repo.ListSources() }
+func (s Service) Get(ctx context.Context, id string) (Document, error) { return s.Repo.Get(ctx, id) }
+func (s Service) List(ctx context.Context, limit int) ([]Document, error) {
+	return s.Repo.List(ctx, limit)
+}
+func (s Service) Sources(ctx context.Context) ([]string, error) { return s.Repo.ListSources(ctx) }
 
 func sniff(data []byte) string {
 	if len(data) >= 4 && string(data[:4]) == "%PDF" {
@@ -109,8 +111,8 @@ func min(a, b int) int {
 
 type CommandPDFClassifier struct{}
 
-func (CommandPDFClassifier) Classify(path string) (TypeVerdict, error) {
-	out, err := exec.Command("resource-doc-parse", "classify", path).Output() // #nosec G204 -- executable and subcommand are fixed; path is the scenario-owned staged document.
+func (CommandPDFClassifier) Classify(ctx context.Context, path string) (TypeVerdict, error) {
+	out, err := exec.CommandContext(ctx, "resource-doc-parse", "classify", path).Output() // #nosec G204 -- executable and subcommand are fixed; path is the scenario-owned staged document.
 	if err != nil {
 		return TypeVerdict{}, fmt.Errorf("doc-parse classify: %w", err)
 	}
@@ -131,13 +133,13 @@ type RoutedFileStore struct {
 	RootPath func(context.Context, string) (string, error)
 }
 
-func (s RoutedFileStore) Put(key string, data []byte) (string, error) {
+func (s RoutedFileStore) Put(ctx context.Context, key string, data []byte) (string, error) {
 	var path string
 	var err error
 	if s.RootPath != nil {
-		path, err = s.RootPath(context.Background(), filepath.Base(key))
+		path, err = s.RootPath(ctx, filepath.Base(key))
 	} else {
-		root, pickErr := s.Roots.Pick(context.Background(), storage.ClassData)
+		root, pickErr := s.Roots.Pick(ctx, storage.ClassData)
 		err = pickErr
 		path = filepath.Join(root, "documents", filepath.Base(key))
 	}

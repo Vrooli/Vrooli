@@ -16,12 +16,15 @@ import (
 	"vrooli-mail/internal/gmail"
 	"vrooli-mail/internal/mailbox"
 	"vrooli-mail/internal/modules"
+	"vrooli-mail/internal/replyawait"
 	"vrooli-mail/internal/replycapture"
 	"vrooli-mail/internal/server"
+	"vrooli-mail/internal/settings"
 
 	"github.com/vrooli/api-core/hubsender"
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/api-core/serviceprincipal"
+	"github.com/vrooli/api-core/servicetoken"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 
 	"github.com/vrooli/api-core/authn"
@@ -128,6 +131,14 @@ func run(deps runtimeDeps) error {
 	if deps.preflightRun(preflight.Config{ScenarioName: scenarioName}) {
 		return nil
 	}
+	settingsRoot, err := settings.ScenarioRoot()
+	if err != nil {
+		return err
+	}
+	policy, err := settings.Load(settingsRoot)
+	if err != nil {
+		return err
+	}
 
 	db, err := deps.openDatabase(ctx, database.Config{
 		Driver:       database.DriverSQLite,
@@ -169,7 +180,8 @@ func run(deps runtimeDeps) error {
 	}
 	syncStore := mailbox.Store{DB: db, Now: time.Now, Observer: replycapture.ReplyCapture{}}
 	syncEngine := mailbox.FullSync{DB: db, Store: syncStore, Bindings: bindingResolver, Provider: gmail.Reader{Gateway: readGateway}}
-	accountGrants := accounts.BindingAwareGrants{Local: accounts.NewSQLGrantReader(db), DB: db, Bindings: bindingResolver}
+	policyStore := settings.Store{DB: db, Defaults: policy}
+	accountGrants := accounts.BindingAwareGrants{Local: accounts.NewSQLGrantReader(db), DB: db, Bindings: bindingResolver, Settings: policyStore}
 	backfill := replycapture.Backfill{DB: db}
 	var runNotices func(context.Context, communication.ProposalScope)
 	runBackfill := func(ctx context.Context, scope communication.ProposalScope) {
@@ -200,9 +212,15 @@ func run(deps runtimeDeps) error {
 	if err != nil {
 		return fmt.Errorf("mail send gateway configuration failed: %w", err)
 	}
+	modifyCredential := credentialauthority.ServiceCredential(serviceprincipal.CredentialIdentity("vrooli-mail-gmail-modifier", "integration-hub"), serviceprincipal.CredentialField)
+	modifyGateway, err := gmail.NewHubModifier(db, modifyCredential, gmail.HubGatewayConfig{})
+	if err != nil {
+		return fmt.Errorf("mail modify gateway configuration failed: %w", err)
+	}
 	sendExecutor := communication.ReviewedSender{Drafts: drafts.NewSQLRepository(db), Attachments: attachments, Accounts: accounts.NewSQLRepository(db), Grants: accountGrants, Links: communication.NewSQLDraftLinks(db), Commands: communication.NewSQLSendLedger(db), Approvals: hubSubmitter, Provider: sendGateway, Now: time.Now, AfterSent: runBackfill}
 	sendRecovery := communication.SendReconciler{Commands: communication.NewSQLSendLedger(db), Finder: gmail.SentFinder{Reader: gmail.Reader{Gateway: readGateway}}, Grants: accountGrants, Accounts: accounts.NewSQLRepository(db), AfterSent: runBackfill}
-	followUps := communication.FollowUpReader{Recovery: sendRecovery, Proposals: communication.NewSQLProposalLedger(db)}
+	followUps := communication.FollowUpReader{Recovery: sendRecovery, Proposals: communication.NewSQLProposalLedger(db), Candidates: communication.SQLReplyCandidateCounter{DB: db}}
+	waits := replyawait.Service{DB: db, FollowUps: followUps, Accounts: accounts.NewSQLRepository(db), Bindings: bindingResolver, Now: time.Now, Settings: policyStore, Authorizations: replyawait.NewManagerAuthorizationStatus()}
 	notifier := replycapture.Notifier{DB: db, FollowUps: followUps, Sender: replycapture.NewHubNoticeSender(decisionCredential), Now: time.Now}
 	runNotices = func(ctx context.Context, scope communication.ProposalScope) {
 		if err := notifier.Process(ctx, scope, 4); err != nil {
@@ -215,13 +233,13 @@ func run(deps runtimeDeps) error {
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, scenarioName+"-api", "1.0.0"),
 		capsH.Module(capabilities.NewRegistry()),
-		accountsH.ModuleWithSync(db, bindingResolver, syncService, accounts.PrimarySenderVerifierFunc(func(ctx context.Context, bindingID string) (string, error) {
+		accountsH.ModuleWithPolicy(db, bindingResolver, syncService, accountGrants, accounts.PrimarySenderVerifierFunc(func(ctx context.Context, bindingID string) (string, error) {
 			profile, err := (gmail.Reader{Gateway: readGateway}).GetProfile(ctx, bindingID)
 			return profile.EmailAddress, err
 		})),
-		draftsH.ModuleWithAttachmentStore(db, bindingResolver, attachments),
-		messagesH.Module(db, bindingResolver),
-		proposalsH.ModuleWithSend(proposalService, sendRecovery, sendExecutor, followUps),
+		draftsH.ModuleWithPolicy(db, bindingResolver, attachments, accountGrants, gmail.Reader{Gateway: readGateway}),
+		messagesH.ModuleWithPolicy(db, bindingResolver, gmail.Reader{Gateway: readGateway}, modifyGateway, accountGrants),
+		proposalsH.ModuleWithReplyWaits(proposalService, sendRecovery, sendExecutor, followUps, waits),
 		notesH.Module(db, schedule.System(), log.Default()), // EXAMPLE-DOMAIN:notes
 	)
 
@@ -265,7 +283,34 @@ func run(deps runtimeDeps) error {
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
-		(replycapture.Worker{DB: db, Backfill: backfill, OnError: func(err error) { log.Printf("reply evidence worker deferred: %v", err) }}).Run(workerCtx)
+		var workers sync.WaitGroup
+		workers.Add(3)
+		credential := credentialauthority.ServiceCredential(serviceprincipal.CredentialIdentity(accounts.BackgroundPrincipal, scenarioName), serviceprincipal.CredentialField)
+		tokens := servicetoken.New(servicetoken.Config{Name: "Mail background", Credential: credential, Expect: servicetoken.ExpectIdentity(accounts.BackgroundPrincipal, "scenario-authenticator:vrooli-mail", "vrooli-mail:write")})
+		verifier := authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{Audience: "scenario-authenticator:vrooli-mail"})
+		authority := accounts.BackgroundGrantManager{DB: db, Bindings: bindingResolver, Now: time.Now}
+		principal := func(ctx context.Context) (identity.Principal, error) {
+			token, err := tokens.Token(ctx)
+			if err != nil {
+				return identity.Principal{}, err
+			}
+			return verifier.Verify(ctx, token)
+		}
+		go func() {
+			defer workers.Done()
+			(replycapture.Worker{DB: db, Backfill: backfill, OnError: func(err error) { log.Printf("reply evidence worker deferred: %v", err) }}).Run(workerCtx)
+		}()
+		go func() {
+			defer workers.Done()
+			worker := mailbox.BackgroundWorker{DB: db.Primary(), Service: *syncService, Authority: authority, Now: time.Now, Principal: principal, OnError: func(err error) { log.Printf("background sync deferred: %v", err) }}
+			worker.Run(workerCtx)
+		}()
+		go func() {
+			defer workers.Done()
+			worker := replycapture.NoticeWorker{DB: db.Primary(), Processor: notifier, Authority: authority, Now: time.Now, Principal: principal, OnError: func(err error) { log.Printf("background reply notice deferred: %v", err) }}
+			worker.Run(workerCtx)
+		}()
+		workers.Wait()
 	}()
 	var stopOnce sync.Once
 	stopWorker := func() { stopOnce.Do(func() { cancelWorker(); <-workerDone }) }

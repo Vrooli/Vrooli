@@ -31,6 +31,9 @@ type syncScope struct{ account, owner, connection, binding, providerAccount, add
 // provider identity. Each use rechecks the exact active Hub binding.
 func (s FullSync) scope(ctx context.Context, account string) (syncScope, error) {
 	var v syncScope
+	if err := checkSyncGuard(ctx); err != nil {
+		return v, err
+	}
 	if s.DB == nil || s.Bindings == nil || s.Provider == nil || !valid(account, 128) {
 		return v, ErrInvalid
 	}
@@ -42,6 +45,9 @@ func (s FullSync) scope(ctx context.Context, account string) (syncScope, error) 
 	actual, err := s.Bindings.Resolve(ctx, v.owner, v.connection, v.binding)
 	if err != nil || actual.OwnerSubject != v.owner || actual.ConnectionID != v.connection || actual.BindingID != v.binding || actual.Provider != provider || actual.ProviderAccountID != v.providerAccount || !strings.EqualFold(actual.Address, v.address) {
 		return syncScope{}, ErrConflict
+	}
+	if err := checkSyncGuard(ctx); err != nil {
+		return syncScope{}, err
 	}
 	return v, nil
 }
@@ -93,6 +99,9 @@ func (s FullSync) Step(ctx context.Context, account string) (State, error) {
 	messages := make([]gmail.Message, 0, len(page.Messages))
 	seen := make(map[string]bool, len(page.Messages))
 	for _, ref := range page.Messages {
+		if err := checkSyncGuard(ctx); err != nil {
+			return State{}, err
+		}
 		if !valid(ref.ID, 256) || !valid(ref.ThreadID, 256) || seen[ref.ID] {
 			return State{}, ErrConflict
 		}

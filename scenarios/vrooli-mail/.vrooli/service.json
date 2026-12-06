@@ -59,7 +59,25 @@
     }
   },
   "dependencies": {
-    "resources": {}
+    "resources": {},
+    "scenarios": {
+      "ai-gateway": {
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Local-only embeddings for optional semantic mail search.",
+        "degraded_behavior": "Meaning search is unavailable when the local AI Gateway or its embedding role is unavailable; exact search remains available."
+      },
+      "agent-manager": {
+        "degraded_behavior": "Scoped parked reply waits cannot report status while authorization status is unavailable; regular mail operations remain available.",
+        "description": "Verify shared authorizations for parked reply waits.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP status lookup uses the shared Agent Manager authority without importing scenario code.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      }
+    }
   },
   "environment": {},
   "generation": {
@@ -156,6 +174,19 @@
   },
   "storage": {
     "entries": {
+      "deployment-report": {
+        "class": "data",
+        "kind": "file",
+        "subpath": "deployment/deployment-report.json",
+        "format": "json",
+        "rung": "owned",
+        "regenerable": false,
+        "budget": {
+          "max_age": "30d",
+          "rationale": "Lifecycle deployment report retained as owner data and budgeted by age."
+        },
+        "rationale": "The lifecycle deployment report is written under the scenario data root."
+      },
       "outgoing_attachments": {
         "rung": "owned",
         "kind": "dir",

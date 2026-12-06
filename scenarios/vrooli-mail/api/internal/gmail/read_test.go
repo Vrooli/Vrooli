@@ -10,6 +10,33 @@ import (
 
 type readGatewayFixture func(context.Context, string, string, url.Values, int64) (int, []byte, error)
 
+func TestGetAttachmentValidatesProviderBytesAndIDs(t *testing.T) {
+	body := `{"size":5,"data":"aGVsbG8"}`
+	calls := 0
+	r := Reader{Gateway: readGatewayFixture(func(_ context.Context, binding, path string, _ url.Values, limit int64) (int, []byte, error) {
+		calls++
+		if binding != "binding" || path != "/attachments/message/attachment" || limit != 32<<20 {
+			t.Fatalf("request %s %s %d", binding, path, limit)
+		}
+		return 200, []byte(body), nil
+	})}
+	data, err := r.GetAttachment(context.Background(), "binding", "message", "attachment")
+	if err != nil || string(data) != "hello" {
+		t.Fatalf("data %q %v", data, err)
+	}
+	if _, err = r.GetAttachment(context.Background(), "binding", "../message", "attachment"); err == nil || calls != 1 {
+		t.Fatal("unsafe ID reached gateway")
+	}
+	body = `{"size":4,"data":"aGVsbG8"}`
+	if _, err = r.GetAttachment(context.Background(), "binding", "message", "attachment"); err == nil {
+		t.Fatal("mismatched size accepted")
+	}
+	body = `{"size":20971521,"data":""}`
+	if _, err = r.GetAttachment(context.Background(), "binding", "message", "attachment"); !errors.Is(err, ErrMessageTooLarge) {
+		t.Fatalf("oversize: %v", err)
+	}
+}
+
 func (f readGatewayFixture) Read(ctx context.Context, binding, path string, q url.Values, limit int64) (int, []byte, error) {
 	return f(ctx, binding, path, q, limit)
 }

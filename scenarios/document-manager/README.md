@@ -157,3 +157,25 @@ lockfiles yourself before committing. Scripts use `pnpm` directly (no
 
 Open `scenarios/browser-automation-studio/` to see the same template
 shape taken to completion.
+
+## Original documents for a review
+
+A human owner can register the exact original bytes for a review and grant a
+specific Agent Manager run time-limited access. Use a configured, independently
+verified human identity with `document-manager:read` and
+`document-manager:write` authority. The existing `intake ingest` command does
+not establish an original-content grant.
+
+```bash
+document-manager content ingest-owned --file ./reference.pdf --expires-at 2027-01-01T12:00:00Z
+document-manager content delegate-read --document DOCUMENT_ID --run AGENT_RUN_ID --expires-at 2027-01-01T11:00:00Z
+document-manager content revoke-read --document DOCUMENT_ID --run AGENT_RUN_ID
+```
+
+Choose future expiry times; the delegation cannot outlast the owner's grant.
+The upload reports the document ID and SHA-256 digest, which Mail uses as the
+review-file reference and expected digest. The agent needs the baseline
+`document-manager:read` capability and the exact document/run delegation.
+The grant does not authorize outgoing email or attach the file to an email.
+Legacy documents have no implicit original-content grant. The current commands
+are an operator interface; a graphical delegation workflow is not yet available.

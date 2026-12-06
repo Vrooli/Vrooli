@@ -4,8 +4,32 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "document-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "8e4343233b1a9bc08572f053eb2e605de738e7ac611ecc69a0fa56b33f1a60af",
+  "manifest_hash": "47c721291efbe5ee6967e793c43f29ca588667ed17274e6eb7a058b062a54f7e",
   "commands": [
+    {
+      "path": "content delegate-read",
+      "group": "content",
+      "command": "delegate-read",
+      "binding": "ContentAccessService.DelegateRead",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "content ingest-owned",
+      "group": "content",
+      "command": "ingest-owned",
+      "binding": "ContentAccessService.IngestOwned",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "content revoke-read",
+      "group": "content",
+      "command": "revoke-read",
+      "binding": "ContentAccessService.RevokeRead",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
     {
       "path": "corpus add-document",
       "group": "corpus",

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/gmail"
 )
 
@@ -45,7 +45,7 @@ func (s ReadService) authorize(ctx context.Context, account string) (identity.Pr
 	if s.DB == nil || s.Grants == nil || s.Now == nil || !valid(account, 128) {
 		return identity.Principal{}, ErrMessageDenied
 	}
-	p, err := authn.RequireCapability(ctx, "vrooli-mail:read")
+	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", account)
 	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !s.Now().Before(p.ExpiresAt)) {
 		return identity.Principal{}, ErrMessageDenied
 	}

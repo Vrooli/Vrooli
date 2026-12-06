@@ -119,6 +119,38 @@
       "category": "intake"
     },
     {
+      "id": "content_delegate_read",
+      "path": "/vrooli.document_manager.v1.contentaccess.ContentAccessService/DelegateRead",
+      "method": "POST",
+      "summary": "Delegate original access to an agent run",
+      "description": "",
+      "category": "content-access"
+    },
+    {
+      "id": "content_revoke_read",
+      "path": "/vrooli.document_manager.v1.contentaccess.ContentAccessService/RevokeRead",
+      "method": "POST",
+      "summary": "Revoke delegated original access",
+      "description": "",
+      "category": "content-access"
+    },
+    {
+      "id": "content_ingest_owned",
+      "path": "/vrooli.document_manager.v1.contentaccess.ContentAccessService/IngestOwned",
+      "method": "POST",
+      "summary": "Ingest owner-provided original content",
+      "description": "",
+      "category": "content-access"
+    },
+    {
+      "id": "content_read_original",
+      "path": "/vrooli.document_manager.v1.contentaccess.ContentAccessService/ReadOriginal",
+      "method": "POST",
+      "summary": "Read an authorized original document",
+      "description": "",
+      "category": "content-access"
+    },
+    {
       "id": "corpus_create_collection",
       "path": "/vrooli.document_manager.v1.corpus.CorpusService/CreateCollection",
       "method": "POST",

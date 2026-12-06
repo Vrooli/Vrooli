@@ -22,53 +22,46 @@ func (h *handlers) grantDraft(ctx cliapp.OperationContext) (*accountsv1.GrantDra
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.GrantDraft(context.Background(), connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: ctx.Flag("account"), AgentRunId: ctx.Flag("run"), ExpiresAtUnix: expiry}))
+	resp, err := h.client.GrantDraft(context.Background(), connect.NewRequest(&accountsv1.GrantDraftRequest{AccountId: ctx.Flag("account"), ExpiresAtUnix: expiry}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("grant draft access", err, nil)
 	}
 	return resp.Msg, nil
 }
 func (*handlers) grantDraftReport(ctx cliapp.OperationContext, _ *accountsv1.GrantDraftResponse) cliapp.MutationReport {
-	return grantReport("Granted draft access", ctx)
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Granted draft access for yourself on account %s.", ctx.Flag("account"))}}
 }
 func (h *handlers) revokeDraft(ctx cliapp.OperationContext) (*accountsv1.RevokeDraftResponse, error) {
-	resp, err := h.client.RevokeDraft(context.Background(), connect.NewRequest(&accountsv1.RevokeDraftRequest{AccountId: ctx.Flag("account"), AgentRunId: ctx.Flag("run")}))
+	resp, err := h.client.RevokeDraft(context.Background(), connect.NewRequest(&accountsv1.RevokeDraftRequest{AccountId: ctx.Flag("account")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("revoke draft access", err, nil)
 	}
 	return resp.Msg, nil
 }
 func (*handlers) revokeDraftReport(ctx cliapp.OperationContext, _ *accountsv1.RevokeDraftResponse) cliapp.MutationReport {
-	return grantReport("Revoked draft access", ctx)
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Revoked draft access for yourself on account %s.", ctx.Flag("account"))}}
 }
 func (h *handlers) grantSend(ctx cliapp.OperationContext) (*accountsv1.GrantSendResponse, error) {
 	expiry, err := deadline(ctx.Flag("expires-at"))
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.GrantSend(context.Background(), connect.NewRequest(&accountsv1.GrantSendRequest{AccountId: ctx.Flag("account"), ConfirmedAddress: ctx.Flag("address"), AgentRunId: ctx.Flag("run"), ExpiresAtUnix: expiry}))
+	resp, err := h.client.GrantSend(context.Background(), connect.NewRequest(&accountsv1.GrantSendRequest{AccountId: ctx.Flag("account"), ConfirmedAddress: ctx.Flag("address"), ExpiresAtUnix: expiry}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("grant send access", err, nil)
 	}
 	return resp.Msg, nil
 }
 func (*handlers) grantSendReport(ctx cliapp.OperationContext, _ *accountsv1.GrantSendResponse) cliapp.MutationReport {
-	return grantReport("Granted send access", ctx)
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Granted send access for yourself on account %s.", ctx.Flag("account"))}}
 }
 func (h *handlers) revokeSend(ctx cliapp.OperationContext) (*accountsv1.RevokeSendResponse, error) {
-	resp, err := h.client.RevokeSend(context.Background(), connect.NewRequest(&accountsv1.RevokeSendRequest{AccountId: ctx.Flag("account"), AgentRunId: ctx.Flag("run")}))
+	resp, err := h.client.RevokeSend(context.Background(), connect.NewRequest(&accountsv1.RevokeSendRequest{AccountId: ctx.Flag("account")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("revoke send access", err, nil)
 	}
 	return resp.Msg, nil
 }
 func (*handlers) revokeSendReport(ctx cliapp.OperationContext, _ *accountsv1.RevokeSendResponse) cliapp.MutationReport {
-	return grantReport("Revoked send access", ctx)
-}
-func grantReport(action string, ctx cliapp.OperationContext) cliapp.MutationReport {
-	actor := "yourself"
-	if ctx.Flag("run") != "" {
-		actor = "run " + ctx.Flag("run")
-	}
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("%s for %s on account %s.", action, actor, ctx.Flag("account"))}}
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Revoked send access for yourself on account %s.", ctx.Flag("account"))}}
 }

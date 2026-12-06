@@ -28,6 +28,7 @@ type gmailReadRequest struct {
 	Binding      string `json:"binding_id"`
 	Operation    string `json:"operation"`
 	MessageID    string `json:"message_id,omitempty"`
+	AttachmentID string `json:"attachment_id,omitempty"`
 	RFCMessageID string `json:"rfc_message_id,omitempty"`
 	PageToken    string `json:"page_token,omitempty"`
 	HistoryID    string `json:"history_id,omitempty"`
@@ -48,6 +49,9 @@ func gmailReadURL(in gmailReadRequest) (string, error) {
 		return "", errMailRead
 	}
 	if in.Operation != "sent_lookup" && in.RFCMessageID != "" {
+		return "", errMailRead
+	}
+	if in.Operation != "attachment" && in.AttachmentID != "" {
 		return "", errMailRead
 	}
 	const base = "https://gmail.googleapis.com/gmail/v1/users/me"
@@ -92,6 +96,11 @@ func gmailReadURL(in gmailReadRequest) (string, error) {
 		}
 		path = "/messages/" + in.MessageID
 		q.Set("format", "full")
+	case "attachment":
+		if !validGmailReadID(in.MessageID) || !validGmailReadID(in.AttachmentID) || in.PageToken != "" || in.HistoryID != "" || in.MaxResults != 0 {
+			return "", errMailRead
+		}
+		path = "/messages/" + in.MessageID + "/attachments/" + in.AttachmentID
 	case "history":
 		if in.MessageID != "" || strings.TrimSpace(in.HistoryID) == "" || in.MaxResults < 1 || in.MaxResults > 500 {
 			return "", errMailRead
@@ -231,14 +240,14 @@ func (b googleMailReadBroker) Read(ctx context.Context, in gmailReadRequest) (gm
 		return gmailReadResult{}, errMailRead
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound && (in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "history") {
+	if resp.StatusCode == http.StatusNotFound && (in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "history" || in.Operation == "attachment") {
 		return gmailReadResult{Status: 404}, nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return gmailReadResult{}, errMailRead
 	}
 	limit := int64(1 << 20)
-	if in.Operation == "message" || in.Operation == "message_raw" {
+	if in.Operation == "message" || in.Operation == "message_raw" || in.Operation == "attachment" {
 		limit = 32 << 20
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

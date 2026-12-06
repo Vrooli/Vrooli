@@ -25,6 +25,12 @@ type changingApproval struct {
 	beforeClaim func()
 }
 
+type sendBindingFixture struct{}
+
+func (sendBindingFixture) Resolve(_ context.Context, owner, connection, binding string) (accounts.Binding, error) {
+	return accounts.Binding{OwnerSubject: owner, ConnectionID: connection, BindingID: binding, Provider: "gmail", ProviderAccountID: "provider", Address: "sender@example.test", SendEnabled: true}, nil
+}
+
 func (a *changingApproval) ReadApproval(ctx context.Context, scope ProposalScope, id string, snapshot Snapshot, now time.Time) (ApprovalObservation, error) {
 	a.calls++
 	if a.calls == 2 && a.beforeClaim != nil {
@@ -36,7 +42,7 @@ func (a *changingApproval) ReadApproval(ctx context.Context, scope ProposalScope
 	return a.observation, nil
 }
 func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
-	for _, change := range []string{"unchanged", "agent", "attached", "corrupt", "draft", "grant", "alias"} {
+	for _, change := range []string{"unchanged", "stale_agent", "shared_agent", "shared_revoked", "attached", "corrupt", "draft", "grant", "alias"} {
 		t.Run(change, func(t *testing.T) {
 			db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "mail.db"))
 			if err != nil {
@@ -52,8 +58,11 @@ func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
 			now := time.Now().UTC()
 			ctx := context.Background()
 			p := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Issuer: "issuer", Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{"vrooli-mail:write"}, ExpiresAt: now.Add(time.Hour)}
-			if change == "agent" {
+			if change == "stale_agent" || change == "shared_agent" || change == "shared_revoked" {
 				p.Kind, p.Subject, p.Owner, p.Issuer, p.Source = identity.ActorAgent, "run-1", "owner", "", identity.SourceAgentProvenance
+			}
+			if change == "shared_agent" || change == "shared_revoked" {
+				p.Grant = &identity.OperationGrant{ID: "grant", Approver: "owner", Operations: []string{"mail.send.approved"}, Targets: []string{"vrooli-mail:account/account"}, ExpiresAt: now.Add(time.Hour)}
 			}
 			authorized := identity.WithPrincipal(ctx, p)
 			account := accounts.Account{ID: "account", Provider: "gmail", ProviderAccountID: "provider", BindingID: "binding", Address: "sender@example.test"}
@@ -63,8 +72,10 @@ func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
 			if _, err = db.Exec(`INSERT INTO mail_account_bindings VALUES (?,?,?,?)`, account.ID, "owner", "connection", account.BindingID); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = db.Exec(`INSERT INTO mail_account_send_grants VALUES (?,?,?,?,?,?,?)`, account.ID, "owner", string(p.Kind), string(p.Source), p.Issuer, p.Subject, now.Add(time.Hour).Unix()); err != nil {
-				t.Fatal(err)
+			if change != "shared_agent" && change != "shared_revoked" {
+				if _, err = db.Exec(`INSERT INTO mail_account_send_grants VALUES (?,?,?,?,?,?,?)`, account.ID, "owner", string(p.Kind), string(p.Source), p.Issuer, p.Subject, now.Add(time.Hour).Unix()); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if _, err = db.Exec(`INSERT INTO mail_verified_sender_aliases VALUES (?,?,?,?,?)`, account.ID, account.BindingID, account.Address, now.Add(-time.Minute).Unix(), now.Add(time.Hour).Unix()); err != nil {
 				t.Fatal(err)
@@ -113,7 +124,7 @@ func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
 			}
 			fixtureHub := &hubFixture{ask: &conversations.Ask{Id: "ask", Source: "vrooli-mail", RequesterRef: ask.IdempotencyKey, Kind: "decision", TemplateName: ask.TemplateName, Question: ask.Question, Options: ask.Options, TemplateData: ask.TemplateData, Attachments: ask.Attachments, State: "answered", Answer: "decline", AnsweredBy: "owner", AnsweredByIdentityKind: "verified_human", AnsweredByIdentitySource: "cloudflare_access", AnsweredAt: now.Add(-time.Minute).Format(time.RFC3339Nano), Deadline: ask.Deadline}}
 			approval := &changingApproval{backing: HubSubmitter{Reader: fixtureHub, Proposals: ledger, Authorization: func(context.Context) (string, error) { return "Bearer fixture-token", nil }}}
-			if change != "unchanged" && change != "agent" && change != "attached" && change != "corrupt" {
+			if change != "unchanged" && change != "stale_agent" && change != "attached" && change != "corrupt" {
 				approval.beforeClaim = func() {
 					switch change {
 					case "draft":
@@ -129,17 +140,23 @@ func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
 						if _, err := db.Exec(`DELETE FROM mail_verified_sender_aliases`); err != nil {
 							t.Fatal(err)
 						}
+					case "shared_revoked":
+						p.Grant.ExpiresAt = now.Add(-time.Second)
 					}
 				}
 			}
 			provider := &providerFixture{receipt: ProviderReceipt{MessageID: "provider-message", ThreadID: "provider-thread"}}
-			sender := ReviewedSender{Drafts: repo, Attachments: attachments, Accounts: accounts.NewSQLRepository(db), Grants: accounts.NewSQLGrantReader(db), Links: links, Commands: NewSQLSendLedger(db), Approvals: approval, Provider: provider, Now: func() time.Time { return now }}
-			if change == "agent" {
-				other := p
-				other.Subject = "run-2"
-				if _, err := sender.Send(identity.WithPrincipal(ctx, other), account.ID, "proposal", "command"); !errors.Is(err, ErrSendNotAuthorized) || provider.calls != 0 {
-					t.Fatalf("different run accepted: %v calls=%d", err, provider.calls)
+			var grants SendGrants = accounts.NewSQLGrantReader(db)
+			if change == "shared_agent" || change == "shared_revoked" {
+				grants = accounts.BindingAwareGrants{Local: accounts.NewSQLGrantReader(db), DB: db, Bindings: sendBindingFixture{}}
+			}
+			sender := ReviewedSender{Drafts: repo, Attachments: attachments, Accounts: accounts.NewSQLRepository(db), Grants: grants, Links: links, Commands: NewSQLSendLedger(db), Approvals: approval, Provider: provider, Now: func() time.Time { return now }}
+			if change == "stale_agent" {
+				fixtureHub.ask.Answer = "approve"
+				if _, err := sender.Send(authorized, account.ID, "proposal", "command"); !errors.Is(err, ErrSendNotAuthorized) || provider.calls != 0 {
+					t.Fatalf("stale per-run grant accepted: %v calls=%d", err, provider.calls)
 				}
+				return
 			}
 			if _, err := sender.Send(authorized, account.ID, "proposal", "command"); !errors.Is(err, ErrSendNotAuthorized) || provider.calls != 0 {
 				t.Fatalf("declined approval accepted: %v calls=%d", err, provider.calls)
@@ -160,7 +177,7 @@ func TestReviewedSenderBindsApprovalToCurrentDraftAtClaim(t *testing.T) {
 				return
 			}
 			receipt, err := sender.Send(authorized, account.ID, "proposal", "command")
-			if change != "unchanged" && change != "agent" && change != "attached" {
+			if change != "unchanged" && change != "shared_agent" && change != "attached" {
 				if !errors.Is(err, ErrSendConflict) || provider.calls != 0 {
 					t.Fatalf("edited draft sent %+v %v calls=%d", receipt, err, provider.calls)
 				}

@@ -67,7 +67,7 @@ func TestMailBindingResolutionRequiresLiveBindingAndServiceIdentity(t *testing.T
 	if err = json.Unmarshal(w.Body.Bytes(), &first); err != nil || first.BindingID == "" || first.ProviderAccountID != "sub" {
 		t.Fatalf("response %+v %v", first, err)
 	}
-	if first.SendEnabled {
+	if first.SendEnabled || first.ModifyEnabled {
 		t.Fatal("read-only binding claimed send scope")
 	}
 	store.mu.Lock()
@@ -88,6 +88,24 @@ func TestMailBindingResolutionRequiresLiveBindingAndServiceIdentity(t *testing.T
 	w = invoke(service, body)
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &sendBinding) != nil || sendBinding.SendEnabled {
 		t.Fatalf("revoked send scope remained: %d %+v", w.Code, sendBinding)
+	}
+	store.mu.Lock()
+	current := store.data.Connections[key]
+	current.Scopes = append(current.Scopes, &commonv1.ConnectionScope{Name: "https://www.googleapis.com/auth/gmail.modify", Granted: true})
+	store.data.Connections[key] = current
+	store.mu.Unlock()
+	w = invoke(service, body)
+	var modifyBinding mailBindingResponse
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &modifyBinding) != nil || !modifyBinding.ModifyEnabled || modifyBinding.SendEnabled {
+		t.Fatalf("modify scope not independent: %d %+v", w.Code, modifyBinding)
+	}
+	store.mu.Lock()
+	current.Scopes[len(current.Scopes)-1].Granted = false
+	store.data.Connections[key] = current
+	store.mu.Unlock()
+	w = invoke(service, body)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &modifyBinding) != nil || modifyBinding.ModifyEnabled {
+		t.Fatalf("revoked modify scope remained: %d %+v", w.Code, modifyBinding)
 	}
 	if w = invoke(service, `{"owner_subject":"other","connection_id":"`+record.ID+`"}`); w.Code != 404 {
 		t.Fatalf("other owner %d", w.Code)

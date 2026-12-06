@@ -2,6 +2,8 @@ import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Select } from "@vrooli/react-component-library/Select/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { AppNotificationSettings } from "@vrooli/react-component-library/AppNotificationSettings/1";
+import { useEffect, useState } from "react";
+import { accountsClient } from "../api/drafts";
 
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -25,6 +27,28 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const currentLocale = getCurrentLocale();
   const { choice, setTheme } = useTheme();
+  const [access, setAccess] = useState<{ revision: bigint; read: boolean; draft: boolean } | null>(null);
+  const [accessError, setAccessError] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    accountsClient.getAccessSettings({}).then((value) => {
+      if (active) setAccess({ revision: value.revision, read: value.allowOwnerAgentsRead, draft: value.allowOwnerAgentsDraft });
+    }).catch(() => { if (active) setAccessError(true); });
+    return () => { active = false; };
+  }, []);
+
+  async function saveAccess() {
+    if (!access) return;
+    setSaving(true);
+    setAccessError(false);
+    try {
+      const value = await accountsClient.updateAccessSettings({ expectedRevision: access.revision, allowOwnerAgentsRead: access.read, allowOwnerAgentsDraft: access.draft });
+      setAccess({ revision: value.revision, read: value.allowOwnerAgentsRead, draft: value.allowOwnerAgentsDraft });
+    } catch { setAccessError(true); }
+    finally { setSaving(false); }
+  }
 
   return (
     <section data-testid={selectors.pages.settings} aria-labelledby="settings-heading" className="flex flex-col gap-space-md">
@@ -50,7 +74,19 @@ export function SettingsPage() {
             />
           </SettingsList.Row>
         </SettingsList.Group>
+        <SettingsList.Group label={t(strings.pages.settings.agentAccess)}>
+          <SettingsList.Row label={t(strings.pages.settings.agentRead)} hint={t(strings.pages.settings.agentReadHint)}>
+            <input type="checkbox" aria-label={t(strings.pages.settings.agentRead)} checked={access?.read ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, read: event.target.checked })} />
+          </SettingsList.Row>
+          <SettingsList.Row label={t(strings.pages.settings.agentDraft)} hint={t(strings.pages.settings.agentDraftHint)}>
+            <input type="checkbox" aria-label={t(strings.pages.settings.agentDraft)} checked={access?.draft ?? false} disabled={!access || saving} onChange={(event) => setAccess((old) => old && { ...old, draft: event.target.checked })} />
+          </SettingsList.Row>
+          <SettingsList.Row label={t(strings.pages.settings.agentSave)} hint={t(strings.pages.settings.agentScopeHint)}>
+            <button type="button" disabled={!access || saving} onClick={() => void saveAccess()}>{t(strings.pages.settings.agentSave)}</button>
+          </SettingsList.Row>
+        </SettingsList.Group>
       </SettingsList>
+      {accessError && <p role="alert">{t(strings.pages.settings.agentError)}</p>}
       {/* This scenario's notification settings. Renders nothing until
           .vrooli/notifications.json sets "appDelivery": true. */}
       <AppNotificationSettings />

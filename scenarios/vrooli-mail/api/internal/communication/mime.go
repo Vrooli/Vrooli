@@ -52,13 +52,20 @@ func BuildMIME(ctx context.Context, s Snapshot, messageID string, source Attachm
 	}
 	var total int64
 	parts := make([][]byte, len(s.Attachments))
+	inlineIDs := make(map[string]bool)
 	for i, a := range s.Attachments {
 		if a.SizeBytes > maxMessageAttachmentBytes-total {
 			return nil, ErrMessageConstruction
 		}
 		total += a.SizeBytes
-		if a.ContentID != "" && !messageIDPattern.MatchString("<"+a.ContentID+">") {
+		if a.Disposition == "inline" && (s.HTMLBody == "" || a.ContentID == "" || !messageIDPattern.MatchString("<"+a.ContentID+">") || inlineIDs[a.ContentID]) {
 			return nil, ErrMessageConstruction
+		}
+		if a.Disposition == "attachment" && a.ContentID != "" {
+			return nil, ErrMessageConstruction
+		}
+		if a.Disposition == "inline" {
+			inlineIDs[a.ContentID] = true
 		}
 		reader, e := source.OpenAttachment(ctx, i, a)
 		if e != nil || reader == nil {
@@ -83,24 +90,18 @@ func BuildMIME(ctx context.Context, s Snapshot, messageID string, source Attachm
 		return nil, ErrMessageConstruction
 	}
 	if len(parts) > 0 {
-		if err := writeBody(top, s, boundary+"-alt"); err != nil {
+		if err := writeBody(top, s, boundary+"-alt", parts); err != nil {
 			return nil, ErrMessageConstruction
 		}
 		for i, a := range s.Attachments {
-			h := textproto.MIMEHeader{}
-			mediaType, params, _ := mime.ParseMediaType(a.MediaType)
-			h.Set("Content-Type", mime.FormatMediaType(mediaType, params))
-			h.Set("Content-Disposition", mime.FormatMediaType(a.Disposition, map[string]string{"filename": a.Filename}))
-			h.Set("Content-Transfer-Encoding", "base64")
-			if a.ContentID != "" {
-				h.Set("Content-ID", "<"+a.ContentID+">")
+			if a.Disposition == "inline" {
+				continue
 			}
-			w, e := top.CreatePart(h)
-			if e != nil || writeBase64(w, parts[i]) != nil {
+			if err := writeAttachment(top, a, parts[i]); err != nil {
 				return nil, ErrMessageConstruction
 			}
 		}
-	} else if err := writeBody(top, s, boundary+"-alt"); err != nil {
+	} else if err := writeBody(top, s, boundary+"-alt", parts); err != nil {
 		return nil, ErrMessageConstruction
 	}
 	if top.Close() != nil {
@@ -145,7 +146,23 @@ func BuildMIME(ctx context.Context, s Snapshot, messageID string, source Attachm
 	return result.Bytes(), nil
 }
 
-func writeBody(top *multipart.Writer, s Snapshot, alternativeBoundary string) error {
+func writeAttachment(w *multipart.Writer, a Attachment, data []byte) error {
+	h := textproto.MIMEHeader{}
+	mediaType, params, _ := mime.ParseMediaType(a.MediaType)
+	h.Set("Content-Type", mime.FormatMediaType(mediaType, params))
+	h.Set("Content-Disposition", mime.FormatMediaType(a.Disposition, map[string]string{"filename": a.Filename}))
+	h.Set("Content-Transfer-Encoding", "base64")
+	if a.ContentID != "" {
+		h.Set("Content-ID", "<"+a.ContentID+">")
+	}
+	part, err := w.CreatePart(h)
+	if err != nil {
+		return err
+	}
+	return writeBase64(part, data)
+}
+
+func writeBody(top *multipart.Writer, s Snapshot, alternativeBoundary string, parts [][]byte) error {
 	w := top
 	if len(s.Attachments) > 0 {
 		h := textproto.MIMEHeader{}
@@ -164,15 +181,49 @@ func writeBody(top *multipart.Writer, s Snapshot, alternativeBoundary string) er
 		if p.typ == "text/html" && p.body == "" {
 			continue
 		}
+		target := w
+		var related *multipart.Writer
+		if p.typ == "text/html" {
+			for _, a := range s.Attachments {
+				if a.Disposition != "inline" {
+					continue
+				}
+				h := textproto.MIMEHeader{}
+				boundary := alternativeBoundary + "-related"
+				h.Set("Content-Type", mime.FormatMediaType("multipart/related", map[string]string{"boundary": boundary}))
+				container, err := w.CreatePart(h)
+				if err != nil {
+					return err
+				}
+				related = multipart.NewWriter(container)
+				if err = related.SetBoundary(boundary); err != nil {
+					return err
+				}
+				target = related
+				break
+			}
+		}
 		h := textproto.MIMEHeader{}
 		h.Set("Content-Type", mime.FormatMediaType(p.typ, map[string]string{"charset": "utf-8"}))
 		h.Set("Content-Transfer-Encoding", "base64")
-		part, err := w.CreatePart(h)
+		part, err := target.CreatePart(h)
 		if err != nil {
 			return err
 		}
 		if err = writeBase64(part, []byte(p.body)); err != nil {
 			return err
+		}
+		if related != nil {
+			for i, a := range s.Attachments {
+				if a.Disposition == "inline" {
+					if err = writeAttachment(related, a, parts[i]); err != nil {
+						return err
+					}
+				}
+			}
+			if err = related.Close(); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -3,6 +3,7 @@ package messages
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,27 @@ import (
 )
 
 type grantFixture struct{}
+type attachmentProvider struct{ calls int }
+
+func TestSummaryDecodesInternationalHeadersAndKeepsUnknownSource(t *testing.T) {
+	item := mailbox.CapturedMessage{AccountID: "a", Message: gmail.Message{ID: "id", Payload: &gmail.MessagePart{Headers: []gmail.MessageHeader{{Name: "From", Value: "=?UTF-8?B?5pel5pys?= <sender@example.test>"}, {Name: "Subject", Value: "=?windows-1252?Q?caf=E9?="}}}}}
+	got := summary(item)
+	if got.Subject != "café" || got.Sender != "日本 <sender@example.test>" {
+		t.Fatalf("summary %+v", got)
+	}
+	item.Message.Payload.Headers[1].Value = "=?unknown?Q?value?="
+	if got = summary(item); got.Subject != "=?unknown?Q?value?=" {
+		t.Fatalf("unsupported source disappeared: %+v", got)
+	}
+}
+
+func (f *attachmentProvider) GetAttachment(_ context.Context, binding, message, attachment string) ([]byte, error) {
+	f.calls++
+	if binding != "ba" || message != "id" || attachment != "part" {
+		return nil, mailbox.ErrMessageDenied
+	}
+	return []byte("hello"), nil
+}
 
 func TestReferenceCandidatesRequireExactHeaderAndExcludeSentOrDraft(t *testing.T) {
 	original := "<original@example.test>"
@@ -64,7 +86,7 @@ func TestMessageTransportEnforcesAccountAndReturnsUntrustedMIME(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, account := range []string{"a", "b"} {
-		m := gmail.Message{ID: "id", ThreadID: "thread", Snippet: "<script>untrusted</script>", Payload: &gmail.MessagePart{MimeType: "text/html", Headers: []gmail.MessageHeader{{Name: "Subject", Value: "Hello"}}, Body: gmail.PartBody{Data: "PGI-aGk8L2I-"}}}
+		m := gmail.Message{ID: "id", ThreadID: "thread", Snippet: "<script>untrusted</script>", Payload: &gmail.MessagePart{MimeType: "text/html", Headers: []gmail.MessageHeader{{Name: "Subject", Value: "Hello"}}, Body: gmail.PartBody{Data: "PGI-aGk8L2I-"}, Parts: []gmail.MessagePart{{Filename: "note.txt", MimeType: "text/plain", Body: gmail.PartBody{AttachmentID: "part", Size: 5}}}}}
 		raw, e := json.Marshal(m)
 		if e != nil {
 			t.Fatal(e)
@@ -76,7 +98,9 @@ func TestMessageTransportEnforcesAccountAndReturnsUntrustedMIME(t *testing.T) {
 	now := time.Now()
 	p := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Issuer: "issuer", Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{"vrooli-mail:read"}, ExpiresAt: now.Add(time.Hour)}
 	service := mailbox.ReadService{DB: db, Grants: grantFixture{}, Now: func() time.Time { return now }}
-	_, handler := messagesconnect.NewMessagesServiceHandler(Handler{Service: service})
+	provider := &attachmentProvider{}
+	attachments := &mailbox.AttachmentService{Messages: service, Accounts: accounts.NewSQLRepository(db), Provider: provider}
+	_, handler := messagesconnect.NewMessagesServiceHandler(Handler{Service: service, Attachments: attachments})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Fixture-Human") == "yes" {
 			r = r.WithContext(identity.WithPrincipal(r.Context(), p))
@@ -86,6 +110,19 @@ func TestMessageTransportEnforcesAccountAndReturnsUntrustedMIME(t *testing.T) {
 	defer server.Close()
 	client := messagesconnect.NewMessagesServiceClient(server.Client(), server.URL)
 	ctx := context.Background()
+	attachment := connect.NewRequest(&messagesv1.GetAttachmentRequest{AccountId: "a", MessageId: "id", AttachmentId: "part"})
+	if _, err = client.GetAttachment(ctx, attachment); connect.CodeOf(err) != connect.CodePermissionDenied || provider.calls != 0 {
+		t.Fatalf("anonymous attachment %v", err)
+	}
+	attachment.Header().Set("X-Fixture-Human", "yes")
+	fetched, err := client.GetAttachment(ctx, attachment)
+	if err != nil || string(fetched.Msg.Content) != "hello" || fetched.Msg.Filename != "note.txt" {
+		t.Fatalf("attachment %+v %v", fetched, err)
+	}
+	attachment.Msg.AttachmentId = "other"
+	if _, err = client.GetAttachment(ctx, attachment); connect.CodeOf(err) != connect.CodePermissionDenied || provider.calls != 1 {
+		t.Fatalf("unreferenced attachment %v", err)
+	}
 	if _, err = client.GetMessage(ctx, connect.NewRequest(&messagesv1.GetMessageRequest{AccountId: "a", MessageId: "id"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("anonymous %v", err)
 	}
@@ -103,8 +140,26 @@ func TestMessageTransportEnforcesAccountAndReturnsUntrustedMIME(t *testing.T) {
 	get := connect.NewRequest(&messagesv1.GetMessageRequest{AccountId: "a", MessageId: "id"})
 	get.Header().Set("X-Fixture-Human", "yes")
 	result, err := client.GetMessage(ctx, get)
-	if err != nil || result.Msg.Message.Payload.MimeType != "text/html" || result.Msg.Message.Payload.BodyBase64Url != "PGI-aGk8L2I-" {
+	if err != nil || result.Msg.Message.Payload.MimeType != "text/html" || result.Msg.Message.Payload.BodyBase64Url != "PGI-aGk8L2I-" || result.Msg.Message.HtmlText != "hi" {
 		t.Fatalf("get %+v %v", result, err)
+	}
+	latin := []byte{'c', 'a', 'f', 0xe9}
+	encoded := gmail.Message{ID: "encoded", ThreadID: "thread", Payload: &gmail.MessagePart{MimeType: "text/plain", Headers: []gmail.MessageHeader{{Name: "Content-Type", Value: "text/plain; charset=windows-1252"}}, Body: gmail.PartBody{Data: base64.RawURLEncoding.EncodeToString(latin), Size: int64(len(latin))}}}
+	raw, err := json.Marshal(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO mail_captured_messages VALUES (?,?,?,?,?,?,?)`, "a", "encoded", "thread", "history", raw, 101, 1); err != nil {
+		t.Fatal(err)
+	}
+	decodedReq := connect.NewRequest(&messagesv1.GetMessageRequest{AccountId: "a", MessageId: "encoded"})
+	decodedReq.Header().Set("X-Fixture-Human", "yes")
+	decoded, err := client.GetMessage(ctx, decodedReq)
+	if err != nil || !decoded.Msg.Message.PlainTextAvailable || decoded.Msg.Message.PlainText != "café" {
+		t.Fatalf("decoded %+v err=%v", decoded, err)
+	}
+	if _, err = db.Exec(`DELETE FROM mail_captured_messages WHERE account_id='a' AND provider_message_id='encoded'`); err != nil {
+		t.Fatal(err)
 	}
 	for _, item := range []struct{ id, thread string }{{"reply", "thread"}, {"unrelated", "other"}} {
 		data, e := json.Marshal(gmail.Message{ID: item.id, ThreadID: item.thread, Payload: &gmail.MessagePart{MimeType: "text/plain"}})
@@ -182,14 +237,10 @@ func TestMessageTransportEnforcesAccountAndReturnsUntrustedMIME(t *testing.T) {
 	inbox.Msg.ThreadId = ""
 	inbox.Msg.Query = "needle"
 	filtered, err = client.ListMessages(ctx, inbox)
-	if err != nil || len(filtered.Msg.Messages) != 0 || filtered.Msg.Next == nil {
-		t.Fatalf("search empty page %+v %v", filtered, err)
+	if err != nil || len(filtered.Msg.Messages) != 1 || filtered.Msg.Messages[0].MessageId != "unrelated" || filtered.Msg.Next != nil {
+		t.Fatalf("bounded search %+v %v", filtered, err)
 	}
-	inbox.Msg.Cursor = filtered.Msg.Next
-	filtered, err = client.ListMessages(ctx, inbox)
-	if err != nil || len(filtered.Msg.Messages) != 1 || filtered.Msg.Messages[0].MessageId != "unrelated" {
-		t.Fatalf("search next page %+v %v", filtered, err)
-	}
+
 	thread.Msg.AccountId = "b"
 	if _, err = client.ListMessages(ctx, thread); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("cross-account thread %v", err)

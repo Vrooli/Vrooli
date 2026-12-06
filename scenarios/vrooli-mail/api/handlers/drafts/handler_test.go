@@ -89,9 +89,12 @@ func TestDraftTransportRequiresIdentityAndProtectsRevisions(t *testing.T) {
 	}))
 	defer server.Close()
 	client := connectdrafts.NewDraftsServiceClient(server.Client(), server.URL)
-	created, err := client.CreateDraft(ctx, connect.NewRequest(&pb.CreateDraftRequest{Id: "draft", Content: &pb.DraftContent{TextBody: "work"}}))
+	created, err := client.CreateDraft(ctx, connect.NewRequest(&pb.CreateDraftRequest{Id: "draft", Content: &pb.DraftContent{TextBody: "work", ThreadId: "thread", InReplyTo: "<original@example.test>", References: []string{"<original@example.test>"}}}))
 	if err != nil || created.Msg.Draft.Revision != 1 {
 		t.Fatalf("create %+v %v", created, err)
+	}
+	if created.Msg.Draft.Content.ThreadId != "thread" || created.Msg.Draft.Content.InReplyTo != "<original@example.test>" || len(created.Msg.Draft.Content.References) != 1 {
+		t.Fatalf("reply context lost: %+v", created.Msg.Draft.Content)
 	}
 	saved, err := client.SaveDraft(ctx, connect.NewRequest(&pb.SaveDraftRequest{Id: "draft", Revision: 1, Content: &pb.DraftContent{TextBody: "new"}}))
 	if err != nil || saved.Msg.Draft.Revision != 2 {

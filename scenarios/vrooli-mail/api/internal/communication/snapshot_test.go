@@ -26,8 +26,11 @@ func TestDigestChangesForEverySendInput(t *testing.T) {
 		"subject": func(s *Snapshot) { s.Subject = "Other" }, "text": func(s *Snapshot) { s.TextBody += "!" }, "html": func(s *Snapshot) { s.HTMLBody += "!" },
 		"thread": func(s *Snapshot) { s.ThreadID = "other" }, "reply": func(s *Snapshot) { s.InReplyTo = "<other@example.test>" }, "references": func(s *Snapshot) { s.References = []string{"<other@example.test>"} },
 		"attachment bytes": func(s *Snapshot) { s.Attachments[0].SHA256 = strings.Repeat("b", 64) }, "attachment filename": func(s *Snapshot) { s.Attachments[0].Filename = "other.pdf" },
-		"attachment type": func(s *Snapshot) { s.Attachments[0].MediaType = "text/plain" }, "attachment disposition": func(s *Snapshot) { s.Attachments[0].Disposition = "inline" },
-		"attachment content id": func(s *Snapshot) { s.Attachments[0].ContentID = "part" }, "attachment size": func(s *Snapshot) { s.Attachments[0].SizeBytes++ },
+		"attachment type": func(s *Snapshot) { s.Attachments[0].MediaType = "text/plain" }, "inline attachment": func(s *Snapshot) {
+			s.Attachments[0].Disposition = "inline"
+			s.Attachments[0].ContentID = "part@example.test"
+		},
+		"attachment size": func(s *Snapshot) { s.Attachments[0].SizeBytes++ },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -48,6 +51,9 @@ func TestDigestRejectsUnsafeOrIncompleteInputs(t *testing.T) {
 		"invalid address": func(s *Snapshot) { s.To = []string{"not-an-address"} }, "bad digest": func(s *Snapshot) { s.Attachments[0].SHA256 = "bad" },
 		"path filename": func(s *Snapshot) { s.Attachments[0].Filename = "../file" }, "invalid type": func(s *Snapshot) { s.Attachments[0].MediaType = "bad type" },
 		"negative size": func(s *Snapshot) { s.Attachments[0].SizeBytes = -1 }, "invalid body encoding": func(s *Snapshot) { s.TextBody = string([]byte{0xff}) },
+		"inline without content id":        func(s *Snapshot) { s.Attachments[0].Disposition = "inline" },
+		"content id on regular attachment": func(s *Snapshot) { s.Attachments[0].ContentID = "image@example.test" },
+		"unresolved content id":            func(s *Snapshot) { s.HTMLBody = `<img src="cid:missing@example.test">` },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -16,7 +16,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	requestidentity "github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/identity"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	commonv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
 )
@@ -192,14 +193,42 @@ func NewHub(store *Store, credentials CredentialStore) *Hub {
 }
 
 func (h *Hub) identity(ctx context.Context) (string, error) {
-	principal, ok := requestidentity.PrincipalFromContext(ctx)
-	if !ok || !principal.IsHuman() || strings.TrimSpace(principal.Subject) == "" {
+	principal, err := authn.RequireIndependentHuman(ctx)
+	if err != nil || !principal.IsHuman() || strings.TrimSpace(principal.Subject) == "" {
 		return "", errUnauthenticated
 	}
 	if canonical := strings.TrimSpace(principal.CanonicalSubject); canonical != "" {
 		return canonical, nil
 	}
 	return principal.Subject, nil
+}
+
+// connectionReader permits a verified agent to inspect only its owner's
+// connection metadata under the shared, revocable operation grant. Mutations
+// continue to use identity and require an independent human.
+func (h *Hub) connectionReader(ctx context.Context) (string, bool, error) {
+	if owner, err := h.identity(ctx); err == nil {
+		return owner, false, nil
+	}
+	principal, ok := identity.PrincipalFromContext(ctx)
+	if !ok || principal.Kind != identity.ActorAgent || !principal.IsVerified() || principal.Source != identity.SourceAgentProvenance || strings.TrimSpace(principal.OwnerSubject()) == "" {
+		return "", false, errUnauthenticated
+	}
+	principal, grant, err := authn.AdmitOperation(ctx, "integration-hub:read", "integration.connection.read", "integration-hub:connections/self")
+	if err != nil {
+		return "", false, err
+	}
+	if grant == nil || strings.TrimSpace(grant.Approver) != principal.OwnerSubject() {
+		return "", false, authn.ErrOperation
+	}
+	return principal.OwnerSubject(), true, nil
+}
+
+func connectionReadError(err error) error {
+	if errors.Is(err, authn.ErrOperation) || errors.Is(err, authn.ErrCapability) {
+		return connect.NewError(connect.CodePermissionDenied, err)
+	}
+	return connect.NewError(connect.CodeUnauthenticated, errUnauthenticated)
 }
 
 func accountIdentity(owner string) string { return owner }
@@ -305,33 +334,52 @@ func mutationResponse(record ConnectionRecord, request string) *connect.Response
 }
 
 func (h *Hub) ListConnections(ctx context.Context, req *connect.Request[commonv1.ListConnectionsRequest]) (*connect.Response[commonv1.ListConnectionsResponse], error) {
-	identity, err := h.identity(ctx)
+	identity, agent, err := h.connectionReader(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		return nil, connectionReadError(err)
 	}
 	h.store.mu.Lock()
-	defer h.store.mu.Unlock()
 	response := &commonv1.ListConnectionsResponse{Connections: []*commonv1.Connection{}, GeneratedAt: h.now().UTC().Format(time.RFC3339)}
 	for _, record := range h.store.data.Connections {
 		if record.Owner == identity && (req.Msg.GetConnectorId() == "" || record.ConnectorID == req.Msg.GetConnectorId()) {
-			response.Connections = append(response.Connections, h.toProto(record))
+			item := h.toProto(record)
+			if agent {
+				item.CredentialAuthorityRef = ""
+				item.SupportedActions = nil
+			}
+			response.Connections = append(response.Connections, item)
 		}
+	}
+	h.store.mu.Unlock()
+	if owner, isAgent, err := h.connectionReader(ctx); err != nil || owner != identity || isAgent != agent {
+		return nil, connectionReadError(errUnauthenticated)
 	}
 	return connect.NewResponse(response), nil
 }
 
 func (h *Hub) GetConnection(ctx context.Context, req *connect.Request[commonv1.GetConnectionRequest]) (*connect.Response[commonv1.GetConnectionResponse], error) {
-	identity, err := h.identity(ctx)
+	identity, agent, err := h.connectionReader(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		return nil, connectionReadError(err)
 	}
 	h.store.mu.Lock()
-	defer h.store.mu.Unlock()
 	record, err := h.authorizedRecord(identity, req.Msg.GetConnectionId())
+	var item *commonv1.Connection
+	if err == nil {
+		item = h.toProto(record)
+		if agent {
+			item.CredentialAuthorityRef = ""
+			item.SupportedActions = nil
+		}
+	}
+	h.store.mu.Unlock()
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	return connect.NewResponse(&commonv1.GetConnectionResponse{Connection: h.toProto(record)}), nil
+	if owner, isAgent, err := h.connectionReader(ctx); err != nil || owner != identity || isAgent != agent {
+		return nil, connectionReadError(errUnauthenticated)
+	}
+	return connect.NewResponse(&commonv1.GetConnectionResponse{Connection: item}), nil
 }
 
 func (h *Hub) CreateConnection(ctx context.Context, req *connect.Request[commonv1.ConnectionMutationRequest]) (*connect.Response[commonv1.ConnectionMutationResponse], error) {
@@ -514,6 +562,13 @@ func (h *Hub) bind(reqCtx context.Context, req *connect.Request[commonv1.Connect
 			return connect.NewResponse(&commonv1.ConnectionMutationResponse{Connection: h.toProto(record), RequestId: requestID(req.Msg)}), nil
 		}
 		if add {
+			// Multiple unbound connections can represent fresh consent for the
+			// same account. Only one may be attached to Mail at a time.
+			for _, other := range h.store.data.Connections {
+				if other.ID != record.ID && other.Owner == identity && other.ConnectorID == "gmail" && other.AccountIdentity == record.AccountIdentity && len(other.Bindings) != 0 {
+					return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("another connection for this Gmail account is bound"))
+				}
+			}
 			status, statusErr := h.credentials.Status(reqCtx, record.CredentialAuthorityRef, googleRefreshField)
 			if statusErr != nil || !status.Configured || status.ProviderState != "available" || status.Version == "" || status.Version != record.CredentialVersion || record.Status != commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gmail credential unavailable or changed"))
@@ -634,6 +689,9 @@ func (h *Hub) DeleteConnection(ctx context.Context, req *connect.Request[commonv
 	identity, err := h.identity(ctx)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if response, handled, err := h.deleteGoogleConnection(ctx, identity, req.Msg); handled {
+		return response, err
 	}
 	h.store.mu.Lock()
 	defer h.store.mu.Unlock()

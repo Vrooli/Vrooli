@@ -29,6 +29,7 @@ type mailBindingResponse struct {
 	Address           string `json:"address"`
 	CredentialVersion string `json:"credential_version"`
 	SendEnabled       bool   `json:"send_enabled"`
+	ModifyEnabled     bool   `json:"modify_enabled"`
 }
 
 func currentMailBinding(record ConnectionRecord, owner, id, bindingID string) bool {
@@ -101,6 +102,6 @@ func mailBindingResolutionHandler(hub *Hub) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(mailBindingResponse{OwnerSubject: current.Owner, ConnectionID: current.ID, BindingID: current.MailBindingID, Provider: "gmail", ProviderAccountID: current.AccountIdentity, Address: current.AccountLabel, CredentialVersion: current.CredentialVersion, SendEnabled: hasGmailSendScope(current)})
+		_ = json.NewEncoder(w).Encode(mailBindingResponse{OwnerSubject: current.Owner, ConnectionID: current.ID, BindingID: current.MailBindingID, Provider: "gmail", ProviderAccountID: current.AccountIdentity, Address: current.AccountLabel, CredentialVersion: current.CredentialVersion, SendEnabled: hasGmailSendScope(current), ModifyEnabled: hasGmailModifyScope(current)})
 	})
 }

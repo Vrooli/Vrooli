@@ -45,12 +45,58 @@ candidate with `GET /google/oauth/candidate?id=<id>` and explicitly select it
 with `POST /google/oauth/candidate` and a `candidate_id`. Selection creates an
 unbound Gmail connection record with the scopes approved for that attempt; it
 does not start mailbox capture.
+
+The CLI exposes these owner-authorized steps (set `CF_ACCESS_JWT_ASSERTION` to
+the verified owner's assertion in deployments using Cloudflare Access):
+
+```sh
+integration-hub google profile-put --id PROFILE --kind web --client-id CLIENT_ID --redirect-uri CALLBACK_URI
+integration-hub google profile-get --id PROFILE
+integration-hub google start --id PROFILE
+integration-hub google candidate-list
+integration-hub google candidate-get --id CANDIDATE_ID
+integration-hub google candidate-select --id CANDIDATE_ID
+integration-hub bind --id CONNECTION_ID --scenario vrooli-mail --context mailbox --request-id UNIQUE_REQUEST_ID
+```
+
+For a web client, provision its secret separately at the credential-authority
+reference returned by `profile-put`. Open the authorization URL returned by
+`start` in the verified owner's browser; the callback returns the candidate ID
+for inspection and explicit selection. Add `--request-send-access` to `start`
+only when the owner chooses to request the additional Google send scope. Keep
+the binding request ID and reuse it only for the same binding operation and
+terms if its response is lost. Selection and binding do not grant Mail send
+access or send an email. Register the binding in Mail with
+`vrooli-mail accounts register`, then separately grant any needed access.
+If the callback response is lost, `candidate-list` shows the verified owner's
+staged candidates and a `next_after` cursor when more pages are available; use
+`candidate-list --after ID` for the next page. A provisioning status needs
+attention and does not itself prove that credential staging succeeded.
+
+To replace consent for the same Gmail account, start a new attempt with
+`integration-hub google start --id PROFILE --reauthorize` and open its URL.
+This requests Google's consent screen again; add `--request-send-access` only
+if the owner is also requesting send access. Then stage the new candidate,
+unbind the existing connection, then select and bind the new candidate with a
+new request ID. The callback requires a fresh refresh token and refuses a
+response without one. Hub permits multiple unbound connection records for the
+same verified provider account but only one active Mail binding at a time.
+Finally, use `vrooli-mail accounts rebind` with the old Mail binding ID; this
+preserves the local mailbox and removes its old draft and send grants. Rebinding
+the Hub connection alone does not restore Mail access.
+
+After unbinding a retired Gmail connection, its verified owner may remove the
+local record and its recorded credential version with `integration-hub delete
+--id CONNECTION_ID --request-id UNIQUE_REQUEST_ID`. Reuse that same request ID
+for a retry. Cleanup refuses an active binding or a changed credential version;
+it does not revoke the Google authorization at Google.
 An independent verified owner can bind or unbind it to `vrooli-mail` using
 context `mailbox` and a unique request ID. Binding requires the current
 credential version and Gmail read-only scope; it does not grant send authority.
 Expired verifiers are cleaned opportunistically when another attempt starts.
 Profile configuration alone does not initiate OAuth or connect an account.
-Gmail synchronization and other lifecycle operations are not yet available.
+Mail controls synchronization through its own account operations; generic
+Gmail connection rotation and provider revocation remain unavailable here.
 The internal Mail binding resolver requires the declared Mail service
 principal and rechecks the owner, binding identity, read scope, and credential
 version on each request. Unbind and rebind produce different binding IDs.
@@ -63,3 +109,13 @@ It keeps Google credentials inside Hub and reports ambiguous outcomes without
 retrying. Declaring the service identity does not issue its credential, grant
 Mail's account-level send permission, or approve an email; the Mail send API
 requires those separate steps. Its operator-facing workflow is still incomplete.
+
+### Gmail organization consent
+
+The owner can request Gmail's separate modify permission with `integration-hub google start --id PROFILE --request-modify-access` (combine `--request-send-access` only when both are intended; add `--reauthorize` when replacing an existing credential). The start API accepts `request_modify_access: true` independently of send access. This creates a pending account candidate; selection and binding remain separate. Mail's organization interface is still under development, so granting this permission alone does not enable mailbox actions.
+
+An agent can request read-only access to its owner's connection metadata with
+`vrooli agent authorize "$VROOLI_AGENT_SESSION" --policy integration-connections-reading --target integration-hub:connections/self --reason "<why>"`.
+After approval, listing or inspecting connections is scoped to that owner and
+omits credential references and mutation actions. Connecting accounts, changing
+bindings, and credential management remain independent owner operations.

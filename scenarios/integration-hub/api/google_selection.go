@@ -68,7 +68,7 @@ func (s googleCandidateStager) selectCandidate(ctx context.Context, owner, id st
 		return ConnectionRecord{}, errGoogleCandidate
 	}
 	for _, other := range s.store.data.Connections {
-		if other.Owner == owner && other.ConnectorID == "gmail" && other.AccountIdentity == current.ProviderSubject {
+		if other.Owner == owner && other.ConnectorID == "gmail" && other.AccountIdentity == current.ProviderSubject && len(other.Bindings) != 0 {
 			return ConnectionRecord{}, errGoogleCandidate
 		}
 	}

@@ -77,6 +77,9 @@ func (s FullSync) CatchUpStep(ctx context.Context, account string) (State, error
 	deleted := []string{}
 	var totalBytes int
 	for _, id := range ordered {
+		if err := checkSyncGuard(ctx); err != nil {
+			return State{}, err
+		}
 		message, e := s.Provider.GetMessage(ctx, scope.binding, id)
 		if errors.Is(e, gmail.ErrMessageGone) {
 			deleted = append(deleted, id)

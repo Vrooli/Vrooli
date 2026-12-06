@@ -33,6 +33,7 @@ type Binding struct {
 	Address           string `json:"address"`
 	CredentialVersion string `json:"credential_version"`
 	SendEnabled       bool   `json:"send_enabled"`
+	ModifyEnabled     bool   `json:"modify_enabled"`
 }
 type BindingClientConfig struct {
 	ResolveURL   func(context.Context) (string, error)

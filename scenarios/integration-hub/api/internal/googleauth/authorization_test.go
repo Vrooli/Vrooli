@@ -33,6 +33,19 @@ func TestAuthorizationURLUsesPKCEAndReadOnlyGmailScope(t *testing.T) {
 	if q.Get("scope") != "openid email "+gmailReadScope {
 		t.Fatalf("unexpected scopes: %q", q.Get("scope"))
 	}
+	if q.Get("prompt") != "" {
+		t.Fatal("ordinary authorization forced consent")
+	}
+	for _, withSend := range []bool{false, true} {
+		reauth, err := authorizationURL(p, state, nonce, verifier, withSend, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := url.Parse(reauth)
+		if err != nil || u.Query().Get("prompt") != "consent" || strings.Contains(u.Query().Get("scope"), gmailSendScope) != withSend {
+			t.Fatalf("reauthorization changed scopes: %s %v", reauth, err)
+		}
+	}
 	if strings.Contains(raw, verifier) || strings.Contains(raw, p.ClientSecretRef) {
 		t.Fatal("authorization URL exposed private material")
 	}

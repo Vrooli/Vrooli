@@ -59,6 +59,30 @@ func TestRenderGoEmitsReplayHelper(t *testing.T) {
 	}
 }
 
+func TestRenderGoRejectsCollidingGeneratedIdentifiers(t *testing.T) {
+	for _, tc := range []struct{ name, state, event string }{
+		{"same state and event", "uncertain", "uncertain"},
+		{"normalized state and event", "await_reply", "await-reply"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			flow := testkit.MustCompile(t, testkit.ValidRawContract())
+			flow.States[0].ID, flow.Events[0].ID = tc.state, tc.event
+			_, err := Render(flow, validArtifact(flow), Options{})
+			if err == nil || !strings.Contains(err.Error(), "declared more than once") {
+				t.Fatalf("collision was not rejected: %v", err)
+			}
+		})
+	}
+	t.Run("runtime and replay declarations", func(t *testing.T) {
+		flow := testkit.MustCompile(t, testkit.ValidRawContract())
+		flow.Runtime.Go.StatusType = "Transition"
+		_, err := Render(flow, validArtifact(flow), Options{})
+		if err == nil || !strings.Contains(err.Error(), `identifier "Transition"`) {
+			t.Fatalf("cross-file collision was not rejected: %v", err)
+		}
+	})
+}
+
 func TestRenderTypeScriptEmitsRuntimeHelpers(t *testing.T) {
 	flow := testkit.MustCompile(t, testkit.ValidTypeScriptRawContract())
 

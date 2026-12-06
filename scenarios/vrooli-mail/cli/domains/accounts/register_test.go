@@ -45,11 +45,59 @@ func TestListCallsAccountServiceAndRendersResults(t *testing.T) {
 
 type grantFixture struct {
 	accountsconnect.UnimplementedAccountsServiceHandler
-	draft        *accountsv1.GrantDraftRequest
-	send         *accountsv1.GrantSendRequest
-	revoke       *accountsv1.RevokeDraftRequest
-	registration *accountsv1.RegisterAccountRequest
-	rebinding    *accountsv1.RebindAccountRequest
+	draft            *accountsv1.GrantDraftRequest
+	send             *accountsv1.GrantSendRequest
+	revoke           *accountsv1.RevokeDraftRequest
+	registration     *accountsv1.RegisterAccountRequest
+	rebinding        *accountsv1.RebindAccountRequest
+	renewal          *accountsv1.RenewReadGrantRequest
+	recovery         *accountsv1.ListRecoveryAccountsRequest
+	syncStart        *accountsv1.StartSyncRequest
+	syncAdvance      *accountsv1.AdvanceSyncRequest
+	syncStatus       *accountsv1.GetSyncStatusRequest
+	background       *accountsv1.GrantBackgroundRequest
+	backgroundRevoke *accountsv1.RevokeBackgroundRequest
+	accessUpdate     *accountsv1.UpdateAccessSettingsRequest
+}
+
+func (f *grantFixture) GetAccessSettings(context.Context, *connect.Request[accountsv1.GetAccessSettingsRequest]) (*connect.Response[accountsv1.AccessSettings], error) {
+	return connect.NewResponse(&accountsv1.AccessSettings{Revision: 1}), nil
+}
+func (f *grantFixture) UpdateAccessSettings(_ context.Context, r *connect.Request[accountsv1.UpdateAccessSettingsRequest]) (*connect.Response[accountsv1.AccessSettings], error) {
+	f.accessUpdate = r.Msg
+	return connect.NewResponse(&accountsv1.AccessSettings{Revision: 2, AllowOwnerAgentsRead: r.Msg.AllowOwnerAgentsRead, AllowOwnerAgentsDraft: r.Msg.AllowOwnerAgentsDraft}), nil
+}
+
+func (f *grantFixture) GrantBackground(_ context.Context, r *connect.Request[accountsv1.GrantBackgroundRequest]) (*connect.Response[accountsv1.GrantBackgroundResponse], error) {
+	f.background = r.Msg
+	return connect.NewResponse(&accountsv1.GrantBackgroundResponse{GrantId: r.Msg.GrantId}), nil
+}
+func (f *grantFixture) RevokeBackground(_ context.Context, r *connect.Request[accountsv1.RevokeBackgroundRequest]) (*connect.Response[accountsv1.RevokeBackgroundResponse], error) {
+	f.backgroundRevoke = r.Msg
+	return connect.NewResponse(&accountsv1.RevokeBackgroundResponse{}), nil
+}
+
+func (f *grantFixture) StartSync(_ context.Context, r *connect.Request[accountsv1.StartSyncRequest]) (*connect.Response[accountsv1.SyncResponse], error) {
+	f.syncStart = r.Msg
+	return connect.NewResponse(&accountsv1.SyncResponse{Phase: "full"}), nil
+}
+func (f *grantFixture) AdvanceSync(_ context.Context, r *connect.Request[accountsv1.AdvanceSyncRequest]) (*connect.Response[accountsv1.SyncResponse], error) {
+	f.syncAdvance = r.Msg
+	return connect.NewResponse(&accountsv1.SyncResponse{Phase: "catchup", CapturedCount: 3}), nil
+}
+func (f *grantFixture) GetSyncStatus(_ context.Context, r *connect.Request[accountsv1.GetSyncStatusRequest]) (*connect.Response[accountsv1.SyncResponse], error) {
+	f.syncStatus = r.Msg
+	return connect.NewResponse(&accountsv1.SyncResponse{Phase: "idle", CapturedCount: 3}), nil
+}
+
+func (f *grantFixture) ListRecoveryAccounts(_ context.Context, r *connect.Request[accountsv1.ListRecoveryAccountsRequest]) (*connect.Response[accountsv1.ListRecoveryAccountsResponse], error) {
+	f.recovery = r.Msg
+	return connect.NewResponse(&accountsv1.ListRecoveryAccountsResponse{Accounts: []*accountsv1.RecoveryAccount{{AccountId: "account", BindingId: "old-binding"}}}), nil
+}
+
+func (f *grantFixture) RenewReadGrant(_ context.Context, r *connect.Request[accountsv1.RenewReadGrantRequest]) (*connect.Response[accountsv1.RenewReadGrantResponse], error) {
+	f.renewal = r.Msg
+	return connect.NewResponse(&accountsv1.RenewReadGrantResponse{ExpiresAtUnix: r.Msg.ExpiresAtUnix}), nil
 }
 
 func (f *grantFixture) RegisterAccount(_ context.Context, r *connect.Request[accountsv1.RegisterAccountRequest]) (*connect.Response[accountsv1.RegisterAccountResponse], error) {
@@ -103,6 +151,45 @@ func TestGrantCommandsCarryActorExpiryAndConfirmedAddress(t *testing.T) {
 	}
 	expiry := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 	expected, _ := time.Parse(time.RFC3339, expiry)
+	if err = run("access-settings"); err != nil {
+		t.Fatalf("get settings: %v", err)
+	}
+	if err = run("update-access-settings", "--revision", "1", "--read", "true", "--draft", "false"); err != nil || fixture.accessUpdate == nil || fixture.accessUpdate.ExpectedRevision != 1 || !fixture.accessUpdate.AllowOwnerAgentsRead || fixture.accessUpdate.AllowOwnerAgentsDraft {
+		t.Fatalf("update settings %+v %v", fixture.accessUpdate, err)
+	}
+	fixture.accessUpdate = nil
+	if err = run("update-access-settings", "--revision", "1", "--read", "maybe", "--draft", "false"); err == nil || fixture.accessUpdate != nil {
+		t.Fatal("invalid setting reached server")
+	}
+	if err = run("grant-background", "--account", "account", "--grant", "grant", "--operations", "sync", "--expires-at", expiry); err != nil || fixture.background == nil || fixture.background.AccountId != "account" || fixture.background.GrantId != "grant" || !fixture.background.AllowSync || fixture.background.AllowNotice || fixture.background.ExpiresAtUnix != expected.Unix() {
+		t.Fatalf("background grant %+v %v", fixture.background, err)
+	}
+	fixture.background = nil
+	if err = run("grant-background", "--account", "account", "--grant", "grant", "--operations", "send", "--expires-at", expiry); err == nil || fixture.background != nil {
+		t.Fatal("invalid background operation reached server")
+	}
+	if err = run("revoke-background", "--account", "account"); err != nil || fixture.backgroundRevoke == nil || fixture.backgroundRevoke.AccountId != "account" {
+		t.Fatalf("background revoke %+v %v", fixture.backgroundRevoke, err)
+	}
+	if err = run("sync-start", "--account", "account", "--mode", "full"); err != nil || fixture.syncStart == nil || fixture.syncStart.AccountId != "account" || fixture.syncStart.Mode != "full" {
+		t.Fatalf("sync start %+v %v", fixture.syncStart, err)
+	}
+	fixture.syncStart = nil
+	if err = run("sync-start", "--account", "account", "--mode", "invalid"); err == nil || fixture.syncStart != nil {
+		t.Fatal("invalid synchronization mode reached server")
+	}
+	if err = run("sync-advance", "--account", "account"); err != nil || fixture.syncAdvance == nil || fixture.syncAdvance.AccountId != "account" {
+		t.Fatalf("sync advance %+v %v", fixture.syncAdvance, err)
+	}
+	if err = run("sync-status", "--account", "account"); err != nil || fixture.syncStatus == nil || fixture.syncStatus.AccountId != "account" {
+		t.Fatalf("sync status %+v %v", fixture.syncStatus, err)
+	}
+	if err = run("recovery-list", "--after", "previous"); err != nil || fixture.recovery == nil || fixture.recovery.AfterAccountId != "previous" || fixture.recovery.Limit != 50 {
+		t.Fatalf("recovery %+v %v", fixture.recovery, err)
+	}
+	if err = run("renew-read", "--account", "account", "--expires-at", expiry); err != nil || fixture.renewal == nil || fixture.renewal.AccountId != "account" || fixture.renewal.ExpiresAtUnix != expected.Unix() {
+		t.Fatalf("renewal %+v %v", fixture.renewal, err)
+	}
 	if err = run("register", "--connection", "connection", "--expires-at", expiry); err != nil || fixture.registration == nil || fixture.registration.ConnectionId != "connection" || fixture.registration.ReadGrantExpiresAtUnix != expected.Unix() {
 		t.Fatalf("registration %+v %v", fixture.registration, err)
 	}
@@ -113,13 +200,13 @@ func TestGrantCommandsCarryActorExpiryAndConfirmedAddress(t *testing.T) {
 	if err = run("register", "--connection", "connection", "--expires-at", "yesterday"); err == nil || fixture.registration != nil {
 		t.Fatal("invalid registration expiry reached server")
 	}
-	if err = run("grant-draft", "--account", "a", "--run", "run-1", "--expires-at", expiry); err != nil || fixture.draft == nil || fixture.draft.AccountId != "a" || fixture.draft.AgentRunId != "run-1" {
+	if err = run("grant-draft", "--account", "a", "--expires-at", expiry); err != nil || fixture.draft == nil || fixture.draft.AccountId != "a" {
 		t.Fatalf("draft %+v %v", fixture.draft, err)
 	}
-	if err = run("grant-send", "--account", "a", "--address", "sender@example.test", "--expires-at", expiry); err != nil || fixture.send == nil || fixture.send.ConfirmedAddress != "sender@example.test" || fixture.send.AgentRunId != "" {
+	if err = run("grant-send", "--account", "a", "--address", "sender@example.test", "--expires-at", expiry); err != nil || fixture.send == nil || fixture.send.ConfirmedAddress != "sender@example.test" {
 		t.Fatalf("send %+v %v", fixture.send, err)
 	}
-	if err = run("revoke-draft", "--account", "a", "--run", "run-1"); err != nil || fixture.revoke == nil || fixture.revoke.AgentRunId != "run-1" {
+	if err = run("revoke-draft", "--account", "a"); err != nil || fixture.revoke == nil || fixture.revoke.AccountId != "a" {
 		t.Fatalf("revoke %+v %v", fixture.revoke, err)
 	}
 	fixture.draft = nil

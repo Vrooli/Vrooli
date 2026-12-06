@@ -317,11 +317,148 @@
           "architecture": { "primitive": "proto_list" }
         }
       ]
+    },
+    {
+      "name": "content",
+      "description": "Manage owned original documents and agent access",
+      "commands": [
+        {
+          "name": "ingest-owned",
+          "description": "Upload a file and establish your bounded original-content grant",
+          "flags": [
+            {
+              "name": "file",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI reads this local file into the bounded content field."
+            },
+            {
+              "name": "source",
+              "required": false,
+              "bind": {
+                "field": "source_name"
+              }
+            },
+            {
+              "name": "privacy",
+              "required": false,
+              "bind": {
+                "field": "privacy_class"
+              }
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "bind": {
+                "field": "grant_expires_at"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ContentAccessService",
+            "method": "IngestOwned"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "delegate-read",
+          "description": "Grant one agent run access to one owned document",
+          "flags": [
+            {
+              "name": "document",
+              "required": true,
+              "bind": {
+                "field": "document_id"
+              }
+            },
+            {
+              "name": "run",
+              "required": true,
+              "bind": {
+                "field": "agent_run_id"
+              }
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "bind": {
+                "field": "expires_at"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ContentAccessService",
+            "method": "DelegateRead"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "revoke-read",
+          "description": "Revoke one agent run’s access to one owned document",
+          "flags": [
+            {
+              "name": "document",
+              "required": true,
+              "bind": {
+                "field": "document_id"
+              }
+            },
+            {
+              "name": "run",
+              "required": true,
+              "bind": {
+                "field": "agent_run_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ContentAccessService",
+            "method": "RevokeRead"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
     }
   ],
   "measures": {
     "domains": []
   },
   "exceptions": [],
-  "omitted": []
+  "omitted": [
+    {
+      "service": "ContentAccessService",
+      "method": "ReadOriginal",
+      "reason": "Authorized binary content is exposed to programmatic clients; the CLI does not yet implement safe file output."
+    }
+  ]
 }

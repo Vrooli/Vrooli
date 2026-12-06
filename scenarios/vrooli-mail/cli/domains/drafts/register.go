@@ -21,11 +21,35 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	h := &handlers{client: connectdrafts.NewDraftsServiceClient(client, base)}
 	service := connectdrafts.DraftsServiceName + "."
 	return cliapp.LoadFromManifestPrimitives(manifest, "drafts", map[string]cliapp.PrimitiveHandler{
-		service + "CreateDraft":      cliapp.ProtoMutation(h.create, h.mutationReport),
-		service + "SaveDraft":        cliapp.ProtoMutation(h.save, h.mutationReport),
-		service + "GetDraft":         cliapp.ProtoList(h.get, h.getReport),
-		service + "UploadAttachment": cliapp.ProtoMutation(h.upload, h.uploadReport),
+		service + "CreateDraft":        cliapp.ProtoMutation(h.create, h.mutationReport),
+		service + "CreateReplyDraft":   cliapp.ProtoMutation(h.createReply, h.mutationReport),
+		service + "CreateForwardDraft": cliapp.ProtoMutation(h.createForward, h.mutationReport),
+		service + "SaveDraft":          cliapp.ProtoMutation(h.save, h.mutationReport),
+		service + "GetDraft":           cliapp.ProtoList(h.get, h.getReport),
+		service + "UploadAttachment":   cliapp.ProtoMutation(h.upload, h.uploadReport),
 	})
+}
+
+func (h *handlers) createForward(ctx cliapp.OperationContext) (*pb.DraftResponse, error) {
+	resp, err := h.client.CreateForwardDraft(context.Background(), connect.NewRequest(&pb.CreateForwardDraftRequest{AccountId: ctx.Flag("account"), Id: ctx.Flag("id"), MessageId: ctx.Flag("message")}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("create forward draft; retain the same ID and inspect it before retrying", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.Draft == nil {
+		return nil, fmt.Errorf("draft receipt missing; inspect the same ID before retrying")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) createReply(ctx cliapp.OperationContext) (*pb.DraftResponse, error) {
+	resp, err := h.client.CreateReplyDraft(context.Background(), connect.NewRequest(&pb.CreateReplyDraftRequest{AccountId: ctx.Flag("account"), Id: ctx.Flag("id"), MessageId: ctx.Flag("message")}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("create reply draft; inspect the same ID before retrying", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.Draft == nil {
+		return nil, fmt.Errorf("draft receipt missing; inspect the same ID before retrying")
+	}
+	return resp.Msg, nil
 }
 
 func (h *handlers) upload(ctx cliapp.OperationContext) (*pb.UploadAttachmentResponse, error) {

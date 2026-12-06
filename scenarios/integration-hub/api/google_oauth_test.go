@@ -196,7 +196,16 @@ func (f oauthRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { ret
 
 type sendOAuthFixture struct {
 	oauthFixture
-	sendStarts int
+	sendStarts   int
+	reauthStarts int
+	reauthSend   bool
+}
+
+func (f *sendOAuthFixture) Reauthorize(_ context.Context, owner, profile string, allowSend bool) (googleauth.StartResult, error) {
+	f.reauthStarts++
+	f.reauthSend = allowSend
+	f.owner = owner
+	return googleauth.StartResult{AttemptID: "reauth", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Now().Add(time.Minute)}, nil
 }
 
 func (f *sendOAuthFixture) StartWithSend(_ context.Context, owner, profile string) (googleauth.StartResult, error) {
@@ -227,12 +236,67 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 	if refused.Code != http.StatusUnsupportedMediaType || f.sendStarts != 0 {
 		t.Fatalf("non-JSON send request: %d", refused.Code)
 	}
+	plain = httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(`{"profile_id":"work","reauthorize":true}`))
+	plain = plain.WithContext(identity.WithPrincipal(plain.Context(), human))
+	plain.Header.Set("Content-Type", "text/plain")
+	refused = httptest.NewRecorder()
+	h.ServeHTTP(refused, plain)
+	if refused.Code != http.StatusUnsupportedMediaType || f.reauthStarts != 0 {
+		t.Fatalf("non-JSON reauthorization: %d", refused.Code)
+	}
 	if code := invoke(human, `{"profile_id":"work","request_send_access":true}`); code != 200 || f.sendStarts != 1 {
 		t.Fatalf("explicit %d send=%d", code, f.sendStarts)
+	}
+	if code := invoke(human, `{"profile_id":"work","reauthorize":true}`); code != 200 || f.reauthStarts != 1 || f.reauthSend {
+		t.Fatalf("read-only reauthorization: %d %+v", code, f)
+	}
+	if code := invoke(human, `{"profile_id":"work","reauthorize":true,"request_send_access":true}`); code != 200 || f.reauthStarts != 2 || !f.reauthSend {
+		t.Fatalf("send reauthorization: %d %+v", code, f)
 	}
 	agent := human
 	agent.Kind = identity.ActorAgent
 	if code := invoke(agent, `{"profile_id":"work","request_send_access":true}`); code != 403 || f.sendStarts != 1 {
 		t.Fatalf("agent %d send=%d", code, f.sendStarts)
+	}
+	if code := invoke(agent, `{"profile_id":"work","reauthorize":true}`); code != 403 || f.reauthStarts != 2 {
+		t.Fatalf("agent reauthorization: %d", code)
+	}
+}
+
+type modifyOAuthFixture struct {
+	oauthFixture
+	calls                     int
+	send, modify, reauthorize bool
+}
+
+func (f *modifyOAuthFixture) StartWithPermissions(_ context.Context, owner, profile string, send, modify, reauthorize bool) (googleauth.StartResult, error) {
+	f.calls++
+	f.owner = owner
+	f.send, f.modify, f.reauthorize = send, modify, reauthorize
+	return googleauth.StartResult{AttemptID: "attempt", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Now().Add(time.Minute)}, nil
+}
+func TestGoogleStartModifyRequiresExplicitOwner(t *testing.T) {
+	f := &modifyOAuthFixture{}
+	handler := googleStartHandler(f)
+	human := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: time.Now().Add(time.Hour)}
+	invoke := func(p identity.Principal, contentType, body string) int {
+		req := httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(body))
+		req = req.WithContext(identity.WithPrincipal(req.Context(), p))
+		req.Header.Set("Content-Type", contentType)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		return w.Code
+	}
+	body := `{"profile_id":"work","request_modify_access":true,"request_send_access":true,"reauthorize":true}`
+	agent := human
+	agent.Kind = identity.ActorAgent
+	if code := invoke(agent, "application/json", body); code != 403 || f.calls != 0 {
+		t.Fatalf("agent %d calls=%d", code, f.calls)
+	}
+	if code := invoke(human, "text/plain", body); code != 415 || f.calls != 0 {
+		t.Fatalf("content-type %d calls=%d", code, f.calls)
+	}
+	if code := invoke(human, "application/json", body); code != 200 || f.calls != 1 || !f.send || !f.modify || !f.reauthorize || f.owner != "owner" {
+		t.Fatalf("request %d %+v", code, f)
 	}
 }

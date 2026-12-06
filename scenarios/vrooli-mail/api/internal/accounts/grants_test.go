@@ -33,6 +33,13 @@ func TestSQLGrantReaderUsesExactVerifiedActorAccountAndExpiry(t *testing.T) {
 	if ok, err := reader.CanRead(ctx, p, "account-a"); err != nil || !ok {
 		t.Fatalf("granted: %v %v", ok, err)
 	}
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Owner: "alex", Source: identity.SourceAgentProvenance, Verified: true}
+	if _, err := db.Exec(`INSERT INTO mail_account_read_grants VALUES (?, ?, ?, ?, ?, ?)`, "account-a", string(agent.Kind), string(agent.Source), agent.Issuer, agent.Subject, 200); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := reader.CanRead(ctx, agent, "account-a"); err != nil || ok {
+		t.Fatalf("stale agent grant accepted: %v %v", ok, err)
+	}
 	for name, other := range map[string]identity.Principal{
 		"different subject": {Kind: p.Kind, Subject: "other", Source: p.Source, Issuer: p.Issuer, Verified: true},
 		"different issuer":  {Kind: p.Kind, Subject: p.Subject, Source: p.Source, Issuer: "issuer-b", Verified: true},
@@ -73,7 +80,7 @@ func TestDraftGrantRequiresExactOwnerActorAccountAndLiveGrant(t *testing.T) {
 	if err := NewSQLRepository(db).Create(ctx, Account{ID: "account-a", Provider: "gmail", ProviderAccountID: "one", BindingID: "binding-a"}); err != nil {
 		t.Fatal(err)
 	}
-	p := identity.Principal{Kind: identity.ActorAgent, Subject: "agent", Owner: "owner", Source: identity.SourceScenarioAuthenticator, Issuer: "issuer", Verified: true}
+	p := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Issuer: "issuer", Verified: true}
 	r := NewSQLGrantReader(db)
 	r.now = func() time.Time { return time.Unix(100, 0) }
 	if _, err := db.Exec(`INSERT INTO mail_account_read_grants VALUES (?, ?, ?, ?, ?, ?)`, "account-a", string(p.Kind), string(p.Source), p.Issuer, p.Subject, 200); err != nil {
@@ -82,14 +89,14 @@ func TestDraftGrantRequiresExactOwnerActorAccountAndLiveGrant(t *testing.T) {
 	if ok, err := r.CanDraft(ctx, p, "account-a"); err != nil || ok {
 		t.Fatalf("read must not grant draft: %v %v", ok, err)
 	}
-	if _, err := db.Exec(`INSERT INTO mail_account_draft_grants VALUES (?, ?, ?, ?, ?, ?, ?)`, "account-a", p.Owner, string(p.Kind), string(p.Source), p.Issuer, p.Subject, 200); err != nil {
+	if _, err := db.Exec(`INSERT INTO mail_account_draft_grants VALUES (?, ?, ?, ?, ?, ?, ?)`, "account-a", p.OwnerSubject(), string(p.Kind), string(p.Source), p.Issuer, p.Subject, 200); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := r.CanDraft(ctx, p, "account-a"); err != nil || !ok {
 		t.Fatalf("granted: %v %v", ok, err)
 	}
 	otherOwner := p
-	otherOwner.Owner = "other"
+	otherOwner.Subject = "other-owner"
 	otherActor := p
 	otherActor.Subject = "other"
 	for name, other := range map[string]identity.Principal{"owner": otherOwner, "actor": otherActor} {

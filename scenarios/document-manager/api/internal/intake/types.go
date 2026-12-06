@@ -1,6 +1,9 @@
 package intake
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 type Document struct {
 	ID            string
@@ -25,17 +28,17 @@ type TypeVerdict struct {
 }
 
 type Repository interface {
-	Create(Document) (Document, error)
-	Get(string) (Document, error)
-	List(int) ([]Document, error)
-	ListSources() ([]string, error)
-	FindByHash(string) (Document, error)
+	Create(context.Context, Document) (Document, error)
+	Get(context.Context, string) (Document, error)
+	List(context.Context, int) ([]Document, error)
+	ListSources(context.Context) ([]string, error)
+	FindByHash(context.Context, string) (Document, error)
 }
 
 type FileStore interface {
-	Put(key string, data []byte) (string, error)
+	Put(ctx context.Context, key string, data []byte) (string, error)
 }
 
 type PDFClassifier interface {
-	Classify(path string) (TypeVerdict, error)
+	Classify(ctx context.Context, path string) (TypeVerdict, error)
 }
