@@ -652,7 +652,20 @@ func (forgeCapacityRunner) Run(_ context.Context, args ...string) ([]byte, error
 	case "release":
 		return []byte(`{}`), nil
 	case "disk-reserve":
-		return []byte(`{"id":"disk-1","owner_id":"model-forge:job-lora-1","job_id":"job-lora-1","status":"active"}`), nil
+		var request struct {
+			OwnerID string `json:"owner_id"`
+			JobID   string `json:"job_id"`
+		}
+		if body, err := os.ReadFile(value("--request-file")); err == nil {
+			_ = json.Unmarshal(body, &request)
+		}
+		if request.OwnerID == "" {
+			request.OwnerID = "model-forge:job-lora-1"
+		}
+		if request.JobID == "" {
+			request.JobID = "job-lora-1"
+		}
+		return json.Marshal(map[string]any{"id": "disk-1", "owner_id": request.OwnerID, "job_id": request.JobID, "status": "active"})
 	case "disk-heartbeat", "disk-sample":
 		return []byte(`{"status":"active"}`), nil
 	case "disk-complete":

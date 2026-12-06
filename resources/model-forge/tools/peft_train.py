@@ -63,6 +63,21 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--teacher", default="", help="Teacher artifact path (distillation provenance only)")
     parser.add_argument("--resume-from", default="", help="Checkpoint directory from an interrupted attempt")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--max-steps", type=int, default=-1, help="Stop after this many optimizer steps (-1 = use epochs)")
+    parser.add_argument("--gradient-checkpointing", action=argparse.BooleanOptionalAction, default=True,
+                        help="Trade compute for memory. Disable when the batch fits without it.")
+    parser.add_argument("--attn-implementation", choices=["auto", "sdpa", "flash_attention_2", "eager"], default="auto",
+                        help="Attention backend. sdpa is usually the fastest available default.")
+    parser.add_argument("--tf32", action=argparse.BooleanOptionalAction, default=True,
+                        help="Allow TF32 matmuls on Ampere or newer")
+    parser.add_argument("--dataloader-workers", type=int, default=0)
+    parser.add_argument("--dataloader-pin-memory", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--optim", choices=["adamw_torch", "paged_adamw_8bit", "adamw_8bit"], default="adamw_torch")
+    parser.add_argument("--lr-scheduler-type", default="linear")
+    parser.add_argument("--warmup-ratio", type=float, default=0.0)
+    parser.add_argument("--torch-compile", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--completion-only", action=argparse.BooleanOptionalAction, default=False,
+                        help="Mask prompt tokens from the loss; train on the assistant completion only")
     return parser.parse_args(argv)
 
 
@@ -133,10 +148,11 @@ def render_row(row: dict[str, Any], tokenizer: Any) -> str:
 class EncodedRow:
     input_ids: list[int]
     attention_mask: list[int]
+    labels: list[int] | None = None
 
 
 class TokenizedRows:
-    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_seq_len: int):
+    def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_seq_len: int, completion_only: bool = False):
         self.items: list[EncodedRow] = []
         self.token_count = 0
         for index, row in enumerate(rows):
@@ -146,7 +162,11 @@ class TokenizedRows:
             attention = list(encoded["attention_mask"])
             if not input_ids:
                 raise TrainingError(f"row {index} tokenized to zero tokens")
-            self.items.append(EncodedRow(input_ids=input_ids, attention_mask=attention))
+            labels = None
+            if completion_only:
+                start = completion_start(input_ids, tokenizer)
+                labels = [-100] * start + input_ids[start:]
+            self.items.append(EncodedRow(input_ids=input_ids, attention_mask=attention, labels=labels))
             self.token_count += len(input_ids)
 
     def __len__(self) -> int:
@@ -154,7 +174,44 @@ class TokenizedRows:
 
     def __getitem__(self, index: int) -> dict[str, list[int]]:
         item = self.items[index]
-        return {"input_ids": item.input_ids, "attention_mask": item.attention_mask}
+        result = {"input_ids": item.input_ids, "attention_mask": item.attention_mask}
+        if item.labels is not None:
+            result["labels"] = item.labels
+        return result
+
+
+def completion_start(input_ids: list[int], tokenizer: Any) -> int:
+    """Return the token index where the assistant completion starts.
+
+    Masking the prompt keeps the loss on the answer and makes a short response
+    learnable without long prompt tokens dominating the gradient.
+    """
+    for marker in ("<|im_start|>assistant\n", "<|im_start|>assistant"):
+        marker_ids = tokenizer.encode(marker, add_special_tokens=False)
+        if not marker_ids:
+            continue
+        size = len(marker_ids)
+        for index in range(len(input_ids) - size, -1, -1):
+            if input_ids[index : index + size] == marker_ids:
+                return index + size
+    return 0
+
+
+def make_completion_collator(torch: Any, pad_token_id: int):
+    def collate(features: list[dict[str, list[int]]]) -> dict[str, Any]:
+        width = max(len(feature["input_ids"]) for feature in features)
+        input_ids, attention, labels = [], [], []
+        for feature in features:
+            pad = width - len(feature["input_ids"])
+            input_ids.append(feature["input_ids"] + [pad_token_id] * pad)
+            attention.append(feature["attention_mask"] + [0] * pad)
+            labels.append(feature["labels"] + [-100] * pad)
+        return {
+            "input_ids": torch.tensor(input_ids, dtype=torch.long),
+            "attention_mask": torch.tensor(attention, dtype=torch.long),
+            "labels": torch.tensor(labels, dtype=torch.long),
+        }
+    return collate
 
 
 def detect_dtype(torch: Any) -> Any:
@@ -176,6 +233,8 @@ def load_model(args: argparse.Namespace, torch: Any, transformers: Any):
         "local_files_only": True,
         "trust_remote_code": False,
     }
+    if args.attn_implementation != "auto":
+        kwargs["attn_implementation"] = args.attn_implementation
     if args.quantization_bits in (4, 8):
         kwargs["quantization_config"] = transformers.BitsAndBytesConfig(
             load_in_4bit=args.quantization_bits == 4,
@@ -197,7 +256,10 @@ def load_model(args: argparse.Namespace, torch: Any, transformers: Any):
 
         model = prepare_model_for_kbit_training(model)
     if hasattr(model, "gradient_checkpointing_enable"):
-        model.gradient_checkpointing_enable()
+        if args.gradient_checkpointing:
+            model.gradient_checkpointing_enable()
+        elif hasattr(model, "gradient_checkpointing_disable"):
+            model.gradient_checkpointing_disable()
     return source, model, tokenizer
 
 
@@ -233,10 +295,15 @@ def main(argv: list[str]) -> int:
             "install them in the pinned engine environment before running"
         ) from exc
 
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = args.tf32
+        torch.backends.cudnn.allow_tf32 = args.tf32
+        if args.tf32:
+            torch.set_float32_matmul_precision("high")
     set_seed(args.seed)
     rows = read_rows(args.dataset.split(","))
     source, model, tokenizer = load_model(args, torch, transformers)
-    dataset = TokenizedRows(rows, tokenizer, args.max_seq_len)
+    dataset = TokenizedRows(rows, tokenizer, args.max_seq_len, completion_only=args.completion_only)
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
 
@@ -262,6 +329,7 @@ def main(argv: list[str]) -> int:
         gradient_accumulation_steps=args.gradient_accumulation,
         learning_rate=args.learning_rate,
         num_train_epochs=args.epochs,
+        max_steps=args.max_steps,
         logging_steps=10,
         save_strategy="epoch",
         save_total_limit=2,
@@ -270,11 +338,20 @@ def main(argv: list[str]) -> int:
         seed=args.seed,
         report_to=[],
         remove_unused_columns=False,
+        dataloader_num_workers=args.dataloader_workers,
+        dataloader_pin_memory=args.dataloader_pin_memory,
+        optim=args.optim,
+        lr_scheduler_type=args.lr_scheduler_type,
+        warmup_ratio=args.warmup_ratio,
+        torch_compile=args.torch_compile,
     )
-    collator = transformers.DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False)
+    if args.completion_only:
+        collator = make_completion_collator(torch, tokenizer.pad_token_id)
+    else:
+        collator = transformers.DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False)
     trainer = transformers.Trainer(model=model, args=training_args, train_dataset=dataset, data_collator=collator)
     started = time.time()
-    trainer.train(resume_from_checkpoint=resume_from or None)
+    train_result = trainer.train(resume_from_checkpoint=resume_from or None)
     model.save_pretrained(output)
     tokenizer.save_pretrained(output)
     elapsed = time.time() - started
@@ -319,6 +396,21 @@ def main(argv: list[str]) -> int:
         "throughput": {
             "rows_per_second": round(len(dataset) / elapsed, 3) if elapsed > 0 else None,
             "tokens_per_second": round(dataset.token_count / elapsed, 3) if elapsed > 0 else None,
+        },
+        "train_metrics": train_result.metrics if train_result is not None else {},
+        "performance": {
+            "max_steps": args.max_steps,
+            "gradient_checkpointing": args.gradient_checkpointing,
+            "attn_implementation": args.attn_implementation,
+            "tf32": args.tf32,
+            "optim": args.optim,
+            "lr_scheduler_type": args.lr_scheduler_type,
+            "warmup_ratio": args.warmup_ratio,
+            "dataloader_workers": args.dataloader_workers,
+            "torch_compile": args.torch_compile,
+            "completion_only": args.completion_only,
+            "per_device_batch_size": args.batch_size,
+            "gradient_accumulation": args.gradient_accumulation,
         },
         "environment": {
             "python": platform.python_version(),

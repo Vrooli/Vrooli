@@ -53,7 +53,16 @@ func (f *fakeRunner) Run(_ context.Context, args ...string) ([]byte, error) {
 	case "release":
 		return []byte(`{}`), nil
 	case "disk-reserve":
-		return []byte(`{"id":"disk-1","owner_id":"model-forge:job-1","job_id":"job-1","status":"active"}`), nil
+		requestPath := flagValue(args, "--request-file")
+		body, _ := os.ReadFile(requestPath)
+		var request struct {
+			OwnerID string `json:"owner_id"`
+			JobID   string `json:"job_id"`
+		}
+		_ = json.Unmarshal(body, &request)
+		return json.Marshal(map[string]any{
+			"id": "disk-1", "owner_id": request.OwnerID, "job_id": request.JobID, "status": "active",
+		})
 	case "disk-heartbeat", "disk-sample":
 		return []byte(`{"status":"active"}`), nil
 	case "disk-complete":
@@ -215,6 +224,43 @@ func TestPathBytes(t *testing.T) {
 	missing, err := pathBytes(filepath.Join(dir, "absent"))
 	if err != nil || missing != 0 {
 		t.Fatalf("missing pathBytes = %d, %v; want 0", missing, err)
+	}
+}
+
+func TestAcquireScopesDiskJobByAttempt(t *testing.T) {
+	root := t.TempDir()
+	artifactDir := filepath.Join(root, "artifacts")
+	if err := os.MkdirAll(artifactDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	plan := testPlan(artifactDir)
+	runner := &fakeRunner{}
+	lease, err := Acquire(context.Background(), plan, Options{
+		Root: root, Runner: runner, ProcessID: os.Getpid(), ProcessStart: "test-incarnation",
+		DiskJobID: "job-1-attempt-2",
+	})
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	if lease.Receipt().Disk == nil || lease.Receipt().Disk.JobID != "job-1-attempt-2" {
+		t.Fatalf("disk pin = %+v", lease.Receipt().Disk)
+	}
+	requestPath := filepath.Join(root, "leases", "job-1-attempt-2.disk-request.json")
+	body, err := os.ReadFile(requestPath)
+	if err != nil {
+		t.Fatalf("read attempt-scoped request: %v", err)
+	}
+	var request struct {
+		JobID string `json:"job_id"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.JobID != "job-1-attempt-2" {
+		t.Fatalf("request job_id = %q", request.JobID)
+	}
+	if err := lease.Settle(context.Background()); err != nil {
+		t.Fatalf("Settle: %v", err)
 	}
 }
 

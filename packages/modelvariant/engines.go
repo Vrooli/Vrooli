@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -241,6 +242,47 @@ func (PEFTSFTEngine) Build(ctx EngineContext) (Invocation, error) {
 	notes := []string{
 		"The trainer must write only to the admitted output path and must checkpoint under the job work directory.",
 		"Export the adapter or merged model with an exact toolchain pin before the job can be evaluated.",
+	}
+	if p.MaxSteps > 0 {
+		args = append(args, "--max-steps", strconv.Itoa(p.MaxSteps))
+	}
+	if perf := p.Performance; perf != nil {
+		if perf.GradientCheckpointing != nil {
+			if *perf.GradientCheckpointing {
+				args = append(args, "--gradient-checkpointing")
+			} else {
+				args = append(args, "--no-gradient-checkpointing")
+			}
+		}
+		if perf.AttnImplementation != "" {
+			args = append(args, "--attn-implementation", perf.AttnImplementation)
+		}
+		if perf.TF32 != nil {
+			if *perf.TF32 {
+				args = append(args, "--tf32")
+			} else {
+				args = append(args, "--no-tf32")
+			}
+		}
+		if perf.Optim != "" {
+			args = append(args, "--optim", perf.Optim)
+		}
+		if perf.LRSchedulerType != "" {
+			args = append(args, "--lr-scheduler-type", perf.LRSchedulerType)
+		}
+		if perf.WarmupRatio != nil {
+			args = append(args, "--warmup-ratio", strconv.FormatFloat(*perf.WarmupRatio, 'f', -1, 64))
+		}
+		if perf.DataloaderWorkers > 0 {
+			args = append(args, "--dataloader-workers", strconv.Itoa(perf.DataloaderWorkers))
+		}
+		if perf.TorchCompile {
+			args = append(args, "--torch-compile")
+		}
+		if perf.CompletionOnly {
+			args = append(args, "--completion-only")
+		}
+		notes = append(notes, "Run-scoped performance knobs are recorded in the training receipt.")
 	}
 	if strings.TrimSpace(ctx.ResumeFrom) != "" {
 		args = append(args, "--resume-from", ctx.ResumeFrom)

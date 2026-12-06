@@ -74,6 +74,10 @@ type Options struct {
 	Now               func() time.Time
 	ProcessID         int
 	ProcessStart      string
+	// DiskJobID scopes the disk reservation. A resumed attempt must use a new
+	// id because the capacity ledger keeps completed rows under the original
+	// owner/job key. Empty means the plan's job id.
+	DiskJobID string
 }
 
 // ClaimPin is the exact owner claim returned by the capacity CLI.
@@ -184,7 +188,10 @@ func Acquire(ctx context.Context, plan modelvariant.Plan, opts Options) (*Lease,
 	}
 	cpu := plan.Capacity.CPUMilli
 	if cpu <= 0 && plan.Capacity.RAMPeakBytes > 0 {
-		cpu = 4000
+		// GPU transforms need host memory and a small dataloader loop, not four
+		// dedicated cores. Two cores avoids a spurious admission refusal on a
+		// host whose CPU is shared with interactive work.
+		cpu = 2000
 	}
 	if err := claim("cpu", cpu); err != nil {
 		return nil, releaseAll(err)
@@ -334,11 +341,15 @@ func reserveDisk(ctx context.Context, opts Options, plan modelvariant.Plan, owne
 	if err := os.MkdirAll(leaseDir, 0o700); err != nil {
 		return nil, err
 	}
-	job := safeName(plan.JobID)
+	diskJobID := strings.TrimSpace(opts.DiskJobID)
+	if diskJobID == "" {
+		diskJobID = plan.JobID
+	}
+	job := safeName(diskJobID)
 	requestPath := filepath.Join(leaseDir, job+".disk-request.json")
 	leasePath := filepath.Join(leaseDir, job+".disk-lease.json")
 	request := diskRequest{
-		OwnerID: owner, JobID: plan.JobID, ProcessID: processID, ProcessStart: processStart,
+		OwnerID: owner, JobID: diskJobID, ProcessID: processID, ProcessStart: processStart,
 		Paths: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...),
 	}
 	if err := writeJSON(requestPath, request); err != nil {
@@ -357,7 +368,7 @@ func reserveDisk(ctx context.Context, opts Options, plan modelvariant.Plan, owne
 	if err := json.Unmarshal(body, &receipt); err != nil {
 		return nil, fmt.Errorf("decode disk reservation: %w", err)
 	}
-	if receipt.ID == "" || receipt.OwnerID != owner || receipt.JobID != plan.JobID || receipt.Status != "active" {
+	if receipt.ID == "" || receipt.OwnerID != owner || receipt.JobID != diskJobID || receipt.Status != "active" {
 		_, _ = opts.Runner.Run(ctx, "capacity", "disk-complete", "--lease-file", leasePath, "--cleanup-verified", "--json")
 		return nil, errors.New("capacity owner returned an unexpected disk reservation")
 	}

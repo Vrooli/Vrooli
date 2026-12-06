@@ -193,6 +193,8 @@ bash resources/model-forge/examples/remote-runtime-demo.sh
 bash resources/model-forge/examples/remote-outbox-demo.sh
 # Image LoRA on a real GPU (concept dataset, diffusion training, CLIP eval, handoff)
 bash resources/model-forge/examples/image-lora.sh
+# Commit-file-risk task on a 3B QLoRA base (governed acquisition, balanced suite)
+bash resources/model-forge/examples/commit-risk.sh
 
 # Preflight a recipe's platform, GPU, and pinned toolchain
 resource-model-forge engines qualify --recipe lora-sft
@@ -258,9 +260,10 @@ Each arrow is a durable artifact or receipt. The pieces:
 | Roll back | `variants rollback` / `serve-rollback` | restored variant and/or policy + receipt |
 | Observe | `studio report` | text, JSON, or HTML operator dashboard |
 
-The deeper references are [DATASETS.md](docs/DATASETS.md),
-[EVALUATION.md](docs/EVALUATION.md), [EXPERIMENTS.md](docs/EXPERIMENTS.md), [VARIANTS.md](docs/VARIANTS.md), and
-[ADAPTERS.md](docs/ADAPTERS.md).
+The deeper references are [ACQUISITION.md](docs/ACQUISITION.md),
+[DATASETS.md](docs/DATASETS.md), [EVALUATION.md](docs/EVALUATION.md),
+[EXPERIMENTS.md](docs/EXPERIMENTS.md), [TASKS.md](docs/TASKS.md),
+[VARIANTS.md](docs/VARIANTS.md), and [ADAPTERS.md](docs/ADAPTERS.md).
 
 ## Recipes
 

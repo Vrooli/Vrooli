@@ -519,9 +519,16 @@ func runJobsRun(deps Deps, args []string) error {
 		if deps.Admission != nil {
 			runner = deps.Admission
 		}
+		diskJobID := plan.JobID
+		if record.State == modelvariant.StateInterrupted {
+			// The capacity ledger keeps a completed disk row under the original
+			// owner/job key, so a resumed attempt needs a distinct reservation id.
+			diskJobID = fmt.Sprintf("%s-attempt-%d", plan.JobID, record.Attempt+1)
+		}
 		acquired, err := admission.Acquire(runCtx, plan, admission.Options{
 			Root: root, Runner: runner,
 			TTL: *leaseTTL, AllowReclaim: *allowReclaim, Now: deps.Now,
+			DiskJobID: diskJobID,
 		})
 		if err != nil {
 			return err

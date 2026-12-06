@@ -270,6 +270,12 @@ its own SHA-256 and byte length. Pinned media also participates in duplicate
 detection, so two rows with the same caption but different images are distinct
 samples while two rows pointing at the same image are duplicates.
 
+For row-level tasks derived from commits, group by the commit id rather than by
+repository area. The commit-file-risk builder emits a `commit` field and the
+spec uses `"group_fields": ["commit"]`; every file row from one commit then
+lands in exactly one split. Grouping only by area can put sibling files from the
+same commit in both train and held-out, which leaks the answer.
+
 Ratios must sum to 1. `train` and `heldout` must be positive. If a tiny dataset
 leaves a requested split empty, the builder deterministically moves one group
 from the largest split and records the rebalance in the report. If there are

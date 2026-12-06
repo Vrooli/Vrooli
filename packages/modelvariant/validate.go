@@ -176,6 +176,24 @@ func ValidateParameters(kind RecipeKind, p RecipeParameters) error {
 	default:
 		return fmt.Errorf("unknown recipe kind %q", kind)
 	}
+	if p.Performance != nil {
+		switch p.Performance.AttnImplementation {
+		case "", "auto", "sdpa", "flash_attention_2", "eager":
+		default:
+			return fmt.Errorf("unsupported attention implementation %q", p.Performance.AttnImplementation)
+		}
+		switch p.Performance.Optim {
+		case "", "adamw_torch", "paged_adamw_8bit", "adamw_8bit":
+		default:
+			return fmt.Errorf("unsupported optimizer %q", p.Performance.Optim)
+		}
+		if p.Performance.WarmupRatio != nil && (*p.Performance.WarmupRatio < 0 || *p.Performance.WarmupRatio > 1) {
+			return errors.New("warmup ratio must be in 0..1")
+		}
+		if p.Performance.DataloaderWorkers < 0 || p.Performance.DataloaderWorkers > 16 {
+			return errors.New("dataloader workers must be in 0..16")
+		}
+	}
 	if p.MaxSeqLen < 0 || p.MaxSeqLen > 1_048_576 {
 		return errors.New("max sequence length is out of bounds")
 	}

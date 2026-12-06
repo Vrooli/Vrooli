@@ -155,6 +155,21 @@ Ingestion does not scrub or train. It records exactly what it read in
 `dataset-spec.json` the builder consumes. `datasets ingest --build` runs both
 stages in one command.
 
+## Base acquisition
+
+The plan contract only pins files that already exist. `tools/acquire_base.py`
+is the operator-facing acquisition adapter that fills that gap without turning
+the control plane into a downloader. It resolves a floating ref to a commit,
+downloads the declared files, verifies every digest and byte, enforces a size
+budget, and writes an `acquisition-receipt.json` plus `rights.json` inside the
+snapshot. Those files are pinned by the plan like any other base file, so the
+provenance and rights evidence travel with the weights.
+
+Acquisition is still an owner decision: image-tools owns its image model
+inventory, Ollama owns its model store, and serving resources own their own
+imports. Model Forge acquires training bases and hands adapters back to the
+owner that serves them.
+
 ## Dataset construction
 
 `packages/modelvariant/datasetbuild` is a real data owner, not a folder copy. It:
@@ -397,6 +412,12 @@ plan/ledger/gate/card machinery does not.
 
 Adding a recipe is data plus validation, not a new subsystem. Adding an engine
 is a small argv builder plus a tool probe, not a new job ledger.
+
+A **task recipe** is a separate concept: an objective dataset and grader pair
+that a transformation job is held out against. `docs/TASKS.md` records the
+commit-file-risk task, its rubric, and why its held-out suite is balanced. The
+plan pins the task's suite revision and case-manifest digest; the gate consumes
+the result exactly as it does for any other recipe.
 
 ## Lineage and rights
 

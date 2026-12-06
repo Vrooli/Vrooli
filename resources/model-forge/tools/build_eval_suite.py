@@ -30,10 +30,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dataset", required=True, help="Pinned dataset manifest JSON")
     parser.add_argument("--split", default="heldout")
     parser.add_argument("--grader", required=True, help="Path to grade_commit_subject.py")
-    parser.add_argument("--style-cases", required=True, help="JSON array of style prompts")
+    parser.add_argument("--style-cases", default="", help="JSON array of style prompts")
+    parser.add_argument("--no-style", action="store_true", help="Emit only task cases (for a classifier suite)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--id", default="commit-subject-and-slop")
     parser.add_argument("--max-task-cases", type=int, default=60)
+    parser.add_argument("--balance-field", default="", help="Balance task cases by a field in the JSON response (for example risk)")
+    parser.add_argument("--balance-per", type=int, default=0, help="Maximum cases per balanced value (0 = derive from max-task-cases)")
     parser.add_argument("--style-only", action="store_true", help="Emit only style cases")
     parser.add_argument("--max-input-chars", type=int, default=6000)
     parser.add_argument("--max-tokens", type=int, default=64)
@@ -71,9 +74,26 @@ def main(argv: list[str]) -> int:
         raise SystemExit(f"split has only {len(rows)} rows; refusing a non-representative suite")
     selected = []
     if not args.style_only and args.max_task_cases > 0:
-        limit = min(args.max_task_cases, len(rows))
-        stride = max(1, len(rows) // limit)
-        selected = rows[::stride][:limit]
+        if args.balance_field:
+            groups: dict[str, list[dict]] = {}
+            for row in rows:
+                try:
+                    value = str(json.loads(row["response"]).get(args.balance_field, "unknown"))
+                except (json.JSONDecodeError, TypeError):
+                    value = "unknown"
+                groups.setdefault(value, []).append(row)
+            per_group = args.balance_per or max(1, args.max_task_cases // max(1, len(groups)))
+            balanced: list[dict] = []
+            for value in sorted(groups):
+                group = groups[value]
+                stride = max(1, len(group) // per_group)
+                balanced.extend(group[::stride][:per_group])
+            balanced.sort(key=lambda row: row["id"])
+            selected = balanced[: args.max_task_cases]
+        else:
+            limit = min(args.max_task_cases, len(rows))
+            stride = max(1, len(rows) // limit)
+            selected = rows[::stride][:limit]
 
     grader = str(Path(args.grader).resolve())
     python = sys.executable
@@ -91,24 +111,29 @@ def main(argv: list[str]) -> int:
             }
         )
 
-    style = json.loads(Path(args.style_cases).read_text(encoding="utf-8"))
-    if not isinstance(style, list) or not style:
-        raise SystemExit("--style-cases must be a non-empty JSON array")
-    for item in style:
-        cases.append(
-            {
-                "id": "style-" + safe_id(str(item["id"])),
-                "input": str(item["input"]),
-                "grader": {"kind": "slop"},
-                "tags": ["style", "slop"],
-            }
-        )
+    style: list[dict] = []
+    if not args.no_style:
+        if not args.style_cases:
+            raise SystemExit("--style-cases is required unless --no-style is set")
+        style = json.loads(Path(args.style_cases).read_text(encoding="utf-8"))
+        if not isinstance(style, list) or not style:
+            raise SystemExit("--style-cases must be a non-empty JSON array")
+        for item in style:
+            cases.append(
+                {
+                    "id": "style-" + safe_id(str(item["id"])),
+                    "input": str(item["input"]),
+                    "grader": {"kind": "slop"},
+                    "tags": ["style", "slop"],
+                }
+            )
 
     cases.sort(key=lambda case: case["id"])
     revision = hashlib.sha256(json.dumps(cases, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-    grader_revision = hashlib.sha256(
-        Path(grader).read_bytes() + Path(args.style_cases).read_bytes()
-    ).hexdigest()
+    grader_material = Path(grader).read_bytes()
+    if style:
+        grader_material += Path(args.style_cases).read_bytes()
+    grader_revision = hashlib.sha256(grader_material).hexdigest()
     suite = {
         "schema": "model-variant-eval-suite/v1",
         "id": args.id,
@@ -130,7 +155,7 @@ def main(argv: list[str]) -> int:
         },
         "notes": [
             "Task cases grade intent preservation with a deterministic command grader.",
-            "Style cases use the built-in slop phrase rubric; refusal_rate is a gate guardrail.",
+            "Style cases, when present, use the built-in slop phrase rubric; refusal_rate is a gate guardrail.",
         ],
     }
     out = Path(args.out)

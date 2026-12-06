@@ -27,6 +27,10 @@ The short version:
 - A task-accuracy slice trained a LoRA adapter on high-quality imperative commit
   subjects. Held-out task accuracy rose from **11.7% to 20.0%** (10 cases gained,
   5 lost) and overall suite pass rate from **29.8% to 34.5%**.
+- A 3B QLoRA commit-file-risk candidate replaced the author-verb classifier
+  with a balanced diff-derived task. It improved balanced accuracy from
+  **0.327 to 0.610** (+0.283) but was rejected by the 0.80 production floor;
+  per-risk accuracy was low 0.70, medium 0.54, high 0.59.
 - A real distributed transport scheduled and ran a quantize job over an
   authenticated HTTP coordinator and a separate worker agent. The agent
   registered, claimed, executed, and released the assignment, and the job
@@ -461,6 +465,58 @@ registered `model-forge-job-image-lora-fox-v2` with `ready:false` and
 command. The operator attestation and seed flip remain human-only and were not
 performed.
 
+## Commit-file-risk task (production candidate)
+
+The commit-type task above predicts the author's verb, which caps accuracy. The
+next attempt replaced it with a label derived from *what changed*: one changed
+file in its commit context, and the model returns `{"risk":"low|medium|high"}`.
+The rubric is in `docs/TASKS.md`; it uses paths, diff content, and line counts,
+not the commit subject.
+
+| Field | Value |
+|---|---|
+| Base | `Qwen/Qwen2.5-Coder-3B-Instruct@488639f1ff808d1d3d0ba301aef8c11461451ec5` |
+| Acquisition | 11 files, 6,183,463,766 bytes, verified against the receipt |
+| Dataset | `vrooli-commit-file-risk`, 3,148 rows; 2,538 train / 610 held-out |
+| Split | grouped by commit so sibling files cannot leak across splits |
+| Suite | `commit-file-risk`, 300 cases, **100 low / 100 medium / 100 high** |
+| Job | `job-task-commit-risk-2`, role `review.local.commit-file-risk` |
+| Training | QLoRA 4-bit, rank 32, alpha 32, 2 epochs, max seq 1536, batch 1, grad-accum 8 |
+| Peak VRAM | 7.54 GiB allocated / 8.46 GiB reserved |
+| Throughput | 1.476 rows/s, 1,681 tokens/s |
+| Base pass rate | **0.3267** |
+| Adapter pass rate | **0.6100** |
+| Delta | **+0.2833** |
+
+Per-risk accuracy from `summarize_triage_eval.py`:
+
+| Risk | Correct | Accuracy | Predicted |
+|---|---|---|---|
+| low | 70 / 100 | 0.70 | low 70, medium 20, high 10 |
+| medium | 54 / 100 | 0.54 | medium 54, low 16, high 28, invalid 2 |
+| high | 59 / 100 | 0.59 | high 59, medium 28, low 12, invalid 1 |
+
+The plan set `evaluation.min_primary: 0.80`. The gate rejected the candidate:
+
+```text
+state    rejected
+reason   primary metric "pass_rate" is 0.61, below the required production floor 0.8
+delta    pass_rate +0.2833, refusal 0, slop 0
+```
+
+This is a meaningful improvement over the base and the earlier classifier, but
+**0.61 balanced accuracy is not production triage**. The failure is informative:
+the prompt used a plain prefix of the diff, so a high-risk line outside the
+first 1,800 characters was invisible while the label still said `high`. The
+builder now selects a **risk-aware excerpt**: every line matching a high-risk
+phrase gets included with one line of context before the remaining budget is
+filled. That makes the label evidence visible and is the next measured attempt.
+
+The job is rejected and **no production role was promoted**. The base is
+acquired and verified, the dataset and suite are durable, and the per-class
+report is recorded. This replaces the old "no production task role" statement
+with a concrete, reproducible bake-off that is still below its floor.
+
 ## Distributed worker transport
 
 The previous worker layer was shared-root only: coordination was a directory
@@ -665,6 +721,10 @@ are complete; the remaining readiness step is an operator attestation.
   cases improving, at 2.58 GiB VRAM.
 - A rejected job can be re-evaluated by an explicit, audited operator action
   after a grader defect, without retraining or rewriting the ledger history.
+- The unlearnable commit-type benchmark was replaced with a balanced,
+  diff-derived commit-file-risk task. A 3B QLoRA candidate improved balanced
+  accuracy from 0.327 to 0.610 (+0.283) but was correctly rejected by the 0.80
+  floor. The per-class report exposes the remaining gap rather than hiding it.
 - A real Ollama owner imported the qualified GGUF, served it through a planned
   role, and completed a before-digest apply and rollback. The tag was then
   evicted, so no production policy change or unreferenced disk growth remains.
@@ -742,6 +802,10 @@ are complete; the remaining readiness step is an operator attestation.
 - It does not prove a production commit-type classifier. The adapter improved to
   40.5% task accuracy and was rejected by the 0.70 production floor. The label
   is derived from an author's verb choice, which caps achievable accuracy.
+- It does not prove a production commit-file-risk model. The 3B candidate is
+  0.610 balanced accuracy, below the 0.80 floor. The prompt excerpt hid
+  high-risk lines beyond the initial budget; the builder now prioritizes
+  high-risk lines, and a re-run is the next measured attempt.
 - It does not prove Q4_K_M is behaviorally identical. One additional refusal
   case was observed on the 24-case style suite, and the acceptance is an
   explicit one-case budget, not a claim of zero movement.

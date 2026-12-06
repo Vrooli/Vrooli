@@ -242,6 +242,23 @@ type RecipeParameters struct {
 	// (for example sd15 or sdxl). It is empty for text recipes.
 	Architecture string `json:"architecture,omitempty"`
 	Seed         int64  `json:"seed,omitempty"`
+	// Performance is optional run-scoped tuning. It does not change lineage;
+	// the trainer records the effective values in its receipt.
+	Performance *TrainingPerformance `json:"performance,omitempty"`
+}
+
+// TrainingPerformance controls run-scoped performance and loss-shaping knobs.
+// Pointer fields distinguish "unset" from an explicit false.
+type TrainingPerformance struct {
+	GradientCheckpointing *bool    `json:"gradient_checkpointing,omitempty"`
+	AttnImplementation    string   `json:"attn_implementation,omitempty"`
+	TF32                  *bool    `json:"tf32,omitempty"`
+	Optim                 string   `json:"optim,omitempty"`
+	LRSchedulerType       string   `json:"lr_scheduler_type,omitempty"`
+	WarmupRatio           *float64 `json:"warmup_ratio,omitempty"`
+	DataloaderWorkers     int      `json:"dataloader_workers,omitempty"`
+	TorchCompile          bool     `json:"torch_compile,omitempty"`
+	CompletionOnly        bool     `json:"completion_only,omitempty"`
 }
 
 // Merge overlays non-zero override fields onto a base parameter set.
@@ -305,6 +322,9 @@ func (p RecipeParameters) Merge(override *RecipeParameters) RecipeParameters {
 	}
 	if override.Seed != 0 {
 		p.Seed = override.Seed
+	}
+	if override.Performance != nil {
+		p.Performance = override.Performance
 	}
 	return p
 }

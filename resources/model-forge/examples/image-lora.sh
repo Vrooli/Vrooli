@@ -34,9 +34,12 @@ output_dir="$data_root/artifacts/$job_id"
 image_tools_bin="${IMAGE_TOOLS_BIN:-}"
 
 if [ ! -d "$base_dir" ]; then
-  echo "diffusion base not found: $base_dir" >&2
-  echo "set BASE_DIR to a pinned diffusers snapshot (for example DreamShaper 8)" >&2
-  exit 1
+  echo "==> acquiring the diffusion base (BASE_DIR=$base_dir)"
+  "$venv/bin/python" "$repo_root/resources/model-forge/tools/acquire_base.py" \
+    --repo "${BASE_REPO:-Lykon/dreamshaper-8}" --revision main --out "$base_dir" \
+    --license CreativeML-OpenRAIL-M --classification conditional \
+    --evidence-url "https://huggingface.co/${BASE_REPO:-Lykon/dreamshaper-8}" \
+    --max-bytes 9000000000 --allow-network --json
 fi
 if [ ! -x "$venv/bin/python" ]; then
   echo "model-forge venv not found: $venv (run tools/provision_toolchain.sh)" >&2

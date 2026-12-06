@@ -62,6 +62,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--work-dir", required=True)
     parser.add_argument("--output-kind", required=True)
     parser.add_argument("--output-format", default="safetensors")
+    parser.add_argument("--cpu-milli", type=int, default=2000, help="Declared CPU reservation in millicores")
     parser.add_argument("--vram-gb", type=float, default=12.0)
     parser.add_argument("--ram-gb", type=float, default=16.0)
     parser.add_argument("--disk-gb", type=float, default=12.0)
@@ -166,6 +167,7 @@ def main(argv: list[str]) -> int:
         },
         "capacity": {
             "ram_peak_bytes": int(args.ram_gb * 1024**3),
+            "cpu_milli": args.cpu_milli,
             "vram_peak_bytes": 0 if args.no_gpu else int(args.vram_gb * 1024**3),
             "gpu_required": not args.no_gpu,
             "disk_paths": [

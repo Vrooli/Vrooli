@@ -214,7 +214,9 @@ func EstimateCapacity(plan Plan) (CapacityEstimate, error) {
 	if estimate.GPURequired {
 		add("vram", "GPU runtime overhead", int64(1)<<30, "CUDA context and kernel workspace")
 	}
-	estimate.CPUMilli = 4000
+	// A GPU transform is not CPU-bound. Two cores cover tokenization, the
+	// dataloader, and checkpoint I/O without over-reserving a busy host.
+	estimate.CPUMilli = 2000
 	return estimate, nil
 }
 
