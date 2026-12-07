@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
@@ -146,7 +147,7 @@ func scanScenarioNames(baseDir string) ([]string, error) {
 
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		if !entry.IsDir() || !repocontract.IsScenarioSlug(entry.Name()) {
 			continue
 		}
 		servicePath := filepath.Join(baseDir, entry.Name(), filepath.FromSlash(defaultScenarioServiceRelPath))
@@ -182,6 +183,9 @@ func scanSandboxScenarioNames(root string, env SandboxEnv) ([]string, error) {
 	case strings.HasPrefix(scope, prefix+"/"):
 		name := strings.TrimPrefix(scope, prefix+"/")
 		name = strings.SplitN(name, "/", healthParameterA)[0]
+		if !repocontract.IsScenarioSlug(name) {
+			return nil, nil
+		}
 		resolved := ResolveMergedPath(root, name, env.Scope, env.Merged)
 		if _, err := os.Stat(filepath.Join(resolved, filepath.FromSlash(defaultScenarioServiceRelPath))); err == nil {
 			return []string{name}, nil

@@ -68,3 +68,19 @@ func TestServiceAdoptionRetainsManagerAndFallbackFailures(t *testing.T) {
 		t.Fatalf("lost adoption failure: %v", err)
 	}
 }
+
+func TestServiceAdoptionRetriesOccupiedScopeWithUniqueUnit(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	busctl := "#!/bin/sh\ncase \"$8\" in fixture-service.scope) echo 'Call failed: Unit fixture-service.scope was already loaded or has a fragment file.' >&2; exit 1;; esac\n"
+	if err := os.WriteFile(filepath.Join(dir, "busctl"), []byte(busctl), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte("#!/bin/sh\nprintf '/fixture/%s\\n' \"$NF\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := AdoptIntoScope(AdoptSpec{PID: 4321, Scope: "fixture-service", Slice: ServicesSlice, Containment: Containment{ManagedOOMAvoid: true}})
+	if err != nil {
+		t.Fatalf("occupied unit should retry with a process-specific scope: %v", err)
+	}
+}

@@ -9,9 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	repocontract "github.com/vrooli/repo-contract-go"
-
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
 
@@ -22,7 +21,6 @@ import (
 // no log (O18). The last runs of each instance are therefore copied into the
 // contract-protected state root, bounded by count and by size per run.
 const (
-	lifecycleRunLogDir = "lifecycle-runs"
 	// lifecycleRunLogKeep is how many runs are kept per instance.
 	lifecycleRunLogKeep = 10
 	// lifecycleRunLogHeadBytes and lifecycleRunLogTailBytes bound one run:
@@ -30,16 +28,6 @@ const (
 	lifecycleRunLogHeadBytes = 2 << 20
 	lifecycleRunLogTailBytes = 1 << 20
 )
-
-// LifecycleRunLogsDir resolves the retained run logs of one instance:
-// <home>/.vrooli/state/lifecycle-runs/<instance>.
-func LifecycleRunLogsDir(home, instance string) (string, error) {
-	root, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(root, lifecycleRunLogDir, instance), nil
-}
 
 // retainedRunLog keeps the head and the tail of one run's output.
 type retainedRunLog struct {
@@ -57,7 +45,7 @@ func openRetainedRunLog(home string, ctx lifecycleLogContext, runID string) *ret
 	if strings.TrimSpace(home) == "" {
 		return nil
 	}
-	dir, err := LifecycleRunLogsDir(home, ctx.Scenario)
+	dir, err := process.LifecycleRunLogsDir(home, ctx.Scenario)
 	if err != nil {
 		return nil
 	}

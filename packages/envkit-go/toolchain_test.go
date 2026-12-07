@@ -3,6 +3,7 @@ package envkit
 import (
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -39,7 +40,7 @@ func TestToolchainNeverReplacesAnInheritedValue(t *testing.T) {
 	parent := Env{"GOMAXPROCS=1", "npm_config_child_concurrency=9", "npm_config_workspace_concurrency=7", "CLAUDE_CODE_SESSION_ID=s"}
 	got := ToolchainWithPlatform(parent, ToolchainOptions{Width: 4}, Platform{})
 	for _, entry := range parent {
-		if !containsEntry(got, entry) {
+		if !slices.Contains(got, entry) {
 			t.Fatalf("inherited %q lost: %#v", entry, got)
 		}
 	}
@@ -50,7 +51,7 @@ func TestToolchainNeverReplacesAnInheritedValue(t *testing.T) {
 
 func TestToolchainIsCaseFoldedOnWindows(t *testing.T) {
 	got := ToolchainWithPlatform(Env{"GoFlags=-mod=vendor", "GoMaxProcs=2"}, ToolchainOptions{Width: 4}, Platform{CaseInsensitive: true})
-	if !containsEntry(got, "GoFlags=-mod=vendor -p=4") || !containsEntry(got, "GoMaxProcs=2") || contains(got, "GOMAXPROCS") {
+	if !containsValue(got, "GoFlags", "-mod=vendor -p=4") || !containsValue(got, "GoMaxProcs", "2") || contains(got, "GOMAXPROCS") {
 		t.Fatalf("windows floor = %#v", got)
 	}
 }
@@ -93,13 +94,4 @@ func TestDefaultBuildWidthIsBoundedByFourAndAtLeastOne(t *testing.T) {
 	if got < 1 || got > 4 || got != min(4, max(1, runtime.NumCPU()/4)) {
 		t.Fatalf("DefaultBuildWidth() = %d on %d CPUs", got, runtime.NumCPU())
 	}
-}
-
-func containsEntry(env Env, entry string) bool {
-	for _, candidate := range env {
-		if candidate == entry {
-			return true
-		}
-	}
-	return false
 }

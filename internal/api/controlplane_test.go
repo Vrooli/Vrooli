@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/orchestrator"
 	"github.com/vrooli/vrooli/internal/process"
+	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -49,6 +50,46 @@ func TestScenarioStatusPreservesManagedBuildIdentityAcrossTypedProjection(t *tes
 	}
 	if got.GetRuntime().GetBuildIdentity() != identity {
 		t.Fatalf("runtime build_identity = %q, want %q", got.GetRuntime().GetBuildIdentity(), identity)
+	}
+}
+
+func TestScenarioLifecycleResponsePreservesStartOperation(t *testing.T) {
+	started := time.Date(2026, time.December, 7, 16, 0, 0, 0, time.UTC)
+	finished := started.Add(3 * time.Second)
+	response := lifecycleResponse([]scenarioapp.LifecycleItemOutput{{
+		Name: "demo", Status: "started", Verdict: "healthy",
+		Operation: &lifecycle.StartOperationView{
+			OperationID: "startop-demo", FenceOperationID: "fence-demo", Scenario: "demo",
+			Variant: "live", Operation: "start", Status: "succeeded", Verdict: "healthy",
+			CurrentStep: "", DependencyCurrent: "postgres", DependencyIndex: 1, DependencyTotal: 1,
+			StartedAt: started, FinishedAt: &finished, ElapsedSeconds: 3,
+			Steps: []scenarioruntime.StartOperationStep{{
+				Name: "dependencies", Status: "done", StartedAt: started, EndedAt: &finished,
+				Evidence: map[string]string{"resource": "postgres", "status": "healthy"},
+			}},
+			ETAKnown: true, ETASeconds: 5, RecommendedNextCheckSeconds: 0, InitiatorPID: 42,
+		},
+	}})
+	if len(response.GetScenarios()) != 1 {
+		t.Fatalf("scenario results = %d, want 1", len(response.GetScenarios()))
+	}
+	operation := response.GetScenarios()[0].GetOperation()
+	if operation == nil {
+		t.Fatal("lifecycle operation missing from Connect response")
+	}
+	if operation.GetOperationId() != "startop-demo" || operation.GetFenceOperationId() != "fence-demo" ||
+		operation.GetScenario() != "demo" || operation.GetVariant() != "live" || operation.GetStatus() != "succeeded" {
+		t.Fatalf("operation identity = %+v", operation)
+	}
+	if operation.GetDependencyCurrent() != "postgres" || operation.GetDependencyIndex() != 1 || operation.GetDependencyTotal() != 1 {
+		t.Fatalf("dependency progress = %+v", operation)
+	}
+	if operation.GetStartedAt() != started.Format(time.RFC3339Nano) || operation.GetFinishedAt() != finished.Format(time.RFC3339Nano) ||
+		operation.GetElapsedSeconds() != 3 || !operation.GetEtaKnown() || operation.GetEtaSeconds() != 5 || operation.GetInitiatorPid() != 42 {
+		t.Fatalf("operation timing = %+v", operation)
+	}
+	if len(operation.GetSteps()) != 1 || operation.GetSteps()[0].GetEvidence()["resource"] != "postgres" {
+		t.Fatalf("operation steps = %+v", operation.GetSteps())
 	}
 }
 
@@ -113,6 +154,116 @@ func TestScenarioControlPlaneServiceIsMounted(t *testing.T) {
 				t.Fatalf("error code = %s, want invalid_argument; error = %v", connect.CodeOf(err), err)
 			}
 		})
+	}
+}
+
+func TestScenarioControlPlaneLogsEndpointPreservesSnapshotLimitContract(t *testing.T) {
+	home := t.TempDir()
+	path, err := process.ScenarioLifecycleLogPath(home, "test-scenario")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Repeat("x", maxLogSnapshotBytes+2)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	app := New(ResolveRepoRoot(), home)
+	server := httptest.NewServer(app.Router())
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	_, err = client.GetScenarioLogs(context.Background(), connect.NewRequest(&cliv1.GetScenarioLogsRequest{
+		Name: "test-scenario", TailLines: 1,
+	}))
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("error code = %s, want resource_exhausted; error = %v", connect.CodeOf(err), err)
+	}
+	if !strings.Contains(err.Error(), "request fewer lines or use scenario logs locally") {
+		t.Fatalf("error = %v, missing public recovery guidance", err)
+	}
+}
+
+func TestScenarioControlPlaneLogsEndpointUsesSharedTailReader(t *testing.T) {
+	home := t.TempDir()
+	path, err := process.ScenarioLifecycleLogPath(home, "test-scenario")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("first\r\nlast\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	app := New(ResolveRepoRoot(), home)
+	server := httptest.NewServer(app.Router())
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	response, err := client.GetScenarioLogs(context.Background(), connect.NewRequest(&cliv1.GetScenarioLogsRequest{
+		Name: "test-scenario", TailLines: 1,
+	}))
+	if err != nil {
+		t.Fatalf("GetScenarioLogs: %v", err)
+	}
+	if !response.Msg.GetSuccess() || response.Msg.GetScenario() != "test-scenario" || response.Msg.GetTailLines() != 1 {
+		t.Fatalf("log response metadata = %+v", response.Msg)
+	}
+	if response.Msg.GetLogs() != "last" {
+		t.Fatalf("logs = %q, want normalized last line", response.Msg.GetLogs())
+	}
+}
+
+func TestScenarioControlPlaneLogsFallsBackToLatestRetainedRun(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	testscenario.WriteScenarioService(t, root, "alpha", testscenario.ScenarioServiceManifest("alpha"))
+	dir, err := process.LifecycleRunLogsDir(home, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"20260101-010000.000000001-111.start.setup.log":     "older run\n",
+		"20260102-010000.000000001-111.restart.setup.log":   "latest setup\n",
+		"20260102-010000.000000001-111.restart.develop.log": "latest develop\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := New(root, home)
+	server := httptest.NewServer(app.Router())
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	response, err := client.GetScenarioLogs(context.Background(), connect.NewRequest(&cliv1.GetScenarioLogsRequest{Name: "alpha", TailLines: 10}))
+	if err != nil {
+		t.Fatalf("GetScenarioLogs retained fallback: %v", err)
+	}
+	logs := response.Msg.GetLogs()
+	for _, want := range []string{"latest setup", "latest develop"} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("retained logs %q missing %q", logs, want)
+		}
+	}
+	if strings.Contains(logs, "older run") {
+		t.Fatalf("retained logs included an older run: %q", logs)
+	}
+}
+
+func TestScenarioControlPlaneLogsWithoutAnySourceReturnsNotFound(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	testscenario.WriteScenarioService(t, root, "alpha", testscenario.ScenarioServiceManifest("alpha"))
+	app := New(root, home)
+	server := httptest.NewServer(app.Router())
+	defer server.Close()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(server.Client(), server.URL)
+	_, err := client.GetScenarioLogs(context.Background(), connect.NewRequest(&cliv1.GetScenarioLogsRequest{Name: "alpha", TailLines: 10}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("error code = %s, want not_found; error = %v", connect.CodeOf(err), err)
 	}
 }
 
@@ -230,14 +381,15 @@ func TestLogSnapshotBounds(t *testing.T) {
 	for _, tc := range []struct {
 		name, content, lines, want string
 		failure                    error
+		wantMessage                string
 	}{
 		{name: "empty", lines: "1"},
 		{name: "crlf", content: "one\r\ntwo\r\n", lines: "1", want: "two"},
 		{name: "unterminated", content: "one\ntwo", lines: "1", want: "two"},
 		{name: "blank line", content: "one\n\n", lines: "1", want: ""},
-		{name: "oversized line", content: strings.Repeat("x", maxLogSnapshotBytes+2), lines: "1", failure: errLogSnapshotTooLarge},
+		{name: "oversized line", content: strings.Repeat("x", maxLogSnapshotBytes+2), lines: "1", failure: errLogSnapshotTooLarge, wantMessage: "requested log tail exceeds snapshot limits; request fewer lines or use scenario logs locally"},
 		{name: "small suffix", content: strings.Repeat("x", maxLogSnapshotBytes+2) + "\nlast\n", lines: "1", want: "last"},
-		{name: "incomplete requested prefix", content: strings.Repeat("x", maxLogSnapshotBytes+2) + "\nlast\n", lines: "2", failure: errLogSnapshotTooLarge},
+		{name: "incomplete requested prefix", content: strings.Repeat("x", maxLogSnapshotBytes+2) + "\nlast\n", lines: "2", failure: errLogSnapshotTooLarge, wantMessage: "requested log tail exceeds snapshot limits; request fewer lines or use scenario logs locally"},
 		{name: "negative", lines: "-1", failure: errLogSnapshotLines},
 		{name: "too many", lines: "10001", failure: errLogSnapshotLines},
 		{name: "invalid", lines: "many", failure: errLogSnapshotLines},
@@ -249,6 +401,9 @@ func TestLogSnapshotBounds(t *testing.T) {
 			got, err := app.readTail(path, tc.lines)
 			if !errors.Is(err, tc.failure) {
 				t.Fatalf("error=%v, want %v", err, tc.failure)
+			}
+			if tc.wantMessage != "" && (err == nil || err.Error() != tc.wantMessage) {
+				t.Fatalf("error message=%v, want %q", err, tc.wantMessage)
 			}
 			if got != tc.want {
 				t.Fatalf("output bytes=%d, want %q", len(got), tc.want)

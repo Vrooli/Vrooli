@@ -231,8 +231,8 @@ var PackageInstallableFn = func(host hostreqkit.Host, pkg string) bool {
 }
 
 func rasdaemonActive() bool {
-	_, active, _ := UnitStateFn(rasdaemonServiceName)
-	return active
+	out, _ := hostreqkit.CombinedOutputFn("systemctl", "is-active", rasdaemonServiceName)
+	return strings.TrimSpace(string(out)) == "active"
 }
 
 // EDACModuleLoadedFn reports whether any EDAC driver matching the host CPU

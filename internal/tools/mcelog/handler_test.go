@@ -47,6 +47,12 @@ func mcelogStubAll(t *testing.T) (cmds *[]capturedCommand, units map[string]*uni
 	}
 	hostreqkit.CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		captured = append(captured, capturedCommand{Name: name, Args: append([]string(nil), args...)})
+		if name == "systemctl" && len(args) == 2 && args[0] == "is-active" {
+			if s, ok := unitMap[args[1]]; ok && s.Active {
+				return []byte("active\n"), nil
+			}
+			return []byte("inactive\n"), nil
+		}
 		return nil, nil
 	}
 	hostreqkit.LookPathFn = func(name string) (string, error) {
@@ -202,7 +208,7 @@ func TestApplyShortCircuitsOnSupportClasses(t *testing.T) {
 }
 
 func TestInspectSupersedesWhenNoAptCandidateAndRasdaemonActive(t *testing.T) {
-	_, units, restore := stubAll(t)
+	cmds, units, restore := stubAll(t)
 	defer restore()
 	// mcelog binary not installed (default LookPathFn) and no apt candidate.
 	origPkg := PackageInstallableFn
@@ -218,6 +224,22 @@ func TestInspectSupersedesWhenNoAptCandidateAndRasdaemonActive(t *testing.T) {
 	if !strings.Contains(joined, "superseded by rasdaemon") {
 		t.Errorf("notes missing supersede explanation: %v", st.Notes)
 	}
+	if got := countSystemctlCalls(*cmds, "is-active", rasdaemonServiceName); got != 1 {
+		t.Errorf("rasdaemon active probes = %d, want 1", got)
+	}
+	if got := countSystemctlCalls(*cmds, "is-enabled", rasdaemonServiceName); got != 0 {
+		t.Errorf("rasdaemon enabled probes = %d, want 0", got)
+	}
+}
+
+func countSystemctlCalls(cmds []capturedCommand, operation, unit string) int {
+	count := 0
+	for _, cmd := range cmds {
+		if cmd.Name == "systemctl" && len(cmd.Args) == 2 && cmd.Args[0] == operation && cmd.Args[1] == unit {
+			count++
+		}
+	}
+	return count
 }
 
 func TestInspectStillPendingWhenRasdaemonInactive(t *testing.T) {

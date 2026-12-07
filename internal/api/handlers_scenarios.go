@@ -8,6 +8,7 @@ import (
 
 	"github.com/gorilla/mux"
 
+	scenarioapp "github.com/vrooli/vrooli/internal/app/scenario"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/maintenance"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -83,41 +84,48 @@ func (a *App) ListScenariosNative(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) GetScenarioStatusNative(w http.ResponseWriter, r *http.Request) {
 	name := mux.Vars(r)["name"]
-	item, runtime, details, err := a.loadScenarioRuntime(name)
+	result, err := (scenarioapp.Service{Scenarios: a.Scenarios}).Status(scenarioapp.StatusRequest{Name: name})
 	if err != nil {
 		a.logError("Scenario status request failed", err, logx.AttrScenario, name, logx.AttrOperation, "scenario_status")
 		respondError(w, err)
 		return
 	}
-	processes := make([]apiProcessData, 0, len(details.ProcessInfo))
-	for _, record := range details.ProcessInfo {
+	if result.Single == nil {
+		err := newAPIError(http.StatusInternalServerError, "scenario_status_projection_empty", "scenario status projection returned no scenario", nil)
+		a.logError("Scenario status projection returned no scenario", err, logx.AttrScenario, name, logx.AttrOperation, "scenario_status")
+		respondError(w, err)
+		return
+	}
+	output := result.Single
+	processes := make([]apiProcessData, 0, len(output.Runtime.ProcessInfo))
+	for _, record := range output.Runtime.ProcessInfo {
 		startedAt := record.StartedAt
 		processes = append(processes, apiProcessData{
-			ProcessID:  record.ProcessID,
-			StepName:   record.Step,
-			PID:        record.PID,
-			PGID:       record.PGID,
-			Status:     record.Status,
-			Phase:      record.Phase,
-			Command:    record.Command,
-			WorkingDir: record.WorkingDir,
-			LogFile:    record.LogFile,
-			Port:       record.Port,
-			StartedAt:  &startedAt,
+			ProcessID: record.ProcessID, StepName: record.Step, PID: record.PID, PGID: record.PGID,
+			Status: record.Status, Phase: record.Phase, Command: record.Command,
+			WorkingDir: record.WorkingDir, LogFile: record.LogFile, Port: record.Port, StartedAt: &startedAt,
 		})
 	}
+	// Keep the native REST wire shape stable while sourcing every scenario fact
+	// from the application-owned status projection. `processes` remains the
+	// historical process-record array; the canonical process count is exposed as
+	// `process_count` as before.
 	respondSuccess(w, http.StatusOK, map[string]interface{}{
-		"name":            item.Slug,
-		"status":          details.Status,
-		"phase":           "develop",
-		"processes":       processes,
-		"started_at":      details.StartedAt,
-		"runtime":         details.Runtime,
-		"allocated_ports": details.Ports,
-		"health_status":   details.Health,
-		"process_count":   runtime.ProcessCount,
+		"name": output.Scenario.Name, "display_name": output.Scenario.DisplayName,
+		"description": output.Scenario.Description, "tags": output.Scenario.Tags,
+		"status": output.Scenario.Status, "phase": "develop", "processes": processes,
+		"started_at": output.Scenario.StartedAt, "runtime": output.Scenario.Runtime,
+		"allocated_ports": output.Runtime.Ports, "health_status": output.Scenario.Health,
+		"health_error": output.Scenario.HealthError, "process_count": output.Scenario.Processes,
+		"port_bindings": output.Scenario.PortBindings, "build_identity": output.Scenario.BuildIdentity,
+		"runtime_release_id":           output.Scenario.RuntimeReleaseID,
+		"runtime_release_operation_id": output.Scenario.RuntimeReleaseOperationID,
+		"start_operation_id":           output.Scenario.StartOperationID,
+		"start_operation":              output.Scenario.StartOperation,
+		"start_failure_reason":         output.Scenario.StartFailureReason,
+		"start_failed_at":              output.Scenario.StartFailedAt,
 	})
-	a.logInfo("Scenario status request completed", logx.AttrScenario, name, logx.AttrStatus, details.Status, logx.AttrProcesses, runtime.ProcessCount)
+	a.logInfo("Scenario status request completed", logx.AttrScenario, name, logx.AttrStatus, output.Scenario.Status, logx.AttrProcesses, output.Scenario.Processes)
 }
 
 func (a *App) StartAllScenariosEndpoint(w http.ResponseWriter, r *http.Request) {

@@ -267,8 +267,7 @@ func TestRunAsInvokingUserNoOpWhenSudoUserIsRoot(t *testing.T) {
 }
 
 func TestResolveCommandForInvokingUserPrefersPATH(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == hostreqkitTestProtocGenGo {
@@ -287,8 +286,7 @@ func TestResolveCommandForInvokingUserProbesUserDirsWhenPATHMisses(t *testing.T)
 	// Reproduces the failure mode: under sudo, root's PATH excludes
 	// ~/.local/bin and ~/go/bin, so the bare LookPath misses even though
 	// the binary is right there in the operator's home.
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	tmp := t.TempDir()
 	if err := os.MkdirAll(tmp+"/go/bin", 0o755); err != nil {
@@ -320,8 +318,7 @@ func TestResolveCommandForInvokingUserProbesUserDirsWhenPATHMisses(t *testing.T)
 }
 
 func TestResolveCommandForInvokingUserMissesWhenAbsentEverywhere(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	tmp := t.TempDir()
 	LookPathFn = func(name string) (string, error) { return "", os.ErrNotExist }

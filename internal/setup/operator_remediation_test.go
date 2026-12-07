@@ -33,6 +33,7 @@ var operatorRemediationFiles = []string{
 	"../safeguards/tpm-credential-access/handler.go",
 	"../hostreqkit/install.go",
 	"../cli/projectcli/lifecycle.go",
+	"../../packages/harness-lifecycle/eligibility.go",
 	"requirements_report.go",
 }
 
@@ -120,6 +121,12 @@ func operatorInstructionFindingsIn(t *testing.T, path string, src any) []string 
 	}
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch typed := node.(type) {
+		case *ast.ValueSpec:
+			for index, name := range typed.Names {
+				if name.Name == "NeedsSetupCommand" && index < len(typed.Values) {
+					record(name.Name, typed.Values[index])
+				}
+			}
 		case *ast.KeyValueExpr:
 			key, ok := typed.Key.(*ast.Ident)
 			if !ok || !operatorFacingFields[key.Name] {

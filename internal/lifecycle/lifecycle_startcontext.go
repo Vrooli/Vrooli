@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/logx"
@@ -55,6 +56,9 @@ func (r *Runner) latestStartOperationSnapshot(ctx context.Context, name, variant
 // per-scenario advisory lock for `name` (acquireScenarioLock). Used by Start
 // and Restart to avoid double-acquiring the lock from the same goroutine.
 func (r *Runner) startLocked(name string, opts StartOptions, session *startSession) (result Result, returnErr error) {
+	if strings.TrimSpace(opts.lifecycleLogRunID) == "" {
+		opts.lifecycleLogRunID = lifecycleRunID(time.Now().UTC())
+	}
 	if err := validateInstanceStorageRoot(opts.InstanceStorageRoot); err != nil {
 		return Result{}, err
 	}
@@ -129,7 +133,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 			// initiators; attachers must receive the actual failure and recovery result.
 			if returnErr != nil && !recorder.op.IsTerminal() {
 				r.publish(ProgressEvent{
-					Kind: EventOperationFailed, Scenario: name, Operation: defaultIfEmpty(opts.Operation, "start"), Err: returnErr,
+					Kind: EventOperationFailed, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Err: returnErr,
 					RollbackSelectionReleaseID: rollbackReleaseID, RollbackSelectionOperationID: rollbackOperationID,
 					RollbackSelectionError: rollbackError, RollbackSelectionAttempted: rollbackAttempted,
 				})
@@ -244,7 +248,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 	}
 
 	_ = recorder // the deferred recorder remains attached for the full transaction
-	r.publish(ProgressEvent{Kind: EventOperationStarted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, "start")})
+	r.publish(ProgressEvent{Kind: EventOperationStarted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart)})
 	r.logInfo("Scenario start requested",
 		logx.AttrScenario, name,
 		"best_effort", opts.BestEffort,
@@ -262,7 +266,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		// exact retained-selection rollback, then publishes the terminal failure
 		// with its rollback result. Without a recorder preserve the event path.
 		if recorder == nil {
-			r.publish(ProgressEvent{Kind: EventOperationFailed, Scenario: name, Operation: defaultIfEmpty(opts.Operation, "start"), Err: err})
+			r.publish(ProgressEvent{Kind: EventOperationFailed, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Err: err})
 		}
 		r.logError("Scenario start failed", err, logx.AttrScenario, name)
 		return Result{}, err
@@ -277,7 +281,7 @@ func (r *Runner) startLocked(name string, opts StartOptions, session *startSessi
 		// The reuse fast-path publishes its own AlreadyRunning completion
 		// (with the "is already running" line) inside startScenario.
 		r.publish(ProgressEvent{
-			Kind: EventOperationCompleted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, "start"), Verdict: result.Health,
+			Kind: EventOperationCompleted, Scenario: name, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Verdict: result.Health,
 			RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID,
 			RuntimeReleaseOperationID: result.RuntimeReleaseOperationID, RuntimeBuildIdentity: result.RuntimeBuildIdentity,
 			HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
@@ -378,10 +382,10 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 	}
 	plan := planStart(observed.planInput())
 	if opts.stopFirst {
-		plan = startPlan{Decision: decisionStopThenStart, RestartReason: "restart requested"}
+		plan = startPlan{Action: actionReplace, Causes: restartCauses{explicitRestart: true}}
 	}
-	switch plan.Decision {
-	case decisionReuseRunning:
+	switch plan.Action {
+	case actionReuse:
 		if !opts.DemandManaged && observed.View.Instance.SupervisionPolicy == scenarioruntime.SupervisionPolicyDemand {
 			store, err := r.runtimeDeps().runtimeRegistry(session.context(), r.Home)
 			if err != nil {
@@ -420,11 +424,11 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 			FailedResources:    failedResources,
 			AlreadyRunning:     true,
 		}, nil
-	case decisionStopThenStart:
+	case actionReplace:
 		// Running-but-unfit, or a stale registry row whose leftover claims
 		// would collide with a fresh start.
 		r.logDebug("Stopping existing instance before start",
-			logx.AttrScenario, item.Slug, "reason", plan.RestartReason)
+			logx.AttrScenario, item.Slug, "reason", plan.Causes.String())
 		// Build the replacement while the current instance still owns the
 		// serving process, so a failed build leaves it serving. An explicit
 		// restart that reaches here (Agent Manager's self-restart; other
@@ -432,7 +436,7 @@ func (r *Runner) startScenario(item scenario.Scenario, opts StartOptions, sessio
 		// when its build is stale or forced.
 		if observed.View.Authoritative && string(observed.View.Instance.Status) != scenarioruntime.StatusFailed &&
 			(!opts.stopFirst || observed.FreshnessStale || forceSetup) {
-			if err := r.prepareReplacementArtifacts(ctxOrBackground(opts.Context), item, observed.View, forceSetup, opts.Operation); err != nil {
+			if err := r.prepareReplacementArtifacts(ctxOrBackground(opts.Context), item, observed.View, forceSetup, opts.Operation, opts.lifecycleLogRunID); err != nil {
 				return Result{}, err
 			}
 			if opts.stopFirst {

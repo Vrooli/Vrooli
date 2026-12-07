@@ -384,7 +384,7 @@ func buildScenarioStartHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandI
 				}
 				return runWithScenarioService(deps, ctx, format, func(format cliout.Format, service scenarioapp.Service) ([]LifecycleItemOutput, error) {
 					items, err := service.Start(scenarioapp.StartRequest(req))
-					return toCLILifecycleItems(items), err
+					return items, err
 				})
 			},
 			WriteLifecycleItems,
@@ -419,7 +419,7 @@ func buildScenarioStartHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandI
 							req.Options.Context = operationCtx
 							return service.Start(scenarioapp.StartRequest(req))
 						})
-						return toCLILifecycleItems(items), err
+						return items, err
 					})
 				},
 			),
@@ -493,7 +493,7 @@ func buildScenarioStartHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandI
 							req.Options.Context = operationCtx
 							return service.Restart(scenarioapp.RestartRequest(req))
 						})
-						return toCLILifecycleItems(items), err
+						return items, err
 					})
 				},
 			),
@@ -525,7 +525,7 @@ func buildScenarioStopHandlers[C any](deps rootcli.HandlerDeps[C]) map[CommandID
 					}
 					service := NewRunnerService(runner)
 					items, err := service.Stop(scenarioapp.StopRequest(req))
-					return toCLILifecycleItems(items), err
+					return items, err
 				},
 			),
 			WriteLifecycleItems,

@@ -36,7 +36,7 @@ func TestRunCommandsHonorContext(t *testing.T) {
 	}
 }
 
-func stubLookups(t *testing.T) func() {
+func stubLookups(t *testing.T) {
 	t.Helper()
 	origLookPath := LookPathFn
 	origReadFile := ReadFileFn
@@ -46,7 +46,7 @@ func stubLookups(t *testing.T) func() {
 	origElevationFacts := ElevationFactsFn
 	origProbePackageState := ProbePackageStateFn
 	origRecordPackageInstall := RecordPackageInstallFn
-	return func() {
+	t.Cleanup(func() {
 		LookPathFn = origLookPath
 		ReadFileFn = origReadFile
 		CombinedOutputFn = origCombinedOutput
@@ -55,26 +55,24 @@ func stubLookups(t *testing.T) func() {
 		ElevationFactsFn = origElevationFacts
 		ProbePackageStateFn = origProbePackageState
 		RecordPackageInstallFn = origRecordPackageInstall
-	}
+	})
 }
 
-func stubAvailableSudo(t *testing.T) func() {
+func stubAvailableSudo(t *testing.T) {
 	t.Helper()
-	restore := stubLookups(t)
+	stubLookups(t)
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
 			return helperTestSudoPath, nil
 		}
 		return "", os.ErrNotExist
 	}
-	return restore
 }
 
-func stubUnavailableLookups(t *testing.T) func() {
+func stubUnavailableLookups(t *testing.T) {
 	t.Helper()
-	restore := stubLookups(t)
+	stubLookups(t)
 	LookPathFn = func(string) (string, error) { return "", os.ErrNotExist }
-	return restore
 }
 
 func TestBaseStatusCopiesSlices(t *testing.T) {
@@ -159,8 +157,7 @@ func TestFailureStatusCopiesNotesAndAppendsCause(t *testing.T) {
 }
 
 func TestResolveCommandFindsFirstAvailable(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "node" {
@@ -176,8 +173,7 @@ func TestResolveCommandFindsFirstAvailable(t *testing.T) {
 }
 
 func TestResolveCommandReturnsFalseWhenNoneAvailable(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(string) (string, error) { return "", os.ErrNotExist }
 
@@ -188,8 +184,7 @@ func TestResolveCommandReturnsFalseWhenNoneAvailable(t *testing.T) {
 }
 
 func TestResolveCommandSkipsBlankCandidates(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "real" {
@@ -205,8 +200,7 @@ func TestResolveCommandSkipsBlankCandidates(t *testing.T) {
 }
 
 func TestCommandAvailable(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "git" {
@@ -224,8 +218,7 @@ func TestCommandAvailable(t *testing.T) {
 }
 
 func TestDetectFirstAvailable(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "dnf" {
@@ -243,8 +236,7 @@ func TestDetectFirstAvailable(t *testing.T) {
 }
 
 func TestReadVersionReturnsFirstLine(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		return []byte("git version 2.43.0\nextra line\n"), nil
@@ -257,8 +249,7 @@ func TestReadVersionReturnsFirstLine(t *testing.T) {
 }
 
 func TestReadVersionReturnsEmptyOnError(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	CombinedOutputFn = func(string, ...string) ([]byte, error) {
 		return nil, os.ErrNotExist
@@ -297,8 +288,7 @@ func TestFirstLine(t *testing.T) {
 }
 
 func TestFileContentMatches(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	ReadFileFn = func(path string) ([]byte, error) {
 		if path == "/etc/test.conf" {
@@ -319,8 +309,7 @@ func TestFileContentMatches(t *testing.T) {
 }
 
 func TestRunInstallCommandDelegates(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	var called bool
 	RunCommandFn = func(name string, args []string, opts EnsureOptions) error {
@@ -340,8 +329,7 @@ func TestRunInstallCommandDelegates(t *testing.T) {
 }
 
 func TestRunInstallCommandWithProvenanceRecordsProbeOutcomes(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	var recorded []PackageInstallRecord
 	RecordPackageInstallFn = func(record PackageInstallRecord) error {
@@ -385,8 +373,7 @@ func TestRunInstallCommandWithProvenanceRecordsProbeOutcomes(t *testing.T) {
 }
 
 func TestRunPrivilegedCommandAppliesSudo(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -488,8 +475,7 @@ func TestRunInstallCommandCannotBypassSetupSessionWithoutProvenance(t *testing.T
 }
 
 func TestRunPrivilegedCommandWithSudoError(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -507,8 +493,7 @@ func TestRunPrivilegedCommandWithSudoError(t *testing.T) {
 }
 
 func TestEnsureManagedDirDryRunSkips(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	var called bool
 	RunCommandFn = func(string, []string, EnsureOptions) error {
@@ -526,8 +511,7 @@ func TestEnsureManagedDirDryRunSkips(t *testing.T) {
 }
 
 func TestEnsureManagedDirRunsMkdir(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -558,8 +542,7 @@ func TestEnsureManagedDirRunsMkdir(t *testing.T) {
 }
 
 func TestEnsureManagedDirMkdirFailure(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(string) (string, error) { return "", os.ErrNotExist }
 	RunCommandFn = func(string, []string, EnsureOptions) error {
@@ -587,8 +570,7 @@ func TestInstallManagedFileUsesExplicitModes(t *testing.T) {
 		{"executable", "/usr/local/bin/foo", "755", InstallManagedExecutable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			restore := stubLookups(t)
-			defer restore()
+			stubLookups(t)
 			LookPathFn = func(name string) (string, error) {
 				if name == helpersSudo {
 					return helperTestSudoPath, nil
@@ -613,8 +595,7 @@ func TestInstallManagedFileUsesExplicitModes(t *testing.T) {
 }
 
 func TestInstallManagedContentCommandFailure(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(string) (string, error) { return "", os.ErrNotExist }
 	RunCommandFn = func(string, []string, EnsureOptions) error {
@@ -635,8 +616,7 @@ func TestInstallManagedExecutableDryRunSkips(t *testing.T) {
 
 func assertManagedInstallDryRunSkips(t *testing.T, install func(EnsureOptions) error) {
 	t.Helper()
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	var called bool
 	RunCommandFn = func(string, []string, EnsureOptions) error {
@@ -748,8 +728,7 @@ func TestWriterOrDiscard(t *testing.T) {
 }
 
 func TestInstallManagedContentTempFileFailure(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	WriteTempFileFn = func(string) (string, error) {
 		return "", errors.New("disk full")
@@ -811,8 +790,7 @@ func TestCompareVersions(t *testing.T) {
 }
 
 func TestRunVerificationCheckFilesPass(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	ReadFileFn = func(path string) ([]byte, error) {
 		return []byte("content"), nil
@@ -828,8 +806,7 @@ func TestRunVerificationCheckFilesPass(t *testing.T) {
 }
 
 func TestRunVerificationCheckFilesMissing(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	ReadFileFn = func(path string) ([]byte, error) {
 		if path == "/etc/exists.conf" {
@@ -851,8 +828,7 @@ func TestRunVerificationCheckFilesMissing(t *testing.T) {
 }
 
 func TestRunVerificationCheckCommandPass(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		return []byte("ok\n"), nil
@@ -872,8 +848,7 @@ func TestRunVerificationCheckCommandPass(t *testing.T) {
 }
 
 func TestRunVerificationCheckCommandFail(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		return []byte("Cannot connect to the Docker daemon\n"), errors.New("exit status 1")
@@ -896,8 +871,7 @@ func TestRunVerificationCheckCommandFail(t *testing.T) {
 }
 
 func TestRunVerificationCheckCommandFailNoOutput(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	CombinedOutputFn = func(name string, args ...string) ([]byte, error) {
 		return nil, errors.New("command not found")
@@ -916,8 +890,7 @@ func TestRunVerificationCheckCommandFailNoOutput(t *testing.T) {
 }
 
 func TestRunVerificationCheckFilesAndCommand(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	ReadFileFn = func(string) ([]byte, error) {
 		return []byte("ok"), nil
@@ -938,8 +911,7 @@ func TestRunVerificationCheckFilesAndCommand(t *testing.T) {
 }
 
 func TestRunVerificationCheckFilesFailShortCircuitsCommand(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	ReadFileFn = func(string) ([]byte, error) {
 		return nil, os.ErrNotExist

@@ -62,6 +62,9 @@ func scanCredentialCollapses(filename string, source []byte) ([]collapseFinding,
 			if !ok || !isAuthorityResolveCall(call, authorityVariables, receiver, receiverFields) {
 				return true
 			}
+			if resolveErrorIsPropagated(function.Body, call) {
+				return true
+			}
 			line := fileSet.Position(call.Pos()).Line
 			if hasCollapseExemption(lines, line) {
 				return true
@@ -219,6 +222,27 @@ func functionHandlesTaxonomy(body *ast.BlockStmt, authorityAliases map[string]st
 	return handled["ErrUnconfigured"] && handled["ErrProviderUnavailable"] && handled["ErrProviderAbsent"]
 }
 
+// resolveErrorIsPropagated accepts a direct return: the caller preserves the
+// typed authority error for its caller to interpret. Contextual handling must
+// use Require or handle the taxonomy explicitly.
+func resolveErrorIsPropagated(body *ast.BlockStmt, resolve *ast.CallExpr) bool {
+	propagated := false
+	ast.Inspect(body, func(node ast.Node) bool {
+		statement, ok := node.(*ast.ReturnStmt)
+		if !ok {
+			return true
+		}
+		for _, result := range statement.Results {
+			if result == resolve {
+				propagated = true
+				return false
+			}
+		}
+		return !propagated
+	})
+	return propagated
+}
+
 func isAuthorityResolveCall(call *ast.CallExpr, authorityVariables map[string]struct{}, receiver string, receiverFields map[string]struct{}) bool {
 	selector, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || selector.Sel.Name != "Resolve" {
@@ -335,6 +359,36 @@ func resolve() (string, error) {
 	}
 }
 
+func TestCollapseGuardAcceptsDirectResolveErrorReturn(t *testing.T) {
+	source := []byte(`package fixture
+import credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+func returned(identity credentialauthority.Identity) (string, error) {
+	authority, err := credentialauthority.Default()
+	if err != nil { return "", err }
+	return authority.Resolve(identity, "secret")
+}`)
+	findings, err := scanCredentialCollapses("propagated.go", source)
+	if err != nil || len(findings) != 0 {
+		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v", findings, err)
+	}
+}
+
+func TestCollapseGuardRejectsNonWrappingResolveContext(t *testing.T) {
+	source := []byte(`package fixture
+import credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+func resolve() (string, error) {
+	authority, err := credentialauthority.Default()
+	if err != nil { return "", err }
+	value, err := authority.Resolve("vrooli/fixture", "secret")
+	if err != nil { return "", fmt.Errorf("resolve credential: %v", err) }
+	return value, nil
+}`)
+	findings, err := scanCredentialCollapses("collapsed.go", source)
+	if err != nil || len(findings) != 1 {
+		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v; want one finding", findings, err)
+	}
+}
+
 func TestCollapseGuardAcceptsReasonedExemption(t *testing.T) {
 	source := []byte(`package fixture
 import credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -367,19 +421,19 @@ func probe() string {
 	}
 }
 
-func TestCollapseGuardRejectsTypedAuthorityParameter(t *testing.T) {
+func TestCollapseGuardAcceptsTypedAuthorityParameterErrorPropagation(t *testing.T) {
 	source := []byte(`package fixture
 import credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 func resolve(authority *credentialauthority.Authority) (string, error) {
 	return authority.Resolve("vrooli/fixture", "secret")
 }`)
 	findings, err := scanCredentialCollapses("parameter.go", source)
-	if err != nil || len(findings) != 1 {
-		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v", findings, err)
+	if err != nil || len(findings) != 0 {
+		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v; direct error return preserves the taxonomy", findings, err)
 	}
 }
 
-func TestCollapseGuardRejectsTypedAuthorityReceiverField(t *testing.T) {
+func TestCollapseGuardAcceptsTypedAuthorityReceiverErrorPropagation(t *testing.T) {
 	source := []byte(`package fixture
 import credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 type resolver struct { authority *credentialauthority.Authority }
@@ -387,7 +441,7 @@ func (r resolver) resolve() (string, error) {
 	return r.authority.Resolve("vrooli/fixture", "secret")
 }`)
 	findings, err := scanCredentialCollapses("receiver.go", source)
-	if err != nil || len(findings) != 1 {
-		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v", findings, err)
+	if err != nil || len(findings) != 0 {
+		t.Fatalf("scanCredentialCollapses() findings = %#v, error = %v; direct error return preserves the taxonomy", findings, err)
 	}
 }

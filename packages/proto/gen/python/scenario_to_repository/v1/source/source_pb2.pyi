@@ -201,6 +201,26 @@ class VerificationResponse(_message.Message):
     verified_at: _timestamp_pb2.Timestamp
     def __init__(self, verification_id: _Optional[str] = ..., artifact_id: _Optional[str] = ..., status: _Optional[str] = ..., gates_passed: _Optional[_Iterable[str]] = ..., failures: _Optional[_Iterable[str]] = ..., receipt_digest: _Optional[str] = ..., verified_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
+class DownloadVerifiedExportRequest(_message.Message):
+    __slots__ = ("artifact_id", "expected_archive_digest")
+    ARTIFACT_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_ARCHIVE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    artifact_id: str
+    expected_archive_digest: str
+    def __init__(self, artifact_id: _Optional[str] = ..., expected_archive_digest: _Optional[str] = ...) -> None: ...
+
+class ExportChunk(_message.Message):
+    __slots__ = ("offset", "data", "complete", "archive_digest")
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    offset: int
+    data: bytes
+    complete: bool
+    archive_digest: str
+    def __init__(self, offset: _Optional[int] = ..., data: _Optional[bytes] = ..., complete: _Optional[bool] = ..., archive_digest: _Optional[str] = ...) -> None: ...
+
 class PreparePublicationRequest(_message.Message):
     __slots__ = ("distribution_id", "artifact_id", "destination_kind", "destination_reference", "expected_revision")
     DISTRIBUTION_ID_FIELD_NUMBER: _ClassVar[int]

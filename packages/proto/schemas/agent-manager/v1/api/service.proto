@@ -420,9 +420,14 @@ service AgentManagerService {
   // the same summary a parked parent's children wake carries.
   rpc WaitRunChildren(WaitRunChildrenRequest) returns (WaitRunChildrenResponse);
 
-  // GetRunTree returns a run and its descendants with depth, status, runner,
-  // model, goal delivery, elapsed time, weighted tokens and orphan markers.
+  // GetRunTree returns a run and its descendants with runtime identity,
+  // per-run ledger dwell, mode provenance and explicit measurement coverage.
   rpc GetRunTree(GetRunTreeRequest) returns (RunTree);
+
+  // GetRunTreeByWebConsoleThread resolves one native run from its exact
+  // persisted Web Console session and runner thread association. Zero or
+  // multiple matches are returned as explicit resolution states.
+  rpc GetRunTreeByWebConsoleThread(GetRunTreeByWebConsoleThreadRequest) returns (GetRunTreeByWebConsoleThreadResponse);
 
   // ==========================================================================
   // RUN EVENTS
@@ -1558,6 +1563,29 @@ message GetRunTreeRequest {
   string run_id = 1 [(buf.validate.field).string.uuid = true];
 }
 
+// GetRunTreeByWebConsoleThreadRequest identifies a native Agent Manager run
+// through the exact Web Console session and runner thread retained at launch.
+message GetRunTreeByWebConsoleThreadRequest {
+  string web_console_session_id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  string thread_id = 2 [(buf.validate.field).string = {min_len: 1, max_len: 512}];
+}
+
+enum RunTreeResolution {
+  RUN_TREE_RESOLUTION_UNSPECIFIED = 0;
+  RUN_TREE_RESOLUTION_EXACT = 1;
+  RUN_TREE_RESOLUTION_NO_MATCH = 2;
+  RUN_TREE_RESOLUTION_AMBIGUOUS = 3;
+}
+
+// GetRunTreeByWebConsoleThreadResponse preserves the resolver outcome. A tree
+// and root_run_id are present only for exactly one match.
+message GetRunTreeByWebConsoleThreadResponse {
+  RunTreeResolution resolution = 1;
+  int32 candidate_count = 2;
+  string root_run_id = 3;
+  RunTree tree = 4;
+}
+
 // RunTreeNode is one run in a run tree.
 message RunTreeNode {
   string run_id = 1;
@@ -1588,6 +1616,26 @@ message RunTreeNode {
   // Transcript step-back triggers observed on this run (see StepBackTrigger);
   // short-workers counts this run's descendants in the tree.
   repeated StepBackTrigger step_back = 18;
+  // Exact retained goal key. Empty means the run has no goal identity; goal
+  // text is never used to group runs.
+  string goal_id = 19;
+  bool goal_identity_known = 20;
+  // Per-run model/provider usage profile from the existing run outcome ledger.
+  // This is distinct from a supervisor's research operating mode. usage_mode_source
+  // is exact, inferred or unknown; usage_mode_basis names the retained evidence basis.
+  string usage_mode_id = 21;
+  string usage_mode_relation = 22;
+  string usage_mode_source = 23;
+  string usage_mode_basis = 24;
+  // Absent when coverage is unknown. Partial values are observed lower bounds.
+  optional int64 active_ms = 25;
+  optional int64 wall_ms = 26;
+  // ledger_freshness: fresh, stale, missing or unavailable.
+  string ledger_freshness = 27;
+  // measurement_coverage: complete, partial or unknown.
+  string measurement_coverage = 28;
+  // Empty for complete measurements; otherwise a stable reason code.
+  string measurement_reason = 29;
 }
 
 message RunTree {

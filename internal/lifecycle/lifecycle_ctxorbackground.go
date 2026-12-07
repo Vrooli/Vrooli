@@ -109,7 +109,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 			return Result{}, err
 		}
 		if err := runtimeSession.keepLeaseAlive(ctx, r.leaseRenewalWarning(item, "setup"), func() error {
-			_, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), opts.Operation, "setup"), func(logWriter, childWriter io.Writer) error {
+			_, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), opts.Operation, "setup", opts.lifecycleLogRunID), func(logWriter, childWriter io.Writer) error {
 				// This start's own registry instance is not another occupant of the scenario.
 				_, err := r.executePhaseDetailed(withOwnedInstances(ctx, runtimeSession.instance.InstanceID), item, "setup", env.EnvVars, logWriter, childWriter, forceSetup)
 				return err
@@ -134,7 +134,7 @@ func (r *Runner) executeStart(item scenario.Scenario, opts StartOptions, forceSe
 		return Result{}, err
 	}
 	if err := runtimeSession.keepLeaseAlive(ctx, r.leaseRenewalWarning(item, "develop"), func() error {
-		_, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), opts.Operation, "develop"), func(logWriter, childWriter io.Writer) error {
+		_, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), opts.Operation, "develop", opts.lifecycleLogRunID), func(logWriter, childWriter io.Writer) error {
 			_, err := r.executePhaseDetailed(ctx, item, "develop", env.EnvVars, logWriter, childWriter, false)
 			return err
 		})

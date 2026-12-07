@@ -30,6 +30,8 @@ const (
 	helperProcessEnv         = "VROOLI_SETUP_PRIVILEGE_TEST_HELPER"
 	helperWaitForCancelEnv   = "VROOLI_SETUP_PRIVILEGE_TEST_WAIT_FOR_CANCEL"
 	helperOperationMarkerEnv = "VROOLI_SETUP_PRIVILEGE_TEST_OPERATION_MARKER"
+	helperTPMGrantMarkerEnv  = "VROOLI_SETUP_PRIVILEGE_TEST_TPM_GRANT_MARKER"
+	helperA2CommitMarkerEnv  = "VROOLI_SETUP_PRIVILEGE_TEST_A2_COMMIT_MARKER"
 )
 
 type stagedCancelContext struct {
@@ -151,7 +153,7 @@ func TestAppArmorProfileRequestsAreClosedAndReuseWorker(t *testing.T) {
 	err := runWorker(input, &output, nil, nil, nil, nil, func(_ context.Context, id string) error {
 		calls = append(calls, id)
 		return nil
-	}, nil, nil)
+	}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,12 +172,178 @@ func TestAppArmorProfileRequestRejectsOpenFieldsAndUnknownIDs(t *testing.T) {
 		t.Run(input, func(t *testing.T) {
 			var output bytes.Buffer
 			calls := 0
-			err := runWorker(strings.NewReader(input+"\n"), &output, nil, nil, nil, nil, func(context.Context, string) error { calls++; return nil }, nil, nil)
+			err := runWorker(strings.NewReader(input+"\n"), &output, nil, nil, nil, nil, func(context.Context, string) error { calls++; return nil }, nil, nil, nil)
 			if err == nil && (calls != 0 || !strings.Contains(output.String(), `"ok":false`)) {
 				t.Fatalf("open request accepted: calls=%d response=%s", calls, output.String())
 			}
 			if strings.Contains(input, `"path"`) && err == nil {
 				t.Fatal("unknown path field was not rejected during decoding")
+			}
+		})
+	}
+}
+
+func TestWorkerTPMCredentialGrantIsParameterFree(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		want    bool
+	}{
+		{name: "valid", payload: `{"version":1,"kind":"grant-tpm-credential-access"}`, want: true},
+		{name: "rejects known extra field", payload: `{"version":1,"kind":"grant-tpm-credential-access","manager":"apt"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var output bytes.Buffer
+			err := runWorker(strings.NewReader(tc.payload+"\n"), &output, nil, nil, nil, nil, nil, nil, nil,
+				func(context.Context) error { calls++; return nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.want {
+				wantCalls = 1
+			}
+			if got.OK != tc.want || calls != wantCalls {
+				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerRemoteSessionProtectionIsParameterFree(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		want    bool
+	}{
+		{name: "valid", payload: `{"version":1,"kind":"apply-remote-session-protection"}`, want: true},
+		{name: "rejects extra field", payload: `{"version":1,"kind":"apply-remote-session-protection","path":"/etc/evil"}`},
+		{name: "rejects unsupported operation", payload: `{"version":1,"kind":"run-command"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var output bytes.Buffer
+			err := runWorkerOperations(context.Background(), strings.NewReader(tc.payload+"\n"), &output, nil, nil, nil, nil, nil, nil, nil, nil, func(context.Context) error { calls++; return nil })
+			if err != nil {
+				if tc.want {
+					t.Fatal(err)
+				}
+				if calls != 0 {
+					t.Fatalf("rejected request dispatched %d times", calls)
+				}
+				return
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.want {
+				wantCalls = 1
+			}
+			if got.OK != tc.want || calls != wantCalls {
+				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerDNSResolutionOperationIsParameterFree(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		want    bool
+	}{
+		{name: "valid", payload: `{"version":1,"kind":"apply-dns-resolution"}`, want: true},
+		{name: "rejects path and content", payload: `{"version":1,"kind":"apply-dns-resolution","path":"/etc/evil","content":"root bytes"}`},
+		{name: "rejects arbitrary command", payload: `{"version":1,"kind":"apply-dns-resolution","command":"sh"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			var output bytes.Buffer
+			callback := func(context.Context) (string, error) {
+				calls++
+				return "restart warning", nil
+			}
+			err := runWorkerOperationsWithDNS(context.Background(), strings.NewReader(tc.payload+"\n"), &output,
+				nil, nil, nil, nil, nil, nil, nil, nil, nil, callback)
+			if err != nil {
+				if tc.want {
+					t.Fatal(err)
+				}
+				if calls != 0 {
+					t.Fatalf("rejected request dispatched %d times", calls)
+				}
+				return
+			}
+			var got response
+			if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 0
+			if tc.want {
+				wantCalls = 1
+			}
+			if got.OK != tc.want || calls != wantCalls || (tc.want && got.Warning != "restart warning") {
+				t.Fatalf("response=%+v calls=%d, want success=%v", got, calls, tc.want)
+			}
+		})
+	}
+}
+
+func TestWorkerA2AssetCommitIsClosedAndTyped(t *testing.T) {
+	metadata := A2AssetReceipt{
+		ChecksumFingerprint: "0123456789012345678901234567890123456789",
+		ChecksumFileSHA256:  strings.Repeat("a", 64),
+		SignatureFileSHA256: strings.Repeat("b", 64),
+		DestinationDevice:   1,
+		StagingDevice:       2,
+		FreeBytesBefore:     120_000_000_000,
+		StagingFreeBytes:    1,
+		HostToolGrowthBytes: 1,
+		ReserveBytes:        120_000_000_000,
+		GrowthLimitBytes:    25_000_000_000,
+	}
+	valid := request{Version: protocolVersion, Kind: "commit-a2-assets", AssetStageToken: strings.Repeat("a", 32), A2AssetReceipt: &metadata}
+	validBytes, err := json.Marshal(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	var gotToken string
+	var gotMetadata A2AssetReceipt
+	var output bytes.Buffer
+	err = runWorker(strings.NewReader(string(validBytes)+"\n"), &output, nil, nil, nil, nil, nil, nil, nil, nil,
+		func(_ context.Context, token string, receipt A2AssetReceipt) error {
+			calls++
+			gotToken, gotMetadata = token, receipt
+			return nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var responseValue response
+	if err := json.Unmarshal(output.Bytes(), &responseValue); err != nil {
+		t.Fatal(err)
+	}
+	if !responseValue.OK || calls != 1 || gotToken != valid.AssetStageToken || gotMetadata != metadata {
+		t.Fatalf("response=%+v calls=%d token=%q metadata=%+v", responseValue, calls, gotToken, gotMetadata)
+	}
+
+	for _, suffix := range []string{`,"manager":"apt"}`, `,"destination_path":"/etc/evil"}`, `,"content":"root bytes"}`} {
+		t.Run(suffix, func(t *testing.T) {
+			payload := strings.TrimSuffix(string(validBytes), "}") + suffix
+			called := false
+			var out bytes.Buffer
+			workerErr := runWorker(strings.NewReader(payload+"\n"), &out, nil, nil, nil, nil, nil, nil, nil, nil,
+				func(context.Context, string, A2AssetReceipt) error { called = true; return nil })
+			if workerErr == nil && (called || !strings.Contains(out.String(), `"ok":false`)) {
+				t.Fatalf("open A2 request accepted: called=%v response=%s", called, out.String())
 			}
 		})
 	}
@@ -272,6 +440,7 @@ func TestWorkerDispatchesOnlyTypedOperationsAndKeepsSessionOpen(t *testing.T) {
 		},
 		nil,
 		nil,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -305,7 +474,7 @@ func TestWorkerBoundsCapturedPackageOutput(t *testing.T) {
 		func(_ context.Context, _, _ string, stdout, _ io.Writer) error {
 			_, _ = io.WriteString(stdout, strings.Repeat("x", maxOutputBytes+1))
 			return nil
-		}, nil, nil, nil, nil, nil, nil,
+		}, nil, nil, nil, nil, nil, nil, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -321,7 +490,7 @@ func TestWorkerBoundsCapturedPackageOutput(t *testing.T) {
 
 func TestWorkerRejectsUnknownJSONFields(t *testing.T) {
 	err := runWorker(strings.NewReader(`{"version":1,"kind":"install-onboarding-apply-grant","content":"arbitrary policy","tools":["git"]}`), &bytes.Buffer{},
-		func(context.Context, string, string, io.Writer, io.Writer) error { return nil }, nil, nil, nil, nil, nil, nil)
+		func(context.Context, string, string, io.Writer, io.Writer) error { return nil }, nil, nil, nil, nil, nil, nil, nil)
 	if err == nil {
 		t.Fatalf("expected protocol decoding error, got %v", err)
 	}
@@ -340,7 +509,7 @@ func TestWorkerHostHardeningRequestIsClosedAndTyped(t *testing.T) {
 					t.Fatalf("unexpected policy: %+v", policy)
 				}
 				return nil
-			}, nil)
+			}, nil, nil)
 		if err != nil {
 			t.Fatalf("run worker: %v", err)
 		}
@@ -390,7 +559,7 @@ func TestWorkerObservabilityRequestIsClosedAndIdentityBound(t *testing.T) {
 			func(_ context.Context, target observabilityinstall.Target, user string, retention int) error {
 				calls = append(calls, fmt.Sprintf("%d:%s:%d", target, user, retention))
 				return nil
-			})
+			}, nil)
 		if strings.Contains(payload, `"path"`) {
 			if err == nil {
 				t.Fatal("unknown path field decoded")
@@ -467,6 +636,21 @@ func TestSetupPrivilegeSessionHelperProcess(t *testing.T) {
 				return errors.New("unexpected observability target user")
 			}
 			return observabilityinstall.ValidateSetupRequest(target, retention)
+		},
+		func(context.Context) error {
+			if marker := os.Getenv(helperTPMGrantMarkerEnv); marker != "" {
+				return os.WriteFile(marker, []byte("called"), 0o600)
+			}
+			return nil
+		},
+		func(_ context.Context, token string, _ A2AssetReceipt) error {
+			if token != strings.Repeat("a", 32) {
+				return errors.New("unexpected A2 asset staging token")
+			}
+			if marker := os.Getenv(helperA2CommitMarkerEnv); marker != "" {
+				return os.WriteFile(marker, []byte("called"), 0o600)
+			}
+			return nil
 		},
 	)
 	if err != nil {
@@ -566,6 +750,10 @@ func TestSessionKeepsOneTypedWorkerForSelectedOperations(t *testing.T) {
 		t.Skip("setup privilege session is Linux-only")
 	}
 	testenv.SetIdentityEnv(t, map[string]string{"USER": "operator", "SUDO_USER": "operator"})
+	tpmMarker := filepath.Join(t.TempDir(), "tpm-grant-called")
+	a2Marker := filepath.Join(t.TempDir(), "a2-commit-called")
+	t.Setenv(helperTPMGrantMarkerEnv, tpmMarker)
+	t.Setenv(helperA2CommitMarkerEnv, a2Marker)
 	var stdout, stderr strings.Builder
 	session := NewSession(context.Background(), os.Args[0], &stdout, &stderr)
 	starts := 0
@@ -604,11 +792,28 @@ func TestSessionKeepsOneTypedWorkerForSelectedOperations(t *testing.T) {
 	if err := session.InstallObservability(observabilityinstall.Kdump, 2); err != nil {
 		t.Fatal(err)
 	}
+	if err := session.GrantTPMCredentialAccess(); err != nil {
+		t.Fatal(err)
+	}
+	a2Receipt := A2AssetReceipt{
+		ChecksumFingerprint: strings.Repeat("a", 40), ChecksumFileSHA256: strings.Repeat("b", 64), SignatureFileSHA256: strings.Repeat("c", 64),
+		DestinationDevice: 1, StagingDevice: 2, FreeBytesBefore: 120_000_000_000, StagingFreeBytes: 1,
+		ReserveBytes: 120_000_000_000, GrowthLimitBytes: 25_000_000_000,
+	}
+	if err := session.CommitA2Assets(context.Background(), strings.Repeat("a", 32), a2Receipt); err != nil {
+		t.Fatal(err)
+	}
 	if err := session.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if starts != 1 {
 		t.Fatalf("started %d privileged workers, want one", starts)
+	}
+	if _, err := os.Stat(tpmMarker); err != nil {
+		t.Fatalf("TPM credential grant was not dispatched through the worker: %v", err)
+	}
+	if _, err := os.Stat(a2Marker); err != nil {
+		t.Fatalf("A2 asset commit was not dispatched through the worker: %v", err)
 	}
 	if got := stdout.String(); !strings.Contains(got, "installed:git") || !strings.Contains(got, "installed:golang-go") {
 		t.Fatalf("package output = %q", got)

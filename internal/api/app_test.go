@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/vrooli/vrooli/internal/control"
 	"github.com/vrooli/vrooli/internal/logx"
 	"github.com/vrooli/vrooli/internal/maintenance"
+	"github.com/vrooli/vrooli/internal/process"
 	testresource "github.com/vrooli/vrooli/internal/resources/resourcestest"
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
@@ -202,6 +204,60 @@ func TestGetAppLogsReturnsTypedPayload(t *testing.T) {
 	}
 }
 
+func TestGetAppLogsFallsBackToRetainedRunAndReturnsNotFoundWhenAbsent(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	testscenario.WriteScenarioService(t, root, "alpha", testscenario.ScenarioServiceManifest("alpha"))
+	dir, err := process.LifecycleRunLogsDir(home, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"20260101-010000.000000001-111.start.setup.log":     "older run\n",
+		"20260102-010000.000000001-111.restart.setup.log":   "latest setup\n",
+		"20260102-010000.000000001-111.restart.develop.log": "latest develop\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := New(root, home)
+	request := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := mux.SetURLVars(httptest.NewRequest(http.MethodGet, "/apps/alpha/logs?lines=10", nil), map[string]string{"name": "alpha"})
+		app.GetAppLogs(rec, req)
+		return rec
+	}
+	rec := request()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("retained logs status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	data := decodeJSONMap(t, rec)["data"].(map[string]any)
+	logs := data["logs"].(string)
+	for _, want := range []string{"latest setup", "latest develop"} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("retained logs %q missing %q", logs, want)
+		}
+	}
+	if strings.Contains(logs, "older run") {
+		t.Fatalf("retained logs included an older run: %q", logs)
+	}
+	for _, entry := range []string{"20260101-010000.000000001-111.start.setup.log", "20260102-010000.000000001-111.restart.setup.log", "20260102-010000.000000001-111.restart.develop.log"} {
+		if err := os.Remove(filepath.Join(dir, entry)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec = request()
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing logs status = %d, want 404; body = %s", rec.Code, rec.Body.String())
+	}
+	if got := decodeJSONMap(t, rec)["error_code"]; got != "scenario_logs_unavailable" {
+		t.Fatalf("missing logs error_code = %v", got)
+	}
+}
+
 func TestListScenariosNativeReturnsScenarioData(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
@@ -239,6 +295,24 @@ func TestListScenariosNativeReturnsScenarioData(t *testing.T) {
 	scenario := data[0].(map[string]any)
 	if scenario["name"] != "alpha" || scenario["status"] != "running" {
 		t.Fatalf("scenario = %#v", scenario)
+	}
+}
+
+func TestListScenariosNativeIgnoresHiddenScratchWorktrees(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	testscenario.WriteScenarioService(t, root, "alpha", testscenario.ScenarioServiceManifest("alpha"))
+	testscenario.WriteScenarioService(t, root, ".alpha-book-facts.abc123", testscenario.ScenarioServiceManifest("alpha"))
+
+	app := New(root, home)
+	rec := httptest.NewRecorder()
+	app.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/scenarios", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	data := decodeJSONMap(t, rec)["data"].([]any)
+	if len(data) != 1 || data[0].(map[string]any)["name"] != "alpha" {
+		t.Fatalf("scenario rows = %#v, want only canonical alpha", data)
 	}
 }
 

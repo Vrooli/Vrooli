@@ -327,31 +327,34 @@ func observeManagedUpdateReadiness(ctx context.Context, c ManagedUpdateContract,
 		if !result.Healthy {
 			return nil, fmt.Errorf("managed update readiness failed: %s", result.Message)
 		}
-		return &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
+		return strictManagedUpdateHTTPClient(), nil
 	}
 	readyURL := os.Expand(ready.Target, func(k string) string { return values[k] })
 	endpoint, err := url.Parse(readyURL)
 	if err != nil || endpoint.Scheme != "http" || endpoint.Host != "127.0.0.1:"+strconv.Itoa(port) || endpoint.User != nil {
 		return nil, fmt.Errorf("readiness escaped the exact role loopback endpoint")
 	}
-	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true}
-	client := &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, readyURL, nil)
+	client := strictManagedUpdateHTTPClient()
+	status, err := resourcehealth.DoHTTPProbe(ctx, client, readyURL, nil)
 	if err != nil {
-		transport.CloseIdleConnections()
+		client.CloseIdleConnections()
 		return nil, err
 	}
-	response, err := client.Do(req)
-	if err != nil {
-		transport.CloseIdleConnections()
-		return nil, err
-	}
-	_ = response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		transport.CloseIdleConnections()
-		return nil, fmt.Errorf("role readiness returned HTTP %d", response.StatusCode)
+	if status != http.StatusOK {
+		client.CloseIdleConnections()
+		return nil, fmt.Errorf("role readiness returned HTTP %d", status)
 	}
 	return client, nil
+}
+
+func strictManagedUpdateHTTPClient() *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
+		Timeout:   2 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 func managedUpdateOwnedListener(port, pid int) error {

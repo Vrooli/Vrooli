@@ -81,6 +81,30 @@ func TestAuthorityStoresAndInjectsOnlyScopedValue(t *testing.T) {
 	}
 }
 
+func TestAuthorityStatusReadsActiveCredentialOnce(t *testing.T) {
+	store := &authorityStore{}
+	authority, err := NewAuthority(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := ParseIdentity("vrooli/status-read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authority.Put(identity, "api-key", "value"); err != nil {
+		t.Fatal(err)
+	}
+	store.calls = 0
+
+	status := authority.Status(identity, "api-key")
+	if !status.Configured || status.ProviderState != ProviderAvailable || status.Version == "" {
+		t.Fatalf("status = %+v, want a configured credential with version metadata", status)
+	}
+	if store.calls != 2 {
+		t.Fatalf("store calls = %d, want one active pointer and one value read", store.calls)
+	}
+}
+
 func TestAuthorityInjectExpectedBindsValueAndVersionAtomically(t *testing.T) {
 	authority, err := NewAuthority(&authorityStore{})
 	if err != nil {
@@ -113,6 +137,42 @@ func TestAuthorityInjectExpectedBindsValueAndVersionAtomically(t *testing.T) {
 	}
 	if len(target) != 0 {
 		t.Fatalf("stale version mutated target: %#v", target)
+	}
+}
+
+func TestAuthorityReadActiveExpectedRejectsRotatedVersion(t *testing.T) {
+	store := &authorityStore{}
+	authority, err := NewAuthority(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := ParseIdentity("vrooli/version-bound-read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, err := newCredentialVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authority.writeActive(identity, "refresh-token", version, "first-value"); err != nil {
+		t.Fatal(err)
+	}
+	value, gotVersion, err := authority.ReadActiveExpected(identity, "refresh-token", version)
+	if err != nil || value != "first-value" || gotVersion != version {
+		t.Fatalf("read = %q, %q, %v; want the observed version", value, gotVersion, err)
+	}
+	rotated, err := newCredentialVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authority.writeActive(identity, "refresh-token", rotated, "rotated-value"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := authority.ReadActiveExpected(identity, "refresh-token", version); !errors.Is(err, ErrVersionConflict) {
+		t.Fatalf("stale read error = %v, want ErrVersionConflict", err)
+	}
+	if _, _, err := authority.ReadActiveExpected(identity, "refresh-token", ""); err == nil {
+		t.Fatal("unbound read unexpectedly succeeded")
 	}
 }
 

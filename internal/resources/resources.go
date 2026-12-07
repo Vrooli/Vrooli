@@ -144,19 +144,25 @@ func (c *Controller) DiscoverReport() (DiscoveryReport, error) {
 	if err != nil {
 		return DiscoveryReport{}, err
 	}
-	return catalogpkg.New(c.Root).DiscoverReport(catalogpkg.DiscoverOptions{
+	catalog, err := c.resourceCatalog()
+	if err != nil {
+		return DiscoveryReport{}, err
+	}
+	return catalog.DiscoverReport(catalogpkg.DiscoverOptions{
 		DeprecatedNames: deprecated,
 		ResolveCLIPath:  c.resolveCLIPath,
 	})
 }
 
 func (c *Controller) Census() ([]CensusRow, error) {
-	deprecated, err := c.deprecatedNameSet()
+	if _, err := c.deprecatedNameSet(); err != nil {
+		return nil, err
+	}
+	catalog, err := c.resourceCatalog()
 	if err != nil {
 		return nil, err
 	}
-	_ = deprecated
-	return catalogpkg.New(c.Root).Census(catalogpkg.DiscoverOptions{ResolveCLIPath: c.resolveCLIPath})
+	return catalog.Census(catalogpkg.DiscoverOptions{ResolveCLIPath: c.resolveCLIPath})
 }
 
 func (c *Controller) discoverResource(name string) (*Resource, error) {
@@ -164,10 +170,22 @@ func (c *Controller) discoverResource(name string) (*Resource, error) {
 	if err != nil {
 		return nil, err
 	}
-	return catalogpkg.New(c.Root).DiscoverOne(name, catalogpkg.DiscoverOptions{
+	catalog, err := c.resourceCatalog()
+	if err != nil {
+		return nil, err
+	}
+	return catalog.DiscoverOne(name, catalogpkg.DiscoverOptions{
 		DeprecatedNames: deprecated,
 		ResolveCLIPath:  c.resolveCLIPath,
 	})
+}
+
+func (c *Controller) resourceCatalog() (*catalogpkg.Service, error) {
+	state, err := c.operatorStateService().Effective(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("read operator state for resource catalog: %w", err)
+	}
+	return catalogpkg.NewWithState(c.Root, state), nil
 }
 
 func (c *Controller) runResourceCommand(ctx context.Context, name, operation string, args []string, stdout, stderr io.Writer) error {
@@ -384,11 +402,11 @@ func (c *Controller) ManagedServiceSource(ctx context.Context, name string) (ope
 }
 
 func (c *Controller) readConfigEntries() (map[string]ConfigEntry, error) {
-	state, err := c.operatorStateService().Load(context.Background())
+	catalog, err := c.resourceCatalog()
 	if err != nil {
 		return nil, err
 	}
-	entries, err := catalogpkg.New(c.Root).ReadConfigEntriesWithState(state)
+	entries, err := catalog.ReadConfigEntries()
 	if err != nil {
 		return nil, err
 	}

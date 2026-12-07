@@ -42,6 +42,9 @@ const (
 	// ActivityServiceGetCommissionProcedure is the fully-qualified name of the ActivityService's
 	// GetCommission RPC.
 	ActivityServiceGetCommissionProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetCommission"
+	// ActivityServiceGetCommissionRunTreeProcedure is the fully-qualified name of the ActivityService's
+	// GetCommissionRunTree RPC.
+	ActivityServiceGetCommissionRunTreeProcedure = "/vrooli.research_desk.v1.activity.ActivityService/GetCommissionRunTree"
 	// ActivityServiceListTopicsProcedure is the fully-qualified name of the ActivityService's
 	// ListTopics RPC.
 	ActivityServiceListTopicsProcedure = "/vrooli.research_desk.v1.activity.ActivityService/ListTopics"
@@ -59,6 +62,9 @@ type ActivityServiceClient interface {
 	ListCommissions(context.Context, *connect.Request[activity.ListCommissionsRequest]) (*connect.Response[activity.ListCommissionsResponse], error)
 	// GetCommission returns one commission with its sessions, files and read sets.
 	GetCommission(context.Context, *connect.Request[activity.GetCommissionRequest]) (*connect.Response[activity.GetCommissionResponse], error)
+	// GetCommissionRunTree binds a commission to its retained Agent Manager root
+	// and reads the current bounded run hierarchy when the binding is exact.
+	GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error)
 	// ListTopics lists every topic with its last activity and commissions.
 	ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error)
 	// GetChanges reports what changed in a commission or topic since the
@@ -96,6 +102,12 @@ func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(activityServiceMethods.ByName("GetCommission")),
 			connect.WithClientOptions(opts...),
 		),
+		getCommissionRunTree: connect.NewClient[activity.GetCommissionRunTreeRequest, activity.GetCommissionRunTreeResponse](
+			httpClient,
+			baseURL+ActivityServiceGetCommissionRunTreeProcedure,
+			connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTree")),
+			connect.WithClientOptions(opts...),
+		),
 		listTopics: connect.NewClient[activity.ListTopicsRequest, activity.ListTopicsResponse](
 			httpClient,
 			baseURL+ActivityServiceListTopicsProcedure,
@@ -113,11 +125,12 @@ func NewActivityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // activityServiceClient implements ActivityServiceClient.
 type activityServiceClient struct {
-	getOverview     *connect.Client[activity.GetOverviewRequest, activity.GetOverviewResponse]
-	listCommissions *connect.Client[activity.ListCommissionsRequest, activity.ListCommissionsResponse]
-	getCommission   *connect.Client[activity.GetCommissionRequest, activity.GetCommissionResponse]
-	listTopics      *connect.Client[activity.ListTopicsRequest, activity.ListTopicsResponse]
-	getChanges      *connect.Client[activity.GetChangesRequest, activity.GetChangesResponse]
+	getOverview          *connect.Client[activity.GetOverviewRequest, activity.GetOverviewResponse]
+	listCommissions      *connect.Client[activity.ListCommissionsRequest, activity.ListCommissionsResponse]
+	getCommission        *connect.Client[activity.GetCommissionRequest, activity.GetCommissionResponse]
+	getCommissionRunTree *connect.Client[activity.GetCommissionRunTreeRequest, activity.GetCommissionRunTreeResponse]
+	listTopics           *connect.Client[activity.ListTopicsRequest, activity.ListTopicsResponse]
+	getChanges           *connect.Client[activity.GetChangesRequest, activity.GetChangesResponse]
 }
 
 // GetOverview calls vrooli.research_desk.v1.activity.ActivityService.GetOverview.
@@ -133,6 +146,11 @@ func (c *activityServiceClient) ListCommissions(ctx context.Context, req *connec
 // GetCommission calls vrooli.research_desk.v1.activity.ActivityService.GetCommission.
 func (c *activityServiceClient) GetCommission(ctx context.Context, req *connect.Request[activity.GetCommissionRequest]) (*connect.Response[activity.GetCommissionResponse], error) {
 	return c.getCommission.CallUnary(ctx, req)
+}
+
+// GetCommissionRunTree calls vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree.
+func (c *activityServiceClient) GetCommissionRunTree(ctx context.Context, req *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error) {
+	return c.getCommissionRunTree.CallUnary(ctx, req)
 }
 
 // ListTopics calls vrooli.research_desk.v1.activity.ActivityService.ListTopics.
@@ -154,6 +172,9 @@ type ActivityServiceHandler interface {
 	ListCommissions(context.Context, *connect.Request[activity.ListCommissionsRequest]) (*connect.Response[activity.ListCommissionsResponse], error)
 	// GetCommission returns one commission with its sessions, files and read sets.
 	GetCommission(context.Context, *connect.Request[activity.GetCommissionRequest]) (*connect.Response[activity.GetCommissionResponse], error)
+	// GetCommissionRunTree binds a commission to its retained Agent Manager root
+	// and reads the current bounded run hierarchy when the binding is exact.
+	GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error)
 	// ListTopics lists every topic with its last activity and commissions.
 	ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error)
 	// GetChanges reports what changed in a commission or topic since the
@@ -186,6 +207,12 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(activityServiceMethods.ByName("GetCommission")),
 		connect.WithHandlerOptions(opts...),
 	)
+	activityServiceGetCommissionRunTreeHandler := connect.NewUnaryHandler(
+		ActivityServiceGetCommissionRunTreeProcedure,
+		svc.GetCommissionRunTree,
+		connect.WithSchema(activityServiceMethods.ByName("GetCommissionRunTree")),
+		connect.WithHandlerOptions(opts...),
+	)
 	activityServiceListTopicsHandler := connect.NewUnaryHandler(
 		ActivityServiceListTopicsProcedure,
 		svc.ListTopics,
@@ -206,6 +233,8 @@ func NewActivityServiceHandler(svc ActivityServiceHandler, opts ...connect.Handl
 			activityServiceListCommissionsHandler.ServeHTTP(w, r)
 		case ActivityServiceGetCommissionProcedure:
 			activityServiceGetCommissionHandler.ServeHTTP(w, r)
+		case ActivityServiceGetCommissionRunTreeProcedure:
+			activityServiceGetCommissionRunTreeHandler.ServeHTTP(w, r)
 		case ActivityServiceListTopicsProcedure:
 			activityServiceListTopicsHandler.ServeHTTP(w, r)
 		case ActivityServiceGetChangesProcedure:
@@ -229,6 +258,10 @@ func (UnimplementedActivityServiceHandler) ListCommissions(context.Context, *con
 
 func (UnimplementedActivityServiceHandler) GetCommission(context.Context, *connect.Request[activity.GetCommissionRequest]) (*connect.Response[activity.GetCommissionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetCommission is not implemented"))
+}
+
+func (UnimplementedActivityServiceHandler) GetCommissionRunTree(context.Context, *connect.Request[activity.GetCommissionRunTreeRequest]) (*connect.Response[activity.GetCommissionRunTreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.activity.ActivityService.GetCommissionRunTree is not implemented"))
 }
 
 func (UnimplementedActivityServiceHandler) ListTopics(context.Context, *connect.Request[activity.ListTopicsRequest]) (*connect.Response[activity.ListTopicsResponse], error) {

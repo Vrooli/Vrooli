@@ -19,6 +19,14 @@ class Resolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RESOLUTION_SUPERSEDE: _ClassVar[Resolution]
     RESOLUTION_RUN_ALONGSIDE: _ClassVar[Resolution]
 
+class LaunchAuthorityState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    LAUNCH_AUTHORITY_STATE_UNSPECIFIED: _ClassVar[LaunchAuthorityState]
+    LAUNCH_AUTHORITY_STATE_ADMITTED: _ClassVar[LaunchAuthorityState]
+    LAUNCH_AUTHORITY_STATE_DENIED: _ClassVar[LaunchAuthorityState]
+    LAUNCH_AUTHORITY_STATE_UNAVAILABLE: _ClassVar[LaunchAuthorityState]
+    LAUNCH_AUTHORITY_STATE_NO_TARGET: _ClassVar[LaunchAuthorityState]
+
 class ControlAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     CONTROL_ACTION_UNSPECIFIED: _ClassVar[ControlAction]
@@ -31,6 +39,11 @@ class ControlAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
 RESOLUTION_UNSPECIFIED: Resolution
 RESOLUTION_SUPERSEDE: Resolution
 RESOLUTION_RUN_ALONGSIDE: Resolution
+LAUNCH_AUTHORITY_STATE_UNSPECIFIED: LaunchAuthorityState
+LAUNCH_AUTHORITY_STATE_ADMITTED: LaunchAuthorityState
+LAUNCH_AUTHORITY_STATE_DENIED: LaunchAuthorityState
+LAUNCH_AUTHORITY_STATE_UNAVAILABLE: LaunchAuthorityState
+LAUNCH_AUTHORITY_STATE_NO_TARGET: LaunchAuthorityState
 CONTROL_ACTION_UNSPECIFIED: ControlAction
 CONTROL_ACTION_PAUSE: ControlAction
 CONTROL_ACTION_RESUME: ControlAction
@@ -226,7 +239,7 @@ class PreflightRequest(_message.Message):
     def __init__(self, spec_json: _Optional[str] = ..., commission_id: _Optional[str] = ..., supersedes: _Optional[_Iterable[str]] = ..., assert_never_started: _Optional[bool] = ..., run_alongside: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class PreflightResponse(_message.Message):
-    __slots__ = ("packet", "topics", "launchable", "blockers", "never_started", "packet_state", "owner_reading")
+    __slots__ = ("packet", "topics", "launchable", "blockers", "never_started", "packet_state", "owner_reading", "launch_authority")
     PACKET_FIELD_NUMBER: _ClassVar[int]
     TOPICS_FIELD_NUMBER: _ClassVar[int]
     LAUNCHABLE_FIELD_NUMBER: _ClassVar[int]
@@ -234,6 +247,7 @@ class PreflightResponse(_message.Message):
     NEVER_STARTED_FIELD_NUMBER: _ClassVar[int]
     PACKET_STATE_FIELD_NUMBER: _ClassVar[int]
     OWNER_READING_FIELD_NUMBER: _ClassVar[int]
+    LAUNCH_AUTHORITY_FIELD_NUMBER: _ClassVar[int]
     packet: PacketResult
     topics: _containers.RepeatedCompositeFieldContainer[TopicVerdict]
     launchable: bool
@@ -241,7 +255,40 @@ class PreflightResponse(_message.Message):
     never_started: _commission_pb2.NeverStarted
     packet_state: StateExcerpt
     owner_reading: _containers.RepeatedCompositeFieldContainer[_commission_pb2.ReadSet]
-    def __init__(self, packet: _Optional[_Union[PacketResult, _Mapping]] = ..., topics: _Optional[_Iterable[_Union[TopicVerdict, _Mapping]]] = ..., launchable: _Optional[bool] = ..., blockers: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., packet_state: _Optional[_Union[StateExcerpt, _Mapping]] = ..., owner_reading: _Optional[_Iterable[_Union[_commission_pb2.ReadSet, _Mapping]]] = ...) -> None: ...
+    launch_authority: LaunchAuthority
+    def __init__(self, packet: _Optional[_Union[PacketResult, _Mapping]] = ..., topics: _Optional[_Iterable[_Union[TopicVerdict, _Mapping]]] = ..., launchable: _Optional[bool] = ..., blockers: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., packet_state: _Optional[_Union[StateExcerpt, _Mapping]] = ..., owner_reading: _Optional[_Iterable[_Union[_commission_pb2.ReadSet, _Mapping]]] = ..., launch_authority: _Optional[_Union[LaunchAuthority, _Mapping]] = ...) -> None: ...
+
+class LaunchAuthority(_message.Message):
+    __slots__ = ("state", "operation", "target", "cause", "checked_at")
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    CAUSE_FIELD_NUMBER: _ClassVar[int]
+    CHECKED_AT_FIELD_NUMBER: _ClassVar[int]
+    state: LaunchAuthorityState
+    operation: str
+    target: str
+    cause: str
+    checked_at: _timestamp_pb2.Timestamp
+    def __init__(self, state: _Optional[_Union[LaunchAuthorityState, str]] = ..., operation: _Optional[str] = ..., target: _Optional[str] = ..., cause: _Optional[str] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class EffectAuthority(_message.Message):
+    __slots__ = ("source", "actor_kind", "actor_id", "operation", "target", "grant_id", "checked_at")
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_KIND_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_ID_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    GRANT_ID_FIELD_NUMBER: _ClassVar[int]
+    CHECKED_AT_FIELD_NUMBER: _ClassVar[int]
+    source: str
+    actor_kind: str
+    actor_id: str
+    operation: str
+    target: str
+    grant_id: str
+    checked_at: _timestamp_pb2.Timestamp
+    def __init__(self, source: _Optional[str] = ..., actor_kind: _Optional[str] = ..., actor_id: _Optional[str] = ..., operation: _Optional[str] = ..., target: _Optional[str] = ..., grant_id: _Optional[str] = ..., checked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class StateExcerpt(_message.Message):
     __slots__ = ("path", "text", "truncated", "reason")
@@ -274,6 +321,28 @@ class BuildResponse(_message.Message):
     packet: PacketResult
     topics: _containers.RepeatedCompositeFieldContainer[TopicVerdict]
     def __init__(self, packet: _Optional[_Union[PacketResult, _Mapping]] = ..., topics: _Optional[_Iterable[_Union[TopicVerdict, _Mapping]]] = ...) -> None: ...
+
+class RegisterManagedComparisonRequest(_message.Message):
+    __slots__ = ("commission_id", "spec_json")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    SPEC_JSON_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    spec_json: str
+    def __init__(self, commission_id: _Optional[str] = ..., spec_json: _Optional[str] = ...) -> None: ...
+
+class RegisterManagedComparisonResponse(_message.Message):
+    __slots__ = ("commission_id", "plan_path", "registered_at", "registration_sha256", "authority")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    PLAN_PATH_FIELD_NUMBER: _ClassVar[int]
+    REGISTERED_AT_FIELD_NUMBER: _ClassVar[int]
+    REGISTRATION_SHA256_FIELD_NUMBER: _ClassVar[int]
+    AUTHORITY_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    plan_path: str
+    registered_at: str
+    registration_sha256: str
+    authority: EffectAuthority
+    def __init__(self, commission_id: _Optional[str] = ..., plan_path: _Optional[str] = ..., registered_at: _Optional[str] = ..., registration_sha256: _Optional[str] = ..., authority: _Optional[_Union[EffectAuthority, _Mapping]] = ...) -> None: ...
 
 class LaunchRequest(_message.Message):
     __slots__ = ("commission_id", "supersedes", "assert_never_started", "run_alongside")
@@ -322,7 +391,7 @@ class GetLaunchResponse(_message.Message):
     def __init__(self, launch: _Optional[_Union[LaunchRecord, _Mapping]] = ...) -> None: ...
 
 class LaunchRecord(_message.Message):
-    __slots__ = ("commission_id", "path", "launched_by", "web_console_session_id", "thread_id", "steps", "failed_step", "failed_reason", "discarded_at", "discarded_reason", "controls", "running", "supersedes", "run_alongside", "never_started", "superseded_by")
+    __slots__ = ("commission_id", "path", "launched_by", "web_console_session_id", "thread_id", "steps", "failed_step", "failed_reason", "discarded_at", "discarded_reason", "controls", "running", "supersedes", "run_alongside", "never_started", "superseded_by", "authority")
     COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     LAUNCHED_BY_FIELD_NUMBER: _ClassVar[int]
@@ -339,6 +408,7 @@ class LaunchRecord(_message.Message):
     RUN_ALONGSIDE_FIELD_NUMBER: _ClassVar[int]
     NEVER_STARTED_FIELD_NUMBER: _ClassVar[int]
     SUPERSEDED_BY_FIELD_NUMBER: _ClassVar[int]
+    AUTHORITY_FIELD_NUMBER: _ClassVar[int]
     commission_id: str
     path: str
     launched_by: str
@@ -355,7 +425,8 @@ class LaunchRecord(_message.Message):
     run_alongside: _containers.RepeatedScalarFieldContainer[str]
     never_started: NeverStartedAssertion
     superseded_by: str
-    def __init__(self, commission_id: _Optional[str] = ..., path: _Optional[str] = ..., launched_by: _Optional[str] = ..., web_console_session_id: _Optional[str] = ..., thread_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[LaunchStep, _Mapping]]] = ..., failed_step: _Optional[str] = ..., failed_reason: _Optional[str] = ..., discarded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., discarded_reason: _Optional[str] = ..., controls: _Optional[_Iterable[_Union[ControlRecord, _Mapping]]] = ..., running: _Optional[bool] = ..., supersedes: _Optional[_Iterable[str]] = ..., run_alongside: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[NeverStartedAssertion, _Mapping]] = ..., superseded_by: _Optional[str] = ...) -> None: ...
+    authority: EffectAuthority
+    def __init__(self, commission_id: _Optional[str] = ..., path: _Optional[str] = ..., launched_by: _Optional[str] = ..., web_console_session_id: _Optional[str] = ..., thread_id: _Optional[str] = ..., steps: _Optional[_Iterable[_Union[LaunchStep, _Mapping]]] = ..., failed_step: _Optional[str] = ..., failed_reason: _Optional[str] = ..., discarded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., discarded_reason: _Optional[str] = ..., controls: _Optional[_Iterable[_Union[ControlRecord, _Mapping]]] = ..., running: _Optional[bool] = ..., supersedes: _Optional[_Iterable[str]] = ..., run_alongside: _Optional[_Iterable[str]] = ..., never_started: _Optional[_Union[NeverStartedAssertion, _Mapping]] = ..., superseded_by: _Optional[str] = ..., authority: _Optional[_Union[EffectAuthority, _Mapping]] = ...) -> None: ...
 
 class NeverStartedAssertion(_message.Message):
     __slots__ = ("at", "evidence")
@@ -374,14 +445,16 @@ class LaunchStep(_message.Message):
     def __init__(self, step: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ControlRecord(_message.Message):
-    __slots__ = ("action", "at", "outcome")
+    __slots__ = ("action", "at", "outcome", "authority")
     ACTION_FIELD_NUMBER: _ClassVar[int]
     AT_FIELD_NUMBER: _ClassVar[int]
     OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    AUTHORITY_FIELD_NUMBER: _ClassVar[int]
     action: str
     at: _timestamp_pb2.Timestamp
     outcome: str
-    def __init__(self, action: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., outcome: _Optional[str] = ...) -> None: ...
+    authority: EffectAuthority
+    def __init__(self, action: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., outcome: _Optional[str] = ..., authority: _Optional[_Union[EffectAuthority, _Mapping]] = ...) -> None: ...
 
 class ControlRequest(_message.Message):
     __slots__ = ("commission_id", "action", "reason")

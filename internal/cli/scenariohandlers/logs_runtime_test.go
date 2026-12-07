@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	. "github.com/vrooli/vrooli/internal/cli/scenariocli"
-	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/process"
 )
 
@@ -54,6 +53,32 @@ func TestScenarioLogHelperReaders(t *testing.T) {
 	}
 }
 
+func TestWriteScenarioLogTailReadsBoundedSuffixForLargeFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "large-runtime.log")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	// Keep the fixture well above the API snapshot limit without requiring a
+	// large allocation on filesystems that do not support sparse files.
+	const fileSize = int64(32 << 20)
+	if err := file.Truncate(fileSize); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteAt([]byte("\nlast line\n"), fileSize-int64(len("\nlast line\n"))); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := writeScenarioLogTail(&out, []string{path}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.HasSuffix(got, "==> large-runtime.log <==\nlast line\n") {
+		t.Fatalf("tail output = %q, want bounded last line", got)
+	}
+}
+
 func TestShowScenarioLifecycleLogHonorsTailOption(t *testing.T) {
 	home := t.TempDir()
 	path, err := process.ScenarioLifecycleLogPath(home, "alpha")
@@ -82,7 +107,7 @@ func TestShowScenarioLifecycleLogHonorsTailOption(t *testing.T) {
 // "no lifecycle log found".
 func TestShowScenarioLifecycleLogFallsBackToRetainedRun(t *testing.T) {
 	home := t.TempDir()
-	dir, err := lifecycle.LifecycleRunLogsDir(home, "alpha")
+	dir, err := process.LifecycleRunLogsDir(home, "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +117,7 @@ func TestShowScenarioLifecycleLogFallsBackToRetainedRun(t *testing.T) {
 	for file, content := range map[string]string{
 		"20261027-062405.774246632-111.restart.develop.log": "older run\n",
 		"20261028-212514.976424189-222.restart.setup.log":   "setup of latest run\n",
-		"20261028-212533.754640648-222.restart.develop.log": "develop of latest run\n",
+		"20261028-212514.976424189-222.restart.develop.log": "develop of latest run\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

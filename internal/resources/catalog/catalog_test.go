@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/api-core/storage"
@@ -139,6 +140,91 @@ func TestScenarioDependencyEnablesResourceWithoutProjectEntry(t *testing.T) {
 	}
 	if item == nil || !item.Enabled {
 		t.Fatalf("item = %#v, want enabled by scenario declaration", item)
+	}
+}
+
+func TestDiscoverReportUsesSharedScenarioResourceInventory(t *testing.T) {
+	fixture := testkitgo.NewRepoFixture(t)
+	fixture.WriteRepoContract(t)
+	testkitgo.WriteFile(t, filepath.Join(fixture.Root, ".vrooli", "service.json"), `{
+  "dependencies": {"resources": {
+    "project-off": {"enabled": false, "description": "project choice"},
+    "operator-off": {"enabled": true, "description": "operator choice"},
+    "operator-on": {"enabled": false, "description": "operator enables"},
+    "ignored-off": {"enabled": false}
+  }}
+}`)
+	for _, name := range []string{"project-off", "operator-off", "operator-on", "ignored-off", "scenario-default"} {
+		testresource.WriteExternalCLIResourceFixture(t, fixture.Root, name, shelltest.BashShebang()+"exit 0\n")
+	}
+
+	dependencies := scenario.Dependencies{Resources: map[string]scenario.Dependency{
+		"project-off":      {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart},
+		"operator-off":     {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart},
+		"operator-on":      {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart},
+		"ignored-off":      {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyIgnore},
+		"scenario-default": {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart, Description: "scenario supplied default"},
+	}}
+	testscenario.WriteScenarioService(t, fixture.Root, "audio-tools", testscenario.ScenarioServiceManifest(
+		"audio-tools",
+		testscenario.WithDependencies(dependencies),
+	))
+	appPath := filepath.Join(fixture.Root, "apps", "media-app")
+	testscenario.WriteScenarioServiceAtPath(t, appPath, testscenario.ScenarioServiceManifest(
+		"media-app",
+		testscenario.WithDependencies(scenario.Dependencies{Resources: map[string]scenario.Dependency{
+			"project-off":      {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart},
+			"scenario-default": {Enabled: true, Required: false, StartupPolicy: scenario.DependencyStartupPolicyTryStart, Description: "app supplied default"},
+		}}),
+	))
+	testscenario.WriteMalformedScenarioService(t, fixture.Root, "broken", `{"dependencies": {`)
+
+	disabled := false
+	enabled := true
+	state := operatorstate.Document{Resources: map[string]operatorstate.EnabledChoice{
+		"operator-off": {Enabled: &disabled},
+		"operator-on":  {Enabled: &enabled},
+	}}
+	report, err := NewWithState(fixture.Root, state).DiscoverReport(DiscoverOptions{})
+	if err != nil {
+		t.Fatalf("DiscoverReport: %v", err)
+	}
+	items := make(map[string]Resource, len(report.Items))
+	for _, item := range report.Items {
+		items[item.Name] = item
+	}
+	if len(items) != 5 {
+		t.Fatalf("resource count = %d, want 5", len(items))
+	}
+	if item := items["project-off"]; item.Enabled || len(item.DisabledDependencyConsumers) != 2 {
+		t.Fatalf("project-disabled resource = %+v, want two scenario/app consumers", item)
+	}
+	consumers := items["project-off"].DisabledDependencyConsumers
+	if consumers[0] != (DependencyConsumer{Scenario: "audio-tools", StartupPolicy: scenario.DependencyStartupPolicyTryStart}) ||
+		consumers[1] != (DependencyConsumer{Scenario: "media-app", StartupPolicy: scenario.DependencyStartupPolicyMustStart}) {
+		t.Fatalf("project-disabled consumers = %#v", consumers)
+	}
+	if item := items["operator-off"]; item.Enabled || len(item.DisabledDependencyConsumers) != 1 || item.DisabledDependencyConsumers[0].Scenario != "audio-tools" {
+		t.Fatalf("operator-disabled resource = %+v", item)
+	}
+	if item := items["operator-on"]; !item.Enabled || len(item.DisabledDependencyConsumers) != 0 {
+		t.Fatalf("operator-enabled resource = %+v", item)
+	}
+	if item := items["ignored-off"]; item.Enabled || len(item.DisabledDependencyConsumers) != 0 {
+		t.Fatalf("ignored consumer = %+v", item)
+	}
+	if item := items["scenario-default"]; !item.Enabled || item.Required || item.Config.Description != "app supplied default" {
+		t.Fatalf("scenario/app default precedence = %+v, want final app declaration", item)
+	}
+	if len(report.Failures) != 1 || report.Failures[0].Kind != "scenario" ||
+		report.Failures[0].Name != "broken" || report.Failures[0].Stage != "load_resource_dependencies" {
+		t.Fatalf("scenario parse failures = %#v", report.Failures)
+	}
+	if item, err := NewWithState(fixture.Root, state).DiscoverOne("project-off", DiscoverOptions{}); err != nil || item == nil {
+		t.Fatalf("targeted discovery should remain usable despite unrelated malformed scenario: item=%#v err=%v", item, err)
+	}
+	if _, err := NewWithState(fixture.Root, state).Discover(DiscoverOptions{}); err == nil || !strings.Contains(err.Error(), "broken") {
+		t.Fatalf("fail-fast discovery error = %v, want malformed scenario attribution", err)
 	}
 }
 

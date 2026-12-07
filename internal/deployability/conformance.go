@@ -1,6 +1,7 @@
 package deployability
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/vrooli/envkit-go"
 	repocontract "github.com/vrooli/repo-contract-go"
@@ -48,6 +51,114 @@ type ConformanceReport struct {
 type conformanceWarning struct{ message string }
 
 func (w conformanceWarning) Error() string { return w.message }
+
+const conformanceDiagnosticBytes = 8 << 10
+
+var conformanceFailureMarkers = [...]string{
+	"vet:", "undefined:", "unknown field", "cannot use ", "syntax error",
+	"build constraints exclude all Go files", "no required module provides package",
+	"import cycle", "redeclared in this block",
+}
+
+type conformanceOutput struct {
+	mu       sync.Mutex
+	head     []byte
+	tail     [conformanceDiagnosticBytes]byte
+	tailPos  int
+	tailSize int
+	total    int
+	check    vetDiagnosticCheck
+}
+
+func (o *conformanceOutput) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	input := p
+	originalLen := len(p)
+	o.total += originalLen
+	if len(o.head) < conformanceDiagnosticBytes {
+		n := min(len(p), conformanceDiagnosticBytes-len(o.head))
+		o.head = append(o.head, p[:n]...)
+	}
+	for len(p) > 0 {
+		n := min(len(p), len(o.tail)-o.tailPos)
+		copy(o.tail[o.tailPos:o.tailPos+n], p[:n])
+		o.tailPos = (o.tailPos + n) % len(o.tail)
+		o.tailSize = min(len(o.tail), o.tailSize+n)
+		p = p[n:]
+	}
+	o.check.write(input)
+	return originalLen, nil
+}
+
+func (o *conformanceOutput) message() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	tail := make([]byte, o.tailSize)
+	start := (o.tailPos - o.tailSize + len(o.tail)) % len(o.tail)
+	n := copy(tail, o.tail[start:])
+	copy(tail[n:], o.tail[:o.tailSize-n])
+	if o.total <= 2*conformanceDiagnosticBytes {
+		overlap := max(0, len(o.head)+o.tailSize-o.total)
+		return strings.ToValidUTF8(strings.TrimSpace(string(o.head)+string(tail[overlap:])), "�")
+	}
+	head := strings.ToValidUTF8(strings.TrimSpace(string(o.head)), "�")
+	marker := fmt.Sprintf("\n... diagnostic truncated; %d total bytes ...\n", o.total)
+	return head + marker + strings.ToValidUTF8(strings.TrimSpace(string(tail)), "�")
+}
+
+func (o *conformanceOutput) isVetStyle() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.check.result()
+}
+
+type vetDiagnosticCheck struct {
+	markers  []string
+	matched  bool
+	seenText bool
+	carry    []byte
+	space    []byte
+}
+
+func (c *vetDiagnosticCheck) write(data []byte) {
+	for _, b := range data {
+		c.space = append(c.space, b)
+		for len(c.space) > 0 {
+			if !utf8.FullRune(c.space) {
+				break
+			}
+			r, size := utf8.DecodeRune(c.space)
+			if r == utf8.RuneError && size == 1 || !unicode.IsSpace(r) {
+				c.seenText = true
+			}
+			c.space = c.space[size:]
+		}
+	}
+	combined := make([]byte, 0, len(c.carry)+len(data))
+	combined = append(combined, c.carry...)
+	combined = append(combined, data...)
+	for _, marker := range c.markers {
+		if bytes.Contains(combined, []byte(marker)) {
+			c.matched = true
+		}
+	}
+	keep := 0
+	for _, marker := range c.markers {
+		keep = max(keep, len(marker)-1)
+	}
+	if len(combined) > keep {
+		combined = combined[len(combined)-keep:]
+	}
+	c.carry = append(c.carry[:0], combined...)
+}
+
+func (c *vetDiagnosticCheck) result() bool {
+	if len(c.space) > 0 { // An incomplete UTF-8 sequence is not whitespace.
+		c.seenText = true
+	}
+	return c.seenText && !c.matched
+}
 
 // DiscoverConformanceTargets finds every platform claim whose implementation
 // is Go-backed. It intentionally discovers modules rather than maintaining a
@@ -126,12 +237,28 @@ var conformancePlatforms = [...]struct{ hostOS, architecture string }{
 // CheckRepository cross-compiles each discovered module/OS pair once and
 // fans failures back out to every manifest making that claim.
 func CheckRepository(ctx context.Context, root string, progress io.Writer) (ConformanceReport, error) {
+	return checkRepository(ctx, root, "", progress)
+}
+
+// CheckRepositoryModule checks every platform cell for exactly one discovered
+// module. The unfiltered CheckRepository remains the authoritative full gate.
+func CheckRepositoryModule(ctx context.Context, root, module string, progress io.Writer) (ConformanceReport, error) {
+	return checkRepository(ctx, root, module, progress)
+}
+
+func checkRepository(ctx context.Context, root, module string, progress io.Writer) (ConformanceReport, error) {
 	if ctx == nil {
 		return ConformanceReport{}, errors.New("conformance context is nil")
 	}
 	targets, err := DiscoverConformanceTargets(ctx, root)
 	if err != nil {
 		return ConformanceReport{}, err
+	}
+	if module != "" {
+		targets, err = filterConformanceModule(targets, module)
+		if err != nil {
+			return ConformanceReport{}, err
+		}
 	}
 	report := ConformanceReport{Targets: targets}
 	type result struct {
@@ -224,6 +351,25 @@ loop:
 	return report, nil
 }
 
+func filterConformanceModule(targets []ConformanceTarget, module string) ([]ConformanceTarget, error) {
+	raw := strings.TrimSpace(module)
+	cleaned := filepath.Clean(raw)
+	if raw == "" || filepath.IsAbs(cleaned) || cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("conformance module must be a repository-relative module path")
+	}
+	want := filepath.ToSlash(cleaned)
+	selected := make([]ConformanceTarget, 0, len(conformancePlatforms))
+	for _, target := range targets {
+		if filepath.ToSlash(filepath.Clean(target.CodeRoot)) == want {
+			selected = append(selected, target)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("conformance module %q is not in the discovered target set", want)
+	}
+	return selected, nil
+}
+
 func conformanceManifest(root string, target repocontract.Target, module string) string {
 	for _, marker := range []string{".vrooli/service.json", "resource.json", "tool.json", "safeguard.json", "manifest.json"} {
 		candidate := filepath.Join(root, filepath.FromSlash(target.Root), filepath.FromSlash(marker))
@@ -255,10 +401,13 @@ func crossCompile(ctx context.Context, module string, hostOS HostOS, architectur
 		envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, envkit.Env{"GOWORK=off", "GOOS=" + goos, "GOARCH=" + arch}),
 		envkit.ToolchainOptions{Width: 1},
 	)
-	out, err := cmd.CombinedOutput()
+	out := &conformanceOutput{check: vetDiagnosticCheck{markers: conformanceFailureMarkers[:]}}
+	cmd.Stdout = out
+	cmd.Stderr = out
+	err := cmd.Run()
 	if err != nil {
-		message := fmt.Sprintf("GOOS=%s GOARCH=%s: %v: %s", goos, arch, err, strings.TrimSpace(string(out)))
-		if isVetStyleDiagnostic(string(out)) {
+		message := fmt.Sprintf("GOOS=%s GOARCH=%s: %v: %s", goos, arch, err, out.message())
+		if out.isVetStyle() {
 			return conformanceWarning{message: message}
 		}
 		return fmt.Errorf("%s", message)
@@ -267,30 +416,9 @@ func crossCompile(ctx context.Context, module string, hostOS HostOS, architectur
 }
 
 func isVetStyleDiagnostic(output string) bool {
-	trimmed := strings.TrimSpace(output)
-	if trimmed == "" || strings.Contains(trimmed, "vet:") {
-		return false
-	}
-	for _, marker := range []string{
-		"undefined:",
-		"unknown field",
-		"cannot use ",
-		"syntax error",
-		"build constraints exclude all Go files",
-		"no required module provides package",
-		"import cycle",
-		"redeclared in this block",
-	} {
-		if strings.Contains(trimmed, marker) {
-			return false
-		}
-	}
-	// Vet diagnostics that do not contain a load/compile marker are warnings.
-	// This includes analyzer findings, and toolchain housekeeping such as a
-	// module whose go.mod would be rewritten by the selected target. The caller
-	// still records the complete message; only a package that could not load is
-	// a conformance failure.
-	return true
+	check := vetDiagnosticCheck{markers: conformanceFailureMarkers[:]}
+	check.write([]byte(output))
+	return check.result()
 }
 
 func decodeJSON(path string, value any) error {

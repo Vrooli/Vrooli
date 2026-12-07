@@ -40,6 +40,9 @@ func installPreparedBundleWithSource(sourceDir, binDir, manifestSHA, sourceRoot 
 	if err := buildinfo.GuardRebaselineCompletion(home); err != nil {
 		return err
 	}
+	if _, err := config.EnsureOwnedDir(canonicalBin); err != nil {
+		return fmt.Errorf("create runtime bin directory: %w", err)
+	}
 	servingSHA, err := qualifyOrdinaryBundle(home, sourceDir, binDir, manifestSHA, false)
 	if err != nil {
 		return err

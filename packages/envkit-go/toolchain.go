@@ -142,24 +142,17 @@ func composeGoFlags(inherited, width string, extra []string) string {
 	}
 	composed := strings.TrimSpace(inherited)
 	if !hasWidth {
-		composed = joinToken(composed, goWidthFlag+"="+width)
+		composed = strings.TrimSpace(composed + " " + goWidthFlag + "=" + width)
 	}
 	for _, token := range extra {
 		token = strings.TrimSpace(token)
 		if token == "" || containsToken(tokens, token) {
 			continue
 		}
-		composed = joinToken(composed, token)
+		composed = strings.TrimSpace(composed + " " + token)
 		tokens = append(tokens, token)
 	}
 	return composed
-}
-
-func joinToken(value, token string) string {
-	if value == "" {
-		return token
-	}
-	return value + " " + token
 }
 
 func containsToken(tokens []string, token string) bool {

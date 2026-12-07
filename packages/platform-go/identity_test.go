@@ -41,6 +41,23 @@ func TestIdentityOutputKeepsCommandOutputSeparate(t *testing.T) {
 	}
 }
 
+func TestIdentityOutputRejectsCaptureAboveLimit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		repocontracttest.SkipPlatform(t, "portable command fixture is Unix-specific")
+	}
+	exactLimit, err := RunAsInvokingUserInSessionOutput(context.Background(), "printf", []string{"%1048576s", "x"}, IdentityCommandOptions{})
+	if err != nil || len(exactLimit) != maxIdentityCommandOutputBytes {
+		t.Fatalf("exact-limit capture = %d bytes, %v", len(exactLimit), err)
+	}
+	output, err := RunAsInvokingUserInSessionOutput(context.Background(), "printf", []string{"%1048577s", "x"}, IdentityCommandOptions{})
+	if !errors.Is(err, errIdentityCommandOutputLimit) {
+		t.Fatalf("error = %v, want output-limit error", err)
+	}
+	if output != nil {
+		t.Fatalf("oversized output returned partial bytes: %d", len(output))
+	}
+}
+
 func TestIdentityInputUsesStdinInsteadOfArguments(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		repocontracttest.SkipPlatform(t, "portable command fixture is Unix-specific")

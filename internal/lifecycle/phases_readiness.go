@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -103,12 +102,10 @@ func portConflictError(port int, inspection network.PortInspection) error {
 	return fmt.Errorf("port %d is already in use by %s", port, strings.Join(holders, ", "))
 }
 
-func backgroundProcessExitError(cmd *exec.Cmd, logFile string) error {
-	message := "background step exited immediately"
-	if cmd != nil {
-		if waitErr := cmd.Wait(); waitErr != nil {
-			message += ": " + waitErr.Error()
-		}
+func backgroundProcessFailureError(waitErr error, logFile string) error {
+	message := "background step failed during launch supervision"
+	if waitErr != nil {
+		message += ": " + waitErr.Error()
 	}
 	if line := lastLogLine(logFile); line != "" {
 		message += "; last log line: " + line
@@ -445,11 +442,15 @@ func (r *Runner) runWithLifecycleLog(ctx lifecycleLogContext, fn func(logWriter,
 	return RunMeta{RunID: runID, StartedAt: startedAt, EndedAt: endedAt}, err
 }
 
-func startLifecycleLogContext(scenarioName, operation, phase string) lifecycleLogContext {
+func startLifecycleLogContext(scenarioName, operation, phase string, runIDs ...string) lifecycleLogContext {
 	if strings.TrimSpace(operation) == "" {
 		operation = "start"
 	}
-	return lifecycleLogContext{Scenario: scenarioName, Operation: operation, Phase: phase}
+	ctx := lifecycleLogContext{Scenario: scenarioName, Operation: operation, Phase: phase}
+	if len(runIDs) > 0 {
+		ctx.RunID = strings.TrimSpace(runIDs[0])
+	}
+	return ctx
 }
 
 func lifecycleRunID(t time.Time) string {

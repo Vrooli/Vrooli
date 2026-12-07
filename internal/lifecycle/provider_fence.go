@@ -158,7 +158,7 @@ func (r *Runner) prepareProviderFenceWithLink(ctx context.Context, item scenario
 				if !exactOwnerFound {
 					owner, ownerErr := r.startOperationFenceOwner(ctx, item.Slug, item.Variant, standing.GetOperationId())
 					if ownerErr == nil {
-						if owner.Scenario != item.Slug || owner.Variant != (scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}).Normalize().Variant || (owner.Operation != lifecycleOperationRestart && owner.Operation != "start") || !owner.IsTerminal() {
+						if owner.Scenario != item.Slug || owner.Variant != (scenarioruntime.InstanceKey{Scenario: item.Slug, Variant: item.Variant}).Normalize().Variant || (owner.Operation != lifecycleOperationRestart && owner.Operation != lifecycleOperationStart) || !owner.IsTerminal() {
 							return nil, fmt.Errorf("lifecycle provider %q fence %q has a nonterminal or mismatched retained owner", item.Slug, standing.GetOperationId())
 						}
 						prior = &owner

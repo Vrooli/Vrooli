@@ -382,25 +382,49 @@ func (a *Authority) InjectExpected(identity Identity, field, env string, target 
 	if _, exists := target[env]; exists {
 		return "", fmt.Errorf("credential environment target already contains %q", env)
 	}
+	value, version, err := a.readActiveExpected(identity, field, expectedVersion)
+	if err != nil {
+		return "", err
+	}
+	target[env] = value
+	return version, nil
+}
+
+// ReadActiveExpected resolves one active value only while its version matches
+// expectedVersion. Unlike InjectExpected, it returns the value to a trusted
+// in-process consumer instead of adding it to an environment map.
+func (a *Authority) ReadActiveExpected(identity Identity, field, expectedVersion string) (string, string, error) {
+	if strings.TrimSpace(expectedVersion) == "" {
+		return "", "", fmt.Errorf("expected credential version is required")
+	}
+	value, version, err := a.readActiveExpected(identity, field, expectedVersion)
+	return value, version, err
+}
+
+func (a *Authority) readActiveExpected(identity Identity, field, expectedVersion string) (string, string, error) {
+	if a == nil || a.store == nil {
+		return "", "", fmt.Errorf("%w: no credential store on this host", ErrProviderAbsent)
+	}
+	if _, err := ParseIdentity(string(identity)); err != nil {
+		return "", "", err
+	}
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return "", "", fmt.Errorf("credential field is required")
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	value, version, err := a.readActive(identity, field)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if strings.TrimSpace(value) == "" {
-		return "", ErrUnconfigured
+		return "", "", ErrUnconfigured
 	}
-	if expectedVersion != "" {
-		if version == "" {
-			return "", fmt.Errorf("credential version for %s:%s is unavailable", identity, field)
-		}
-		if version != expectedVersion {
-			return "", fmt.Errorf("credential version changed for %s:%s: expected %q, active %q", identity, field, expectedVersion, version)
-		}
+	if expectedVersion != "" && version != expectedVersion {
+		return "", "", fmt.Errorf("%w: credential version for %s:%s does not match the expected version", ErrVersionConflict, identity, field)
 	}
-	target[env] = value
-	return version, nil
+	return value, version, nil
 }
 
 // Resolve returns one credential value to a trusted runtime consumer. It is
@@ -426,7 +450,7 @@ func (a *Authority) Status(identity Identity, field string) Status {
 		status.ProviderState = ProviderAvailable
 		return status
 	}
-	value, err := a.get(identity, status.Field)
+	value, version, err := a.readActive(identity, status.Field)
 	status.ProviderState = ProviderStateFor(err)
 	if errors.Is(err, ErrAmbiguousLegacyActiveRecord) {
 		status.ProviderDetail = ProviderDetail(err)
@@ -438,17 +462,11 @@ func (a *Authority) Status(identity Identity, field string) Status {
 	}
 	status.Configured = err == nil && strings.TrimSpace(value) != ""
 	if status.Configured {
-		version, versionErr := a.activeVersion(identity, status.Field)
-		if versionErr != nil {
-			if errors.Is(versionErr, ErrUnconfigured) {
-				// Values written before versioned activation remain configured,
-				// but cannot satisfy evidence that requires an exact authority
-				// version until they are provisioned or rotated again.
-				status.ProviderDetail = "active credential version metadata is absent; reprovision before claiming exercised evidence"
-				return status
-			}
-			status.ProviderState = ProviderUnavailable
-			status.ProviderDetail = "active credential version metadata is unavailable"
+		if version == "" {
+			// Values written before versioned activation remain configured,
+			// but cannot satisfy evidence that requires an exact authority
+			// version until they are provisioned or rotated again.
+			status.ProviderDetail = "active credential version metadata is absent; reprovision before claiming exercised evidence"
 			return status
 		}
 		status.Version = version

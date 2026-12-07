@@ -32,6 +32,8 @@ const (
 	cgroupFileMode     = 0o644
 )
 
+var errSystemdScopeUnitOccupied = errors.New("platform: systemd scope unit is already loaded")
+
 // containedCommand prefers the user manager: systemd-run creates the scope
 // under the slice with the ceilings before the target execs, so no child can
 // fork outside it. Without systemd-run the tree is placed by hand in a
@@ -703,6 +705,18 @@ func adoptIntoScope(spec AdoptSpec) (ScopeRef, string, error) {
 	if managerErr == nil {
 		return ref, MethodSystemdRun, nil
 	}
+	if errors.Is(managerErr, errSystemdScopeUnitOccupied) {
+		// Scope units are single-launch objects: an occupied unit cannot accept
+		// another PID. Retry under a process-specific unit so the prior process
+		// and its descendants remain untouched while this launch gets native
+		// systemd containment.
+		uniqueUnit := strings.TrimSuffix(unit, scopeSuffix) + "-p" + strconv.Itoa(spec.PID) + scopeSuffix
+		if ref, err := adoptThroughManager(spec, uniqueUnit); err == nil {
+			return ref, MethodSystemdRun, nil
+		} else {
+			managerErr = errors.Join(managerErr, fmt.Errorf("platform: retry with unique scope %s: %w", uniqueUnit, err))
+		}
+	}
 	ref, err := adoptByCgroupWrite(spec, unit)
 	if err != nil {
 		return ScopeRef{Kind: ScopeKindNone}, MethodNone, errors.Join(managerErr, err)
@@ -757,7 +771,11 @@ func adoptThroughManager(spec AdoptSpec, unit string) (ScopeRef, error) {
 	cmd.Env = userManagerEnv(nil)
 	cmd.WaitDelay = time.Second
 	if out, runErr := cmd.CombinedOutput(); runErr != nil {
-		return ScopeRef{}, fmt.Errorf("platform: adopt pid %d into %s: %w: %s", spec.PID, unit, runErr, strings.TrimSpace(string(out)))
+		callErr := fmt.Errorf("platform: adopt pid %d into %s: %w: %s", spec.PID, unit, runErr, strings.TrimSpace(string(out)))
+		if strings.Contains(string(out), "already loaded or has a fragment file") {
+			return ScopeRef{}, errors.Join(errSystemdScopeUnitOccupied, callErr)
+		}
+		return ScopeRef{}, callErr
 	}
 	path := systemdScopeCgroupContext(ctx, strings.TrimSuffix(unit, scopeSuffix))
 	if path == "" {

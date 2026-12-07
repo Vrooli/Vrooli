@@ -22,6 +22,13 @@ func WithFreshnessPath(path string) ScenarioFreshnessOption {
 	}
 }
 
+// WithFreshnessInputs includes lifecycle's authoritative resolved build inputs
+// in the freshness report (adds --inputs). Use the typed Inputs fields to
+// consume the owner-expanded file and build-key contract.
+func WithFreshnessInputs() ScenarioFreshnessOption {
+	return func(args *[]string) { *args = append(*args, "--inputs") }
+}
+
 // ScenarioFreshness returns the typed `vrooli scenario freshness <name> --json`
 // report — the canonical content-hash freshness verdict for a scenario's build
 // artifacts (binaries + ui-bundle) plus the resolved freshness_policy of each

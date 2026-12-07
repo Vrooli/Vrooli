@@ -82,6 +82,12 @@ type SetupPrivilegeSession interface {
 	InstallAppArmorProfile(profileID string) error
 }
 
+// DNSResolutionSetupPrivilegeSession is the closed DNS safeguard operation
+// available to main setup's persistent Linux privilege worker.
+type DNSResolutionSetupPrivilegeSession interface {
+	ApplyDNSResolution(context.Context) (string, error)
+}
+
 // HostHardeningPolicy contains the closed operator choices accepted by setup's
 // privileged host-hardening operation. Paths and rendered content stay owned
 // by the safeguard.

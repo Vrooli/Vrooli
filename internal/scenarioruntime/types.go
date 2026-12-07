@@ -16,6 +16,14 @@ const (
 	PhaseSetup    = "setup"
 )
 
+// LifecycleOperation names are persisted in operation records. Keep the
+// durable vocabulary here so lifecycle writers and query adapters share it.
+const (
+	LifecycleOperationStart   = "start"
+	LifecycleOperationRestart = "restart"
+	LifecycleOperationStop    = "stop"
+)
+
 const (
 	// SchemaVersion stamps PRAGMA user_version so an older or unknown database
 	// fails loudly instead of being misread. schemaSQL describes the current

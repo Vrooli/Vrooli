@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -24,6 +25,13 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 	"github.com/vrooli/vrooli/internal/values"
 )
+
+const backgroundLaunchGracePeriod = 100 * time.Millisecond
+
+func runtimeGenerationFromEnv(env map[string]string) int64 {
+	generation, _ := strconv.ParseInt(strings.TrimSpace(env[runtimeRegistryGenerationEnv]), 10, 64)
+	return generation
+}
 
 func (r *Runner) componentIsFresh(ctx context.Context, item scenario.Scenario, name string, component scenario.Component) (bool, error) {
 	deps := r.scenarioHostProbeDeps(item)
@@ -215,10 +223,20 @@ func (r *Runner) startTrackedProcessContext(ctx context.Context, item scenario.S
 		r.releaseContainment(cmd.Process.Pid)
 		return newPhaseStepError(item.Slug, phase, step.Name, logFile, err)
 	}
+	waitResult := make(chan error, 1)
+	go func() {
+		waitErr := cmd.Wait()
+		// Waiting is part of owning a detached child: without this goroutine,
+		// services killed by a later Stop remain zombies until the lifecycle
+		// runner itself exits.
+		r.releaseContainment(cmd.Process.Pid)
+		waitResult <- waitErr
+	}()
 
 	record := process.Record{
 		Generation:        generation,
 		RuntimeInstanceID: strings.TrimSpace(env[runtimeRegistryInstanceEnv]),
+		RuntimeGeneration: runtimeGenerationFromEnv(env),
 		PID:               cmd.Process.Pid,
 		PGID:              cmd.Process.Pid,
 		ProcessID:         processID,
@@ -237,24 +255,42 @@ func (r *Runner) startTrackedProcessContext(ctx context.Context, item scenario.S
 	// therefore cannot enter the exact-generation component-stop protocol.
 	record.Incarnation, _ = process.Incarnation(cmd.Process.Pid)
 	if err := process.WriteScenarioRecord(r.Home, slug, step.Name, record); err != nil {
+		_ = r.runtimeDeps().signalProcessGroup(cmd.Process.Pid, true)
 		_ = cmd.Process.Kill()
-		r.releaseContainment(cmd.Process.Pid)
+		<-waitResult
 		return newPhaseStepError(item.Slug, phase, step.Name, logFile, err)
 	}
 	if err := recordRuntimeProcessRef(ctx, r.runtimeDeps(), r.Home, env, record); err != nil {
+		_ = r.runtimeDeps().signalProcessGroup(cmd.Process.Pid, true)
 		_ = cmd.Process.Kill()
-		r.releaseContainment(cmd.Process.Pid)
+		<-waitResult
 		_ = process.RemoveScenarioRecord(r.Home, slug, step.Name)
 		return newPhaseStepError(item.Slug, phase, step.Name, logFile, err)
 	}
 
-	if err := AwaitContext(ctx, r.awaitClock(), backgroundLaunchPolicy, func() (bool, error) {
-		return r.runtimeDeps().isPIDRunning(cmd.Process.Pid), nil
-	}); err != nil {
-		record.Status = scenarioruntime.StatusFailed
-		_ = process.WriteScenarioRecord(r.Home, slug, step.Name, record)
-		r.releaseContainment(cmd.Process.Pid)
-		exitErr := backgroundProcessExitError(cmd, logFile)
+	waitErr, exited, launchErr := awaitBackgroundLaunch(ctx, waitResult)
+	if exited {
+		return newPhaseStepError(item.Slug, phase, step.Name, logFile, backgroundProcessFailureError(waitErr, logFile))
+	}
+	if launchErr != nil {
+		// Failed launch supervision must not leave the newly launched daemon
+		// running. Its detached process group is the exact containment boundary.
+		cleanupErr := r.runtimeDeps().signalProcessGroup(cmd.Process.Pid, true)
+		var cleanupWaitErr error
+		select {
+		case cleanupWaitErr = <-waitResult:
+			cleanupErr = nil // the child exited; a racing signal error is immaterial
+		case <-time.After(5 * time.Second):
+			if killErr := cmd.Process.Kill(); killErr != nil && !errors.Is(killErr, os.ErrProcessDone) {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("force-kill background process %d: %w", cmd.Process.Pid, killErr))
+			}
+			select {
+			case cleanupWaitErr = <-waitResult:
+			case <-time.After(5 * time.Second):
+				cleanupWaitErr = fmt.Errorf("process %d did not exit after launch supervision failed", cmd.Process.Pid)
+			}
+		}
+		exitErr := errors.Join(launchErr, cleanupErr, backgroundProcessFailureError(cleanupWaitErr, logFile))
 		return newPhaseStepError(
 			item.Slug,
 			phase,
@@ -264,6 +300,26 @@ func (r *Runner) startTrackedProcessContext(ctx context.Context, item scenario.S
 		)
 	}
 	return nil
+}
+
+// awaitBackgroundLaunch gives a detached child a short scheduler grace period
+// and observes its single Wait result. A process that disappears a few ticks
+// after StartHeld.Release must fail launch; a process surviving this window is
+// handed to the normal health phase for readiness verification.
+func awaitBackgroundLaunch(ctx context.Context, waitResult <-chan error) (waitErr error, exited bool, launchErr error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	timer := time.NewTimer(backgroundLaunchGracePeriod)
+	defer timer.Stop()
+	select {
+	case waitErr := <-waitResult:
+		return waitErr, true, nil
+	case <-ctx.Done():
+		return nil, false, ctx.Err()
+	case <-timer.C:
+		return nil, false, nil
+	}
 }
 
 func (r *Runner) waitForComponentDependencies(item scenario.Scenario, component scenario.Component, env map[string]string) error {

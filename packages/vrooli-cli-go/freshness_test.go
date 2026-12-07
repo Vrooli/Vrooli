@@ -57,3 +57,19 @@ func TestScenarioFreshnessWithPath(t *testing.T) {
 		t.Errorf("unexpected args: %v", args)
 	}
 }
+
+func TestScenarioFreshnessWithInputsAndPath(t *testing.T) {
+	runner := &stubRunner{responses: []stubResponse{{output: []byte(`{"success": true, "scenario": "x", "inputs": {"paths": ["src/main.go"], "build_keys": {"NODE_ENV": "production"}}}`)}}}
+	client := New(WithRunner(runner))
+
+	resp, err := client.ScenarioFreshness(context.Background(), "x", WithFreshnessInputs(), WithFreshnessPath("/repo/scenarios/x"))
+	if err != nil {
+		t.Fatalf("ScenarioFreshness: %v", err)
+	}
+	if got := resp.GetInputs().GetPaths(); len(got) != 1 || got[0] != "src/main.go" {
+		t.Fatalf("unexpected resolved paths: %v", got)
+	}
+	if args := runner.calls[0].args; strings.Join(args, " ") != "scenario freshness x --json --inputs --path /repo/scenarios/x" {
+		t.Errorf("unexpected args: %v", args)
+	}
+}

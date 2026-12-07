@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
@@ -82,65 +81,26 @@ func logSnapshotLines(lines string) (int, error) {
 	return limit, nil
 }
 
-// readTail reads a bounded suffix of one opened file. A rename does not switch
-// the snapshot to a different generation, and truncation returns an error.
+// readTail reads a bounded snapshot from one path. The opened descriptor is
+// re-statted and read as one generation, and truncation returns an error.
 // Never present an incomplete first line as a complete requested tail.
 func (a *App) readTail(path, lines string) (string, error) {
 	limit, err := logSnapshotLines(lines)
 	if err != nil {
 		return "", err
 	}
-	// Reject known special files before opening them (in particular devices).
-	// On Unix, nonblocking open also covers replacement by a FIFO between this
-	// check and open. Validate the opened descriptor again below.
-	info, err := os.Stat(path)
+	data, err := process.ReadLogTail(path, limit, maxLogSnapshotBytes)
+	if errors.Is(err, process.ErrLogTailTooLarge) {
+		return "", errLogSnapshotTooLarge
+	}
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("log snapshot requires a regular file")
-	}
-	file, err := os.OpenFile(path, os.O_RDONLY|logSnapshotOpenFlags, 0)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	info, err = file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("log snapshot requires a regular file")
-	}
-	size := info.Size()
-	offset := int64(0)
-	if size > maxLogSnapshotBytes+1 {
-		offset = size - maxLogSnapshotBytes - 1
-	}
-	data := make([]byte, int(size-offset))
-	if len(data) > 0 {
-		if _, err := file.ReadAt(data, offset); err != nil {
-			return "", fmt.Errorf("read log snapshot: %w", err)
-		}
-	}
-	truncated := offset > 0
-	if truncated {
-		boundary := bytes.IndexByte(data, '\n')
-		if boundary < 0 {
-			return "", errLogSnapshotTooLarge
-		}
-		data = data[boundary+1:]
-	}
-	// Keep the historical CRLF normalization and trailing-newline behavior.
+	// Keep the HTTP/Connect contract's historical CRLF normalization and
+	// trailing-newline behavior; the shared file reader preserves raw bytes.
 	parts := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	if len(parts) > 0 && parts[len(parts)-1] == "" {
 		parts = parts[:len(parts)-1]
-	}
-	if truncated && len(parts) < limit {
-		return "", errLogSnapshotTooLarge
-	}
-	if len(parts) > limit {
-		parts = parts[len(parts)-limit:]
 	}
 	output := strings.Join(parts, "\n")
 	if len(output) > maxLogSnapshotBytes {
@@ -271,7 +231,8 @@ func (a *App) GetAppLogs(w http.ResponseWriter, r *http.Request) {
 	if lines == "" {
 		lines = "50"
 	}
-	if _, err := logSnapshotLines(lines); err != nil {
+	lineCount, err := logSnapshotLines(lines)
+	if err != nil {
 		respondError(w, newAPIError(http.StatusBadRequest, "invalid_log_tail", err.Error(), err))
 		return
 	}
@@ -287,15 +248,23 @@ func (a *App) GetAppLogs(w http.ResponseWriter, r *http.Request) {
 		respondError(w, newAPIError(status, code, fmt.Sprintf("failed to get logs for %s", name), err))
 		return
 	}
-	logPath, err := process.ScenarioLifecycleLogPath(a.Home, name)
-	if err != nil {
-		respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to get logs", err))
+	paths, err := process.LifecycleLogPaths(a.Home, name)
+	if errors.Is(err, os.ErrNotExist) {
+		respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
 		return
 	}
-	output, err := a.readTail(logPath, lines)
+	if err != nil {
+		respondError(w, newAPIError(http.StatusInternalServerError, "scenario_logs_read_failed", "failed to select logs", err))
+		return
+	}
+	output, err := a.readLogSnapshots(paths, lineCount)
 	if err != nil {
 		if errors.Is(err, errLogSnapshotTooLarge) {
 			respondError(w, newAPIError(http.StatusRequestEntityTooLarge, "log_snapshot_too_large", err.Error(), err))
+			return
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			respondError(w, newAPIError(http.StatusNotFound, "scenario_logs_unavailable", "no lifecycle log is available", err))
 			return
 		}
 		a.logError("Scenario log file read failed", err, logx.AttrScenario, name)

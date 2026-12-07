@@ -40,6 +40,9 @@ const (
 	LaunchServicePreflightProcedure = "/vrooli.research_desk.v1.launch.LaunchService/Preflight"
 	// LaunchServiceBuildProcedure is the fully-qualified name of the LaunchService's Build RPC.
 	LaunchServiceBuildProcedure = "/vrooli.research_desk.v1.launch.LaunchService/Build"
+	// LaunchServiceRegisterManagedComparisonProcedure is the fully-qualified name of the
+	// LaunchService's RegisterManagedComparison RPC.
+	LaunchServiceRegisterManagedComparisonProcedure = "/vrooli.research_desk.v1.launch.LaunchService/RegisterManagedComparison"
 	// LaunchServiceLaunchProcedure is the fully-qualified name of the LaunchService's Launch RPC.
 	LaunchServiceLaunchProcedure = "/vrooli.research_desk.v1.launch.LaunchService/Launch"
 	// LaunchServiceGetLaunchMessagesProcedure is the fully-qualified name of the LaunchService's
@@ -69,6 +72,10 @@ type LaunchServiceClient interface {
 	// Build writes a new commission folder from a spec, or from an earlier
 	// commission's PACKET.json (a relaunch is always a new commission).
 	Build(context.Context, *connect.Request[launch.BuildRequest]) (*connect.Response[launch.BuildResponse], error)
+	// RegisterManagedComparison locks a randomized matched-case plan on an
+	// existing prepared commission; it requires the exact research.launch
+	// operation authority and starts no work.
+	RegisterManagedComparison(context.Context, *connect.Request[launch.RegisterManagedComparisonRequest]) (*connect.Response[launch.RegisterManagedComparisonResponse], error)
 	// Launch starts an automatic launch in the background, after stopping each
 	// earlier commission the request supersedes.
 	Launch(context.Context, *connect.Request[launch.LaunchRequest]) (*connect.Response[launch.LaunchResponse], error)
@@ -119,6 +126,12 @@ func NewLaunchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(launchServiceMethods.ByName("Build")),
 			connect.WithClientOptions(opts...),
 		),
+		registerManagedComparison: connect.NewClient[launch.RegisterManagedComparisonRequest, launch.RegisterManagedComparisonResponse](
+			httpClient,
+			baseURL+LaunchServiceRegisterManagedComparisonProcedure,
+			connect.WithSchema(launchServiceMethods.ByName("RegisterManagedComparison")),
+			connect.WithClientOptions(opts...),
+		),
 		launch: connect.NewClient[launch.LaunchRequest, launch.LaunchResponse](
 			httpClient,
 			baseURL+LaunchServiceLaunchProcedure,
@@ -160,15 +173,16 @@ func NewLaunchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // launchServiceClient implements LaunchServiceClient.
 type launchServiceClient struct {
-	getLaunchOptions  *connect.Client[launch.GetLaunchOptionsRequest, launch.GetLaunchOptionsResponse]
-	preflight         *connect.Client[launch.PreflightRequest, launch.PreflightResponse]
-	build             *connect.Client[launch.BuildRequest, launch.BuildResponse]
-	launch            *connect.Client[launch.LaunchRequest, launch.LaunchResponse]
-	getLaunchMessages *connect.Client[launch.GetLaunchMessagesRequest, launch.GetLaunchMessagesResponse]
-	getLaunch         *connect.Client[launch.GetLaunchRequest, launch.GetLaunchResponse]
-	control           *connect.Client[launch.ControlRequest, launch.ControlResponse]
-	testLaunch        *connect.Client[launch.TestLaunchRequest, launch.LaunchTestReport]
-	getLaunchTest     *connect.Client[launch.GetLaunchTestRequest, launch.LaunchTestReport]
+	getLaunchOptions          *connect.Client[launch.GetLaunchOptionsRequest, launch.GetLaunchOptionsResponse]
+	preflight                 *connect.Client[launch.PreflightRequest, launch.PreflightResponse]
+	build                     *connect.Client[launch.BuildRequest, launch.BuildResponse]
+	registerManagedComparison *connect.Client[launch.RegisterManagedComparisonRequest, launch.RegisterManagedComparisonResponse]
+	launch                    *connect.Client[launch.LaunchRequest, launch.LaunchResponse]
+	getLaunchMessages         *connect.Client[launch.GetLaunchMessagesRequest, launch.GetLaunchMessagesResponse]
+	getLaunch                 *connect.Client[launch.GetLaunchRequest, launch.GetLaunchResponse]
+	control                   *connect.Client[launch.ControlRequest, launch.ControlResponse]
+	testLaunch                *connect.Client[launch.TestLaunchRequest, launch.LaunchTestReport]
+	getLaunchTest             *connect.Client[launch.GetLaunchTestRequest, launch.LaunchTestReport]
 }
 
 // GetLaunchOptions calls vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions.
@@ -184,6 +198,12 @@ func (c *launchServiceClient) Preflight(ctx context.Context, req *connect.Reques
 // Build calls vrooli.research_desk.v1.launch.LaunchService.Build.
 func (c *launchServiceClient) Build(ctx context.Context, req *connect.Request[launch.BuildRequest]) (*connect.Response[launch.BuildResponse], error) {
 	return c.build.CallUnary(ctx, req)
+}
+
+// RegisterManagedComparison calls
+// vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison.
+func (c *launchServiceClient) RegisterManagedComparison(ctx context.Context, req *connect.Request[launch.RegisterManagedComparisonRequest]) (*connect.Response[launch.RegisterManagedComparisonResponse], error) {
+	return c.registerManagedComparison.CallUnary(ctx, req)
 }
 
 // Launch calls vrooli.research_desk.v1.launch.LaunchService.Launch.
@@ -229,6 +249,10 @@ type LaunchServiceHandler interface {
 	// Build writes a new commission folder from a spec, or from an earlier
 	// commission's PACKET.json (a relaunch is always a new commission).
 	Build(context.Context, *connect.Request[launch.BuildRequest]) (*connect.Response[launch.BuildResponse], error)
+	// RegisterManagedComparison locks a randomized matched-case plan on an
+	// existing prepared commission; it requires the exact research.launch
+	// operation authority and starts no work.
+	RegisterManagedComparison(context.Context, *connect.Request[launch.RegisterManagedComparisonRequest]) (*connect.Response[launch.RegisterManagedComparisonResponse], error)
 	// Launch starts an automatic launch in the background, after stopping each
 	// earlier commission the request supersedes.
 	Launch(context.Context, *connect.Request[launch.LaunchRequest]) (*connect.Response[launch.LaunchResponse], error)
@@ -275,6 +299,12 @@ func NewLaunchServiceHandler(svc LaunchServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(launchServiceMethods.ByName("Build")),
 		connect.WithHandlerOptions(opts...),
 	)
+	launchServiceRegisterManagedComparisonHandler := connect.NewUnaryHandler(
+		LaunchServiceRegisterManagedComparisonProcedure,
+		svc.RegisterManagedComparison,
+		connect.WithSchema(launchServiceMethods.ByName("RegisterManagedComparison")),
+		connect.WithHandlerOptions(opts...),
+	)
 	launchServiceLaunchHandler := connect.NewUnaryHandler(
 		LaunchServiceLaunchProcedure,
 		svc.Launch,
@@ -319,6 +349,8 @@ func NewLaunchServiceHandler(svc LaunchServiceHandler, opts ...connect.HandlerOp
 			launchServicePreflightHandler.ServeHTTP(w, r)
 		case LaunchServiceBuildProcedure:
 			launchServiceBuildHandler.ServeHTTP(w, r)
+		case LaunchServiceRegisterManagedComparisonProcedure:
+			launchServiceRegisterManagedComparisonHandler.ServeHTTP(w, r)
 		case LaunchServiceLaunchProcedure:
 			launchServiceLaunchHandler.ServeHTTP(w, r)
 		case LaunchServiceGetLaunchMessagesProcedure:
@@ -350,6 +382,10 @@ func (UnimplementedLaunchServiceHandler) Preflight(context.Context, *connect.Req
 
 func (UnimplementedLaunchServiceHandler) Build(context.Context, *connect.Request[launch.BuildRequest]) (*connect.Response[launch.BuildResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.launch.LaunchService.Build is not implemented"))
+}
+
+func (UnimplementedLaunchServiceHandler) RegisterManagedComparison(context.Context, *connect.Request[launch.RegisterManagedComparisonRequest]) (*connect.Response[launch.RegisterManagedComparisonResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison is not implemented"))
 }
 
 func (UnimplementedLaunchServiceHandler) Launch(context.Context, *connect.Request[launch.LaunchRequest]) (*connect.Response[launch.LaunchResponse], error) {

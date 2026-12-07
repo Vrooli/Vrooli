@@ -2,13 +2,15 @@ package storage
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestResolveUsesResourceScopedPaths(t *testing.T) {
+func newLinuxTestResolver(t *testing.T, values map[string]string) *Resolver {
+	t.Helper()
 	r, err := NewResolver(ResolverConfig{
 		RuntimeOS: "linux",
-		EnvGet:    func(string) string { return "" },
+		EnvGet:    func(key string) string { return values[key] },
 		UserHomeDir: func() (string, error) {
 			return "/home/tester", nil
 		},
@@ -22,6 +24,11 @@ func TestResolveUsesResourceScopedPaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewResolver: %v", err)
 	}
+	return r
+}
+
+func TestResolveUsesResourceScopedPaths(t *testing.T) {
+	r := newLinuxTestResolver(t, nil)
 	paths, err := r.Resolve(Options{ResourceID: "postgres"})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -59,22 +66,7 @@ func TestResourcesRootUsesTheSameStateAuthorityAsResolve(t *testing.T) {
 }
 
 func TestPathRejectsEscapes(t *testing.T) {
-	r, err := NewResolver(ResolverConfig{
-		RuntimeOS: "linux",
-		EnvGet:    func(string) string { return "" },
-		UserHomeDir: func() (string, error) {
-			return "/home/tester", nil
-		},
-		UserConfigDir: func() (string, error) {
-			return "/home/tester/.config", nil
-		},
-		UserCacheDir: func() (string, error) {
-			return "/home/tester/.cache", nil
-		},
-	})
-	if err != nil {
-		t.Fatalf("NewResolver: %v", err)
-	}
+	r := newLinuxTestResolver(t, nil)
 	if _, err := r.Path(Options{ResourceID: "postgres"}, ClassData, "../escape"); err == nil {
 		t.Fatal("expected escape rejection")
 	}
@@ -91,5 +83,40 @@ func TestResolveHonorsRootOverride(t *testing.T) {
 	}
 	if paths.LogsDir != filepath.Join("/tmp/vrooli-res", "logs", "vrooli", "resources", "redis") {
 		t.Fatalf("LogsDir = %q", paths.LogsDir)
+	}
+}
+
+func TestResolveUsesPerClassRootOverrides(t *testing.T) {
+	values := map[string]string{
+		envConfigRoot: "/custom/config",
+		envDataRoot:   "/custom/data",
+		envCacheRoot:  "/custom/cache",
+		envLogsRoot:   "/custom/logs",
+		envStateRoot:  "/custom/state",
+	}
+	r := newLinuxTestResolver(t, values)
+	paths, err := r.Resolve(Options{ResourceID: "redis"})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	for class, got := range map[Class]string{
+		ClassConfig: paths.ConfigDir,
+		ClassData:   paths.DataDir,
+		ClassCache:  paths.CacheDir,
+		ClassLogs:   paths.LogsDir,
+		ClassState:  paths.StateDir,
+	} {
+		want := filepath.Join("/custom", string(class), "vrooli", "resources", "redis")
+		if got != want {
+			t.Errorf("%s path = %q, want %q", class, got, want)
+		}
+	}
+}
+
+func TestResolveRejectsRelativePerClassRootOverride(t *testing.T) {
+	values := map[string]string{envLogsRoot: "relative/logs"}
+	r := newLinuxTestResolver(t, values)
+	if _, err := r.Resolve(Options{ResourceID: "redis"}); err == nil || !strings.Contains(err.Error(), envLogsRoot+" must be absolute") {
+		t.Fatalf("Resolve error = %v, want absolute-path error for %s", err, envLogsRoot)
 	}
 }

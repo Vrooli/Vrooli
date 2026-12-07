@@ -41,13 +41,51 @@ func (r *Runner) Stop(name string, opts StopOptions) error {
 		return err
 	}
 	defer release()
-	if err := r.stopLocked(key.Scenario, opts); err != nil {
+	operation, err := r.beginStartOperationRecord(key.Scenario, StartOptions{
+		Context: opts.Context, Variant: key.Variant, Operation: lifecycleOperationStop,
+	})
+	if err != nil {
 		return err
 	}
-	if err := r.releaseDependencyLeasesForConsumer(opts.Context, key.Scenario, key.Variant, "scenario stopped"); err != nil {
-		return fmt.Errorf("release dependency demand: %w", err)
+	detach := r.attachSink(operation)
+	defer func() {
+		operation.close()
+		detach()
+	}()
+	var stopErr error
+	stage := lifecycleFailureStageRuntimeCleanup
+	if stopErr = r.stopLocked(key.Scenario, opts); stopErr == nil {
+		stage = lifecycleFailureStageDependencyLeaseRelease
+		if err := r.releaseDependencyLeasesForConsumer(opts.Context, key.Scenario, key.Variant, "scenario stopped"); err != nil {
+			stopErr = fmt.Errorf("release dependency demand: %w", err)
+		}
+	}
+	if stopErr != nil {
+		r.publish(ProgressEvent{
+			Kind: EventStopFailed, Scenario: key.Scenario, Operation: lifecycleOperationStop, Err: stopErr,
+			FailureStage: stage, FailureCategory: stopFailureCategory(stopErr),
+		})
+		if persistErr := operation.ensureTerminalPersisted(); persistErr != nil {
+			return errors.Join(stopErr, fmt.Errorf("persist stop operation outcome: %w", persistErr))
+		}
+		return stopErr
+	}
+	r.publish(ProgressEvent{Kind: EventStopCompleted, Scenario: key.Scenario, Operation: lifecycleOperationStop})
+	if err := operation.ensureTerminalPersisted(); err != nil {
+		return fmt.Errorf("stop completed but its operation outcome could not be persisted: %w", err)
 	}
 	return nil
+}
+
+func stopFailureCategory(err error) lifecycleFailureCategory {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return lifecycleFailureCancelled
+	case errors.Is(err, context.DeadlineExceeded):
+		return lifecycleFailureTimedOut
+	default:
+		return lifecycleFailureCleanup
+	}
 }
 
 // StopContext is the explicit cancellation-aware stop entry point.
@@ -61,7 +99,7 @@ func (r *Runner) StopContext(ctx context.Context, name string, opts StopOptions)
 // itself called under the Start/Restart lock) and by Restart.
 func (r *Runner) stopLocked(name string, opts StopOptions) error {
 	slug := scenarioruntime.InstanceKey{Scenario: name, Variant: opts.Variant}.Slug()
-	r.publish(ProgressEvent{Kind: EventStopStarted, Scenario: slug, Operation: "stop"})
+	r.publish(ProgressEvent{Kind: EventStopStarted, Scenario: slug, Operation: lifecycleOperationStop})
 	r.logInfo("Scenario stop requested", logx.AttrScenario, slug)
 	if err := r.cleanupScenarioRuntimeWithRegistryContext(opts.Context, name, opts.Variant, opts.CustomPath, true, true, opts.immediate); err != nil {
 		r.logError("Failed to remove scenario locks", err, logx.AttrScenario, slug)

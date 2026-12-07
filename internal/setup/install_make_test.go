@@ -2,11 +2,9 @@ package setup
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -15,144 +13,94 @@ import (
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
-// Execute the real make dependency graph, with every build and installer
-// replaced inside a private checkout. These checks never activate a host image.
-func TestInstallPreparationStopsBeforeBuildOnSupervisoryFailure(t *testing.T) {
-	for _, target := range []string{"install", "rebaseline"} {
-		for _, failure := range []string{"root-build", "root-vet", "module-build", "module-vet"} {
-			t.Run(target+"/"+failure, func(t *testing.T) {
-				fixture := newInstallMakeFixture(t)
-				events, output, err := fixture.run(target, failure)
-				if err == nil {
-					t.Fatalf("failed qualification allowed %s: events=%v\n%s", target, events, output)
-				}
-				for _, event := range events {
-					if !strings.HasPrefix(event, "qualify:") {
-						t.Fatalf("failed qualification reached candidate build or activation: %v\n%s", events, output)
-					}
-				}
-				if !strings.Contains(output, "refusing to continue") {
-					t.Fatalf("qualification refusal missing: %s", output)
-				}
-				fixture.assertNoSourcePointer(t)
-			})
+// Execute the real make install graph with the CLI and Go tool replaced in a
+// private checkout. These checks do not mutate the developer's installation.
+func TestMakeInstallRunsBuildAndQualificationBeforePublishingSourceRoot(t *testing.T) {
+	f := newInstallMakeFixture(t)
+	events, output, err := f.run("install", "")
+	if err != nil {
+		t.Fatalf("install: %v\n%s", err, output)
+	}
+	if !containsEvent(events, "build") {
+		t.Fatalf("project build missing: %v", events)
+	}
+	for _, event := range []string{"qualify:root:build", "qualify:root:vet", "qualify:module:build", "qualify:module:vet"} {
+		if !containsEvent(events, event) {
+			t.Fatalf("qualification event %q missing: %v", event, events)
 		}
+	}
+	installStart := firstEventIndex(events, "install-bundle:")
+	if installStart < 0 {
+		t.Fatalf("project bundle installer was not invoked: %v", events)
+	}
+	for _, event := range events[installStart:] {
+		if strings.HasPrefix(event, "qualify:") || event == "build" {
+			t.Fatalf("installation began before build and qualification completed: %v", events)
+		}
+	}
+	if got, want := countEvents(events, "install-bundle:"), 1; got != want {
+		t.Fatalf("project bundle install calls = %d, want %d: %v", got, want, events)
+	}
+	pointer, err := os.ReadFile(f.sourcePointer)
+	if err != nil || strings.TrimSpace(string(pointer)) != f.root {
+		t.Fatalf("source-root pointer = %q, %v; want %q", pointer, err, f.root)
+	}
+	if !containsEvent(events, "install-bundle:.vrooli/build:"+f.installDir+":"+f.sourcePointer+":"+f.root) {
+		t.Fatalf("bundle source/destinations are not bound to this checkout and runtime home: %v", events)
 	}
 }
 
-func TestInstallPreparationQualifiesBeforeBuildUnderParallelMake(t *testing.T) {
-	for _, target := range []string{"prepare-install", "install", "rebaseline"} {
-		t.Run(target, func(t *testing.T) {
-			fixture := newInstallMakeFixture(t)
-			events, output, err := fixture.run(target, "")
-			if err != nil {
-				t.Fatalf("%s: %v\n%s", target, err, output)
+func TestMakeRebaselinePreparesACompleteBundleBeforeOperatorCommand(t *testing.T) {
+	f := newInstallMakeFixture(t)
+	events, output, err := f.run("rebaseline", "")
+	if err != nil {
+		t.Fatalf("rebaseline: %v\n%s", err, output)
+	}
+	prepare := firstEventIndex(events, "prepare-bundle:")
+	rebaseline := firstEventIndex(events, "rebaseline:")
+	if prepare < 0 || rebaseline <= prepare {
+		t.Fatalf("operator rebaseline must receive a prepared complete bundle: %v", events)
+	}
+	if !strings.HasPrefix(events[rebaseline], "rebaseline:"+f.snapshotRoot+string(filepath.Separator)+"rebaseline-bundle.") || !strings.HasSuffix(events[rebaseline], "/vrooli") {
+		t.Fatalf("rebaseline candidate is not in the runtime-owned prepared bundle location: %v", events)
+	}
+}
+
+func TestMakeInstallQualificationFailureDoesNotInstallOrPublishSourceRoot(t *testing.T) {
+	for _, failure := range []string{"root-build", "root-vet", "module-build", "module-vet"} {
+		t.Run(failure, func(t *testing.T) {
+			f := newInstallMakeFixture(t)
+			events, output, err := f.run("install", failure)
+			if err == nil {
+				t.Fatalf("install accepted qualification failure: %v\n%s", events, output)
 			}
-			want := []string{"qualify:root:build", "qualify:root:vet", "qualify:module:build", "qualify:module:vet", "build"}
-			if target != "prepare-install" {
-				rootAction := "install:bundle"
-				if target == "rebaseline" {
-					rootAction = "candidate:rebaseline"
-					want = append(want, "prepare:bundle")
-				}
-				want = append(want, rootAction)
+			if countEvents(events, "install-bundle:") != 0 {
+				t.Fatalf("failed qualification reached atomic install: %v", events)
 			}
-			if !reflect.DeepEqual(events, want) {
-				t.Fatalf("%s events = %v, want %v\n%s", target, events, want, output)
-			}
-			if target == "prepare-install" {
-				fixture.assertNoSourcePointer(t)
-			} else {
-				pointer, err := os.ReadFile(fixture.sourcePointer)
-				if err != nil || strings.TrimSpace(string(pointer)) != fixture.root {
-					t.Fatalf("completed installation source pointer = %q, %v", pointer, err)
-				}
-			}
+			f.assertNoSourcePointer(t)
 		})
 	}
 }
 
-func TestInstallationStopsBeforeCompanionsWhenBuildOrRootActionFails(t *testing.T) {
-	for _, target := range []string{"install", "rebaseline"} {
-		for _, failure := range []string{"candidate-build", "root-action"} {
-			t.Run(target+"/"+failure, func(t *testing.T) {
-				fixture := newInstallMakeFixture(t)
-				events, output, err := fixture.run(target, failure)
-				if err == nil {
-					t.Fatalf("%s accepted %s: %v\n%s", target, failure, events, output)
-				}
-				for _, event := range events {
-					if strings.HasPrefix(event, "install:") && (failure == "candidate-build" || event != "install:bundle") {
-						t.Fatalf("failure reached installation: %v\n%s", events, output)
-					}
-					if failure == "candidate-build" && strings.HasPrefix(event, "candidate:") {
-						t.Fatalf("failed build invoked candidate: %v", events)
-					}
-				}
-				fixture.assertNoSourcePointer(t)
-			})
-		}
-	}
-}
-
-func TestRebaselineRejectsInvalidRuntimePathsBeforeActivation(t *testing.T) {
+func TestMakeInstallFailureDoesNotPublishSourceRoot(t *testing.T) {
 	f := newInstallMakeFixture(t)
-	events, output, err := f.run("rebaseline", "runtime-paths")
-	if err == nil || !strings.Contains(output, "invalid runtime paths") {
-		t.Fatalf("rebaseline did not reject invalid destinations: %v\n%s", err, output)
+	events, output, err := f.run("install", "install")
+	if err == nil {
+		t.Fatalf("install failure injection unexpectedly succeeded: %v\n%s", events, output)
 	}
-	for _, event := range events {
-		if event == "candidate:rebaseline" {
-			t.Fatalf("rebaseline activated despite invalid destinations: %v", events)
-		}
+	if got := countEvents(events, "install-bundle:"); got != 1 {
+		t.Fatalf("failed project bundle install invocation was not observed: %v", events)
 	}
 	f.assertNoSourcePointer(t)
-}
-
-func TestInstallPreparationDoesNotCreateCheckoutBuildDirectory(t *testing.T) {
-	for _, target := range []string{"install", "rebaseline"} {
-		t.Run(target, func(t *testing.T) {
-			f := newInstallMakeFixture(t)
-			_, output, err := f.run(target, "")
-			if err != nil {
-				t.Fatalf("%s: %v\n%s", target, err, output)
-			}
-			if _, err := os.Stat(filepath.Join(f.root, ".vrooli", "build")); !os.IsNotExist(err) {
-				t.Fatalf("preparation created checkout build directory: %v", err)
-			}
-		})
-	}
-}
-
-func TestInstallSnapshotCleanupAndPrune(t *testing.T) {
-	f := newInstallMakeFixture(t)
-	for _, failure := range []string{"root-action", "interrupt"} {
-		_, out, err := f.run("install", failure)
-		if err == nil {
-			t.Fatalf("expected %s failure: %s", failure, out)
-		}
-	}
-	matches, err := filepath.Glob(filepath.Join(f.root, "snapshots", "cohort.*"))
-	if err != nil || len(matches) != 0 {
-		t.Fatalf("failed install left build cohorts %v: %v", matches, err)
-	}
-	cmd := exec.Command("make", "--no-print-directory", "install-snapshot-prune", "BUNDLE_PUBLISHER="+filepath.Join(f.bin, "publisher"))
-	cmd.Dir = f.root
-	cmd.Env = append(os.Environ(), "TEST_EVENTS="+filepath.Join(f.root, "events"))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("prune: %v %s", err, out)
-	}
-	events, err := os.ReadFile(filepath.Join(f.root, "events"))
-	if err != nil || !strings.Contains(string(events), "prune:install") {
-		t.Fatalf("Makefile did not delegate install-snapshot pruning: %q, %v", events, err)
-	}
 }
 
 type installMakeFixture struct {
 	root          string
 	bin           string
 	home          string
+	installDir    string
 	sourcePointer string
+	snapshotRoot  string
 }
 
 func newInstallMakeFixture(t *testing.T) installMakeFixture {
@@ -161,18 +109,20 @@ func newInstallMakeFixture(t *testing.T) installMakeFixture {
 		t.Skip("root make installation uses POSIX shell")
 	}
 	if _, err := exec.LookPath("make"); err != nil {
-		t.Fatal("make is required to verify installation ordering")
+		t.Fatal("make is required to verify installation behavior")
 	}
-	fixture := installMakeFixture{root: t.TempDir()}
-	fixture.bin = filepath.Join(fixture.root, "test-bin")
-	// The Makefile asks the runtime home whether an interrupted transition is
-	// pending. A test must never read the developer's real home for that, or
-	// the result depends on the machine running it.
-	fixture.home = filepath.Join(fixture.root, "home")
-	if err := os.MkdirAll(fixture.home, 0o755); err != nil {
+	f := installMakeFixture{root: t.TempDir()}
+	f.bin = filepath.Join(f.root, "test-bin")
+	f.home = filepath.Join(f.root, "home")
+	f.installDir = filepath.Join(f.home, ".vrooli", "bin")
+	f.sourcePointer = filepath.Join(f.home, ".vrooli", "source-root")
+	f.snapshotRoot = filepath.Join(f.home, ".vrooli", "state", "root-rebaseline", "snapshots")
+	if err := os.MkdirAll(f.home, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fixture.sourcePointer = filepath.Join(fixture.root, "source-root")
+	if err := os.MkdirAll(f.snapshotRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	write := func(path, body string, mode os.FileMode) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -188,13 +138,18 @@ func newInstallMakeFixture(t *testing.T) installMakeFixture {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(filepath.Join(fixture.root, path), string(body), 0o600)
+		write(filepath.Join(f.root, path), string(body), 0o600)
 	}
-	write(filepath.Join(fixture.root, "tools/supervisory-modules.txt"), "supervisory-module\n", 0o600)
-	if err := os.Mkdir(filepath.Join(fixture.root, "supervisory-module"), 0o755); err != nil {
+	write(filepath.Join(f.root, "tools/supervisory-modules.txt"), "supervisory-module\n", 0o600)
+	if err := os.Mkdir(filepath.Join(f.root, "supervisory-module"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(filepath.Join(fixture.bin, "go"), `#!/bin/sh
+	write(filepath.Join(f.bin, "vrooli"), `#!/bin/sh
+set -eu
+[ "$1" = build ] || { echo "unexpected CLI invocation: $*" >&2; exit 90; }
+printf 'build\n' >> "$TEST_EVENTS"
+`, 0o700)
+	write(filepath.Join(f.bin, "go"), `#!/bin/sh
 set -eu
 case "$1" in
 build|vet)
@@ -203,108 +158,40 @@ build|vet)
   printf 'qualify:%s:%s\n' "$location" "$1" >> "$TEST_EVENTS"
   [ "$TEST_FAILURE" != "$location-$1" ]
   ;;
-*) echo "unexpected source compilation or invocation: go $*" >&2; exit 90;;
-esac
-`, 0o700)
-	write(filepath.Join(fixture.bin, "publisher"), `#!/bin/sh
-set -eu
-case "$1" in
-  --snapshot-root)
-    mkdir -p "$PWD/snapshots"
-    printf '%s\n' "$PWD/snapshots"
-    ;;
-  --prune-install-snapshots)
-    printf 'prune:install\n' >> "$TEST_EVENTS"
-    ;;
-  --prune-hub-snapshots)
-    "$6" runtime update retire-snapshot "$2/rebaseline-hub.abcdefgh"
-    ;;
-  *) echo "unexpected publisher invocation: $*" >&2; exit 91;;
-esac
-`, 0o700)
-	write(filepath.Join(fixture.bin, "build-candidates"), `#!/bin/sh
-set -eu
-[ "$*" = build ]
-printf 'build\n' >> "$TEST_EVENTS"
-[ "$TEST_FAILURE" != candidate-build ]
-mkdir -p "$VROOLI_BUILD_DIR"
-if [ -n "${TEST_GENERATION:-}" ]; then
-  printf '%s' "$TEST_GENERATION" > "$VROOLI_BUILD_DIR/generation"
-  touch "$TEST_BARRIER/$TEST_GENERATION"
-  while [ "$(find "$TEST_BARRIER" -type f | wc -l)" -lt 2 ]; do sleep .02; done
-  [ "${TEST_CRASH:-}" != yes ] || kill -KILL $$
-fi
-cat > "$VROOLI_BUILD_DIR/vrooli" <<'CANDIDATE'
-#!/bin/sh
-set -eu
-printf 'candidate:rebaseline\n' >> "$TEST_EVENTS"
-[ "$TEST_FAILURE" != root-action ]
-printf '%s\n' "$PWD" > "$TEST_SOURCE_POINTER"
-CANDIDATE
-cat > "$VROOLI_BUILD_DIR/vrooli-atomic-install" <<'INSTALLER'
-#!/bin/sh
-set -eu
-case "$1" in
---snapshot-root) mkdir -p "$PWD/snapshots"; printf '%s\n' "$PWD/snapshots";;
---verify-runtime-paths) [ "$TEST_FAILURE" != runtime-paths ] || { echo 'invalid runtime paths' >&2; exit 1; };;
---prepare-bundle)
-  printf 'prepare:bundle\n' >> "$TEST_EVENTS"
-  mkdir "$3"
-  if [ -n "${TEST_GENERATION:-}" ]; then
-    [ "$(cat "$2/generation")" = "$TEST_GENERATION" ] || exit 91
-    printf '%s\n' "$TEST_GENERATION" >> "$TEST_BARRIER/snapshots"
-  fi
-  cp "$2/vrooli" "$2/vrooli-atomic-install" "$3/"
-  printf 'fixture manifest\n' > "$3/SHA256SUMS"
-  ;;
---install-bundle-owned)
-  printf 'install:owned-bundle\n' >> "$TEST_EVENTS"
-  [ "$TEST_FAILURE" != root-action ]
-  printf '%s\n' "$4" > "$TEST_SOURCE_POINTER"
-  ;;
---install-project-bundle)
-  if [ -z "$3" ] || [ -z "$4" ]; then
-    printf 'install:owned-bundle\n' >> "$TEST_EVENTS"
+run)
+  if [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --install-project-bundle ]; then
+    printf 'install-bundle:%s:%s:%s:%s\n' "$4" "$5" "$6" "$7" >> "$TEST_EVENTS"
+    [ "$TEST_FAILURE" != install ] || exit 93
+    mkdir -p "$(dirname "$6")"
+    printf '%s\n' "$7" > "$6"
+  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --prepare-bundle ]; then
+    printf 'prepare-bundle:%s\n' "$5" >> "$TEST_EVENTS"
+    mkdir -p "$5"
+    : > "$5/SHA256SUMS"
+    : > "$5/vrooli"
+  elif [ "$2" = ./cmd/vrooli-atomic-install ] && [ "$3" = --snapshot-root ]; then
+    printf '%s\n' "$TEST_SNAPSHOT_ROOT"
+  elif [ "$2" = ./cmd/vrooli ] && [ "$3" = runtime ] && [ "$4" = update ] && [ "$5" = rebaseline ]; then
+    printf 'rebaseline:%s\n' "$6" >> "$TEST_EVENTS"
   else
-    printf 'install:bundle\n' >> "$TEST_EVENTS"
+    echo "unexpected go run: $*" >&2
+    exit 91
   fi
-  [ "$TEST_FAILURE" != interrupt ] || kill -TERM $$
-  [ "$TEST_FAILURE" != root-action ]
-  if [ -n "${TEST_GENERATION:-}" ]; then
-    [ "$(cat "$2/generation")" = "$TEST_GENERATION" ] || exit 91
-    printf '%s\n' "$TEST_GENERATION" >> "$TEST_BARRIER/snapshots"
-  fi
-  if [ -n "$4" ]; then printf '%s\n' "$5" > "$4"; fi
   ;;
---install-bundle)
-  printf 'install:bundle\n' >> "$TEST_EVENTS"
-  [ "$TEST_FAILURE" != interrupt ] || kill -TERM $$
-  [ "$TEST_FAILURE" != root-action ]
-  printf '%s\n' "$5" > "$TEST_SOURCE_POINTER"
-  ;;
---publish-source)
-  printf 'publish:source\n' >> "$TEST_EVENTS"
-  printf '%s\n' "$5" > "$6"
-  ;;
-*) echo "unexpected installer invocation: $*" >&2; exit 90;;
+*) echo "unexpected go invocation: $*" >&2; exit 92;;
 esac
-INSTALLER
-chmod +x "$VROOLI_BUILD_DIR/vrooli" "$VROOLI_BUILD_DIR/vrooli-atomic-install"
 `, 0o700)
-	return fixture
+	return f
 }
 
 func (f installMakeFixture) run(target, failure string) ([]string, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "make", "--no-print-directory", "-j4", target,
-		"VROOLI="+filepath.Join(f.bin, "build-candidates"),
-		"BUNDLE_PUBLISHER="+filepath.Join(f.bin, "publisher"),
-		"INSTALL_DIR="+filepath.Join(f.root, "installed"), "SOURCE_ROOT_POINTER="+f.sourcePointer)
+		"VROOLI="+filepath.Join(f.bin, "vrooli"), "INSTALL_DIR="+f.installDir, "SOURCE_ROOT_POINTER="+f.sourcePointer)
 	cmd.Dir = f.root
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "PATH="+f.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"TEST_EVENTS="+filepath.Join(f.root, "events"), "TEST_FAILURE="+failure, "TEST_SOURCE_POINTER="+f.sourcePointer,
-		"MAKEFLAGS=", "MFLAGS=")
+		"TEST_EVENTS="+filepath.Join(f.root, "events"), "TEST_FAILURE="+failure, "TEST_SNAPSHOT_ROOT="+f.snapshotRoot, "MAKEFLAGS=", "MFLAGS=")
 	output, err := cmd.CombinedOutput()
 	events, _ := os.ReadFile(filepath.Join(f.root, "events"))
 	return strings.FieldsFunc(strings.TrimSpace(string(events)), func(r rune) bool { return r == '\n' }), string(output), err
@@ -317,65 +204,23 @@ func (f installMakeFixture) assertNoSourcePointer(t *testing.T) {
 	}
 }
 
-// Overlap two builds at the point where shared output used to be vulnerable.
-// An interrupted peer must not leave files in the surviving build's cohort.
-func TestConcurrentInstallBuildCohorts(t *testing.T) {
-	for _, crash := range []bool{false, true} {
-		t.Run(fmt.Sprintf("crash=%v", crash), func(t *testing.T) {
-			f := newInstallMakeFixture(t)
-			barrier := filepath.Join(f.root, "barrier")
-			if err := os.Mkdir(barrier, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			run := func(id string, die bool) *exec.Cmd {
-				cmd := exec.Command("make", "--no-print-directory", "install", "VROOLI="+filepath.Join(f.bin, "build-candidates"), "BUNDLE_PUBLISHER="+filepath.Join(f.bin, "publisher"), "INSTALL_DIR="+filepath.Join(f.root, "installed"), "SOURCE_ROOT_POINTER="+f.sourcePointer)
-				cmd.Dir = f.root
-				cmd.Env = append(os.Environ(), "HOME="+f.home, "PATH="+f.bin+string(os.PathListSeparator)+os.Getenv("PATH"), "TEST_EVENTS="+filepath.Join(f.root, "events"), "TEST_FAILURE=", "TEST_SOURCE_POINTER="+f.sourcePointer, "TEST_GENERATION="+id, "TEST_BARRIER="+barrier, fmt.Sprintf("TEST_CRASH=%s", map[bool]string{true: "yes", false: "no"}[die]), "MAKEFLAGS=", "MFLAGS=")
-				return cmd
-			}
-			a, b := run("a", crash), run("b", false)
-			if err := a.Start(); err != nil {
-				t.Fatal(err)
-			}
-			if err := b.Start(); err != nil {
-				t.Fatal(err)
-			}
-			errA, errB := a.Wait(), b.Wait()
-			if (errA != nil) != crash || errB != nil {
-				t.Fatalf("a=%v b=%v", errA, errB)
-			}
-			data, err := os.ReadFile(filepath.Join(barrier, "snapshots"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := strings.Fields(string(data))
-			if len(got) != 2 && !(crash && len(got) == 1) {
-				t.Fatalf("snapshots %v", got)
-			}
-			if crash && got[0] != "b" {
-				t.Fatalf("surviving snapshot = %v", got)
-			}
-		})
+func containsEvent(events []string, want string) bool { return firstEventIndex(events, want) >= 0 }
+
+func firstEventIndex(events []string, prefix string) int {
+	for i, event := range events {
+		if strings.HasPrefix(event, prefix) {
+			return i
+		}
 	}
+	return -1
 }
 
-func TestMakeInstallUsesRuntimeOwnedDestinationByDefault(t *testing.T) {
-	f := newInstallMakeFixture(t)
-	cmd := exec.Command("make", "--no-print-directory", "install", "VROOLI="+filepath.Join(f.bin, "build-candidates"), "BUNDLE_PUBLISHER="+filepath.Join(f.bin, "publisher"))
-	cmd.Dir = f.root
-	cmd.Env = append(os.Environ(), "HOME="+f.home, "PATH="+f.bin+string(os.PathListSeparator)+os.Getenv("PATH"), "TEST_EVENTS="+filepath.Join(f.root, "events"), "TEST_FAILURE=", "TEST_SOURCE_POINTER="+f.sourcePointer, "HOME="+filepath.Join(f.root, "fake-root"), "SUDO_USER=nobody", "MAKEFLAGS=", "MFLAGS=")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("install: %v\n%s", err, out)
+func countEvents(events []string, prefix string) int {
+	count := 0
+	for _, event := range events {
+		if strings.HasPrefix(event, prefix) {
+			count++
+		}
 	}
-	data, err := os.ReadFile(filepath.Join(f.root, "events"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "install:owned-bundle") {
-		t.Fatalf("did not invoke owner destination: %s", data)
-	}
-	if _, err := os.Stat(filepath.Join(f.root, "fake-root", ".vrooli", "bin")); !os.IsNotExist(err) {
-		t.Fatalf("make created sudo HOME bin: %v", err)
-	}
+	return count
 }

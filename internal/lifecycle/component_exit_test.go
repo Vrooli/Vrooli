@@ -34,9 +34,8 @@ func TestEmergencyCannotBypassManagedExit(t *testing.T) {
 				t.Fatalf("emergency returned active fence without safety proof: %v", err)
 			}
 			got := snapshotRestartFenceEvents(s, events)
-			wantWait := "quiesce"
-			if len(got) != 2 || got[0] != "prepare" || got[1] != wantWait {
-				t.Fatalf("emergency bypassed owner wait: %v, want [prepare %s]", got, wantWait)
+			if len(got) != 3 || got[0] != "prepare" || got[1] != "quiesce" || got[2] != "resume" {
+				t.Fatalf("failed emergency drain did not restore provider admission: %v, want [prepare quiesce resume]", got)
 			}
 		})
 	}

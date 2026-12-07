@@ -74,7 +74,7 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	}
 	r.logInfo("Building replacement artifacts before stopping the running instance",
 		logx.AttrScenario, recordSlug(item), "reasons", reasons)
-	if err := r.prepareReplacementArtifacts(ctx, item, view, force, lifecycleOperationRestart); err != nil {
+	if err := r.prepareReplacementArtifacts(ctx, item, view, force, lifecycleOperationRestart, opts.lifecycleLogRunID); err != nil {
 		return fmt.Errorf("%w; the running instance was not stopped", err)
 	}
 	if force {
@@ -85,7 +85,7 @@ func (r *Runner) prepareRestartBeforeStop(name string, opts *StartOptions) error
 	return nil
 }
 
-func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.Scenario, view registryRuntimeView, force bool, operation string) error {
+func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.Scenario, view registryRuntimeView, force bool, operation string, runID string) error {
 	if item.RetainedReleaseID != "" {
 		if force {
 			return fmt.Errorf("retained runtime cannot be rebuilt; select source explicitly first")
@@ -96,7 +96,7 @@ func (r *Runner) prepareReplacementArtifacts(ctx context.Context, item scenario.
 	if operation == "" {
 		operation = "stage"
 	}
-	if _, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), operation, "setup"), func(logWriter, childWriter io.Writer) error {
+	if _, err := r.runWithLifecycleLog(startLifecycleLogContext(instanceLogName(item), operation, "setup", runID), func(logWriter, childWriter io.Writer) error {
 		// The running instance is the one this restart is replacing.
 		_, execErr := r.executePhaseDetailed(withOwnedInstances(ctx, view.Instance.InstanceID), item, "setup", env, logWriter, childWriter, force)
 		return execErr

@@ -602,9 +602,8 @@ func (dependency *Dependency) UnmarshalJSON(data []byte) error {
 	if err := takeString("description", &dependency.Description); err != nil {
 		return err
 	}
-	if err := takeString("database", &dependency.Database); err != nil {
-		return err
-	}
+	legacyDatabase, hasLegacyDatabase := raw["database"]
+	delete(raw, "database")
 	if err := takeString("versionRange", &dependency.VersionRange); err != nil {
 		return err
 	}
@@ -642,7 +641,6 @@ func (dependency *Dependency) UnmarshalJSON(data []byte) error {
 	dependency.DegradedBehavior = strings.TrimSpace(dependency.DegradedBehavior)
 	dependency.Purpose = strings.TrimSpace(dependency.Purpose)
 	dependency.Description = strings.TrimSpace(dependency.Description)
-	dependency.Database = strings.TrimSpace(dependency.Database)
 	dependency.VersionRange = strings.TrimSpace(dependency.VersionRange)
 	dependency.RuntimeOnlyRationale = strings.TrimSpace(dependency.RuntimeOnlyRationale)
 	dependency.BundlePolicy = strings.TrimSpace(dependency.BundlePolicy)
@@ -662,6 +660,29 @@ func (dependency *Dependency) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("config: %w", err)
 		}
 		dependency.Config = encoded
+	}
+	if hasLegacyDatabase {
+		var database string
+		if err := json.Unmarshal(legacyDatabase, &database); err != nil {
+			return fmt.Errorf("database: %w", err)
+		}
+		if database = strings.TrimSpace(database); database != "" {
+			cfg := map[string]json.RawMessage{}
+			if len(dependency.Config) > 0 {
+				if err := json.Unmarshal(dependency.Config, &cfg); err != nil {
+					return fmt.Errorf("config: %w", err)
+				}
+			}
+			encodedDatabase, err := json.Marshal(database)
+			if err != nil {
+				return fmt.Errorf("config.database: %w", err)
+			}
+			cfg["database"] = encodedDatabase
+			dependency.Config, err = json.Marshal(cfg)
+			if err != nil {
+				return fmt.Errorf("config: %w", err)
+			}
+		}
 	}
 	return nil
 }
@@ -729,9 +750,6 @@ func (dependency Dependency) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if err := emitIfNonEmpty("description", dependency.Description); err != nil {
-		return nil, err
-	}
-	if err := emitIfNonEmpty("database", dependency.Database); err != nil {
 		return nil, err
 	}
 	if err := emitIfNonEmpty("versionRange", dependency.VersionRange); err != nil {

@@ -281,7 +281,6 @@ var (
 	// Explicit restart has crossed its interruption boundary. A force-killed
 	// owner must not consume the full graceful transition budget and make
 	// recovery miss its contract.
-	immediateForcePolicy   = AwaitPolicy{Timeout: time.Second, Interval: tuning.LifecyclePollInterval()}
-	restartReleasePolicy   = AwaitPolicy{Timeout: tuning.LifecycleTransitionTimeout(), Interval: tuning.LifecyclePollInterval()}
-	backgroundLaunchPolicy = AwaitPolicy{Timeout: tuning.LifecycleTransitionTimeout(), Interval: tuning.BackgroundLaunchPollInterval()}
+	immediateForcePolicy = AwaitPolicy{Timeout: time.Second, Interval: tuning.LifecyclePollInterval()}
+	restartReleasePolicy = AwaitPolicy{Timeout: tuning.LifecycleTransitionTimeout(), Interval: tuning.LifecyclePollInterval()}
 )

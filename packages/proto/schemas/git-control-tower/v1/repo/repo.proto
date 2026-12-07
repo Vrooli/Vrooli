@@ -71,6 +71,7 @@ service RepoService {
   rpc StageFiles(StageFilesRequest) returns (StageFilesResponse);
   rpc UnstageFiles(UnstageFilesRequest) returns (UnstageFilesResponse);
   rpc CreateCommit(CreateCommitRequest) returns (CreateCommitResponse);
+  rpc GetCommitAttempt(GetCommitAttemptRequest) returns (GetCommitAttemptResponse);
   rpc ListCredentials(ListCredentialsRequest) returns (CredentialsListResponse);
   rpc SaveCredential(SaveCredentialRequest) returns (CredentialSaveResponse);
   rpc DeleteCredential(DeleteCredentialRequest) returns (CredentialDeleteResponse);
@@ -1007,6 +1008,24 @@ message CreateCommitResponse {
   string error = 6;
   PrecommitRunResult precommit = 7;
   string timestamp = 8;
+}
+
+message GetCommitAttemptRequest {
+  string repository_id = 1;
+  string intent_id = 2;
+}
+
+message GetCommitAttemptResponse {
+  string intent_id = 1;
+  string state = 2;
+  string base_head = 3;
+  string candidate_tree = 4;
+  string commit_hash = 5;
+  string updated_at = 6;
+  string error_code = 7;
+  string failure_stage = 8;
+  string safe_summary = 9;
+  int64 mutation_duration_ms = 10;
 }
 
 message Credential {

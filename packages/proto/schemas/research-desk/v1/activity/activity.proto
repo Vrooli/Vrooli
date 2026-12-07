@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.research_desk.v1.activity;
 
 import "google/protobuf/timestamp.proto";
+import "agent-manager/v1/api/service.proto";
 import "research-desk/v1/shared/entry.proto";
 import "research-desk/v1/shared/commission.proto";
 import "research-desk/v1/shared/evidence.proto";
@@ -29,6 +30,9 @@ service ActivityService {
   rpc ListCommissions(ListCommissionsRequest) returns (ListCommissionsResponse);
   // GetCommission returns one commission with its sessions, files and read sets.
   rpc GetCommission(GetCommissionRequest) returns (GetCommissionResponse);
+  // GetCommissionRunTree binds a commission to its retained Agent Manager root
+  // and reads the current bounded run hierarchy when the binding is exact.
+  rpc GetCommissionRunTree(GetCommissionRunTreeRequest) returns (GetCommissionRunTreeResponse);
   // ListTopics lists every topic with its last activity and commissions.
   rpc ListTopics(ListTopicsRequest) returns (ListTopicsResponse);
   // GetChanges reports what changed in a commission or topic since the
@@ -456,6 +460,53 @@ message GetCommissionResponse {
   // `### ` lines in OPERATOR.md that do not match the entry grammar, with
   // their line numbers; their entries are not shown.
   repeated vrooli.research_desk.v1.shared.UnparsedHeading operator_unparsed_headings = 14;
+  // Retained supervision ledger projection for a live commission.
+  RetainedSupervisionReview retained_supervision_review = 15;
+}
+
+message GetCommissionRunTreeRequest {
+  string id = 1;
+}
+
+enum CommissionRunBindingState {
+  COMMISSION_RUN_BINDING_STATE_UNSPECIFIED = 0;
+  COMMISSION_RUN_BINDING_STATE_EXACT_MANAGED_RUN = 1;
+  COMMISSION_RUN_BINDING_STATE_EXACT_SESSION_THREAD = 2;
+  COMMISSION_RUN_BINDING_STATE_NO_LAUNCH_RECORD = 3;
+  COMMISSION_RUN_BINDING_STATE_MISSING_SELECTOR = 4;
+  COMMISSION_RUN_BINDING_STATE_NO_MATCH = 5;
+  COMMISSION_RUN_BINDING_STATE_AMBIGUOUS = 6;
+  COMMISSION_RUN_BINDING_STATE_UNAVAILABLE = 7;
+}
+
+enum CommissionRunTreeReadState {
+  COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED = 0;
+  COMMISSION_RUN_TREE_READ_STATE_NOT_ATTEMPTED = 1;
+  COMMISSION_RUN_TREE_READ_STATE_AVAILABLE = 2;
+  COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE = 3;
+}
+
+// GetCommissionRunTreeResponse distinguishes root binding from tree
+// availability. A source may identify a root exactly while Agent Manager is
+// temporarily unavailable to return its current tree.
+message GetCommissionRunTreeResponse {
+  string commission_id = 1;
+  CommissionRunBindingState binding_state = 2;
+  int32 candidate_count = 3;
+  string root_run_id = 4;
+  CommissionRunTreeReadState tree_read_state = 5;
+  // Stable reason code; never an invented zero or a raw upstream error.
+  string reason = 6;
+  agent_manager.v1.RunTree tree = 7;
+  google.protobuf.Timestamp observed_at = 8;
+}
+
+message RetainedSupervisionReview {
+  // Known evidence with no timestamp means the ledger has no pending review.
+  // Unknown evidence explains why the ledger could not establish a deadline.
+  vrooli.research_desk.v1.shared.DerivedTime deadline = 1;
+  // Direct reports whose pending review has this exact deadline.
+  repeated string subjects = 2;
 }
 
 message ListTopicsRequest {}

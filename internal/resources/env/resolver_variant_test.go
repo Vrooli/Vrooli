@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
@@ -84,12 +85,20 @@ func TestApplyDependencyOverridesVariantDatabaseName(t *testing.T) {
 			opts:     ResolveOptions{ScenarioName: "swarm-manager", Variant: "shadow"},
 			wantDB:   "",
 		},
+		{
+			name:     "explicit dependency config wins",
+			resource: "postgres",
+			opts:     ResolveOptions{ScenarioName: "swarm-manager", Variant: "shadow", Dependency: scenario.Dependency{Config: []byte(`{"database":"custom_db"}`)}},
+			wantDB:   "custom_db",
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			values := map[string]string{}
-			applyDependencyOverrides(tc.resource, tc.opts, values)
+			if err := applyDependencyOverrides(tc.resource, tc.opts, values); err != nil {
+				t.Fatalf("applyDependencyOverrides: %v", err)
+			}
 			got, ok := values["POSTGRES_DB"]
 			if tc.wantDB == "" {
 				if ok {
@@ -101,6 +110,16 @@ func TestApplyDependencyOverridesVariantDatabaseName(t *testing.T) {
 				t.Fatalf("POSTGRES_DB = %q, want %q", got, tc.wantDB)
 			}
 		})
+	}
+}
+
+func TestApplyDependencyOverridesRejectsInvalidDatabaseConfig(t *testing.T) {
+	values := map[string]string{}
+	err := applyDependencyOverrides("postgres", ResolveOptions{
+		Dependency: scenario.Dependency{Config: []byte(`{"database":123}`)},
+	}, values)
+	if err == nil || !strings.Contains(err.Error(), "config.database") {
+		t.Fatalf("applyDependencyOverrides error = %v, want config.database decode error", err)
 	}
 }
 

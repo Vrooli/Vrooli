@@ -30,9 +30,12 @@ const (
 type Record struct {
 	// Generation binds a launch to its component's own registration. Incarnation
 	// binds that launch to the OS process independently of numeric PID reuse.
-	Generation        string    `json:"generation,omitempty"`
-	Incarnation       string    `json:"incarnation,omitempty"`
-	RuntimeInstanceID string    `json:"runtime_instance_id,omitempty"`
+	Generation        string `json:"generation,omitempty"`
+	Incarnation       string `json:"incarnation,omitempty"`
+	RuntimeInstanceID string `json:"runtime_instance_id,omitempty"`
+	// RuntimeGeneration binds this launch to the scenario-runtime lease that
+	// admitted it. Generation above remains the per-process launch identity.
+	RuntimeGeneration int64     `json:"runtime_generation,omitempty"`
 	PID               int       `json:"pid"`
 	PGID              int       `json:"pgid,omitempty"`
 	ProcessID         string    `json:"process_id,omitempty"`
@@ -123,12 +126,11 @@ const (
 // Runtime selection takes precedence over step selection; otherwise the default
 // source is the lifecycle log. Backups apply only to a named step.
 func ScenarioLogPaths(home, name, step string, previous, runtimeLogs bool) ([]string, error) {
-	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") || strings.ContainsAny(step, "/\\") {
+	if validateScenarioLogName(name) != nil || strings.ContainsAny(step, "/\\") {
 		return nil, ErrInvalidLogSelector
 	}
 	if !runtimeLogs && step == "" {
-		p, err := ScenarioLifecycleLogPath(home, name)
-		return []string{p}, err
+		return LifecycleLogPaths(home, name)
 	}
 	dir, err := ScenarioLogsDir(home, name)
 	if err != nil {

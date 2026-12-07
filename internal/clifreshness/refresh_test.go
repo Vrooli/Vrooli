@@ -23,16 +23,24 @@ type refreshCalls struct {
 func stubRefresh(t *testing.T, checkout, embedded string, buildErr error) *refreshCalls {
 	t.Helper()
 	calls := &refreshCalls{}
-	previousCheckout, previousEmbedded := surfaceDigestFn, embeddedDigestFn
+	previousSource, previousEmbedded := sourceFingerprintFn, embeddedFingerprintFn
 	previousBuild, previousActivation, previousExec, previousExe := buildLocalCLI, activationActive, runRefreshedCLI, executablePath
 	t.Cleanup(func() {
-		surfaceDigestFn, embeddedDigestFn = previousCheckout, previousEmbedded
+		sourceFingerprintFn, embeddedFingerprintFn = previousSource, previousEmbedded
 		buildLocalCLI, activationActive, runRefreshedCLI, executablePath = previousBuild, previousActivation, previousExec, previousExe
 	})
-	surfaceDigestFn = func(string) (string, error) { return checkout, nil }
-	embeddedDigestFn = func() (string, error) { return embedded, nil }
-	buildLocalCLI = func(_ context.Context, _, _ string) error {
+	sourceFingerprintFn = func(string) (string, error) { return checkout, nil }
+	embeddedFingerprintFn = func() string { return embedded }
+	buildLocalCLI = func(_ context.Context, _, output string) error {
 		calls.built++
+		if buildErr == nil {
+			if err := os.WriteFile(output, []byte("fixture executable"), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(output+".fp", []byte(checkout+"\n"), 0o644); err != nil {
+				return err
+			}
+		}
 		return buildErr
 	}
 	activationActive = func() bool { return calls.activation }
@@ -66,6 +74,24 @@ func TestMaybeReexecDoesNothingWhenTheBuildServesTheCheckout(t *testing.T) {
 	}
 }
 
+func TestMaybeReexecReportsWhenSourceFreshnessCannotBeChecked(t *testing.T) {
+	calls := stubRefresh(t, "checkout", "embedded", nil)
+	installedProcess(calls)
+	previous := sourceFingerprintFn
+	sourceFingerprintFn = func(string) (string, error) { return "", errors.New("missing compiler input") }
+	t.Cleanup(func() { sourceFingerprintFn = previous })
+	var stderr bytes.Buffer
+	if _, refreshed := MaybeReexec(context.Background(), t.TempDir(), []string{"scenario", "start"}, &stderr); refreshed {
+		t.Fatal("an unverifiable build was replaced")
+	}
+	if calls.built != 0 || calls.execd != 0 {
+		t.Fatalf("an unverifiable source tree triggered a build: %+v", calls)
+	}
+	if !strings.Contains(stderr.String(), "cannot verify this executable") || !strings.Contains(stderr.String(), "missing compiler input") {
+		t.Fatalf("freshness failure was not reported: %q", stderr.String())
+	}
+}
+
 func TestMaybeReexecRefreshesAndReportsOneLine(t *testing.T) {
 	calls := stubRefresh(t, "checkout", "embedded", nil)
 	installedProcess(calls)
@@ -80,11 +106,8 @@ func TestMaybeReexecRefreshesAndReportsOneLine(t *testing.T) {
 	if strings.Count(strings.TrimSpace(stderr.String()), "\n") != 0 {
 		t.Fatalf("a refresh printed more than one line: %q", stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "older than cli/manifest.json") {
+	if !strings.Contains(stderr.String(), "built from older source") {
 		t.Fatalf("the one line does not explain why: %q", stderr.String())
-	}
-	if published := publishedSurface(LocalCLIPath(root)); published != "checkout" {
-		t.Fatalf("published surface = %q; a sibling would rebuild again", published)
 	}
 }
 
@@ -98,7 +121,10 @@ func TestMaybeReexecReusesAPublishedBuildWithoutBuilding(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(local+".surface", []byte("checkout\n"), 0o644); err != nil {
+	if err := os.WriteFile(local, []byte("fixture executable"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local+".fp", []byte("checkout\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var stderr bytes.Buffer
@@ -110,6 +136,22 @@ func TestMaybeReexecReusesAPublishedBuildWithoutBuilding(t *testing.T) {
 	}
 	if stderr.Len() != 0 {
 		t.Fatalf("reusing a published build was noisy: %q", stderr.String())
+	}
+}
+
+func TestPublishedFingerprintMustMatchExecutableFreshness(t *testing.T) {
+	local := filepath.Join(t.TempDir(), "vrooli")
+	if err := os.WriteFile(local, []byte("fixture executable"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local+".fp", []byte("wanted\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !publishedFingerprint(local, "wanted") {
+		t.Fatal("matching source receipt was not accepted")
+	}
+	if publishedFingerprint(local, "older") {
+		t.Fatal("a stale source receipt was accepted")
 	}
 }
 

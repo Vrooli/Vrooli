@@ -34,8 +34,9 @@ import (
 )
 
 const (
-	lifecycleOperationStart       = "start"
-	lifecycleOperationRestart     = "restart"
+	lifecycleOperationStart       = scenarioruntime.LifecycleOperationStart
+	lifecycleOperationRestart     = scenarioruntime.LifecycleOperationRestart
+	lifecycleOperationStop        = scenarioruntime.LifecycleOperationStop
 	runtimeEnvironmentDevelopment = "development"
 	runtimeEnvironmentProduction  = "production"
 )
@@ -350,6 +351,7 @@ type StartOptions struct {
 	lifecycleOperationID     string
 	providerFenceOperationID string
 	startRecorder            *startOperationRecorder
+	lifecycleLogRunID        string
 	priorStartOperation      *scenarioruntime.StartOperation
 	priorStartOperationErr   error
 	// AcceptCredentialLoss explicitly permits a generated credential to be

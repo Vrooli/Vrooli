@@ -330,6 +330,9 @@ func (h *scenarioControlPlaneHandler) GetScenarioLogs(_ context.Context, req *co
 		if errors.Is(err, errLogSnapshotTooLarge) {
 			return nil, connect.NewError(connect.CodeResourceExhausted, err)
 		}
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
 		return nil, controlPlaneInternalError("read scenario logs", err)
 	}
 	return connect.NewResponse(&cliv1.ScenarioLogsResponse{Success: true, Scenario: req.Msg.GetName(), Logs: logs, TailLines: tailLines}), nil
@@ -457,9 +460,34 @@ func lifecycleResponse(items []scenarioapp.LifecycleItemOutput) *cliv1.ScenarioL
 		response.Scenarios = append(response.Scenarios, &cliv1.ScenarioLifecycleItem{
 			Name: item.Name, Status: item.Status, Health: item.Health, Ports: ports, Endpoints: endpoints,
 			FailedDependencies: item.FailedDependencies, FailedResources: item.FailedResources, Verdict: item.Verdict,
+			Operation: lifecycleStartOperationMessage(item.Operation),
 		})
 	}
 	return response
+}
+
+func lifecycleStartOperationMessage(view *lifecycle.StartOperationView) *cliv1.ScenarioStartOperation {
+	if view == nil {
+		return nil
+	}
+	steps := make([]*cliv1.ScenarioStartOperationStep, 0, len(view.Steps))
+	for _, step := range view.Steps {
+		steps = append(steps, &cliv1.ScenarioStartOperationStep{
+			Name: step.Name, Status: step.Status,
+			StartedAt: renderTimestampValue(step.StartedAt), EndedAt: renderTimestamp(step.EndedAt),
+			Evidence: step.Evidence,
+		})
+	}
+	return &cliv1.ScenarioStartOperation{
+		OperationId: view.OperationID, Scenario: view.Scenario, Variant: view.Variant,
+		Operation: view.Operation, Status: view.Status, Verdict: view.Verdict, Error: view.Error,
+		CurrentStep: view.CurrentStep, DependencyCurrent: view.DependencyCurrent,
+		DependencyIndex: int32(view.DependencyIndex), DependencyTotal: int32(view.DependencyTotal),
+		StartedAt: renderTimestampValue(view.StartedAt), FinishedAt: renderTimestamp(view.FinishedAt),
+		ElapsedSeconds: int32(view.ElapsedSeconds), Steps: steps, EtaKnown: view.ETAKnown,
+		EtaSeconds: int32(view.ETASeconds), RecommendedNextCheckSeconds: int32(view.RecommendedNextCheckSeconds),
+		InitiatorPid: int32(view.InitiatorPID), FenceOperationId: view.FenceOperationID,
+	}
 }
 
 func statusSingleMessage(output scenarioapp.StatusSingleOutput) *cliv1.ScenarioStatusSingle {
@@ -495,7 +523,10 @@ func statusSingleMessage(output scenarioapp.StatusSingleOutput) *cliv1.ScenarioS
 		Scenario: &cliv1.ScenarioStatusItem{
 			Name: item.Name, DisplayName: item.DisplayName, Description: item.Description, Tags: item.Tags,
 			Status: item.Status, Processes: int32(item.Processes), Runtime: item.Runtime, StartedAt: startedAt,
-			Ports: ports, PortBindings: portBindings, HealthStatus: health, BuildIdentity: item.BuildIdentity,
+			Ports: ports, PortBindings: portBindings, HealthStatus: health, HealthError: item.HealthError,
+			BuildIdentity: item.BuildIdentity, RuntimeReleaseId: item.RuntimeReleaseID,
+			RuntimeReleaseOperationId: item.RuntimeReleaseOperationID, StartOperationId: item.StartOperationID,
+			StartOperation: lifecycleStartOperationMessage(item.StartOperation),
 		},
 		Info:    &cliv1.ScenarioInfoData{Name: output.Info.Name, DisplayName: output.Info.DisplayName, Description: output.Info.Description, Version: output.Info.Version, Type: output.Info.Type, Category: output.Info.Category, Tags: output.Info.Tags, Path: output.Info.Path, ServicePath: output.Info.ServicePath, SandboxRedirected: output.Info.SandboxRedirect, ConfigVersion: output.Info.ConfigVersion, LifecycleVersion: output.Info.LifecycleVersion, Branding: brandingMessage(output.Info.Branding)},
 		Runtime: &cliv1.ScenarioRuntimeData{Status: output.Runtime.Status, Processes: int32(output.Runtime.Processes), Runtime: output.Runtime.Runtime, StartedAt: renderTimestamp(output.Runtime.StartedAt), Ports: ports, ProcessRecords: processRecords, ListPorts: portBindings, BuildIdentity: output.Runtime.BuildIdentity},

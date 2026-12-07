@@ -252,6 +252,52 @@ func (SessionActivitySource) EnumDescriptor() ([]byte, []int) {
 	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{3}
 }
 
+type ManagedToolProfile int32
+
+const (
+	ManagedToolProfile_MANAGED_TOOL_PROFILE_UNSPECIFIED                  ManagedToolProfile = 0
+	ManagedToolProfile_MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION ManagedToolProfile = 1
+)
+
+// Enum value maps for ManagedToolProfile.
+var (
+	ManagedToolProfile_name = map[int32]string{
+		0: "MANAGED_TOOL_PROFILE_UNSPECIFIED",
+		1: "MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION",
+	}
+	ManagedToolProfile_value = map[string]int32{
+		"MANAGED_TOOL_PROFILE_UNSPECIFIED":                  0,
+		"MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION": 1,
+	}
+)
+
+func (x ManagedToolProfile) Enum() *ManagedToolProfile {
+	p := new(ManagedToolProfile)
+	*p = x
+	return p
+}
+
+func (x ManagedToolProfile) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ManagedToolProfile) Descriptor() protoreflect.EnumDescriptor {
+	return file_web_console_v1_sessions_sessions_proto_enumTypes[4].Descriptor()
+}
+
+func (ManagedToolProfile) Type() protoreflect.EnumType {
+	return &file_web_console_v1_sessions_sessions_proto_enumTypes[4]
+}
+
+func (x ManagedToolProfile) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ManagedToolProfile.Descriptor instead.
+func (ManagedToolProfile) EnumDescriptor() ([]byte, []int) {
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{4}
+}
+
 type ArchiveRestoreState int32
 
 const (
@@ -288,11 +334,11 @@ func (x ArchiveRestoreState) String() string {
 }
 
 func (ArchiveRestoreState) Descriptor() protoreflect.EnumDescriptor {
-	return file_web_console_v1_sessions_sessions_proto_enumTypes[4].Descriptor()
+	return file_web_console_v1_sessions_sessions_proto_enumTypes[5].Descriptor()
 }
 
 func (ArchiveRestoreState) Type() protoreflect.EnumType {
-	return &file_web_console_v1_sessions_sessions_proto_enumTypes[4]
+	return &file_web_console_v1_sessions_sessions_proto_enumTypes[5]
 }
 
 func (x ArchiveRestoreState) Number() protoreflect.EnumNumber {
@@ -301,7 +347,7 @@ func (x ArchiveRestoreState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ArchiveRestoreState.Descriptor instead.
 func (ArchiveRestoreState) EnumDescriptor() ([]byte, []int) {
-	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{4}
+	return file_web_console_v1_sessions_sessions_proto_rawDescGZIP(), []int{5}
 }
 
 type ReadNativeThreadStateRequest struct {
@@ -1657,9 +1703,11 @@ type CreateRequest struct {
 	BusinessAccountId string `protobuf:"bytes,20,opt,name=business_account_id,json=businessAccountId,proto3" json:"business_account_id,omitempty"`
 	// Settings for an agent launch. The server composes them onto launch_command
 	// from the harness descriptor; launch_command alone runs as written.
-	AgentLaunch   *AgentLaunch `protobuf:"bytes,21,opt,name=agent_launch,json=agentLaunch,proto3" json:"agent_launch,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AgentLaunch *AgentLaunch `protobuf:"bytes,21,opt,name=agent_launch,json=agentLaunch,proto3" json:"agent_launch,omitempty"`
+	// Reserved for the verified Agent Manager native child launch path.
+	ManagedToolProfile ManagedToolProfile `protobuf:"varint,22,opt,name=managed_tool_profile,json=managedToolProfile,proto3,enum=vrooli.web_console.v1.sessions.ManagedToolProfile" json:"managed_tool_profile,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CreateRequest) Reset() {
@@ -1837,6 +1885,13 @@ func (x *CreateRequest) GetAgentLaunch() *AgentLaunch {
 		return x.AgentLaunch
 	}
 	return nil
+}
+
+func (x *CreateRequest) GetManagedToolProfile() ManagedToolProfile {
+	if x != nil {
+		return x.ManagedToolProfile
+	}
+	return ManagedToolProfile_MANAGED_TOOL_PROFILE_UNSPECIFIED
 }
 
 // AgentLaunch is what the operator chose for one launch. An empty field keeps
@@ -4427,7 +4482,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x10provider_version\x18\x17 \x01(\tR\x0fproviderVersion\x12(\n" +
 	"\x10native_thread_id\x18\x18 \x01(\tR\x0enativeThreadId\x121\n" +
 	"\x15last_verified_turn_id\x18\x19 \x01(\tR\x12lastVerifiedTurnId\x12;\n" +
-	"\x1aforked_from_native_session\x18\x1a \x01(\tR\x17forkedFromNativeSession\"\xf6\x06\n" +
+	"\x1aforked_from_native_session\x18\x1a \x01(\tR\x17forkedFromNativeSession\"\xdc\a\n" +
 	"\rCreateRequest\x12\x14\n" +
 	"\x05shell\x18\x01 \x01(\tR\x05shell\x12\x12\n" +
 	"\x04cols\x18\x02 \x01(\x05R\x04cols\x12\x12\n" +
@@ -4454,7 +4509,8 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x14requested_session_id\x18\x12 \x01(\tR\x12requestedSessionId\x127\n" +
 	"\x18agent_run_identity_token\x18\x13 \x01(\tR\x15agentRunIdentityToken\x12.\n" +
 	"\x13business_account_id\x18\x14 \x01(\tR\x11businessAccountId\x12N\n" +
-	"\fagent_launch\x18\x15 \x01(\v2+.vrooli.web_console.v1.sessions.AgentLaunchR\vagentLaunch\"\xad\x01\n" +
+	"\fagent_launch\x18\x15 \x01(\v2+.vrooli.web_console.v1.sessions.AgentLaunchR\vagentLaunch\x12d\n" +
+	"\x14managed_tool_profile\x18\x16 \x01(\x0e22.vrooli.web_console.v1.sessions.ManagedToolProfileR\x12managedToolProfile\"\xad\x01\n" +
 	"\vAgentLaunch\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x1a\n" +
@@ -4654,7 +4710,10 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\x1eSESSION_ACTIVITY_SOURCE_SCREEN\x10\x01\x12(\n" +
 	"$SESSION_ACTIVITY_SOURCE_OUTPUT_CLOCK\x10\x02\x12 \n" +
 	"\x1cSESSION_ACTIVITY_SOURCE_HOOK\x10\x03\x12)\n" +
-	"%SESSION_ACTIVITY_SOURCE_HARNESS_EVENT\x10\x04*\xb5\x01\n" +
+	"%SESSION_ACTIVITY_SOURCE_HARNESS_EVENT\x10\x04*q\n" +
+	"\x12ManagedToolProfile\x12$\n" +
+	" MANAGED_TOOL_PROFILE_UNSPECIFIED\x10\x00\x125\n" +
+	"1MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION\x10\x01*\xb5\x01\n" +
 	"\x13ArchiveRestoreState\x12%\n" +
 	"!ARCHIVE_RESTORE_STATE_UNSPECIFIED\x10\x00\x12$\n" +
 	" ARCHIVE_RESTORE_STATE_REOPENABLE\x10\x01\x12#\n" +
@@ -4693,150 +4752,152 @@ func file_web_console_v1_sessions_sessions_proto_rawDescGZIP() []byte {
 	return file_web_console_v1_sessions_sessions_proto_rawDescData
 }
 
-var file_web_console_v1_sessions_sessions_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_web_console_v1_sessions_sessions_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_web_console_v1_sessions_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_web_console_v1_sessions_sessions_proto_goTypes = []any{
 	(NativeGoalMutationOrigin)(0),         // 0: vrooli.web_console.v1.sessions.NativeGoalMutationOrigin
 	(SessionOrigin)(0),                    // 1: vrooli.web_console.v1.sessions.SessionOrigin
 	(SessionActivityState)(0),             // 2: vrooli.web_console.v1.sessions.SessionActivityState
 	(SessionActivitySource)(0),            // 3: vrooli.web_console.v1.sessions.SessionActivitySource
-	(ArchiveRestoreState)(0),              // 4: vrooli.web_console.v1.sessions.ArchiveRestoreState
-	(*ReadNativeThreadStateRequest)(nil),  // 5: vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
-	(*NativeThreadState)(nil),             // 6: vrooli.web_console.v1.sessions.NativeThreadState
-	(*ReadNativeThreadStateResponse)(nil), // 7: vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
-	(*DeliverNativePromptRequest)(nil),    // 8: vrooli.web_console.v1.sessions.DeliverNativePromptRequest
-	(*DeliverNativePromptResponse)(nil),   // 9: vrooli.web_console.v1.sessions.DeliverNativePromptResponse
-	(*SetNativeGoalRequest)(nil),          // 10: vrooli.web_console.v1.sessions.SetNativeGoalRequest
-	(*SetNativeGoalResponse)(nil),         // 11: vrooli.web_console.v1.sessions.SetNativeGoalResponse
-	(*ExpirationPolicy)(nil),              // 12: vrooli.web_console.v1.sessions.ExpirationPolicy
-	(*Session)(nil),                       // 13: vrooli.web_console.v1.sessions.Session
-	(*PromptOption)(nil),                  // 14: vrooli.web_console.v1.sessions.PromptOption
-	(*PendingPrompt)(nil),                 // 15: vrooli.web_console.v1.sessions.PendingPrompt
-	(*SessionActivity)(nil),               // 16: vrooli.web_console.v1.sessions.SessionActivity
-	(*RecoverableSession)(nil),            // 17: vrooli.web_console.v1.sessions.RecoverableSession
-	(*CreateRequest)(nil),                 // 18: vrooli.web_console.v1.sessions.CreateRequest
-	(*AgentLaunch)(nil),                   // 19: vrooli.web_console.v1.sessions.AgentLaunch
-	(*CreateResponse)(nil),                // 20: vrooli.web_console.v1.sessions.CreateResponse
-	(*ListRequest)(nil),                   // 21: vrooli.web_console.v1.sessions.ListRequest
-	(*ListResponse)(nil),                  // 22: vrooli.web_console.v1.sessions.ListResponse
-	(*ArchivedSession)(nil),               // 23: vrooli.web_console.v1.sessions.ArchivedSession
-	(*ListArchivedRequest)(nil),           // 24: vrooli.web_console.v1.sessions.ListArchivedRequest
-	(*ListArchivedResponse)(nil),          // 25: vrooli.web_console.v1.sessions.ListArchivedResponse
-	(*RecoveryStatus)(nil),                // 26: vrooli.web_console.v1.sessions.RecoveryStatus
-	(*GetRequest)(nil),                    // 27: vrooli.web_console.v1.sessions.GetRequest
-	(*GetResponse)(nil),                   // 28: vrooli.web_console.v1.sessions.GetResponse
-	(*ArchiveRequest)(nil),                // 29: vrooli.web_console.v1.sessions.ArchiveRequest
-	(*ArchiveResponse)(nil),               // 30: vrooli.web_console.v1.sessions.ArchiveResponse
-	(*UnarchiveRequest)(nil),              // 31: vrooli.web_console.v1.sessions.UnarchiveRequest
-	(*UnarchiveResponse)(nil),             // 32: vrooli.web_console.v1.sessions.UnarchiveResponse
-	(*DeleteRequest)(nil),                 // 33: vrooli.web_console.v1.sessions.DeleteRequest
-	(*DeleteResponse)(nil),                // 34: vrooli.web_console.v1.sessions.DeleteResponse
-	(*ListRecoverableRequest)(nil),        // 35: vrooli.web_console.v1.sessions.ListRecoverableRequest
-	(*ListRecoverableResponse)(nil),       // 36: vrooli.web_console.v1.sessions.ListRecoverableResponse
-	(*DismissRecoverableRequest)(nil),     // 37: vrooli.web_console.v1.sessions.DismissRecoverableRequest
-	(*DismissRecoverableResponse)(nil),    // 38: vrooli.web_console.v1.sessions.DismissRecoverableResponse
-	(*RecoverRequest)(nil),                // 39: vrooli.web_console.v1.sessions.RecoverRequest
-	(*RecoverResponse)(nil),               // 40: vrooli.web_console.v1.sessions.RecoverResponse
-	(*ReopenRequest)(nil),                 // 41: vrooli.web_console.v1.sessions.ReopenRequest
-	(*ReopenResponse)(nil),                // 42: vrooli.web_console.v1.sessions.ReopenResponse
-	(*ArchiveRetentionPolicy)(nil),        // 43: vrooli.web_console.v1.sessions.ArchiveRetentionPolicy
-	(*ArchiveRetentionStats)(nil),         // 44: vrooli.web_console.v1.sessions.ArchiveRetentionStats
-	(*GetArchiveRetentionRequest)(nil),    // 45: vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
-	(*GetArchiveRetentionResponse)(nil),   // 46: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
-	(*PruneArchiveRequest)(nil),           // 47: vrooli.web_console.v1.sessions.PruneArchiveRequest
-	(*ArchivePruneAction)(nil),            // 48: vrooli.web_console.v1.sessions.ArchivePruneAction
-	(*PruneArchiveResponse)(nil),          // 49: vrooli.web_console.v1.sessions.PruneArchiveResponse
-	(*GetPolicyRequest)(nil),              // 50: vrooli.web_console.v1.sessions.GetPolicyRequest
-	(*PolicyView)(nil),                    // 51: vrooli.web_console.v1.sessions.PolicyView
-	(*GetPolicyResponse)(nil),             // 52: vrooli.web_console.v1.sessions.GetPolicyResponse
-	(*UpdatePolicyRequest)(nil),           // 53: vrooli.web_console.v1.sessions.UpdatePolicyRequest
-	(*UpdatePolicyResponse)(nil),          // 54: vrooli.web_console.v1.sessions.UpdatePolicyResponse
-	(*ReadNativeUsageRequest)(nil),        // 55: vrooli.web_console.v1.sessions.ReadNativeUsageRequest
-	(*NativeUsageTotals)(nil),             // 56: vrooli.web_console.v1.sessions.NativeUsageTotals
-	(*NativeUsageReport)(nil),             // 57: vrooli.web_console.v1.sessions.NativeUsageReport
-	(*NativeModelContext)(nil),            // 58: vrooli.web_console.v1.sessions.NativeModelContext
-	(*NativeThreadUsage)(nil),             // 59: vrooli.web_console.v1.sessions.NativeThreadUsage
-	(*ReadNativeUsageResponse)(nil),       // 60: vrooli.web_console.v1.sessions.ReadNativeUsageResponse
-	(*shared.Target)(nil),                 // 61: vrooli.web_console.v1.shared.Target
+	(ManagedToolProfile)(0),               // 4: vrooli.web_console.v1.sessions.ManagedToolProfile
+	(ArchiveRestoreState)(0),              // 5: vrooli.web_console.v1.sessions.ArchiveRestoreState
+	(*ReadNativeThreadStateRequest)(nil),  // 6: vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
+	(*NativeThreadState)(nil),             // 7: vrooli.web_console.v1.sessions.NativeThreadState
+	(*ReadNativeThreadStateResponse)(nil), // 8: vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
+	(*DeliverNativePromptRequest)(nil),    // 9: vrooli.web_console.v1.sessions.DeliverNativePromptRequest
+	(*DeliverNativePromptResponse)(nil),   // 10: vrooli.web_console.v1.sessions.DeliverNativePromptResponse
+	(*SetNativeGoalRequest)(nil),          // 11: vrooli.web_console.v1.sessions.SetNativeGoalRequest
+	(*SetNativeGoalResponse)(nil),         // 12: vrooli.web_console.v1.sessions.SetNativeGoalResponse
+	(*ExpirationPolicy)(nil),              // 13: vrooli.web_console.v1.sessions.ExpirationPolicy
+	(*Session)(nil),                       // 14: vrooli.web_console.v1.sessions.Session
+	(*PromptOption)(nil),                  // 15: vrooli.web_console.v1.sessions.PromptOption
+	(*PendingPrompt)(nil),                 // 16: vrooli.web_console.v1.sessions.PendingPrompt
+	(*SessionActivity)(nil),               // 17: vrooli.web_console.v1.sessions.SessionActivity
+	(*RecoverableSession)(nil),            // 18: vrooli.web_console.v1.sessions.RecoverableSession
+	(*CreateRequest)(nil),                 // 19: vrooli.web_console.v1.sessions.CreateRequest
+	(*AgentLaunch)(nil),                   // 20: vrooli.web_console.v1.sessions.AgentLaunch
+	(*CreateResponse)(nil),                // 21: vrooli.web_console.v1.sessions.CreateResponse
+	(*ListRequest)(nil),                   // 22: vrooli.web_console.v1.sessions.ListRequest
+	(*ListResponse)(nil),                  // 23: vrooli.web_console.v1.sessions.ListResponse
+	(*ArchivedSession)(nil),               // 24: vrooli.web_console.v1.sessions.ArchivedSession
+	(*ListArchivedRequest)(nil),           // 25: vrooli.web_console.v1.sessions.ListArchivedRequest
+	(*ListArchivedResponse)(nil),          // 26: vrooli.web_console.v1.sessions.ListArchivedResponse
+	(*RecoveryStatus)(nil),                // 27: vrooli.web_console.v1.sessions.RecoveryStatus
+	(*GetRequest)(nil),                    // 28: vrooli.web_console.v1.sessions.GetRequest
+	(*GetResponse)(nil),                   // 29: vrooli.web_console.v1.sessions.GetResponse
+	(*ArchiveRequest)(nil),                // 30: vrooli.web_console.v1.sessions.ArchiveRequest
+	(*ArchiveResponse)(nil),               // 31: vrooli.web_console.v1.sessions.ArchiveResponse
+	(*UnarchiveRequest)(nil),              // 32: vrooli.web_console.v1.sessions.UnarchiveRequest
+	(*UnarchiveResponse)(nil),             // 33: vrooli.web_console.v1.sessions.UnarchiveResponse
+	(*DeleteRequest)(nil),                 // 34: vrooli.web_console.v1.sessions.DeleteRequest
+	(*DeleteResponse)(nil),                // 35: vrooli.web_console.v1.sessions.DeleteResponse
+	(*ListRecoverableRequest)(nil),        // 36: vrooli.web_console.v1.sessions.ListRecoverableRequest
+	(*ListRecoverableResponse)(nil),       // 37: vrooli.web_console.v1.sessions.ListRecoverableResponse
+	(*DismissRecoverableRequest)(nil),     // 38: vrooli.web_console.v1.sessions.DismissRecoverableRequest
+	(*DismissRecoverableResponse)(nil),    // 39: vrooli.web_console.v1.sessions.DismissRecoverableResponse
+	(*RecoverRequest)(nil),                // 40: vrooli.web_console.v1.sessions.RecoverRequest
+	(*RecoverResponse)(nil),               // 41: vrooli.web_console.v1.sessions.RecoverResponse
+	(*ReopenRequest)(nil),                 // 42: vrooli.web_console.v1.sessions.ReopenRequest
+	(*ReopenResponse)(nil),                // 43: vrooli.web_console.v1.sessions.ReopenResponse
+	(*ArchiveRetentionPolicy)(nil),        // 44: vrooli.web_console.v1.sessions.ArchiveRetentionPolicy
+	(*ArchiveRetentionStats)(nil),         // 45: vrooli.web_console.v1.sessions.ArchiveRetentionStats
+	(*GetArchiveRetentionRequest)(nil),    // 46: vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
+	(*GetArchiveRetentionResponse)(nil),   // 47: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
+	(*PruneArchiveRequest)(nil),           // 48: vrooli.web_console.v1.sessions.PruneArchiveRequest
+	(*ArchivePruneAction)(nil),            // 49: vrooli.web_console.v1.sessions.ArchivePruneAction
+	(*PruneArchiveResponse)(nil),          // 50: vrooli.web_console.v1.sessions.PruneArchiveResponse
+	(*GetPolicyRequest)(nil),              // 51: vrooli.web_console.v1.sessions.GetPolicyRequest
+	(*PolicyView)(nil),                    // 52: vrooli.web_console.v1.sessions.PolicyView
+	(*GetPolicyResponse)(nil),             // 53: vrooli.web_console.v1.sessions.GetPolicyResponse
+	(*UpdatePolicyRequest)(nil),           // 54: vrooli.web_console.v1.sessions.UpdatePolicyRequest
+	(*UpdatePolicyResponse)(nil),          // 55: vrooli.web_console.v1.sessions.UpdatePolicyResponse
+	(*ReadNativeUsageRequest)(nil),        // 56: vrooli.web_console.v1.sessions.ReadNativeUsageRequest
+	(*NativeUsageTotals)(nil),             // 57: vrooli.web_console.v1.sessions.NativeUsageTotals
+	(*NativeUsageReport)(nil),             // 58: vrooli.web_console.v1.sessions.NativeUsageReport
+	(*NativeModelContext)(nil),            // 59: vrooli.web_console.v1.sessions.NativeModelContext
+	(*NativeThreadUsage)(nil),             // 60: vrooli.web_console.v1.sessions.NativeThreadUsage
+	(*ReadNativeUsageResponse)(nil),       // 61: vrooli.web_console.v1.sessions.ReadNativeUsageResponse
+	(*shared.Target)(nil),                 // 62: vrooli.web_console.v1.shared.Target
 }
 var file_web_console_v1_sessions_sessions_proto_depIdxs = []int32{
-	6,  // 0: vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadState
+	7,  // 0: vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadState
 	0,  // 1: vrooli.web_console.v1.sessions.SetNativeGoalRequest.origin:type_name -> vrooli.web_console.v1.sessions.NativeGoalMutationOrigin
-	12, // 2: vrooli.web_console.v1.sessions.Session.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
+	13, // 2: vrooli.web_console.v1.sessions.Session.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
 	1,  // 3: vrooli.web_console.v1.sessions.Session.origin:type_name -> vrooli.web_console.v1.sessions.SessionOrigin
-	61, // 4: vrooli.web_console.v1.sessions.Session.target:type_name -> vrooli.web_console.v1.shared.Target
-	16, // 5: vrooli.web_console.v1.sessions.Session.activity:type_name -> vrooli.web_console.v1.sessions.SessionActivity
-	14, // 6: vrooli.web_console.v1.sessions.PendingPrompt.options:type_name -> vrooli.web_console.v1.sessions.PromptOption
+	62, // 4: vrooli.web_console.v1.sessions.Session.target:type_name -> vrooli.web_console.v1.shared.Target
+	17, // 5: vrooli.web_console.v1.sessions.Session.activity:type_name -> vrooli.web_console.v1.sessions.SessionActivity
+	15, // 6: vrooli.web_console.v1.sessions.PendingPrompt.options:type_name -> vrooli.web_console.v1.sessions.PromptOption
 	2,  // 7: vrooli.web_console.v1.sessions.SessionActivity.state:type_name -> vrooli.web_console.v1.sessions.SessionActivityState
 	3,  // 8: vrooli.web_console.v1.sessions.SessionActivity.source:type_name -> vrooli.web_console.v1.sessions.SessionActivitySource
-	15, // 9: vrooli.web_console.v1.sessions.SessionActivity.prompt:type_name -> vrooli.web_console.v1.sessions.PendingPrompt
-	12, // 10: vrooli.web_console.v1.sessions.CreateRequest.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
+	16, // 9: vrooli.web_console.v1.sessions.SessionActivity.prompt:type_name -> vrooli.web_console.v1.sessions.PendingPrompt
+	13, // 10: vrooli.web_console.v1.sessions.CreateRequest.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
 	1,  // 11: vrooli.web_console.v1.sessions.CreateRequest.origin:type_name -> vrooli.web_console.v1.sessions.SessionOrigin
-	19, // 12: vrooli.web_console.v1.sessions.CreateRequest.agent_launch:type_name -> vrooli.web_console.v1.sessions.AgentLaunch
-	13, // 13: vrooli.web_console.v1.sessions.CreateResponse.session:type_name -> vrooli.web_console.v1.sessions.Session
-	13, // 14: vrooli.web_console.v1.sessions.ListResponse.sessions:type_name -> vrooli.web_console.v1.sessions.Session
-	26, // 15: vrooli.web_console.v1.sessions.ListResponse.recovery:type_name -> vrooli.web_console.v1.sessions.RecoveryStatus
-	4,  // 16: vrooli.web_console.v1.sessions.ArchivedSession.restore_state:type_name -> vrooli.web_console.v1.sessions.ArchiveRestoreState
-	23, // 17: vrooli.web_console.v1.sessions.ListArchivedResponse.sessions:type_name -> vrooli.web_console.v1.sessions.ArchivedSession
-	13, // 18: vrooli.web_console.v1.sessions.GetResponse.session:type_name -> vrooli.web_console.v1.sessions.Session
-	17, // 19: vrooli.web_console.v1.sessions.ListRecoverableResponse.sessions:type_name -> vrooli.web_console.v1.sessions.RecoverableSession
-	43, // 20: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse.policy:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionPolicy
-	44, // 21: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse.stats:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
-	48, // 22: vrooli.web_console.v1.sessions.PruneArchiveResponse.actions:type_name -> vrooli.web_console.v1.sessions.ArchivePruneAction
-	44, // 23: vrooli.web_console.v1.sessions.PruneArchiveResponse.before:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
-	44, // 24: vrooli.web_console.v1.sessions.PruneArchiveResponse.after:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
-	12, // 25: vrooli.web_console.v1.sessions.PolicyView.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
-	51, // 26: vrooli.web_console.v1.sessions.GetPolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
-	12, // 27: vrooli.web_console.v1.sessions.UpdatePolicyRequest.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
-	51, // 28: vrooli.web_console.v1.sessions.UpdatePolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
-	56, // 29: vrooli.web_console.v1.sessions.NativeUsageReport.usage:type_name -> vrooli.web_console.v1.sessions.NativeUsageTotals
-	57, // 30: vrooli.web_console.v1.sessions.NativeThreadUsage.report:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
-	58, // 31: vrooli.web_console.v1.sessions.NativeThreadUsage.model_contexts:type_name -> vrooli.web_console.v1.sessions.NativeModelContext
-	59, // 32: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadUsage
-	57, // 33: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.total:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
-	18, // 34: vrooli.web_console.v1.sessions.SessionsService.Create:input_type -> vrooli.web_console.v1.sessions.CreateRequest
-	21, // 35: vrooli.web_console.v1.sessions.SessionsService.List:input_type -> vrooli.web_console.v1.sessions.ListRequest
-	24, // 36: vrooli.web_console.v1.sessions.SessionsService.ListArchived:input_type -> vrooli.web_console.v1.sessions.ListArchivedRequest
-	27, // 37: vrooli.web_console.v1.sessions.SessionsService.Get:input_type -> vrooli.web_console.v1.sessions.GetRequest
-	55, // 38: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:input_type -> vrooli.web_console.v1.sessions.ReadNativeUsageRequest
-	5,  // 39: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:input_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
-	8,  // 40: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:input_type -> vrooli.web_console.v1.sessions.DeliverNativePromptRequest
-	10, // 41: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:input_type -> vrooli.web_console.v1.sessions.SetNativeGoalRequest
-	29, // 42: vrooli.web_console.v1.sessions.SessionsService.Archive:input_type -> vrooli.web_console.v1.sessions.ArchiveRequest
-	31, // 43: vrooli.web_console.v1.sessions.SessionsService.Unarchive:input_type -> vrooli.web_console.v1.sessions.UnarchiveRequest
-	33, // 44: vrooli.web_console.v1.sessions.SessionsService.Delete:input_type -> vrooli.web_console.v1.sessions.DeleteRequest
-	35, // 45: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:input_type -> vrooli.web_console.v1.sessions.ListRecoverableRequest
-	37, // 46: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:input_type -> vrooli.web_console.v1.sessions.DismissRecoverableRequest
-	39, // 47: vrooli.web_console.v1.sessions.SessionsService.Recover:input_type -> vrooli.web_console.v1.sessions.RecoverRequest
-	41, // 48: vrooli.web_console.v1.sessions.SessionsService.Reopen:input_type -> vrooli.web_console.v1.sessions.ReopenRequest
-	45, // 49: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:input_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
-	47, // 50: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:input_type -> vrooli.web_console.v1.sessions.PruneArchiveRequest
-	50, // 51: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:input_type -> vrooli.web_console.v1.sessions.GetPolicyRequest
-	53, // 52: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:input_type -> vrooli.web_console.v1.sessions.UpdatePolicyRequest
-	20, // 53: vrooli.web_console.v1.sessions.SessionsService.Create:output_type -> vrooli.web_console.v1.sessions.CreateResponse
-	22, // 54: vrooli.web_console.v1.sessions.SessionsService.List:output_type -> vrooli.web_console.v1.sessions.ListResponse
-	25, // 55: vrooli.web_console.v1.sessions.SessionsService.ListArchived:output_type -> vrooli.web_console.v1.sessions.ListArchivedResponse
-	28, // 56: vrooli.web_console.v1.sessions.SessionsService.Get:output_type -> vrooli.web_console.v1.sessions.GetResponse
-	60, // 57: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:output_type -> vrooli.web_console.v1.sessions.ReadNativeUsageResponse
-	7,  // 58: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:output_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
-	9,  // 59: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:output_type -> vrooli.web_console.v1.sessions.DeliverNativePromptResponse
-	11, // 60: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:output_type -> vrooli.web_console.v1.sessions.SetNativeGoalResponse
-	30, // 61: vrooli.web_console.v1.sessions.SessionsService.Archive:output_type -> vrooli.web_console.v1.sessions.ArchiveResponse
-	32, // 62: vrooli.web_console.v1.sessions.SessionsService.Unarchive:output_type -> vrooli.web_console.v1.sessions.UnarchiveResponse
-	34, // 63: vrooli.web_console.v1.sessions.SessionsService.Delete:output_type -> vrooli.web_console.v1.sessions.DeleteResponse
-	36, // 64: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:output_type -> vrooli.web_console.v1.sessions.ListRecoverableResponse
-	38, // 65: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:output_type -> vrooli.web_console.v1.sessions.DismissRecoverableResponse
-	40, // 66: vrooli.web_console.v1.sessions.SessionsService.Recover:output_type -> vrooli.web_console.v1.sessions.RecoverResponse
-	42, // 67: vrooli.web_console.v1.sessions.SessionsService.Reopen:output_type -> vrooli.web_console.v1.sessions.ReopenResponse
-	46, // 68: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:output_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
-	49, // 69: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:output_type -> vrooli.web_console.v1.sessions.PruneArchiveResponse
-	52, // 70: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:output_type -> vrooli.web_console.v1.sessions.GetPolicyResponse
-	54, // 71: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:output_type -> vrooli.web_console.v1.sessions.UpdatePolicyResponse
-	53, // [53:72] is the sub-list for method output_type
-	34, // [34:53] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	20, // 12: vrooli.web_console.v1.sessions.CreateRequest.agent_launch:type_name -> vrooli.web_console.v1.sessions.AgentLaunch
+	4,  // 13: vrooli.web_console.v1.sessions.CreateRequest.managed_tool_profile:type_name -> vrooli.web_console.v1.sessions.ManagedToolProfile
+	14, // 14: vrooli.web_console.v1.sessions.CreateResponse.session:type_name -> vrooli.web_console.v1.sessions.Session
+	14, // 15: vrooli.web_console.v1.sessions.ListResponse.sessions:type_name -> vrooli.web_console.v1.sessions.Session
+	27, // 16: vrooli.web_console.v1.sessions.ListResponse.recovery:type_name -> vrooli.web_console.v1.sessions.RecoveryStatus
+	5,  // 17: vrooli.web_console.v1.sessions.ArchivedSession.restore_state:type_name -> vrooli.web_console.v1.sessions.ArchiveRestoreState
+	24, // 18: vrooli.web_console.v1.sessions.ListArchivedResponse.sessions:type_name -> vrooli.web_console.v1.sessions.ArchivedSession
+	14, // 19: vrooli.web_console.v1.sessions.GetResponse.session:type_name -> vrooli.web_console.v1.sessions.Session
+	18, // 20: vrooli.web_console.v1.sessions.ListRecoverableResponse.sessions:type_name -> vrooli.web_console.v1.sessions.RecoverableSession
+	44, // 21: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse.policy:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionPolicy
+	45, // 22: vrooli.web_console.v1.sessions.GetArchiveRetentionResponse.stats:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
+	49, // 23: vrooli.web_console.v1.sessions.PruneArchiveResponse.actions:type_name -> vrooli.web_console.v1.sessions.ArchivePruneAction
+	45, // 24: vrooli.web_console.v1.sessions.PruneArchiveResponse.before:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
+	45, // 25: vrooli.web_console.v1.sessions.PruneArchiveResponse.after:type_name -> vrooli.web_console.v1.sessions.ArchiveRetentionStats
+	13, // 26: vrooli.web_console.v1.sessions.PolicyView.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
+	52, // 27: vrooli.web_console.v1.sessions.GetPolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
+	13, // 28: vrooli.web_console.v1.sessions.UpdatePolicyRequest.policy:type_name -> vrooli.web_console.v1.sessions.ExpirationPolicy
+	52, // 29: vrooli.web_console.v1.sessions.UpdatePolicyResponse.policy:type_name -> vrooli.web_console.v1.sessions.PolicyView
+	57, // 30: vrooli.web_console.v1.sessions.NativeUsageReport.usage:type_name -> vrooli.web_console.v1.sessions.NativeUsageTotals
+	58, // 31: vrooli.web_console.v1.sessions.NativeThreadUsage.report:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
+	59, // 32: vrooli.web_console.v1.sessions.NativeThreadUsage.model_contexts:type_name -> vrooli.web_console.v1.sessions.NativeModelContext
+	60, // 33: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.threads:type_name -> vrooli.web_console.v1.sessions.NativeThreadUsage
+	58, // 34: vrooli.web_console.v1.sessions.ReadNativeUsageResponse.total:type_name -> vrooli.web_console.v1.sessions.NativeUsageReport
+	19, // 35: vrooli.web_console.v1.sessions.SessionsService.Create:input_type -> vrooli.web_console.v1.sessions.CreateRequest
+	22, // 36: vrooli.web_console.v1.sessions.SessionsService.List:input_type -> vrooli.web_console.v1.sessions.ListRequest
+	25, // 37: vrooli.web_console.v1.sessions.SessionsService.ListArchived:input_type -> vrooli.web_console.v1.sessions.ListArchivedRequest
+	28, // 38: vrooli.web_console.v1.sessions.SessionsService.Get:input_type -> vrooli.web_console.v1.sessions.GetRequest
+	56, // 39: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:input_type -> vrooli.web_console.v1.sessions.ReadNativeUsageRequest
+	6,  // 40: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:input_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateRequest
+	9,  // 41: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:input_type -> vrooli.web_console.v1.sessions.DeliverNativePromptRequest
+	11, // 42: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:input_type -> vrooli.web_console.v1.sessions.SetNativeGoalRequest
+	30, // 43: vrooli.web_console.v1.sessions.SessionsService.Archive:input_type -> vrooli.web_console.v1.sessions.ArchiveRequest
+	32, // 44: vrooli.web_console.v1.sessions.SessionsService.Unarchive:input_type -> vrooli.web_console.v1.sessions.UnarchiveRequest
+	34, // 45: vrooli.web_console.v1.sessions.SessionsService.Delete:input_type -> vrooli.web_console.v1.sessions.DeleteRequest
+	36, // 46: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:input_type -> vrooli.web_console.v1.sessions.ListRecoverableRequest
+	38, // 47: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:input_type -> vrooli.web_console.v1.sessions.DismissRecoverableRequest
+	40, // 48: vrooli.web_console.v1.sessions.SessionsService.Recover:input_type -> vrooli.web_console.v1.sessions.RecoverRequest
+	42, // 49: vrooli.web_console.v1.sessions.SessionsService.Reopen:input_type -> vrooli.web_console.v1.sessions.ReopenRequest
+	46, // 50: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:input_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionRequest
+	48, // 51: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:input_type -> vrooli.web_console.v1.sessions.PruneArchiveRequest
+	51, // 52: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:input_type -> vrooli.web_console.v1.sessions.GetPolicyRequest
+	54, // 53: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:input_type -> vrooli.web_console.v1.sessions.UpdatePolicyRequest
+	21, // 54: vrooli.web_console.v1.sessions.SessionsService.Create:output_type -> vrooli.web_console.v1.sessions.CreateResponse
+	23, // 55: vrooli.web_console.v1.sessions.SessionsService.List:output_type -> vrooli.web_console.v1.sessions.ListResponse
+	26, // 56: vrooli.web_console.v1.sessions.SessionsService.ListArchived:output_type -> vrooli.web_console.v1.sessions.ListArchivedResponse
+	29, // 57: vrooli.web_console.v1.sessions.SessionsService.Get:output_type -> vrooli.web_console.v1.sessions.GetResponse
+	61, // 58: vrooli.web_console.v1.sessions.SessionsService.ReadNativeUsage:output_type -> vrooli.web_console.v1.sessions.ReadNativeUsageResponse
+	8,  // 59: vrooli.web_console.v1.sessions.SessionsService.ReadNativeThreadState:output_type -> vrooli.web_console.v1.sessions.ReadNativeThreadStateResponse
+	10, // 60: vrooli.web_console.v1.sessions.SessionsService.DeliverNativePrompt:output_type -> vrooli.web_console.v1.sessions.DeliverNativePromptResponse
+	12, // 61: vrooli.web_console.v1.sessions.SessionsService.SetNativeGoal:output_type -> vrooli.web_console.v1.sessions.SetNativeGoalResponse
+	31, // 62: vrooli.web_console.v1.sessions.SessionsService.Archive:output_type -> vrooli.web_console.v1.sessions.ArchiveResponse
+	33, // 63: vrooli.web_console.v1.sessions.SessionsService.Unarchive:output_type -> vrooli.web_console.v1.sessions.UnarchiveResponse
+	35, // 64: vrooli.web_console.v1.sessions.SessionsService.Delete:output_type -> vrooli.web_console.v1.sessions.DeleteResponse
+	37, // 65: vrooli.web_console.v1.sessions.SessionsService.ListRecoverable:output_type -> vrooli.web_console.v1.sessions.ListRecoverableResponse
+	39, // 66: vrooli.web_console.v1.sessions.SessionsService.DismissRecoverable:output_type -> vrooli.web_console.v1.sessions.DismissRecoverableResponse
+	41, // 67: vrooli.web_console.v1.sessions.SessionsService.Recover:output_type -> vrooli.web_console.v1.sessions.RecoverResponse
+	43, // 68: vrooli.web_console.v1.sessions.SessionsService.Reopen:output_type -> vrooli.web_console.v1.sessions.ReopenResponse
+	47, // 69: vrooli.web_console.v1.sessions.SessionsService.GetArchiveRetention:output_type -> vrooli.web_console.v1.sessions.GetArchiveRetentionResponse
+	50, // 70: vrooli.web_console.v1.sessions.SessionsService.PruneArchive:output_type -> vrooli.web_console.v1.sessions.PruneArchiveResponse
+	53, // 71: vrooli.web_console.v1.sessions.SessionsService.GetPolicy:output_type -> vrooli.web_console.v1.sessions.GetPolicyResponse
+	55, // 72: vrooli.web_console.v1.sessions.SessionsService.UpdatePolicy:output_type -> vrooli.web_console.v1.sessions.UpdatePolicyResponse
+	54, // [54:73] is the sub-list for method output_type
+	35, // [35:54] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_sessions_sessions_proto_init() }
@@ -4851,7 +4912,7 @@ func file_web_console_v1_sessions_sessions_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_sessions_sessions_proto_rawDesc), len(file_web_console_v1_sessions_sessions_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,

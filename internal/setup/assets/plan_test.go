@@ -24,6 +24,27 @@ func TestApplyStopsBeforeWorkWhenContextIsCanceled(t *testing.T) {
 	}
 }
 
+func TestWorkerStageUsesOpaqueTokenAndPrivateDirectory(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the setup privilege worker is Linux-only")
+	}
+	path, token, err := createStageDirectory(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(path)
+	if len(token) != 32 || filepath.Base(path) != "vrooli-setup-assets-"+token || !strings.HasPrefix(path, "/tmp/") {
+		t.Fatalf("staging path/token = %q / %q", path, token)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.IsDir() || info.Mode().Perm() != 0o700 || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("worker staging directory mode = %v", info.Mode())
+	}
+}
+
 func TestInspectCarriesVerifiedChecksumEvidenceIntoApply(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("asset filesystem inspection is Linux-only")

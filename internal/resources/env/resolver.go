@@ -280,7 +280,9 @@ func resolveFromManifest(root, home string, resourceManifest manifestpkg.Resourc
 		delete(values, gap.Env)
 	}
 
-	applyDependencyOverrides(resourceManifest.Name, opts, values)
+	if err := applyDependencyOverrides(resourceManifest.Name, opts, values); err != nil {
+		return nil, nil, CredentialResolution{}, fmt.Errorf("resolve %s dependency config: %w", resourceManifest.Name, err)
+	}
 
 	if len(resourceManifest.EnvironmentExports.Static) == 0 &&
 		len(resourceManifest.EnvironmentExports.FromPorts) == 0 &&
@@ -294,7 +296,9 @@ func resolveFromManifest(root, home string, resourceManifest manifestpkg.Resourc
 	}
 
 	applyFallbackDefaults(resourceManifest.Name, values, hostPorts)
-	applyDependencyOverrides(resourceManifest.Name, opts, values)
+	if err := applyDependencyOverrides(resourceManifest.Name, opts, values); err != nil {
+		return nil, nil, CredentialResolution{}, fmt.Errorf("resolve %s dependency config: %w", resourceManifest.Name, err)
+	}
 	for key, derived := range resourceManifest.EnvironmentExports.Derived {
 		values[key] = expandTemplateWithContext(derived.Template, values, templateContext)
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	"github.com/vrooli/vrooli/internal/tuning"
 )
@@ -34,6 +35,21 @@ func stepStatuses(op scenarioruntime.StartOperation) map[string]string {
 		out[step.Name] = step.Status
 	}
 	return out
+}
+
+type stopOutcomeWriteFailureState struct{ failed bool }
+
+type stopOutcomeFailOnceStore struct {
+	scenarioRuntimeStore
+	state *stopOutcomeWriteFailureState
+}
+
+func (s *stopOutcomeFailOnceStore) UpdateStartOperation(ctx context.Context, op scenarioruntime.StartOperation) (scenarioruntime.StartOperation, error) {
+	if op.Operation == lifecycleOperationStop && op.IsTerminal() && !s.state.failed {
+		s.state.failed = true
+		return scenarioruntime.StartOperation{}, errors.New("fixture terminal write failure")
+	}
+	return s.scenarioRuntimeStore.UpdateStartOperation(ctx, op)
 }
 
 func TestRuntimeIdentityStepPersistsExactServingProvenance(t *testing.T) {
@@ -88,6 +104,51 @@ func TestFailedRuntimeIdentityStepPersistsExactRollbackReceipt(t *testing.T) {
 	}
 }
 
+func TestOperationFailureClassifierUsesClosedStageAndCategoryVocabulary(t *testing.T) {
+	tests := []struct {
+		name, currentStep string
+		err               error
+		stage             lifecycleFailureStage
+		category          lifecycleFailureCategory
+	}{
+		{"preparation execution", "", errors.New("invalid manifest"), lifecycleFailureStagePreparation, lifecycleFailureExecution},
+		{"phase execution", startStepDevelop, errors.New("command failed"), lifecycleFailureStageDevelop, lifecycleFailureExecution},
+		{"cancellation", startStepHealth, context.Canceled, lifecycleFailureStageHealth, lifecycleFailureCancelled},
+		{"timeout", startStepSetup, context.DeadlineExceeded, lifecycleFailureStageSetup, lifecycleFailureTimedOut},
+		{"restart cleanup", startStepStop, errors.New("cleanup failed"), lifecycleFailureStageRuntimeCleanup, lifecycleFailureCleanup},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stage, category := classifyOperationFailure(tt.currentStep, tt.err)
+			if stage != tt.stage || category != tt.category {
+				t.Fatalf("classifyOperationFailure(%q, %v) = (%q, %q), want (%q, %q)", tt.currentStep, tt.err, stage, category, tt.stage, tt.category)
+			}
+		})
+	}
+}
+
+func TestFailedOperationStepAddsTypedEvidenceWithoutReplacingExistingEvidence(t *testing.T) {
+	at := time.Date(2026, 11, 16, 12, 5, 0, 0, time.UTC)
+	rec := &startOperationRecorder{steps: []scenarioruntime.StartOperationStep{{
+		Name: startStepDevelop, Status: scenarioruntime.StartStepRunning, StartedAt: at,
+		Evidence: map[string]string{"component": "api", "command": "make run"},
+	}}}
+	rec.failRunningStepsWithEvidence(at.Add(time.Second), lifecycleFailureStageDevelop, lifecycleFailureExecution)
+	step := rec.steps[0]
+	if step.Status != scenarioruntime.StartStepFailed || step.EndedAt == nil {
+		t.Fatalf("failed step = %+v", step)
+	}
+	want := map[string]string{
+		"component": "api", "command": "make run",
+		"stage": string(lifecycleFailureStageDevelop), "category": string(lifecycleFailureExecution),
+	}
+	for key, value := range want {
+		if got := step.Evidence[key]; got != value {
+			t.Errorf("evidence[%q] = %q, want %q", key, got, value)
+		}
+	}
+}
+
 func TestDependencyStartGetsIndependentOperationAndFenceOwnership(t *testing.T) {
 	parentRecorder := &startOperationRecorder{op: scenarioruntime.StartOperation{OperationID: "parent-start"}}
 	parentFence := &providerFence{operationID: "parent-fence"}
@@ -95,14 +156,15 @@ func TestDependencyStartGetsIndependentOperationAndFenceOwnership(t *testing.T) 
 	opts := clearDependencyOperationOwnership(StartOptions{
 		Operation: lifecycleOperationRestart, startRecorder: parentRecorder,
 		lifecycleOperationID: "parent-start", providerFenceOperationID: "parent-fence",
-		providerFence: parentFence, priorStartOperation: prior,
+		lifecycleLogRunID: "parent-log-run",
+		providerFence:     parentFence, priorStartOperation: prior,
 		priorStartOperationErr: errors.New("parent snapshot error"),
 		InstanceStorageRoot:    "/sandbox/state/alpha",
 	})
 	if opts.Operation != lifecycleOperationRestart {
 		t.Fatalf("dependency operation kind = %q, want inherited restart semantics", opts.Operation)
 	}
-	if opts.startRecorder != nil || opts.lifecycleOperationID != "" || opts.providerFenceOperationID != "" || opts.providerFence != nil || opts.priorStartOperation != nil || opts.priorStartOperationErr != nil || opts.InstanceStorageRoot != "" {
+	if opts.startRecorder != nil || opts.lifecycleOperationID != "" || opts.lifecycleLogRunID != "" || opts.providerFenceOperationID != "" || opts.providerFence != nil || opts.priorStartOperation != nil || opts.priorStartOperationErr != nil || opts.InstanceStorageRoot != "" {
 		t.Fatalf("dependency inherited parent operation ownership: %+v", opts)
 	}
 }
@@ -189,6 +251,89 @@ func TestStartWritesOperationRecord(t *testing.T) {
 	}
 }
 
+func TestStopWritesSucceededOperationRecord(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixture(t, root, "alpha")
+	runner, err := NewRunner(root, home, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatalf("NewRunner: %v", err)
+	}
+	if err := runner.Stop("alpha", StopOptions{}); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	op := latestStartOperation(t, home, "alpha")
+	if op.Operation != lifecycleOperationStop || op.Status != scenarioruntime.StartOperationStatusSucceeded || op.Verdict != "stopped" || op.FinishedAt == nil {
+		t.Fatalf("stop operation = %+v, want succeeded stop with terminal time", op)
+	}
+	steps := op.Steps()
+	if len(steps) != 1 || steps[0].Name != startStepStop || steps[0].Status != scenarioruntime.StartStepDone || steps[0].Evidence["runtime_cleanup"] != "completed" {
+		t.Fatalf("stop steps = %+v, want completed cleanup evidence", steps)
+	}
+}
+
+func TestStopWritesFailedOperationWithStageAndCategory(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	failure := errors.New("process records unavailable")
+	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+		deps.readScenarioRecords = func(string, string) ([]process.Record, error) { return nil, failure }
+	})
+	if err := runner.Stop("alpha", StopOptions{}); !errors.Is(err, failure) {
+		t.Fatalf("Stop error = %v, want %v", err, failure)
+	}
+	op := latestStartOperation(t, home, "alpha")
+	if op.Operation != lifecycleOperationStop || op.Status != scenarioruntime.StartOperationStatusFailed || op.FinishedAt == nil || op.Error == "" {
+		t.Fatalf("failed stop operation = %+v", op)
+	}
+	steps := op.Steps()
+	if len(steps) != 1 || steps[0].Name != startStepStop || steps[0].Status != scenarioruntime.StartStepFailed || steps[0].Evidence["stage"] != string(lifecycleFailureStageRuntimeCleanup) || steps[0].Evidence["category"] != string(lifecycleFailureCleanup) {
+		t.Fatalf("failed stop steps = %+v, want typed stage and category", steps)
+	}
+}
+
+func TestStopRequiresDurableOperationAdmissionBeforeCleanup(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	cleanupCalled := false
+	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+		deps.runtimeRegistry = func(context.Context, string) (scenarioRuntimeStore, error) {
+			return nil, errors.New("registry unavailable")
+		}
+		deps.readScenarioRecords = func(string, string) ([]process.Record, error) {
+			cleanupCalled = true
+			return nil, nil
+		}
+	})
+	if err := runner.Stop("alpha", StopOptions{}); err == nil || !strings.Contains(err.Error(), "requires a durable lifecycle-operation record") {
+		t.Fatalf("Stop error = %v, want durable admission failure", err)
+	}
+	if cleanupCalled {
+		t.Fatal("stop cleanup began without durable operation admission")
+	}
+}
+
+func TestStopRetriesFailedTerminalWriteBeforeReturning(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	state := &stopOutcomeWriteFailureState{}
+	runner := newLifecycleRunnerForTest(t, root, home, nil)
+	openStore := runner.runtimeDeps().runtimeRegistry
+	runner.deps.runtimeRegistry = func(ctx context.Context, home string) (scenarioRuntimeStore, error) {
+		store, err := openStore(ctx, home)
+		if err != nil {
+			return nil, err
+		}
+		return &stopOutcomeFailOnceStore{scenarioRuntimeStore: store, state: state}, nil
+	}
+	if err := runner.Stop("alpha", StopOptions{}); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	if !state.failed {
+		t.Fatal("fixture did not exercise terminal-write recovery")
+	}
+	op := latestStartOperation(t, home, "alpha")
+	if op.Operation != lifecycleOperationStop || op.Status != scenarioruntime.StartOperationStatusSucceeded {
+		t.Fatalf("stop outcome after retry = %+v, want durable succeeded record", op)
+	}
+}
+
 // TestRecorderStopStepMatchesInstanceSlug proves the recorder opens its stop
 // step for exactly its own instance: stop events carry the INSTANCE slug
 // (scenario@variant for non-live), so a variant's own stop is recorded and a
@@ -234,6 +379,39 @@ func TestRecorderStopStepMatchesInstanceSlug(t *testing.T) {
 	}
 	if got := stepStatuses(persisted)[startStepStop]; got != scenarioruntime.StartStepRunning {
 		t.Fatalf("persisted stop step = %q, want running", got)
+	}
+}
+
+func TestResourceDependencyProgressIsPersistedForStatusAndWait(t *testing.T) {
+	ctx := context.Background()
+	home := t.TempDir()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatalf("open runtime registry: %v", err)
+	}
+	defer store.Close()
+	op, err := store.BeginStartOperation(ctx, scenarioruntime.StartOperation{Scenario: "alpha"})
+	if err != nil {
+		t.Fatalf("BeginStartOperation: %v", err)
+	}
+	rec := &startOperationRecorder{store: store, op: op, scenario: "alpha", instanceSlug: "alpha"}
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	rec.Publish(ProgressEvent{Kind: EventOperationStarted, Scenario: "alpha", At: at})
+	rec.Publish(ProgressEvent{Kind: EventResourceReused, Scenario: "alpha", Dependency: "postgres", Index: 2, Total: 4, At: at.Add(time.Second)})
+
+	persisted, err := store.GetLatestStartOperation(ctx, "alpha", "")
+	if err != nil {
+		t.Fatalf("GetLatestStartOperation: %v", err)
+	}
+	if persisted.CurrentStep != startStepDependencies || persisted.DependencyCurrent != "postgres" || persisted.DependencyIndex != 2 || persisted.DependencyTotal != 4 {
+		t.Fatalf("persisted resource dependency progress = step %q dependency %q %d/%d", persisted.CurrentStep, persisted.DependencyCurrent, persisted.DependencyIndex, persisted.DependencyTotal)
+	}
+	if got := stepStatuses(persisted)[startStepDependencies]; got != scenarioruntime.StartStepRunning {
+		t.Fatalf("dependency step status = %q, want running", got)
+	}
+	view := EvaluateStartOperation(persisted, func(int) bool { return true }, at.Add(2*time.Second), nil)
+	if view.DependencyCurrent != "postgres" || view.DependencyIndex != 2 || view.DependencyTotal != 4 {
+		t.Fatalf("wait view lost resource dependency progress: %+v", view)
 	}
 }
 
@@ -296,6 +474,14 @@ func TestFailedStartWritesFailedOperationRecord(t *testing.T) {
 	}
 	if got := stepStatuses(op)[startStepDevelop]; got != scenarioruntime.StartStepFailed {
 		t.Fatalf("develop step = %q, want failed", got)
+	}
+	for _, step := range op.Steps() {
+		if step.Name != startStepDevelop {
+			continue
+		}
+		if step.Evidence["stage"] != string(lifecycleFailureStageDevelop) || step.Evidence["category"] != string(lifecycleFailureExecution) {
+			t.Fatalf("failed develop step evidence = %+v, want typed stage/category", step.Evidence)
+		}
 	}
 }
 

@@ -125,6 +125,12 @@ type cliInstallManager interface {
 	InstallEnabledResourceCLIs() error
 }
 
+type setupPrivilegeSession interface {
+	hostreqkit.SetupPrivilegeSession
+	setupprivilege.A2AssetCommitSession
+	Close() error
+}
+
 type setupDeps struct {
 	currentHost                 func() vrooliruntime.Host
 	loadProject                 func(string) (scenario.Scenario, error)
@@ -136,7 +142,8 @@ type setupDeps struct {
 	inspectRequirements         func(environment string, resolution hostreq.Resolution) (vrooliruntime.Report, error)
 	ensureRequirements          func(opts vrooliruntime.EnsureOptions, resolution hostreq.Resolution) (vrooliruntime.Report, error)
 	inspectSetupAssetPlan       func(context.Context, string, setupassets.Plan, string) (setupassets.Inspection, error)
-	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer) error
+	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer, setupprivilege.A2AssetCommitSession) error
+	newSetupPrivilegeSession    func(context.Context, string, io.Writer, io.Writer) setupPrivilegeSession
 	ensureBootstrapTools        func(home string, opts vrooliruntime.EnsureOptions) error
 	elevationFacts              func() hostreqkit.ElevationFacts
 	newPortsManager             func(root, home string) (*ports.Manager, error)
@@ -347,10 +354,10 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 		return err
 	}
 	closer, _ := resolved.ensure.SetupPrivilegeSession.(interface{ Close() error })
-	report, stop, err := flow.applyRequirements(&resolved)
 	if closer != nil {
-		err = errors.Join(err, closer.Close())
+		defer func() { err = errors.Join(err, closer.Close()) }()
 	}
+	report, stop, err := flow.applyRequirements(&resolved)
 	terminalReport = report
 	resolved.report = report
 	if err != nil || stop {
@@ -363,7 +370,7 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 	return err
 }
 
-func (s *setupService) runScenarioHostSetup(root, home string, opts Options, stdout, stderr io.Writer) error {
+func (s *setupService) runScenarioHostSetup(root, home string, opts Options, stdout, stderr io.Writer) (resultErr error) {
 	if err := opts.Context.Err(); err != nil {
 		return err
 	}
@@ -411,7 +418,11 @@ func (s *setupService) runScenarioHostSetup(root, home string, opts Options, std
 		if err := setupassets.ValidateToolPreview(assetPlan, preview); err != nil {
 			return err
 		}
-		assetPreview, inspectErr := setupassets.Inspect(opts.Context, root, assetPlan, assetPlanPath)
+		inspect := s.deps.inspectSetupAssetPlan
+		if inspect == nil {
+			inspect = setupassets.Inspect
+		}
+		assetPreview, inspectErr := inspect(opts.Context, root, assetPlan, assetPlanPath)
 		if inspectErr != nil {
 			return inspectErr
 		}
@@ -429,6 +440,17 @@ func (s *setupService) runScenarioHostSetup(root, home string, opts Options, std
 			return nil
 		}
 	}
+	var ownedSession setupPrivilegeSession
+	if ensure.SetupPrivilegeSession == nil && shouldCreateSetupPrivilegeSession(opts.SudoMode, s.deps.elevationFacts()) {
+		executable, executableErr := s.deps.osExecutable()
+		if executableErr != nil {
+			return fmt.Errorf("resolve executable for scenario setup privilege session: %w", executableErr)
+		}
+		flow := setupFlow{service: s, opts: opts, stdout: stdout, stderr: stderr}
+		ownedSession = flow.newSetupPrivilegeSession(executable)
+		ensure.SetupPrivilegeSession = ownedSession
+		defer func() { resultErr = errors.Join(resultErr, ownedSession.Close()) }()
+	}
 	report, err := s.deps.ensureRequirements(ensure, resolution)
 	renderSetupRequirementResult(stdout, opts, report)
 	if err != nil {
@@ -438,7 +460,12 @@ func (s *setupService) runScenarioHostSetup(root, home string, opts Options, std
 		// The first capacity snapshot is intentionally taken before package
 		// installation; asset apply compares that baseline with live capacity
 		// again after packages and verified staging have consumed disk.
-		if err := setupassets.ApplyScenarioPlan(opts.Context, root, name, opts.SudoMode, assetBaseline, stdout, stderr); err != nil {
+		apply := s.deps.applySetupAssetPlan
+		if apply == nil {
+			apply = setupassets.ApplyScenarioPlanWithSession
+		}
+		assetSession, _ := ensure.SetupPrivilegeSession.(setupprivilege.A2AssetCommitSession)
+		if err := apply(opts.Context, root, name, opts.SudoMode, assetBaseline, stdout, stderr, assetSession); err != nil {
 			return fmt.Errorf("apply declared scenario assets: %w", err)
 		}
 	}
@@ -535,15 +562,21 @@ func (f setupFlow) resolveRequirements() (resolvedSetup, error) {
 		requirements = addOnboardingApplyPrivilegeRequirement(requirements, executable)
 	}
 	ensure := vrooliruntime.EnsureOptions{Context: f.opts.Context, Environment: f.opts.Environment, SudoMode: f.opts.SudoMode, DryRun: f.opts.DryRun, AutoInstall: true, IncludeOptional: f.opts.IncludeOptional, MaintenanceWindow: f.opts.MaintenanceWindow, Stdout: f.stdout, Stderr: f.stderr, OnOperation: f.progress.Operation}
-	if shouldCreateSetupPrivilegeSession(f.opts.SudoMode, f.service.deps.elevationFacts()) {
-		session := setupprivilege.NewSession(f.opts.Context, executable, f.stdout, f.stderr)
-		ensure.SetupPrivilegeSession = session
-	}
 	assetPlans, err := f.planScenarioAssets(requirements, ensure)
 	if err != nil {
 		return resolvedSetup{}, err
 	}
+	if shouldCreateSetupPrivilegeSession(f.opts.SudoMode, f.service.deps.elevationFacts()) {
+		ensure.SetupPrivilegeSession = f.newSetupPrivilegeSession(executable)
+	}
 	return resolvedSetup{requirements: requirements, executable: executable, ensure: ensure, assetPlans: assetPlans}, nil
+}
+
+func (f setupFlow) newSetupPrivilegeSession(executable string) setupPrivilegeSession {
+	if create := f.service.deps.newSetupPrivilegeSession; create != nil {
+		return create(f.opts.Context, executable, f.stdout, f.stderr)
+	}
+	return setupprivilege.NewSession(f.opts.Context, executable, f.stdout, f.stderr)
 }
 
 // planScenarioAssets inspects signed asset plans declared by the selected
@@ -684,14 +717,8 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 		_, _ = fmt.Fprintln(f.stdout, "[INFO]    Bootstrap-only setup applied host requirements; native CLI finalization is still required")
 		return completion, nil
 	}
-	for _, plan := range resolved.assetPlans {
-		apply := f.service.deps.applySetupAssetPlan
-		if apply == nil {
-			apply = setupassets.ApplyScenarioPlan
-		}
-		if err := apply(f.opts.Context, f.root, plan.name, f.opts.SudoMode, plan.baseline, f.stdout, f.stderr); err != nil {
-			return completion, fmt.Errorf("apply declared assets for scenario %s: %w", plan.name, err)
-		}
+	if err := f.applyAssetPlans(resolved); err != nil {
+		return completion, err
 	}
 	f.progress.StartPhase(PhaseGeneratedPackages)
 	f.progress.Operation("Generating repository packages")
@@ -723,6 +750,20 @@ func (f setupFlow) completeSetup(resolved resolvedSetup) (setupCompletion, error
 	renderSetupReadinessVerdict(f.stdout, verdict, configurationAlreadyComplete(f.home, f.root))
 	f.progress.CompletePhase()
 	return completion, nil
+}
+
+func (f setupFlow) applyAssetPlans(resolved resolvedSetup) error {
+	for _, plan := range resolved.assetPlans {
+		apply := f.service.deps.applySetupAssetPlan
+		if apply == nil {
+			apply = setupassets.ApplyScenarioPlanWithSession
+		}
+		session, _ := resolved.ensure.SetupPrivilegeSession.(setupprivilege.A2AssetCommitSession)
+		if err := apply(f.opts.Context, f.root, plan.name, f.opts.SudoMode, plan.baseline, f.stdout, f.stderr, session); err != nil {
+			return fmt.Errorf("apply declared assets for scenario %s: %w", plan.name, err)
+		}
+	}
+	return nil
 }
 
 func (f setupFlow) configureCredentialsAndReportBroker(brokerStatus *privilegebroker.SetupStatus) error {

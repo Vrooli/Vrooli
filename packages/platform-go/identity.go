@@ -5,7 +5,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os/exec"
 )
+
+const maxIdentityCommandOutputBytes = 1 << 20
+
+var errIdentityCommandOutputLimit = errors.New("platform: identity command stdout exceeds 1 MiB capture limit")
 
 // ErrSessionExecutionUnsupported means the target platform has no supported
 // way to enter the invoking user's interactive session. Callers must surface
@@ -37,14 +42,55 @@ func RunAsInvokingUserInSessionWithInput(ctx context.Context, name string, args 
 	return runAsInvokingUserInSessionWithInput(ctx, name, args, input, options)
 }
 
-// RunAsInvokingUserInSessionOutput is the bounded-output counterpart used by
-// session-aware probes. It keeps the same identity/session policy while
-// making the captured output explicit at the call site.
+// RunAsInvokingUserInSessionOutput captures up to 1 MiB of stdout for
+// session-aware probes. It returns an error if the command writes more, rather
+// than returning a truncated value.
 func RunAsInvokingUserInSessionOutput(ctx context.Context, name string, args []string, options IdentityCommandOptions) ([]byte, error) {
-	var output bytes.Buffer
+	output := identityCommandOutput{limit: maxIdentityCommandOutputBytes}
 	options.Stdout = &output
 	if err := RunAsInvokingUserInSession(ctx, name, args, options); err != nil {
 		return nil, err
 	}
+	if output.truncated {
+		return nil, errIdentityCommandOutputLimit
+	}
 	return output.Bytes(), nil
+}
+
+type identityCommandOutput struct {
+	buffer    bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func (o *identityCommandOutput) Write(p []byte) (int, error) {
+	remaining := o.limit - o.buffer.Len()
+	keep := len(p)
+	if keep > remaining {
+		keep = remaining
+		o.truncated = true
+	}
+	if keep > 0 {
+		if _, err := o.buffer.Write(p[:keep]); err != nil {
+			return 0, err
+		}
+	}
+	return len(p), nil
+}
+
+func (o *identityCommandOutput) Bytes() []byte {
+	return o.buffer.Bytes()
+}
+
+func executeIdentityCommand(ctx context.Context, name string, args []string, input []byte, options IdentityCommandOptions) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = options.Dir
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	} else {
+		cmd.Stdin = options.Stdin
+	}
+	cmd.Stdout = options.Stdout
+	cmd.Stderr = options.Stderr
+	return cmd.Run()
 }

@@ -162,6 +162,9 @@ const (
 	// RepoServiceCreateCommitProcedure is the fully-qualified name of the RepoService's CreateCommit
 	// RPC.
 	RepoServiceCreateCommitProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/CreateCommit"
+	// RepoServiceGetCommitAttemptProcedure is the fully-qualified name of the RepoService's
+	// GetCommitAttempt RPC.
+	RepoServiceGetCommitAttemptProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetCommitAttempt"
 	// RepoServiceListCredentialsProcedure is the fully-qualified name of the RepoService's
 	// ListCredentials RPC.
 	RepoServiceListCredentialsProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/ListCredentials"
@@ -242,6 +245,7 @@ type RepoServiceClient interface {
 	StageFiles(context.Context, *connect.Request[repo.StageFilesRequest]) (*connect.Response[repo.StageFilesResponse], error)
 	UnstageFiles(context.Context, *connect.Request[repo.UnstageFilesRequest]) (*connect.Response[repo.UnstageFilesResponse], error)
 	CreateCommit(context.Context, *connect.Request[repo.CreateCommitRequest]) (*connect.Response[repo.CreateCommitResponse], error)
+	GetCommitAttempt(context.Context, *connect.Request[repo.GetCommitAttemptRequest]) (*connect.Response[repo.GetCommitAttemptResponse], error)
 	ListCredentials(context.Context, *connect.Request[repo.ListCredentialsRequest]) (*connect.Response[repo.CredentialsListResponse], error)
 	SaveCredential(context.Context, *connect.Request[repo.SaveCredentialRequest]) (*connect.Response[repo.CredentialSaveResponse], error)
 	DeleteCredential(context.Context, *connect.Request[repo.DeleteCredentialRequest]) (*connect.Response[repo.CredentialDeleteResponse], error)
@@ -535,6 +539,12 @@ func NewRepoServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(repoServiceMethods.ByName("CreateCommit")),
 			connect.WithClientOptions(opts...),
 		),
+		getCommitAttempt: connect.NewClient[repo.GetCommitAttemptRequest, repo.GetCommitAttemptResponse](
+			httpClient,
+			baseURL+RepoServiceGetCommitAttemptProcedure,
+			connect.WithSchema(repoServiceMethods.ByName("GetCommitAttempt")),
+			connect.WithClientOptions(opts...),
+		),
 		listCredentials: connect.NewClient[repo.ListCredentialsRequest, repo.CredentialsListResponse](
 			httpClient,
 			baseURL+RepoServiceListCredentialsProcedure,
@@ -645,6 +655,7 @@ type repoServiceClient struct {
 	stageFiles                    *connect.Client[repo.StageFilesRequest, repo.StageFilesResponse]
 	unstageFiles                  *connect.Client[repo.UnstageFilesRequest, repo.UnstageFilesResponse]
 	createCommit                  *connect.Client[repo.CreateCommitRequest, repo.CreateCommitResponse]
+	getCommitAttempt              *connect.Client[repo.GetCommitAttemptRequest, repo.GetCommitAttemptResponse]
 	listCredentials               *connect.Client[repo.ListCredentialsRequest, repo.CredentialsListResponse]
 	saveCredential                *connect.Client[repo.SaveCredentialRequest, repo.CredentialSaveResponse]
 	deleteCredential              *connect.Client[repo.DeleteCredentialRequest, repo.CredentialDeleteResponse]
@@ -885,6 +896,11 @@ func (c *repoServiceClient) CreateCommit(ctx context.Context, req *connect.Reque
 	return c.createCommit.CallUnary(ctx, req)
 }
 
+// GetCommitAttempt calls vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt.
+func (c *repoServiceClient) GetCommitAttempt(ctx context.Context, req *connect.Request[repo.GetCommitAttemptRequest]) (*connect.Response[repo.GetCommitAttemptResponse], error) {
+	return c.getCommitAttempt.CallUnary(ctx, req)
+}
+
 // ListCredentials calls vrooli.git_control_tower.v1.repo.RepoService.ListCredentials.
 func (c *repoServiceClient) ListCredentials(ctx context.Context, req *connect.Request[repo.ListCredentialsRequest]) (*connect.Response[repo.CredentialsListResponse], error) {
 	return c.listCredentials.CallUnary(ctx, req)
@@ -985,6 +1001,7 @@ type RepoServiceHandler interface {
 	StageFiles(context.Context, *connect.Request[repo.StageFilesRequest]) (*connect.Response[repo.StageFilesResponse], error)
 	UnstageFiles(context.Context, *connect.Request[repo.UnstageFilesRequest]) (*connect.Response[repo.UnstageFilesResponse], error)
 	CreateCommit(context.Context, *connect.Request[repo.CreateCommitRequest]) (*connect.Response[repo.CreateCommitResponse], error)
+	GetCommitAttempt(context.Context, *connect.Request[repo.GetCommitAttemptRequest]) (*connect.Response[repo.GetCommitAttemptResponse], error)
 	ListCredentials(context.Context, *connect.Request[repo.ListCredentialsRequest]) (*connect.Response[repo.CredentialsListResponse], error)
 	SaveCredential(context.Context, *connect.Request[repo.SaveCredentialRequest]) (*connect.Response[repo.CredentialSaveResponse], error)
 	DeleteCredential(context.Context, *connect.Request[repo.DeleteCredentialRequest]) (*connect.Response[repo.CredentialDeleteResponse], error)
@@ -1274,6 +1291,12 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(repoServiceMethods.ByName("CreateCommit")),
 		connect.WithHandlerOptions(opts...),
 	)
+	repoServiceGetCommitAttemptHandler := connect.NewUnaryHandler(
+		RepoServiceGetCommitAttemptProcedure,
+		svc.GetCommitAttempt,
+		connect.WithSchema(repoServiceMethods.ByName("GetCommitAttempt")),
+		connect.WithHandlerOptions(opts...),
+	)
 	repoServiceListCredentialsHandler := connect.NewUnaryHandler(
 		RepoServiceListCredentialsProcedure,
 		svc.ListCredentials,
@@ -1426,6 +1449,8 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 			repoServiceUnstageFilesHandler.ServeHTTP(w, r)
 		case RepoServiceCreateCommitProcedure:
 			repoServiceCreateCommitHandler.ServeHTTP(w, r)
+		case RepoServiceGetCommitAttemptProcedure:
+			repoServiceGetCommitAttemptHandler.ServeHTTP(w, r)
 		case RepoServiceListCredentialsProcedure:
 			repoServiceListCredentialsHandler.ServeHTTP(w, r)
 		case RepoServiceSaveCredentialProcedure:
@@ -1633,6 +1658,10 @@ func (UnimplementedRepoServiceHandler) UnstageFiles(context.Context, *connect.Re
 
 func (UnimplementedRepoServiceHandler) CreateCommit(context.Context, *connect.Request[repo.CreateCommitRequest]) (*connect.Response[repo.CreateCommitResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.CreateCommit is not implemented"))
+}
+
+func (UnimplementedRepoServiceHandler) GetCommitAttempt(context.Context, *connect.Request[repo.GetCommitAttemptRequest]) (*connect.Response[repo.GetCommitAttemptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.GetCommitAttempt is not implemented"))
 }
 
 func (UnimplementedRepoServiceHandler) ListCredentials(context.Context, *connect.Request[repo.ListCredentialsRequest]) (*connect.Response[repo.CredentialsListResponse], error) {

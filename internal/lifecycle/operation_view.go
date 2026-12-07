@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	operationViewStart = "start"
+	operationViewStart = scenarioruntime.LifecycleOperationStart
 )
 
 // Reader-side evaluation of a start-operation record (plan Phase 3 step 4):

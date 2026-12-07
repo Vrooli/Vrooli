@@ -36,12 +36,14 @@ func LocalCLIPath(root string) string {
 // Seams keep the decision testable without compiling a CLI or replacing a
 // process during a test.
 var (
-	surfaceDigestFn  = CheckoutSurfaceDigest
-	embeddedDigestFn = EmbeddedSurfaceDigest
-	buildLocalCLI    = setup.BuildLocalCLI
-	activationActive = activationInProgress
-	runRefreshedCLI  = reexec
-	executablePath   = os.Executable
+	sourceFingerprintFn = func(root string) (string, error) {
+		return buildinfo.ComputeSourceFingerprintForPaths(root, buildinfo.FingerprintTargetsForExecutable("vrooli")...)
+	}
+	embeddedFingerprintFn = func() string { return strings.TrimSpace(buildinfo.Fingerprint) }
+	buildLocalCLI         = setup.BuildLocalCLI
+	activationActive      = activationInProgress
+	runRefreshedCLI       = reexec
+	executablePath        = os.Executable
 )
 
 // MaybeReexec refreshes the checkout's CLI and replaces this process when its
@@ -57,32 +59,30 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 	if activationActive() {
 		return 0, false
 	}
-	wanted, err := surfaceDigestFn(root)
+	wanted, err := sourceFingerprintFn(root)
 	if err != nil {
-		// Not a checkout, or the checkout's manifest is unreadable.
+		_, _ = fmt.Fprintf(stderr, "vrooli: cannot verify this executable against the checkout source (%v); continuing with this build.\n", firstLine(err))
 		return 0, false
 	}
 	local := LocalCLIPath(root)
 	running, _ := executablePath()
-	if publishedSurface(local) == wanted {
-		// A build for exactly this surface is already published. The only
-		// question left is whether this process is that build.
+	if publishedFingerprint(local, wanted) {
+		// A build for exactly these compiler inputs is already published. The
+		// only question left is whether this process is that build.
 		if running == local {
 			return 0, false
 		}
 		return runRefreshedCLI(local, args, stderr)
 	}
-	if running != local && embeddedDigestFn != nil {
-		if embedded, embeddedErr := embeddedDigestFn(); embeddedErr == nil && embedded == wanted {
-			// This build already serves the checkout and no local build is
-			// needed.
-			return 0, false
-		}
+	if running != local && embeddedFingerprintFn() == wanted {
+		// This executable already contains the checkout's compiler inputs and
+		// no local build is needed.
+		return 0, false
 	}
 	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
 		return 0, false
 	}
-	_, _ = fmt.Fprintln(stderr, "vrooli: this build's command list is older than cli/manifest.json; refreshing the local CLI from source (one time).")
+	_, _ = fmt.Fprintln(stderr, "vrooli: this CLI was built from older source; refreshing the local CLI from source (one time).")
 	if err := buildUnderLock(ctx, root, local, wanted); err != nil {
 		_, _ = fmt.Fprintf(stderr, "vrooli: local refresh skipped (%v); continuing with this build.\n", firstLine(err))
 		return 0, false
@@ -90,15 +90,11 @@ func MaybeReexec(ctx context.Context, root string, args []string, stderr io.Writ
 	return runRefreshedCLI(local, args, stderr)
 }
 
-// publishedSurface is the command surface of the last local build, or "" when
-// there is none. It lets every invocation after the first take a single small
-// file read instead of rebuilding.
-func publishedSurface(local string) string {
-	data, err := os.ReadFile(local + ".surface")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(data))
+// publishedFingerprint reports whether the local image's build receipt
+// matches the current source fingerprint. The receipt is the same canonical
+// fingerprint BuildLocalCLI emits and buildinfo uses for governed artifacts.
+func publishedFingerprint(local, wanted string) bool {
+	return buildinfo.SidecarMatches(local, wanted)
 }
 
 // buildUnderLock serializes refreshes across concurrent agents. A sibling that
@@ -113,22 +109,16 @@ func buildUnderLock(ctx context.Context, root, local, wanted string) error {
 	}
 	defer release()
 	// A sibling may have published this exact surface while we waited.
-	if publishedSurface(local) == wanted {
+	if publishedFingerprint(local, wanted) {
 		return nil
 	}
 	if err := buildLocalCLI(ctx, root, local); err != nil {
 		return err
 	}
-	return writePublishedSurface(local, wanted)
-}
-
-func writePublishedSurface(local, wanted string) error {
-	temporary := fmt.Sprintf("%s.surface.tmp.%d", local, os.Getpid())
-	if err := os.WriteFile(temporary, []byte(wanted+"\n"), 0o644); err != nil {
-		return err
+	if !publishedFingerprint(local, wanted) {
+		return fmt.Errorf("local CLI build completed without publishing the expected source fingerprint")
 	}
-	defer func() { _ = os.Remove(temporary) }()
-	return platform.AtomicReplace(temporary, local+".surface")
+	return nil
 }
 
 func reexec(local string, args []string, stderr io.Writer) (int, bool) {

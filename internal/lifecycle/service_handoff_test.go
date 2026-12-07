@@ -35,15 +35,15 @@ func TestBackgroundServiceHandoffIsRequiredBeforePublication(t *testing.T) {
 					{Name: "start-api", Exec: []string{"/bin/sleep", "30"}, Background: true},
 				}}},
 			})
-			pid, calls := 0, 0
+			pid, calls, scope := 0, 0, ""
 			r := newLifecycleRunnerForTest(t, root, home, func(d *lifecycleDeps) {
 				d.adoptIntoScope = func(spec platform.AdoptSpec) (platform.ScopeRef, string, error) {
-					pid, calls = spec.PID, calls+1
+					pid, calls, scope = spec.PID, calls+1, spec.Scope
 					group, err := platform.ProcessGroupID(pid)
 					if err != nil || group != pid {
 						t.Fatalf("service is not its own detached group: pid=%d group=%d err=%v", pid, group, err)
 					}
-					if spec.Slice != platform.ServicesSlice || spec.Scope != scenarioruntime.ServiceScopeName("alpha", "start-api") {
+					if spec.Slice != platform.ServicesSlice || !strings.HasPrefix(spec.Scope, scenarioruntime.ServiceScopeName("alpha", "start-api")+"-") {
 						t.Fatalf("wrong service destination: %+v", spec)
 					}
 					return platform.ScopeRef{Kind: platform.ScopeKindCgroup, Path: "/fixture/service"}, platform.MethodTransientUnit, tc.placementErr
@@ -79,6 +79,8 @@ func TestBackgroundServiceHandoffIsRequiredBeforePublication(t *testing.T) {
 				}
 			} else if len(records) != 1 || !process.IsPIDRunning(pid) {
 				t.Fatalf("successful handoff lost detached service: pid=%d records=%+v", pid, records)
+			} else if want := scenarioruntime.ServiceLaunchScopeName("alpha", "start-api", records[0].Generation); scope != want {
+				t.Fatalf("service scope = %q, want generation-bound scope %q", scope, want)
 			}
 		})
 	}
@@ -141,6 +143,49 @@ func TestBackgroundServiceIsPlacedBeforeItsCommandRuns(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+func TestBackgroundServiceIsReapedWhileRunnerRemainsAlive(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	writeLifecycleFixtureManifest(t, root, scenario.ServiceManifest{
+		Service: scenario.ServiceMetadata{Name: "alpha"},
+		Lifecycle: scenario.Lifecycle{Develop: scenario.Phase{Steps: []scenario.PhaseStep{
+			{Name: "start-api", Exec: []string{"/bin/sleep", "30"}, Background: true},
+		}}},
+	})
+	r := newLifecycleRunnerForTest(t, root, home, nil)
+	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.startTrackedProcess(item, "develop", item.Manifest.Lifecycle.Develop.Steps[0], map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	records, err := process.ReadScenarioRecords(home, "alpha")
+	if err != nil || len(records) != 1 {
+		t.Fatalf("records=%+v err=%v", records, err)
+	}
+	if err := r.terminateAndAwait(t.Context(), records, false); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		stat, readErr := os.ReadFile(filepath.Join("/proc", strconv.Itoa(records[0].PID), "stat"))
+		if errors.Is(readErr, os.ErrNotExist) {
+			return
+		}
+		if readErr == nil {
+			closeParen := strings.LastIndexByte(string(stat), ')')
+			fields := strings.Fields(string(stat)[closeParen+2:])
+			if len(fields) == 0 || fields[0] != "Z" {
+				if !process.IsPIDRunning(records[0].PID) {
+					return
+				}
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("PID %d remained a zombie after Stop while lifecycle runner was still alive", records[0].PID)
 }
 
 func TestAgentManagerAPIHandoffSurvivesOccupiedPreviousScopes(t *testing.T) {

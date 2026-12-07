@@ -13,8 +13,7 @@ import (
 const hostreqkitInstallTestSudoPath = "/usr/bin/sudo"
 
 func TestInstallCommandLinuxManagers(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -83,8 +82,7 @@ func TestInstallCommandDarwinNoBrew(t *testing.T) {
 }
 
 func TestInstallCommandWindowsWinget(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == "winget" {
@@ -107,8 +105,7 @@ func TestInstallCommandWindowsWinget(t *testing.T) {
 }
 
 func TestInstallCommandWindowsNoWinget(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(string) (string, error) { return "", os.ErrNotExist }
 
@@ -179,8 +176,7 @@ func TestInstallCommandPreviewMatchesExecution(t *testing.T) {
 }
 
 func TestWithSudoAskMode(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -206,8 +202,7 @@ func TestWithSudoEmptyModeDefaultsToSkip(t *testing.T) {
 	// flag. We default to "skip" so the run is non-interactive — items
 	// requiring root land in the Needs-sudo group via the typed sentinel
 	// and the action block points at `sudo vrooli setup`.
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	origRoot := RunningAsRootFn
 	defer func() { RunningAsRootFn = origRoot }()
 	RunningAsRootFn = func() bool { return false }
@@ -229,8 +224,7 @@ func TestWithSudoRootSkipsWrap(t *testing.T) {
 	// Already running as root: WithSudo must be a no-op regardless of mode,
 	// otherwise `sudo vrooli setup` would self-fail with ErrSudoSkipped on
 	// every privileged command.
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	origRoot := RunningAsRootFn
 	defer func() { RunningAsRootFn = origRoot }()
 	RunningAsRootFn = func() bool { return true }
@@ -256,8 +250,7 @@ func TestWithSudoRootSkipsWrap(t *testing.T) {
 }
 
 func TestWithSudoSkipMode(t *testing.T) {
-	restore := stubAvailableSudo(t)
-	defer restore()
+	stubAvailableSudo(t)
 
 	_, _, err := WithSudo("skip", "apt-get", []string{"install"})
 	if err == nil || !strings.Contains(err.Error(), "skip") {
@@ -266,8 +259,7 @@ func TestWithSudoSkipMode(t *testing.T) {
 }
 
 func TestWithSudoErrorMode(t *testing.T) {
-	restore := stubAvailableSudo(t)
-	defer restore()
+	stubAvailableSudo(t)
 
 	_, _, err := WithSudo("error", "apt-get", []string{"install"})
 	if err == nil || !strings.Contains(err.Error(), "error") {
@@ -276,8 +268,7 @@ func TestWithSudoErrorMode(t *testing.T) {
 }
 
 func TestWithSudoInvalidMode(t *testing.T) {
-	restore := stubAvailableSudo(t)
-	defer restore()
+	stubAvailableSudo(t)
 
 	_, _, err := WithSudo("bogus", "apt-get", []string{"install"})
 	if err == nil || !strings.Contains(err.Error(), "invalid sudo mode") {
@@ -286,8 +277,7 @@ func TestWithSudoInvalidMode(t *testing.T) {
 }
 
 func TestWithSudoUnavailableFailsClosed(t *testing.T) {
-	restore := stubUnavailableLookups(t)
-	defer restore()
+	stubUnavailableLookups(t)
 
 	_, _, err := WithSudo("ask", "apt-get", []string{"install", "-y", "jq"})
 	if !errors.Is(err, ErrElevationUnavailable) {
@@ -296,8 +286,7 @@ func TestWithSudoUnavailableFailsClosed(t *testing.T) {
 }
 
 func TestWithSudoUnavailableErrorModeFailsClosed(t *testing.T) {
-	restore := stubUnavailableLookups(t)
-	defer restore()
+	stubUnavailableLookups(t)
 
 	_, _, err := WithSudo("error", "apt-get", []string{"install", "-y", "jq"})
 	if !errors.Is(err, ErrElevationUnavailable) {
@@ -306,8 +295,7 @@ func TestWithSudoUnavailableErrorModeFailsClosed(t *testing.T) {
 }
 
 func TestWithSudoUnavailableSkipModeFailsClosed(t *testing.T) {
-	restore := stubUnavailableLookups(t)
-	defer restore()
+	stubUnavailableLookups(t)
 
 	_, _, err := WithSudo("skip", "apt-get", []string{"install"})
 	if !errors.Is(err, ErrElevationUnavailable) {
@@ -316,8 +304,7 @@ func TestWithSudoUnavailableSkipModeFailsClosed(t *testing.T) {
 }
 
 func TestWithSudoWindowsRequiresManualElevation(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	ElevationFactsFn = func() ElevationFacts { return ElevationFacts{Platform: "windows", Mechanism: "windows-uac"} }
 	_, _, err := WithSudo("ask", "winget", []string{"install", "pkg"})
 	if !errors.Is(err, ErrElevationRequired) || !strings.Contains(err.Error(), "winget install pkg") {
@@ -346,8 +333,7 @@ func TestWindowsElevationFactsFailClosed(t *testing.T) {
 }
 
 func TestWithSudoElevationMatrixNeverFailsOpen(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	tests := []struct {
 		name       string
@@ -389,8 +375,7 @@ func TestWithSudoElevationMatrixNeverFailsOpen(t *testing.T) {
 }
 
 func TestWithSudoSkipModeReturnsTypedSentinel(t *testing.T) {
-	restore := stubAvailableSudo(t)
-	defer restore()
+	stubAvailableSudo(t)
 
 	_, _, err := WithSudo("skip", "apt-get", []string{"install"})
 	if !IsSudoSkipped(err) {
@@ -399,8 +384,7 @@ func TestWithSudoSkipModeReturnsTypedSentinel(t *testing.T) {
 }
 
 func TestWithSudoErrorModeReturnsTypedSentinel(t *testing.T) {
-	restore := stubAvailableSudo(t)
-	defer restore()
+	stubAvailableSudo(t)
 
 	_, _, err := WithSudo("error", "apt-get", []string{"install"})
 	if !IsSudoSkipped(err) {
@@ -416,8 +400,7 @@ func TestIsSudoSkippedRecognizesWrappedErrors(t *testing.T) {
 }
 
 func TestSudoAvailable(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
@@ -466,8 +449,7 @@ func TestPackageNameForHostEmptyManifest(t *testing.T) {
 }
 
 func TestAptRepoInstallerInspectPlatforms(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	LookPathFn = func(name string) (string, error) {
 		if name == "vault" {
 			return "/usr/bin/vault", nil
@@ -535,8 +517,7 @@ func (*aptRepositorySetupSessionStub) InstallOnboardingApplyGrant([]string, []st
 func (*aptRepositorySetupSessionStub) InstallAppArmorProfile(string) error { return nil }
 
 func TestAptRepoInstallerUsesSetupSessionForRepositoryAndPackage(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	LookPathFn = func(name string) (string, error) {
 		if name == "vault" {
 			return "/usr/bin/vault", nil
@@ -584,8 +565,7 @@ func TestAptRepoInstallerUsesSetupSessionForRepositoryAndPackage(t *testing.T) {
 }
 
 func TestAptRepoInstallerDoesNotInstallPackageAfterRepositoryFailure(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	LookPathFn = func(name string) (string, error) {
 		if name == helpersSudo {
 			return hostreqkitInstallTestSudoPath, nil
@@ -615,8 +595,7 @@ func TestAptRepoInstallerDoesNotInstallPackageAfterRepositoryFailure(t *testing.
 }
 
 func TestGoInstallInstallerInspectPresentAbsentAndVersionMismatch(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	manifest := ToolManifest{Name: "plugin", Commands: []string{"plugin"}, VersionArgs: []string{"--version"}}
 	installer := GoInstallInstaller{Manifest: manifest, ModulePath: "example/plugin", Version: "v1.2.3", BinaryName: "plugin", Kind: InstallKindGo}
 	requirement := hostreqspec.ResolvedRequirement{Name: "plugin", Kind: hostreqspec.KindTool}
@@ -660,8 +639,7 @@ func TestGoInstallInstallerInspectPresentAbsentAndVersionMismatch(t *testing.T) 
 }
 
 func TestSysctlApplierInspectStates(t *testing.T) {
-	restore := stubLookups(t)
-	defer restore()
+	stubLookups(t)
 	applier := SysctlApplier{
 		ConfigPath: "/etc/sysctl.d/test.conf",
 		Parameters: []SysctlParameter{{Name: "net.test.one", Value: 4}, {Name: "net.test.minimum", Value: 8, Minimum: true, ReadFailure: -1}},

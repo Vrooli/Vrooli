@@ -79,6 +79,61 @@ func (Resolution) EnumDescriptor() ([]byte, []int) {
 	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{0}
 }
 
+type LaunchAuthorityState int32
+
+const (
+	LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNSPECIFIED LaunchAuthorityState = 0
+	LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_ADMITTED    LaunchAuthorityState = 1
+	LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_DENIED      LaunchAuthorityState = 2
+	LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNAVAILABLE LaunchAuthorityState = 3
+	LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_NO_TARGET   LaunchAuthorityState = 4
+)
+
+// Enum value maps for LaunchAuthorityState.
+var (
+	LaunchAuthorityState_name = map[int32]string{
+		0: "LAUNCH_AUTHORITY_STATE_UNSPECIFIED",
+		1: "LAUNCH_AUTHORITY_STATE_ADMITTED",
+		2: "LAUNCH_AUTHORITY_STATE_DENIED",
+		3: "LAUNCH_AUTHORITY_STATE_UNAVAILABLE",
+		4: "LAUNCH_AUTHORITY_STATE_NO_TARGET",
+	}
+	LaunchAuthorityState_value = map[string]int32{
+		"LAUNCH_AUTHORITY_STATE_UNSPECIFIED": 0,
+		"LAUNCH_AUTHORITY_STATE_ADMITTED":    1,
+		"LAUNCH_AUTHORITY_STATE_DENIED":      2,
+		"LAUNCH_AUTHORITY_STATE_UNAVAILABLE": 3,
+		"LAUNCH_AUTHORITY_STATE_NO_TARGET":   4,
+	}
+)
+
+func (x LaunchAuthorityState) Enum() *LaunchAuthorityState {
+	p := new(LaunchAuthorityState)
+	*p = x
+	return p
+}
+
+func (x LaunchAuthorityState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LaunchAuthorityState) Descriptor() protoreflect.EnumDescriptor {
+	return file_research_desk_v1_launch_launch_proto_enumTypes[1].Descriptor()
+}
+
+func (LaunchAuthorityState) Type() protoreflect.EnumType {
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[1]
+}
+
+func (x LaunchAuthorityState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LaunchAuthorityState.Descriptor instead.
+func (LaunchAuthorityState) EnumDescriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{1}
+}
+
 type ControlAction int32
 
 const (
@@ -132,11 +187,11 @@ func (x ControlAction) String() string {
 }
 
 func (ControlAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_research_desk_v1_launch_launch_proto_enumTypes[1].Descriptor()
+	return file_research_desk_v1_launch_launch_proto_enumTypes[2].Descriptor()
 }
 
 func (ControlAction) Type() protoreflect.EnumType {
-	return &file_research_desk_v1_launch_launch_proto_enumTypes[1]
+	return &file_research_desk_v1_launch_launch_proto_enumTypes[2]
 }
 
 func (x ControlAction) Number() protoreflect.EnumNumber {
@@ -145,7 +200,7 @@ func (x ControlAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ControlAction.Descriptor instead.
 func (ControlAction) EnumDescriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{1}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{2}
 }
 
 type GetLaunchOptionsRequest struct {
@@ -1229,9 +1284,12 @@ type PreflightResponse struct {
 	// text and the topic's MISSION.md, bytes the total. Flags say in plain
 	// words when the mission is over its size, with the recommended action;
 	// never blocking.
-	OwnerReading  []*shared.ReadSet `protobuf:"bytes,7,rep,name=owner_reading,json=ownerReading,proto3" json:"owner_reading,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OwnerReading []*shared.ReadSet `protobuf:"bytes,7,rep,name=owner_reading,json=ownerReading,proto3" json:"owner_reading,omitempty"`
+	// Whether the exact operator or agent is currently admitted to launch the
+	// existing commission target. Packet readiness is reported separately.
+	LaunchAuthority *LaunchAuthority `protobuf:"bytes,8,opt,name=launch_authority,json=launchAuthority,proto3" json:"launch_authority,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PreflightResponse) Reset() {
@@ -1313,6 +1371,183 @@ func (x *PreflightResponse) GetOwnerReading() []*shared.ReadSet {
 	return nil
 }
 
+func (x *PreflightResponse) GetLaunchAuthority() *LaunchAuthority {
+	if x != nil {
+		return x.LaunchAuthority
+	}
+	return nil
+}
+
+type LaunchAuthority struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	State         LaunchAuthorityState   `protobuf:"varint,1,opt,name=state,proto3,enum=vrooli.research_desk.v1.launch.LaunchAuthorityState" json:"state,omitempty"`
+	Operation     string                 `protobuf:"bytes,2,opt,name=operation,proto3" json:"operation,omitempty"`
+	Target        string                 `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	Cause         string                 `protobuf:"bytes,4,opt,name=cause,proto3" json:"cause,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LaunchAuthority) Reset() {
+	*x = LaunchAuthority{}
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LaunchAuthority) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LaunchAuthority) ProtoMessage() {}
+
+func (x *LaunchAuthority) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LaunchAuthority.ProtoReflect.Descriptor instead.
+func (*LaunchAuthority) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *LaunchAuthority) GetState() LaunchAuthorityState {
+	if x != nil {
+		return x.State
+	}
+	return LaunchAuthorityState_LAUNCH_AUTHORITY_STATE_UNSPECIFIED
+}
+
+func (x *LaunchAuthority) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *LaunchAuthority) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *LaunchAuthority) GetCause() string {
+	if x != nil {
+		return x.Cause
+	}
+	return ""
+}
+
+func (x *LaunchAuthority) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
+// Exact authority observed when a supported effect was attempted. It records
+// a decision receipt; it does not grant or transfer authority by itself.
+type EffectAuthority struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	ActorKind     string                 `protobuf:"bytes,2,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	ActorId       string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	Operation     string                 `protobuf:"bytes,4,opt,name=operation,proto3" json:"operation,omitempty"`
+	Target        string                 `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	GrantId       string                 `protobuf:"bytes,6,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EffectAuthority) Reset() {
+	*x = EffectAuthority{}
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EffectAuthority) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EffectAuthority) ProtoMessage() {}
+
+func (x *EffectAuthority) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EffectAuthority.ProtoReflect.Descriptor instead.
+func (*EffectAuthority) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *EffectAuthority) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetActorKind() string {
+	if x != nil {
+		return x.ActorKind
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetGrantId() string {
+	if x != nil {
+		return x.GrantId
+	}
+	return ""
+}
+
+func (x *EffectAuthority) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
 // StateExcerpt is the start of a STATE.md: its first 12 lines or 800
 // characters, whichever is shorter.
 type StateExcerpt struct {
@@ -1329,7 +1564,7 @@ type StateExcerpt struct {
 
 func (x *StateExcerpt) Reset() {
 	*x = StateExcerpt{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[13]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1576,7 @@ func (x *StateExcerpt) String() string {
 func (*StateExcerpt) ProtoMessage() {}
 
 func (x *StateExcerpt) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[13]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1589,7 @@ func (x *StateExcerpt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateExcerpt.ProtoReflect.Descriptor instead.
 func (*StateExcerpt) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{13}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StateExcerpt) GetPath() string {
@@ -1403,7 +1638,7 @@ type BuildRequest struct {
 
 func (x *BuildRequest) Reset() {
 	*x = BuildRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[14]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1650,7 @@ func (x *BuildRequest) String() string {
 func (*BuildRequest) ProtoMessage() {}
 
 func (x *BuildRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[14]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1663,7 @@ func (x *BuildRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildRequest.ProtoReflect.Descriptor instead.
 func (*BuildRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{14}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *BuildRequest) GetSource() isBuildRequest_Source {
@@ -1498,7 +1733,7 @@ type BuildResponse struct {
 
 func (x *BuildResponse) Reset() {
 	*x = BuildResponse{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[15]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1510,7 +1745,7 @@ func (x *BuildResponse) String() string {
 func (*BuildResponse) ProtoMessage() {}
 
 func (x *BuildResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[15]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1523,7 +1758,7 @@ func (x *BuildResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildResponse.ProtoReflect.Descriptor instead.
 func (*BuildResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{15}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *BuildResponse) GetPacket() *PacketResult {
@@ -1536,6 +1771,136 @@ func (x *BuildResponse) GetPacket() *PacketResult {
 func (x *BuildResponse) GetTopics() []*TopicVerdict {
 	if x != nil {
 		return x.Topics
+	}
+	return nil
+}
+
+type RegisterManagedComparisonRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	CommissionId string                 `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	// JSON matching the managed_comparison.py input contract in FILE-CONTRACT §1.
+	SpecJson      string `protobuf:"bytes,2,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterManagedComparisonRequest) Reset() {
+	*x = RegisterManagedComparisonRequest{}
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterManagedComparisonRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterManagedComparisonRequest) ProtoMessage() {}
+
+func (x *RegisterManagedComparisonRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterManagedComparisonRequest.ProtoReflect.Descriptor instead.
+func (*RegisterManagedComparisonRequest) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RegisterManagedComparisonRequest) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *RegisterManagedComparisonRequest) GetSpecJson() string {
+	if x != nil {
+		return x.SpecJson
+	}
+	return ""
+}
+
+type RegisterManagedComparisonResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	CommissionId       string                 `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
+	PlanPath           string                 `protobuf:"bytes,2,opt,name=plan_path,json=planPath,proto3" json:"plan_path,omitempty"`
+	RegisteredAt       string                 `protobuf:"bytes,3,opt,name=registered_at,json=registeredAt,proto3" json:"registered_at,omitempty"`
+	RegistrationSha256 string                 `protobuf:"bytes,4,opt,name=registration_sha256,json=registrationSha256,proto3" json:"registration_sha256,omitempty"`
+	// The current exact-object launch authority used to admit this write.
+	Authority     *EffectAuthority `protobuf:"bytes,5,opt,name=authority,proto3" json:"authority,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterManagedComparisonResponse) Reset() {
+	*x = RegisterManagedComparisonResponse{}
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterManagedComparisonResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterManagedComparisonResponse) ProtoMessage() {}
+
+func (x *RegisterManagedComparisonResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterManagedComparisonResponse.ProtoReflect.Descriptor instead.
+func (*RegisterManagedComparisonResponse) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RegisterManagedComparisonResponse) GetCommissionId() string {
+	if x != nil {
+		return x.CommissionId
+	}
+	return ""
+}
+
+func (x *RegisterManagedComparisonResponse) GetPlanPath() string {
+	if x != nil {
+		return x.PlanPath
+	}
+	return ""
+}
+
+func (x *RegisterManagedComparisonResponse) GetRegisteredAt() string {
+	if x != nil {
+		return x.RegisteredAt
+	}
+	return ""
+}
+
+func (x *RegisterManagedComparisonResponse) GetRegistrationSha256() string {
+	if x != nil {
+		return x.RegistrationSha256
+	}
+	return ""
+}
+
+func (x *RegisterManagedComparisonResponse) GetAuthority() *EffectAuthority {
+	if x != nil {
+		return x.Authority
 	}
 	return nil
 }
@@ -1556,7 +1921,7 @@ type LaunchRequest struct {
 
 func (x *LaunchRequest) Reset() {
 	*x = LaunchRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[16]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1568,7 +1933,7 @@ func (x *LaunchRequest) String() string {
 func (*LaunchRequest) ProtoMessage() {}
 
 func (x *LaunchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[16]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1581,7 +1946,7 @@ func (x *LaunchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchRequest.ProtoReflect.Descriptor instead.
 func (*LaunchRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{16}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LaunchRequest) GetCommissionId() string {
@@ -1621,7 +1986,7 @@ type LaunchResponse struct {
 
 func (x *LaunchResponse) Reset() {
 	*x = LaunchResponse{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[17]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1633,7 +1998,7 @@ func (x *LaunchResponse) String() string {
 func (*LaunchResponse) ProtoMessage() {}
 
 func (x *LaunchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[17]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,7 +2011,7 @@ func (x *LaunchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchResponse.ProtoReflect.Descriptor instead.
 func (*LaunchResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{17}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LaunchResponse) GetLaunch() *LaunchRecord {
@@ -1665,7 +2030,7 @@ type GetLaunchMessagesRequest struct {
 
 func (x *GetLaunchMessagesRequest) Reset() {
 	*x = GetLaunchMessagesRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[18]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +2042,7 @@ func (x *GetLaunchMessagesRequest) String() string {
 func (*GetLaunchMessagesRequest) ProtoMessage() {}
 
 func (x *GetLaunchMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[18]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +2055,7 @@ func (x *GetLaunchMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLaunchMessagesRequest.ProtoReflect.Descriptor instead.
 func (*GetLaunchMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{18}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetLaunchMessagesRequest) GetCommissionId() string {
@@ -1713,7 +2078,7 @@ type GetLaunchMessagesResponse struct {
 
 func (x *GetLaunchMessagesResponse) Reset() {
 	*x = GetLaunchMessagesResponse{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[19]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +2090,7 @@ func (x *GetLaunchMessagesResponse) String() string {
 func (*GetLaunchMessagesResponse) ProtoMessage() {}
 
 func (x *GetLaunchMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[19]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +2103,7 @@ func (x *GetLaunchMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLaunchMessagesResponse.ProtoReflect.Descriptor instead.
 func (*GetLaunchMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{19}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetLaunchMessagesResponse) GetCharterPath() string {
@@ -1771,7 +2136,7 @@ type GetLaunchRequest struct {
 
 func (x *GetLaunchRequest) Reset() {
 	*x = GetLaunchRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[20]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1783,7 +2148,7 @@ func (x *GetLaunchRequest) String() string {
 func (*GetLaunchRequest) ProtoMessage() {}
 
 func (x *GetLaunchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[20]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1796,7 +2161,7 @@ func (x *GetLaunchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLaunchRequest.ProtoReflect.Descriptor instead.
 func (*GetLaunchRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{20}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetLaunchRequest) GetCommissionId() string {
@@ -1815,7 +2180,7 @@ type GetLaunchResponse struct {
 
 func (x *GetLaunchResponse) Reset() {
 	*x = GetLaunchResponse{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[21]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +2192,7 @@ func (x *GetLaunchResponse) String() string {
 func (*GetLaunchResponse) ProtoMessage() {}
 
 func (x *GetLaunchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[21]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +2205,7 @@ func (x *GetLaunchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLaunchResponse.ProtoReflect.Descriptor instead.
 func (*GetLaunchResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{21}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetLaunchResponse) GetLaunch() *LaunchRecord {
@@ -1874,14 +2239,16 @@ type LaunchRecord struct {
 	// The operator's assertion that an unknown commission was never started.
 	NeverStarted *NeverStartedAssertion `protobuf:"bytes,15,opt,name=never_started,json=neverStarted,proto3" json:"never_started,omitempty"`
 	// Set on a commission another launch superseded.
-	SupersededBy  string `protobuf:"bytes,16,opt,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	SupersededBy string `protobuf:"bytes,16,opt,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	// The exact effect authority retained in LAUNCH.json.
+	Authority     *EffectAuthority `protobuf:"bytes,17,opt,name=authority,proto3" json:"authority,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LaunchRecord) Reset() {
 	*x = LaunchRecord{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[22]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1893,7 +2260,7 @@ func (x *LaunchRecord) String() string {
 func (*LaunchRecord) ProtoMessage() {}
 
 func (x *LaunchRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[22]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1906,7 +2273,7 @@ func (x *LaunchRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchRecord.ProtoReflect.Descriptor instead.
 func (*LaunchRecord) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{22}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *LaunchRecord) GetCommissionId() string {
@@ -2021,6 +2388,13 @@ func (x *LaunchRecord) GetSupersededBy() string {
 	return ""
 }
 
+func (x *LaunchRecord) GetAuthority() *EffectAuthority {
+	if x != nil {
+		return x.Authority
+	}
+	return nil
+}
+
 type NeverStartedAssertion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
@@ -2032,7 +2406,7 @@ type NeverStartedAssertion struct {
 
 func (x *NeverStartedAssertion) Reset() {
 	*x = NeverStartedAssertion{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[23]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2044,7 +2418,7 @@ func (x *NeverStartedAssertion) String() string {
 func (*NeverStartedAssertion) ProtoMessage() {}
 
 func (x *NeverStartedAssertion) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[23]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2057,7 +2431,7 @@ func (x *NeverStartedAssertion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NeverStartedAssertion.ProtoReflect.Descriptor instead.
 func (*NeverStartedAssertion) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{23}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *NeverStartedAssertion) GetAt() *timestamppb.Timestamp {
@@ -2084,7 +2458,7 @@ type LaunchStep struct {
 
 func (x *LaunchStep) Reset() {
 	*x = LaunchStep{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[24]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2096,7 +2470,7 @@ func (x *LaunchStep) String() string {
 func (*LaunchStep) ProtoMessage() {}
 
 func (x *LaunchStep) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[24]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2109,7 +2483,7 @@ func (x *LaunchStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchStep.ProtoReflect.Descriptor instead.
 func (*LaunchStep) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{24}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *LaunchStep) GetStep() string {
@@ -2134,14 +2508,16 @@ type ControlRecord struct {
 	// plain words ("window stopped; 2 Codex process(es) of session s ended;
 	// none still running" or "no window found; ..."). Empty for older records
 	// and other controls.
-	Outcome       string `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Outcome string `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	// The exact effect authority retained for this control action.
+	Authority     *EffectAuthority `protobuf:"bytes,4,opt,name=authority,proto3" json:"authority,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ControlRecord) Reset() {
 	*x = ControlRecord{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[25]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2153,7 +2529,7 @@ func (x *ControlRecord) String() string {
 func (*ControlRecord) ProtoMessage() {}
 
 func (x *ControlRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[25]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2166,7 +2542,7 @@ func (x *ControlRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlRecord.ProtoReflect.Descriptor instead.
 func (*ControlRecord) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{25}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ControlRecord) GetAction() string {
@@ -2190,6 +2566,13 @@ func (x *ControlRecord) GetOutcome() string {
 	return ""
 }
 
+func (x *ControlRecord) GetAuthority() *EffectAuthority {
+	if x != nil {
+		return x.Authority
+	}
+	return nil
+}
+
 type ControlRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CommissionId string                 `protobuf:"bytes,1,opt,name=commission_id,json=commissionId,proto3" json:"commission_id,omitempty"`
@@ -2202,7 +2585,7 @@ type ControlRequest struct {
 
 func (x *ControlRequest) Reset() {
 	*x = ControlRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[26]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2214,7 +2597,7 @@ func (x *ControlRequest) String() string {
 func (*ControlRequest) ProtoMessage() {}
 
 func (x *ControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[26]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2227,7 +2610,7 @@ func (x *ControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlRequest.ProtoReflect.Descriptor instead.
 func (*ControlRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{26}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ControlRequest) GetCommissionId() string {
@@ -2263,7 +2646,7 @@ type ControlResponse struct {
 
 func (x *ControlResponse) Reset() {
 	*x = ControlResponse{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[27]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2275,7 +2658,7 @@ func (x *ControlResponse) String() string {
 func (*ControlResponse) ProtoMessage() {}
 
 func (x *ControlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[27]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2288,7 +2671,7 @@ func (x *ControlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlResponse.ProtoReflect.Descriptor instead.
 func (*ControlResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{27}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ControlResponse) GetLaunch() *LaunchRecord {
@@ -2320,7 +2703,7 @@ type TestLaunchRequest struct {
 
 func (x *TestLaunchRequest) Reset() {
 	*x = TestLaunchRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[28]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2332,7 +2715,7 @@ func (x *TestLaunchRequest) String() string {
 func (*TestLaunchRequest) ProtoMessage() {}
 
 func (x *TestLaunchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[28]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2345,7 +2728,7 @@ func (x *TestLaunchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestLaunchRequest.ProtoReflect.Descriptor instead.
 func (*TestLaunchRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{28}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{32}
 }
 
 type GetLaunchTestRequest struct {
@@ -2356,7 +2739,7 @@ type GetLaunchTestRequest struct {
 
 func (x *GetLaunchTestRequest) Reset() {
 	*x = GetLaunchTestRequest{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[29]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2368,7 +2751,7 @@ func (x *GetLaunchTestRequest) String() string {
 func (*GetLaunchTestRequest) ProtoMessage() {}
 
 func (x *GetLaunchTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[29]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2381,7 +2764,7 @@ func (x *GetLaunchTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLaunchTestRequest.ProtoReflect.Descriptor instead.
 func (*GetLaunchTestRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{29}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{33}
 }
 
 // LaunchTestReport is one launch test, kept in the desk state folder.
@@ -2411,7 +2794,7 @@ type LaunchTestReport struct {
 
 func (x *LaunchTestReport) Reset() {
 	*x = LaunchTestReport{}
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[30]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2806,7 @@ func (x *LaunchTestReport) String() string {
 func (*LaunchTestReport) ProtoMessage() {}
 
 func (x *LaunchTestReport) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[30]
+	mi := &file_research_desk_v1_launch_launch_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2819,7 @@ func (x *LaunchTestReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchTestReport.ProtoReflect.Descriptor instead.
 func (*LaunchTestReport) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{30}
+	return file_research_desk_v1_launch_launch_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LaunchTestReport) GetSessionId() string {
@@ -2631,7 +3014,7 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"supersedes\x120\n" +
 	"\x14assert_never_started\x18\x04 \x01(\bR\x12assertNeverStarted\x12#\n" +
 	"\rrun_alongside\x18\x05 \x03(\tR\frunAlongsideB\b\n" +
-	"\x06target\"\xcd\x03\n" +
+	"\x06target\"\xa9\x04\n" +
 	"\x11PreflightResponse\x12D\n" +
 	"\x06packet\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.PacketResultR\x06packet\x12D\n" +
 	"\x06topics\x18\x02 \x03(\v2,.vrooli.research_desk.v1.launch.TopicVerdictR\x06topics\x12\x1e\n" +
@@ -2641,7 +3024,25 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\bblockers\x18\x04 \x03(\tR\bblockers\x12Q\n" +
 	"\rnever_started\x18\x05 \x01(\v2,.vrooli.research_desk.v1.shared.NeverStartedR\fneverStarted\x12O\n" +
 	"\fpacket_state\x18\x06 \x01(\v2,.vrooli.research_desk.v1.launch.StateExcerptR\vpacketState\x12L\n" +
-	"\rowner_reading\x18\a \x03(\v2'.vrooli.research_desk.v1.shared.ReadSetR\fownerReading\"l\n" +
+	"\rowner_reading\x18\a \x03(\v2'.vrooli.research_desk.v1.shared.ReadSetR\fownerReading\x12Z\n" +
+	"\x10launch_authority\x18\b \x01(\v2/.vrooli.research_desk.v1.launch.LaunchAuthorityR\x0flaunchAuthority\"\xe4\x01\n" +
+	"\x0fLaunchAuthority\x12J\n" +
+	"\x05state\x18\x01 \x01(\x0e24.vrooli.research_desk.v1.launch.LaunchAuthorityStateR\x05state\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12\x14\n" +
+	"\x05cause\x18\x04 \x01(\tR\x05cause\x129\n" +
+	"\n" +
+	"checked_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\xef\x01\n" +
+	"\x0fEffectAuthority\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x1d\n" +
+	"\n" +
+	"actor_kind\x18\x02 \x01(\tR\tactorKind\x12\x19\n" +
+	"\bactor_id\x18\x03 \x01(\tR\aactorId\x12\x1c\n" +
+	"\toperation\x18\x04 \x01(\tR\toperation\x12\x16\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\x12\x19\n" +
+	"\bgrant_id\x18\x06 \x01(\tR\agrantId\x129\n" +
+	"\n" +
+	"checked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"l\n" +
 	"\fStateExcerpt\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1c\n" +
@@ -2658,7 +3059,16 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x06source\"\x9b\x01\n" +
 	"\rBuildResponse\x12D\n" +
 	"\x06packet\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.PacketResultR\x06packet\x12D\n" +
-	"\x06topics\x18\x02 \x03(\v2,.vrooli.research_desk.v1.launch.TopicVerdictR\x06topics\"\xab\x01\n" +
+	"\x06topics\x18\x02 \x03(\v2,.vrooli.research_desk.v1.launch.TopicVerdictR\x06topics\"d\n" +
+	" RegisterManagedComparisonRequest\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x1b\n" +
+	"\tspec_json\x18\x02 \x01(\tR\bspecJson\"\x8a\x02\n" +
+	"!RegisterManagedComparisonResponse\x12#\n" +
+	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x1b\n" +
+	"\tplan_path\x18\x02 \x01(\tR\bplanPath\x12#\n" +
+	"\rregistered_at\x18\x03 \x01(\tR\fregisteredAt\x12/\n" +
+	"\x13registration_sha256\x18\x04 \x01(\tR\x12registrationSha256\x12M\n" +
+	"\tauthority\x18\x05 \x01(\v2/.vrooli.research_desk.v1.launch.EffectAuthorityR\tauthority\"\xab\x01\n" +
 	"\rLaunchRequest\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x1e\n" +
 	"\n" +
@@ -2677,7 +3087,7 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x10GetLaunchRequest\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\"Y\n" +
 	"\x11GetLaunchResponse\x12D\n" +
-	"\x06launch\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.LaunchRecordR\x06launch\"\xd7\x05\n" +
+	"\x06launch\x18\x01 \x01(\v2,.vrooli.research_desk.v1.launch.LaunchRecordR\x06launch\"\xa6\x06\n" +
 	"\fLaunchRecord\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1f\n" +
@@ -2699,18 +3109,20 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"supersedes\x12#\n" +
 	"\rrun_alongside\x18\x0e \x03(\tR\frunAlongside\x12Z\n" +
 	"\rnever_started\x18\x0f \x01(\v25.vrooli.research_desk.v1.launch.NeverStartedAssertionR\fneverStarted\x12#\n" +
-	"\rsuperseded_by\x18\x10 \x01(\tR\fsupersededBy\"_\n" +
+	"\rsuperseded_by\x18\x10 \x01(\tR\fsupersededBy\x12M\n" +
+	"\tauthority\x18\x11 \x01(\v2/.vrooli.research_desk.v1.launch.EffectAuthorityR\tauthority\"_\n" +
 	"\x15NeverStartedAssertion\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x1a\n" +
 	"\bevidence\x18\x02 \x01(\tR\bevidence\"L\n" +
 	"\n" +
 	"LaunchStep\x12\x12\n" +
 	"\x04step\x18\x01 \x01(\tR\x04step\x12*\n" +
-	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"m\n" +
+	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xbc\x01\n" +
 	"\rControlRecord\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
-	"\aoutcome\x18\x03 \x01(\tR\aoutcome\"\x94\x01\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\x12M\n" +
+	"\tauthority\x18\x04 \x01(\v2/.vrooli.research_desk.v1.launch.EffectAuthorityR\tauthority\"\x94\x01\n" +
 	"\x0eControlRequest\x12#\n" +
 	"\rcommission_id\x18\x01 \x01(\tR\fcommissionId\x12E\n" +
 	"\x06action\x18\x02 \x01(\x0e2-.vrooli.research_desk.v1.launch.ControlActionR\x06action\x12\x16\n" +
@@ -2746,7 +3158,13 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"Resolution\x12\x1a\n" +
 	"\x16RESOLUTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14RESOLUTION_SUPERSEDE\x10\x01\x12\x1c\n" +
-	"\x18RESOLUTION_RUN_ALONGSIDE\x10\x02*\xda\x01\n" +
+	"\x18RESOLUTION_RUN_ALONGSIDE\x10\x02*\xd4\x01\n" +
+	"\x14LaunchAuthorityState\x12&\n" +
+	"\"LAUNCH_AUTHORITY_STATE_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fLAUNCH_AUTHORITY_STATE_ADMITTED\x10\x01\x12!\n" +
+	"\x1dLAUNCH_AUTHORITY_STATE_DENIED\x10\x02\x12&\n" +
+	"\"LAUNCH_AUTHORITY_STATE_UNAVAILABLE\x10\x03\x12$\n" +
+	" LAUNCH_AUTHORITY_STATE_NO_TARGET\x10\x04*\xda\x01\n" +
 	"\rControlAction\x12\x1e\n" +
 	"\x1aCONTROL_ACTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CONTROL_ACTION_PAUSE\x10\x01\x12\x19\n" +
@@ -2754,11 +3172,12 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"\x13CONTROL_ACTION_STOP\x10\x03\x12\x1a\n" +
 	"\x16CONTROL_ACTION_DISCARD\x10\x04\x12 \n" +
 	"\x1cCONTROL_ACTION_RESEND_STANCE\x10\x05\x12\x1d\n" +
-	"\x19CONTROL_ACTION_RETRY_GOAL\x10\x062\xad\b\n" +
+	"\x19CONTROL_ACTION_RETRY_GOAL\x10\x062\xd0\t\n" +
 	"\rLaunchService\x12\x85\x01\n" +
 	"\x10GetLaunchOptions\x127.vrooli.research_desk.v1.launch.GetLaunchOptionsRequest\x1a8.vrooli.research_desk.v1.launch.GetLaunchOptionsResponse\x12p\n" +
 	"\tPreflight\x120.vrooli.research_desk.v1.launch.PreflightRequest\x1a1.vrooli.research_desk.v1.launch.PreflightResponse\x12d\n" +
-	"\x05Build\x12,.vrooli.research_desk.v1.launch.BuildRequest\x1a-.vrooli.research_desk.v1.launch.BuildResponse\x12g\n" +
+	"\x05Build\x12,.vrooli.research_desk.v1.launch.BuildRequest\x1a-.vrooli.research_desk.v1.launch.BuildResponse\x12\xa0\x01\n" +
+	"\x19RegisterManagedComparison\x12@.vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest\x1aA.vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse\x12g\n" +
 	"\x06Launch\x12-.vrooli.research_desk.v1.launch.LaunchRequest\x1a..vrooli.research_desk.v1.launch.LaunchResponse\x12\x88\x01\n" +
 	"\x11GetLaunchMessages\x128.vrooli.research_desk.v1.launch.GetLaunchMessagesRequest\x1a9.vrooli.research_desk.v1.launch.GetLaunchMessagesResponse\x12p\n" +
 	"\tGetLaunch\x120.vrooli.research_desk.v1.launch.GetLaunchRequest\x1a1.vrooli.research_desk.v1.launch.GetLaunchResponse\x12j\n" +
@@ -2779,106 +3198,120 @@ func file_research_desk_v1_launch_launch_proto_rawDescGZIP() []byte {
 	return file_research_desk_v1_launch_launch_proto_rawDescData
 }
 
-var file_research_desk_v1_launch_launch_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_research_desk_v1_launch_launch_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_research_desk_v1_launch_launch_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_research_desk_v1_launch_launch_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_research_desk_v1_launch_launch_proto_goTypes = []any{
-	(Resolution)(0),                   // 0: vrooli.research_desk.v1.launch.Resolution
-	(ControlAction)(0),                // 1: vrooli.research_desk.v1.launch.ControlAction
-	(*GetLaunchOptionsRequest)(nil),   // 2: vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
-	(*SuggestedQuote)(nil),            // 3: vrooli.research_desk.v1.launch.SuggestedQuote
-	(*TopicWorkstreams)(nil),          // 4: vrooli.research_desk.v1.launch.TopicWorkstreams
-	(*GetLaunchOptionsResponse)(nil),  // 5: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
-	(*PacketLimits)(nil),              // 6: vrooli.research_desk.v1.launch.PacketLimits
-	(*PacketResult)(nil),              // 7: vrooli.research_desk.v1.launch.PacketResult
-	(*Gate)(nil),                      // 8: vrooli.research_desk.v1.launch.Gate
-	(*Card)(nil),                      // 9: vrooli.research_desk.v1.launch.Card
-	(*Texts)(nil),                     // 10: vrooli.research_desk.v1.launch.Texts
-	(*PacketError)(nil),               // 11: vrooli.research_desk.v1.launch.PacketError
-	(*TopicVerdict)(nil),              // 12: vrooli.research_desk.v1.launch.TopicVerdict
-	(*PreflightRequest)(nil),          // 13: vrooli.research_desk.v1.launch.PreflightRequest
-	(*PreflightResponse)(nil),         // 14: vrooli.research_desk.v1.launch.PreflightResponse
-	(*StateExcerpt)(nil),              // 15: vrooli.research_desk.v1.launch.StateExcerpt
-	(*BuildRequest)(nil),              // 16: vrooli.research_desk.v1.launch.BuildRequest
-	(*BuildResponse)(nil),             // 17: vrooli.research_desk.v1.launch.BuildResponse
-	(*LaunchRequest)(nil),             // 18: vrooli.research_desk.v1.launch.LaunchRequest
-	(*LaunchResponse)(nil),            // 19: vrooli.research_desk.v1.launch.LaunchResponse
-	(*GetLaunchMessagesRequest)(nil),  // 20: vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
-	(*GetLaunchMessagesResponse)(nil), // 21: vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
-	(*GetLaunchRequest)(nil),          // 22: vrooli.research_desk.v1.launch.GetLaunchRequest
-	(*GetLaunchResponse)(nil),         // 23: vrooli.research_desk.v1.launch.GetLaunchResponse
-	(*LaunchRecord)(nil),              // 24: vrooli.research_desk.v1.launch.LaunchRecord
-	(*NeverStartedAssertion)(nil),     // 25: vrooli.research_desk.v1.launch.NeverStartedAssertion
-	(*LaunchStep)(nil),                // 26: vrooli.research_desk.v1.launch.LaunchStep
-	(*ControlRecord)(nil),             // 27: vrooli.research_desk.v1.launch.ControlRecord
-	(*ControlRequest)(nil),            // 28: vrooli.research_desk.v1.launch.ControlRequest
-	(*ControlResponse)(nil),           // 29: vrooli.research_desk.v1.launch.ControlResponse
-	(*TestLaunchRequest)(nil),         // 30: vrooli.research_desk.v1.launch.TestLaunchRequest
-	(*GetLaunchTestRequest)(nil),      // 31: vrooli.research_desk.v1.launch.GetLaunchTestRequest
-	(*LaunchTestReport)(nil),          // 32: vrooli.research_desk.v1.launch.LaunchTestReport
-	(*shared.Workstream)(nil),         // 33: vrooli.research_desk.v1.shared.Workstream
-	(*shared.Evidence)(nil),           // 34: vrooli.research_desk.v1.shared.Evidence
-	(activity.WebConsoleAccess)(0),    // 35: vrooli.research_desk.v1.activity.WebConsoleAccess
-	(*shared.NeverStarted)(nil),       // 36: vrooli.research_desk.v1.shared.NeverStarted
-	(*shared.ReadSet)(nil),            // 37: vrooli.research_desk.v1.shared.ReadSet
-	(*timestamppb.Timestamp)(nil),     // 38: google.protobuf.Timestamp
+	(Resolution)(0),                           // 0: vrooli.research_desk.v1.launch.Resolution
+	(LaunchAuthorityState)(0),                 // 1: vrooli.research_desk.v1.launch.LaunchAuthorityState
+	(ControlAction)(0),                        // 2: vrooli.research_desk.v1.launch.ControlAction
+	(*GetLaunchOptionsRequest)(nil),           // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
+	(*SuggestedQuote)(nil),                    // 4: vrooli.research_desk.v1.launch.SuggestedQuote
+	(*TopicWorkstreams)(nil),                  // 5: vrooli.research_desk.v1.launch.TopicWorkstreams
+	(*GetLaunchOptionsResponse)(nil),          // 6: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
+	(*PacketLimits)(nil),                      // 7: vrooli.research_desk.v1.launch.PacketLimits
+	(*PacketResult)(nil),                      // 8: vrooli.research_desk.v1.launch.PacketResult
+	(*Gate)(nil),                              // 9: vrooli.research_desk.v1.launch.Gate
+	(*Card)(nil),                              // 10: vrooli.research_desk.v1.launch.Card
+	(*Texts)(nil),                             // 11: vrooli.research_desk.v1.launch.Texts
+	(*PacketError)(nil),                       // 12: vrooli.research_desk.v1.launch.PacketError
+	(*TopicVerdict)(nil),                      // 13: vrooli.research_desk.v1.launch.TopicVerdict
+	(*PreflightRequest)(nil),                  // 14: vrooli.research_desk.v1.launch.PreflightRequest
+	(*PreflightResponse)(nil),                 // 15: vrooli.research_desk.v1.launch.PreflightResponse
+	(*LaunchAuthority)(nil),                   // 16: vrooli.research_desk.v1.launch.LaunchAuthority
+	(*EffectAuthority)(nil),                   // 17: vrooli.research_desk.v1.launch.EffectAuthority
+	(*StateExcerpt)(nil),                      // 18: vrooli.research_desk.v1.launch.StateExcerpt
+	(*BuildRequest)(nil),                      // 19: vrooli.research_desk.v1.launch.BuildRequest
+	(*BuildResponse)(nil),                     // 20: vrooli.research_desk.v1.launch.BuildResponse
+	(*RegisterManagedComparisonRequest)(nil),  // 21: vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
+	(*RegisterManagedComparisonResponse)(nil), // 22: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
+	(*LaunchRequest)(nil),                     // 23: vrooli.research_desk.v1.launch.LaunchRequest
+	(*LaunchResponse)(nil),                    // 24: vrooli.research_desk.v1.launch.LaunchResponse
+	(*GetLaunchMessagesRequest)(nil),          // 25: vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
+	(*GetLaunchMessagesResponse)(nil),         // 26: vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
+	(*GetLaunchRequest)(nil),                  // 27: vrooli.research_desk.v1.launch.GetLaunchRequest
+	(*GetLaunchResponse)(nil),                 // 28: vrooli.research_desk.v1.launch.GetLaunchResponse
+	(*LaunchRecord)(nil),                      // 29: vrooli.research_desk.v1.launch.LaunchRecord
+	(*NeverStartedAssertion)(nil),             // 30: vrooli.research_desk.v1.launch.NeverStartedAssertion
+	(*LaunchStep)(nil),                        // 31: vrooli.research_desk.v1.launch.LaunchStep
+	(*ControlRecord)(nil),                     // 32: vrooli.research_desk.v1.launch.ControlRecord
+	(*ControlRequest)(nil),                    // 33: vrooli.research_desk.v1.launch.ControlRequest
+	(*ControlResponse)(nil),                   // 34: vrooli.research_desk.v1.launch.ControlResponse
+	(*TestLaunchRequest)(nil),                 // 35: vrooli.research_desk.v1.launch.TestLaunchRequest
+	(*GetLaunchTestRequest)(nil),              // 36: vrooli.research_desk.v1.launch.GetLaunchTestRequest
+	(*LaunchTestReport)(nil),                  // 37: vrooli.research_desk.v1.launch.LaunchTestReport
+	(*shared.Workstream)(nil),                 // 38: vrooli.research_desk.v1.shared.Workstream
+	(*shared.Evidence)(nil),                   // 39: vrooli.research_desk.v1.shared.Evidence
+	(activity.WebConsoleAccess)(0),            // 40: vrooli.research_desk.v1.activity.WebConsoleAccess
+	(*shared.NeverStarted)(nil),               // 41: vrooli.research_desk.v1.shared.NeverStarted
+	(*shared.ReadSet)(nil),                    // 42: vrooli.research_desk.v1.shared.ReadSet
+	(*timestamppb.Timestamp)(nil),             // 43: google.protobuf.Timestamp
 }
 var file_research_desk_v1_launch_launch_proto_depIdxs = []int32{
-	33, // 0: vrooli.research_desk.v1.launch.TopicWorkstreams.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
-	34, // 1: vrooli.research_desk.v1.launch.TopicWorkstreams.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	3,  // 2: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.stance_quotes:type_name -> vrooli.research_desk.v1.launch.SuggestedQuote
-	4,  // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.topic_workstreams:type_name -> vrooli.research_desk.v1.launch.TopicWorkstreams
-	35, // 4: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
-	6,  // 5: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.packet_limits:type_name -> vrooli.research_desk.v1.launch.PacketLimits
-	8,  // 6: vrooli.research_desk.v1.launch.PacketResult.gates:type_name -> vrooli.research_desk.v1.launch.Gate
-	9,  // 7: vrooli.research_desk.v1.launch.PacketResult.cards:type_name -> vrooli.research_desk.v1.launch.Card
-	10, // 8: vrooli.research_desk.v1.launch.PacketResult.texts:type_name -> vrooli.research_desk.v1.launch.Texts
-	11, // 9: vrooli.research_desk.v1.launch.PacketResult.errors:type_name -> vrooli.research_desk.v1.launch.PacketError
+	38, // 0: vrooli.research_desk.v1.launch.TopicWorkstreams.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
+	39, // 1: vrooli.research_desk.v1.launch.TopicWorkstreams.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	4,  // 2: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.stance_quotes:type_name -> vrooli.research_desk.v1.launch.SuggestedQuote
+	5,  // 3: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.topic_workstreams:type_name -> vrooli.research_desk.v1.launch.TopicWorkstreams
+	40, // 4: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
+	7,  // 5: vrooli.research_desk.v1.launch.GetLaunchOptionsResponse.packet_limits:type_name -> vrooli.research_desk.v1.launch.PacketLimits
+	9,  // 6: vrooli.research_desk.v1.launch.PacketResult.gates:type_name -> vrooli.research_desk.v1.launch.Gate
+	10, // 7: vrooli.research_desk.v1.launch.PacketResult.cards:type_name -> vrooli.research_desk.v1.launch.Card
+	11, // 8: vrooli.research_desk.v1.launch.PacketResult.texts:type_name -> vrooli.research_desk.v1.launch.Texts
+	12, // 9: vrooli.research_desk.v1.launch.PacketResult.errors:type_name -> vrooli.research_desk.v1.launch.PacketError
 	0,  // 10: vrooli.research_desk.v1.launch.TopicVerdict.choices:type_name -> vrooli.research_desk.v1.launch.Resolution
 	0,  // 11: vrooli.research_desk.v1.launch.TopicVerdict.recommended:type_name -> vrooli.research_desk.v1.launch.Resolution
 	0,  // 12: vrooli.research_desk.v1.launch.TopicVerdict.chosen:type_name -> vrooli.research_desk.v1.launch.Resolution
-	7,  // 13: vrooli.research_desk.v1.launch.PreflightResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
-	12, // 14: vrooli.research_desk.v1.launch.PreflightResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
-	36, // 15: vrooli.research_desk.v1.launch.PreflightResponse.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
-	15, // 16: vrooli.research_desk.v1.launch.PreflightResponse.packet_state:type_name -> vrooli.research_desk.v1.launch.StateExcerpt
-	37, // 17: vrooli.research_desk.v1.launch.PreflightResponse.owner_reading:type_name -> vrooli.research_desk.v1.shared.ReadSet
-	7,  // 18: vrooli.research_desk.v1.launch.BuildResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
-	12, // 19: vrooli.research_desk.v1.launch.BuildResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
-	24, // 20: vrooli.research_desk.v1.launch.LaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	24, // 21: vrooli.research_desk.v1.launch.GetLaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	26, // 22: vrooli.research_desk.v1.launch.LaunchRecord.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
-	38, // 23: vrooli.research_desk.v1.launch.LaunchRecord.discarded_at:type_name -> google.protobuf.Timestamp
-	27, // 24: vrooli.research_desk.v1.launch.LaunchRecord.controls:type_name -> vrooli.research_desk.v1.launch.ControlRecord
-	25, // 25: vrooli.research_desk.v1.launch.LaunchRecord.never_started:type_name -> vrooli.research_desk.v1.launch.NeverStartedAssertion
-	38, // 26: vrooli.research_desk.v1.launch.NeverStartedAssertion.at:type_name -> google.protobuf.Timestamp
-	38, // 27: vrooli.research_desk.v1.launch.LaunchStep.at:type_name -> google.protobuf.Timestamp
-	38, // 28: vrooli.research_desk.v1.launch.ControlRecord.at:type_name -> google.protobuf.Timestamp
-	1,  // 29: vrooli.research_desk.v1.launch.ControlRequest.action:type_name -> vrooli.research_desk.v1.launch.ControlAction
-	24, // 30: vrooli.research_desk.v1.launch.ControlResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
-	26, // 31: vrooli.research_desk.v1.launch.LaunchTestReport.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
-	38, // 32: vrooli.research_desk.v1.launch.LaunchTestReport.at:type_name -> google.protobuf.Timestamp
-	2,  // 33: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:input_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
-	13, // 34: vrooli.research_desk.v1.launch.LaunchService.Preflight:input_type -> vrooli.research_desk.v1.launch.PreflightRequest
-	16, // 35: vrooli.research_desk.v1.launch.LaunchService.Build:input_type -> vrooli.research_desk.v1.launch.BuildRequest
-	18, // 36: vrooli.research_desk.v1.launch.LaunchService.Launch:input_type -> vrooli.research_desk.v1.launch.LaunchRequest
-	20, // 37: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:input_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
-	22, // 38: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:input_type -> vrooli.research_desk.v1.launch.GetLaunchRequest
-	28, // 39: vrooli.research_desk.v1.launch.LaunchService.Control:input_type -> vrooli.research_desk.v1.launch.ControlRequest
-	30, // 40: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:input_type -> vrooli.research_desk.v1.launch.TestLaunchRequest
-	31, // 41: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:input_type -> vrooli.research_desk.v1.launch.GetLaunchTestRequest
-	5,  // 42: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:output_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
-	14, // 43: vrooli.research_desk.v1.launch.LaunchService.Preflight:output_type -> vrooli.research_desk.v1.launch.PreflightResponse
-	17, // 44: vrooli.research_desk.v1.launch.LaunchService.Build:output_type -> vrooli.research_desk.v1.launch.BuildResponse
-	19, // 45: vrooli.research_desk.v1.launch.LaunchService.Launch:output_type -> vrooli.research_desk.v1.launch.LaunchResponse
-	21, // 46: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:output_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
-	23, // 47: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:output_type -> vrooli.research_desk.v1.launch.GetLaunchResponse
-	29, // 48: vrooli.research_desk.v1.launch.LaunchService.Control:output_type -> vrooli.research_desk.v1.launch.ControlResponse
-	32, // 49: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
-	32, // 50: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
-	42, // [42:51] is the sub-list for method output_type
-	33, // [33:42] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	8,  // 13: vrooli.research_desk.v1.launch.PreflightResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
+	13, // 14: vrooli.research_desk.v1.launch.PreflightResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
+	41, // 15: vrooli.research_desk.v1.launch.PreflightResponse.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
+	18, // 16: vrooli.research_desk.v1.launch.PreflightResponse.packet_state:type_name -> vrooli.research_desk.v1.launch.StateExcerpt
+	42, // 17: vrooli.research_desk.v1.launch.PreflightResponse.owner_reading:type_name -> vrooli.research_desk.v1.shared.ReadSet
+	16, // 18: vrooli.research_desk.v1.launch.PreflightResponse.launch_authority:type_name -> vrooli.research_desk.v1.launch.LaunchAuthority
+	1,  // 19: vrooli.research_desk.v1.launch.LaunchAuthority.state:type_name -> vrooli.research_desk.v1.launch.LaunchAuthorityState
+	43, // 20: vrooli.research_desk.v1.launch.LaunchAuthority.checked_at:type_name -> google.protobuf.Timestamp
+	43, // 21: vrooli.research_desk.v1.launch.EffectAuthority.checked_at:type_name -> google.protobuf.Timestamp
+	8,  // 22: vrooli.research_desk.v1.launch.BuildResponse.packet:type_name -> vrooli.research_desk.v1.launch.PacketResult
+	13, // 23: vrooli.research_desk.v1.launch.BuildResponse.topics:type_name -> vrooli.research_desk.v1.launch.TopicVerdict
+	17, // 24: vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	29, // 25: vrooli.research_desk.v1.launch.LaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	29, // 26: vrooli.research_desk.v1.launch.GetLaunchResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	31, // 27: vrooli.research_desk.v1.launch.LaunchRecord.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
+	43, // 28: vrooli.research_desk.v1.launch.LaunchRecord.discarded_at:type_name -> google.protobuf.Timestamp
+	32, // 29: vrooli.research_desk.v1.launch.LaunchRecord.controls:type_name -> vrooli.research_desk.v1.launch.ControlRecord
+	30, // 30: vrooli.research_desk.v1.launch.LaunchRecord.never_started:type_name -> vrooli.research_desk.v1.launch.NeverStartedAssertion
+	17, // 31: vrooli.research_desk.v1.launch.LaunchRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	43, // 32: vrooli.research_desk.v1.launch.NeverStartedAssertion.at:type_name -> google.protobuf.Timestamp
+	43, // 33: vrooli.research_desk.v1.launch.LaunchStep.at:type_name -> google.protobuf.Timestamp
+	43, // 34: vrooli.research_desk.v1.launch.ControlRecord.at:type_name -> google.protobuf.Timestamp
+	17, // 35: vrooli.research_desk.v1.launch.ControlRecord.authority:type_name -> vrooli.research_desk.v1.launch.EffectAuthority
+	2,  // 36: vrooli.research_desk.v1.launch.ControlRequest.action:type_name -> vrooli.research_desk.v1.launch.ControlAction
+	29, // 37: vrooli.research_desk.v1.launch.ControlResponse.launch:type_name -> vrooli.research_desk.v1.launch.LaunchRecord
+	31, // 38: vrooli.research_desk.v1.launch.LaunchTestReport.steps:type_name -> vrooli.research_desk.v1.launch.LaunchStep
+	43, // 39: vrooli.research_desk.v1.launch.LaunchTestReport.at:type_name -> google.protobuf.Timestamp
+	3,  // 40: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:input_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsRequest
+	14, // 41: vrooli.research_desk.v1.launch.LaunchService.Preflight:input_type -> vrooli.research_desk.v1.launch.PreflightRequest
+	19, // 42: vrooli.research_desk.v1.launch.LaunchService.Build:input_type -> vrooli.research_desk.v1.launch.BuildRequest
+	21, // 43: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:input_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonRequest
+	23, // 44: vrooli.research_desk.v1.launch.LaunchService.Launch:input_type -> vrooli.research_desk.v1.launch.LaunchRequest
+	25, // 45: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:input_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesRequest
+	27, // 46: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:input_type -> vrooli.research_desk.v1.launch.GetLaunchRequest
+	33, // 47: vrooli.research_desk.v1.launch.LaunchService.Control:input_type -> vrooli.research_desk.v1.launch.ControlRequest
+	35, // 48: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:input_type -> vrooli.research_desk.v1.launch.TestLaunchRequest
+	36, // 49: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:input_type -> vrooli.research_desk.v1.launch.GetLaunchTestRequest
+	6,  // 50: vrooli.research_desk.v1.launch.LaunchService.GetLaunchOptions:output_type -> vrooli.research_desk.v1.launch.GetLaunchOptionsResponse
+	15, // 51: vrooli.research_desk.v1.launch.LaunchService.Preflight:output_type -> vrooli.research_desk.v1.launch.PreflightResponse
+	20, // 52: vrooli.research_desk.v1.launch.LaunchService.Build:output_type -> vrooli.research_desk.v1.launch.BuildResponse
+	22, // 53: vrooli.research_desk.v1.launch.LaunchService.RegisterManagedComparison:output_type -> vrooli.research_desk.v1.launch.RegisterManagedComparisonResponse
+	24, // 54: vrooli.research_desk.v1.launch.LaunchService.Launch:output_type -> vrooli.research_desk.v1.launch.LaunchResponse
+	26, // 55: vrooli.research_desk.v1.launch.LaunchService.GetLaunchMessages:output_type -> vrooli.research_desk.v1.launch.GetLaunchMessagesResponse
+	28, // 56: vrooli.research_desk.v1.launch.LaunchService.GetLaunch:output_type -> vrooli.research_desk.v1.launch.GetLaunchResponse
+	34, // 57: vrooli.research_desk.v1.launch.LaunchService.Control:output_type -> vrooli.research_desk.v1.launch.ControlResponse
+	37, // 58: vrooli.research_desk.v1.launch.LaunchService.TestLaunch:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
+	37, // 59: vrooli.research_desk.v1.launch.LaunchService.GetLaunchTest:output_type -> vrooli.research_desk.v1.launch.LaunchTestReport
+	50, // [50:60] is the sub-list for method output_type
+	40, // [40:50] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_research_desk_v1_launch_launch_proto_init() }
@@ -2890,7 +3323,7 @@ func file_research_desk_v1_launch_launch_proto_init() {
 		(*PreflightRequest_SpecJson)(nil),
 		(*PreflightRequest_CommissionId)(nil),
 	}
-	file_research_desk_v1_launch_launch_proto_msgTypes[14].OneofWrappers = []any{
+	file_research_desk_v1_launch_launch_proto_msgTypes[16].OneofWrappers = []any{
 		(*BuildRequest_SpecJson)(nil),
 		(*BuildRequest_RelaunchOf)(nil),
 	}
@@ -2899,8 +3332,8 @@ func file_research_desk_v1_launch_launch_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_research_desk_v1_launch_launch_proto_rawDesc), len(file_research_desk_v1_launch_launch_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   31,
+			NumEnums:      3,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

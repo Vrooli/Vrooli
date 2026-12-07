@@ -43,6 +43,18 @@ func validateLoadedManifest(path string, manifest ResourceManifest, candidate bo
 }
 
 func Validate(manifest ResourceManifest) error { return validateManifest(manifest, false) }
+
+// InvalidDriverError identifies a resource manifest driver outside the
+// registered driver set. Consumers can preserve a typed validation result
+// without reparsing the manifest or depending on error-string matching.
+type InvalidDriverError struct {
+	Driver string
+}
+
+func (e InvalidDriverError) Error() string {
+	return fmt.Sprintf("driver %q is invalid", e.Driver)
+}
+
 func validateManifest(manifest ResourceManifest, candidate bool) error {
 	if err := validateManifestContract(manifest); err != nil {
 		return err
@@ -76,7 +88,7 @@ func validateManifestContract(manifest ResourceManifest) error {
 		return fmt.Errorf("driver is required")
 	}
 	if !slices.Contains(AllowedDrivers, strings.TrimSpace(manifest.Driver)) {
-		return fmt.Errorf("driver %q is invalid", manifest.Driver)
+		return InvalidDriverError{Driver: manifest.Driver}
 	}
 	if err := validatePlatforms(manifest.Platforms); err != nil {
 		return err

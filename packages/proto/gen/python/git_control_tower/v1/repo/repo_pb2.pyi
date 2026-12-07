@@ -1609,6 +1609,38 @@ class CreateCommitResponse(_message.Message):
     timestamp: str
     def __init__(self, success: _Optional[bool] = ..., hash: _Optional[str] = ..., message: _Optional[str] = ..., amended: _Optional[bool] = ..., validation_errors: _Optional[_Iterable[str]] = ..., error: _Optional[str] = ..., precommit: _Optional[_Union[PrecommitRunResult, _Mapping]] = ..., timestamp: _Optional[str] = ...) -> None: ...
 
+class GetCommitAttemptRequest(_message.Message):
+    __slots__ = ("repository_id", "intent_id")
+    REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
+    INTENT_ID_FIELD_NUMBER: _ClassVar[int]
+    repository_id: str
+    intent_id: str
+    def __init__(self, repository_id: _Optional[str] = ..., intent_id: _Optional[str] = ...) -> None: ...
+
+class GetCommitAttemptResponse(_message.Message):
+    __slots__ = ("intent_id", "state", "base_head", "candidate_tree", "commit_hash", "updated_at", "error_code", "failure_stage", "safe_summary", "mutation_duration_ms")
+    INTENT_ID_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    BASE_HEAD_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_TREE_FIELD_NUMBER: _ClassVar[int]
+    COMMIT_HASH_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    ERROR_CODE_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_STAGE_FIELD_NUMBER: _ClassVar[int]
+    SAFE_SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    MUTATION_DURATION_MS_FIELD_NUMBER: _ClassVar[int]
+    intent_id: str
+    state: str
+    base_head: str
+    candidate_tree: str
+    commit_hash: str
+    updated_at: str
+    error_code: str
+    failure_stage: str
+    safe_summary: str
+    mutation_duration_ms: int
+    def __init__(self, intent_id: _Optional[str] = ..., state: _Optional[str] = ..., base_head: _Optional[str] = ..., candidate_tree: _Optional[str] = ..., commit_hash: _Optional[str] = ..., updated_at: _Optional[str] = ..., error_code: _Optional[str] = ..., failure_stage: _Optional[str] = ..., safe_summary: _Optional[str] = ..., mutation_duration_ms: _Optional[int] = ...) -> None: ...
+
 class Credential(_message.Message):
     __slots__ = ("id", "remote", "url", "type", "username", "token_masked", "ssh_key_path", "is_configured", "created_at", "updated_at")
     ID_FIELD_NUMBER: _ClassVar[int]

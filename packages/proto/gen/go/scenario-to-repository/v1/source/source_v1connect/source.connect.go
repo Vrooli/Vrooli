@@ -42,6 +42,9 @@ const (
 	// SourceRepositoryServiceVerifyExportProcedure is the fully-qualified name of the
 	// SourceRepositoryService's VerifyExport RPC.
 	SourceRepositoryServiceVerifyExportProcedure = "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/VerifyExport"
+	// SourceRepositoryServiceDownloadVerifiedExportProcedure is the fully-qualified name of the
+	// SourceRepositoryService's DownloadVerifiedExport RPC.
+	SourceRepositoryServiceDownloadVerifiedExportProcedure = "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/DownloadVerifiedExport"
 	// SourceRepositoryServicePreparePublicationProcedure is the fully-qualified name of the
 	// SourceRepositoryService's PreparePublication RPC.
 	SourceRepositoryServicePreparePublicationProcedure = "/vrooli.scenario_to_repository.v1.source.SourceRepositoryService/PreparePublication"
@@ -68,6 +71,9 @@ type SourceRepositoryServiceClient interface {
 	AnalyzeClosure(context.Context, *connect.Request[source.AnalyzeClosureRequest]) (*connect.Response[source.ClosureResponse], error)
 	AssembleExport(context.Context, *connect.Request[source.AssembleExportRequest]) (*connect.Response[source.ArtifactResponse], error)
 	VerifyExport(context.Context, *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error)
+	// Streams exact bytes only for a persisted artifact whose owner verification
+	// has passed and whose recorded digest matches the requested digest.
+	DownloadVerifiedExport(context.Context, *connect.Request[source.DownloadVerifiedExportRequest]) (*connect.ServerStreamForClient[source.ExportChunk], error)
 	PreparePublication(context.Context, *connect.Request[source.PreparePublicationRequest]) (*connect.Response[source.PublicationPreviewResponse], error)
 	ListDistributions(context.Context, *connect.Request[source.ListDistributionsRequest]) (*connect.Response[source.ListDistributionsResponse], error)
 	GetDistribution(context.Context, *connect.Request[source.GetDistributionRequest]) (*connect.Response[source.DistributionResponse], error)
@@ -104,6 +110,12 @@ func NewSourceRepositoryServiceClient(httpClient connect.HTTPClient, baseURL str
 			httpClient,
 			baseURL+SourceRepositoryServiceVerifyExportProcedure,
 			connect.WithSchema(sourceRepositoryServiceMethods.ByName("VerifyExport")),
+			connect.WithClientOptions(opts...),
+		),
+		downloadVerifiedExport: connect.NewClient[source.DownloadVerifiedExportRequest, source.ExportChunk](
+			httpClient,
+			baseURL+SourceRepositoryServiceDownloadVerifiedExportProcedure,
+			connect.WithSchema(sourceRepositoryServiceMethods.ByName("DownloadVerifiedExport")),
 			connect.WithClientOptions(opts...),
 		),
 		preparePublication: connect.NewClient[source.PreparePublicationRequest, source.PublicationPreviewResponse](
@@ -150,6 +162,7 @@ type sourceRepositoryServiceClient struct {
 	analyzeClosure          *connect.Client[source.AnalyzeClosureRequest, source.ClosureResponse]
 	assembleExport          *connect.Client[source.AssembleExportRequest, source.ArtifactResponse]
 	verifyExport            *connect.Client[source.VerifyExportRequest, source.VerificationResponse]
+	downloadVerifiedExport  *connect.Client[source.DownloadVerifiedExportRequest, source.ExportChunk]
 	preparePublication      *connect.Client[source.PreparePublicationRequest, source.PublicationPreviewResponse]
 	listDistributions       *connect.Client[source.ListDistributionsRequest, source.ListDistributionsResponse]
 	getDistribution         *connect.Client[source.GetDistributionRequest, source.DistributionResponse]
@@ -173,6 +186,12 @@ func (c *sourceRepositoryServiceClient) AssembleExport(ctx context.Context, req 
 // VerifyExport calls vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport.
 func (c *sourceRepositoryServiceClient) VerifyExport(ctx context.Context, req *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error) {
 	return c.verifyExport.CallUnary(ctx, req)
+}
+
+// DownloadVerifiedExport calls
+// vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport.
+func (c *sourceRepositoryServiceClient) DownloadVerifiedExport(ctx context.Context, req *connect.Request[source.DownloadVerifiedExportRequest]) (*connect.ServerStreamForClient[source.ExportChunk], error) {
+	return c.downloadVerifiedExport.CallServerStream(ctx, req)
 }
 
 // PreparePublication calls
@@ -217,6 +236,9 @@ type SourceRepositoryServiceHandler interface {
 	AnalyzeClosure(context.Context, *connect.Request[source.AnalyzeClosureRequest]) (*connect.Response[source.ClosureResponse], error)
 	AssembleExport(context.Context, *connect.Request[source.AssembleExportRequest]) (*connect.Response[source.ArtifactResponse], error)
 	VerifyExport(context.Context, *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error)
+	// Streams exact bytes only for a persisted artifact whose owner verification
+	// has passed and whose recorded digest matches the requested digest.
+	DownloadVerifiedExport(context.Context, *connect.Request[source.DownloadVerifiedExportRequest], *connect.ServerStream[source.ExportChunk]) error
 	PreparePublication(context.Context, *connect.Request[source.PreparePublicationRequest]) (*connect.Response[source.PublicationPreviewResponse], error)
 	ListDistributions(context.Context, *connect.Request[source.ListDistributionsRequest]) (*connect.Response[source.ListDistributionsResponse], error)
 	GetDistribution(context.Context, *connect.Request[source.GetDistributionRequest]) (*connect.Response[source.DistributionResponse], error)
@@ -248,6 +270,12 @@ func NewSourceRepositoryServiceHandler(svc SourceRepositoryServiceHandler, opts 
 		SourceRepositoryServiceVerifyExportProcedure,
 		svc.VerifyExport,
 		connect.WithSchema(sourceRepositoryServiceMethods.ByName("VerifyExport")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sourceRepositoryServiceDownloadVerifiedExportHandler := connect.NewServerStreamHandler(
+		SourceRepositoryServiceDownloadVerifiedExportProcedure,
+		svc.DownloadVerifiedExport,
+		connect.WithSchema(sourceRepositoryServiceMethods.ByName("DownloadVerifiedExport")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sourceRepositoryServicePreparePublicationHandler := connect.NewUnaryHandler(
@@ -294,6 +322,8 @@ func NewSourceRepositoryServiceHandler(svc SourceRepositoryServiceHandler, opts 
 			sourceRepositoryServiceAssembleExportHandler.ServeHTTP(w, r)
 		case SourceRepositoryServiceVerifyExportProcedure:
 			sourceRepositoryServiceVerifyExportHandler.ServeHTTP(w, r)
+		case SourceRepositoryServiceDownloadVerifiedExportProcedure:
+			sourceRepositoryServiceDownloadVerifiedExportHandler.ServeHTTP(w, r)
 		case SourceRepositoryServicePreparePublicationProcedure:
 			sourceRepositoryServicePreparePublicationHandler.ServeHTTP(w, r)
 		case SourceRepositoryServiceListDistributionsProcedure:
@@ -325,6 +355,10 @@ func (UnimplementedSourceRepositoryServiceHandler) AssembleExport(context.Contex
 
 func (UnimplementedSourceRepositoryServiceHandler) VerifyExport(context.Context, *connect.Request[source.VerifyExportRequest]) (*connect.Response[source.VerificationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_repository.v1.source.SourceRepositoryService.VerifyExport is not implemented"))
+}
+
+func (UnimplementedSourceRepositoryServiceHandler) DownloadVerifiedExport(context.Context, *connect.Request[source.DownloadVerifiedExportRequest], *connect.ServerStream[source.ExportChunk]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_repository.v1.source.SourceRepositoryService.DownloadVerifiedExport is not implemented"))
 }
 
 func (UnimplementedSourceRepositoryServiceHandler) PreparePublication(context.Context, *connect.Request[source.PreparePublicationRequest]) (*connect.Response[source.PublicationPreviewResponse], error) {

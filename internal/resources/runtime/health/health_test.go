@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -33,6 +35,44 @@ func TestRunChecksHTTPHealthy(t *testing.T) {
 	}
 	if !result.Healthy {
 		t.Fatalf("expected healthy result: %+v", result)
+	}
+}
+
+func TestDoHTTPProbeUsesProvidedClientAndHeaders(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var finalCount atomic.Int32
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ready":
+			if got := r.Header.Get("X-Probe"); got != "value" {
+				t.Errorf("probe header=%q, want value", got)
+			}
+			http.Redirect(w, r, "/final", http.StatusFound)
+		case "/final":
+			finalCount.Add(1)
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+
+	port := listener.Addr().(*net.TCPAddr).Port
+	target := "http://127.0.0.1:" + strconv.Itoa(port) + "/ready"
+	client := &http.Client{Timeout: 2 * time.Second}
+	status, err := DoHTTPProbe(context.Background(), client, target, map[string]string{"X-Probe": "value"})
+	if err != nil {
+		t.Fatalf("DoHTTPProbe: %v", err)
+	}
+	if status != http.StatusOK {
+		t.Fatalf("DoHTTPProbe status = %d, want %d after configured client redirect", status, http.StatusOK)
+	}
+	if got := finalCount.Load(); got != 1 {
+		t.Fatalf("configured client redirect count=%d, want 1", got)
 	}
 }
 

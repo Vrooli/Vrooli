@@ -34,7 +34,23 @@ const (
 var (
 	packageToken = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+_.:@-]*$`)
 	aptCodename  = regexp.MustCompile(`^[a-z][a-z0-9.-]*$`)
+	assetToken   = regexp.MustCompile(`^[a-f0-9]{32}$`)
+	sha256Token  = regexp.MustCompile(`^[a-fA-F0-9]{64}$`)
+	fingerprint  = regexp.MustCompile(`^[a-fA-F0-9]{40}$`)
 )
+
+func validA2StageToken(token string) bool { return assetToken.MatchString(token) }
+
+func validateA2AssetReceipt(r A2AssetReceipt) error {
+	if !fingerprint.MatchString(r.ChecksumFingerprint) || !sha256Token.MatchString(r.ChecksumFileSHA256) || !sha256Token.MatchString(r.SignatureFileSHA256) {
+		return errors.New("A2 asset receipt requires verified checksum fingerprints and SHA-256 digests")
+	}
+	if r.DestinationDevice == 0 || r.StagingDevice == 0 || r.FreeBytesBefore < 120_000_000_000 || r.StagingFreeBytes == 0 ||
+		r.ReserveBytes < 120_000_000_000 || r.GrowthLimitBytes == 0 || r.GrowthLimitBytes > 25_000_000_000 || r.HostToolGrowthBytes > r.GrowthLimitBytes {
+		return errors.New("A2 asset receipt contains invalid filesystem or capacity measurements")
+	}
+	return nil
+}
 
 type request struct {
 	Version             int                             `json:"version"`
@@ -52,6 +68,36 @@ type request struct {
 	ObservabilityTarget observabilityinstall.Target     `json:"observability_target,omitempty"`
 	TargetUser          string                          `json:"target_user,omitempty"`
 	Retention           int                             `json:"retain_vmcores,omitempty"`
+	AssetStageToken     string                          `json:"asset_stage_token,omitempty"`
+	A2AssetReceipt      *A2AssetReceipt                 `json:"a2_asset_receipt,omitempty"`
+}
+
+// RemoteSessionProtectionSession exposes the one fixed safeguard operation
+// available during main setup.
+type RemoteSessionProtectionSession interface {
+	ApplyRemoteSessionProtection(context.Context) error
+}
+
+// A2AssetReceipt contains only measured and verified metadata for the one
+// approved A2 asset set. The worker derives all paths, image records, and
+// receipt bytes from this structure; callers cannot supply commands or paths.
+type A2AssetReceipt struct {
+	ChecksumFingerprint string `json:"checksum_fingerprint"`
+	ChecksumFileSHA256  string `json:"checksum_file_sha256"`
+	SignatureFileSHA256 string `json:"signature_file_sha256"`
+	DestinationDevice   uint64 `json:"destination_device_id"`
+	StagingDevice       uint64 `json:"staging_device_id"`
+	FreeBytesBefore     uint64 `json:"free_bytes_before"`
+	StagingFreeBytes    uint64 `json:"staging_free_bytes_before"`
+	HostToolGrowthBytes uint64 `json:"host_tool_growth_bytes"`
+	ReserveBytes        uint64 `json:"reserve_bytes"`
+	GrowthLimitBytes    uint64 `json:"growth_limit_bytes"`
+}
+
+// A2AssetCommitSession is the narrow session operation used by setup's asset
+// owner. A stage token identifies a private staging directory; it is not a path.
+type A2AssetCommitSession interface {
+	CommitA2Assets(context.Context, string, A2AssetReceipt) error
 }
 
 type response struct {
@@ -61,6 +107,7 @@ type response struct {
 	Stderr          string                       `json:"stderr,omitempty"`
 	OutputTruncated bool                         `json:"output_truncated,omitempty"`
 	BrokerStatus    *privilegebroker.SetupStatus `json:"broker_status,omitempty"`
+	Warning         string                       `json:"warning,omitempty"`
 }
 
 // Session starts sudo only when its first supported host change is requested.
@@ -134,11 +181,37 @@ func (s *Session) InstallAppArmorProfile(profileID string) error {
 	return err
 }
 
+func (s *Session) ApplyDNSResolution(ctx context.Context) (string, error) {
+	result, err := s.call(ctx, request{Version: protocolVersion, Kind: "apply-dns-resolution"}, "apply DNS resolution safeguard")
+	return result.Warning, err
+}
+
 func (s *Session) ApplyHostHardening(policy hostreqkit.HostHardeningPolicy) error {
 	if err := hosthardening.ValidatePolicy(policy); err != nil {
 		return err
 	}
 	_, err := s.call(s.ctx, request{Version: protocolVersion, Kind: "apply-host-hardening", HostHardening: &policy}, "apply host hardening")
+	return err
+}
+
+func (s *Session) GrantTPMCredentialAccess() error {
+	_, err := s.call(s.ctx, request{Version: protocolVersion, Kind: "grant-tpm-credential-access"}, "grant TPM credential access")
+	return err
+}
+
+func (s *Session) ApplyRemoteSessionProtection(ctx context.Context) error {
+	_, err := s.call(ctx, request{Version: protocolVersion, Kind: "apply-remote-session-protection"}, "apply remote session protection")
+	return err
+}
+
+func (s *Session) CommitA2Assets(ctx context.Context, stageToken string, receipt A2AssetReceipt) error {
+	if !validA2StageToken(stageToken) {
+		return errors.New("invalid A2 asset staging token")
+	}
+	if err := validateA2AssetReceipt(receipt); err != nil {
+		return err
+	}
+	_, err := s.call(ctx, request{Version: protocolVersion, Kind: "commit-a2-assets", AssetStageToken: stageToken, A2AssetReceipt: &receipt}, "commit A2 setup assets")
 	return err
 }
 
@@ -301,23 +374,49 @@ func (s *Session) Close() error {
 // operation schemas and allowlists; it is not a command proxy. Operation
 // callbacks are injectable so protocol behavior can be tested without
 // elevation or host mutation.
-func RunWorker(input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error) error {
+func RunWorker(input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, runA2Assets ...func(context.Context, string, A2AssetReceipt) error) error {
+	return runRootWorker("setup privilege session must run with an elevated token", func(ctx context.Context) error {
+		return runWorkerOperations(ctx, input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability, runTPMGrant, nil, runA2Assets...)
+	})
+}
+
+// RunWorkerWithRemoteSessionProtection includes fixed safeguard operations
+// whose root-side implementations are supplied by their owning packages.
+func RunWorkerWithRemoteSessionProtection(input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, runRemoteSessionProtection func(context.Context) error, runDNSResolution func(context.Context) (string, error), runA2Assets ...func(context.Context, string, A2AssetReceipt) error) error {
+	return runRootWorker("setup privilege worker must run as root", func(ctx context.Context) error {
+		return runWorkerOperationsWithDNS(ctx, input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability, runTPMGrant, runRemoteSessionProtection, runDNSResolution, runA2Assets...)
+	})
+}
+
+func runRootWorker(rootError string, run func(context.Context) error) error {
 	if runtime.GOOS != "linux" {
 		return fmt.Errorf("setup privilege session is unsupported on %s", runtime.GOOS)
 	}
 	if os.Geteuid() != 0 {
-		return errors.New("setup privilege session must run with an elevated token")
+		return errors.New(rootError)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	return runWorkerContext(ctx, input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability)
+	return run(ctx)
 }
 
-func runWorker(input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error) error {
-	return runWorkerContext(context.Background(), input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability)
+func runWorker(input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, assetHandlers ...func(context.Context, string, A2AssetReceipt) error) error {
+	return runWorkerOperations(context.Background(), input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability, runTPMGrant, nil, assetHandlers...)
 }
 
-func runWorkerContext(ctx context.Context, input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error) error {
+func runWorkerContext(ctx context.Context, input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, assetHandlers ...func(context.Context, string, A2AssetReceipt) error) error {
+	return runWorkerOperations(ctx, input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability, runTPMGrant, nil, assetHandlers...)
+}
+
+func runWorkerOperations(ctx context.Context, input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, runRemoteSessionProtection func(context.Context) error, assetHandlers ...func(context.Context, string, A2AssetReceipt) error) error {
+	return runWorkerOperationsWithDNS(ctx, input, output, runPackage, runRepository, runBroker, runOnboardingGrant, runAppArmor, runHostHardening, runObservability, runTPMGrant, runRemoteSessionProtection, nil, assetHandlers...)
+}
+
+func runWorkerOperationsWithDNS(ctx context.Context, input io.Reader, output io.Writer, runPackage func(context.Context, string, string, io.Writer, io.Writer) error, runRepository func(context.Context, string, []byte, string) error, runBroker func(context.Context, string) (privilegebroker.SetupStatus, error), runOnboardingGrant func(context.Context, []string, []string) error, runAppArmor func(context.Context, string) error, runHostHardening func(context.Context, hostreqkit.HostHardeningPolicy) error, runObservability func(context.Context, observabilityinstall.Target, string, int) error, runTPMGrant func(context.Context) error, runRemoteSessionProtection func(context.Context) error, runDNSResolution func(context.Context) (string, error), assetHandlers ...func(context.Context, string, A2AssetReceipt) error) error {
+	var runA2Assets func(context.Context, string, A2AssetReceipt) error
+	if len(assetHandlers) > 0 {
+		runA2Assets = assetHandlers[0]
+	}
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 4096), maxRequestBytes)
 	encoder := json.NewEncoder(output)
@@ -406,6 +505,39 @@ func runWorkerContext(ctx context.Context, input io.Reader, output io.Writer, ru
 			} else if req.TargetUser == "" || req.TargetUser != hostreqkit.InvokingUser() {
 				res.Error = "observability install target must match the invoking setup user"
 			} else if err := runObservability(ctx, req.ObservabilityTarget, req.TargetUser, req.Retention); err != nil {
+				res.Error = err.Error()
+			} else {
+				res.OK = true
+			}
+		} else if req.Kind == "grant-tpm-credential-access" && runTPMGrant != nil {
+			if !requestHasOnlyFields(scanner.Bytes(), "version", "kind") {
+				res.Error = "TPM credential access request accepts no parameters"
+			} else if err := runTPMGrant(ctx); err != nil {
+				res.Error = err.Error()
+			} else {
+				res.OK = true
+			}
+		} else if req.Kind == "apply-remote-session-protection" && runRemoteSessionProtection != nil {
+			if !requestHasOnlyFields(scanner.Bytes(), "version", "kind") {
+				res.Error = "remote session protection request accepts no parameters"
+			} else if err := runRemoteSessionProtection(ctx); err != nil {
+				res.Error = err.Error()
+			} else {
+				res.OK = true
+			}
+		} else if req.Kind == "apply-dns-resolution" && runDNSResolution != nil {
+			if !requestHasOnlyFields(scanner.Bytes(), "version", "kind") {
+				res.Error = "DNS resolution request accepts no parameters"
+			} else if warning, err := runDNSResolution(ctx); err != nil {
+				res.Error = err.Error()
+			} else {
+				res.OK = true
+				res.Warning = warning
+			}
+		} else if req.Kind == "commit-a2-assets" && runA2Assets != nil {
+			if !requestHasOnlyFields(scanner.Bytes(), "version", "kind", "asset_stage_token", "a2_asset_receipt") || req.A2AssetReceipt == nil {
+				res.Error = "A2 asset commit request accepts only its stage token and receipt metadata"
+			} else if err := runA2Assets(ctx, req.AssetStageToken, *req.A2AssetReceipt); err != nil {
 				res.Error = err.Error()
 			} else {
 				res.OK = true

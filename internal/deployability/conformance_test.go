@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -25,6 +26,38 @@ func TestVetStyleDiagnosticsSeparateLoadFailuresFromWarnings(t *testing.T) {
 				t.Fatalf("isVetStyleDiagnostic(%q) = %t, want %t", testCase.out, got, testCase.want)
 			}
 		})
+	}
+}
+
+func TestConformanceOutputBoundsDiagnosticsAndKeepsClassification(t *testing.T) {
+	output := &conformanceOutput{check: vetDiagnosticCheck{markers: conformanceFailureMarkers[:]}}
+	leading := strings.Repeat("a", conformanceDiagnosticBytes)
+	middle := strings.Repeat("m", conformanceDiagnosticBytes+10)
+	trailing := strings.Repeat("z", conformanceDiagnosticBytes)
+	input := []byte(leading + middle + "unknown field" + trailing)
+	_, _ = output.Write(input)
+
+	message := output.message()
+	if len(message) > 2*conformanceDiagnosticBytes+100 {
+		t.Fatalf("diagnostic retained %d bytes, want bounded output", len(message))
+	}
+	if !strings.HasPrefix(message, leading) || !strings.HasSuffix(message, trailing) {
+		t.Fatalf("diagnostic lost leading or trailing context")
+	}
+	if !strings.Contains(message, "diagnostic truncated") || !strings.Contains(message, strconv.Itoa(len(input))+" total bytes") {
+		t.Fatalf("diagnostic omitted its truncation marker and byte count: %q", message)
+	}
+	if output.isVetStyle() {
+		t.Fatal("load failure in omitted middle was reclassified as a warning")
+	}
+}
+
+func TestConformanceOutputPreservesUTF8AcrossWrites(t *testing.T) {
+	output := &conformanceOutput{check: vetDiagnosticCheck{markers: conformanceFailureMarkers[:]}}
+	_, _ = output.Write([]byte("diagnostic: \xe2"))
+	_, _ = output.Write([]byte("\x82\xac"))
+	if got := output.message(); got != "diagnostic: €" {
+		t.Fatalf("message = %q, want complete UTF-8 diagnostic", got)
 	}
 }
 
@@ -51,6 +84,46 @@ func TestDiscoverConformanceTargetsCoversAuthoredClaimsWithoutCountPinning(t *te
 	}
 	if len(modules) != 2 || modules["."] != 6 || modules[filepath.Join("scenarios", "example", "api")] != 6 {
 		t.Fatalf("discovered module cells %v; want repository and scenario API modules, six cells each", modules)
+	}
+}
+
+func TestFilterConformanceModuleKeepsAllSixCellsAndRejectsInvalidPaths(t *testing.T) {
+	targets := []ConformanceTarget{
+		{CodeRoot: ".", OS: HostOSLinux, Architecture: "amd64"},
+		{CodeRoot: ".", OS: HostOSLinux, Architecture: "arm64"},
+		{CodeRoot: ".", OS: HostOSMacOS, Architecture: "amd64"},
+		{CodeRoot: ".", OS: HostOSMacOS, Architecture: "arm64"},
+		{CodeRoot: ".", OS: HostOSWindows, Architecture: "amd64"},
+		{CodeRoot: ".", OS: HostOSWindows, Architecture: "arm64"},
+		{CodeRoot: "packages/platform-go", OS: HostOSLinux, Architecture: "amd64"},
+	}
+	selected, err := filterConformanceModule(targets, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selected) != len(conformancePlatforms) {
+		t.Fatalf("selected %d cells, want all %d cells", len(selected), len(conformancePlatforms))
+	}
+	selectedCells := make(map[string]struct{}, len(selected))
+	for _, target := range selected {
+		if target.CodeRoot != "." {
+			t.Fatalf("selected unrelated module: %+v", target)
+		}
+		selectedCells[string(target.OS)+"/"+target.Architecture] = struct{}{}
+	}
+	if len(selectedCells) != len(conformancePlatforms) {
+		t.Fatalf("selected cells contain duplicates: %+v", selectedCells)
+	}
+	for _, platform := range conformancePlatforms {
+		key := platform.hostOS + "/" + platform.architecture
+		if _, ok := selectedCells[key]; !ok {
+			t.Errorf("selected cells omitted %s", key)
+		}
+	}
+	for _, invalid := range []string{"", "../internal/setup", "/tmp/internal/setup", "internal/setup", "missing/module"} {
+		if _, err := filterConformanceModule(targets, invalid); err == nil {
+			t.Errorf("filterConformanceModule(%q) succeeded", invalid)
+		}
 	}
 }
 

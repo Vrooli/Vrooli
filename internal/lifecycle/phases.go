@@ -120,13 +120,12 @@ func (r *Runner) RunPhaseDetailed(name, phaseName string, opts PhaseOptions) (Ph
 	return r.runPhaseDetailed(name, phaseName, opts, false)
 }
 
-// agentManagerUIOnlySetup recognizes the one bounded setup selection that
-// builds only the declared UI component. It is safe to prepare the UI bundle
-// without taking the execution owner's API maintenance fence: no API component
-// or authored setup command can run from this filtered manifest. All other
-// Agent Manager setup selections retain the owner fence.
-func agentManagerUIOnlySetup(original, selected scenario.Scenario) bool {
-	if original.Slug != "agent-manager" || len(selected.Manifest.Components) != 1 || len(original.Manifest.Components) <= len(selected.Manifest.Components) {
+// uiOnlyComponentSelection recognizes the bounded setup selection that builds
+// only a declared UI component. It is safe to prepare that bundle without the
+// API owner's maintenance fence: no API component or authored setup command
+// can run from the filtered manifest. All other selections retain the fence.
+func uiOnlyComponentSelection(original, selected scenario.Scenario) bool {
+	if len(selected.Manifest.Components) != 1 || len(original.Manifest.Components) <= len(selected.Manifest.Components) {
 		return false
 	}
 	ui, ok := selected.Manifest.Components["ui"]
@@ -254,7 +253,7 @@ func (r *Runner) runPhaseDetailed(name, phaseName string, opts PhaseOptions, sto
 		if err != nil {
 			return PhaseResult{}, err
 		}
-		if !agentManagerUIOnlySetup(item, setupItem) {
+		if !uiOnlyComponentSelection(item, setupItem) {
 			if _, err := r.requireOwnerMaintenance(ctx, item, 0); err != nil {
 				return PhaseResult{}, err
 			}

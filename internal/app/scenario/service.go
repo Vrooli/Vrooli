@@ -96,17 +96,7 @@ func (s Service) Start(req StartRequest) ([]LifecycleItemOutput, error) {
 		if result.AlreadyRunning {
 			status = "already_running"
 		}
-		items = append(items, LifecycleItemOutput{
-			Name:               result.Scenario.Slug,
-			Status:             status,
-			Health:             result.Details.Health,
-			Ports:              envPortMap(result.Scenario.Manifest, result.AllocatedPorts),
-			Endpoints:          endpointOutputs(result.Scenario.Manifest, result.Details.Ports),
-			FailedDependencies: append([]string(nil), result.FailedDependencies...),
-			FailedResources:    append([]string(nil), result.FailedResources...),
-			Verdict:            result.Verdict,
-			Operation:          result.StartOperation,
-		})
+		items = append(items, lifecycleItemOutput(result, status))
 
 		if req.OpenAfter {
 			resolved, err := s.Scenarios.ResolvePort(name, "UI_PORT")
@@ -132,17 +122,7 @@ func (s Service) Restart(req RestartRequest) ([]LifecycleItemOutput, error) {
 		return nil, err
 	}
 
-	item := LifecycleItemOutput{
-		Name:               result.Scenario.Slug,
-		Status:             "restarted",
-		Health:             result.Details.Health,
-		Ports:              envPortMap(result.Scenario.Manifest, result.AllocatedPorts),
-		Endpoints:          endpointOutputs(result.Scenario.Manifest, result.Details.Ports),
-		FailedDependencies: append([]string(nil), result.FailedDependencies...),
-		FailedResources:    append([]string(nil), result.FailedResources...),
-		Verdict:            result.Verdict,
-		Operation:          result.StartOperation,
-	}
+	item := lifecycleItemOutput(result, "restarted")
 
 	if req.OpenAfter {
 		resolved, err := s.Scenarios.ResolvePort(req.Name, "UI_PORT")
@@ -157,9 +137,23 @@ func (s Service) Restart(req RestartRequest) ([]LifecycleItemOutput, error) {
 	return []LifecycleItemOutput{item}, nil
 }
 
+func lifecycleItemOutput(result orchestrator.StartResult, status string) LifecycleItemOutput {
+	return LifecycleItemOutput{
+		Name:               result.Scenario.Slug,
+		Status:             status,
+		Health:             result.Details.Health,
+		Ports:              envPortMap(result.Scenario.Manifest, result.AllocatedPorts),
+		Endpoints:          endpointOutputs(result.Scenario.Manifest, result.Details.Ports),
+		FailedDependencies: append([]string(nil), result.FailedDependencies...),
+		FailedResources:    append([]string(nil), result.FailedResources...),
+		Verdict:            result.Verdict,
+		Operation:          result.StartOperation,
+	}
+}
+
 func (s Service) Stop(req StopRequest) ([]LifecycleItemOutput, error) {
 	if lifecycle.InSandbox() {
-		if _, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{Action: "stop", Name: req.Name, CustomPath: req.CustomPath}); err != nil {
+		if _, err := lifecycle.RunScenario(context.Background(), lifecycle.ScenarioRequest{Action: scenarioruntime.LifecycleOperationStop, Name: req.Name, CustomPath: req.CustomPath}); err != nil {
 			return nil, err
 		}
 		return []LifecycleItemOutput{{Name: req.Name, Status: "stopped"}}, nil

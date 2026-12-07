@@ -42,7 +42,6 @@ import (
 	"github.com/vrooli/vrooli/internal/scenario"
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
-	"github.com/vrooli/vrooli/internal/testenv"
 	"github.com/vrooli/vrooli/internal/values"
 )
 
@@ -797,7 +796,7 @@ func TestEnsureDependenciesIgnoreSkipsMissingOptionalDependency(t *testing.T) {
 
 func TestResolveDependencyDecisionUsesNormalizedContract(t *testing.T) {
 	required := resolveDependencyDecision(scenario.Dependency{Enabled: true, Required: true}, false)
-	if required.policy != scenario.DependencyStartupPolicyMustStart || required.skip || required.continueOnFailure {
+	if required.policy != scenario.DependencyStartupPolicyMustStart || required.continueOnFailure {
 		t.Fatalf("required decision = %+v", required)
 	}
 
@@ -806,7 +805,7 @@ func TestResolveDependencyDecisionUsesNormalizedContract(t *testing.T) {
 		Required:      false,
 		StartupPolicy: scenario.DependencyStartupPolicyTryStart,
 	}, false)
-	if tryStart.policy != scenario.DependencyStartupPolicyTryStart || tryStart.skip || !tryStart.continueOnFailure {
+	if tryStart.policy != scenario.DependencyStartupPolicyTryStart || !tryStart.continueOnFailure {
 		t.Fatalf("try-start decision = %+v", tryStart)
 	}
 
@@ -815,7 +814,7 @@ func TestResolveDependencyDecisionUsesNormalizedContract(t *testing.T) {
 		Required:      true,
 		StartupPolicy: scenario.DependencyStartupPolicyMustStart,
 	}, false)
-	if disabled.policy != scenario.DependencyStartupPolicyIgnore || !disabled.skip || disabled.continueOnFailure {
+	if disabled.policy != scenario.DependencyStartupPolicyIgnore || disabled.continueOnFailure {
 		t.Fatalf("disabled decision = %+v", disabled)
 	}
 
@@ -825,452 +824,281 @@ func TestResolveDependencyDecisionUsesNormalizedContract(t *testing.T) {
 	}
 }
 
-func TestEnsureResourceDependenciesBlocksRequiredUnavailableResource(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"postgres": {Enabled: true, Required: true},
-			},
-		}),
-	))
-
-	now := time.Unix(0, 0)
-	runner := newRunnerForUnavailableResource(t, root, home, &now)
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
+func TestDecideResourceDependencyActionCoversPolicyMatrix(t *testing.T) {
+	expected := map[string]resourceDependencyAction{
+		"enabled/ready/strict/immediate":        resourceDependencyReuse,
+		"enabled/ready/strict/deferred":         resourceDependencyReuse,
+		"enabled/ready/continue/immediate":      resourceDependencyReuse,
+		"enabled/ready/continue/deferred":       resourceDependencyReuse,
+		"enabled/not-ready/strict/immediate":    resourceDependencyStart,
+		"enabled/not-ready/strict/deferred":     resourceDependencyStart,
+		"enabled/not-ready/continue/immediate":  resourceDependencyStart,
+		"enabled/not-ready/continue/deferred":   resourceDependencyDegrade,
+		"disabled/ready/strict/immediate":       resourceDependencyFail,
+		"disabled/ready/strict/deferred":        resourceDependencyFail,
+		"disabled/ready/continue/immediate":     resourceDependencyDegrade,
+		"disabled/ready/continue/deferred":      resourceDependencyDegrade,
+		"disabled/not-ready/strict/immediate":   resourceDependencyFail,
+		"disabled/not-ready/strict/deferred":    resourceDependencyFail,
+		"disabled/not-ready/continue/immediate": resourceDependencyDegrade,
+		"disabled/not-ready/continue/deferred":  resourceDependencyDegrade,
+		"missing/not-ready/strict/immediate":    resourceDependencyStart,
+		"missing/not-ready/strict/deferred":     resourceDependencyStart,
+		"missing/not-ready/continue/immediate":  resourceDependencyStart,
+		"missing/not-ready/continue/deferred":   resourceDependencyDegrade,
 	}
 
-	_, err = runner.ensureResourceDependencies(item, StartOptions{})
-	if err == nil || !strings.Contains(err.Error(), "not ready after start") {
-		t.Fatalf("ensureResourceDependencies error = %v", err)
-	}
-}
-
-func TestEnsureResourceDependenciesHonorsOperatorDisabledResource(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"sherpa-onnx": {Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart},
-			},
-		}),
-	))
-
-	startCalled := false
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			return resourcecontrol.Status{
-				Resource:   resources.Resource{Name: name, Exists: true, Enabled: false},
-				StatusCode: "unsupported_platform",
-			}, nil
-		}
-		deps.runResource = func(string, []string, io.Writer, io.Writer) error {
-			startCalled = true
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-
-	_, err = runner.ensureResourceDependencies(item, StartOptions{})
-	if err == nil || !strings.Contains(err.Error(), "disabled by operator state") || !strings.Contains(err.Error(), "startup_policy=must_start") {
-		t.Fatalf("ensureResourceDependencies error = %v", err)
-	}
-	if startCalled {
-		t.Fatal("disabled resource dependency was started")
-	}
-}
-
-func TestEnsureResourceDependenciesTryStartSkipsOperatorDisabledResource(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"sherpa-onnx": {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart},
-			},
-		}),
-	))
-
-	startCalled := false
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			return resourcecontrol.Status{Resource: resources.Resource{Name: name, Exists: true, Enabled: false}}, nil
-		}
-		deps.runResource = func(string, []string, io.Writer, io.Writer) error {
-			startCalled = true
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-
-	failed, err := runner.ensureResourceDependencies(item, StartOptions{})
-	if err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	if len(failed) != 1 || failed[0] != "sherpa-onnx" {
-		t.Fatalf("failed resources = %#v, want [sherpa-onnx]", failed)
-	}
-	if startCalled {
-		t.Fatal("disabled resource dependency was started")
-	}
-}
-
-func TestEnsureResourceDependenciesTryStartMarksUnavailableResourceAsFailed(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"qdrant": {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart},
-			},
-		}),
-	))
-
-	statusCalls := 0
-	now := time.Unix(0, 0)
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
-			statusCalls++
-			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: false, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
-		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
-			return nil
-		}
-		deps.now = func() time.Time { return now }
-		deps.sleep = func(d time.Duration) { now = now.Add(resourceReadyPolicy.Timeout) }
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-
-	failed, err := runner.ensureResourceDependencies(item, StartOptions{})
-	if err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	if len(failed) != 1 || failed[0] != "qdrant" {
-		t.Fatalf("failed resources = %#v, want [qdrant]", failed)
-	}
-	if statusCalls < 2 {
-		t.Fatalf("statusCalls = %d, want at least 2", statusCalls)
-	}
-}
-
-func TestEnsureResourceDependenciesIgnoreSkipsOptionalResource(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"redis": {Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyIgnore},
-			},
-		}),
-	))
-
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, fast bool) (resourcecontrol.Status, error) {
-			t.Fatalf("resourceStatus should not be called for ignored resource %s", name)
-			return resourcecontrol.Status{}, nil
-		}
-		deps.runResource = func(name string, args []string, stdout, stderr io.Writer) error {
-			t.Fatalf("runResource should not be called for ignored resource %s", name)
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-
-	failed, err := runner.ensureResourceDependencies(item, StartOptions{})
-	if err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	if len(failed) != 0 {
-		t.Fatalf("failed resources = %#v, want none", failed)
-	}
-}
-
-func TestEnsureResourceDependenciesCallsEnsureWhenCapAndConfigPresent(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"ollama": {
-					Enabled:       true,
-					Required:      true,
-					StartupPolicy: scenario.DependencyStartupPolicyMustStart,
-					Config:        []byte(`{"models":["qwen3:4b"]}`),
-				},
-			},
-		}),
-	))
-
-	var ranArgs []string
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			healthy := true
-			return resourcecontrol.Status{
-				Resource: resources.Resource{Name: name},
-				Running:  true,
-				Healthy:  &healthy,
-			}, nil
-		}
-		deps.resourceManifest = func(_ string) (resourcemanifest.ResourceManifest, error) {
-			return resourcemanifest.ResourceManifest{
-				Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true},
-			}, nil
-		}
-		deps.runResourceCLI = func(_ string, args []string, _, _ io.Writer) error {
-			ranArgs = append([]string(nil), args...)
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	if _, err := runner.ensureResourceDependencies(item, StartOptions{}); err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-
-	if len(ranArgs) != 3 || ranArgs[0] != "ensure" || ranArgs[1] != "--config-base64" {
-		t.Fatalf("ensure argv = %#v, want [ensure --config-base64 <b64>]", ranArgs)
-	}
-	decoded, err := base64.StdEncoding.DecodeString(ranArgs[2])
-	if err != nil {
-		t.Fatalf("decode config-base64: %v", err)
-	}
-	if !strings.Contains(string(decoded), `"qwen3:4b"`) {
-		t.Errorf("decoded config missing model: %s", decoded)
-	}
-}
-
-func TestEnsureResourceDependenciesSkipsEnsureWhenCapabilityOff(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"postgres": {
-					Enabled:       true,
-					Required:      true,
-					StartupPolicy: scenario.DependencyStartupPolicyMustStart,
-					Config:        []byte(`{"whatever":true}`),
-				},
-			},
-		}),
-	))
-
-	var ensureCalled bool
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			healthy := true
-			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy}, nil
-		}
-		deps.resourceManifest = func(_ string) (resourcemanifest.ResourceManifest, error) {
-			return resourcemanifest.ResourceManifest{}, nil // SupportsEnsure=false
-		}
-		deps.runResourceCLI = func(_ string, _ []string, _, _ io.Writer) error {
-			ensureCalled = true
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	if _, err := runner.ensureResourceDependencies(item, StartOptions{}); err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	if ensureCalled {
-		t.Error("ensure must not be invoked when SupportsEnsure=false")
-	}
-}
-
-func TestEnsureResourceDependenciesPassesTypedDatabaseToEnsure(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"postgres": {
-					Enabled:       true,
-					Required:      true,
-					StartupPolicy: scenario.DependencyStartupPolicyMustStart,
-					Database:      "vrooli_alpha",
-				},
-			},
-		}),
-	))
-
-	var encoded string
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			healthy := true
-			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy}, nil
-		}
-		deps.resourceManifest = func(_ string) (resourcemanifest.ResourceManifest, error) {
-			return resourcemanifest.ResourceManifest{
-				Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true},
-			}, nil
-		}
-		deps.runResourceCLI = func(_ string, args []string, _, _ io.Writer) error {
-			if len(args) != 3 || args[0] != "ensure" || args[1] != "--config-base64" {
-				t.Fatalf("ensure argv = %#v", args)
+	for _, state := range []string{"enabled", "disabled", "missing"} {
+		for _, readiness := range []string{"ready", "not-ready"} {
+			for _, failure := range []string{"strict", "continue"} {
+				for _, timing := range []string{"immediate", "deferred"} {
+					key := strings.Join([]string{state, readiness, failure, timing}, "/")
+					want, reachable := expected[key]
+					if !reachable {
+						if state == "missing" && readiness == "ready" {
+							continue
+						}
+						t.Fatalf("policy matrix has no expected action for %s", key)
+					}
+					t.Run(key, func(t *testing.T) {
+						exists, enabled, serving := true, true, readiness == "ready"
+						switch state {
+						case "disabled":
+							enabled = false
+						case "missing":
+							exists = false
+						}
+						status := resourcecontrol.Status{
+							Resource: resources.Resource{Enabled: enabled, Exists: exists},
+							Running:  true,
+							Serving:  &serving,
+						}
+						decision := dependencyDecision{continueOnFailure: failure == "continue"}
+						got := decideResourceDependencyAction(decision, status, timing == "deferred")
+						if got != want {
+							t.Fatalf("resource dependency action = %v, want %v", got, want)
+						}
+					})
+				}
 			}
-			encoded = args[2]
-			return nil
 		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	if _, err := runner.ensureResourceDependencies(item, StartOptions{}); err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	raw, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		t.Fatalf("decode config: %v", err)
-	}
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		t.Fatalf("unmarshal config: %v", err)
-	}
-	if payload["database"] != "vrooli_alpha" {
-		t.Fatalf("database = %#v, want vrooli_alpha", payload["database"])
 	}
 }
 
-func TestEnsureResourceDependenciesSkipsEnsureWhenConfigEmpty(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"ollama": {
-					Enabled:       true,
-					Required:      true,
-					StartupPolicy: scenario.DependencyStartupPolicyMustStart,
-					// no Config → no ensure should run
-				},
-			},
-		}),
-	))
+func TestResourceDependencyFailureLogsCauseWhenDegraded(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	runner := &Runner{Logger: logger}
+	item := scenario.Scenario{Slug: "alpha"}
+	failed := []string{}
+	err := errors.New("resource status probe timed out")
 
-	var manifestCalled bool
-	var ensureCalled bool
-	runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
-		deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
-			healthy := true
-			return resourcecontrol.Status{Resource: resources.Resource{Name: name}, Running: true, Healthy: &healthy}, nil
-		}
-		deps.resourceManifest = func(_ string) (resourcemanifest.ResourceManifest, error) {
-			manifestCalled = true
-			return resourcemanifest.ResourceManifest{
-				Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: true},
-			}, nil
-		}
-		deps.runResourceCLI = func(_ string, _ []string, _, _ io.Writer) error {
-			ensureCalled = true
-			return nil
-		}
-	})
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	if _, err := runner.ensureResourceDependencies(item, StartOptions{}); err != nil {
-		t.Fatalf("ensureResourceDependencies: %v", err)
-	}
-	if manifestCalled {
-		t.Error("resourceManifest should not be loaded when Config is empty (short-circuit)")
-	}
-	if ensureCalled {
-		t.Error("ensure must not be invoked when Config is empty")
-	}
-}
-
-func TestEnsureResourceDependenciesFailsRequiredDependencyWhenEnsureFails(t *testing.T) {
-	tree := testenv.NewRepositoryTree(t, "alpha")
-	root := tree.Root
-	home := testenv.RuntimeHome(t)
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"ollama": {
-					Enabled:       true,
-					Required:      true,
-					StartupPolicy: scenario.DependencyStartupPolicyMustStart,
-					Config:        []byte(`{"models":["qwen3:4b"]}`),
-				},
-			},
-		}),
-	))
-
-	runner := newRunnerForEnsureResourceFailure(t, root, home, "pull failed")
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	_, err = runner.ensureResourceDependencies(item, StartOptions{})
-	if err == nil || !strings.Contains(err.Error(), "ensure resource dependency ollama") {
-		t.Fatalf("expected ensure failure to surface on required dep, got %v", err)
-	}
-}
-
-func TestEnsureResourceDependenciesContinuesOnEnsureFailureWhenBestEffort(t *testing.T) {
-	tree := testenv.NewRepositoryTree(t, "alpha")
-	root := tree.Root
-	home := testenv.RuntimeHome(t)
-	writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
-		"alpha",
-		testscenario.WithDependencies(scenario.Dependencies{
-			Resources: map[string]scenario.Dependency{
-				"ollama": {
-					Enabled:          true,
-					Required:         false,
-					StartupPolicy:    scenario.DependencyStartupPolicyTryStart,
-					DegradedBehavior: "fallback to cloud",
-					Config:           []byte(`{"models":["qwen3:4b"]}`),
-				},
-			},
-		}),
-	))
-
-	runner := newRunnerForEnsureResourceFailure(t, root, home, "transient pull failure")
-	item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
-	if err != nil {
-		t.Fatalf("Load(alpha): %v", err)
-	}
-	failed, err := runner.ensureResourceDependencies(item, StartOptions{})
-	if err != nil {
-		t.Fatalf("try_start ensure failure should be best-effort, got %v", err)
+	if gotErr := runner.resourceDependencyFailure(&failed, item, "ollama", dependencyDecision{continueOnFailure: true},
+		"Resource dependency status failed; continuing in best-effort mode", "status_resource_dependency", err); gotErr != nil {
+		t.Fatalf("resourceDependencyFailure() error = %v, want nil for degraded dependency", gotErr)
 	}
 	if len(failed) != 1 || failed[0] != "ollama" {
-		t.Fatalf("failed resources = %#v, want [ollama]", failed)
+		t.Fatalf("failed dependencies = %#v, want [ollama]", failed)
+	}
+	for _, want := range []string{"status_resource_dependency", "ollama", "resource status probe timed out"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("warning log %q does not contain %q", logs.String(), want)
+		}
+	}
+}
+
+func TestEnsureResourceDependenciesPolicyOutcomes(t *testing.T) {
+	cases := []struct {
+		name       string
+		resource   string
+		dependency scenario.Dependency
+		state      string
+		wantError  string
+		wantFailed bool
+		wantStarts int
+		wantStatus int
+	}{
+		{name: "required unavailable resource blocks start", resource: "postgres", dependency: scenario.Dependency{Enabled: true, Required: true}, state: "unavailable", wantError: "not ready after start", wantStarts: 1, wantStatus: 3},
+		{name: "required disabled resource fails", resource: "sherpa-onnx", dependency: scenario.Dependency{Enabled: true, Required: true}, state: "disabled", wantError: "disabled by operator state", wantStatus: 1},
+		{name: "try-start disabled resource degrades", resource: "sherpa-onnx", dependency: scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart}, state: "disabled", wantFailed: true, wantStatus: 1},
+		{name: "try-start unavailable resource degrades", resource: "qdrant", dependency: scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart}, state: "unavailable", wantFailed: true, wantStarts: 1, wantStatus: 3},
+		{name: "ignored resource is untouched", resource: "redis", dependency: scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyIgnore}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
+				"alpha",
+				testscenario.WithDependencies(scenario.Dependencies{Resources: map[string]scenario.Dependency{tc.resource: tc.dependency}}),
+			))
+
+			statusCalls, starts := 0, 0
+			now := time.Unix(0, 0)
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+					statusCalls++
+					if tc.state == "" {
+						t.Fatalf("ignored resource %s was checked", name)
+					}
+					resource := resources.Resource{Name: name, Enabled: true}
+					if tc.state == "disabled" {
+						resource.Exists, resource.Enabled = true, false
+						return resourcecontrol.Status{Resource: resource, StatusCode: "unsupported_platform"}, nil
+					}
+					return resourcecontrol.Status{Resource: resource, StatusCode: resourcecontrol.StatusCodeUnavailable}, nil
+				}
+				deps.runResource = func(string, []string, io.Writer, io.Writer) error {
+					starts++
+					return nil
+				}
+				deps.now = func() time.Time { return now }
+				deps.sleep = func(time.Duration) { now = now.Add(resourceReadyPolicy.Timeout) }
+			})
+			item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+			if err != nil {
+				t.Fatalf("Load(alpha): %v", err)
+			}
+
+			failed, err := runner.ensureResourceDependencies(item, StartOptions{})
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("ensureResourceDependencies error = %v, want %q", err, tc.wantError)
+				}
+			} else if err != nil || (len(failed) == 1) != tc.wantFailed {
+				t.Fatalf("ensureResourceDependencies = failed:%#v err:%v, want degraded=%t", failed, err, tc.wantFailed)
+			}
+			if starts != tc.wantStarts || statusCalls != tc.wantStatus {
+				t.Fatalf("resource operations = starts:%d status:%d, want starts:%d status:%d", starts, statusCalls, tc.wantStarts, tc.wantStatus)
+			}
+		})
+	}
+}
+
+func TestEnsureResourceDependenciesConfigContract(t *testing.T) {
+	cases := []struct {
+		name           string
+		resource       string
+		dependency     scenario.Dependency
+		supportsEnsure bool
+		manifestError  string
+		ensureError    string
+		wantManifest   bool
+		wantEnsure     bool
+		wantFailed     bool
+		wantError      string
+		wantDatabase   string
+		wantModel      string
+	}{
+		{
+			name: "custom config is sent to capable resource", resource: "ollama",
+			dependency:     scenario.Dependency{Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart, Config: []byte(`{"models":["qwen3:4b"]}`)},
+			supportsEnsure: true, wantManifest: true, wantEnsure: true, wantModel: "qwen3:4b",
+		},
+		{
+			name: "database config is preserved", resource: "postgres",
+			dependency:     scenario.Dependency{Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart, Config: []byte(`{"database":"vrooli_alpha"}`)},
+			supportsEnsure: true, wantManifest: true, wantEnsure: true, wantDatabase: "vrooli_alpha",
+		},
+		{
+			name: "unsupported ensure capability is skipped", resource: "postgres",
+			dependency:   scenario.Dependency{Enabled: true, Required: true, Config: []byte(`{"database":"alpha"}`)},
+			wantManifest: true,
+		},
+		{
+			name: "empty config does not load manifest", resource: "ollama",
+			dependency: scenario.Dependency{Enabled: true, Required: true},
+		},
+		{
+			name: "required manifest failure blocks start", resource: "postgres",
+			dependency:    scenario.Dependency{Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart, Config: []byte(`{"database":"alpha"}`)},
+			manifestError: "manifest unavailable", wantManifest: true, wantError: "load resource manifest postgres",
+		},
+		{
+			name: "try-start manifest failure degrades", resource: "postgres",
+			dependency:    scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart, DegradedBehavior: "fallback to cloud", Config: []byte(`{"database":"alpha"}`)},
+			manifestError: "manifest unavailable", wantManifest: true, wantFailed: true,
+		},
+		{
+			name: "required ensure failure blocks start", resource: "ollama",
+			dependency:     scenario.Dependency{Enabled: true, Required: true, StartupPolicy: scenario.DependencyStartupPolicyMustStart, Config: []byte(`{"models":["qwen3:4b"]}`)},
+			supportsEnsure: true, ensureError: "pull failed", wantManifest: true, wantEnsure: true, wantError: "ensure resource dependency ollama",
+		},
+		{
+			name: "try-start ensure failure degrades", resource: "ollama",
+			dependency:     scenario.Dependency{Enabled: true, StartupPolicy: scenario.DependencyStartupPolicyTryStart, DegradedBehavior: "fallback to cloud", Config: []byte(`{"models":["qwen3:4b"]}`)},
+			supportsEnsure: true, ensureError: "transient pull failure", wantManifest: true, wantEnsure: true, wantFailed: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root, home := t.TempDir(), t.TempDir()
+			writeLifecycleFixtureManifest(t, root, testscenario.ScenarioServiceManifest(
+				"alpha", testscenario.WithDependencies(scenario.Dependencies{
+					Resources: map[string]scenario.Dependency{tc.resource: tc.dependency},
+				}),
+			))
+
+			manifestCalls, ensureCalls := 0, 0
+			var ensureArgs []string
+			runner := newLifecycleRunnerForTest(t, root, home, func(deps *lifecycleDeps) {
+				serving := true
+				deps.resourceStatus = func(name string, _ bool) (resourcecontrol.Status, error) {
+					return resourcecontrol.Status{Resource: resources.Resource{Name: name, Enabled: true, Exists: true}, Running: true, Serving: &serving}, nil
+				}
+				deps.resourceManifest = func(string) (resourcemanifest.ResourceManifest, error) {
+					manifestCalls++
+					if tc.manifestError != "" {
+						return resourcemanifest.ResourceManifest{}, errors.New(tc.manifestError)
+					}
+					return resourcemanifest.ResourceManifest{
+						Capabilities: resourcemanifest.ResourceManifestCapabilities{SupportsEnsure: tc.supportsEnsure},
+					}, nil
+				}
+				deps.runResourceCLI = func(_ string, args []string, _, _ io.Writer) error {
+					ensureCalls++
+					ensureArgs = append([]string(nil), args...)
+					if tc.ensureError != "" {
+						return errors.New(tc.ensureError)
+					}
+					return nil
+				}
+			})
+			item, err := scenario.Load(root, "alpha", scenario.SandboxEnv{})
+			if err != nil {
+				t.Fatalf("Load(alpha): %v", err)
+			}
+
+			failed, err := runner.ensureResourceDependencies(item, StartOptions{})
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("ensureResourceDependencies error = %v, want %q", err, tc.wantError)
+				}
+			} else if err != nil || (len(failed) == 1) != tc.wantFailed {
+				t.Fatalf("ensureResourceDependencies = failed:%#v err:%v, want degraded=%t", failed, err, tc.wantFailed)
+			}
+			if (manifestCalls > 0) != tc.wantManifest || (ensureCalls > 0) != tc.wantEnsure {
+				t.Fatalf("ensure calls = manifest:%d ensure:%d, want manifest:%t ensure:%t", manifestCalls, ensureCalls, tc.wantManifest, tc.wantEnsure)
+			}
+			if tc.wantEnsure {
+				if len(ensureArgs) != 3 || ensureArgs[0] != "ensure" || ensureArgs[1] != "--config-base64" {
+					t.Fatalf("ensure argv = %#v, want [ensure --config-base64 <payload>]", ensureArgs)
+				}
+				raw, err := base64.StdEncoding.DecodeString(ensureArgs[2])
+				if err != nil {
+					t.Fatalf("decode config: %v", err)
+				}
+				var payload map[string]any
+				if err := json.Unmarshal(raw, &payload); err != nil {
+					t.Fatalf("decode config object: %v", err)
+				}
+				if tc.wantDatabase != "" && payload["database"] != tc.wantDatabase {
+					t.Errorf("database config = %#v, want %q", payload["database"], tc.wantDatabase)
+				}
+				if tc.wantModel != "" && !strings.Contains(string(raw), tc.wantModel) {
+					t.Errorf("model config = %s, want %q", raw, tc.wantModel)
+				}
+			}
+		})
 	}
 }
 

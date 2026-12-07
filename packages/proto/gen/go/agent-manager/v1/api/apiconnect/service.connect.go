@@ -286,6 +286,9 @@ const (
 	// AgentManagerServiceGetRunTreeProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRunTree RPC.
 	AgentManagerServiceGetRunTreeProcedure = "/agent_manager.v1.AgentManagerService/GetRunTree"
+	// AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure is the fully-qualified name of the
+	// AgentManagerService's GetRunTreeByWebConsoleThread RPC.
+	AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure = "/agent_manager.v1.AgentManagerService/GetRunTreeByWebConsoleThread"
 	// AgentManagerServiceGetRunEventsProcedure is the fully-qualified name of the AgentManagerService's
 	// GetRunEvents RPC.
 	AgentManagerServiceGetRunEventsProcedure = "/agent_manager.v1.AgentManagerService/GetRunEvents"
@@ -488,9 +491,13 @@ type AgentManagerServiceClient interface {
 	// `since`, no child is active, or the bounded timeout elapses. It returns
 	// the same summary a parked parent's children wake carries.
 	WaitRunChildren(context.Context, *connect.Request[api.WaitRunChildrenRequest]) (*connect.Response[api.WaitRunChildrenResponse], error)
-	// GetRunTree returns a run and its descendants with depth, status, runner,
-	// model, goal delivery, elapsed time, weighted tokens and orphan markers.
+	// GetRunTree returns a run and its descendants with runtime identity,
+	// per-run ledger dwell, mode provenance and explicit measurement coverage.
 	GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error)
+	// GetRunTreeByWebConsoleThread resolves one native run from its exact
+	// persisted Web Console session and runner thread association. Zero or
+	// multiple matches are returned as explicit resolution states.
+	GetRunTreeByWebConsoleThread(context.Context, *connect.Request[api.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[api.GetRunTreeByWebConsoleThreadResponse], error)
 	// GetRunEvents returns the event stream for a run.
 	GetRunEvents(context.Context, *connect.Request[api.GetRunEventsRequest]) (*connect.Response[api.GetRunEventsResponse], error)
 	// ProbeRunner sends a test request to verify runner connectivity.
@@ -1043,6 +1050,12 @@ func NewAgentManagerServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTree")),
 			connect.WithClientOptions(opts...),
 		),
+		getRunTreeByWebConsoleThread: connect.NewClient[api.GetRunTreeByWebConsoleThreadRequest, api.GetRunTreeByWebConsoleThreadResponse](
+			httpClient,
+			baseURL+AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure,
+			connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTreeByWebConsoleThread")),
+			connect.WithClientOptions(opts...),
+		),
 		getRunEvents: connect.NewClient[api.GetRunEventsRequest, api.GetRunEventsResponse](
 			httpClient,
 			baseURL+AgentManagerServiceGetRunEventsProcedure,
@@ -1228,6 +1241,7 @@ type agentManagerServiceClient struct {
 	waitRun                          *connect.Client[api.WaitRunRequest, api.WaitRunResponse]
 	waitRunChildren                  *connect.Client[api.WaitRunChildrenRequest, api.WaitRunChildrenResponse]
 	getRunTree                       *connect.Client[api.GetRunTreeRequest, api.RunTree]
+	getRunTreeByWebConsoleThread     *connect.Client[api.GetRunTreeByWebConsoleThreadRequest, api.GetRunTreeByWebConsoleThreadResponse]
 	getRunEvents                     *connect.Client[api.GetRunEventsRequest, api.GetRunEventsResponse]
 	probeRunner                      *connect.Client[api.ProbeRunnerRequest, api.ProbeRunnerResponse]
 	getRunnerStatus                  *connect.Client[api.GetRunnerStatusRequest, api.GetRunnerStatusResponse]
@@ -1669,6 +1683,12 @@ func (c *agentManagerServiceClient) GetRunTree(ctx context.Context, req *connect
 	return c.getRunTree.CallUnary(ctx, req)
 }
 
+// GetRunTreeByWebConsoleThread calls
+// agent_manager.v1.AgentManagerService.GetRunTreeByWebConsoleThread.
+func (c *agentManagerServiceClient) GetRunTreeByWebConsoleThread(ctx context.Context, req *connect.Request[api.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[api.GetRunTreeByWebConsoleThreadResponse], error) {
+	return c.getRunTreeByWebConsoleThread.CallUnary(ctx, req)
+}
+
 // GetRunEvents calls agent_manager.v1.AgentManagerService.GetRunEvents.
 func (c *agentManagerServiceClient) GetRunEvents(ctx context.Context, req *connect.Request[api.GetRunEventsRequest]) (*connect.Response[api.GetRunEventsResponse], error) {
 	return c.getRunEvents.CallUnary(ctx, req)
@@ -1904,9 +1924,13 @@ type AgentManagerServiceHandler interface {
 	// `since`, no child is active, or the bounded timeout elapses. It returns
 	// the same summary a parked parent's children wake carries.
 	WaitRunChildren(context.Context, *connect.Request[api.WaitRunChildrenRequest]) (*connect.Response[api.WaitRunChildrenResponse], error)
-	// GetRunTree returns a run and its descendants with depth, status, runner,
-	// model, goal delivery, elapsed time, weighted tokens and orphan markers.
+	// GetRunTree returns a run and its descendants with runtime identity,
+	// per-run ledger dwell, mode provenance and explicit measurement coverage.
 	GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error)
+	// GetRunTreeByWebConsoleThread resolves one native run from its exact
+	// persisted Web Console session and runner thread association. Zero or
+	// multiple matches are returned as explicit resolution states.
+	GetRunTreeByWebConsoleThread(context.Context, *connect.Request[api.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[api.GetRunTreeByWebConsoleThreadResponse], error)
 	// GetRunEvents returns the event stream for a run.
 	GetRunEvents(context.Context, *connect.Request[api.GetRunEventsRequest]) (*connect.Response[api.GetRunEventsResponse], error)
 	// ProbeRunner sends a test request to verify runner connectivity.
@@ -2455,6 +2479,12 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 		connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTree")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentManagerServiceGetRunTreeByWebConsoleThreadHandler := connect.NewUnaryHandler(
+		AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure,
+		svc.GetRunTreeByWebConsoleThread,
+		connect.WithSchema(agentManagerServiceMethods.ByName("GetRunTreeByWebConsoleThread")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentManagerServiceGetRunEventsHandler := connect.NewUnaryHandler(
 		AgentManagerServiceGetRunEventsProcedure,
 		svc.GetRunEvents,
@@ -2721,6 +2751,8 @@ func NewAgentManagerServiceHandler(svc AgentManagerServiceHandler, opts ...conne
 			agentManagerServiceWaitRunChildrenHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunTreeProcedure:
 			agentManagerServiceGetRunTreeHandler.ServeHTTP(w, r)
+		case AgentManagerServiceGetRunTreeByWebConsoleThreadProcedure:
+			agentManagerServiceGetRunTreeByWebConsoleThreadHandler.ServeHTTP(w, r)
 		case AgentManagerServiceGetRunEventsProcedure:
 			agentManagerServiceGetRunEventsHandler.ServeHTTP(w, r)
 		case AgentManagerServiceProbeRunnerProcedure:
@@ -3096,6 +3128,10 @@ func (UnimplementedAgentManagerServiceHandler) WaitRunChildren(context.Context, 
 
 func (UnimplementedAgentManagerServiceHandler) GetRunTree(context.Context, *connect.Request[api.GetRunTreeRequest]) (*connect.Response[api.RunTree], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRunTree is not implemented"))
+}
+
+func (UnimplementedAgentManagerServiceHandler) GetRunTreeByWebConsoleThread(context.Context, *connect.Request[api.GetRunTreeByWebConsoleThreadRequest]) (*connect.Response[api.GetRunTreeByWebConsoleThreadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent_manager.v1.AgentManagerService.GetRunTreeByWebConsoleThread is not implemented"))
 }
 
 func (UnimplementedAgentManagerServiceHandler) GetRunEvents(context.Context, *connect.Request[api.GetRunEventsRequest]) (*connect.Response[api.GetRunEventsResponse], error) {

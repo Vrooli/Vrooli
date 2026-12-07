@@ -13,6 +13,9 @@ service SourceRepositoryService {
   rpc AnalyzeClosure(AnalyzeClosureRequest) returns (ClosureResponse);
   rpc AssembleExport(AssembleExportRequest) returns (ArtifactResponse);
   rpc VerifyExport(VerifyExportRequest) returns (VerificationResponse);
+  // Streams exact bytes only for a persisted artifact whose owner verification
+  // has passed and whose recorded digest matches the requested digest.
+  rpc DownloadVerifiedExport(DownloadVerifiedExportRequest) returns (stream ExportChunk);
   rpc PreparePublication(PreparePublicationRequest) returns (PublicationPreviewResponse);
   rpc ListDistributions(ListDistributionsRequest) returns (ListDistributionsResponse);
   rpc GetDistribution(GetDistributionRequest) returns (DistributionResponse);
@@ -125,6 +128,20 @@ message VerificationResponse {
   repeated string failures = 5;
   string receipt_digest = 6;
   google.protobuf.Timestamp verified_at = 7;
+}
+
+message DownloadVerifiedExportRequest {
+  string artifact_id = 1;
+  string expected_archive_digest = 2;
+}
+
+message ExportChunk {
+  uint64 offset = 1;
+  bytes data = 2;
+  // The terminal frame has no data and is sent only after the stream digest is
+  // checked against the persisted artifact identity.
+  bool complete = 3;
+  string archive_digest = 4;
 }
 
 message PreparePublicationRequest {

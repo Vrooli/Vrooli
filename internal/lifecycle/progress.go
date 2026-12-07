@@ -16,6 +16,29 @@ import (
 // closed: sinks are entitled to exhaustively switch on it.
 type ProgressEventKind string
 
+type lifecycleFailureStage string
+
+const (
+	lifecycleFailureStagePreparation            lifecycleFailureStage = "preparation"
+	lifecycleFailureStageRuntimeIdentity        lifecycleFailureStage = "runtime_identity"
+	lifecycleFailureStageDependencies           lifecycleFailureStage = "dependencies"
+	lifecycleFailureStageSetup                  lifecycleFailureStage = "setup"
+	lifecycleFailureStageDevelop                lifecycleFailureStage = "develop"
+	lifecycleFailureStageHealth                 lifecycleFailureStage = "health"
+	lifecycleFailureStageProviderFence          lifecycleFailureStage = "provider_fence"
+	lifecycleFailureStageRuntimeCleanup         lifecycleFailureStage = "cleanup_runtime"
+	lifecycleFailureStageDependencyLeaseRelease lifecycleFailureStage = "release_dependency_leases"
+)
+
+type lifecycleFailureCategory string
+
+const (
+	lifecycleFailureCancelled lifecycleFailureCategory = "cancelled"
+	lifecycleFailureTimedOut  lifecycleFailureCategory = "timed_out"
+	lifecycleFailureExecution lifecycleFailureCategory = "execution_failed"
+	lifecycleFailureCleanup   lifecycleFailureCategory = "cleanup_failed"
+)
+
 const (
 	// EventOperationStarted marks the beginning of a start/restart body for
 	// the operation's scenario (after any restart-triggered stop).
@@ -30,6 +53,10 @@ const (
 	// EventStopStarted marks the beginning of a stop (standalone or the
 	// leading step of a restart).
 	EventStopStarted ProgressEventKind = "stop_started"
+	// EventStopCompleted marks a fully completed standalone stop.
+	EventStopCompleted ProgressEventKind = "stop_completed"
+	// EventStopFailed marks a stop that failed after its operation was admitted.
+	EventStopFailed ProgressEventKind = "stop_failed"
 	// EventPhaseStarted marks a lifecycle phase (setup|develop) beginning.
 	EventPhaseStarted ProgressEventKind = "phase_started"
 	// EventPhaseCompleted marks a lifecycle phase finishing successfully.
@@ -74,6 +101,8 @@ type ProgressEvent struct {
 	Index                           int // 1-based dependency position (dependency events)
 	Total                           int // dependency count (dependency events)
 	Err                             error
+	FailureStage                    lifecycleFailureStage
+	FailureCategory                 lifecycleFailureCategory
 	RuntimeInstanceID               string
 	RuntimeReleaseID                string
 	RuntimeReleaseOperationID       string
@@ -151,6 +180,8 @@ func renderProgressLine(ev ProgressEvent) string {
 		return ""
 	case EventStopStarted:
 		return fmt.Sprintf("stopping %s...\n", ev.Scenario)
+	case EventStopCompleted, EventStopFailed:
+		return ""
 	case EventPhaseStarted:
 		return fmt.Sprintf("running %s phase for %s...\n", ev.Phase, ev.Scenario)
 	case EventHealthWaiting:

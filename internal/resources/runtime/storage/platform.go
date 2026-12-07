@@ -26,6 +26,16 @@ type classRoots struct {
 	state  string
 }
 
+func rootsUnder(base string) classRoots {
+	return classRoots{
+		config: filepath.Join(base, string(ClassConfig)),
+		data:   filepath.Join(base, string(ClassData)),
+		cache:  filepath.Join(base, string(ClassCache)),
+		logs:   filepath.Join(base, string(ClassLogs)),
+		state:  filepath.Join(base, string(ClassState)),
+	}
+}
+
 type env struct {
 	get           func(string) string
 	os            string
@@ -64,26 +74,14 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 		if !filepath.IsAbs(rootOverride) {
 			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: "root override must be absolute", Details: rootOverride}
 		}
-		return classRoots{
-			config: filepath.Join(rootOverride, string(ClassConfig)),
-			data:   filepath.Join(rootOverride, string(ClassData)),
-			cache:  filepath.Join(rootOverride, string(ClassCache)),
-			logs:   filepath.Join(rootOverride, string(ClassLogs)),
-			state:  filepath.Join(rootOverride, string(ClassState)),
-		}, nil
+		return rootsUnder(rootOverride), nil
 	}
 
 	if global := strings.TrimSpace(e.get(envStorageRoot)); global != "" {
 		if !filepath.IsAbs(global) {
 			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envStorageRoot + " must be absolute", Details: global}
 		}
-		return classRoots{
-			config: filepath.Join(global, string(ClassConfig)),
-			data:   filepath.Join(global, string(ClassData)),
-			cache:  filepath.Join(global, string(ClassCache)),
-			logs:   filepath.Join(global, string(ClassLogs)),
-			state:  filepath.Join(global, string(ClassState)),
-		}, nil
+		return rootsUnder(global), nil
 	}
 
 	roots, err := defaultClassRoots(profile, e)
@@ -91,35 +89,24 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 		return classRoots{}, err
 	}
 
-	if v := strings.TrimSpace(e.get(envConfigRoot)); v != "" {
-		if !filepath.IsAbs(v) {
-			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envConfigRoot + " must be absolute", Details: v}
+	for _, override := range []struct {
+		name string
+		root *string
+	}{
+		{envConfigRoot, &roots.config},
+		{envDataRoot, &roots.data},
+		{envCacheRoot, &roots.cache},
+		{envLogsRoot, &roots.logs},
+		{envStateRoot, &roots.state},
+	} {
+		value := strings.TrimSpace(e.get(override.name))
+		if value == "" {
+			continue
 		}
-		roots.config = v
-	}
-	if v := strings.TrimSpace(e.get(envDataRoot)); v != "" {
-		if !filepath.IsAbs(v) {
-			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envDataRoot + " must be absolute", Details: v}
+		if !filepath.IsAbs(value) {
+			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: override.name + " must be absolute", Details: value}
 		}
-		roots.data = v
-	}
-	if v := strings.TrimSpace(e.get(envCacheRoot)); v != "" {
-		if !filepath.IsAbs(v) {
-			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envCacheRoot + " must be absolute", Details: v}
-		}
-		roots.cache = v
-	}
-	if v := strings.TrimSpace(e.get(envLogsRoot)); v != "" {
-		if !filepath.IsAbs(v) {
-			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envLogsRoot + " must be absolute", Details: v}
-		}
-		roots.logs = v
-	}
-	if v := strings.TrimSpace(e.get(envStateRoot)); v != "" {
-		if !filepath.IsAbs(v) {
-			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envStateRoot + " must be absolute", Details: v}
-		}
-		roots.state = v
+		*override.root = value
 	}
 
 	return roots, nil

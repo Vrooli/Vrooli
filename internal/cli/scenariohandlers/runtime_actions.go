@@ -22,7 +22,7 @@ const (
 
 func StartResponse(run func(StartRequest) ([]scenarioapp.LifecycleItemOutput, error), req StartRequest) (cliout.Format, []LifecycleItemOutput, error) {
 	items, err := run(req)
-	return cliout.FormatHuman, toCLILifecycleItems(items), err
+	return cliout.FormatHuman, items, err
 }
 
 func ValidateEnvResponseFrom(run func(ValidateEnvRequest) (scenarioapp.ValidateEnvResponse, error), format cliout.Format, req ValidateEnvRequest) (ValidateEnvResponse, error) {
@@ -33,12 +33,12 @@ func ValidateEnvResponseFrom(run func(ValidateEnvRequest) (scenarioapp.ValidateE
 
 func StopResponse(run func(StopRequest) ([]scenarioapp.LifecycleItemOutput, error), req StopRequest) (cliout.Format, []LifecycleItemOutput, error) {
 	items, err := run(req)
-	return cliout.FormatHuman, toCLILifecycleItems(items), err
+	return cliout.FormatHuman, items, err
 }
 
 func RestartResponse(run func(RestartRequest) ([]scenarioapp.LifecycleItemOutput, error), req RestartRequest) (cliout.Format, []LifecycleItemOutput, error) {
 	items, err := run(req)
-	return cliout.FormatHuman, toCLILifecycleItems(items), err
+	return cliout.FormatHuman, items, err
 }
 
 func ListResponseFrom(format cliout.Format, run func(ListRequest) (scenarioapp.ListResponse, error), req ListRequest) (ListResponse, error) {
@@ -63,12 +63,12 @@ func SetupResponseFrom(run func(SetupRequest) (lifecycle.PhaseResult, error), re
 
 func BatchStartResponseFrom(format cliout.Format, run func() (scenarioapp.BatchResponse, error)) (BatchResponse, error) {
 	resp, err := run()
-	return toCLIBatchResponse(resp), err
+	return resp, err
 }
 
 func BatchStopResponseFrom(format cliout.Format, run func() (scenarioapp.BatchResponse, error)) (BatchResponse, error) {
 	resp, err := run()
-	return toCLIBatchResponse(resp), err
+	return resp, err
 }
 
 func PortResponseFrom(format cliout.Format, run func(PortRequest) (scenarioapp.PortResponse, error), req PortRequest) (PortResponse, error) {
@@ -133,24 +133,6 @@ func runWithStartCeiling(parent context.Context, timeoutSeconds int, stderr io.W
 		fmt.Fprintf(stderr, "scenario start: --timeout ceiling (%ds) elapsed; detaching. The orchestration stops with this process, but the operation record stays honest — resume with `vrooli scenario start %s` or attach with `vrooli scenario wait %s --json`.\n", timeoutSeconds, reattachName, reattachName)
 		return nil, VerdictExitError{Code: runtimeActionsParameterA}
 	}
-}
-
-func toCLILifecycleItems(items []scenarioapp.LifecycleItemOutput) []LifecycleItemOutput {
-	out := make([]LifecycleItemOutput, 0, len(items))
-	for _, item := range items {
-		out = append(out, LifecycleItemOutput{
-			Name:               item.Name,
-			Status:             item.Status,
-			Health:             item.Health,
-			Ports:              scenarioapp.CopyIntMap(item.Ports),
-			Endpoints:          toCLIEndpoints(item.Endpoints),
-			FailedDependencies: scenarioapp.CopyStrings(item.FailedDependencies),
-			FailedResources:    scenarioapp.CopyStrings(item.FailedResources),
-			Verdict:            item.Verdict,
-			Operation:          item.Operation,
-		})
-	}
-	return out
 }
 
 func toCLIEndpoints(items []scenarioapp.EndpointOutput) []EndpointOutput {
@@ -218,20 +200,22 @@ func toCLIInfoOutput(resp scenarioapp.InfoOutput) InfoOutput {
 
 func toCLIStatusItem(item scenarioapp.StatusItemOutput) StatusItemOutput {
 	return StatusItemOutput{
-		Name:           item.Name,
-		DisplayName:    item.DisplayName,
-		Description:    item.Description,
-		Tags:           scenarioapp.CopyStrings(item.Tags),
-		Status:         item.Status,
-		Processes:      item.Processes,
-		Runtime:        item.Runtime,
-		StartedAt:      item.StartedAt,
-		Ports:          scenarioapp.CopyIntMap(item.Ports),
-		PortBindings:   toCLIListPorts(item.PortBindings),
-		Health:         item.Health,
-		HealthError:    item.HealthError,
-		BuildIdentity:  item.BuildIdentity,
-		StartOperation: item.StartOperation,
+		Name:               item.Name,
+		DisplayName:        item.DisplayName,
+		Description:        item.Description,
+		Tags:               scenarioapp.CopyStrings(item.Tags),
+		Status:             item.Status,
+		Processes:          item.Processes,
+		Runtime:            item.Runtime,
+		StartedAt:          item.StartedAt,
+		Ports:              scenarioapp.CopyIntMap(item.Ports),
+		PortBindings:       toCLIListPorts(item.PortBindings),
+		Health:             item.Health,
+		HealthError:        item.HealthError,
+		BuildIdentity:      item.BuildIdentity,
+		StartOperation:     item.StartOperation,
+		StartFailureReason: item.StartFailureReason,
+		StartFailedAt:      item.StartFailedAt,
 	}
 }
 
@@ -254,23 +238,6 @@ func toCLIStatusResponse(resp scenarioapp.StatusResponse) StatusResponse {
 	}
 	out.Failures = append(resp.Failures[:0:0], resp.Failures...)
 	return out
-}
-
-func toCLIBatchResponse(resp scenarioapp.BatchResponse) BatchResponse {
-	started := make([]LifecycleItemOutput, 0, len(resp.Started))
-	for _, item := range resp.Started {
-		started = append(started, LifecycleItemOutput{
-			Name:               item.Name,
-			Status:             item.Status,
-			Health:             item.Health,
-			Ports:              scenarioapp.CopyIntMap(item.Ports),
-			Endpoints:          toCLIEndpoints(item.Endpoints),
-			FailedDependencies: scenarioapp.CopyStrings(item.FailedDependencies),
-			FailedResources:    scenarioapp.CopyStrings(item.FailedResources),
-		})
-	}
-	failed := append([]BatchFailure(nil), resp.Failed...)
-	return BatchResponse{Verb: resp.Verb, Started: started, Stopped: scenarioapp.CopyStrings(resp.Stopped), Failed: failed}
 }
 
 func toCLIPortResponse(resp scenarioapp.PortResponse) PortResponse {

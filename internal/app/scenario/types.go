@@ -164,7 +164,16 @@ type ListItemOutput struct {
 func scenarioStatus(detail orchestrator.Detail) (string, string, *time.Time) {
 	status := detail.Details.Status
 	if detail.StartOperation != nil && detail.StartOperation.Status == scenarioruntime.StartOperationStatusFailed {
-		return "start-failed", detail.StartOperation.Error, detail.StartOperation.FinishedAt
+		switch detail.StartOperation.Operation {
+		case "", scenarioruntime.LifecycleOperationStart: // Empty is the persisted pre-operation compatibility case.
+			return "start-failed", detail.StartOperation.Error, detail.StartOperation.FinishedAt
+		case scenarioruntime.LifecycleOperationRestart:
+			return "restart-failed", "", nil
+		case scenarioruntime.LifecycleOperationStop:
+			return "stop-failed", "", nil
+		default:
+			return "operation-failed", "", nil
+		}
 	}
 	return status, "", nil
 }
@@ -186,7 +195,7 @@ type StatusItemOutput struct {
 	RuntimeReleaseID          string           `json:"runtime_release_id,omitempty"`
 	RuntimeReleaseOperationID string           `json:"runtime_release_operation_id,omitempty"`
 	StartOperationID          string           `json:"start_operation_id,omitempty"`
-	// StartOperation is the latest start/restart operation record (in-flight
+	// StartOperation is the latest lifecycle operation record (in-flight
 	// progress with ETA + recommended_next_check_seconds, or the last
 	// terminal outcome); nil when never started or the registry is
 	// unavailable. Populated on single-scenario status only.
@@ -259,7 +268,7 @@ type LifecycleItemOutput struct {
 	FailedResources    []string         `json:"failed_resources,omitempty"`
 	// Verdict backs the exit-code contract (healthy | degraded | running).
 	Verdict string `json:"verdict,omitempty"`
-	// Operation is the durable start-operation record for this item.
+	// Operation is the durable lifecycle-operation record for this item.
 	Operation *lifecycle.StartOperationView `json:"operation,omitempty"`
 }
 

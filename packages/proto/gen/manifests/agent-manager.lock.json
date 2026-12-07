@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "agent-manager",
-  "input_digest": "sha256:0e28aba99d54b8771a5ea792a43983126480eb80e0074e3a34b02e434a481d93",
+  "input_digest": "sha256:56cfa3d95640efce1ba48ccbaf66e9fd05eb706e2aff0f4c3de4b1e91a2ce048",
   "input_files": [
     "schemas/agent-manager/v1/api/service.proto",
     "schemas/agent-manager/v1/domain/conversation_search.proto",
@@ -36,8 +36,8 @@
     }
   },
   "outputs": {
-    "gen/go/agent-manager/v1/api/apiconnect/service.connect.go": "sha256:79dbb935c90b445d0294eb827a07b843fdbec6dc091dba2d776f145f4dcc6835",
-    "gen/go/agent-manager/v1/api/service.pb.go": "sha256:e15b80e05d3d023dd1d42771d4edaf755c428dfda0db39367ab8d93aa5efd894",
+    "gen/go/agent-manager/v1/api/apiconnect/service.connect.go": "sha256:9fb85215a4598b27e1881da802527f733801ab993b6d8c0cd853d06781c0f39b",
+    "gen/go/agent-manager/v1/api/service.pb.go": "sha256:1c4d2583d4a6a4bc28b1944b5d1b6d8baa9b7a7fb3c4658a3585ac974749e51f",
     "gen/go/agent-manager/v1/domain/conversation_search.pb.go": "sha256:44f1aaa43894a5ed8347e184b1c13c07a1ba3d835623ccea23c87b92f967ba69",
     "gen/go/agent-manager/v1/domain/domainconnect/conversation_search.connect.go": "sha256:fc439811bf9c02d687922d63daf561461530368ff438c6833c2cc60afcedf4d8",
     "gen/go/agent-manager/v1/domain/domainconnect/episode.connect.go": "sha256:61843aded3dbcb2b01457a19e7c84b2897c06918dfc3efd505506eda01a391a8",
@@ -58,8 +58,8 @@
     "gen/go/agent-manager/v1/permissions/permissionsv1connect/permissions.connect.go": "sha256:94336e0bafb6319621ae938ae3da5913490fa009521aed6c468fe7f99d4dd905",
     "gen/python/agent_manager/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/agent_manager/v1/api/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/agent_manager/v1/api/service_pb2.py": "sha256:29dba520aca3ce03e5eb2de2f3629f3dd7dc99be169f7ae009d719726ac5344e",
-    "gen/python/agent_manager/v1/api/service_pb2.pyi": "sha256:8efddc88868d31099f3e7b2594a45fb1b9cd08bc38ec8159960de88074433cdc",
+    "gen/python/agent_manager/v1/api/service_pb2.py": "sha256:f0922c151ec9ab27a38c37617443cedc1c465728e346cccba0bc5b41474a1a05",
+    "gen/python/agent_manager/v1/api/service_pb2.pyi": "sha256:78435fbd8fd989e058ce2759512e856f1328da5872083e86ee0920c222bcc24b",
     "gen/python/agent_manager/v1/domain/conversation_search_pb2.py": "sha256:d7c2c98b310617768f0756e7de9ea82c2fc5f5b12cb1f36ae81efe2f68434a7a",
     "gen/python/agent_manager/v1/domain/conversation_search_pb2.pyi": "sha256:bcf829852145a7c0025c03fae085da9cd78b5962d5998dda60edb373658533ef",
     "gen/python/agent_manager/v1/domain/effort_pb2.py": "sha256:d75c2527a79f9d9942335b178fdff3925581c1383229467d2dbb95d2c2e2d6e5",
@@ -90,7 +90,7 @@
     "gen/python/agent_manager/v1/permissions/permissions_pb2.pyi": "sha256:be9e5c0c4d8856c3a053b19882f10ca9c11c850adc337704c583efcd230560ba",
     "gen/python/agent_manager/v1/permissions/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/agent_manager/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/typescript/agent-manager/v1/api/service_pb.ts": "sha256:8e0396db6dda13c4ff18b330a8a102250a130648dd33e8270414b2d6eaea81a7",
+    "gen/typescript/agent-manager/v1/api/service_pb.ts": "sha256:7907d2026b8bc377274980e5c31f3ab2b7f039453dbcfbec28f26b7e862f7590",
     "gen/typescript/agent-manager/v1/domain/conversation_search_pb.ts": "sha256:1f29a3ff6a9e06ee49bf7206f44983606b3e697e7585fc7787701a1b5f0e5d25",
     "gen/typescript/agent-manager/v1/domain/effort_pb.ts": "sha256:ec64aef52df7fdbe0beb238123a354d8bef60b48a8a315cb7f69ad7923ceb9ad",
     "gen/typescript/agent-manager/v1/domain/episode_pb.ts": "sha256:6d147f26327584a9df146f53478137c8d56abdbdde8a1bcca11248cc6a8fc81d",

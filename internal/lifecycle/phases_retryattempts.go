@@ -208,10 +208,9 @@ func (r *Runner) buildDeclaredComponents(ctx context.Context, item scenario.Scen
 	names := orderedComponentNames(item.Manifest.Components)
 	admissionSession := r.newBuildAdmissionSession()
 	reservations := make([]int64, 0, len(names))
-	registry := BuilderRegistry()
 	for _, name := range names {
 		component := item.Manifest.Components[name]
-		if spec, ok := registry[component.Build.Kind]; ok {
+		if spec, ok := builderRegistry[component.Build.Kind]; ok {
 			reservations = append(reservations, spec.MemoryReservationBytes)
 		}
 	}
@@ -300,7 +299,6 @@ func (w lockedWriter) Write(p []byte) (int, error) {
 func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenario.Scenario, env map[string]string, writer io.Writer, forceSetup bool, verdicts map[string]artifactVerdict, admissionSession *buildAdmissionSession) (int, error) {
 	executed := 0
 	deps := r.scenarioHostProbeDeps(item)
-	registry := BuilderRegistry()
 	buildMode := BuildModeForEnv(env, os.Getenv)
 	for _, name := range orderedComponentNames(item.Manifest.Components) {
 		component := item.Manifest.Components[name]
@@ -311,7 +309,7 @@ func (r *Runner) buildDeclaredComponentsSerial(ctx context.Context, item scenari
 		if !ok {
 			continue
 		}
-		spec, exists := registry[component.Build.Kind]
+		spec, exists := builderRegistry[component.Build.Kind]
 		if !exists || spec.Reserved {
 			return executed, fmt.Errorf("component %s has no executable builder %q", name, component.Build.Kind)
 		}

@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from agent_manager.v1.api import service_pb2 as _service_pb2
 from research_desk.v1.shared import entry_pb2 as _entry_pb2
 from research_desk.v1.shared import commission_pb2 as _commission_pb2
 from research_desk.v1.shared import evidence_pb2 as _evidence_pb2
@@ -44,6 +45,24 @@ class CapabilityKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CAPABILITY_KIND_SKILL: _ClassVar[CapabilityKind]
     CAPABILITY_KIND_PROGRAM: _ClassVar[CapabilityKind]
 
+class CommissionRunBindingState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    COMMISSION_RUN_BINDING_STATE_UNSPECIFIED: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_EXACT_MANAGED_RUN: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_EXACT_SESSION_THREAD: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_NO_LAUNCH_RECORD: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_MISSING_SELECTOR: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_NO_MATCH: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_AMBIGUOUS: _ClassVar[CommissionRunBindingState]
+    COMMISSION_RUN_BINDING_STATE_UNAVAILABLE: _ClassVar[CommissionRunBindingState]
+
+class CommissionRunTreeReadState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED: _ClassVar[CommissionRunTreeReadState]
+    COMMISSION_RUN_TREE_READ_STATE_NOT_ATTEMPTED: _ClassVar[CommissionRunTreeReadState]
+    COMMISSION_RUN_TREE_READ_STATE_AVAILABLE: _ClassVar[CommissionRunTreeReadState]
+    COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE: _ClassVar[CommissionRunTreeReadState]
+
 class ChangeSubject(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     CHANGE_SUBJECT_UNSPECIFIED: _ClassVar[ChangeSubject]
@@ -75,6 +94,18 @@ WEB_CONSOLE_ACCESS_UNAVAILABLE: WebConsoleAccess
 CAPABILITY_KIND_UNSPECIFIED: CapabilityKind
 CAPABILITY_KIND_SKILL: CapabilityKind
 CAPABILITY_KIND_PROGRAM: CapabilityKind
+COMMISSION_RUN_BINDING_STATE_UNSPECIFIED: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_EXACT_MANAGED_RUN: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_EXACT_SESSION_THREAD: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_NO_LAUNCH_RECORD: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_MISSING_SELECTOR: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_NO_MATCH: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_AMBIGUOUS: CommissionRunBindingState
+COMMISSION_RUN_BINDING_STATE_UNAVAILABLE: CommissionRunBindingState
+COMMISSION_RUN_TREE_READ_STATE_UNSPECIFIED: CommissionRunTreeReadState
+COMMISSION_RUN_TREE_READ_STATE_NOT_ATTEMPTED: CommissionRunTreeReadState
+COMMISSION_RUN_TREE_READ_STATE_AVAILABLE: CommissionRunTreeReadState
+COMMISSION_RUN_TREE_READ_STATE_UNAVAILABLE: CommissionRunTreeReadState
 CHANGE_SUBJECT_UNSPECIFIED: ChangeSubject
 CHANGE_SUBJECT_COMMISSION: ChangeSubject
 CHANGE_SUBJECT_TOPIC: ChangeSubject
@@ -446,7 +477,7 @@ class GetCommissionRequest(_message.Message):
     def __init__(self, id: _Optional[str] = ...) -> None: ...
 
 class GetCommissionResponse(_message.Message):
-    __slots__ = ("commission", "matches", "files", "runs", "read_sets", "ceilings", "record_errors", "operator_entries", "steering", "decisions", "unreadable", "entry_chars_max", "operator_unparsed_headings")
+    __slots__ = ("commission", "matches", "files", "runs", "read_sets", "ceilings", "record_errors", "operator_entries", "steering", "decisions", "unreadable", "entry_chars_max", "operator_unparsed_headings", "retained_supervision_review")
     COMMISSION_FIELD_NUMBER: _ClassVar[int]
     MATCHES_FIELD_NUMBER: _ClassVar[int]
     FILES_FIELD_NUMBER: _ClassVar[int]
@@ -460,6 +491,7 @@ class GetCommissionResponse(_message.Message):
     UNREADABLE_FIELD_NUMBER: _ClassVar[int]
     ENTRY_CHARS_MAX_FIELD_NUMBER: _ClassVar[int]
     OPERATOR_UNPARSED_HEADINGS_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_SUPERVISION_REVIEW_FIELD_NUMBER: _ClassVar[int]
     commission: CommissionSummary
     matches: _containers.RepeatedCompositeFieldContainer[SessionMatch]
     files: _containers.RepeatedCompositeFieldContainer[_evidence_pb2.FileFact]
@@ -473,7 +505,42 @@ class GetCommissionResponse(_message.Message):
     unreadable: _containers.RepeatedCompositeFieldContainer[_evidence_pb2.Evidence]
     entry_chars_max: int
     operator_unparsed_headings: _containers.RepeatedCompositeFieldContainer[_entry_pb2.UnparsedHeading]
-    def __init__(self, commission: _Optional[_Union[CommissionSummary, _Mapping]] = ..., matches: _Optional[_Iterable[_Union[SessionMatch, _Mapping]]] = ..., files: _Optional[_Iterable[_Union[_evidence_pb2.FileFact, _Mapping]]] = ..., runs: _Optional[_Iterable[_Union[RunFolder, _Mapping]]] = ..., read_sets: _Optional[_Iterable[_Union[_commission_pb2.ReadSet, _Mapping]]] = ..., ceilings: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., record_errors: _Optional[_Iterable[str]] = ..., operator_entries: _Optional[_Iterable[_Union[_entry_pb2.OperatorEntry, _Mapping]]] = ..., steering: _Optional[_Union[_evidence_pb2.DerivedFlag, _Mapping]] = ..., decisions: _Optional[_Union[_evidence_pb2.DerivedFlag, _Mapping]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., entry_chars_max: _Optional[int] = ..., operator_unparsed_headings: _Optional[_Iterable[_Union[_entry_pb2.UnparsedHeading, _Mapping]]] = ...) -> None: ...
+    retained_supervision_review: RetainedSupervisionReview
+    def __init__(self, commission: _Optional[_Union[CommissionSummary, _Mapping]] = ..., matches: _Optional[_Iterable[_Union[SessionMatch, _Mapping]]] = ..., files: _Optional[_Iterable[_Union[_evidence_pb2.FileFact, _Mapping]]] = ..., runs: _Optional[_Iterable[_Union[RunFolder, _Mapping]]] = ..., read_sets: _Optional[_Iterable[_Union[_commission_pb2.ReadSet, _Mapping]]] = ..., ceilings: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., record_errors: _Optional[_Iterable[str]] = ..., operator_entries: _Optional[_Iterable[_Union[_entry_pb2.OperatorEntry, _Mapping]]] = ..., steering: _Optional[_Union[_evidence_pb2.DerivedFlag, _Mapping]] = ..., decisions: _Optional[_Union[_evidence_pb2.DerivedFlag, _Mapping]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., entry_chars_max: _Optional[int] = ..., operator_unparsed_headings: _Optional[_Iterable[_Union[_entry_pb2.UnparsedHeading, _Mapping]]] = ..., retained_supervision_review: _Optional[_Union[RetainedSupervisionReview, _Mapping]] = ...) -> None: ...
+
+class GetCommissionRunTreeRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class GetCommissionRunTreeResponse(_message.Message):
+    __slots__ = ("commission_id", "binding_state", "candidate_count", "root_run_id", "tree_read_state", "reason", "tree", "observed_at")
+    COMMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    BINDING_STATE_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ROOT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TREE_READ_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TREE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    commission_id: str
+    binding_state: CommissionRunBindingState
+    candidate_count: int
+    root_run_id: str
+    tree_read_state: CommissionRunTreeReadState
+    reason: str
+    tree: _service_pb2.RunTree
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, commission_id: _Optional[str] = ..., binding_state: _Optional[_Union[CommissionRunBindingState, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree_read_state: _Optional[_Union[CommissionRunTreeReadState, str]] = ..., reason: _Optional[str] = ..., tree: _Optional[_Union[_service_pb2.RunTree, _Mapping]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class RetainedSupervisionReview(_message.Message):
+    __slots__ = ("deadline", "subjects")
+    DEADLINE_FIELD_NUMBER: _ClassVar[int]
+    SUBJECTS_FIELD_NUMBER: _ClassVar[int]
+    deadline: _evidence_pb2.DerivedTime
+    subjects: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, deadline: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., subjects: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ListTopicsRequest(_message.Message):
     __slots__ = ()

@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -11,13 +12,17 @@ import (
 )
 
 // Registry-backed progress sink (plan Phase 3): translates the typed progress
-// stream of ONE top-level start/restart into a durable start-operation record
+// stream of ONE top-level lifecycle mutation into a durable operation record
 // other processes can introspect (`scenario status`), attach to (`scenario
 // wait`, concurrent `start`), and resume after initiator death.
 //
-// The record is derived state, never authority: every write error here is
-// logged and swallowed so a registry hiccup can never fail a start, and
-// readers must treat a dead-initiator record as noise.
+// The record is derived state, never runtime authority. Start/restart progress
+// writes remain best-effort after admission so a registry hiccup cannot turn
+// ordinary startup into failure; provider-fence links still fail closed.
+// Standalone stop is stricter: it requires durable admission before cleanup,
+// retries an unpersisted terminal outcome, and reports persistence failure
+// after teardown if that retry fails. Readers treat a dead initiator as an
+// abandoned operation rather than as an authority to block lifecycle work.
 
 // Step names recorded on a start operation, in execution order.
 const (
@@ -76,8 +81,8 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 	}
 	store, err := deps.runtimeRegistry(ctx, r.Home)
 	if err != nil {
-		if opts.providerFenceOperationID != "" || opts.Operation == lifecycleOperationRestart {
-			return nil, errors.Join(errors.New("restart requires a durable start-operation record before preparation or replacement"), err)
+		if requiresDurableLifecycleOperation(opts) {
+			return nil, errors.Join(fmt.Errorf("%s requires a durable lifecycle-operation record before changing runtime state", operationName(opts)), err)
 		}
 		r.logWarn("Start-operation record unavailable; starting unrecorded",
 			logx.AttrScenario, name, "error", err.Error())
@@ -93,7 +98,7 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 		FenceOperationID:    opts.providerFenceOperationID,
 		Scenario:            name,
 		Variant:             opts.Variant,
-		Operation:           defaultIfEmpty(opts.Operation, "start"),
+		Operation:           operationName(opts),
 		InitiatorPID:        &initiator.PID,
 		InitiatorArgv:       initiator.Argv,
 		InitiatorParentPID:  &initiator.ParentPID,
@@ -103,8 +108,8 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 	})
 	if err != nil {
 		_ = store.Close()
-		if opts.providerFenceOperationID != "" || opts.Operation == lifecycleOperationRestart {
-			return nil, errors.Join(errors.New("restart requires a durable start-operation record before preparation or replacement"), err)
+		if requiresDurableLifecycleOperation(opts) {
+			return nil, errors.Join(fmt.Errorf("%s requires a durable lifecycle-operation record before changing runtime state", operationName(opts)), err)
 		}
 		r.logWarn("Start-operation record could not be created; starting unrecorded",
 			logx.AttrScenario, name, "error", err.Error())
@@ -119,18 +124,26 @@ func (r *Runner) beginStartOperationRecord(name string, opts StartOptions) (*sta
 	// Cancellation is owned by the operation context. A fresh registry handle
 	// avoids racing the recorder's own flush/close path while preserving the
 	// abandoned marker when the caller cancels mid-phase.
-	go func(operationID, home string, operationCtx context.Context, done <-chan struct{}) {
+	go func(operationID, home, operation string, operationCtx context.Context, done <-chan struct{}) {
 		select {
 		case <-operationCtx.Done():
 			if store, err := deps.runtimeRegistry(context.Background(), home); err == nil {
-				_, _ = store.MarkStartOperationAbandoned(context.Background(), operationID, "start cancelled")
+				_, _ = store.MarkStartOperationAbandoned(context.Background(), operationID, operation+" cancelled")
 				_ = store.Close()
 			}
 			close(rec.cancelled)
 		case <-done:
 		}
-	}(op.OperationID, r.Home, ctx, rec.done)
+	}(op.OperationID, r.Home, operationName(opts), ctx, rec.done)
 	return rec, nil
+}
+
+func requiresDurableLifecycleOperation(opts StartOptions) bool {
+	return opts.providerFenceOperationID != "" || opts.Operation == lifecycleOperationRestart || opts.Operation == lifecycleOperationStop
+}
+
+func operationName(opts StartOptions) string {
+	return defaultIfEmpty(opts.Operation, lifecycleOperationStart)
 }
 
 func (rec *startOperationRecorder) linkProviderFence(operationID string) error {
@@ -169,7 +182,7 @@ func (rec *startOperationRecorder) close() {
 		// the stored record can still say "running" while this operation is
 		// over. A retry started right away would refuse to recover a fence whose
 		// owner looks live. Settle the stored record through a fresh handle.
-		rec.settleWithFreshHandle()
+		_ = rec.settleWithFreshHandle()
 		return
 	}
 	if !rec.op.IsTerminal() {
@@ -187,11 +200,11 @@ func (rec *startOperationRecorder) close() {
 // still running, so ErrNotFound means it already settled (the cancellation
 // watcher, a takeover, or an earlier successful flush), which is the outcome
 // wanted.
-func (rec *startOperationRecorder) settleWithFreshHandle() {
+func (rec *startOperationRecorder) settleWithFreshHandle() error {
 	store, err := rec.runner.runtimeDeps().runtimeRegistry(context.Background(), rec.runner.Home)
 	if err != nil {
 		rec.runner.logDebug("Settle start-operation record failed", "error", err.Error())
-		return
+		return fmt.Errorf("open runtime registry to settle lifecycle operation: %w", err)
 	}
 	defer func() { _ = store.Close() }()
 	if rec.op.IsTerminal() {
@@ -201,7 +214,23 @@ func (rec *startOperationRecorder) settleWithFreshHandle() {
 	}
 	if err != nil && !errors.Is(err, scenarioruntime.ErrNotFound) {
 		rec.runner.logDebug("Settle start-operation record failed", "error", err.Error())
+		return fmt.Errorf("persist lifecycle operation outcome: %w", err)
 	}
+	return nil
+}
+
+// ensureTerminalPersisted retries a terminal outcome through a fresh registry
+// handle when an earlier progress write disabled the recorder. Stop callers
+// must report a persistence failure because the teardown has already crossed
+// its side-effect boundary and an unqueryable outcome is operationally unsafe.
+func (rec *startOperationRecorder) ensureTerminalPersisted() error {
+	if rec == nil || !rec.op.IsTerminal() {
+		return errors.New("lifecycle operation did not reach a terminal outcome")
+	}
+	if rec.store != nil {
+		return nil
+	}
+	return rec.settleWithFreshHandle()
 }
 
 //nolint:gocyclo // operation publishing maps event, phase, terminal, and persistence states to one record.
@@ -217,16 +246,50 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 		if ev.Scenario == rec.instanceSlug {
 			rec.beginStep(startStepStop, ev.At)
 		}
+	case EventStopCompleted:
+		if ev.Scenario != rec.scenario || rec.op.Operation != lifecycleOperationStop {
+			return
+		}
+		rec.completeStepWithEvidence(startStepStop, ev.At, map[string]string{
+			"runtime_cleanup":   "completed",
+			"dependency_leases": "released",
+		})
+		rec.op.Status = scenarioruntime.StartOperationStatusSucceeded
+		rec.op.Verdict = "stopped"
+		rec.op.CurrentStep = ""
+		at := ev.At.UTC()
+		rec.op.FinishedAt = &at
+	case EventStopFailed:
+		if ev.Scenario != rec.scenario || rec.op.Operation != lifecycleOperationStop {
+			return
+		}
+		rec.failRunningSteps(ev.At)
+		rec.op.Status = scenarioruntime.StartOperationStatusFailed
+		rec.op.Error = ""
+		if ev.Err != nil {
+			rec.op.Error = ev.Err.Error()
+		}
+		for i := range rec.steps {
+			if rec.steps[i].Name == startStepStop && rec.steps[i].Status == scenarioruntime.StartStepFailed {
+				rec.steps[i].Evidence = map[string]string{"stage": string(ev.FailureStage), "category": string(ev.FailureCategory)}
+			}
+		}
+		rec.op.WithSteps(rec.steps)
+		at := ev.At.UTC()
+		rec.op.FinishedAt = &at
 	case EventOperationStarted:
 		if ev.Scenario != rec.scenario {
 			return
 		}
 		rec.completeStep(startStepStop, ev.At, scenarioruntime.StartStepDone)
 		rec.op.CurrentStep = startStepDependencies
-	case EventDependencyStarting, EventDependencyReused:
+	case EventDependencyStarting, EventDependencyReused, EventResourceStarting, EventResourceReused:
 		if ev.Scenario != rec.scenario {
 			return
 		}
+		// Scenario and resource dependencies share the durable dependency step
+		// so status/wait expose the same current item and position regardless of
+		// which owner is satisfying the declaration.
 		rec.beginStep(startStepDependencies, ev.At)
 		rec.op.DependencyCurrent = ev.Dependency
 		rec.op.DependencyIndex = ev.Index
@@ -285,7 +348,14 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 		if ev.Scenario != rec.scenario {
 			return
 		}
-		rec.failRunningSteps(ev.At)
+		stage, category := classifyOperationFailure(rec.op.CurrentStep, ev.Err)
+		if ev.FailureStage == "" {
+			ev.FailureStage = stage
+		}
+		if ev.FailureCategory == "" {
+			ev.FailureCategory = category
+		}
+		rec.failRunningStepsWithEvidence(ev.At, ev.FailureStage, ev.FailureCategory)
 		rec.failRuntimeIdentityStep(ev.At, ev.RollbackSelectionAttempted, ev.RollbackSelectionReleaseID, ev.RollbackSelectionOperationID, ev.RollbackSelectionError)
 		rec.op.Status = scenarioruntime.StartOperationStatusFailed
 		if ev.Err != nil {
@@ -302,6 +372,43 @@ func (rec *startOperationRecorder) Publish(ev ProgressEvent) {
 		return
 	}
 	rec.flush()
+}
+
+// classifyOperationFailure translates the recorder's controlled step names
+// and the terminal error into the stable vocabulary persisted with failed
+// steps. Unknown/empty current steps are preparation failures, which covers
+// failures before the first progress event without persisting arbitrary text.
+func classifyOperationFailure(currentStep string, err error) (lifecycleFailureStage, lifecycleFailureCategory) {
+	var stage lifecycleFailureStage
+	switch currentStep {
+	case startStepStop:
+		stage = lifecycleFailureStageRuntimeCleanup
+	case scenarioruntime.StartStepRuntimeIdentity:
+		stage = lifecycleFailureStageRuntimeIdentity
+	case startStepDependencies:
+		stage = lifecycleFailureStageDependencies
+	case startStepSetup:
+		stage = lifecycleFailureStageSetup
+	case startStepDevelop:
+		stage = lifecycleFailureStageDevelop
+	case startStepHealth:
+		stage = lifecycleFailureStageHealth
+	case startStepProviderFence:
+		stage = lifecycleFailureStageProviderFence
+	default:
+		stage = lifecycleFailureStagePreparation
+	}
+
+	category := lifecycleFailureExecution
+	switch {
+	case errors.Is(err, context.Canceled):
+		category = lifecycleFailureCancelled
+	case errors.Is(err, context.DeadlineExceeded):
+		category = lifecycleFailureTimedOut
+	case stage == lifecycleFailureStageRuntimeCleanup:
+		category = lifecycleFailureCleanup
+	}
+	return stage, category
 }
 
 func (rec *startOperationRecorder) beginRuntimeIdentityStep(ev ProgressEvent) {
@@ -461,6 +568,57 @@ func (rec *startOperationRecorder) failRunningSteps(at time.Time) {
 			rec.steps[i].Status = scenarioruntime.StartStepFailed
 			rec.steps[i].EndedAt = &ended
 		}
+	}
+}
+
+func (rec *startOperationRecorder) failRunningStepsWithEvidence(at time.Time, stage lifecycleFailureStage, category lifecycleFailureCategory) {
+	failed := false
+	for i := range rec.steps {
+		if rec.steps[i].Status != scenarioruntime.StartStepRunning {
+			continue
+		}
+		failed = true
+		ended := at.UTC()
+		rec.steps[i].Status = scenarioruntime.StartStepFailed
+		rec.steps[i].EndedAt = &ended
+		if rec.steps[i].Evidence == nil {
+			rec.steps[i].Evidence = make(map[string]string, 2)
+		}
+		rec.steps[i].Evidence["stage"] = string(stage)
+		rec.steps[i].Evidence["category"] = string(category)
+	}
+	if failed {
+		return
+	}
+	// Failures can occur before an in-flight step is opened (for example,
+	// preflight or provider-fence preparation). Retain a durable failed-step
+	// receipt so every terminal operation failure has the same typed evidence.
+	name := failureStepName(stage)
+	ended := at.UTC()
+	rec.steps = append(rec.steps, scenarioruntime.StartOperationStep{
+		Name: name, Status: scenarioruntime.StartStepFailed, StartedAt: ended, EndedAt: &ended,
+		Evidence: map[string]string{"stage": string(stage), "category": string(category)},
+	})
+}
+
+func failureStepName(stage lifecycleFailureStage) string {
+	switch stage {
+	case lifecycleFailureStageRuntimeCleanup:
+		return startStepStop
+	case lifecycleFailureStageRuntimeIdentity:
+		return scenarioruntime.StartStepRuntimeIdentity
+	case lifecycleFailureStageDependencies:
+		return startStepDependencies
+	case lifecycleFailureStageSetup:
+		return startStepSetup
+	case lifecycleFailureStageDevelop:
+		return startStepDevelop
+	case lifecycleFailureStageHealth:
+		return startStepHealth
+	case lifecycleFailureStageProviderFence:
+		return startStepProviderFence
+	default:
+		return string(lifecycleFailureStagePreparation)
 	}
 }
 

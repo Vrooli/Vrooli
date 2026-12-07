@@ -825,11 +825,26 @@ func recordRuntimeProcessRef(ctx context.Context, deps lifecycleDeps, home strin
 	if instanceID == "" {
 		return nil
 	}
+	generationText := strings.TrimSpace(env[runtimeRegistryGenerationEnv])
+	generation, parseErr := strconv.ParseInt(generationText, 10, 64)
+	if parseErr != nil || generation <= 0 {
+		return fmt.Errorf("runtime process reference has invalid runtime generation %q", generationText)
+	}
+	if record.RuntimeInstanceID != instanceID || record.RuntimeGeneration != generation {
+		return fmt.Errorf("runtime process launch identity does not match its admitted instance generation")
+	}
 	store, err := deps.runtimeRegistry(ctx, home)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	instance, err := store.GetInstance(ctx, instanceID)
+	if err != nil {
+		return fmt.Errorf("resolve runtime instance for process ref: %w", err)
+	}
+	if instance.Generation != generation || (instance.Status != scenarioruntime.StatusStarting && instance.Status != scenarioruntime.StatusRunning) {
+		return fmt.Errorf("runtime process launch belongs to stale or inactive instance generation %d (current=%d status=%s)", generation, instance.Generation, instance.Status)
+	}
 	host, err := deps.hostSession(ctx, home)
 	if err != nil {
 		return fmt.Errorf("resolve host session for process ref: %w", err)

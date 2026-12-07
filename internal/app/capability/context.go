@@ -16,6 +16,7 @@ type LedgerOptions struct {
 // ConformanceOptions selects the capability declaration check.
 type ConformanceOptions struct {
 	DeclarationsOnly bool
+	Module           string
 	JSON             bool
 	Progress         io.Writer
 }

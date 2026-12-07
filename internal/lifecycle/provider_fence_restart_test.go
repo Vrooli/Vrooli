@@ -557,8 +557,14 @@ func TestProviderFenceLinkFailureStopsBeforeDrain(t *testing.T) {
 	if err == nil || !errors.Is(err, wantErr) {
 		t.Fatalf("prepareProviderFenceWithLink() error = %v, want link failure", err)
 	}
-	if got := snapshotRestartFenceEvents(service, events); strings.Join(got, ",") != "prepare" {
-		t.Fatalf("provider events = %v, want Prepare only when durable link fails", got)
+	if got := snapshotRestartFenceEvents(service, events); strings.Join(got, ",") != "prepare,resume" {
+		t.Fatalf("provider events = %v, want Prepare then Resume when durable link fails", got)
+	}
+	service.mu.Lock()
+	closed := service.closed
+	service.mu.Unlock()
+	if closed {
+		t.Fatal("provider admission stayed closed after durable link failure")
 	}
 }
 
@@ -636,8 +642,14 @@ func TestRestartFenceLinkFailureLeavesOriginalOwnerServing(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), wantErr.Error()) {
 		t.Fatalf("RestartContext() error = %v, want durable fence-link failure", err)
 	}
-	if got := strings.Join(snapshotRestartFenceEvents(service, events), ","); got != "prepare" {
-		t.Fatalf("provider/process events = %s, want Prepare only before Drain and Stop", got)
+	if got := strings.Join(snapshotRestartFenceEvents(service, events), ","); got != "prepare,resume" {
+		t.Fatalf("provider/process events = %s, want Prepare then Resume before Drain and Stop", got)
+	}
+	service.mu.Lock()
+	closed := service.closed
+	service.mu.Unlock()
+	if closed {
+		t.Fatal("original provider admission stayed closed after durable link failure")
 	}
 	store, err := originalRegistry(context.Background(), runner.Home)
 	if err != nil {
@@ -710,28 +722,37 @@ func TestRestartDrainTimeoutCanRetrySameServingOwner(t *testing.T) {
 	if firstOperationID == "" {
 		t.Fatal("first Prepare did not receive an operation ID")
 	}
-	if got := snapshotRestartFenceEvents(service, events); len(got) != 2 || got[0] != "prepare" || got[1] != "drain" {
-		t.Fatalf("first lifecycle events = %v, want Prepare, Drain and no Stop", got)
+	if got := snapshotRestartFenceEvents(service, events); len(got) != 3 || got[0] != "prepare" || got[1] != "drain" || got[2] != "resume" {
+		t.Fatalf("first lifecycle events = %v, want Prepare, Drain, Resume and no Stop", got)
+	}
+	service.mu.Lock()
+	closed := service.closed
+	service.mu.Unlock()
+	if closed {
+		t.Fatal("provider admission stayed closed after the failed drain")
+	}
+	failedAttempt := latestStartOperation(t, runner.Home, "alpha")
+	if failedAttempt.Status != scenarioruntime.StartOperationStatusAbandoned || failedAttempt.FenceOperationID != firstOperationID {
+		t.Fatalf("timed-out attempt = %+v, want abandoned canceled attempt linked to generation fence %q", failedAttempt, firstOperationID)
 	}
 
-	// The provider deliberately retains the fence after timeout. A retry against
-	// the same runtime instance must reuse its operation ID and complete without
-	// manually reopening admission or clearing the retained fence.
+	// A failed pre-stop attempt reopens the original owner. A later restart can
+	// Prepare that generation again and replace it without inheriting stale state.
 	service.setDrainMode("allow")
 	if _, err := runner.Restart("alpha", StartOptions{}); err != nil {
 		t.Fatalf("same-owner retry Restart(): %v", err)
 	}
-	if got := snapshotRestartFenceEvents(service, events); len(got) != 6 ||
-		got[0] != "prepare" || got[1] != "drain" || got[2] != "prepare" ||
-		got[3] != "drain" || got[4] != "stop" || got[5] != "resume" {
-		t.Fatalf("retry lifecycle events = %v, want same-fence Prepare, Drain, Prepare, Drain, Stop, Resume", got)
+	if got := snapshotRestartFenceEvents(service, events); len(got) != 7 ||
+		got[0] != "prepare" || got[1] != "drain" || got[2] != "resume" || got[3] != "prepare" ||
+		got[4] != "drain" || got[5] != "stop" || got[6] != "resume" {
+		t.Fatalf("retry lifecycle events = %v, want failed-attempt recovery followed by a fresh Prepare, Drain, Stop, Resume", got)
 	}
 	if got := service.operationID(); got != firstOperationID {
-		t.Fatalf("retry operation ID = %q, first operation ID = %q", got, firstOperationID)
+		t.Fatalf("retry operation ID = %q; want the same process-generation fence ID %q", got, firstOperationID)
 	}
 	op := latestStartOperation(t, runner.Home, "alpha")
-	if op.FenceOperationID != firstOperationID || op.OperationID == op.FenceOperationID {
-		t.Fatalf("durable attempt/fence IDs = %q/%q, want distinct attempt linked to retained fence %q", op.OperationID, op.FenceOperationID, firstOperationID)
+	if op.FenceOperationID != service.operationID() || op.OperationID == op.FenceOperationID {
+		t.Fatalf("durable attempt/fence IDs = %q/%q, want distinct attempt linked to reopened process-generation fence %q", op.OperationID, op.FenceOperationID, service.operationID())
 	}
 }
 

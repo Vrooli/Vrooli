@@ -39,7 +39,7 @@ func (f *fakeScenarioOps) StartDetailed(name string, opts lifecycle.StartOptions
 }
 
 func (f *fakeScenarioOps) RestartDetailed(name string, opts lifecycle.StartOptions) (orchestrator.StartResult, error) {
-	return orchestrator.StartResult{}, nil
+	return f.StartDetailed(name, opts)
 }
 func (f *fakeScenarioOps) Inventory() ([]orchestrator.Detail, error) { return nil, nil }
 func (f *fakeScenarioOps) InventoryReport() (orchestrator.InventoryReport, error) {
@@ -143,6 +143,22 @@ func TestStartUsesScenarioOperationsInterface(t *testing.T) {
 	}
 }
 
+func TestRestartPreservesLifecycleItemProjection(t *testing.T) {
+	items, err := (Service{Scenarios: &fakeScenarioOps{}, Runner: fakeRunner{}}).Restart(RestartRequest{Name: "demo"})
+	if err != nil {
+		t.Fatalf("Restart: %v", err)
+	}
+	if len(items) != 1 || items[0].Name != "demo" || items[0].Status != "restarted" {
+		t.Fatalf("items = %#v", items)
+	}
+	if len(items[0].Endpoints) != 1 || items[0].Endpoints[0].URL != "http://localhost:8080" {
+		t.Fatalf("items[0].Endpoints = %#v", items[0].Endpoints)
+	}
+	if len(items[0].FailedResources) != 1 || items[0].FailedResources[0] != "qdrant" {
+		t.Fatalf("items[0].FailedResources = %#v", items[0].FailedResources)
+	}
+}
+
 func TestStatusBuildersPreserveHealthError(t *testing.T) {
 	detail := orchestrator.Detail{
 		Scenario: scenariomodel.Scenario{Slug: "demo"},
@@ -176,6 +192,28 @@ func TestBuildStatusDetailDistinguishesFailedStartFromStopped(t *testing.T) {
 	}
 	if status.HealthError != detail.StartOperation.Error {
 		t.Fatalf("health error = %q, want %q", status.HealthError, detail.StartOperation.Error)
+	}
+}
+
+func TestBuildStatusDetailDistinguishesFailedStopFromFailedStart(t *testing.T) {
+	detail := orchestrator.Detail{
+		Scenario: scenariomodel.Scenario{Slug: "demo"},
+		Details:  scenariomodel.RuntimeDetails{Status: scenarioruntime.StatusRunning},
+		StartOperation: &lifecycle.StartOperationView{
+			Operation: "stop",
+			Status:    scenarioruntime.StartOperationStatusFailed,
+			Error:     "process termination timed out",
+		},
+	}
+	status := BuildStatusDetail(detail)
+	if status.Status != "stop-failed" {
+		t.Fatalf("status = %q, want stop-failed", status.Status)
+	}
+	if status.StartFailureReason != "" || status.StartFailedAt != nil {
+		t.Fatalf("stop failure populated start-specific fields: %+v", status)
+	}
+	if status.StartOperation == nil || status.StartOperation.Operation != "stop" || status.StartOperation.Error != "process termination timed out" {
+		t.Fatalf("stop operation evidence was lost: %+v", status.StartOperation)
 	}
 }
 

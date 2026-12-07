@@ -48,7 +48,7 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 	report.addCheck(tidinessProviderID, passed, statusSeverity, result.Status)
 	hasBlockingFinding := false
 	for _, finding := range result.Findings {
-		if strings.EqualFold(finding.Severity, "error") || strings.EqualFold(finding.Severity, "critical") || strings.EqualFold(finding.Code, "TIDINESS_BUDGET_EXCEEDED") {
+		if severityForTidinessFinding(finding) == SeverityError {
 			hasBlockingFinding = true
 			break
 		}
@@ -71,14 +71,8 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 		})
 	}
 	for _, finding := range result.Findings {
-		severity := SeverityWarning
-		if strings.EqualFold(finding.Code, "TIDINESS_BUDGET_EXCEEDED") || strings.EqualFold(finding.Severity, "error") || strings.EqualFold(finding.Severity, "critical") {
-			severity = SeverityError
-		} else if strings.EqualFold(finding.Severity, "info") {
-			severity = SeverityInfo
-		}
 		report.addFinding(Finding{
-			Severity:   severity,
+			Severity:   severityForTidinessFinding(finding),
 			Code:       finding.Code,
 			Locations:  nonEmptyLocations(finding.Location),
 			Message:    finding.Message,
@@ -87,6 +81,16 @@ func (p tidinessProvider) Run(ctx context.Context, req Request, report *Report) 
 		})
 	}
 	return nil
+}
+
+func severityForTidinessFinding(finding tidinessprovider.Finding) Severity {
+	if strings.EqualFold(finding.Code, "TIDINESS_BUDGET_EXCEEDED") || strings.EqualFold(finding.Severity, "error") || strings.EqualFold(finding.Severity, "critical") {
+		return SeverityError
+	}
+	if strings.EqualFold(finding.Severity, "info") {
+		return SeverityInfo
+	}
+	return SeverityWarning
 }
 
 func (p tidinessProvider) reportUnavailable(report *Report, required bool, reason string) {

@@ -19,8 +19,8 @@ const (
 )
 
 // Start-operation records (scenario-lifecycle-start-wait-contract plan,
-// Phase 3). A start operation is the durable, cross-process view of one
-// in-flight `vrooli scenario start|restart`: who is running it, which step it
+// Phase 3). A lifecycle operation is the durable, cross-process view of one
+// in-flight `vrooli scenario start|restart|stop`: who is running it, which step it
 // is on, and how it ended. It is DERIVED state — progress only, never
 // authority. Health and port authority stay on runtime_instances /
 // runtime_port_claims; readers treat a dead-initiator record as noise
@@ -75,7 +75,10 @@ type StartOperationStep struct {
 	Evidence  map[string]string `json:"evidence,omitempty"`
 }
 
-// StartOperation is the durable record of one start/restart invocation.
+// StartOperation is the durable record of one top-level lifecycle invocation.
+// The type and repository retain their historical Start-prefixed names for
+// persisted and API compatibility; Operation distinguishes start, restart and
+// stop without a schema change.
 type StartOperation struct {
 	OperationID string
 	// FenceOperationID links this start attempt to the provider's independent
@@ -148,7 +151,7 @@ func (o StartOperation) IsTerminal() bool {
 	return false
 }
 
-// StartOperationRepository persists start-operation records and the
+// StartOperationRepository persists lifecycle-operation records and the
 // per-phase duration history behind ETA estimates.
 type StartOperationRepository interface {
 	// BeginStartOperation inserts a new running record, marks any prior
@@ -257,7 +260,7 @@ func (s *SQLiteStore) BeginStartOperation(ctx context.Context, op StartOperation
 	}
 	op.Variant = InstanceKey{Scenario: op.Scenario, Variant: op.Variant}.Normalize().Variant
 	if op.Operation == "" {
-		op.Operation = "start"
+		op.Operation = LifecycleOperationStart
 	}
 	op.Status = StartOperationStatusRunning
 	// Bound provenance here rather than trusting callers, so the invariant

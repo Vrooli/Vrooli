@@ -42,6 +42,13 @@ class WorkflowReconcileStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper)
     WORKFLOW_RECONCILE_STATUS_SKIPPED: _ClassVar[WorkflowReconcileStatus]
     WORKFLOW_RECONCILE_STATUS_FAILED_VALIDATION: _ClassVar[WorkflowReconcileStatus]
 
+class RunTreeResolution(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RUN_TREE_RESOLUTION_UNSPECIFIED: _ClassVar[RunTreeResolution]
+    RUN_TREE_RESOLUTION_EXACT: _ClassVar[RunTreeResolution]
+    RUN_TREE_RESOLUTION_NO_MATCH: _ClassVar[RunTreeResolution]
+    RUN_TREE_RESOLUTION_AMBIGUOUS: _ClassVar[RunTreeResolution]
+
 class PurgeTarget(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     PURGE_TARGET_UNSPECIFIED: _ClassVar[PurgeTarget]
@@ -61,6 +68,10 @@ WORKFLOW_RECONCILE_STATUS_ACTIVATED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_UNCHANGED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_SKIPPED: WorkflowReconcileStatus
 WORKFLOW_RECONCILE_STATUS_FAILED_VALIDATION: WorkflowReconcileStatus
+RUN_TREE_RESOLUTION_UNSPECIFIED: RunTreeResolution
+RUN_TREE_RESOLUTION_EXACT: RunTreeResolution
+RUN_TREE_RESOLUTION_NO_MATCH: RunTreeResolution
+RUN_TREE_RESOLUTION_AMBIGUOUS: RunTreeResolution
 PURGE_TARGET_UNSPECIFIED: PurgeTarget
 PURGE_TARGET_PROFILES: PurgeTarget
 PURGE_TARGET_TASKS: PurgeTarget
@@ -1146,8 +1157,28 @@ class GetRunTreeRequest(_message.Message):
     run_id: str
     def __init__(self, run_id: _Optional[str] = ...) -> None: ...
 
+class GetRunTreeByWebConsoleThreadRequest(_message.Message):
+    __slots__ = ("web_console_session_id", "thread_id")
+    WEB_CONSOLE_SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    THREAD_ID_FIELD_NUMBER: _ClassVar[int]
+    web_console_session_id: str
+    thread_id: str
+    def __init__(self, web_console_session_id: _Optional[str] = ..., thread_id: _Optional[str] = ...) -> None: ...
+
+class GetRunTreeByWebConsoleThreadResponse(_message.Message):
+    __slots__ = ("resolution", "candidate_count", "root_run_id", "tree")
+    RESOLUTION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ROOT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    TREE_FIELD_NUMBER: _ClassVar[int]
+    resolution: RunTreeResolution
+    candidate_count: int
+    root_run_id: str
+    tree: RunTree
+    def __init__(self, resolution: _Optional[_Union[RunTreeResolution, str]] = ..., candidate_count: _Optional[int] = ..., root_run_id: _Optional[str] = ..., tree: _Optional[_Union[RunTree, _Mapping]] = ...) -> None: ...
+
 class RunTreeNode(_message.Message):
-    __slots__ = ("run_id", "parent_run_id", "depth", "status", "label", "runner", "model", "goal_delivery", "started_at", "ended_at", "elapsed_seconds", "weighted_tokens", "weighted_tokens_known", "orphaned", "charter_path", "children", "owner_expires_at", "step_back")
+    __slots__ = ("run_id", "parent_run_id", "depth", "status", "label", "runner", "model", "goal_delivery", "started_at", "ended_at", "elapsed_seconds", "weighted_tokens", "weighted_tokens_known", "orphaned", "charter_path", "children", "owner_expires_at", "step_back", "goal_id", "goal_identity_known", "usage_mode_id", "usage_mode_relation", "usage_mode_source", "usage_mode_basis", "active_ms", "wall_ms", "ledger_freshness", "measurement_coverage", "measurement_reason")
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     PARENT_RUN_ID_FIELD_NUMBER: _ClassVar[int]
     DEPTH_FIELD_NUMBER: _ClassVar[int]
@@ -1166,6 +1197,17 @@ class RunTreeNode(_message.Message):
     CHILDREN_FIELD_NUMBER: _ClassVar[int]
     OWNER_EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     STEP_BACK_FIELD_NUMBER: _ClassVar[int]
+    GOAL_ID_FIELD_NUMBER: _ClassVar[int]
+    GOAL_IDENTITY_KNOWN_FIELD_NUMBER: _ClassVar[int]
+    USAGE_MODE_ID_FIELD_NUMBER: _ClassVar[int]
+    USAGE_MODE_RELATION_FIELD_NUMBER: _ClassVar[int]
+    USAGE_MODE_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    USAGE_MODE_BASIS_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_MS_FIELD_NUMBER: _ClassVar[int]
+    WALL_MS_FIELD_NUMBER: _ClassVar[int]
+    LEDGER_FRESHNESS_FIELD_NUMBER: _ClassVar[int]
+    MEASUREMENT_COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    MEASUREMENT_REASON_FIELD_NUMBER: _ClassVar[int]
     run_id: str
     parent_run_id: str
     depth: int
@@ -1184,7 +1226,18 @@ class RunTreeNode(_message.Message):
     children: _containers.RepeatedCompositeFieldContainer[RunTreeNode]
     owner_expires_at: _timestamp_pb2.Timestamp
     step_back: _containers.RepeatedCompositeFieldContainer[_effort_pb2.StepBackTrigger]
-    def __init__(self, run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., depth: _Optional[int] = ..., status: _Optional[_Union[_types_pb2.RunStatus, str]] = ..., label: _Optional[str] = ..., runner: _Optional[str] = ..., model: _Optional[str] = ..., goal_delivery: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., ended_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., elapsed_seconds: _Optional[int] = ..., weighted_tokens: _Optional[float] = ..., weighted_tokens_known: _Optional[bool] = ..., orphaned: _Optional[bool] = ..., charter_path: _Optional[str] = ..., children: _Optional[_Iterable[_Union[RunTreeNode, _Mapping]]] = ..., owner_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., step_back: _Optional[_Iterable[_Union[_effort_pb2.StepBackTrigger, _Mapping]]] = ...) -> None: ...
+    goal_id: str
+    goal_identity_known: bool
+    usage_mode_id: str
+    usage_mode_relation: str
+    usage_mode_source: str
+    usage_mode_basis: str
+    active_ms: int
+    wall_ms: int
+    ledger_freshness: str
+    measurement_coverage: str
+    measurement_reason: str
+    def __init__(self, run_id: _Optional[str] = ..., parent_run_id: _Optional[str] = ..., depth: _Optional[int] = ..., status: _Optional[_Union[_types_pb2.RunStatus, str]] = ..., label: _Optional[str] = ..., runner: _Optional[str] = ..., model: _Optional[str] = ..., goal_delivery: _Optional[str] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., ended_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., elapsed_seconds: _Optional[int] = ..., weighted_tokens: _Optional[float] = ..., weighted_tokens_known: _Optional[bool] = ..., orphaned: _Optional[bool] = ..., charter_path: _Optional[str] = ..., children: _Optional[_Iterable[_Union[RunTreeNode, _Mapping]]] = ..., owner_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., step_back: _Optional[_Iterable[_Union[_effort_pb2.StepBackTrigger, _Mapping]]] = ..., goal_id: _Optional[str] = ..., goal_identity_known: _Optional[bool] = ..., usage_mode_id: _Optional[str] = ..., usage_mode_relation: _Optional[str] = ..., usage_mode_source: _Optional[str] = ..., usage_mode_basis: _Optional[str] = ..., active_ms: _Optional[int] = ..., wall_ms: _Optional[int] = ..., ledger_freshness: _Optional[str] = ..., measurement_coverage: _Optional[str] = ..., measurement_reason: _Optional[str] = ...) -> None: ...
 
 class RunTree(_message.Message):
     __slots__ = ("root", "node_count", "truncated", "max_child_depth")

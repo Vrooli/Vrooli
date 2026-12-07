@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +105,10 @@ func TestValidateRejectsInvalidDriver(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "driver") {
 		t.Fatalf("Validate() error = %v", err)
+	}
+	var invalidDriver InvalidDriverError
+	if !errors.As(err, &invalidDriver) || invalidDriver.Driver != "legacy-adapter" {
+		t.Fatalf("Validate() error = %#v, want InvalidDriverError for legacy-adapter", err)
 	}
 }
 

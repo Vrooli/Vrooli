@@ -152,26 +152,22 @@ func RunCheck(ctx context.Context, check manifestpkg.ResourceHealthCheck, cfg Co
 		if client == nil {
 			client = http.DefaultClient
 		}
-		req, err := http.NewRequestWithContext(checkCtx, http.MethodGet, target, nil)
-		if err != nil {
-			return Result{}, err
-		}
+		headers := make(map[string]string, len(check.Headers))
 		for name, value := range check.Headers {
-			req.Header.Set(name, renderTarget(value, cfg.Env))
+			headers[name] = renderTarget(value, cfg.Env)
 		}
-		resp, err := client.Do(req)
+		status, err := DoHTTPProbe(checkCtx, client, target, headers)
 		if err != nil {
 			return Result{Message: fmt.Sprintf("http check failed for %s", target)}, nil
 		}
-		defer resp.Body.Close()
 		if len(check.ExpectedStatus) == 0 {
-			if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+			if status >= 200 && status < 400 {
 				return Result{Healthy: true, Message: "healthy"}, nil
 			}
-		} else if slices.Contains(check.ExpectedStatus, resp.StatusCode) {
+		} else if slices.Contains(check.ExpectedStatus, status) {
 			return Result{Healthy: true, Message: "healthy"}, nil
 		}
-		return Result{Message: fmt.Sprintf("http check returned %d", resp.StatusCode)}, nil
+		return Result{Message: fmt.Sprintf("http check returned %d", status)}, nil
 	case manifestpkg.HealthCheckCommand:
 		if len(check.Command) == 0 {
 			return Result{}, fmt.Errorf("command health check requires a command")
@@ -197,6 +193,25 @@ func RunCheck(ctx context.Context, check manifestpkg.ResourceHealthCheck, cfg Co
 	default:
 		return Result{}, fmt.Errorf("unsupported health check type %q", check.Type)
 	}
+}
+
+// DoHTTPProbe owns the common HTTP request lifecycle for health probes. Callers
+// provide their client and retain policy for status interpretation and client
+// transport behavior.
+func DoHTTPProbe(ctx context.Context, client *http.Client, target string, headers map[string]string) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return 0, err
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	_ = response.Body.Close()
+	return response.StatusCode, nil
 }
 
 func runOpenRGBSDKV6Readiness(ctx context.Context, target string) (Result, error) {

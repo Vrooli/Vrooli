@@ -64,9 +64,14 @@ func (app *Service) Conformance(ctx context.Context, root string, out io.Writer,
 	var report deployability.ConformanceReport
 	var err error
 	if opts.DeclarationsOnly {
+		if opts.Module != "" {
+			return fmt.Errorf("--module cannot be combined with --declarations-only")
+		}
 		findings, checkErr := deployability.CheckResourceDeclarations(root)
 		report = deployability.ConformanceReport{Findings: findings}
 		err = checkErr
+	} else if opts.Module != "" {
+		report, err = deployability.CheckRepositoryModule(ctx, root, opts.Module, opts.Progress)
 	} else {
 		report, err = deployability.CheckRepository(ctx, root, opts.Progress)
 	}

@@ -128,6 +128,13 @@ func (a *Authority) Resolve(identity Identity, field string) (string, error) {
 	return a.inner.Resolve(identity, field)
 }
 
+// ReadActiveExpected resolves a credential only when its active version still
+// matches the version previously observed by the caller. Keep the value in
+// process memory and do not include it in diagnostics or responses.
+func (a *Authority) ReadActiveExpected(identity Identity, field, expectedVersion string) (string, string, error) {
+	return a.inner.ReadActiveExpected(identity, field, expectedVersion)
+}
+
 func (a *Authority) Put(identity Identity, field, value string) error {
 	return a.inner.Put(identity, field, value)
 }

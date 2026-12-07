@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/process"
 )
 
 // O18: a lifecycle run's log survives the loss of the logs root (disk
@@ -28,7 +30,7 @@ func TestLifecycleRunLogsAreRetainedOutsideTheLogsRoot(t *testing.T) {
 		t.Fatalf("simulate pressure reclaim: %v", err)
 	}
 
-	dir, err := LifecycleRunLogsDir(home, "demo")
+	dir, err := process.LifecycleRunLogsDir(home, "demo")
 	if err != nil {
 		t.Fatal(err)
 	}

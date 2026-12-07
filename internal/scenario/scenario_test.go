@@ -837,7 +837,7 @@ func TestReadServiceLoadsCanonicalDependencyMaps(t *testing.T) {
 					Enabled:  true,
 					Required: true,
 					Purpose:  "Store application data",
-					Database: "alpha_db",
+					Config:   json.RawMessage(`{"database":"alpha_db"}`),
 				},
 				"redis": {
 					Enabled:     true,
@@ -868,8 +868,12 @@ func TestReadServiceLoadsCanonicalDependencyMaps(t *testing.T) {
 	if postgres.Type != "resource" {
 		t.Fatalf("postgres type = %q", postgres.Type)
 	}
-	if postgres.Database != "alpha_db" {
-		t.Fatalf("postgres database = %q", postgres.Database)
+	var postgresConfig map[string]any
+	if err := json.Unmarshal(postgres.Config, &postgresConfig); err != nil {
+		t.Fatalf("decode postgres config: %v", err)
+	}
+	if postgresConfig["database"] != "alpha_db" {
+		t.Fatalf("postgres config database = %#v", postgresConfig["database"])
 	}
 
 	redis, ok := manifest.Dependencies.Resources["redis"]
@@ -986,17 +990,47 @@ func TestDependencyCapturesLegacyTopLevelConfigKeys(t *testing.T) {
 	}
 }
 
-func TestDependencyUnmarshalNoExtraKeysLeavesConfigEmpty(t *testing.T) {
+func TestDependencyUnmarshalMigratesLegacyDatabaseIntoConfig(t *testing.T) {
 	input := []byte(`{"type":"postgres","enabled":true,"required":true,"database":"alpha_db"}`)
 	var got Dependency
 	if err := json.Unmarshal(input, &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if len(got.Config) != 0 {
-		t.Fatalf("Config should be empty when only typed keys are present, got %s", got.Config)
+	var cfg map[string]string
+	if err := json.Unmarshal(got.Config, &cfg); err != nil {
+		t.Fatalf("decode config: %v", err)
 	}
-	if got.Database != "alpha_db" {
-		t.Fatalf("database: %q", got.Database)
+	if cfg["database"] != "alpha_db" {
+		t.Fatalf("config database = %q, want alpha_db", cfg["database"])
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal normalized dependency: %v", err)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &keys); err != nil {
+		t.Fatalf("decode normalized dependency: %v", err)
+	}
+	if _, legacy := keys["database"]; legacy {
+		t.Fatalf("normalized dependency retains legacy top-level database: %s", encoded)
+	}
+	if _, canonical := keys["config"]; !canonical {
+		t.Fatalf("normalized dependency has no config: %s", encoded)
+	}
+}
+
+func TestDependencyLegacyDatabaseOverridesConfigDuringMigration(t *testing.T) {
+	input := []byte(`{"database":"legacy_db","config":{"database":"config_db","sslmode":"require"}}`)
+	var got Dependency
+	if err := json.Unmarshal(input, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	var cfg map[string]string
+	if err := json.Unmarshal(got.Config, &cfg); err != nil {
+		t.Fatalf("decode config: %v", err)
+	}
+	if cfg["database"] != "legacy_db" || cfg["sslmode"] != "require" {
+		t.Fatalf("migrated config = %#v, want legacy database override and preserved sslmode", cfg)
 	}
 }
 
@@ -1589,6 +1623,43 @@ func TestDiscoverReportContinuesAfterInvalidScenario(t *testing.T) {
 	}
 	if report.Failures[0].Name != "broken" || report.Failures[0].Kind != "scenario" {
 		t.Fatalf("failure = %#v", report.Failures[0])
+	}
+}
+
+func TestDiscoverIgnoresDirectoriesOutsideScenarioSlugContract(t *testing.T) {
+	root := newScenarioRepoFixture(t)
+	writeScenarioService(t, root, "alpha", "Valid alpha")
+	writeScenarioServiceAtPath(t, filepath.Join(root, "scenarios", ".alpha-book-facts.abc123"), "Scratch worktree")
+
+	items, err := Discover(root, SandboxEnv{})
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(items) != 1 || items[0].Slug != "alpha" {
+		t.Fatalf("discovered scenarios = %#v, want only alpha", items)
+	}
+}
+
+func TestDiscoverIgnoresInvalidScenarioInSandboxScope(t *testing.T) {
+	root := t.TempDir()
+	writeScenarioService(t, root, "alpha", "Canonical alpha")
+
+	merged := t.TempDir()
+	writeScenarioServiceAtPath(t, filepath.Join(merged, ".alpha-book-facts.abc123"), "Scratch worktree")
+	items, err := Discover(root, SandboxEnv{Merged: merged, Scope: "scenarios/.alpha-book-facts.abc123"})
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if len(items) != 1 || items[0].Slug != "alpha" {
+		t.Fatalf("discovered scenarios = %#v, want only canonical alpha", items)
+	}
+}
+
+func TestLoadRejectsNamesOutsideScenarioSlugContract(t *testing.T) {
+	root := t.TempDir()
+	writeScenarioServiceAtPath(t, filepath.Join(root, "scenarios", ".alpha-book-facts.abc123"), "Scratch worktree")
+	if _, err := Load(root, ".alpha-book-facts.abc123", SandboxEnv{}); err != ErrNotFound {
+		t.Fatalf("Load hidden scratch scenario error = %v, want %v", err, ErrNotFound)
 	}
 }
 

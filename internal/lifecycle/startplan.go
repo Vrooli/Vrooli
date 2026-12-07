@@ -1,8 +1,10 @@
 package lifecycle
 
-import "github.com/vrooli/vrooli/internal/scenario"
+import (
+	"strings"
 
-const lifecycleHealthUnhealthy = "unhealthy"
+	"github.com/vrooli/vrooli/internal/scenario"
+)
 
 // Plan → execute decomposition of startScenario (plan Phase 2). The runtime
 // state is OBSERVED once (observeRuntime, all the IO), the start decision is
@@ -65,28 +67,52 @@ type startPlanInput struct {
 	FreshnessStale bool
 }
 
-// startDecision is the reuse-vs-restart arbitration for one instance.
-type startDecision int
+// startAction is the action the executor must take for one observed instance.
+// Keeping the action separate from its causes prevents restart policy from
+// being encoded as presentation text.
+type startAction uint8
 
 const (
-	// decisionFreshStart brings the instance up with no prior teardown.
-	decisionFreshStart startDecision = iota
-	// decisionReuseRunning keeps the live instance and returns AlreadyRunning.
-	decisionReuseRunning
-	// decisionStopThenStart tears the existing instance down (plus settle
-	// delay) before starting: it is running-but-unfit or a stale registry
-	// row whose claims would collide.
-	decisionStopThenStart
+	// actionStartFresh launches without stopping a prior runtime.
+	actionStartFresh startAction = iota
+	// actionReuse keeps the healthy, current runtime and returns AlreadyRunning.
+	actionReuse
+	// actionReplace retires the observed runtime before starting its replacement.
+	actionReplace
 )
 
-// startPlan is planStart's output: the decision plus the reason a running
-// instance was not reused (empty for reuse/fresh).
+// restartCauses captures policy facts that made replacement necessary. Causes
+// stay typed through planning and become display text only at the logging
+// boundary.
+type restartCauses struct {
+	unhealthy       bool
+	stale           bool
+	staleRegistry   bool
+	explicitRestart bool
+}
+
+func (c restartCauses) String() string {
+	reasons := make([]string, 0, 2)
+	if c.unhealthy {
+		reasons = append(reasons, "unhealthy")
+	}
+	if c.stale {
+		reasons = append(reasons, "stale")
+	}
+	if c.staleRegistry {
+		reasons = append(reasons, "stale registry instance")
+	}
+	if c.explicitRestart {
+		reasons = append(reasons, "restart requested")
+	}
+	return strings.Join(reasons, "; ")
+}
+
+// startPlan is planStart's pure output: one action plus the facts that justify
+// replacing an existing runtime. Fresh start and reuse have no restart causes.
 type startPlan struct {
-	Decision startDecision
-	// RestartReason explains a decisionStopThenStart on an authoritative
-	// instance ("unhealthy", "stale", "unhealthy; stale") or names the
-	// non-authoritative cleanup ("stale registry instance").
-	RestartReason string
+	Action startAction
+	Causes restartCauses
 }
 
 // planStart is the pure reuse-vs-restart-vs-fresh decision, table-tested
@@ -98,22 +124,15 @@ type startPlan struct {
 func planStart(in startPlanInput) startPlan {
 	if in.RegistryAuthoritative {
 		if in.Healthy && !in.FreshnessStale {
-			return startPlan{Decision: decisionReuseRunning}
+			return startPlan{Action: actionReuse}
 		}
-		reason := ""
-		if !in.Healthy {
-			reason = lifecycleHealthUnhealthy
+		return startPlan{
+			Action: actionReplace,
+			Causes: restartCauses{unhealthy: !in.Healthy, stale: in.FreshnessStale},
 		}
-		if in.FreshnessStale {
-			if reason != "" {
-				reason += "; "
-			}
-			reason += "stale"
-		}
-		return startPlan{Decision: decisionStopThenStart, RestartReason: reason}
 	}
 	if in.RegistryPresent {
-		return startPlan{Decision: decisionStopThenStart, RestartReason: "stale registry instance"}
+		return startPlan{Action: actionReplace, Causes: restartCauses{staleRegistry: true}}
 	}
-	return startPlan{Decision: decisionFreshStart}
+	return startPlan{Action: actionStartFresh}
 }

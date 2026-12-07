@@ -53,11 +53,28 @@ type DiscoverOptions struct {
 }
 
 type Service struct {
-	Root string
+	Root  string
+	state *operatorstate.Document
 }
 
 func New(root string) *Service {
 	return &Service{Root: filepath.Clean(root)}
+}
+
+// NewWithState resolves resource defaults and consumers against the caller's
+// already-loaded operator snapshot.
+func NewWithState(root string, state operatorstate.Document) *Service {
+	return &Service{Root: filepath.Clean(root), state: &state}
+}
+
+type scenarioResourceDeclaration struct {
+	name       string
+	dependency scenario.Dependency
+}
+
+type scenarioResourceInventory struct {
+	byResource map[string][]scenarioResourceDeclaration
+	failures   []scenario.Failure
 }
 
 func (s *Service) Discover(opts DiscoverOptions) ([]Resource, error) {
@@ -73,7 +90,8 @@ func (s *Service) Discover(opts DiscoverOptions) ([]Resource, error) {
 }
 
 func (s *Service) DiscoverReport(opts DiscoverOptions) (scenario.Report[Resource], error) {
-	configEntries, err := s.ReadConfigEntries()
+	declarations := s.scenarioResourceInventory()
+	configEntries, err := s.readConfigEntries(nil, declarations)
 	if err != nil {
 		return scenario.Report[Resource]{}, err
 	}
@@ -99,7 +117,7 @@ func (s *Service) DiscoverReport(opts DiscoverOptions) (scenario.Report[Resource
 
 	report := scenario.Report[Resource]{
 		Items:    make([]Resource, 0, len(names)),
-		Failures: make([]scenario.Failure, 0),
+		Failures: append([]scenario.Failure(nil), declarations.failures...),
 	}
 	for _, name := range names {
 		configEntry, registered := configEntries[name]
@@ -147,7 +165,7 @@ func (s *Service) DiscoverReport(opts DiscoverOptions) (scenario.Report[Resource
 			item.ManifestPath = manifestPath
 			item.ControlMode = "manifest-native"
 		}
-		item.DisabledDependencyConsumers = s.disabledDependencyConsumers(name)
+		item.DisabledDependencyConsumers = declarations.disabledConsumers(name, configEntries)
 		report.Items = append(report.Items, item)
 	}
 
@@ -155,7 +173,8 @@ func (s *Service) DiscoverReport(opts DiscoverOptions) (scenario.Report[Resource
 }
 
 func (s *Service) DiscoverOne(name string, opts DiscoverOptions) (*Resource, error) {
-	configEntries, err := s.ReadConfigEntries()
+	declarations := s.scenarioResourceInventory()
+	configEntries, err := s.readConfigEntries(nil, declarations)
 	if err != nil {
 		return nil, err
 	}
@@ -198,68 +217,21 @@ func (s *Service) DiscoverOne(name string, opts DiscoverOptions) (*Resource, err
 		item.ManifestPath = manifestPath
 		item.ControlMode = "manifest-native"
 	}
-	item.DisabledDependencyConsumers = s.disabledDependencyConsumers(name)
+	item.DisabledDependencyConsumers = declarations.disabledConsumers(name, configEntries)
 	return item, nil
 }
 
-func (s *Service) disabledDependencyConsumers(resourceName string) []DependencyConsumer {
-	disabled := false
-	rootManifest, err := scenario.LoadServiceManifest(filepath.Join(s.Root, filepath.FromSlash(ResourceConfigPath)))
-	if err == nil {
-		if dependency, ok := rootManifest.Dependencies.Resources[resourceName]; ok && !dependency.Enabled {
-			disabled = true
-		}
-	}
-	state, err := operatorstate.New(operatorstate.Config{RepoRoot: s.Root}).Effective(context.Background())
-	if err == nil {
-		if choice, ok := state.Resources[resourceName]; ok && choice.Enabled != nil && !*choice.Enabled {
-			disabled = true
-		}
-	}
-	if !disabled {
-		return nil
-	}
-
-	consumers := make([]DependencyConsumer, 0)
-	for _, base := range []string{"scenarios", "apps"} {
-		entries, readErr := os.ReadDir(filepath.Join(s.Root, base))
-		if readErr != nil {
-			continue
-		}
-		for _, entry := range entries {
-			if !entry.IsDir() {
-				continue
-			}
-			manifest, loadErr := scenario.LoadServiceManifest(filepath.Join(s.Root, base, entry.Name(), ".vrooli", "service.json"))
-			if loadErr != nil {
-				continue
-			}
-			dependency, ok := manifest.Dependencies.Resources[resourceName]
-			if ok && dependency.NormalizedStartupPolicy() != scenario.DependencyStartupPolicyIgnore {
-				consumers = append(consumers, DependencyConsumer{Scenario: entry.Name(), StartupPolicy: dependency.NormalizedStartupPolicy()})
-			}
-		}
-	}
-	slices.SortFunc(consumers, func(a, b DependencyConsumer) int {
-		if a.Scenario != b.Scenario {
-			return strings.Compare(a.Scenario, b.Scenario)
-		}
-		return strings.Compare(a.StartupPolicy, b.StartupPolicy)
-	})
-	return consumers
-}
-
 func (s *Service) ReadConfigEntries() (map[string]ConfigEntry, error) {
-	return s.readConfigEntries(nil)
+	return s.readConfigEntries(nil, s.scenarioResourceInventory())
 }
 
 // ReadConfigEntriesWithState uses the caller's already-loaded operator state
 // while resolving project and scenario resource defaults.
 func (s *Service) ReadConfigEntriesWithState(state operatorstate.Document) (map[string]ConfigEntry, error) {
-	return s.readConfigEntries(&state)
+	return s.readConfigEntries(&state, s.scenarioResourceInventory())
 }
 
-func (s *Service) readConfigEntries(state *operatorstate.Document) (map[string]ConfigEntry, error) {
+func (s *Service) readConfigEntries(state *operatorstate.Document, declarations scenarioResourceInventory) (map[string]ConfigEntry, error) {
 	configPath := filepath.Join(s.Root, filepath.FromSlash(ResourceConfigPath))
 	manifest, err := scenario.LoadServiceManifest(configPath)
 	if err != nil && !os.IsNotExist(err) {
@@ -277,22 +249,32 @@ func (s *Service) readConfigEntries(state *operatorstate.Document) (map[string]C
 	// A scenario declaration supplies the default enablement when the project
 	// has no entry for that resource. An explicit project entry remains the
 	// authority, including enabled=false.
-	for name, dependency := range s.scenarioResourceDependencies() {
-		if _, declaredByProject := entries[name]; declaredByProject || !dependencyActiveAtStartup(dependency) {
+	for name, dependencies := range declarations.byResource {
+		if _, declaredByProject := entries[name]; declaredByProject {
 			continue
 		}
-		entries[name] = ConfigEntry{Enabled: true, Required: dependency.Required, Description: dependency.Description}
+		for _, declaration := range dependencies {
+			dependency := declaration.dependency
+			if !dependency.Enabled {
+				continue
+			}
+			entries[name] = ConfigEntry{Enabled: true, Required: dependency.Required, Description: dependency.Description}
+		}
 	}
 
 	// The project manifest supplies defaults. Per-install operator choices are
 	// authoritative once present, so resource enable/disable changes are
 	// visible to every catalog consumer, including `vrooli resource status`.
 	if state == nil {
-		loaded, err := operatorstate.New(operatorstate.Config{RepoRoot: s.Root}).Effective(context.Background())
-		if err != nil {
-			return nil, fmt.Errorf("read operator state: %w", err)
+		if s.state != nil {
+			state = s.state
+		} else {
+			loaded, err := operatorstate.New(operatorstate.Config{RepoRoot: s.Root}).Effective(context.Background())
+			if err != nil {
+				return nil, fmt.Errorf("read operator state: %w", err)
+			}
+			state = &loaded
 		}
-		state = &loaded
 	}
 	for name, choice := range state.Resources {
 		if choice.Enabled == nil {
@@ -305,33 +287,71 @@ func (s *Service) readConfigEntries(state *operatorstate.Document) (map[string]C
 	return entries, nil
 }
 
-func dependencyActiveAtStartup(dependency scenario.Dependency) bool {
-	return dependency.Enabled || (dependency.StartupPolicy != "" && dependency.NormalizedStartupPolicy() != scenario.DependencyStartupPolicyIgnore)
-}
-
-func (s *Service) scenarioResourceDependencies() map[string]scenario.Dependency {
-	dependencies := make(map[string]scenario.Dependency)
+func (s *Service) scenarioResourceInventory() scenarioResourceInventory {
+	inventory := scenarioResourceInventory{byResource: make(map[string][]scenarioResourceDeclaration)}
 	for _, base := range []string{"scenarios", "apps"} {
-		entries, err := os.ReadDir(filepath.Join(s.Root, base))
+		basePath := filepath.Join(s.Root, base)
+		entries, err := os.ReadDir(basePath)
 		if err != nil {
+			if !os.IsNotExist(err) {
+				inventory.failures = append(inventory.failures, scenario.Failure{
+					Kind: "scenario", Name: base, Path: basePath,
+					Stage: "discover_resource_dependencies", Error: err.Error(),
+				})
+			}
 			continue
 		}
 		for _, entry := range entries {
 			if !entry.IsDir() {
 				continue
 			}
-			manifest, err := scenario.LoadServiceManifest(filepath.Join(s.Root, base, entry.Name(), ".vrooli", "service.json"))
+			manifestPath := filepath.Join(basePath, entry.Name(), ".vrooli", "service.json")
+			if _, err := os.Stat(manifestPath); os.IsNotExist(err) {
+				continue
+			} else if err != nil {
+				inventory.failures = append(inventory.failures, scenario.Failure{
+					Kind: "scenario", Name: entry.Name(), Path: manifestPath,
+					Stage: "stat_resource_dependencies", Error: err.Error(),
+				})
+				continue
+			}
+			manifest, err := scenario.LoadServiceManifest(manifestPath)
 			if err != nil {
+				inventory.failures = append(inventory.failures, scenario.Failure{
+					Kind: "scenario", Name: entry.Name(), Path: manifestPath,
+					Stage: "load_resource_dependencies", Error: err.Error(),
+				})
 				continue
 			}
 			for name, dependency := range manifest.Dependencies.Resources {
-				if dependencyActiveAtStartup(dependency) {
-					dependencies[name] = dependency
-				}
+				inventory.byResource[name] = append(inventory.byResource[name], scenarioResourceDeclaration{
+					name: entry.Name(), dependency: dependency,
+				})
 			}
 		}
 	}
-	return dependencies
+	return inventory
+}
+
+func (inventory scenarioResourceInventory) disabledConsumers(resourceName string, entries map[string]ConfigEntry) []DependencyConsumer {
+	config, exists := entries[resourceName]
+	if !exists || config.Enabled {
+		return nil
+	}
+	consumers := make([]DependencyConsumer, 0)
+	for _, declaration := range inventory.byResource[resourceName] {
+		policy := declaration.dependency.NormalizedStartupPolicy()
+		if policy != scenario.DependencyStartupPolicyIgnore {
+			consumers = append(consumers, DependencyConsumer{Scenario: declaration.name, StartupPolicy: policy})
+		}
+	}
+	slices.SortFunc(consumers, func(a, b DependencyConsumer) int {
+		if a.Scenario != b.Scenario {
+			return strings.Compare(a.Scenario, b.Scenario)
+		}
+		return strings.Compare(a.StartupPolicy, b.StartupPolicy)
+	})
+	return consumers
 }
 
 func (s *Service) FilesystemNames() ([]string, error) {

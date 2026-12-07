@@ -32,9 +32,17 @@ const (
 type dependencyDecision struct {
 	policy            string
 	freshnessPolicy   string
-	skip              bool
 	continueOnFailure bool
 }
+
+type resourceDependencyAction string
+
+const (
+	resourceDependencyFail    resourceDependencyAction = "fail"
+	resourceDependencyDegrade resourceDependencyAction = "degrade"
+	resourceDependencyReuse   resourceDependencyAction = "reuse"
+	resourceDependencyStart   resourceDependencyAction = "start"
+)
 
 // Timeout/interval values for the dependency waits live in the lifecycle
 // policy table (await.go: resourceReadyPolicy, dependencyLockPolicy).
@@ -157,7 +165,7 @@ func (r *Runner) ensureDependency(ctx context.Context, item scenario.Scenario, o
 		ctx, cancelDependency = context.WithTimeout(ctx, tuning.DependencyBestEffortStartTimeout())
 		defer cancelDependency()
 	}
-	if decision.skip {
+	if decision.policy == scenario.DependencyStartupPolicyIgnore {
 		r.logDebug("Skipping ignored dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, dependencyName)
 		return "", nil
 	}
@@ -488,7 +496,7 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 		detach = r.attachSink(recorder)
 		defer func() {
 			if returnErr != nil && !recorder.op.IsTerminal() {
-				r.publish(ProgressEvent{Kind: EventOperationFailed, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, "start"), Err: returnErr})
+				r.publish(ProgressEvent{Kind: EventOperationFailed, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Err: returnErr})
 			}
 			recorder.close()
 			if detach != nil {
@@ -496,7 +504,7 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 			}
 		}()
 	}
-	r.publish(ProgressEvent{Kind: EventOperationStarted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, "start")})
+	r.publish(ProgressEvent{Kind: EventOperationStarted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart)})
 	result, returnErr = r.startScenario(item, opts, session)
 	if returnErr != nil {
 		return Result{}, returnErr
@@ -514,7 +522,7 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 		return result, nil
 	}
 	r.publish(ProgressEvent{
-		Kind: EventOperationCompleted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, "start"), Verdict: result.Health,
+		Kind: EventOperationCompleted, Scenario: item.Slug, Operation: defaultIfEmpty(opts.Operation, lifecycleOperationStart), Verdict: result.Health,
 		RuntimeInstanceID: result.RuntimeInstanceID, RuntimeReleaseID: result.RuntimeReleaseID, RuntimeReleaseOperationID: result.RuntimeReleaseOperationID,
 		RuntimeBuildIdentity: result.RuntimeBuildIdentity, HealthBuildIdentity: result.HealthBuildIdentity, HealthRuntimeReleaseID: result.HealthRuntimeReleaseID,
 		HealthRuntimeReleaseOperationID: result.HealthRuntimeReleaseOperationID, HealthStartOperationID: result.HealthStartOperationID,
@@ -525,6 +533,7 @@ func (r *Runner) startDependencyScenario(item scenario.Scenario, opts StartOptio
 func clearDependencyOperationOwnership(opts StartOptions) StartOptions {
 	opts.InstanceStorageRoot = ""
 	opts.startRecorder = nil
+	opts.lifecycleLogRunID = ""
 	opts.lifecycleOperationID = ""
 	opts.providerFenceOperationID = ""
 	opts.providerFence = nil
@@ -798,9 +807,28 @@ func resolveDependencyDecision(dependency scenario.Dependency, bestEffort bool) 
 	return dependencyDecision{
 		policy:            policy,
 		freshnessPolicy:   dependency.NormalizedFreshnessPolicy(),
-		skip:              policy == scenario.DependencyStartupPolicyIgnore,
 		continueOnFailure: bestEffort || policy == scenario.DependencyStartupPolicyTryStart,
 	}
+}
+
+// decideResourceDependencyAction is the resource dependency state transition
+// after policy filtering. Required disabled resources fail; optional disabled
+// resources and optional resources deferred during restart preparation degrade;
+// a serving resource is reused; everything else must be started.
+func decideResourceDependencyAction(decision dependencyDecision, status resourcecontrol.Status, optionalStartDeferred bool) resourceDependencyAction {
+	if status.Resource.Exists && !status.Resource.Enabled {
+		if decision.continueOnFailure {
+			return resourceDependencyDegrade
+		}
+		return resourceDependencyFail
+	}
+	if resourceDependencyReady(status) {
+		return resourceDependencyReuse
+	}
+	if optionalStartDeferred && decision.continueOnFailure {
+		return resourceDependencyDegrade
+	}
+	return resourceDependencyStart
 }
 
 func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOptions) ([]string, error) {
@@ -816,66 +844,61 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 	}
 	slices.Sort(names)
 
-	for _, resourceName := range names {
+	for index, resourceName := range names {
 		dependency := item.Manifest.Dependencies.Resources[resourceName]
 		decision := resolveDependencyDecision(dependency, opts.BestEffort)
-		if decision.skip {
+		if decision.policy == scenario.DependencyStartupPolicyIgnore {
 			r.logDebug("Skipping ignored resource dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
 			continue
 		}
 
 		status, err := deps.resourceStatus(resourceName, false)
 		if err != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Resource dependency status failed; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, resourceName,
-					logx.AttrOperation, "status_resource_dependency",
-				)
-				failed = append(failed, resourceName)
-				continue
-			}
-			return nil, fmt.Errorf("status resource dependency %s: %w", resourceName, err)
-		}
-		// The effective catalog state includes operator-state overrides. An
-		// explicitly disabled resource must never be resurrected by a scenario
-		// dependency declaration. Treat try_start as an intentional degraded
-		// path, while required dependencies fail with actionable context.
-		if !status.Resource.Enabled && status.Resource.Exists {
-			reason := fmt.Sprintf("resource %s is disabled by operator state (scenario=%s startup_policy=%s)", resourceName, item.Slug, decision.policy)
-			if decision.continueOnFailure {
-				r.logWarn("Skipping disabled resource dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName, "reason", reason)
-				failed = append(failed, resourceName)
-				continue
-			}
-			return nil, errors.New(reason)
-		}
-		if resourceDependencyReady(status) {
-			r.publish(ProgressEvent{Kind: EventResourceReused, Scenario: item.Slug, Dependency: resourceName})
-			r.logDebug("Resource dependency already running and healthy", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
-			if opts.restartAfterStop {
-				continue
-			}
-			if err := r.ensureResourceConfig(item.Slug, resourceName, dependency, decision); err != nil {
-				if decision.continueOnFailure {
-					failed = append(failed, resourceName)
-					continue
-				}
+			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+				"Resource dependency status failed; continuing in best-effort mode", "status_resource_dependency",
+				fmt.Errorf("status resource dependency %s: %w", resourceName, err)); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		if item.Slug == "agent-manager" && opts.stopFirst && decision.continueOnFailure {
-			// Restarting the execution owner must not wait for optional model
-			// pulls or restart a shared resource. Keep the degraded dependency
-			// visible and let its own lifecycle recover it independently.
-			r.logWarn("Optional resource unavailable during Agent Manager restart; continuing without starting it", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
+
+		// Restart preparation sets restartAfterStop before dependency checks for
+		// the execution owner. Keep this policy tied to that lifecycle phase
+		// rather than to a scenario name.
+		action := decideResourceDependencyAction(decision, status, opts.restartAfterStop)
+		switch action {
+		case resourceDependencyFail:
+			reason := fmt.Sprintf("resource %s is disabled by operator state (scenario=%s startup_policy=%s)", resourceName, item.Slug, decision.policy)
+			return nil, errors.New(reason)
+		case resourceDependencyDegrade:
+			if !status.Resource.Enabled && status.Resource.Exists {
+				reason := fmt.Sprintf("resource %s is disabled by operator state (scenario=%s startup_policy=%s)", resourceName, item.Slug, decision.policy)
+				r.logWarn("Skipping disabled resource dependency", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName, "reason", reason)
+			} else {
+				// Restarting the execution owner must not wait for optional model
+				// pulls or restart a shared resource. Let its own lifecycle recover it.
+				r.logWarn("Optional resource unavailable during Agent Manager restart; continuing without starting it", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
+			}
 			failed = append(failed, resourceName)
 			continue
+		case resourceDependencyReuse:
+			r.publish(ProgressEvent{Kind: EventResourceReused, Scenario: item.Slug, Dependency: resourceName, Index: index + 1, Total: len(names)})
+			r.logDebug("Resource dependency already running and healthy", logx.AttrScenario, item.Slug, logx.AttrDependency, resourceName)
+			if !opts.restartAfterStop {
+				if err := r.ensureResourceConfig(item.Slug, resourceName, dependency); err != nil {
+					if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+						"Resource dependency ensure failed; continuing in best-effort mode", "ensure_resource_config", err); err != nil {
+						return nil, err
+					}
+				}
+			}
+			continue
+		case resourceDependencyStart:
+			// Continue into host requirement, start, readiness, and config handling.
 		}
 
 		reason := resourceDependencyStartReason(status)
-		r.publish(ProgressEvent{Kind: EventResourceStarting, Scenario: item.Slug, Dependency: resourceName, Reason: reason})
+		r.publish(ProgressEvent{Kind: EventResourceStarting, Scenario: item.Slug, Dependency: resourceName, Reason: reason, Index: index + 1, Total: len(names)})
 		r.logInfo("Resource dependency start required",
 			logx.AttrScenario, item.Slug,
 			logx.AttrDependency, resourceName,
@@ -886,64 +909,62 @@ func (r *Runner) ensureResourceDependencies(item scenario.Scenario, opts StartOp
 		)
 
 		if err := r.enforceResourceHostRequirements(resourceName); err != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Resource dependency host requirements failed; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, resourceName,
-					logx.AttrOperation, "enforce_resource_host_requirements",
-				)
-				failed = append(failed, resourceName)
-				continue
+			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+				"Resource dependency host requirements failed; continuing in best-effort mode", "enforce_resource_host_requirements",
+				fmt.Errorf("enforce host requirements for resource dependency %s: %w", resourceName, err)); err != nil {
+				return nil, err
 			}
-			return nil, fmt.Errorf("enforce host requirements for resource dependency %s: %w", resourceName, err)
+			continue
 		}
 		if err := deps.runResource(resourceName, []string{"start"}, r.consoleOut(), r.consoleErr()); err != nil {
-			if decision.continueOnFailure {
-				r.logWarn("Resource dependency failed to start; continuing in best-effort mode",
-					logx.AttrScenario, item.Slug,
-					logx.AttrDependency, resourceName,
-					logx.AttrOperation, "start_resource_dependency",
-				)
-				failed = append(failed, resourceName)
-				continue
+			if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+				"Resource dependency failed to start; continuing in best-effort mode", "start_resource_dependency",
+				fmt.Errorf("start resource dependency %s: %w", resourceName, err)); err != nil {
+				return nil, err
 			}
-			return nil, fmt.Errorf("start resource dependency %s: %w", resourceName, err)
+			continue
 		}
 
 		_, err = r.waitForResourceDependencyReady(resourceName)
 		if err == nil {
-			if ensureErr := r.ensureResourceConfig(item.Slug, resourceName, dependency, decision); ensureErr != nil {
-				if decision.continueOnFailure {
-					failed = append(failed, resourceName)
-					continue
+			if ensureErr := r.ensureResourceConfig(item.Slug, resourceName, dependency); ensureErr != nil {
+				if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+					"Resource dependency ensure failed; continuing in best-effort mode", "ensure_resource_config", ensureErr); err != nil {
+					return nil, err
 				}
-				return nil, ensureErr
 			}
 			continue
 		}
-		if decision.continueOnFailure {
-			r.logWarn("Resource dependency remained unavailable after start attempt; continuing in best-effort mode",
-				logx.AttrScenario, item.Slug,
-				logx.AttrDependency, resourceName,
-				logx.AttrOperation, "verify_started_resource_dependency",
-			)
-			failed = append(failed, resourceName)
-			continue
+		if err := r.resourceDependencyFailure(&failed, item, resourceName, decision,
+			"Resource dependency remained unavailable after start attempt; continuing in best-effort mode", "verify_started_resource_dependency", err); err != nil {
+			return nil, err
 		}
-		return nil, err
+		continue
 	}
 
 	return failed, nil
 }
 
+func (r *Runner) resourceDependencyFailure(failed *[]string, item scenario.Scenario, resourceName string, decision dependencyDecision, message, operation string, requiredErr error) error {
+	if !decision.continueOnFailure {
+		return requiredErr
+	}
+	r.logWarn(message,
+		logx.AttrScenario, item.Slug,
+		logx.AttrDependency, resourceName,
+		logx.AttrOperation, operation,
+		"error", requiredErr.Error(),
+	)
+	*failed = append(*failed, resourceName)
+	return nil
+}
+
 // ensureResourceConfig calls the resource CLI's `ensure` verb with the
-// dependency-specific config plus typed resource fields, if either is
-// declared and the
-// resource's manifest advertises `supports_ensure`. Errors are wrapped with
-// context and returned to the caller, which applies the dependency's
-// continueOnFailure policy.
-func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, dependency scenario.Dependency, decision dependencyDecision) error {
-	if len(dependency.Config) == 0 && strings.TrimSpace(dependency.Database) == "" {
+// dependency's generic config when the resource manifest advertises
+// `supports_ensure`. Errors are wrapped with context and returned to the
+// caller, which applies the dependency's continueOnFailure policy.
+func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, dependency scenario.Dependency) error {
+	if len(dependency.Config) == 0 {
 		return nil
 	}
 	// A deployed release is already built and its resource was started by the
@@ -956,14 +977,6 @@ func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, depende
 	deps := r.runtimeDeps()
 	manifest, err := deps.resourceManifest(resourceName)
 	if err != nil {
-		if decision.continueOnFailure {
-			r.logWarn("Resource manifest load failed; skipping ensure",
-				logx.AttrScenario, scenarioSlug,
-				logx.AttrDependency, resourceName,
-				logx.AttrOperation, "load_resource_manifest",
-			)
-			return nil
-		}
 		return fmt.Errorf("load resource manifest %s: %w", resourceName, err)
 	}
 	if !manifest.Capabilities.SupportsEnsure {
@@ -977,9 +990,6 @@ func (r *Runner) ensureResourceConfig(scenarioSlug, resourceName string, depende
 		if err := json.Unmarshal(dependency.Config, &payload); err != nil {
 			return fmt.Errorf("decode resource dependency %s config: %w", resourceName, err)
 		}
-	}
-	if database := strings.TrimSpace(dependency.Database); database != "" {
-		payload["database"] = database
 	}
 	cfg, err := json.Marshal(payload)
 	if err != nil {

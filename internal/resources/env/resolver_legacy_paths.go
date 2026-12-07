@@ -213,11 +213,23 @@ func applyFallbackDefaults(resourceName string, values map[string]string, hostPo
 	}
 }
 
-func applyDependencyOverrides(resourceName string, opts ResolveOptions, values map[string]string) {
+func applyDependencyOverrides(resourceName string, opts ResolveOptions, values map[string]string) error {
 	if resourceName != "postgres" {
-		return
+		return nil
 	}
-	dbName := strings.TrimSpace(opts.Dependency.Database)
+	dbName := ""
+	if len(opts.Dependency.Config) > 0 {
+		var config map[string]json.RawMessage
+		if err := json.Unmarshal(opts.Dependency.Config, &config); err != nil {
+			return fmt.Errorf("decode dependency config: %w", err)
+		}
+		if rawDatabase, ok := config["database"]; ok {
+			if err := json.Unmarshal(rawDatabase, &dbName); err != nil {
+				return fmt.Errorf("decode dependency config.database: %w", err)
+			}
+			dbName = strings.TrimSpace(dbName)
+		}
+	}
 	if dbName == "" && strings.TrimSpace(opts.ScenarioName) != "" {
 		// SSOT: live ⇒ "vrooli_<scenario>" (unchanged); shadow ⇒
 		// "vrooli_<scenario>_<variant>" so a shadow never writes live's database.
@@ -229,6 +241,7 @@ func applyDependencyOverrides(resourceName string, opts ResolveOptions, values m
 	if dbName != "" {
 		values["POSTGRES_DB"] = dbName
 	}
+	return nil
 }
 
 func expandTemplateWithContext(value string, env map[string]string, extra map[string]string) string {

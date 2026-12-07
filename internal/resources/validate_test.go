@@ -12,10 +12,16 @@ import (
 	testscenario "github.com/vrooli/vrooli/internal/scenario/scenariotest"
 )
 
-func TestValidateResourcesRejectsUnknownManifestField(t *testing.T) {
+func newValidationProject(t *testing.T, registeredResource string, manifest manifestpkg.ResourceManifest) (string, *Controller) {
+	t.Helper()
 	root, home := t.TempDir(), t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
+	testscenario.WriteProjectResourceConfig(t, root, registeredResource, true)
+	testresource.WriteResourceManifest(t, root, manifest.Name, manifest)
+	return root, NewController(root, home)
+}
+
+func TestValidateResourcesRejectsUnknownManifestField(t *testing.T) {
+	root, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
 	path := filepath.Join(root, "resources", "fixture", "resource.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -33,7 +39,7 @@ func TestValidateResourcesRejectsUnknownManifestField(t *testing.T) {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,30 +48,45 @@ func TestValidateResourcesRejectsUnknownManifestField(t *testing.T) {
 	}
 }
 
+func TestValidateTargetResourceIgnoresUnrelatedMalformedScenario(t *testing.T) {
+	root, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
+	testscenario.WriteMalformedScenarioService(t, root, "broken", `{"dependencies": {`)
+
+	targeted, err := controller.ValidateResources("fixture")
+	if err != nil {
+		t.Fatalf("ValidateResources(fixture): %v", err)
+	}
+	if !targeted.Passed || targeted.Count != 1 || len(targeted.Items) != 1 || targeted.Items[0].Name != "fixture" {
+		t.Fatalf("targeted report = %+v, want only valid fixture resource", targeted)
+	}
+	if _, err := controller.ValidateResources(""); err == nil || !strings.Contains(err.Error(), "broken") {
+		t.Fatalf("ValidateResources(all) error = %v, want malformed scenario failure", err)
+	}
+}
+
 func TestValidateResourcesRejectsUnknownDriver(t *testing.T) {
-	root, home := t.TempDir(), t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "docker-service", Binary: "bash"})
-	report, err := NewController(root, home).ValidateResources("fixture")
+	_, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "docker-service", Binary: "bash"})
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if report.Passed || len(report.Items) != 1 || !strings.Contains(report.Items[0].Issues[0].Message, "unknown_driver") {
 		t.Fatalf("expected unknown driver issue, got %#v", report)
 	}
+	if report.Items[0].Driver != "docker-service" {
+		t.Fatalf("invalid driver = %q, want docker-service", report.Items[0].Driver)
+	}
 }
 
 func TestValidateResourcesRejectsConflictingTestDirectories(t *testing.T) {
-	root, home := t.TempDir(), t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
+	root, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
 	if err := os.Mkdir(filepath.Join(root, "resources", "fixture", "test"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(root, "resources", "fixture", "tests"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,13 +96,11 @@ func TestValidateResourcesRejectsConflictingTestDirectories(t *testing.T) {
 }
 
 func TestValidateResourcesRejectsEmptyRequiredDirectory(t *testing.T) {
-	root, home := t.TempDir(), t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
+	root, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
 	if err := os.Remove(filepath.Join(root, "resources", "fixture", "cli", "main.go")); err != nil {
 		t.Fatal(err)
 	}
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,13 +110,11 @@ func TestValidateResourcesRejectsEmptyRequiredDirectory(t *testing.T) {
 }
 
 func TestValidateResourcesRejectsDeclaredCLIWithoutModule(t *testing.T) {
-	root, home := t.TempDir(), t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
+	root, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{Name: "fixture", Driver: "external-cli", Binary: "bash"})
 	if err := os.RemoveAll(filepath.Join(root, "resources", "fixture", "cli")); err != nil {
 		t.Fatal(err)
 	}
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,10 +134,7 @@ func issueText(report ResourceValidationReport) string {
 }
 
 func TestValidateResourcesRejectsRepoLocalDataVolumeSourcesWithoutLegacyMarker(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{
+	_, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{
 		Name:   "fixture",
 		Driver: "external-cli",
 		Binary: "bash",
@@ -132,7 +146,7 @@ func TestValidateResourcesRejectsRepoLocalDataVolumeSourcesWithoutLegacyMarker(t
 		},
 	})
 
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatalf("ValidateResources: %v", err)
 	}
@@ -148,14 +162,11 @@ func TestValidateResourcesRejectsRepoLocalDataVolumeSourcesWithoutLegacyMarker(t
 }
 
 func TestValidateResourcesRejectsResourceAbsentFromRootContract(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "other", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{
+	_, controller := newValidationProject(t, "other", manifestpkg.ResourceManifest{
 		Name: "fixture", Driver: "external-cli", Binary: "bash",
 	})
 
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatalf("ValidateResources: %v", err)
 	}
@@ -171,10 +182,7 @@ func TestValidateResourcesRejectsResourceAbsentFromRootContract(t *testing.T) {
 }
 
 func TestValidateResourcesRejectsRepoLocalResourceInstanceSourcesWithoutLegacyMarker(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "postgres", true)
-	testresource.WriteResourceManifest(t, root, "postgres", manifestpkg.ResourceManifest{
+	_, controller := newValidationProject(t, "postgres", manifestpkg.ResourceManifest{
 		Name:   "postgres",
 		Driver: "external-cli",
 		Binary: "bash",
@@ -186,7 +194,7 @@ func TestValidateResourcesRejectsRepoLocalResourceInstanceSourcesWithoutLegacyMa
 		},
 	})
 
-	report, err := NewController(root, home).ValidateResources("postgres")
+	report, err := controller.ValidateResources("postgres")
 	if err != nil {
 		t.Fatalf("ValidateResources: %v", err)
 	}
@@ -202,10 +210,7 @@ func TestValidateResourcesRejectsRepoLocalResourceInstanceSourcesWithoutLegacyMa
 }
 
 func TestValidateResourcesAllowsExplicitLegacyRepoDataVolumeSources(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{
+	_, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{
 		Name:                  "fixture",
 		Driver:                "external-cli",
 		Binary:                "bash",
@@ -218,7 +223,7 @@ func TestValidateResourcesAllowsExplicitLegacyRepoDataVolumeSources(t *testing.T
 		},
 	})
 
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatalf("ValidateResources: %v", err)
 	}
@@ -228,10 +233,7 @@ func TestValidateResourcesAllowsExplicitLegacyRepoDataVolumeSources(t *testing.T
 }
 
 func TestValidateResourcesAllowsStorageContextVariablesInDerivedExports(t *testing.T) {
-	root := t.TempDir()
-	home := t.TempDir()
-	testscenario.WriteProjectResourceConfig(t, root, "fixture", true)
-	testresource.WriteResourceManifest(t, root, "fixture", manifestpkg.ResourceManifest{
+	_, controller := newValidationProject(t, "fixture", manifestpkg.ResourceManifest{
 		Name:   "fixture",
 		Driver: "external-cli",
 		Binary: "fixture-cli",
@@ -243,7 +245,7 @@ func TestValidateResourcesAllowsStorageContextVariablesInDerivedExports(t *testi
 		},
 	})
 
-	report, err := NewController(root, home).ValidateResources("fixture")
+	report, err := controller.ValidateResources("fixture")
 	if err != nil {
 		t.Fatalf("ValidateResources: %v", err)
 	}

@@ -438,7 +438,6 @@ type Dependency struct {
 	DegradedBehavior      string `json:"degraded_behavior,omitempty"`
 	Purpose               string `json:"purpose,omitempty"`
 	Description           string `json:"description,omitempty"`
-	Database              string `json:"database,omitempty"`
 	VersionRange          string `json:"versionRange,omitempty"`
 	RuntimeOnly           bool   `json:"runtime_only,omitempty"`
 	RuntimeOnlyRationale  string `json:"runtime_only_rationale,omitempty"`
@@ -448,7 +447,8 @@ type Dependency struct {
 	// edge; dependency UIs are otherwise omitted.
 	IncludeUI bool `json:"include_ui,omitempty"`
 
-	// Config holds dependency-specific keys that aren't modeled as typed fields.
+	// Config holds dependency-specific configuration, including resource inputs
+	// such as Postgres's database name.
 	// The declaring scenario and the dependency own the config schema together.
 	// Always a JSON object when non-empty.
 	Config json.RawMessage `json:"config,omitempty"`
@@ -762,7 +762,7 @@ type PortSummary struct {
 }
 
 func Load(root, name string, env SandboxEnv) (Scenario, error) {
-	if strings.TrimSpace(name) == "" {
+	if !repocontract.IsScenarioSlug(strings.TrimSpace(name)) {
 		return Scenario{}, ErrNotFound
 	}
 

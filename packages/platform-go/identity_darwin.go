@@ -3,11 +3,9 @@
 package platform
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -45,14 +43,5 @@ func runIdentityCommand(ctx context.Context, name string, args []string, input [
 	}
 
 execute:
-	cmd := exec.CommandContext(ctx, command, argv...)
-	cmd.Dir = options.Dir
-	if input != nil {
-		cmd.Stdin = bytes.NewReader(input)
-	} else {
-		cmd.Stdin = options.Stdin
-	}
-	cmd.Stdout = options.Stdout
-	cmd.Stderr = options.Stderr
-	return cmd.Run()
+	return executeIdentityCommand(ctx, command, argv, input, options)
 }

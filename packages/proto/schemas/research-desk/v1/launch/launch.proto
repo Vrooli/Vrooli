@@ -38,6 +38,10 @@ service LaunchService {
   // Build writes a new commission folder from a spec, or from an earlier
   // commission's PACKET.json (a relaunch is always a new commission).
   rpc Build(BuildRequest) returns (BuildResponse);
+  // RegisterManagedComparison locks a randomized matched-case plan on an
+  // existing prepared commission; it requires the exact research.launch
+  // operation authority and starts no work.
+  rpc RegisterManagedComparison(RegisterManagedComparisonRequest) returns (RegisterManagedComparisonResponse);
   // Launch starts an automatic launch in the background, after stopping each
   // earlier commission the request supersedes.
   rpc Launch(LaunchRequest) returns (LaunchResponse);
@@ -245,6 +249,37 @@ message PreflightResponse {
   // words when the mission is over its size, with the recommended action;
   // never blocking.
   repeated vrooli.research_desk.v1.shared.ReadSet owner_reading = 7;
+  // Whether the exact operator or agent is currently admitted to launch the
+  // existing commission target. Packet readiness is reported separately.
+  LaunchAuthority launch_authority = 8;
+}
+
+enum LaunchAuthorityState {
+  LAUNCH_AUTHORITY_STATE_UNSPECIFIED = 0;
+  LAUNCH_AUTHORITY_STATE_ADMITTED = 1;
+  LAUNCH_AUTHORITY_STATE_DENIED = 2;
+  LAUNCH_AUTHORITY_STATE_UNAVAILABLE = 3;
+  LAUNCH_AUTHORITY_STATE_NO_TARGET = 4;
+}
+
+message LaunchAuthority {
+  LaunchAuthorityState state = 1;
+  string operation = 2;
+  string target = 3;
+  string cause = 4;
+  google.protobuf.Timestamp checked_at = 5;
+}
+
+// Exact authority observed when a supported effect was attempted. It records
+// a decision receipt; it does not grant or transfer authority by itself.
+message EffectAuthority {
+  string source = 1;
+  string actor_kind = 2;
+  string actor_id = 3;
+  string operation = 4;
+  string target = 5;
+  string grant_id = 6;
+  google.protobuf.Timestamp checked_at = 7;
 }
 
 // StateExcerpt is the start of a STATE.md: its first 12 lines or 800
@@ -275,6 +310,21 @@ message BuildRequest {
 message BuildResponse {
   PacketResult packet = 1;
   repeated TopicVerdict topics = 2;
+}
+
+message RegisterManagedComparisonRequest {
+  string commission_id = 1;
+  // JSON matching the managed_comparison.py input contract in FILE-CONTRACT §1.
+  string spec_json = 2;
+}
+
+message RegisterManagedComparisonResponse {
+  string commission_id = 1;
+  string plan_path = 2;
+  string registered_at = 3;
+  string registration_sha256 = 4;
+  // The current exact-object launch authority used to admit this write.
+  EffectAuthority authority = 5;
 }
 
 message LaunchRequest {
@@ -336,6 +386,8 @@ message LaunchRecord {
   NeverStartedAssertion never_started = 15;
   // Set on a commission another launch superseded.
   string superseded_by = 16;
+  // The exact effect authority retained in LAUNCH.json.
+  EffectAuthority authority = 17;
 }
 
 message NeverStartedAssertion {
@@ -357,6 +409,8 @@ message ControlRecord {
   // none still running" or "no window found; ..."). Empty for older records
   // and other controls.
   string outcome = 3;
+  // The exact effect authority retained for this control action.
+  EffectAuthority authority = 4;
 }
 
 enum ControlAction {

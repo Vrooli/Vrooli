@@ -22,8 +22,11 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/lifecycle"
 	"github.com/vrooli/vrooli/internal/privilegebroker"
+	vrooliruntime "github.com/vrooli/vrooli/internal/runtime"
 	codingagentshims "github.com/vrooli/vrooli/internal/safeguards/coding-agent-shims"
+	dnsresolution "github.com/vrooli/vrooli/internal/safeguards/dns-resolution"
 	hosthardening "github.com/vrooli/vrooli/internal/safeguards/host-hardening"
+	remotesessionprotection "github.com/vrooli/vrooli/internal/safeguards/remote-session-protection"
 	projectsetup "github.com/vrooli/vrooli/internal/setup"
 	"github.com/vrooli/vrooli/internal/setupprivilege"
 	"github.com/vrooli/vrooli/internal/shell"
@@ -53,7 +56,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, "setup privilege session takes no arguments")
 			os.Exit(2)
 		}
-		if err := setupprivilege.RunWorker(os.Stdin, os.Stdout, setupprivilege.RunSystemPackageInstall, setupprivilege.RunSystemAptRepository, setupprivilege.RunSystemBrokerInstall, setupprivilege.RunSystemOnboardingApplyGrant, setupprivilege.RunSystemAppArmorProfile, hosthardening.ApplySetupPolicy, setupprivilege.RunSystemObservabilityInstall); err != nil {
+		if err := setupprivilege.RunWorkerWithRemoteSessionProtection(os.Stdin, os.Stdout, setupprivilege.RunSystemPackageInstall, setupprivilege.RunSystemAptRepository, setupprivilege.RunSystemBrokerInstall, setupprivilege.RunSystemOnboardingApplyGrant, setupprivilege.RunSystemAppArmorProfile, hosthardening.ApplySetupPolicy, setupprivilege.RunSystemObservabilityInstall, setupprivilege.RunSystemTPMCredentialAccess, func(ctx context.Context) error {
+			return remotesessionprotection.ApplySetup(ctx, vrooliruntime.Current())
+		}, dnsresolution.ApplyForSetupPrivilegeWorker, setupprivilege.RunSystemA2AssetCommit); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

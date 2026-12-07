@@ -172,14 +172,39 @@ func TestManagedArtifactPrivateLifecycleIntegration(t *testing.T) {
 			driver := managedServiceDriver{}
 			item := Resource{Name: resource.name}
 			private := []string{"--provider=managed-private"}
+			t.Cleanup(func() {
+				_ = driver.Run(context.Background(), controller, item, manifest, "stop", private, io.Discard, io.Discard)
+			})
+			if resource.name == "redis" {
+				// Exercise a failed readiness admission through the production driver,
+				// then recover through the supported stop/start path. The health probe
+				// points at a closed loopback port while the isolated Redis process
+				// uses its ephemeral test port.
+				readinessChecks := append([]ResourceHealthCheck(nil), manifest.HealthChecks...)
+				manifest.Lifecycle.StartTimeoutSeconds = 1
+				manifest.HealthChecks[0].Target = "127.0.0.1:1"
+				startErr := driver.Run(context.Background(), controller, item, manifest, "start", private, io.Discard, io.Discard)
+				if startErr == nil {
+					t.Fatal("start with an unavailable readiness target unexpectedly succeeded")
+				}
+				failedStatus, statusErr := driver.Status(context.Background(), controller, item, manifest, false)
+				if statusErr != nil || !failedStatus.Running || failedStatus.Health == "healthy" {
+					t.Fatalf("failed readiness status = %+v, %v; startup error: %v", failedStatus, statusErr, startErr)
+				}
+				if err := driver.Run(context.Background(), controller, item, manifest, "stop", private, io.Discard, io.Discard); err != nil {
+					t.Fatalf("stop after failed readiness: %v", err)
+				}
+				stoppedStatus, statusErr := driver.Status(context.Background(), controller, item, manifest, true)
+				if statusErr != nil || stoppedStatus.Running {
+					t.Fatalf("status after failed-readiness recovery stop = %+v, %v", stoppedStatus, statusErr)
+				}
+				manifest.HealthChecks = readinessChecks
+			}
 			if err := driver.Run(context.Background(), controller, item, manifest, "start", private, io.Discard, io.Discard); err != nil {
 				var startupLogs bytes.Buffer
 				_ = driver.Run(context.Background(), controller, item, manifest, "logs", private, &startupLogs, io.Discard)
 				t.Fatalf("start verified private artifact %s: %v; logs: %s", artifactPath, err, strings.TrimSpace(startupLogs.String()))
 			}
-			t.Cleanup(func() {
-				_ = driver.Run(context.Background(), controller, item, manifest, "stop", private, io.Discard, io.Discard)
-			})
 
 			status, err := driver.Status(context.Background(), controller, item, manifest, false)
 			if err != nil || !status.Installed || !status.Running || status.Health != "healthy" {

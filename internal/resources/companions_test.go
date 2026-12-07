@@ -152,6 +152,17 @@ func TestCompanionLifecycle(t *testing.T) {
 	if envErr != nil {
 		t.Fatal(envErr)
 	}
+	// The Linux held-process launcher temporarily runs a shell gate before it
+	// execs the companion. Wait for the resource's marker to become observable
+	// through /proc after exec, rather than sampling the gate's environment.
+	envDeadline := time.Now().Add(time.Second)
+	for liveEnv["RESOURCE_COMPANION_FIXTURE"] != "retained" && time.Now().Before(envDeadline) {
+		time.Sleep(10 * time.Millisecond)
+		liveEnv, envErr = process.ReadEnvironment(pid)
+		if envErr != nil {
+			t.Fatal(envErr)
+		}
+	}
 	for _, key := range []string{"VROOLI_AGENT_IDENTITY_TOKEN", "OPENCODE_AGENT_TAG", "VROOLI_RUN_ID"} {
 		if liveEnv[key] != "" {
 			t.Errorf("detached companion inherited requester %s", key)

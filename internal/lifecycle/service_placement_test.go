@@ -57,17 +57,25 @@ func TestServiceScopesKeepDistinctOwnership(t *testing.T) {
 	}
 }
 
-func TestServiceScopeGenerationIsLimitedToLiveAgentManagerAPI(t *testing.T) {
+func TestServiceLaunchScopesAreGenerationScoped(t *testing.T) {
 	const generation = "11223344556677889900aabbccddeeff"
-	for _, service := range []struct{ slug, step, generation string }{
-		{"agent-manager@shadow", "start-api", generation},
-		{"agent-manager", "start-ui", generation},
-		{"web-console", "start-api", generation},
-		{"agent-manager", "start-api", "bad-generation"},
+	for _, service := range []struct {
+		slug, step, generation string
+		unique                 bool
+	}{
+		{"agent-manager@shadow", "start-api", generation, true},
+		{"agent-manager", "start-ui", generation, true},
+		{"web-console", "start-api", generation, true},
+		{"ordinary-app", "api", generation, true},
+		{"agent-manager", "start-api", "bad-generation", false},
 	} {
 		stable := scenarioruntime.ServiceScopeName(service.slug, service.step)
-		if got := scenarioruntime.ServiceLaunchScopeName(service.slug, service.step, service.generation); got != stable {
-			t.Errorf("%s/%s scope = %q, want %q", service.slug, service.step, got, stable)
+		got := scenarioruntime.ServiceLaunchScopeName(service.slug, service.step, service.generation)
+		if service.unique && got == stable {
+			t.Errorf("%s/%s scope = %q, want generation-specific scope", service.slug, service.step, got)
+		}
+		if !service.unique && got != stable {
+			t.Errorf("%s/%s scope = %q, want stable fallback %q", service.slug, service.step, got, stable)
 		}
 	}
 }

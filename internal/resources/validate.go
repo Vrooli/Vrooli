@@ -2,6 +2,7 @@ package resources
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,50 +37,36 @@ type ResourceValidationReport struct {
 }
 
 func (c *Controller) ValidateResources(name string) (ResourceValidationReport, error) {
+	name = strings.TrimSpace(name)
 	report := ResourceValidationReport{
 		Passed: true,
 		Items:  []ResourceValidationItem{},
 		Issues: []ValidationIssue{},
 	}
-	if strings.TrimSpace(name) != "" {
-		path := filepath.Join(c.Root, "resources", name, "resource.json")
-		if data, readErr := os.ReadFile(path); readErr == nil {
-			var fields map[string]json.RawMessage
-			if json.Unmarshal(data, &fields) == nil {
-				if raw, present := fields["driver"]; present {
-					var driver string
-					if json.Unmarshal(raw, &driver) == nil && !slices.Contains([]string{"managed-service", "external-cli", "cloud-api", "native-cli"}, strings.TrimSpace(driver)) {
-						var runtimeFields map[string]json.RawMessage
-						_ = json.Unmarshal(data, &runtimeFields)
-						if runtime, hasRuntime := runtimeFields["runtime"]; !hasRuntime || string(runtime) == "{}" {
-							return ResourceValidationReport{Count: 1, Passed: false, Items: []ResourceValidationItem{{Name: name, ManifestPath: path, Driver: driver, Issues: []ValidationIssue{{Severity: "error", Message: fmt.Sprintf("unknown_driver: driver %q is not in the managed resource archetype enum", driver)}}}}}, nil
-						}
-					}
-				}
-			}
+	var items []Resource
+	var err error
+	if name == "" {
+		items, err = c.Discover()
+	} else {
+		var item *Resource
+		item, err = c.discoverResource(name)
+		if err == nil && item != nil {
+			items = []Resource{*item}
 		}
 	}
-
-	items, err := c.Discover()
 	if err != nil {
-		message := err.Error()
-		if strings.Contains(message, "driver ") && strings.Contains(message, " is invalid") {
+		var invalidDriver manifestpkg.InvalidDriverError
+		if errors.As(err, &invalidDriver) {
 			return ResourceValidationReport{
 				Count:  1,
 				Passed: false,
-				Items:  []ResourceValidationItem{{Name: name, ManifestPath: filepath.Join(c.Root, "resources", name, "resource.json"), Issues: []ValidationIssue{{Severity: "error", Message: "unknown_driver: " + message}}}},
+				Items: []ResourceValidationItem{{
+					Name: name, ManifestPath: filepath.Join(c.Root, "resources", name, "resource.json"), Driver: invalidDriver.Driver,
+					Issues: []ValidationIssue{{Severity: "error", Message: fmt.Sprintf("unknown_driver: driver %q is not in the managed resource archetype enum", invalidDriver.Driver)}},
+				}},
 			}, nil
 		}
 		return ResourceValidationReport{}, err
-	}
-	if strings.TrimSpace(name) != "" {
-		filtered := items[:0]
-		for _, item := range items {
-			if item.Name == name {
-				filtered = append(filtered, item)
-			}
-		}
-		items = filtered
 	}
 	report.Count = len(items)
 	rootContract, err := scenario.LoadServiceManifest(filepath.Join(c.Root, ".vrooli", "service.json"))

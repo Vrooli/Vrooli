@@ -18,6 +18,11 @@ import (
 func TestComponentSetupScopesGeneratedFileDependencies(t *testing.T) {
 	fixture := repocontracttest.NewRepoFixture(t)
 	fixture.WriteRepoContract(t)
+	// This fixture is outside the checkout. Make build identity independent of
+	// whatever Git metadata happens to exist above the test's temporary root.
+	if err := os.WriteFile(filepath.Join(fixture.Root, ".vrooli", "repo-contract.json"), []byte(`{"build.go_flags":{"develop":["-trimpath","-buildvcs=false"],"distribution":["-trimpath","-buildvcs=false"],"scenario":["-trimpath","-buildvcs=false"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	const library = "generated-ui"
 	const module = "@vrooli/" + library
 	packagefixture.WritePackageManifest(t, fixture.Root, library, packagefixture.PackageManifest(
@@ -63,8 +68,9 @@ func TestComponentSetupScopesGeneratedFileDependencies(t *testing.T) {
 	runner := newLifecycleRunnerForTest(t, fixture.Root, fixture.Home, nil)
 
 	t.Run("native repair continues when the UI owner fails", func(t *testing.T) {
-		if _, err := runner.ExecutePhaseDetailed(item, phasesSetup, map[string]string{"VROOLI_SETUP_COMPONENTS": "api"}, io.Discard, io.Discard); err != nil {
-			t.Fatalf("native setup failed: %v", err)
+		var output bytes.Buffer
+		if _, err := runner.ExecutePhaseDetailed(item, phasesSetup, map[string]string{"VROOLI_SETUP_COMPONENTS": "api"}, &output, &output); err != nil {
+			t.Fatalf("native setup failed: %v\ncomponent output:\n%s", err, output.String())
 		}
 		if _, err := os.Stat(filepath.Join(apiDir, "fixture-api")); err != nil {
 			t.Fatalf("native build did not publish its executable: %v", err)

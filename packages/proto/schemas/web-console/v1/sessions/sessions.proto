@@ -290,6 +290,11 @@ message RecoverableSession {
 // Create
 // -----------------------------------------------------------------------------
 
+enum ManagedToolProfile {
+  MANAGED_TOOL_PROFILE_UNSPECIFIED = 0;
+  MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION = 1;
+}
+
 message CreateRequest {
   string shell = 1;
   int32 cols = 2;
@@ -327,6 +332,8 @@ message CreateRequest {
   // Settings for an agent launch. The server composes them onto launch_command
   // from the harness descriptor; launch_command alone runs as written.
   AgentLaunch agent_launch = 21;
+  // Reserved for the verified Agent Manager native child launch path.
+  ManagedToolProfile managed_tool_profile = 22;
 }
 
 // AgentLaunch is what the operator chose for one launch. An empty field keeps

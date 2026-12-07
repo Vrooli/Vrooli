@@ -216,11 +216,12 @@ func ServiceScopeName(slug, step string) string {
 	return strings.TrimRight(name, "-") + suffix
 }
 
-// ServiceLaunchScopeName gives a replacement Agent Manager API a separate
-// scope while detached executors keep the previous scope occupied.
+// ServiceLaunchScopeName gives each launched service process a distinct
+// scope. Restarted services can coexist briefly with their previous process,
+// and systemd scope units cannot accept a replacement PID after creation.
 func ServiceLaunchScopeName(slug, step, generation string) string {
 	name := ServiceScopeName(slug, step)
-	if slug != "agent-manager" || step != "start-api" || len(generation) != 32 || generation != strings.ToLower(generation) {
+	if len(generation) != 32 || generation != strings.ToLower(generation) {
 		return name
 	}
 	if _, err := hex.DecodeString(generation); err != nil {

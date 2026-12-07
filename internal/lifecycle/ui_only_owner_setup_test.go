@@ -11,7 +11,7 @@ import (
 	"github.com/vrooli/vrooli/internal/scenario"
 )
 
-func TestAgentManagerUIOnlySetupBuildsUIWithoutOwnerAPISetup(t *testing.T) {
+func TestUIOnlyComponentSelectionBuildsUIWithoutOwnerAPISetup(t *testing.T) {
 	t.Setenv(cliutil.EnvIdentityToken, "identified-ui-setup-test")
 	t.Setenv("VROOLI_SETUP_COMPONENTS", "ui")
 	root, home := t.TempDir(), t.TempDir()
@@ -47,6 +47,21 @@ func TestAgentManagerUIOnlySetupBuildsUIWithoutOwnerAPISetup(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "scenarios", "agent-manager", "api", "mock-api")); !os.IsNotExist(err) {
 		t.Fatalf("API output exists after UI-only setup: %v", err)
+	}
+}
+
+func TestUIOnlyComponentSelectionUsesRolesNotScenarioName(t *testing.T) {
+	original := scenario.Scenario{Slug: "alpha", Manifest: scenario.ServiceManifest{
+		Components: map[string]scenario.Component{
+			"api": {Role: "api"},
+			"ui":  {Role: "ui"},
+		},
+	}}
+	selected := scenario.Scenario{Manifest: scenario.ServiceManifest{
+		Components: map[string]scenario.Component{"ui": {Role: "ui"}},
+	}}
+	if !uiOnlyComponentSelection(original, selected) {
+		t.Fatal("single UI selection with API/UI component roles should not depend on the scenario slug")
 	}
 }
 

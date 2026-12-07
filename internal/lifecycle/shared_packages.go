@@ -227,11 +227,10 @@ func generatedOutputsFollowWorkspaceFileDeps(entry packagegov.ManifestEntry) boo
 // their own package manifest; the lifecycle does not assume a component named
 // "ui" or a particular frontend layout.
 func (r *Runner) provisionSharedPackages(ctx context.Context, item scenario.Scenario, env map[string]string, logWriter, childWriter io.Writer) error {
-	registry := BuilderRegistry()
 	dependenciesByRoot := make(map[string]sharedPackageDependency)
 	for _, name := range orderedComponentNames(item.Manifest.Components) {
 		component := item.Manifest.Components[name]
-		spec, ok := registry[component.Build.Kind]
+		spec, ok := builderRegistry[component.Build.Kind]
 		if !ok || !spec.FollowsWorkspaceFileDeps {
 			continue
 		}
@@ -294,7 +293,7 @@ func (r *Runner) provisionSharedPackages(ctx context.Context, item scenario.Scen
 func (r *Runner) acquireProtoSetupLock(ctx context.Context, item scenario.Scenario, env map[string]string, logWriter io.Writer) (func(), error) {
 	for _, name := range orderedComponentNames(item.Manifest.Components) {
 		component := item.Manifest.Components[name]
-		spec, ok := BuilderRegistry()[component.Build.Kind]
+		spec, ok := builderRegistry[component.Build.Kind]
 		if !ok || !spec.FollowsWorkspaceFileDeps {
 			continue
 		}
